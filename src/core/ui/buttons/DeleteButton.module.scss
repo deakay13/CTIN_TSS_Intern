@@ -1,0 +1,36 @@
+@import './ActionButton.module.scss';
+
+.deleteButton {
+  // Delete-specific color theme (red)
+  
+  // Icon variant - red color for delete actions
+  &.icon {
+    color: #d32f2f !important;
+
+    &:hover:not(.disabled):not(.loading) {
+      background-color: rgba(211, 47, 47, 0.1);
+    }
+  }
+
+  // Full variant - red button for delete actions
+  &.full {
+    background: #d32f2f;
+    border-color: #d32f2f;
+
+    &:hover:not(.disabled):not(.loading) {
+      background: #c62828;
+      border-color: #c62828;
+    }
+  }
+
+  // Ghost variant - red text with border
+  &.ghost {
+    color: #d32f2f;
+    border-color: #d32f2f;
+
+    &:hover:not(.disabled):not(.loading) {
+      background: rgba(211, 47, 47, 0.1);
+      border-color: #c62828;
+    }
+  }
+}

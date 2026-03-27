@@ -1,0 +1,116 @@
+.paginationContainer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 0;
+  margin-top: 16px;
+  border-top: 1px solid #e1e1e1;
+}
+
+.paginationInfo {
+  font-size: 14px;
+  color: #605e5c;
+}
+
+.paginationControls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.paginationButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d1d1d1;
+  border-radius: 6px;
+  background: #fff;
+  color: #323130;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: #f3f2f1;
+    border-color: #0078d4;
+    color: #0078d4;
+  }
+
+  &:disabled {
+    background: #f3f2f1;
+    color: #a19f9d;
+    cursor: not-allowed;
+    border-color: #e1e1e1;
+  }
+}
+
+.pageIndicator {
+  font-size: 14px;
+  font-weight: 500;
+  color: #323130;
+  padding: 0 12px;
+  min-width: 120px;
+  text-align: center;
+}
+
+.pageSizeSelector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  label {
+    font-size: 14px;
+    color: #605e5c;
+  }
+}
+
+.pageSizeSelect {
+  padding: 6px 28px 6px 12px;
+  border: 1px solid #d1d1d1;
+  border-radius: 6px;
+  font-size: 14px;
+  background: #fff
+    url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")
+    right 8px center no-repeat;
+  background-size: 16px;
+  appearance: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: #0078d4;
+  }
+
+  &:focus {
+    outline: none;
+    border-color: #0078d4;
+    box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.2);
+  }
+}
+
+@media (max-width: 768px) {
+  .paginationContainer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .paginationInfo {
+    text-align: center;
+    order: 1;
+  }
+
+  .paginationControls {
+    justify-content: center;
+    order: 2;
+  }
+
+  .pageSizeSelector {
+    justify-content: center;
+    order: 3;
+  }
+}

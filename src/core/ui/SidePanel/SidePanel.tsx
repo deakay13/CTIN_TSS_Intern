@@ -1,0 +1,191 @@
+import * as React from "react";
+import { createPortal } from "react-dom";
+import { Icon } from "@fluentui/react";
+import styles from "./SidePanel.module.scss";
+
+export type SidePanelWidth = "narrow" | "medium" | "wide";
+
+export interface ISidePanelProps {
+  /** Whether the panel is open */
+  isOpen: boolean;
+  /** Called when the panel should close */
+  onClose: () => void;
+  /** Panel title */
+  title?: string;
+  /** Icon name for the header (Fluent UI icon) */
+  headerIcon?: string;
+  /** Panel width preset: narrow (360px) | medium (480px) | wide (600px) */
+  width?: SidePanelWidth;
+  /** Footer content */
+  footer?: React.ReactNode;
+  /** Children content for panel body */
+  children: React.ReactNode;
+}
+
+export const SidePanel: React.FC<ISidePanelProps> = ({
+  isOpen,
+  onClose,
+  title,
+  headerIcon,
+  width = "medium",
+  footer,
+  children,
+}) => {
+  const [isClosing, setIsClosing] = React.useState(false);
+  const [shouldRender, setShouldRender] = React.useState(isOpen);
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
+  const prevIsOpenRef = React.useRef(isOpen);
+
+  // Handle open/close state with animation
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    if (isOpen && !prevIsOpenRef.current) {
+      setShouldRender(true);
+      setIsClosing(false);
+      document.body.style.overflow = "hidden";
+    } else if (!isOpen && prevIsOpenRef.current) {
+      setIsClosing(true);
+      timer = setTimeout(() => {
+        setShouldRender(false);
+        setIsClosing(false);
+        document.body.style.overflow = "";
+      }, 250);
+    }
+
+    prevIsOpenRef.current = isOpen;
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (document.body.style.overflow === "hidden") {
+        document.body.style.overflow = "";
+      }
+    };
+  }, [isOpen]);
+
+  // Unique ID for this panel instance
+  const panelIdRef = React.useRef(
+    `side-panel-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+  );
+
+  // Create portal container
+  React.useEffect(() => {
+    const div = document.createElement("div");
+    div.id = panelIdRef.current;
+    document.body.appendChild(div);
+    setContainer(div);
+
+    return () => {
+      if (div && div.parentNode) {
+        div.parentNode.removeChild(div);
+      }
+    };
+  }, []);
+
+  // Focus panel when opened
+  React.useEffect(() => {
+    if (isOpen && panelRef.current) {
+      panelRef.current.focus();
+    }
+  }, [isOpen]);
+
+  // Handle close
+  const handleClose = React.useCallback(() => {
+    onClose();
+  }, [onClose]);
+
+  // Handle Escape key
+  React.useEffect(() => {
+    if (!isOpen) return;
+
+    const handleEscapeKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.keyCode === 27) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleEscapeKey, true);
+    return () => {
+      window.removeEventListener("keydown", handleEscapeKey, true);
+    };
+  }, [isOpen, handleClose]);
+
+  // Handle overlay click
+  const handleOverlayClick = React.useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (e.target === e.currentTarget) {
+        handleClose();
+      }
+    },
+    [handleClose],
+  );
+
+  // Don't render until we have a container or if not needed
+  if (!shouldRender || !container) {
+    return null;
+  }
+
+  const widthClass = styles[width] || styles.medium;
+
+  const panelContent = (
+    <div
+      ref={panelRef}
+      className={`${styles.overlay} ${isClosing ? styles.closing : ""}`}
+      tabIndex={-1}
+      onClick={handleOverlayClick}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={title ? "side-panel-title" : undefined}
+    >
+      <div
+        className={`${styles.panel} ${widthClass} ${isClosing ? styles.closing : ""}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        {title ? (
+          <div className={styles.panelHeader}>
+            <h2 id="side-panel-title">
+              {headerIcon && (
+                <Icon iconName={headerIcon} className={styles.headerIcon} />
+              )}
+              {title}
+            </h2>
+            <button
+              className={styles.closeButton}
+              onClick={handleClose}
+              aria-label="Đóng"
+              type="button"
+            >
+              <Icon iconName="Cancel" />
+            </button>
+          </div>
+        ) : (
+          <div className={styles.panelHeader}>
+            <div />
+            <button
+              className={styles.closeButton}
+              onClick={handleClose}
+              aria-label="Đóng"
+              type="button"
+            >
+              <Icon iconName="Cancel" />
+            </button>
+          </div>
+        )}
+
+        {/* Body */}
+        <div className={styles.panelBody}>{children}</div>
+
+        {/* Footer */}
+        {footer ? <div className={styles.panelFooter}>{footer}</div> : null}
+      </div>
+    </div>
+  );
+
+  return createPortal(panelContent, container);
+};
+
+export default SidePanel;

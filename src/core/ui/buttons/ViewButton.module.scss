@@ -1,0 +1,36 @@
+@import './ActionButton.module.scss';
+
+.viewButton {
+  // View-specific color theme (green)
+  
+  // Icon variant - green color for view actions
+  &.icon {
+    color: #388e3c !important;
+
+    &:hover:not(.disabled):not(.loading) {
+      background-color: rgba(56, 142, 60, 0.1);
+    }
+  }
+
+  // Full variant - primary green button
+  &.full {
+    background: #388e3c;
+    border-color: #388e3c;
+
+    &:hover:not(.disabled):not(.loading) {
+      background: #2e7d32;
+      border-color: #2e7d32;
+    }
+  }
+
+  // Ghost variant - green text with border
+  &.ghost {
+    color: #388e3c;
+    border-color: #388e3c;
+
+    &:hover:not(.disabled):not(.loading) {
+      background: rgba(56, 142, 60, 0.1);
+      border-color: #2e7d32;
+    }
+  }
+}

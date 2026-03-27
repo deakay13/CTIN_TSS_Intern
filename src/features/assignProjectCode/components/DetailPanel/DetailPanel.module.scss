@@ -1,0 +1,362 @@
+// DetailPanel Component Styles
+// Read-only detail view inside SidePanel
+
+// Variables
+$primary-color: #006aad;
+$primary-hover: #005a96;
+$danger-color: #d32f2f;
+$danger-hover: #c62828;
+$border-color: #e5e7eb;
+$label-color: #616161;
+$value-color: #242424;
+
+// ========== SECTIONS ==========
+.section {
+  margin-bottom: 24px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.sectionTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: $value-color;
+  margin: 0 0 12px 0;
+}
+
+// ========== STATUS ROW ==========
+.statusRow {
+  margin-bottom: 16px;
+}
+
+// ========== FIELD LIST ==========
+.fieldList {
+  margin: 0;
+  padding: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba($border-color, 0.6);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: $label-color;
+  line-height: 1.3;
+}
+
+.fieldValue {
+  font-size: 14px;
+  font-weight: 400;
+  color: $value-color;
+  line-height: 1.5;
+  margin: 0;
+  word-break: break-word;
+}
+
+.codeValue {
+  font-family: "Consolas", "Monaco", monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: $primary-color;
+  background: rgba($primary-color, 0.06);
+  padding: 2px 8px;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+// ========== BUDGET DISPLAY ==========
+.budgetValue {
+  display: flex;
+  flex-direction: column;
+}
+
+.budgetAmount {
+  font-weight: 600;
+  color: $primary-color;
+}
+
+.budgetWords {
+  font-size: 11px;
+  color: #64748b;
+  font-style: italic;
+  margin-top: 2px;
+}
+
+// ========== ATTACHMENTS ==========
+.attachmentList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.attachmentItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba($border-color, 0.4);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.attachIcon {
+  font-size: 14px;
+  color: $label-color;
+  flex-shrink: 0;
+}
+
+.attachLink {
+  font-size: 13px;
+  color: $primary-color;
+  text-decoration: none;
+  word-break: break-all;
+
+  &:hover {
+    text-decoration: underline;
+    color: $primary-hover;
+  }
+}
+
+// ========== FOOTER ACTIONS ==========
+.footerActions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.btnGhost {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: $label-color;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  &:hover {
+    background: #f0f0f0;
+    color: $value-color;
+  }
+
+  &:disabled {
+    color: #ccc;
+    cursor: not-allowed;
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba($primary-color, 0.15);
+  }
+}
+
+.btnOutlinePrimary {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid $primary-color;
+  background: #ffffff;
+  color: $primary-color;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  &:hover {
+    background: rgba($primary-color, 0.06);
+    border-color: $primary-hover;
+    color: $primary-hover;
+  }
+
+  &:disabled {
+    background: #f9f9f9;
+    border-color: #ddd;
+    color: #ccc;
+    cursor: not-allowed;
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba($primary-color, 0.2);
+  }
+}
+
+.btnPrimary {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: none;
+  background: $primary-color;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  &:hover {
+    background: $primary-hover;
+  }
+
+  &:disabled {
+    background: #e1e1e1;
+    color: #999;
+    cursor: not-allowed;
+    border: none;
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba($primary-color, 0.3);
+  }
+}
+
+.btnDanger {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid $danger-color;
+  background: #ffffff;
+  color: $danger-color;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  &:hover {
+    background: rgba($danger-color, 0.08);
+  }
+
+  &:disabled {
+    background: #f9f9f9;
+    border-color: #ddd;
+    color: #ccc;
+    cursor: not-allowed;
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba($danger-color, 0.2);
+  }
+}
+
+.btnIcon {
+  font-size: 12px;
+}
+
+.spinner {
+  animation: rotate 1.2s linear infinite;
+}
+
+@keyframes rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+// ========== REJECT SECTION ==========
+.rejectSection {
+  margin-top: 20px;
+  padding: 16px;
+  background: rgba($danger-color, 0.03);
+  border: 1px solid rgba($danger-color, 0.15);
+  border-radius: 8px;
+}
+
+.rejectLabel {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: $danger-color;
+  margin-bottom: 6px;
+}
+
+.rejectTextarea {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba($danger-color, 0.3);
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+  margin-bottom: 8px;
+  background: #ffffff;
+  color: $value-color;
+  box-sizing: border-box;
+
+  &::placeholder {
+    color: #9e9e9e;
+  }
+
+  &:focus {
+    outline: none;
+    border-color: $danger-color;
+    box-shadow: 0 0 0 2px rgba($danger-color, 0.1);
+  }
+}
+
+.btnDangerFilled {
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: none;
+  background: $danger-color;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover:not(:disabled) {
+    background: $danger-hover;
+  }
+
+  &:disabled {
+    background: #ccc;
+    cursor: not-allowed;
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba($danger-color, 0.3);
+  }
+}
+
+// ========== RESPONSIVE ==========
+@media (max-width: 768px) {
+  .field {
+    padding: 8px 0;
+  }
+
+  .footerActions {
+    flex-direction: column;
+
+    button {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+}

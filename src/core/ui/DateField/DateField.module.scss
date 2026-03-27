@@ -1,0 +1,296 @@
+$primary-color: #006aad;
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.fieldLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.fieldError {
+  font-size: 12px;
+  color: #dc2626;
+}
+
+.inputControl {
+  appearance: none;
+  width: 100%;
+  padding: 12px 16px;
+  padding-right: 48px;
+  border-radius: 14px;
+  border: 1px solid rgba(176, 190, 197, 0.5);
+  background: rgba(248, 250, 252, 0.85);
+  font-size: 14px;
+  color: #1f2937;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.inputControl:focus {
+  outline: none;
+  border-color: rgba($primary-color, 0.45);
+  box-shadow: 0 0 0 4px rgba($primary-color, 0.22);
+  background: #ffffff;
+}
+
+.inputControl:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.inputControlError {
+  border-color: rgba(248, 113, 113, 0.6);
+}
+
+.dateWrapper {
+  position: relative;
+  width: 100%;
+}
+
+.dropdownIcon {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: $primary-color;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.dropdown {
+  background: white;
+  border: 1px solid rgba(176, 190, 197, 0.5);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 12px;
+  width: 280px;
+  font-family: "Segoe UI", ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.calendarHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 8px;
+}
+
+.headerSelects {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  justify-content: center;
+}
+
+.customSelect {
+  position: relative;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.selectTrigger {
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.2s ease;
+  font-weight: inherit;
+  font-size: inherit;
+  color: inherit;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.05);
+  }
+}
+
+.optionsList {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 100px;
+  max-height: 200px;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid rgba(176, 190, 197, 0.5);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 10;
+  margin-top: 4px;
+
+  /* Scrollbar styling */
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 2px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 2px;
+
+    &:hover {
+      background: #a8a8a8;
+    }
+  }
+}
+
+.optionItem {
+  padding: 8px 12px;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.15s ease;
+  white-space: nowrap;
+
+  &:hover {
+    background: rgba($primary-color, 0.08);
+    color: $primary-color;
+  }
+
+  &.selected {
+    background: rgba($primary-color, 0.15);
+    color: $primary-color;
+    font-weight: 700;
+  }
+}
+
+.navButton {
+  background: none;
+  border: none;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+
+  &:hover {
+    background: rgba($primary-color, 0.1);
+    color: $primary-color;
+  }
+}
+
+.currentMonth {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.weekDays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.weekDay {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7280;
+  padding: 4px 0;
+}
+
+.daysGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.dayCell {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #1f2937;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.15s ease;
+  position: relative;
+
+  &:hover:not(.emptyCell) {
+    background: rgba($primary-color, 0.1);
+  }
+
+  &.emptyCell {
+    cursor: default;
+  }
+
+  &.today {
+    font-weight: 600;
+
+    &::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: $primary-color;
+    }
+  }
+
+  &.selected {
+    background: $primary-color;
+    color: white;
+    font-weight: 600;
+
+    &:hover {
+      background: darken($primary-color, 5%);
+    }
+
+    &::after {
+      display: none;
+    }
+  }
+
+  &.disabledCell {
+    color: #d1d5db;
+    cursor: not-allowed;
+    opacity: 0.5;
+    background: transparent;
+
+    &:hover {
+      background: transparent;
+      color: #d1d5db;
+    }
+  }
+}

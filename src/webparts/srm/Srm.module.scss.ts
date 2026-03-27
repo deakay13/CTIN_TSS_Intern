@@ -1,0 +1,42 @@
+
+require("./Srm.module.css");
+const styles = {
+  srm: 'srm_700ccf47',
+  inTeams: 'inTeams_700ccf47',
+  contentArea: 'contentArea_700ccf47',
+  homeShell: 'homeShell_700ccf47',
+  homeHeader: 'homeHeader_700ccf47',
+  homeTitle: 'homeTitle_700ccf47',
+  handWave: 'handWave_700ccf47',
+  homeSubtitle: 'homeSubtitle_700ccf47',
+  searchForm: 'searchForm_700ccf47',
+  searchInput: 'searchInput_700ccf47',
+  searchButton: 'searchButton_700ccf47',
+  featureGrid: 'featureGrid_700ccf47',
+  featureCard: 'featureCard_700ccf47',
+  featureCardComingSoon: 'featureCardComingSoon_700ccf47',
+  featureIcon: 'featureIcon_700ccf47',
+  featureName: 'featureName_700ccf47',
+  featureDescription: 'featureDescription_700ccf47',
+  featureBadge: 'featureBadge_700ccf47',
+  noResult: 'noResult_700ccf47',
+  featureShell: 'featureShell_700ccf47',
+  home: 'home_700ccf47',
+  featureContent: 'featureContent_700ccf47',
+  featureHeader: 'featureHeader_700ccf47',
+  backButton: 'backButton_700ccf47',
+  backIcon: 'backIcon_700ccf47',
+  featureHeading: 'featureHeading_700ccf47',
+  featureTitle: 'featureTitle_700ccf47',
+  featureSubtitle: 'featureSubtitle_700ccf47',
+  comingSoon: 'comingSoon_700ccf47',
+  comingSoonIcon: 'comingSoonIcon_700ccf47',
+  comingSoonTitle: 'comingSoonTitle_700ccf47',
+  comingSoonDescription: 'comingSoonDescription_700ccf47',
+  layoutWithSidebar: 'layoutWithSidebar_700ccf47',
+  mainContent: 'mainContent_700ccf47',
+  sidebarOverlay: 'sidebarOverlay_700ccf47',
+  open: 'open_700ccf47'
+};
+
+export default styles;

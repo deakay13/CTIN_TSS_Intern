@@ -1,0 +1,15 @@
+.footer {
+  padding: 24px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #64748b;
+
+  @media (max-width: 768px) {
+    display: none;
+  }
+}
+
+.footerSurface {
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+}

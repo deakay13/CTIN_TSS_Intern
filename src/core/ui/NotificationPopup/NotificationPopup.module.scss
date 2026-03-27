@@ -1,0 +1,84 @@
+// Notification Popup Styles
+.notificationPopup {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    margin: 0 24px;
+    border-radius: 8px;
+    animation: slideInDown 0.3s ease-out;
+
+    &.success {
+        background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+        border: 1px solid #28a745;
+        color: #155724;
+    }
+
+    &.error {
+        background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+        border: 1px solid #dc3545;
+        color: #721c24;
+    }
+
+    &.warning {
+        background: linear-gradient(135deg, #fff3cd 0%, #ffeeba 100%);
+        border: 1px solid #ffc107;
+        color: #856404;
+    }
+
+    &.info {
+        background: linear-gradient(135deg, #cce5ff 0%, #b8daff 100%);
+        border: 1px solid #007bff;
+        color: #004085;
+    }
+}
+
+@keyframes slideInDown {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.notificationContent {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    i {
+        font-size: 20px;
+    }
+
+    span {
+        font-size: 14px;
+        font-weight: 500;
+    }
+}
+
+.notificationClose {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    opacity: 0.7;
+    transition: all 0.2s;
+
+    &:hover {
+        opacity: 1;
+        background: rgba(0, 0, 0, 0.1);
+    }
+
+    i {
+        font-size: 14px;
+    }
+}

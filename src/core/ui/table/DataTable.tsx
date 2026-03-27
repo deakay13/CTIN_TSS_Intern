@@ -1,0 +1,515 @@
+import * as React from "react";
+import { Icon } from "@fluentui/react";
+import { ListEmptyState } from "@core";
+import styles from "./DataTable.module.scss";
+
+export type Column<T> = {
+  title: React.ReactNode;
+  render: (item: T) => React.ReactNode;
+  width?: string;
+  wrapText?: boolean;
+  sticky?: "left" | "right";
+  left?: string | number;
+  right?: string | number;
+  sortAccessor?: (item: T) => string | number | Date | null | undefined;
+};
+
+type DataTableProps<T> = {
+  items: T[];
+  columns: Column<T>[];
+  loading?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  groupBy?: (item: T) => string;
+  onRowClick?: (item: T) => void;
+  onContextMenu?: (e: React.MouseEvent, item: T) => void;
+  sortGroups?: (groupA: string, groupB: string) => number;
+  hideGroupCount?: boolean;
+};
+
+function GroupRow<T>({
+  groupName,
+  groupItems,
+  columns,
+  onRowClick,
+  onContextMenu,
+  hideGroupCount,
+  getStickyState,
+  isScrolled,
+  lastStickyIndex,
+}: {
+  groupName: string;
+  groupItems: T[];
+  columns: Column<T>[];
+  onRowClick?: (item: T) => void;
+  onContextMenu?: (e: React.MouseEvent, item: T) => void;
+  hideGroupCount?: boolean;
+  getStickyState: (index: number) => { isSticky: boolean; left: number | string };
+  isScrolled: boolean;
+  lastStickyIndex: number;
+}) {
+  const [isExpanded, setIsExpanded] = React.useState(true);
+  const [shouldRender, setShouldRender] = React.useState(true);
+  const [isVisible, setIsVisible] = React.useState(true);
+
+  React.useEffect(() => {
+    if (isExpanded) {
+      setShouldRender(true);
+      // Wait for next frame to start transition
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setIsVisible(true);
+        });
+      });
+    } else {
+      setIsVisible(false);
+      const timer = setTimeout(() => {
+        setShouldRender(false);
+      }, 300); // Match CSS transition duration
+      return () => clearTimeout(timer);
+    }
+  }, [isExpanded]);
+
+  return (
+    <tbody>
+      <tr
+        className={styles.groupHeader}
+        onClick={() => setIsExpanded(!isExpanded)}
+      >
+        <td colSpan={columns.length}>
+          <div className={styles.groupHeaderContent}>
+            <span
+              className={`${styles.expandIcon} ${!isExpanded ? styles.expandIconCollapsed : ""
+                }`}
+            >
+              ▼
+            </span>
+            {groupName} {hideGroupCount ? "" : `(${groupItems.length})`}
+          </div>
+        </td>
+      </tr>
+      {shouldRender &&
+        groupItems.map((item, index) => (
+          <tr
+            key={index}
+            className={`${styles.rowTransition} ${isVisible ? styles.rowVisible : styles.rowHidden
+              }`}
+            onClick={() => onRowClick && onRowClick(item)}
+            onContextMenu={(e) => onContextMenu && onContextMenu(e, item)}
+            style={onRowClick ? { cursor: "pointer" } : undefined}
+          >
+            {columns.map((col, i) => {
+              const { isSticky, left } = getStickyState(i);
+              return (
+                <td
+                  key={i}
+                  className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                  style={{
+                    width: col.width,
+                    minWidth: col.width,
+                    maxWidth: col.width,
+                    left,
+                    ...(col.wrapText && {
+                      whiteSpace: "normal",
+                      wordBreak: "break-word",
+                      lineHeight: 1.4,
+                    }),
+                  }}
+                >
+                  {col.render(item)}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+    </tbody>
+  );
+}
+
+function DataTable<T>({
+  items,
+  columns,
+  loading = false,
+  emptyTitle = "No data",
+  emptyDescription = "Try adjusting your filter or search keyword.",
+  groupBy,
+  onRowClick,
+  onContextMenu,
+  sortGroups,
+  hideGroupCount,
+}: DataTableProps<T>) {
+  const hasItems = items && items.length > 0;
+  const [sortState, setSortState] = React.useState<{
+    index: number;
+    direction: "asc" | "desc";
+  } | null>(null);
+
+  const [isScrolled, setIsScrolled] = React.useState(false);
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
+
+  const handleScroll = React.useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const scrollLeft = e.currentTarget.scrollLeft;
+    setIsScrolled(scrollLeft > 0);
+  }, []);
+
+  // Initialize pinned state from columns config
+  // Check for mobile view (adjust breakpoint as needed, e.g., 768px)
+  const isMobile = React.useMemo(() => {
+    return window.innerWidth <= 768;
+  }, []);
+
+  const [pinnedIndices, setPinnedIndices] = React.useState<number[]>(() => {
+    // If mobile, start with no columns pinned
+    if (isMobile) return [];
+
+    return columns
+      .map((col, index) => (col.sticky === "left" ? index : -1))
+      .filter((index) => index !== -1);
+  });
+
+  const togglePin = React.useCallback((index: number) => {
+    setPinnedIndices((prev) => {
+      if (prev.includes(index)) {
+        return prev.filter((i) => i !== index);
+      }
+      return [...prev, index].sort((a, b) => a - b);
+    });
+  }, []);
+
+  const getStickyState = React.useCallback(
+    (
+      colIndex: number,
+    ): { isSticky: boolean; left: number | string; zIndex?: number } => {
+      if (!pinnedIndices.includes(colIndex)) {
+        return { isSticky: false, left: "auto" };
+      }
+
+      // Calculate left offset based on previous pinned columns
+      let leftOffset = 0;
+      for (let i = 0; i < colIndex; i++) {
+        if (pinnedIndices.includes(i)) {
+          const widthVal = parseInt(columns[i].width || "0", 10);
+          leftOffset += isNaN(widthVal) ? 0 : widthVal;
+        }
+      }
+
+      return { isSticky: true, left: leftOffset };
+    },
+    [pinnedIndices, columns],
+  );
+
+  const lastStickyIndex = React.useMemo(() => {
+    if (pinnedIndices.length === 0) return -1;
+    return Math.max(...pinnedIndices);
+  }, [pinnedIndices]);
+
+  const sortedItems = React.useMemo(() => {
+    if (!sortState) return items;
+    const col = columns[sortState.index];
+    if (!col?.sortAccessor) return items;
+
+    const normalize = (value: string | number | Date | null | undefined) => {
+      if (value === null || value === undefined) return "";
+      if (value instanceof Date) return value.getTime();
+      return value;
+    };
+
+    const compare = (
+      a: string | number | Date | null | undefined,
+      b: string | number | Date | null | undefined,
+    ) => {
+      const aVal = normalize(a);
+      const bVal = normalize(b);
+
+      if (aVal === "" && bVal === "") return 0;
+      if (aVal === "") return 1;
+      if (bVal === "") return -1;
+
+      if (typeof aVal === "number" && typeof bVal === "number") {
+        return aVal - bVal;
+      }
+
+      return String(aVal).localeCompare(String(bVal), "vi", {
+        sensitivity: "base",
+        numeric: true,
+      });
+    };
+
+    const sorted = [...items].sort((a, b) => {
+      const result = compare(col.sortAccessor!(a), col.sortAccessor!(b));
+      return sortState.direction === "asc" ? result : -result;
+    });
+
+    return sorted;
+  }, [items, columns, sortState]);
+  const groupedItems = React.useMemo(() => {
+    if (!groupBy || !hasItems) return null;
+    const groups: Record<string, T[]> = {};
+    sortedItems.forEach((item) => {
+      const key = groupBy(item) || "Khác";
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(item);
+    });
+    return groups;
+  }, [sortedItems, groupBy, hasItems]);
+
+  const sortedGroupKeys = React.useMemo(() => {
+    if (!groupedItems) return [];
+    const keys = Object.keys(groupedItems);
+    if (sortGroups) {
+      return keys.sort(sortGroups);
+    }
+    return keys;
+  }, [groupedItems, sortGroups]);
+
+  if (loading) {
+    return (
+      <div className={styles.tableWrapper}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              {columns.map((col, i) => {
+                const { isSticky, left } = getStickyState(i);
+                const isSortable = Boolean(col.sortAccessor);
+                const isActiveSort = sortState?.index === i;
+                const sortIconName = isActiveSort
+                  ? sortState?.direction === "asc"
+                    ? "SortUp"
+                    : "SortDown"
+                  : "Sort";
+                return (
+                  <th
+                    key={i}
+                    className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                    style={{
+                      width: col.width,
+                      minWidth: col.width,
+                      maxWidth: col.width,
+                      left,
+                      cursor: isSortable ? "pointer" : "default",
+                    }}
+                    onClick={() => {
+                      if (!isSortable) return;
+                      setSortState((prev) => {
+                        if (!prev || prev.index !== i) {
+                          return { index: i, direction: "asc" };
+                        }
+                        return {
+                          index: i,
+                          direction: prev.direction === "asc" ? "desc" : "asc",
+                        };
+                      });
+                    }}
+                  >
+                    <div className={styles.headerContent}>
+                      <span className={styles.headerTitle}>{col.title}</span>
+                      <span className={styles.headerIcons}>
+                        {isSortable && (
+                          <Icon
+                            iconName={sortIconName}
+                            className={`${styles.sortIcon} ${isActiveSort ? styles.sortIconActive : ""}`}
+                            title={
+                              isActiveSort
+                                ? sortState?.direction === "asc"
+                                  ? "Đang sắp xếp A-Z"
+                                  : "Đang sắp xếp Z-A"
+                                : "Sắp xếp"
+                            }
+                          />
+                        )}
+                        <Icon
+                          iconName="Pinned"
+                          className={`${styles.pinIcon} ${pinnedIndices.includes(i) ? styles.pinIconActive : ""
+                            }`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            togglePin(i);
+                          }}
+                          title={pinnedIndices.includes(i) ? "Bỏ ghim cột" : "Ghim cột"}
+                        />
+                      </span>
+                    </div>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {[...Array(10)].map((_, rowIndex) => (
+              <tr key={rowIndex} className={styles.skeletonRow}>
+                {columns.map((col, colIndex) => {
+                  const { isSticky, left } = getStickyState(colIndex);
+                  return (
+                    <td
+                      key={colIndex}
+                      className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && colIndex === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                      style={{ left }}
+                    >
+                      <div
+                        className={styles.skeletonCell}
+                        style={{ width: `${60 + Math.random() * 30}%` }}
+                      />
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={wrapperRef}
+      className={`${styles.tableWrapper} ${isScrolled ? styles.scrolled : ""}`}
+      onScroll={handleScroll}
+    >
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            {columns.map((col, i) => {
+              const { isSticky, left } = getStickyState(i);
+              const isSortable = Boolean(col.sortAccessor);
+              const isActiveSort = sortState?.index === i;
+              const sortIconName = isActiveSort
+                ? sortState?.direction === "asc"
+                  ? "SortUp"
+                  : "SortDown"
+                : "Sort";
+              return (
+                <th
+                  key={i}
+                  className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                  style={{
+                    minWidth: col.width,
+                    left,
+                    cursor: isSortable ? "pointer" : "default",
+                  }}
+                  onClick={() => {
+                    if (!isSortable) return;
+                    setSortState((prev) => {
+                      if (!prev || prev.index !== i) {
+                        return { index: i, direction: "asc" };
+                      }
+                      return {
+                        index: i,
+                        direction: prev.direction === "asc" ? "desc" : "asc",
+                      };
+                    });
+                  }}
+                >
+                  <div className={styles.headerContent}>
+                    <span className={styles.headerTitle}>{col.title}</span>
+                    <span className={styles.headerIcons}>
+                      {isSortable && (
+                        <Icon
+                          iconName={sortIconName}
+                          className={`${styles.sortIcon} ${isActiveSort ? styles.sortIconActive : ""}`}
+                          title={
+                            isActiveSort
+                              ? sortState?.direction === "asc"
+                                ? "Đang sắp xếp A-Z"
+                                : "Đang sắp xếp Z-A"
+                              : "Sắp xếp"
+                          }
+                        />
+                      )}
+                      <Icon
+                        iconName="Pinned"
+                        className={`${styles.pinIcon} ${pinnedIndices.includes(i) ? styles.pinIconActive : ""
+                          }`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          togglePin(i);
+                        }}
+                        title={pinnedIndices.includes(i) ? "Bỏ ghim cột" : "Ghim cột"}
+                      />
+                    </span>
+                  </div>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+
+        {hasItems && !groupBy && (
+          <tbody>
+            {sortedItems.map((item, index) => (
+              <tr
+                key={index}
+                onClick={() => onRowClick && onRowClick(item)}
+                onContextMenu={(e) => onContextMenu && onContextMenu(e, item)}
+                style={onRowClick ? { cursor: "pointer" } : undefined}
+              >
+                {columns.map((col, i) => {
+                  const { isSticky, left } = getStickyState(i);
+                  return (
+                    <td
+                      key={i}
+                      className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                      style={{
+                        width: col.width,
+                        minWidth: col.width,
+                        maxWidth: col.width,
+                        left,
+                        ...(col.wrapText && {
+                          whiteSpace: "normal",
+                          wordBreak: "break-word",
+                          lineHeight: 1.4,
+                        }),
+                      }}
+                    >
+                      {col.render(item)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        )}
+
+        {hasItems && groupBy && groupedItems && (
+          <>
+            {sortedGroupKeys.map((groupName) => {
+              const groupItems = groupedItems[groupName];
+              return (
+                <GroupRow
+                  key={groupName}
+                  groupName={groupName}
+                  groupItems={groupItems}
+                  columns={columns}
+                  onRowClick={onRowClick}
+                  onContextMenu={onContextMenu}
+                  hideGroupCount={hideGroupCount}
+                  getStickyState={getStickyState}
+                  isScrolled={isScrolled}
+                  lastStickyIndex={lastStickyIndex}
+                />
+              );
+            })}
+          </>
+        )}
+        {!hasItems && (
+          <tbody>
+            <tr>
+              <td
+                colSpan={columns.length}
+                style={{ padding: "20px", textAlign: "center", borderBottom: "none" }}
+              >
+                <ListEmptyState
+                  title={emptyTitle}
+                  description={emptyDescription}
+                  iconName="SearchData"
+                />
+              </td>
+            </tr>
+          </tbody>
+        )}
+      </table>
+    </div>
+  );
+}
+
+export default React.memo(DataTable);

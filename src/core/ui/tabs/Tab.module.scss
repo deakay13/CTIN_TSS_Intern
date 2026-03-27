@@ -1,0 +1,118 @@
+$primary: #0078d4;
+$text: #1f2937;
+$text2: #6b7280;
+$hover: #f9fafb;
+
+.tabsWrapper {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  margin-bottom: 24px;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 2px;
+    width: 32px;
+    z-index: 2;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    opacity: 0;
+  }
+
+  &::before {
+    left: 0;
+    background: linear-gradient(to right, #ffffff, transparent);
+  }
+
+  &::after {
+    right: 0;
+    background: linear-gradient(to left, #ffffff, transparent);
+  }
+
+  &.canScrollLeft::before {
+    opacity: 1;
+  }
+
+  &.canScrollRight::after {
+    opacity: 1;
+  }
+}
+
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 2px;
+  border-bottom: 1px solid #e5e7eb;
+
+  overflow-x: auto;
+  // Removed overflow-y: hidden to prevent clipping the indicator
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; // Firefox
+
+  &::-webkit-scrollbar {
+    display: none; // Chrome, Safari, Edge
+  }
+}
+
+.tab {
+  position: relative;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+
+  height: 44px;
+  padding: 0 16px;
+
+  color: $text2;
+  font-size: 14px;
+  font-weight: 600;
+
+  border-radius: 8px;
+  transition: background 0.2s ease, color 0.2s ease;
+  outline: none;
+  white-space: nowrap;
+
+  &:hover:not(.disabled) {
+    background: $hover;
+    color: $text;
+  }
+}
+
+.active {
+  color: $primary;
+}
+
+.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+
+  &:hover {
+    background: transparent;
+    color: $text2;
+  }
+}
+
+.label {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+.indicator {
+  position: absolute;
+  left: 0;
+  bottom: 0; // Changed from -1px to avoid clipping
+  height: 3px; // Increased height for better visibility
+  background: $primary;
+  border-radius: 999px;
+  z-index: 5; // Ensure it's above the border
+  will-change: transform, width;
+  transition: transform 220ms ease, width 220ms ease, opacity 120ms ease;
+}

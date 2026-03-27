@@ -1,0 +1,43 @@
+
+require("./FormControls.module.css");
+const styles = {
+  fieldGroup: 'fieldGroup_506ead58',
+  nonGap: 'nonGap_506ead58',
+  fieldGroupFull: 'fieldGroupFull_506ead58',
+  fieldLabel: 'fieldLabel_506ead58',
+  fieldError: 'fieldError_506ead58',
+  inputControl: 'inputControl_506ead58',
+  inputControlError: 'inputControlError_506ead58',
+  dropdownField: 'dropdownField_506ead58',
+  dropdownControl: 'dropdownControl_506ead58',
+  dropdownControlOpen: 'dropdownControlOpen_506ead58',
+  dropdownControlDisabled: 'dropdownControlDisabled_506ead58',
+  dropdownValue: 'dropdownValue_506ead58',
+  dropdownPlaceholder: 'dropdownPlaceholder_506ead58',
+  dropdownArrow: 'dropdownArrow_506ead58',
+  dropdownArrowOpen: 'dropdownArrowOpen_506ead58',
+  memberSuggestions: 'memberSuggestions_506ead58',
+  memberSuggestionItem: 'memberSuggestionItem_506ead58',
+  dropdownOptionDisabled: 'dropdownOptionDisabled_506ead58',
+  dropdownOptionSelected: 'dropdownOptionSelected_506ead58',
+  memberSuggestionLoading: 'memberSuggestionLoading_506ead58',
+  memberSuggestionEmpty: 'memberSuggestionEmpty_506ead58',
+  memberSuggestionName: 'memberSuggestionName_506ead58',
+  memberSuggestionEmail: 'memberSuggestionEmail_506ead58',
+  memberPickerInputRow: 'memberPickerInputRow_506ead58',
+  memberInputWrapper: 'memberInputWrapper_506ead58',
+  memberChips: 'memberChips_506ead58',
+  memberChip: 'memberChip_506ead58',
+  memberChipIcon: 'memberChipIcon_506ead58',
+  memberChipText: 'memberChipText_506ead58',
+  memberChipRemove: 'memberChipRemove_506ead58',
+  buttonPrimary: 'buttonPrimary_506ead58',
+  buttonSecondary: 'buttonSecondary_506ead58',
+  buttonGhost: 'buttonGhost_506ead58',
+  buttonDanger: 'buttonDanger_506ead58',
+  confirmDialog: 'confirmDialog_506ead58',
+  confirmDialogContent: 'confirmDialogContent_506ead58',
+  inputControlDisabled: 'inputControlDisabled_506ead58'
+};
+
+export default styles;

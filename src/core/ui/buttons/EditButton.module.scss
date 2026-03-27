@@ -1,0 +1,36 @@
+@import './ActionButton.module.scss';
+
+.editButton {
+  // Edit-specific color theme (blue)
+  
+  // Icon variant - blue color for edit actions
+  &.icon {
+    color: #1976d2 !important;
+
+    &:hover:not(.disabled):not(.loading) {
+      background-color: rgba(25, 118, 210, 0.1);
+    }
+  }
+
+  // Full variant - primary blue button
+  &.full {
+    background: #1976d2;
+    border-color: #1976d2;
+
+    &:hover:not(.disabled):not(.loading) {
+      background: #1565c0;
+      border-color: #1565c0;
+    }
+  }
+
+  // Ghost variant - blue text with border
+  &.ghost {
+    color: #1976d2;
+    border-color: #1976d2;
+
+    &:hover:not(.disabled):not(.loading) {
+      background: rgba(25, 118, 210, 0.1);
+      border-color: #1565c0;
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "../src",
+    "types": ["jest", "node"],
+    "jsx": "react",
+    "declaration": false,
+    "sourceMap": false,
+    "outDir": "../lib-test",
+    "paths": {
+      "@config/EnvConfig": ["../test/__mocks__/envConfig"],
+      "@core/config/AppConfig": ["../test/__mocks__/appConfig"],
+      "@core": ["core/index"],
+      "@core/*": ["core/*"],
+      "@features": ["features/index"],
+      "@features/*": ["features/*"]
+    }
+  },
+  "include": [
+    "./**/*.ts",
+    "./**/*.tsx",
+    "../src/**/*.ts",
+    "../src/**/*.tsx"
+  ]
+}

@@ -1,0 +1,279 @@
+$primary-color: #006aad;
+
+.searchableDropdown {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.fieldError {
+  font-size: 12px;
+  color: #dc2626;
+}
+
+.control {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(176, 190, 197, 0.5);
+  background: rgba(248, 250, 252, 0.85);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.control:hover {
+  background: #ffffff;
+}
+
+.control:focus {
+  outline: none;
+  border-color: rgba($primary-color, 0.45);
+  box-shadow: 0 0 0 4px rgba($primary-color, 0.22);
+  background: #ffffff;
+}
+
+.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.controlError {
+  border-color: rgba(248, 113, 113, 0.6);
+}
+
+.controlError:focus {
+  border-color: rgba(248, 113, 113, 0.6);
+  box-shadow: 0 0 0 4px rgba($primary-color, 0.22);
+  background: #ffffff;
+}
+
+.valueContainer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.value {
+  font-size: 14px;
+  color: #1f2937;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.placeholder {
+  color: #9ca3af;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.clearBtn {
+  border: none;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: #ef4444;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease;
+}
+
+.clearBtn:hover {
+  color: #b91c1c;
+}
+
+.arrow {
+  font-size: 16px;
+  color: $primary-color;
+  transition: transform 0.25s ease;
+  display: flex;
+  align-items: center;
+}
+
+.arrowOpen {
+  transform: rotate(-180deg);
+}
+
+.menu {
+  background: #ffffff;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+}
+
+.searchInput {
+  border: none;
+  border-bottom: 1px solid rgba(176, 190, 197, 0.3);
+  padding: 12px 16px;
+  font-size: 14px;
+  color: #1f2937;
+  outline: none;
+  background: transparent;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.searchInput::placeholder {
+  color: #9ca3af;
+}
+
+.searchInput:focus {
+  border-bottom-color: rgba($primary-color, 0.45);
+  box-shadow: 0 2px 0 0 rgba($primary-color, 0.22);
+}
+
+.options {
+  max-height: 260px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.option {
+  padding: 10px 16px;
+  font-size: 14px;
+  color: #1f2937;
+  transition: background 0.2s ease;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.optionContent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.optionLabel {
+  font-size: 14px;
+  color: #1f2937;
+  font-weight: 500;
+}
+
+.optionSubtitle {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.option:hover {
+  background: rgba($primary-color, 0.18);
+}
+
+.optionSelected {
+  background: rgba($primary-color, 0.16);
+  font-weight: 600;
+}
+
+.selectAllOption {
+  font-weight: 600;
+  border-bottom: 1px solid rgba(176, 190, 197, 0.2);
+  margin-bottom: 4px;
+  position: sticky;
+  top: 0;
+  background: #ffffff;
+  z-index: 1;
+}
+
+.selectAllOption:hover {
+  background: rgba($primary-color, 0.12);
+}
+
+.noOptions {
+  padding: 12px 18px;
+  font-size: 13px;
+  color: $primary-color;
+  text-align: center;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 4px 0;
+
+  /* Custom scrollbar for tags */
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.1);
+    border-radius: 4px;
+  }
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba($primary-color, 0.1);
+  color: $primary-color;
+  border: 1px solid rgba($primary-color, 0.2);
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.tag:hover {
+  background: rgba($primary-color, 0.15);
+  border-color: rgba($primary-color, 0.3);
+}
+
+.tagRemove {
+  border: none;
+  background: transparent;
+  color: $primary-color;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.7;
+}
+
+.tagRemove:hover {
+  opacity: 1;
+  color: #ef4444;
+}
+
+.checkbox {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}

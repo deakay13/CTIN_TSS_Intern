@@ -1,0 +1,70 @@
+$primary-color: #006aad;
+$primary-color-dark: #004a7a;
+
+.menuContainer {
+    background: #ffffff;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    box-shadow: 0 15px 35px rgba($primary-color-dark, 0.15);
+    padding: 8px;
+    min-width: 180px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    animation: slideDownFade 0.2s ease-out;
+}
+
+.menuItem {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: none;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-radius: 10px;
+    width: 100%;
+
+    &:hover:not(.disabled) {
+        background: rgba($primary-color, 0.08);
+        color: $primary-color;
+
+        .menuIcon {
+            color: $primary-color;
+            transform: scale(1.1);
+        }
+    }
+
+    &.disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+    }
+}
+
+.menuIcon {
+    font-size: 16px;
+    color: #64748b;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+
+.menuText {
+    font-size: 14px;
+    font-weight: 500;
+    color: #334155;
+    white-space: nowrap;
+}
+
+@keyframes slideDownFade {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

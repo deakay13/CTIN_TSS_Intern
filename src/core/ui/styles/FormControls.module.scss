@@ -1,0 +1,397 @@
+$primary-color: #006aad;
+$primary-color-light: #3a8cc7;
+$primary-color-dark: #004a7a;
+$accent-color: #ec921a;
+$accent-color-dark: #c87406;
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.nonGap {
+  gap: 0px !important;
+}
+
+.fieldGroupFull {
+  width: 100%;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
+.fieldLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.fieldError {
+  font-size: 12px;
+  color: #dc2626;
+}
+
+.inputControl {
+  appearance: none;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(176, 190, 197, 0.5);
+  background: rgba(248, 250, 252, 0.85);
+  font-size: 14px;
+  color: #1f2937;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+  box-sizing: border-box;
+}
+
+.inputControl:focus,
+.inputControl:focus-within {
+  outline: none;
+  border-color: rgba($primary-color, 0.45);
+  box-shadow: 0 0 0 4px rgba($primary-color, 0.22);
+  background: #ffffff;
+}
+
+// Make date input fully clickable
+.inputControl[type="date"] {
+  position: relative;
+  cursor: pointer;
+
+  // Make the calendar icon cover the entire input
+  &::-webkit-calendar-picker-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: auto;
+    color: transparent;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  // Firefox support
+  &::-moz-calendar-picker-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: auto;
+    color: transparent;
+    background: transparent;
+    cursor: pointer;
+  }
+}
+
+.inputControlError {
+  border-color: rgba(248, 113, 113, 0.6);
+}
+
+.dropdownField {
+  position: relative;
+}
+
+.dropdownControl {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(176, 190, 197, 0.5);
+  background: rgba(248, 250, 252, 0.85);
+  font-size: 14px;
+  color: #1f2937;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+  text-align: left;
+}
+
+.dropdownControl:focus-visible {
+  outline: none;
+  border-color: rgba($primary-color, 0.45);
+  box-shadow: 0 0 0 4px rgba($primary-color, 0.22);
+  background: #ffffff;
+}
+
+.dropdownControlOpen {
+  border-color: rgba($primary-color, 0.45);
+  box-shadow: 0 0 0 4px rgba($primary-color, 0.22);
+  background: #ffffff;
+}
+
+.dropdownControlDisabled {
+  cursor: not-allowed;
+  background: rgba(229, 231, 235, 0.6);
+  color: #9ca3af;
+}
+
+.dropdownValue {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.dropdownPlaceholder {
+  color: #9ca3af;
+}
+
+.dropdownArrow {
+  font-size: 16px;
+  color: $primary-color;
+  transition: transform 0.2s ease;
+}
+
+.dropdownArrowOpen {
+  transform: rotate(-180deg);
+}
+
+.memberSuggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 18px 40px rgba($primary-color-dark, 0.18);
+  padding: 8px 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.memberSuggestionItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  font-size: 14px;
+  color: #1f2937;
+  width: 100%;
+  word-break: break-word;
+}
+
+.memberSuggestionItem:hover,
+.memberSuggestionItem:focus {
+  background: rgba($primary-color, 0.18);
+  outline: none;
+}
+
+.memberSuggestionItem.dropdownOptionDisabled {
+  background: transparent;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.dropdownOptionSelected {
+  background: rgba($primary-color, 0.16);
+}
+
+.dropdownOptionDisabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.memberSuggestionLoading,
+.memberSuggestionEmpty {
+  padding: 12px 18px;
+  font-size: 13px;
+  color: $primary-color;
+  text-align: center;
+}
+
+.memberSuggestionName {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.memberSuggestionEmail {
+  font-size: 12px;
+  color: $primary-color;
+}
+
+.memberPickerInputRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.memberInputWrapper {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.memberChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.memberChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background: rgba($primary-color, 0.16);
+  color: $primary-color-dark;
+  border: 1px solid rgba($primary-color, 0.28);
+}
+
+.memberChipIcon {
+  font-size: 16px;
+}
+
+.memberChipText {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.memberChipRemove {
+  border: none;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #ef4444;
+  padding: 0;
+}
+
+.memberChipRemove:hover {
+  color: #b91c1c;
+}
+
+.buttonPrimary,
+.buttonSecondary,
+.buttonGhost {
+  border-radius: 12px;
+  padding: 10px 15px;
+  font-weight: 600;
+  font-size: 14px;
+  border: 1px solid transparent;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+  cursor: pointer;
+}
+
+.buttonPrimary {
+  background: $primary-color;
+  color: #ffffff;
+}
+
+.buttonPrimary:hover {
+  transform: translateY(-1px);
+}
+
+.buttonSecondary {
+  background: rgba($accent-color, 0.18);
+  color: $accent-color-dark;
+  border-color: rgba($accent-color, 0.38);
+}
+
+.buttonSecondary:hover {
+  background: rgba($accent-color, 0.28);
+}
+
+.buttonGhost {
+  background: rgba(148, 163, 184, 0.18);
+  color: #475569;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+.buttonGhost:hover {
+  background: rgba(148, 163, 184, 0.26);
+}
+
+.buttonPrimary:disabled,
+.buttonSecondary:disabled,
+.buttonGhost:disabled,
+.buttonDanger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.buttonDanger {
+  border-radius: 12px;
+  padding: 10px 15px;
+  font-weight: 600;
+  font-size: 14px;
+  border: 1px solid transparent;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+  cursor: pointer;
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.buttonDanger:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  transform: translateY(-1px);
+}
+
+.confirmDialog :global(.ms-Dialog-main) {
+  border-radius: 18px;
+  box-shadow: 0 30px 60px rgba($primary-color-dark, 0.2);
+  border: none;
+  background: #ffffff;
+}
+
+.confirmDialog :global(.ms-Dialog-title) {
+  color: $primary-color-dark;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.confirmDialog :global(.ms-Dialog-subText) {
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.confirmDialogContent {
+  padding-bottom: 0;
+}
+
+.inputControlDisabled {
+  cursor: not-allowed;
+  background: rgba(229, 231, 235, 0.6);
+  color: #9ca3af;
+}

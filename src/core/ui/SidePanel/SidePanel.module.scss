@@ -1,0 +1,229 @@
+// SidePanel Component Styles
+// Slide-in panel from the right with overlay
+
+// Variables
+$primary-color: #006aad;
+$primary-color-dark: #004a7a;
+$overlay-bg: rgba(0, 0, 0, 0.35);
+$border-color: rgba(148, 163, 184, 0.2);
+
+// ========== ANIMATIONS ==========
+@keyframes overlayFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes overlayFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes slideInFromRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes slideOutToRight {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+// ========== OVERLAY ==========
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: $overlay-bg;
+  z-index: 100000;
+  animation: overlayFadeIn 0.25s ease-out;
+  font-family: "Segoe UI", ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  &.closing {
+    animation: overlayFadeOut 0.25s ease-out forwards;
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+// ========== PANEL ==========
+.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: #ffffff;
+  box-shadow:
+    -8px 0 30px rgba(0, 0, 0, 0.12),
+    -2px 0 8px rgba(0, 0, 0, 0.06);
+  display: flex;
+  flex-direction: column;
+  animation: slideInFromRight 0.25s ease-out;
+  overflow: hidden;
+
+  &.closing {
+    animation: slideOutToRight 0.25s ease-out forwards;
+  }
+
+  // Size variants
+  &.narrow {
+    width: 360px;
+  }
+
+  &.medium {
+    width: 480px;
+  }
+
+  &.wide {
+    width: 600px;
+  }
+}
+
+// ========== HEADER ==========
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid $border-color;
+  background: linear-gradient(135deg, $primary-color 0%, $primary-color-dark 100%);
+  flex-shrink: 0;
+
+  h2 {
+    margin: 0;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.4;
+  }
+}
+
+.headerIcon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.closeButton {
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  padding: 6px;
+  cursor: pointer;
+  border-radius: 6px;
+  color: #ffffff;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: 12px;
+
+  i {
+    font-size: 14px;
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.25);
+    transform: scale(1.05);
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
+  }
+}
+
+// ========== BODY ==========
+.panelBody {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+
+  // Custom scrollbar
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 3px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+
+    &:hover {
+      background: #94a3b8;
+    }
+  }
+}
+
+// ========== FOOTER ==========
+.panelFooter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid $border-color;
+  background: rgba(248, 250, 252, 0.8);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+
+  button {
+    padding: 8px 18px;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    &:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba($primary-color, 0.3);
+    }
+  }
+}
+
+// ========== RESPONSIVE ==========
+@media (max-width: 768px) {
+  .panel {
+    &.narrow,
+    &.medium,
+    &.wide {
+      width: 100%;
+    }
+  }
+
+  .panelHeader {
+    padding: 14px 16px;
+
+    h2 {
+      font-size: 15px;
+    }
+  }
+
+  .panelBody {
+    padding: 16px;
+  }
+
+  .panelFooter {
+    padding: 12px 16px;
+
+    button {
+      flex: 1;
+      min-width: 80px;
+      justify-content: center;
+    }
+  }
+}

@@ -1,0 +1,17 @@
+export const ENV_PMS_TARGET_SITE_URL = "https://mock.sharepoint.com/sites/pms";
+export const ENV_EMPLOYEES_LIST_TITLE = "LST_Employees";
+export const ENV_HOLIDAYS_LIST_TITLE = "LST_Holidays";
+export const ENV_LOCATION_TITLE = "LST_Locations";
+export const ENV_JOB_TITLES_LIST_TITLE = "LST_JobTitles";
+export const ENV_DEPAMENTS_TITLES_LIST_TITLE = "LST_Departments";
+export const ENV_PROJECT_TARGET_SITE_URL = "https://mock.sharepoint.com/sites/quan-ly-du-an";
+export const ENV_PROJECT_CODE_LIST_PREFIX = "LST_ProjectCode";
+export const ENV_PROJECT_DETAIL_LIST_PREFIX = "LST_Projects";
+export const ENV_SOLUTION_NAME = "pms-client-side-solution";
+export const ENV_SOLUTION_ID = "mock-solution-id";
+export const ENV_PACKAGE_NAME = "pms.sppkg";
+export const ENV_ZipPackagePath = "solution/pms.sppkg";
+export const ENV_WEBPART_ID = "mock-webpart-id";
+export const ENV_WEBPART_NAME = "PMS";
+export const ENV_FEATURE_ID = "mock-feature-id";
+export const ENV_TEAMS_APP_ID_PMS = "mock-teams-app-id";

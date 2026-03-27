@@ -1,0 +1,325 @@
+.tableWrapper {
+  width: 100%;
+  overflow: auto;
+  max-height: calc(100vh - 280px);
+  /* Adjust based on header+breadcrumb+filters height */
+  margin-top: 12px;
+  border-radius: 12px;
+  border: 1px solid #e1e1e1;
+  background: #fff;
+  position: relative;
+  /* Context for sticky */
+
+  /* ── Custom scrollbar ──────────────────────────────── */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
+
+  &:hover {
+    scrollbar-color: rgba(0, 0, 0, 0.25) transparent;
+  }
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 3px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.15);
+    border-radius: 3px;
+    transition: background 0.2s;
+  }
+
+  &:hover::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.3);
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 0, 0, 0.45);
+  }
+
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table thead tr {
+  background: #f3f3f3;
+}
+
+.table th,
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #eaeaea;
+  border-right: 1px solid #eaeaea;
+  text-align: left;
+  white-space: normal;
+  word-break: break-word;
+  box-sizing: border-box;
+  vertical-align: top;
+
+  &:last-child {
+    border-right: none;
+  }
+}
+
+.table tbody tr:hover {
+  background: #fafafa;
+}
+
+.table thead th {
+  font-weight: 600;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  /* High z-index for local sticky context */
+  background: #f3f3f3;
+  /* Ensure background is opaque */
+  box-shadow: 0 1px 0 #eaeaea;
+  /* Optional: Maintain border visually */
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Fix rounded corners overlapping with background */
+.table thead th:first-child {
+  border-top-left-radius: 12px;
+}
+
+.table thead th:last-child {
+  border-top-right-radius: 12px;
+  border-right: none;
+  /* Avoid double border on right edge */
+}
+
+.table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: 12px;
+}
+
+.table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 12px;
+}
+
+.headerContent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.headerTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.headerIcons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sortIcon {
+  opacity: 0;
+  cursor: pointer;
+  color: #605e5c;
+  font-size: 12px;
+  padding: 4px;
+  border-radius: 4px;
+  transition: all 0.2s;
+
+  &:hover {
+    background-color: #edebe9;
+    color: #0078d4;
+    opacity: 1;
+  }
+}
+
+.pinIcon {
+  opacity: 0;
+  cursor: pointer;
+  color: #605e5c;
+  font-size: 12px;
+  padding: 4px;
+  border-radius: 4px;
+  transition: all 0.2s;
+
+  &:hover {
+    background-color: #edebe9;
+    color: #0078d4;
+    opacity: 1;
+  }
+}
+
+.table th:hover .sortIcon,
+.sortIconActive {
+  opacity: 1;
+}
+
+.sortIconActive {
+  color: #0078d4;
+}
+
+.table th:hover .pinIcon,
+.pinIconActive {
+  opacity: 1;
+}
+
+.pinIconActive {
+  color: #0078d4;
+  transform: rotate(-45deg);
+}
+
+/* Sticky Column Styles */
+.stickyLeft {
+  position: sticky;
+  z-index: 2;
+  /* Default background for body cells to ensure opacity over scrolled content */
+  background-color: #fff;
+  border-right: 1px solid #e1e1e1;
+  /* Visual separator */
+}
+
+.table thead th.stickyLeft {
+  z-index: 110;
+  /* Higher than regular header (100) and body sticky (2) */
+  background-color: #f3f3f3;
+  /* Match header bg */
+}
+
+.table tbody tr:hover .stickyLeft {
+  background-color: #fafafa;
+  /* Match hover bg */
+}
+
+/* Shadow for the last sticky column on scroll */
+.lastSticky {
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 10px;
+    transform: translateX(100%);
+    transition: box-shadow 0.3s;
+    pointer-events: none;
+    box-shadow: inset 10px 0 8px -8px rgba(0, 0, 0, 0.15);
+  }
+}
+
+.scrolled {
+  .lastSticky {
+    border-right: none;
+  }
+}
+
+
+.truncateText {
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (max-width: 768px) {
+    max-width: 120px;
+  }
+
+  @media (max-width: 480px) {
+    max-width: 80px;
+  }
+}
+
+.skeletonRow td {
+  padding: 10px 12px;
+}
+
+.skeletonCell {
+  height: 16px;
+  background: linear-gradient(90deg, #e8e8e8 25%, #f5f5f5 50%, #e8e8e8 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Group Row Styles */
+
+.groupHeader {
+  cursor: pointer;
+  user-select: none;
+
+  &:hover td {
+    background-color: #efefef;
+  }
+
+  td {
+    background: #f8f9fa;
+    padding: 0;
+    /* Remove padding from td to allow div to fill */
+  }
+}
+
+.groupHeaderContent {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  padding: 15px;
+  font-weight: 600;
+  color: #0078d4;
+  width: fit-content;
+  /* Ensure it only takes as much space as needed */
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.expandIcon {
+  display: inline-block;
+  transition: transform 0.3s ease-in-out;
+  margin-right: 8px;
+  font-size: 12px;
+}
+
+.expandIconCollapsed {
+  transform: rotate(-90deg);
+}
+
+.rowTransition {
+  transition: opacity 0.3s ease-in-out;
+  opacity: 0;
+
+  /* Ensure no interaction when hidden/fading out */
+  &.rowHidden {
+    pointer-events: none;
+  }
+}
+
+.rowVisible {
+  opacity: 1;
+}
+
+.rowHidden {
+  opacity: 0;
+}

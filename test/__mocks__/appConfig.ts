@@ -1,0 +1,2 @@
+export const SYSTEM_START_YEAR = 2026;
+export const MAX_SHAREPOINT_PAGE_SIZE = 200;

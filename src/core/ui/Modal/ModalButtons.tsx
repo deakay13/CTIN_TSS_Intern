@@ -1,0 +1,101 @@
+import * as React from "react";
+import styles from "./Modal.module.scss";
+
+export interface IModalFooterProps {
+    children: React.ReactNode;
+    /** Alignment of footer buttons */
+    align?: "left" | "center" | "right" | "space-between";
+    /** Additional class name */
+    className?: string;
+}
+
+/**
+ * Pre-styled footer buttons for Modal
+ * Use these for consistent button styling in modal footers
+ */
+
+export interface IModalButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+    /** Button variant */
+    variant?: "primary" | "secondary" | "danger" | "ghost";
+    /** Loading state */
+    loading?: boolean;
+    /** Icon name (Fluent UI) */
+    icon?: string;
+}
+
+const buttonStyles: Record<string, React.CSSProperties> = {
+    primary: {
+        background: "linear-gradient(135deg, #006aad 0%, #004a7a 100%)",
+        color: "#ffffff",
+    },
+    secondary: {
+        background: "#64748b",
+        color: "#ffffff",
+    },
+    danger: {
+        background: "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
+        color: "#ffffff",
+    },
+    ghost: {
+        background: "transparent",
+        color: "#64748b",
+        border: "1px solid #e2e8f0",
+    },
+};
+
+/**
+ * Modal Button Component
+ * Pre-styled button for use in modal footers
+ */
+export const ModalButton: React.FC<IModalButtonProps> = ({
+    variant = "secondary",
+    loading = false,
+    icon,
+    children,
+    disabled,
+    style,
+    ...props
+}) => {
+    const variantStyle = buttonStyles[variant] || buttonStyles.secondary;
+
+    return (
+        <button
+            {...props}
+            disabled={disabled || loading}
+            style={{
+                ...variantStyle,
+                opacity: disabled || loading ? 0.6 : 1,
+                cursor: disabled || loading ? "not-allowed" : "pointer",
+                ...style,
+            }}
+        >
+            {loading ? (
+                <span style={{ marginRight: 8 }}>⏳</span>
+            ) : null}
+            {children}
+        </button>
+    );
+};
+
+/**
+ * Primary action button for modals
+ */
+export const ModalPrimaryButton: React.FC<Omit<IModalButtonProps, "variant">> = (props) => (
+    <ModalButton variant="primary" {...props} />
+);
+
+/**
+ * Secondary/cancel button for modals
+ */
+export const ModalSecondaryButton: React.FC<Omit<IModalButtonProps, "variant">> = (props) => (
+    <ModalButton variant="secondary" {...props} />
+);
+
+/**
+ * Danger/destructive action button for modals
+ */
+export const ModalDangerButton: React.FC<Omit<IModalButtonProps, "variant">> = (props) => (
+    <ModalButton variant="danger" {...props} />
+);
+
+export default ModalButton;

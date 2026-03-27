@@ -1,0 +1,87 @@
+.checkboxWrapper {
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.checkboxWrapper.disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+.checkboxInput {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.checkboxBox {
+    width: 18px;
+    height: 18px;
+    border: 2px solid #8a8886;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    background: #ffffff;
+    flex-shrink: 0;
+}
+
+.checkboxWrapper:hover:not(.disabled) .checkboxBox {
+    border-color: #0078d4;
+}
+
+.checkboxBox.checked {
+    background: #0078d4;
+    border-color: #0078d4;
+}
+
+.checkboxBox.indeterminate {
+    background: #0078d4;
+    border-color: #0078d4;
+}
+
+.checkboxWrapper:hover:not(.disabled) .checkboxBox.checked {
+    background: #106ebe;
+    border-color: #106ebe;
+}
+
+.checkboxWrapper:hover:not(.disabled) .checkboxBox.indeterminate {
+    background: #106ebe;
+    border-color: #106ebe;
+}
+
+/* Checkmark icon */
+.checkmark {
+    display: none;
+    width: 12px;
+    height: 12px;
+    color: #ffffff;
+}
+
+.checkboxBox.checked .checkmark {
+    display: block;
+}
+
+/* Indeterminate dash */
+.indeterminateMark {
+    display: none;
+    width: 10px;
+    height: 2px;
+    background: #ffffff;
+    border-radius: 1px;
+}
+
+.checkboxBox.indeterminate .indeterminateMark {
+    display: block;
+}
+
+/* Active/pressed effect */
+.checkboxWrapper:active:not(.disabled) .checkboxBox {
+    transform: scale(0.92);
+}

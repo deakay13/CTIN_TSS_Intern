@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "srm-client-side-solution",
+    "id": "76551e1e-fde2-437a-8aff-c23083d93005",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": true,
+    "isDomainIsolated": false,
+    "developer": {
+      "name": "CTINHN",
+      "websiteUrl": "https://ctinhn.sharepoint.com",
+      "privacyUrl": "https://ctinhn.sharepoint.com/pages/privacy.aspx",
+      "termsOfUseUrl": "https://ctinhn.sharepoint.com/pages/terms.aspx",
+      "mpnId": ""
+    },
+    "metadata": {
+      "shortDescription": {
+        "default": "Srm cho SharePoint"
+      },
+      "longDescription": {
+        "default": "Nền tảng Srm tích hợp nhiều tính năng quản trị"
+      },
+      "screenshotPaths": [],
+      "videoUrl": "",
+      "categories": []
+    },
+    "features": [
+      {
+        "title": "Srm Feature",
+        "description": "Kích hoạt webpart Srm tổng hợp.",
+        "id": "8af93d16-72b4-4bc1-9a37-3f76df78c4d1",
+        "version": "1.0.0.0"
+      }
+    ]
+  },
+  "paths": {
+    "zippedPackage": "solution/srm.sppkg"
+  }
+}

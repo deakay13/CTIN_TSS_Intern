@@ -1,0 +1,289 @@
+// Modal Component Styles
+// Premium modal design with animations and responsive sizing
+
+// Variables
+$primary-color: #006aad;
+$primary-color-dark: #004a7a;
+$overlay-bg: rgba(0, 0, 0, 0.5);
+$border-color: rgba(148, 163, 184, 0.2);
+
+// ========== ANIMATIONS ==========
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes fadeOut {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-30px) scale(0.95);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes slideOut {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(-30px) scale(0.95);
+    }
+}
+
+// ========== MODAL OVERLAY ==========
+.modalOverlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: $overlay-bg;
+    z-index: 100000;
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.3s ease-out;
+    padding: 16px;
+    font-family: "Segoe UI", ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+    &.closing {
+        animation: fadeOut 0.3s ease-out forwards;
+    }
+
+    &:focus {
+        outline: none;
+    }
+}
+
+// ========== MODAL CONTENT ==========
+.modalContent {
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow:
+        0 25px 50px rgba($primary-color-dark, 0.25),
+        0 10px 20px rgba(0, 0, 0, 0.1);
+    max-height: calc(100vh - 32px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    animation: slideIn 0.3s ease-out;
+
+    &.closing {
+        animation: slideOut 0.3s ease-out forwards;
+    }
+
+    // Size variants
+    &.small {
+        width: 100%;
+        max-width: 400px;
+    }
+
+    &.medium {
+        width: 100%;
+        max-width: 600px;
+    }
+
+    &.large {
+        width: 100%;
+        max-width: 800px;
+    }
+
+    &.xlarge {
+        width: 100%;
+        max-width: 1000px;
+    }
+
+    &.fullscreen {
+        width: calc(100% - 32px);
+        height: calc(100% - 32px);
+        max-width: none;
+        max-height: none;
+        border-radius: 12px;
+    }
+}
+
+// ========== MODAL HEADER ==========
+.modalHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid $border-color;
+    background: linear-gradient(135deg, $primary-color 0%, $primary-color-dark 100%);
+    flex-shrink: 0;
+
+    h2 {
+        margin: 0;
+        color: #ffffff;
+        font-size: 18px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        line-height: 1.4;
+    }
+}
+
+.headerIcon {
+    font-size: 22px;
+    flex-shrink: 0;
+}
+
+.closeButton {
+    background: rgba(255, 255, 255, 0.15);
+    border: none;
+    padding: 8px;
+    cursor: pointer;
+    border-radius: 8px;
+    color: #ffffff;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-left: 16px;
+
+    i {
+        font-size: 16px;
+    }
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.25);
+        transform: scale(1.05);
+    }
+
+    &:focus {
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
+    }
+}
+
+// ========== MODAL BODY ==========
+.modalBody {
+    padding: 24px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0; // Important for flex scroll
+
+    // Custom scrollbar
+    &::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    &::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 4px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+
+        &:hover {
+            background: #94a3b8;
+        }
+    }
+}
+
+// ========== MODAL FOOTER ==========
+.modalFooter {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 16px 24px;
+    border-top: 1px solid $border-color;
+    background: rgba(248, 250, 252, 0.8);
+    flex-shrink: 0;
+
+    // Default button styles for footer
+    button {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+
+        &:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px rgba($primary-color, 0.3);
+        }
+    }
+}
+
+// ========== RESPONSIVE ==========
+@media (max-width: 640px) {
+    .modalOverlay {
+        padding: 8px;
+    }
+
+    .modalContent {
+        max-height: calc(100vh - 16px);
+        border-radius: 12px;
+
+        &.small,
+        &.medium,
+        &.large,
+        &.xlarge {
+            max-width: none;
+            width: 100%;
+        }
+
+        &.fullscreen {
+            width: 100%;
+            height: 100%;
+            border-radius: 0;
+        }
+    }
+
+    .modalHeader {
+        padding: 16px 20px;
+
+        h2 {
+            font-size: 16px;
+        }
+    }
+
+    .modalBody {
+        padding: 16px 20px;
+    }
+
+    .modalFooter {
+        padding: 12px 20px;
+        flex-wrap: wrap;
+
+        button {
+            flex: 1;
+            min-width: 100px;
+            justify-content: center;
+        }
+    }
+}

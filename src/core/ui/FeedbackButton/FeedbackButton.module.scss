@@ -1,0 +1,469 @@
+// FeedbackButton - Floating Action Button + Feedback Panel
+
+@keyframes fadeInScale {
+    from {
+        opacity: 0;
+        transform: scale(0.85) translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@keyframes fadeOutScale {
+    from {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: scale(0.85) translateY(12px);
+    }
+}
+
+@keyframes pulseRing {
+    0% {
+        transform: scale(1);
+        opacity: 0.6;
+    }
+
+    100% {
+        transform: scale(1.6);
+        opacity: 0;
+    }
+}
+
+// ─── Floating trigger button ───────────────────────────────────────────────
+.fab {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 20px 0 16px;
+    height: 48px;
+    border: none;
+    border-radius: 24px;
+    background: linear-gradient(135deg, #0f6cbd 0%, #115ea3 100%);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: "Segoe UI", ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    cursor: pointer;
+    box-shadow:
+        0 4px 14px rgba(15, 108, 189, 0.45),
+        0 2px 6px rgba(0, 0, 0, 0.15);
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    user-select: none;
+
+    &:hover {
+        transform: translateY(-2px) scale(1.03);
+        box-shadow:
+            0 8px 20px rgba(15, 108, 189, 0.55),
+            0 4px 8px rgba(0, 0, 0, 0.18);
+    }
+
+    &:active {
+        transform: translateY(0) scale(0.98);
+    }
+
+    &.fabOpen {
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        box-shadow:
+            0 4px 14px rgba(0, 0, 0, 0.35),
+            0 2px 6px rgba(0, 0, 0, 0.15);
+    }
+
+    .fabIcon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        font-size: 16px;
+
+        i {
+            line-height: 1;
+        }
+    }
+
+    .fabLabel {
+        white-space: nowrap;
+        letter-spacing: 0.01em;
+    }
+
+    // Pulse ring animation when closed
+    &:not(.fabOpen)::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 24px;
+        border: 2px solid rgba(15, 108, 189, 0.6);
+        animation: pulseRing 2.4s ease-out infinite;
+        pointer-events: none;
+    }
+}
+
+// ─── Feedback Panel ────────────────────────────────────────────────────────
+.panel {
+    position: fixed;
+    bottom: 88px;
+    right: 28px;
+    z-index: 99999;
+    width: 380px;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.15),
+        0 8px 24px rgba(0, 0, 0, 0.1),
+        0 0 0 1px rgba(0, 0, 0, 0.06);
+    overflow: hidden;
+    animation: fadeInScale 0.25s cubic-bezier(0.34, 1.4, 0.64, 1) forwards;
+    transform-origin: bottom right;
+    font-family: "Segoe UI", ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+    &.closing {
+        animation: fadeOutScale 0.2s ease-in forwards;
+    }
+}
+
+// Panel header
+.panelHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px 14px;
+    background: linear-gradient(135deg, #0f6cbd 0%, #115ea3 100%);
+    color: #fff;
+
+    .panelHeaderLeft {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .panelHeaderIcon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(4px);
+        font-size: 18px;
+    }
+
+    .panelTitle {
+        font-size: 15px;
+        font-weight: 700;
+        margin: 0;
+        line-height: 1.2;
+    }
+
+    .panelSubtitle {
+        font-size: 12px;
+        opacity: 0.8;
+        margin: 0;
+        line-height: 1.3;
+    }
+
+    .panelClose {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border: none;
+        background: rgba(255, 255, 255, 0.15);
+        border-radius: 8px;
+        cursor: pointer;
+        color: #fff;
+        font-size: 14px;
+        transition: background 0.15s ease;
+        padding: 0;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.28);
+        }
+
+        &:active {
+            background: rgba(255, 255, 255, 0.1);
+        }
+    }
+}
+
+// Panel body
+.panelBody {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+// Rating section
+.ratingSection {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    .ratingLabel {
+        font-size: 12px;
+        font-weight: 600;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    .ratingStars {
+        display: flex;
+        gap: 6px;
+    }
+
+    .starBtn {
+        background: none;
+        border: none;
+        font-size: 26px;
+        cursor: pointer;
+        color: #d1d5db;
+        padding: 0;
+        transition: all 0.15s ease;
+        line-height: 1;
+
+        &:hover,
+        &.starActive {
+            color: #f59e0b;
+            transform: scale(1.15);
+        }
+
+        &:active {
+            transform: scale(0.95);
+        }
+    }
+}
+
+// Textarea
+.textareaWrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    label {
+        font-size: 13px;
+        font-weight: 600;
+        color: #374151;
+    }
+
+    .textarea {
+        width: 100%;
+        min-height: 110px;
+        padding: 12px 14px;
+        border: 1.5px solid #e5e7eb;
+        border-radius: 10px;
+        font-size: 13.5px;
+        font-family: inherit;
+        color: #1f2937;
+        background: #f9fafb;
+        resize: vertical;
+        transition: all 0.2s ease;
+        outline: none;
+        box-sizing: border-box;
+        line-height: 1.55;
+
+        &::placeholder {
+            color: #9ca3af;
+        }
+
+        &:focus {
+            border-color: #0f6cbd;
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(15, 108, 189, 0.12);
+        }
+    }
+}
+
+// Attachments
+.attachmentRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.attachBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 1.5px dashed #d1d5db;
+    border-radius: 8px;
+    background: transparent;
+    color: #6b7280;
+    font-size: 12.5px;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+
+    &:hover {
+        border-color: #0f6cbd;
+        color: #0f6cbd;
+        background: rgba(15, 108, 189, 0.05);
+    }
+}
+
+.fileChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 20px;
+    font-size: 11.5px;
+    color: #1d4ed8;
+    max-width: 140px;
+
+    .fileChipName {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .fileChipRemove {
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: #6b7280;
+        font-size: 10px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        line-height: 1;
+        flex-shrink: 0;
+
+        &:hover {
+            color: #ef4444;
+        }
+    }
+}
+
+// Panel footer
+.panelFooter {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 20px 18px;
+    border-top: 1px solid #f3f4f6;
+
+    .btnCancel {
+        padding: 8px 18px;
+        border: 1.5px solid #e5e7eb;
+        border-radius: 8px;
+        background: transparent;
+        color: #6b7280;
+        font-size: 13px;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        &:hover {
+            background: #f9fafb;
+            border-color: #d1d5db;
+            color: #374151;
+        }
+    }
+
+    .btnSubmit {
+        padding: 8px 22px;
+        border: none;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #0f6cbd 0%, #115ea3 100%);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+
+        &:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(15, 108, 189, 0.4);
+        }
+
+        &:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        &:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+    }
+}
+
+// ─── Success state ─────────────────────────────────────────────────────────
+.successState {
+    padding: 32px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+
+    .successIcon {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 26px;
+        color: #059669;
+        box-shadow: 0 0 0 8px rgba(16, 185, 129, 0.1);
+    }
+
+    .successTitle {
+        font-size: 16px;
+        font-weight: 700;
+        color: #1f2937;
+        margin: 0;
+    }
+
+    .successMsg {
+        font-size: 13px;
+        color: #6b7280;
+        margin: 0;
+        line-height: 1.5;
+    }
+}
+
+// Hidden file input
+.hiddenInput {
+    display: none;
+}
+
+// Responsive
+@media (max-width: 480px) {
+    .panel {
+        right: 12px;
+        bottom: 80px;
+        width: calc(100vw - 24px);
+    }
+
+    .fab {
+        right: 16px;
+        bottom: 20px;
+    }
+}
