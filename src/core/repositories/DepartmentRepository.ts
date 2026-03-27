@@ -1,0 +1,285 @@
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import ListRepository from "./ListRepository";
+import {
+  ENV_HRM_TARGET_SITE_URL,
+  ENV_DEPAMENTS_TITLES_LIST_TITLE,
+  ENV_EMPLOYEES_LIST_TITLE,
+} from "@config/EnvConfig";
+import { createLogger } from "@core/helper";
+
+const logger = createLogger("DepartmentRepository[core]");
+
+// ── Enums ─────────────────────────────────────────────────────────────────────
+
+/**
+ * SRM system-wide roles.
+ * Viewer is intentionally excluded — features detect it via their own config list.
+ */
+export enum SRMRole {
+  Manager = "Manager",
+  UnitManager = "UnitManager",
+  Employee = "Employee",
+}
+
+// ── Interfaces ────────────────────────────────────────────────────────────────
+
+export interface IDepartmentSPItem {
+  Id: number;
+  Title: string;
+  Code: string;
+  ParentDepartment?: { Id: number };
+  Members?: { results?: { EMail: string; Title?: string }[] };
+  Manager?: { results?: { EMail: string; Title?: string }[] };
+  DeputyManager?: { results?: { EMail: string; Title?: string }[] };
+  Collaborators?: { results?: { EMail: string; Title?: string }[] };
+}
+
+export interface IEmployeeProfile {
+  name: string;
+  email: string;
+  jobTitle?: string;
+  deptLevel1?: string;
+  deptLevel2?: string;
+  deptCode?: string;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+/**
+ * Trích xuất danh sách email từ SharePoint People/Group field.
+ *
+ * SharePoint REST API có thể trả về 2 format:
+ *  - Multi-select hoặc nhiều người: { results: [{ EMail, Title }] }
+ *  - Single person:                 { Id, EMail, Title }   ← KHÔNG có results!
+ */
+function extractEmailArray(field: any): string[] {
+  if (!field) return [];
+  // format 1: { results: [...] }
+  if (Array.isArray(field.results)) {
+    return field.results
+      .map((u: any) => u.EMail?.toLowerCase())
+      .filter(Boolean);
+  }
+  // format 2: direct array (unlikely but defensive)
+  if (Array.isArray(field)) {
+    return (field as any[])
+      .map((u: any) => u.EMail?.toLowerCase())
+      .filter(Boolean);
+  }
+  // format 3: single person { Id, EMail, Title }
+  if (field.EMail) {
+    return [field.EMail.toLowerCase()];
+  }
+  return [];
+}
+
+function hasEmail(field: any, email: string): boolean {
+  return extractEmailArray(field).includes(email);
+}
+
+
+// ── Repository ────────────────────────────────────────────────────────────────
+
+export default class DepartmentRepository extends ListRepository {
+  protected readonly deptListTitle: string;
+  protected readonly empListTitle: string;
+  protected deptCache: IDepartmentSPItem[] | null = null;
+
+  /**
+   * Center dept code. Manager/DeputyManager of this dept → SRMRole.Manager.
+   * Child depts (ParentDepartment.Id === center.Id) → SRMRole.UnitManager.
+   */
+  protected readonly centerDeptCode: string;
+
+  constructor(context: WebPartContext, centerDeptCode = "TVGP") {
+    super(context, ENV_HRM_TARGET_SITE_URL);
+    this.deptListTitle = ENV_DEPAMENTS_TITLES_LIST_TITLE || "LST_Departments";
+    this.empListTitle = ENV_EMPLOYEES_LIST_TITLE || "LST_Employees";
+    this.centerDeptCode = centerDeptCode.toUpperCase();
+  }
+
+  // ── Public API ─────────────────────────────────────────────────────────────
+
+  public async getAllDepartments(): Promise<IDepartmentSPItem[]> {
+    if (this.deptCache) return this.deptCache;
+    try {
+      const items = await this.getAllItems<any>(this.deptListTitle, {
+        select: [
+          "Id",
+          "Title",
+          "Code",
+          "ParentDepartment/Id",
+          "Members/EMail",
+          "Members/Title",
+          "Manager/EMail",
+          "Manager/Title",
+          "DeputyManager/EMail",
+          "DeputyManager/Title",
+          "Collaborators/EMail",
+          "Collaborators/Title",
+        ],
+        expand: ["ParentDepartment", "Members", "Manager", "DeputyManager", "Collaborators"],
+      });
+      this.deptCache = items as IDepartmentSPItem[];
+      logger.table({
+        label: "getAllDepartments",
+        total: this.deptCache.length,
+        codes: this.deptCache.map((d) => d.Code),
+      });
+      return this.deptCache;
+    } catch (err) {
+      logger.error("getAllDepartments error:", err);
+      return [];
+    }
+  }
+
+  public async getAllEmployeeNames(): Promise<Record<string, string>> {
+    try {
+      const items = await this.getAllItems<any>(this.empListTitle, {
+        select: ["Title", "AccountEmail"],
+      });
+      const map: Record<string, string> = {};
+      for (const item of items) {
+        const email = item.AccountEmail || item.Email;
+        if (email && item.Title) {
+          map[email.toLowerCase()] = item.Title;
+        }
+      }
+      return map;
+    } catch (err) {
+      logger.error("getAllEmployeeNames error:", err);
+      return {};
+    }
+  }
+
+  public async getEmployeeProfile(
+    email: string,
+  ): Promise<IEmployeeProfile | null> {
+    if (!email) return null;
+    try {
+      const allDepts = await this.getAllDepartments();
+      const employees = await this.getAllItems<any>(this.empListTitle, {
+        filter: `AccountEmail eq '${email}'`,
+        select: ["Title", "AccountEmail"],
+      });
+
+      const employee = employees[0];
+      const displayName = employee?.Title || email.split("@")[0];
+      const profile: IEmployeeProfile = { name: displayName, email };
+
+      const normalizedEmail = email.toLowerCase();
+      const userDept = allDepts.find(
+        (d) =>
+          hasEmail(d.Manager, normalizedEmail) ||
+          hasEmail(d.DeputyManager, normalizedEmail) ||
+          hasEmail(d.Members, normalizedEmail) ||
+          hasEmail(d.Collaborators, normalizedEmail),
+      );
+
+      if (userDept) {
+        profile.deptCode = userDept.Code;
+        if (userDept.ParentDepartment?.Id) {
+          const parent = allDepts.find(
+            (d) => d.Id === userDept.ParentDepartment?.Id,
+          );
+          if (parent) {
+            profile.deptLevel1 = parent.Title;
+            profile.deptLevel2 = userDept.Title;
+          } else {
+            profile.deptLevel1 = userDept.Title;
+          }
+        } else {
+          profile.deptLevel1 = userDept.Title;
+        }
+      }
+
+      return profile;
+    } catch (err) {
+      logger.error("getEmployeeProfile error:", err);
+      return null;
+    }
+  }
+
+  public async resolveNamesByEmail(
+    emails: Set<string>,
+  ): Promise<Record<string, string>> {
+    if (emails.size === 0) return {};
+    try {
+      const emailList = Array.from(emails);
+      const filter = emailList
+        .map((e) => `AccountEmail eq '${e}'`)
+        .join(" or ");
+      const items = await this.getAllItems<any>(this.empListTitle, {
+        filter,
+        select: ["AccountEmail", "Title"],
+      });
+      const map: Record<string, string> = {};
+      for (const item of items) {
+        if (item.AccountEmail && item.Title) {
+          map[item.AccountEmail.toLowerCase()] = item.Title;
+        }
+      }
+      return map;
+    } catch (err) {
+      logger.error("resolveNamesByEmail error:", err);
+      return {};
+    }
+  }
+
+  /**
+   * Resolve SRM system role for a given user email.
+   *
+   * - Manager    = Manager/DeputyManager of center dept (TVGP)
+   * - UnitManager = Manager/DeputyManager of any direct child dept of center
+   * - Employee   = everyone else
+   *
+   * Viewer is NOT resolved here — features must handle it via their own config.
+   */
+  public async getUserSRMRole(email: string): Promise<SRMRole> {
+    if (!email) return SRMRole.Employee;
+    const normalizedEmail = email.toLowerCase();
+
+    try {
+      const allDepts = await this.getAllDepartments();
+
+      // Find center dept
+      const centerDept = allDepts.find(
+        (d) => d.Code?.toUpperCase() === this.centerDeptCode,
+      );
+
+      if (!centerDept) {
+        logger.warn(
+          `[getUserSRMRole] Center dept "${this.centerDeptCode}" not found.`,
+        );
+        return SRMRole.Employee;
+      }
+
+      // ── Manager: CHỈ cột Manager của TVGP ─────────────────────────────────
+      if (hasEmail(centerDept.Manager, normalizedEmail)) {
+        return SRMRole.Manager;
+      }
+
+      // ── UnitManager: DeputyManager của TVGP ────────────────────────────────
+      // Dù user này cũng là Manager của dept con, vẫn chỉ được UnitManager
+      if (hasEmail(centerDept.DeputyManager, normalizedEmail)) {
+        return SRMRole.UnitManager;
+      }
+
+      // ── UnitManager: Manager/DeputyManager của dept con của TVGP ───────────
+      const childDepts = allDepts.filter(
+        (d) => d.ParentDepartment?.Id === centerDept.Id,
+      );
+      const isUnitManager = childDepts.some(
+        (d) =>
+          hasEmail(d.Manager, normalizedEmail) ||
+          hasEmail(d.DeputyManager, normalizedEmail),
+      );
+      if (isUnitManager) return SRMRole.UnitManager;
+
+      return SRMRole.Employee;
+    } catch (err) {
+      logger.error("getUserSRMRole error:", err);
+      return SRMRole.Employee;
+    }
+  }
+}

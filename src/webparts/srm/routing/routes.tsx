@@ -24,6 +24,14 @@ export const ROUTES: IRouteMeta[] = [
     description: "Quản lý và Cấp mã dự án theo năm.",
     resourceCode: "assign-project-code",
   },
+  {
+    key: "categories",
+    path: "/categories",
+    label: "Danh mục",
+    icon: "Tag",
+    description: "Quản lý danh mục phân loại dự án.",
+    resourceCode: "categories",
+  },
 ];
 
 export const DEFAULT_ROUTE_PATH = "/";

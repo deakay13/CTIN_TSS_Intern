@@ -5,6 +5,7 @@ import { ROUTES } from "@webparts/srm/routing/routes";
 export const routes = (
   currentUser: any,
   assignProjectCodeElement?: React.ReactNode,
+  categoriesElement?: React.ReactNode,
 ) => {
   return React.useMemo(() => {
     return ROUTES.map((route) => {
@@ -14,12 +15,15 @@ export const routes = (
         element = <HomePage currentUser={currentUser} routes={ROUTES} />;
       } else if (route.key === "assign-project-code") {
         element = assignProjectCodeElement;
+      } else if (route.key === "categories") {
+        element = categoriesElement;
       }
 
       return { route, element };
     });
   }, [
     assignProjectCodeElement,
+    categoriesElement,
     currentUser,
   ]);
 };

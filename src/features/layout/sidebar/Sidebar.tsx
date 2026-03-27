@@ -36,6 +36,14 @@ const sidebarItems: SidebarItem[] = [
     path: "/assign-project-code",
     resourceCode: "assign-project-code",
   },
+  {
+    id: "categories",
+    title: "Danh mục",
+    icon: "Tag",
+    iconFilled: "Tag",
+    path: "/categories",
+    resourceCode: "categories",
+  },
 ];
 
 export interface SidebarProps {

@@ -125,9 +125,9 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
 };
 
 const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
-  const { assignProjectCodePage } = usePageFactory(context, currentUser);
+  const { assignProjectCodePage, categoriesPage } = usePageFactory(context, currentUser);
 
-  const routeElements = routes(currentUser, assignProjectCodePage);
+  const routeElements = routes(currentUser, assignProjectCodePage, categoriesPage);
 
   const [spotlightOpen, setSpotlightOpen] = React.useState(false);
 
