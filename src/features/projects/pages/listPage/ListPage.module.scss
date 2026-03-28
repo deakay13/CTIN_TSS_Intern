@@ -57,6 +57,78 @@
   box-shadow: 0 0 0 2px white;
 }
 
+/* ── Segmented Control (Tabs) ────────────────────────────────────────── */
+.tabContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end; /* Align to right */
+}
+
+.segmentedBar {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid #111827;
+  height: 32px;
+  background-color: #fff;
+}
+
+.segmentBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  background: transparent;
+  border: none;
+  border-right: 1px solid #111827;
+  font-size: 14px;
+  color: #006aad;
+  cursor: pointer;
+  outline: none;
+  font-weight: 500;
+  
+  &:last-child {
+    border-right: none;
+  }
+  
+  &:hover:not(.activeSegment) {
+    background: #f3f4f6;
+  }
+}
+
+.activeSegment {
+  background: #bae6fd; /* Light blue from mockup */
+  color: #000;
+  font-weight: 500;
+}
+
+.filterSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 14px;
+  font-style: italic;
+  color: #38bdf8; /* Light blue text */
+  text-align: right;
+  max-width: 600px;
+  word-break: break-all;
+}
+
+.clearFilterIcon {
+  color: #ff0000; /* Bold red X from mockup */
+  font-weight: 900;
+  font-style: normal;
+  cursor: pointer;
+  font-size: 14px;
+  background: transparent;
+  border: none;
+  padding: 0 4px;
+  
+  &:hover {
+    color: #dc2626;
+  }
+}
+
 /* ── Filter Panel ────────────────────────────────────────────────────── */
 .filterForm {
   display: flex;

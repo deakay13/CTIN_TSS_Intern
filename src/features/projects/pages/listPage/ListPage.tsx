@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useProjectContext } from "../../context/ProjectContext";
 import type { IProject } from "../../models/IProject";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
@@ -11,92 +12,14 @@ import {
   DataLoader,
   usePagination,
   PaginationControls,
-  SidePanel,
   DropdownField,
 } from "@core/ui";
 import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
 import { useDebounce } from "@core/hooks";
+import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import styles from "./ListPage.module.scss";
 
-// ── Detail panel body ─────────────────────────────────────────────────────────
-const ProjectDetailBody: React.FC<{ project: IProject }> = ({ project }) => (
-  <div className={styles.detailGrid}>
-    <div className={styles.detailField}>
-      <span className={styles.detailLabel}>Mã nội bộ</span>
-      <span className={styles.detailValue}>
-        {project.internalCode || project.projectCode || "—"}
-      </span>
-    </div>
-    <div className={styles.detailField}>
-      <span className={styles.detailLabel}>BU</span>
-      <span className={styles.detailValue}>{project.businessUnitCode || "—"}</span>
-    </div>
-    <div className={`${styles.detailField} ${styles.detailFullWidth}`}>
-      <span className={styles.detailLabel}>Tên dự án</span>
-      <span className={styles.detailValue} style={{ fontWeight: 600, fontSize: 15 }}>
-        {project.title}
-      </span>
-    </div>
-    <div className={styles.detailField}>
-      <span className={styles.detailLabel}>Khách hàng</span>
-      <span className={styles.detailValue}>{project.customer || "—"}</span>
-    </div>
-    <div className={styles.detailField}>
-      <span className={styles.detailLabel}>AM phụ trách</span>
-      <span className={styles.detailValue}>{project.am || "—"}</span>
-    </div>
-    <div className={styles.detailField}>
-      <span className={styles.detailLabel}>Người phụ trách</span>
-      <span className={styles.detailValue}>{project.leaderName || "—"}</span>
-    </div>
-    <div className={styles.detailField}>
-      <span className={styles.detailLabel}>Ngày bắt đầu</span>
-      <span className={styles.detailValue}>
-        {project.startDate
-          ? new Date(project.startDate).toLocaleDateString("vi-VN")
-          : "—"}
-      </span>
-    </div>
-    <div className={styles.detailField}>
-      <span className={styles.detailLabel}>Giai đoạn</span>
-      <span className={styles.detailValue}>{project.milestoneTitle || "—"}</span>
-    </div>
-    <div className={styles.detailField}>
-      <span className={styles.detailLabel}>Tiến độ</span>
-      <span className={styles.detailValue}>{project.progressTitle || "—"}</span>
-    </div>
-    <div className={styles.detailField}>
-      <span className={styles.detailLabel}>Đồng bộ PMS</span>
-      <span className={styles.detailValue}>
-        <span className={project.isSyncedFromPMS ? styles.badgeSynced : styles.badgeNotSynced}>
-          {project.isSyncedFromPMS ? "Đã đồng bộ" : "Chưa đồng bộ"}
-        </span>
-      </span>
-    </div>
-    {project.technologyTitles && project.technologyTitles.length > 0 && (
-      <div className={`${styles.detailField} ${styles.detailFullWidth}`}>
-        <span className={styles.detailLabel}>Công nghệ</span>
-        <span className={styles.detailValue}>
-          {project.technologyTitles.join(", ")}
-        </span>
-      </div>
-    )}
-    {project.description && (
-      <div className={`${styles.detailField} ${styles.detailFullWidth}`}>
-        <span className={styles.detailLabel}>Mô tả</span>
-        <span className={styles.detailValue}>{project.description}</span>
-      </div>
-    )}
-    {project.memberNames && project.memberNames.length > 0 && (
-      <div className={`${styles.detailField} ${styles.detailFullWidth}`}>
-        <span className={styles.detailLabel}>Thành viên</span>
-        <span className={styles.detailValue}>
-          {project.memberNames.join(", ")}
-        </span>
-      </div>
-    )}
-  </div>
-);
+// ── Detail panel body (đã gỡ bỏ, dùng trực tiếp DetailPage) ────────────────
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 const ProjectListPage: React.FC = () => {
@@ -107,21 +30,25 @@ const ProjectListPage: React.FC = () => {
   const [localSearch, setLocalSearch] = React.useState("");
   const debouncedSearch = useDebounce(localSearch, 250);
 
-  const [buFilter, setBuFilter] = React.useState("");
-  const [milestoneFilter, setMilestoneFilter] = React.useState("");
-  const [statusFilter, setStatusFilter] = React.useState("");
-  const [customerFilter, setCustomerFilter] = React.useState("");
-  
-  const [filterPanelOpen, setFilterPanelOpen] = React.useState(false);
+  const [filters, setFilters] = React.useState({
+    fromDate: "",
+    toDate: "",
+    milestone: "",
+    status: "",
+    bu: "",
+    am: "",
+    leader: "",
+    member: "",
+    customer: "",
+  });
+
+  const [pendingFilters, setPendingFilters] = React.useState(filters);
+  const [filterCalloutOpen, setFilterCalloutOpen] = React.useState(false);
+  const filterBtnRef = React.useRef<HTMLButtonElement>(null);
 
   const activeFilterCount = React.useMemo(() => {
-    let count = 0;
-    if (buFilter) count++;
-    if (milestoneFilter) count++;
-    if (statusFilter) count++;
-    if (customerFilter) count++;
-    return count;
-  }, [buFilter, milestoneFilter, statusFilter, customerFilter]);
+    return Object.values(filters).filter((v) => !!v).length;
+  }, [filters]);
 
   React.useEffect(() => {
     ctx.setSearchTerm(debouncedSearch);
@@ -129,16 +56,13 @@ const ProjectListPage: React.FC = () => {
 
   // ── Detail panel state ────────────────────────────────────────────────────
   const [selectedProject, setSelectedProject] = React.useState<IProject | null>(null);
-  const [panelOpen, setPanelOpen] = React.useState(false);
 
-  const handleRowClick = React.useCallback((p: unknown) => {
-    setSelectedProject(p as IProject);
-    setPanelOpen(true);
-  }, []);
-
-  const handlePanelClose = React.useCallback(() => {
-    setPanelOpen(false);
-  }, []);
+  const handleRowClick = React.useCallback(
+    (p: unknown) => {
+      navigate(`/projects/${(p as IProject).id}`);
+    },
+    [navigate]
+  );
 
   // ── BU options from data ──────────────────────────────────────────────────
   const buOptions = React.useMemo(() => {
@@ -182,19 +106,40 @@ const ProjectListPage: React.FC = () => {
     ];
   }, [ctx.filteredProjects]);
 
+  // ── AM, Leader, Member options ────────────────────────────────────────────
+  const amOptions = React.useMemo(() => {
+    const titles = new Set(ctx.filteredProjects.map((p) => p.am || "").filter(Boolean));
+    return [{ value: "", label: "Tất cả AM" }, ...Array.from(titles).sort().map((t) => ({ value: t, label: t }))];
+  }, [ctx.filteredProjects]);
+
+  const leaderOptions = React.useMemo(() => {
+    const titles = new Set(ctx.filteredProjects.map((p) => p.leaderName || "").filter(Boolean));
+    return [{ value: "", label: "Tất cả người phụ trách" }, ...Array.from(titles).sort().map((t) => ({ value: t, label: t }))];
+  }, [ctx.filteredProjects]);
+
+  const memberOptions = React.useMemo(() => {
+    const titles = new Set(ctx.filteredProjects.flatMap((p) => p.memberNames || []).filter(Boolean));
+    return [{ value: "", label: "Tất cả thành viên" }, ...Array.from(titles).sort().map((t) => ({ value: t, label: t }))];
+  }, [ctx.filteredProjects]);
+
   // ── Local filter after VM search ──────────────────────────────────────────
   const localFiltered = React.useMemo(() => {
     let items = ctx.filteredProjects;
-    if (buFilter) items = items.filter((p) => p.businessUnitCode === buFilter);
-    if (milestoneFilter) items = items.filter((p) => p.milestoneTitle === milestoneFilter);
-    if (statusFilter) items = items.filter((p) => p.statusTitle === statusFilter);
-    if (customerFilter) items = items.filter((p) => p.customer === customerFilter);
+    if (filters.bu) items = items.filter((p) => p.businessUnitCode === filters.bu);
+    if (filters.milestone) items = items.filter((p) => p.milestoneTitle === filters.milestone);
+    if (filters.status) items = items.filter((p) => p.statusTitle === filters.status);
+    if (filters.customer) items = items.filter((p) => p.customer === filters.customer);
+    if (filters.am) items = items.filter((p) => p.am === filters.am);
+    if (filters.leader) items = items.filter((p) => p.leaderName === filters.leader);
+    if (filters.member) items = items.filter((p) => p.memberNames?.includes(filters.member));
+    if (filters.fromDate) items = items.filter((p) => p.startDate && new Date(p.startDate) >= new Date(filters.fromDate));
+    if (filters.toDate) items = items.filter((p) => p.startDate && new Date(p.startDate) <= new Date(filters.toDate));
     return items;
-  }, [ctx.filteredProjects, buFilter, milestoneFilter, statusFilter, customerFilter]);
+  }, [ctx.filteredProjects, filters]);
 
   // ── Pagination ────────────────────────────────────────────────────────────
   const { paginatedItems, currentPage, totalPages, pageSize, setCurrentPage, setPageSize } =
-    usePagination(localFiltered, 15, [debouncedSearch, buFilter, milestoneFilter, statusFilter, customerFilter]);
+    usePagination(localFiltered, 15, [debouncedSearch, filters]);
 
   // ── Loading states ────────────────────────────────────────────────────────
   const hasData = ctx.filteredProjects.length > 0;
@@ -222,6 +167,25 @@ const ProjectListPage: React.FC = () => {
         ),
       },
       {
+        title: "Bắt đầu",
+        width: "110px",
+        sortAccessor: (p) => (p.startDate ? new Date(p.startDate) : null),
+        render: (p) =>
+          p.startDate
+            ? new Date(p.startDate).toLocaleDateString("vi-VN")
+            : "—",
+      },
+      {
+        title: "Giai đoạn",
+        sortAccessor: (p) => p.milestoneTitle || "",
+        render: (p) => p.milestoneTitle || "—",
+      },
+      {
+        title: "Tiến độ",
+        sortAccessor: (p) => p.progressTitle || "",
+        render: (p) => p.progressTitle || "—",
+      },
+      {
         title: "Khách hàng",
         sortAccessor: (p) => p.customer,
         render: (p) => p.customer || "—",
@@ -243,23 +207,13 @@ const ProjectListPage: React.FC = () => {
         render: (p) => p.leaderName || "—",
       },
       {
-        title: "Giai đoạn",
-        sortAccessor: (p) => p.milestoneTitle || "",
-        render: (p) => p.milestoneTitle || "—",
-      },
-      {
-        title: "Tiến độ",
-        sortAccessor: (p) => p.progressTitle || "",
-        render: (p) => p.progressTitle || "—",
-      },
-      {
-        title: "Bắt đầu",
+        title: "Thành viên",
         width: "110px",
-        sortAccessor: (p) => (p.startDate ? new Date(p.startDate) : null),
-        render: (p) =>
-          p.startDate
-            ? new Date(p.startDate).toLocaleDateString("vi-VN")
-            : "—",
+        render: (p) => (
+          <div onClick={(e) => e.stopPropagation()}>
+            <ProjectMembersCell project={p} />
+          </div>
+        ),
       },
       {
         title: "Đồng bộ",
@@ -280,13 +234,10 @@ const ProjectListPage: React.FC = () => {
         render: (p) => {
           const canEdit = ctx.canEditProject(p);
           return (
-            <div className={styles.actionBtns}>
+            <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
               <ViewButton
                 variant="icon"
-                onClick={() => {
-                  setSelectedProject(p);
-                  setPanelOpen(true);
-                }}
+                onClick={() => navigate(`/projects/${p.id}`)}
               />
               {canEdit && (
                 <>
@@ -331,36 +282,80 @@ const ProjectListPage: React.FC = () => {
         <div className={styles.headerContainer}>
           <div className={styles.headerLayout}>
             <h2>Danh sách dự án</h2>
-            {ctx.canCreate && (
-              <button
-                type="button"
-                className={formControlStyles.buttonPrimary}
-                onClick={() => navigate("create")}
-              >
-                <Icon iconName="Add" style={{ marginRight: 6 }} />
-                Thêm dự án
-              </button>
-            )}
           </div>
 
-          {/* ── Filter bar ── */}
-          <div className={styles.actions}>
-            <SearchBox
-              value={localSearch}
-              onChange={setLocalSearch}
-              placeholder="Tìm kiếm danh sách dự án..."
-            />
-            <div className={styles.filterBtnWrap}>
-              <button
-                type="button"
-                className={formControlStyles.buttonSecondary}
-                onClick={() => setFilterPanelOpen(true)}
-              >
-                <Icon iconName="Filter" style={{ marginRight: 6 }} />
-                Lọc nâng cao
-              </button>
+          {/* ── Filter bar & Tabs ── */}
+          <div className={styles.actions} style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+            <div style={{ flex: 1, maxWidth: 320, paddingRight: 16 }}>
+              <SearchBox
+                value={localSearch}
+                onChange={setLocalSearch}
+                placeholder="Tìm kiếm dự án..."
+              />
+            </div>
+            
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+              <div className={styles.tabContainer}>
+                <div className={styles.segmentedBar}>
+                  <button
+                    type="button"
+                    ref={filterBtnRef}
+                    className={`${styles.segmentBtn} ${activeFilterCount > 0 || filterCalloutOpen ? styles.activeSegment : ""}`}
+                    onClick={() => {
+                      setPendingFilters(filters);
+                      setFilterCalloutOpen(true);
+                    }}
+                  >
+                    Bộ lọc
+                  </button>
+                </div>
+              
+              {/* ── Active Filter Summary from Mockup ── */}
               {activeFilterCount > 0 && (
-                <span className={styles.filterBadge}>{activeFilterCount}</span>
+                <div className={styles.filterSummary}>
+                  {(() => {
+                    const parts = [];
+                    if (filters.fromDate && filters.toDate) {
+                      parts.push(`Từ ngày ${new Date(filters.fromDate).toLocaleDateString("vi-VN")} đến ${new Date(filters.toDate).toLocaleDateString("vi-VN")}`);
+                    } else if (filters.fromDate) {
+                      parts.push(`Từ ngày ${new Date(filters.fromDate).toLocaleDateString("vi-VN")}`);
+                    } else if (filters.toDate) {
+                      parts.push(`Đến ngày ${new Date(filters.toDate).toLocaleDateString("vi-VN")}`);
+                    }
+                    if (filters.milestone) parts.push(`Giai đoạn ${filters.milestone}`);
+                    if (filters.status) parts.push(`Trạng thái ${filters.status}`);
+                    if (filters.bu) parts.push(`BU ${filters.bu}`);
+                    if (filters.am) parts.push(`AM ${filters.am}`);
+                    if (filters.leader) parts.push(`Phụ trách ${filters.leader}`);
+                    if (filters.member) parts.push(`Thành viên ${filters.member}`);
+                    if (filters.customer) parts.push(`Khách hàng ${filters.customer}`);
+                    return parts.join(", ") + ".";
+                  })()}
+                  <button 
+                    type="button" 
+                    className={styles.clearFilterIcon} 
+                    onClick={() => {
+                      const empty = { fromDate: "", toDate: "", milestone: "", status: "", bu: "", am: "", leader: "", member: "", customer: "" };
+                      setFilters(empty);
+                      setPendingFilters(empty);
+                    }}
+                    title="Xoá bộ lọc"
+                  >
+                    X
+                  </button>
+                </div>
+              )}
+              </div>
+              
+              {ctx.canCreate && (
+                <button
+                  type="button"
+                  className={formControlStyles.buttonPrimary}
+                  onClick={() => navigate("create")}
+                >
+                  <Icon iconName="Add" style={{ marginRight: 6 }} />
+                  Tạo mới
+                </button>
               )}
             </div>
           </div>
@@ -377,7 +372,7 @@ const ProjectListPage: React.FC = () => {
             onRowClick={handleRowClick}
             emptyTitle="Chưa có dự án nào"
             emptyDescription={
-              localSearch || buFilter || milestoneFilter
+              localSearch || activeFilterCount > 0
                 ? "Không tìm thấy dự án phù hợp với bộ lọc hiện tại."
                 : "Thêm dự án mới để bắt đầu quản lý."
             }
@@ -394,118 +389,120 @@ const ProjectListPage: React.FC = () => {
         />
       </div>
 
-      {/* ── Detail SidePanel ── */}
-      <SidePanel
-        isOpen={panelOpen}
-        onClose={handlePanelClose}
-        title={selectedProject?.title ?? "Chi tiết dự án"}
-        headerIcon="ProjectCollection"
-        width="wide"
-        footer={
-          selectedProject && ctx.canEditProject(selectedProject) ? (
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button
-                type="button"
-                className={formControlStyles.buttonSecondary}
-                onClick={handlePanelClose}
-              >
-                Đóng
-              </button>
-              <button
-                type="button"
-                className={formControlStyles.buttonPrimary}
-                onClick={() => {
-                  setPanelOpen(false);
-                  navigate(`/projects/edit/${selectedProject.id}`);
-                }}
-              >
-                <Icon iconName="Edit" style={{ marginRight: 6 }} />
-                Chỉnh sửa
-              </button>
+      {/* ── Filter Callout ── */}
+      {filterCalloutOpen && (
+        <Callout
+          target={filterBtnRef.current}
+          onDismiss={() => setFilterCalloutOpen(false)}
+          directionalHint={DirectionalHint.bottomRightEdge}
+          setInitialFocus
+          styles={{ 
+            calloutMain: { padding: 0, width: 640, borderRadius: 8, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" } 
+          }}
+        >
+          <div style={{ padding: "20px 24px" }}>
+            <div style={{ display: "flex", gap: 24 }}>
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
+                <div>
+                  <label className={formControlStyles.fieldLabel}>Từ ngày</label>
+                  <input 
+                    type="date" 
+                    className={formControlStyles.inputControl} 
+                    value={pendingFilters.fromDate} 
+                    onChange={(e) => setPendingFilters(p => ({ ...p, fromDate: e.target.value }))} 
+                  />
+                </div>
+                <DropdownField 
+                  label="Giai đoạn" 
+                  options={milestoneOptions} 
+                  value={pendingFilters.milestone} 
+                  onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} 
+                />
+                <DropdownField 
+                  label="BU" 
+                  options={buOptions} 
+                  value={pendingFilters.bu} 
+                  onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} 
+                />
+                <DropdownField 
+                  label="Phụ trách" 
+                  options={leaderOptions} 
+                  value={pendingFilters.leader} 
+                  onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} 
+                />
+                <DropdownField 
+                  label="Khách hàng / Đối tác" 
+                  options={customerOptions} 
+                  value={pendingFilters.customer} 
+                  onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} 
+                />
+              </div>
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
+                <div>
+                  <label className={formControlStyles.fieldLabel}>Đến ngày</label>
+                  <input 
+                    type="date" 
+                    className={formControlStyles.inputControl} 
+                    value={pendingFilters.toDate} 
+                    onChange={(e) => setPendingFilters(p => ({ ...p, toDate: e.target.value }))} 
+                  />
+                </div>
+                <DropdownField 
+                  label="Trạng thái" 
+                  options={statusOptions} 
+                  value={pendingFilters.status} 
+                  onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} 
+                />
+                <DropdownField 
+                  label="AM" 
+                  options={amOptions} 
+                  value={pendingFilters.am} 
+                  onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} 
+                />
+                <DropdownField 
+                  label="Thành viên" 
+                  options={memberOptions} 
+                  value={pendingFilters.member} 
+                  onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} 
+                />
+              </div>
             </div>
-          ) : (
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <button
-                type="button"
-                className={formControlStyles.buttonSecondary}
-                onClick={handlePanelClose}
-              >
-                Đóng
-              </button>
-            </div>
-          )
-        }
-      >
-        {selectedProject && <ProjectDetailBody project={selectedProject} />}
-      </SidePanel>
-
-      {/* ── Filter SidePanel ── */}
-      <SidePanel
-        isOpen={filterPanelOpen}
-        onClose={() => setFilterPanelOpen(false)}
-        title="Lọc dự án nâng cao"
-        headerIcon="Filter"
-        width="medium"
-        footer={
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", width: "100%" }}>
+          </div>
+          
+          <div style={{ padding: "12px 24px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", justifyContent: "flex-end", gap: 12, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }}>
             <button
               type="button"
               className={formControlStyles.buttonGhost}
               onClick={() => {
-                setBuFilter("");
-                setMilestoneFilter("");
-                setStatusFilter("");
-                setCustomerFilter("");
+                const empty = { fromDate: "", toDate: "", milestone: "", status: "", bu: "", am: "", leader: "", member: "", customer: "" };
+                setPendingFilters(empty);
+                setFilters(empty);
+                setFilterCalloutOpen(false);
               }}
-              style={{ marginRight: "auto" }}
+              style={{ marginRight: "auto", color: "#dc2626" }}
             >
-              Xoá bộ lọc
+              Xoá lọc
+            </button>
+            <button
+              type="button"
+              className={formControlStyles.buttonSecondary}
+              onClick={() => setFilterCalloutOpen(false)}
+            >
+              Huỷ
             </button>
             <button
               type="button"
               className={formControlStyles.buttonPrimary}
-              onClick={() => setFilterPanelOpen(false)}
+              onClick={() => {
+                setFilters(pendingFilters);
+                setFilterCalloutOpen(false);
+              }}
             >
-              Hoàn tất
+              Áp dụng
             </button>
           </div>
-        }
-      >
-        <div className={styles.filterForm}>
-          <div className={styles.filterRow}>
-            <DropdownField
-              label="Giai đoạn dự án"
-              options={milestoneOptions}
-              value={milestoneFilter}
-              onChange={setMilestoneFilter}
-            />
-          </div>
-          <div className={styles.filterRow}>
-            <DropdownField
-              label="Trạng thái"
-              options={statusOptions}
-              value={statusFilter}
-              onChange={setStatusFilter}
-            />
-          </div>
-          <div className={styles.filterRow}>
-            <DropdownField
-              label="Business Unit (BU)"
-              options={buOptions}
-              value={buFilter}
-              onChange={setBuFilter}
-            />
-          </div>
-          <div className={styles.filterRow}>
-            <DropdownField
-              label="Khách hàng / Đối tác"
-              options={customerOptions}
-              value={customerFilter}
-              onChange={setCustomerFilter}
-            />
-          </div>
-        </div>
-      </SidePanel>
+        </Callout>
+      )}
     </DataLoader>
   );
 };

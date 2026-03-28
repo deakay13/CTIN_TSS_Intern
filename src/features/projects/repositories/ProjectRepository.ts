@@ -5,7 +5,7 @@ import {
   ENV_PROJECT_DETAIL_LIST_PREFIX,
 } from "@config/EnvConfig";
 import { createLogger, convertFromVietnameseFormat } from "@core/helper";
-import type { IProject, IProjectSPItem, IProjectInput } from "../models/IProject";
+import type { IProject, IProjectSPItem, IProjectInput, IProjectHistoryEvent } from "../models/IProject";
 
 const logger = createLogger("ProjectRepository");
 
@@ -37,6 +37,8 @@ const SELECT_FIELDS = [
   "Members/EMail",
   "Created",
   "Modified",
+  "IsDeleted",
+  "Histories"
 ];
 
 const EXPAND_FIELDS = [
@@ -96,6 +98,25 @@ function extractPersonNames(field: any): string[] {
   return [];
 }
 
+function extractPersonEmails(field: any): string[] {
+  if (!field) return [];
+  if (Array.isArray(field.results))
+    return field.results.map((r: any) => r.EMail).filter(Boolean);
+  if (Array.isArray(field))
+    return (field as any[]).map((r) => r.EMail).filter(Boolean);
+  if (field.EMail) return [field.EMail];
+  return [];
+}
+
+function parseHistories(historiesStr?: string): IProjectHistoryEvent[] {
+  if (!historiesStr) return [];
+  try {
+    return JSON.parse(historiesStr) || [];
+  } catch (err) {
+    return [];
+  }
+}
+
 function mapProject(item: any): IProject {
   const milestone = extractLookup(item.Milestone);
   const progress = extractLookup(item.Progress);
@@ -105,7 +126,7 @@ function mapProject(item: any): IProject {
   return {
     id: item.Id,
     projectCode: item.ProjectCode || undefined,
-    internalCode: item.InternalCode || "",
+    internalCode: item.ProjectInternalCode || "",
     title: item.Title || "",
     description: item.ProjectDescription || "",
     startDate: item.StartDate || undefined,
@@ -125,9 +146,12 @@ function mapProject(item: any): IProject {
     leaderEmail: item.Leader?.EMail || undefined,
     memberIds: extractPersonIds(item.Members),
     memberNames: extractPersonNames(item.Members),
+    memberEmails: extractPersonEmails(item.Members),
     isSyncedFromPMS: item.IsSyncedFromPMS ?? false,
     lastSyncAt: item.LastSyncAt || undefined,
     departmentCode: item.DepartmentCode || undefined,
+    isDeleted: item.IsDeleted ?? false,
+    histories: parseHistories(item.Histories),
     createdAt: item.Created || "",
     modifiedAt: item.Modified || "",
   };
@@ -145,6 +169,7 @@ export default class ProjectRepository extends ListRepository {
       const items = await this.getAllItems<any>(LIST_TITLE, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,
+        filter: "IsDeleted ne 1",
       });
       return items.map(mapProject);
     } catch (err) {
@@ -168,7 +193,8 @@ export default class ProjectRepository extends ListRepository {
   }
 
   public async create(payload: IProjectInput & { internalCode: string }): Promise<IProject> {
-    const body = this.buildSPPayload(payload);
+    const body = await this.buildSPPayload(payload);
+    body.Histories = this.appendHistory(undefined, "Khởi tạo dự án", "Hệ thống cấp mã nội bộ " + payload.internalCode);
     const result = await this.addItem(LIST_TITLE, body);
     const created = await this.getById(result.Id);
     if (!created) throw new Error("Không thể tải dự án sau khi tạo.");
@@ -176,7 +202,10 @@ export default class ProjectRepository extends ListRepository {
   }
 
   public async update(id: number, payload: IProjectInput): Promise<IProject> {
-    const body = this.buildSPPayload(payload);
+    const oldItem = await this.getItemById<any>(LIST_TITLE, id, { select: ['Histories'] });
+    const body = await this.buildSPPayload(payload);
+    body.Histories = this.appendHistory(oldItem?.Histories, "Cập nhật thông tin dự án");
+    
     await this.updateItem(LIST_TITLE, id, body);
     const updated = await this.getById(id);
     if (!updated) throw new Error("Không thể tải dự án sau khi cập nhật.");
@@ -184,7 +213,9 @@ export default class ProjectRepository extends ListRepository {
   }
 
   public async delete(id: number): Promise<void> {
-    await this.deleteItem(LIST_TITLE, id);
+    const oldItem = await this.getItemById<any>(LIST_TITLE, id, { select: ['Histories'] });
+    const Histories = this.appendHistory(oldItem?.Histories, "Xoá dự án");
+    await this.updateItem(LIST_TITLE, id, { IsDeleted: true, Histories });
   }
 
   /** Lấy internalCode lớn nhất hiện có để auto-gen mã mới */
@@ -203,7 +234,24 @@ export default class ProjectRepository extends ListRepository {
 
   // ── Private ─────────────────────────────────────────────────────────────────
 
-  private buildSPPayload(payload: IProjectInput & { internalCode?: string }): Record<string, any> {
+  private appendHistory(
+    existingHistoriesStr: string | undefined,
+    action: string,
+    details?: string
+  ): string {
+    const arr = parseHistories(existingHistoriesStr);
+    const event: IProjectHistoryEvent = {
+       action,
+       timestamp: new Date().toISOString(),
+       actorName: this.context.pageContext?.user?.displayName || "System",
+       actorEmail: this.context.pageContext?.user?.email || "system@local",
+       details
+    };
+    arr.push(event);
+    return JSON.stringify(arr);
+  }
+
+  private async buildSPPayload(payload: IProjectInput & { internalCode?: string }): Promise<Record<string, any>> {
     const body: Record<string, any> = {
       Title: payload.title,
       Description: payload.description,
@@ -234,14 +282,18 @@ export default class ProjectRepository extends ListRepository {
     }
 
     // Leader — single person
-    if (payload.leaderId) {
-      body.LeaderId = payload.leaderId;
+    if (payload.leaderEmail) {
+      const leaderId = await this.ensureUser(payload.leaderEmail);
+      if (leaderId) body.LeaderId = leaderId;
+    } else if (payload.leaderEmail === "") {
+      body.LeaderId = null;
     }
 
     // Members — Multi-person
-    if (payload.memberIds && payload.memberIds.length > 0) {
-      body["MembersId"] = { results: payload.memberIds };
-    } else if (payload.memberIds && payload.memberIds.length === 0) {
+    if (payload.memberEmails && payload.memberEmails.length > 0) {
+      const ids = await Promise.all(payload.memberEmails.map(e => this.ensureUser(e)));
+      body["MembersId"] = { results: ids.filter(id => id !== null) };
+    } else if (payload.memberEmails && payload.memberEmails.length === 0) {
       body["MembersId"] = { results: [] };
     }
 

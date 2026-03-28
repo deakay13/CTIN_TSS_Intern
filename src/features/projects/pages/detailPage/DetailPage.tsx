@@ -4,7 +4,7 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import { useProjectContext } from "../../context/ProjectContext";
 import { DataLoader, InlineAlert, BackButton, formControlStyles } from "@core/ui";
 import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
-import type { IProject } from "../../models/IProject";
+import type { IProject, IProjectHistoryEvent } from "../../models/IProject";
 import { convertToVietnameseFormat } from "@core/helper";
 
 // ── Styles ────────────────────────────────────────────────────────────────────
@@ -28,138 +28,83 @@ const h2Style: React.CSSProperties = { margin: 0, fontSize: 20, fontWeight: 700,
 const codeStyle: React.CSSProperties = { margin: 0, fontSize: 13, color: "#6b7280" };
 
 // ── Field renderer ────────────────────────────────────────────────────────────
-const Field: React.FC<{ label: string; value: React.ReactNode; fullWidth?: boolean }> = ({
+const Field: React.FC<{ label: string; value: React.ReactNode; fullWidth?: boolean; vertical?: boolean }> = ({
   label,
   value,
   fullWidth,
+  vertical = true,
 }) => (
-  <div style={{ gridColumn: fullWidth ? "1 / -1" : undefined }}>
-    <p style={{ margin: 0, fontSize: 12, color: "#9ca3af", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+  <div style={{ gridColumn: fullWidth ? "1 / -1" : undefined, marginBottom: 16 }}>
+    <p style={{ margin: 0, fontSize: 13, color: "#6b7280", fontWeight: 500 }}>
       {label}
     </p>
-    <p style={{ margin: "4px 0 0", fontSize: 14, color: "#111827", wordBreak: "break-word" }}>
+    <div style={{ margin: "4px 0 0", fontSize: 14, color: "#111827", fontWeight: 500, wordBreak: "break-word" }}>
       {value || "—"}
-    </p>
+    </div>
   </div>
 );
 
-// ── Section wrapper ────────────────────────────────────────────────────────────
-const Section: React.FC<{ icon: string; title: string; children: React.ReactNode }> = ({
-  icon,
-  title,
-  children,
+// ── Horizontal Field (For Right Pane Grid) ──────────────────────────────────
+const HField: React.FC<{ label: string; value: React.ReactNode; fullWidth?: boolean; alignTop?: boolean }> = ({
+  label,
+  value,
+  fullWidth,
+  alignTop,
 }) => (
-  <div style={{ marginBottom: 28 }}>
-    <h3
-      style={{
-        margin: "0 0 16px 0",
-        fontSize: 14,
-        fontWeight: 600,
-        color: "#374151",
-        paddingBottom: 10,
-        borderBottom: "1px solid #e5e7eb",
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-      }}
-    >
-      <Icon iconName={icon} style={{ color: "#006aad" }} />
-      {title}
-    </h3>
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "1fr 1fr",
-        gap: "14px 24px",
-      }}
-    >
-      {children}
+  <div style={{ gridColumn: fullWidth ? "1 / -1" : undefined, display: fullWidth ? "block" : "flex", alignItems: alignTop ? "flex-start" : "center", padding: "12px 16px", borderBottom: "1px solid #f3f4f6" }}>
+    <div style={{ minWidth: 140, fontSize: 13, color: "#6b7280", fontWeight: 500, marginBottom: fullWidth ? 6 : 0 }}>
+      {label}
+    </div>
+    <div style={{ flex: 1, fontSize: 14, color: "#111827", fontWeight: 500, wordBreak: "break-word" }}>
+      {value || "—"}
     </div>
   </div>
 );
-
-// ── Badge ─────────────────────────────────────────────────────────────────────
-const SyncBadge: React.FC<{ synced: boolean }> = ({ synced }) => (
-  <span
-    style={{
-      display: "inline-block",
-      padding: "4px 12px",
-      borderRadius: 9999,
-      fontSize: 12,
-      fontWeight: 500,
-      background: synced ? "#dcfce7" : "#f3f4f6",
-      color: synced ? "#15803d" : "#6b7280",
-      border: `1px solid ${synced ? "#bbf7d0" : "#e5e7eb"}`,
-    }}
-  >
-    {synced ? "Đã đồng bộ PMS" : "Chưa đồng bộ"}
-  </span>
-);
-
-// ── Sync Progress Block ───────────────────────────────────────────────────────
-const SyncProgressTracker: React.FC<{
-  isSynced: boolean;
-  lastSyncAt?: string;
-}> = ({ isSynced, lastSyncAt }) => {
-  if (!isSynced) {
-    return (
-      <div
-        style={{
-          marginBottom: 24,
-          padding: 16,
-          backgroundColor: "#f9fafb",
-          border: "1px dashed #d1d5db",
-          borderRadius: 8,
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-        }}
-      >
-        <Icon iconName="Sync" style={{ fontSize: 24, color: "#9ca3af" }} />
-        <div>
-          <h4 style={{ margin: 0, fontSize: 14, color: "#374151" }}>Chưa đồng bộ PMS</h4>
-          <p style={{ margin: "4px 0 0", fontSize: 13, color: "#6b7280" }}>
-            Dự án này được tạo thủ công hoặc chưa liên kết với hệ thống quản lý dự án (PMS).
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      style={{
-        marginBottom: 24,
-        padding: 16,
-        backgroundColor: "#f0fdf4",
-        border: "1px solid #bbf7d0",
-        borderRadius: 8,
-        display: "flex",
-        alignItems: "center",
-        gap: 12,
-      }}
-    >
-      <Icon iconName="CloudCheck" style={{ fontSize: 24, color: "#16a34a" }} />
-      <div>
-        <h4 style={{ margin: 0, fontSize: 14, color: "#166534" }}>Kết nối PMS đang hoạt động</h4>
-        <p style={{ margin: "4px 0 0", fontSize: 13, color: "#15803d" }}>
-          Thông tin cấu trúc dự án và khách hàng được quản lý bởi PMS.
-          {lastSyncAt && (
-            <span style={{ display: "block", marginTop: 4, fontWeight: 500 }}>
-              Đồng bộ lần cuối: {new Date(lastSyncAt).toLocaleString("vi-VN")}
-            </span>
-          )}
-        </p>
-      </div>
-    </div>
-  );
-};
 
 // ── Tabs config ───────────────────────────────────────────────────────────────
 const TABS: TabItem[] = [
   { id: "detail", label: "Chi tiết" },
-  { id: "history", label: "Lịch sử thay đổi", disabled: true },
+  { id: "history", label: "Lịch sử" },
 ];
+
+// ── History Timeline Component ────────────────────────────────────────────────
+const HistoryTimeline: React.FC<{ histories: IProjectHistoryEvent[] }> = ({ histories }) => {
+  if (!histories || histories.length === 0) {
+    return (
+      <div style={{ padding: "40px 0", textAlign: "center", color: "#6b7280" }}>
+        <Icon iconName="History" style={{ fontSize: 32, display: "block", margin: "0 auto 12px", color: "#d1d5db" }} />
+        <p style={{ margin: 0, fontWeight: 500 }}>Chưa có lịch sử hoạt động</p>
+      </div>
+    );
+  }
+
+  const sorted = [...histories].sort(
+    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  );
+
+  return (
+    <div style={{ position: "relative", paddingLeft: 16, paddingTop: 16 }}>
+      <div style={{ position: "absolute", left: 21, top: 24, bottom: 0, width: 2, backgroundColor: "#e5e7eb" }} />
+      {sorted.map((item, idx) => (
+        <div key={idx} style={{ position: "relative", marginBottom: 24, paddingLeft: 32 }}>
+          <div
+            style={{
+              position: "absolute", left: -1, top: 4, width: 12, height: 12,
+              borderRadius: "50%", border: "2px solid #006aad", backgroundColor: "#fff", zIndex: 1
+            }}
+          />
+          <div style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 16 }}>
+             <p style={{ margin: "0 0 6px", fontWeight: 500, fontSize: 14, color: "#111827" }}>{item.action}</p>
+             <p style={{ margin: 0, fontSize: 13, color: "#9ca3af" }}>
+               ({new Date(item.timestamp).toLocaleString("vi-VN", { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })}) - {item.actorName}
+             </p>
+             {item.details && <p style={{ margin: "8px 0 0", fontSize: 13, color: "#4b5563" }}>{item.details}</p>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 // ── Main component ────────────────────────────────────────────────────────────
 const ProjectDetailPage: React.FC = () => {
@@ -194,20 +139,26 @@ const ProjectDetailPage: React.FC = () => {
       showBackButton={false}
     >
       <div style={pageStyle}>
-        {/* ── Header ── */}
+        {/* ── Breadcrumb & Header actions ── */}
         <div style={headerStyle}>
           <div style={titleBlockStyle}>
-            <BackButton label="Quay lại" onClick={() => navigate("/projects")} />
-            <div style={{ marginTop: 8 }}>
-              <h2 style={h2Style}>{project?.title ?? "Chi tiết dự án"}</h2>
-              <p style={codeStyle}>
-                Mã: {project?.internalCode || project?.projectCode || "—"}
-              </p>
-            </div>
+             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#4b5563', marginBottom: 12 }}>
+                <span style={{ cursor: 'pointer', fontWeight: 600, color: '#111827' }}>SRM</span>
+                <Icon iconName="ChevronRightSmall" style={{ fontSize: 10 }} />
+                <span style={{ cursor: 'pointer' }} onClick={() => navigate("/projects")}>Danh sách dự án</span>
+                <Icon iconName="ChevronRightSmall" style={{ fontSize: 10 }} />
+                <span style={{ color: '#006aad', fontWeight: 500 }}>Chi tiết [{project?.title || "..."}]</span>
+             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
-            {project && <SyncBadge synced={project.isSyncedFromPMS} />}
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button
+               type="button"
+               className={formControlStyles.buttonSecondary}
+               style={{ minWidth: 120 }}
+            >
+               Đồng bộ dự án
+            </button>
             {canEdit && project && (
               <button
                 type="button"
@@ -215,7 +166,7 @@ const ProjectDetailPage: React.FC = () => {
                 onClick={() => navigate(`/projects/edit/${project.id}`)}
               >
                 <Icon iconName="Edit" style={{ marginRight: 6 }} />
-                Chỉnh sửa
+                Sửa
               </button>
             )}
           </div>
@@ -223,85 +174,67 @@ const ProjectDetailPage: React.FC = () => {
 
         <InlineAlert type="error" message={error} />
 
-        {/* ── Tabs ── */}
-        <TabBar
-          tabs={TABS}
-          activeId={activeTab}
-          onChange={setActiveTab}
-        />
+        {project && (
+           <div style={{ display: "flex", gap: 24, marginTop: 16 }}>
+              {/* Left Column */}
+              <div style={{ width: 280, flexShrink: 0, backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 20, height: "100%", alignSelf: 'flex-start' }}>
+                 <Field 
+                   label="Trạng thái đồng bộ" 
+                   value={<span style={{ color: project.isSyncedFromPMS ? "#16a34a" : "#6b7280" }}>{project.isSyncedFromPMS ? "Đã đồng bộ" : "Chưa đồng bộ"}</span>} 
+                 />
+                 <Field label="Mã DA" value={project.internalCode || project.projectCode} />
+                 <Field label="Tên dự án" value={<span style={{ fontWeight: 600, color: '#006aad' }}>{project.title}</span>} />
+                 <Field label="Bắt đầu" value={project.startDate ? convertToVietnameseFormat(project.startDate) : "—"} />
+                 <Field label="Cập nhật gần nhất" value={project.modifiedAt ? convertToVietnameseFormat(project.modifiedAt) : "—"} />
+                 
+                 {/* Extras not in prototype but useful to have left pane */}
+                 <Field label="Trạng thái" value={project.statusTitle} />
+              </div>
 
-        <div style={{ marginTop: 24 }}>
-          {/* ── Detail tab ── */}
-          {activeTab === "detail" && project && (
-            <>
-              <SyncProgressTracker
-                isSynced={project.isSyncedFromPMS}
-                lastSyncAt={project.lastSyncAt}
-              />
+              {/* Right Column */}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                 <div style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, overflow: 'hidden' }}>
+                    <div style={{ borderBottom: "1px solid #e5e7eb", backgroundColor: '#f9fafb' }}>
+                       <TabBar
+                         tabs={TABS}
+                         activeId={activeTab}
+                         onChange={setActiveTab}
+                       />
+                    </div>
+                    
+                    <div style={{ padding: "0" }}>
+                       {activeTab === "detail" && (
+                         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
+                            <HField label="Khách hàng" value={project.customer} />
+                            <HField label="BU" value={project.businessUnitCode} />
+                            
+                            <HField label="Giai đoạn" value={project.milestoneTitle} />
+                            <HField label="Tiến độ" value={project.progressTitle} />
+                            
+                            <HField label="AM" value={project.am} />
+                            <HField label="Phụ trách" value={project.leaderName} />
+                            
+                            <HField label="Miêu tả" value={project.description} fullWidth alignTop />
 
-              <Section icon="Info" title="Thông tin chung">
-                <Field label="Tên dự án" value={project.title} fullWidth />
-                <Field label="Mã nội bộ" value={project.internalCode || project.projectCode} />
-                <Field label="Business Unit" value={project.businessUnitCode} />
-                <Field label="Khách hàng" value={project.customer} />
-                <Field label="AM phụ trách" value={project.am} />
-              </Section>
+                            {(project.memberNames && project.memberNames.length > 0) && (
+                                <HField label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
+                            )}
+                            {(project.technologyTitles && project.technologyTitles.length > 0) && (
+                                <HField label="Công nghệ" value={project.technologyTitles.join(", ")} fullWidth />
+                            )}
+                         </div>
+                       )}
 
-              <Section icon="Tag" title="Trạng thái & phân loại">
-                <Field label="Giai đoạn" value={project.milestoneTitle} />
-                <Field label="Tiến độ" value={project.progressTitle} />
-                <Field label="Trạng thái" value={project.statusTitle} />
-                <Field
-                  label="Ngày bắt đầu"
-                  value={project.startDate ? convertToVietnameseFormat(project.startDate) : "—"}
-                />
-              </Section>
-
-              <Section icon="People" title="Nhân sự">
-                <Field label="Người phụ trách" value={project.leaderName} />
-                <Field
-                  label="Thành viên"
-                  value={project.memberNames?.join(", ")}
-                  fullWidth
-                />
-              </Section>
-
-              {(project.technologyTitles?.length || project.description) && (
-                <Section icon="Code" title="Công nghệ & mô tả">
-                  {project.technologyTitles && project.technologyTitles.length > 0 && (
-                    <Field
-                      label="Công nghệ"
-                      value={project.technologyTitles.join(", ")}
-                      fullWidth
-                    />
-                  )}
-                  {project.description && (
-                    <Field label="Mô tả" value={project.description} fullWidth />
-                  )}
-                </Section>
-              )}
-
-              <Section icon="Clock" title="Thông tin hệ thống">
-                <Field
-                  label="Ngày tạo"
-                  value={project.createdAt ? convertToVietnameseFormat(project.createdAt) : "—"}
-                />
-                <Field
-                  label="Cập nhật lần cuối"
-                  value={project.modifiedAt ? convertToVietnameseFormat(project.modifiedAt) : "—"}
-                />
-              </Section>
-            </>
-          )}
-
-          {/* ── History tab ── */}
-          {activeTab === "history" && (
-            <div style={{ color: "#9ca3af", textAlign: "center", padding: "64px 0" }}>
-              <Icon iconName="History" style={{ fontSize: 40, display: "block", margin: "0 auto 12px" }} />
-              <p style={{ margin: 0, fontWeight: 500 }}>Lịch sử thay đổi sẽ được triển khai sau.</p>
-            </div>
-          )}
-        </div>
+                       {activeTab === "history" && (
+                         <div style={{ padding: 24 }}>
+                           <HistoryTimeline histories={project.histories || []} />
+                         </div>
+                       )}
+                    </div>
+                 </div>
+              </div>
+           </div>
+        )}
       </div>
     </DataLoader>
   );

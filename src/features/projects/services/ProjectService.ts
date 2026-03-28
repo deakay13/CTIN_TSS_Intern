@@ -62,7 +62,7 @@ export default class ProjectService {
         return all.filter(
           (p) =>
             p.leaderEmail?.toLowerCase() === email.toLowerCase() ||
-            p.memberIds.length > 0, // crude — VM will refine by actual person IDs
+            p.memberEmails?.some((e) => e.toLowerCase() === email.toLowerCase()),
         );
 
       default:
@@ -124,7 +124,7 @@ export default class ProjectService {
     if (!payload.customer?.trim()) throw new Error("Thông tin khách hàng là bắt buộc."); // PRJ-BR-05
     if (!payload.businessUnitCode?.trim()) throw new Error("Vui lòng chọn Business Unit.");
     if (!payload.am?.trim()) throw new Error("Vui lòng nhập email Account Manager."); // PRJ-BR-04
-    if (!payload.leaderId) throw new Error("Vui lòng chọn người phụ trách chính."); // PRJ-BR-03
+    if (!payload.leaderEmail) throw new Error("Vui lòng chọn người phụ trách chính."); // PRJ-BR-03
   }
 
   // ── Scope edit check ───────────────────────────────────────────────────────

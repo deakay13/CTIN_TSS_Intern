@@ -1,0 +1,230 @@
+import * as React from "react";
+import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
+import { Icon } from "@fluentui/react/lib/Icon";
+import { Spinner, SpinnerSize } from "@fluentui/react/lib/Spinner";
+import { SearchBox, useToast } from "@core/ui";
+import { useProjectContext } from "../../context/ProjectContext";
+import type { IProject, IProjectInput } from "../../models/IProject";
+import DepartmentRepository from "@core/repositories/DepartmentRepository";
+import { safeAction, removeVietnameseTones } from "@core/helper";
+
+interface IProjectMembersCellProps {
+  project: IProject;
+}
+
+interface IPerson {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project }) => {
+  const ctx = useProjectContext();
+  const toast = useToast();
+  
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [loading, setLoading] = React.useState(false);
+  const [allEmployees, setAllEmployees] = React.useState<IPerson[]>([]);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const buttonRef = React.useRef<HTMLDivElement>(null);
+  const deptRepoRef = React.useRef(new DepartmentRepository(ctx.context));
+
+  const count = project.memberEmails ? project.memberEmails.length : 0;
+  const canEdit = ctx.canEditProject(project);
+
+  const toggleCallout = React.useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setIsOpen(!isOpen);
+  }, [isOpen]);
+
+  const closeCallout = React.useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
+  // Tải danh sách nhân viên 1 lần duy nhất khi mở callout
+  React.useEffect(() => {
+    if (isOpen && allEmployees.length === 0) {
+      setLoading(true);
+      deptRepoRef.current.getAllEmployees()
+        .then(users => {
+          setAllEmployees(users);
+        })
+        .catch(err => {
+          console.error("Failed to load employees", err);
+          toast.error("Không thể tải danh sách nhân viên");
+        })
+        .finally(() => {
+          setLoading(false);
+        });
+    }
+  }, [isOpen, allEmployees.length, toast]);
+
+  const filteredEmployees = React.useMemo(() => {
+    if (!searchQuery) return allEmployees;
+    const q = removeVietnameseTones(searchQuery.toLowerCase());
+    return allEmployees.filter(emp => 
+      removeVietnameseTones(emp.name.toLowerCase()).includes(q) ||
+      emp.email.toLowerCase().includes(q)
+    );
+  }, [allEmployees, searchQuery]);
+
+  // Handle Update Action
+  const toggleMember = async (empEmail: string, isAdding: boolean) => {
+    if (!canEdit) {
+      toast.error("Bạn không có quyền sửa dự án này");
+      return;
+    }
+    
+    // Prepare new array
+    let newMemberEmails = [...(project.memberEmails || [])];
+    if (isAdding) {
+      if (!newMemberEmails.includes(empEmail)) newMemberEmails.push(empEmail);
+    } else {
+      newMemberEmails = newMemberEmails.filter((email) => email !== empEmail);
+    }
+
+    const payload: IProjectInput = {
+      projectCode: project.projectCode || "",
+      title: project.title,
+      description: project.description,
+      startDate: project.startDate || "",
+      milestoneId: project.milestoneId,
+      progressId: project.progressId,
+      statusId: project.statusId,
+      customer: project.customer,
+      businessUnitCode: project.businessUnitCode,
+      am: project.am,
+      technologyIds: project.technologyIds || [],
+      leaderEmail: project.leaderEmail,
+      memberEmails: newMemberEmails,
+    };
+
+    const result = await safeAction(
+      () => ctx.service.update(project.id, payload),
+      isAdding ? "Thêm thành viên" : "Xóa thành viên",
+    );
+
+    if (result.success && result.data) {
+      // Cập nhật record cục bộ trên lưới để UI ăn theo
+      ctx.updateProjectInList(project.id, { 
+        memberEmails: newMemberEmails, 
+        memberNames: result.data.memberNames 
+      });
+      // Component sẽ tự render lại với count mới
+    } else {
+      toast.error(result.error);
+    }
+  };
+
+  return (
+    <>
+      {/* ── Cell Trigger ── */}
+      <div 
+        ref={buttonRef}
+        onClick={toggleCallout} 
+        style={{ 
+          display: "flex", 
+          alignItems: "center", 
+          gap: 6, 
+          color: canEdit ? "#006aad" : "#374151", 
+          fontWeight: 600,
+          cursor: "pointer",
+          userSelect: "none"
+        }}
+        title="Quản lý thành viên tham gia"
+      >
+        {String(count).padStart(2, "0")} 
+        <Icon iconName={isOpen ? "ChevronUp" : "ChevronDown"} style={{ fontSize: 12, marginTop: 2, color: canEdit ? "#006aad" : "#9ca3af" }} />
+      </div>
+
+      {/* ── Callout Content ── */}
+      {isOpen && (
+        <Callout
+          target={buttonRef.current}
+          onDismiss={closeCallout}
+          directionalHint={DirectionalHint.bottomLeftEdge}
+          setInitialFocus
+          styles={{ 
+            calloutMain: { padding: 0, width: 320, borderRadius: 8, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" } 
+          }}
+        >
+          <div style={{ padding: "12px 16px", borderBottom: "1px solid #e5e7eb", backgroundColor: "#f9fafb", borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
+             <h4 style={{ margin: 0, fontSize: 14, color: "#111827" }}>Danh sách thành viên</h4>
+          </div>
+          
+          <div style={{ padding: "8px 12px" }}>
+            <SearchBox 
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Tìm kiếm nhân viên..."
+            />
+          </div>
+
+          <div style={{ maxHeight: 300, overflowY: "auto", padding: "0 8px 8px" }}>
+            {loading ? (
+              <div style={{ padding: 20, textAlign: "center", color: "#6b7280" }}>
+                <Spinner size={SpinnerSize.small} label="Đang tải danh sách..." />
+              </div>
+            ) : filteredEmployees.length === 0 ? (
+              <div style={{ padding: 20, textAlign: "center", color: "#6b7280", fontSize: 13 }}>
+                Không tìm thấy nhân viên.
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                {filteredEmployees.map(emp => {
+                  const isMember = project.memberEmails?.includes(emp.email);
+                  return (
+                    <div 
+                      key={emp.id}
+                      style={{ 
+                        display: "flex", 
+                        alignItems: "center", 
+                        justifyContent: "space-between",
+                        padding: "8px",
+                        borderRadius: 6,
+                        backgroundColor: isMember ? "#f0fdf4" : "transparent",
+                        border: `1px solid ${isMember ? "#bbf7d0" : "transparent"}`,
+                        transition: "background-color 0.2s"
+                      }}
+                    >
+                      <div style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
+                         <span style={{ fontSize: 13, color: isMember ? "#166534" : "#111827", fontWeight: isMember ? 600 : 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                           {emp.name}
+                         </span>
+                         <span style={{ fontSize: 11, color: "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                           {emp.email.split("@")[0]}
+                         </span>
+                      </div>
+                      
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => toggleMember(emp.email, !isMember)}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            cursor: "pointer",
+                            padding: "6px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            borderRadius: 4,
+                            color: isMember ? "#ef4444" : "#3b82f6",
+                          }}
+                          title={isMember ? "Xóa khỏi dự án" : "Thêm vào dự án"}
+                        >
+                          <Icon iconName={isMember ? "Cancel" : "Add"} style={{ fontSize: 14, fontWeight: "bold" }} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </Callout>
+      )}
+    </>
+  );
+};

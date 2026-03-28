@@ -60,7 +60,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   const {
     form, setField,
     loading, saving, error,
-    milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, personOptions,
+    milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, personOptions, amOptions,
     handleSubmit,
   } = vm;
 
@@ -70,7 +70,8 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   const progressOpts = progressOptions.map(o => ({ value: String(o.id), label: o.title }));
   const statusOpts = statusOptions.map(o => ({ value: String(o.id), label: o.title }));
   const techOpts = technologyOptions.map(o => ({ value: String(o.id), label: o.title }));
-  const personOpts = personOptions.map(p => ({ value: String(p.id), label: p.title, subtitle: p.email }));
+  const personOpts = personOptions.map(p => ({ value: p.email, label: p.title, subtitle: p.email }));
+  const amOpts = amOptions.map(p => ({ value: p.email, label: p.title, subtitle: p.email }));
   const buOpts = buOptions.length > 0
     ? buOptions.map(b => ({ value: b.code, label: `${b.code} — ${b.name}` }))
     : BU_CODES.map(b => ({ value: b, label: b }));
@@ -155,13 +156,13 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               placeholder="Tên khách hàng / chủ đầu tư"
               readOnly={isFormReadOnly || isPmsReadOnly}
             />
-            <CustomTextField
-              label="AM (Account Manager)"
-              required
-              value={form.am}
-              onChange={(v) => setField("am", v)}
-              placeholder="Email AM phụ trách"
-              readOnly={isFormReadOnly || isPmsReadOnly}
+            <SearchableDropdown
+              label="AM (Account Manager) *"
+              options={amOpts}
+              value={form.am || null}
+              onChange={(v) => setField("am", v || "")}
+              placeholder="Chọn AM (Lọc theo BU)..."
+              disabled={isFormReadOnly || isPmsReadOnly || !form.businessUnitCode}
             />
           </div>
         </div>
@@ -217,8 +218,8 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               <SearchableDropdown
                 label="Người phụ trách chính *"
                 options={personOpts}
-                value={form.leaderId ? String(form.leaderId) : null}
-                onChange={(v) => setField("leaderId", v ? Number(v) : undefined)}
+                value={form.leaderEmail || null}
+                onChange={(v) => setField("leaderEmail", v || "")}
                 placeholder="Chọn người phụ trách..."
                 disabled={isFormReadOnly}
               />
@@ -228,10 +229,10 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                 label="Thành viên tham gia"
                 multiple
                 options={personOpts}
-                value={form.memberIds.map(String)}
+                value={form.memberEmails}
                 onChange={(vals) => {
                   const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];
-                  setField("memberIds", arr.map(Number));
+                  setField("memberEmails", arr.map(String));
                 }}
                 disabled={isFormReadOnly}
               />

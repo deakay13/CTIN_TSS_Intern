@@ -133,6 +133,25 @@ export default class DepartmentRepository extends ListRepository {
     }
   }
 
+  public async getEmailsByDeptCode(deptCode: string): Promise<string[]> {
+    if (!deptCode) return [];
+    const depts = await this.getAllDepartments();
+    const dept = depts.find((d) => d.Code === deptCode);
+    if (!dept) return [];
+    
+    const emails = new Set<string>();
+    const addEmails = (field: any) => {
+      extractEmailArray(field).forEach((e) => emails.add(e));
+    };
+    
+    addEmails(dept.Manager);
+    addEmails(dept.DeputyManager);
+    addEmails(dept.Members);
+    addEmails(dept.Collaborators);
+    
+    return Array.from(emails);
+  }
+
   public async getAllEmployeeNames(): Promise<Record<string, string>> {
     try {
       const items = await this.getAllItems<any>(this.empListTitle, {
@@ -155,16 +174,18 @@ export default class DepartmentRepository extends ListRepository {
   public async getAllEmployees(): Promise<{ id: number; name: string; email: string }[]> {
     try {
       const items = await this.getAllItems<any>(this.empListTitle, {
-        select: ["Id", "Title", "AccountEmail"],
         orderBy: [{ field: "Title", ascending: true }],
       });
       return items
-        .filter((i: any) => i.AccountEmail)
-        .map((i: any) => ({
-          id: i.Id,
-          name: i.Title || i.AccountEmail,
-          email: (i.AccountEmail || "").toLowerCase(),
-        }));
+        .filter((i: any) => i.AccountEmail || i.Email)
+        .map((i: any) => {
+          const email = i.AccountEmail || i.Email || "";
+          return {
+            id: i.Id,
+            name: i.Title || email,
+            email: email.toLowerCase(),
+          };
+        });
     } catch (err) {
       logger.error("getAllEmployees error:", err);
       return [];

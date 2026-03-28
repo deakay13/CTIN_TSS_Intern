@@ -36,8 +36,8 @@ interface FormState {
   businessUnitCode: string;
   am: string;
   technologyIds: number[];
-  leaderId: number | undefined;
-  memberIds: number[];
+  leaderEmail: string;
+  memberEmails: string[];
   isSyncedFromPMS: boolean;
 }
 
@@ -53,8 +53,8 @@ const EMPTY_FORM: FormState = {
   businessUnitCode: "",
   am: "",
   technologyIds: [],
-  leaderId: undefined,
-  memberIds: [],
+  leaderEmail: "",
+  memberEmails: [],
   isSyncedFromPMS: false,
 };
 
@@ -88,6 +88,26 @@ export const useProjectFormVM = (
 
   // Employee options (for Leader / Members picker)
   const [personOptions, setPersonOptions] = React.useState<IPersonOption[]>([]);
+  const [buEmailSet, setBuEmailSet] = React.useState<Set<string>>(new Set());
+
+  React.useEffect(() => {
+    if (!form.businessUnitCode) {
+      setBuEmailSet(new Set());
+      return;
+    }
+    let isMounted = true;
+    deptRepoRef.current.getEmailsByDeptCode(form.businessUnitCode).then((emails) => {
+      if (isMounted) setBuEmailSet(new Set(emails));
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [form.businessUnitCode]);
+
+  const amOptions = React.useMemo(() => {
+    if (buEmailSet.size === 0) return [];
+    return personOptions.filter((p) => buEmailSet.has(p.email));
+  }, [personOptions, buEmailSet]);
 
   // Load lookup data + existing project
   React.useEffect(() => {
@@ -126,8 +146,8 @@ export const useProjectFormVM = (
               businessUnitCode: project.businessUnitCode,
               am: project.am,
               technologyIds: project.technologyIds,
-              leaderId: project.leaderId,
-              memberIds: project.memberIds,
+              leaderEmail: project.leaderEmail || "",
+              memberEmails: project.memberEmails || [],
               isSyncedFromPMS: project.isSyncedFromPMS,
             });
           }
@@ -156,8 +176,8 @@ export const useProjectFormVM = (
       const { isSyncedFromPMS, ...restForm } = form;
       const payload: IProjectInput = {
         ...restForm,
-        leaderId: form.leaderId,
-        memberIds: form.memberIds,
+        leaderEmail: form.leaderEmail,
+        memberEmails: form.memberEmails,
       };
 
       // Client-side validate
@@ -207,6 +227,7 @@ export const useProjectFormVM = (
     technologyOptions,
     buOptions,
     personOptions,
+    amOptions,
     handleSubmit,
   };
 };

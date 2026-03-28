@@ -270,9 +270,9 @@ export default class ListRepository extends SharePointRepository {
    */
   public async ensureUser(loginName: string): Promise<number> {
     const endpoint = `${this.webAbsoluteUrl}/_api/web/ensureuser`;
-    const body = JSON.stringify({ logonName: loginName });
-
-    const response = await this.context.spHttpClient.post(
+    
+    // Thử với tên đăng nhập nguyên bản trước
+    let response = await this.context.spHttpClient.post(
       endpoint,
       SPHttpClient.configurations.v1,
       {
@@ -281,14 +281,31 @@ export default class ListRepository extends SharePointRepository {
           "Content-Type": "application/json;odata=verbose",
           "OData-Version": "3.0",
         },
-        body,
+        body: JSON.stringify({ logonName: loginName }),
       },
     );
+
+    // Nếu thất bại và là định dạng email bình thường, thử format mặc định của SPO
+    if (!response.ok && !loginName.includes('|') && loginName.includes('@')) {
+      const claimsLoginName = `i:0#.f|membership|${loginName}`;
+      response = await this.context.spHttpClient.post(
+        endpoint,
+        SPHttpClient.configurations.v1,
+        {
+          headers: {
+            Accept: "application/json;odata=verbose",
+            "Content-Type": "application/json;odata=verbose",
+            "OData-Version": "3.0",
+          },
+          body: JSON.stringify({ logonName: claimsLoginName }),
+        },
+      );
+    }
 
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(
-        `ensureUser("${loginName}") failed. Status ${response.status}. ${errorText}`,
+        `Không thể xác thực người dùng ("${loginName}"). Mọi chức năng gán Thành viên/Người phụ trách đều thất bại nếu hệ thống không tìm thấy User ID. Chi tiết lỗi hệ thống SP: Status ${response.status}. ${errorText}`,
       );
     }
 
@@ -296,7 +313,7 @@ export default class ListRepository extends SharePointRepository {
     const userId = json?.d?.Id ?? json?.Id;
     if (!userId) {
       throw new Error(
-        `ensureUser("${loginName}") returned no Id. Response: ${JSON.stringify(json)}`,
+        `Xác thực thành công nhưng không trả về User ID cho ("${loginName}"). Phản hồi: ${JSON.stringify(json)}`,
       );
     }
     return userId;

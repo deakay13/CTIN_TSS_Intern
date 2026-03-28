@@ -1,5 +1,13 @@
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
+export interface IProjectHistoryEvent {
+  action: string;
+  timestamp: string;
+  actorName: string;
+  actorEmail: string;
+  details?: string;
+}
+
 export interface IProject {
   id: number;
   projectCode?: string;       // Mã DA chính thức (từ PMS, read-only nếu synced)
@@ -24,9 +32,12 @@ export interface IProject {
   leaderEmail?: string;
   memberIds: number[];        // Person IDs
   memberNames?: string[];
+  memberEmails: string[];
   isSyncedFromPMS: boolean;
   lastSyncAt?: string;
   departmentCode?: string;    // Phòng tạo dự án (scope filter)
+  isDeleted: boolean;
+  histories: IProjectHistoryEvent[];
   createdAt: string;
   modifiedAt: string;
 }
@@ -35,7 +46,7 @@ export interface IProject {
 export interface IProjectSPItem {
   Id: number;
   ProjectCode?: string;
-  InternalCode: string;
+  ProjectInternalCode: string;
   Title: string;
   ProjectDescription?: string;
   StartDate?: string;
@@ -51,6 +62,8 @@ export interface IProjectSPItem {
   IsSyncedFromPMS?: boolean;
   LastSyncAt?: string;
   DepartmentCode?: string;
+  IsDeleted?: boolean;
+  Histories?: string;
   Created: string;
   Modified: string;
 }
@@ -67,7 +80,7 @@ export interface IProjectInput {
   businessUnitCode: string;
   am: string;
   technologyIds: number[];
-  leaderId?: number;
-  memberIds: number[];
+  leaderEmail?: string;
+  memberEmails: string[];
   departmentCode?: string;
 }

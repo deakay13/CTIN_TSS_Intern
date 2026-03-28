@@ -112,6 +112,15 @@ export const useProjectListVM = (
     [load, toast],
   );
 
+  const updateProjectInList = React.useCallback(
+    (id: number, partialData: Partial<IProject>) => {
+      setProjects((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, ...partialData } : p)),
+      );
+    },
+    [],
+  );
+
   return {
     projects,
     filteredProjects,
@@ -132,6 +141,7 @@ export const useProjectListVM = (
 
     canEditProject,
     handleDelete,
+    updateProjectInList,
   };
 };
 
