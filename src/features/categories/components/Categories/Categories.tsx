@@ -28,11 +28,15 @@ export const Categories: React.FC<ICategoriesProps> = ({
   return (
     <CategoryContext.Provider value={ctxValue}>
       <div className={styles.root}>
-        <Routes>
-          <Route index element={<ListPage />} />
-          <Route path="create" element={<CreatePage />} />
-          <Route path="edit/:id" element={<EditPage />} />
-        </Routes>
+        <div className={styles.layout}>
+          <div className={styles.pageContainer}>
+            <Routes>
+              <Route index element={<ListPage />} />
+              <Route path="create" element={<CreatePage />} />
+              <Route path="edit/:id" element={<EditPage />} />
+            </Routes>
+          </div>
+        </div>
       </div>
     </CategoryContext.Provider>
   );

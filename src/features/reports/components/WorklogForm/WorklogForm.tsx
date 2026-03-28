@@ -1,0 +1,287 @@
+import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { Icon } from "@fluentui/react/lib/Icon";
+import {
+  CustomTextField,
+  DropdownField,
+  SearchableDropdown,
+  formControlStyles,
+  InlineAlert,
+  BackButton,
+} from "@core/ui";
+import { useWorklogFormVM } from "../../viewmodels/useWorklogFormVM";
+import { ACTIVITY_TYPES, EFFORT_MIN, EFFORT_MAX, EFFORT_STEP } from "../../config/constants";
+import WeekSelector from "../WeekSelector/WeekSelector";
+import CreatePlanModal from "../CreatePlanModal/CreatePlanModal";
+import styles from "./WorklogForm.module.scss";
+
+interface IWorklogFormProps {
+  context: WebPartContext;
+  worklogId?: number;
+  onSaved: () => void;
+  onCancel: () => void;
+}
+
+const WorklogForm: React.FC<IWorklogFormProps> = ({
+  context,
+  worklogId,
+  onSaved,
+  onCancel,
+}) => {
+  const {
+    form, setField,
+    loading, saving, error,
+    projects, plans,
+    categoryOptions, phaseOptions, statusOptions,
+    handleSubmit,
+    isPlanModalOpen,
+    setPlanModalOpen,
+    handleCreatePlan,
+  } = useWorklogFormVM(context, worklogId);
+
+  const isEdit = !!worklogId;
+  const isProject = form.activityType === "Project";
+
+  const projectOpts = projects.map((p) => ({
+    value: String(p.id),
+    label: p.title,
+    subtitle: p.internalCode,
+  }));
+
+  const planOpts = plans.map((p) => ({
+    value: String(p.id),
+    label: p.title,
+  }));
+
+  const catOpts = categoryOptions.map((c) => ({ value: String(c.id), label: c.title }));
+  const phOpts = phaseOptions.map((c) => ({ value: String(c.id), label: c.title }));
+  const stOpts = statusOptions.map((c) => ({ value: String(c.id), label: c.title }));
+
+  const activityOpts = ACTIVITY_TYPES.map((t) => ({ value: t.value, label: t.label }));
+
+  const handleSave = async (): Promise<void> => {
+    const result = await handleSubmit();
+    if (result) onSaved();
+  };
+
+  if (loading) {
+    return (
+      <div className={styles.formPageWrap}>
+        <div className={styles.headerContainer}>
+          <div className={styles.headerLeft}>
+            <BackButton label="Quay lại" onClick={onCancel} />
+            <h2>{isEdit ? "Chỉnh sửa nhật ký" : "Thêm mới nhật ký"}</h2>
+          </div>
+        </div>
+        <div style={{ textAlign: "center", padding: 60, color: "#9ca3af" }}>Đang tải...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.formPageWrap}>
+      {/* ── Header ── */}
+      <div className={styles.headerContainer}>
+        <div className={styles.headerLeft}>
+          <BackButton label="Quay lại" onClick={onCancel} />
+          <h2>{isEdit ? "Chỉnh sửa nhật ký" : "Thêm mới nhật ký"}</h2>
+        </div>
+      </div>
+
+      <InlineAlert type="error" message={error} />
+
+      <div className={styles.formContainer}>
+        {/* ── Section 1: Tuần & Loại hoạt động ── */}
+        <div className={styles.formSection}>
+          <h3>
+            <Icon iconName="Calendar" />
+            Tuần & Loại hoạt động
+          </h3>
+          <div className={styles.formGrid}>
+            <div>
+              <label className={styles.fieldLabel}>Tuần *</label>
+              <WeekSelector
+                week={form.week}
+                year={form.year}
+                onChange={(w, y) => {
+                  setField("week", w);
+                  setField("year", y);
+                }}
+              />
+            </div>
+            <DropdownField
+              label="Loại hoạt động"
+              required
+              options={[{ value: "", label: "— Chọn —" }, ...activityOpts]}
+              value={form.activityType}
+              onChange={(v) => setField("activityType", v as typeof form.activityType)}
+            />
+          </div>
+        </div>
+
+        {/* ── Section 2: Dự án / Kế hoạch (dynamic) ── */}
+        <div className={styles.formSection}>
+          <h3>
+            <Icon iconName={isProject ? "ProjectDocument" : "ClipboardList"} />
+            {isProject ? "Thông tin dự án" : "Thông tin kế hoạch"}
+          </h3>
+          <div className={styles.formGrid}>
+            {isProject ? (
+              <div className={styles.fullWidth}>
+                <SearchableDropdown
+                  label="Dự án *"
+                  options={projectOpts}
+                  value={form.projectId ? String(form.projectId) : null}
+                  onChange={(v) => setField("projectId", v ? Number(v) : undefined)}
+                  placeholder="Chọn dự án..."
+                />
+              </div>
+            ) : (
+              <div className={`${styles.fullWidth} ${(styles as any).planInputWrap}`}>
+                <SearchableDropdown
+                  label="Kế hoạch *"
+                  options={planOpts}
+                  value={form.planId ? String(form.planId) : null}
+                  onChange={(v) => setField("planId", v ? Number(v) : undefined)}
+                  placeholder="Chọn kế hoạch..."
+                />
+                <button
+                  type="button"
+                  className={`${formControlStyles.buttonSecondary} ${(styles as any).addPlanBtn}`}
+                  onClick={() => setPlanModalOpen(true)}
+                  title="Tạo kế hoạch mới"
+                >
+                  <Icon iconName="Add" /> Mới
+                </button>
+              </div>
+            )}
+
+            <DropdownField
+              label="Danh mục"
+              options={[{ value: "", label: "— Chọn —" }, ...catOpts]}
+              value={form.categoryId ? String(form.categoryId) : ""}
+              onChange={(v) => setField("categoryId", v ? Number(v) : undefined)}
+            />
+            <DropdownField
+              label="Giai đoạn"
+              options={[{ value: "", label: "— Chọn —" }, ...phOpts]}
+              value={form.phaseId ? String(form.phaseId) : ""}
+              onChange={(v) => setField("phaseId", v ? Number(v) : undefined)}
+            />
+            <DropdownField
+              label="Trạng thái"
+              options={[{ value: "", label: "— Chọn —" }, ...stOpts]}
+              value={form.statusId ? String(form.statusId) : ""}
+              onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
+            />
+          </div>
+        </div>
+
+        {/* ── Section 3: Effort & Mô tả ── */}
+        <div className={styles.formSection}>
+          <h3>
+            <Icon iconName="Clock" />
+            Nội dung công việc
+          </h3>
+          <div className={styles.formGrid}>
+            <div>
+              <label className={styles.fieldLabel}>Thời lượng (ngày) *</label>
+              <input
+                type="number"
+                className={styles.effortInput}
+                min={EFFORT_MIN}
+                max={EFFORT_MAX}
+                step={EFFORT_STEP}
+                value={form.effort}
+                onChange={(e) => setField("effort", Number(e.target.value))}
+              />
+            </div>
+            <div /> {/* Spacer */}
+            <div className={styles.fullWidth}>
+              <CustomTextField
+                label="Mô tả công việc"
+                required
+                multiline
+                rows={3}
+                value={form.description}
+                onChange={(v) => setField("description", v)}
+                placeholder="Mô tả chi tiết công việc đã thực hiện..."
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* ── Section 4: Bổ sung ── */}
+        <div className={styles.formSection}>
+          <h3>
+            <Icon iconName="NoteReply" />
+            Thông tin bổ sung
+          </h3>
+          <div className={styles.formGrid}>
+            <div className={styles.fullWidth}>
+              <CustomTextField
+                label="Kế hoạch tiếp theo"
+                multiline
+                rows={2}
+                value={form.nextPlan}
+                onChange={(v) => setField("nextPlan", v)}
+                placeholder="Dự kiến công việc kỳ tới..."
+              />
+            </div>
+            <CustomTextField
+              label="Rủi ro"
+              multiline
+              rows={2}
+              value={form.risk}
+              onChange={(v) => setField("risk", v)}
+              placeholder="Rủi ro (nếu có)..."
+            />
+            <CustomTextField
+              label="Đề xuất"
+              multiline
+              rows={2}
+              value={form.recommendation}
+              onChange={(v) => setField("recommendation", v)}
+              placeholder="Đề xuất (nếu có)..."
+            />
+          </div>
+        </div>
+
+        {/* ── Footer ── */}
+        <div className={styles.footerActions}>
+          <button
+            type="button"
+            className={formControlStyles.buttonGhost}
+            onClick={onCancel}
+            disabled={saving}
+          >
+            Huỷ
+          </button>
+          <button
+            type="button"
+            className={formControlStyles.buttonPrimary}
+            onClick={handleSave}
+            disabled={saving}
+          >
+            {saving && <span className={styles.spinner} />}
+            {saving ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo nhật ký"}
+          </button>
+        </div>
+      </div>
+
+      {!isProject && (
+        <CreatePlanModal
+          isOpen={isPlanModalOpen}
+          onClose={() => setPlanModalOpen(false)}
+          onSave={handleCreatePlan}
+          categoryOptions={catOpts}
+          phaseOptions={phOpts}
+          statusOptions={stOpts}
+          defaultActivityType={form.activityType}
+        />
+      )}
+    </div>
+  );
+};
+
+export default WorklogForm;

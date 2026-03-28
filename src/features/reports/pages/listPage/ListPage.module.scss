@@ -1,0 +1,214 @@
+.listPageWrap {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+.headerContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.headerLayout {
+  h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: #111827;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.rightActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ── Scope bar ──────────────────────────────────────────────────────── */
+.scopeBar {
+  display: flex;
+  gap: 4px;
+  background: #f3f4f6;
+  border-radius: 10px;
+  padding: 3px;
+  width: fit-content;
+}
+
+.scopeBtn {
+  padding: 6px 16px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b7280;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover:not(:disabled) {
+    background: #e5e7eb;
+    color: #374151;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.scopeActive {
+  background: #fff !important;
+  color: #111827 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  font-weight: 600;
+}
+
+/* ── Activity type tabs ─────────────────────────────────────────────── */
+.typeTabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 2px solid #e5e7eb;
+  padding-bottom: 0;
+}
+
+.typeTab {
+  padding: 8px 18px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b7280;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  transition: all 0.2s;
+
+  &:hover {
+    color: #374151;
+    background: #f9fafb;
+  }
+}
+
+.typeTabActive {
+  color: #006aad !important;
+  border-bottom-color: #006aad !important;
+  font-weight: 600;
+}
+
+/* ── Table ───────────────────────────────────────────────────────────── */
+.tableWrap {
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  overflow: hidden;
+}
+
+.descCell {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.riskIcon {
+  color: #ef4444;
+  font-size: 14px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* ── Type badges ─────────────────────────────────────────────────────── */
+.typeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.typeProject {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.typeLearning {
+  background: #d1fae5;
+  color: #047857;
+}
+
+.typeSeminar {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.typeOther {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+/* ── Actions ─────────────────────────────────────────────────────────── */
+.actionBtns {
+  display: flex;
+  gap: 4px;
+}
+
+.actionBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #6b7280;
+  font-size: 14px;
+  transition: all 0.15s;
+
+  &:hover {
+    background: #f3f4f6;
+    color: #006aad;
+  }
+}
+
+.deleteBtn:hover {
+  color: #ef4444 !important;
+  background: #fef2f2 !important;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .listPageWrap {
+    padding: 16px;
+  }
+
+  .actions {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rightActions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .typeTabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

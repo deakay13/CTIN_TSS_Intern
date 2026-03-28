@@ -4,6 +4,7 @@ import type { ICurrentUser } from "@core/models";
 import { AssignProjectCode } from "@features/assignProjectCode";
 import { Categories } from "@features/categories";
 import Projects from "@features/projects/components/Projects/Projects";
+import Reports from "@features/reports/components/Reports/Reports";
 
 export const usePageFactory = (
   context: WebPartContext,
@@ -24,9 +25,15 @@ export const usePageFactory = (
     [context, currentUser],
   );
 
+  const reportsPage = React.useMemo(
+    () => <Reports context={context} currentUser={currentUser} />,
+    [context, currentUser],
+  );
+
   return {
     assignProjectCodePage,
     categoriesPage,
     projectsPage,
+    reportsPage,
   };
 };

@@ -1,0 +1,176 @@
+import type WorklogRepository from "../repositories/WorklogRepository";
+import type PlanRepository from "../repositories/PlanRepository";
+import type WeeklyReportRepository from "../repositories/WeeklyReportRepository";
+import type DepartmentRepository from "@core/repositories/DepartmentRepository";
+import { SRMRole } from "@core/repositories/DepartmentRepository";
+import type { IWorklog, IWorklogInput, IWeeklyReport } from "../models/IWorklog";
+import { EFFORT_MIN, EFFORT_MAX } from "../config/constants";
+import { createLogger } from "@core/helper";
+
+const logger = createLogger("WorklogService");
+
+export type WorklogScope = "own" | "department" | "center";
+
+export interface IWorklogScopeInfo {
+  role: SRMRole;
+  scope: WorklogScope;
+  departmentCode?: string;
+}
+
+export default class WorklogService {
+  constructor(
+    private readonly worklogRepo: WorklogRepository,
+    private readonly planRepo: PlanRepository,
+    private readonly reportRepo: WeeklyReportRepository,
+    private readonly deptRepo: DepartmentRepository,
+  ) {}
+
+  // ── Scope & Role ──────────────────────────────────────────────────────────
+
+  public async getScopeInfo(email: string): Promise<IWorklogScopeInfo> {
+    const role = await this.deptRepo.getUserSRMRole(email);
+    if (role === SRMRole.Manager) {
+      return { role, scope: "center" };
+    }
+    if (role === SRMRole.UnitManager) {
+      const profile = await this.deptRepo.getEmployeeProfile(email);
+      return { role, scope: "department", departmentCode: profile?.deptCode };
+    }
+    return { role, scope: "own" };
+  }
+
+  // ── Worklog CRUD ──────────────────────────────────────────────────────────
+
+  public async getWorklogsByWeek(
+    week: number,
+    year: number,
+    email: string,
+    scopeInfo?: IWorklogScopeInfo,
+  ): Promise<IWorklog[]> {
+    const info = scopeInfo ?? (await this.getScopeInfo(email));
+    const all = await this.worklogRepo.getByWeek(week, year);
+
+    switch (info.scope) {
+      case "center":
+        return all;
+      case "department":
+        return all.filter(
+          (w) => w.departmentCode === info.departmentCode,
+        );
+      case "own":
+      default:
+        return all.filter(
+          (w) => w.employeeEmail.toLowerCase() === email.toLowerCase(),
+        );
+    }
+  }
+
+  public async getById(id: number): Promise<IWorklog | undefined> {
+    return this.worklogRepo.getById(id);
+  }
+
+  public async create(
+    payload: IWorklogInput,
+    employeeEmail: string,
+  ): Promise<IWorklog> {
+    this.validate(payload);
+    const created = await this.worklogRepo.create(payload, employeeEmail);
+    // Trigger aggregate in background
+    void this.aggregateWeeklyReport(payload.week, payload.year, employeeEmail, payload.departmentCode);
+    return created;
+  }
+
+  public async update(id: number, payload: IWorklogInput, employeeEmail: string): Promise<IWorklog> {
+    this.validate(payload);
+    const updated = await this.worklogRepo.update(id, payload);
+    void this.aggregateWeeklyReport(payload.week, payload.year, employeeEmail, payload.departmentCode);
+    return updated;
+  }
+
+  public async delete(id: number, employeeEmail: string): Promise<void> {
+    const worklog = await this.worklogRepo.getById(id);
+    if (!worklog) throw new Error("Worklog không tồn tại.");
+    if (worklog.employeeEmail.toLowerCase() !== employeeEmail.toLowerCase()) {
+      throw new Error("Bạn không có quyền xoá worklog này.");
+    }
+    await this.worklogRepo.delete(id);
+    void this.aggregateWeeklyReport(worklog.week, worklog.year, employeeEmail, worklog.departmentCode);
+  }
+
+  public canEdit(email: string, worklog: IWorklog): boolean {
+    return worklog.employeeEmail.toLowerCase() === email.toLowerCase();
+  }
+
+  // ── Validation ────────────────────────────────────────────────────────────
+
+  public validate(payload: IWorklogInput): void {
+    const errors: string[] = [];
+    if (!payload.week || !payload.year) errors.push("Tuần là bắt buộc.");
+    if (!payload.activityType) errors.push("Loại hoạt động là bắt buộc.");
+    if (payload.activityType === "Project" && !payload.projectId)
+      errors.push("Dự án là bắt buộc khi loại hoạt động là Dự án.");
+    if (payload.activityType !== "Project" && !payload.planId)
+      errors.push("Kế hoạch là bắt buộc khi loại hoạt động không phải Dự án.");
+    if (!payload.effort || payload.effort < EFFORT_MIN || payload.effort > EFFORT_MAX)
+      errors.push(`Thời lượng phải từ ${EFFORT_MIN} đến ${EFFORT_MAX} ngày.`);
+    if (!payload.description?.trim())
+      errors.push("Mô tả công việc là bắt buộc.");
+
+    if (errors.length > 0) throw new Error(errors.join(" "));
+  }
+
+  // ── Weekly Report Aggregation ─────────────────────────────────────────────
+
+  public async aggregateWeeklyReport(
+    week: number,
+    year: number,
+    employeeEmail: string,
+    departmentCode?: string,
+  ): Promise<void> {
+    try {
+      const worklogs = await this.worklogRepo.getByWeek(week, year);
+      const mine = worklogs.filter(
+        (w) => w.employeeEmail.toLowerCase() === employeeEmail.toLowerCase(),
+      );
+
+      const data: Partial<IWeeklyReport> = {
+        departmentCode,
+        projectCount: mine.filter((w) => w.activityType === "Project").length,
+        learningCount: mine.filter((w) => w.activityType === "Learning").length,
+        seminarCount: mine.filter((w) => w.activityType === "Seminar").length,
+        otherCount: mine.filter((w) => w.activityType === "Other").length,
+        totalWorklog: mine.length,
+        totalEffort: mine.reduce((sum, w) => sum + w.effort, 0),
+      };
+
+      await this.reportRepo.upsert(week, year, employeeEmail, data);
+      logger.log(`Aggregated W${week}/${year} for ${employeeEmail}`);
+    } catch (err) {
+      logger.error("aggregateWeeklyReport failed:", err);
+    }
+  }
+
+  // ── Weekly Reports (Read) ─────────────────────────────────────────────────
+
+  public async getWeeklyReports(
+    week: number,
+    year: number,
+    email: string,
+    scopeInfo?: IWorklogScopeInfo,
+  ): Promise<IWeeklyReport[]> {
+    const info = scopeInfo ?? (await this.getScopeInfo(email));
+    const all = await this.reportRepo.getByWeek(week, year);
+
+    switch (info.scope) {
+      case "center":
+        return all;
+      case "department":
+        return all.filter((r) => r.departmentCode === info.departmentCode);
+      case "own":
+      default:
+        return all.filter(
+          (r) => r.employeeEmail.toLowerCase() === email.toLowerCase(),
+        );
+    }
+  }
+}

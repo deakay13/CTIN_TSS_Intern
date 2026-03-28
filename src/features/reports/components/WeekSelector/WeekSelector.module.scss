@@ -1,0 +1,37 @@
+.weekSelector {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 4px 8px;
+  user-select: none;
+}
+
+.navBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #006aad;
+  font-size: 14px;
+  transition: background 0.15s;
+
+  &:hover {
+    background: #f3f4f6;
+  }
+}
+
+.weekLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+  min-width: 180px;
+  text-align: center;
+}

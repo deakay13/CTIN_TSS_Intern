@@ -8,6 +8,7 @@ import ProjectListPage from "../../pages/listPage/ListPage";
 import ProjectCreatePage from "../../pages/createPage/CreatePage";
 import ProjectEditPage from "../../pages/editPage/EditPage";
 import ProjectDetailPage from "../../pages/detailPage/DetailPage";
+import styles from "./Projects.module.scss";
 
 interface IProjectsProps {
   context: WebPartContext;
@@ -17,14 +18,22 @@ interface IProjectsProps {
 const Projects: React.FC<IProjectsProps> = ({ context, currentUser }) => {
   const vm = useProjectListVM(context, currentUser.email ?? "");
 
+
+
   return (
     <ProjectContext.Provider value={{ ...vm, context, currentUser }}>
-      <Routes>
-        <Route index element={<ProjectListPage />} />
-        <Route path="create" element={<ProjectCreatePage />} />
-        <Route path="edit/:id" element={<ProjectEditPage />} />
-        <Route path=":id" element={<ProjectDetailPage />} />
-      </Routes>
+      <div className={styles.root}>
+        <div className={styles.layout}>
+          <div className={styles.pageContainer}>
+            <Routes>
+              <Route index element={<ProjectListPage />} />
+              <Route path="create" element={<ProjectCreatePage />} />
+              <Route path="edit/:id" element={<ProjectEditPage />} />
+              <Route path=":id" element={<ProjectDetailPage />} />
+            </Routes>
+          </div>
+        </div>
+      </div>
     </ProjectContext.Provider>
   );
 };

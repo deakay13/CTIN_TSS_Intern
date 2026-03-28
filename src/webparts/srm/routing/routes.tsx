@@ -40,6 +40,14 @@ export const ROUTES: IRouteMeta[] = [
     description: "Quản lý dự án nội bộ của trung tâm.",
     resourceCode: "projects",
   },
+  {
+    key: "reports",
+    path: "/reports",
+    label: "Nhật ký công việc",
+    icon: "ReportDocument",
+    description: "Ghi nhận nhật ký và xem báo cáo tuần.",
+    resourceCode: "reports",
+  },
 ];
 
 export const DEFAULT_ROUTE_PATH = "/";

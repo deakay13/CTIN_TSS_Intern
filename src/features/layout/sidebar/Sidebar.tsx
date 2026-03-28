@@ -52,6 +52,14 @@ const sidebarItems: SidebarItem[] = [
     path: "/projects",
     resourceCode: "projects",
   },
+  {
+    id: "reports",
+    title: "Nhật ký công việc",
+    icon: "ReportDocument",
+    iconFilled: "ReportDocument",
+    path: "/reports",
+    resourceCode: "reports",
+  },
 ];
 
 

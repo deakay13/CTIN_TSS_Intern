@@ -1,0 +1,255 @@
+import * as React from "react";
+import { useNavigate } from "react-router-dom";
+import { Icon } from "@fluentui/react/lib/Icon";
+import { useReportContext } from "../../context/ReportContext";
+import DataTable, { type Column } from "@core/ui/table/DataTable";
+import {
+  SearchBox,
+  formControlStyles,
+  InlineAlert,
+  usePagination,
+  PaginationControls,
+  ConfirmDialog,
+} from "@core/ui";
+import type { IWorklog, ActivityType } from "../../models/IWorklog";
+import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
+import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
+import WeekSelector from "../../components/WeekSelector/WeekSelector";
+import styles from "./ListPage.module.scss";
+
+const TABS: { key: ActivityType | "All"; label: string }[] = [
+  { key: "All", label: "Tất cả" },
+  { key: "Project", label: "Dự án" },
+  { key: "Learning", label: "Học tập" },
+  { key: "Seminar", label: "Hội thảo" },
+  { key: "Other", label: "Khác" },
+];
+
+const WorklogListPage: React.FC = () => {
+  const ctx = useReportContext();
+  const navigate = useNavigate();
+  const [localSearch, setLocalSearch] = React.useState("");
+  const [deleteTarget, setDeleteTarget] = React.useState<IWorklog | null>(null);
+
+  React.useEffect(() => {
+    ctx.setSearchTerm(localSearch);
+  }, [localSearch]);
+
+  const items = ctx.filteredWorklogs;
+  const {
+    paginatedItems,
+    currentPage,
+    totalPages,
+    pageSize,
+    setCurrentPage,
+    setPageSize,
+  } = usePagination(items, PAGE_SIZE);
+
+  const isFirstLoad = ctx.loading && items.length === 0;
+
+  const handleWeekChange = (w: number, y: number): void => {
+    ctx.setCurrentWeek(w);
+    ctx.setCurrentYear(y);
+    setCurrentPage(1);
+  };
+
+  const columns: Column<IWorklog>[] = [
+    {
+      title: "Loại",
+      width: "100px",
+      render: (w: IWorklog) => (
+        <span className={`${styles.typeBadge} ${styles[`type${w.activityType}`]}`}>
+          {ACTIVITY_TYPE_LABELS[w.activityType]}
+        </span>
+      ),
+    },
+    {
+      title: "Dự án / Kế hoạch",
+      width: "200px",
+      render: (w: IWorklog) => w.projectTitle || w.planTitle || "—",
+    },
+    {
+      title: "Giai đoạn",
+      width: "110px",
+      render: (w: IWorklog) => w.phaseTitle || "—",
+    },
+    {
+      title: "Trạng thái",
+      width: "110px",
+      render: (w: IWorklog) => w.statusTitle || "—",
+    },
+    {
+      title: "Thời lượng",
+      width: "90px",
+      render: (w: IWorklog) => `${w.effort} ngày`,
+    },
+    {
+      title: "Mô tả",
+      render: (w: IWorklog) => (
+        <div className={styles.descCell}>
+          {w.risk && <Icon iconName="Warning" className={styles.riskIcon} title="Có rủi ro" />}
+          <span>{w.description.length > 80 ? w.description.substring(0, 80) + "..." : w.description}</span>
+        </div>
+      ),
+    },
+    {
+      title: "Nhân viên",
+      width: "140px",
+      render: (w: IWorklog) => w.employeeName,
+    },
+    {
+      title: "",
+      width: "80px",
+      render: (w: IWorklog) =>
+        ctx.canEditWorklog(w) ? (
+          <div className={styles.actionBtns}>
+            <button
+              type="button"
+              className={styles.actionBtn}
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/reports/edit/${w.id}`);
+              }}
+              title="Sửa"
+            >
+              <Icon iconName="Edit" />
+            </button>
+            <button
+              type="button"
+              className={`${styles.actionBtn} ${styles.deleteBtn}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDeleteTarget(w);
+              }}
+              title="Xóa"
+            >
+              <Icon iconName="Delete" />
+            </button>
+          </div>
+        ) : null,
+    },
+  ];
+
+  return (
+    <div className={styles.listPageWrap}>
+      {/* ── Header ── */}
+      <div className={styles.headerContainer}>
+        <div className={styles.headerLayout}>
+          <h2>Nhật ký công việc</h2>
+        </div>
+
+        <div className={styles.actions}>
+          <WeekSelector
+            week={ctx.currentWeek}
+            year={ctx.currentYear}
+            onChange={handleWeekChange}
+          />
+          <div className={styles.rightActions}>
+            <SearchBox
+              value={localSearch}
+              onChange={setLocalSearch}
+              placeholder="Tìm kiếm..."
+            />
+            {ctx.canCreate && (
+              <button
+                type="button"
+                className={formControlStyles.buttonPrimary}
+                onClick={() => navigate("/reports/create")}
+              >
+                <Icon iconName="Add" style={{ marginRight: 6 }} />
+                Thêm mới
+              </button>
+            )}
+            <button
+              type="button"
+              className={formControlStyles.buttonSecondary}
+              onClick={() => navigate("/reports/weekly")}
+            >
+              <Icon iconName="ReportDocument" style={{ marginRight: 6 }} />
+              Báo cáo tuần
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.scopeBar}>
+          {SCOPE_OPTIONS.map((opt) => {
+            const disabled =
+              (opt.value === "department" && !ctx.canViewDepartment) ||
+              (opt.value === "center" && !ctx.canViewCenter);
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                className={`${styles.scopeBtn} ${ctx.viewScope === opt.value ? styles.scopeActive : ""}`}
+                onClick={() => ctx.setViewScope(opt.value as any)}
+                disabled={disabled}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className={styles.typeTabs}>
+          {TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              className={`${styles.typeTab} ${ctx.activeTypeTab === tab.key ? styles.typeTabActive : ""}`}
+              onClick={() => {
+                ctx.setActiveTypeTab(tab.key);
+                setCurrentPage(1);
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <InlineAlert type="error" message={ctx.error} />
+
+      <div className={styles.tableWrap}>
+        <DataTable
+          items={paginatedItems}
+          columns={columns}
+          loading={isFirstLoad}
+          emptyTitle="Chưa có nhật ký nào"
+          emptyDescription={
+            localSearch || ctx.activeTypeTab !== "All"
+              ? "Không tìm thấy nhật ký phù hợp."
+              : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
+          }
+        />
+      </div>
+
+      {totalPages > 1 && (
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          totalItems={items.length}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+        />
+      )}
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Xoá nhật ký công việc"
+        subText={deleteTarget ? `Bạn có chắc muốn xoá nhật ký "${deleteTarget.description.substring(0, 50)}..."?` : ""}
+        confirmLabel="Xoá"
+        cancelLabel="Huỷ"
+        onConfirm={async () => {
+          if (deleteTarget) {
+            await ctx.handleDelete(deleteTarget.id);
+            setDeleteTarget(null);
+          }
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </div>
+  );
+};
+
+export default WorklogListPage;

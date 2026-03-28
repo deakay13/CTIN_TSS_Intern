@@ -1,0 +1,198 @@
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import ListRepository from "@core/repositories/ListRepository";
+import { ENV_SRM_TARGET_SITE_URL } from "@config/EnvConfig";
+import { createLogger } from "@core/helper";
+import type { IWorklog, IWorklogSPItem, IWorklogInput } from "../models/IWorklog";
+import { getWeekRange } from "../services/WeekHelper";
+
+const logger = createLogger("WorklogRepository");
+
+// Will be set from EnvConfig once generated
+const LIST_TITLE = "LST_WorkLog";
+
+const SELECT_FIELDS = [
+  "Id",
+  "Employee/Id", "Employee/Title", "Employee/EMail",
+  "Week", "Year", "ActivityType",
+  "Project/Id", "Project/Title",
+  "Plan/Id", "Plan/Title",
+  "Category/Id", "Category/Title",
+  "Progress/Id", "Progress/Title",
+  "Status/Id", "Status/Title",
+  "Effort", "Description",
+  "NextPlan", "Risk", "Recommendation",
+  "Created", "Modified",
+];
+
+const EXPAND_FIELDS = [
+  "Employee", "Project", "Plan", "Category", "Progress", "Status",
+];
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function extractLookup(field: any): { id: number; title?: string } | undefined {
+  if (!field || !field.Id) return undefined;
+  return { id: field.Id, title: field.Title };
+}
+
+function mapWorklog(item: IWorklogSPItem): IWorklog {
+  const project = extractLookup(item.Project);
+  const plan = extractLookup(item.Plan);
+  const category = extractLookup(item.Category);
+  const phase = extractLookup(item.Progress);
+  const status = extractLookup(item.Status);
+  const range = getWeekRange(item.Week, item.Year);
+
+  return {
+    id: item.Id,
+    employeeEmail: item.Employee?.EMail || "",
+    employeeName: item.Employee?.Title || "",
+    week: item.Week,
+    year: item.Year,
+    weekLabel: range.label,
+    activityType: (item.ActivityType as IWorklog["activityType"]) || "Project",
+    projectId: project?.id,
+    projectTitle: project?.title,
+    planId: plan?.id,
+    planTitle: plan?.title,
+    categoryId: category?.id,
+    categoryTitle: category?.title,
+    phaseId: phase?.id,
+    phaseTitle: phase?.title,
+    statusId: status?.id,
+    statusTitle: status?.title,
+    effort: item.Effort ?? 0,
+    scope: item.Scope || "",
+    description: item.Description || "",
+    nextPlan: item.NextPlan || undefined,
+    risk: item.Risk || undefined,
+    recommendation: item.Recommendation || undefined,
+    departmentCode: item.DepartmentCode || undefined,
+    createdAt: item.Created || "",
+    modifiedAt: item.Modified || "",
+  };
+}
+
+// ── Repository ────────────────────────────────────────────────────────────────
+
+export default class WorklogRepository extends ListRepository {
+  constructor(context: WebPartContext) {
+    super(context, ENV_SRM_TARGET_SITE_URL);
+  }
+
+  public async getAll(): Promise<IWorklog[]> {
+    try {
+      const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        orderBy: [{ field: "Modified", ascending: false }],
+      });
+      return items.map(mapWorklog);
+    } catch (err) {
+      logger.error("getAll failed:", err);
+      throw err;
+    }
+  }
+
+  public async getByWeek(week: number, year: number): Promise<IWorklog[]> {
+    try {
+      const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: `Week eq ${week} and Year eq ${year}`,
+        orderBy: [{ field: "Modified", ascending: false }],
+      });
+      return items.map(mapWorklog);
+    } catch (err) {
+      logger.error("getByWeek failed:", err);
+      throw err;
+    }
+  }
+
+  public async getById(id: number): Promise<IWorklog | undefined> {
+    try {
+      const item = await this.getItemById<IWorklogSPItem>(LIST_TITLE, id, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+      });
+      return item ? mapWorklog(item) : undefined;
+    } catch (err) {
+      logger.error("getById failed:", err);
+      throw err;
+    }
+  }
+
+  public async create(payload: IWorklogInput, employeeEmail: string): Promise<IWorklog> {
+    const body = await this.buildSPPayload(payload, employeeEmail);
+    const created = await this.addItem<IWorklogSPItem>(LIST_TITLE, body);
+    return mapWorklog(created);
+  }
+
+  public async update(id: number, payload: IWorklogInput): Promise<IWorklog> {
+    const body = this.buildUpdatePayload(payload);
+    await this.updateItem(LIST_TITLE, id, body);
+    const updated = await this.getById(id);
+    if (!updated) throw new Error("Worklog not found after update");
+    return updated;
+  }
+
+  public async delete(id: number): Promise<void> {
+    await this.deleteItem(LIST_TITLE, id);
+  }
+
+  // ── Payload builders ──────────────────────────────────────────────────────
+
+  private async buildSPPayload(
+    payload: IWorklogInput,
+    employeeEmail: string,
+  ): Promise<Record<string, any>> {
+    const body: Record<string, any> = {
+      Week: payload.week,
+      Year: payload.year,
+      ActivityType: payload.activityType,
+      Effort: payload.effort,
+      Description: payload.description,
+      NextPlan: payload.nextPlan || "",
+      Risk: payload.risk || "",
+      Recommendation: payload.recommendation || "",
+    };
+
+    // Resolve employee
+    const empId = await this.ensureUser(employeeEmail);
+    if (empId) body.EmployeeId = empId;
+
+    // Lookups
+    if (payload.projectId) body.ProjectId = payload.projectId;
+    if (payload.planId) body.PlanId = payload.planId;
+    if (payload.categoryId) body.CategoryId = payload.categoryId;
+    if (payload.phaseId) body.ProgressId = payload.phaseId;
+    if (payload.statusId) body.StatusId = payload.statusId;
+
+    return body;
+  }
+
+  private buildUpdatePayload(payload: IWorklogInput): Record<string, any> {
+    const body: Record<string, any> = {
+      Week: payload.week,
+      Year: payload.year,
+      ActivityType: payload.activityType,
+      Effort: payload.effort,
+      Description: payload.description,
+      NextPlan: payload.nextPlan || "",
+      Risk: payload.risk || "",
+      Recommendation: payload.recommendation || "",
+    };
+
+    if (payload.projectId) body.ProjectId = payload.projectId;
+    else body.ProjectId = null;
+
+    if (payload.planId) body.PlanId = payload.planId;
+    else body.PlanId = null;
+
+    if (payload.categoryId) body.CategoryId = payload.categoryId;
+    if (payload.phaseId) body.ProgressId = payload.phaseId;
+    if (payload.statusId) body.StatusId = payload.statusId;
+
+    return body;
+  }
+}

@@ -1,0 +1,235 @@
+import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { Icon } from "@fluentui/react/lib/Icon";
+import type { IWeeklyReport } from "../../models/IWorklog";
+import WorklogRepository from "../../repositories/WorklogRepository";
+import PlanRepository from "../../repositories/PlanRepository";
+import WeeklyReportRepository from "../../repositories/WeeklyReportRepository";
+import WorklogService from "../../services/WorklogService";
+import type { IWorklogScopeInfo, WorklogScope } from "../../services/WorklogService";
+import DepartmentRepository from "@core/repositories/DepartmentRepository";
+import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { getCurrentWeek } from "../../services/WeekHelper";
+import DataTable, { type Column } from "@core/ui/table/DataTable";
+import {
+  usePagination,
+  PaginationControls,
+  formControlStyles,
+} from "@core/ui";
+import { safeAction, createLogger } from "@core/helper";
+import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
+import WeekSelector from "../../components/WeekSelector/WeekSelector";
+import styles from "./ReportPage.module.scss";
+
+const logger = createLogger("ReportPage");
+
+interface IReportPageProps {
+  context: WebPartContext;
+}
+
+const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
+  const email = context.pageContext.user?.email || "";
+  const initial = getCurrentWeek();
+
+  const serviceRef = React.useRef<WorklogService>();
+  const [reports, setReports] = React.useState<IWeeklyReport[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [week, setWeek] = React.useState(initial.week);
+  const [year, setYear] = React.useState(initial.year);
+  const [viewScope, setViewScope] = React.useState<WorklogScope>("own");
+  const [scopeInfo, setScopeInfo] = React.useState<IWorklogScopeInfo | null>(null);
+  const {
+    paginatedItems,
+    currentPage,
+    totalPages,
+    pageSize,
+    setCurrentPage,
+    setPageSize,
+  } = usePagination(reports, PAGE_SIZE);
+
+  // Init service
+  React.useEffect(() => {
+    const deptRepo = new DepartmentRepository(context);
+    serviceRef.current = new WorklogService(
+      new WorklogRepository(context),
+      new PlanRepository(context),
+      new WeeklyReportRepository(context),
+      deptRepo,
+    );
+
+    void deptRepo.getUserSRMRole(email).then(async (role) => {
+      const info: IWorklogScopeInfo = { role, scope: "own" };
+      if (role === SRMRole.Manager) {
+        info.scope = "center";
+        setViewScope("center");
+      } else if (role === SRMRole.UnitManager) {
+        const profile = await deptRepo.getEmployeeProfile(email);
+        info.scope = "department";
+        info.departmentCode = profile?.deptCode;
+        setViewScope("department");
+      }
+      setScopeInfo(info);
+    });
+  }, []);
+
+  // Load reports
+  React.useEffect(() => {
+    if (!scopeInfo || !serviceRef.current) return;
+    const load = async (): Promise<void> => {
+      setLoading(true);
+      const override: IWorklogScopeInfo = { ...scopeInfo, scope: viewScope };
+      const result = await safeAction(
+        () => serviceRef.current!.getWeeklyReports(week, year, email, override),
+        "Tải báo cáo",
+      );
+      if (result.success) setReports(result.data);
+      setLoading(false);
+    };
+    void load();
+  }, [scopeInfo, week, year, viewScope]);
+
+  const isManager = scopeInfo?.role === SRMRole.Manager;
+  const isUnitManager = scopeInfo?.role === SRMRole.UnitManager;
+
+  // Totals
+  const totals = React.useMemo(() => {
+    return reports.reduce(
+      (acc, r) => ({
+        projectCount: acc.projectCount + r.projectCount,
+        learningCount: acc.learningCount + r.learningCount,
+        seminarCount: acc.seminarCount + r.seminarCount,
+        otherCount: acc.otherCount + r.otherCount,
+        totalWorklog: acc.totalWorklog + r.totalWorklog,
+        totalEffort: acc.totalEffort + r.totalEffort,
+      }),
+      { projectCount: 0, learningCount: 0, seminarCount: 0, otherCount: 0, totalWorklog: 0, totalEffort: 0 },
+    );
+  }, [reports]);
+
+  // Export CSV
+  const handleExport = React.useCallback(() => {
+    const headers = ["Nhân viên", "Dự án", "Học tập", "Hội thảo", "Khác", "Tổng worklog", "Tổng effort (ngày)"];
+    const rows = reports.map((r) =>
+      [r.employeeName, r.projectCount, r.learningCount, r.seminarCount, r.otherCount, r.totalWorklog, r.totalEffort].join(","),
+    );
+    const csv = [headers.join(","), ...rows].join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `BaoCaoTuan_${week}_${year}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [reports, week, year]);
+
+  const columns: Column<IWeeklyReport>[] = [
+    { title: "Nhân viên", width: "180px", render: (r: IWeeklyReport) => r.employeeName },
+    { title: "Dự án", width: "80px", render: (r: IWeeklyReport) => String(r.projectCount) },
+    { title: "Học tập", width: "80px", render: (r: IWeeklyReport) => String(r.learningCount) },
+    { title: "Hội thảo", width: "80px", render: (r: IWeeklyReport) => String(r.seminarCount) },
+    { title: "Khác", width: "80px", render: (r: IWeeklyReport) => String(r.otherCount) },
+    { title: "Tổng", width: "80px", render: (r: IWeeklyReport) => <strong>{r.totalWorklog}</strong> },
+    { title: "Effort (ngày)", width: "100px", render: (r: IWeeklyReport) => <strong>{r.totalEffort}</strong> },
+  ];
+
+  return (
+    <div className={styles.reportPageWrap}>
+      <div className={styles.headerContainer}>
+        <h2>Báo cáo tuần</h2>
+
+        <div className={styles.controls}>
+          <WeekSelector
+            week={week}
+            year={year}
+            onChange={(w, y) => {
+              setWeek(w);
+              setYear(y);
+              setCurrentPage(1);
+            }}
+          />
+
+          <div className={styles.scopeBar}>
+            {SCOPE_OPTIONS.map((opt) => {
+              const disabled =
+                (opt.value === "department" && !isManager && !isUnitManager) ||
+                (opt.value === "center" && !isManager);
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`${styles.scopeBtn} ${viewScope === opt.value ? styles.scopeActive : ""}`}
+                  onClick={() => {
+                    setViewScope(opt.value as WorklogScope);
+                    setCurrentPage(1);
+                  }}
+                  disabled={disabled}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            className={formControlStyles.buttonSecondary}
+            onClick={handleExport}
+            disabled={reports.length === 0}
+            title="Tải xuống CSV"
+          >
+            <Icon iconName="Download" style={{ marginRight: 6 }} />
+            Tải xuống
+          </button>
+        </div>
+      </div>
+
+      {/* ── Summary cards ── */}
+      <div className={styles.summaryGrid}>
+        <div className={styles.summaryCard}>
+          <span className={styles.summaryLabel}>Tổng nhân sự</span>
+          <span className={styles.summaryValue}>{reports.length}</span>
+        </div>
+        <div className={`${styles.summaryCard} ${styles.cardProject}`}>
+          <span className={styles.summaryLabel}>Dự án</span>
+          <span className={styles.summaryValue}>{totals.projectCount}</span>
+        </div>
+        <div className={`${styles.summaryCard} ${styles.cardLearning}`}>
+          <span className={styles.summaryLabel}>Học tập</span>
+          <span className={styles.summaryValue}>{totals.learningCount}</span>
+        </div>
+        <div className={`${styles.summaryCard} ${styles.cardSeminar}`}>
+          <span className={styles.summaryLabel}>Hội thảo</span>
+          <span className={styles.summaryValue}>{totals.seminarCount}</span>
+        </div>
+        <div className={styles.summaryCard}>
+          <span className={styles.summaryLabel}>Tổng effort</span>
+          <span className={styles.summaryValue}>{totals.totalEffort} ngày</span>
+        </div>
+      </div>
+
+      {/* ── Table ── */}
+      <div className={styles.tableWrap}>
+        <DataTable
+          items={paginatedItems}
+          columns={columns}
+          loading={loading}
+          emptyTitle="Chưa có dữ liệu báo cáo"
+          emptyDescription="Chưa có nhật ký nào cho tuần này."
+        />
+      </div>
+
+      {totalPages > 1 && (
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          totalItems={reports.length}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+        />
+      )}
+    </div>
+  );
+};
+
+export default ReportPage;
