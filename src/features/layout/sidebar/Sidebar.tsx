@@ -44,7 +44,16 @@ const sidebarItems: SidebarItem[] = [
     path: "/categories",
     resourceCode: "categories",
   },
+  {
+    id: "projects",
+    title: "Dự án",
+    icon: "ProjectCollection",
+    iconFilled: "ProjectCollection",
+    path: "/projects",
+    resourceCode: "projects",
+  },
 ];
+
 
 export interface SidebarProps {
   activeItem?: string;

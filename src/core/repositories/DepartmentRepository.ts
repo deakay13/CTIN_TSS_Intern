@@ -152,6 +152,25 @@ export default class DepartmentRepository extends ListRepository {
     }
   }
 
+  public async getAllEmployees(): Promise<{ id: number; name: string; email: string }[]> {
+    try {
+      const items = await this.getAllItems<any>(this.empListTitle, {
+        select: ["Id", "Title", "AccountEmail"],
+        orderBy: [{ field: "Title", ascending: true }],
+      });
+      return items
+        .filter((i: any) => i.AccountEmail)
+        .map((i: any) => ({
+          id: i.Id,
+          name: i.Title || i.AccountEmail,
+          email: (i.AccountEmail || "").toLowerCase(),
+        }));
+    } catch (err) {
+      logger.error("getAllEmployees error:", err);
+      return [];
+    }
+  }
+
   public async getEmployeeProfile(
     email: string,
   ): Promise<IEmployeeProfile | null> {

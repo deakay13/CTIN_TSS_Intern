@@ -1,0 +1,304 @@
+import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { Icon } from "@fluentui/react/lib/Icon";
+import { useProjectFormVM } from "../../viewmodels/useProjectFormVM";
+import {
+  CustomTextField,
+  DropdownField,
+  DateField,
+  MultiSelectDropdown,
+  SearchableDropdown,
+  formControlStyles,
+  InlineAlert,
+  BackButton,
+} from "@core/ui";
+import { BU_CODES } from "../../config/constants";
+import styles from "./ProjectForm.module.scss";
+
+// ── FormSkeleton — shimmer loading placeholder ────────────────────────────────
+const FieldSkeleton: React.FC<{ textarea?: boolean }> = ({ textarea }) => (
+  <div className={styles.fieldSkeleton}>
+    <div className={styles.skeletonLabel} />
+    <div className={textarea ? styles.skeletonTextarea : styles.skeletonInput} />
+  </div>
+);
+
+const FormSkeleton: React.FC = () => (
+  <div className={styles.skeletonWrap}>
+    {[2, 4, 2].map((count, si) => (
+      <div key={si} className={styles.skeletonSection}>
+        <div className={styles.skeletonSectionTitle} />
+        <div className={styles.formGrid}>
+          {Array.from({ length: count }).map((_, fi) => (
+            <FieldSkeleton key={fi} textarea={si === 2 && fi === 0} />
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+interface IProjectFormProps {
+  context: WebPartContext;
+  projectId?: number;
+  creatorDeptCode?: string;
+  /** Nếu false (EditPage không có quyền) → hiện warning + readOnly form */
+  canEdit?: boolean;
+  onSaved: () => void;
+  onCancel: () => void;
+}
+
+const ProjectForm: React.FC<IProjectFormProps> = ({
+  context,
+  projectId,
+  creatorDeptCode,
+  canEdit = true,
+  onSaved,
+  onCancel,
+}) => {
+  const vm = useProjectFormVM(context, projectId);
+  const {
+    form, setField,
+    loading, saving, error,
+    milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, personOptions,
+    handleSubmit,
+  } = vm;
+
+  const isEdit = !!projectId;
+
+  const milestoneOpts = milestoneOptions.map(o => ({ value: String(o.id), label: o.title }));
+  const progressOpts = progressOptions.map(o => ({ value: String(o.id), label: o.title }));
+  const statusOpts = statusOptions.map(o => ({ value: String(o.id), label: o.title }));
+  const techOpts = technologyOptions.map(o => ({ value: String(o.id), label: o.title }));
+  const personOpts = personOptions.map(p => ({ value: String(p.id), label: p.title, subtitle: p.email }));
+  const buOpts = buOptions.length > 0
+    ? buOptions.map(b => ({ value: b.code, label: `${b.code} — ${b.name}` }))
+    : BU_CODES.map(b => ({ value: b, label: b }));
+
+  const handleSave = async () => {
+    if (!canEdit) return;
+    const result = await handleSubmit(creatorDeptCode);
+    if (result) onSaved();
+  };
+
+  const isFormReadOnly = !canEdit;
+  const isPmsReadOnly = form.isSyncedFromPMS;
+
+  return (
+    <div className={styles.formPageWrap}>
+      {/* ── Header ── */}
+      <div className={styles.headerContainer}>
+        <div className={styles.headerLeft}>
+          <BackButton label="Quay lại" onClick={onCancel} />
+          <h2>{isEdit ? "Chỉnh sửa dự án" : "Thêm mới dự án"}</h2>
+        </div>
+      </div>
+
+      {!canEdit && (
+        <InlineAlert
+          type="warning"
+          message="Bạn không có quyền chỉnh sửa dự án này."
+        />
+      )}
+      {canEdit && isPmsReadOnly && (
+        <InlineAlert
+          type="warning"
+          message="Dự án này được đồng bộ từ PMS. Bạn không thể thay đổi thông tin định danh và khách hàng."
+        />
+      )}
+      <InlineAlert type="error" message={error} />
+
+      {loading ? (
+        <FormSkeleton />
+      ) : (
+        <div className={styles.formContainer}>
+          {/* ── Section 1: Thông tin chung ── */}
+          <div className={styles.formSection}>
+          <h3>
+            <Icon iconName="Info" />
+            Thông tin chung
+          </h3>
+          <div className={styles.formGrid}>
+            {/* Mã nội bộ — readonly */}
+            <div className={styles.readonlyField}>
+              <span className={styles.readonlyLabel}>Mã DA (nội bộ)</span>
+              <div className={styles.readonlyValue}>
+                {isEdit ? (form.projectCode || "—") : "Tự động sinh"}
+              </div>
+            </div>
+
+            <DropdownField
+              label="Business Unit (BU)"
+              required
+              options={[{ value: "", label: "— Chọn BU —" }, ...buOpts]}
+              value={form.businessUnitCode}
+              onChange={(v) => setField("businessUnitCode", v)}
+              disabled={isFormReadOnly || isPmsReadOnly}
+            />
+
+            <div className={styles.fullWidth}>
+              <CustomTextField
+                label="Tên dự án"
+                required
+                value={form.title}
+                onChange={(v) => setField("title", v)}
+                placeholder="Nhập tên dự án..."
+                readOnly={isFormReadOnly || isPmsReadOnly}
+              />
+            </div>
+
+            <CustomTextField
+              label="Khách hàng"
+              required
+              value={form.customer}
+              onChange={(v) => setField("customer", v)}
+              placeholder="Tên khách hàng / chủ đầu tư"
+              readOnly={isFormReadOnly || isPmsReadOnly}
+            />
+            <CustomTextField
+              label="AM (Account Manager)"
+              required
+              value={form.am}
+              onChange={(v) => setField("am", v)}
+              placeholder="Email AM phụ trách"
+              readOnly={isFormReadOnly || isPmsReadOnly}
+            />
+          </div>
+        </div>
+
+        {/* ── Section 2: Trạng thái & phân loại ── */}
+        <div className={styles.formSection}>
+          <h3>
+            <Icon iconName="Tag" />
+            Trạng thái & phân loại
+          </h3>
+          <div className={styles.formGrid}>
+            <DropdownField
+              label="Giai đoạn"
+              required
+              options={[{ value: "", label: "— Chọn giai đoạn —" }, ...milestoneOpts]}
+              value={form.milestoneId ? String(form.milestoneId) : ""}
+              onChange={(v) => setField("milestoneId", v ? Number(v) : undefined)}
+              disabled={isFormReadOnly}
+            />
+            <DropdownField
+              label="Tiến độ"
+              required
+              options={[{ value: "", label: "— Chọn tiến độ —" }, ...progressOpts]}
+              value={form.progressId ? String(form.progressId) : ""}
+              onChange={(v) => setField("progressId", v ? Number(v) : undefined)}
+              disabled={isFormReadOnly}
+            />
+            <DropdownField
+              label="Trạng thái"
+              required
+              options={[{ value: "", label: "— Chọn trạng thái —" }, ...statusOpts]}
+              value={form.statusId ? String(form.statusId) : ""}
+              onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
+              disabled={isFormReadOnly}
+            />
+            <DateField
+              label="Ngày bắt đầu"
+              value={form.startDate}
+              onChange={(v) => setField("startDate", v ?? "")}
+              disabled={isFormReadOnly || isPmsReadOnly}
+            />
+          </div>
+        </div>
+
+        {/* ── Section 3: Nhân sự ── */}
+        <div className={styles.formSection}>
+          <h3>
+            <Icon iconName="People" />
+            Nhân sự tham gia
+          </h3>
+          <div className={styles.formGrid}>
+            <div className={styles.fullWidth}>
+              <SearchableDropdown
+                label="Người phụ trách chính *"
+                options={personOpts}
+                value={form.leaderId ? String(form.leaderId) : null}
+                onChange={(v) => setField("leaderId", v ? Number(v) : undefined)}
+                placeholder="Chọn người phụ trách..."
+                disabled={isFormReadOnly}
+              />
+            </div>
+            <div className={styles.fullWidth}>
+              <MultiSelectDropdown
+                label="Thành viên tham gia"
+                multiple
+                options={personOpts}
+                value={form.memberIds.map(String)}
+                onChange={(vals) => {
+                  const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];
+                  setField("memberIds", arr.map(Number));
+                }}
+                disabled={isFormReadOnly}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* ── Section 4: Công nghệ & mô tả ── */}
+        <div className={styles.formSection}>
+          <h3>
+            <Icon iconName="Code" />
+            Công nghệ & mô tả
+          </h3>
+          <div className={styles.formGrid}>
+            <div className={styles.fullWidth}>
+              <MultiSelectDropdown
+                label="Công nghệ"
+                multiple
+                options={techOpts}
+                value={form.technologyIds.map(String)}
+                onChange={(vals) => {
+                  const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];
+                  setField("technologyIds", arr.map(Number));
+                }}
+                disabled={isFormReadOnly}
+              />
+            </div>
+            <div className={styles.fullWidth}>
+              <CustomTextField
+                label="Mô tả"
+                multiline
+                rows={4}
+                value={form.description}
+                onChange={(v) => setField("description", v)}
+                placeholder="Mô tả chi tiết dự án..."
+                readOnly={isFormReadOnly}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* ── Footer actions ── */}
+        <div className={styles.footerActions}>
+          <button
+            type="button"
+            className={formControlStyles.buttonGhost}
+            onClick={onCancel}
+            disabled={saving}
+          >
+            {isFormReadOnly ? "Đóng" : "Huỷ"}
+          </button>
+          {!isFormReadOnly && (
+            <button
+              type="button"
+              className={formControlStyles.buttonPrimary}
+              onClick={handleSave}
+              disabled={saving}
+            >
+              {saving && <span className={styles.spinner} />}
+              {saving ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo dự án"}
+            </button>
+          )}
+        </div>
+      </div>
+      )}
+    </div>
+  );
+};
+
+export default ProjectForm;

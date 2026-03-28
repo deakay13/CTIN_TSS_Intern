@@ -6,6 +6,7 @@ export const routes = (
   currentUser: any,
   assignProjectCodeElement?: React.ReactNode,
   categoriesElement?: React.ReactNode,
+  projectsElement?: React.ReactNode,
 ) => {
   return React.useMemo(() => {
     return ROUTES.map((route) => {
@@ -17,6 +18,8 @@ export const routes = (
         element = assignProjectCodeElement;
       } else if (route.key === "categories") {
         element = categoriesElement;
+      } else if (route.key === "projects") {
+        element = projectsElement;
       }
 
       return { route, element };
@@ -24,6 +27,7 @@ export const routes = (
   }, [
     assignProjectCodeElement,
     categoriesElement,
+    projectsElement,
     currentUser,
   ]);
 };

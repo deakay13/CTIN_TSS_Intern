@@ -3,6 +3,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
 import { AssignProjectCode } from "@features/assignProjectCode";
 import { Categories } from "@features/categories";
+import Projects from "@features/projects/components/Projects/Projects";
 
 export const usePageFactory = (
   context: WebPartContext,
@@ -18,8 +19,14 @@ export const usePageFactory = (
     [context, currentUser],
   );
 
+  const projectsPage = React.useMemo(
+    () => <Projects context={context} currentUser={currentUser} />,
+    [context, currentUser],
+  );
+
   return {
     assignProjectCodePage,
     categoriesPage,
+    projectsPage,
   };
 };
