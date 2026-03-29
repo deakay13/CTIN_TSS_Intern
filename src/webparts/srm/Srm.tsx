@@ -15,7 +15,7 @@ import { routes } from "@core/helper/routes_helper";
 import { usePageFactory } from "@core/helper/pageFactory";
 import { buildRoutePath } from "@core/helper/routePathHelper";
 import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
-import { SpotlightSearch, ToastProvider, FeedbackButton } from "@core/ui";
+import { SpotlightSearch, ToastProvider, FeedbackButton, ErrorBoundary } from "@core/ui";
 import { useActivityLogger } from "@core/hooks/useActivityLogger";
 
 export interface ISrmProps {
@@ -23,45 +23,6 @@ export interface ISrmProps {
   currentUser: ICurrentUser;
 }
 
-class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean; message?: string }
-> {
-  public constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  public static getDerivedStateFromError(error: Error): {
-    hasError: boolean;
-    message: string;
-  } {
-    return { hasError: true, message: error.message };
-  }
-
-  public componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
-    console.error("Srm ErrorBoundary caught error", error, errorInfo);
-  }
-
-  public render(): React.ReactNode {
-    if (this.state.hasError) {
-      return (
-        <div
-          style={{
-            padding: "24px",
-            color: "#b91c1c",
-            background: "#fee2e2",
-            borderRadius: 12,
-          }}
-        >
-          <h2>Đã xảy ra lỗi khi tải Srm</h2>
-          <p>{this.state.message}</p>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 interface IDeepLinkNavigatorProps {
   context: WebPartContext;

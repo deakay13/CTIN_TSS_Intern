@@ -149,11 +149,11 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
             calloutMain: { padding: 0, width: 320, borderRadius: 8, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" } 
           }}
         >
-          <div style={{ padding: "12px 16px", borderBottom: "1px solid #e5e7eb", backgroundColor: "#f9fafb", borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
-             <h4 style={{ margin: 0, fontSize: 14, color: "#111827" }}>Danh sách thành viên</h4>
+          <div style={{ padding: "8px 12px", borderBottom: "1px solid #e5e7eb", backgroundColor: "#f9fafb", borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
+             <h4 style={{ margin: 0, fontSize: 13, color: "#111827" }}>Danh sách thành viên</h4>
           </div>
           
-          <div style={{ padding: "8px 12px" }}>
+          <div style={{ padding: "6px 8px" }}>
             <SearchBox 
               value={searchQuery}
               onChange={setSearchQuery}
@@ -171,7 +171,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
                 Không tìm thấy nhân viên.
               </div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 {filteredEmployees.map(emp => {
                   const isMember = project.memberEmails?.includes(emp.email);
                   return (
@@ -181,7 +181,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
                         display: "flex", 
                         alignItems: "center", 
                         justifyContent: "space-between",
-                        padding: "8px",
+                        padding: "4px 8px",
                         borderRadius: 6,
                         backgroundColor: isMember ? "#f0fdf4" : "transparent",
                         border: `1px solid ${isMember ? "#bbf7d0" : "transparent"}`,
@@ -189,10 +189,10 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
                       }}
                     >
                       <div style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
-                         <span style={{ fontSize: 13, color: isMember ? "#166534" : "#111827", fontWeight: isMember ? 600 : 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                         <span style={{ fontSize: 12, color: isMember ? "#166534" : "#111827", fontWeight: isMember ? 600 : 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                            {emp.name}
                          </span>
-                         <span style={{ fontSize: 11, color: "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                         <span style={{ fontSize: 10, color: "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                            {emp.email.split("@")[0]}
                          </span>
                       </div>
@@ -205,7 +205,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
                             background: "transparent",
                             border: "none",
                             cursor: "pointer",
-                            padding: "6px",
+                            padding: "4px",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",

@@ -3,6 +3,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import SharePointRepository from "./SharePointRepository";
 import { MAX_SHAREPOINT_PAGE_SIZE } from "../config/AppConfig";
+import { fetchWithRetryAndTimeout } from "../helper/httpHelper";
 import type {
   IListGetItemOptions,
   IListOrderBy,
@@ -153,9 +154,10 @@ export default class ListRepository extends SharePointRepository {
     );
     const errorMsg = `Không thể upload tập tin đính kèm '${fileName}' cho mục ${itemId} trong danh sách ${listTitle}`;
 
-    const response = await this.context.spHttpClient.post(
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
       endpoint,
-      SPHttpClient.configurations.v1,
+      "POST",
       {
         headers: {
           Accept: "application/json;odata=verbose",
@@ -196,9 +198,10 @@ export default class ListRepository extends SharePointRepository {
     );
     const errorMsg = `Không thể xóa tập tin đính kèm '${fileName}' cho mục ${itemId} trong danh sách ${listTitle}`;
 
-    const response = await this.context.spHttpClient.post(
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
       endpoint,
-      SPHttpClient.configurations.v1,
+      "POST",
       {
         headers: {
           "IF-MATCH": "*",
@@ -272,9 +275,10 @@ export default class ListRepository extends SharePointRepository {
     const endpoint = `${this.webAbsoluteUrl}/_api/web/ensureuser`;
     
     // Thử với tên đăng nhập nguyên bản trước
-    let response = await this.context.spHttpClient.post(
+    let response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
       endpoint,
-      SPHttpClient.configurations.v1,
+      "POST",
       {
         headers: {
           Accept: "application/json;odata=verbose",
@@ -288,9 +292,10 @@ export default class ListRepository extends SharePointRepository {
     // Nếu thất bại và là định dạng email bình thường, thử format mặc định của SPO
     if (!response.ok && !loginName.includes('|') && loginName.includes('@')) {
       const claimsLoginName = `i:0#.f|membership|${loginName}`;
-      response = await this.context.spHttpClient.post(
+      response = await fetchWithRetryAndTimeout(
+        this.context.spHttpClient,
         endpoint,
-        SPHttpClient.configurations.v1,
+        "POST",
         {
           headers: {
             Accept: "application/json;odata=verbose",
@@ -382,9 +387,10 @@ export default class ListRepository extends SharePointRepository {
 
     const sanitizedTitle = this.sanitizeListTitle(listTitle);
     const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${sanitizedTitle}')?$select=ListItemEntityTypeFullName`;
-    const response = await this.context.spHttpClient.get(
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
       endpoint,
-      SPHttpClient.configurations.v1,
+      "GET"
     );
     if (!response.ok) {
       const errorText = await response.text();
@@ -432,9 +438,10 @@ export default class ListRepository extends SharePointRepository {
   }
 
   private async fetchData(endpoint: string, errorMsg: string): Promise<any> {
-    const response = await this.context.spHttpClient.get(
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
       endpoint,
-      SPHttpClient.configurations.v1,
+      "GET"
     );
     if (!response.ok) {
       const errorText = await response.text();
@@ -457,9 +464,10 @@ export default class ListRepository extends SharePointRepository {
       ...additionalHeaders,
     };
 
-    const response = await this.context.spHttpClient.post(
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
       endpoint,
-      SPHttpClient.configurations.v1,
+      "POST",
       {
         headers,
         body: body ? JSON.stringify(body) : undefined,

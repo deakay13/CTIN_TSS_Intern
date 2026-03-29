@@ -64,40 +64,31 @@
   align-items: flex-end; /* Align to right */
 }
 
-.segmentedBar {
-  display: flex;
-  align-items: stretch;
-  border: 1px solid #111827;
-  height: 32px;
-  background-color: #fff;
-}
-
-.segmentBtn {
+.filterBtn {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0 16px;
-  background: transparent;
-  border: none;
-  border-right: 1px solid #111827;
+  background: #ffffff;
+  border: 1px solid #111827;
+  border-radius: 8px;
   font-size: 14px;
   color: #006aad;
   cursor: pointer;
   outline: none;
   font-weight: 500;
+  height: 38px;
+  transition: background 0.2s;
   
-  &:last-child {
-    border-right: none;
-  }
-  
-  &:hover:not(.activeSegment) {
+  &:hover:not(.activeFilter) {
     background: #f3f4f6;
   }
 }
 
-.activeSegment {
-  background: #bae6fd; /* Light blue from mockup */
+.activeFilter {
+  background: #bae6fd;
   color: #000;
+  border-color: #0284c7;
   font-weight: 500;
 }
 

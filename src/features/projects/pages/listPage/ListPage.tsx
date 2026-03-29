@@ -296,19 +296,17 @@ const ProjectListPage: React.FC = () => {
             
             <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
               <div className={styles.tabContainer}>
-                <div className={styles.segmentedBar}>
-                  <button
-                    type="button"
-                    ref={filterBtnRef}
-                    className={`${styles.segmentBtn} ${activeFilterCount > 0 || filterCalloutOpen ? styles.activeSegment : ""}`}
-                    onClick={() => {
-                      setPendingFilters(filters);
-                      setFilterCalloutOpen(true);
-                    }}
-                  >
-                    Bộ lọc
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  ref={filterBtnRef}
+                  className={`${styles.filterBtn} ${activeFilterCount > 0 || filterCalloutOpen ? styles.activeFilter : ""}`}
+                  onClick={() => {
+                    setPendingFilters(filters);
+                    setFilterCalloutOpen(true);
+                  }}
+                >
+                  Bộ lọc
+                </button>
               
               {/* ── Active Filter Summary from Mockup ── */}
               {activeFilterCount > 0 && (

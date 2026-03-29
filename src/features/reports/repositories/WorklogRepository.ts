@@ -125,7 +125,11 @@ export default class WorklogRepository extends ListRepository {
   public async create(payload: IWorklogInput, employeeEmail: string): Promise<IWorklog> {
     const body = await this.buildSPPayload(payload, employeeEmail);
     const created = await this.addItem<IWorklogSPItem>(LIST_TITLE, body);
-    return mapWorklog(created);
+    
+    // Fetch newly created item so we have expanded lookup fields (ProjectTitle, StatusTitle, etc.)
+    const refreshed = await this.getById(created.Id);
+    if (!refreshed) throw new Error("Không thể tải dữ liệu Worklog sau khi thêm mới.");
+    return refreshed;
   }
 
   public async update(id: number, payload: IWorklogInput): Promise<IWorklog> {
@@ -157,6 +161,10 @@ export default class WorklogRepository extends ListRepository {
       Recommendation: payload.recommendation || "",
     };
 
+    if (payload.departmentCode) {
+      body.DepartmentCode = payload.departmentCode;
+    }
+
     // Resolve employee
     const empId = await this.ensureUser(employeeEmail);
     if (empId) body.EmployeeId = empId;
@@ -182,6 +190,10 @@ export default class WorklogRepository extends ListRepository {
       Risk: payload.risk || "",
       Recommendation: payload.recommendation || "",
     };
+
+    if (payload.departmentCode) {
+      body.DepartmentCode = payload.departmentCode;
+    }
 
     if (payload.projectId) body.ProjectId = payload.projectId;
     else body.ProjectId = null;

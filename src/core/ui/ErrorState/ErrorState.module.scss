@@ -1,0 +1,63 @@
+.errorState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  background-color: #ffffff;
+  border-radius: 8px;
+  height: 100%;
+  min-height: 250px;
+
+  .icon {
+    width: 64px;
+    height: 64px;
+    color: #ef4444;
+    margin-bottom: 1rem;
+    background-color: #fee2e2;
+    border-radius: 50%;
+    padding: 12px;
+    
+    svg {
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  h3 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.125rem;
+    font-weight: 500;
+    color: #111827;
+  }
+
+  p {
+    margin: 0 0 1.5rem 0;
+    font-size: 0.875rem;
+    color: #6b7280;
+    max-width: 400px;
+    line-height: 1.5;
+  }
+
+  .action {
+    display: flex;
+    justify-content: center;
+
+    .retryBtn {
+      background-color: #f3f4f6;
+      color: #374151;
+      border: 1px solid #d1d5db;
+      padding: 0.5rem 1.25rem;
+      border-radius: 6px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+
+      &:hover {
+        background-color: #e5e7eb;
+        color: #111827;
+      }
+    }
+  }
+}
