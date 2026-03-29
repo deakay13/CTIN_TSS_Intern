@@ -129,7 +129,7 @@ export default class DepartmentRepository extends ListRepository {
       return this.deptCache;
     } catch (err) {
       logger.error("getAllDepartments error:", err);
-      return [];
+      throw new Error("Lỗi kết nối tới hệ thống HRM gốc (LST_Departments). Vui lòng kiểm tra lại đường truyền hoặc phân quyền.");
     }
   }
 
@@ -167,7 +167,7 @@ export default class DepartmentRepository extends ListRepository {
       return map;
     } catch (err) {
       logger.error("getAllEmployeeNames error:", err);
-      return {};
+      throw new Error("Không thể tải danh sách nhân viên từ HRM. Vui lòng thử lại sau.");
     }
   }
 
@@ -188,7 +188,7 @@ export default class DepartmentRepository extends ListRepository {
         });
     } catch (err) {
       logger.error("getAllEmployees error:", err);
-      return [];
+      throw new Error("Không thể tải danh sách nhân viên từ HRM. Vui lòng thử lại sau.");
     }
   }
 
@@ -236,7 +236,7 @@ export default class DepartmentRepository extends ListRepository {
       return profile;
     } catch (err) {
       logger.error("getEmployeeProfile error:", err);
-      return null;
+      throw new Error(`Không thể lấy thông tin hồ sơ của nhân viên ${email} từ HRM.`);
     }
   }
 
@@ -262,7 +262,7 @@ export default class DepartmentRepository extends ListRepository {
       return map;
     } catch (err) {
       logger.error("resolveNamesByEmail error:", err);
-      return {};
+      throw new Error("Lỗi phân giải tên nhân viên từ hệ thống HRM.");
     }
   }
 
@@ -291,7 +291,7 @@ export default class DepartmentRepository extends ListRepository {
         logger.warn(
           `[getUserSRMRole] Center dept "${this.centerDeptCode}" not found.`,
         );
-        return SRMRole.Employee;
+        throw new Error(`Không tìm thấy trung tâm gốc "${this.centerDeptCode}" trên HRM để phân quyền.`);
       }
 
       // ── Manager: CHỈ cột Manager của TVGP ─────────────────────────────────
@@ -319,7 +319,7 @@ export default class DepartmentRepository extends ListRepository {
       return SRMRole.Employee;
     } catch (err) {
       logger.error("getUserSRMRole error:", err);
-      return SRMRole.Employee;
+      throw new Error("Không thể xác thực quyền hạn SRMRole do mất kết nối với hệ thống HRM.");
     }
   }
 }
