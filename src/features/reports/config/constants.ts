@@ -18,3 +18,13 @@ export const SCOPE_OPTIONS = [
   { value: "department", label: "Phòng" },
   { value: "center", label: "Trung tâm" },
 ];
+
+// ── CAT Group Keys dùng trong Worklog ────────────────────────────────────────
+// Phải khớp chính xác với trường "Group" trong LST_CategoryProject (do CAT quản lý)
+// Căn cứ tài liệu SRS PRJ: "Category" trong BR/Flow = "Technologies" trong Data Definition
+// → categoryId của worklog = Công nghệ dự án; phaseId = Tiến độ; statusId = Kết quả
+export const WORKLOG_CAT_GROUPS = {
+  CATEGORY: "Công nghệ",              // Lookup tương ứng technologyIds của project
+  PHASE: "Tiến độ / Trạng thái",      // Lookup tương ứng progressId của project
+  STATUS: "Kết quả dự án",            // Lookup tương ứng statusId của project
+} as const;

@@ -190,8 +190,13 @@ export default class WorklogRepository extends ListRepository {
     else body.PlanId = null;
 
     if (payload.categoryId) body.CategoryId = payload.categoryId;
+    else body.CategoryId = null;
+
     if (payload.phaseId) body.ProgressId = payload.phaseId;
+    else body.ProgressId = null;
+
     if (payload.statusId) body.StatusId = payload.statusId;
+    else body.StatusId = null;
 
     return body;
   }

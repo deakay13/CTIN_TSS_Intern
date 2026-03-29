@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { Icon } from "@fluentui/react/lib/Icon";
 import type { IWeeklyReport } from "../../models/IWorklog";
@@ -30,10 +31,13 @@ interface IReportPageProps {
 const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
   const email = context.pageContext.user?.email || "";
   const initial = getCurrentWeek();
+  const navigate = useNavigate();
 
   const serviceRef = React.useRef<WorklogService>();
   const [reports, setReports] = React.useState<IWeeklyReport[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [roleResolved, setRoleResolved] = React.useState(false);
+  const [accessDenied, setAccessDenied] = React.useState(false);
   const [week, setWeek] = React.useState(initial.week);
   const [year, setYear] = React.useState(initial.year);
   const [viewScope, setViewScope] = React.useState<WorklogScope>("own");
@@ -58,6 +62,15 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
     );
 
     void deptRepo.getUserSRMRole(email).then(async (role) => {
+      // Use Case Diagram: chỉ UnitManager và Manager được xem Weekly Report
+      // Employee bị redirect về danh sách worklog
+      if (role === SRMRole.Employee) {
+        setAccessDenied(true);
+        setRoleResolved(true);
+        navigate("/reports", { replace: true });
+        return;
+      }
+
       const info: IWorklogScopeInfo = { role, scope: "own" };
       if (role === SRMRole.Manager) {
         info.scope = "center";
@@ -69,6 +82,7 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
         setViewScope("department");
       }
       setScopeInfo(info);
+      setRoleResolved(true);
     });
   }, []);
 
@@ -106,22 +120,6 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
     );
   }, [reports]);
 
-  // Export CSV
-  const handleExport = React.useCallback(() => {
-    const headers = ["Nhân viên", "Dự án", "Học tập", "Hội thảo", "Khác", "Tổng worklog", "Tổng effort (ngày)"];
-    const rows = reports.map((r) =>
-      [r.employeeName, r.projectCount, r.learningCount, r.seminarCount, r.otherCount, r.totalWorklog, r.totalEffort].join(","),
-    );
-    const csv = [headers.join(","), ...rows].join("\n");
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `BaoCaoTuan_${week}_${year}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [reports, week, year]);
-
   const columns: Column<IWeeklyReport>[] = [
     { title: "Nhân viên", width: "180px", render: (r: IWeeklyReport) => r.employeeName },
     { title: "Dự án", width: "80px", render: (r: IWeeklyReport) => String(r.projectCount) },
@@ -131,6 +129,9 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
     { title: "Tổng", width: "80px", render: (r: IWeeklyReport) => <strong>{r.totalWorklog}</strong> },
     { title: "Effort (ngày)", width: "100px", render: (r: IWeeklyReport) => <strong>{r.totalEffort}</strong> },
   ];
+
+  // Guard: không render content khi chưa resolve role hoặc bị từ chối
+  if (!roleResolved || accessDenied) return null;
 
   return (
     <div className={styles.reportPageWrap}>
@@ -173,12 +174,11 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
           <button
             type="button"
             className={formControlStyles.buttonSecondary}
-            onClick={handleExport}
-            disabled={reports.length === 0}
-            title="Tải xuống CSV"
+            onClick={() => navigate("/reports/export")}
+            title="Xuất báo cáo tháng (.xlsx)"
           >
-            <Icon iconName="Download" style={{ marginRight: 6 }} />
-            Tải xuống
+            <Icon iconName="ExcelDocument" style={{ marginRight: 6 }} />
+            Xuất báo cáo
           </button>
         </div>
       </div>

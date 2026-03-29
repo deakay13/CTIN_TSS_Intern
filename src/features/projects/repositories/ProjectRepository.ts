@@ -223,6 +223,7 @@ export default class ProjectRepository extends ListRepository {
     try {
       const items = await this.getItems<any>(LIST_TITLE, {
         select: ["ProjectInternalCode"],
+        filter: "IsDeleted ne 1",
         orderBy: [{ field: "Id", ascending: false }],
         top: 1,
       });
@@ -271,8 +272,13 @@ export default class ProjectRepository extends ListRepository {
       if (iso) body.StartDate = iso;
     }
     if (payload.milestoneId) body.MilestoneId = payload.milestoneId;
+    else body.MilestoneId = null;
+
     if (payload.progressId) body.ProgressId = payload.progressId;
+    else body.ProgressId = null;
+
     if (payload.statusId) body.StatusId = payload.statusId;
+    else body.StatusId = null;
 
     // Technologies — Multi-value Lookup
     if (payload.technologyIds && payload.technologyIds.length > 0) {

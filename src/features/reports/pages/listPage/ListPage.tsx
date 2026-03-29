@@ -15,6 +15,7 @@ import type { IWorklog, ActivityType } from "../../models/IWorklog";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
+import WorklogDetailPanel from "../../components/WorklogDetailPanel/WorklogDetailPanel";
 import styles from "./ListPage.module.scss";
 
 const TABS: { key: ActivityType | "All"; label: string }[] = [
@@ -30,6 +31,7 @@ const WorklogListPage: React.FC = () => {
   const navigate = useNavigate();
   const [localSearch, setLocalSearch] = React.useState("");
   const [deleteTarget, setDeleteTarget] = React.useState<IWorklog | null>(null);
+  const [detailItem, setDetailItem] = React.useState<IWorklog | null>(null);
 
   React.useEffect(() => {
     ctx.setSearchTerm(localSearch);
@@ -160,14 +162,17 @@ const WorklogListPage: React.FC = () => {
                 Thêm mới
               </button>
             )}
-            <button
-              type="button"
-              className={formControlStyles.buttonSecondary}
-              onClick={() => navigate("/reports/weekly")}
-            >
-              <Icon iconName="ReportDocument" style={{ marginRight: 6 }} />
-              Báo cáo tuần
-            </button>
+            {/* Chỉ UnitManager và Manager mới được xem Báo cáo tuần (Use Case Diagram: FR-21) */}
+            {(ctx.canViewDepartment || ctx.canViewCenter) && (
+              <button
+                type="button"
+                className={formControlStyles.buttonSecondary}
+                onClick={() => navigate("/reports/weekly")}
+              >
+                <Icon iconName="ReportDocument" style={{ marginRight: 6 }} />
+                Báo cáo tuần
+              </button>
+            )}
           </div>
         </div>
 
@@ -214,6 +219,7 @@ const WorklogListPage: React.FC = () => {
           items={paginatedItems}
           columns={columns}
           loading={isFirstLoad}
+          onRowClick={(item: IWorklog) => setDetailItem(item)}
           emptyTitle="Chưa có nhật ký nào"
           emptyDescription={
             localSearch || ctx.activeTypeTab !== "All"
@@ -247,6 +253,18 @@ const WorklogListPage: React.FC = () => {
           }
         }}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <WorklogDetailPanel
+        isOpen={!!detailItem}
+        item={detailItem}
+        onClose={() => setDetailItem(null)}
+        canEdit={detailItem ? ctx.canEditWorklog(detailItem) : false}
+        onEdit={(item) => navigate(`/reports/edit/${item.id}`)}
+        onDelete={(item) => {
+          setDetailItem(null);
+          setDeleteTarget(item);
+        }}
       />
     </div>
   );

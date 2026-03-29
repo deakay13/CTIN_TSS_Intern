@@ -8,6 +8,7 @@ import WorklogListPage from "../../pages/listPage/ListPage";
 import CreatePage from "../../pages/createPage/CreatePage";
 import EditPage from "../../pages/editPage/EditPage";
 import ReportPage from "../../pages/reportPage/ReportPage";
+import ExportPage from "../../pages/exportPage/ExportPage";
 import styles from "./Reports.module.scss";
 
 interface IReportsProps {
@@ -28,6 +29,7 @@ const Reports: React.FC<IReportsProps> = ({ context, currentUser }) => {
               <Route path="create" element={<CreatePage context={context} />} />
               <Route path="edit/:id" element={<EditPage context={context} />} />
               <Route path="weekly" element={<ReportPage context={context} />} />
+              <Route path="export" element={<ExportPage context={context} />} />
             </Routes>
           </div>
         </div>

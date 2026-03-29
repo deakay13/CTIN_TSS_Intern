@@ -64,13 +64,6 @@ export default class WeeklyReportRepository extends ListRepository {
     data: Partial<IWeeklyReport>,
   ): Promise<void> {
     try {
-      const existing = await this.getAllItems<IWeeklyReportSPItem>(LIST_TITLE, {
-        select: ["Id"],
-        filter: `Week eq ${week} and Year eq ${year}`,
-        top: 500,
-      });
-
-      // Find by email match (need to get employee info)
       const fullItems = await this.getAllItems<IWeeklyReportSPItem>(LIST_TITLE, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,

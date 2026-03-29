@@ -118,6 +118,8 @@ export default class ProjectService {
 
   public validate(payload: IProjectInput): void {
     if (!payload.title?.trim()) throw new Error("Tên dự án là bắt buộc."); // PRJ-BR-01
+    if (!payload.technologyIds || payload.technologyIds.length === 0)
+      throw new Error("Vui lòng chọn ít nhất một công nghệ."); // PRJ-BR-02
     if (!payload.milestoneId) throw new Error("Vui lòng chọn giai đoạn dự án."); // PRJ-BR-06
     if (!payload.progressId) throw new Error("Vui lòng chọn tiến độ dự án."); // PRJ-BR-07
     if (!payload.statusId) throw new Error("Vui lòng chọn trạng thái dự án.");

@@ -11,7 +11,9 @@
       ]
     }
   },
-  "externals": {},
+  "externals": {
+    "xlsx-populate": "node_modules/xlsx-populate/browser/xlsx-populate.js"
+  },
   "localizedResources": {
     "SrmWebPartStrings": "lib/webparts/srm/loc/{locale}.js"
   }

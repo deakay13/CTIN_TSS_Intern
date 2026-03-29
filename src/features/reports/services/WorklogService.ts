@@ -105,16 +105,19 @@ export default class WorklogService {
 
   public validate(payload: IWorklogInput): void {
     const errors: string[] = [];
-    if (!payload.week || !payload.year) errors.push("Tuần là bắt buộc.");
-    if (!payload.activityType) errors.push("Loại hoạt động là bắt buộc.");
+    if (!payload.week || !payload.year) errors.push("Tuần là bắt buộc."); // REP-BR-01
+    if (!payload.activityType) errors.push("Loại hoạt động là bắt buộc."); // REP-BR-02
     if (payload.activityType === "Project" && !payload.projectId)
-      errors.push("Dự án là bắt buộc khi loại hoạt động là Dự án.");
+      errors.push("Dự án là bắt buộc khi loại hoạt động là Dự án."); // REP-BR-03
     if (payload.activityType !== "Project" && !payload.planId)
-      errors.push("Kế hoạch là bắt buộc khi loại hoạt động không phải Dự án.");
+      errors.push("Kế hoạch là bắt buộc khi loại hoạt động không phải Dự án."); // REP-BR-08
+    if (!payload.categoryId) errors.push("Vui lòng chọn danh mục công nghệ."); // Data Def: Category Required
+    if (!payload.phaseId) errors.push("Vui lòng chọn giai đoạn."); // Data Def: Phase Required
+    if (!payload.statusId) errors.push("Vui lòng chọn trạng thái."); // Data Def: Status Required
     if (!payload.effort || payload.effort < EFFORT_MIN || payload.effort > EFFORT_MAX)
-      errors.push(`Thời lượng phải từ ${EFFORT_MIN} đến ${EFFORT_MAX} ngày.`);
+      errors.push(`Thời lượng phải từ ${EFFORT_MIN} đến ${EFFORT_MAX} ngày.`); // REP-BR-06
     if (!payload.description?.trim())
-      errors.push("Mô tả công việc là bắt buộc.");
+      errors.push("Mô tả công việc là bắt buộc."); // REP-BR-07
 
     if (errors.length > 0) throw new Error(errors.join(" "));
   }

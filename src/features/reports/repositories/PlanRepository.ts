@@ -43,6 +43,17 @@ export default class PlanRepository extends ListRepository {
     super(context, ENV_SRM_TARGET_SITE_URL);
   }
 
+  // ── Helper: chuẩn hóa date về ISO yyyy-mm-dd cho SharePoint ───────────────
+  // DateField UI có thể trả về "31/03/2026" (dd/mm/yyyy) hoặc "2026-03-31" (ISO)
+  private toISODateString(dateStr: string): string {
+    if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) return dateStr.substring(0, 10);
+    const ddmmyyyy = dateStr.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (ddmmyyyy) return `${ddmmyyyy[3]}-${ddmmyyyy[2]}-${ddmmyyyy[1]}`;
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) return d.toISOString().substring(0, 10);
+    return dateStr;
+  }
+
   public async getAll(): Promise<IPlan[]> {
     try {
       const items = await this.getAllItems<IPlanSPItem>(LIST_TITLE, {
@@ -89,7 +100,7 @@ export default class PlanRepository extends ListRepository {
     if (payload.categoryId) body.CategoryId = payload.categoryId;
     if (payload.phaseId) body.ProgressId = payload.phaseId;
     if (payload.statusId) body.StatusId = payload.statusId;
-    if (payload.endDate) body.EndDate = payload.endDate;
+    if (payload.endDate) body.EndDate = this.toISODateString(payload.endDate);
 
     const created = await this.addItem<IPlanSPItem>(LIST_TITLE, body);
     return mapPlan(created);
@@ -104,7 +115,7 @@ export default class PlanRepository extends ListRepository {
     if (payload.categoryId) body.CategoryId = payload.categoryId;
     if (payload.phaseId) body.ProgressId = payload.phaseId;
     if (payload.statusId) body.StatusId = payload.statusId;
-    if (payload.endDate) body.EndDate = payload.endDate;
+    if (payload.endDate) body.EndDate = this.toISODateString(payload.endDate);
 
     await this.updateItem(LIST_TITLE, id, body);
     const updated = await this.getById(id);

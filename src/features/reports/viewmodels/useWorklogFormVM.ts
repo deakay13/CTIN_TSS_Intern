@@ -10,6 +10,7 @@ import ProjectRepository from "@features/projects/repositories/ProjectRepository
 import CategoryRepository from "@features/categories/repositories/CategoryRepository";
 import type { IProject } from "@features/projects/models/IProject";
 import { getCurrentWeek } from "../services/WeekHelper";
+import { WORKLOG_CAT_GROUPS } from "../config/constants";
 import { safeAction, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
 
@@ -129,13 +130,13 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
         try {
           const allCats = await catRepo.current.getAll();
           setCategoryOptions(
-            allCats.filter((c) => c.group === "Category").map((c) => ({ id: c.id, title: c.title })),
+            allCats.filter((c) => c.group === WORKLOG_CAT_GROUPS.CATEGORY).map((c) => ({ id: c.id, title: c.title })),
           );
           setPhaseOptions(
-            allCats.filter((c) => c.group === "Phase").map((c) => ({ id: c.id, title: c.title })),
+            allCats.filter((c) => c.group === WORKLOG_CAT_GROUPS.PHASE).map((c) => ({ id: c.id, title: c.title })),
           );
           setStatusOptions(
-            allCats.filter((c) => c.group === "Status").map((c) => ({ id: c.id, title: c.title })),
+            allCats.filter((c) => c.group === WORKLOG_CAT_GROUPS.STATUS).map((c) => ({ id: c.id, title: c.title })),
           );
         } catch {
           logger.warn("Could not load category options");
@@ -238,8 +239,8 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
       if (result.success && result.data) {
         toast.success("Đã tạo kế hoạch thành công.");
         
-        // Refresh plans list
-        const allPlans = await planRepo.current.getAll();
+        // Refresh plans list – chỉ lấy plans của user hiện tại (Bug #3 fix)
+        const allPlans = await planRepo.current.getByCreator(email);
         setPlans(allPlans);
         
         // Auto-select the newly created plan

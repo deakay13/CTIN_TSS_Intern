@@ -46,7 +46,13 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
   }, [isOpen]);
 
   const handleSave = async () => {
+    // REP-BR-09: Plan phải có đủ Title, Content, Category, Phase, Status, End Date
     if (!title.trim()) return;
+    if (!content.trim()) return;
+    if (!categoryId) return;
+    if (!phaseId) return;
+    if (!statusId) return;
+    if (!endDate) return;
     
     setSaving(true);
     const payload: IPlanInput = {
@@ -80,7 +86,7 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
         type="button" 
         className={formControlStyles.buttonPrimary} 
         onClick={handleSave}
-        disabled={!title.trim() || saving}
+        disabled={!title.trim() || !content.trim() || !categoryId || !phaseId || !statusId || !endDate || saving}
       >
         {saving ? "Đang lưu..." : "Lưu kế hoạch"}
       </button>
@@ -104,18 +110,18 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
           placeholder="Nhập tiêu đề..."
         />
         <CustomTextField
-          label="Nội dung"
+          label="Nội dung *"
           value={content}
           onChange={setContent}
           multiline
           rows={3}
-          placeholder="Mô tả kế hoạch (không bắt buộc)..."
+          placeholder="Mô tả kế hoạch..."
         />
         
         <div className={styles.row}>
           <div className={styles.col}>
              <DropdownField
-                label="Danh mục"
+                label="Danh mục công nghệ *"
                 options={[{ value: "", label: "— Chọn —" }, ...categoryOptions]}
                 value={categoryId ? String(categoryId) : ""}
                 onChange={(v: any) => setCategoryId(v ? Number(v) : undefined)}
@@ -123,7 +129,7 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
           </div>
           <div className={styles.col}>
              <DropdownField
-                label="Giai đoạn"
+                label="Giai đoạn *"
                 options={[{ value: "", label: "— Chọn —" }, ...phaseOptions]}
                 value={phaseId ? String(phaseId) : ""}
                 onChange={(v: any) => setPhaseId(v ? Number(v) : undefined)}
@@ -134,7 +140,7 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
         <div className={styles.row}>
           <div className={styles.col}>
             <DropdownField
-              label="Trạng thái"
+              label="Trạng thái *"
               options={[{ value: "", label: "— Chọn —" }, ...statusOptions]}
               value={statusId ? String(statusId) : ""}
               onChange={(v: any) => setStatusId(v ? Number(v) : undefined)}
@@ -142,7 +148,7 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
           </div>
           <div className={styles.col}>
             <DateField
-              label="Ngày kết thúc"
+              label="Ngày kết thúc *"
               value={endDate || null}
               onChange={(val: string) => setEndDate(val || undefined)}
             />
