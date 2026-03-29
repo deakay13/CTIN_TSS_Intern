@@ -143,6 +143,11 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
         if (worklogId) {
           const existing = await worklogRepo.current.getById(worklogId);
           if (existing) {
+            // P0 Security: Kiểm tra quyền sở hữu — chặn xem worklog người khác qua URL
+            if (existing.employeeEmail.toLowerCase() !== email.toLowerCase()) {
+              setError("Bạn không có quyền chỉnh sửa nhật ký này.");
+              return;
+            }
             setForm({
               week: existing.week,
               year: existing.year,

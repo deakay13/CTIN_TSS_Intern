@@ -208,13 +208,22 @@ export default class DepartmentRepository extends ListRepository {
       const profile: IEmployeeProfile = { name: displayName, email };
 
       const normalizedEmail = email.toLowerCase();
-      const userDept = allDepts.find(
+
+      // Tìm TẤT CẢ dept mà user xuất hiện
+      const matchingDepts = allDepts.filter(
         (d) =>
           hasEmail(d.Manager, normalizedEmail) ||
           hasEmail(d.DeputyManager, normalizedEmail) ||
           hasEmail(d.Members, normalizedEmail) ||
           hasEmail(d.Collaborators, normalizedEmail),
       );
+
+      // Ưu tiên phòng con (có ParentDepartment) hơn center (TVGP)
+      // Vì TVGP.Members chứa tất cả nhân viên → find() luôn match TVGP trước → sai scope
+      const userDept =
+        matchingDepts.find((d) => !!d.ParentDepartment?.Id) ||
+        matchingDepts[0] ||
+        undefined;
 
       if (userDept) {
         profile.deptCode = userDept.Code;

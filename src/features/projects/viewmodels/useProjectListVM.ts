@@ -29,6 +29,7 @@ export const useProjectListVM = (
   const [error, setError] = React.useState<string | null>(null);
   const [searchTerm, setSearchTerm] = React.useState("");
   const [scopeInfo, setScopeInfo] = React.useState<IProjectScopeInfo | null>(null);
+  const [deptEmails, setDeptEmails] = React.useState<string[]>([]);
   const [roleResolved, setRoleResolved] = React.useState(false);
 
   // ── Scope / role detection ─────────────────────────────────────────────────
@@ -36,8 +37,12 @@ export const useProjectListVM = (
     if (!currentUserEmail) return;
     void serviceRef.current
       .getScopeInfo(currentUserEmail.toLowerCase())
-      .then((info) => {
+      .then(async (info) => {
         setScopeInfo(info);
+        if (info.role === SRMRole.UnitManager && info.departmentCode) {
+           const emails = await deptRepoRef.current.getEmailsByDeptCode(info.departmentCode);
+           setDeptEmails(emails);
+        }
         setRoleResolved(true);
         logger.table({ email: currentUserEmail, role: info.role, scope: info.scope });
       })
@@ -93,24 +98,17 @@ export const useProjectListVM = (
     if (!scopeInfo || projects.length === 0) return;
     let cancelled = false;
 
-    const resolveAll = async () => {
+    const resolveAll = () => {
       const map: Record<number, boolean> = {};
-      // Manager can edit all
-      if (scopeInfo.role === SRMRole.Manager) {
-        projects.forEach((p) => { map[p.id] = true; });
-      } else {
-        // Batch resolve for UnitManager
-        const results = await Promise.all(
-          projects.map((p) => serviceRef.current.canEdit(scopeInfo.role, p, currentUserEmail)),
-        );
-        projects.forEach((p, i) => { map[p.id] = results[i]; });
-      }
+      projects.forEach((p) => {
+         map[p.id] = serviceRef.current.canEdit(scopeInfo.role, p, currentUserEmail, deptEmails);
+      });
       if (!cancelled) setEditableMap(map);
     };
 
-    void resolveAll();
+    resolveAll();
     return () => { cancelled = true; };
-  }, [projects, scopeInfo, currentUserEmail]);
+  }, [projects, scopeInfo, currentUserEmail, deptEmails]);
 
   const canEditProject = React.useCallback(
     (project: IProject) => editableMap[project.id] ?? false,

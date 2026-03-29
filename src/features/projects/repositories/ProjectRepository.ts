@@ -177,6 +177,64 @@ export default class ProjectRepository extends ListRepository {
     }
   }
 
+  /**
+   * Truy xuất dự án theo Scope, ngăn chặn rò rỉ dữ liệu (Client Data Leakage).
+   * Lấy thông tin phân quyền trước (Pass 1), sau đó chỉ lấy Detail của Id hợp lệ (Pass 2).
+   */
+  public async getProjectsByScope(
+    scope: "center" | "department" | "assigned",
+    email: string,
+    deptEmails: string[]
+  ): Promise<IProject[]> {
+    if (scope === "center") {
+      return this.getAll();
+    }
+
+    // Pass 1: Fetch identities only to determine permission (No Sensitive Data)
+    const items = await this.getAllItems<any>(LIST_TITLE, {
+      select: ["Id", "Leader/Id", "Leader/EMail", "Members/Id", "Members/EMail"],
+      expand: ["Leader", "Members"],
+      filter: "IsDeleted ne 1",
+    });
+
+    const isAssigned = (p: any, mail: string) => {
+      const m = mail.toLowerCase();
+      if (p.Leader?.EMail?.toLowerCase() === m) return true;
+      const members = p.Members?.results || p.Members || [];
+      return members.some((x: any) => x.EMail?.toLowerCase() === m);
+    };
+
+    let allowedIds: number[] = [];
+    if (scope === "department" && deptEmails.length > 0) {
+      allowedIds = items
+        .filter((p) => deptEmails.some((mail) => isAssigned(p, mail)))
+        .map((p) => p.Id);
+    } else { // assigned
+      allowedIds = items.filter((p) => isAssigned(p, email)).map((p) => p.Id);
+    }
+
+    if (allowedIds.length === 0) return [];
+
+    // Pass 2: Fetch only the allowed projects in chunks to avoid URL length limit
+    const chunkSize = 50;
+    const allProjects: IProject[] = [];
+    
+    for (let i = 0; i < allowedIds.length; i += chunkSize) {
+      const chunk = allowedIds.slice(i, i + chunkSize);
+      const chunkFilter = `(${chunk.map((id) => `Id eq ${id}`).join(" or ")}) and IsDeleted ne 1`;
+      
+      const chunkItems = await this.getAllItems<any>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: chunkFilter,
+      });
+      
+      allProjects.push(...chunkItems.map(mapProject));
+    }
+
+    return allProjects;
+  }
+
   public async getById(id: number): Promise<IProject | undefined> {
     try {
       const item = await this.getItemById<any>(LIST_TITLE, id, {

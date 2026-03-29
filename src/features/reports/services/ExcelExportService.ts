@@ -6,6 +6,7 @@ import { saveAs } from "file-saver";
 declare const require: any;
 
 import ProjectRepository from "@features/projects/repositories/ProjectRepository";
+import type { IProject } from "@features/projects/models/IProject";
 import WorklogRepository from "../repositories/WorklogRepository";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 
@@ -92,18 +93,13 @@ async function aggregateProjectData(
   projectRepo: ProjectRepository,
   filterEmails?: string[],
 ): Promise<{ rows: IProjectRow[]; buRows: IBURow[]; totalProjects: number }> {
-  const projects = await projectRepo.getAll();
-  let active = projects.filter((p) => !p.isDeleted);
-
-  // Filter by department members if provided
-  if (filterEmails) {
-    active = active.filter((p) => {
-      const allEmails = [
-        ...(p.leaderEmail ? [p.leaderEmail.toLowerCase()] : []),
-        ...(p.memberEmails || []).map((e: string) => e.toLowerCase()),
-      ];
-      return allEmails.some((e) => filterEmails.includes(e));
-    });
+  // Manager (filterEmails=undefined) → getAll(), thấy toàn bộ
+  // UnitManager (filterEmails=string[]) → getProjectsByScope("department") → Two-pass fetch, chỉ lấy dự án của phòng
+  let active: IProject[];
+  if (filterEmails && filterEmails.length > 0) {
+    active = await projectRepo.getProjectsByScope("department", filterEmails[0], filterEmails);
+  } else {
+    active = (await projectRepo.getAll()).filter((p) => !p.isDeleted);
   }
 
   // Collect unique milestones

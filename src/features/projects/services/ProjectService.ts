@@ -47,34 +47,14 @@ export default class ProjectService {
     scopeInfo?: IProjectScopeInfo,
   ): Promise<IProject[]> {
     const info = scopeInfo ?? (await this.getScopeInfo(email));
-    const all = await this.repo.getAll();
 
-    switch (info.scope) {
-      case "center":
-        return all;
-
-      case "department": {
-        if (!info.departmentCode) return [];
-        const deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
-        return all.filter((p) => {
-          const projectEmails = [
-            ...(p.leaderEmail ? [p.leaderEmail.toLowerCase()] : []),
-            ...(p.memberEmails || []).map((e) => e.toLowerCase()),
-          ];
-          return projectEmails.some((e) => deptEmails.includes(e));
-        });
-      }
-
-      case "assigned":
-        return all.filter(
-          (p) =>
-            p.leaderEmail?.toLowerCase() === email.toLowerCase() ||
-            p.memberEmails?.some((e) => e.toLowerCase() === email.toLowerCase()),
-        );
-
-      default:
-        return [];
+    let deptEmails: string[] = [];
+    if (info.scope === "department" && info.departmentCode) {
+      deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
     }
+
+    // Two-pass fetch: Server-side identity filter -> Allowed Data Only
+    return this.repo.getProjectsByScope(info.scope, email, deptEmails);
   }
 
   public async getById(id: number): Promise<IProject | undefined> {
@@ -151,14 +131,9 @@ export default class ProjectService {
 
   // ── Scope edit check ───────────────────────────────────────────────────────
 
-  public async canEdit(role: SRMRole, project: IProject, userEmail?: string): Promise<boolean> {
+  public canEdit(role: SRMRole, project: IProject, userEmail?: string, deptEmails: string[] = []): boolean {
     if (role === SRMRole.Manager) return true;
-    if (role === SRMRole.UnitManager) {
-      // UnitManager can edit if any project member belongs to their department
-      if (!userEmail) return false;
-      const profile = await this.deptRepo.getEmployeeProfile(userEmail);
-      if (!profile?.deptCode) return false;
-      const deptEmails = await this.deptRepo.getEmailsByDeptCode(profile.deptCode);
+    if (role === SRMRole.UnitManager && userEmail) {
       const projectEmails = [
         ...(project.leaderEmail ? [project.leaderEmail.toLowerCase()] : []),
         ...(project.memberEmails || []).map((e) => e.toLowerCase()),

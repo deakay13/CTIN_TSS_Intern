@@ -16,25 +16,31 @@ export interface IWeekRange {
 }
 
 /**
- * Get ISO week number for a given date.
+ * Get ISO week number and ISO Year for a given date.
  */
-function getISOWeekNumber(date: Date): number {
+function getISOWeekAndYear(date: Date): { week: number; year: number } {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   const dayNum = d.getUTCDay() || 7; // Sunday = 7
   d.setUTCDate(d.getUTCDate() + 4 - dayNum); // Thursday of this week
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  const week = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return { week, year: d.getUTCFullYear() };
 }
 
 /**
- * Get the current week and year.
+ * Get ISO week number for a given date.
+ * @deprecated Use getISOWeekAndYear instead to ensure year matches week accurately
+ */
+function getISOWeekNumber(date: Date): number {
+  return getISOWeekAndYear(date).week;
+}
+
+/**
+ * Get the current week and year dynamically aligned to ISO 8601.
  */
 export function getCurrentWeek(): IWeekInfo {
   const now = new Date();
-  return {
-    week: getISOWeekNumber(now),
-    year: now.getFullYear(),
-  };
+  return getISOWeekAndYear(now);
 }
 
 /**

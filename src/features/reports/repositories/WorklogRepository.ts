@@ -90,6 +90,7 @@ export default class WorklogRepository extends ListRepository {
       const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,
+        // TODO: Khi LST_WorkLog có cột IsDeleted (Yes/No), bật filter: "IsDeleted ne 1"
         orderBy: [{ field: "Modified", ascending: false }],
       });
       return items.map(mapWorklog);
@@ -110,6 +111,52 @@ export default class WorklogRepository extends ListRepository {
       return items.map(mapWorklog);
     } catch (err) {
       logger.error("getByWeek failed:", err);
+      throw err;
+    }
+  }
+
+  /** Server-side filter: lấy worklog của 1 nhân viên theo tuần (scope=own) */
+  public async getByWeekForEmployee(week: number, year: number, email: string): Promise<IWorklog[]> {
+    try {
+      const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: `Week eq ${week} and Year eq ${year} and Employee/EMail eq '${email}'`,
+        orderBy: [{ field: "Modified", ascending: false }],
+      });
+      return items.map(mapWorklog);
+    } catch (err) {
+      logger.error("getByWeekForEmployee failed:", err);
+      throw err;
+    }
+  }
+
+  /** Server-side filter: lấy worklog của nhiều nhân viên theo tuần (scope=department) */
+  public async getByWeekForEmails(week: number, year: number, emails: string[]): Promise<IWorklog[]> {
+    if (emails.length === 0) return [];
+    try {
+      // OData filter: Employee/EMail eq 'a@x' or Employee/EMail eq 'b@x'
+      // Chunk to avoid URL length limits
+      const chunkSize = 30;
+      const allWorklogs: IWorklog[] = [];
+
+      for (let i = 0; i < emails.length; i += chunkSize) {
+        const chunk = emails.slice(i, i + chunkSize);
+        const emailFilter = chunk.map(e => `Employee/EMail eq '${e}'`).join(" or ");
+        const filter = `Week eq ${week} and Year eq ${year} and (${emailFilter})`;
+
+        const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+          select: SELECT_FIELDS,
+          expand: EXPAND_FIELDS,
+          filter,
+          orderBy: [{ field: "Modified", ascending: false }],
+        });
+        allWorklogs.push(...items.map(mapWorklog));
+      }
+
+      return allWorklogs;
+    } catch (err) {
+      logger.error("getByWeekForEmails failed:", err);
       throw err;
     }
   }
@@ -160,6 +207,8 @@ export default class WorklogRepository extends ListRepository {
     return updated;
   }
 
+  // TODO: Chuyển sang soft-delete khi LST_WorkLog có cột IsDeleted (Yes/No)
+  // await this.updateItem(LIST_TITLE, id, { IsDeleted: true });
   public async delete(id: number): Promise<void> {
     await this.deleteItem(LIST_TITLE, id);
   }

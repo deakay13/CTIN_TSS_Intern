@@ -17,6 +17,8 @@ export interface IWorklogScopeInfo {
   departmentCode?: string;
 }
 
+const aggregateLocks: Map<string, Promise<void>> = new Map();
+
 export default class WorklogService {
   constructor(
     private readonly worklogRepo: WorklogRepository,
@@ -48,23 +50,21 @@ export default class WorklogService {
     scopeInfo?: IWorklogScopeInfo,
   ): Promise<IWorklog[]> {
     const info = scopeInfo ?? (await this.getScopeInfo(email));
-    const all = await this.worklogRepo.getByWeek(week, year);
 
     switch (info.scope) {
       case "center":
-        return all;
+        // Manager: lấy toàn bộ (chấp nhận được vì Manager được xem hết)
+        return this.worklogRepo.getByWeek(week, year);
       case "department": {
         if (!info.departmentCode) return [];
         const deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
-        return all.filter(
-          (w) => deptEmails.includes(w.employeeEmail.toLowerCase()),
-        );
+        // Server-side filter: chỉ lấy worklog của nhân viên trong phòng
+        return this.worklogRepo.getByWeekForEmails(week, year, deptEmails);
       }
       case "own":
       default:
-        return all.filter(
-          (w) => w.employeeEmail.toLowerCase() === email.toLowerCase(),
-        );
+        // Server-side filter: chỉ lấy worklog của chính mình
+        return this.worklogRepo.getByWeekForEmployee(week, year, email);
     }
   }
 
@@ -119,6 +119,8 @@ export default class WorklogService {
     if (!payload.statusId) errors.push("Vui lòng chọn trạng thái."); // Data Def: Status Required
     if (!payload.effort || payload.effort < EFFORT_MIN || payload.effort > EFFORT_MAX)
       errors.push(`Thời lượng phải từ ${EFFORT_MIN} đến ${EFFORT_MAX} ngày.`); // REP-BR-06
+    if (payload.effort && payload.effort % 0.5 !== 0)
+      errors.push("Thời lượng phải là bội số của 0.5 (ví dụ: 0.5, 1.0, 1.5...)."); // REP-BR-06 step
     if (!payload.description?.trim())
       errors.push("Mô tả công việc là bắt buộc."); // REP-BR-07
 
@@ -132,30 +134,42 @@ export default class WorklogService {
     year: number,
     employeeEmail: string,
   ): Promise<void> {
-    try {
-      // Lookup employee's department for LST_Reports (Required field)
-      const profile = await this.deptRepo.getEmployeeProfile(employeeEmail);
+    const lockKey = `${week}-${year}-${employeeEmail.toLowerCase()}`;
+    const previousTask = aggregateLocks.get(lockKey) || Promise.resolve();
 
-      const worklogs = await this.worklogRepo.getByWeek(week, year);
-      const mine = worklogs.filter(
-        (w) => w.employeeEmail.toLowerCase() === employeeEmail.toLowerCase(),
-      );
+    const currentTask = previousTask.then(async () => {
+      try {
+        // Lookup employee's department for LST_Reports (Required field)
+        const profile = await this.deptRepo.getEmployeeProfile(employeeEmail);
 
-      const data: Partial<IWeeklyReport> = {
-        department: profile?.deptCode || "",
-        projectCount: mine.filter((w) => w.activityType === "Project").length,
-        learningCount: mine.filter((w) => w.activityType === "Learning").length,
-        seminarCount: mine.filter((w) => w.activityType === "Seminar").length,
-        otherCount: mine.filter((w) => w.activityType === "Other").length,
-        totalWorklog: mine.length,
-        totalEffort: mine.reduce((sum, w) => sum + w.effort, 0),
-      };
+        const worklogs = await this.worklogRepo.getByWeek(week, year);
+        const mine = worklogs.filter(
+          (w) => w.employeeEmail.toLowerCase() === employeeEmail.toLowerCase(),
+        );
 
-      await this.reportRepo.upsert(week, year, employeeEmail, data);
-      logger.log(`Aggregated W${week}/${year} for ${employeeEmail}`);
-    } catch (err) {
-      logger.error("aggregateWeeklyReport failed:", err);
-    }
+        const data: Partial<IWeeklyReport> = {
+          department: profile?.deptCode || "",
+          projectCount: mine.filter((w) => w.activityType === "Project").length,
+          learningCount: mine.filter((w) => w.activityType === "Learning").length,
+          seminarCount: mine.filter((w) => w.activityType === "Seminar").length,
+          otherCount: mine.filter((w) => w.activityType === "Other").length,
+          totalWorklog: mine.length,
+          totalEffort: mine.reduce((sum, w) => sum + w.effort, 0),
+        };
+
+        await this.reportRepo.upsert(week, year, employeeEmail, data);
+        logger.log(`Aggregated W${week}/${year} for ${employeeEmail}`);
+      } catch (err) {
+        logger.error("aggregateWeeklyReport failed:", err);
+      }
+    }).finally(() => {
+      if (aggregateLocks.get(lockKey) === currentTask) {
+        aggregateLocks.delete(lockKey);
+      }
+    });
+
+    aggregateLocks.set(lockKey, currentTask);
+    await currentTask;
   }
 
   // ── Weekly Reports (Read) ─────────────────────────────────────────────────
