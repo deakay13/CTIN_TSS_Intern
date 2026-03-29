@@ -8,6 +8,8 @@ import {
   formControlStyles,
   InlineAlert,
   DataLoader,
+  usePagination,
+  PaginationControls,
 } from "@core/ui";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { DeleteButton, EditButton } from "@core/ui/buttons";
@@ -72,6 +74,15 @@ const CategoryListPage: React.FC = () => {
     }
     return cols;
   }, [ctx.isManager, navigate, ctx.handleDelete]);
+
+  const {
+    paginatedItems,
+    currentPage,
+    totalPages,
+    pageSize,
+    setCurrentPage,
+    setPageSize,
+  } = usePagination(ctx.groupedItems, 10, [ctx.selectedGroup, debouncedSearch]);
 
   return (
     <DataLoader
@@ -149,7 +160,7 @@ const CategoryListPage: React.FC = () => {
 
           <div style={{ flex: 1, paddingBottom: 16 }}>
             <DataTable
-              items={ctx.groupedItems as ICategory[]}
+              items={paginatedItems}
               columns={columns}
               loading={ctx.loading && ctx.groupedItems.length === 0}
               emptyTitle="Không có dữ liệu"
@@ -160,6 +171,15 @@ const CategoryListPage: React.FC = () => {
               }
             />
           </div>
+
+          <PaginationControls
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={ctx.groupedItems.length}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+          />
         </div>
       </div>
     </DataLoader>

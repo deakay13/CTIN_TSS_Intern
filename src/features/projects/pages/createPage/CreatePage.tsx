@@ -10,7 +10,6 @@ const ProjectCreatePage: React.FC = () => {
   return (
     <ProjectForm
       context={ctx.context}
-      creatorDeptCode={ctx.scopeInfo?.departmentCode}
       onSaved={() => {
         ctx.reload();
         navigate("/projects");

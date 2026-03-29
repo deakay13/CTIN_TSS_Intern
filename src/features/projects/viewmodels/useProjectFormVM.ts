@@ -171,7 +171,7 @@ export const useProjectFormVM = (
   );
 
   const handleSubmit = React.useCallback(
-    async (creatorDeptCode?: string): Promise<IProject | null> => {
+    async (): Promise<IProject | null> => {
       // Bỏ isSyncedFromPMS khỏi payload
       const { isSyncedFromPMS, ...restForm } = form;
       const payload: IProjectInput = {
@@ -197,7 +197,7 @@ export const useProjectFormVM = (
         );
       } else {
         result = await safeAction(
-          () => serviceRef.current.create(payload, creatorDeptCode),
+          () => serviceRef.current.create(payload),
           "Tạo dự án",
         );
       }

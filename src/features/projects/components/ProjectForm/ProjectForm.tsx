@@ -41,7 +41,6 @@ const FormSkeleton: React.FC = () => (
 interface IProjectFormProps {
   context: WebPartContext;
   projectId?: number;
-  creatorDeptCode?: string;
   /** Nếu false (EditPage không có quyền) → hiện warning + readOnly form */
   canEdit?: boolean;
   onSaved: () => void;
@@ -51,7 +50,6 @@ interface IProjectFormProps {
 const ProjectForm: React.FC<IProjectFormProps> = ({
   context,
   projectId,
-  creatorDeptCode,
   canEdit = true,
   onSaved,
   onCancel,
@@ -78,7 +76,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
 
   const handleSave = async () => {
     if (!canEdit) return;
-    const result = await handleSubmit(creatorDeptCode);
+    const result = await handleSubmit();
     if (result) onSaved();
   };
 

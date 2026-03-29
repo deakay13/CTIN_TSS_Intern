@@ -53,10 +53,17 @@ export default class ProjectService {
       case "center":
         return all;
 
-      case "department":
-        return all.filter(
-          (p) => p.departmentCode === info.departmentCode,
-        );
+      case "department": {
+        if (!info.departmentCode) return [];
+        const deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
+        return all.filter((p) => {
+          const projectEmails = [
+            ...(p.leaderEmail ? [p.leaderEmail.toLowerCase()] : []),
+            ...(p.memberEmails || []).map((e) => e.toLowerCase()),
+          ];
+          return projectEmails.some((e) => deptEmails.includes(e));
+        });
+      }
 
       case "assigned":
         return all.filter(
@@ -94,15 +101,28 @@ export default class ProjectService {
 
   public async create(
     payload: IProjectInput,
-    creatorDeptCode?: string,
   ): Promise<IProject> {
     this.validate(payload);
-    const internalCode = await this.generateInternalCode();
-    return this.repo.create({
-      ...payload,
-      internalCode,
-      departmentCode: creatorDeptCode,
-    });
+    
+    let attempts = 0;
+    while (attempts < 3) {
+      try {
+        const internalCode = await this.generateInternalCode();
+        return await this.repo.create({
+          ...payload,
+          internalCode,
+        });
+      } catch (err: any) {
+        attempts++;
+        if (attempts >= 3) {
+          logger.error("Failed to create project after 3 attempts due to concurrency:", err);
+          throw new Error("Hệ thống đang bận hoặc có xung đột mã dự án, vui lòng thử lại sau.");
+        }
+        // Random jitter 500ms - 1500ms before retrying
+        await new Promise(resolve => setTimeout(resolve, 500 + Math.random() * 1000));
+      }
+    }
+    throw new Error("Không thể tạo dự án");
   }
 
   public async update(id: number, payload: IProjectInput): Promise<IProject> {
@@ -131,10 +151,19 @@ export default class ProjectService {
 
   // ── Scope edit check ───────────────────────────────────────────────────────
 
-  public canEdit(role: SRMRole, project: IProject, userDeptCode?: string): boolean {
+  public async canEdit(role: SRMRole, project: IProject, userEmail?: string): Promise<boolean> {
     if (role === SRMRole.Manager) return true;
     if (role === SRMRole.UnitManager) {
-      return project.departmentCode === userDeptCode;
+      // UnitManager can edit if any project member belongs to their department
+      if (!userEmail) return false;
+      const profile = await this.deptRepo.getEmployeeProfile(userEmail);
+      if (!profile?.deptCode) return false;
+      const deptEmails = await this.deptRepo.getEmailsByDeptCode(profile.deptCode);
+      const projectEmails = [
+        ...(project.leaderEmail ? [project.leaderEmail.toLowerCase()] : []),
+        ...(project.memberEmails || []).map((e) => e.toLowerCase()),
+      ];
+      return projectEmails.some((e) => deptEmails.includes(e));
     }
     return false; // Employee: read-only
   }

@@ -30,6 +30,19 @@ export default class CategoryRepository extends ListRepository {
     return item ? this.mapCategory(item) : undefined;
   }
 
+  public async checkExists(title: string, group: string, excludeId?: number): Promise<boolean> {
+    let filter = `Title eq '${title.replace(/'/g, "''")}' and Group eq '${group}'`;
+    if (excludeId !== undefined) {
+      filter += ` and Id ne ${excludeId}`;
+    }
+    const items = await this.getAllItems<any>(CATEGORY_LIST_TITLE, {
+      select: ["Id"],
+      filter,
+      top: 1,
+    });
+    return items.length > 0;
+  }
+
   public async create(payload: ICategoryInput): Promise<ICategory> {
     const created = await this.addItem<any>(CATEGORY_LIST_TITLE, {
       Title: payload.title,

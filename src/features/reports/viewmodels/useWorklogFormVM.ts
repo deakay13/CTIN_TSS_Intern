@@ -31,7 +31,6 @@ interface IFormState {
   nextPlan: string;
   risk: string;
   recommendation: string;
-  departmentCode: string;
 }
 
 const INITIAL_FORM: IFormState = {
@@ -44,7 +43,6 @@ const INITIAL_FORM: IFormState = {
   nextPlan: "",
   risk: "",
   recommendation: "",
-  departmentCode: "",
 };
 
 export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) => {
@@ -118,10 +116,9 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
         const email = context.pageContext.user?.email || "";
 
         // Load projects & plans in parallel
-        const [allProjects, allPlans, profile] = await Promise.all([
+        const [allProjects, allPlans] = await Promise.all([
           projectRepo.current.getAll(),
           planRepo.current.getByCreator(email),
-          deptRepo.current.getEmployeeProfile(email),
         ]);
         setProjects(allProjects);
         setPlans(allPlans);
@@ -161,14 +158,12 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
               nextPlan: existing.nextPlan || "",
               risk: existing.risk || "",
               recommendation: existing.recommendation || "",
-              departmentCode: existing.departmentCode || profile?.deptCode || "",
             });
           } else {
             setError("Không tìm thấy nhật ký công việc.");
           }
         } else {
-          // Default dept for new
-          setField("departmentCode", profile?.deptCode || "");
+          // No special init needed for new worklog
         }
       } catch (err) {
         logger.error("Init failed:", err);
@@ -200,7 +195,6 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
       nextPlan: form.nextPlan,
       risk: form.risk,
       recommendation: form.recommendation,
-      departmentCode: form.departmentCode,
     };
 
     const email = context.pageContext.user?.email || "";

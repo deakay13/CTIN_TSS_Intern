@@ -128,7 +128,7 @@ function mapProject(item: any): IProject {
     projectCode: item.ProjectCode || undefined,
     internalCode: item.ProjectInternalCode || "",
     title: item.Title || "",
-    description: item.ProjectDescription || "",
+    description: item.Description || "",
     startDate: item.StartDate || undefined,
     milestoneId: milestone?.Id,
     milestoneTitle: milestone?.Title,
@@ -149,7 +149,6 @@ function mapProject(item: any): IProject {
     memberEmails: extractPersonEmails(item.Members),
     isSyncedFromPMS: item.IsSyncedFromPMS ?? false,
     lastSyncAt: item.LastSyncAt || undefined,
-    departmentCode: item.DepartmentCode || undefined,
     isDeleted: item.IsDeleted ?? false,
     histories: parseHistories(item.Histories),
     createdAt: item.Created || "",
@@ -174,7 +173,7 @@ export default class ProjectRepository extends ListRepository {
       return items.map(mapProject);
     } catch (err) {
       logger.error("getAll error:", err);
-      return [];
+      throw err;
     }
   }
 

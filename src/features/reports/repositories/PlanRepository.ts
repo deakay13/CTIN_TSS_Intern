@@ -70,8 +70,12 @@ export default class PlanRepository extends ListRepository {
 
   public async getByCreator(email: string): Promise<IPlan[]> {
     try {
-      const all = await this.getAll();
-      return all.filter((p) => p.createdByEmail.toLowerCase() === email.toLowerCase());
+      const items = await this.getAllItems<IPlanSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: `Author/EMail eq '${email}'`,
+      });
+      return items.map(mapPlan);
     } catch (err) {
       logger.error("getByCreator failed:", err);
       throw err;

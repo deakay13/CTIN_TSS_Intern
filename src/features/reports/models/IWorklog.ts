@@ -34,7 +34,6 @@ export interface IWorklog {
   nextPlan?: string;
   risk?: string;
   recommendation?: string;
-  departmentCode?: string;
   createdAt: string;
   modifiedAt: string;
 }
@@ -56,7 +55,6 @@ export interface IWorklogSPItem {
   NextPlan?: string;
   Risk?: string;
   Recommendation?: string;
-  DepartmentCode?: string;
   Created: string;
   Modified: string;
 }
@@ -76,7 +74,6 @@ export interface IWorklogInput {
   nextPlan?: string;
   risk?: string;
   recommendation?: string;
-  departmentCode?: string;
 }
 
 // ── Plan ──────────────────────────────────────────────────────────────────────
@@ -130,7 +127,7 @@ export interface IWeeklyReport {
   year: number;
   employeeEmail: string;
   employeeName: string;
-  departmentCode?: string;
+  department?: string;
   projectCount: number;
   learningCount: number;
   seminarCount: number;
@@ -146,9 +143,9 @@ export interface IWeeklyReportSPItem {
   Employee?: { Id: number; Title?: string; EMail?: string };
   Week: number;
   Year: number;
-  DepartmentCode?: string;
+  Department?: string;
   ProjectCount?: number;
-  LearningCount?: number;
+  LearnigCount?: number;
   SeminarCount?: number;
   OtherCount?: number;
   TotalWorklog?: number;

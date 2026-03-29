@@ -35,7 +35,6 @@ export interface IProject {
   memberEmails: string[];
   isSyncedFromPMS: boolean;
   lastSyncAt?: string;
-  departmentCode?: string;    // Phòng tạo dự án (scope filter)
   isDeleted: boolean;
   histories: IProjectHistoryEvent[];
   createdAt: string;
@@ -61,7 +60,6 @@ export interface IProjectSPItem {
   Members?: { results?: { Id: number; Title?: string; EMail?: string }[] } | { Id: number; Title?: string; EMail?: string };
   IsSyncedFromPMS?: boolean;
   LastSyncAt?: string;
-  DepartmentCode?: string;
   IsDeleted?: boolean;
   Histories?: string;
   Created: string;
@@ -82,5 +80,4 @@ export interface IProjectInput {
   technologyIds: number[];
   leaderEmail?: string;
   memberEmails: string[];
-  departmentCode?: string;
 }

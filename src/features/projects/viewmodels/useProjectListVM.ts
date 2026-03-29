@@ -86,12 +86,35 @@ export const useProjectListVM = (
   const isUnitManager = scopeInfo?.role === SRMRole.UnitManager;
   const canCreate = isManager || isUnitManager;
 
+  // Pre-compute edit permissions for all loaded projects
+  const [editableMap, setEditableMap] = React.useState<Record<number, boolean>>({});
+
+  React.useEffect(() => {
+    if (!scopeInfo || projects.length === 0) return;
+    let cancelled = false;
+
+    const resolveAll = async () => {
+      const map: Record<number, boolean> = {};
+      // Manager can edit all
+      if (scopeInfo.role === SRMRole.Manager) {
+        projects.forEach((p) => { map[p.id] = true; });
+      } else {
+        // Batch resolve for UnitManager
+        const results = await Promise.all(
+          projects.map((p) => serviceRef.current.canEdit(scopeInfo.role, p, currentUserEmail)),
+        );
+        projects.forEach((p, i) => { map[p.id] = results[i]; });
+      }
+      if (!cancelled) setEditableMap(map);
+    };
+
+    void resolveAll();
+    return () => { cancelled = true; };
+  }, [projects, scopeInfo, currentUserEmail]);
+
   const canEditProject = React.useCallback(
-    (project: IProject) =>
-      scopeInfo
-        ? serviceRef.current.canEdit(scopeInfo.role, project, scopeInfo.departmentCode)
-        : false,
-    [scopeInfo],
+    (project: IProject) => editableMap[project.id] ?? false,
+    [editableMap],
   );
 
   // ── CRUD handlers ──────────────────────────────────────────────────────────

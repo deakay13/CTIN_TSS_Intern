@@ -53,10 +53,13 @@ export default class WorklogService {
     switch (info.scope) {
       case "center":
         return all;
-      case "department":
+      case "department": {
+        if (!info.departmentCode) return [];
+        const deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
         return all.filter(
-          (w) => w.departmentCode === info.departmentCode,
+          (w) => deptEmails.includes(w.employeeEmail.toLowerCase()),
         );
+      }
       case "own":
       default:
         return all.filter(
@@ -76,14 +79,14 @@ export default class WorklogService {
     this.validate(payload);
     const created = await this.worklogRepo.create(payload, employeeEmail);
     // Trigger aggregate in background
-    void this.aggregateWeeklyReport(payload.week, payload.year, employeeEmail, payload.departmentCode);
+    void this.aggregateWeeklyReport(payload.week, payload.year, employeeEmail);
     return created;
   }
 
   public async update(id: number, payload: IWorklogInput, employeeEmail: string): Promise<IWorklog> {
     this.validate(payload);
     const updated = await this.worklogRepo.update(id, payload);
-    void this.aggregateWeeklyReport(payload.week, payload.year, employeeEmail, payload.departmentCode);
+    void this.aggregateWeeklyReport(payload.week, payload.year, employeeEmail);
     return updated;
   }
 
@@ -94,7 +97,7 @@ export default class WorklogService {
       throw new Error("Bạn không có quyền xoá worklog này.");
     }
     await this.worklogRepo.delete(id);
-    void this.aggregateWeeklyReport(worklog.week, worklog.year, employeeEmail, worklog.departmentCode);
+    void this.aggregateWeeklyReport(worklog.week, worklog.year, employeeEmail);
   }
 
   public canEdit(email: string, worklog: IWorklog): boolean {
@@ -128,16 +131,18 @@ export default class WorklogService {
     week: number,
     year: number,
     employeeEmail: string,
-    departmentCode?: string,
   ): Promise<void> {
     try {
+      // Lookup employee's department for LST_Reports (Required field)
+      const profile = await this.deptRepo.getEmployeeProfile(employeeEmail);
+
       const worklogs = await this.worklogRepo.getByWeek(week, year);
       const mine = worklogs.filter(
         (w) => w.employeeEmail.toLowerCase() === employeeEmail.toLowerCase(),
       );
 
       const data: Partial<IWeeklyReport> = {
-        departmentCode,
+        department: profile?.deptCode || "",
         projectCount: mine.filter((w) => w.activityType === "Project").length,
         learningCount: mine.filter((w) => w.activityType === "Learning").length,
         seminarCount: mine.filter((w) => w.activityType === "Seminar").length,
@@ -167,8 +172,11 @@ export default class WorklogService {
     switch (info.scope) {
       case "center":
         return all;
-      case "department":
-        return all.filter((r) => r.departmentCode === info.departmentCode);
+      case "department": {
+        if (!info.departmentCode) return [];
+        const deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
+        return all.filter((r) => deptEmails.includes(r.employeeEmail.toLowerCase()));
+      }
       case "own":
       default:
         return all.filter(

@@ -26,6 +26,10 @@ export interface IExportInput {
   nextPlan: string;
   /** Mục 3: Kiến nghị lãnh đạo */
   feedback: string;
+  /** Role của user hiện tại */
+  role: "Manager" | "UnitManager";
+  /** Mã phòng ban (chỉ dùng khi role = UnitManager) */
+  departmentCode?: string;
 }
 
 interface IProjectRow {
@@ -86,9 +90,21 @@ function normalizeStatus(title?: string): "inProgress" | "completed" | "paused" 
 
 async function aggregateProjectData(
   projectRepo: ProjectRepository,
+  filterEmails?: string[],
 ): Promise<{ rows: IProjectRow[]; buRows: IBURow[]; totalProjects: number }> {
   const projects = await projectRepo.getAll();
-  const active = projects.filter((p) => !p.isDeleted);
+  let active = projects.filter((p) => !p.isDeleted);
+
+  // Filter by department members if provided
+  if (filterEmails) {
+    active = active.filter((p) => {
+      const allEmails = [
+        ...(p.leaderEmail ? [p.leaderEmail.toLowerCase()] : []),
+        ...(p.memberEmails || []).map((e: string) => e.toLowerCase()),
+      ];
+      return allEmails.some((e) => filterEmails.includes(e));
+    });
+  }
 
   // Collect unique milestones
   const milestoneMap = new Map<string, IProjectRow>();
@@ -123,26 +139,33 @@ async function aggregatePersonnel(
   worklogRepo: WorklogRepository,
   year: number,
   month: number,
+  filterEmails?: string[],
 ): Promise<IPersonnelRow[]> {
   const target = getWorkingDays(year, month);
   // Get all worklogs for this month (week by week)
   const WEEKS_IN_MONTH = 5;
   const allWorklogs: any[] = [];
-  for (let w = 1; w <= 53; w++) {
-    const { start } = getWeekBounds(w, year);
-    if (start.getFullYear() > year || (start.getFullYear() === year && start.getMonth() + 1 > month)) break;
-    if (start.getFullYear() < year || (start.getFullYear() === year && start.getMonth() + 1 < month)) continue;
-    try {
-      const wls = await worklogRepo.getByWeek(w, year);
-      allWorklogs.push(...wls);
-    } catch (_) { /* skip */ }
-    void WEEKS_IN_MONTH; // suppress unused
+  try {
+    const allYearWorklogs = await worklogRepo.getByYear(year);
+    for (const wl of allYearWorklogs) {
+      if (wl.year !== year) continue; // safety check
+      const { start } = getWeekBounds(wl.week, wl.year);
+      // Only include worklogs whose week starts in the requested month/year
+      if (start.getFullYear() === year && start.getMonth() + 1 === month) {
+        allWorklogs.push(wl);
+      }
+    }
+  } catch (err) {
+    console.warn("Failed to fetch year worklogs for personnel aggregation", err);
   }
+  void WEEKS_IN_MONTH; // suppress unused
 
   // Group by employee
   const empMap = new Map<string, { name: string; effort: number }>();
   for (const wl of allWorklogs) {
     const email = wl.employeeEmail.toLowerCase();
+    // Skip if filtering and email not in department
+    if (filterEmails && !filterEmails.includes(email)) continue;
     if (!empMap.has(email)) empMap.set(email, { name: wl.employeeName || email, effort: 0 });
     const entry = empMap.get(email)!;
     entry.effort += wl.effort || 0;
@@ -397,18 +420,25 @@ function buildPersonnelSheet(
 export default class ExcelExportService {
   private readonly projectRepo: ProjectRepository;
   private readonly worklogRepo: WorklogRepository;
+  private readonly deptRepo: DepartmentRepository;
 
   constructor(context: WebPartContext) {
     this.projectRepo = new ProjectRepository(context);
     this.worklogRepo = new WorklogRepository(context);
-    void DepartmentRepository; // imported for potential future use
+    this.deptRepo = new DepartmentRepository(context);
   }
 
   public async export(input: IExportInput): Promise<void> {
+    // Resolve department emails for filtering (UnitManager only)
+    let filterEmails: string[] | undefined;
+    if (input.role === "UnitManager" && input.departmentCode) {
+      filterEmails = await this.deptRepo.getEmailsByDeptCode(input.departmentCode);
+    }
+
     const [projectData, personnel1, personnel2] = await Promise.all([
-      aggregateProjectData(this.projectRepo),
-      aggregatePersonnel(this.worklogRepo, input.year1, input.month1),
-      aggregatePersonnel(this.worklogRepo, input.year2, input.month2),
+      aggregateProjectData(this.projectRepo, filterEmails),
+      aggregatePersonnel(this.worklogRepo, input.year1, input.month1, filterEmails),
+      aggregatePersonnel(this.worklogRepo, input.year2, input.month2, filterEmails),
     ]);
 
     const blob = await buildExcel(

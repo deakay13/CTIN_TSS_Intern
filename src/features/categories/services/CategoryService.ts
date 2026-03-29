@@ -5,6 +5,8 @@ import type DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { createLogger } from "@core/helper";
 
+import type ProjectRepository from "@features/projects/repositories/ProjectRepository";
+
 const logger = createLogger("CategoryService");
 
 // ── Service ──────────────────────────────────────────────────────────────────
@@ -13,6 +15,7 @@ export default class CategoryService {
   constructor(
     private readonly repo: CategoryRepository,
     private readonly deptRepo: DepartmentRepository,
+    private readonly projectRepo: ProjectRepository,
   ) {}
 
   // ── Phân quyền ─────────────────────────────────────────────────────────────
@@ -74,10 +77,21 @@ export default class CategoryService {
   }
 
   /**
-   * Xóa danh mục. Reference trong PRJ sẽ được set null khi PRJ module triển khai.
+   * Xóa danh mục. Kiểm tra reference trong PRJ trước khi xóa.
    */
   public async delete(id: number): Promise<void> {
-    // TODO: khi PRJ module triển khai, set null category field trong project records
+    const projects = await this.projectRepo.getAll();
+    const isUsed = projects.some(p => 
+      p.milestoneId === id || 
+      p.progressId === id || 
+      p.statusId === id || 
+      (p.technologyIds && p.technologyIds.includes(id))
+    );
+
+    if (isUsed) {
+      throw new Error("Không thể xóa danh mục này vì nó đang được sử dụng trong một hoặc nhiều dự án.");
+    }
+
     await this.repo.delete(id);
   }
 
@@ -94,13 +108,7 @@ export default class CategoryService {
     group: string,
     excludeId?: number,
   ): Promise<void> {
-    const all = await this.repo.getAll();
-    const duplicate = all.find(
-      (c) =>
-        c.group === group &&
-        c.title.trim().toLowerCase() === title.trim().toLowerCase() &&
-        c.id !== excludeId,
-    );
+    const duplicate = await this.repo.checkExists(title, group, excludeId);
     if (duplicate) {
       throw new Error(`Tiêu đề "${title}" đã tồn tại trong nhóm "${group}".`);
     }

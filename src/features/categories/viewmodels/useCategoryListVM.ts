@@ -9,6 +9,8 @@ import { DEFAULT_GROUP } from "../config/constants";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
 
+import ProjectRepository from "@features/projects/repositories/ProjectRepository";
+
 const logger = createLogger("CategoryListVM");
 
 export const useCategoryListVM = (
@@ -17,8 +19,9 @@ export const useCategoryListVM = (
 ) => {
   const repoRef = React.useRef(new CategoryRepository(context));
   const deptRepoRef = React.useRef(new DepartmentRepository(context));
+  const projectRepoRef = React.useRef(new ProjectRepository(context));
   const serviceRef = React.useRef(
-    new CategoryService(repoRef.current, deptRepoRef.current),
+    new CategoryService(repoRef.current, deptRepoRef.current, projectRepoRef.current),
   );
 
   const toast = useToast();

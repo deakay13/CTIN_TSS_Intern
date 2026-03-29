@@ -51,6 +51,8 @@ const ExportPage: React.FC<IExportPageProps> = ({ context }) => {
       month1: month1 === 0 ? 12 : month1, year1: month1 === 0 ? year1 - 1 : year1,
       month2: month2 > 12 ? 1 : month2, year2: month2 > 12 ? year2 + 1 : year2,
       researchNote, nextPlan, feedback,
+      role: ctx.scopeInfo?.role === SRMRole.Manager ? "Manager" : "UnitManager",
+      departmentCode: ctx.scopeInfo?.departmentCode,
     };
     const result = await safeAction(() => serviceRef.current.export(input), "Xuất báo cáo Excel");
     if (result.success) {

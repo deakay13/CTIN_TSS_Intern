@@ -35,6 +35,12 @@ function extractLookup(field: any): { id: number; title?: string } | undefined {
   return { id: field.Id, title: field.Title };
 }
 
+const stripHtml = (html?: string): string => {
+  if (!html) return "";
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return doc.body.textContent || "";
+};
+
 function mapWorklog(item: IWorklogSPItem): IWorklog {
   const project = extractLookup(item.Project);
   const plan = extractLookup(item.Plan);
@@ -62,12 +68,11 @@ function mapWorklog(item: IWorklogSPItem): IWorklog {
     statusId: status?.id,
     statusTitle: status?.title,
     effort: item.Effort ?? 0,
-    scope: item.Scope || "",
-    description: item.Description || "",
-    nextPlan: item.NextPlan || undefined,
-    risk: item.Risk || undefined,
-    recommendation: item.Recommendation || undefined,
-    departmentCode: item.DepartmentCode || undefined,
+    scope: stripHtml(item.Scope),
+    description: stripHtml(item.Description),
+    nextPlan: stripHtml(item.NextPlan) || undefined,
+    risk: stripHtml(item.Risk) || undefined,
+    recommendation: stripHtml(item.Recommendation) || undefined,
     createdAt: item.Created || "",
     modifiedAt: item.Modified || "",
   };
@@ -101,6 +106,21 @@ export default class WorklogRepository extends ListRepository {
         expand: EXPAND_FIELDS,
         filter: `Week eq ${week} and Year eq ${year}`,
         orderBy: [{ field: "Modified", ascending: false }],
+      });
+      return items.map(mapWorklog);
+    } catch (err) {
+      logger.error("getByWeek failed:", err);
+      throw err;
+    }
+  }
+
+  public async getByYear(year: number): Promise<IWorklog[]> {
+    try {
+      const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: `Year eq ${year}`,
+        orderBy: [{ field: "Week", ascending: true }],
       });
       return items.map(mapWorklog);
     } catch (err) {
@@ -161,10 +181,6 @@ export default class WorklogRepository extends ListRepository {
       Recommendation: payload.recommendation || "",
     };
 
-    if (payload.departmentCode) {
-      body.DepartmentCode = payload.departmentCode;
-    }
-
     // Resolve employee
     const empId = await this.ensureUser(employeeEmail);
     if (empId) body.EmployeeId = empId;
@@ -190,10 +206,6 @@ export default class WorklogRepository extends ListRepository {
       Risk: payload.risk || "",
       Recommendation: payload.recommendation || "",
     };
-
-    if (payload.departmentCode) {
-      body.DepartmentCode = payload.departmentCode;
-    }
 
     if (payload.projectId) body.ProjectId = payload.projectId;
     else body.ProjectId = null;
