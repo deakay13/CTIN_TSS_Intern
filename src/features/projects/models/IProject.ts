@@ -35,6 +35,7 @@ export interface IProject {
   memberEmails: string[];
   isSyncedFromPMS: boolean;
   lastSyncAt?: string;
+  syncedProjectId?: string;  // projectId từ APC (key để theo dõi tiến trình)
   isDeleted: boolean;
   histories: IProjectHistoryEvent[];
   createdAt: string;
