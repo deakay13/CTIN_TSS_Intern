@@ -48,17 +48,22 @@ export const useWorklogListVM = (
 
   const [scopeInfo, setScopeInfo] = React.useState<IWorklogScopeInfo | null>(null);
   const [roleResolved, setRoleResolved] = React.useState(false);
+  const [isMember, setIsMember] = React.useState(false);
 
   // ── Role resolution ────────────────────────────────────────────────────────
   React.useEffect(() => {
     if (!currentUserEmail) return;
-    void serviceRef.current
-      .getScopeInfo(currentUserEmail.toLowerCase())
-      .then((info) => {
+    const normalizedEmail = currentUserEmail.toLowerCase();
+    void Promise.all([
+      serviceRef.current.getScopeInfo(normalizedEmail),
+      deptRepoRef.current.isMemberOfCenter(normalizedEmail),
+    ])
+      .then(([info, memberOfCenter]) => {
         setScopeInfo(info);
+        setIsMember(memberOfCenter);
         setViewScope(info.scope);
         setRoleResolved(true);
-        logger.log("Scope resolved:", info);
+        logger.log("Scope resolved:", info, "isMember:", memberOfCenter);
       })
       .catch((err) => {
         logger.error("getScopeInfo error:", err);
@@ -173,7 +178,8 @@ export const useWorklogListVM = (
     scopeInfo,
     isManager,
     isUnitManager,
-    canCreate,
+    canCreate: isMember,
+    canView: roleResolved && isMember,
     canViewDepartment,
     canViewCenter,
     canEditWorklog,

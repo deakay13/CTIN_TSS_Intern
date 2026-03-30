@@ -31,20 +31,25 @@ export const useProjectListVM = (
   const [scopeInfo, setScopeInfo] = React.useState<IProjectScopeInfo | null>(null);
   const [deptEmails, setDeptEmails] = React.useState<string[]>([]);
   const [roleResolved, setRoleResolved] = React.useState(false);
+  const [isMember, setIsMember] = React.useState(false);
 
   // ── Scope / role detection ─────────────────────────────────────────────────
   React.useEffect(() => {
     if (!currentUserEmail) return;
-    void serviceRef.current
-      .getScopeInfo(currentUserEmail.toLowerCase())
-      .then(async (info) => {
+    const normalizedEmail = currentUserEmail.toLowerCase();
+    void Promise.all([
+      serviceRef.current.getScopeInfo(normalizedEmail),
+      deptRepoRef.current.isMemberOfCenter(normalizedEmail),
+    ])
+      .then(async ([info, memberOfCenter]) => {
         setScopeInfo(info);
+        setIsMember(memberOfCenter);
         if (info.role === SRMRole.UnitManager && info.departmentCode) {
            const emails = await deptRepoRef.current.getEmailsByDeptCode(info.departmentCode);
            setDeptEmails(emails);
         }
         setRoleResolved(true);
-        logger.table({ email: currentUserEmail, role: info.role, scope: info.scope });
+        logger.table({ email: currentUserEmail, role: info.role, scope: info.scope, isMember: memberOfCenter });
       })
       .catch((err) => {
         logger.error("getScopeInfo error:", err);
@@ -156,7 +161,7 @@ export const useProjectListVM = (
     isManager,
     isUnitManager,
     canCreate,
-    canView: roleResolved,
+    canView: roleResolved && isMember,
     roleResolved,
     service: serviceRef.current,
 

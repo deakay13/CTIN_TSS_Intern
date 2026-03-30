@@ -276,6 +276,39 @@ export default class DepartmentRepository extends ListRepository {
   }
 
   /**
+   * Kiểm tra user có thuộc TVGP (center dept hoặc phòng con) hay không.
+   * Dùng để gate access vào các module yêu cầu membership TVGP.
+   */
+  public async isMemberOfCenter(email: string): Promise<boolean> {
+    if (!email) return false;
+    const normalizedEmail = email.toLowerCase();
+    try {
+      const allDepts = await this.getAllDepartments();
+      const centerDept = allDepts.find(
+        (d) => d.Code?.toUpperCase() === this.centerDeptCode,
+      );
+      if (!centerDept) return false;
+
+      // Center + tất cả phòng con trực thuộc
+      const centerTree = [
+        centerDept,
+        ...allDepts.filter((d) => d.ParentDepartment?.Id === centerDept.Id),
+      ];
+
+      return centerTree.some(
+        (d) =>
+          hasEmail(d.Manager, normalizedEmail) ||
+          hasEmail(d.DeputyManager, normalizedEmail) ||
+          hasEmail(d.Members, normalizedEmail) ||
+          hasEmail(d.Collaborators, normalizedEmail),
+      );
+    } catch (err) {
+      logger.error("isMemberOfCenter error:", err);
+      return false;
+    }
+  }
+
+  /**
    * Resolve SRM system role for a given user email.
    *
    * - Manager    = Manager/DeputyManager of center dept (TVGP)
@@ -308,10 +341,10 @@ export default class DepartmentRepository extends ListRepository {
         return SRMRole.Manager;
       }
 
-      // ── UnitManager: DeputyManager của TVGP ────────────────────────────────
-      // Dù user này cũng là Manager của dept con, vẫn chỉ được UnitManager
+      // ── Manager: DeputyManager của TVGP ─────────────────────────────────
+      // DeputyManager TVGP có quyền ngang Manager TVGP
       if (hasEmail(centerDept.DeputyManager, normalizedEmail)) {
-        return SRMRole.UnitManager;
+        return SRMRole.Manager;
       }
 
       // ── UnitManager: Manager/DeputyManager của dept con của TVGP ───────────

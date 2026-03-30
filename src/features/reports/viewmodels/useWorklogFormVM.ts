@@ -115,12 +115,18 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
         setLoading(true);
         const email = context.pageContext.user?.email || "";
 
-        // Load projects & plans in parallel
+        // Load projects (chỉ dự án mà user là Leader/Member) & plans in parallel
         const [allProjects, allPlans] = await Promise.all([
           projectRepo.current.getAll(),
           planRepo.current.getByCreator(email),
         ]);
-        setProjects(allProjects);
+        const normalizedEmail = email.toLowerCase();
+        const myProjects = allProjects.filter(
+          (p) =>
+            (p.leaderEmail && p.leaderEmail.toLowerCase() === normalizedEmail) ||
+            (p.memberEmails && p.memberEmails.some((e) => e.toLowerCase() === normalizedEmail)),
+        );
+        setProjects(myProjects);
         setPlans(allPlans);
 
         // Load category options from CategoryProject list

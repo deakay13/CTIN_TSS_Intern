@@ -89,9 +89,10 @@ export const useCategoryListVM = (
     return items;
   }, [categories, selectedGroup, searchTerm]);
 
-  // ── CRUD handlers ──────────────────────────────────────────────────────────
+  // ── CRUD handlers (Manager only) ───────────────────────────────────────────
   const handleCreate = React.useCallback(
     async (payload: { title: string; description: string; group: string }) => {
+      if (!isManager) throw new Error("Chỉ Manager mới có quyền tạo danh mục.");
       const result = await safeAction(
         () => serviceRef.current.create(payload),
         "Tạo danh mục",
@@ -101,7 +102,7 @@ export const useCategoryListVM = (
       await load();
       return result.data;
     },
-    [load, toast],
+    [load, toast, isManager],
   );
 
   const handleUpdate = React.useCallback(
@@ -109,6 +110,7 @@ export const useCategoryListVM = (
       id: number,
       payload: { title: string; description: string; group: string },
     ) => {
+      if (!isManager) throw new Error("Chỉ Manager mới có quyền sửa danh mục.");
       const result = await safeAction(
         () => serviceRef.current.update(id, payload),
         "Cập nhật danh mục",
@@ -118,11 +120,15 @@ export const useCategoryListVM = (
       await load();
       return result.data;
     },
-    [load, toast],
+    [load, toast, isManager],
   );
 
   const handleDelete = React.useCallback(
     async (id: number) => {
+      if (!isManager) {
+        toast.error("Chỉ Manager mới có quyền xóa danh mục.");
+        return false;
+      }
       const result = await safeAction(
         () => serviceRef.current.delete(id),
         "Xóa danh mục",
@@ -135,7 +141,7 @@ export const useCategoryListVM = (
       await load();
       return true;
     },
-    [load, toast],
+    [load, toast, isManager],
   );
 
   return {

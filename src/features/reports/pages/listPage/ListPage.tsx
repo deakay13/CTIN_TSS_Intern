@@ -7,6 +7,7 @@ import {
   SearchBox,
   formControlStyles,
   InlineAlert,
+  DataLoader,
   usePagination,
   PaginationControls,
   ConfirmDialog,
@@ -133,6 +134,17 @@ const WorklogListPage: React.FC = () => {
   ];
 
   return (
+    <DataLoader
+      loading={!ctx.roleResolved || ctx.loading}
+      loadingMessage={
+        !ctx.roleResolved
+          ? "Đang kiểm tra phân quyền..."
+          : "Đang tải nhật ký..."
+      }
+      hasAccess={ctx.canView}
+      accessDeniedMessage="Bạn không có quyền truy cập module Nhật ký công việc."
+      showBackButton={false}
+    >
     <div className={styles.listPageWrap}>
       {/* ── Header ── */}
       <div className={styles.headerContainer}>
@@ -177,22 +189,20 @@ const WorklogListPage: React.FC = () => {
         </div>
 
         <div className={styles.scopeBar}>
-          {SCOPE_OPTIONS.map((opt) => {
-            const disabled =
-              (opt.value === "department" && !ctx.canViewDepartment) ||
-              (opt.value === "center" && !ctx.canViewCenter);
-            return (
+          {SCOPE_OPTIONS.filter((opt) => {
+            if (opt.value === "department") return ctx.canViewDepartment;
+            if (opt.value === "center") return ctx.canViewCenter;
+            return true; // "own" always visible
+          }).map((opt) => (
               <button
                 key={opt.value}
                 type="button"
                 className={`${styles.scopeBtn} ${ctx.viewScope === opt.value ? styles.scopeActive : ""}`}
                 onClick={() => ctx.setViewScope(opt.value as any)}
-                disabled={disabled}
               >
                 {opt.label}
               </button>
-            );
-          })}
+          ))}
         </div>
 
         <div className={styles.typeTabs}>
@@ -265,6 +275,7 @@ const WorklogListPage: React.FC = () => {
         }}
       />
     </div>
+    </DataLoader>
   );
 };
 

@@ -150,11 +150,11 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
           />
 
           <div className={styles.scopeBar}>
-            {SCOPE_OPTIONS.map((opt) => {
-              const disabled =
-                (opt.value === "department" && !isManager && !isUnitManager) ||
-                (opt.value === "center" && !isManager);
-              return (
+            {SCOPE_OPTIONS.filter((opt) => {
+              if (opt.value === "department") return isManager || isUnitManager;
+              if (opt.value === "center") return isManager;
+              return true;
+            }).map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
@@ -163,12 +163,10 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
                     setViewScope(opt.value as WorklogScope);
                     setCurrentPage(1);
                   }}
-                  disabled={disabled}
                 >
                   {opt.label}
                 </button>
-              );
-            })}
+            ))}
           </div>
 
           <button
