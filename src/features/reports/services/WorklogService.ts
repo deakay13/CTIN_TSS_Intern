@@ -31,14 +31,15 @@ export default class WorklogService {
 
   public async getScopeInfo(email: string): Promise<IWorklogScopeInfo> {
     const role = await this.deptRepo.getUserSRMRole(email);
+    const profile = await this.deptRepo.getEmployeeProfile(email);
+
     if (role === SRMRole.Manager) {
-      return { role, scope: "center" };
+      return { role, scope: "center", departmentCode: profile?.deptCode };
     }
     if (role === SRMRole.UnitManager) {
-      const profile = await this.deptRepo.getEmployeeProfile(email);
       return { role, scope: "department", departmentCode: profile?.deptCode };
     }
-    return { role, scope: "own" };
+    return { role, scope: "own", departmentCode: profile?.deptCode };
   }
 
   // ── Worklog CRUD ──────────────────────────────────────────────────────────

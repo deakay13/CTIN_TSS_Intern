@@ -127,7 +127,14 @@ export const useWorklogListVM = (
   const isManager = scopeInfo?.role === SRMRole.Manager;
   const isUnitManager = scopeInfo?.role === SRMRole.UnitManager;
   const canCreate = true; // All employees can create worklogs
-  const canViewDepartment = isManager || isUnitManager;
+  
+  // Pure TVGP Managers do not need the "Phòng" tab. Dual-role Managers do.
+  const canViewDepartment =
+    isUnitManager ||
+    (isManager &&
+      !!scopeInfo?.departmentCode &&
+      scopeInfo.departmentCode.toUpperCase() !== "TVGP");
+      
   const canViewCenter = isManager;
 
   const canEditWorklog = React.useCallback(

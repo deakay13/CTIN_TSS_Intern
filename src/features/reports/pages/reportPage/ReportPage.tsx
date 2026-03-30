@@ -104,6 +104,12 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
 
   const isManager = scopeInfo?.role === SRMRole.Manager;
   const isUnitManager = scopeInfo?.role === SRMRole.UnitManager;
+  
+  const canViewDepartment =
+    isUnitManager ||
+    (isManager &&
+      !!scopeInfo?.departmentCode &&
+      scopeInfo.departmentCode.toUpperCase() !== "TVGP");
 
   // Totals
   const totals = React.useMemo(() => {
@@ -151,7 +157,7 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
 
           <div className={styles.scopeBar}>
             {SCOPE_OPTIONS.filter((opt) => {
-              if (opt.value === "department") return isManager || isUnitManager;
+              if (opt.value === "department") return canViewDepartment;
               if (opt.value === "center") return isManager;
               return true;
             }).map((opt) => (
