@@ -155,25 +155,31 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
             }}
           />
 
-          <div className={styles.scopeBar}>
-            {SCOPE_OPTIONS.filter((opt) => {
+          {(() => {
+            const availableOptions = SCOPE_OPTIONS.filter((opt) => {
               if (opt.value === "department") return canViewDepartment;
               if (opt.value === "center") return isManager;
               return true;
-            }).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`${styles.scopeBtn} ${viewScope === opt.value ? styles.scopeActive : ""}`}
-                  onClick={() => {
-                    setViewScope(opt.value as WorklogScope);
-                    setCurrentPage(1);
-                  }}
-                >
-                  {opt.label}
-                </button>
-            ))}
-          </div>
+            });
+            if (availableOptions.length <= 1) return null;
+            return (
+              <div className={styles.scopeBar}>
+                {availableOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`${styles.scopeBtn} ${viewScope === opt.value ? styles.scopeActive : ""}`}
+                    onClick={() => {
+                      setViewScope(opt.value as WorklogScope);
+                      setCurrentPage(1);
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
 
           <button
             type="button"

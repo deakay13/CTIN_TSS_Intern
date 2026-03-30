@@ -231,17 +231,41 @@ const ProjectListPage: React.FC = () => {
         },
       },
       {
-        title: "Mã DA",
-        width: "120px",
-        sortAccessor: (p) => p.internalCode || p.projectCode || "",
+        title: "Mã nội bộ",
+        width: "110px",
+        sortAccessor: (p) => p.internalCode || "",
         render: (p) => (
-          <span style={{ fontWeight: 600, color: "#006aad" }}>
-            {p.internalCode || p.projectCode || "—"}
+          <span style={{ fontWeight: 600, color: "#006aad", fontSize: 13 }}>
+            {p.internalCode || "—"}
           </span>
         ),
       },
       {
+        title: "Mã DA",
+        width: "110px",
+        sortAccessor: (p) => p.projectCode || "",
+        render: (p) => p.projectCode ? (
+          <span style={{
+            fontSize: 12,
+            fontWeight: 600,
+            color: "#059669",
+            backgroundColor: "#ecfdf5",
+            border: "1px solid #a7f3d0",
+            borderRadius: 4,
+            padding: "2px 6px",
+            display: "inline-block",
+            whiteSpace: "nowrap",
+          }}>
+            {p.projectCode}
+          </span>
+        ) : (
+          <span style={{ color: "#d1d5db", fontSize: 12 }}>—</span>
+        ),
+      },
+
+      {
         title: "Tên dự án",
+        width: "200px",
         sortAccessor: (p) => p.title,
         render: (p) => (
           <span style={{ fontWeight: 500 }}>{p.title}</span>
@@ -258,16 +282,19 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Giai đoạn",
+        width: "110px",
         sortAccessor: (p) => p.milestoneTitle || "",
         render: (p) => p.milestoneTitle || "—",
       },
       {
         title: "Tiến độ",
+        width: "110px",
         sortAccessor: (p) => p.progressTitle || "",
         render: (p) => p.progressTitle || "—",
       },
       {
         title: "Khách hàng",
+        width: "140px",
         sortAccessor: (p) => p.customer,
         render: (p) => p.customer || "—",
       },
@@ -279,11 +306,13 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "AM",
+        width: "100px",
         sortAccessor: (p) => p.am,
         render: (p) => p.am || "—",
       },
       {
         title: "Phụ trách",
+        width: "120px",
         sortAccessor: (p) => p.leaderName || "",
         render: (p) => p.leaderName || "—",
       },
@@ -296,19 +325,7 @@ const ProjectListPage: React.FC = () => {
           </div>
         ),
       },
-      {
-        title: "Đồng bộ",
-        width: "90px",
-        render: (p) => (
-          <span
-            className={
-              p.isSyncedFromPMS ? styles.badgeSynced : styles.badgeNotSynced
-            }
-          >
-            {p.isSyncedFromPMS ? "Yes" : "No"}
-          </span>
-        ),
-      },
+
       {
         title: "Hành động",
         width: "110px",
@@ -362,7 +379,7 @@ const ProjectListPage: React.FC = () => {
         {/* ── Header ── */}
         <div className={styles.headerContainer}>
           <div className={styles.headerLayout}>
-            <h2>Tổng hợp dự án <span style={{ fontWeight: 400, fontSize: 14, color: "#6b7280" }}>(Tuần hiện tại {currentWeekNumber})</span></h2>
+            <h2>Tổng hợp dự án</h2>
           </div>
 
           {/* ── Filter bar & Tabs ── */}
@@ -375,7 +392,7 @@ const ProjectListPage: React.FC = () => {
               />
             </div>
             
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
               <button
                 type="button"
                 ref={historyBtnRef}
@@ -385,56 +402,21 @@ const ProjectListPage: React.FC = () => {
                 <Icon iconName="History" style={{ fontSize: 14 }} />
                 Thay đổi gần đây
               </button>
-              <div className={styles.tabContainer}>
-                <button
-                  type="button"
-                  ref={filterBtnRef}
-                  className={`${styles.filterBtn} ${activeFilterCount > 0 || filterCalloutOpen ? styles.activeFilter : ""}`}
-                  onClick={() => {
-                    setPendingFilters(filters);
-                    setFilterCalloutOpen(true);
-                  }}
-                >
-                  Bộ lọc
-                </button>
-              
-              {/* ── Active Filter Summary from Mockup ── */}
-              {activeFilterCount > 0 && (
-                <div className={styles.filterSummary}>
-                  {(() => {
-                    const parts = [];
-                    if (filters.fromDate && filters.toDate) {
-                      parts.push(`Từ ngày ${new Date(filters.fromDate).toLocaleDateString("vi-VN")} đến ${new Date(filters.toDate).toLocaleDateString("vi-VN")}`);
-                    } else if (filters.fromDate) {
-                      parts.push(`Từ ngày ${new Date(filters.fromDate).toLocaleDateString("vi-VN")}`);
-                    } else if (filters.toDate) {
-                      parts.push(`Đến ngày ${new Date(filters.toDate).toLocaleDateString("vi-VN")}`);
-                    }
-                    if (filters.milestone) parts.push(`Giai đoạn ${filters.milestone}`);
-                    if (filters.status) parts.push(`Trạng thái ${filters.status}`);
-                    if (filters.bu) parts.push(`BU ${filters.bu}`);
-                    if (filters.am) parts.push(`AM ${filters.am}`);
-                    if (filters.leader) parts.push(`Phụ trách ${filters.leader}`);
-                    if (filters.member) parts.push(`Thành viên ${filters.member}`);
-                    if (filters.customer) parts.push(`Khách hàng ${filters.customer}`);
-                    return parts.join(", ") + ".";
-                  })()}
-                  <button 
-                    type="button" 
-                    className={styles.clearFilterIcon} 
-                    onClick={() => {
-                      const empty = { fromDate: "", toDate: "", milestone: "", status: "", bu: "", am: "", leader: "", member: "", customer: "" };
-                      setFilters(empty);
-                      setPendingFilters(empty);
-                    }}
-                    title="Xoá bộ lọc"
-                  >
-                    X
-                  </button>
-                </div>
-              )}
-              </div>
-              
+
+              <button
+                type="button"
+                ref={filterBtnRef}
+                className={`${styles.filterBtn} ${activeFilterCount > 0 || filterCalloutOpen ? styles.activeFilter : ""}`}
+                onClick={() => {
+                  setPendingFilters(filters);
+                  setFilterCalloutOpen(true);
+                }}
+              >
+                Bộ lọc
+              </button>
+
+
+
               {ctx.canCreate && (
                 <button
                   type="button"
@@ -446,6 +428,7 @@ const ProjectListPage: React.FC = () => {
                 </button>
               )}
             </div>
+
           </div>
         </div>
 

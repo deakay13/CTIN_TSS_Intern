@@ -31,11 +31,6 @@ function StepDot({ status }: { status: ISyncTimelineStep["status"] }): React.Rea
 const SyncTimeline: React.FC<ISyncTimelineProps> = ({ steps }) => {
   return (
     <div style={{ padding: "20px 0" }}>
-      <p style={{ margin: "0 0 20px", fontWeight: 700, fontSize: 14, color: "#374151" }}>
-        <Icon iconName="Timeline" style={{ marginRight: 8, color: "#006aad" }} />
-        Tiến trình đồng bộ
-      </p>
-
       <div style={{ position: "relative", display: "flex", alignItems: "flex-start", gap: 0 }}>
         {steps.map((step, idx) => {
           const isLast = idx === steps.length - 1;

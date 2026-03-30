@@ -170,6 +170,14 @@ const ProjectDetailPage: React.FC = () => {
 
   const canEdit = project ? ctx.canEditProject(project) : false;
 
+  const displayTabs = React.useMemo(() => {
+    const baseTabs = [...TABS];
+    if (project?.isSyncedFromPMS) {
+      baseTabs.push({ id: "sync", label: "Tiến trình đồng bộ" });
+    }
+    return baseTabs;
+  }, [project?.isSyncedFromPMS]);
+
   return (
     <DataLoader
       loading={loading}
@@ -194,7 +202,7 @@ const ProjectDetailPage: React.FC = () => {
               <button
                 type="button"
                 className={formControlStyles.buttonSecondary}
-                style={{ minWidth: 120 }}
+                style={{ minWidth: 120, whiteSpace: 'nowrap' }}
                 disabled={syncSearching || syncSaving}
                 onClick={async () => {
                   if (!syncServiceRef.current || !project) return;
@@ -226,6 +234,7 @@ const ProjectDetailPage: React.FC = () => {
               <button
                 type="button"
                 className={formControlStyles.buttonPrimary}
+                style={{ whiteSpace: 'nowrap' }}
                 disabled={syncSaving}
                 onClick={async () => {
                   setSyncSaving(true);
@@ -255,6 +264,7 @@ const ProjectDetailPage: React.FC = () => {
               <button
                 type="button"
                 className={formControlStyles.buttonPrimary}
+                style={{ whiteSpace: 'nowrap' }}
                 onClick={() => navigate(`/projects/edit/${project.id}`)}
               >
                 <Icon iconName="Edit" style={{ marginRight: 6 }} />
@@ -288,7 +298,7 @@ const ProjectDetailPage: React.FC = () => {
                  <div style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, overflow: 'hidden' }}>
                     <div style={{ borderBottom: "1px solid #e5e7eb", backgroundColor: '#f9fafb' }}>
                        <TabBar
-                         tabs={TABS}
+                         tabs={displayTabs}
                          activeId={activeTab}
                          onChange={setActiveTab}
                        />
@@ -322,22 +332,25 @@ const ProjectDetailPage: React.FC = () => {
                            <HistoryTimeline histories={project.histories || []} />
                          </div>
                        )}
+
+                       {activeTab === "sync" && (
+                         <div style={{ padding: "16px 24px" }}>
+                           {syncError && <div style={{ marginBottom: 16 }}><InlineAlert type="error" message={syncError} /></div>}
+                           {timelineSteps.length > 0 ? (
+                             <SyncTimeline steps={timelineSteps} />
+                           ) : (
+                             <div style={{ textAlign: "center", color: "#6b7280", padding: "40px  0" }}>
+                               Không thể tải tiến trình đồng bộ.
+                             </div>
+                           )}
+                         </div>
+                       )}
                     </div>
                  </div>
               </div>
            </div>
         )}
       </div>
-
-      {/* ── Sync Error ── */}
-      <InlineAlert type="error" message={syncError} />
-
-      {/* ── Sync Timeline ── */}
-      {project && project.isSyncedFromPMS && timelineSteps.length > 0 && (
-        <div style={{ marginTop: 16, backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: "4px 24px 8px" }}>
-          <SyncTimeline steps={timelineSteps} />
-        </div>
-      )}
 
       {/* ── SyncConfirmDialog ── */}
       {syncDialogOpen && project && (

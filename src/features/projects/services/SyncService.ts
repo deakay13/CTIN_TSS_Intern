@@ -86,8 +86,8 @@ export default class SyncService {
       {
         key: "am_initiated",
         label: "AM khởi tạo",
-        date: apcProject?.created,
-        status: apcProject ? "done" : (isTracking ? "pending" : "skipped"),
+        date: apcProject?.created || codeStatus?.created,
+        status: (apcProject || codeStatus) ? "done" : (isTracking ? "pending" : "skipped"),
       },
       {
         key: "code_assigned",
@@ -99,15 +99,17 @@ export default class SyncService {
       },
       {
         key: "sync_started",
-        label: "Bắt đầu đồng bộ",
+        label: "Sẵn sàng đồng bộ",
         date: codeStatus?.modified,
-        status: project.projectCode ? "done" : (isTracking ? "pending" : "skipped"),
+        // Chỉ "done" khi APC đã sinh mã
+        status: codeStatus?.status === "Approved" ? "done" : (codeStatus?.status === "Rejected" ? "failed" : "pending"),
       },
       {
         key: "result",
         label: codeStatus?.status === "Rejected" ? "Đồng bộ thất bại" : "Đồng bộ thành công",
         date: codeStatus?.modified,
-        status: codeStatus?.status === "Approved"
+        // BUỘC "done" khi projectCode của dự án TRÙNG khớp với Code chính thức của APC
+        status: (codeStatus?.status === "Approved" && project.projectCode === codeStatus?.code)
           ? "done"
           : codeStatus?.status === "Rejected"
             ? "failed"

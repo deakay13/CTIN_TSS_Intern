@@ -153,7 +153,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
           cursor: "pointer",
           userSelect: "none"
         }}
-        title="Quản lý thành viên tham gia"
+        title={canEdit ? "Quản lý thành viên tham gia" : "Xem thành viên dự án"}
       >
         {String(count).padStart(2, "0")} 
         <Icon iconName={isOpen ? "ChevronUp" : "ChevronDown"} style={{ fontSize: 12, marginTop: 2, color: canEdit ? "#006aad" : "#9ca3af" }} />
@@ -167,83 +167,115 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
           directionalHint={DirectionalHint.bottomLeftEdge}
           setInitialFocus
           styles={{ 
-            calloutMain: { padding: 0, width: 320, borderRadius: 8, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" } 
+            calloutMain: { padding: 0, width: 300, borderRadius: 8, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" } 
           }}
         >
           <div style={{ padding: "8px 12px", borderBottom: "1px solid #e5e7eb", backgroundColor: "#f9fafb", borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
              <h4 style={{ margin: 0, fontSize: 13, color: "#111827" }}>Danh sách thành viên</h4>
           </div>
-          
-          <div style={{ padding: "6px 8px" }}>
-            <SearchBox 
-              value={searchQuery}
-              onChange={setSearchQuery}
-              placeholder="Tìm kiếm nhân viên..."
-            />
-          </div>
 
-          <div style={{ maxHeight: 300, overflowY: "auto", padding: "0 8px 8px" }}>
-            {loading ? (
-              <div style={{ padding: 20, textAlign: "center", color: "#6b7280" }}>
-                <Spinner size={SpinnerSize.small} label="Đang tải danh sách..." />
+          {canEdit ? (
+            /* ── Manager / UnitManager: full picker ── */
+            <>
+              <div style={{ padding: "6px 8px" }}>
+                <SearchBox 
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  placeholder="Tìm kiếm nhân viên..."
+                />
               </div>
-            ) : filteredEmployees.length === 0 ? (
-              <div style={{ padding: 20, textAlign: "center", color: "#6b7280", fontSize: 13 }}>
-                Không tìm thấy nhân viên.
+
+              <div style={{ maxHeight: 300, overflowY: "auto", padding: "0 8px 8px" }}>
+                {loading ? (
+                  <div style={{ padding: 20, textAlign: "center", color: "#6b7280" }}>
+                    <Spinner size={SpinnerSize.small} label="Đang tải danh sách..." />
+                  </div>
+                ) : filteredEmployees.length === 0 ? (
+                  <div style={{ padding: 20, textAlign: "center", color: "#6b7280", fontSize: 13 }}>
+                    Không tìm thấy nhân viên.
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    {filteredEmployees.map(emp => {
+                      const isMember = project.memberEmails?.includes(emp.email);
+                      return (
+                        <div 
+                          key={emp.id}
+                          style={{ 
+                            display: "flex", 
+                            alignItems: "center", 
+                            justifyContent: "space-between",
+                            padding: "4px 8px",
+                            borderRadius: 6,
+                            backgroundColor: isMember ? "#f0fdf4" : "transparent",
+                            border: `1px solid ${isMember ? "#bbf7d0" : "transparent"}`,
+                            transition: "background-color 0.2s"
+                          }}
+                        >
+                          <div style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
+                             <span style={{ fontSize: 12, color: isMember ? "#166534" : "#111827", fontWeight: isMember ? 600 : 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                               {emp.name}
+                             </span>
+                             <span style={{ fontSize: 10, color: "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                               {emp.email.split("@")[0]}
+                             </span>
+                          </div>
+                          
+                          <button
+                            type="button"
+                            onClick={() => toggleMember(emp.email, !isMember)}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              cursor: "pointer",
+                              padding: "4px",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              borderRadius: 4,
+                              color: isMember ? "#ef4444" : "#3b82f6",
+                            }}
+                            title={isMember ? "Xóa khỏi dự án" : "Thêm vào dự án"}
+                          >
+                            <Icon iconName={isMember ? "Cancel" : "Add"} style={{ fontSize: 14, fontWeight: "bold" }} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                {filteredEmployees.map(emp => {
-                  const isMember = project.memberEmails?.includes(emp.email);
-                  return (
-                    <div 
-                      key={emp.id}
-                      style={{ 
-                        display: "flex", 
-                        alignItems: "center", 
-                        justifyContent: "space-between",
-                        padding: "4px 8px",
+            </>
+          ) : (
+            /* ── Employee: read-only – chỉ thấy thành viên của dự án đó ── */
+            <div style={{ maxHeight: 240, overflowY: "auto", padding: "8px" }}>
+              {count === 0 ? (
+                <div style={{ padding: "12px 8px", textAlign: "center", color: "#6b7280", fontSize: 13 }}>
+                  Chưa có thành viên nào.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {(project.memberNames || []).map((name, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "5px 8px",
                         borderRadius: 6,
-                        backgroundColor: isMember ? "#f0fdf4" : "transparent",
-                        border: `1px solid ${isMember ? "#bbf7d0" : "transparent"}`,
-                        transition: "background-color 0.2s"
+                        backgroundColor: "#f0fdf4",
+                        border: "1px solid #bbf7d0",
                       }}
                     >
-                      <div style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
-                         <span style={{ fontSize: 12, color: isMember ? "#166534" : "#111827", fontWeight: isMember ? 600 : 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                           {emp.name}
-                         </span>
-                         <span style={{ fontSize: 10, color: "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                           {emp.email.split("@")[0]}
-                         </span>
-                      </div>
-                      
-                      {canEdit && (
-                        <button
-                          type="button"
-                          onClick={() => toggleMember(emp.email, !isMember)}
-                          style={{
-                            background: "transparent",
-                            border: "none",
-                            cursor: "pointer",
-                            padding: "4px",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            borderRadius: 4,
-                            color: isMember ? "#ef4444" : "#3b82f6",
-                          }}
-                          title={isMember ? "Xóa khỏi dự án" : "Thêm vào dự án"}
-                        >
-                          <Icon iconName={isMember ? "Cancel" : "Add"} style={{ fontSize: 14, fontWeight: "bold" }} />
-                        </button>
-                      )}
+                      <Icon iconName="Contact" style={{ fontSize: 13, color: "#16a34a", flexShrink: 0 }} />
+                      <span style={{ fontSize: 12, color: "#166534", fontWeight: 500 }}>{name}</span>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </Callout>
       )}
     </>

@@ -188,22 +188,28 @@ const WorklogListPage: React.FC = () => {
           </div>
         </div>
 
-        <div className={styles.scopeBar}>
-          {SCOPE_OPTIONS.filter((opt) => {
-            if (opt.value === "department") return ctx.canViewDepartment;
-            if (opt.value === "center") return ctx.canViewCenter;
-            return true; // "own" always visible
-          }).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                className={`${styles.scopeBtn} ${ctx.viewScope === opt.value ? styles.scopeActive : ""}`}
-                onClick={() => ctx.setViewScope(opt.value as any)}
-              >
-                {opt.label}
-              </button>
-          ))}
-        </div>
+          {(() => {
+            const availableOptions = SCOPE_OPTIONS.filter((opt) => {
+              if (opt.value === "department") return ctx.canViewDepartment;
+              if (opt.value === "center") return ctx.canViewCenter;
+              return true; // "own" always visible
+            });
+            if (availableOptions.length <= 1) return null;
+            return (
+              <div className={styles.scopeBar}>
+                {availableOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`${styles.scopeBtn} ${ctx.viewScope === opt.value ? styles.scopeActive : ""}`}
+                    onClick={() => ctx.setViewScope(opt.value as any)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
 
         <div className={styles.typeTabs}>
           {TABS.map((tab) => (
