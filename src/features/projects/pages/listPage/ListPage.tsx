@@ -70,6 +70,9 @@ const ProjectListPage: React.FC = () => {
   // ── Detail panel state ────────────────────────────────────────────────────
   const [selectedProject, setSelectedProject] = React.useState<IProject | null>(null);
 
+  // ── History side panel state ──────────────────────────────────────────────
+  const [historyPanelProject, setHistoryPanelProject] = React.useState<IProject | null>(null);
+
   const handleRowClick = React.useCallback(
     (p: unknown) => {
       navigate(`/projects/${(p as IProject).id}`);
@@ -195,10 +198,15 @@ const ProjectListPage: React.FC = () => {
           const timeStr = d.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });
 
           return (
-            <div className={styles.updateCell}>
+            <button
+              type="button"
+              className={styles.updateCellBtn}
+              onClick={(e) => { e.stopPropagation(); setHistoryPanelProject(p); }}
+              title="Xem lịch sử thay đổi"
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                 {isCurrent ? (
-                  <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#10b981', flexShrink: 0 }} title="Mới cập nhật tuần này" />
+                  <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#10b981', flexShrink: 0 }} />
                 ) : (
                   <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#d1d5db', flexShrink: 0 }} />
                 )}
@@ -218,7 +226,7 @@ const ProjectListPage: React.FC = () => {
                 </span>
                 <span style={{ fontSize: 11, color: '#9ca3af' }}>{timeStr}</span>
               </div>
-            </div>
+            </button>
           );
         },
       },
@@ -626,6 +634,121 @@ const ProjectListPage: React.FC = () => {
             )}
           </div>
         </Callout>
+      )}
+
+      {/* ── History Side Panel ── */}
+      {historyPanelProject && (
+        <>
+          {/* Overlay */}
+          <div
+            style={{
+              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.25)', zIndex: 999,
+            }}
+            onClick={() => setHistoryPanelProject(null)}
+          />
+          {/* Panel */}
+          <div style={{
+            position: 'fixed', top: 0, right: 0, bottom: 0, width: 420,
+            backgroundColor: '#fff', zIndex: 1000,
+            boxShadow: '-4px 0 24px rgba(0,0,0,0.15)',
+            display: 'flex', flexDirection: 'column',
+          }}>
+            {/* Header */}
+            <div style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              padding: '16px 20px', borderBottom: '1px solid #e5e7eb',
+              backgroundColor: '#f9fafb',
+            }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#111827' }}>
+                  Lịch sử thay đổi
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: 13, color: '#6b7280' }}>
+                  <span style={{ fontWeight: 600, color: '#006aad' }}>{historyPanelProject.internalCode}</span>
+                  {' '}{historyPanelProject.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryPanelProject(null)}
+                style={{
+                  border: 'none', background: 'none', cursor: 'pointer',
+                  padding: 6, borderRadius: 6, color: '#6b7280', fontSize: 18, lineHeight: 1,
+                }}
+                title="Đóng"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Body */}
+            <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px' }}>
+              {(!historyPanelProject.histories || historyPanelProject.histories.length === 0) ? (
+                <div style={{ textAlign: 'center', padding: '40px 0', color: '#9ca3af' }}>
+                  <Icon iconName="History" style={{ fontSize: 32, display: 'block', margin: '0 auto 12px', color: '#d1d5db' }} />
+                  <p style={{ margin: 0, fontWeight: 500 }}>Chưa có lịch sử hoạt động</p>
+                </div>
+              ) : (
+                <div style={{ position: 'relative', paddingLeft: 8 }}>
+                  <div style={{ position: 'absolute', left: 13, top: 20, bottom: 0, width: 2, backgroundColor: '#e5e7eb' }} />
+                  {[...historyPanelProject.histories]
+                    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+                    .map((evt, idx) => (
+                      <div key={idx} style={{ position: 'relative', marginBottom: 20, paddingLeft: 30 }}>
+                        {/* Dot */}
+                        <div style={{
+                          position: 'absolute', left: 5, top: 6,
+                          width: 12, height: 12, borderRadius: '50%',
+                          border: '2px solid #006aad', backgroundColor: '#fff', zIndex: 1,
+                        }} />
+                        {/* Card */}
+                        <div style={{
+                          backgroundColor: '#f9fafb', border: '1px solid #e5e7eb',
+                          borderRadius: 8, padding: '12px 14px',
+                        }}>
+                          <p style={{ margin: '0 0 4px', fontWeight: 600, fontSize: 13, color: '#111827' }}>
+                            {evt.action}
+                          </p>
+                          <p style={{ margin: '0 0 6px', fontSize: 12, color: '#9ca3af' }}>
+                            {new Date(evt.timestamp).toLocaleString('vi-VN', {
+                              hour: '2-digit', minute: '2-digit',
+                              day: '2-digit', month: '2-digit', year: 'numeric'
+                            })}
+                            {evt.actorName ? ` — ${evt.actorName}` : ''}
+                          </p>
+                          {evt.details && (
+                            <p style={{
+                              margin: 0, fontSize: 12, color: '#4b5563',
+                              whiteSpace: 'pre-line', wordBreak: 'break-word',
+                              backgroundColor: '#fff', borderRadius: 6,
+                              padding: '8px 10px', border: '1px solid #e5e7eb',
+                            }}>
+                              {evt.details}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div style={{ padding: '12px 20px', borderTop: '1px solid #e5e7eb', backgroundColor: '#f9fafb' }}>
+              <button
+                type="button"
+                onClick={() => navigate(`/projects/${historyPanelProject.id}`)}
+                style={{
+                  width: '100%', padding: '9px 0', borderRadius: 8,
+                  border: '1px solid #006aad', backgroundColor: 'transparent',
+                  color: '#006aad', fontWeight: 600, fontSize: 13, cursor: 'pointer',
+                }}
+              >
+                Xem chi tiết dự án
+              </button>
+            </div>
+          </div>
+        </>
       )}
     </DataLoader>
   );

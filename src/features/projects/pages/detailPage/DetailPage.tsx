@@ -14,6 +14,7 @@ const pageStyle: React.CSSProperties = {
   padding: "24px",
   maxWidth: 900,
   margin: "0 auto",
+  paddingBottom: 0,
 };
 const headerStyle: React.CSSProperties = {
   display: "flex",
@@ -179,9 +180,9 @@ const ProjectDetailPage: React.FC = () => {
         <InlineAlert type="error" message={error} />
 
         {project && (
-           <div style={{ display: "flex", gap: 24, marginTop: 16 }}>
+           <div style={{ display: "flex", gap: 24, marginTop: 16, alignItems: 'stretch' }}>
               {/* Left Column */}
-              <div style={{ width: 280, flexShrink: 0, backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 20, height: "100%", alignSelf: 'flex-start' }}>
+              <div style={{ width: 280, flexShrink: 0, backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 20 }}>
                  <Field 
                    label="Trạng thái đồng bộ" 
                    value={<span style={{ color: project.isSyncedFromPMS ? "#16a34a" : "#6b7280" }}>{project.isSyncedFromPMS ? "Đã đồng bộ" : "Chưa đồng bộ"}</span>} 
