@@ -9,6 +9,7 @@
   background: #fff;
   position: relative;
   /* Context for sticky */
+  clip-path: inset(0 round 12px); /* TẮT TRÀN VIỀN/BLEEDING KHỎI GÓC BO TRÒN KHI PHÓNG TO HOẶC CUỘN */
 
   /* ── Custom scrollbar ──────────────────────────────── */
   scrollbar-width: thin;
@@ -24,7 +25,7 @@
   }
 
   &::-webkit-scrollbar-track {
-    background: transparent;
+    background: #f9f9f9; /* Đồng màu (hoặc gần đồng) với header để lấp khoảng trắng */
     border-radius: 3px;
   }
 
@@ -100,9 +101,8 @@
 }
 
 .table thead th:last-child {
-  border-top-right-radius: 12px;
   border-right: none;
-  /* Avoid double border on right edge */
+  /* Bỏ border-top-right-radius vì clip-path của tableWrapper đã đảm nhận việc bo tròn hoàn hảo */
 }
 
 .table tbody tr:last-child td:first-child {

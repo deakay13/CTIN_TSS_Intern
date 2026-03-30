@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { TooltipHost } from "@fluentui/react/lib/Tooltip";
@@ -120,6 +120,7 @@ const ProjectDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const ctx = useProjectContext();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [project, setProject] = React.useState<IProject | undefined>();
   const [loading, setLoading] = React.useState(true);
@@ -168,6 +169,18 @@ const ProjectDetailPage: React.FC = () => {
     }).catch(() => {/* silent */});
   }, [project]);
 
+  // Cập nhật breadcrumb label khi project load xong (trường hợp vào trực tiếp bằng URL)
+  React.useEffect(() => {
+    if (!project?.title) return;
+    const currentLabel = (location.state as any)?.breadcrumbLabel;
+    if (currentLabel !== project.title) {
+      navigate(location.pathname, {
+        replace: true,
+        state: { ...(location.state as object), breadcrumbLabel: project.title },
+      });
+    }
+  }, [project?.title]);
+
   const canEdit = project ? ctx.canEditProject(project) : false;
 
   const displayTabs = React.useMemo(() => {
@@ -185,24 +198,21 @@ const ProjectDetailPage: React.FC = () => {
       showBackButton={false}
     >
       <div style={pageStyle}>
-        {/* ── Breadcrumb & Header actions ── */}
-        <div style={headerStyle}>
-          <div style={titleBlockStyle}>
-             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#4b5563', marginBottom: 12 }}>
-                <span style={{ cursor: 'pointer', fontWeight: 600, color: '#111827' }}>SRM</span>
-                <Icon iconName="ChevronRightSmall" style={{ fontSize: 10 }} />
-                <span style={{ cursor: 'pointer' }} onClick={() => navigate("/projects")}>Danh sách dự án</span>
-                <Icon iconName="ChevronRightSmall" style={{ fontSize: 10 }} />
-                <span style={{ color: '#006aad', fontWeight: 500 }}>Chi tiết [{project?.title || "..."}]</span>
-             </div>
-          </div>
+        {/* ── Header: 1 hàng cân đối ── */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+          {/* Trái: nút Quay lại */}
+          <BackButton
+            label="Quay lại"
+            onClick={() => navigate("/projects")}
+          />
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {/* Phải: action buttons */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {ctx.isManager && project && (
               <button
                 type="button"
                 className={formControlStyles.buttonSecondary}
-                style={{ minWidth: 120, whiteSpace: 'nowrap' }}
+                style={{ minWidth: 120, whiteSpace: "nowrap" }}
                 disabled={syncSearching || syncSaving}
                 onClick={async () => {
                   if (!syncServiceRef.current || !project) return;
@@ -228,13 +238,12 @@ const ProjectDetailPage: React.FC = () => {
                 )}
               </button>
             )}
-            
-            {/* Nút Cập nhật mã chính thức: hiển thị khi có Code hợp lệ và đang nằm ở ProjectId */}
+
             {ctx.isManager && project && liveCodeStatus?.code && project.projectCode !== liveCodeStatus.code && (
               <button
                 type="button"
                 className={formControlStyles.buttonPrimary}
-                style={{ whiteSpace: 'nowrap' }}
+                style={{ whiteSpace: "nowrap" }}
                 disabled={syncSaving}
                 onClick={async () => {
                   setSyncSaving(true);
@@ -260,11 +269,12 @@ const ProjectDetailPage: React.FC = () => {
                 Đồng bộ mã chính thức ({liveCodeStatus.code})
               </button>
             )}
+
             {canEdit && project && (
               <button
                 type="button"
                 className={formControlStyles.buttonPrimary}
-                style={{ whiteSpace: 'nowrap' }}
+                style={{ whiteSpace: "nowrap" }}
                 onClick={() => navigate(`/projects/edit/${project.id}`)}
               >
                 <Icon iconName="Edit" style={{ marginRight: 6 }} />
@@ -277,14 +287,31 @@ const ProjectDetailPage: React.FC = () => {
         <InlineAlert type="error" message={error} />
 
         {project && (
-           <div style={{ display: "flex", gap: 24, marginTop: 16, alignItems: 'stretch' }}>
+           <div style={{ display: "flex", gap: 24, marginTop: 16, alignItems: 'flex-start' }}>
               {/* Left Column */}
               <div style={{ width: 280, flexShrink: 0, backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 20 }}>
                  <Field 
                    label="Trạng thái đồng bộ" 
                    value={<span style={{ color: project.isSyncedFromPMS ? "#16a34a" : "#6b7280" }}>{project.isSyncedFromPMS ? "Đã đồng bộ" : "Chưa đồng bộ"}</span>} 
                  />
-                 <Field label="Mã DA" value={project.internalCode || project.projectCode} />
+                 {/* Mã hiển thị theo trạng thái đồng bộ */}
+                 {project.isSyncedFromPMS ? (
+                   <>
+                     <Field
+                       label="Mã DA"
+                       value={
+                         <span style={{ fontWeight: 600, color: "#059669" }}>
+                           {project.projectCode || "—"}
+                         </span>
+                       }
+                     />
+                     {project.internalCode && (
+                       <Field label="Mã nội bộ" value={project.internalCode} />
+                     )}
+                   </>
+                 ) : (
+                   <Field label="Mã nội bộ" value={project.internalCode || "—"} />
+                 )}
                  <Field label="Tên dự án" value={<span style={{ fontWeight: 600, color: '#006aad' }}>{project.title}</span>} />
                  <Field label="Bắt đầu" value={project.startDate ? convertToVietnameseFormat(project.startDate) : "—"} />
                  <Field label="Cập nhật gần nhất" value={project.modifiedAt ? convertToVietnameseFormat(project.modifiedAt) : "—"} />

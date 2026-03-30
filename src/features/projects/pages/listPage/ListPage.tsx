@@ -75,7 +75,9 @@ const ProjectListPage: React.FC = () => {
 
   const handleRowClick = React.useCallback(
     (p: unknown) => {
-      navigate(`/projects/${(p as IProject).id}`);
+      navigate(`/projects/${(p as IProject).id}`, {
+        state: { breadcrumbLabel: (p as IProject).title },
+      });
     },
     [navigate]
   );
@@ -335,7 +337,7 @@ const ProjectListPage: React.FC = () => {
             <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
               <ViewButton
                 variant="icon"
-                onClick={() => navigate(`/projects/${p.id}`)}
+                onClick={() => navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })}
               />
               {canEdit && (
                 <>
@@ -379,7 +381,10 @@ const ProjectListPage: React.FC = () => {
         {/* ── Header ── */}
         <div className={styles.headerContainer}>
           <div className={styles.headerLayout}>
-            <h2>Tổng hợp dự án</h2>
+            <h2 style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <Icon iconName="ProjectDocument" style={{ fontSize: 22, color: "#006aad" }} />
+              Tổng hợp dự án
+            </h2>
           </div>
 
           {/* ── Filter bar & Tabs ── */}

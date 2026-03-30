@@ -61,8 +61,8 @@ const WorklogListPage: React.FC = () => {
       title: "Loại",
       width: "100px",
       render: (w: IWorklog) => (
-        <span className={`${styles.typeBadge} ${styles[`type${w.activityType}`]}`}>
-          {ACTIVITY_TYPE_LABELS[w.activityType]}
+        <span className={`${styles.typeBadge} ${w.activityType ? (styles as any)[`type${w.activityType}`] ?? "" : ""}`}>
+          {w.activityType ? ACTIVITY_TYPE_LABELS[w.activityType] : "—"}
         </span>
       ),
     },
@@ -149,7 +149,10 @@ const WorklogListPage: React.FC = () => {
       {/* ── Header ── */}
       <div className={styles.headerContainer}>
         <div className={styles.headerLayout}>
-          <h2>Nhật ký công việc</h2>
+          <h2 style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Icon iconName="WorkItem" style={{ fontSize: 22, color: "#006aad" }} />
+            Nhật ký công việc
+          </h2>
         </div>
 
         <div className={styles.actions}>
@@ -230,20 +233,18 @@ const WorklogListPage: React.FC = () => {
 
       <InlineAlert type="error" message={ctx.error} />
 
-      <div className={styles.tableWrap}>
-        <DataTable
-          items={paginatedItems}
-          columns={columns}
-          loading={isFirstLoad}
-          onRowClick={(item: IWorklog) => setDetailItem(item)}
-          emptyTitle="Chưa có nhật ký nào"
-          emptyDescription={
-            localSearch || ctx.activeTypeTab !== "All"
-              ? "Không tìm thấy nhật ký phù hợp."
-              : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
-          }
-        />
-      </div>
+      <DataTable
+        items={paginatedItems}
+        columns={columns}
+        loading={isFirstLoad}
+        onRowClick={(item: IWorklog) => setDetailItem(item)}
+        emptyTitle="Chưa có nhật ký nào"
+        emptyDescription={
+          localSearch || ctx.activeTypeTab !== "All"
+            ? "Không tìm thấy nhật ký phù hợp."
+            : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
+        }
+      />
 
       <PaginationControls
         currentPage={currentPage}

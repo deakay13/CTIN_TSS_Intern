@@ -134,7 +134,13 @@ const CategoryListPage: React.FC = () => {
 
           <div className={styles.headerContainer}>
             <div className={styles.headerLeft}>
-              <h2>{ctx.selectedGroup}</h2>
+              <h2 style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <Icon
+                  iconName={CATEGORY_GROUPS.find((g) => g.key === ctx.selectedGroup)?.icon || "Tag"}
+                  style={{ fontSize: 22, color: "#006aad" }}
+                />
+                {ctx.selectedGroup}
+              </h2>
             </div>
 
             <div className={styles.actions}>

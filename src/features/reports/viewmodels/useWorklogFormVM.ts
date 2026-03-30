@@ -25,6 +25,7 @@ interface IFormState {
   categoryId?: number;
   phaseId?: number;
   statusId?: number;
+  endDate?: string;
   effort: number;
   scope: string;
   description: string;
@@ -36,7 +37,7 @@ interface IFormState {
 const INITIAL_FORM: IFormState = {
   week: getCurrentWeek().week,
   year: getCurrentWeek().year,
-  activityType: "Project",
+  activityType: "" as ActivityType,
   effort: 1,
   scope: "",
   description: "",
@@ -92,6 +93,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
             next.categoryId = plan.categoryId;
             next.phaseId = plan.phaseId;
             next.statusId = plan.statusId;
+            next.endDate = plan.endDate;
           }
         } else if (key === "activityType") {
           // Reset project/plan and dependent fields when changing activity type
@@ -100,6 +102,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
           next.categoryId = undefined;
           next.phaseId = undefined;
           next.statusId = undefined;
+          next.endDate = undefined;
         }
 
         return next;
@@ -154,6 +157,13 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
               setError("Bạn không có quyền chỉnh sửa nhật ký này.");
               return;
             }
+            // Nếu là loại Plan → lấy endDate từ plan đã load
+            let planEndDate: string | undefined;
+            if (existing.planId) {
+              const matchedPlan = allPlans.find((p) => p.id === existing.planId);
+              planEndDate = matchedPlan?.endDate;
+            }
+
             setForm({
               week: existing.week,
               year: existing.year,
@@ -163,6 +173,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
               categoryId: existing.categoryId,
               phaseId: existing.phaseId,
               statusId: existing.statusId,
+              endDate: planEndDate,
               effort: existing.effort,
               scope: existing.scope,
               description: existing.description,
@@ -200,6 +211,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
       categoryId: form.categoryId,
       phaseId: form.phaseId,
       statusId: form.statusId,
+      endDate: form.activityType !== "Project" ? form.endDate : undefined,
       effort: form.effort,
       scope: form.scope,
       description: form.description,

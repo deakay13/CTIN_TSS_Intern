@@ -4,6 +4,7 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import {
   CustomTextField,
   DropdownField,
+  DateField,
   SearchableDropdown,
   formControlStyles,
   InlineAlert,
@@ -99,7 +100,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
           </h3>
           <div className={styles.formGrid}>
             <div>
-              <label className={styles.fieldLabel}>Tuần *</label>
+              <label className={styles.fieldLabel}>Tuần <span style={{ color: "red", marginLeft: "4px" }}>*</span></label>
               <WeekSelector
                 week={form.week}
                 year={form.year}
@@ -119,63 +120,86 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
           </div>
         </div>
 
-        {/* ── Section 2: Dự án / Kế hoạch (dynamic) ── */}
-        <div className={styles.formSection}>
-          <h3>
-            <Icon iconName={isProject ? "ProjectDocument" : "ClipboardList"} />
-            {isProject ? "Thông tin dự án" : "Thông tin kế hoạch"}
-          </h3>
-          <div className={styles.formGrid}>
-            {isProject ? (
-              <div className={styles.fullWidth}>
-                <SearchableDropdown
-                  label="Dự án *"
-                  options={projectOpts}
-                  value={form.projectId ? String(form.projectId) : null}
-                  onChange={(v) => setField("projectId", v ? Number(v) : undefined)}
-                  placeholder="Chọn dự án..."
-                />
-              </div>
-            ) : (
-              <div className={`${styles.fullWidth} ${(styles as any).planInputWrap}`}>
-                <SearchableDropdown
-                  label="Kế hoạch *"
-                  options={planOpts}
-                  value={form.planId ? String(form.planId) : null}
-                  onChange={(v) => setField("planId", v ? Number(v) : undefined)}
-                  placeholder="Chọn kế hoạch..."
-                />
-                <button
-                  type="button"
-                  className={`${formControlStyles.buttonSecondary} ${(styles as any).addPlanBtn}`}
-                  onClick={() => setPlanModalOpen(true)}
-                  title="Tạo kế hoạch mới"
-                >
-                  <Icon iconName="Add" /> Mới
-                </button>
-              </div>
-            )}
+        {/* ── Section 2: Dự án / Kế hoạch (chỉ hiện sau khi chọn loại) ── */}
+        {form.activityType && (
+          <div className={styles.formSection}>
+            <h3>
+              <Icon iconName={isProject ? "ProjectDocument" : "ClipboardList"} />
+              {isProject ? "Thông tin dự án" : "Thông tin kế hoạch"}
+            </h3>
+            <div className={styles.formGrid}>
+              {isProject ? (
+                <div className={styles.fullWidth}>
+                  <SearchableDropdown
+                    label="Dự án"
+                    required
+                    options={projectOpts}
+                    value={form.projectId ? String(form.projectId) : null}
+                    onChange={(v) => setField("projectId", v ? Number(v) : undefined)}
+                    placeholder="Chọn dự án..."
+                  />
+                </div>
+              ) : (
+                <div className={`${styles.fullWidth} ${(styles as any).planInputWrap}`}>
+                  <SearchableDropdown
+                    label="Kế hoạch"
+                    required
+                    options={planOpts}
+                    value={form.planId ? String(form.planId) : null}
+                    onChange={(v) => setField("planId", v ? Number(v) : undefined)}
+                    placeholder="Chọn kế hoạch..."
+                  />
+                  <button
+                    type="button"
+                    className={`${formControlStyles.buttonSecondary} ${(styles as any).addPlanBtn}`}
+                    onClick={() => setPlanModalOpen(true)}
+                    title="Tạo kế hoạch mới"
+                  >
+                    <Icon iconName="Add" /> Mới
+                  </button>
+                </div>
+              )}
 
-            <DropdownField
-              label="Danh mục"
-              options={[{ value: "", label: "— Chọn —" }, ...catOpts]}
-              value={form.categoryId ? String(form.categoryId) : ""}
-              onChange={(v) => setField("categoryId", v ? Number(v) : undefined)}
-            />
-            <DropdownField
-              label="Giai đoạn"
-              options={[{ value: "", label: "— Chọn —" }, ...phOpts]}
-              value={form.phaseId ? String(form.phaseId) : ""}
-              onChange={(v) => setField("phaseId", v ? Number(v) : undefined)}
-            />
-            <DropdownField
-              label="Trạng thái"
-              options={[{ value: "", label: "— Chọn —" }, ...stOpts]}
-              value={form.statusId ? String(form.statusId) : ""}
-              onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
-            />
+              {/* 3 field phụ: chỉ hiện khi đã chọn dự án hoặc kế hoạch */}
+              {((isProject && form.projectId) || (!isProject && form.planId)) && (
+                <>
+                  <DropdownField
+                    label="Danh mục"
+                    required
+                    options={[{ value: "", label: "— Chọn —" }, ...catOpts]}
+                    value={form.categoryId ? String(form.categoryId) : ""}
+                    onChange={(v) => setField("categoryId", v ? Number(v) : undefined)}
+                  />
+                  <DropdownField
+                    label="Giai đoạn"
+                    required
+                    options={[{ value: "", label: "— Chọn —" }, ...phOpts]}
+                    value={form.phaseId ? String(form.phaseId) : ""}
+                    onChange={(v) => setField("phaseId", v ? Number(v) : undefined)}
+                  />
+                  <DropdownField
+                    label="Trạng thái"
+                    required
+                    options={[{ value: "", label: "— Chọn —" }, ...stOpts]}
+                    value={form.statusId ? String(form.statusId) : ""}
+                    onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
+                  />
+                  {/* Ngày kết thúc: chỉ hiện với loại kế hoạch (Plan) */}
+                  {!isProject && (
+                    <DateField
+                      label="Ngày kết thúc"
+                      required
+                      value={form.endDate && form.endDate.includes("T")
+                        ? (() => { const d = new Date(form.endDate!); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; })()
+                        : form.endDate || ""}
+                      onChange={(val) => setField("endDate", val || undefined)}
+                    />
+                  )}
+                </>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* ── Section 3: Effort & Mô tả ── */}
         <div className={styles.formSection}>
@@ -185,7 +209,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
           </h3>
           <div className={styles.formGrid}>
             <div>
-              <label className={styles.fieldLabel}>Thời lượng (ngày) *</label>
+              <label className={styles.fieldLabel}>Thời lượng (ngày) <span style={{ color: "red", marginLeft: "4px" }}>*</span></label>
               <input
                 type="number"
                 className={styles.effortInput}

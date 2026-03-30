@@ -142,7 +142,10 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
   return (
     <div className={styles.reportPageWrap}>
       <div className={styles.headerContainer}>
-        <h2>Báo cáo tuần</h2>
+        <h2 style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <Icon iconName="ReportDocument" style={{ fontSize: 22, color: "#006aad" }} />
+          Báo cáo tuần
+        </h2>
 
         <div className={styles.controls}>
           <WeekSelector

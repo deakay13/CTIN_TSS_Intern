@@ -62,47 +62,34 @@ export const CategoryForm: React.FC<ICategoryFormProps> = ({
       <div className={styles.formBody}>
         <InlineAlert type="error" message={displayError} />
 
-        <div className={styles.fieldGroup}>
-          <label className={styles.label}>
-            Nhóm <span className={styles.required}>*</span>
-          </label>
-          <DropdownField
-            label=""
-            options={groupOptions}
-            value={form.group}
-            onChange={(val) => update({ group: val })}
-            required
-            disabled={saving}
-          />
-        </div>
+        <DropdownField
+          label="Nhóm"
+          options={groupOptions}
+          value={form.group}
+          onChange={(val) => update({ group: val })}
+          required
+          disabled={saving}
+        />
 
-        <div className={styles.fieldGroup}>
-          <label className={styles.label}>
-            Tiêu đề <span className={styles.required}>*</span>
-          </label>
-          <CustomTextField
-            label=""
-            value={form.title}
-            onChange={(val) => update({ title: val })}
-            placeholder="Nhập tiêu đề danh mục..."
-            disabled={saving}
-          />
-        </div>
+        <CustomTextField
+          label="Tiêu đề"
+          value={form.title}
+          onChange={(val) => update({ title: val })}
+          placeholder="Nhập tiêu đề danh mục..."
+          disabled={saving}
+          required
+        />
 
-        <div className={styles.fieldGroup}>
-          <label className={styles.label}>
-            Miêu tả <span className={styles.required}>*</span>
-          </label>
-          <CustomTextField
-            label=""
-            value={form.description}
-            onChange={(val) => update({ description: val })}
-            placeholder="Nhập mô tả danh mục..."
-            multiline
-            rows={4}
-            disabled={saving}
-          />
-        </div>
+        <CustomTextField
+          label="Miêu tả"
+          value={form.description}
+          onChange={(val) => update({ description: val })}
+          placeholder="Nhập mô tả danh mục..."
+          multiline
+          rows={4}
+          disabled={saving}
+          required
+        />
 
         <div className={styles.formActions}>
           <button

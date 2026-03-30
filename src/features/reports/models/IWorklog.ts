@@ -1,7 +1,8 @@
 // ── Activity Types ────────────────────────────────────────────────────────────
-export type ActivityType = "Project" | "Learning" | "Seminar" | "Other";
+export type ActivityType = "" | "Project" | "Learning" | "Seminar" | "Other";
 
 export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
+  "": "",
   Project: "Dự án",
   Learning: "Học tập",
   Seminar: "Hội thảo",
@@ -68,6 +69,7 @@ export interface IWorklogInput {
   categoryId?: number;
   phaseId?: number;
   statusId?: number;
+  endDate?: string;
   effort: number;
   scope?: string;
   description: string;

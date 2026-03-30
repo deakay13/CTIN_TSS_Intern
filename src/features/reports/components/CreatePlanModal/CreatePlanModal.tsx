@@ -104,13 +104,15 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
     >
       <div className={styles.container}>
         <CustomTextField
-          label="Tiêu đề kế hoạch *"
+          label="Tiêu đề kế hoạch"
+          required
           value={title}
           onChange={setTitle}
           placeholder="Nhập tiêu đề..."
         />
         <CustomTextField
-          label="Nội dung *"
+          label="Nội dung"
+          required
           value={content}
           onChange={setContent}
           multiline
@@ -121,7 +123,8 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
         <div className={styles.row}>
           <div className={styles.col}>
              <DropdownField
-                label="Danh mục công nghệ *"
+                label="Danh mục công nghệ"
+                required
                 options={[{ value: "", label: "— Chọn —" }, ...categoryOptions]}
                 value={categoryId ? String(categoryId) : ""}
                 onChange={(v: any) => setCategoryId(v ? Number(v) : undefined)}
@@ -129,7 +132,8 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
           </div>
           <div className={styles.col}>
              <DropdownField
-                label="Giai đoạn *"
+                label="Giai đoạn"
+                required
                 options={[{ value: "", label: "— Chọn —" }, ...phaseOptions]}
                 value={phaseId ? String(phaseId) : ""}
                 onChange={(v: any) => setPhaseId(v ? Number(v) : undefined)}
@@ -140,7 +144,8 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
         <div className={styles.row}>
           <div className={styles.col}>
             <DropdownField
-              label="Trạng thái *"
+              label="Trạng thái"
+              required
               options={[{ value: "", label: "— Chọn —" }, ...statusOptions]}
               value={statusId ? String(statusId) : ""}
               onChange={(v: any) => setStatusId(v ? Number(v) : undefined)}
@@ -148,8 +153,9 @@ const CreatePlanModal: React.FC<ICreatePlanModalProps> = ({
           </div>
           <div className={styles.col}>
             <DateField
-              label="Ngày kết thúc *"
-              value={endDate || null}
+              label="Ngày kết thúc"
+              required
+              value={endDate || ""}
               onChange={(val: string) => setEndDate(val || undefined)}
             />
           </div>
