@@ -5,7 +5,7 @@ import { Spinner, SpinnerSize } from "@fluentui/react/lib/Spinner";
 import { SearchBox, useToast } from "@core/ui";
 import { useProjectContext } from "../../context/ProjectContext";
 import type { IProject, IProjectInput } from "../../models/IProject";
-import DepartmentRepository from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { safeAction, removeVietnameseTones } from "@core/helper";
 
 interface IProjectMembersCellProps {
@@ -42,21 +42,42 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
     setIsOpen(false);
   }, []);
 
-  // Tải danh sách nhân viên 1 lần duy nhất khi mở callout
+  // Tải danh sách nhân viên (scoped by role) 1 lần duy nhất khi mở callout
   React.useEffect(() => {
     if (isOpen && allEmployees.length === 0) {
       setLoading(true);
-      deptRepoRef.current.getAllEmployees()
-        .then(users => {
-          setAllEmployees(users);
-        })
-        .catch(err => {
+      (async () => {
+        try {
+          const repo = deptRepoRef.current;
+          const userEmail = (ctx.context.pageContext.user?.email || "").toLowerCase();
+          const [employees, role] = await Promise.all([
+            repo.getAllEmployees(),
+            repo.getUserSRMRole(userEmail),
+          ]);
+
+          let allowedEmails: Set<string> | null = null;
+          if (role === SRMRole.Manager) {
+            const centerEmails = await repo.getCenterEmails();
+            allowedEmails = new Set(centerEmails);
+          } else if (role === SRMRole.UnitManager) {
+            const profile = await repo.getEmployeeProfile(userEmail);
+            if (profile?.deptCode) {
+              const deptEmails = await repo.getEmailsByDeptCode(profile.deptCode);
+              allowedEmails = new Set(deptEmails);
+            }
+          }
+
+          const filtered = allowedEmails
+            ? employees.filter((e) => allowedEmails!.has(e.email))
+            : employees;
+          setAllEmployees(filtered);
+        } catch (err) {
           console.error("Failed to load employees", err);
           toast.error("Không thể tải danh sách nhân viên");
-        })
-        .finally(() => {
+        } finally {
           setLoading(false);
-        });
+        }
+      })();
     }
   }, [isOpen, allEmployees.length, toast]);
 

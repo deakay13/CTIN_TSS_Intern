@@ -4,7 +4,7 @@ import type { IProject, IProjectInput } from "../models/IProject";
 import type { ICategory } from "@features/categories/models/ICategory";
 import ProjectRepository from "../repositories/ProjectRepository";
 import ProjectService from "../services/ProjectService";
-import DepartmentRepository from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import CategoryRepository from "@features/categories/repositories/CategoryRepository";
 import { PROJECT_GROUPS } from "../config/constants";
 import { safeAction, createLogger } from "@core/helper";
@@ -126,9 +126,29 @@ export const useProjectFormVM = (
         const buDepts = depts.filter(d => d.Code && d.Code.startsWith("BU"));
         setBuOptions(buDepts.map(d => ({ code: d.Code, name: d.Title })));
 
-        // Load employees for people picker
+        // Load employees for people picker (scoped by role)
         const employees = await deptRepoRef.current.getAllEmployees();
-        setPersonOptions(employees.map(e => ({ id: e.id, title: e.name, email: e.email })));
+        const userEmail = (context.pageContext.user?.email || "").toLowerCase();
+        const role = await deptRepoRef.current.getUserSRMRole(userEmail);
+
+        let allowedEmails: Set<string> | null = null;
+        if (role === SRMRole.Manager) {
+          // Manager: toàn bộ nhân viên TVGP + phòng con
+          const centerEmails = await deptRepoRef.current.getCenterEmails();
+          allowedEmails = new Set(centerEmails);
+        } else if (role === SRMRole.UnitManager) {
+          // UnitManager: chỉ nhân viên trong phòng mình
+          const profile = await deptRepoRef.current.getEmployeeProfile(userEmail);
+          if (profile?.deptCode) {
+            const deptEmails = await deptRepoRef.current.getEmailsByDeptCode(profile.deptCode);
+            allowedEmails = new Set(deptEmails);
+          }
+        }
+
+        const filteredEmployees = allowedEmails
+          ? employees.filter((e) => allowedEmails!.has(e.email))
+          : employees;
+        setPersonOptions(filteredEmployees.map(e => ({ id: e.id, title: e.name, email: e.email })));
 
         // Load existing project if editing
         if (projectId) {

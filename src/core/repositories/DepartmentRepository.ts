@@ -309,6 +309,37 @@ export default class DepartmentRepository extends ListRepository {
   }
 
   /**
+   * Lấy toàn bộ email của nhân viên thuộc TVGP và phòng con.
+   * Dùng cho people picker khi Manager tạo/sửa dự án.
+   */
+  public async getCenterEmails(): Promise<string[]> {
+    try {
+      const allDepts = await this.getAllDepartments();
+      const centerDept = allDepts.find(
+        (d) => d.Code?.toUpperCase() === this.centerDeptCode,
+      );
+      if (!centerDept) return [];
+
+      const centerTree = [
+        centerDept,
+        ...allDepts.filter((d) => d.ParentDepartment?.Id === centerDept.Id),
+      ];
+
+      const emails = new Set<string>();
+      for (const dept of centerTree) {
+        extractEmailArray(dept.Manager).forEach((e) => emails.add(e));
+        extractEmailArray(dept.DeputyManager).forEach((e) => emails.add(e));
+        extractEmailArray(dept.Members).forEach((e) => emails.add(e));
+        extractEmailArray(dept.Collaborators).forEach((e) => emails.add(e));
+      }
+      return Array.from(emails);
+    } catch (err) {
+      logger.error("getCenterEmails error:", err);
+      return [];
+    }
+  }
+
+  /**
    * Resolve SRM system role for a given user email.
    *
    * - Manager    = Manager/DeputyManager of center dept (TVGP)
