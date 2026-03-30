@@ -19,7 +19,16 @@ import { useDebounce } from "@core/hooks";
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import styles from "./ListPage.module.scss";
 
-// ── Detail panel body (đã gỡ bỏ, dùng trực tiếp DetailPage) ────────────────
+// ── Helpers ─────────────────────────────────────────────────────────────────
+function getISOWeekNumber(d: Date): number {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+const currentWeekNumber = getISOWeekNumber(new Date());
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 const ProjectListPage: React.FC = () => {
@@ -53,6 +62,10 @@ const ProjectListPage: React.FC = () => {
   React.useEffect(() => {
     ctx.setSearchTerm(debouncedSearch);
   }, [debouncedSearch, ctx.setSearchTerm]);
+
+  // ── History callout state ────────────────────────────────────────────────
+  const [historyCalloutOpen, setHistoryCalloutOpen] = React.useState(false);
+  const historyBtnRef = React.useRef<HTMLButtonElement>(null);
 
   // ── Detail panel state ────────────────────────────────────────────────────
   const [selectedProject, setSelectedProject] = React.useState<IProject | null>(null);
@@ -145,13 +158,73 @@ const ProjectListPage: React.FC = () => {
   const hasData = ctx.filteredProjects.length > 0;
   const isFirstLoad = ctx.loading && !hasData;
 
+  // ── Aggregated recent changes for callout ───────────────────────────────
+  const recentChanges = React.useMemo(() => {
+    const all: { projectTitle: string; projectCode: string; action: string; details?: string; timestamp: string }[] = [];
+    for (const p of localFiltered) {
+      for (const evt of (p.histories || [])) {
+        all.push({
+          projectTitle: p.title,
+          projectCode: p.internalCode || p.projectCode || "",
+          action: evt.action,
+          details: evt.details,
+          timestamp: evt.timestamp,
+        });
+      }
+    }
+    return all
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, 20);
+  }, [localFiltered]);
+
   // ── Column definitions ────────────────────────────────────────────────────
   const columns: Column<IProject>[] = React.useMemo(
     () => [
       {
-        title: "Mã DA",
+        title: "Cập nhật",
         width: "120px",
         sticky: "left",
+        sortAccessor: (p) => (p.modifiedAt ? new Date(p.modifiedAt) : null),
+        render: (p) => {
+          if (!p.modifiedAt) return "—";
+          const d = new Date(p.modifiedAt);
+          const weekNum = getISOWeekNumber(d);
+          const isCurrent = weekNum === currentWeekNumber && d.getFullYear() === new Date().getFullYear();
+          
+          const dateStr = d.toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' });
+          const timeStr = d.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });
+
+          return (
+            <div className={styles.updateCell}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                {isCurrent ? (
+                  <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#10b981', flexShrink: 0 }} title="Mới cập nhật tuần này" />
+                ) : (
+                  <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#d1d5db', flexShrink: 0 }} />
+                )}
+                <span style={{ fontSize: 13, fontWeight: 500, color: '#374151' }}>{dateStr}</span>
+              </div>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', paddingLeft: 12 }}>
+                <span style={{ 
+                  fontSize: 11, 
+                  padding: '2px 6px', 
+                  borderRadius: 4, 
+                  backgroundColor: isCurrent ? '#ecfdf5' : '#f3f4f6', 
+                  color: isCurrent ? '#059669' : '#6b7280',
+                  border: `1px solid ${isCurrent ? '#a7f3d0' : '#e5e7eb'}`,
+                  fontWeight: 500
+                }}>
+                  Tuần {weekNum}
+                </span>
+                <span style={{ fontSize: 11, color: '#9ca3af' }}>{timeStr}</span>
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        title: "Mã DA",
+        width: "120px",
         sortAccessor: (p) => p.internalCode || p.projectCode || "",
         render: (p) => (
           <span style={{ fontWeight: 600, color: "#006aad" }}>
@@ -281,7 +354,7 @@ const ProjectListPage: React.FC = () => {
         {/* ── Header ── */}
         <div className={styles.headerContainer}>
           <div className={styles.headerLayout}>
-            <h2>Danh sách dự án</h2>
+            <h2>Tổng hợp dự án <span style={{ fontWeight: 400, fontSize: 14, color: "#6b7280" }}>(Tuần hiện tại {currentWeekNumber})</span></h2>
           </div>
 
           {/* ── Filter bar & Tabs ── */}
@@ -295,6 +368,15 @@ const ProjectListPage: React.FC = () => {
             </div>
             
             <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+              <button
+                type="button"
+                ref={historyBtnRef}
+                className={`${styles.historyToggle} ${historyCalloutOpen ? styles.historyToggleActive : ""}`}
+                onClick={() => setHistoryCalloutOpen(!historyCalloutOpen)}
+              >
+                <Icon iconName="History" style={{ fontSize: 14 }} />
+                Thay đổi gần đây
+              </button>
               <div className={styles.tabContainer}>
                 <button
                   type="button"
@@ -352,7 +434,7 @@ const ProjectListPage: React.FC = () => {
                   onClick={() => navigate("create")}
                 >
                   <Icon iconName="Add" style={{ marginRight: 6 }} />
-                  Tạo mới
+                  Thêm mới
                 </button>
               )}
             </div>
@@ -498,6 +580,50 @@ const ProjectListPage: React.FC = () => {
             >
               Áp dụng
             </button>
+          </div>
+        </Callout>
+      )}
+
+      {/* ── History Callout ── */}
+      {historyCalloutOpen && (
+        <Callout
+          target={historyBtnRef.current}
+          onDismiss={() => setHistoryCalloutOpen(false)}
+          directionalHint={DirectionalHint.bottomLeftEdge}
+          setInitialFocus
+          styles={{
+            calloutMain: { padding: 0, width: 480, borderRadius: 8, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" }
+          }}
+        >
+          <div style={{ padding: "12px 16px", borderBottom: "1px solid #e5e7eb", backgroundColor: "#f9fafb", borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
+            <h4 style={{ margin: 0, fontSize: 14, color: "#111827", fontWeight: 600 }}>Thay đổi gần đây</h4>
+          </div>
+          <div style={{ maxHeight: 420, overflowY: "auto", padding: "8px 16px 16px" }}>
+            {recentChanges.length === 0 ? (
+              <div style={{ padding: 20, textAlign: "center", color: "#9ca3af", fontSize: 13, fontStyle: "italic" }}>
+                Chưa có thay đổi nào.
+              </div>
+            ) : (
+              <div className={styles.timeline}>
+                {recentChanges.map((evt, i) => (
+                  <div key={i} className={styles.timelineItem}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: "#006aad", backgroundColor: "#eff6ff", padding: "1px 6px", borderRadius: 4, flexShrink: 0 }}>
+                        {evt.projectCode}
+                      </span>
+                      <span className={styles.timelineAction}>{evt.action}</span>
+                    </div>
+                    {evt.details && (
+                      <div className={styles.timelineDetails}>{evt.details}</div>
+                    )}
+                    <div className={styles.timelineDate}>
+                      {new Date(evt.timestamp).toLocaleDateString("vi-VN")} {new Date(evt.timestamp).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
+                      {" — "}{evt.projectTitle}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </Callout>
       )}

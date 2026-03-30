@@ -30,6 +30,10 @@ export const Header: React.FC<HeaderProps> = ({
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  if (!isMobile && !SHOW_HEADER_NAV && !onSearchClick) {
+    return null;
+  }
+
   return (
     <>
       <header

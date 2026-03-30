@@ -25,6 +25,7 @@ type DataTableProps<T> = {
   onContextMenu?: (e: React.MouseEvent, item: T) => void;
   sortGroups?: (groupA: string, groupB: string) => number;
   hideGroupCount?: boolean;
+  renderExpandRow?: (item: T) => React.ReactNode | null;
 };
 
 function GroupRow<T>({
@@ -137,6 +138,7 @@ function DataTable<T>({
   onContextMenu,
   sortGroups,
   hideGroupCount,
+  renderExpandRow,
 }: DataTableProps<T>) {
   const hasItems = items && items.length > 0;
   const [sortState, setSortState] = React.useState<{
@@ -437,8 +439,8 @@ function DataTable<T>({
         {hasItems && !groupBy && (
           <tbody>
             {sortedItems.map((item, index) => (
+              <React.Fragment key={index}>
               <tr
-                key={index}
                 onClick={() => onRowClick && onRowClick(item)}
                 onContextMenu={(e) => onContextMenu && onContextMenu(e, item)}
                 style={onRowClick ? { cursor: "pointer" } : undefined}
@@ -466,6 +468,8 @@ function DataTable<T>({
                   );
                 })}
               </tr>
+              {renderExpandRow && renderExpandRow(item)}
+              </React.Fragment>
             ))}
           </tbody>
         )}

@@ -258,10 +258,10 @@ export default class ProjectRepository extends ListRepository {
     return created;
   }
 
-  public async update(id: number, payload: IProjectInput): Promise<IProject> {
+  public async update(id: number, payload: IProjectInput, details?: string): Promise<IProject> {
     const oldItem = await this.getItemById<any>(LIST_TITLE, id, { select: ['Histories'] });
     const body = await this.buildSPPayload(payload);
-    body.Histories = this.appendHistory(oldItem?.Histories, "Cập nhật thông tin dự án");
+    body.Histories = this.appendHistory(oldItem?.Histories, "Cập nhật thông tin dự án", details);
     
     await this.updateItem(LIST_TITLE, id, body);
     const updated = await this.getById(id);

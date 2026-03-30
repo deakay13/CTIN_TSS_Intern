@@ -77,6 +77,8 @@ export const useProjectFormVM = (
   const [error, setError] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
 
+  const originalFormRef = React.useRef<FormState | null>(null);
+
   // Lookup options from CAT
   const [milestoneOptions, setMilestoneOptions] = React.useState<ICategoryOption[]>([]);
   const [progressOptions, setProgressOptions] = React.useState<ICategoryOption[]>([]);
@@ -154,7 +156,7 @@ export const useProjectFormVM = (
         if (projectId) {
           const project = await repoRef.current.getById(projectId);
           if (project) {
-            setForm({
+            const initialData = {
               projectCode: project.projectCode || "",
               title: project.title,
               description: project.description,
@@ -169,7 +171,9 @@ export const useProjectFormVM = (
               leaderEmail: project.leaderEmail || "",
               memberEmails: project.memberEmails || [],
               isSyncedFromPMS: project.isSyncedFromPMS,
-            });
+            };
+            setForm(initialData);
+            originalFormRef.current = initialData;
           }
         }
       } catch (err) {
@@ -211,8 +215,40 @@ export const useProjectFormVM = (
       setSaving(true);
       let result;
       if (projectId) {
+        let details = "";
+        if (originalFormRef.current) {
+          const orig = originalFormRef.current;
+          const changes = [];
+          
+          const getLabel = (opts: any[], val: any) => opts.find(o => o.id === val || o.code === val)?.title || opts.find(o => o.id === val || o.code === val)?.name || val;
+          const getPersons = (emails: string[]) => emails.map(e => personOptions.find(p => p.email === e)?.title || e).join(", ");
+          const getTechs = (ids: number[]) => ids.map(id => technologyOptions.find(t => t.id === id)?.title || id).join(", ");
+
+          if (orig.title !== form.title) changes.push(`• Tên dự án: "${orig.title}" ➔ "${form.title}"`);
+          if (orig.description !== form.description) changes.push(`• Mô tả: "${orig.description || ''}" ➔ "${form.description || ''}"`);
+          if (orig.startDate !== form.startDate) changes.push(`• Ngày bắt đầu: ${orig.startDate ? new Date(orig.startDate).toLocaleDateString('vi-VN') : 'Trống'} ➔ ${form.startDate ? new Date(form.startDate).toLocaleDateString('vi-VN') : 'Trống'}`);
+          if (orig.milestoneId !== form.milestoneId) changes.push(`• Giai đoạn: ${getLabel(milestoneOptions, orig.milestoneId) || 'Trống'} ➔ ${getLabel(milestoneOptions, form.milestoneId) || 'Trống'}`);
+          if (orig.progressId !== form.progressId) changes.push(`• Tiến độ: ${getLabel(progressOptions, orig.progressId) || 'Trống'} ➔ ${getLabel(progressOptions, form.progressId) || 'Trống'}`);
+          if (orig.statusId !== form.statusId) changes.push(`• Trạng thái: ${getLabel(statusOptions, orig.statusId) || 'Trống'} ➔ ${getLabel(statusOptions, form.statusId) || 'Trống'}`);
+          if (orig.customer !== form.customer) changes.push(`• Khách hàng: "${orig.customer || ''}" ➔ "${form.customer || ''}"`);
+          if (orig.businessUnitCode !== form.businessUnitCode) changes.push(`• BU: ${getLabel(buOptions, orig.businessUnitCode) || 'Trống'} ➔ ${getLabel(buOptions, form.businessUnitCode) || 'Trống'}`);
+          if (orig.am !== form.am) changes.push(`• AM: ${getLabel(amOptions, orig.am) || 'Trống'} ➔ ${getLabel(amOptions, form.am) || 'Trống'}`);
+          if (orig.leaderEmail !== form.leaderEmail) changes.push(`• Phụ trách: ${getPersons(orig.leaderEmail ? [orig.leaderEmail] : []) || 'Trống'} ➔ ${getPersons(form.leaderEmail ? [form.leaderEmail] : []) || 'Trống'}`);
+          
+          if (JSON.stringify(orig.memberEmails) !== JSON.stringify(form.memberEmails)) {
+            changes.push(`• Thành viên: ${getPersons(orig.memberEmails) || 'Trống'} ➔ ${getPersons(form.memberEmails) || 'Trống'}`);
+          }
+          if (JSON.stringify(orig.technologyIds) !== JSON.stringify(form.technologyIds)) {
+            changes.push(`• Công nghệ: ${getTechs(orig.technologyIds) || 'Trống'} ➔ ${getTechs(form.technologyIds) || 'Trống'}`);
+          }
+          
+          if (changes.length > 0) {
+            details = "Chi tiết cập nhật:\n" + changes.join("\n");
+          }
+        }
+
         result = await safeAction(
-          () => serviceRef.current.update(projectId, payload),
+          () => serviceRef.current.update(projectId, payload, details),
           "Cập nhật dự án",
         );
       } else {
@@ -231,7 +267,7 @@ export const useProjectFormVM = (
       toast.success(projectId ? "Cập nhật dự án thành công!" : "Tạo dự án thành công!");
       return result.data;
     },
-    [form, projectId, toast],
+    [form, projectId, toast, milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, amOptions, personOptions],
   );
 
   return {

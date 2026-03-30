@@ -105,9 +105,9 @@ export default class ProjectService {
     throw new Error("Không thể tạo dự án");
   }
 
-  public async update(id: number, payload: IProjectInput): Promise<IProject> {
+  public async update(id: number, payload: IProjectInput, details?: string): Promise<IProject> {
     this.validate(payload);
-    return this.repo.update(id, payload);
+    return this.repo.update(id, payload, details);
   }
 
   public async delete(id: number): Promise<void> {

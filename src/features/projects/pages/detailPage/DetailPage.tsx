@@ -1,6 +1,8 @@
 import * as React from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
+import { TooltipHost } from "@fluentui/react/lib/Tooltip";
 import { useProjectContext } from "../../context/ProjectContext";
 import { DataLoader, InlineAlert, BackButton, formControlStyles } from "@core/ui";
 import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
@@ -93,13 +95,15 @@ const HistoryTimeline: React.FC<{ histories: IProjectHistoryEvent[] }> = ({ hist
               borderRadius: "50%", border: "2px solid #006aad", backgroundColor: "#fff", zIndex: 1
             }}
           />
-          <div style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 16 }}>
-             <p style={{ margin: "0 0 6px", fontWeight: 500, fontSize: 14, color: "#111827" }}>{item.action}</p>
-             <p style={{ margin: 0, fontSize: 13, color: "#9ca3af" }}>
-               ({new Date(item.timestamp).toLocaleString("vi-VN", { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })}) - {item.actorName}
-             </p>
-             {item.details && <p style={{ margin: "8px 0 0", fontSize: 13, color: "#4b5563" }}>{item.details}</p>}
-          </div>
+          <TooltipHost content={item.details || "Không có chi tiết (hoặc dữ liệu cũ chưa được ghi nhận)"}>
+            <div style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 16 }}>
+               <p style={{ margin: "0 0 6px", fontWeight: 500, fontSize: 14, color: "#111827" }}>{item.action}</p>
+               <p style={{ margin: 0, fontSize: 13, color: "#9ca3af" }}>
+                 ({new Date(item.timestamp).toLocaleString("vi-VN", { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })}) - {item.actorName}
+               </p>
+               {item.details && <p style={{ margin: "8px 0 0", fontSize: 13, color: "#4b5563", whiteSpace: "pre-line", wordBreak: "break-word" }}>{item.details}</p>}
+            </div>
+          </TooltipHost>
         </div>
       ))}
     </div>

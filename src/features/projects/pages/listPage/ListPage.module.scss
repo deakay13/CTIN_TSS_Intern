@@ -70,18 +70,19 @@
   justify-content: center;
   padding: 0 16px;
   background: #ffffff;
-  border: 1px solid #111827;
-  border-radius: 8px;
+  border: 1px solid #d1d5db; /* Lighter border, matches historyToggle */
+  border-radius: 12px;       /* Matches formControlStyles button */
   font-size: 14px;
-  color: #006aad;
+  color: #374151;            /* Dark gray */
   cursor: pointer;
   outline: none;
-  font-weight: 500;
-  height: 38px;
-  transition: background 0.2s;
+  font-weight: 600;          /* Matches buttonPrimary */
+  height: 40px;              /* Standard height */
+  transition: all 0.2s ease;
   
   &:hover:not(.activeFilter) {
     background: #f3f4f6;
+    border-color: #9ca3af;
   }
 }
 
@@ -233,4 +234,140 @@
   .detailGrid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ── History toggle button ──────────────────────────────────────────── */
+.historyToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  height: 40px;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  font-size: 14px;
+  color: #374151;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+
+  &:hover {
+    background: #f3f4f6;
+    border-color: #9ca3af;
+  }
+}
+
+.historyToggleActive {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+  font-weight: 600;
+
+  &:hover {
+    background: #dbeafe;
+  }
+}
+
+/* ── Update badge ───────────────────────────────────────────────────── */
+.updateCell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.updateDate {
+  color: #374151;
+  font-weight: 500;
+}
+
+.updateWeek {
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.updateCurrent {
+  .updateWeek {
+    color: #059669;
+    font-weight: 600;
+  }
+}
+
+/* ── Expandable history row ─────────────────────────────────────────── */
+.historyRow {
+  background-color: #f9fafb !important;
+
+  td {
+    padding: 0 !important;
+    border-bottom: 1px solid #e5e7eb;
+  }
+}
+
+.historyContent {
+  padding: 10px 16px 10px 40px;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+  padding-left: 20px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 5px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    background: #d1d5db;
+    border-radius: 1px;
+  }
+}
+
+.timelineItem {
+  position: relative;
+  padding: 6px 0 6px 0;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: -19px;
+    top: 14px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #93c5fd;
+  }
+}
+
+.timelineAction {
+  font-size: 13px;
+  color: #111827;
+  font-weight: 500;
+}
+
+.timelineDetails {
+  font-size: 12px;
+  color: #6b7280;
+  font-style: italic;
+  margin-top: 1px;
+}
+
+.timelineDate {
+  font-size: 11px;
+  color: #9ca3af;
+  margin-top: 2px;
+}
+
+.noHistory {
+  font-size: 12px;
+  color: #9ca3af;
+  font-style: italic;
+  padding: 4px 0;
 }

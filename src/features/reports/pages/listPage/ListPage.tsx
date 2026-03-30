@@ -101,7 +101,7 @@ const WorklogListPage: React.FC = () => {
       render: (w: IWorklog) => w.employeeName,
     },
     {
-      title: "",
+      title: "Hành động",
       width: "80px",
       render: (w: IWorklog) =>
         ctx.canEditWorklog(w) ? (
