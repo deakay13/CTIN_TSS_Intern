@@ -232,6 +232,7 @@ const ProjectListPage: React.FC = () => {
           );
         },
       },
+
       {
         title: "Mã nội bộ",
         width: "110px",
@@ -325,6 +326,16 @@ const ProjectListPage: React.FC = () => {
           <div onClick={(e) => e.stopPropagation()}>
             <ProjectMembersCell project={p} />
           </div>
+        ),
+      },
+      {
+        title: "Đồng bộ",
+        width: "90px",
+        sortAccessor: (p) => p.isSyncedFromPMS ? 1 : 0,
+        render: (p) => p.isSyncedFromPMS ? (
+          <span style={{ color: "#059669", fontWeight: 600 }}>Yes</span>
+        ) : (
+          <span style={{ color: "#9ca3af" }}>No</span>
         ),
       },
 
