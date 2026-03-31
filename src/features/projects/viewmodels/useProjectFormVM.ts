@@ -90,6 +90,8 @@ export const useProjectFormVM = (
 
   // Employee options (for Leader / Members picker)
   const [personOptions, setPersonOptions] = React.useState<IPersonOption[]>([]);
+  // memberOptions: same as personOptions but Manager bị loại khỏi danh sách thành viên
+  const [memberOptions, setMemberOptions] = React.useState<IPersonOption[]>([]);
   const [allPersonOptions, setAllPersonOptions] = React.useState<IPersonOption[]>([]); // To resolve AM cross-BU
   const [buEmailSet, setBuEmailSet] = React.useState<Set<string>>(new Set());
 
@@ -153,6 +155,12 @@ export const useProjectFormVM = (
           : employees;
         setPersonOptions(filteredEmployees.map(e => ({ id: e.id, title: e.name, email: e.email })));
         setAllPersonOptions(employees.map(e => ({ id: e.id, title: e.name, email: e.email })));
+
+        // Manager không được tự add mình vào Members — loại email của họ ra khỏi memberOptions
+        const memberList = role === SRMRole.Manager
+          ? filteredEmployees.filter(e => e.email.toLowerCase() !== userEmail)
+          : filteredEmployees;
+        setMemberOptions(memberList.map(e => ({ id: e.id, title: e.name, email: e.email })));
 
         // Load existing project if editing
         if (projectId) {
@@ -221,7 +229,7 @@ export const useProjectFormVM = (
         if (originalFormRef.current) {
           const orig = originalFormRef.current;
           const changes = [];
-          
+
           const getLabel = (opts: any[], val: any) => opts.find(o => o.id === val || o.code === val)?.title || opts.find(o => o.id === val || o.code === val)?.name || val;
           const getPersons = (emails: string[]) => emails.map(e => personOptions.find(p => p.email === e)?.title || e).join(", ");
           const getTechs = (ids: number[]) => ids.map(id => technologyOptions.find(t => t.id === id)?.title || id).join(", ");
@@ -236,14 +244,14 @@ export const useProjectFormVM = (
           if (orig.businessUnitCode !== form.businessUnitCode) changes.push(`• BU: ${getLabel(buOptions, orig.businessUnitCode) || 'Trống'} ➔ ${getLabel(buOptions, form.businessUnitCode) || 'Trống'}`);
           if (orig.am !== form.am) changes.push(`• AM: ${getLabel(amOptions, orig.am) || 'Trống'} ➔ ${getLabel(amOptions, form.am) || 'Trống'}`);
           if (orig.leaderEmail !== form.leaderEmail) changes.push(`• Phụ trách: ${getPersons(orig.leaderEmail ? [orig.leaderEmail] : []) || 'Trống'} ➔ ${getPersons(form.leaderEmail ? [form.leaderEmail] : []) || 'Trống'}`);
-          
+
           if (JSON.stringify(orig.memberEmails) !== JSON.stringify(form.memberEmails)) {
             changes.push(`• Thành viên: ${getPersons(orig.memberEmails) || 'Trống'} ➔ ${getPersons(form.memberEmails) || 'Trống'}`);
           }
           if (JSON.stringify(orig.technologyIds) !== JSON.stringify(form.technologyIds)) {
             changes.push(`• Công nghệ: ${getTechs(orig.technologyIds) || 'Trống'} ➔ ${getTechs(form.technologyIds) || 'Trống'}`);
           }
-          
+
           if (changes.length > 0) {
             details = "Chi tiết cập nhật:\n" + changes.join("\n");
           }
@@ -285,6 +293,7 @@ export const useProjectFormVM = (
     technologyOptions,
     buOptions,
     personOptions,
+    memberOptions,
     amOptions,
     handleSubmit,
   };

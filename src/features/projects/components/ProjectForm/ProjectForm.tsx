@@ -58,7 +58,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   const {
     form, setField,
     loading, saving, error,
-    milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, personOptions, amOptions,
+    milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, personOptions, memberOptions, amOptions,
     handleSubmit,
   } = vm;
 
@@ -69,6 +69,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   const statusOpts = statusOptions.map(o => ({ value: String(o.id), label: o.title }));
   const techOpts = technologyOptions.map(o => ({ value: String(o.id), label: o.title }));
   const personOpts = personOptions.map(p => ({ value: p.email, label: p.title, subtitle: p.email }));
+  const memberOpts = memberOptions.map(p => ({ value: p.email, label: p.title, subtitle: p.email }));
   const amOpts = amOptions.map(p => ({ value: p.email, label: p.title, subtitle: p.email }));
   const buOpts = buOptions.length > 0
     ? buOptions.map(b => ({ value: b.code, label: `${b.code} — ${b.name}` }))
@@ -226,7 +227,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               <MultiSelectDropdown
                 label="Thành viên tham gia"
                 multiple
-                options={personOpts}
+                options={memberOpts}
                 value={form.memberEmails}
                 onChange={(vals) => {
                   const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];

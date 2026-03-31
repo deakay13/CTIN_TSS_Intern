@@ -32,6 +32,11 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
   const count = project.memberEmails ? project.memberEmails.length : 0;
   const canEdit = ctx.canEditProject(project);
 
+  // Track current user & leader role to enforce self-manage rules
+  const [currentUserEmail, setCurrentUserEmail] = React.useState("");
+  const [currentUserRole, setCurrentUserRole] = React.useState<SRMRole | null>(null);
+  const [leaderRole, setLeaderRole] = React.useState<SRMRole | null>(null);
+
   const toggleCallout = React.useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
@@ -67,9 +72,26 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
             }
           }
 
-          const filtered = allowedEmails
+          let filtered = allowedEmails
             ? employees.filter((e) => allowedEmails!.has(e.email))
             : employees;
+
+          // Manager không được tự add mình vào Members
+          if (role === SRMRole.Manager) {
+            filtered = filtered.filter(e => e.email.toLowerCase() !== userEmail);
+          }
+
+          setCurrentUserEmail(userEmail);
+          setCurrentUserRole(role);
+
+          // Nếu là UnitManager thì check role của Leader để biết có được tự add/gỡ mình không
+          if (role === SRMRole.UnitManager && project.leaderEmail) {
+            const lRole = await repo.getUserSRMRole(project.leaderEmail.toLowerCase());
+            setLeaderRole(lRole);
+          } else {
+            setLeaderRole(null);
+          }
+
           setAllEmployees(filtered);
         } catch (err) {
           console.error("Failed to load employees", err);
@@ -221,24 +243,35 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
                              </span>
                           </div>
                           
-                          <button
-                            type="button"
-                            onClick={() => toggleMember(emp.email, !isMember)}
-                            style={{
-                              background: "transparent",
-                              border: "none",
-                              cursor: "pointer",
-                              padding: "4px",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              borderRadius: 4,
-                              color: isMember ? "#ef4444" : "#3b82f6",
-                            }}
-                            title={isMember ? "Xóa khỏi dự án" : "Thêm vào dự án"}
-                          >
-                            <Icon iconName={isMember ? "Cancel" : "Add"} style={{ fontSize: 14, fontWeight: "bold" }} />
-                          </button>
+                          {(() => {
+                            const isSelf = emp.email.toLowerCase() === currentUserEmail;
+                            // UnitManager không được tự add/gỡ mình khi Leader là Manager
+                            const selfBlocked =
+                              isSelf &&
+                              currentUserRole === SRMRole.UnitManager &&
+                              leaderRole === SRMRole.Manager;
+                            if (selfBlocked) return null;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => toggleMember(emp.email, !isMember)}
+                                style={{
+                                  background: "transparent",
+                                  border: "none",
+                                  cursor: "pointer",
+                                  padding: "4px",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  borderRadius: 4,
+                                  color: isMember ? "#ef4444" : "#3b82f6",
+                                }}
+                                title={isMember ? "Xóa khỏi dự án" : "Thêm vào dự án"}
+                              >
+                                <Icon iconName={isMember ? "Cancel" : "Add"} style={{ fontSize: 14, fontWeight: "bold" }} />
+                              </button>
+                            );
+                          })()}
                         </div>
                       );
                     })}
