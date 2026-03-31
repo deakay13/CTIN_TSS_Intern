@@ -329,17 +329,6 @@ const ProjectListPage: React.FC = () => {
         ),
       },
       {
-        title: "Đồng bộ",
-        width: "90px",
-        sortAccessor: (p) => p.isSyncedFromPMS ? 1 : 0,
-        render: (p) => p.isSyncedFromPMS ? (
-          <span style={{ color: "#059669", fontWeight: 600 }}>Yes</span>
-        ) : (
-          <span style={{ color: "#9ca3af" }}>No</span>
-        ),
-      },
-
-      {
         title: "Hành động",
         width: "110px",
         render: (p) => {

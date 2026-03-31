@@ -82,7 +82,6 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   };
 
   const isFormReadOnly = !canEdit;
-  const isPmsReadOnly = form.isSyncedFromPMS;
 
   return (
     <div className={styles.formPageWrap}>
@@ -98,12 +97,6 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
         <InlineAlert
           type="warning"
           message="Bạn không có quyền chỉnh sửa dự án này."
-        />
-      )}
-      {canEdit && isPmsReadOnly && (
-        <InlineAlert
-          type="warning"
-          message="Dự án này được đồng bộ từ PMS. Bạn không thể thay đổi thông tin định danh và khách hàng."
         />
       )}
       <InlineAlert type="error" message={error} />
@@ -133,7 +126,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               options={[{ value: "", label: "— Chọn BU —" }, ...buOpts]}
               value={form.businessUnitCode}
               onChange={(v) => setField("businessUnitCode", v)}
-              disabled={isFormReadOnly || isPmsReadOnly}
+              disabled={isFormReadOnly}
             />
 
             <div className={styles.fullWidth}>
@@ -143,7 +136,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                 value={form.title}
                 onChange={(v) => setField("title", v)}
                 placeholder="Nhập tên dự án..."
-                readOnly={isFormReadOnly || isPmsReadOnly}
+                readOnly={isFormReadOnly}
               />
             </div>
 
@@ -153,7 +146,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               value={form.customer}
               onChange={(v) => setField("customer", v)}
               placeholder="Tên khách hàng / chủ đầu tư"
-              readOnly={isFormReadOnly || isPmsReadOnly}
+              readOnly={isFormReadOnly}
             />
             <SearchableDropdown
               label="AM (Account Manager) *"
@@ -161,7 +154,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               value={form.am || null}
               onChange={(v) => setField("am", v || "")}
               placeholder="Chọn AM (Lọc theo BU)..."
-              disabled={isFormReadOnly || isPmsReadOnly || !form.businessUnitCode}
+              disabled={isFormReadOnly || !form.businessUnitCode}
             />
           </div>
         </div>
@@ -201,7 +194,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               label="Ngày bắt đầu"
               value={form.startDate}
               onChange={(v) => setField("startDate", v ?? "")}
-              disabled={isFormReadOnly || isPmsReadOnly}
+              disabled={isFormReadOnly}
             />
           </div>
         </div>

@@ -147,9 +147,6 @@ function mapProject(item: any): IProject {
     memberIds: extractPersonIds(item.Members),
     memberNames: extractPersonNames(item.Members),
     memberEmails: extractPersonEmails(item.Members),
-    isSyncedFromPMS: !!item.ProjectCode,
-    lastSyncAt: undefined, // Không dùng cột riêng nên lược bỏ
-    syncedProjectId: item.ProjectCode || undefined, // Gắn cùng ProjectCode
     isDeleted: item.IsDeleted ?? false,
     histories: parseHistories(item.Histories),
     createdAt: item.Created || "",
@@ -274,30 +271,6 @@ export default class ProjectRepository extends ListRepository {
     const oldItem = await this.getItemById<any>(LIST_TITLE, id, { select: ['Histories'] });
     const Histories = this.appendHistory(oldItem?.Histories, "Xoá dự án");
     await this.updateItem(LIST_TITLE, id, { IsDeleted: true, Histories });
-  }
-
-  /**
-   * Gán projectId từ APC vào projectCode của PRJ sau khi Manager xác nhận liên kết.
-   * Đánh dấu isSyncedFromPMS = true và ghi vào Histories.
-   */
-  public async syncProject(
-    id: number,
-    syncedProjectId: string,
-    details?: string,
-  ): Promise<IProject> {
-    const oldItem = await this.getItemById<any>(LIST_TITLE, id, { select: ['Histories'] });
-    const Histories = this.appendHistory(
-      oldItem?.Histories,
-      "Bật theo dõi đồng bộ",
-      details || `Liên kết với mã dự án PMS: ${syncedProjectId}`,
-    );
-    await this.updateItem(LIST_TITLE, id, {
-      ProjectCode: syncedProjectId,
-      Histories,
-    });
-    const updated = await this.getById(id);
-    if (!updated) throw new Error("Không thể tải dự án sau khi đồng bộ.");
-    return updated;
   }
 
   /** Lấy internalCode lớn nhất hiện có để auto-gen mã mới */

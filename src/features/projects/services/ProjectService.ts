@@ -114,18 +114,6 @@ export default class ProjectService {
     await this.repo.delete(id);
   }
 
-  /**
-   * Liên kết dự án PRJ với mã projectId từ PMS (APC).
-   * Chỉ Manager mới được gọi method này.
-   */
-  public async syncProject(
-    id: number,
-    syncedProjectId: string,
-    details?: string,
-  ): Promise<IProject> {
-    return this.repo.syncProject(id, syncedProjectId, details);
-  }
-
   // ── Validation ─────────────────────────────────────────────────────────────
 
   public validate(payload: IProjectInput): void {

@@ -8,10 +8,6 @@ import { DataLoader, InlineAlert, BackButton, formControlStyles } from "@core/ui
 import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
 import type { IProject, IProjectHistoryEvent } from "../../models/IProject";
 import { convertToVietnameseFormat } from "@core/helper";
-import SyncService, { type ISyncTimelineStep } from "../../services/SyncService";
-import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
-import SyncTimeline from "../../components/SyncTimeline/SyncTimeline";
-import type { IAPCProject, IAPCProjectCode } from "../../repositories/SyncRepository";
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const pageStyle: React.CSSProperties = {
@@ -127,23 +123,6 @@ const ProjectDetailPage: React.FC = () => {
   const [error, setError] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState("detail");
 
-  // ── Sync tracking state ─────────────────────────────────────────────────────
-  const syncServiceRef = React.useRef<SyncService | null>(null);
-  const [syncSearching, setSyncSearching] = React.useState(false);
-  const [syncSaving, setSyncSaving] = React.useState(false);
-  const [syncDialogOpen, setSyncDialogOpen] = React.useState(false);
-  const [syncCandidates, setSyncCandidates] = React.useState<IAPCProject[]>([]);
-  const [timelineSteps, setTimelineSteps] = React.useState<ISyncTimelineStep[]>([]);
-  const [syncError, setSyncError] = React.useState<string | null>(null);
-  const [liveCodeStatus, setLiveCodeStatus] = React.useState<IAPCProjectCode | null>(null);
-
-  // Khởi tạo SyncService khi context sẵn
-  React.useEffect(() => {
-    if (ctx.context) {
-      syncServiceRef.current = new SyncService(ctx.context);
-    }
-  }, [ctx.context]);
-
   // Load project
   React.useEffect(() => {
     if (!id) return;
@@ -158,17 +137,6 @@ const ProjectDetailPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, [id]);
 
-  // Khi project đã có syncedProjectId → tải timeline ngay
-  React.useEffect(() => {
-    if (!project || !project.syncedProjectId || !syncServiceRef.current) return;
-    const svc = syncServiceRef.current;
-    svc.getProjectCodeStatus(project).then((codeStatus) => {
-      setLiveCodeStatus(codeStatus);
-      const steps = svc.buildTimeline(project, null, codeStatus);
-      setTimelineSteps(steps);
-    }).catch(() => {/* silent */});
-  }, [project]);
-
   // Cập nhật breadcrumb label khi project load xong (trường hợp vào trực tiếp bằng URL)
   React.useEffect(() => {
     if (!project?.title) return;
@@ -182,14 +150,6 @@ const ProjectDetailPage: React.FC = () => {
   }, [project?.title]);
 
   const canEdit = project ? ctx.canEditProject(project) : false;
-
-  const displayTabs = React.useMemo(() => {
-    const baseTabs = [...TABS];
-    if (project?.isSyncedFromPMS) {
-      baseTabs.push({ id: "sync", label: "Tiến trình đồng bộ" });
-    }
-    return baseTabs;
-  }, [project?.isSyncedFromPMS]);
 
   return (
     <DataLoader
@@ -208,68 +168,6 @@ const ProjectDetailPage: React.FC = () => {
 
           {/* Phải: action buttons */}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {ctx.isManager && project && (
-              <button
-                type="button"
-                className={formControlStyles.buttonSecondary}
-                style={{ minWidth: 120, whiteSpace: "nowrap" }}
-                disabled={syncSearching || syncSaving}
-                onClick={async () => {
-                  if (!syncServiceRef.current || !project) return;
-                  setSyncError(null);
-                  setSyncSearching(true);
-                  try {
-                    const candidates = await syncServiceRef.current.findCandidates(project);
-                    setSyncCandidates(candidates);
-                    setSyncDialogOpen(true);
-                  } catch {
-                    setSyncError("Không thể tìm kiếm dự án PMS.");
-                  } finally {
-                    setSyncSearching(false);
-                  }
-                }}
-              >
-                {syncSearching ? (
-                  <><Icon iconName="Sync" style={{ marginRight: 6, fontSize: 12 }} />Đang tìm...</>
-                ) : project.isSyncedFromPMS ? (
-                  <><Icon iconName="SyncOccurence" style={{ marginRight: 6, fontSize: 12 }} />Chọn lại dự án APC</>
-                ) : (
-                  <><Icon iconName="Sync" style={{ marginRight: 6, fontSize: 12 }} />Bật theo dõi</>
-                )}
-              </button>
-            )}
-
-            {ctx.isManager && project && liveCodeStatus?.code && project.projectCode !== liveCodeStatus.code && (
-              <button
-                type="button"
-                className={formControlStyles.buttonPrimary}
-                style={{ whiteSpace: "nowrap" }}
-                disabled={syncSaving}
-                onClick={async () => {
-                  setSyncSaving(true);
-                  try {
-                    const syncFn = (ctx.service as any).syncProject?.bind(ctx.service);
-                    if (syncFn) {
-                      const updated = await syncFn(
-                        project.id,
-                        liveCodeStatus.code,
-                        `Cập nhật mã dự án chính thức: ${liveCodeStatus.code}`,
-                      );
-                      setProject(updated);
-                      setLiveCodeStatus((prev: IAPCProjectCode | null) => prev ? { ...prev, code: liveCodeStatus.code } : null);
-                    }
-                  } catch {
-                    setSyncError("Lỗi cập nhật mã thiết kế. Vui lòng thử lại.");
-                  } finally {
-                    setSyncSaving(false);
-                  }
-                }}
-              >
-                <Icon iconName="Tag" style={{ marginRight: 6 }} />
-                Đồng bộ mã chính thức ({liveCodeStatus.code})
-              </button>
-            )}
-
             {canEdit && project && (
               <button
                 type="button"
@@ -290,28 +188,18 @@ const ProjectDetailPage: React.FC = () => {
            <div style={{ display: "flex", gap: 24, marginTop: 16, alignItems: 'flex-start' }}>
               {/* Left Column */}
               <div style={{ width: 280, flexShrink: 0, backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 20 }}>
-                 <Field 
-                   label="Trạng thái đồng bộ" 
-                   value={<span style={{ color: project.isSyncedFromPMS ? "#16a34a" : "#6b7280" }}>{project.isSyncedFromPMS ? "Đã đồng bộ" : "Chưa đồng bộ"}</span>} 
-                 />
-                 {/* Mã hiển thị theo trạng thái đồng bộ */}
-                 {project.isSyncedFromPMS ? (
-                   <>
-                     <Field
-                       label="Mã DA"
-                       value={
-                         <span style={{ fontWeight: 600, color: "#059669" }}>
-                           {project.projectCode || "—"}
-                         </span>
-                       }
-                     />
-                     {project.internalCode && (
-                       <Field label="Mã nội bộ" value={project.internalCode} />
-                     )}
-                   </>
-                 ) : (
-                   <Field label="Mã nội bộ" value={project.internalCode || "—"} />
+                 {/* Mã DA và Mã nội bộ */}
+                 {project.projectCode && (
+                   <Field
+                     label="Mã DA"
+                     value={
+                       <span style={{ fontWeight: 600, color: "#059669" }}>
+                         {project.projectCode || "—"}
+                       </span>
+                     }
+                   />
                  )}
+                 <Field label="Mã nội bộ" value={project.internalCode || "—"} />
                  <Field label="Tên dự án" value={<span style={{ fontWeight: 600, color: '#006aad' }}>{project.title}</span>} />
                  <Field label="Bắt đầu" value={project.startDate ? convertToVietnameseFormat(project.startDate) : "—"} />
                  <Field label="Cập nhật gần nhất" value={project.modifiedAt ? convertToVietnameseFormat(project.modifiedAt) : "—"} />
@@ -323,9 +211,9 @@ const ProjectDetailPage: React.FC = () => {
               {/* Right Column */}
               <div style={{ flex: 1, minWidth: 0 }}>
                  <div style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, overflow: 'hidden' }}>
-                    <div style={{ borderBottom: "1px solid #e5e7eb", backgroundColor: '#f9fafb' }}>
+                     <div style={{ borderBottom: "1px solid #e5e7eb", backgroundColor: '#f9fafb' }}>
                        <TabBar
-                         tabs={displayTabs}
+                         tabs={TABS}
                          activeId={activeTab}
                          onChange={setActiveTab}
                        />
@@ -360,65 +248,12 @@ const ProjectDetailPage: React.FC = () => {
                          </div>
                        )}
 
-                       {activeTab === "sync" && (
-                         <div style={{ padding: "16px 24px" }}>
-                           {syncError && <div style={{ marginBottom: 16 }}><InlineAlert type="error" message={syncError} /></div>}
-                           {timelineSteps.length > 0 ? (
-                             <SyncTimeline steps={timelineSteps} />
-                           ) : (
-                             <div style={{ textAlign: "center", color: "#6b7280", padding: "40px  0" }}>
-                               Không thể tải tiến trình đồng bộ.
-                             </div>
-                           )}
-                         </div>
-                       )}
-                    </div>
+                     </div>
                  </div>
               </div>
            </div>
         )}
       </div>
-
-      {/* ── SyncConfirmDialog ── */}
-      {syncDialogOpen && project && (
-        <SyncConfirmDialog
-          amName={project.am || ""}
-          bu={project.businessUnitCode || ""}
-          customer={project.customer || ""}
-          candidates={syncCandidates}
-          onCancel={() => setSyncDialogOpen(false)}
-          onConfirm={async (selected) => {
-            setSyncDialogOpen(false);
-            setSyncSaving(true);
-            setSyncError(null);
-            try {
-              const svc = syncServiceRef.current!;
-              const syncFn = (ctx.service as any).syncProject?.bind(ctx.service);
-              if (syncFn) {
-                const updated = await syncFn(
-                  project.id,
-                  selected.projectId,
-                  `Liên kết với dự án PMS: ${selected.projectName} (${selected.projectId})`,
-                );
-                setProject(updated);
-              }
-              const codeStatus = await svc.getProjectCodeStatus({
-                ...project, syncedProjectId: selected.projectId,
-              } as any);
-              const steps = svc.buildTimeline(
-                { ...project, syncedProjectId: selected.projectId, isSyncedFromPMS: true } as any,
-                selected,
-                codeStatus,
-              );
-              setTimelineSteps(steps);
-            } catch {
-              setSyncError("Không thể lưu liên kết. Vui lòng thử lại.");
-            } finally {
-              setSyncSaving(false);
-            }
-          }}
-        />
-      )}
     </DataLoader>
   );
 };

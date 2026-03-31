@@ -10,7 +10,7 @@ export interface IProjectHistoryEvent {
 
 export interface IProject {
   id: number;
-  projectCode?: string;       // Mã DA chính thức (từ PMS, read-only nếu synced)
+  projectCode?: string;       // Mã DA chính thức
   internalCode: string;       // Mã nội bộ, unique, auto-gen (PRJ-xxx)
   title: string;              // Tên dự án
   description: string;        // Mô tả
@@ -33,9 +33,6 @@ export interface IProject {
   memberIds: number[];        // Person IDs
   memberNames?: string[];
   memberEmails: string[];
-  isSyncedFromPMS: boolean;
-  lastSyncAt?: string;
-  syncedProjectId?: string;  // projectId từ APC (key để theo dõi tiến trình)
   isDeleted: boolean;
   histories: IProjectHistoryEvent[];
   createdAt: string;
@@ -59,8 +56,6 @@ export interface IProjectSPItem {
   Technologies?: { results?: { Id: number; Title?: string }[] } | { Id: number; Title?: string };
   Leader?: { Id: number; Title?: string; EMail?: string };
   Members?: { results?: { Id: number; Title?: string; EMail?: string }[] } | { Id: number; Title?: string; EMail?: string };
-  IsSyncedFromPMS?: boolean;
-  LastSyncAt?: string;
   IsDeleted?: boolean;
   Histories?: string;
   Created: string;

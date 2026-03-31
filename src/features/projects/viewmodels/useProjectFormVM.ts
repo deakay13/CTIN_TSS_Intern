@@ -38,7 +38,6 @@ interface FormState {
   technologyIds: number[];
   leaderEmail: string;
   memberEmails: string[];
-  isSyncedFromPMS: boolean;
 }
 
 const EMPTY_FORM: FormState = {
@@ -55,7 +54,6 @@ const EMPTY_FORM: FormState = {
   technologyIds: [],
   leaderEmail: "",
   memberEmails: [],
-  isSyncedFromPMS: false,
 };
 
 export const useProjectFormVM = (
@@ -180,7 +178,6 @@ export const useProjectFormVM = (
               technologyIds: project.technologyIds,
               leaderEmail: project.leaderEmail || "",
               memberEmails: project.memberEmails || [],
-              isSyncedFromPMS: project.isSyncedFromPMS,
             };
             setForm(initialData);
             originalFormRef.current = initialData;
@@ -206,10 +203,8 @@ export const useProjectFormVM = (
 
   const handleSubmit = React.useCallback(
     async (): Promise<IProject | null> => {
-      // Bỏ isSyncedFromPMS khỏi payload
-      const { isSyncedFromPMS, ...restForm } = form;
       const payload: IProjectInput = {
-        ...restForm,
+        ...form,
         leaderEmail: form.leaderEmail,
         memberEmails: form.memberEmails,
       };
