@@ -308,6 +308,52 @@ export default class ProjectRepository extends ListRepository {
     }
   }
 
+  /**
+   * Xử lý trường hợp một Danh mục (Category) bị xóa:
+   * Tìm tất cả dự án có trỏ tới Category này và set giá trị đó về null (hoặc bỏ khỏi mảng tính năng).
+   */
+  public async removeCategoryReference(categoryId: number, categoryTitle: string): Promise<void> {
+    const projects = await this.getAll();
+    const affectedProjects = projects.filter(p =>
+      p.milestoneId === categoryId ||
+      p.progressId === categoryId ||
+      p.statusId === categoryId ||
+      (p.technologyIds && p.technologyIds.includes(categoryId))
+    );
+
+    for (const p of affectedProjects) {
+      const changes: Record<string, any> = {};
+      const removedTypes: string[] = [];
+
+      if (p.milestoneId === categoryId) {
+        changes.MilestoneId = null;
+        removedTypes.push("Hạng mục");
+      }
+      if (p.progressId === categoryId) {
+        changes.ProgressId = null;
+        removedTypes.push("Tiến độ");
+      }
+      if (p.statusId === categoryId) {
+        changes.StatusId = null;
+        removedTypes.push("Trạng thái");
+      }
+      if (p.technologyIds && p.technologyIds.includes(categoryId)) {
+        changes.TechnologiesId = { results: p.technologyIds.filter(id => id !== categoryId) };
+        removedTypes.push("Công nghệ");
+      }
+
+      // Lấy Histories hiện tại để ghi log
+      const oldItem = await this.getItemById<any>(LIST_TITLE, p.id, { select: ['Histories'] });
+      changes.Histories = this.appendHistory(
+        oldItem?.Histories,
+        "Hệ thống tự động cập nhật",
+        `Gỡ bỏ "${categoryTitle}" khỏi trường [${removedTypes.join(", ")}] do danh mục bị xoá.`
+      );
+
+      await this.updateItem(LIST_TITLE, p.id, changes);
+    }
+  }
+
   /** Lấy internalCode lớn nhất hiện có để auto-gen mã mới */
 
   public async getLastInternalCode(): Promise<string | null> {

@@ -10,6 +10,8 @@ import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
 
 import ProjectRepository from "@features/projects/repositories/ProjectRepository";
+import WorklogRepository from "@features/reports/repositories/WorklogRepository";
+import PlanRepository from "@features/reports/repositories/PlanRepository";
 
 const logger = createLogger("CategoryListVM");
 
@@ -20,8 +22,17 @@ export const useCategoryListVM = (
   const repoRef = React.useRef(new CategoryRepository(context));
   const deptRepoRef = React.useRef(new DepartmentRepository(context));
   const projectRepoRef = React.useRef(new ProjectRepository(context));
+  const worklogRepoRef = React.useRef(new WorklogRepository(context));
+  const planRepoRef = React.useRef(new PlanRepository(context));
+
   const serviceRef = React.useRef(
-    new CategoryService(repoRef.current, deptRepoRef.current, projectRepoRef.current),
+    new CategoryService(
+      repoRef.current,
+      deptRepoRef.current,
+      projectRepoRef.current,
+      worklogRepoRef.current,
+      planRepoRef.current
+    ),
   );
 
   const toast = useToast();

@@ -6,6 +6,8 @@ import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { createLogger } from "@core/helper";
 
 import type ProjectRepository from "@features/projects/repositories/ProjectRepository";
+import type WorklogRepository from "@features/reports/repositories/WorklogRepository";
+import type PlanRepository from "@features/reports/repositories/PlanRepository";
 
 const logger = createLogger("CategoryService");
 
@@ -16,6 +18,8 @@ export default class CategoryService {
     private readonly repo: CategoryRepository,
     private readonly deptRepo: DepartmentRepository,
     private readonly projectRepo: ProjectRepository,
+    private readonly worklogRepo: WorklogRepository,
+    private readonly planRepo: PlanRepository,
   ) {}
 
   // ── Phân quyền ─────────────────────────────────────────────────────────────
@@ -77,21 +81,22 @@ export default class CategoryService {
   }
 
   /**
-   * Xóa danh mục. Kiểm tra reference trong PRJ trước khi xóa.
+   * Xóa danh mục. Khi xoá, sẽ gỡ bỏ các tham chiếu tới danh mục này trong Dự án, Worklog, và Plan.
    */
   public async delete(id: number): Promise<void> {
-    const projects = await this.projectRepo.getAll();
-    const isUsed = projects.some(p => 
-      p.milestoneId === id || 
-      p.progressId === id || 
-      p.statusId === id || 
-      (p.technologyIds && p.technologyIds.includes(id))
-    );
+    const category = await this.repo.getById(id);
+    if (!category) throw new Error(`Không tìm thấy danh mục #${id} để xoá.`);
 
-    if (isUsed) {
-      throw new Error("Không thể xóa danh mục này vì nó đang được sử dụng trong một hoặc nhiều dự án.");
-    }
+    // 1. Dọn dẹp tham chiếu trong Dự án (kèm ghi log Histories)
+    await this.projectRepo.removeCategoryReference(id, category.title);
 
+    // 2. Dọn dẹp tham chiếu trong Worklog
+    await this.worklogRepo.removeCategoryReference(id);
+
+    // 3. Dọn dẹp tham chiếu trong Plan
+    await this.planRepo.removeCategoryReference(id);
+
+    // 4. Xóa Category
     await this.repo.delete(id);
   }
 

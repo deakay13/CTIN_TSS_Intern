@@ -213,6 +213,31 @@ export default class WorklogRepository extends ListRepository {
     await this.deleteItem(LIST_TITLE, id);
   }
 
+  /**
+   * Xử lý khi Danh mục (Category) bị xoá: gỡ category khỏi tất cả worklog liên quan
+   */
+  public async removeCategoryReference(categoryId: number): Promise<void> {
+    const items = await this.getAllItems<any>(LIST_TITLE, {
+      select: ["Id", "Category/Id", "Progress/Id", "Status/Id"],
+      expand: ["Category", "Progress", "Status"],
+    });
+
+    const affected = items.filter(w => 
+      w.Category?.Id === categoryId ||
+      w.Progress?.Id === categoryId ||
+      w.Status?.Id === categoryId
+    );
+
+    for (const w of affected) {
+      const changes: Record<string, any> = {};
+      if (w.Category?.Id === categoryId) changes.CategoryId = null;
+      if (w.Progress?.Id === categoryId) changes.ProgressId = null;
+      if (w.Status?.Id === categoryId) changes.StatusId = null;
+
+      await this.updateItem(LIST_TITLE, w.Id, changes);
+    }
+  }
+
   // ── Payload builders ──────────────────────────────────────────────────────
 
   private async buildSPPayload(
