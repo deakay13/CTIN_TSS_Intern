@@ -58,6 +58,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   const {
     form, setField,
     loading, saving, error,
+    isSyncedFromPMS,
     milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, personOptions, memberOptions, amOptions,
     handleSubmit,
   } = vm;
@@ -99,6 +100,12 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
           message="Bạn không có quyền chỉnh sửa dự án này."
         />
       )}
+      {isSyncedFromPMS && (
+        <InlineAlert
+          type="warning"
+          message="Dự án đã liên kết với APC. Các trường BU, Khách hàng và AM bị khóa để duy trì điều kiện theo dõi."
+        />
+      )}
       <InlineAlert type="error" message={error} />
 
       {loading ? (
@@ -126,7 +133,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               options={[{ value: "", label: "— Chọn BU —" }, ...buOpts]}
               value={form.businessUnitCode}
               onChange={(v) => setField("businessUnitCode", v)}
-              disabled={isFormReadOnly}
+              disabled={isFormReadOnly || isSyncedFromPMS}
             />
 
             <div className={styles.fullWidth}>
@@ -146,7 +153,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               value={form.customer}
               onChange={(v) => setField("customer", v)}
               placeholder="Tên khách hàng / chủ đầu tư"
-              readOnly={isFormReadOnly}
+              readOnly={isFormReadOnly || isSyncedFromPMS}
             />
             <SearchableDropdown
               label="AM (Account Manager) *"
@@ -154,7 +161,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               value={form.am || null}
               onChange={(v) => setField("am", v || "")}
               placeholder="Chọn AM (Lọc theo BU)..."
-              disabled={isFormReadOnly || !form.businessUnitCode}
+              disabled={isFormReadOnly || isSyncedFromPMS || !form.businessUnitCode}
             />
           </div>
         </div>

@@ -1,5 +1,13 @@
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
+export type SyncCodeStatus =
+  | "approved"
+  | "pendingBUApproval"
+  | "pendingBODApproval"
+  | "notFound"
+  | "error"
+  | "none";
+
 export interface IProjectHistoryEvent {
   action: string;
   timestamp: string;
@@ -37,6 +45,12 @@ export interface IProject {
   histories: IProjectHistoryEvent[];
   createdAt: string;
   modifiedAt: string;
+
+  // ── Runtime sync fields (computed by enrichProjects, not stored in SP directly) ──
+  syncReference?: string;       // Token đang theo dõi
+  syncCodeStatus?: SyncCodeStatus;
+  isSyncedFromPMS?: boolean;    // true khi APC đã Approved + có code
+  lastSyncAt?: string;          // ISO timestamp lần enrich gần nhất
 }
 
 // SP raw item type

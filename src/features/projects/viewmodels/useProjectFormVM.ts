@@ -74,6 +74,7 @@ export const useProjectFormVM = (
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [isSyncedFromPMS, setIsSyncedFromPMS] = React.useState(false);
 
   const originalFormRef = React.useRef<FormState | null>(null);
 
@@ -164,6 +165,9 @@ export const useProjectFormVM = (
         if (projectId) {
           const project = await repoRef.current.getById(projectId);
           if (project) {
+            // Guard: nếu đã theo dõi APC thì lock 3 field matching criteria
+            const syncedFromPMS = !!project.isSyncedFromPMS;
+            setIsSyncedFromPMS(syncedFromPMS);
             const initialData = {
               projectCode: project.projectCode || "",
               title: project.title,
@@ -282,6 +286,7 @@ export const useProjectFormVM = (
     saving,
     error,
     errors,
+    isSyncedFromPMS,
     milestoneOptions,
     progressOptions,
     statusOptions,

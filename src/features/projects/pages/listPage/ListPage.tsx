@@ -247,23 +247,33 @@ const ProjectListPage: React.FC = () => {
         title: "Mã DA",
         width: "110px",
         sortAccessor: (p) => p.projectCode || "",
-        render: (p) => p.projectCode ? (
-          <span style={{
-            fontSize: 12,
-            fontWeight: 600,
-            color: "#059669",
-            backgroundColor: "#ecfdf5",
-            border: "1px solid #a7f3d0",
-            borderRadius: 4,
-            padding: "2px 6px",
-            display: "inline-block",
-            whiteSpace: "nowrap",
-          }}>
-            {p.projectCode}
-          </span>
-        ) : (
-          <span style={{ color: "#d1d5db", fontSize: 12 }}>—</span>
-        ),
+        render: (p) => {
+          if (p.isSyncedFromPMS && p.projectCode) {
+            return (
+              <span style={{
+                fontSize: 12, fontWeight: 600, color: "#059669", backgroundColor: "#ecfdf5",
+                border: "1px solid #a7f3d0", borderRadius: 4, padding: "2px 6px",
+                display: "inline-block", whiteSpace: "nowrap"
+              }}>
+                {p.projectCode}
+              </span>
+            );
+          }
+          if (p.syncCodeStatus && p.syncCodeStatus !== "none") {
+            const isPending = p.syncCodeStatus.startsWith("pending");
+            return (
+              <span style={{
+                fontSize: 12, fontWeight: 500, color: isPending ? "#ea580c" : "#dc2626",
+                backgroundColor: isPending ? "#fff7ed" : "#fef2f2",
+                border: `1px solid ${isPending ? "#fed7aa" : "#fecaca"}`,
+                borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
+              }}>
+                {isPending ? "Chờ duyệt" : "Lỗi đồng bộ"}
+              </span>
+            );
+          }
+          return <span style={{ color: "#d1d5db", fontSize: 12 }}>—</span>;
+        },
       },
 
       {

@@ -6,6 +6,8 @@ import {
 } from "@config/EnvConfig";
 import { createLogger, convertFromVietnameseFormat } from "@core/helper";
 import type { IProject, IProjectSPItem, IProjectInput, IProjectHistoryEvent } from "../models/IProject";
+import { normalizeApcToken, enrichSyncStatus } from "../utils/projectCodeSync";
+import type SyncRepository from "./SyncRepository";
 
 const logger = createLogger("ProjectRepository");
 
@@ -286,6 +288,86 @@ export default class ProjectRepository extends ListRepository {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Lưu sync token khi Manager bấm "Bật theo dõi" hoặc "Chọn lại dự án theo dõi".
+   * Chỉ update ProjectCode + Histories — KHÔNG đụng field business khác.
+   */
+  public async followProject(
+    projectId: number,
+    selectedApcProjectId: string,
+    syncRepo: SyncRepository,
+    actionLabel: "Bật theo dõi dự án" | "Chọn lại dự án theo dõi",
+    details?: string
+  ): Promise<IProject> {
+    const oldItem = await this.getItemById<any>(LIST_TITLE, projectId, {
+      select: ["StartDate", "Histories"],
+    });
+
+    const startDate = oldItem?.StartDate ? new Date(oldItem.StartDate) : new Date();
+    const year = startDate.getFullYear();
+
+    const apcStatus = await syncRepo.getCodeStatus(selectedApcProjectId, year);
+    const normalized = normalizeApcToken(selectedApcProjectId, apcStatus);
+
+    const historyDetails = details ?? `Liên kết với dự án APC: ${selectedApcProjectId}`;
+    const newHistories = this.appendHistory(oldItem?.Histories, actionLabel, historyDetails);
+
+    await this.updateItem(LIST_TITLE, projectId, {
+      ProjectCode: normalized.persistedValue,
+      Histories: newHistories,
+    });
+
+    const updated = await this.getById(projectId);
+    if (!updated) throw new Error("Không thể tải dự án sau khi bật theo dõi.");
+    return updated;
+  }
+
+  /**
+   * Enrich danh sách project với live APC status.
+   * Gọi SAU khi load xong — không block rendering.
+   * Nếu phát hiện token cũ nên upgrade lên code, tự update SP ở background.
+   */
+  public async enrichProjects(
+    projects: IProject[],
+    syncRepo: SyncRepository
+  ): Promise<IProject[]> {
+    return Promise.all(
+      projects.map(async (project) => {
+        const token = project.projectCode;
+        if (!token) {
+          return { ...project, syncCodeStatus: "none" as const };
+        }
+
+        const year = project.startDate
+          ? new Date(project.startDate).getFullYear()
+          : new Date().getFullYear();
+
+        const liveStatus = await syncRepo.getCodeStatus(token, year);
+        const enriched = enrichSyncStatus(token, liveStatus);
+
+        // Background upgrade: token cũ là projectId nhưng APC đã Approved → upgrade lên code
+        if (
+          enriched.isSyncedFromPMS &&
+          enriched.displayCode &&
+          token !== enriched.displayCode
+        ) {
+          this.updateItem(LIST_TITLE, project.id, {
+            ProjectCode: enriched.displayCode,
+          }).catch(() => { /* ignore */ });
+        }
+
+        return {
+          ...project,
+          syncReference: token,
+          projectCode: enriched.displayCode ?? project.projectCode,
+          syncCodeStatus: enriched.syncCodeStatus,
+          isSyncedFromPMS: enriched.isSyncedFromPMS,
+          lastSyncAt: new Date().toISOString(),
+        };
+      })
+    );
   }
 
   // ── Private ─────────────────────────────────────────────────────────────────

@@ -4,6 +4,8 @@ import type { IProject } from "../models/IProject";
 import ProjectRepository from "../repositories/ProjectRepository";
 import ProjectService from "../services/ProjectService";
 import type { IProjectScopeInfo } from "../services/ProjectService";
+import SyncRepository from "../repositories/SyncRepository";
+import SyncService from "../services/SyncService";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
@@ -17,9 +19,11 @@ export const useProjectListVM = (
 ) => {
   const repoRef = React.useRef(new ProjectRepository(context));
   const deptRepoRef = React.useRef(new DepartmentRepository(context));
+  const syncRepoRef = React.useRef(new SyncRepository(context));
   const serviceRef = React.useRef(
     new ProjectService(repoRef.current, deptRepoRef.current),
   );
+  const syncServiceRef = React.useRef(new SyncService(syncRepoRef.current));
 
   const toast = useToast();
 
@@ -70,6 +74,14 @@ export const useProjectListVM = (
       setError(result.error);
     } else {
       setProjects(result.data);
+      // Background enrich (không block rendering)
+      repoRef.current.enrichProjects(result.data, syncRepoRef.current)
+        .then((enriched) => {
+          setProjects(enriched);
+        })
+        .catch((err) => {
+          logger.error("enrichProjects error:", err);
+        });
     }
     setLoading(false);
   }, [scopeInfo, currentUserEmail]);
@@ -164,6 +176,8 @@ export const useProjectListVM = (
     canView: roleResolved && (isManager || isUnitManager || isMember),
     roleResolved,
     service: serviceRef.current,
+    syncRepo: syncRepoRef.current,
+    syncService: syncServiceRef.current,
 
     canEditProject,
     handleDelete,
