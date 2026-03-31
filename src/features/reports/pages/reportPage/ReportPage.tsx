@@ -15,12 +15,24 @@ import {
   usePagination,
   PaginationControls,
   formControlStyles,
+  BackButton,
 } from "@core/ui";
 import { safeAction, createLogger } from "@core/helper";
 import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import EmployeeWorklogPanel from "../../components/EmployeeWorklogPanel/EmployeeWorklogPanel";
+import WeeklyReportMobileCard from "../../components/WeeklyReportMobileCard/WeeklyReportMobileCard";
 import styles from "./ReportPage.module.scss";
+
+function useIsMobile(breakpoint = 768): boolean {
+  const [isMobile, setIsMobile] = React.useState(window.innerWidth <= breakpoint);
+  React.useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth <= breakpoint);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [breakpoint]);
+  return isMobile;
+}
 
 const logger = createLogger("ReportPage");
 
@@ -32,6 +44,7 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
   const email = context.pageContext.user?.email || "";
   const initial = getCurrentWeek();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
 
   const serviceRef = React.useRef<WorklogService>();
   const [reports, setReports] = React.useState<IWeeklyReport[]>([]);
@@ -140,10 +153,13 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
   return (
     <div className={styles.reportPageWrap}>
       <div className={styles.headerContainer}>
-        <h2 style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Icon iconName="ReportDocument" style={{ fontSize: 22, color: "#006aad" }} />
-          Báo cáo tuần
-        </h2>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <BackButton label="Quay lại" onClick={() => navigate("/reports")} />
+          <h2 style={{ display: "flex", alignItems: "center", gap: 10, margin: 0 }}>
+            <Icon iconName="ReportDocument" style={{ fontSize: 22, color: "#006aad" }} />
+            Báo cáo tuần
+          </h2>
+        </div>
 
         <div className={styles.controls}>
           <WeekSelector
@@ -280,6 +296,25 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className={styles.mobileList}>
+        {loading && (
+          <div style={{ padding: 20, textAlign: "center", color: "#9ca3af" }}>Đang tải...</div>
+        )}
+        {!loading && paginatedItems.length === 0 && (
+          <div style={{ padding: 40, textAlign: "center", color: "#9ca3af" }}>
+            Chưa có báo cáo nào cho tuần này.
+          </div>
+        )}
+        {!loading &&
+          paginatedItems.map((r) => (
+            <WeeklyReportMobileCard
+              key={r.id}
+              report={r}
+              onClick={() => setSelectedReport(r)}
+            />
+          ))}
       </div>
 
       <PaginationControls

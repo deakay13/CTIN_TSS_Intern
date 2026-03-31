@@ -13,7 +13,7 @@
 .sectionTitle {
   font-size: 16px;
   font-weight: 600;
-  color: var(--color-neutral-100);
+  color: #111827;
   margin: 0 0 16px 0;
   display: flex;
   align-items: center;
@@ -21,20 +21,41 @@
 }
 
 .fieldList {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  border: 1px solid #e5e7eb;
+  padding: 8px 16px;
   margin: 0;
 
-  @media (min-width: 600px) {
+  @media (min-width: 769px) {
+    display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 20px 24px;
+    padding: 24px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
   }
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid #f3f4f6;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  @media (min-width: 769px) {
+    padding: 0;
+    border-bottom: none;
+  }
 }
 
 .fieldFull {
@@ -43,55 +64,60 @@
 
 .fieldLabel {
   font-size: 12px;
-  font-weight: 500;
-  color: var(--color-neutral-60);
+  font-weight: 600;
+  color: #6b7280;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.05em;
   margin: 0;
 }
 
 .fieldValue {
   font-size: 14px;
-  color: var(--color-neutral-100);
+  font-weight: 500;
+  color: #111827;
   margin: 0;
   display: flex;
   align-items: center;
   gap: 8px;
   line-height: 1.5;
+  word-wrap: break-word;
 }
 
 .descriptionBox {
-  background-color: var(--color-bg-subtle);
+  background-color: #f9fafb;
   padding: 16px;
-  border-radius: 6px;
-  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
   font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
-  color: var(--color-neutral-90);
+  color: #374151;
+  margin-top: 4px;
 }
 
 .riskBox {
-  margin-top: 12px;
-  background-color: rgba(164, 38, 44, 0.05);
-  border: 1px solid var(--color-danger);
-  padding: 12px;
-  border-radius: 4px;
+  margin-top: 8px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  padding: 16px;
+  border-radius: 8px;
 }
 
 .riskHeader {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--color-danger);
+  gap: 6px;
+  color: #b91c1c;
   font-weight: 600;
-  margin-bottom: 4px;
+  font-size: 13px;
+  margin-bottom: 6px;
 }
 
 .riskText {
-  color: var(--color-danger);
+  color: #991b1b;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 /* Footer Actions */

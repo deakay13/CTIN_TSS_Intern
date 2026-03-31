@@ -200,14 +200,93 @@
     align-items: flex-start;
   }
 
+  /* Make header flex and search box expand, filter btn beside it */
   .rightActions {
     width: 100%;
-    flex-direction: column;
-    align-items: stretch;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
   }
 
   .typeTabs {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    width: 100%;
+    margin-bottom: 8px;
   }
+}
+
+/* ── Mobile UI Additions ────────────────────────────────────────────────── */
+.mobileList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 80px;
+  /* Space for FAB */
+}
+
+.weekGroupHeader {
+  font-size: 15px;
+  font-weight: 600;
+  color: #374151;
+  padding: 8px 0 4px;
+  margin-top: 8px;
+  border-bottom: 2px solid #e5e7eb;
+}
+
+.filterBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background: white;
+  border: 1px solid #d1d5db;
+  color: #4b5563;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+
+  &:active {
+    background: #f3f4f6;
+  }
+
+  &.active {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+  }
+}
+
+.fab {
+  margin-bottom: 100px;
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background: #006aad;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  box-shadow: 0 4px 10px rgba(0, 106, 173, 0.4);
+  cursor: pointer;
+  z-index: 99; // Dưới callout một chút
+  transition: transform 0.2s, background 0.2s;
+
+  &:active {
+    transform: scale(0.95);
+    background: #004e82;
+  }
+}
+
+.bottomSheet {
+  box-sizing: border-box;
+  padding: 16px;
 }

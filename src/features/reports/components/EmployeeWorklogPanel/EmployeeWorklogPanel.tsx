@@ -17,13 +17,6 @@ interface IEmployeeWorklogPanelProps {
   context: WebPartContext;
 }
 
-const ACCENT_CLASS: Record<string, string> = {
-  Project: styles.accentProject,
-  Learning: styles.accentLearning,
-  Seminar: styles.accentSeminar,
-  Other: styles.accentOther,
-};
-
 const BADGE_CLASS: Record<string, string> = {
   Project: styles.badgeProject,
   Learning: styles.badgeLearning,
@@ -135,72 +128,68 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
       {!loading && worklogs.length > 0 && (
         <div className={styles.worklogList}>
           {worklogs.map((w) => (
-            <div key={w.id} className={styles.worklogCard}>
-              {/* Gradient top accent */}
-              <div className={`${styles.cardAccent} ${ACCENT_CLASS[w.activityType] || ""}`} />
-
-              <div className={styles.cardInner}>
-                {/* Badge + Effort */}
-                <div className={styles.cardTopRow}>
-                  <span className={`${styles.typeBadge} ${BADGE_CLASS[w.activityType] || ""}`}>
-                    {ACTIVITY_TYPE_LABELS[w.activityType] || "—"}
-                  </span>
-                  <span className={styles.effort}>
-                    {w.effort} <span>ngày</span>
-                  </span>
+              <div key={w.id} className={styles.worklogCard}>
+                <div className={styles.field}>
+                  <dt className={styles.fieldLabel}>Loại công việc / Thời lượng</dt>
+                  <dd className={styles.fieldValue}>
+                    <span className={`${styles.typeBadge} ${BADGE_CLASS[w.activityType] || ""}`}>
+                      {ACTIVITY_TYPE_LABELS[w.activityType] || "—"}
+                    </span>
+                    <span>{w.effort} ngày</span>
+                  </dd>
                 </div>
 
-                {/* Title */}
-                <div className={styles.cardTitle}>
-                  {w.projectTitle || w.planTitle || "—"}
+                <div className={styles.field}>
+                  <dt className={styles.fieldLabel}>Tiêu đề (Dự án / Học tập / Khác)</dt>
+                  <dd className={styles.fieldValue}>{w.projectTitle || w.planTitle || "—"}</dd>
                 </div>
 
-                {/* Info grid */}
-                {(w.phaseTitle || w.statusTitle || w.categoryTitle) && (
-                  <div className={styles.infoGrid}>
-                    {w.phaseTitle && (
-                      <div className={styles.infoItem}>
-                        <span className={styles.infoLabel}>Giai đoạn</span>
-                        <span className={styles.infoValue}>{w.phaseTitle}</span>
-                      </div>
-                    )}
-                    {w.statusTitle && (
-                      <div className={styles.infoItem}>
-                        <span className={styles.infoLabel}>Trạng thái</span>
-                        <span className={styles.infoValue}>{w.statusTitle}</span>
-                      </div>
-                    )}
-                    {w.categoryTitle && (
-                      <div className={styles.infoItem}>
-                        <span className={styles.infoLabel}>Công nghệ</span>
-                        <span className={styles.infoValue}>{w.categoryTitle}</span>
-                      </div>
-                    )}
+                {w.phaseTitle && (
+                  <div className={styles.field}>
+                    <dt className={styles.fieldLabel}>Giai đoạn</dt>
+                    <dd className={styles.fieldValue}>{w.phaseTitle}</dd>
+                  </div>
+                )}
+                
+                {w.statusTitle && (
+                  <div className={styles.field}>
+                    <dt className={styles.fieldLabel}>Trạng thái</dt>
+                    <dd className={styles.fieldValue}>{w.statusTitle}</dd>
+                  </div>
+                )}
+                
+                {w.categoryTitle && (
+                  <div className={styles.field}>
+                    <dt className={styles.fieldLabel}>Danh mục công nghệ</dt>
+                    <dd className={styles.fieldValue}>{w.categoryTitle}</dd>
                   </div>
                 )}
 
-                {/* Description */}
-                <div className={styles.description}>{w.description}</div>
+                {w.description && (
+                  <div className={styles.field}>
+                    <dt className={styles.fieldLabel}>Chi tiết công việc / Kết quả</dt>
+                    <dd className={styles.descriptionBox}>{w.description}</dd>
+                  </div>
+                )}
 
-                {/* Risk & Next Plan notes */}
-                {(w.risk || w.nextPlan) && (
-                  <div className={styles.notes}>
-                    {w.risk && (
-                      <div className={`${styles.note} ${styles.noteRisk}`}>
-                        <Icon iconName="Warning" className={styles.noteIcon} />
-                        <span>{w.risk}</span>
-                      </div>
-                    )}
-                    {w.nextPlan && (
-                      <div className={`${styles.note} ${styles.notePlan}`}>
-                        <Icon iconName="Forward" className={styles.noteIcon} />
-                        <span>{w.nextPlan}</span>
-                      </div>
-                    )}
+                {w.risk && (
+                  <div className={styles.riskBox}>
+                    <div className={styles.riskHeader}>
+                      <Icon iconName="Warning" /> Vấn đề rủi ro
+                    </div>
+                    <p className={styles.riskText}>{w.risk}</p>
+                  </div>
+                )}
+
+                {w.nextPlan && (
+                  <div className={styles.planBox}>
+                    <div className={styles.planHeader}>
+                      <Icon iconName="Forward" /> Kế hoạch tiếp theo
+                    </div>
+                    <p className={styles.planText}>{w.nextPlan}</p>
                   </div>
                 )}
               </div>
-            </div>
           ))}
         </div>
       )}

@@ -1,20 +1,23 @@
 
 require("./WorklogForm.module.css");
 const styles = {
-  formPageWrap: 'formPageWrap_840be7b9',
-  headerContainer: 'headerContainer_840be7b9',
-  headerLeft: 'headerLeft_840be7b9',
-  formContainer: 'formContainer_840be7b9',
-  formSection: 'formSection_840be7b9',
-  formGrid: 'formGrid_840be7b9',
-  fullWidth: 'fullWidth_840be7b9',
-  planInputWrap: 'planInputWrap_840be7b9',
-  addPlanBtn: 'addPlanBtn_840be7b9',
-  fieldLabel: 'fieldLabel_840be7b9',
-  effortInput: 'effortInput_840be7b9',
-  footerActions: 'footerActions_840be7b9',
-  spinner: 'spinner_840be7b9',
-  spin: 'spin_840be7b9'
+  formPageWrap: 'formPageWrap_45281b71',
+  headerContainer: 'headerContainer_45281b71',
+  headerLeft: 'headerLeft_45281b71',
+  formContainer: 'formContainer_45281b71',
+  formSection: 'formSection_45281b71',
+  formGrid: 'formGrid_45281b71',
+  fullWidth: 'fullWidth_45281b71',
+  planInputWrap: 'planInputWrap_45281b71',
+  addPlanBtn: 'addPlanBtn_45281b71',
+  fieldLabel: 'fieldLabel_45281b71',
+  effortInput: 'effortInput_45281b71',
+  footerActions: 'footerActions_45281b71',
+  pillGroup: 'pillGroup_45281b71',
+  pillBtn: 'pillBtn_45281b71',
+  pillActive: 'pillActive_45281b71',
+  spinner: 'spinner_45281b71',
+  spin: 'spin_45281b71'
 };
 
 export default styles;
