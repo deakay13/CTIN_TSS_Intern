@@ -239,6 +239,15 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
     }
 
     toast.success(worklogId ? "Đã cập nhật nhật ký." : "Đã tạo nhật ký mới.");
+
+    // Ghi lịch sử vào dự án liên quan (chạy nền — không chờ)
+    if (payload.projectId && result.data) {
+      const actorName = context.pageContext.user?.displayName || "Nhân viên";
+      const action = worklogId ? "Cập nhật nhật ký công việc" : "Tạo nhật ký công việc mới";
+      const details = `${actorName}: ${payload.description || "(không có mô tả)"}`;
+      void projectRepo.current.addHistory(payload.projectId, action, details);
+    }
+
     return result.data;
   }, [form, worklogId, toast]);
 

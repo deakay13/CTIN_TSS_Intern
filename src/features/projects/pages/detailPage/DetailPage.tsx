@@ -253,7 +253,6 @@ const ProjectDetailPage: React.FC = () => {
                       const updated = await syncFn(
                         project.id,
                         liveCodeStatus.code,
-                        `Cập nhật mã dự án chính thức: ${liveCodeStatus.code}`,
                       );
                       setProject(updated);
                       setLiveCodeStatus((prev: IAPCProjectCode | null) => prev ? { ...prev, code: liveCodeStatus.code } : null);
@@ -398,7 +397,6 @@ const ProjectDetailPage: React.FC = () => {
                 const updated = await syncFn(
                   project.id,
                   selected.projectId,
-                  `Liên kết với dự án PMS: ${selected.projectName} (${selected.projectId})`,
                 );
                 setProject(updated);
               }

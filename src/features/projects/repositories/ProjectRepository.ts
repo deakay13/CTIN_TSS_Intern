@@ -278,29 +278,38 @@ export default class ProjectRepository extends ListRepository {
 
   /**
    * Gán projectId từ APC vào projectCode của PRJ sau khi Manager xác nhận liên kết.
-   * Đánh dấu isSyncedFromPMS = true và ghi vào Histories.
+   * Không ghi Histories — hành động đồng bộ không hiển thị trong cột Cập nhật.
    */
   public async syncProject(
     id: number,
     syncedProjectId: string,
-    details?: string,
   ): Promise<IProject> {
-    const oldItem = await this.getItemById<any>(LIST_TITLE, id, { select: ['Histories'] });
-    const Histories = this.appendHistory(
-      oldItem?.Histories,
-      "Bật theo dõi đồng bộ",
-      details || `Liên kết với mã dự án PMS: ${syncedProjectId}`,
-    );
     await this.updateItem(LIST_TITLE, id, {
       ProjectCode: syncedProjectId,
-      Histories,
     });
     const updated = await this.getById(id);
     if (!updated) throw new Error("Không thể tải dự án sau khi đồng bộ.");
     return updated;
   }
 
+
+  /**
+   * Ghi thêm 1 dòng vào Histories của dự án (dùng bởi WorklogFormVM sau khi tạo/sửa Worklog).
+   * Chạy background — không throw nếu thất bại.
+   */
+  public async addHistory(id: number, action: string, details?: string): Promise<void> {
+    try {
+      const oldItem = await this.getItemById<any>(LIST_TITLE, id, { select: ['Histories'] });
+      const Histories = this.appendHistory(oldItem?.Histories, action, details);
+      await this.updateItem(LIST_TITLE, id, { Histories });
+    } catch (err) {
+      // Silent — không block UI khi ghi history thất bại
+      console.warn("[ProjectRepository] addHistory failed silently:", err);
+    }
+  }
+
   /** Lấy internalCode lớn nhất hiện có để auto-gen mã mới */
+
   public async getLastInternalCode(): Promise<string | null> {
     try {
       const items = await this.getItems<any>(LIST_TITLE, {

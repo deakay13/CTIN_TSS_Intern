@@ -121,9 +121,8 @@ export default class ProjectService {
   public async syncProject(
     id: number,
     syncedProjectId: string,
-    details?: string,
   ): Promise<IProject> {
-    return this.repo.syncProject(id, syncedProjectId, details);
+    return this.repo.syncProject(id, syncedProjectId);
   }
 
   // ── Validation ─────────────────────────────────────────────────────────────
