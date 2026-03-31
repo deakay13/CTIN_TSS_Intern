@@ -195,7 +195,7 @@ const WorklogListPage: React.FC = () => {
             const availableOptions = SCOPE_OPTIONS.filter((opt) => {
               if (opt.value === "department") return ctx.canViewDepartment;
               if (opt.value === "center") return ctx.canViewCenter;
-              return true; // "own" always visible
+              return true;
             });
             if (availableOptions.length <= 1) return null;
             return (

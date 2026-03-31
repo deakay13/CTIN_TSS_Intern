@@ -126,7 +126,7 @@ export const useWorklogListVM = (
   // ── Permissions ────────────────────────────────────────────────────────────
   const isManager = scopeInfo?.role === SRMRole.Manager;
   const isUnitManager = scopeInfo?.role === SRMRole.UnitManager;
-  const canCreate = true; // All employees can create worklogs
+  const isEmployee = scopeInfo?.role === SRMRole.Employee;
   
   // Pure TVGP Managers do not need the "Phòng" tab. Dual-role Managers do.
   const canViewDepartment =
@@ -137,10 +137,13 @@ export const useWorklogListVM = (
       
   const canViewCenter = isManager;
 
+  // Business rule: Manager/UnitManager chỉ được XEM worklog.
+  // Chỉ Employee mới được thêm/sửa/xóa worklog.
   const canEditWorklog = React.useCallback(
     (worklog: IWorklog) =>
+      isEmployee &&
       worklog.employeeEmail.toLowerCase() === currentUserEmail.toLowerCase(),
-    [currentUserEmail],
+    [currentUserEmail, isEmployee],
   );
 
   // ── CRUD handlers ──────────────────────────────────────────────────────────
@@ -185,8 +188,8 @@ export const useWorklogListVM = (
     scopeInfo,
     isManager,
     isUnitManager,
-    canCreate: isMember,
-    canView: roleResolved && isMember,
+    canCreate: isEmployee && isMember,
+    canView: roleResolved && (isManager || isUnitManager || isMember),
     canViewDepartment,
     canViewCenter,
     canEditWorklog,

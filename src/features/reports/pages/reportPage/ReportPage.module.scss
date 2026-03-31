@@ -114,7 +114,92 @@
   background: #fff;
   border-radius: 12px;
   border: 1px solid #e5e7eb;
-  overflow: hidden;
+  overflow: auto;
+}
+
+.reportTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th, td {
+    padding: 10px 14px;
+    text-align: center;
+    border: 1px solid #e5e7eb;
+    white-space: nowrap;
+  }
+
+  th {
+    background: #f9fafb;
+    font-weight: 600;
+    color: #374151;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  td {
+    color: #4b5563;
+  }
+}
+
+.thFixed {
+  background: #f3f4f6 !important;
+  font-weight: 700 !important;
+  vertical-align: middle;
+}
+
+.thGroup {
+  background: #eef2ff !important;
+  color: #3730a3 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.5px;
+  border-bottom: 2px solid #c7d2fe;
+}
+
+.thTotal {
+  background: #f3f4f6 !important;
+  font-weight: 700 !important;
+}
+
+.dataRow {
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover {
+    background: #f8fafc;
+  }
+}
+
+.tdName {
+  text-align: left !important;
+  font-weight: 500;
+  color: #111827 !important;
+}
+
+.tdTotal {
+  background: #fafbfc;
+  font-weight: 700;
+  color: #111827 !important;
+}
+
+.skeletonRow td {
+  padding: 14px;
+}
+
+.skeletonCell {
+  height: 14px;
+  background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+  width: 70%;
+  margin: 0 auto;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 /* ── Responsive ── */

@@ -1,0 +1,40 @@
+
+require("./EmployeeWorklogPanel.module.css");
+const styles = {
+  summaryBar: 'summaryBar_fc67ad91',
+  summaryItem: 'summaryItem_fc67ad91',
+  summaryNumber: 'summaryNumber_fc67ad91',
+  summaryLabel: 'summaryLabel_fc67ad91',
+  summaryAccent: 'summaryAccent_fc67ad91',
+  worklogList: 'worklogList_fc67ad91',
+  worklogCard: 'worklogCard_fc67ad91',
+  cardAccent: 'cardAccent_fc67ad91',
+  accentProject: 'accentProject_fc67ad91',
+  accentLearning: 'accentLearning_fc67ad91',
+  accentSeminar: 'accentSeminar_fc67ad91',
+  accentOther: 'accentOther_fc67ad91',
+  cardInner: 'cardInner_fc67ad91',
+  cardTopRow: 'cardTopRow_fc67ad91',
+  typeBadge: 'typeBadge_fc67ad91',
+  badgeProject: 'badgeProject_fc67ad91',
+  badgeLearning: 'badgeLearning_fc67ad91',
+  badgeSeminar: 'badgeSeminar_fc67ad91',
+  badgeOther: 'badgeOther_fc67ad91',
+  effort: 'effort_fc67ad91',
+  cardTitle: 'cardTitle_fc67ad91',
+  infoGrid: 'infoGrid_fc67ad91',
+  infoItem: 'infoItem_fc67ad91',
+  infoLabel: 'infoLabel_fc67ad91',
+  infoValue: 'infoValue_fc67ad91',
+  description: 'description_fc67ad91',
+  notes: 'notes_fc67ad91',
+  note: 'note_fc67ad91',
+  noteRisk: 'noteRisk_fc67ad91',
+  notePlan: 'notePlan_fc67ad91',
+  noteIcon: 'noteIcon_fc67ad91',
+  emptyState: 'emptyState_fc67ad91',
+  emptyIcon: 'emptyIcon_fc67ad91',
+  loadingState: 'loadingState_fc67ad91'
+};
+
+export default styles;

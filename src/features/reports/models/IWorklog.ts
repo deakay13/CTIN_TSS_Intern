@@ -135,6 +135,10 @@ export interface IWeeklyReport {
   seminarCount: number;
   otherCount: number;
   totalWorklog: number;
+  projectEffort: number;
+  learningEffort: number;
+  seminarEffort: number;
+  otherEffort: number;
   totalEffort: number;
   updatedAt: string;
 }

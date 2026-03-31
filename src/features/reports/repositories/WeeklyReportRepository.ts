@@ -32,6 +32,10 @@ function mapReport(item: IWeeklyReportSPItem): IWeeklyReport {
     seminarCount: item.SeminarCount || 0,
     otherCount: item.OtherCount || 0,
     totalWorklog: item.TotalWorklog || 0,
+    projectEffort: 0,
+    learningEffort: 0,
+    seminarEffort: 0,
+    otherEffort: 0,
     totalEffort: item.TotalEffort || 0,
     updatedAt: item.Modified || "",
   };

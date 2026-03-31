@@ -161,7 +161,7 @@ export const useProjectListVM = (
     isManager,
     isUnitManager,
     canCreate,
-    canView: roleResolved && isMember,
+    canView: roleResolved && (isManager || isUnitManager || isMember),
     roleResolved,
     service: serviceRef.current,
 

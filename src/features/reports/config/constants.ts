@@ -14,7 +14,6 @@ export const EFFORT_MAX = 7;
 export const EFFORT_STEP = 0.5;
 
 export const SCOPE_OPTIONS = [
-  { value: "own", label: "Của tôi" },
   { value: "department", label: "Phòng" },
   { value: "center", label: "Trung tâm" },
 ];

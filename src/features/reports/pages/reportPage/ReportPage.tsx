@@ -11,7 +11,6 @@ import type { IWorklogScopeInfo, WorklogScope } from "../../services/WorklogServ
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { getCurrentWeek } from "../../services/WeekHelper";
-import DataTable, { type Column } from "@core/ui/table/DataTable";
 import {
   usePagination,
   PaginationControls,
@@ -20,6 +19,7 @@ import {
 import { safeAction, createLogger } from "@core/helper";
 import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
+import EmployeeWorklogPanel from "../../components/EmployeeWorklogPanel/EmployeeWorklogPanel";
 import styles from "./ReportPage.module.scss";
 
 const logger = createLogger("ReportPage");
@@ -42,6 +42,7 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
   const [year, setYear] = React.useState(initial.year);
   const [viewScope, setViewScope] = React.useState<WorklogScope>("own");
   const [scopeInfo, setScopeInfo] = React.useState<IWorklogScopeInfo | null>(null);
+  const [selectedReport, setSelectedReport] = React.useState<IWeeklyReport | null>(null);
   const {
     paginatedItems,
     currentPage,
@@ -120,21 +121,18 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
         seminarCount: acc.seminarCount + r.seminarCount,
         otherCount: acc.otherCount + r.otherCount,
         totalWorklog: acc.totalWorklog + r.totalWorklog,
+        projectEffort: acc.projectEffort + r.projectEffort,
+        learningEffort: acc.learningEffort + r.learningEffort,
+        seminarEffort: acc.seminarEffort + r.seminarEffort,
+        otherEffort: acc.otherEffort + r.otherEffort,
         totalEffort: acc.totalEffort + r.totalEffort,
       }),
-      { projectCount: 0, learningCount: 0, seminarCount: 0, otherCount: 0, totalWorklog: 0, totalEffort: 0 },
+      {
+        projectCount: 0, learningCount: 0, seminarCount: 0, otherCount: 0, totalWorklog: 0,
+        projectEffort: 0, learningEffort: 0, seminarEffort: 0, otherEffort: 0, totalEffort: 0,
+      },
     );
   }, [reports]);
-
-  const columns: Column<IWeeklyReport>[] = [
-    { title: "Nhân viên", width: "180px", render: (r: IWeeklyReport) => r.employeeName },
-    { title: "Dự án", width: "80px", render: (r: IWeeklyReport) => String(r.projectCount) },
-    { title: "Học tập", width: "80px", render: (r: IWeeklyReport) => String(r.learningCount) },
-    { title: "Hội thảo", width: "80px", render: (r: IWeeklyReport) => String(r.seminarCount) },
-    { title: "Khác", width: "80px", render: (r: IWeeklyReport) => String(r.otherCount) },
-    { title: "Tổng", width: "80px", render: (r: IWeeklyReport) => <strong>{r.totalWorklog}</strong> },
-    { title: "Effort (ngày)", width: "100px", render: (r: IWeeklyReport) => <strong>{r.totalEffort}</strong> },
-  ];
 
   // Guard: không render content khi chưa resolve role hoặc bị từ chối
   if (!roleResolved || accessDenied) return null;
@@ -220,15 +218,68 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
         </div>
       </div>
 
-      {/* ── Table ── */}
+      {/* ── Grouped-header Table ── */}
       <div className={styles.tableWrap}>
-        <DataTable
-          items={paginatedItems}
-          columns={columns}
-          loading={loading}
-          emptyTitle="Chưa có dữ liệu báo cáo"
-          emptyDescription="Chưa có nhật ký nào cho tuần này."
-        />
+        <table className={styles.reportTable}>
+          <thead>
+            <tr>
+              <th rowSpan={2} className={styles.thFixed}>Tuần</th>
+              <th rowSpan={2} className={styles.thFixed}>Nhân viên</th>
+              <th colSpan={5} className={styles.thGroup}>Tổng số công việc thực hiện</th>
+              <th colSpan={5} className={styles.thGroup}>Tổng thời gian thực hiện</th>
+            </tr>
+            <tr>
+              <th>Dự án</th>
+              <th>Học tập</th>
+              <th>Hội thảo</th>
+              <th>Khác</th>
+              <th className={styles.thTotal}>Tổng</th>
+              <th>Dự án</th>
+              <th>Học tập</th>
+              <th>Hội thảo</th>
+              <th>Khác</th>
+              <th className={styles.thTotal}>Tổng</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && (
+              [...Array(5)].map((_, i) => (
+                <tr key={i} className={styles.skeletonRow}>
+                  {[...Array(12)].map((__, j) => (
+                    <td key={j}><div className={styles.skeletonCell} /></td>
+                  ))}
+                </tr>
+              ))
+            )}
+            {!loading && paginatedItems.length === 0 && (
+              <tr>
+                <td colSpan={12} style={{ padding: 40, textAlign: "center", color: "#9ca3af" }}>
+                  Chưa có dữ liệu báo cáo cho tuần này.
+                </td>
+              </tr>
+            )}
+            {!loading && paginatedItems.map((r) => (
+              <tr
+                key={r.id}
+                className={styles.dataRow}
+                onClick={() => setSelectedReport(r)}
+              >
+                <td>{r.week}</td>
+                <td className={styles.tdName}>{r.employeeName}</td>
+                <td>{r.projectCount}</td>
+                <td>{r.learningCount}</td>
+                <td>{r.seminarCount}</td>
+                <td>{r.otherCount}</td>
+                <td className={styles.tdTotal}><strong>{r.totalWorklog}</strong></td>
+                <td>{r.projectEffort}</td>
+                <td>{r.learningEffort}</td>
+                <td>{r.seminarEffort}</td>
+                <td>{r.otherEffort}</td>
+                <td className={styles.tdTotal}><strong>{r.totalEffort}</strong></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       <PaginationControls
@@ -238,6 +289,13 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
         totalItems={reports.length}
         onPageChange={setCurrentPage}
         onPageSizeChange={setPageSize}
+      />
+
+      <EmployeeWorklogPanel
+        isOpen={!!selectedReport}
+        onClose={() => setSelectedReport(null)}
+        report={selectedReport}
+        context={context}
       />
     </div>
   );

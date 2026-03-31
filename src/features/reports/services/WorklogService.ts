@@ -182,19 +182,50 @@ export default class WorklogService {
     scopeInfo?: IWorklogScopeInfo,
   ): Promise<IWeeklyReport[]> {
     const info = scopeInfo ?? (await this.getScopeInfo(email));
-    const all = await this.reportRepo.getByWeek(week, year);
+    const [all, worklogs] = await Promise.all([
+      this.reportRepo.getByWeek(week, year),
+      this.worklogRepo.getByWeek(week, year),
+    ]);
+
+    // Build effort lookup: email → { project, learning, seminar, other }
+    const effortMap = new Map<string, { project: number; learning: number; seminar: number; other: number }>();
+    for (const w of worklogs) {
+      const key = w.employeeEmail.toLowerCase();
+      if (!effortMap.has(key)) {
+        effortMap.set(key, { project: 0, learning: 0, seminar: 0, other: 0 });
+      }
+      const entry = effortMap.get(key)!;
+      switch (w.activityType) {
+        case "Project": entry.project += w.effort; break;
+        case "Learning": entry.learning += w.effort; break;
+        case "Seminar": entry.seminar += w.effort; break;
+        case "Other": entry.other += w.effort; break;
+      }
+    }
+
+    // Enrich reports with effort breakdown
+    const enriched = all.map((r) => {
+      const e = effortMap.get(r.employeeEmail.toLowerCase());
+      return {
+        ...r,
+        projectEffort: e?.project ?? 0,
+        learningEffort: e?.learning ?? 0,
+        seminarEffort: e?.seminar ?? 0,
+        otherEffort: e?.other ?? 0,
+      };
+    });
 
     switch (info.scope) {
       case "center":
-        return all;
+        return enriched;
       case "department": {
         if (!info.departmentCode) return [];
         const deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
-        return all.filter((r) => deptEmails.includes(r.employeeEmail.toLowerCase()));
+        return enriched.filter((r) => deptEmails.includes(r.employeeEmail.toLowerCase()));
       }
       case "own":
       default:
-        return all.filter(
+        return enriched.filter(
           (r) => r.employeeEmail.toLowerCase() === email.toLowerCase(),
         );
     }

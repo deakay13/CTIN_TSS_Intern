@@ -1,0 +1,246 @@
+.summaryBar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 1px;
+  margin-bottom: 28px;
+  background: #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.summaryItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 12px;
+  background: #fff;
+
+  &:first-child {
+    border-radius: 12px 0 0 12px;
+  }
+  &:last-child {
+    border-radius: 0 12px 12px 0;
+  }
+}
+
+.summaryNumber {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1;
+}
+
+.summaryLabel {
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.summaryAccent {
+  .summaryNumber {
+    color: #2563eb;
+  }
+}
+
+/* ── Worklog items ── */
+
+.worklogList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.worklogCard {
+  position: relative;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+  transition: box-shadow 0.2s, transform 0.15s;
+
+  &:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04);
+    transform: translateY(-1px);
+  }
+}
+
+/* Colored top accent bar */
+.cardAccent {
+  height: 3px;
+  background: #cbd5e1;
+}
+
+.accentProject { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+.accentLearning { background: linear-gradient(90deg, #10b981, #34d399); }
+.accentSeminar { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.accentOther { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+
+.cardInner {
+  padding: 18px 20px;
+}
+
+/* Top row: badge + effort */
+.cardTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.typeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.badgeProject {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.badgeLearning {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.badgeSeminar {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.badgeOther {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.effort {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+
+  span {
+    font-weight: 400;
+    color: #94a3b8;
+    font-size: 12px;
+  }
+}
+
+/* Title */
+.cardTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+/* Info grid */
+.infoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+
+.infoItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.infoLabel {
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.infoValue {
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+  line-height: 1.3;
+}
+
+/* Description */
+.description {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #475569;
+  white-space: pre-wrap;
+}
+
+/* Notes section */
+.notes {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.noteRisk {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.notePlan {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.noteIcon {
+  font-size: 14px;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+/* ── States ── */
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 24px;
+  color: #94a3b8;
+  text-align: center;
+  gap: 12px;
+}
+
+.emptyIcon {
+  font-size: 40px;
+  color: #cbd5e1;
+}
+
+.loadingState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 24px;
+  color: #64748b;
+  gap: 10px;
+  font-size: 14px;
+}

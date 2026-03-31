@@ -3,6 +3,8 @@
   flex-direction: column;
   gap: 0;
   min-height: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
 /* ── Header ─────────────────────────────────────────────────────────── */
@@ -61,7 +63,8 @@
 .tabContainer {
   display: flex;
   flex-direction: column;
-  align-items: flex-end; /* Align to right */
+  align-items: flex-end;
+  /* Align to right */
 }
 
 .filterBtn {
@@ -70,16 +73,21 @@
   justify-content: center;
   padding: 0 16px;
   background: #ffffff;
-  border: 1px solid #d1d5db; /* Lighter border, matches historyToggle */
-  border-radius: 12px;       /* Matches formControlStyles button */
+  border: 1px solid #d1d5db;
+  /* Lighter border, matches historyToggle */
+  border-radius: 12px;
+  /* Matches formControlStyles button */
   font-size: 14px;
-  color: #374151;            /* Dark gray */
+  color: #374151;
+  /* Dark gray */
   cursor: pointer;
   outline: none;
-  font-weight: 600;          /* Matches buttonPrimary */
-  height: 40px;              /* Standard height */
+  font-weight: 600;
+  /* Matches buttonPrimary */
+  height: 40px;
+  /* Standard height */
   transition: all 0.2s ease;
-  
+
   &:hover:not(.activeFilter) {
     background: #f3f4f6;
     border-color: #9ca3af;
@@ -100,14 +108,16 @@
   margin-top: 6px;
   font-size: 14px;
   font-style: italic;
-  color: #38bdf8; /* Light blue text */
+  color: #38bdf8;
+  /* Light blue text */
   text-align: right;
   max-width: 600px;
   word-break: break-all;
 }
 
 .clearFilterIcon {
-  color: #ff0000; /* Bold red X from mockup */
+  color: #ff0000;
+  /* Bold red X from mockup */
   font-weight: 900;
   font-style: normal;
   cursor: pointer;
@@ -115,7 +125,7 @@
   background: transparent;
   border: none;
   padding: 0 4px;
-  
+
   &:hover {
     color: #dc2626;
   }
