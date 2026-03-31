@@ -90,6 +90,7 @@ export const useProjectFormVM = (
 
   // Employee options (for Leader / Members picker)
   const [personOptions, setPersonOptions] = React.useState<IPersonOption[]>([]);
+  const [allPersonOptions, setAllPersonOptions] = React.useState<IPersonOption[]>([]); // To resolve AM cross-BU
   const [buEmailSet, setBuEmailSet] = React.useState<Set<string>>(new Set());
 
   React.useEffect(() => {
@@ -108,8 +109,8 @@ export const useProjectFormVM = (
 
   const amOptions = React.useMemo(() => {
     if (buEmailSet.size === 0) return [];
-    return personOptions.filter((p) => buEmailSet.has(p.email));
-  }, [personOptions, buEmailSet]);
+    return allPersonOptions.filter((p) => buEmailSet.has(p.email));
+  }, [allPersonOptions, buEmailSet]);
 
   // Load lookup data + existing project
   React.useEffect(() => {
@@ -151,6 +152,7 @@ export const useProjectFormVM = (
           ? employees.filter((e) => allowedEmails!.has(e.email))
           : employees;
         setPersonOptions(filteredEmployees.map(e => ({ id: e.id, title: e.name, email: e.email })));
+        setAllPersonOptions(employees.map(e => ({ id: e.id, title: e.name, email: e.email })));
 
         // Load existing project if editing
         if (projectId) {
