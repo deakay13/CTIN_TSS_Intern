@@ -103,7 +103,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
       {isSyncedFromPMS && (
         <InlineAlert
           type="warning"
-          message="Dự án đã liên kết với APC. Các trường BU, Khách hàng và AM bị khóa để duy trì điều kiện theo dõi."
+          message="Dự án này đang được theo dõi từ APC. Bạn không thể thay đổi BU, khách hàng và AM."
         />
       )}
       <InlineAlert type="error" message={error} />
@@ -123,7 +123,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
             <div className={styles.readonlyField}>
               <span className={styles.readonlyLabel}>Mã DA (nội bộ)</span>
               <div className={styles.readonlyValue}>
-                {isEdit ? (form.projectCode || "—") : "Tự động sinh"}
+                {isEdit ? (form.internalCode || "—") : "Tự động sinh"}
               </div>
             </div>
 

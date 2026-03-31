@@ -1,93 +1,88 @@
-import type { IApcCodeStatusResult } from "../models/IApcProject";
-import type { SyncCodeStatus } from "../models/IProject";
+import type { ProjectSyncCodeStatus } from "../models/IProject";
+import type { IAPCProjectCode } from "../models/IApcProject";
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+const APC_GENERATED_CODE_PATTERN = /^\d[A-Z0-9]{2}\d{5}$/;
 
-export interface INormalizeResult {
-  /** Giá trị sẽ lưu vào SP field ProjectCode */
-  persistedValue: string;
-  syncCodeStatus: SyncCodeStatus;
-  isSyncedFromPMS: boolean;
-  /** Mã DA để hiển thị (chỉ set khi approved) */
-  displayCode?: string;
+const normalizeValue = (value?: string): string | undefined => {
+  const normalized = value?.trim();
+  return normalized ? normalized : undefined;
+};
+
+export interface IResolvedProjectCodeSyncState {
+  persistedValue?: string;
+  displayProjectCode?: string;
+  normalizedStatus: ProjectSyncCodeStatus | null;
+  hasSyncFailure: boolean;
 }
 
-// ── normalizeApcToken ─────────────────────────────────────────────────────────
+export function normalizeProjectSyncStatus(
+  status?: string,
+): ProjectSyncCodeStatus | null {
+  if (status === "Submitted") {
+    return "PendingBUApproval";
+  }
 
-/**
- * Rule normalize token.
- * Approved + có code → lưu code.
- * Pending* → lưu projectId.
- * Rejected / Unknown / lỗi → vẫn giữ projectId để còn theo được.
- */
-export function normalizeApcToken(
-  selectedProjectId: string,
-  apcStatus: IApcCodeStatusResult | null
-): INormalizeResult {
-  if (apcStatus?.status === "Approved" && apcStatus.code) {
+  if (
+    status === "PendingBUApproval" ||
+    status === "PendingBODApproval" ||
+    status === "Approved"
+  ) {
+    return status;
+  }
+
+  return null;
+}
+
+export function looksLikeApcGeneratedCode(value?: string): boolean {
+  const normalized = normalizeValue(value);
+  if (!normalized) return false;
+
+  return APC_GENERATED_CODE_PATTERN.test(normalized);
+}
+
+export function resolveProjectCodeSyncState(
+  storedToken?: string,
+  codeStatus?: IAPCProjectCode | null,
+): IResolvedProjectCodeSyncState {
+  const token = normalizeValue(storedToken);
+  if (!token) {
     return {
-      persistedValue: apcStatus.code,
-      syncCodeStatus: "approved",
-      isSyncedFromPMS: true,
-      displayCode: apcStatus.code,
+      persistedValue: undefined,
+      displayProjectCode: undefined,
+      normalizedStatus: null,
+      hasSyncFailure: false,
     };
   }
 
-  if (apcStatus?.status === "PendingBUApproval") {
+  const normalizedStatus = normalizeProjectSyncStatus(codeStatus?.status);
+  const projectId = normalizeValue(codeStatus?.projectId);
+  const code = normalizeValue(codeStatus?.code);
+
+  if (normalizedStatus === "Approved" && code) {
     return {
-      persistedValue: selectedProjectId,
-      syncCodeStatus: "pendingBUApproval",
-      isSyncedFromPMS: false,
+      persistedValue: code,
+      displayProjectCode: code,
+      normalizedStatus,
+      hasSyncFailure: false,
     };
   }
 
-  if (apcStatus?.status === "PendingBODApproval") {
+  if (
+    normalizedStatus === "PendingBUApproval" ||
+    normalizedStatus === "PendingBODApproval"
+  ) {
     return {
-      persistedValue: selectedProjectId,
-      syncCodeStatus: "pendingBODApproval",
-      isSyncedFromPMS: false,
+      persistedValue: projectId || token,
+      displayProjectCode: undefined,
+      normalizedStatus,
+      hasSyncFailure: false,
     };
   }
 
   return {
-    persistedValue: selectedProjectId,
-    syncCodeStatus: apcStatus === null ? "error" : "notFound",
-    isSyncedFromPMS: false,
+    persistedValue: projectId || token,
+    displayProjectCode: looksLikeApcGeneratedCode(token) ? token : undefined,
+    normalizedStatus,
+    hasSyncFailure: true,
   };
-}
-
-// ── enrichSyncStatus ──────────────────────────────────────────────────────────
-
-/**
- * Tái tính trạng thái từ live APC khi load project.
- */
-export function enrichSyncStatus(
-  storedToken: string | undefined,
-  liveStatus: IApcCodeStatusResult | null
-): Pick<INormalizeResult, "syncCodeStatus" | "isSyncedFromPMS" | "displayCode"> {
-  if (!storedToken) {
-    return { syncCodeStatus: "none", isSyncedFromPMS: false };
-  }
-
-  if (liveStatus?.status === "Approved" && liveStatus.code) {
-    return {
-      syncCodeStatus: "approved",
-      isSyncedFromPMS: true,
-      displayCode: liveStatus.code,
-    };
-  }
-
-  if (liveStatus?.status === "PendingBUApproval") {
-    return { syncCodeStatus: "pendingBUApproval", isSyncedFromPMS: false };
-  }
-
-  if (liveStatus?.status === "PendingBODApproval") {
-    return { syncCodeStatus: "pendingBODApproval", isSyncedFromPMS: false };
-  }
-
-  if (liveStatus === null) {
-    return { syncCodeStatus: "error", isSyncedFromPMS: false };
-  }
-
-  return { syncCodeStatus: "notFound", isSyncedFromPMS: false };
 }

@@ -25,7 +25,7 @@ export interface IPersonOption {
 }
 
 interface FormState {
-  projectCode: string;
+  internalCode: string;
   title: string;
   description: string;
   startDate: string;
@@ -41,7 +41,7 @@ interface FormState {
 }
 
 const EMPTY_FORM: FormState = {
-  projectCode: "",
+  internalCode: "",
   title: "",
   description: "",
   startDate: "",
@@ -166,10 +166,9 @@ export const useProjectFormVM = (
           const project = await repoRef.current.getById(projectId);
           if (project) {
             // Guard: nếu đã theo dõi APC thì lock 3 field matching criteria
-            const syncedFromPMS = !!project.isSyncedFromPMS;
-            setIsSyncedFromPMS(syncedFromPMS);
+            setIsSyncedFromPMS(project.isSyncedFromPMS);
             const initialData = {
-              projectCode: project.projectCode || "",
+              internalCode: project.internalCode || "",
               title: project.title,
               description: project.description,
               startDate: project.startDate || "",
@@ -208,7 +207,16 @@ export const useProjectFormVM = (
   const handleSubmit = React.useCallback(
     async (): Promise<IProject | null> => {
       const payload: IProjectInput = {
-        ...form,
+        title: form.title,
+        description: form.description,
+        startDate: form.startDate,
+        milestoneId: form.milestoneId,
+        progressId: form.progressId,
+        statusId: form.statusId,
+        customer: form.customer,
+        businessUnitCode: form.businessUnitCode,
+        am: form.am,
+        technologyIds: form.technologyIds,
         leaderEmail: form.leaderEmail,
         memberEmails: form.memberEmails,
       };
