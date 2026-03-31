@@ -13,6 +13,19 @@ import { convertToVietnameseFormat } from "@core/helper";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
 
+// ── Hook: detect mobile viewport ─────────────────────────────────────────────
+function useIsMobile(breakpoint = 768): boolean {
+  const [isMobile, setIsMobile] = React.useState(
+    () => window.innerWidth <= breakpoint,
+  );
+  React.useEffect(() => {
+    const handler = (): void => setIsMobile(window.innerWidth <= breakpoint);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, [breakpoint]);
+  return isMobile;
+}
+
 // ── Styles ────────────────────────────────────────────────────────────────────
 const pageStyle: React.CSSProperties = {
   padding: "24px",
@@ -21,7 +34,13 @@ const pageStyle: React.CSSProperties = {
   paddingBottom: 0,
 };
 
-// ── Field renderer ────────────────────────────────────────────────────────────
+const mobilePageStyle: React.CSSProperties = {
+  padding: "0",
+  maxWidth: "100%",
+  margin: "0 auto",
+};
+
+// ── Field renderer (Desktop) ──────────────────────────────────────────────────
 const Field: React.FC<{ label: string; value: React.ReactNode; fullWidth?: boolean }> = ({
   label,
   value,
@@ -51,6 +70,39 @@ const HField: React.FC<{ label: string; value: React.ReactNode; fullWidth?: bool
   </div>
 );
 
+// ── Mobile field renderers ────────────────────────────────────────────────────
+const MobileField: React.FC<{ label: string; value: React.ReactNode; muted?: boolean; fullWidth?: boolean }> = ({
+  label,
+  value,
+  muted,
+  fullWidth,
+}) => (
+  <div style={{
+    gridColumn: fullWidth ? "1 / -1" : undefined,
+    display: "flex",
+    flexDirection: "column",
+    gap: 2,
+  }}>
+    <span style={{
+      fontSize: 10,
+      fontWeight: 700,
+      textTransform: "uppercase",
+      letterSpacing: "0.04em",
+      color: muted ? "#9ca3af" : "#6b7280",
+    }}>
+      {label}
+    </span>
+    <span style={{
+      fontSize: 13,
+      color: "#1f2937",
+      fontWeight: 500,
+      wordBreak: "break-word",
+    }}>
+      {value || "—"}
+    </span>
+  </div>
+);
+
 // ── SyncStatusBadge ───────────────────────────────────────────────────────────
 const SYNC_STATUS_CONFIG: Record<SyncCodeStatus, { label: string; bg: string; color: string; icon: string }> = {
   approved:           { label: "Đã cấp mã",      bg: "#ecfdf5", color: "#059669", icon: "CheckMark" },
@@ -75,7 +127,7 @@ const SyncStatusBadge: React.FC<{ status: SyncCodeStatus }> = ({ status }) => {
   );
 };
 
-// ── SyncProgressTab ───────────────────────────────────────────────────────────
+// ── SyncProgressTab (Desktop) ─────────────────────────────────────────────────
 const SyncProgressTab: React.FC<{
   project: IProject;
   onOpenFollowDialog: () => void;
@@ -156,8 +208,154 @@ const SyncProgressTab: React.FC<{
   );
 };
 
+// ── Placeholder steps khi chưa theo dõi ──────────────────────────────────────
+const EMPTY_SYNC_STEPS = [
+  "Liên kết với dự án APC",
+  "Chờ BU phê duyệt",
+  "Chờ BOD phê duyệt",
+  "Cấp mã dự án chính thức",
+];
+
+// ── MobileSyncProgressTab ─────────────────────────────────────────────────────
+const MobileSyncProgressTab: React.FC<{
+  project: IProject;
+  onOpenFollowDialog: () => void;
+  isLoadingTimeline: boolean;
+  timeline: ISyncTimeline[];
+  liveCode?: string;
+  showFollowButton: boolean;
+  isSearching: boolean;
+}> = ({ project, onOpenFollowDialog, isLoadingTimeline, timeline, liveCode, showFollowButton, isSearching }) => {
+  const hasToken = !!project.projectCode;
+
+  return (
+    <div style={{ padding: "16px" }}>
+      {/* ── Header ── */}
+      <p style={{
+        margin: "0 0 4px",
+        fontSize: 11, fontWeight: 700, textTransform: "uppercase",
+        letterSpacing: "0.05em", color: "#9ca3af",
+      }}>
+        Tiến trình đồng bộ
+      </p>
+
+      {/* ── Nút Bật theo dõi (chỉ hiện khi Manager + chưa approved) ── */}
+      {showFollowButton && !hasToken && (
+        <button
+          type="button"
+          onClick={onOpenFollowDialog}
+          disabled={isSearching}
+          style={{
+            display: "inline-flex", alignItems: "center", gap: 6,
+            marginBottom: 16, padding: "8px 16px",
+            background: "#006aad", color: "#fff",
+            border: "none", borderRadius: 8,
+            fontSize: 13, fontWeight: 600, cursor: "pointer",
+            opacity: isSearching ? 0.7 : 1,
+          }}
+        >
+          <Icon iconName="Sync" style={{ fontSize: 13 }} />
+          {isSearching ? "Đang tìm..." : "Bật theo dõi"}
+        </button>
+      )}
+
+      {/* ── Token info (hiện khi đã theo dõi) ── */}
+      {hasToken && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+          <code style={{
+            fontSize: 12, background: "#f3f4f6",
+            padding: "2px 8px", borderRadius: 4, color: "#374151",
+          }}>
+            {project.projectCode}
+          </code>
+          {liveCode && liveCode !== project.projectCode && (
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#059669" }}>{liveCode}</span>
+          )}
+          <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
+        </div>
+      )}
+
+      {/* ── Timeline ── */}
+      {isLoadingTimeline ? (
+        <Spinner label="Đang kiểm tra..." />
+      ) : (
+        <div style={{ position: "relative", paddingLeft: 12 }}>
+          {/* Vertical line */}
+          <div style={{
+            position: "absolute",
+            left: 18,
+            top: 8,
+            bottom: 8,
+            width: 2,
+            backgroundColor: hasToken ? "#e5e7eb" : "#f3f4f6",
+          }} />
+
+          {/* Steps */}
+          {hasToken ? (
+            timeline.map((step, idx) => {
+              const isFailed  = step.step === "failed";
+              const isPending = step.isActive && !step.isCompleted;
+
+              // Node colors
+              const nodeBorder = isFailed   ? "#ef4444"
+                               : isPending  ? "#f97316"
+                               : step.isCompleted ? "#006aad"
+                               : "#d1d5db";
+              const nodeBg    = step.isCompleted && !isFailed ? "#006aad" : "#fff";
+              const textColor = isFailed   ? "#ef4444"
+                               : isPending  ? "#f97316"
+                               : step.isCompleted ? "#1f2937"
+                               : "#9ca3af";
+
+              return (
+                <div key={idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 28 }}>
+                  {/* Node */}
+                  <div style={{
+                    position: "absolute", left: 0, top: 3,
+                    width: 14, height: 14, borderRadius: "50%",
+                    border: `2px solid ${nodeBorder}`,
+                    backgroundColor: nodeBg,
+                    zIndex: 1,
+                  }} />
+                  {/* Label */}
+                  <p style={{
+                    margin: 0,
+                    fontSize: 13,
+                    fontWeight: isPending || isFailed ? 600 : 400,
+                    color: textColor,
+                    lineHeight: 1.4,
+                  }}>
+                    {step.label}
+                    {isPending && (
+                      <span style={{ fontSize: 11, fontWeight: 400, color: "#f97316", marginLeft: 4 }}>(Optional)</span>
+                    )}
+                  </p>
+                </div>
+              );
+            })
+          ) : (
+            /* Placeholder khi chưa theo dõi */
+            EMPTY_SYNC_STEPS.map((label, idx) => (
+              <div key={idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 28 }}>
+                <div style={{
+                  position: "absolute", left: 0, top: 3,
+                  width: 14, height: 14, borderRadius: "50%",
+                  border: "2px solid #e5e7eb",
+                  backgroundColor: "#fff",
+                  zIndex: 1,
+                }} />
+                <p style={{ margin: 0, fontSize: 13, color: "#d1d5db" }}>{label}</p>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 // ── History Timeline ──────────────────────────────────────────────────────────
-const HistoryTimeline: React.FC<{ histories: IProjectHistoryEvent[] }> = ({ histories }) => {
+const HistoryTimeline: React.FC<{ histories: IProjectHistoryEvent[]; compact?: boolean }> = ({ histories, compact }) => {
   if (!histories || histories.length === 0) {
     return (
       <div style={{ padding: "40px 0", textAlign: "center", color: "#6b7280" }}>
@@ -170,6 +368,34 @@ const HistoryTimeline: React.FC<{ histories: IProjectHistoryEvent[] }> = ({ hist
   const sorted = [...histories].sort(
     (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
   );
+
+  if (compact) {
+    return (
+      <div style={{ position: "relative", padding: "12px 16px" }}>
+        <div style={{ position: "absolute", left: 23, top: 20, bottom: 0, width: 2, backgroundColor: "#e5e7eb" }} />
+        {sorted.map((item, idx) => (
+          <div key={idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 30 }}>
+            <div style={{
+              position: "absolute", left: -2, top: 4, width: 10, height: 10,
+              borderRadius: "50%", border: "2px solid #006aad", backgroundColor: "#fff", zIndex: 1,
+            }} />
+            <div style={{ backgroundColor: "#f9fafb", border: "1px solid #f0f1f3", borderRadius: 8, padding: "10px 12px" }}>
+              <p style={{ margin: "0 0 3px", fontWeight: 600, fontSize: 13, color: "#111827" }}>{item.action}</p>
+              <p style={{ margin: 0, fontSize: 11, color: "#9ca3af" }}>
+                {new Date(item.timestamp).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" })}
+                {item.actorName ? ` — ${item.actorName}` : ""}
+              </p>
+              {item.details && (
+                <p style={{ margin: "6px 0 0", fontSize: 12, color: "#4b5563", whiteSpace: "pre-line", wordBreak: "break-word" }}>
+                  {item.details}
+                </p>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div style={{ position: "relative", paddingLeft: 16, paddingTop: 16 }}>
@@ -206,6 +432,52 @@ const TABS: TabItem[] = [
   { id: "history",  label: "Lịch sử" },
 ];
 
+const MOBILE_TABS: TabItem[] = [
+  { id: "detail",   label: "Chi tiết" },
+  { id: "history",  label: "Lịch sử" },
+  { id: "sync",     label: "Đồng bộ" },
+];
+
+// ── Mobile Detail Content ─────────────────────────────────────────────────────
+const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
+  <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+    {/* Sync status */}
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <SyncStatusBadge status={p.syncCodeStatus ?? "none"} />
+      {p.isSyncedFromPMS && p.projectCode && (
+        <span style={{
+          fontSize: 12, fontWeight: 700, color: "#059669",
+          background: "#ecfdf5", border: "1px solid #a7f3d0",
+          borderRadius: 6, padding: "2px 8px",
+        }}>
+          {p.projectCode}
+        </span>
+      )}
+    </div>
+
+    {/* Info grid 2 cols */}
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
+      <MobileField label="Mã dự án" value={p.internalCode} />
+      <MobileField label="Trạng thái đồng bộ" value={<SyncStatusBadge status={p.syncCodeStatus ?? "none"} />} />
+      <MobileField label="Bắt đầu" value={p.startDate ? convertToVietnameseFormat(p.startDate) : undefined} muted />
+      <MobileField label="Trạng thái" value={p.statusTitle} />
+      <MobileField label="Khách hàng" value={p.customer} />
+      <MobileField label="BU" value={<strong style={{ color: "#006aad" }}>{p.businessUnitCode}</strong>} />
+      <MobileField label="AM" value={p.am} muted />
+      <MobileField label="Phụ trách" value={p.leaderName} />
+      {p.description && (
+        <MobileField label="Miêu tả" value={p.description} fullWidth />
+      )}
+      {p.memberNames && p.memberNames.length > 0 && (
+        <MobileField label="Thành viên" value={p.memberNames.join(", ")} fullWidth />
+      )}
+      {p.technologyTitles && p.technologyTitles.length > 0 && (
+        <MobileField label="Công nghệ" value={p.technologyTitles.join(", ")} fullWidth />
+      )}
+    </div>
+  </div>
+);
+
 // ── Main component ────────────────────────────────────────────────────────────
 const ProjectDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -213,6 +485,7 @@ const ProjectDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
+  const isMobile = useIsMobile();
 
   const [project, setProject] = React.useState<IProject | undefined>();
   const [loading, setLoading] = React.useState(true);
@@ -326,6 +599,156 @@ const ProjectDetailPage: React.FC = () => {
     [project, ctx]
   );
 
+  // ── Mobile layout ─────────────────────────────────────────────────────────
+  if (isMobile) {
+    return (
+      <DataLoader loading={loading} loadingMessage="Đang tải dự án..." showBackButton={false}>
+        <div style={mobilePageStyle}>
+          <InlineAlert type="error" message={error} />
+
+          {project && (
+            <>
+              {/* ── Mobile sticky header: Quay lại + tên dự án ── */}
+              <div style={{
+                position: "sticky", top: 0, zIndex: 20,
+                backgroundColor: "#fff",
+                borderBottom: "1px solid #e5e7eb",
+              }}>
+                {/* Back row */}
+                <div style={{
+                  display: "flex", alignItems: "center", gap: 10,
+                  padding: "10px 16px 0",
+                }}>
+                  <BackButton label="Quay lại" onClick={() => navigate("/projects")} />
+                  <span style={{
+                    fontSize: 15, fontWeight: 700, color: "#111827",
+                    whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                    flex: 1,
+                  }}>
+                    {project.title}
+                  </span>
+                </div>
+
+                {/* Tab bar */}
+                <TabBar
+                  tabs={MOBILE_TABS}
+                  activeId={activeTab}
+                  onChange={setActiveTab}
+                />
+              </div>
+
+              {/* ── Tab content ── */}
+              <div style={{ overflowY: "auto" }}>
+                {/* Tab Chi tiết */}
+                {activeTab === "detail" && (
+                  <div style={{ backgroundColor: "#fff", margin: "12px", borderRadius: 12, border: "1px solid #e5e7eb", overflow: "hidden" }}>
+                    {/* Card header */}
+                    <div style={{ padding: "12px 16px", borderBottom: "1px solid #f3f4f6", backgroundColor: "#f9fafb" }}>
+                      <p style={{ margin: "0 0 2px", fontSize: 11, color: "#9ca3af", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>Tên dự án</p>
+                      <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#111827" }}>{project.title}</p>
+                    </div>
+                    <MobileDetailTab project={project} />
+                  </div>
+                )}
+
+                {/* Tab Lịch sử */}
+                {activeTab === "history" && (
+                  <div style={{ margin: "12px" }}>
+                    <HistoryTimeline histories={project.histories || []} compact />
+                  </div>
+                )}
+
+                {/* Tab Đồng bộ — Mobile specific */}
+                {activeTab === "sync" && (
+                  <div style={{ backgroundColor: "#fff", margin: "12px", borderRadius: 12, border: "1px solid #e5e7eb", overflow: "hidden" }}>
+                    <MobileSyncProgressTab
+                      project={project}
+                      onOpenFollowDialog={openFollowDialog}
+                      isLoadingTimeline={isLoadingTimeline}
+                      timeline={timeline}
+                      liveCode={liveCode}
+                      showFollowButton={!!showFollowButton}
+                      isSearching={isSearching}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* ── Mobile FAB: Sửa ── */}
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/projects/edit/${project.id}`)}
+                  title="Sửa dự án"
+                  style={{
+                    position: "fixed",
+                    bottom: 24,
+                    right: 20,
+                    width: 52,
+                    height: 52,
+                    borderRadius: "50%",
+                    background: "#006aad",
+                    border: "none",
+                    boxShadow: "0 4px 16px rgba(0,106,173,0.40), 0 2px 6px rgba(0,0,0,0.18)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                    zIndex: 100,
+                  }}
+                >
+                  <Icon iconName="Edit" style={{ fontSize: 20, color: "#fff" }} />
+                </button>
+              )}
+
+              {/* ── Mobile: Nút Bật theo dõi (nếu cần) ── */}
+              {showFollowButton && activeTab === "sync" && !project.projectCode && (
+                <div style={{ position: "fixed", bottom: 88, right: 20, zIndex: 100 }}>
+                  <button
+                    id="btn-follow-project-mobile"
+                    type="button"
+                    style={{
+                      background: "#fff",
+                      border: "1px solid #006aad",
+                      color: "#006aad",
+                      borderRadius: 24,
+                      padding: "10px 18px",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      boxShadow: "0 2px 8px rgba(0,106,173,0.25)",
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                    onClick={openFollowDialog}
+                    disabled={isSearching}
+                  >
+                    {isSearching ? <Spinner size={1} /> : <Icon iconName="Sync" />}
+                    {isSearching ? "Đang tìm..." : followButtonLabel}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* ── Follow Dialog ── */}
+        <SyncConfirmDialog
+          isOpen={isDialogOpen}
+          candidates={candidates}
+          isSearching={isSearching}
+          isConfirming={isConfirming}
+          mode={hasToken ? "reselect" : "follow"}
+          onConfirm={handleFollowConfirm}
+          onDismiss={() => !isConfirming && setIsDialogOpen(false)}
+        />
+      </DataLoader>
+    );
+  }
+
+  // ── Desktop layout ────────────────────────────────────────────────────────
   return (
     <DataLoader loading={loading} loadingMessage="Đang tải dự án..." showBackButton={false}>
       <div style={pageStyle}>
