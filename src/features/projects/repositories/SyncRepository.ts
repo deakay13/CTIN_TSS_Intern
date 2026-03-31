@@ -28,7 +28,7 @@ export default class SyncRepository extends ListRepository {
     try {
       const filter = `Year eq ${params.year} and BusinessUnit eq '${params.bu}'`;
       const items = await this.getAllItems<any>(APC_LIST, {
-        select: ["Id", "ProjectId", "Title", "BusinessUnit", "AM", "Customer", "Year"],
+        select: ["Id", "ProjectId", "ProjectName", "BusinessUnit", "AM", "Customer", "Year"],
         filter,
       });
 
@@ -42,7 +42,7 @@ export default class SyncRepository extends ListRepository {
         })
         .map((item) => ({
           projectId: String(item.ProjectId || item.Id),
-          title: item.Title || "",
+          title: item.ProjectName || "",
           bu: item.BusinessUnit || "",
           am: item.AM || "",
           customer: item.Customer || "",

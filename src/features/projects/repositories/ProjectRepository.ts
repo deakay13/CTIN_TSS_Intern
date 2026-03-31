@@ -17,7 +17,7 @@ const SELECT_FIELDS = [
   "Id",
   "ProjectCode",
   "ProjectInternalCode",
-  "Title",
+  "ProjectName",
   "Description",
   "StartDate",
   "Milestone/Id",
@@ -129,7 +129,7 @@ function mapProject(item: any): IProject {
     id: item.Id,
     projectCode: item.ProjectCode || undefined,
     internalCode: item.ProjectInternalCode || "",
-    title: item.Title || "",
+    title: item.ProjectName || "",
     description: item.Description || "",
     startDate: item.StartDate || undefined,
     milestoneId: milestone?.Id,
@@ -391,7 +391,7 @@ export default class ProjectRepository extends ListRepository {
 
   private async buildSPPayload(payload: IProjectInput & { internalCode?: string }): Promise<Record<string, any>> {
     const body: Record<string, any> = {
-      Title: payload.title,
+      ProjectName: payload.title,
       Description: payload.description,
       Customer: payload.customer,
       BusinessUnit: payload.businessUnitCode,
