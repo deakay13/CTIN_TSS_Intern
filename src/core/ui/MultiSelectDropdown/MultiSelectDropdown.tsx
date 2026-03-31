@@ -42,6 +42,7 @@ interface MultiSelectDropdownProps {
   showSelectAll?: boolean;
   selectAllText?: string;
   error?: string;
+  required?: boolean;
 }
 
 const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
@@ -56,6 +57,7 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
   showSelectAll = false,
   selectAllText = "Chọn tất cả",
   error,
+  required,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -322,7 +324,12 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
 
   return (
     <div className={styles.searchableDropdown} ref={dropdownRef}>
-      {label && <label className={styles.label}>{label}</label>}
+      {label && (
+        <label className={styles.label}>
+          {label}
+          {required && <span style={{ color: "red", marginLeft: "4px" }}>*</span>}
+        </label>
+      )}
 
       <div
         ref={controlRef}

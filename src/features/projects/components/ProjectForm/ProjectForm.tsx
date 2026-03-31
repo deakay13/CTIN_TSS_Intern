@@ -156,7 +156,8 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               readOnly={isFormReadOnly || isPmsReadOnly}
             />
             <SearchableDropdown
-              label="AM (Account Manager) *"
+              label="AM (Account Manager)"
+              required
               options={amOpts}
               value={form.am || null}
               onChange={(v) => setField("am", v || "")}
@@ -215,7 +216,8 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
           <div className={styles.formGrid}>
             <div className={styles.fullWidth}>
               <SearchableDropdown
-                label="Người phụ trách chính *"
+                label="Người phụ trách chính"
+                required
                 options={personOpts}
                 value={form.leaderEmail || null}
                 onChange={(v) => setField("leaderEmail", v || "")}
@@ -249,6 +251,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
             <div className={styles.fullWidth}>
               <MultiSelectDropdown
                 label="Công nghệ"
+                required
                 multiple
                 options={techOpts}
                 value={form.technologyIds.map(String)}
