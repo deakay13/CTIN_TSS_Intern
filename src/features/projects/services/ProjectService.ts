@@ -2,7 +2,6 @@ import type ProjectRepository from "../repositories/ProjectRepository";
 import type { IProject, IProjectInput } from "../models/IProject";
 import type DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
-import type SyncRepository from "../repositories/SyncRepository";
 import { createLogger } from "@core/helper";
 
 const logger = createLogger("ProjectService");
@@ -115,27 +114,22 @@ export default class ProjectService {
     await this.repo.delete(id);
   }
 
-  /**
-   * Bật theo dõi hoặc chọn lại dự án APC.
-   * Wrapper để xác định actionLabel rồi gọi repo.followProject().
-   */
   public async followProject(
-    projectId: number,
-    selectedApcProjectId: string,
-    syncRepo: SyncRepository,
-    isReselect: boolean,
-    details?: string
+    id: number,
+    syncReference: string,
+    details?: string,
+    apcProjectName?: string,
   ): Promise<IProject> {
-    const actionLabel = isReselect
-      ? "Chọn lại dự án theo dõi"
-      : "Bật theo dõi dự án";
-    return this.repo.followProject(
-      projectId,
-      selectedApcProjectId,
-      syncRepo,
-      actionLabel,
-      details
-    );
+    return this.repo.followProject(id, syncReference, details, apcProjectName);
+  }
+
+  public async syncProject(
+    id: number,
+    syncedProjectId: string,
+    details?: string,
+    apcProjectName?: string,
+  ): Promise<IProject> {
+    return this.followProject(id, syncedProjectId, details, apcProjectName);
   }
 
   // ── Validation ─────────────────────────────────────────────────────────────

@@ -53,8 +53,8 @@ const ProjectCodeBadge: React.FC<{ project: IProject }> = ({ project: p }) => {
       </span>
     );
   }
-  if (p.syncCodeStatus && p.syncCodeStatus !== "none") {
-    const isPending = p.syncCodeStatus.startsWith("pending");
+  if (p.syncCodeStatus) {
+    const isPending = p.syncCodeStatus.startsWith("pending") || p.syncCodeStatus.startsWith("Pending");
     return (
       <span className={`${styles.codeBadge} ${isPending ? styles.codeBadgePending : styles.codeBadgeError}`}>
         <Icon iconName={isPending ? "Clock" : "ErrorBadge"} className={styles.codeBadgeIcon} />

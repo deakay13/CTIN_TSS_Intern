@@ -1,93 +1,159 @@
-import type SyncRepository from "../repositories/SyncRepository";
-import type { IProject } from "../models/IProject";
-import type { IApcProjectCandidate, IApcCodeStatusResult } from "../models/IApcProject";
 import { createLogger } from "@core/helper";
+import type { IAPCProject, IAPCProjectCode } from "../models/IApcProject";
+import type { IProject } from "../models/IProject";
+import type SyncRepository from "../repositories/SyncRepository";
+import { resolveProjectCodeSyncState } from "../utils/projectCodeSync";
 
 const logger = createLogger("SyncService");
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+export type SyncStepStatus = "done" | "pending" | "failed" | "skipped";
 
-export interface ISyncTimeline {
-  step: "linked" | "pendingBU" | "pendingBOD" | "approved" | "failed";
+export interface ISyncTimelineStep {
+  key: string;
   label: string;
-  isActive: boolean;
-  isCompleted: boolean;
+  date?: string;
+  status: SyncStepStatus;
 }
 
-// ── SyncService ───────────────────────────────────────────────────────────────
+const TRACKING_HISTORY_ACTIONS = new Set([
+  "Bật theo dõi đồng bộ",
+  "Bật theo dõi dự án",
+  "Chọn lại dự án theo dõi",
+]);
 
 export default class SyncService {
   constructor(private readonly syncRepo: SyncRepository) {}
 
-  /** Tìm APC candidates phù hợp với project local */
-  public async findCandidates(project: IProject): Promise<IApcProjectCandidate[]> {
-    if (!project.startDate) return [];
-    const year = new Date(project.startDate).getFullYear();
-    return this.syncRepo.findCandidates({
-      year,
-      bu: project.businessUnitCode,
-      am: project.am,
-      customer: project.customer,
-    });
+  public getResolveYear(project: IProject): number {
+    if (project.startDate) {
+      const parsedDate = new Date(project.startDate);
+      if (!isNaN(parsedDate.getTime())) {
+        return parsedDate.getFullYear();
+      }
+    }
+
+    return new Date().getFullYear();
   }
 
-  /** Lấy live APC status cho project đang theo dõi */
-  public async getLiveStatus(project: IProject): Promise<IApcCodeStatusResult | null> {
-    const token = project.projectCode;
-    if (!token) return null;
-    const year = project.startDate
-      ? new Date(project.startDate).getFullYear()
-      : new Date().getFullYear();
-    try {
-      return await this.syncRepo.getCodeStatus(token, year);
-    } catch (err) {
-      logger.error("getLiveStatus error:", err);
+  public async findCandidates(project: IProject): Promise<IAPCProject[]> {
+    if (!project.startDate || !project.businessUnitCode) {
+      logger.warn("findCandidates: project missing startDate or businessUnitCode");
+      return [];
+    }
+
+    const year = this.getResolveYear(project);
+    return this.syncRepo.searchCandidates(
+      project.am || "",
+      project.businessUnitCode,
+      project.customer || "",
+      year,
+    );
+  }
+
+  public async getProjectCodeStatus(project: IProject): Promise<IAPCProjectCode | null> {
+    if (!project.syncReference) return null;
+
+    const year = this.getResolveYear(project);
+    return this.syncRepo.getProjectCodeStatus(project.syncReference, year);
+  }
+
+  public async getApcProject(
+    project: IProject,
+    codeStatus?: IAPCProjectCode | null,
+  ): Promise<IAPCProject | null> {
+    const projectId = codeStatus?.projectId || project.syncReference;
+    if (!projectId || !project.businessUnitCode) {
       return null;
     }
+
+    const year = this.getResolveYear(project);
+    return this.syncRepo.getProjectByProjectId(projectId, project.businessUnitCode, year);
   }
 
-  /** Build timeline để hiển thị tab "Tiến trình đồng bộ" */
-  public buildTimeline(liveStatus: IApcCodeStatusResult | null): ISyncTimeline[] {
-    const status = liveStatus?.status ?? "Unknown";
+  public buildTimeline(
+    project: IProject,
+    apcProject: IAPCProject | null,
+    codeStatus: IAPCProjectCode | null,
+  ): ISyncTimelineStep[] {
+    const resolvedState = resolveProjectCodeSyncState(
+      project.syncReference,
+      codeStatus,
+    );
+    const isTracking = !!project.syncReference;
+    const isPending =
+      resolvedState.normalizedStatus === "PendingBUApproval" ||
+      resolvedState.normalizedStatus === "PendingBODApproval";
+    const hasApprovedCode =
+      resolvedState.normalizedStatus === "Approved" && !!codeStatus?.code?.trim();
+    const hasSyncFailure =
+      isTracking &&
+      (resolvedState.hasSyncFailure || codeStatus?.status === "Rejected");
+    const trackingDate = this.getTrackingTimestamp(project);
 
-    const timeline: ISyncTimeline[] = [
+    const steps: ISyncTimelineStep[] = [
       {
-        step: "linked",
-        label: "Đã liên kết với dự án APC",
-        isActive: true,
-        isCompleted: true,
+        key: "tracking",
+        label: "Theo dõi dự án",
+        date: trackingDate,
+        status: isTracking ? "done" : "pending",
       },
       {
-        step: "pendingBU",
-        label: "Đang chờ BU phê duyệt",
-        isActive: status === "PendingBUApproval",
-        isCompleted: ["PendingBODApproval", "Approved"].includes(status),
+        key: "am_initiated",
+        label: "AM khởi tạo",
+        date: apcProject?.created || codeStatus?.created,
+        status: apcProject || codeStatus ? "done" : isTracking ? "pending" : "skipped",
       },
       {
-        step: "pendingBOD",
-        label: "Đang chờ BOD phê duyệt",
-        isActive: status === "PendingBODApproval",
-        isCompleted: status === "Approved",
+        key: "code_assigned",
+        label: "Dự án được cấp mã",
+        date: codeStatus?.created,
+        status: codeStatus ? "done" : isTracking ? "pending" : "skipped",
       },
       {
-        step: "approved",
-        label: "Đã cấp mã dự án chính thức",
-        isActive: status === "Approved",
-        isCompleted: status === "Approved",
+        key: "sync_started",
+        label: "Bắt đầu đồng bộ",
+        date: codeStatus?.created,
+        status: codeStatus ? "done" : isTracking ? "pending" : "skipped",
       },
     ];
 
-    if (status === "Rejected" || status === "Unknown") {
-      timeline.push({
-        step: "failed",
-        label: status === "Rejected"
-          ? "Yêu cầu bị từ chối"
-          : "Không tìm thấy trạng thái phê duyệt",
-        isActive: true,
-        isCompleted: false,
+    if (isPending) {
+      steps.push({
+        key: "waiting_confirmation",
+        label: "Chờ xác nhận",
+        date: codeStatus?.modified,
+        status: "pending",
       });
     }
 
-    return timeline;
+    if (hasSyncFailure) {
+      steps.push({
+        key: "sync_success",
+        label: "Đồng bộ thất bại",
+        date: codeStatus?.modified || trackingDate,
+        status: "failed",
+      });
+    } else {
+      steps.push({
+        key: "sync_success",
+        label: "Đồng bộ thành công",
+        date: hasApprovedCode ? codeStatus?.modified : undefined,
+        status: hasApprovedCode ? "done" : isTracking ? "pending" : "skipped",
+      });
+    }
+
+    return steps;
+  }
+
+  private getTrackingTimestamp(project: IProject): string | undefined {
+    const histories = project.histories || [];
+    for (let index = histories.length - 1; index >= 0; index -= 1) {
+      const event = histories[index];
+      if (TRACKING_HISTORY_ACTIONS.has(event.action)) {
+        return event.timestamp;
+      }
+    }
+
+    return project.lastSyncAt;
   }
 }

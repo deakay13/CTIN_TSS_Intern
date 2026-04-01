@@ -4,6 +4,7 @@
     transform: translateY(100%);
     opacity: 0.6;
   }
+
   to {
     transform: translateY(0);
     opacity: 1;
@@ -207,6 +208,33 @@
 }
 
 /* ── Action buttons ──────────────────────────────────────────────────── */
+.internalCodeLink {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #006aad;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    color: #00528a;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(0, 106, 173, 0.18);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
 .actionBtns {
   display: flex;
   gap: 4px;

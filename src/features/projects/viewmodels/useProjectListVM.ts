@@ -74,14 +74,6 @@ export const useProjectListVM = (
       setError(result.error);
     } else {
       setProjects(result.data);
-      // Background enrich (không block rendering)
-      repoRef.current.enrichProjects(result.data, syncRepoRef.current)
-        .then((enriched) => {
-          setProjects(enriched);
-        })
-        .catch((err) => {
-          logger.error("enrichProjects error:", err);
-        });
     }
     setLoading(false);
   }, [scopeInfo, currentUserEmail]);

@@ -1,23 +1,21 @@
-// ── APC (Assign Project Code) interfaces ──────────────────────────────────────
-
-export interface IApcProjectCandidate {
+export interface IAPCProject {
+  id: number;
   projectId: string;
-  title: string;
+  projectName: string;
+  investor: string;
   bu: string;
-  am: string;
-  customer: string;
-  year: number;
+  amEmail?: string;
+  amName?: string;
+  sccCode?: string;
+  description?: string;
+  created?: string;
 }
 
-export type ApcCodeStatus =
-  | "Approved"
-  | "PendingBUApproval"
-  | "PendingBODApproval"
-  | "Rejected"
-  | "Unknown";
-
-export interface IApcCodeStatusResult {
+export interface IAPCProjectCode {
+  id: number;
   projectId: string;
+  status: string;
   code?: string;
-  status: ApcCodeStatus;
+  created?: string;
+  modified?: string;
 }

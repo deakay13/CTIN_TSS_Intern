@@ -128,7 +128,6 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
     }
 
     const payload: IProjectInput = {
-      projectCode: project.projectCode || "",
       title: project.title,
       description: project.description,
       startDate: project.startDate || "",

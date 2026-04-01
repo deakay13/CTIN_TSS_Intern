@@ -15,12 +15,12 @@ import {
   DropdownField,
   useToast,
 } from "@core/ui";
-import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
+import { DeleteButton, EditButton } from "@core/ui/buttons";
 import { useDebounce } from "@core/hooks";
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
-import type { IApcProjectCandidate } from "../../models/IApcProject";
+import type { IAPCProject } from "../../models/IApcProject";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import styles from "./ListPage.module.scss";
 
@@ -47,6 +47,14 @@ function getISOWeekNumber(d: Date): number {
 }
 
 const currentWeekNumber = getISOWeekNumber(new Date());
+
+function isPendingSyncProject(project: IProject): boolean {
+  return (
+    project.isSyncedFromPMS &&
+    (project.syncCodeStatus === "PendingBUApproval" ||
+      project.syncCodeStatus === "PendingBODApproval")
+  );
+}
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 const ProjectListPage: React.FC = () => {
@@ -87,15 +95,12 @@ const ProjectListPage: React.FC = () => {
   const [historyCalloutOpen, setHistoryCalloutOpen] = React.useState(false);
   const historyBtnRef = React.useRef<HTMLButtonElement>(null);
 
-  // ── Detail panel state ────────────────────────────────────────────────────
-  const [selectedProject, setSelectedProject] = React.useState<IProject | null>(null);
-
   // ── History side panel state ──────────────────────────────────────────────
   const [historyPanelProject, setHistoryPanelProject] = React.useState<IProject | null>(null);
 
   // ── Sync dialog state (Mobile) ───────────────────────────────────────────
   const [syncDialogProject, setSyncDialogProject] = React.useState<IProject | null>(null);
-  const [syncCandidates, setSyncCandidates] = React.useState<IApcProjectCandidate[]>([]);
+  const [syncCandidates, setSyncCandidates] = React.useState<IAPCProject[]>([]);
   const [isSyncSearching, setIsSyncSearching] = React.useState(false);
   const [isSyncConfirming, setIsSyncConfirming] = React.useState(false);
 
@@ -116,16 +121,17 @@ const ProjectListPage: React.FC = () => {
     }
   }, [isManager, ctx.syncService]);
 
-  const handleSyncConfirm = React.useCallback(async (selectedProjectId: string) => {
+  const handleSyncConfirm = React.useCallback(async (selected: IAPCProject) => {
     if (!syncDialogProject) return;
     setIsSyncConfirming(true);
     try {
       const isReselect = !!syncDialogProject.projectCode;
-      const updated = await ctx.service.followProject(
+      const followFn = ctx.service.followProject?.bind(ctx.service) || ctx.service.syncProject?.bind(ctx.service);
+      const updated = await followFn(
         syncDialogProject.id,
-        selectedProjectId,
-        ctx.syncRepo,
-        isReselect
+        selected.projectId,
+        isReselect ? `Cập nhật dự án theo dõi APC: ${selected.projectName} (${selected.projectId})` : `Theo dõi dự án APC: ${selected.projectName} (${selected.projectId})`,
+        selected.projectName,
       );
       ctx.updateProjectInList(updated.id, updated);
       setSyncDialogProject(null);
@@ -137,13 +143,28 @@ const ProjectListPage: React.FC = () => {
     }
   }, [syncDialogProject, ctx]);
 
-  const handleRowClick = React.useCallback(
-    (p: unknown) => {
-      navigate(`/projects/${(p as IProject).id}`, {
-        state: { breadcrumbLabel: (p as IProject).title },
+  const openProjectDetail = React.useCallback(
+    (project: IProject) => {
+      navigate(`/projects/${project.id}`, {
+        state: { breadcrumbLabel: project.title },
       });
     },
-    [navigate]
+    [navigate],
+  );
+
+  const handleRowClick = React.useCallback(
+    (p: unknown) => {
+      openProjectDetail(p as IProject);
+    },
+    [openProjectDetail],
+  );
+
+  const getProjectRowStyle = React.useCallback(
+    (project: IProject): React.CSSProperties | undefined =>
+      isPendingSyncProject(project)
+        ? { backgroundColor: "#eff6ff" }
+        : undefined,
+    [],
   );
 
   // ── BU options from data ──────────────────────────────────────────────────
@@ -302,9 +323,14 @@ const ProjectListPage: React.FC = () => {
         width: "110px",
         sortAccessor: (p) => p.internalCode || "",
         render: (p) => (
-          <span style={{ fontWeight: 600, color: "#006aad", fontSize: 13 }}>
+          <button
+            type="button"
+            className={styles.internalCodeLink}
+            onClick={() => openProjectDetail(p)}
+            title={`Xem chi tiết ${p.internalCode || "dự án"}`}
+          >
             {p.internalCode || "—"}
-          </span>
+          </button>
         ),
       },
       {
@@ -312,7 +338,7 @@ const ProjectListPage: React.FC = () => {
         width: "110px",
         sortAccessor: (p) => p.projectCode || "",
         render: (p) => {
-          if (p.isSyncedFromPMS && p.projectCode) {
+          if (p.syncCodeStatus === "Approved" && p.projectCode) {
             return (
               <span style={{
                 fontSize: 12, fontWeight: 600, color: "#059669", backgroundColor: "#ecfdf5",
@@ -323,16 +349,30 @@ const ProjectListPage: React.FC = () => {
               </span>
             );
           }
-          if (p.syncCodeStatus && p.syncCodeStatus !== "none") {
-            const isPending = p.syncCodeStatus.startsWith("pending");
+          if (
+            p.syncCodeStatus === "PendingBUApproval" ||
+            p.syncCodeStatus === "PendingBODApproval"
+          ) {
             return (
               <span style={{
-                fontSize: 12, fontWeight: 500, color: isPending ? "#ea580c" : "#dc2626",
-                backgroundColor: isPending ? "#fff7ed" : "#fef2f2",
-                border: `1px solid ${isPending ? "#fed7aa" : "#fecaca"}`,
+                fontSize: 12, fontWeight: 500, color: "#ea580c",
+                backgroundColor: "#fff7ed",
+                border: "1px solid #fed7aa",
                 borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
               }}>
-                {isPending ? "Chờ duyệt" : "Lỗi đồng bộ"}
+                Chờ xác nhận
+              </span>
+            );
+          }
+          if (p.isSyncedFromPMS) {
+            return (
+              <span style={{
+                fontSize: 12, fontWeight: 500, color: "#2563eb",
+                backgroundColor: "#eff6ff",
+                border: "1px solid #bfdbfe",
+                borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
+              }}>
+                Đang theo dõi
               </span>
             );
           }
@@ -407,14 +447,11 @@ const ProjectListPage: React.FC = () => {
         width: "110px",
         render: (p) => {
           const canEdit = ctx.canEditProject(p);
+          if (!canEdit) {
+            return <span style={{ color: "#d1d5db", fontSize: 12 }}>â€”</span>;
+          }
           return (
             <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
-              <ViewButton
-                variant="icon"
-                onClick={() => navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })}
-              />
-              {canEdit && (
-                <>
                   <EditButton
                     variant="icon"
                     onClick={() => navigate(`/projects/edit/${p.id}`)}
@@ -429,14 +466,12 @@ const ProjectListPage: React.FC = () => {
                       message: `Bạn có chắc muốn xóa dự án "${p.title}" không?`,
                     }}
                   />
-                </>
-              )}
             </div>
           );
         },
       },
     ],
-    [ctx, navigate],
+    [ctx, navigate, openProjectDetail],
   );
 
   return (
@@ -581,15 +616,16 @@ const ProjectListPage: React.FC = () => {
         )}
 
         {/* ── Sync Dialog (Mobile) ── */}
-        <SyncConfirmDialog
-          isOpen={!!syncDialogProject}
-          candidates={syncCandidates}
-          isSearching={isSyncSearching}
-          isConfirming={isSyncConfirming}
-          mode={syncDialogProject?.projectCode ? "reselect" : "follow"}
-          onConfirm={handleSyncConfirm}
-          onDismiss={() => !isSyncConfirming && setSyncDialogProject(null)}
-        />
+        {syncDialogProject && !isSyncSearching && (
+          <SyncConfirmDialog
+            amName={syncDialogProject.am || ""}
+            bu={syncDialogProject.businessUnitCode || ""}
+            customer={syncDialogProject.customer || ""}
+            candidates={syncCandidates}
+            onConfirm={handleSyncConfirm}
+            onCancel={() => !isSyncConfirming && setSyncDialogProject(null)}
+          />
+        )}
       </div>
 
       {/* ── Filter Callout (Desktop + Mobile) ── */}

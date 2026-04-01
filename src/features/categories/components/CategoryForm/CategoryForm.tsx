@@ -1,20 +1,9 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { useCategoryContext } from "../../context/CategoryContext";
-import { CATEGORY_GROUPS } from "../../config/constants";
-import {
-  CustomTextField,
-  DropdownField,
-  formControlStyles,
-  InlineAlert,
-} from "@core/ui";
-import { BackButton } from "@core/ui/buttons";
-import styles from "./CategoryForm.module.scss";
-
-export interface ICategoryFormState {
-  title: string;
-  description: string;
-  group: string;
-}
+import { CategoryFormDesktop } from "./desktop/CategoryFormDesktop";
+import { CategoryFormMobile } from "./mobile/CategoryFormMobile";
+import type { ICategoryFormState } from "./CategoryForm.types";
 
 interface ICategoryFormProps {
   initialValues: ICategoryFormState;
@@ -25,8 +14,6 @@ interface ICategoryFormProps {
   pageTitle: string;
 }
 
-const groupOptions = CATEGORY_GROUPS.map((g) => ({ value: g.key, label: g.label }));
-
 export const CategoryForm: React.FC<ICategoryFormProps> = ({
   initialValues,
   onSubmit,
@@ -35,82 +22,102 @@ export const CategoryForm: React.FC<ICategoryFormProps> = ({
   error,
   pageTitle,
 }) => {
+  const ctx = useCategoryContext();
+  const navigate = useNavigate();
+
   const [form, setForm] = React.useState<ICategoryFormState>(initialValues);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [isMobile, setIsMobile] = React.useState(
+    typeof window !== "undefined" ? window.innerWidth <= 768 : false,
+  );
 
-  const update = (changes: Partial<ICategoryFormState>) => {
+  React.useEffect(() => {
+    setForm(initialValues);
+    setFormError(null);
+  }, [initialValues]);
+
+  React.useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth <= 768);
+    handleResize();
+    window.addEventListener("resize", handleResize);
+
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  const update = React.useCallback((changes: Partial<ICategoryFormState>) => {
     setFormError(null);
     setForm((prev) => ({ ...prev, ...changes }));
-  };
+  }, []);
 
   const handleSubmit = async () => {
-    if (!form.title.trim()) { setFormError("Tiêu đề là bắt buộc."); return; }
-    if (!form.description.trim()) { setFormError("Miêu tả là bắt buộc."); return; }
-    if (!form.group) { setFormError("Vui lòng chọn nhóm."); return; }
+    if (!form.title.trim()) {
+      setFormError("Tiêu đề là bắt buộc.");
+      return;
+    }
+    if (!form.description.trim()) {
+      setFormError("Miêu tả là bắt buộc.");
+      return;
+    }
+    if (!form.group) {
+      setFormError("Vui lòng chọn nhóm.");
+      return;
+    }
+
     await onSubmit(form);
   };
 
-  const displayError = formError || error;
+  const isEditing = React.useMemo(
+    () => Boolean(initialValues.title || initialValues.description),
+    [initialValues.description, initialValues.title],
+  );
 
-  return (
-    <div className={styles.formPageWrap}>
-      <div className={styles.headerContainer}>
-        <BackButton label="Quay lại" onClick={onCancel} />
-        <h2>{pageTitle}</h2>
-      </div>
+  const existingItems = React.useMemo(
+    () =>
+      ctx.categories.filter((item) => {
+        if (item.group !== form.group) {
+          return false;
+        }
 
-      <div className={styles.formBody}>
-        <InlineAlert type="error" message={displayError} />
+        if (!isEditing) {
+          return true;
+        }
 
-        <DropdownField
-          label="Nhóm"
-          options={groupOptions}
-          value={form.group}
-          onChange={(val) => update({ group: val })}
-          required
-          disabled={saving}
-        />
+        return !(
+          item.group === initialValues.group &&
+          item.title === initialValues.title &&
+          item.description === initialValues.description
+        );
+      }),
+    [
+      ctx.categories,
+      form.group,
+      initialValues.description,
+      initialValues.group,
+      initialValues.title,
+      isEditing,
+    ],
+  );
 
-        <CustomTextField
-          label="Tiêu đề"
-          value={form.title}
-          onChange={(val) => update({ title: val })}
-          placeholder="Nhập tiêu đề danh mục..."
-          disabled={saving}
-          required
-        />
+  const viewProps = {
+    pageTitle,
+    form,
+    saving,
+    error: formError || error,
+    onUpdate: update,
+    onCancel,
+    onSubmit: handleSubmit,
+    isEditing,
+    existingItems,
+    onEditExisting: (id: number) => navigate(`/categories/edit/${id}`),
+    onDeleteExisting: async (id: number) => {
+      await ctx.handleDelete(id);
+    },
+  };
 
-        <CustomTextField
-          label="Miêu tả"
-          value={form.description}
-          onChange={(val) => update({ description: val })}
-          placeholder="Nhập mô tả danh mục..."
-          multiline
-          rows={4}
-          disabled={saving}
-          required
-        />
-
-        <div className={styles.formActions}>
-          <button
-            type="button"
-            className={formControlStyles.buttonSecondary}
-            onClick={onCancel}
-            disabled={saving}
-          >
-            Hủy bỏ
-          </button>
-          <button
-            type="button"
-            className={formControlStyles.buttonPrimary}
-            onClick={handleSubmit}
-            disabled={saving}
-          >
-            {saving ? "Đang lưu..." : "Lưu"}
-          </button>
-        </div>
-      </div>
-    </div>
+  return isMobile ? (
+    <CategoryFormMobile {...viewProps} />
+  ) : (
+    <CategoryFormDesktop {...viewProps} />
   );
 };
 
