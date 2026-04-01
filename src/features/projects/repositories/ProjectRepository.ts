@@ -462,7 +462,7 @@ export default class ProjectRepository extends ListRepository {
           syncCodeStatus: null,
           isSyncedFromPMS: false,
           lastSyncAt: undefined,
-        };
+        } as IProject;
       }
 
       const year = resolveProjectYear(project);
