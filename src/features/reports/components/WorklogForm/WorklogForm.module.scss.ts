@@ -1,23 +1,23 @@
 
 require("./WorklogForm.module.css");
 const styles = {
-  formPageWrap: 'formPageWrap_45281b71',
-  headerContainer: 'headerContainer_45281b71',
-  headerLeft: 'headerLeft_45281b71',
-  formContainer: 'formContainer_45281b71',
-  formSection: 'formSection_45281b71',
-  formGrid: 'formGrid_45281b71',
-  fullWidth: 'fullWidth_45281b71',
-  planInputWrap: 'planInputWrap_45281b71',
-  addPlanBtn: 'addPlanBtn_45281b71',
-  fieldLabel: 'fieldLabel_45281b71',
-  effortInput: 'effortInput_45281b71',
-  footerActions: 'footerActions_45281b71',
-  pillGroup: 'pillGroup_45281b71',
-  pillBtn: 'pillBtn_45281b71',
-  pillActive: 'pillActive_45281b71',
-  spinner: 'spinner_45281b71',
-  spin: 'spin_45281b71'
+  formPageWrap: 'formPageWrap_338d7b7b',
+  headerContainer: 'headerContainer_338d7b7b',
+  headerLeft: 'headerLeft_338d7b7b',
+  formContainer: 'formContainer_338d7b7b',
+  formSection: 'formSection_338d7b7b',
+  formGrid: 'formGrid_338d7b7b',
+  fullWidth: 'fullWidth_338d7b7b',
+  planInputWrap: 'planInputWrap_338d7b7b',
+  addPlanBtn: 'addPlanBtn_338d7b7b',
+  fieldLabel: 'fieldLabel_338d7b7b',
+  effortInput: 'effortInput_338d7b7b',
+  footerActions: 'footerActions_338d7b7b',
+  pillGroup: 'pillGroup_338d7b7b',
+  pillBtn: 'pillBtn_338d7b7b',
+  pillActive: 'pillActive_338d7b7b',
+  spinner: 'spinner_338d7b7b',
+  spin: 'spin_338d7b7b'
 };
 
 export default styles;

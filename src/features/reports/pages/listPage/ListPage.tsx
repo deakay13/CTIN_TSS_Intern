@@ -178,20 +178,14 @@ const WorklogListPage: React.FC = () => {
             onChange={handleWeekChange}
           />
           <div className={styles.rightActions}>
-            <SearchBox
-              value={localSearch}
-              onChange={setLocalSearch}
-              placeholder="Tìm kiếm..."
-            />
-            {isMobile && (
-              <div 
-                ref={filterBtnRef}
-                className={`${styles.filterBtn} ${isFilterOpen ? styles.active : ""}`}
-                onClick={() => setIsFilterOpen(!isFilterOpen)}
-              >
-                <Icon iconName="Filter" />
-              </div>
-            )}
+            <div className={styles.searchWrap}>
+              <SearchBox
+                value={localSearch}
+                onChange={setLocalSearch}
+                placeholder="Tìm kiếm..."
+              />
+            </div>
+
             {!isMobile && ctx.canCreate && (
               <button
                 type="button"

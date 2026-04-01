@@ -5,6 +5,13 @@
   min-width: 320px;
 }
 
+@media (max-width: 768px) {
+  .searchBox {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
 .searchIcon {
   position: absolute;
   left: 14px;

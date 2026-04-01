@@ -1,9 +1,9 @@
 
 require("./SearchBox.module.css");
 const styles = {
-  searchBox: 'searchBox_504bc42a',
-  searchIcon: 'searchIcon_504bc42a',
-  searchClear: 'searchClear_504bc42a'
+  searchBox: 'searchBox_716d5fe9',
+  searchIcon: 'searchIcon_716d5fe9',
+  searchClear: 'searchClear_716d5fe9'
 };
 
 export default styles;

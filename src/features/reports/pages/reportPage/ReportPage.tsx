@@ -228,6 +228,10 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
           <span className={styles.summaryLabel}>Hội thảo</span>
           <span className={styles.summaryValue}>{totals.seminarCount}</span>
         </div>
+        <div className={`${styles.summaryCard} ${styles.cardOther}`}>
+          <span className={styles.summaryLabel}>Khác</span>
+          <span className={styles.summaryValue}>{totals.otherCount}</span>
+        </div>
         <div className={styles.summaryCard}>
           <span className={styles.summaryLabel}>Tổng effort</span>
           <span className={styles.summaryValue}>{totals.totalEffort} ngày</span>
