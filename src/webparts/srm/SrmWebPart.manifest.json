@@ -1,6 +1,6 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-web-part-manifest.schema.json",
-  "id": "54d3e2f1-a1b2-c3d4-e5f6-7890abcdef12",
+  "id": "2191a3dd-8d20-4475-885c-976ddff3115d",
   "alias": "SrmWebPart",
   "componentType": "WebPart",
   "version": "1.0.0",
@@ -18,7 +18,7 @@
         "default": "Advanced"
       },
       "title": {
-        "default": "SRM Staging"
+        "default": "SRM"
       },
       "description": {
         "default": "SRM tổng hợp các tính năng nghiệp vụ nội bộ."
