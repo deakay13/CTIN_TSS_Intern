@@ -426,6 +426,64 @@ export default class ProjectRepository extends ListRepository {
     }
   }
 
+  public async addHistory(
+    id: number,
+    action: string,
+    details?: string,
+  ): Promise<void> {
+    const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
+      select: ["Histories"],
+    });
+
+    const histories = this.appendHistory(oldItem?.Histories, action, details);
+    await this.updateItem(LIST_TITLE, id, { Histories: histories });
+  }
+
+  public async removeCategoryReference(
+    categoryId: number,
+    categoryTitle: string,
+  ): Promise<void> {
+    const items = await this.getAllItems<any>(LIST_TITLE, {
+      select: ["Id", "Milestone/Id", "Progress/Id", "Status/Id", "Technologies/Id", "Histories"],
+      expand: ["Milestone", "Progress", "Status", "Technologies"],
+    });
+
+    const details = `Đã gỡ danh mục "${categoryTitle}" khỏi dự án do danh mục này bị xoá.`;
+
+    const tasks = items.map(async (p: any) => {
+      let isChanged = false;
+      const changes: Record<string, any> = {};
+
+      if (p.Milestone?.Id === categoryId) {
+        changes.MilestoneId = null;
+        isChanged = true;
+      }
+      if (p.Progress?.Id === categoryId) {
+        changes.ProgressId = null;
+        isChanged = true;
+      }
+      if (p.Status?.Id === categoryId) {
+        changes.StatusId = null;
+        isChanged = true;
+      }
+
+      const techIds = extractMultiLookupIds(p.Technologies);
+      if (techIds.includes(categoryId)) {
+        changes.TechnologiesId = {
+          results: techIds.filter((id) => id !== categoryId),
+        };
+        isChanged = true;
+      }
+
+      if (isChanged) {
+        changes.Histories = this.appendHistory(p.Histories, "Cập nhật tự động", details);
+        await this.updateItem(LIST_TITLE, p.Id, changes);
+      }
+    });
+
+    await Promise.all(tasks);
+  }
+
   private async enrichProject(project: IProject): Promise<IProject> {
     const [enrichedProject] = await this.enrichProjects([project]);
     return enrichedProject;
