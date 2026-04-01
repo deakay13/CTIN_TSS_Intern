@@ -426,6 +426,66 @@ export default class ProjectRepository extends ListRepository {
     }
   }
 
+  /**
+   * Ghi thêm 1 dòng vào Histories của dự án (dùng bởi WorklogFormVM sau khi tạo/sửa Worklog).
+   * Chạy background — không throw nếu thất bại.
+   */
+  public async addHistory(id: number, action: string, details?: string): Promise<void> {
+    try {
+      const oldItem = await this.getItemById<any>(LIST_TITLE, id, { select: ["Histories"] });
+      const Histories = this.appendHistory(oldItem?.Histories, action, details);
+      await this.updateItem(LIST_TITLE, id, { Histories });
+    } catch (err) {
+      console.warn("[ProjectRepository] addHistory failed silently:", err);
+    }
+  }
+
+  /**
+   * Xử lý trường hợp một Danh mục (Category) bị xóa:
+   * Tìm tất cả dự án có trỏ tới Category này và set giá trị đó về null.
+   */
+  public async removeCategoryReference(categoryId: number, categoryTitle: string): Promise<void> {
+    const projects = await this.getAll();
+    const affectedProjects = projects.filter(
+      (p) =>
+        p.milestoneId === categoryId ||
+        p.progressId === categoryId ||
+        p.statusId === categoryId ||
+        (p.technologyIds && p.technologyIds.includes(categoryId)),
+    );
+
+    for (const p of affectedProjects) {
+      const changes: Record<string, any> = {};
+      const removedTypes: string[] = [];
+
+      if (p.milestoneId === categoryId) {
+        changes.MilestoneId = null;
+        removedTypes.push("Hạng mục");
+      }
+      if (p.progressId === categoryId) {
+        changes.ProgressId = null;
+        removedTypes.push("Tiến độ");
+      }
+      if (p.statusId === categoryId) {
+        changes.StatusId = null;
+        removedTypes.push("Trạng thái");
+      }
+      if (p.technologyIds && p.technologyIds.includes(categoryId)) {
+        changes.TechnologiesId = { results: p.technologyIds.filter((id) => id !== categoryId) };
+        removedTypes.push("Công nghệ");
+      }
+
+      const oldItem = await this.getItemById<any>(LIST_TITLE, p.id, { select: ["Histories"] });
+      changes.Histories = this.appendHistory(
+        oldItem?.Histories,
+        "Hệ thống tự động cập nhật",
+        `Gỡ bỏ "${categoryTitle}" khỏi trường [${removedTypes.join(", ")}] do danh mục bị xoá.`,
+      );
+
+      await this.updateItem(LIST_TITLE, p.id, changes);
+    }
+  }
+
   private async enrichProject(project: IProject): Promise<IProject> {
     const [enrichedProject] = await this.enrichProjects([project]);
     return enrichedProject;
