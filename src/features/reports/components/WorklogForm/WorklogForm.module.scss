@@ -118,6 +118,36 @@
   }
 }
 
+.pillGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.pillBtn {
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid #d1d5db;
+  background: white;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    background: #f3f4f6;
+  }
+
+  &.pillActive {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+    font-weight: 600;
+  }
+}
+
 .spinner {
   display: inline-block;
   width: 14px;
@@ -136,6 +166,7 @@
 @media (max-width: 768px) {
   .formPageWrap {
     padding: 16px;
+    padding-bottom: 80px; /* Nhường chỗ cho sticky footer */
   }
 
   .headerContainer {
@@ -146,5 +177,26 @@
 
   .formGrid {
     grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .footerActions {
+    position: static;
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 0;
+    margin-top: 20px;
+    border-top: none;
+    background: transparent;
+    box-shadow: none;
+    
+    button {
+      flex: 1;
+      justify-content: center;
+      padding: 12px 0;
+      font-size: 15px;
+    }
   }
 }

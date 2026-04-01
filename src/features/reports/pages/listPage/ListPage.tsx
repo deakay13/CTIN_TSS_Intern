@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useReportContext } from "../../context/ReportContext";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import {
@@ -17,7 +18,18 @@ import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import WorklogDetailPanel from "../../components/WorklogDetailPanel/WorklogDetailPanel";
+import WorklogMobileCard from "../../components/WorklogMobileCard/WorklogMobileCard";
 import styles from "./ListPage.module.scss";
+
+function useIsMobile(breakpoint = 768): boolean {
+  const [isMobile, setIsMobile] = React.useState(window.innerWidth <= breakpoint);
+  React.useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth <= breakpoint);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [breakpoint]);
+  return isMobile;
+}
 
 const TABS: { key: ActivityType | "All"; label: string }[] = [
   { key: "All", label: "Tất cả" },
@@ -33,6 +45,10 @@ const WorklogListPage: React.FC = () => {
   const [localSearch, setLocalSearch] = React.useState("");
   const [deleteTarget, setDeleteTarget] = React.useState<IWorklog | null>(null);
   const [detailItem, setDetailItem] = React.useState<IWorklog | null>(null);
+
+  const isMobile = useIsMobile();
+  const [isFilterOpen, setIsFilterOpen] = React.useState(false);
+  const filterBtnRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     ctx.setSearchTerm(localSearch);
@@ -167,7 +183,16 @@ const WorklogListPage: React.FC = () => {
               onChange={setLocalSearch}
               placeholder="Tìm kiếm..."
             />
-            {ctx.canCreate && (
+            {isMobile && (
+              <div 
+                ref={filterBtnRef}
+                className={`${styles.filterBtn} ${isFilterOpen ? styles.active : ""}`}
+                onClick={() => setIsFilterOpen(!isFilterOpen)}
+              >
+                <Icon iconName="Filter" />
+              </div>
+            )}
+            {!isMobile && ctx.canCreate && (
               <button
                 type="button"
                 className={formControlStyles.buttonPrimary}
@@ -181,38 +206,60 @@ const WorklogListPage: React.FC = () => {
             {(ctx.canViewDepartment || ctx.canViewCenter) && (
               <button
                 type="button"
-                className={formControlStyles.buttonSecondary}
+                className={isMobile ? styles.filterBtn : formControlStyles.buttonSecondary}
                 onClick={() => navigate("/reports/weekly")}
+                title="Báo cáo tuần"
               >
-                <Icon iconName="ReportDocument" style={{ marginRight: 6 }} />
-                Báo cáo tuần
+                <Icon iconName="ReportDocument" style={!isMobile ? { marginRight: 6 } : {}} />
+                {!isMobile && "Báo cáo tuần"}
               </button>
             )}
           </div>
         </div>
 
-          {(() => {
-            const availableOptions = SCOPE_OPTIONS.filter((opt) => {
-              if (opt.value === "department") return ctx.canViewDepartment;
-              if (opt.value === "center") return ctx.canViewCenter;
-              return true;
-            });
-            if (availableOptions.length <= 1) return null;
-            return (
-              <div className={styles.scopeBar}>
-                {availableOptions.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`${styles.scopeBtn} ${ctx.viewScope === opt.value ? styles.scopeActive : ""}`}
-                    onClick={() => ctx.setViewScope(opt.value as any)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+        {(() => {
+          const availableOptions = SCOPE_OPTIONS.filter((opt) => {
+            if (opt.value === "department") return ctx.canViewDepartment;
+            if (opt.value === "center") return ctx.canViewCenter;
+            return true;
+          });
+          if (availableOptions.length <= 1) return null;
+
+          const scopeBar = (
+            <div className={styles.scopeBar}>
+              {availableOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`${styles.scopeBtn} ${ctx.viewScope === opt.value ? styles.scopeActive : ""}`}
+                  onClick={() => {
+                    ctx.setViewScope(opt.value as any);
+                    if (isMobile) setIsFilterOpen(false);
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          );
+
+          if (!isMobile) return scopeBar;
+
+          return isFilterOpen && filterBtnRef.current ? (
+            <Callout
+              target={filterBtnRef.current}
+              onDismiss={() => setIsFilterOpen(false)}
+              directionalHint={DirectionalHint.bottomAutoEdge}
+              isBeakVisible={false}
+              calloutWidth={Math.min(window.innerWidth - 24, 300)}
+            >
+              <div className={styles.bottomSheet}>
+                <h3 style={{ margin: "0 0 12px 0", fontSize: 16 }}>Phạm vi xem</h3>
+                {scopeBar}
               </div>
-            );
-          })()}
+            </Callout>
+          ) : null;
+        })()}
 
         <div className={styles.typeTabs}>
           {TABS.map((tab) => (
@@ -233,18 +280,52 @@ const WorklogListPage: React.FC = () => {
 
       <InlineAlert type="error" message={ctx.error} />
 
-      <DataTable
-        items={paginatedItems}
-        columns={columns}
-        loading={isFirstLoad}
-        onRowClick={(item: IWorklog) => setDetailItem(item)}
-        emptyTitle="Chưa có nhật ký nào"
-        emptyDescription={
-          localSearch || ctx.activeTypeTab !== "All"
-            ? "Không tìm thấy nhật ký phù hợp."
-            : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
-        }
-      />
+      {isMobile ? (
+        <div className={styles.mobileList}>
+          {!isFirstLoad && items.length > 0 && (
+            <div className={styles.weekGroupHeader}>
+              Tuần {ctx.currentWeek} - Năm {ctx.currentYear}
+            </div>
+          )}
+          {paginatedItems.length === 0 && !isFirstLoad ? (
+            <div style={{ textAlign: "center", padding: "40px 16px", color: "#6b7280" }}>
+              {localSearch || ctx.activeTypeTab !== "All"
+                ? "Không tìm thấy nhật ký phù hợp."
+                : "Chưa có báo cáo nào."}
+            </div>
+          ) : (
+            paginatedItems.map((w) => (
+              <WorklogMobileCard
+                key={w.id}
+                item={w}
+                canEdit={ctx.canEditWorklog(w)}
+                onEdit={(item) => navigate(`/reports/edit/${item.id}`)}
+                onDelete={(item) => setDeleteTarget(item)}
+                onClick={(item) => setDetailItem(item)}
+              />
+            ))
+          )}
+        </div>
+      ) : (
+        <DataTable
+          items={paginatedItems}
+          columns={columns}
+          loading={isFirstLoad}
+          onRowClick={(item: IWorklog) => setDetailItem(item)}
+          emptyTitle="Chưa có nhật ký nào"
+          emptyDescription={
+            localSearch || ctx.activeTypeTab !== "All"
+              ? "Không tìm thấy nhật ký phù hợp."
+              : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
+          }
+        />
+      )}
+
+      {isMobile && ctx.canCreate && (
+        <div className={styles.fab} onClick={() => navigate("/reports/create")}>
+          <Icon iconName="Add" />
+        </div>
+      )}
 
       <PaginationControls
         currentPage={currentPage}

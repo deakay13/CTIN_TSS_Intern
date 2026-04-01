@@ -16,6 +16,16 @@ import WeekSelector from "../WeekSelector/WeekSelector";
 import CreatePlanModal from "../CreatePlanModal/CreatePlanModal";
 import styles from "./WorklogForm.module.scss";
 
+function useIsMobile(breakpoint = 768): boolean {
+  const [isMobile, setIsMobile] = React.useState(window.innerWidth <= breakpoint);
+  React.useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth <= breakpoint);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [breakpoint]);
+  return isMobile;
+}
+
 interface IWorklogFormProps {
   context: WebPartContext;
   worklogId?: number;
@@ -29,6 +39,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   onSaved,
   onCancel,
 }) => {
+  const isMobile = useIsMobile();
   const {
     form, setField,
     loading, saving, error,
@@ -71,7 +82,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
         <div className={styles.headerContainer}>
           <div className={styles.headerLeft}>
             <BackButton label="Quay lại" onClick={onCancel} />
-            <h2>{isEdit ? "Chỉnh sửa nhật ký" : "Thêm mới nhật ký"}</h2>
+            <h2>{isEdit ? "Cập nhật báo cáo" : "Lưu báo cáo"}</h2>
           </div>
         </div>
         <div style={{ textAlign: "center", padding: 60, color: "#9ca3af" }}>Đang tải...</div>
@@ -85,7 +96,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
       <div className={styles.headerContainer}>
         <div className={styles.headerLeft}>
           <BackButton label="Quay lại" onClick={onCancel} />
-          <h2>{isEdit ? "Chỉnh sửa nhật ký" : "Thêm mới nhật ký"}</h2>
+          <h2>{isEdit ? "Cập nhật báo cáo" : "Lưu báo cáo"}</h2>
         </div>
       </div>
 
@@ -288,7 +299,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
             disabled={saving}
           >
             {saving && <span className={styles.spinner} />}
-            {saving ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo nhật ký"}
+            {saving ? "Đang lưu..." : isEdit ? "Cập nhật báo cáo" : "Lưu báo cáo"}
           </button>
         </div>
       </div>

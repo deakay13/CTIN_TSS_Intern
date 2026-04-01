@@ -1,5 +1,3 @@
-// ── Interfaces ────────────────────────────────────────────────────────────────
-
 export interface IProjectHistoryEvent {
   action: string;
   timestamp: string;
@@ -8,59 +6,66 @@ export interface IProjectHistoryEvent {
   details?: string;
 }
 
+export type ProjectSyncCodeStatus =
+  | "PendingBUApproval"
+  | "PendingBODApproval"
+  | "Approved";
+
 export interface IProject {
   id: number;
-  projectCode?: string;       // Mã DA chính thức (từ PMS, read-only nếu synced)
-  internalCode: string;       // Mã nội bộ, unique, auto-gen (PRJ-xxx)
-  title: string;              // Tên dự án
-  description: string;        // Mô tả
-  startDate?: string;         // ISO date string
-  milestoneId?: number;       // Lookup → LST_CategoryProject (Giai đoạn)
+  projectCode?: string;
+  internalCode: string;
+  title: string;
+  description: string;
+  startDate?: string;
+  milestoneId?: number;
   milestoneTitle?: string;
-  progressId?: number;        // Lookup → LST_CategoryProject (Tiến độ)
+  progressId?: number;
   progressTitle?: string;
-  statusId?: number;          // Lookup → LST_CategoryProject (Kết quả)
+  statusId?: number;
   statusTitle?: string;
-  customer: string;           // Tên khách hàng / chủ đầu tư
-  businessUnitCode: string;   // BU code từ LST_Departments
+  customer: string;
+  businessUnitCode: string;
   businessUnitName?: string;
-  am: string;                 // Email AM phụ trách
-  technologyIds: number[];    // Multi-lookup → LST_CategoryProject (Công nghệ)
+  am: string;
+  technologyIds: number[];
   technologyTitles?: string[];
-  leaderId?: number;          // Person ID
+  leaderId?: number;
   leaderName?: string;
   leaderEmail?: string;
-  memberIds: number[];        // Person IDs
+  memberIds: number[];
   memberNames?: string[];
   memberEmails: string[];
   isSyncedFromPMS: boolean;
+  syncReference?: string;
+  syncCodeStatus?: ProjectSyncCodeStatus | null;
   lastSyncAt?: string;
-  syncedProjectId?: string;  // projectId từ APC (key để theo dõi tiến trình)
   isDeleted: boolean;
   histories: IProjectHistoryEvent[];
   createdAt: string;
   modifiedAt: string;
 }
 
-// SP raw item type
 export interface IProjectSPItem {
   Id: number;
   ProjectCode?: string;
   ProjectInternalCode: string;
-  Title: string;
-  ProjectDescription?: string;
+  ProjectName: string;
+  Description?: string;
   StartDate?: string;
   Milestone?: { Id: number; Title?: string };
   Progress?: { Id: number; Title?: string };
-  ProjectStatus?: { Id: number; Title?: string };
+  Status?: { Id: number; Title?: string };
   Customer: string;
   BusinessUnit?: string;
   AM?: string;
-  Technologies?: { results?: { Id: number; Title?: string }[] } | { Id: number; Title?: string };
+  Technologies?:
+    | { results?: { Id: number; Title?: string }[] }
+    | { Id: number; Title?: string };
   Leader?: { Id: number; Title?: string; EMail?: string };
-  Members?: { results?: { Id: number; Title?: string; EMail?: string }[] } | { Id: number; Title?: string; EMail?: string };
-  IsSyncedFromPMS?: boolean;
-  LastSyncAt?: string;
+  Members?:
+    | { results?: { Id: number; Title?: string; EMail?: string }[] }
+    | { Id: number; Title?: string; EMail?: string };
   IsDeleted?: boolean;
   Histories?: string;
   Created: string;
@@ -68,7 +73,6 @@ export interface IProjectSPItem {
 }
 
 export interface IProjectInput {
-  projectCode?: string;
   title: string;
   description: string;
   startDate?: string;

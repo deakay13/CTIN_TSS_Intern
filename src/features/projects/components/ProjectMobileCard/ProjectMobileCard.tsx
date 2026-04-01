@@ -1,0 +1,431 @@
+import * as React from "react";
+import { Icon } from "@fluentui/react/lib/Icon";
+import { useNavigate } from "react-router-dom";
+import type { IProject, IProjectInput } from "../../models/IProject";
+import { useProjectContext } from "../../context/ProjectContext";
+import { ConfirmDialog } from "@core/ui";
+import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import styles from "./ProjectMobileCard.module.scss";
+
+// ── Props ─────────────────────────────────────────────────────────────────────
+
+interface IProjectMobileCardProps {
+  project: IProject;
+  onSyncClick?: (project: IProject) => void;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function getISOWeekNumber(d: Date): number {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+/** Build IProjectInput from an existing IProject (for partial-patch updates) */
+function buildPayload(p: IProject, memberEmails: string[]): IProjectInput {
+  return {
+    title: p.title,
+    description: p.description,
+    startDate: p.startDate || "",
+    milestoneId: p.milestoneId,
+    progressId: p.progressId,
+    statusId: p.statusId,
+    customer: p.customer,
+    businessUnitCode: p.businessUnitCode,
+    am: p.am,
+    technologyIds: p.technologyIds || [],
+    leaderEmail: p.leaderEmail || "",
+    memberEmails,
+  };
+}
+
+// ── Sub-component: ProjectCodeBadge ───────────────────────────────────────────
+
+const ProjectCodeBadge: React.FC<{ project: IProject }> = ({ project: p }) => {
+  if (p.isSyncedFromPMS && p.projectCode) {
+    return (
+      <span className={`${styles.codeBadge} ${styles.codeBadgeSynced}`}>
+        <Icon iconName="CheckMark" className={styles.codeBadgeIcon} />
+        {p.projectCode}
+      </span>
+    );
+  }
+  if (p.syncCodeStatus) {
+    const isPending = p.syncCodeStatus.startsWith("pending") || p.syncCodeStatus.startsWith("Pending");
+    return (
+      <span className={`${styles.codeBadge} ${isPending ? styles.codeBadgePending : styles.codeBadgeError}`}>
+        <Icon iconName={isPending ? "Clock" : "ErrorBadge"} className={styles.codeBadgeIcon} />
+        {isPending ? "Chờ duyệt" : "Lỗi đồng bộ"}
+      </span>
+    );
+  }
+  return <span className={`${styles.codeBadge} ${styles.codeBadgeNone}`}>—</span>;
+};
+
+// ── Main Component ────────────────────────────────────────────────────────────
+
+export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
+  project: p,
+  onSyncClick,
+}) => {
+  const ctx = useProjectContext();
+  const navigate = useNavigate();
+  const canEdit = ctx.canEditProject(p);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
+
+  // ── Member panel state ────────────────────────────────────────────────────
+  const [showMemberPanel, setShowMemberPanel] = React.useState(false);
+  const [allPeople, setAllPeople] = React.useState<{ name: string; email: string }[]>([]);
+  const [loadingPeople, setLoadingPeople] = React.useState(false);
+  const [savingMember, setSavingMember] = React.useState<string | null>(null); // email đang saving
+  // Local member emails (optimistic update)
+  const [memberEmails, setMemberEmails] = React.useState<string[]>(p.memberEmails || []);
+  const [memberNames, setMemberNames] = React.useState<string[]>(p.memberNames || []);
+
+  React.useEffect(() => {
+    setMemberEmails(p.memberEmails || []);
+    setMemberNames(p.memberNames || []);
+  }, [p.memberEmails, p.memberNames]);
+
+  const currentWeekNumber = getISOWeekNumber(new Date());
+  const modifiedDate = p.modifiedAt ? new Date(p.modifiedAt) : null;
+  const modifiedWeek = modifiedDate ? getISOWeekNumber(modifiedDate) : null;
+  const isCurrentWeek =
+    modifiedWeek === currentWeekNumber &&
+    modifiedDate?.getFullYear() === new Date().getFullYear();
+
+  // ── Open member panel: load people list (role-scoped) on first open ──────
+  const openMemberPanel = React.useCallback(async () => {
+    setShowMemberPanel(true);
+    if (allPeople.length > 0) return; // already loaded
+    setLoadingPeople(true);
+    try {
+      const deptRepo = new DepartmentRepository(ctx.context);
+      const userEmail = (ctx.context.pageContext.user?.email || "").toLowerCase();
+      const role = ctx.scopeInfo?.role;
+
+      const employees = await deptRepo.getAllEmployees();
+
+      let allowedEmails: Set<string> | null = null;
+
+      if (role === SRMRole.Manager) {
+        // Manager: toàn bộ nhân viên TVGP + phòng con
+        const centerEmails = await deptRepo.getCenterEmails();
+        allowedEmails = new Set(centerEmails);
+      } else if (role === SRMRole.UnitManager) {
+        // UnitManager: chỉ nhân viên trong phòng mình
+        const profile = await deptRepo.getEmployeeProfile(userEmail);
+        if (profile?.deptCode) {
+          const deptEmails = await deptRepo.getEmailsByDeptCode(profile.deptCode);
+          allowedEmails = new Set(deptEmails);
+        }
+      }
+
+      let filtered = allowedEmails
+        ? employees.filter(e => allowedEmails!.has(e.email))
+        : employees;
+
+      // Manager không được tự add mình vào Members
+      if (role === SRMRole.Manager) {
+        filtered = filtered.filter(e => e.email.toLowerCase() !== userEmail);
+      }
+
+      setAllPeople(filtered.map(e => ({ name: e.name, email: e.email })));
+    } catch {
+      // silently fail — panel still shows with empty list
+    } finally {
+      setLoadingPeople(false);
+    }
+  }, [ctx.context, ctx.scopeInfo, allPeople.length]);
+
+  // ── Add / Remove member ───────────────────────────────────────────────────
+  const toggleMember = React.useCallback(async (email: string, name: string, isAdding: boolean) => {
+    setSavingMember(email);
+    const newEmails = isAdding
+      ? [...memberEmails, email]
+      : memberEmails.filter(e => e !== email);
+    const newNames = isAdding
+      ? [...memberNames, name]
+      : memberNames.filter((_, i) => memberEmails[i] !== email);
+
+    // Optimistic update
+    setMemberEmails(newEmails);
+    setMemberNames(newNames);
+
+    try {
+      const payload = buildPayload(p, newEmails);
+      const updated = await ctx.service.update(p.id, payload, isAdding
+        ? `Thêm thành viên: ${name}`
+        : `Xoá thành viên: ${name}`
+      );
+      ctx.updateProjectInList(updated.id, { memberEmails: updated.memberEmails, memberNames: updated.memberNames });
+    } catch {
+      // Rollback on error
+      setMemberEmails(memberEmails);
+      setMemberNames(memberNames);
+    } finally {
+      setSavingMember(null);
+    }
+  }, [ctx, p, memberEmails, memberNames]);
+
+  // ── Available people not yet in project ──────────────────────────────────
+  const availablePeople = React.useMemo(() =>
+    allPeople.filter(person => !memberEmails.includes(person.email)),
+    [allPeople, memberEmails]
+  );
+
+  return (
+    <div className={styles.card}>
+      {/* ── Top bar: Mã nội bộ + Sync button ── */}
+      <div className={styles.cardTopBar}>
+        <div className={styles.cardCodes}>
+          <span className={styles.internalCode}>{p.internalCode || "—"}</span>
+          <ProjectCodeBadge project={p} />
+        </div>
+        {canEdit && onSyncClick && (
+          <button
+            type="button"
+            className={styles.syncBtn}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSyncClick(p);
+            }}
+          >
+            <Icon iconName="Sync" />
+            <span>Đồng bộ</span>
+          </button>
+        )}
+      </div>
+
+      {/* ── Title ── */}
+      <div
+        className={styles.cardTitle}
+        onClick={() =>
+          navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })
+        }
+      >
+        {p.title}
+      </div>
+
+      {/* ── Info grid (2 columns) ── */}
+      <div className={styles.cardGrid}>
+        <div className={styles.cardField}>
+          <span className={styles.fieldLabel}>Mã DA</span>
+          <span className={styles.fieldValue}>{p.internalCode || "—"}</span>
+        </div>
+        <div className={styles.cardField}>
+          <span className={styles.fieldLabel}>Giai đoạn</span>
+          <span className={styles.fieldValue}>{p.milestoneTitle || "—"}</span>
+        </div>
+
+        <div className={styles.cardField}>
+          <span className={`${styles.fieldLabel} ${styles.fieldLabelMuted}`}>Bắt đầu</span>
+          <span className={styles.fieldValue}>
+            {p.startDate ? new Date(p.startDate).toLocaleDateString("vi-VN") : "—"}
+          </span>
+        </div>
+        <div className={styles.cardField}>
+          <span className={styles.fieldLabel}>Trạng thái</span>
+          <span className={styles.fieldValue}>{p.statusTitle || "—"}</span>
+        </div>
+
+        <div className={styles.cardField}>
+          <span className={styles.fieldLabel}>Khách hàng</span>
+          <span className={styles.fieldValue}>{p.customer || "—"}</span>
+        </div>
+        <div className={styles.cardField}>
+          <span className={styles.fieldLabel}>BU</span>
+          <span className={styles.fieldValue}>{p.businessUnitCode || "—"}</span>
+        </div>
+
+        <div className={styles.cardField}>
+          <span className={`${styles.fieldLabel} ${styles.fieldLabelMuted}`}>AM</span>
+          <span className={styles.fieldValue}>{p.am || "—"}</span>
+        </div>
+        <div className={styles.cardField}>
+          <span className={styles.fieldLabel}>Phụ trách</span>
+          <span className={styles.fieldValue}>{p.leaderName || "—"}</span>
+        </div>
+
+        {/* ── Thành viên — clickable to open panel ── */}
+        <div className={`${styles.cardField} ${styles.fieldFullWidth}`}>
+          <span className={styles.fieldLabel}>Thành viên</span>
+          {canEdit ? (
+            <button
+              type="button"
+              className={styles.memberTrigger}
+              onClick={(e) => { e.stopPropagation(); void openMemberPanel(); }}
+            >
+              {memberNames && memberNames.length > 0
+                ? memberNames.join(", ")
+                : <span className={styles.memberPlaceholder}>Chưa có thành viên — Bấm để thêm</span>
+              }
+              <Icon iconName="ChevronDown" className={styles.memberTriggerIcon} />
+            </button>
+          ) : (
+            <span className={styles.fieldValue}>
+              {memberNames && memberNames.length > 0 ? memberNames.join(", ") : "—"}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* ── Member Panel (inline dropdown) ── */}
+      {showMemberPanel && (
+        <div className={styles.memberPanel} onClick={(e) => e.stopPropagation()}>
+          <div className={styles.memberPanelHeader}>
+            <span>Thành viên dự án</span>
+            <button
+              type="button"
+              className={styles.memberPanelClose}
+              onClick={() => setShowMemberPanel(false)}
+            >
+              <Icon iconName="Cancel" />
+            </button>
+          </div>
+
+          {loadingPeople ? (
+            <div className={styles.memberPanelLoading}>
+              <Icon iconName="ProgressRingDots" />
+              <span>Đang tải...</span>
+            </div>
+          ) : (
+            <div className={styles.memberPanelList}>
+              {/* Current members — with X to remove */}
+              {memberEmails.map((email, idx) => (
+                <div key={email} className={styles.memberRow}>
+                  <span className={styles.memberName}>
+                    {memberNames[idx] || email}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.memberBtnRemove}
+                    disabled={savingMember === email}
+                    onClick={() => void toggleMember(email, memberNames[idx] || email, false)}
+                    title="Xoá khỏi dự án"
+                  >
+                    {savingMember === email
+                      ? <Icon iconName="ProgressRingDots" />
+                      : <Icon iconName="Cancel" />
+                    }
+                  </button>
+                </div>
+              ))}
+
+              {/* Divider if both lists have items */}
+              {memberEmails.length > 0 && availablePeople.length > 0 && (
+                <div className={styles.memberDivider} />
+              )}
+
+              {/* Available people — with + to add */}
+              {availablePeople.map(person => (
+                <div key={person.email} className={styles.memberRow}>
+                  <span className={`${styles.memberName} ${styles.memberNameAvailable}`}>
+                    {person.name}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.memberBtnAdd}
+                    disabled={savingMember === person.email}
+                    onClick={() => void toggleMember(person.email, person.name, true)}
+                    title="Thêm vào dự án"
+                  >
+                    {savingMember === person.email
+                      ? <Icon iconName="ProgressRingDots" />
+                      : <Icon iconName="Add" />
+                    }
+                  </button>
+                </div>
+              ))}
+
+              {allPeople.length === 0 && !loadingPeople && (
+                <p className={styles.memberEmpty}>Không có nhân sự nào.</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Modified timestamp ── */}
+      {modifiedDate && (
+        <div className={styles.cardModified}>
+          <span
+            className={`${styles.weekBadge} ${isCurrentWeek ? styles.weekBadgeCurrent : styles.weekBadgeOld}`}
+          >
+            Tuần {modifiedWeek}
+          </span>
+          <span className={styles.modifiedTime}>
+            {modifiedDate.toLocaleDateString("vi-VN", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+            })}{" "}
+            {modifiedDate.toLocaleTimeString("vi-VN", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </span>
+        </div>
+      )}
+
+      {/* ── Action buttons ── */}
+      <div className={styles.cardActions}>
+        <button
+          type="button"
+          className={styles.actionBtnView}
+          onClick={() =>
+            navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })
+          }
+        >
+          <Icon iconName="View" />
+          <span>Xem</span>
+        </button>
+
+        {canEdit && (
+          <>
+            <div className={styles.actionDivider} />
+            <button
+              type="button"
+              className={styles.actionBtnEdit}
+              onClick={() => navigate(`/projects/edit/${p.id}`)}
+            >
+              <Icon iconName="Edit" />
+              <span>Sửa</span>
+            </button>
+            <div className={styles.actionDivider} />
+            <button
+              type="button"
+              className={styles.actionBtnDelete}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDeleteConfirmOpen(true);
+              }}
+            >
+              <Icon iconName="Delete" />
+              <span>Xoá</span>
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* ── Confirm Dialog Xoá ── */}
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        title="Xoá dự án"
+        subText={`Bạn có chắc muốn xóa dự án "${p.title}" không?`}
+        confirmLabel="Xoá dự án"
+        cancelLabel="Huỷ"
+        onConfirm={async () => {
+          setDeleteConfirmOpen(false);
+          await ctx.handleDelete(p.id);
+        }}
+        onCancel={() => setDeleteConfirmOpen(false)}
+      />
+    </div>
+  );
+};
+
+export default ProjectMobileCard;

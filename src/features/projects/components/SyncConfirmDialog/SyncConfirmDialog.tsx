@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { formControlStyles } from "@core/ui";
-import type { IAPCProject } from "../../repositories/SyncRepository";
+import type { IAPCProject } from "../../models/IApcProject";
 
 interface ISyncConfirmDialogProps {
   amName: string;
@@ -24,95 +24,138 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
     candidates.length === 1 ? candidates[0].id : null,
   );
 
-  const selected = candidates.find((c) => c.id === selectedId) ?? null;
+  React.useEffect(() => {
+    setSelectedId(candidates.length === 1 ? candidates[0].id : null);
+  }, [candidates]);
+
+  const selected = candidates.find((candidate) => candidate.id === selectedId) ?? null;
 
   return (
     <>
-      {/* Overlay */}
       <div
         style={{
-          position: "fixed", inset: 0,
+          position: "fixed",
+          inset: 0,
           backgroundColor: "rgba(0,0,0,0.35)",
           zIndex: 1100,
-          display: "flex", alignItems: "center", justifyContent: "center",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
         }}
         onClick={onCancel}
       />
 
-      {/* Dialog */}
-      <div style={{
-        position: "fixed", zIndex: 1101,
-        top: "50%", left: "50%",
-        transform: "translate(-50%, -50%)",
-        backgroundColor: "#fff",
-        borderRadius: 12,
-        width: 520,
-        maxWidth: "95vw",
-        boxShadow: "0 20px 60px rgba(0,0,0,0.2)",
-        overflow: "hidden",
-      }}>
-        {/* Header */}
-        <div style={{ padding: "20px 24px 0", textAlign: "center" }}>
-          <div style={{
-            width: 48, height: 48, borderRadius: "50%",
-            backgroundColor: "#eff6ff", margin: "0 auto 12px",
-            display: "flex", alignItems: "center", justifyContent: "center",
-          }}>
-            <Icon iconName="Sync" style={{ fontSize: 22, color: "#006aad" }} />
+      <div
+        style={{
+          position: "fixed",
+          zIndex: 1101,
+          top: "50%",
+          left: "50%",
+          transform: "translate(-50%, -50%)",
+          backgroundColor: "#fff",
+          borderRadius: 12,
+          width: 620,
+          maxWidth: "95vw",
+          boxShadow: "0 20px 60px rgba(0,0,0,0.2)",
+          overflow: "hidden",
+        }}
+      >
+        <div style={{ padding: "24px 24px 0", textAlign: "center" }}>
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: "50%",
+              backgroundColor: "#eff6ff",
+              margin: "0 auto 12px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon iconName="Sync" style={{ fontSize: 24, color: "#0f6cbd" }} />
           </div>
-          <p style={{ margin: "0 0 4px", fontSize: 14, color: "#374151", lineHeight: 1.6 }}>
-            AM <strong>{amName || "N/A"}</strong>, thuộc <strong>{bu}</strong>
+
+          <p style={{ margin: "0 0 6px", fontSize: 15, color: "#374151", lineHeight: 1.6 }}>
+            AM <strong>{amName || "N/A"}</strong>, thuộc <strong>{bu || "N/A"}</strong>
           </p>
-          <p style={{ margin: 0, fontSize: 14, color: "#374151", fontWeight: 600 }}>
-            hiện đang có <strong style={{ color: "#006aad" }}>{candidates.length}</strong> dự án có khách hàng là{" "}
-            <strong>{customer}</strong>, hãy xác nhận?
+          <p
+            style={{
+              margin: 0,
+              fontSize: 15,
+              color: "#374151",
+              fontWeight: 600,
+              lineHeight: 1.6,
+            }}
+          >
+            hiện đang có <strong style={{ color: "#0f6cbd" }}>{candidates.length}</strong> dự án
+            có khách hàng là <strong>{customer || "N/A"}</strong>, hãy xác nhận?
           </p>
         </div>
 
-        {/* Candidate list */}
-        <div style={{ padding: "16px 24px", maxHeight: 280, overflowY: "auto" }}>
+        <div style={{ padding: "20px 24px", maxHeight: 300, overflowY: "auto" }}>
           {candidates.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "24px 0", color: "#9ca3af", fontSize: 13 }}>
-              <Icon iconName="SearchIssue" style={{ fontSize: 28, display: "block", margin: "0 auto 8px", color: "#d1d5db" }} />
+            <div style={{ textAlign: "center", padding: "28px 0", color: "#9ca3af", fontSize: 13 }}>
+              <Icon
+                iconName="SearchIssue"
+                style={{
+                  fontSize: 28,
+                  display: "block",
+                  margin: "0 auto 10px",
+                  color: "#d1d5db",
+                }}
+              />
               Không tìm thấy dự án phù hợp trong hệ thống cấp mã.
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {candidates.map((c) => {
-                const isSelected = c.id === selectedId;
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {candidates.map((candidate) => {
+                const isSelected = candidate.id === selectedId;
+
                 return (
                   <label
-                    key={c.id}
+                    key={candidate.id}
                     style={{
-                      display: "flex", alignItems: "flex-start", gap: 12,
-                      padding: "10px 14px", borderRadius: 8, cursor: "pointer",
-                      border: `1.5px solid ${isSelected ? "#006aad" : "#e5e7eb"}`,
-                      backgroundColor: isSelected ? "#eff6ff" : "#fafafa",
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 12,
+                      padding: "14px 16px",
+                      borderRadius: 10,
+                      cursor: "pointer",
+                      border: `1.5px solid ${isSelected ? "#93c5fd" : "#e5e7eb"}`,
+                      backgroundColor: isSelected ? "#eff6ff" : "#ffffff",
                       transition: "all 0.15s ease",
                     }}
                   >
                     <input
-                      type="checkbox"
+                      type="radio"
+                      name="sync-candidate"
                       checked={isSelected}
-                      onChange={() => setSelectedId(isSelected ? null : c.id)}
-                      style={{ marginTop: 2, accentColor: "#006aad", flexShrink: 0 }}
+                      onChange={() => setSelectedId(candidate.id)}
+                      style={{ marginTop: 4, accentColor: "#0f6cbd", flexShrink: 0 }}
                     />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>
-                        {c.projectName}
+                      <div style={{ fontSize: 14, fontWeight: 700, color: "#111827" }}>
+                        {candidate.projectName}
                       </div>
-                      {c.description && (
-                        <div style={{
-                          fontSize: 12, color: "#6b7280", marginTop: 2,
-                          overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                        }}>
-                          {c.description}
+                      <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 4 }}>
+                        Mã PMS: <strong>{candidate.projectId || "—"}</strong>
+                        {candidate.amName && <> · AM: {candidate.amName}</>}
+                      </div>
+                      {candidate.description && (
+                        <div
+                          style={{
+                            fontSize: 12,
+                            color: "#6b7280",
+                            marginTop: 4,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {candidate.description}
                         </div>
                       )}
-                      <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 4 }}>
-                        Mã PMS: <strong>{c.projectId || "—"}</strong>
-                        {c.amName && <> · AM: {c.amName}</>}
-                      </div>
                     </div>
                   </label>
                 );
@@ -121,12 +164,15 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
           )}
         </div>
 
-        {/* Footer */}
-        <div style={{
-          padding: "12px 24px 20px",
-          display: "flex", justifyContent: "center", gap: 12,
-          borderTop: "1px solid #f3f4f6",
-        }}>
+        <div
+          style={{
+            padding: "14px 24px 20px",
+            display: "flex",
+            justifyContent: "center",
+            gap: 12,
+            borderTop: "1px solid #f3f4f6",
+          }}
+        >
           <button
             type="button"
             className={formControlStyles.buttonSecondary}
@@ -139,7 +185,11 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
             className={formControlStyles.buttonPrimary}
             disabled={!selected}
             style={{ opacity: selected ? 1 : 0.45 }}
-            onClick={() => { if (selected) onConfirm(selected); }}
+            onClick={() => {
+              if (selected) {
+                onConfirm(selected);
+              }
+            }}
           >
             <Icon iconName="CheckMark" style={{ marginRight: 6, fontSize: 12 }} />
             Xác nhận

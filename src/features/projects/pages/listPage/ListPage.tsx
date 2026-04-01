@@ -13,11 +13,29 @@ import {
   usePagination,
   PaginationControls,
   DropdownField,
+  useToast,
 } from "@core/ui";
-import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
+import { DeleteButton, EditButton } from "@core/ui/buttons";
 import { useDebounce } from "@core/hooks";
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
+import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
+import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
+import type { IAPCProject } from "../../models/IApcProject";
+import { SRMRole } from "@core/repositories/DepartmentRepository";
 import styles from "./ListPage.module.scss";
+
+// ── Hook: detect mobile viewport ─────────────────────────────────────────────
+function useIsMobile(breakpoint = 768): boolean {
+  const [isMobile, setIsMobile] = React.useState(
+    () => window.innerWidth <= breakpoint,
+  );
+  React.useEffect(() => {
+    const handler = (): void => setIsMobile(window.innerWidth <= breakpoint);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, [breakpoint]);
+  return isMobile;
+}
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 function getISOWeekNumber(d: Date): number {
@@ -30,10 +48,20 @@ function getISOWeekNumber(d: Date): number {
 
 const currentWeekNumber = getISOWeekNumber(new Date());
 
+function isPendingSyncProject(project: IProject): boolean {
+  return (
+    project.isSyncedFromPMS &&
+    (project.syncCodeStatus === "PendingBUApproval" ||
+      project.syncCodeStatus === "PendingBODApproval")
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 const ProjectListPage: React.FC = () => {
   const ctx = useProjectContext();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
+  const toast = useToast();
 
   // ── Search & filter state ─────────────────────────────────────────────────
   const [localSearch, setLocalSearch] = React.useState("");
@@ -67,19 +95,76 @@ const ProjectListPage: React.FC = () => {
   const [historyCalloutOpen, setHistoryCalloutOpen] = React.useState(false);
   const historyBtnRef = React.useRef<HTMLButtonElement>(null);
 
-  // ── Detail panel state ────────────────────────────────────────────────────
-  const [selectedProject, setSelectedProject] = React.useState<IProject | null>(null);
-
   // ── History side panel state ──────────────────────────────────────────────
   const [historyPanelProject, setHistoryPanelProject] = React.useState<IProject | null>(null);
 
-  const handleRowClick = React.useCallback(
-    (p: unknown) => {
-      navigate(`/projects/${(p as IProject).id}`, {
-        state: { breadcrumbLabel: (p as IProject).title },
+  // ── Sync dialog state (Mobile) ───────────────────────────────────────────
+  const [syncDialogProject, setSyncDialogProject] = React.useState<IProject | null>(null);
+  const [syncCandidates, setSyncCandidates] = React.useState<IAPCProject[]>([]);
+  const [isSyncSearching, setIsSyncSearching] = React.useState(false);
+  const [isSyncConfirming, setIsSyncConfirming] = React.useState(false);
+
+  const isManager = ctx.scopeInfo?.role === SRMRole.Manager;
+
+  const handleSyncClick = React.useCallback(async (project: IProject) => {
+    if (!isManager) return;
+    setSyncDialogProject(project);
+    setIsSyncSearching(true);
+    try {
+      const results = await ctx.syncService.findCandidates(project);
+      setSyncCandidates(results);
+    } catch {
+      toast.error("Không thể tìm kiếm dự án APC.");
+      setSyncDialogProject(null);
+    } finally {
+      setIsSyncSearching(false);
+    }
+  }, [isManager, ctx.syncService]);
+
+  const handleSyncConfirm = React.useCallback(async (selected: IAPCProject) => {
+    if (!syncDialogProject) return;
+    setIsSyncConfirming(true);
+    try {
+      const isReselect = !!syncDialogProject.projectCode;
+      const followFn = ctx.service.followProject?.bind(ctx.service) || ctx.service.syncProject?.bind(ctx.service);
+      const updated = await followFn(
+        syncDialogProject.id,
+        selected.projectId,
+        isReselect ? `Cập nhật dự án theo dõi APC: ${selected.projectName} (${selected.projectId})` : `Theo dõi dự án APC: ${selected.projectName} (${selected.projectId})`,
+        selected.projectName,
+      );
+      ctx.updateProjectInList(updated.id, updated);
+      setSyncDialogProject(null);
+      toast.success(isReselect ? "Đã cập nhật dự án theo dõi." : "Đã bật theo dõi dự án thành công.");
+    } catch (err: any) {
+      toast.error(err?.message ?? "Có lỗi xảy ra, vui lòng thử lại.");
+    } finally {
+      setIsSyncConfirming(false);
+    }
+  }, [syncDialogProject, ctx]);
+
+  const openProjectDetail = React.useCallback(
+    (project: IProject) => {
+      navigate(`/projects/${project.id}`, {
+        state: { breadcrumbLabel: project.title },
       });
     },
-    [navigate]
+    [navigate],
+  );
+
+  const handleRowClick = React.useCallback(
+    (p: unknown) => {
+      openProjectDetail(p as IProject);
+    },
+    [openProjectDetail],
+  );
+
+  const getProjectRowStyle = React.useCallback(
+    (project: IProject): React.CSSProperties | undefined =>
+      isPendingSyncProject(project)
+        ? { backgroundColor: "#eff6ff" }
+        : undefined,
+    [],
   );
 
   // ── BU options from data ──────────────────────────────────────────────────
@@ -238,32 +323,61 @@ const ProjectListPage: React.FC = () => {
         width: "110px",
         sortAccessor: (p) => p.internalCode || "",
         render: (p) => (
-          <span style={{ fontWeight: 600, color: "#006aad", fontSize: 13 }}>
+          <button
+            type="button"
+            className={styles.internalCodeLink}
+            onClick={() => openProjectDetail(p)}
+            title={`Xem chi tiết ${p.internalCode || "dự án"}`}
+          >
             {p.internalCode || "—"}
-          </span>
+          </button>
         ),
       },
       {
         title: "Mã DA",
         width: "110px",
         sortAccessor: (p) => p.projectCode || "",
-        render: (p) => p.projectCode ? (
-          <span style={{
-            fontSize: 12,
-            fontWeight: 600,
-            color: "#059669",
-            backgroundColor: "#ecfdf5",
-            border: "1px solid #a7f3d0",
-            borderRadius: 4,
-            padding: "2px 6px",
-            display: "inline-block",
-            whiteSpace: "nowrap",
-          }}>
-            {p.projectCode}
-          </span>
-        ) : (
-          <span style={{ color: "#d1d5db", fontSize: 12 }}>—</span>
-        ),
+        render: (p) => {
+          if (p.syncCodeStatus === "Approved" && p.projectCode) {
+            return (
+              <span style={{
+                fontSize: 12, fontWeight: 600, color: "#059669", backgroundColor: "#ecfdf5",
+                border: "1px solid #a7f3d0", borderRadius: 4, padding: "2px 6px",
+                display: "inline-block", whiteSpace: "nowrap"
+              }}>
+                {p.projectCode}
+              </span>
+            );
+          }
+          if (
+            p.syncCodeStatus === "PendingBUApproval" ||
+            p.syncCodeStatus === "PendingBODApproval"
+          ) {
+            return (
+              <span style={{
+                fontSize: 12, fontWeight: 500, color: "#ea580c",
+                backgroundColor: "#fff7ed",
+                border: "1px solid #fed7aa",
+                borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
+              }}>
+                Chờ xác nhận
+              </span>
+            );
+          }
+          if (p.isSyncedFromPMS) {
+            return (
+              <span style={{
+                fontSize: 12, fontWeight: 500, color: "#2563eb",
+                backgroundColor: "#eff6ff",
+                border: "1px solid #bfdbfe",
+                borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
+              }}>
+                Đang theo dõi
+              </span>
+            );
+          }
+          return <span style={{ color: "#d1d5db", fontSize: 12 }}>—</span>;
+        },
       },
 
       {
@@ -329,29 +443,15 @@ const ProjectListPage: React.FC = () => {
         ),
       },
       {
-        title: "Đồng bộ",
-        width: "90px",
-        sortAccessor: (p) => p.isSyncedFromPMS ? 1 : 0,
-        render: (p) => p.isSyncedFromPMS ? (
-          <span style={{ color: "#059669", fontWeight: 600 }}>Yes</span>
-        ) : (
-          <span style={{ color: "#9ca3af" }}>No</span>
-        ),
-      },
-
-      {
         title: "Hành động",
         width: "110px",
         render: (p) => {
           const canEdit = ctx.canEditProject(p);
+          if (!canEdit) {
+            return <span style={{ color: "#d1d5db", fontSize: 12 }}>â€”</span>;
+          }
           return (
             <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
-              <ViewButton
-                variant="icon"
-                onClick={() => navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })}
-              />
-              {canEdit && (
-                <>
                   <EditButton
                     variant="icon"
                     onClick={() => navigate(`/projects/edit/${p.id}`)}
@@ -366,14 +466,12 @@ const ProjectListPage: React.FC = () => {
                       message: `Bạn có chắc muốn xóa dự án "${p.title}" không?`,
                     }}
                   />
-                </>
-              )}
             </div>
           );
         },
       },
     ],
-    [ctx, navigate],
+    [ctx, navigate, openProjectDetail],
   );
 
   return (
@@ -409,6 +507,7 @@ const ProjectListPage: React.FC = () => {
             </div>
             
             <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              {/* Thay đổi gần đây */}
               <button
                 type="button"
                 ref={historyBtnRef}
@@ -416,7 +515,7 @@ const ProjectListPage: React.FC = () => {
                 onClick={() => setHistoryCalloutOpen(!historyCalloutOpen)}
               >
                 <Icon iconName="History" style={{ fontSize: 14 }} />
-                Thay đổi gần đây
+                {!isMobile && "Thay đổi gần đây"}
               </button>
 
               <button
@@ -433,7 +532,7 @@ const ProjectListPage: React.FC = () => {
 
 
 
-              {ctx.canCreate && (
+              {ctx.canCreate && !isMobile && (
                 <button
                   type="button"
                   className={formControlStyles.buttonPrimary}
@@ -450,21 +549,50 @@ const ProjectListPage: React.FC = () => {
 
         <InlineAlert type="error" message={ctx.error} />
 
-        {/* ── DataTable ── */}
-        <div className={styles.tableWrap}>
-          <DataTable
-            items={paginatedItems as IProject[]}
-            columns={columns}
-            loading={isFirstLoad}
-            onRowClick={handleRowClick}
-            emptyTitle="Chưa có dự án nào"
-            emptyDescription={
-              localSearch || activeFilterCount > 0
-                ? "Không tìm thấy dự án phù hợp với bộ lọc hiện tại."
-                : "Thêm dự án mới để bắt đầu quản lý."
-            }
-          />
-        </div>
+        {/* ── DataTable (Desktop) / Card list (Mobile) ── */}
+        {isMobile ? (
+          <div className={styles.mobileCardList}>
+            {isFirstLoad ? (
+              <div className={styles.mobileLoading}>
+                <Icon iconName="ProgressRingDots" style={{ fontSize: 24, color: "#006aad" }} />
+                <span>Đang tải dự án...</span>
+              </div>
+            ) : paginatedItems.length === 0 ? (
+              <div className={styles.mobileEmpty}>
+                <Icon iconName="ProjectDocument" style={{ fontSize: 40, color: "#d1d5db", display: "block", marginBottom: 12 }} />
+                <p style={{ margin: 0, fontWeight: 600, color: "#6b7280" }}>Chưa có dự án nào</p>
+                <p style={{ margin: "4px 0 0", fontSize: 13, color: "#9ca3af" }}>
+                  {localSearch || activeFilterCount > 0
+                    ? "Không tìm thấy dự án phù hợp với bộ lọc hiện tại."
+                    : "Thêm dự án mới để bắt đầu quản lý."}
+                </p>
+              </div>
+            ) : (
+              (paginatedItems as IProject[]).map((p) => (
+                <ProjectMobileCard
+                  key={p.id}
+                  project={p}
+                  onSyncClick={isManager && !p.isSyncedFromPMS ? handleSyncClick : undefined}
+                />
+              ))
+            )}
+          </div>
+        ) : (
+          <div className={styles.tableWrap}>
+            <DataTable
+              items={paginatedItems as IProject[]}
+              columns={columns}
+              loading={isFirstLoad}
+              onRowClick={handleRowClick}
+              emptyTitle="Chưa có dự án nào"
+              emptyDescription={
+                localSearch || activeFilterCount > 0
+                  ? "Không tìm thấy dự án phù hợp với bộ lọc hiện tại."
+                  : "Thêm dự án mới để bắt đầu quản lý."
+              }
+            />
+          </div>
+        )}
 
         <PaginationControls
           currentPage={currentPage}
@@ -474,132 +602,120 @@ const ProjectListPage: React.FC = () => {
           onPageChange={setCurrentPage}
           onPageSizeChange={setPageSize}
         />
+
+        {/* ── FAB: Thêm mới (Mobile only) ── */}
+        {isMobile && ctx.canCreate && (
+          <button
+            type="button"
+            className={styles.fab}
+            onClick={() => navigate("create")}
+            title="Thêm dự án mới"
+          >
+            <Icon iconName="Add" style={{ fontSize: 24, color: "#fff" }} />
+          </button>
+        )}
+
+        {/* ── Sync Dialog (Mobile) ── */}
+        {syncDialogProject && !isSyncSearching && (
+          <SyncConfirmDialog
+            amName={syncDialogProject.am || ""}
+            bu={syncDialogProject.businessUnitCode || ""}
+            customer={syncDialogProject.customer || ""}
+            candidates={syncCandidates}
+            onConfirm={handleSyncConfirm}
+            onCancel={() => !isSyncConfirming && setSyncDialogProject(null)}
+          />
+        )}
       </div>
 
-      {/* ── Filter Callout ── */}
+      {/* ── Filter Callout (Desktop + Mobile) ── */}
       {filterCalloutOpen && (
         <Callout
           target={filterBtnRef.current}
           onDismiss={() => setFilterCalloutOpen(false)}
-          directionalHint={DirectionalHint.bottomRightEdge}
+          directionalHint={DirectionalHint.bottomAutoEdge}
+          isBeakVisible={false}
+          gapSpace={4}
           setInitialFocus
-          styles={{ 
-            calloutMain: { padding: 0, width: 640, borderRadius: 8, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" } 
+          styles={{
+            calloutMain: {
+              padding: 0,
+              width: isMobile ? undefined : 640,
+              maxWidth: isMobile ? Math.min(window.innerWidth - 24, 360) : undefined,
+              maxHeight: "75vh",
+              overflowY: "auto",
+              borderRadius: 8,
+              boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
+            }
           }}
         >
-          <div style={{ padding: "20px 24px" }}>
-            <div style={{ display: "flex", gap: 24 }}>
+          <div style={{ padding: isMobile ? "16px" : "20px 24px" }}>
+            <div style={{ display: "flex", gap: isMobile ? 0 : 24, flexDirection: isMobile ? "column" : "row" }}>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
                 <div>
                   <label className={formControlStyles.fieldLabel}>Từ ngày</label>
-                  <input 
-                    type="date" 
-                    className={formControlStyles.inputControl} 
-                    value={pendingFilters.fromDate} 
-                    onChange={(e) => setPendingFilters(p => ({ ...p, fromDate: e.target.value }))} 
-                  />
+                  <input type="date" className={formControlStyles.inputControl} value={pendingFilters.fromDate}
+                    onChange={(e) => setPendingFilters(p => ({ ...p, fromDate: e.target.value }))} />
                 </div>
-                <DropdownField 
-                  label="Giai đoạn" 
-                  options={milestoneOptions} 
-                  value={pendingFilters.milestone} 
-                  onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} 
-                />
-                <DropdownField 
-                  label="BU" 
-                  options={buOptions} 
-                  value={pendingFilters.bu} 
-                  onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} 
-                />
-                <DropdownField 
-                  label="Phụ trách" 
-                  options={leaderOptions} 
-                  value={pendingFilters.leader} 
-                  onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} 
-                />
-                <DropdownField 
-                  label="Khách hàng / Đối tác" 
-                  options={customerOptions} 
-                  value={pendingFilters.customer} 
-                  onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} 
-                />
+                <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
+                <DropdownField label="BU" options={buOptions} value={pendingFilters.bu}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} />
+                <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} />
+                <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
               </div>
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16, marginTop: isMobile ? 16 : 0 }}>
                 <div>
                   <label className={formControlStyles.fieldLabel}>Đến ngày</label>
-                  <input 
-                    type="date" 
-                    className={formControlStyles.inputControl} 
-                    value={pendingFilters.toDate} 
-                    onChange={(e) => setPendingFilters(p => ({ ...p, toDate: e.target.value }))} 
-                  />
+                  <input type="date" className={formControlStyles.inputControl} value={pendingFilters.toDate}
+                    onChange={(e) => setPendingFilters(p => ({ ...p, toDate: e.target.value }))} />
                 </div>
-                <DropdownField 
-                  label="Trạng thái" 
-                  options={statusOptions} 
-                  value={pendingFilters.status} 
-                  onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} 
-                />
-                <DropdownField 
-                  label="AM" 
-                  options={amOptions} 
-                  value={pendingFilters.am} 
-                  onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} 
-                />
-                <DropdownField 
-                  label="Thành viên" 
-                  options={memberOptions} 
-                  value={pendingFilters.member} 
-                  onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} 
-                />
+                <DropdownField label="Trạng thái" options={statusOptions} value={pendingFilters.status}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
+                <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
+                <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} />
               </div>
             </div>
           </div>
-          
-          <div style={{ padding: "12px 24px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", justifyContent: "flex-end", gap: 12, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }}>
-            <button
-              type="button"
-              className={formControlStyles.buttonGhost}
+          <div style={{ padding: "12px 16px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", justifyContent: "flex-end", gap: 10, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, position: "sticky", bottom: 0 }}>
+            <button type="button" className={formControlStyles.buttonGhost}
               onClick={() => {
                 const empty = { fromDate: "", toDate: "", milestone: "", status: "", bu: "", am: "", leader: "", member: "", customer: "" };
-                setPendingFilters(empty);
-                setFilters(empty);
-                setFilterCalloutOpen(false);
+                setPendingFilters(empty); setFilters(empty); setFilterCalloutOpen(false);
               }}
               style={{ marginRight: "auto", color: "#dc2626" }}
-            >
-              Xoá lọc
-            </button>
-            <button
-              type="button"
-              className={formControlStyles.buttonSecondary}
-              onClick={() => setFilterCalloutOpen(false)}
-            >
-              Huỷ
-            </button>
-            <button
-              type="button"
-              className={formControlStyles.buttonPrimary}
-              onClick={() => {
-                setFilters(pendingFilters);
-                setFilterCalloutOpen(false);
-              }}
-            >
-              Áp dụng
-            </button>
+            >Xoá lọc</button>
+            <button type="button" className={formControlStyles.buttonSecondary}
+              onClick={() => setFilterCalloutOpen(false)}>Huỷ</button>
+            <button type="button" className={formControlStyles.buttonPrimary}
+              onClick={() => { setFilters(pendingFilters); setFilterCalloutOpen(false); }}>Áp dụng</button>
           </div>
         </Callout>
       )}
 
-      {/* ── History Callout ── */}
+      {/* ── History Callout (Desktop + Mobile) ── */}
       {historyCalloutOpen && (
         <Callout
           target={historyBtnRef.current}
           onDismiss={() => setHistoryCalloutOpen(false)}
-          directionalHint={DirectionalHint.bottomLeftEdge}
+          directionalHint={DirectionalHint.bottomAutoEdge}
+          isBeakVisible={false}
+          gapSpace={4}
           setInitialFocus
           styles={{
-            calloutMain: { padding: 0, width: 480, borderRadius: 8, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" }
+            calloutMain: {
+              padding: 0,
+              width: isMobile ? undefined : 480,
+              maxWidth: isMobile ? Math.min(window.innerWidth - 24, 360) : undefined,
+              maxHeight: "75vh",
+              overflowY: "auto",
+              borderRadius: 8,
+              boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
+            }
           }}
         >
           <div style={{ padding: "12px 16px", borderBottom: "1px solid #e5e7eb", backgroundColor: "#f9fafb", borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>

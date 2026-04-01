@@ -1,3 +1,28 @@
+/* ── Animations ──────────────────────────────────────────────────────── */
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0.6;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.mobileFilterSheet {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 16px 16px 0 0;
+  max-height: 85vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background-color: #fff;
+  animation: slideUp 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 .listPageWrap {
   max-width: 1200px;
   margin: 0 auto;
@@ -6,10 +31,8 @@
 
 /* ── Header ─────────────────────────────────────────────────────────── */
 .headerContainer {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-bottom: 16px;
+  padding: 16px 0px 0;
+  margin-bottom: 12px;
 
   h2 {
     margin: 0;
@@ -183,6 +206,33 @@
 }
 
 /* ── Action buttons ──────────────────────────────────────────────────── */
+.internalCodeLink {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #006aad;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    color: #00528a;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(0, 106, 173, 0.18);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
 .actionBtns {
   display: flex;
   gap: 4px;
@@ -405,4 +455,62 @@
   color: #9ca3af;
   font-style: italic;
   padding: 4px 0;
+}
+
+/* ── Mobile card list ──────────────────────────────────────────────── */
+.mobileCardList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 100px;
+}
+
+.mobileLoading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 60px 0;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.mobileEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
+  text-align: center;
+}
+
+/* ── Floating action button (FAB) ────────────────────────────────── */
+.fab {
+  margin-bottom: 100px;
+  position: fixed;
+  bottom: 24px;
+  right: 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #006aad;
+  border: none;
+  box-shadow: 0 4px 16px rgba(0, 106, 173, 0.40), 0 2px 6px rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 100;
+  transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    background: #005a96;
+    transform: scale(1.08);
+    box-shadow: 0 6px 20px rgba(0, 106, 173, 0.5), 0 3px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
 }

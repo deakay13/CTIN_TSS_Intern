@@ -1,0 +1,102 @@
+import * as React from "react";
+import {
+  CustomTextField,
+  DropdownField,
+  InlineAlert,
+  formControlStyles,
+} from "@core/ui";
+import { BackButton } from "@core/ui/buttons";
+import { CATEGORY_GROUPS } from "../../../config/constants";
+import type { ICategoryFormViewProps } from "../CategoryForm.types";
+import styles from "./CategoryFormDesktop.module.scss";
+
+const groupOptions = CATEGORY_GROUPS.map((group) => ({
+  value: group.key,
+  label: group.label,
+}));
+
+export const CategoryFormDesktop: React.FC<ICategoryFormViewProps> = ({
+  pageTitle,
+  form,
+  saving,
+  error,
+  onUpdate,
+  onCancel,
+  onSubmit,
+  isEditing,
+}) => {
+  return (
+    <div className={styles.desktopShell}>
+      <div className={styles.headerRow}>
+        <BackButton label="Quay lại" onClick={onCancel} />
+
+        <div className={styles.headerText}>
+          <span className={styles.eyebrow}>
+            {isEditing ? "Chỉnh sửa" : "Tạo mới"}
+          </span>
+          <h2>{pageTitle}</h2>
+        </div>
+      </div>
+
+      <div className={styles.formCard}>
+        <InlineAlert type="error" message={error} />
+
+        <DropdownField
+          label="Nhóm"
+          options={groupOptions}
+          value={form.group}
+          onChange={(value) => onUpdate({ group: value })}
+          required
+          disabled={saving}
+        />
+
+        <CustomTextField
+          label="Tiêu đề"
+          value={form.title}
+          onChange={(value) => onUpdate({ title: value })}
+          placeholder="Nhập tiêu đề danh mục..."
+          disabled={saving}
+          required
+        />
+
+        <CustomTextField
+          label="Miêu tả"
+          value={form.description}
+          onChange={(value) => onUpdate({ description: value })}
+          placeholder="Nhập mô tả danh mục..."
+          multiline
+          rows={4}
+          disabled={saving}
+          required
+        />
+
+        <div className={styles.actionRow}>
+          <button
+            type="button"
+            className={[formControlStyles.buttonSecondary, styles.secondaryButton].join(
+              " ",
+            )}
+            onClick={onCancel}
+            disabled={saving}
+          >
+            Hủy bỏ
+          </button>
+          <button
+            type="button"
+            className={[formControlStyles.buttonPrimary, styles.primaryButton].join(
+              " ",
+            )}
+            onClick={() => {
+              void onSubmit();
+            }}
+            disabled={saving}
+          >
+            {saving ? "Đang lưu..." : "Lưu"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default CategoryFormDesktop;

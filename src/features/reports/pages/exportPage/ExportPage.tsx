@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { useNavigate } from "react-router-dom";
-import { useToast } from "@core/ui";
+import { useToast, BackButton } from "@core/ui";
 import { safeAction } from "@core/helper";
 import { useReportContext } from "../../context/ReportContext";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
@@ -67,18 +67,12 @@ const ExportPage: React.FC<IExportPageProps> = ({ context }) => {
 
   return (
     <div className={styles.exportPage}>
-      {/* Breadcrumb */}
-      <div className={styles.breadcrumb}>
-        <button type="button" className={styles.backBtn} onClick={() => navigate("/reports/weekly")}>
-          ← Báo cáo tuần
-        </button>
-        <span className={styles.sep}>›</span>
-        <span>Xuất báo cáo tháng</span>
-      </div>
-
       <div className={styles.header}>
-        <h2>Xuất báo cáo tháng</h2>
-        <p className={styles.subtitle}>Phạm vi: <strong>{roleLabel}</strong></p>
+        <BackButton label="Quay lại" onClick={() => navigate("/reports/weekly")} />
+        <div>
+          <h2>Xuất báo cáo tháng</h2>
+          <p className={styles.subtitle}>Phạm vi: <strong>{roleLabel}</strong></p>
+        </div>
       </div>
 
       <div className={styles.form}>

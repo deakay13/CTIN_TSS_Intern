@@ -20,7 +20,7 @@ export default class ProjectService {
   constructor(
     private readonly repo: ProjectRepository,
     private readonly deptRepo: DepartmentRepository,
-  ) {}
+  ) { }
 
   // ── Phân quyền & scope ─────────────────────────────────────────────────────
 
@@ -83,7 +83,7 @@ export default class ProjectService {
     payload: IProjectInput,
   ): Promise<IProject> {
     this.validate(payload);
-    
+
     let attempts = 0;
     while (attempts < 3) {
       try {
@@ -114,15 +114,22 @@ export default class ProjectService {
     await this.repo.delete(id);
   }
 
-  /**
-   * Liên kết dự án PRJ với mã projectId từ PMS (APC).
-   * Chỉ Manager mới được gọi method này.
-   */
+  public async followProject(
+    id: number,
+    syncReference: string,
+    details?: string,
+    apcProjectName?: string,
+  ): Promise<IProject> {
+    return this.repo.followProject(id, syncReference, details, apcProjectName);
+  }
+
   public async syncProject(
     id: number,
     syncedProjectId: string,
+    details?: string,
+    apcProjectName?: string,
   ): Promise<IProject> {
-    return this.repo.syncProject(id, syncedProjectId);
+    return this.followProject(id, syncedProjectId, details, apcProjectName);
   }
 
   // ── Validation ─────────────────────────────────────────────────────────────

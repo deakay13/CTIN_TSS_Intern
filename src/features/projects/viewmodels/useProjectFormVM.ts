@@ -25,7 +25,7 @@ export interface IPersonOption {
 }
 
 interface FormState {
-  projectCode: string;
+  internalCode: string;
   title: string;
   description: string;
   startDate: string;
@@ -38,11 +38,10 @@ interface FormState {
   technologyIds: number[];
   leaderEmail: string;
   memberEmails: string[];
-  isSyncedFromPMS: boolean;
 }
 
 const EMPTY_FORM: FormState = {
-  projectCode: "",
+  internalCode: "",
   title: "",
   description: "",
   startDate: "",
@@ -55,7 +54,6 @@ const EMPTY_FORM: FormState = {
   technologyIds: [],
   leaderEmail: "",
   memberEmails: [],
-  isSyncedFromPMS: false,
 };
 
 export const useProjectFormVM = (
@@ -76,6 +74,7 @@ export const useProjectFormVM = (
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [isSyncedFromPMS, setIsSyncedFromPMS] = React.useState(false);
 
   const originalFormRef = React.useRef<FormState | null>(null);
 
@@ -166,8 +165,10 @@ export const useProjectFormVM = (
         if (projectId) {
           const project = await repoRef.current.getById(projectId);
           if (project) {
+            // Guard: nếu đã theo dõi APC thì lock 3 field matching criteria
+            setIsSyncedFromPMS(project.isSyncedFromPMS);
             const initialData = {
-              projectCode: project.projectCode || "",
+              internalCode: project.internalCode || "",
               title: project.title,
               description: project.description,
               startDate: project.startDate || "",
@@ -180,7 +181,6 @@ export const useProjectFormVM = (
               technologyIds: project.technologyIds,
               leaderEmail: project.leaderEmail || "",
               memberEmails: project.memberEmails || [],
-              isSyncedFromPMS: project.isSyncedFromPMS,
             };
             setForm(initialData);
             originalFormRef.current = initialData;
@@ -206,10 +206,17 @@ export const useProjectFormVM = (
 
   const handleSubmit = React.useCallback(
     async (): Promise<IProject | null> => {
-      // Bỏ isSyncedFromPMS khỏi payload
-      const { isSyncedFromPMS, ...restForm } = form;
       const payload: IProjectInput = {
-        ...restForm,
+        title: form.title,
+        description: form.description,
+        startDate: form.startDate,
+        milestoneId: form.milestoneId,
+        progressId: form.progressId,
+        statusId: form.statusId,
+        customer: form.customer,
+        businessUnitCode: form.businessUnitCode,
+        am: form.am,
+        technologyIds: form.technologyIds,
         leaderEmail: form.leaderEmail,
         memberEmails: form.memberEmails,
       };
@@ -287,6 +294,7 @@ export const useProjectFormVM = (
     saving,
     error,
     errors,
+    isSyncedFromPMS,
     milestoneOptions,
     progressOptions,
     statusOptions,

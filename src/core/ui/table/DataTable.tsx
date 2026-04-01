@@ -26,6 +26,7 @@ type DataTableProps<T> = {
   sortGroups?: (groupA: string, groupB: string) => number;
   hideGroupCount?: boolean;
   renderExpandRow?: (item: T) => React.ReactNode | null;
+  getRowStyle?: (item: T) => React.CSSProperties | undefined;
 };
 
 function GroupRow<T>({
@@ -38,6 +39,7 @@ function GroupRow<T>({
   getStickyState,
   isScrolled,
   lastStickyIndex,
+  getRowStyle,
 }: {
   groupName: string;
   groupItems: T[];
@@ -48,6 +50,7 @@ function GroupRow<T>({
   getStickyState: (index: number) => { isSticky: boolean; left: number | string };
   isScrolled: boolean;
   lastStickyIndex: number;
+  getRowStyle?: (item: T) => React.CSSProperties | undefined;
 }) {
   const [isExpanded, setIsExpanded] = React.useState(true);
   const [shouldRender, setShouldRender] = React.useState(true);
@@ -90,39 +93,50 @@ function GroupRow<T>({
         </td>
       </tr>
       {shouldRender &&
-        groupItems.map((item, index) => (
-          <tr
-            key={index}
-            className={`${styles.rowTransition} ${isVisible ? styles.rowVisible : styles.rowHidden
-              }`}
-            onClick={() => onRowClick && onRowClick(item)}
-            onContextMenu={(e) => onContextMenu && onContextMenu(e, item)}
-            style={onRowClick ? { cursor: "pointer" } : undefined}
-          >
-            {columns.map((col, i) => {
-              const { isSticky, left } = getStickyState(i);
-              return (
-                <td
-                  key={i}
-                  className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
-                  style={{
-                    width: col.width,
-                    minWidth: col.width,
-                    maxWidth: col.width,
-                    left,
-                    ...(col.wrapText && {
-                      whiteSpace: "normal",
-                      wordBreak: "break-word",
-                      lineHeight: 1.4,
-                    }),
-                  }}
-                >
-                  {col.render(item)}
-                </td>
-              );
-            })}
-          </tr>
-        ))}
+        groupItems.map((item, index) => {
+          const rowStyle = getRowStyle?.(item);
+          const cellBackgroundColor = rowStyle?.backgroundColor;
+
+          return (
+            <tr
+              key={index}
+              className={`${styles.rowTransition} ${isVisible ? styles.rowVisible : styles.rowHidden
+                }`}
+              onClick={() => onRowClick && onRowClick(item)}
+              onContextMenu={(e) => onContextMenu && onContextMenu(e, item)}
+              style={{
+                ...(onRowClick ? { cursor: "pointer" } : undefined),
+                ...rowStyle,
+              }}
+            >
+              {columns.map((col, i) => {
+                const { isSticky, left } = getStickyState(i);
+                return (
+                  <td
+                    key={i}
+                    className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                    style={{
+                      width: col.width,
+                      minWidth: col.width,
+                      maxWidth: col.width,
+                      left,
+                      ...(cellBackgroundColor
+                        ? { backgroundColor: cellBackgroundColor }
+                        : undefined),
+                      ...(col.wrapText && {
+                        whiteSpace: "normal",
+                        wordBreak: "break-word",
+                        lineHeight: 1.4,
+                      }),
+                    }}
+                  >
+                    {col.render(item)}
+                  </td>
+                );
+              })}
+            </tr>
+          );
+        })}
     </tbody>
   );
 }
@@ -139,6 +153,7 @@ function DataTable<T>({
   sortGroups,
   hideGroupCount,
   renderExpandRow,
+  getRowStyle,
 }: DataTableProps<T>) {
   const hasItems = items && items.length > 0;
   const [sortState, setSortState] = React.useState<{
@@ -440,35 +455,48 @@ function DataTable<T>({
           <tbody>
             {sortedItems.map((item, index) => (
               <React.Fragment key={index}>
-              <tr
-                onClick={() => onRowClick && onRowClick(item)}
-                onContextMenu={(e) => onContextMenu && onContextMenu(e, item)}
-                style={onRowClick ? { cursor: "pointer" } : undefined}
-              >
-                {columns.map((col, i) => {
-                  const { isSticky, left } = getStickyState(i);
+                {(() => {
+                  const rowStyle = getRowStyle?.(item);
+                  const cellBackgroundColor = rowStyle?.backgroundColor;
+
                   return (
-                    <td
-                      key={i}
-                      className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                    <tr
+                      onClick={() => onRowClick && onRowClick(item)}
+                      onContextMenu={(e) => onContextMenu && onContextMenu(e, item)}
                       style={{
-                        width: col.width,
-                        minWidth: col.width,
-                        maxWidth: col.width,
-                        left,
-                        ...(col.wrapText && {
-                          whiteSpace: "normal",
-                          wordBreak: "break-word",
-                          lineHeight: 1.4,
-                        }),
+                        ...(onRowClick ? { cursor: "pointer" } : undefined),
+                        ...rowStyle,
                       }}
                     >
-                      {col.render(item)}
-                    </td>
+                      {columns.map((col, i) => {
+                        const { isSticky, left } = getStickyState(i);
+                        return (
+                          <td
+                            key={i}
+                            className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                            style={{
+                              width: col.width,
+                              minWidth: col.width,
+                              maxWidth: col.width,
+                              left,
+                              ...(cellBackgroundColor
+                                ? { backgroundColor: cellBackgroundColor }
+                                : undefined),
+                              ...(col.wrapText && {
+                                whiteSpace: "normal",
+                                wordBreak: "break-word",
+                                lineHeight: 1.4,
+                              }),
+                            }}
+                          >
+                            {col.render(item)}
+                          </td>
+                        );
+                      })}
+                    </tr>
                   );
-                })}
-              </tr>
-              {renderExpandRow && renderExpandRow(item)}
+                })()}
+                {renderExpandRow && renderExpandRow(item)}
               </React.Fragment>
             ))}
           </tbody>
@@ -490,6 +518,7 @@ function DataTable<T>({
                   getStickyState={getStickyState}
                   isScrolled={isScrolled}
                   lastStickyIndex={lastStickyIndex}
+                  getRowStyle={getRowStyle}
                 />
               );
             })}
