@@ -28,6 +28,7 @@
     "apexcharts": "^3.45.0",
     "buffer": "^6.0.3",
     "cross-env": "^10.1.0",
+    "exceljs": "^4.4.0",
     "file-saver": "^2.0.5",
     "firebase": "12.7.0",
     "gulp-clean": "^0.4.0",

@@ -1,9 +1,9 @@
 import * as React from "react";
-import { HomePage } from "@features/home";
 import { ROUTES } from "@webparts/srm/routing/routes";
 
 export const routes = (
   currentUser: any,
+  homePageElement?: React.ReactNode,
   assignProjectCodeElement?: React.ReactNode,
   categoriesElement?: React.ReactNode,
   projectsElement?: React.ReactNode,
@@ -14,7 +14,7 @@ export const routes = (
       let element: React.ReactNode;
 
       if (route.key === "home") {
-        element = <HomePage currentUser={currentUser} routes={ROUTES} />;
+        element = homePageElement;
       } else if (route.key === "assign-project-code") {
         element = assignProjectCodeElement;
       } else if (route.key === "categories") {
@@ -28,6 +28,7 @@ export const routes = (
       return { route, element };
     });
   }, [
+    homePageElement,
     assignProjectCodeElement,
     categoriesElement,
     projectsElement,

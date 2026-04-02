@@ -1,0 +1,36 @@
+import type * as React from "react";
+import type { IProject } from "@features/projects/models/IProject";
+import type {
+  HomeVariant,
+  IHomeEffortBreakdown,
+  IHomeManagerSummary,
+} from "./IHomeDashboard";
+
+export type HomeWidgetId =
+  | "personal-effort"
+  | "effort-breakdown"
+  | "project-list"
+  | "project-history"
+  | "manager-summary"
+  | "weekly-worklog-tabs";
+
+export type HomeWidgetSize = "1-cell" | "2-cell-horizontal" | "4-cell";
+
+export type HomeLayoutVariant = HomeVariant | "loading";
+
+export interface IHomeWidgetProps {
+  size: HomeWidgetSize;
+}
+
+export interface IHomeWidgetDefinition {
+  id: HomeWidgetId;
+  label: string;
+  supportedSizes: HomeWidgetSize[];
+  defaultSize: HomeWidgetSize;
+  component: React.ComponentType<IHomeWidgetProps>;
+}
+
+export interface IHomeLayoutItem {
+  id: HomeWidgetId;
+  size: HomeWidgetSize;
+}
