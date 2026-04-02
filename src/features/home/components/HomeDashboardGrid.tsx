@@ -1,19 +1,19 @@
 import * as React from "react";
 import styles from "../pages/HomePage.module.scss";
-import type { HomeVariant } from "../viewmodels/useHomePageVM";
+import type { HomeVariant } from "../models/IHomeDashboard";
 import { getHomeDashboardLayout, getHomeWidgetDefinition } from "./homeDashboardLayout";
-import type { IHomeDashboardSharedProps } from "./homeDashboard.types";
+import { useHomeDashboard } from "./HomeDashboardContext";
 
-interface IHomeDashboardGridProps extends IHomeDashboardSharedProps {
+interface IHomeDashboardGridProps {
   homeVariant: HomeVariant;
 }
 
 export const HomeDashboardGrid: React.FC<IHomeDashboardGridProps> = ({
   homeVariant,
-  ...dashboardProps
 }) => {
+  const { loading } = useHomeDashboard();
   const layout = getHomeDashboardLayout(
-    dashboardProps.loading ? "loading" : homeVariant,
+    loading ? "loading" : homeVariant,
   );
 
   return (
@@ -27,14 +27,18 @@ export const HomeDashboardGrid: React.FC<IHomeDashboardGridProps> = ({
 
         const WidgetComponent = widgetDefinition.component;
         const itemClassName =
-          item.size === "2-cell-horizontal" ? styles.gridItemSpan2 : styles.gridItemSpan1;
+          item.size === "4-cell"
+            ? styles.gridItemSpan4
+            : item.size === "2-cell-horizontal"
+            ? styles.gridItemSpan2
+            : styles.gridItemSpan1;
 
         return (
           <div
             key={`${item.id}-${index}`}
             className={`${styles.gridItem} ${itemClassName}`}
           >
-            <WidgetComponent {...dashboardProps} size={item.size} />
+            <WidgetComponent size={item.size} />
           </div>
         );
       })}

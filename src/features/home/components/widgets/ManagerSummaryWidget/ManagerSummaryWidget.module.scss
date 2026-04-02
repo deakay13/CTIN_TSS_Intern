@@ -1,0 +1,35 @@
+.summaryStats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: auto;
+}
+
+.summaryStat {
+  padding: 16px;
+  border: 1px solid #dbe5f0;
+  border-radius: 18px;
+  background: rgba(240, 246, 255, 0.8);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.summaryValue {
+  color: var(--home-accent);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.summaryLabel {
+  color: var(--home-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 768px) {
+  .summaryStats {
+    grid-template-columns: 1fr;
+  }
+}

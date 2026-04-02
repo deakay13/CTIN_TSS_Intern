@@ -1,16 +1,11 @@
 import * as React from "react";
-import { InlineAlert } from "@core/ui/InlineAlert";
-import styles from "../pages/HomePage.module.scss";
-import { HomeCell } from "./HomeCell";
-import type { IHomeWidgetProps } from "./homeDashboard.types";
+import styles from "./EffortBreakdownWidget.module.scss";
+import { HomeCell } from "../HomeCell/HomeCell";
+import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
+import { useHomeDashboard } from "../../HomeDashboardContext";
 
-export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({
-  size,
-  loading,
-  effortError,
-  personalEffort,
-  effortBreakdown,
-}) => {
+export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
+  const { loading, effortError, personalEffort, effortBreakdown } = useHomeDashboard();
   const segments = [
     {
       key: "project",
@@ -43,13 +38,15 @@ export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({
   ];
 
   return (
-    <HomeCell title="Phân bổ effort" iconName="DonutChart" size={size} isLoading={loading}>
-      {effortError ? (
-        <InlineAlert type="error" message={effortError} className={styles.widgetAlert} />
-      ) : personalEffort === 0 ? (
-        <p className={styles.emptyState}>Chưa có dữ liệu effort tuần này.</p>
-      ) : (
-        <>
+    <HomeCell
+      title="Phân bổ effort"
+      iconName="DonutChart"
+      size={size}
+      isLoading={loading}
+      errorMessage={effortError}
+      emptyMessage={personalEffort === 0 ? "Chưa có dữ liệu effort tuần này." : null}
+    >
+      <>
           <div className={styles.widgetStatCompact}>
             <div className={styles.widgetStatCompactValue}>{personalEffort.toFixed(1)} ngày</div>
             <p className={styles.widgetStatMeta}>Tỷ trọng effort theo từng nhóm hoạt động.</p>
@@ -78,7 +75,6 @@ export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({
             ))}
           </div>
         </>
-      )}
     </HomeCell>
   );
 };

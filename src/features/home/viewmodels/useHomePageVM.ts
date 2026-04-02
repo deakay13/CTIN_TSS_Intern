@@ -4,6 +4,7 @@ import type { ICurrentUser } from "@core/models";
 import WorklogRepository from "@features/reports/repositories/WorklogRepository";
 import PlanRepository from "@features/reports/repositories/PlanRepository";
 import WeeklyReportRepository from "@features/reports/repositories/WeeklyReportRepository";
+import type { IWeeklyReport } from "@features/reports/models/IWorklog";
 import DepartmentRepository, {
   SRMRole,
 } from "@core/repositories/DepartmentRepository";
@@ -16,59 +17,15 @@ import type { IProject } from "@features/projects/models/IProject";
 
 const logger = createLogger("HomePageVM");
 
-export const EFFORT_LIMIT = 5.0; // Mốc cảnh báo 5.0 ngày
-
-export interface IHomeEffortBreakdown {
-  Project: number;
-  Learning: number;
-  Seminar: number;
-  Other: number;
-  Total: number;
-}
-
-export interface IHomeManagerSummary {
-  headcount: number;
-  totalEffort: number;
-}
-
-export type HomeVariant = "employee" | "unitManager" | "manager";
-
-interface IHomeRoleMeta {
-  homeVariant: HomeVariant;
-  projectCardTitle: string;
-  managerCardTitle: string;
-}
-
-const EMPTY_EFFORT_BREAKDOWN: IHomeEffortBreakdown = {
-  Project: 0,
-  Learning: 0,
-  Seminar: 0,
-  Other: 0,
-  Total: 0,
-};
-
-const EMPTY_MANAGER_SUMMARY: IHomeManagerSummary = {
-  headcount: 0,
-  totalEffort: 0,
-};
-
-const HOME_ROLE_META: Record<SRMRole, IHomeRoleMeta> = {
-  [SRMRole.Employee]: {
-    homeVariant: "employee",
-    projectCardTitle: "Dự án đang tham gia",
-    managerCardTitle: "Tổng quan đơn vị (Tuần này)",
-  },
-  [SRMRole.UnitManager]: {
-    homeVariant: "unitManager",
-    projectCardTitle: "Dự án trong phòng",
-    managerCardTitle: "Tổng quan phòng (Tuần này)",
-  },
-  [SRMRole.Manager]: {
-    homeVariant: "manager",
-    projectCardTitle: "Dự án toàn trung tâm",
-    managerCardTitle: "Tổng quan trung tâm (Tuần này)",
-  },
-};
+import type {
+  IHomeEffortBreakdown,
+  IHomeManagerSummary,
+} from "../models/IHomeDashboard";
+import {
+  EMPTY_EFFORT_BREAKDOWN,
+  EMPTY_MANAGER_SUMMARY,
+  HOME_ROLE_META,
+} from "../constants/homeDashboard.constants";
 
 const sortProjectsForRole = (
   projects: IProject[],
@@ -82,12 +39,12 @@ const sortProjectsForRole = (
   return [...projects].sort((a, b) => {
     const aPriority =
       a.leaderEmail?.toLowerCase() === email ||
-      a.memberEmails?.map((memberEmail) => memberEmail.toLowerCase()).includes(email)
+        a.memberEmails?.map((memberEmail) => memberEmail.toLowerCase()).includes(email)
         ? 1
         : 0;
     const bPriority =
       b.leaderEmail?.toLowerCase() === email ||
-      b.memberEmails?.map((memberEmail) => memberEmail.toLowerCase()).includes(email)
+        b.memberEmails?.map((memberEmail) => memberEmail.toLowerCase()).includes(email)
         ? 1
         : 0;
 
@@ -133,6 +90,11 @@ export const useHomePageVM = (
   const [managerSummary, setManagerSummary] = React.useState<IHomeManagerSummary>(
     EMPTY_MANAGER_SUMMARY,
   );
+  const [selectedProjectId, setSelectedProjectId] = React.useState<number | null>(null);
+
+  const [weeklyReports, setWeeklyReports] = React.useState<IWeeklyReport[]>([]);
+  const [weeklyReportsError, setWeeklyReportsError] = React.useState<string | null>(null);
+  const [weeklyReportsScopeLabel, setWeeklyReportsScopeLabel] = React.useState<string>("");
 
   const loadDashboard = React.useCallback(async () => {
     if (!currentUser?.email) return;
@@ -147,6 +109,10 @@ export const useHomePageVM = (
     setEffortBreakdown(EMPTY_EFFORT_BREAKDOWN);
     setTrackedProjects([]);
     setManagerSummary(EMPTY_MANAGER_SUMMARY);
+    setSelectedProjectId(null);
+    setWeeklyReports([]);
+    setWeeklyReportsError(null);
+    setWeeklyReportsScopeLabel("");
 
     const email = currentUser.email.toLowerCase();
     const { week, year } = getCurrentWeek();
@@ -168,6 +134,11 @@ export const useHomePageVM = (
 
       setRole(nextRole);
 
+      let scopeLabel = "cá nhân";
+      if (nextRole === SRMRole.UnitManager) scopeLabel = "phòng ban";
+      if (nextRole === SRMRole.Manager) scopeLabel = "toàn trung tâm";
+      setWeeklyReportsScopeLabel(scopeLabel);
+
       const promises: Promise<any>[] = [
         safeAction(
           () =>
@@ -186,6 +157,16 @@ export const useHomePageVM = (
                 : undefined,
             ),
           "Tải danh sách dự án",
+        ),
+        safeAction(
+          () =>
+            worklogServiceRef.current.getWeeklyReports(
+              week,
+              year,
+              email,
+              scopeInfo
+            ),
+          "Tải dữ liệu báo cáo tuần"
         ),
       ];
 
@@ -254,7 +235,7 @@ export const useHomePageVM = (
       }
 
       if (isManager || isUnitManager) {
-        const teamResult = results[2];
+        const teamResult = results[3];
         if (teamResult) {
           if (teamResult.status === "fulfilled") {
             if (teamResult.value.success) {
@@ -280,6 +261,17 @@ export const useHomePageVM = (
             setManagerError(teamResult.reason?.message || "Lỗi hệ thống khi tải tổng quan");
           }
         }
+      }
+
+      const weeklyResult = results[2];
+      if (weeklyResult.status === "fulfilled") {
+        if (weeklyResult.value.success) {
+          setWeeklyReports(weeklyResult.value.data);
+        } else {
+          setWeeklyReportsError(weeklyResult.value.error);
+        }
+      } else {
+        setWeeklyReportsError(weeklyResult.reason?.message || "Lỗi hệ thống khi tải báo cáo tuần");
       }
     } catch (err: any) {
       logger.error("loadDashboard error:", err);
@@ -309,6 +301,11 @@ export const useHomePageVM = (
     effortBreakdown,
     trackedProjects,
     managerSummary,
+    selectedProjectId,
+    setSelectedProjectId,
+    weeklyReports,
+    weeklyReportsError,
+    weeklyReportsScopeLabel,
     reload: loadDashboard,
   };
 };

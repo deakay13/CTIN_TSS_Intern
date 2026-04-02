@@ -5,7 +5,9 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { IRouteMeta } from "@webparts/srm/routing/routes";
 import { useNavigate } from "react-router-dom";
 import { HomeDashboardGrid } from "../components/HomeDashboardGrid";
-import { useHomePageVM, EFFORT_LIMIT } from "../viewmodels/useHomePageVM";
+import { useHomePageVM } from "../viewmodels/useHomePageVM";
+import { EFFORT_LIMIT } from "../constants/homeDashboard.constants";
+import { HomeDashboardProvider } from "../components/HomeDashboardContext";
 import styles from "./HomePage.module.scss";
 
 export interface IHomePageProps {
@@ -48,39 +50,16 @@ export const HomePage: React.FC<IHomePageProps> = ({ context, currentUser }) => 
   const displayName = currentUser?.displayName || "Bạn";
   const navigate = useNavigate();
 
-  const {
-    loading,
-    error,
-    effortError,
-    projectsError,
-    managerError,
-    personalEffort,
-    effortBreakdown,
-    trackedProjects,
-    managerSummary,
-    homeVariant,
-    projectCardTitle,
-    managerCardTitle,
-  } = useHomePageVM(context, currentUser);
-
+  const vmState = useHomePageVM(context, currentUser);
   const { greeting, wish } = getGreetingMessage();
 
-  const dashboardProps = {
-    loading,
-    effortError,
-    projectsError,
-    managerError,
-    personalEffort,
-    effortBreakdown,
-    trackedProjects,
-    managerSummary,
-    effortLimit: EFFORT_LIMIT,
-    projectCardTitle,
-    managerCardTitle,
-    onOpenProjects: () => navigate("/projects"),
-    onOpenReports: () => navigate("/reports"),
-    onOpenWeeklyReports: () => navigate("/reports/weekly"),
-  };
+  const contextValue = React.useMemo(
+    () => ({
+      ...vmState,
+      effortLimit: EFFORT_LIMIT,
+    }),
+    [vmState]
+  );
 
   return (
     <div className={styles.homeShell}>
@@ -91,11 +70,15 @@ export const HomePage: React.FC<IHomePageProps> = ({ context, currentUser }) => 
         <p>{wish}</p>
       </header>
 
-      {error ? (
-        <InlineAlert type="error" message={error} className={styles.marginBottom} />
+      {vmState.error ? (
+        <InlineAlert type="error" message={vmState.error} className={styles.marginBottom} />
       ) : null}
 
-      {!error ? <HomeDashboardGrid homeVariant={homeVariant} {...dashboardProps} /> : null}
+      {!vmState.error ? (
+        <HomeDashboardProvider value={contextValue}>
+          <HomeDashboardGrid homeVariant={vmState.homeVariant} />
+        </HomeDashboardProvider>
+      ) : null}
     </div>
   );
 };

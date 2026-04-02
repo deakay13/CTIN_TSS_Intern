@@ -1,13 +1,16 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
-import styles from "../pages/HomePage.module.scss";
-import type { HomeWidgetSize } from "./homeDashboard.types";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import styles from "./HomeCell.module.scss";
+import type { HomeWidgetSize } from "../../../models/IHomeWidget";
 
 interface IHomeCellProps {
   title: string;
   iconName: string;
   size: HomeWidgetSize;
   isLoading?: boolean;
+  errorMessage?: string | null;
+  emptyMessage?: string | null;
   onClick?: () => void;
   children?: React.ReactNode;
 }
@@ -28,29 +31,50 @@ const renderSkeleton = (size: HomeWidgetSize): React.ReactElement => (
   </div>
 );
 
-const renderContent = ({
-  title,
-  iconName,
-  size,
-  isLoading,
-  onClick,
-  children,
-}: IHomeCellProps): React.ReactElement => (
+const renderBody = (props: IHomeCellProps): React.ReactElement => {
+  if (props.isLoading) {
+    return renderSkeleton(props.size);
+  }
+  if (props.errorMessage) {
+    return (
+      <div className={styles.homeCellBody}>
+        <InlineAlert
+          type="error"
+          message={props.errorMessage}
+          className={styles.homeCellAlert}
+        />
+      </div>
+    );
+  }
+  if (props.emptyMessage) {
+    return (
+      <div className={styles.homeCellBody}>
+        <div className={styles.homeCellEmptyState}>
+          <Icon iconName="Inbox" className={styles.homeCellEmptyIcon} />
+          <p className={styles.homeCellEmptyText}>{props.emptyMessage}</p>
+        </div>
+      </div>
+    );
+  }
+  return <div className={styles.homeCellBody}>{props.children}</div>;
+};
+
+const renderContent = (props: IHomeCellProps): React.ReactElement => (
   <>
     <div className={styles.homeCellHeader}>
       <div className={styles.homeCellTitleGroup}>
         <span className={styles.homeCellIcon} aria-hidden="true">
-          <Icon iconName={iconName} />
+          <Icon iconName={props.iconName} />
         </span>
-        <h2 className={styles.homeCellHeading}>{title}</h2>
+        <h2 className={styles.homeCellHeading}>{props.title}</h2>
       </div>
-      {onClick ? (
+      {props.onClick ? (
         <span className={styles.homeCellChevron} aria-hidden="true">
           <Icon iconName="ChevronRight" />
         </span>
       ) : null}
     </div>
-    {isLoading ? renderSkeleton(size) : <div className={styles.homeCellBody}>{children}</div>}
+    {renderBody(props)}
   </>
 );
 
