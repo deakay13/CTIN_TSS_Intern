@@ -17,6 +17,7 @@ import { buildRoutePath } from "@core/helper/routePathHelper";
 import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
 import { SpotlightSearch, ToastProvider, FeedbackButton, ErrorBoundary } from "@core/ui";
 import { useActivityLogger } from "@core/hooks/useActivityLogger";
+import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 
 export interface ISrmProps {
   context: WebPartContext;
@@ -91,6 +92,21 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
   const routeElements = routes(currentUser, assignProjectCodePage, categoriesPage, projectsPage, reportsPage);
 
   const [spotlightOpen, setSpotlightOpen] = React.useState(false);
+  const [hiddenSidebarItems, setHiddenSidebarItems] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    // Check role to hide specific sidebar items dynamically
+    const deptRepo = new DepartmentRepository(context);
+    deptRepo.getUserSRMRole(currentUser.email)
+      .then((role) => {
+        if (role === SRMRole.Employee) {
+          setHiddenSidebarItems(["categories"]); // Hide Categories menu for Employee
+        } else {
+          setHiddenSidebarItems([]);
+        }
+      })
+      .catch(console.error);
+  }, [context, currentUser.email]);
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -124,7 +140,7 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
                       key={route.key}
                       path={buildRoutePath(route)}
                       element={
-                        <Layout route={route}>
+                        <Layout route={route} hiddenSidebarItems={hiddenSidebarItems}>
                           {element}
                         </Layout>
                       }
