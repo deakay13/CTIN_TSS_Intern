@@ -46,7 +46,7 @@ const INITIAL_FORM: IFormState = {
   recommendation: "",
 };
 
-export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) => {
+export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, preselectedProjectId?: number) => {
   const worklogRepo = React.useRef(new WorklogRepository(context));
   const planRepo = React.useRef(new PlanRepository(context));
   const reportRepo = React.useRef(new WeeklyReportRepository(context));
@@ -134,6 +134,21 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
         setProjects(myProjects);
         setPlans(allPlans);
 
+        // Pre-select dự án nếu được truyền vào (từ MyProjectsPanel)
+        if (preselectedProjectId && !worklogId) {
+          const targetProject = myProjects.find((p) => p.id === preselectedProjectId);
+          if (targetProject) {
+            setForm((prev) => ({
+              ...prev,
+              activityType: "Project",
+              projectId: targetProject.id,
+              phaseId: targetProject.progressId,
+              statusId: targetProject.statusId,
+              categoryId: targetProject.technologyIds?.[0],
+            }));
+          }
+        }
+
         // Load category options from CategoryProject list
         try {
           const allCats = await catRepo.current.getAll();
@@ -197,7 +212,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
       }
     };
     void init();
-  }, [worklogId]);
+  }, [worklogId, preselectedProjectId]);
 
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = React.useCallback(async (): Promise<IWorklog | null> => {

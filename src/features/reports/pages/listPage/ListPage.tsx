@@ -19,6 +19,7 @@ import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import WorklogDetailPanel from "../../components/WorklogDetailPanel/WorklogDetailPanel";
 import WorklogMobileCard from "../../components/WorklogMobileCard/WorklogMobileCard";
+import MyProjectsPanel from "../../components/MyProjectsPanel/MyProjectsPanel";
 import styles from "./ListPage.module.scss";
 
 function useIsMobile(breakpoint = 768): boolean {
@@ -273,6 +274,18 @@ const WorklogListPage: React.FC = () => {
       </div>
 
       <InlineAlert type="error" message={ctx.error} />
+
+      {/* ── My Projects Panel (chỉ Employee mới thấy) ── */}
+      {ctx.isEmployee && (
+        <MyProjectsPanel
+          projectStatuses={ctx.myProjectStatuses}
+          currentWeek={ctx.currentWeek}
+          currentYear={ctx.currentYear}
+          onAddWorklog={(projectId) =>
+            navigate(`/reports/create?projectId=${projectId}`)
+          }
+        />
+      )}
 
       {isMobile ? (
         <div className={styles.mobileList}>

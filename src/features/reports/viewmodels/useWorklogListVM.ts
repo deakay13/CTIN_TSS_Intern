@@ -9,9 +9,16 @@ import WorklogService from "../services/WorklogService";
 import type { IWorklogScopeInfo, WorklogScope } from "../services/WorklogService";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
+import ProjectRepository from "@features/projects/repositories/ProjectRepository";
+import type { IProject } from "@features/projects/models/IProject";
 import { getCurrentWeek } from "../services/WeekHelper";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
+
+export interface IMyProjectStatus {
+  project: IProject;
+  hasWorklogThisWeek: boolean;
+}
 
 const logger = createLogger("WorklogListVM");
 
@@ -23,6 +30,7 @@ export const useWorklogListVM = (
   const planRepoRef = React.useRef(new PlanRepository(context));
   const reportRepoRef = React.useRef(new WeeklyReportRepository(context));
   const deptRepoRef = React.useRef(new DepartmentRepository(context));
+  const projectRepoRef = React.useRef(new ProjectRepository(context));
   const serviceRef = React.useRef(
     new WorklogService(
       worklogRepoRef.current,
@@ -49,6 +57,7 @@ export const useWorklogListVM = (
   const [scopeInfo, setScopeInfo] = React.useState<IWorklogScopeInfo | null>(null);
   const [roleResolved, setRoleResolved] = React.useState(false);
   const [isMember, setIsMember] = React.useState(false);
+  const [myProjectStatuses, setMyProjectStatuses] = React.useState<IMyProjectStatus[]>([]);
 
   // ── Role resolution ────────────────────────────────────────────────────────
   React.useEffect(() => {
@@ -100,6 +109,47 @@ export const useWorklogListVM = (
   React.useEffect(() => {
     if (roleResolved && scopeInfo) load();
   }, [roleResolved, scopeInfo, load]);
+
+  // ── My Projects (chỉ load khi là Employee) ─────────────────────────────────
+  React.useEffect(() => {
+    if (!roleResolved || !scopeInfo) return;
+    if (scopeInfo.role !== SRMRole.Employee) return;
+    if (!currentUserEmail) return;
+
+    const normalizedEmail = currentUserEmail.toLowerCase();
+    void projectRepoRef.current.getAll().then((allProjects) => {
+      const mine = allProjects.filter(
+        (p) =>
+          !p.isDeleted &&
+          ((p.leaderEmail && p.leaderEmail.toLowerCase() === normalizedEmail) ||
+            p.memberEmails.some((e) => e.toLowerCase() === normalizedEmail)),
+      );
+
+      setMyProjectStatuses((prev) => {
+        // Giữ lại trạng thái hasWorklogThisWeek nếu đã load worklogs
+        return mine.map((project) => {
+          const existing = prev.find((s) => s.project.id === project.id);
+          return { project, hasWorklogThisWeek: existing?.hasWorklogThisWeek ?? false };
+        });
+      });
+    });
+  }, [roleResolved, scopeInfo, currentUserEmail]);
+
+  // ── Sync myProjectStatuses khi worklogs thay đổi ─────────────────────────
+  React.useEffect(() => {
+    if (myProjectStatuses.length === 0) return;
+    const reportedProjectIds = new Set(
+      worklogs
+        .filter((w) => w.activityType === "Project" && w.projectId)
+        .map((w) => w.projectId as number),
+    );
+    setMyProjectStatuses((prev) =>
+      prev.map((s) => ({
+        ...s,
+        hasWorklogThisWeek: reportedProjectIds.has(s.project.id),
+      })),
+    );
+  }, [worklogs]);
 
   // ── Filtered ───────────────────────────────────────────────────────────────
   const filteredWorklogs = React.useMemo(() => {
@@ -188,6 +238,7 @@ export const useWorklogListVM = (
     scopeInfo,
     isManager,
     isUnitManager,
+    isEmployee,
     canCreate: isEmployee && isMember,
     canView: roleResolved && (isManager || isUnitManager || isMember),
     canViewDepartment,
@@ -195,6 +246,7 @@ export const useWorklogListVM = (
     canEditWorklog,
     roleResolved,
     service: serviceRef.current,
+    myProjectStatuses,
 
     handleDelete,
   };
