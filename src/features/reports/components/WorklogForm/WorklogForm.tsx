@@ -29,6 +29,7 @@ function useIsMobile(breakpoint = 768): boolean {
 interface IWorklogFormProps {
   context: WebPartContext;
   worklogId?: number;
+  preselectedProjectId?: number;
   onSaved: () => void;
   onCancel: () => void;
 }
@@ -36,6 +37,7 @@ interface IWorklogFormProps {
 const WorklogForm: React.FC<IWorklogFormProps> = ({
   context,
   worklogId,
+  preselectedProjectId,
   onSaved,
   onCancel,
 }) => {
@@ -49,7 +51,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     isPlanModalOpen,
     setPlanModalOpen,
     handleCreatePlan,
-  } = useWorklogFormVM(context, worklogId);
+  } = useWorklogFormVM(context, worklogId, preselectedProjectId);
 
   const isEdit = !!worklogId;
   const isProject = form.activityType === "Project";

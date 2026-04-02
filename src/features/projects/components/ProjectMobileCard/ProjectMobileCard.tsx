@@ -44,13 +44,18 @@ function buildPayload(p: IProject, memberEmails: string[]): IProjectInput {
 
 // ── Sub-component: ProjectCodeBadge ───────────────────────────────────────────
 
-const ProjectCodeBadge: React.FC<{ project: IProject }> = ({ project: p }) => {
+const ProjectCodeBadge: React.FC<{ project: IProject; onClick?: () => void }> = ({ project: p, onClick }) => {
   if (p.isSyncedFromPMS && p.projectCode) {
     return (
-      <span className={`${styles.codeBadge} ${styles.codeBadgeSynced}`}>
+      <button
+        type="button"
+        className={`${styles.codeBadge} ${styles.codeBadgeSynced} ${styles.codeBadgeLink}`}
+        onClick={onClick}
+        title={`Xem chi tiết dự án (${p.projectCode})`}
+      >
         <Icon iconName="CheckMark" className={styles.codeBadgeIcon} />
         {p.projectCode}
-      </span>
+      </button>
     );
   }
   if (p.syncCodeStatus) {
@@ -182,8 +187,18 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
       {/* ── Top bar: Mã nội bộ + Sync button ── */}
       <div className={styles.cardTopBar}>
         <div className={styles.cardCodes}>
-          <span className={styles.internalCode}>{p.internalCode || "—"}</span>
-          <ProjectCodeBadge project={p} />
+          <button
+            type="button"
+            className={`${styles.internalCode} ${styles.internalCodeLink}`}
+            onClick={() => navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })}
+            title={`Xem chi tiết dự án (${p.internalCode})`}
+          >
+            {p.internalCode || "—"}
+          </button>
+          <ProjectCodeBadge
+            project={p}
+            onClick={() => navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })}
+          />
         </div>
         {canEdit && onSyncClick && (
           <button
@@ -201,12 +216,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
       </div>
 
       {/* ── Title ── */}
-      <div
-        className={styles.cardTitle}
-        onClick={() =>
-          navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })
-        }
-      >
+      <div className={styles.cardTitle}>
         {p.title}
       </div>
 
@@ -214,7 +224,18 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
       <div className={styles.cardGrid}>
         <div className={styles.cardField}>
           <span className={styles.fieldLabel}>Mã DA</span>
-          <span className={styles.fieldValue}>{p.internalCode || "—"}</span>
+          {p.projectCode ? (
+            <button
+              type="button"
+              className={`${styles.fieldValue} ${styles.fieldValueLink}`}
+              onClick={() => navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })}
+              title={`Xem chi tiết (${p.projectCode})`}
+            >
+              {p.projectCode}
+            </button>
+          ) : (
+            <span className={styles.fieldValue}>—</span>
+          )}
         </div>
         <div className={styles.cardField}>
           <span className={styles.fieldLabel}>Giai đoạn</span>

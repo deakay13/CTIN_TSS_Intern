@@ -9,9 +9,10 @@ import { Breadcrumbs } from "@features/layout/breadcrumbs/Breadcrumbs";
 export interface LayoutProps {
   route: IRouteMeta;
   children: React.ReactNode;
+  hiddenSidebarItems?: string[];
 }
 
-export const Layout: React.FC<LayoutProps> = ({ route, children }) => {
+export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarItems }) => {
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [headerHidden, setHeaderHidden] = React.useState(false);
 
@@ -118,6 +119,7 @@ export const Layout: React.FC<LayoutProps> = ({ route, children }) => {
           activeItem={activeItem}
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
+          hiddenItemIds={hiddenSidebarItems}
         />
 
         <div className={styles.contentArea} ref={contentAreaRef}>

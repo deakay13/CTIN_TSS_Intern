@@ -46,7 +46,7 @@ const INITIAL_FORM: IFormState = {
   recommendation: "",
 };
 
-export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) => {
+export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, preselectedProjectId?: number) => {
   const worklogRepo = React.useRef(new WorklogRepository(context));
   const planRepo = React.useRef(new PlanRepository(context));
   const reportRepo = React.useRef(new WeeklyReportRepository(context));
@@ -94,6 +94,8 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
             next.phaseId = plan.phaseId;
             next.statusId = plan.statusId;
             next.endDate = plan.endDate;
+            // Auto-fill mô tả công việc từ nội dung kế hoạch (user có thể sửa lại)
+            if (plan.content) next.description = plan.content;
           }
         } else if (key === "activityType") {
           // Reset project/plan and dependent fields when changing activity type
@@ -131,6 +133,21 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
         );
         setProjects(myProjects);
         setPlans(allPlans);
+
+        // Pre-select dự án nếu được truyền vào (từ MyProjectsPanel)
+        if (preselectedProjectId && !worklogId) {
+          const targetProject = myProjects.find((p) => p.id === preselectedProjectId);
+          if (targetProject) {
+            setForm((prev) => ({
+              ...prev,
+              activityType: "Project",
+              projectId: targetProject.id,
+              phaseId: targetProject.progressId,
+              statusId: targetProject.statusId,
+              categoryId: targetProject.technologyIds?.[0],
+            }));
+          }
+        }
 
         // Load category options from CategoryProject list
         try {
@@ -195,7 +212,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
       }
     };
     void init();
-  }, [worklogId]);
+  }, [worklogId, preselectedProjectId]);
 
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = React.useCallback(async (): Promise<IWorklog | null> => {
@@ -272,10 +289,15 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
         // Auto-select the newly created plan
         setField("planId", result.data.id);
         
-        // Also auto-select phase, status, category from the payload
+        // Also auto-select phase, status, category, endDate from the payload
+        // Note: setField("planId") uses stale plans state due to React batching,
+        // so we explicitly set all fields from the payload here.
         if (payload.categoryId) setField("categoryId", payload.categoryId);
         if (payload.phaseId) setField("phaseId", payload.phaseId);
         if (payload.statusId) setField("statusId", payload.statusId);
+        if (payload.endDate) setField("endDate", payload.endDate);
+        // Auto-fill mô tả công việc từ nội dung kế hoạch
+        if (payload.content) setField("description", payload.content);
         
         return true;
       } else {

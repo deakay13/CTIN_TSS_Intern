@@ -45,7 +45,7 @@ export interface IWorklogSPItem {
   Week: number;
   Year: number;
   ActivityType: string;
-  Project?: { Id: number; Title?: string };
+  Project?: { Id: number; ProjectName?: string };
   Plan?: { Id: number; Title?: string };
   Category?: { Id: number; Title?: string };
   Progress?: { Id: number; Title?: string };

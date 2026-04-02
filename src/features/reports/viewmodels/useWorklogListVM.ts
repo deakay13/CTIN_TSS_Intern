@@ -1,7 +1,6 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import type { IWorklog } from "../models/IWorklog";
-import type { ActivityType } from "../models/IWorklog";
+import type { IWorklog, IPlan, ActivityType } from "../models/IWorklog";
 import WorklogRepository from "../repositories/WorklogRepository";
 import PlanRepository from "../repositories/PlanRepository";
 import WeeklyReportRepository from "../repositories/WeeklyReportRepository";
@@ -9,9 +8,23 @@ import WorklogService from "../services/WorklogService";
 import type { IWorklogScopeInfo, WorklogScope } from "../services/WorklogService";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
-import { getCurrentWeek } from "../services/WeekHelper";
+import ProjectRepository from "@features/projects/repositories/ProjectRepository";
+import type { IProject } from "@features/projects/models/IProject";
+import { getCurrentWeek, getWeekRange } from "../services/WeekHelper";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
+
+export interface IMyProjectStatus {
+  project: IProject;
+  hasWorklogThisWeek: boolean;
+}
+
+export interface IMyPlanStatus {
+  plan: IPlan;
+  hasWorklogThisWeek: boolean;
+}
+
+export type MainTab = "work" | "logs";
 
 const logger = createLogger("WorklogListVM");
 
@@ -23,6 +36,7 @@ export const useWorklogListVM = (
   const planRepoRef = React.useRef(new PlanRepository(context));
   const reportRepoRef = React.useRef(new WeeklyReportRepository(context));
   const deptRepoRef = React.useRef(new DepartmentRepository(context));
+  const projectRepoRef = React.useRef(new ProjectRepository(context));
   const serviceRef = React.useRef(
     new WorklogService(
       worklogRepoRef.current,
@@ -43,12 +57,20 @@ export const useWorklogListVM = (
   const initial = getCurrentWeek();
   const [currentWeek, setCurrentWeek] = React.useState(initial.week);
   const [currentYear, setCurrentYear] = React.useState(initial.year);
-  const [activeTypeTab, setActiveTypeTab] = React.useState<ActivityType | "All">("All");
-  const [viewScope, setViewScope] = React.useState<WorklogScope>("own");
 
+  // Filter state — thay thế activeTypeTab đơn
+  const [filterTypes, setFilterTypes] = React.useState<ActivityType[]>([]);
+  const [filterRiskOnly, setFilterRiskOnly] = React.useState(false);
+
+  // Main tab state
+  const [activeMainTab, setActiveMainTab] = React.useState<MainTab>("work");
+
+  const [viewScope, setViewScope] = React.useState<WorklogScope>("own");
   const [scopeInfo, setScopeInfo] = React.useState<IWorklogScopeInfo | null>(null);
   const [roleResolved, setRoleResolved] = React.useState(false);
   const [isMember, setIsMember] = React.useState(false);
+  const [myProjectStatuses, setMyProjectStatuses] = React.useState<IMyProjectStatus[]>([]);
+  const [myPlanStatuses, setMyPlanStatuses] = React.useState<IMyPlanStatus[]>([]);
 
   // ── Role resolution ────────────────────────────────────────────────────────
   React.useEffect(() => {
@@ -63,6 +85,10 @@ export const useWorklogListVM = (
         setIsMember(memberOfCenter);
         setViewScope(info.scope);
         setRoleResolved(true);
+        // Manager/UnitManager mặc định vào tab Nhật ký
+        if (info.role !== SRMRole.Employee) {
+          setActiveMainTab("logs");
+        }
         logger.log("Scope resolved:", info, "isMember:", memberOfCenter);
       })
       .catch((err) => {
@@ -101,12 +127,72 @@ export const useWorklogListVM = (
     if (roleResolved && scopeInfo) load();
   }, [roleResolved, scopeInfo, load]);
 
+  // ── My Projects (chỉ load khi là Employee) ─────────────────────────────────
+  React.useEffect(() => {
+    if (!roleResolved || !scopeInfo) return;
+    if (scopeInfo.role !== SRMRole.Employee) return;
+    if (!currentUserEmail) return;
+
+    const normalizedEmail = currentUserEmail.toLowerCase();
+    void projectRepoRef.current.getAll().then((allProjects) => {
+      const mine = allProjects.filter(
+        (p) =>
+          !p.isDeleted &&
+          ((p.leaderEmail && p.leaderEmail.toLowerCase() === normalizedEmail) ||
+            p.memberEmails.some((e) => e.toLowerCase() === normalizedEmail)),
+      );
+
+      setMyProjectStatuses((prev) =>
+        mine.map((project) => {
+          const existing = prev.find((s) => s.project.id === project.id);
+          return { project, hasWorklogThisWeek: existing?.hasWorklogThisWeek ?? false };
+        }),
+      );
+    });
+  }, [roleResolved, scopeInfo, currentUserEmail]);
+
+  // ── My Plans (chỉ load khi là Employee) ─────────────────────────────────
+  React.useEffect(() => {
+    if (!roleResolved || !scopeInfo) return;
+    if (scopeInfo.role !== SRMRole.Employee) return;
+    if (!currentUserEmail) return;
+
+    void planRepoRef.current.getByCreator(currentUserEmail).then((plans) => {
+      setMyPlanStatuses((prev) =>
+        plans.map((plan) => {
+          const existing = prev.find((s) => s.plan.id === plan.id);
+          return { plan, hasWorklogThisWeek: existing?.hasWorklogThisWeek ?? false };
+        }),
+      );
+    });
+  }, [roleResolved, scopeInfo, currentUserEmail]);
+
+  // ── Sync myProjectStatuses khi worklogs thay đổi ─────────────────────────
+  React.useEffect(() => {
+    if (myProjectStatuses.length === 0) return;
+    const reportedProjectIds = new Set(
+      worklogs
+        .filter((w) => w.activityType === "Project" && w.projectId)
+        .map((w) => w.projectId as number),
+    );
+    setMyProjectStatuses((prev) =>
+      prev.map((s) => ({
+        ...s,
+        hasWorklogThisWeek: reportedProjectIds.has(s.project.id),
+      })),
+    );
+  }, [worklogs]);
+
   // ── Filtered ───────────────────────────────────────────────────────────────
   const filteredWorklogs = React.useMemo(() => {
     let list = worklogs;
 
-    if (activeTypeTab !== "All") {
-      list = list.filter((w) => w.activityType === activeTypeTab);
+    if (filterTypes.length > 0) {
+      list = list.filter((w) => filterTypes.includes(w.activityType));
+    }
+
+    if (filterRiskOnly) {
+      list = list.filter((w) => !!w.risk && w.risk.trim().length > 0);
     }
 
     if (searchTerm.trim()) {
@@ -121,24 +207,24 @@ export const useWorklogListVM = (
     }
 
     return list;
-  }, [worklogs, activeTypeTab, searchTerm]);
+  }, [worklogs, filterTypes, filterRiskOnly, searchTerm]);
+
+  const activeFilterCount =
+    filterTypes.length + (filterRiskOnly ? 1 : 0);
 
   // ── Permissions ────────────────────────────────────────────────────────────
   const isManager = scopeInfo?.role === SRMRole.Manager;
   const isUnitManager = scopeInfo?.role === SRMRole.UnitManager;
   const isEmployee = scopeInfo?.role === SRMRole.Employee;
-  
-  // Pure TVGP Managers do not need the "Phòng" tab. Dual-role Managers do.
+
   const canViewDepartment =
     isUnitManager ||
     (isManager &&
       !!scopeInfo?.departmentCode &&
       scopeInfo.departmentCode.toUpperCase() !== "TVGP");
-      
+
   const canViewCenter = isManager;
 
-  // Business rule: Manager/UnitManager chỉ được XEM worklog.
-  // Chỉ Employee mới được thêm/sửa/xóa worklog.
   const canEditWorklog = React.useCallback(
     (worklog: IWorklog) =>
       isEmployee &&
@@ -164,6 +250,40 @@ export const useWorklogListVM = (
     [load, toast, currentUserEmail],
   );
 
+  // ── Lọc theo thời gian (Time Filter) ──────────────────────────────────────
+  const { filteredProjects, filteredPlans } = React.useMemo(() => {
+    const range = getWeekRange(currentWeek, currentYear);
+    const weekStart = new Date(range.start);
+    weekStart.setHours(0, 0, 0, 0);
+
+    // getWeekRange trả về end là Thứ 6, +2 để tính đến 23:59:59 của Chủ nhật
+    const weekEnd = new Date(range.end);
+    weekEnd.setDate(weekEnd.getDate() + 2);
+    weekEnd.setHours(23, 59, 59, 999);
+
+    const _projects = myProjectStatuses.filter((s) => {
+      if (s.project.startDate) {
+        const start = new Date(s.project.startDate);
+        if (!isNaN(start.getTime()) && start > weekEnd) return false;
+      }
+      return true;
+    });
+
+    const _plans = myPlanStatuses.filter((s) => {
+      if (s.plan.createdAt) {
+        const created = new Date(s.plan.createdAt);
+        if (!isNaN(created.getTime()) && created > weekEnd) return false;
+      }
+      if (s.plan.endDate) {
+        const end = new Date(s.plan.endDate);
+        if (!isNaN(end.getTime()) && end < weekStart) return false;
+      }
+      return true;
+    });
+
+    return { filteredProjects: _projects, filteredPlans: _plans };
+  }, [myProjectStatuses, myPlanStatuses, currentWeek, currentYear]);
+
   return {
     worklogs,
     filteredWorklogs,
@@ -179,8 +299,14 @@ export const useWorklogListVM = (
     setCurrentWeek,
     setCurrentYear,
 
-    activeTypeTab,
-    setActiveTypeTab,
+    filterTypes,
+    setFilterTypes,
+    filterRiskOnly,
+    setFilterRiskOnly,
+    activeFilterCount,
+
+    activeMainTab,
+    setActiveMainTab,
 
     viewScope,
     setViewScope,
@@ -188,6 +314,7 @@ export const useWorklogListVM = (
     scopeInfo,
     isManager,
     isUnitManager,
+    isEmployee,
     canCreate: isEmployee && isMember,
     canView: roleResolved && (isManager || isUnitManager || isMember),
     canViewDepartment,
@@ -195,6 +322,8 @@ export const useWorklogListVM = (
     canEditWorklog,
     roleResolved,
     service: serviceRef.current,
+    myProjectStatuses: filteredProjects,
+    myPlanStatuses: filteredPlans,
 
     handleDelete,
   };

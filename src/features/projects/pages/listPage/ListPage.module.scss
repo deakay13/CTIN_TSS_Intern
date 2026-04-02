@@ -11,16 +11,40 @@
   }
 }
 
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.filterOverlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.45);
+  z-index: 299;
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 .mobileFilterSheet {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 300;
   width: 100%;
   box-sizing: border-box;
   border-radius: 16px 16px 0 0;
-  max-height: 85vh;
+  max-height: 88vh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   background-color: #fff;
-  animation: slideUp 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18);
+  animation: slideUp 0.28s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .listPageWrap {
@@ -33,6 +57,9 @@
 .headerContainer {
   padding: 16px 0px 0;
   margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 
   h2 {
     margin: 0;
@@ -487,9 +514,8 @@
 
 /* ── Floating action button (FAB) ────────────────────────────────── */
 .fab {
-  margin-bottom: 100px;
   position: fixed;
-  bottom: 24px;
+  bottom: 150px;
   right: 20px;
   width: 56px;
   height: 56px;

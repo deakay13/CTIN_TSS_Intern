@@ -14,7 +14,7 @@ const SELECT_FIELDS = [
   "Id",
   "Employee/Id", "Employee/Title", "Employee/EMail",
   "Week", "Year", "ActivityType",
-  "Project/Id", "Project/Title",
+  "Project/Id", "Project/ProjectName",
   "Plan/Id", "Plan/Title",
   "Category/Id", "Category/Title",
   "Progress/Id", "Progress/Title",
@@ -42,7 +42,9 @@ const stripHtml = (html?: string): string => {
 };
 
 function mapWorklog(item: IWorklogSPItem): IWorklog {
-  const project = extractLookup(item.Project);
+  // Project dùng ProjectName thay vì Title (LST_Projects lưu tên ở cột ProjectName)
+  const projectId = item.Project?.Id;
+  const projectTitle = item.Project?.ProjectName;
   const plan = extractLookup(item.Plan);
   const category = extractLookup(item.Category);
   const phase = extractLookup(item.Progress);
@@ -57,8 +59,8 @@ function mapWorklog(item: IWorklogSPItem): IWorklog {
     year: item.Year,
     weekLabel: range.label,
     activityType: (item.ActivityType as IWorklog["activityType"]) || "Project",
-    projectId: project?.id,
-    projectTitle: project?.title,
+    projectId,
+    projectTitle,
     planId: plan?.id,
     planTitle: plan?.title,
     categoryId: category?.id,

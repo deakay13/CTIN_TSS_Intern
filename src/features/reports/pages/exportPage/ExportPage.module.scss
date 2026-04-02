@@ -1,8 +1,14 @@
 .exportPage {
   max-width: 780px;
   margin: 0 auto;
-  padding: 24px 0 48px;
+  padding: 24px;
   font-family: "Segoe UI", sans-serif;
+}
+
+@media (max-width: 768px) {
+  .exportPage {
+    padding: 16px;
+  }
 }
 
 
@@ -11,6 +17,11 @@
   align-items: flex-start;
   gap: 16px;
   margin-bottom: 28px;
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    gap: 12px;
+  }
 
   h2 {
     font-size: 22px;
@@ -38,6 +49,10 @@
   border-radius: 12px;
   padding: 20px 24px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+
+  @media (max-width: 768px) {
+    padding: 16px;
+  }
 }
 
 .sectionTitle {
@@ -60,8 +75,9 @@
   display: flex;
   gap: 20px;
 
-  @media (max-width: 600px) {
+  @media (max-width: 768px) {
     flex-direction: column;
+    gap: 16px;
   }
 }
 
@@ -161,6 +177,11 @@
   justify-content: flex-end;
   gap: 12px;
   padding-top: 4px;
+
+  @media (max-width: 768px) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
 }
 
 .cancelBtn {
@@ -192,6 +213,7 @@
   gap: 8px;
   transition: all 0.15s;
   box-shadow: 0 2px 6px rgba(31,92,46,0.25);
+  justify-content: center;
 
   &:hover:not(:disabled) {
     background: #174d25;
