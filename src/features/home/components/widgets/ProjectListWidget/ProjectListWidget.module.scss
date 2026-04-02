@@ -67,17 +67,20 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 16px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px dashed #e4ebf5;
+  gap: 12px;
+  margin-top: 8px;
 }
 
 .pageBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   background: transparent;
   border: 1px solid #dbe5f0;
-  border-radius: 6px;
-  padding: 6px 16px;
+  border-radius: 50%;
   font-size: 13px;
   font-weight: 600;
   color: #0f6cbd;
@@ -85,7 +88,9 @@
   transition: all 0.2s;
 
   &:hover:not(:disabled) {
-    background: #f3f6fb;
+    background: #0f6cbd;
+    border-color: #0f6cbd;
+    color: #ffffff;
   }
 
   &:disabled {

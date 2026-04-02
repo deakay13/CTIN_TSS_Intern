@@ -1,15 +1,22 @@
 
 require("./WeeklyWorklogTabsWidget.module.css");
 const styles = {
-  container: 'container_f73ec89f',
-  kpiContainer: 'kpiContainer_f73ec89f',
-  kpiCard: 'kpiCard_f73ec89f',
-  kpiLabel: 'kpiLabel_f73ec89f',
-  kpiValue: 'kpiValue_f73ec89f',
-  chartContainer: 'chartContainer_f73ec89f',
-  emptyState: 'emptyState_f73ec89f',
-  emptyStateIcon: 'emptyStateIcon_f73ec89f',
-  emptyStateText: 'emptyStateText_f73ec89f'
+  container: 'container_6e0f331d',
+  kpiContainer: 'kpiContainer_6e0f331d',
+  kpiCard: 'kpiCard_6e0f331d',
+  kpiLabel: 'kpiLabel_6e0f331d',
+  kpiValue: 'kpiValue_6e0f331d',
+  chartContainer: 'chartContainer_6e0f331d',
+  emptyState: 'emptyState_6e0f331d',
+  emptyStateIcon: 'emptyStateIcon_6e0f331d',
+  emptyStateText: 'emptyStateText_6e0f331d',
+  customTooltip: 'customTooltip_6e0f331d',
+  tooltipHeader: 'tooltipHeader_6e0f331d',
+  tooltipBody: 'tooltipBody_6e0f331d',
+  tooltipRow: 'tooltipRow_6e0f331d',
+  dot: 'dot_6e0f331d',
+  label: 'label_6e0f331d',
+  value: 'value_6e0f331d'
 };
 
 export default styles;

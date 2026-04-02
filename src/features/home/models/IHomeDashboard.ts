@@ -18,3 +18,16 @@ export interface IHomeRoleMeta {
   projectCardTitle: string;
   managerCardTitle: string;
 }
+
+export interface IHomeCategoryBreakdownItem {
+  id: string | number;
+  title: string;
+  effort: number;
+  worklogCount: number;
+}
+
+export interface IHomeCategoryBreakdown {
+  technology: IHomeCategoryBreakdownItem[];
+  phase: IHomeCategoryBreakdownItem[];
+  status: IHomeCategoryBreakdownItem[];
+}

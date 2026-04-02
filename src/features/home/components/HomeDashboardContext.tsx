@@ -5,12 +5,14 @@ import type {
   HomeVariant,
   IHomeEffortBreakdown,
   IHomeManagerSummary,
+  IHomeCategoryBreakdown,
 } from "../models/IHomeDashboard";
 import type { SRMRole } from "@core/repositories/DepartmentRepository";
 import {
   EMPTY_EFFORT_BREAKDOWN,
   EMPTY_MANAGER_SUMMARY,
   EFFORT_LIMIT,
+  EMPTY_CATEGORY_BREAKDOWN,
 } from "../constants/homeDashboard.constants";
 
 export interface IHomeDashboardContext {
@@ -19,12 +21,14 @@ export interface IHomeDashboardContext {
   effortError: string | null;
   projectsError: string | null;
   managerError: string | null;
+  categoryBreakdownError: string | null;
   role: SRMRole;
   homeVariant: HomeVariant;
   projectCardTitle: string;
   managerCardTitle: string;
   personalEffort: number;
   effortBreakdown: IHomeEffortBreakdown;
+  categoryBreakdown: IHomeCategoryBreakdown;
   trackedProjects: IProject[];
   managerSummary: IHomeManagerSummary;
   weeklyReports: IWeeklyReport[];
@@ -42,12 +46,14 @@ const defaultContext: IHomeDashboardContext = {
   effortError: null,
   projectsError: null,
   managerError: null,
+  categoryBreakdownError: null,
   role: 0 as unknown as SRMRole,
   homeVariant: "employee",
   projectCardTitle: "Dự án",
   managerCardTitle: "Đội nhóm",
   personalEffort: 0,
   effortBreakdown: EMPTY_EFFORT_BREAKDOWN,
+  categoryBreakdown: EMPTY_CATEGORY_BREAKDOWN,
   trackedProjects: [],
   managerSummary: EMPTY_MANAGER_SUMMARY,
   weeklyReports: [],

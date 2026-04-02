@@ -62,3 +62,65 @@
   font-size: 14px;
   line-height: 1.6;
 }
+
+:global {
+  .apexcharts-tooltip.apexcharts-theme-light {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+.customTooltip {
+  background-color: #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1), 0 0 2px rgba(0, 0, 0, 0.1);
+  padding: 12px;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+  min-width: 150px;
+  border: 1px solid #edebe9;
+  z-index: 10;
+}
+
+.tooltipHeader {
+  font-weight: 600;
+  font-size: 14px;
+  color: #323130;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f3f2f1;
+}
+
+.tooltipBody {
+  display: flex;
+  flex-direction: column;
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: #605e5c;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #106ebe;
+  margin-right: 8px;
+  display: inline-block;
+}
+
+.label {
+  flex: 1;
+  margin-right: 12px;
+}
+
+.value {
+  color: #323130;
+  
+  b {
+    font-weight: 600;
+  }
+}

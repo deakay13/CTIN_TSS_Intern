@@ -4,3 +4,4 @@ export { PersonalEffortWidget } from "./PersonalEffortWidget/PersonalEffortWidge
 export { ProjectListWidget } from "./ProjectListWidget/ProjectListWidget";
 export { ProjectHistoryWidget } from "./ProjectHistoryWidget/ProjectHistoryWidget";
 export { WeeklyWorklogTabsWidget } from "./WeeklyWorklogTabsWidget/WeeklyWorklogTabsWidget";
+export { CategoryBreakdownTabsWidget } from "./CategoryBreakdownTabsWidget/CategoryBreakdownTabsWidget";

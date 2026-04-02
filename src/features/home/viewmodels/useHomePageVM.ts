@@ -20,10 +20,12 @@ const logger = createLogger("HomePageVM");
 import type {
   IHomeEffortBreakdown,
   IHomeManagerSummary,
+  IHomeCategoryBreakdown,
 } from "../models/IHomeDashboard";
 import {
   EMPTY_EFFORT_BREAKDOWN,
   EMPTY_MANAGER_SUMMARY,
+  EMPTY_CATEGORY_BREAKDOWN,
   HOME_ROLE_META,
 } from "../constants/homeDashboard.constants";
 
@@ -80,11 +82,15 @@ export const useHomePageVM = (
   const [effortError, setEffortError] = React.useState<string | null>(null);
   const [projectsError, setProjectsError] = React.useState<string | null>(null);
   const [managerError, setManagerError] = React.useState<string | null>(null);
+  const [categoryBreakdownError, setCategoryBreakdownError] = React.useState<string | null>(null);
 
   const [role, setRole] = React.useState<SRMRole>(SRMRole.Employee);
   const [personalEffort, setPersonalEffort] = React.useState(0);
   const [effortBreakdown, setEffortBreakdown] = React.useState<IHomeEffortBreakdown>(
     EMPTY_EFFORT_BREAKDOWN,
+  );
+  const [categoryBreakdown, setCategoryBreakdown] = React.useState<IHomeCategoryBreakdown>(
+    EMPTY_CATEGORY_BREAKDOWN,
   );
   const [trackedProjects, setTrackedProjects] = React.useState<IProject[]>([]);
   const [managerSummary, setManagerSummary] = React.useState<IHomeManagerSummary>(
@@ -104,9 +110,11 @@ export const useHomePageVM = (
     setEffortError(null);
     setProjectsError(null);
     setManagerError(null);
+    setCategoryBreakdownError(null);
     setRole(SRMRole.Employee);
     setPersonalEffort(0);
     setEffortBreakdown(EMPTY_EFFORT_BREAKDOWN);
+    setCategoryBreakdown(EMPTY_CATEGORY_BREAKDOWN);
     setTrackedProjects([]);
     setManagerSummary(EMPTY_MANAGER_SUMMARY);
     setSelectedProjectId(null);
@@ -226,7 +234,7 @@ export const useHomePageVM = (
         if (projectsResult.value.success) {
           const allProjects = projectsResult.value.data;
           const sortedProjects = sortProjectsForRole(allProjects, nextRole, email);
-          setTrackedProjects(sortedProjects.slice(0, 5));
+          setTrackedProjects(sortedProjects);
         } else {
           setProjectsError(projectsResult.value.error);
         }
@@ -273,6 +281,60 @@ export const useHomePageVM = (
       } else {
         setWeeklyReportsError(weeklyResult.reason?.message || "Lỗi hệ thống khi tải báo cáo tuần");
       }
+
+      // Xử lý logic Category Breakdown
+      let breakdownLogs: any[] = [];
+      if (isManager || isUnitManager) {
+        const teamResult = results[3];
+        if (teamResult && teamResult.status === "fulfilled" && teamResult.value.success) {
+          breakdownLogs = teamResult.value.data;
+        } else {
+          setCategoryBreakdownError("Không thể tải dữ liệu team để xây dựng phân nhóm");
+        }
+      } else {
+        if (ownWorklogResult.status === "fulfilled" && ownWorklogResult.value.success) {
+          breakdownLogs = ownWorklogResult.value.data;
+        } else {
+          setCategoryBreakdownError("Không thể tải dữ liệu personal để xây dựng phân nhóm");
+        }
+      }
+
+      const techMap = new Map<string | number, import("../models/IHomeDashboard").IHomeCategoryBreakdownItem>();
+      const phaseMap = new Map<string | number, import("../models/IHomeDashboard").IHomeCategoryBreakdownItem>();
+      const statusMap = new Map<string | number, import("../models/IHomeDashboard").IHomeCategoryBreakdownItem>();
+
+      const addItem = (
+        map: Map<string | number, import("../models/IHomeDashboard").IHomeCategoryBreakdownItem>,
+        id: number | null | undefined,
+        title: string | null | undefined,
+        effort: number
+      ) => {
+        const key = id ? id : "unassigned";
+        const label = id ? (title || "Không rõ") : "Chưa gán";
+
+        const existing = map.get(key);
+        if (existing) {
+          existing.effort += effort;
+          existing.worklogCount += 1;
+        } else {
+          map.set(key, { id: key, title: label, effort, worklogCount: 1 });
+        }
+      };
+
+      breakdownLogs.forEach((worklog: any) => {
+        if (worklog.effort > 0) {
+          addItem(techMap, worklog.categoryId, worklog.categoryTitle, worklog.effort);
+          addItem(phaseMap, worklog.phaseId, worklog.phaseTitle, worklog.effort);
+          addItem(statusMap, worklog.statusId, worklog.statusTitle, worklog.effort);
+        }
+      });
+
+      setCategoryBreakdown({
+        technology: Array.from(techMap.values()),
+        phase: Array.from(phaseMap.values()),
+        status: Array.from(statusMap.values()),
+      });
+
     } catch (err: any) {
       logger.error("loadDashboard error:", err);
       setError(err?.message || "Có lỗi xảy ra khi tải dữ liệu trang chủ.");
@@ -299,6 +361,8 @@ export const useHomePageVM = (
     managerCardTitle: roleMeta.managerCardTitle,
     personalEffort,
     effortBreakdown,
+    categoryBreakdown,
+    categoryBreakdownError,
     trackedProjects,
     managerSummary,
     selectedProjectId,
