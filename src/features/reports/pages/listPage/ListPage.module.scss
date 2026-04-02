@@ -1,3 +1,7 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   DESKTOP — giữ nguyên như cũ
+══════════════════════════════════════════════════════════════════════════ */
+
 .listPageWrap {
   max-width: 1200px;
   margin: 0 auto;
@@ -9,7 +13,6 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  /* margin-bottom removed because DataTable has margin-top: 12px */
 }
 
 .headerLayout {
@@ -35,6 +38,9 @@
   gap: 10px;
 }
 
+.searchWrap {
+  min-width: 220px;
+}
 
 /* ── Scope bar ──────────────────────────────────────────────────────── */
 .scopeBar {
@@ -94,6 +100,8 @@
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
   transition: all 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
 
   &:hover {
     color: #374151;
@@ -108,13 +116,6 @@
 }
 
 /* ── Table ───────────────────────────────────────────────────────────── */
-.tableWrap {
-  background: #fff;
-  border-radius: 12px;
-  border: 1px solid #e5e7eb;
-  overflow: hidden;
-}
-
 .descCell {
   display: flex;
   align-items: flex-start;
@@ -139,25 +140,10 @@
   letter-spacing: 0.3px;
 }
 
-.typeProject {
-  background: #dbeafe;
-  color: #1d4ed8;
-}
-
-.typeLearning {
-  background: #d1fae5;
-  color: #047857;
-}
-
-.typeSeminar {
-  background: #fef3c7;
-  color: #b45309;
-}
-
-.typeOther {
-  background: #f3f4f6;
-  color: #6b7280;
-}
+.typeProject  { background: #dbeafe; color: #1d4ed8; }
+.typeLearning { background: #d1fae5; color: #047857; }
+.typeSeminar  { background: #fef3c7; color: #b45309; }
+.typeOther    { background: #f3f4f6; color: #6b7280; }
 
 /* ── Actions ─────────────────────────────────────────────────────────── */
 .actionBtns {
@@ -190,81 +176,298 @@
   background: #fef2f2 !important;
 }
 
-/* ── Responsive ──────────────────────────────────────────────────────── */
-@media (max-width: 768px) {
-  .listPageWrap {
-    padding: 16px;
-    overflow-x: hidden;
-  }
+/* ══════════════════════════════════════════════════════════════════════════
+   MOBILE — thiết kế mới 2-tab
+══════════════════════════════════════════════════════════════════════════ */
 
-  .actions {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
-  .rightActions {
-    width: 100%;
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
-
-  .searchWrap {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .typeTabs {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    width: 100%;
-    margin-bottom: 8px;
-  }
-}
-
-/* ── Mobile UI Additions ────────────────────────────────────────────────── */
-.mobileList {
+.mobilePageWrap {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-bottom: 80px;
-  /* Space for FAB */
+  padding: 14px 16px;
+  padding-bottom: 100px;
+  gap: 0;
+  min-height: 100%;
 }
 
-.weekGroupHeader {
-  font-size: 15px;
-  font-weight: 600;
-  color: #374151;
-  padding: 8px 0 4px;
-  margin-top: 8px;
+.mobilePageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.mobilePageTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.pageTitleIcon {
+  font-size: 18px;
+  color: #006aad;
+}
+
+/* ── Main Tabs ── */
+.mainTabs {
+  display: flex;
   border-bottom: 2px solid #e5e7eb;
+  margin-bottom: 14px;
 }
 
-.filterBtn {
+.mainTab {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 6px;
-  background: white;
-  border: 1px solid #d1d5db;
-  color: #4b5563;
+  gap: 6px;
+  flex: 1;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b7280;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition: all 0.2s;
 
-  &:active {
-    background: #f3f4f6;
-  }
+  i { font-size: 14px; }
 
-  &.active {
-    background: #eff6ff;
-    color: #1d4ed8;
-    border-color: #bfdbfe;
+  &:hover {
+    color: #374151;
+    background: #f9fafb;
   }
 }
 
+.mainTabActive {
+  color: #006aad !important;
+  border-bottom-color: #006aad !important;
+  font-weight: 700;
+}
+
+.tabWarnDot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #f59e0b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.mobileTabContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── Work Tab ── */
+.workTabWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ── Logs Tab Controls ── */
+.mobileLogsControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobileLogsActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.iconBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1.5px solid #e5e7eb;
+  background: #fff;
+  color: #4b5563;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+
+  &:hover {
+    border-color: #006aad;
+    color: #006aad;
+    background: #f0f7ff;
+  }
+}
+
+.iconBtnActive {
+  border-color: #006aad !important;
+  color: #006aad !important;
+  background: #eff6ff !important;
+}
+
+.filterDot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #006aad;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #fff;
+}
+
+/* ── Search Bar ── */
+.searchBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f9fafb;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 8px 12px;
+  animation: expandDown 0.2s ease;
+
+  &:focus-within {
+    border-color: #006aad;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(0, 106, 173, 0.1);
+  }
+}
+
+@keyframes expandDown {
+  from { opacity: 0; transform: scaleY(0.8); transform-origin: top; }
+  to   { opacity: 1; transform: scaleY(1); }
+}
+
+.searchIcon {
+  font-size: 15px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.searchInput {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  color: #111827;
+  outline: none;
+
+  &::placeholder { color: #9ca3af; }
+}
+
+.searchClear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: #e5e7eb;
+  color: #6b7280;
+  font-size: 10px;
+  cursor: pointer;
+
+  &:hover { background: #d1d5db; }
+}
+
+/* ── Active Filters ── */
+.activeFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 20px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 500;
+
+  i { font-size: 11px; }
+
+  button {
+    display: flex;
+    align-items: center;
+    border: none;
+    background: transparent;
+    color: #93c5fd;
+    cursor: pointer;
+    padding: 0;
+    font-size: 10px;
+    line-height: 1;
+
+    &:hover { color: #1d4ed8; }
+  }
+}
+
+/* ── Mobile list ── */
+.mobileList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── Empty State ── */
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  text-align: center;
+  gap: 8px;
+}
+
+.emptyIcon {
+  font-size: 40px;
+  color: #d1d5db;
+}
+
+.emptyTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: #374151;
+  margin: 0;
+}
+
+.emptyDesc {
+  font-size: 13px;
+  color: #9ca3af;
+  margin: 0;
+  max-width: 280px;
+  line-height: 1.5;
+}
+
+/* ── FAB ── */
 .fab {
   position: fixed;
   bottom: 150px;
@@ -280,16 +483,11 @@
   font-size: 24px;
   box-shadow: 0 4px 10px rgba(0, 106, 173, 0.4);
   cursor: pointer;
-  z-index: 99; // Dưới callout một chút
+  z-index: 99;
   transition: transform 0.2s, background 0.2s;
 
   &:active {
     transform: scale(0.95);
     background: #004e82;
   }
-}
-
-.bottomSheet {
-  box-sizing: border-box;
-  padding: 16px;
 }
