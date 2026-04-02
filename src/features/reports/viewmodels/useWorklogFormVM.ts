@@ -94,6 +94,8 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
             next.phaseId = plan.phaseId;
             next.statusId = plan.statusId;
             next.endDate = plan.endDate;
+            // Auto-fill mô tả công việc từ nội dung kế hoạch (user có thể sửa lại)
+            if (plan.content) next.description = plan.content;
           }
         } else if (key === "activityType") {
           // Reset project/plan and dependent fields when changing activity type
@@ -272,10 +274,15 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number) =>
         // Auto-select the newly created plan
         setField("planId", result.data.id);
         
-        // Also auto-select phase, status, category from the payload
+        // Also auto-select phase, status, category, endDate from the payload
+        // Note: setField("planId") uses stale plans state due to React batching,
+        // so we explicitly set all fields from the payload here.
         if (payload.categoryId) setField("categoryId", payload.categoryId);
         if (payload.phaseId) setField("phaseId", payload.phaseId);
         if (payload.statusId) setField("statusId", payload.statusId);
+        if (payload.endDate) setField("endDate", payload.endDate);
+        // Auto-fill mô tả công việc từ nội dung kế hoạch
+        if (payload.content) setField("description", payload.content);
         
         return true;
       } else {
