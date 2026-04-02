@@ -15,7 +15,7 @@ import {
   DropdownField,
   useToast,
 } from "@core/ui";
-import { DeleteButton, EditButton } from "@core/ui/buttons";
+import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
 import { useDebounce } from "@core/hooks";
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
@@ -152,12 +152,6 @@ const ProjectListPage: React.FC = () => {
     [navigate],
   );
 
-  const handleRowClick = React.useCallback(
-    (p: unknown) => {
-      openProjectDetail(p as IProject);
-    },
-    [openProjectDetail],
-  );
 
   const getProjectRowStyle = React.useCallback(
     (project: IProject): React.CSSProperties | undefined =>
@@ -340,13 +334,15 @@ const ProjectListPage: React.FC = () => {
         render: (p) => {
           if (p.syncCodeStatus === "Approved" && p.projectCode) {
             return (
-              <span style={{
-                fontSize: 12, fontWeight: 600, color: "#059669", backgroundColor: "#ecfdf5",
-                border: "1px solid #a7f3d0", borderRadius: 4, padding: "2px 6px",
-                display: "inline-block", whiteSpace: "nowrap"
-              }}>
+              <button
+                type="button"
+                className={styles.internalCodeLink}
+                onClick={() => openProjectDetail(p)}
+                title={`Xem chi tiết ${p.projectCode}`}
+                style={{ color: "#059669" }}
+              >
                 {p.projectCode}
-              </span>
+              </button>
             );
           }
           if (
@@ -447,11 +443,14 @@ const ProjectListPage: React.FC = () => {
         width: "110px",
         render: (p) => {
           const canEdit = ctx.canEditProject(p);
-          if (!canEdit) {
-            return <span style={{ color: "#d1d5db", fontSize: 12 }}>â€”</span>;
-          }
           return (
             <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
+              <ViewButton
+                variant="icon"
+                onClick={() => openProjectDetail(p)}
+              />
+              {canEdit && (
+                <>
                   <EditButton
                     variant="icon"
                     onClick={() => navigate(`/projects/edit/${p.id}`)}
@@ -466,6 +465,8 @@ const ProjectListPage: React.FC = () => {
                       message: `Bạn có chắc muốn xóa dự án "${p.title}" không?`,
                     }}
                   />
+                </>
+              )}
             </div>
           );
         },
@@ -583,7 +584,6 @@ const ProjectListPage: React.FC = () => {
               items={paginatedItems as IProject[]}
               columns={columns}
               loading={isFirstLoad}
-              onRowClick={handleRowClick}
               emptyTitle="Chưa có dự án nào"
               emptyDescription={
                 localSearch || activeFilterCount > 0
@@ -613,6 +613,32 @@ const ProjectListPage: React.FC = () => {
           >
             <Icon iconName="Add" style={{ fontSize: 24, color: "#fff" }} />
           </button>
+        )}
+
+        {/* ── Sync Loading Overlay (Mobile) ── */}
+        {syncDialogProject && isSyncSearching && (
+          <div style={{
+            position: "fixed", inset: 0,
+            backgroundColor: "rgba(0,0,0,0.45)",
+            zIndex: 1100,
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}>
+            <div style={{
+              backgroundColor: "#fff",
+              borderRadius: 16,
+              padding: "32px 40px",
+              display: "flex", flexDirection: "column", alignItems: "center", gap: 16,
+              boxShadow: "0 20px 60px rgba(0,0,0,0.2)",
+              minWidth: 220,
+            }}>
+              <Icon iconName="Sync" style={{
+                fontSize: 36, color: "#006aad",
+                animation: "spin 1s linear infinite",
+              }} />
+              <div style={{ fontSize: 14, fontWeight: 600, color: "#374151" }}>Đang tìm dự án APC...</div>
+              <div style={{ fontSize: 12, color: "#9ca3af" }}>Vui lòng chờ trong giây lát</div>
+            </div>
+          </div>
         )}
 
         {/* ── Sync Dialog (Mobile) ── */}
