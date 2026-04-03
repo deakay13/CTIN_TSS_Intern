@@ -73,8 +73,8 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
   }, [projectStatuses, planStatuses, pinnedProjectIds, pinnedPlanIds]);
 
   const pinnedItems = allItems.filter((i) => i.isPinned);
-  const unreportedItems = allItems.filter((i) => !i.hasWorklogThisWeek);
-  const reportedItems = allItems.filter((i) => i.hasWorklogThisWeek);
+  const unreportedItems = allItems.filter((i) => !i.isPinned && !i.hasWorklogThisWeek);
+  const reportedItems = allItems.filter((i) => !i.isPinned && i.hasWorklogThisWeek);
 
   if (allItems.length === 0) return null;
 
@@ -182,33 +182,36 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
   );
 
   return (
-    <div className={styles.panel}>
-      {/* ── Panel Header ── */}
-      <div className={styles.panelHeader} onClick={() => setCollapsed((c) => !c)}>
-        <div className={styles.panelTitle}>
-          <Icon iconName="WorkItem" className={styles.titleIcon} />
-          <span>Công việc của tôi</span>
-          <span className={styles.badge}>{allItems.length}</span>
+    <>
+      {/* ── Pinned Strip TÁCH RIÊNG KHỎI PANEL ── */}
+      {pinnedItems.length > 0 && (
+        <div className={styles.pinnedStrip}>
+          <div className={styles.pinnedStripHeader}>
+            <Icon iconName="PinnedSolid" className={styles.pinnedStripIcon} />
+            <span>Theo dõi</span>
+            <span className={styles.pinnedStripCount}>{pinnedItems.length}</span>
+          </div>
+          <div className={styles.pinnedScrollRow}>
+            {pinnedItems.map(renderPinnedCard)}
+          </div>
         </div>
-        <div className={styles.weekLabel}>Tuần {currentWeek}/{currentYear}</div>
-        <Icon iconName={collapsed ? "ChevronDown" : "ChevronUp"} className={styles.chevron} />
-      </div>
+      )}
 
-      {!collapsed && (
-        <div className={styles.projectList}>
-          {/* ── Pinned Strip (scroll ngang) ── */}
-          {pinnedItems.length > 0 && (
-            <div className={styles.pinnedStrip}>
-              <div className={styles.pinnedStripHeader}>
-                <Icon iconName="PinnedSolid" className={styles.pinnedStripIcon} />
-                <span>Đã ghim</span>
-                <span className={styles.pinnedStripCount}>{pinnedItems.length}</span>
-              </div>
-              <div className={styles.pinnedScrollRow}>
-                {pinnedItems.map(renderPinnedCard)}
-              </div>
-            </div>
-          )}
+      <div className={styles.panel}>
+        {/* ── Panel Header ── */}
+        <div className={styles.panelHeader} onClick={() => setCollapsed((c) => !c)}>
+          <div className={styles.panelTitle}>
+            <Icon iconName="WorkItem" className={styles.titleIcon} />
+            <span>Công việc của tôi</span>
+            <span className={styles.badge}>{allItems.length - pinnedItems.length}</span>
+          </div>
+          <div className={styles.weekLabel}>Tuần {currentWeek}/{currentYear}</div>
+          <Icon iconName={collapsed ? "ChevronDown" : "ChevronUp"} className={styles.chevron} />
+        </div>
+
+        {!collapsed && (
+          <div className={styles.projectList}>
+
 
           {/* ── Section: Chưa báo cáo ── */}
           {unreportedItems.length > 0 && (
@@ -238,6 +241,7 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
         </div>
       )}
     </div>
+    </>
   );
 };
 
