@@ -8,6 +8,7 @@
   padding: 4px 8px;
   user-select: none;
   max-width: 100%;
+  min-width: 0;
   box-sizing: border-box;
 }
 
@@ -43,6 +44,9 @@
   .weekLabel {
     min-width: 0;
     font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .navBtn {
