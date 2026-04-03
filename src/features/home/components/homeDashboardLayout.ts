@@ -79,10 +79,10 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
   employee: [
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
-    { id: "weekly-worklog-tabs", size: "4-cell" },
-    { id: "category-breakdown-tabs", size: "4-cell" },
     { id: "project-list", size: "2-cell-horizontal" },
     { id: "project-history", size: "2-cell-horizontal" },
+    { id: "weekly-worklog-tabs", size: "4-cell" },
+    { id: "category-breakdown-tabs", size: "4-cell" },
   ],
   unitManager: [
     { id: "manager-summary", size: "4-cell" },
