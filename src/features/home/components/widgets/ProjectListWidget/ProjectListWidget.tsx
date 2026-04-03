@@ -39,6 +39,9 @@ export const ProjectListWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     (currentPage + 1) * ITEMS_PER_PAGE
   );
 
+  // Dùng ID string để tránh array reference mới mỗi render gây loop
+  const pagedProjectIds = pagedProjects.map((p) => p.id).join(",");
+
   React.useEffect(() => {
     if (pagedProjects.length > 0) {
       const isSelectedInPage = pagedProjects.some((p) => p.id === selectedProjectId);
@@ -46,7 +49,8 @@ export const ProjectListWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
         setSelectedProjectId(pagedProjects[0].id);
       }
     }
-  }, [pagedProjects, selectedProjectId, setSelectedProjectId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pagedProjectIds, selectedProjectId, setSelectedProjectId]);
 
   const handleNext = () => {
     if (currentPage < totalPages - 1) {
