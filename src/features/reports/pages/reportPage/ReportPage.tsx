@@ -23,16 +23,8 @@ import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import EmployeeWorklogPanel from "../../components/EmployeeWorklogPanel/EmployeeWorklogPanel";
 import WeeklyReportMobileCard from "../../components/WeeklyReportMobileCard/WeeklyReportMobileCard";
 import styles from "./ReportPage.module.scss";
+import { useIsMobile } from "@core/hooks";
 
-function useIsMobile(breakpoint = 768): boolean {
-  const [isMobile, setIsMobile] = React.useState(window.innerWidth <= breakpoint);
-  React.useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= breakpoint);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, [breakpoint]);
-  return isMobile;
-}
 
 const logger = createLogger("ReportPage");
 

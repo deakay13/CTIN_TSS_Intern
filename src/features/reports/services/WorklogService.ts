@@ -143,10 +143,7 @@ export default class WorklogService {
         // Lookup employee's department for LST_Reports (Required field)
         const profile = await this.deptRepo.getEmployeeProfile(employeeEmail);
 
-        const worklogs = await this.worklogRepo.getByWeek(week, year);
-        const mine = worklogs.filter(
-          (w) => w.employeeEmail.toLowerCase() === employeeEmail.toLowerCase(),
-        );
+        const mine = await this.worklogRepo.getByWeekForEmployee(week, year, employeeEmail);
 
         const data: Partial<IWeeklyReport> = {
           department: profile?.deptCode || "",

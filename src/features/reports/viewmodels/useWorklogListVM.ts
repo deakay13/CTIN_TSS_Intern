@@ -120,7 +120,10 @@ export const useWorklogListVM = (
     });
   }, [currentUserEmail]);
 
-  // ── Toggle pin (optimistic update) ────────────────────────────────────────
+  // ── Serial upsert queue: đảm bảo chỉ 1 upsert chạy tại một thời điểm ─────
+  const upsertQueueRef = React.useRef<Promise<void>>(Promise.resolve());
+
+  // ── Toggle pin (optimistic update + serial queue) ─────────────────────────
   const togglePin = React.useCallback(
     (type: "project" | "plan", id: number) => {
       const current = pinnedDataRef.current ?? { userEmail: currentUserEmail, projectIds: [], planIds: [] };
@@ -145,16 +148,25 @@ export const useWorklogListVM = (
       setPinnedProjectIds(nextProjectIds);
       setPinnedPlanIds(nextPlanIds);
 
-      // Gọi SP nền — rollback nếu lỗi
-      void pinnedRepoRef.current.upsert(updated).catch((err) => {
-        const logger = createLogger("useWorklogListVM");
-        logger.error("togglePin upsert failed:", err);
-        // Rollback
-        setPinnedProjectIds(current.projectIds);
-        setPinnedPlanIds(current.planIds);
-        pinnedDataRef.current = current;
-        toast.error("Không thể lưu trạng thái ghim. Vui lòng thử lại.");
-      });
+      // Serial queue: request mới chờ request trước xong rồi mới chạy với data MỚI NHẤT
+      upsertQueueRef.current = upsertQueueRef.current
+        .then(async () => {
+          const latestData = pinnedDataRef.current!;
+          const savedId = await pinnedRepoRef.current.upsert(latestData);
+          // Cập nhật id vào ref (không mutate param đã truyền vào upsert)
+          if (!latestData.id) {
+            pinnedDataRef.current = { ...latestData, id: savedId };
+          }
+        })
+        .catch((err) => {
+          const queueLogger = createLogger("useWorklogListVM");
+          queueLogger.error("togglePin upsert failed:", err);
+          // Rollback về state trước khi toggle
+          setPinnedProjectIds(current.projectIds);
+          setPinnedPlanIds(current.planIds);
+          pinnedDataRef.current = current;
+          toast.error("Không thể lưu trạng thái ghim. Vui lòng thử lại.");
+        });
     },
     [currentUserEmail, toast],
   );

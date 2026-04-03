@@ -230,6 +230,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
     if (!form.categoryId && form.activityType) newErrors.categoryId = "Vui lòng chọn danh mục công nghệ.";
     if (!form.phaseId && form.activityType) newErrors.phaseId = "Vui lòng chọn giai đoạn.";
     if (!form.statusId && form.activityType) newErrors.statusId = "Vui lòng chọn trạng thái.";
+    if (form.activityType && form.activityType !== "Project" && !form.endDate) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
     if (!form.effort || form.effort < 0.5 || form.effort > 56) newErrors.effort = `Thời lượng phải từ 0.5 đến 56 giờ.`;
     if (form.effort && form.effort % 0.5 !== 0) newErrors.effort = "Thời lượng phải là bội số của 0.5 (ví dụ: 0.5, 1.0, 1.5...).";
     if (!form.description?.trim()) newErrors.description = "Mô tả công việc là bắt buộc.";
@@ -294,7 +295,6 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
   // ── Handle Create Plan ──────────────────────────────────────────────────────
   const handleCreatePlan = React.useCallback(async (payload: IPlanInput) => {
     try {
-      const email = context.pageContext.user?.email || "";
       const result = await safeAction(
         () => planRepo.current.create(payload),
         "Tạo kế hoạch mới"
@@ -302,9 +302,10 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
       
       if (result.success && result.data) {
         toast.success("Đã tạo kế hoạch thành công.");
-        
-        // Refresh plans list – chỉ lấy plans của user hiện tại (Bug #3 fix)
-        const allPlans = await planRepo.current.getByCreator(email);
+
+        // Refresh plans list – chỉ lấy plans của user hiện tại
+        const creatorEmail = context.pageContext.user?.email || "";
+        const allPlans = await planRepo.current.getByCreator(creatorEmail);
         setPlans(allPlans);
         
         // Auto-select the newly created plan
@@ -330,7 +331,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
       toast.error("Lỗi hệ thống khi tạo kế hoạch.");
       return false;
     }
-  }, [context.pageContext.user?.email, setField, toast]);
+  }, [context, setField, toast]);
 
   return {
     form, setField,

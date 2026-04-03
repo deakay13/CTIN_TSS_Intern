@@ -22,17 +22,9 @@ import WorklogDetailPanel from "../../components/WorklogDetailPanel/WorklogDetai
 import WorklogMobileCard from "../../components/WorklogMobileCard/WorklogMobileCard";
 import MyWorkPanel from "../../components/MyWorkPanel/MyWorkPanel";
 import WorklogFilterModal from "../../components/WorklogFilterModal/WorklogFilterModal";
+import { useIsMobile } from "@core/hooks";
 import styles from "./ListPage.module.scss";
 
-function useIsMobile(breakpoint = 768): boolean {
-  const [isMobile, setIsMobile] = React.useState(window.innerWidth <= breakpoint);
-  React.useEffect(() => {
-    const handleResize = (): void => setIsMobile(window.innerWidth <= breakpoint);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, [breakpoint]);
-  return isMobile;
-}
 
 // Desktop type tabs — giữ nguyên như cũ
 const DESKTOP_TABS: { key: ActivityType | "All"; label: string }[] = [

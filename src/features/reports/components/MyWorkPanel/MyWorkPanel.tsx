@@ -203,7 +203,7 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
           <div className={styles.panelTitle}>
             <Icon iconName="WorkItem" className={styles.titleIcon} />
             <span>Công việc của tôi</span>
-            <span className={styles.badge}>{allItems.length - pinnedItems.length}</span>
+            <span className={styles.badge}>{allItems.length}</span>
           </div>
           <div className={styles.weekLabel}>Tuần {currentWeek}/{currentYear}</div>
           <Icon iconName={collapsed ? "ChevronDown" : "ChevronUp"} className={styles.chevron} />

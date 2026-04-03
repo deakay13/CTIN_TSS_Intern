@@ -14,17 +14,9 @@ import { useWorklogFormVM } from "../../viewmodels/useWorklogFormVM";
 import { ACTIVITY_TYPES, EFFORT_MIN, EFFORT_MAX, EFFORT_STEP } from "../../config/constants";
 import WeekSelector from "../WeekSelector/WeekSelector";
 import CreatePlanModal from "../CreatePlanModal/CreatePlanModal";
+import { useIsMobile } from "@core/hooks";
 import styles from "./WorklogForm.module.scss";
 
-function useIsMobile(breakpoint = 768): boolean {
-  const [isMobile, setIsMobile] = React.useState(window.innerWidth <= breakpoint);
-  React.useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= breakpoint);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, [breakpoint]);
-  return isMobile;
-}
 
 interface IWorklogFormProps {
   context: WebPartContext;

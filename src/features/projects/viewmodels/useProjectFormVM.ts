@@ -109,9 +109,20 @@ export const useProjectFormVM = (
   }, [form.businessUnitCode]);
 
   const amOptions = React.useMemo(() => {
-    if (buEmailSet.size === 0) return [];
-    return allPersonOptions.filter((p) => buEmailSet.has(p.email));
-  }, [allPersonOptions, buEmailSet]);
+    // buEmailSet đã load → filter theo BU như bình thường
+    if (buEmailSet.size > 0) {
+      return allPersonOptions.filter((p) => buEmailSet.has(p.email));
+    }
+    // buEmailSet chưa load xong nhưng form đã có am value (đang edit dự án cũ)
+    // → giữ lại option của AM hiện tại để tránh field bị trống và lỗi validate
+    if (form.am) {
+      const existing = allPersonOptions.find(
+        (p) => p.email.toLowerCase() === form.am.toLowerCase(),
+      );
+      if (existing) return [existing];
+    }
+    return [];
+  }, [allPersonOptions, buEmailSet, form.am]);
 
   // Load lookup data + existing project
   React.useEffect(() => {
