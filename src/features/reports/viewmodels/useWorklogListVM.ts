@@ -4,12 +4,14 @@ import type { IWorklog, IPlan, ActivityType } from "../models/IWorklog";
 import WorklogRepository from "../repositories/WorklogRepository";
 import PlanRepository from "../repositories/PlanRepository";
 import WeeklyReportRepository from "../repositories/WeeklyReportRepository";
+import PinnedItemsRepository from "../repositories/PinnedItemsRepository";
 import WorklogService from "../services/WorklogService";
 import type { IWorklogScopeInfo, WorklogScope } from "../services/WorklogService";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import ProjectRepository from "@features/projects/repositories/ProjectRepository";
 import type { IProject } from "@features/projects/models/IProject";
+import type { IPinnedItems } from "../models/IPinnedItems";
 import { getCurrentWeek, getWeekRange } from "../services/WeekHelper";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
@@ -37,6 +39,7 @@ export const useWorklogListVM = (
   const reportRepoRef = React.useRef(new WeeklyReportRepository(context));
   const deptRepoRef = React.useRef(new DepartmentRepository(context));
   const projectRepoRef = React.useRef(new ProjectRepository(context));
+  const pinnedRepoRef = React.useRef(new PinnedItemsRepository(context));
   const serviceRef = React.useRef(
     new WorklogService(
       worklogRepoRef.current,
@@ -72,6 +75,11 @@ export const useWorklogListVM = (
   const [myProjectStatuses, setMyProjectStatuses] = React.useState<IMyProjectStatus[]>([]);
   const [myPlanStatuses, setMyPlanStatuses] = React.useState<IMyPlanStatus[]>([]);
 
+  // ── Pinned state (persisted to LST_REP_PinnedItems) ───────────────────────
+  const pinnedDataRef = React.useRef<IPinnedItems | null>(null);
+  const [pinnedProjectIds, setPinnedProjectIds] = React.useState<number[]>([]);
+  const [pinnedPlanIds, setPinnedPlanIds] = React.useState<number[]>([]);
+
   // ── Role resolution ────────────────────────────────────────────────────────
   React.useEffect(() => {
     if (!currentUserEmail) return;
@@ -96,6 +104,59 @@ export const useWorklogListVM = (
         setRoleResolved(true);
       });
   }, [currentUserEmail]);
+
+  // ── Load pins từ SP sau khi role resolved ─────────────────────────────────
+  React.useEffect(() => {
+    if (!currentUserEmail) return;
+    void pinnedRepoRef.current.getByUser(currentUserEmail).then((data) => {
+      if (data) {
+        pinnedDataRef.current = data;
+        setPinnedProjectIds(data.projectIds);
+        setPinnedPlanIds(data.planIds);
+      } else {
+        pinnedDataRef.current = { userEmail: currentUserEmail, projectIds: [], planIds: [] };
+      }
+    });
+  }, [currentUserEmail]);
+
+  // ── Toggle pin (optimistic update) ────────────────────────────────────────
+  const togglePin = React.useCallback(
+    (type: "project" | "plan", id: number) => {
+      const current = pinnedDataRef.current ?? { userEmail: currentUserEmail, projectIds: [], planIds: [] };
+
+      let nextProjectIds = [...current.projectIds];
+      let nextPlanIds = [...current.planIds];
+
+      if (type === "project") {
+        nextProjectIds = nextProjectIds.includes(id)
+          ? nextProjectIds.filter((i) => i !== id)
+          : [...nextProjectIds, id];
+      } else {
+        nextPlanIds = nextPlanIds.includes(id)
+          ? nextPlanIds.filter((i) => i !== id)
+          : [...nextPlanIds, id];
+      }
+
+      const updated: IPinnedItems = { ...current, projectIds: nextProjectIds, planIds: nextPlanIds };
+      pinnedDataRef.current = updated;
+
+      // Optimistic update — cập nhật UI ngay
+      setPinnedProjectIds(nextProjectIds);
+      setPinnedPlanIds(nextPlanIds);
+
+      // Gọi SP nền — rollback nếu lỗi
+      void pinnedRepoRef.current.upsert(updated).catch((err) => {
+        const logger = createLogger("useWorklogListVM");
+        logger.error("togglePin upsert failed:", err);
+        // Rollback
+        setPinnedProjectIds(current.projectIds);
+        setPinnedPlanIds(current.planIds);
+        pinnedDataRef.current = current;
+        toast.error("Không thể lưu trạng thái ghim. Vui lòng thử lại.");
+      });
+    },
+    [currentUserEmail, toast],
+  );
 
   // ── Data loading ───────────────────────────────────────────────────────────
   const load = React.useCallback(async () => {
@@ -179,6 +240,22 @@ export const useWorklogListVM = (
       prev.map((s) => ({
         ...s,
         hasWorklogThisWeek: reportedProjectIds.has(s.project.id),
+      })),
+    );
+  }, [worklogs]);
+
+  // ── Sync myPlanStatuses khi worklogs thay đổi ────────────────────────────
+  React.useEffect(() => {
+    if (myPlanStatuses.length === 0) return;
+    const reportedPlanIds = new Set(
+      worklogs
+        .filter((w) => w.planId)
+        .map((w) => w.planId as number),
+    );
+    setMyPlanStatuses((prev) =>
+      prev.map((s) => ({
+        ...s,
+        hasWorklogThisWeek: reportedPlanIds.has(s.plan.id),
       })),
     );
   }, [worklogs]);
@@ -324,6 +401,10 @@ export const useWorklogListVM = (
     service: serviceRef.current,
     myProjectStatuses: filteredProjects,
     myPlanStatuses: filteredPlans,
+
+    pinnedProjectIds,
+    pinnedPlanIds,
+    togglePin,
 
     handleDelete,
   };
