@@ -221,11 +221,20 @@ export const useProjectFormVM = (
         memberEmails: form.memberEmails,
       };
 
-      // Client-side validate
-      try {
-        serviceRef.current.validate(payload);
-      } catch (err: any) {
-        toast.error(err.message);
+      // Client-side validate (Inline)
+      const newErrors: Record<string, string> = {};
+      if (!payload.title?.trim()) newErrors.title = "Tên dự án là bắt buộc.";
+      if (!payload.technologyIds || payload.technologyIds.length === 0) newErrors.technologyIds = "Vui lòng chọn ít nhất một công nghệ.";
+      if (!payload.milestoneId) newErrors.milestoneId = "Vui lòng chọn giai đoạn dự án.";
+      if (!payload.progressId) newErrors.progressId = "Vui lòng chọn tiến độ dự án.";
+      if (!payload.statusId) newErrors.statusId = "Vui lòng chọn trạng thái dự án.";
+      if (!payload.customer?.trim()) newErrors.customer = "Thông tin khách hàng là bắt buộc.";
+      if (!payload.businessUnitCode?.trim()) newErrors.businessUnitCode = "Vui lòng chọn Business Unit.";
+      if (!payload.am?.trim()) newErrors.am = "Vui lòng nhập email Account Manager.";
+      if (!payload.leaderEmail) newErrors.leaderEmail = "Vui lòng chọn người phụ trách chính.";
+
+      if (Object.keys(newErrors).length > 0) {
+        setErrors(newErrors);
         return null;
       }
 

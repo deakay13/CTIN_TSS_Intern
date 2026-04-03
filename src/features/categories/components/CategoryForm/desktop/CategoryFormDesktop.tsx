@@ -20,6 +20,7 @@ export const CategoryFormDesktop: React.FC<ICategoryFormViewProps> = ({
   form,
   saving,
   error,
+  errors,
   onUpdate,
   onCancel,
   onSubmit,
@@ -48,6 +49,7 @@ export const CategoryFormDesktop: React.FC<ICategoryFormViewProps> = ({
           onChange={(value) => onUpdate({ group: value })}
           required
           disabled={saving}
+          error={errors?.group}
         />
 
         <CustomTextField
@@ -57,6 +59,7 @@ export const CategoryFormDesktop: React.FC<ICategoryFormViewProps> = ({
           placeholder="Nhập tiêu đề danh mục..."
           disabled={saving}
           required
+          error={errors?.title}
         />
 
         <CustomTextField
@@ -68,6 +71,7 @@ export const CategoryFormDesktop: React.FC<ICategoryFormViewProps> = ({
           rows={4}
           disabled={saving}
           required
+          error={errors?.description}
         />
 
         <div className={styles.actionRow}>

@@ -236,7 +236,7 @@ const ProjectListPage: React.FC = () => {
 
   // ── Pagination ────────────────────────────────────────────────────────────
   const { paginatedItems, currentPage, totalPages, pageSize, setCurrentPage, setPageSize } =
-    usePagination(localFiltered, 15, [debouncedSearch, filters]);
+    usePagination(localFiltered, 10, [debouncedSearch, filters]);
 
   // ── Loading states ────────────────────────────────────────────────────────
   const hasData = ctx.filteredProjects.length > 0;

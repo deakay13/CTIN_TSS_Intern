@@ -4,6 +4,7 @@ import type { ActivityType } from "../../models/IWorklog";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import type { WorklogScope } from "../../services/WorklogService";
 import { SCOPE_OPTIONS } from "../../config/constants";
+import { DropdownField } from "@core/ui";
 import styles from "./WorklogFilterModal.module.scss";
 
 const ACTIVITY_TYPES: ActivityType[] = ["Project", "Learning", "Seminar", "Other"];
@@ -16,7 +17,9 @@ interface IWorklogFilterModalProps {
   viewScope: WorklogScope;
   canViewDepartment: boolean;
   canViewCenter: boolean;
-  onApply: (types: ActivityType[], riskOnly: boolean, scope: WorklogScope) => void;
+  filterEmployeeEmail: string | null;
+  employeeOptions: { value: string; label: string }[];
+  onApply: (types: ActivityType[], riskOnly: boolean, scope: WorklogScope, employeeEmail: string | null) => void;
 }
 
 const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
@@ -27,11 +30,14 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
   viewScope,
   canViewDepartment,
   canViewCenter,
+  filterEmployeeEmail,
+  employeeOptions,
   onApply,
 }) => {
   const [localTypes, setLocalTypes] = React.useState<ActivityType[]>(filterTypes);
   const [localRiskOnly, setLocalRiskOnly] = React.useState(filterRiskOnly);
   const [localScope, setLocalScope] = React.useState<WorklogScope>(viewScope);
+  const [localEmployeeEmail, setLocalEmployeeEmail] = React.useState<string | null>(filterEmployeeEmail);
 
   // Sync khi mở lại
   React.useEffect(() => {
@@ -39,6 +45,7 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
       setLocalTypes(filterTypes);
       setLocalRiskOnly(filterRiskOnly);
       setLocalScope(viewScope);
+      setLocalEmployeeEmail(filterEmployeeEmail);
     }
   }, [isOpen]);
 
@@ -54,14 +61,15 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
     setLocalTypes([]);
     setLocalRiskOnly(false);
     setLocalScope(viewScope);
+    setLocalEmployeeEmail(null);
   };
 
   const handleApply = (): void => {
-    onApply(localTypes, localRiskOnly, localScope);
+    onApply(localTypes, localRiskOnly, localScope, localEmployeeEmail);
     onDismiss();
   };
 
-  const activeCount = localTypes.length + (localRiskOnly ? 1 : 0);
+  const activeCount = localTypes.length + (localRiskOnly ? 1 : 0) + (localEmployeeEmail ? 1 : 0);
   const showScopeSection = canViewDepartment || canViewCenter;
 
   const availableScopes = SCOPE_OPTIONS.filter((opt) => {
@@ -151,6 +159,24 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
                     {opt.label}
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Lọc đích danh nhân viên — chỉ Manager & scope != own */}
+          {showScopeSection && localScope !== "own" && (
+            <div className={styles.section}>
+              <div className={styles.sectionLabel}>Lọc theo nhân sự</div>
+              <div style={{ marginTop: "8px" }}>
+                <DropdownField
+                  label=""
+                  options={[
+                    { value: "", label: "Tất cả nhân viên" },
+                    ...employeeOptions,
+                  ]}
+                  value={localEmployeeEmail || ""}
+                  onChange={(val) => setLocalEmployeeEmail(val || null)}
+                />
               </div>
             </div>
           )}

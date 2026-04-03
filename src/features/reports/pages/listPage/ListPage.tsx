@@ -108,10 +108,12 @@ const WorklogListPage: React.FC = () => {
     types: ActivityType[],
     riskOnly: boolean,
     scope: WorklogScope,
+    employeeEmail: string | null
   ): void => {
     ctx.setFilterTypes(types);
     ctx.setFilterRiskOnly(riskOnly);
     ctx.setViewScope(scope);
+    ctx.setFilterEmployeeEmail(employeeEmail);
     setCurrentPage(1);
   };
 
@@ -573,6 +575,8 @@ const WorklogListPage: React.FC = () => {
           viewScope={ctx.viewScope}
           canViewDepartment={ctx.canViewDepartment}
           canViewCenter={ctx.canViewCenter}
+          filterEmployeeEmail={ctx.filterEmployeeEmail}
+          employeeOptions={ctx.employeeOptions}
           onApply={handleApplyFilter}
         />
       </>

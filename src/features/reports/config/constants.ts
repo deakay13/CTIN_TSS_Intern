@@ -1,6 +1,6 @@
 import type { ActivityType } from "../models/IWorklog";
 
-export const PAGE_SIZE = 15;
+export const PAGE_SIZE = 10;
 
 export const ACTIVITY_TYPES: { value: ActivityType; label: string }[] = [
   { value: "Project", label: "Dự án" },

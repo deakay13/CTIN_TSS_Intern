@@ -63,6 +63,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
   const [loading, setLoading] = React.useState(!!worklogId);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
 
   // Lookup data
   const [projects, setProjects] = React.useState<IProject[]>([]);
@@ -73,6 +74,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
 
   const setField = React.useCallback(
     <K extends keyof IFormState>(key: K, value: IFormState[K]) => {
+      setErrors((errs) => ({ ...errs, [key]: "" }));
       setForm((prev) => {
         const next = { ...prev, [key]: value };
         
@@ -219,6 +221,25 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
     setSaving(true);
     setError(null);
 
+    // Client-side validate (Inline)
+    const newErrors: Record<string, string> = {};
+    if (!form.week || !form.year) newErrors.week = "Tuần là bắt buộc.";
+    if (!form.activityType) newErrors.activityType = "Loại hoạt động là bắt buộc.";
+    if (form.activityType === "Project" && !form.projectId) newErrors.projectId = "Dự án là bắt buộc.";
+    if (form.activityType && form.activityType !== "Project" && !form.planId) newErrors.planId = "Kế hoạch là bắt buộc.";
+    if (!form.categoryId && form.activityType) newErrors.categoryId = "Vui lòng chọn danh mục công nghệ.";
+    if (!form.phaseId && form.activityType) newErrors.phaseId = "Vui lòng chọn giai đoạn.";
+    if (!form.statusId && form.activityType) newErrors.statusId = "Vui lòng chọn trạng thái.";
+    if (!form.effort || form.effort < 0.5 || form.effort > 56) newErrors.effort = `Thời lượng phải từ 0.5 đến 56 giờ.`;
+    if (form.effort && form.effort % 0.5 !== 0) newErrors.effort = "Thời lượng phải là bội số của 0.5 (ví dụ: 0.5, 1.0, 1.5...).";
+    if (!form.description?.trim()) newErrors.description = "Mô tả công việc là bắt buộc.";
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      setSaving(false);
+      return null;
+    }
+
     const payload: IWorklogInput = {
       week: form.week,
       year: form.year,
@@ -313,7 +334,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
 
   return {
     form, setField,
-    loading, saving, error,
+    loading, saving, error, errors,
     projects, plans,
     categoryOptions, phaseOptions, statusOptions,
     handleSubmit,
