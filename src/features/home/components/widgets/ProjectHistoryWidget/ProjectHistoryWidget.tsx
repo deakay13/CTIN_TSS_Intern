@@ -17,7 +17,25 @@ const formatDate = (dateStr: string) => {
   });
 };
 
-const DOT_COLORS = ["#f97316", "#8b5cf6", "#06b6d4", "#9ca3af"];
+const getDotColorForAction = (action: string) => {
+  switch (action) {
+    case "Khởi tạo dự án":
+      return "#059669";
+    case "Cập nhật thông tin dự án":
+    case "Cập nhật tự động":
+      return "#006aad";
+    case "Bật theo dõi dự án":
+    case "Chọn lại dự án theo dõi":
+      return "#f59e0b";
+    case "Tạo nhật ký công việc mới":
+    case "Cập nhật nhật ký công việc":
+      return "#8b5cf6";
+    case "Xoá dự án":
+      return "#dc2626";
+    default:
+      return "#9ca3af";
+  }
+};
 
 export const ProjectHistoryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const {
@@ -55,7 +73,7 @@ export const ProjectHistoryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
           <div style={{ position: "relative", padding: "12px 16px" }}>
             <div className={styles.timelineLine} />
             {sortedHistories.map((item, idx) => {
-              const dotColor = DOT_COLORS[idx % DOT_COLORS.length];
+              const dotColor = getDotColorForAction(item.action);
               return (
                 <div key={idx} className={styles.historyItemWrapper}>
                   <div className={styles.timelineDot} style={{ backgroundColor: dotColor }} />

@@ -36,6 +36,17 @@ export const CategoryListDesktop: React.FC<IListPageViewProps> = ({
         sortAccessor: (item) => item.title,
         render: (item) => <span className={styles.titleCell}>{item.title}</span>,
       },
+      ...(searchValue.trim()
+        ? [
+            {
+              title: "Nhóm",
+              sortAccessor: (item: ICategory) => item.group,
+              render: (item: ICategory) => (
+                <span className={styles.groupBadge}>{item.group}</span>
+              ),
+            },
+          ]
+        : []),
       {
         title: "Miêu tả",
         sortAccessor: (item) => item.description,
@@ -73,7 +84,7 @@ export const CategoryListDesktop: React.FC<IListPageViewProps> = ({
     }
 
     return desktopColumns;
-  }, [canManage, onDelete, onEdit]);
+  }, [canManage, onDelete, onEdit, searchValue]);
 
   return (
     <div className={styles.desktopLayout}>
@@ -88,7 +99,7 @@ export const CategoryListDesktop: React.FC<IListPageViewProps> = ({
                 className={cx(
                   styles,
                   "groupButton",
-                  selectedGroup === group.key && "groupButtonActive",
+                  selectedGroup === group.key && !searchValue.trim() && "groupButtonActive",
                 )}
                 onClick={() => onGroupSelect(group.key)}
               >
@@ -105,11 +116,11 @@ export const CategoryListDesktop: React.FC<IListPageViewProps> = ({
           <div className={styles.headingBlock}>
             <div className={styles.headingRow}>
               <div className={styles.headingIcon}>
-                <Icon iconName={selectedGroupMeta?.icon || "Tag"} />
+                <Icon iconName={searchValue.trim() ? "Search" : (selectedGroupMeta?.icon || "Tag")} />
               </div>
               <div>
                 <p className={styles.headingEyebrow}>Danh mục</p>
-                <h2>{selectedGroupMeta?.label || selectedGroup}</h2>
+                <h2>{searchValue.trim() ? `Kết quả tìm kiếm "${searchValue}"` : (selectedGroupMeta?.label || selectedGroup)}</h2>
               </div>
             </div>
             <div className={styles.summaryPill}>

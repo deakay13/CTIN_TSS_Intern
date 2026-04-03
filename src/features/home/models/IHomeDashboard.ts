@@ -6,9 +6,11 @@ export interface IHomeEffortBreakdown {
   Total: number;
 }
 
+
 export interface IHomeManagerSummary {
   headcount: number;
   totalEffort: number;
+  totalHeadcount: number;
 }
 
 export type HomeVariant = "employee" | "unitManager" | "manager";
@@ -26,8 +28,25 @@ export interface IHomeCategoryBreakdownItem {
   worklogCount: number;
 }
 
+export type HomeBreakdownActivityType = "Project" | "Learning" | "Seminar" | "Other";
+
+export interface IHomeCategoryBreakdownGroup {
+  key: HomeBreakdownActivityType;
+  label: string;
+  totalCount: number;
+  items: IHomeCategoryBreakdownItem[];
+}
+
+export interface IHomeTechnologyRadarData {
+  metrics: string[];
+  series: {
+    name: string;
+    data: number[];
+  }[];
+}
+
 export interface IHomeCategoryBreakdown {
-  technology: IHomeCategoryBreakdownItem[];
-  phase: IHomeCategoryBreakdownItem[];
-  status: IHomeCategoryBreakdownItem[];
+  technology: IHomeTechnologyRadarData;
+  phase: IHomeCategoryBreakdownGroup[];
+  status: IHomeCategoryBreakdownGroup[];
 }

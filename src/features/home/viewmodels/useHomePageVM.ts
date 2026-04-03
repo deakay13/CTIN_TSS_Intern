@@ -4,7 +4,7 @@ import type { ICurrentUser } from "@core/models";
 import WorklogRepository from "@features/reports/repositories/WorklogRepository";
 import PlanRepository from "@features/reports/repositories/PlanRepository";
 import WeeklyReportRepository from "@features/reports/repositories/WeeklyReportRepository";
-import type { IWeeklyReport } from "@features/reports/models/IWorklog";
+import type { IWeeklyReport, IWorklog } from "@features/reports/models/IWorklog";
 import DepartmentRepository, {
   SRMRole,
 } from "@core/repositories/DepartmentRepository";
@@ -14,13 +14,12 @@ import ProjectService from "@features/projects/services/ProjectService";
 import { getCurrentWeek } from "@features/reports/services/WeekHelper";
 import { safeAction, createLogger } from "@core/helper";
 import type { IProject } from "@features/projects/models/IProject";
-
-const logger = createLogger("HomePageVM");
-
 import type {
   IHomeEffortBreakdown,
   IHomeManagerSummary,
   IHomeCategoryBreakdown,
+  IHomeCategoryBreakdownItem,
+  HomeBreakdownActivityType,
 } from "../models/IHomeDashboard";
 import {
   EMPTY_EFFORT_BREAKDOWN,
@@ -28,6 +27,15 @@ import {
   EMPTY_CATEGORY_BREAKDOWN,
   HOME_ROLE_META,
 } from "../constants/homeDashboard.constants";
+
+const logger = createLogger("HomePageVM");
+
+const BREAKDOWN_ACTIVITY_TYPES: HomeBreakdownActivityType[] = [
+  "Project",
+  "Seminar",
+  "Learning",
+  "Other",
+];
 
 const sortProjectsForRole = (
   projects: IProject[],
@@ -178,8 +186,12 @@ export const useHomePageVM = (
         ),
       ];
 
+      let teamResultIndex: number | null = null;
+      let scopeMembersResultIndex: number | null = null;
+
       if (isManager || isUnitManager) {
         const managerScope = isManager ? "center" : "department";
+        teamResultIndex = promises.length;
         promises.push(
           safeAction(
             () =>
@@ -188,6 +200,24 @@ export const useHomePageVM = (
                 scope: managerScope,
               }),
             "Tải dữ liệu team summary",
+          ),
+        );
+
+        scopeMembersResultIndex = promises.length;
+        promises.push(
+          safeAction(
+            async () => {
+              if (isManager) {
+                return deptRepoRef.current.getCenterEmails();
+              }
+
+              if (!scopeInfo.departmentCode) {
+                return [];
+              }
+
+              return deptRepoRef.current.getEmailsByDeptCode(scopeInfo.departmentCode);
+            },
+            "Tải danh sách nhân sự phạm vi quản lý",
           ),
         );
       }
@@ -243,7 +273,24 @@ export const useHomePageVM = (
       }
 
       if (isManager || isUnitManager) {
-        const teamResult = results[3];
+        const teamResult =
+          teamResultIndex !== null ? results[teamResultIndex] : null;
+        const scopeMembersResult =
+          scopeMembersResultIndex !== null ? results[scopeMembersResultIndex] : null;
+
+        let totalHeadcount = 0;
+        if (
+          scopeMembersResult &&
+          scopeMembersResult.status === "fulfilled" &&
+          scopeMembersResult.value.success
+        ) {
+          totalHeadcount = new Set(
+            (scopeMembersResult.value.data as string[]).map((memberEmail) =>
+              memberEmail.toLowerCase(),
+            ),
+          ).size;
+        }
+
         if (teamResult) {
           if (teamResult.status === "fulfilled") {
             if (teamResult.value.success) {
@@ -261,6 +308,7 @@ export const useHomePageVM = (
               setManagerSummary({
                 headcount: userSet.size,
                 totalEffort: teamTotalEffort,
+                totalHeadcount: totalHeadcount || userSet.size,
               });
             } else {
               setManagerError(teamResult.value.error);
@@ -283,9 +331,10 @@ export const useHomePageVM = (
       }
 
       // Xử lý logic Category Breakdown
-      let breakdownLogs: any[] = [];
+      let breakdownLogs: IWorklog[] = [];
       if (isManager || isUnitManager) {
-        const teamResult = results[3];
+        const teamResult =
+          teamResultIndex !== null ? results[teamResultIndex] : null;
         if (teamResult && teamResult.status === "fulfilled" && teamResult.value.success) {
           breakdownLogs = teamResult.value.data;
         } else {
@@ -299,40 +348,129 @@ export const useHomePageVM = (
         }
       }
 
-      const techMap = new Map<string | number, import("../models/IHomeDashboard").IHomeCategoryBreakdownItem>();
-      const phaseMap = new Map<string | number, import("../models/IHomeDashboard").IHomeCategoryBreakdownItem>();
-      const statusMap = new Map<string | number, import("../models/IHomeDashboard").IHomeCategoryBreakdownItem>();
+      const statusMaps = new Map<
+        HomeBreakdownActivityType,
+        Map<string | number, IHomeCategoryBreakdownItem>
+      >();
+      const phaseMaps = new Map<
+        HomeBreakdownActivityType,
+        Map<string | number, IHomeCategoryBreakdownItem>
+      >();
+      const techRadarMap = new Map<
+        string | number,
+        { label: string; counts: Record<HomeBreakdownActivityType, number> }
+      >();
+
+      BREAKDOWN_ACTIVITY_TYPES.forEach((activityType) => {
+        phaseMaps.set(activityType, new Map<string | number, IHomeCategoryBreakdownItem>());
+        statusMaps.set(activityType, new Map<string | number, IHomeCategoryBreakdownItem>());
+      });
+
+      const normalizeBreakdownActivityType = (
+        activityType: IWorklog["activityType"],
+      ): HomeBreakdownActivityType => {
+        if (BREAKDOWN_ACTIVITY_TYPES.includes(activityType as HomeBreakdownActivityType)) {
+          return activityType as HomeBreakdownActivityType;
+        }
+
+        return "Other";
+      };
 
       const addItem = (
-        map: Map<string | number, import("../models/IHomeDashboard").IHomeCategoryBreakdownItem>,
+        map: Map<string | number, IHomeCategoryBreakdownItem>,
         id: number | null | undefined,
         title: string | null | undefined,
-        effort: number
+        options?: {
+          effort?: number;
+          worklogCount?: number;
+        },
       ) => {
         const key = id ? id : "unassigned";
+        const effort = options?.effort ?? 0;
+        const worklogCount = options?.worklogCount ?? 1;
         const label = id ? (title || "Không rõ") : "Chưa gán";
 
         const existing = map.get(key);
         if (existing) {
           existing.effort += effort;
-          existing.worklogCount += 1;
+          existing.worklogCount += worklogCount;
         } else {
-          map.set(key, { id: key, title: label, effort, worklogCount: 1 });
+          map.set(key, { id: key, title: label, effort, worklogCount });
         }
       };
 
-      breakdownLogs.forEach((worklog: any) => {
-        if (worklog.effort > 0) {
-          addItem(techMap, worklog.categoryId, worklog.categoryTitle, worklog.effort);
-          addItem(phaseMap, worklog.phaseId, worklog.phaseTitle, worklog.effort);
-          addItem(statusMap, worklog.statusId, worklog.statusTitle, worklog.effort);
+      breakdownLogs.forEach((worklog) => {
+        const techId = worklog.categoryId ? worklog.categoryId : "unassigned";
+        const techLabel = worklog.categoryId ? (worklog.categoryTitle || "Không rõ") : "Chưa gán";
+        const activityType = normalizeBreakdownActivityType(worklog.activityType);
+
+        let techEntry = techRadarMap.get(techId);
+        if (!techEntry) {
+          techEntry = {
+            label: techLabel,
+            counts: { Project: 0, Seminar: 0, Learning: 0, Other: 0 },
+          };
+          techRadarMap.set(techId, techEntry);
+        }
+
+        techEntry.counts[activityType] += 1;
+
+        const phaseMap = phaseMaps.get(activityType);
+        if (phaseMap) {
+          addItem(phaseMap, worklog.phaseId, worklog.phaseTitle, { worklogCount: 1 });
+        }
+
+        const statusMap = statusMaps.get(activityType);
+        if (statusMap && worklog.effort > 0) {
+          addItem(statusMap, worklog.statusId, worklog.statusTitle, {
+            effort: worklog.effort,
+            worklogCount: 1,
+          });
         }
       });
 
+      const metrics = Array.from(techRadarMap.values()).map((entry) => entry.label);
+
+      const activityLabels: Record<HomeBreakdownActivityType, string> = {
+        "Project": "Dự án",
+        "Seminar": "Hội thảo",
+        "Learning": "Học tập",
+        "Other": "Khác",
+      };
+
+      const seriesNames = BREAKDOWN_ACTIVITY_TYPES;
+      const series = seriesNames.map((name) => ({
+        name: activityLabels[name],
+        data: Array.from(techRadarMap.values()).map((entry) => entry.counts[name]),
+      }));
+      const phase = BREAKDOWN_ACTIVITY_TYPES.map((activityType) => {
+        const items = Array.from(phaseMaps.get(activityType)?.values() ?? []);
+        items.sort((a, b) => b.worklogCount - a.worklogCount || a.title.localeCompare(b.title));
+
+        return {
+          key: activityType,
+          label: activityLabels[activityType],
+          totalCount: items.reduce((sum, item) => sum + item.worklogCount, 0),
+          items,
+        };
+      });
+
+      const status = BREAKDOWN_ACTIVITY_TYPES.map((activityType) => {
+        const items = Array.from(statusMaps.get(activityType)?.values() ?? []);
+        items.sort((a, b) => b.effort - a.effort || a.title.localeCompare(b.title));
+
+        return {
+          key: activityType,
+          label: activityLabels[activityType],
+          totalCount: items.reduce((sum, item) => sum + item.worklogCount, 0),
+          items,
+        };
+      });
+
       setCategoryBreakdown({
-        technology: Array.from(techMap.values()),
-        phase: Array.from(phaseMap.values()),
-        status: Array.from(statusMap.values()),
+        technology: { metrics, series },
+        phase,
+        status,
       });
 
     } catch (err: any) {
