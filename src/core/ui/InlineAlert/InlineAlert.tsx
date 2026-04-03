@@ -29,8 +29,10 @@ export const InlineAlert: React.FC<IInlineAlertProps> = ({
       className={`${styles.inlineAlert} ${styles[type]} ${className || ""}`}
       role="alert"
     >
-      <Icon iconName={ICON_MAP[type]} className={styles.icon} />
-      <span>{message}</span>
+      <div className={styles.iconWrapper}>
+        <Icon iconName={ICON_MAP[type]} className={styles.icon} />
+      </div>
+      <span className={styles.message}>{message}</span>
     </div>
   );
 };

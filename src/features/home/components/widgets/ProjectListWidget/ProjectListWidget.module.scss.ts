@@ -1,14 +1,14 @@
 
 require("./ProjectListWidget.module.css");
 const styles = {
-  projectList: 'projectList_13749796',
-  projectItem: 'projectItem_13749796',
-  projectItemActive: 'projectItemActive_13749796',
-  projectTitle: 'projectTitle_13749796',
-  projectStatus: 'projectStatus_13749796',
-  projectInfo: 'projectInfo_13749796',
-  pagination: 'pagination_13749796',
-  pageBtn: 'pageBtn_13749796'
+  projectList: 'projectList_f1a13518',
+  projectItem: 'projectItem_f1a13518',
+  projectItemActive: 'projectItemActive_f1a13518',
+  projectTitle: 'projectTitle_f1a13518',
+  projectStatus: 'projectStatus_f1a13518',
+  projectInfo: 'projectInfo_f1a13518',
+  pagination: 'pagination_f1a13518',
+  pageBtn: 'pageBtn_f1a13518'
 };
 
 export default styles;

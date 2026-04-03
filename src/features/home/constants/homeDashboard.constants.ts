@@ -3,6 +3,7 @@ import {
   IHomeEffortBreakdown,
   IHomeManagerSummary,
   IHomeRoleMeta,
+  IHomeCategoryBreakdown,
 } from "../models/IHomeDashboard";
 
 export const EFFORT_LIMIT = 5.0; // Mốc cảnh báo 5.0 ngày
@@ -18,6 +19,12 @@ export const EMPTY_EFFORT_BREAKDOWN: IHomeEffortBreakdown = {
 export const EMPTY_MANAGER_SUMMARY: IHomeManagerSummary = {
   headcount: 0,
   totalEffort: 0,
+};
+
+export const EMPTY_CATEGORY_BREAKDOWN: IHomeCategoryBreakdown = {
+  technology: [],
+  phase: [],
+  status: [],
 };
 
 export const HOME_ROLE_META: Record<SRMRole, IHomeRoleMeta> = {

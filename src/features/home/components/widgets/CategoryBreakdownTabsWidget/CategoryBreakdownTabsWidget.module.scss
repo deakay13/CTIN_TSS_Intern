@@ -1,0 +1,126 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.kpiContainer {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.kpiCard {
+  flex: 1;
+  background-color: #f3f2f1;
+  padding: 12px 16px;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.kpiLabel {
+  font-size: 13px;
+  color: #605e5c;
+  margin-bottom: 4px;
+  font-weight: 400;
+}
+
+.kpiValue {
+  font-size: 20px;
+  font-weight: 600;
+  color: #323130;
+}
+
+.chartContainer {
+  flex: 1;
+  min-height: 250px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 250px;
+  text-align: center;
+  color: #605e5c;
+}
+
+.emptyStateIcon {
+  font-size: 48px;
+  margin-bottom: 16px;
+  color: #a19f9d;
+}
+
+.emptyStateText {
+  font-size: 14px;
+  margin: 0;
+  max-width: 250px;
+}
+
+:global {
+  .apexcharts-tooltip.apexcharts-theme-light {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+.customTooltip {
+  background-color: #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1), 0 0 2px rgba(0, 0, 0, 0.1);
+  padding: 12px;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+  min-width: 150px;
+  border: 1px solid #edebe9;
+  z-index: 10;
+}
+
+.tooltipHeader {
+  font-weight: 600;
+  font-size: 14px;
+  color: #323130;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f3f2f1;
+}
+
+.tooltipBody {
+  display: flex;
+  flex-direction: column;
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: #605e5c;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #106ebe;
+  margin-right: 8px;
+  display: inline-block;
+}
+
+.label {
+  flex: 1;
+  margin-right: 12px;
+}
+
+.value {
+  color: #323130;
+  
+  b {
+    font-weight: 600;
+  }
+}

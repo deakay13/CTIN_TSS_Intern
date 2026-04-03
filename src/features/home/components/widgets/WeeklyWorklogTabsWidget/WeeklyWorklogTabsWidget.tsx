@@ -50,7 +50,8 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
       },
       dataLabels: {
         enabled: true,
-        offsetX: 20,
+        textAnchor: 'end',
+        offsetX: -5,
         style: { fontSize: '12px', colors: ['#fff'] },
         formatter: (val: number) => `${val.toFixed(1)} ngày`
       },
@@ -59,7 +60,37 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
         labels: { formatter: (val: string) => `${val}` }
       },
       tooltip: {
-        y: { formatter: (val: number) => `${val.toFixed(1)} ngày` }
+        custom: function(props: any) {
+          const { dataPointIndex } = props;
+          const item = dataset[dataPointIndex];
+          if (!item) return '';
+          
+          const name = item.employeeName || item.employeeEmail.split('@')[0];
+          const effort = item[effortField] as number;
+          
+          return `
+            <div class="${styles.customTooltip}">
+              <div class="${styles.tooltipHeader}">
+                ${name}
+              </div>
+              <div class="${styles.tooltipBody}">
+                <div class="${styles.tooltipRow}">
+                  <span class="${styles.dot}"></span>
+                  <span class="${styles.label}">Nỗ lực (Effort)</span>
+                  <span class="${styles.value}"><b>${effort.toFixed(1)}</b> ngày</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      },
+      states: {
+        hover: {
+          filter: {
+            type: 'darken', // Có thể dùng 'lighten' hoặc 'none'
+            value: 0.2 // Giá trị từ 0 đến 1, độ tương phản của hiệu ứng hover
+          }
+        }
       },
       colors: ["#106ebe"]
     },

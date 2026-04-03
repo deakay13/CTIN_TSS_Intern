@@ -5,6 +5,7 @@ import {
   ProjectListWidget,
   ProjectHistoryWidget,
   WeeklyWorklogTabsWidget,
+  CategoryBreakdownTabsWidget,
 } from "./widgets";
 import type {
   HomeWidgetId,
@@ -56,6 +57,13 @@ export const HOME_WIDGET_REGISTRY: IHomeWidgetDefinition[] = [
     defaultSize: "4-cell",
     component: WeeklyWorklogTabsWidget,
   },
+  {
+    id: "category-breakdown-tabs",
+    label: "Phân bổ danh mục",
+    supportedSizes: ["4-cell"],
+    defaultSize: "4-cell",
+    component: CategoryBreakdownTabsWidget,
+  },
 ];
 
 const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
@@ -66,11 +74,13 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
     { id: "project-list", size: "2-cell-horizontal" },
     { id: "project-history", size: "2-cell-horizontal" },
     { id: "weekly-worklog-tabs", size: "4-cell" },
+    { id: "category-breakdown-tabs", size: "4-cell" },
   ],
   employee: [
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
     { id: "weekly-worklog-tabs", size: "4-cell" },
+    { id: "category-breakdown-tabs", size: "4-cell" },
     { id: "project-list", size: "2-cell-horizontal" },
     { id: "project-history", size: "2-cell-horizontal" },
   ],
@@ -81,6 +91,7 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
     { id: "project-list", size: "2-cell-horizontal" },
     { id: "project-history", size: "2-cell-horizontal" },
     { id: "weekly-worklog-tabs", size: "4-cell" },
+    { id: "category-breakdown-tabs", size: "4-cell" },
   ],
   manager: [
     { id: "manager-summary", size: "4-cell" },
@@ -89,6 +100,7 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
     { id: "project-list", size: "2-cell-horizontal" },
     { id: "project-history", size: "2-cell-horizontal" },
     { id: "weekly-worklog-tabs", size: "4-cell" },
+    { id: "category-breakdown-tabs", size: "4-cell" },
   ],
 };
 

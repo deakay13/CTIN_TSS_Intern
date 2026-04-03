@@ -1,6 +1,7 @@
 import * as React from "react";
 import styles from "./ProjectListWidget.module.scss";
 import { HomeCell } from "../HomeCell/HomeCell";
+import { Icon } from "@fluentui/react/lib/Icon";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
 import { useHomeDashboard } from "../../HomeDashboardContext";
 
@@ -95,14 +96,14 @@ export const ProjectListWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
             onClick={handlePrev} 
             disabled={currentPage === 0}
           >
-            Back
+            <Icon iconName="ChevronLeft" />
           </button>
           <button 
             className={styles.pageBtn} 
             onClick={handleNext} 
             disabled={currentPage >= totalPages - 1}
           >
-            Next
+            <Icon iconName="ChevronRight" />
           </button>
         </div>
       )}
