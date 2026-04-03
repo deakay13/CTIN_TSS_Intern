@@ -315,10 +315,13 @@ const WorklogListPage: React.FC = () => {
         planStatuses={ctx.myPlanStatuses}
         currentWeek={ctx.currentWeek}
         currentYear={ctx.currentYear}
+        pinnedProjectIds={ctx.pinnedProjectIds}
+        pinnedPlanIds={ctx.pinnedPlanIds}
         onAddWorklog={(id, type, activityType) => {
           if (type === "project") navigate(`/reports/create?projectId=${id}`);
           else navigate(`/reports/create?planId=${id}&activityType=${activityType}`);
         }}
+        onTogglePin={(type, id) => ctx.togglePin(type, id)}
       />
       {ctx.myProjectStatuses.length === 0 && ctx.myPlanStatuses.length === 0 && !ctx.loading && (
         <div className={styles.emptyState}>
@@ -358,6 +361,7 @@ const WorklogListPage: React.FC = () => {
               key={w.id}
               item={w}
               canEdit={ctx.canEditWorklog(w)}
+              showEmployee={!ctx.isEmployee}
               onEdit={(item) => navigate(`/reports/edit/${item.id}`)}
               onDelete={(item) => setDeleteTarget(item)}
               onClick={(item) => setDetailItem(item)}
@@ -509,8 +513,7 @@ const WorklogListPage: React.FC = () => {
       {/* Tab Content */}
       <div className={styles.mobileTabContent}>
         {ctx.activeMainTab === "work" && showWorkTab && renderMobileWorkTab()}
-        {ctx.activeMainTab === "logs" && renderMobileLogsTab()}
-        {!showWorkTab && renderMobileLogsTab()}
+        {(ctx.activeMainTab === "logs" || !showWorkTab) && renderMobileLogsTab()}
       </div>
 
       {/* FAB */}

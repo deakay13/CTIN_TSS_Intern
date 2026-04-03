@@ -7,6 +7,7 @@ import styles from "./WorklogMobileCard.module.scss";
 interface IWorklogMobileCardProps {
   item: IWorklog;
   canEdit: boolean;
+  showEmployee?: boolean;
   onEdit: (item: IWorklog) => void;
   onDelete: (item: IWorklog) => void;
   onClick: (item: IWorklog) => void;
@@ -15,92 +16,84 @@ interface IWorklogMobileCardProps {
 const WorklogMobileCard: React.FC<IWorklogMobileCardProps> = ({
   item,
   canEdit,
+  showEmployee = false,
   onEdit,
   onDelete,
   onClick,
 }) => {
   const hasRisk = !!item.risk && item.risk.trim().length > 0;
-  
+  const label = item.projectTitle || item.planTitle || "Nhật ký công việc";
+
   return (
-    <div 
+    <div
       className={`${styles.card} ${hasRisk ? styles.hasRisk : ""}`}
       onClick={() => onClick(item)}
     >
-      <div className={styles.header}>
-        <div className={styles.titleGroup}>
+      {/* ── Dòng 1: Meta + Actions ── */}
+      <div className={styles.topRow}>
+        <div className={styles.metaGroup}>
           <span className={styles.typeBadge}>
             {item.activityType ? ACTIVITY_TYPE_LABELS[item.activityType] : "Khác"}
           </span>
-          <h3 className={styles.title}>
-            {item.projectTitle || item.planTitle || "Nhật ký công việc không tên"}
-          </h3>
-          <p className={`${styles.desc} ${hasRisk ? styles.riskText : ""}`}>
-            {hasRisk && <Icon iconName="Warning" style={{ marginRight: 4, fontWeight: 'bold' }} />}
-            {item.description || <i>Không có mô tả</i>}
-          </p>
+          {item.phaseTitle && (
+            <span className={styles.phaseTag}>{item.phaseTitle}</span>
+          )}
+          {item.statusTitle && (
+            <span className={styles.statusTag}>{item.statusTitle}</span>
+          )}
         </div>
-      </div>
 
-      <div className={styles.gridInfo}>
-        <div className={styles.infoItem}>
-          <span className={styles.label}>Giai đoạn</span>
-          <span className={styles.value}>
-            <Icon iconName="Timeline" />
-            {item.phaseTitle || "—"}
-          </span>
-        </div>
-        <div className={styles.infoItem}>
-          <span className={styles.label}>Trạng thái</span>
-          <span className={styles.value}>
-            <Icon iconName="StatusCircleRing" />
-            {item.statusTitle || "—"}
-          </span>
-        </div>
-        <div className={styles.infoItem}>
-          <span className={styles.label}>Thời lượng</span>
-          <span className={styles.value}>
+        <div className={styles.rightGroup}>
+          <span className={styles.effortChip}>
             <Icon iconName="Clock" />
-            {item.effort} ngày
+            {item.effort}n
           </span>
-        </div>
-        <div className={styles.infoItem}>
-          <span className={styles.label}>Cảnh báo</span>
-          <span className={styles.value} style={{ color: hasRisk ? "#e3000f" : "#10b981" }}>
-            <Icon iconName={hasRisk ? "Warning" : "CheckMark"} />
-            {hasRisk ? "Có rủi ro" : "Bình thường"}
-          </span>
+          {canEdit && (
+            <>
+              <button
+                type="button"
+                className={styles.actionBtn}
+                onClick={(e) => { e.stopPropagation(); onEdit(item); }}
+                title="Sửa"
+              >
+                <Icon iconName="Edit" />
+              </button>
+              <button
+                type="button"
+                className={`${styles.actionBtn} ${styles.deleteBtn}`}
+                onClick={(e) => { e.stopPropagation(); onDelete(item); }}
+                title="Xoá"
+              >
+                <Icon iconName="Delete" />
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      <div className={styles.footer}>
-        <div className={styles.employeeInfo}>
-          <Icon iconName="Contact" />
-          <span>{item.employeeName}</span>
-        </div>
+      {/* ── Dòng 2: Tiêu đề ── */}
+      <div className={styles.title}>{label}</div>
 
-        {canEdit && (
-          <div className={styles.actions}>
-            <div
-              className={styles.actionBtn}
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(item);
-              }}
-            >
-              <Icon iconName="Edit" />
-            </div>
-            <div
-              className={`${styles.actionBtn} ${styles.deleteBtn}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(item);
-              }}
-            >
-              <Icon iconName="Delete" />
-            </div>
-          </div>
-        )}
-      </div>
+      {/* ── Dòng 3: Nhân viên / Mô tả / Rủi ro ── */}
+      {(item.description || hasRisk || showEmployee) && (
+        <div className={styles.bottomRow}>
+          {showEmployee && (
+            <span className={styles.employeeChip}>
+              <Icon iconName="Contact" />
+              {item.employeeName}
+            </span>
+          )}
+          {hasRisk && (
+            <span className={styles.riskChip}>
+              <Icon iconName="Warning" />
+              Có rủi ro
+            </span>
+          )}
+          {item.description && (
+            <span className={styles.desc}>{item.description}</span>
+          )}
+        </div>
+      )}
     </div>
   );
 };
