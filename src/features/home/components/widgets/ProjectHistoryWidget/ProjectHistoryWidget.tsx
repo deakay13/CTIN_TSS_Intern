@@ -68,8 +68,8 @@ export const ProjectHistoryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
                   )}
                   {item.actorName && (
                     <div className={styles.actorRow}>
-                      <Persona 
-                        text={item.actorName} 
+                      <Persona
+                        text={item.actorName}
                         size={PersonaSize.size32}
                       />
                     </div>

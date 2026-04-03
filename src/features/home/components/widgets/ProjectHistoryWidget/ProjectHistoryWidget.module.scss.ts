@@ -1,18 +1,18 @@
 
 require("./ProjectHistoryWidget.module.css");
 const styles = {
-  historyContainer: 'historyContainer_5fca756a',
-  timelineLine: 'timelineLine_5fca756a',
-  historyItemWrapper: 'historyItemWrapper_5fca756a',
-  timelineDot: 'timelineDot_5fca756a',
-  headerRow: 'headerRow_5fca756a',
-  historyAction: 'historyAction_5fca756a',
-  historyTime: 'historyTime_5fca756a',
-  historyDetails: 'historyDetails_5fca756a',
-  actorRow: 'actorRow_5fca756a',
-  emptyStateContainer: 'emptyStateContainer_5fca756a',
-  emptyHistoryIcon: 'emptyHistoryIcon_5fca756a',
-  emptyHistory: 'emptyHistory_5fca756a'
+  historyContainer: 'historyContainer_41bbda50',
+  timelineLine: 'timelineLine_41bbda50',
+  historyItemWrapper: 'historyItemWrapper_41bbda50',
+  timelineDot: 'timelineDot_41bbda50',
+  headerRow: 'headerRow_41bbda50',
+  historyAction: 'historyAction_41bbda50',
+  historyTime: 'historyTime_41bbda50',
+  historyDetails: 'historyDetails_41bbda50',
+  actorRow: 'actorRow_41bbda50',
+  emptyStateContainer: 'emptyStateContainer_41bbda50',
+  emptyHistoryIcon: 'emptyHistoryIcon_41bbda50',
+  emptyHistory: 'emptyHistory_41bbda50'
 };
 
 export default styles;
