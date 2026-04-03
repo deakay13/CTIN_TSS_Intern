@@ -87,9 +87,9 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
 };
 
 const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
-  const { homePage, assignProjectCodePage, categoriesPage, projectsPage, reportsPage } = usePageFactory(context, currentUser);
+  const { homePage, categoriesPage, projectsPage, reportsPage } = usePageFactory(context, currentUser);
 
-  const routeElements = routes(currentUser, homePage, assignProjectCodePage, categoriesPage, projectsPage, reportsPage);
+  const routeElements = routes(currentUser, homePage, categoriesPage, projectsPage, reportsPage);
 
   const [spotlightOpen, setSpotlightOpen] = React.useState(false);
   const [hiddenSidebarItems, setHiddenSidebarItems] = React.useState<string[]>([]);

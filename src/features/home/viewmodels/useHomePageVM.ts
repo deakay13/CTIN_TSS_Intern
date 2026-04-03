@@ -47,16 +47,16 @@ const sortProjectsForRole = (
   }
 
   return [...projects].sort((a, b) => {
-    const aPriority =
-      a.leaderEmail?.toLowerCase() === email ||
-        a.memberEmails?.map((memberEmail) => memberEmail.toLowerCase()).includes(email)
-        ? 1
-        : 0;
-    const bPriority =
-      b.leaderEmail?.toLowerCase() === email ||
-        b.memberEmails?.map((memberEmail) => memberEmail.toLowerCase()).includes(email)
-        ? 1
-        : 0;
+    const aEmails = new Set([
+      ...(a.leaderEmail ? [a.leaderEmail.toLowerCase()] : []),
+      ...(a.memberEmails?.map((e) => e.toLowerCase()) ?? []),
+    ]);
+    const bEmails = new Set([
+      ...(b.leaderEmail ? [b.leaderEmail.toLowerCase()] : []),
+      ...(b.memberEmails?.map((e) => e.toLowerCase()) ?? []),
+    ]);
+    const aPriority = aEmails.has(email) ? 1 : 0;
+    const bPriority = bEmails.has(email) ? 1 : 0;
 
     if (aPriority !== bPriority) return bPriority - aPriority;
     return (b.id || 0) - (a.id || 0);

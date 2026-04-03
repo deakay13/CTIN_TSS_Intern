@@ -173,7 +173,7 @@ export const generateYearOptions = (
 
 /**
  * Tạo danh sách year options từ SYSTEM_START_YEAR đến currentYear
- * Dùng chung cho các trang có bộ lọc theo năm (assignProjectCode, ...)
+ * Dùng chung cho các trang có bộ lọc theo năm
  *
  * @param currentYear Năm hiện tại
  * @returns Mảng [{ value: "2026", label: "Năm 2026" }, ...] sắp xếp tăng dần

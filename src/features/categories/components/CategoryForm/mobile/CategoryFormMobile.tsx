@@ -1,17 +1,24 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
-import { InlineAlert } from "@core/ui";
+import { ConfirmDialog } from "@core/ui/fields";
+import { InlineAlert, DropdownField } from "@core/ui";
 import { DeleteButton, EditButton } from "@core/ui/buttons";
 import { cx } from "@core/helper/cx";
 import { CATEGORY_GROUPS } from "../../../config/constants";
 import type { ICategoryFormViewProps } from "../CategoryForm.types";
 import styles from "./CategoryFormMobile.module.scss";
 
+const groupOptions = CATEGORY_GROUPS.map((group) => ({
+  value: group.key,
+  label: group.label,
+}));
+
 export const CategoryFormMobile: React.FC<ICategoryFormViewProps> = ({
   pageTitle,
   form,
   saving,
   error,
+  errors,
   onUpdate,
   onCancel,
   onSubmit,
@@ -20,6 +27,13 @@ export const CategoryFormMobile: React.FC<ICategoryFormViewProps> = ({
   onEditExisting,
   onDeleteExisting,
 }) => {
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [confirmConfig, setConfirmConfig] = React.useState<{
+    title: string;
+    subText: string;
+    action: () => void;
+  } | null>(null);
+
   const actionLabel = saving
     ? "Đang lưu..."
     : isEditing
@@ -194,6 +208,19 @@ export const CategoryFormMobile: React.FC<ICategoryFormViewProps> = ({
           });
         })()}
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title={confirmConfig?.title || ""}
+        subText={confirmConfig?.subText || ""}
+        confirmLabel="Đồng ý (Hủy thao tác)"
+        cancelLabel="Quay lại"
+        onConfirm={() => {
+          confirmConfig?.action();
+          setConfirmOpen(false);
+        }}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 };

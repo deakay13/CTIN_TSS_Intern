@@ -16,7 +16,7 @@ import {
   useToast,
 } from "@core/ui";
 import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
-import { useDebounce } from "@core/hooks";
+import { useDebounce, useIsMobile } from "@core/hooks";
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
@@ -24,18 +24,7 @@ import type { IAPCProject } from "../../models/IApcProject";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import styles from "./ListPage.module.scss";
 
-// ── Hook: detect mobile viewport ─────────────────────────────────────────────
-function useIsMobile(breakpoint = 768): boolean {
-  const [isMobile, setIsMobile] = React.useState(
-    () => window.innerWidth <= breakpoint,
-  );
-  React.useEffect(() => {
-    const handler = (): void => setIsMobile(window.innerWidth <= breakpoint);
-    window.addEventListener("resize", handler);
-    return () => window.removeEventListener("resize", handler);
-  }, [breakpoint]);
-  return isMobile;
-}
+
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 function getISOWeekNumber(d: Date): number {
@@ -46,7 +35,7 @@ function getISOWeekNumber(d: Date): number {
   return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
 }
 
-const currentWeekNumber = getISOWeekNumber(new Date());
+
 
 function isPendingSyncProject(project: IProject): boolean {
   return (
@@ -62,6 +51,9 @@ const ProjectListPage: React.FC = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const toast = useToast();
+
+  // Tính trong render để luôn đúng nếu app mở qua đêm sang tuần mới
+  const currentWeekNumber = React.useMemo(() => getISOWeekNumber(new Date()), []);
 
   // ── Search & filter state ─────────────────────────────────────────────────
   const [localSearch, setLocalSearch] = React.useState("");
@@ -236,7 +228,7 @@ const ProjectListPage: React.FC = () => {
 
   // ── Pagination ────────────────────────────────────────────────────────────
   const { paginatedItems, currentPage, totalPages, pageSize, setCurrentPage, setPageSize } =
-    usePagination(localFiltered, 15, [debouncedSearch, filters]);
+    usePagination(localFiltered, 10, [debouncedSearch, filters]);
 
   // ── Loading states ────────────────────────────────────────────────────────
   const hasData = ctx.filteredProjects.length > 0;

@@ -14,17 +14,9 @@ import { useWorklogFormVM } from "../../viewmodels/useWorklogFormVM";
 import { ACTIVITY_TYPES, EFFORT_MIN, EFFORT_MAX, EFFORT_STEP } from "../../config/constants";
 import WeekSelector from "../WeekSelector/WeekSelector";
 import CreatePlanModal from "../CreatePlanModal/CreatePlanModal";
+import { useIsMobile } from "@core/hooks";
 import styles from "./WorklogForm.module.scss";
 
-function useIsMobile(breakpoint = 768): boolean {
-  const [isMobile, setIsMobile] = React.useState(window.innerWidth <= breakpoint);
-  React.useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= breakpoint);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, [breakpoint]);
-  return isMobile;
-}
 
 interface IWorklogFormProps {
   context: WebPartContext;
@@ -44,7 +36,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   const isMobile = useIsMobile();
   const {
     form, setField,
-    loading, saving, error,
+    loading, saving, error, errors,
     projects, plans,
     categoryOptions, phaseOptions, statusOptions,
     handleSubmit,
@@ -129,6 +121,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
               options={[{ value: "", label: "— Chọn —" }, ...activityOpts]}
               value={form.activityType}
               onChange={(v) => setField("activityType", v as typeof form.activityType)}
+              error={errors.activityType}
             />
           </div>
         </div>
@@ -150,6 +143,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     value={form.projectId ? String(form.projectId) : null}
                     onChange={(v) => setField("projectId", v ? Number(v) : undefined)}
                     placeholder="Chọn dự án..."
+                    error={errors.projectId}
                   />
                 </div>
               ) : (
@@ -161,6 +155,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     value={form.planId ? String(form.planId) : null}
                     onChange={(v) => setField("planId", v ? Number(v) : undefined)}
                     placeholder="Chọn kế hoạch..."
+                    error={errors.planId}
                   />
                   <button
                     type="button"
@@ -182,6 +177,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     options={[{ value: "", label: "— Chọn —" }, ...catOpts]}
                     value={form.categoryId ? String(form.categoryId) : ""}
                     onChange={(v) => setField("categoryId", v ? Number(v) : undefined)}
+                    error={errors.categoryId}
                   />
                   <DropdownField
                     label="Giai đoạn"
@@ -189,6 +185,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     options={[{ value: "", label: "— Chọn —" }, ...phOpts]}
                     value={form.phaseId ? String(form.phaseId) : ""}
                     onChange={(v) => setField("phaseId", v ? Number(v) : undefined)}
+                    error={errors.phaseId}
                   />
                   <DropdownField
                     label="Trạng thái"
@@ -196,6 +193,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     options={[{ value: "", label: "— Chọn —" }, ...stOpts]}
                     value={form.statusId ? String(form.statusId) : ""}
                     onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
+                    error={errors.statusId}
                   />
                   {/* Ngày kết thúc: chỉ hiện với loại kế hoạch (Plan) */}
                   {!isProject && (
@@ -206,6 +204,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                         ? (() => { const d = new Date(form.endDate!); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; })()
                         : form.endDate || ""}
                       onChange={(val) => setField("endDate", val || undefined)}
+                      error={errors.endDate}
                     />
                   )}
                 </>
@@ -222,7 +221,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
           </h3>
           <div className={styles.formGrid}>
             <div>
-              <label className={styles.fieldLabel}>Thời lượng (ngày) <span style={{ color: "red", marginLeft: "4px" }}>*</span></label>
+              <label className={styles.fieldLabel}>Thời lượng (giờ) <span style={{ color: "red", marginLeft: "4px" }}>*</span></label>
               <input
                 type="number"
                 className={styles.effortInput}
@@ -232,6 +231,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                 value={form.effort}
                 onChange={(e) => setField("effort", Number(e.target.value))}
               />
+              {errors.effort && <span style={{ color: "#a4262c", fontSize: "12px", paddingTop: "5px", display: "block" }}>{errors.effort}</span>}
             </div>
             <div /> {/* Spacer */}
             <div className={styles.fullWidth}>
@@ -243,6 +243,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                 value={form.description}
                 onChange={(v) => setField("description", v)}
                 placeholder="Mô tả chi tiết công việc đã thực hiện..."
+                error={errors.description}
               />
             </div>
           </div>

@@ -135,7 +135,7 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
                     <span className={`${styles.typeBadge} ${BADGE_CLASS[w.activityType] || ""}`}>
                       {ACTIVITY_TYPE_LABELS[w.activityType] || "—"}
                     </span>
-                    <span>{w.effort} ngày</span>
+                    <span>{w.effort} giờ</span>
                   </dd>
                 </div>
 

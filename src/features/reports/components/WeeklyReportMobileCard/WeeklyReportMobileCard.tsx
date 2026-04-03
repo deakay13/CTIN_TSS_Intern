@@ -29,7 +29,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
           <div className={styles.statLabel}></div>
           <div className={styles.statValues}>
             <div className={styles.valueHeader}>Số lượng</div>
-            <div className={styles.valueHeader}>Ngày</div>
+            <div className={styles.valueHeader}>Giờ</div>
           </div>
         </div>
 

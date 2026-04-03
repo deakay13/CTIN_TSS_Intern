@@ -20,20 +20,11 @@ import type { WorklogScope } from "../../services/WorklogService";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import WorklogDetailPanel from "../../components/WorklogDetailPanel/WorklogDetailPanel";
 import WorklogMobileCard from "../../components/WorklogMobileCard/WorklogMobileCard";
-import MyProjectsPanel from "../../components/MyProjectsPanel/MyProjectsPanel";
-import MyPlansPanel from "../../components/MyPlansPanel/MyPlansPanel";
+import MyWorkPanel from "../../components/MyWorkPanel/MyWorkPanel";
 import WorklogFilterModal from "../../components/WorklogFilterModal/WorklogFilterModal";
+import { useIsMobile } from "@core/hooks";
 import styles from "./ListPage.module.scss";
 
-function useIsMobile(breakpoint = 768): boolean {
-  const [isMobile, setIsMobile] = React.useState(window.innerWidth <= breakpoint);
-  React.useEffect(() => {
-    const handleResize = (): void => setIsMobile(window.innerWidth <= breakpoint);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, [breakpoint]);
-  return isMobile;
-}
 
 // Desktop type tabs — giữ nguyên như cũ
 const DESKTOP_TABS: { key: ActivityType | "All"; label: string }[] = [
@@ -109,10 +100,12 @@ const WorklogListPage: React.FC = () => {
     types: ActivityType[],
     riskOnly: boolean,
     scope: WorklogScope,
+    employeeEmail: string | null
   ): void => {
     ctx.setFilterTypes(types);
     ctx.setFilterRiskOnly(riskOnly);
     ctx.setViewScope(scope);
+    ctx.setFilterEmployeeEmail(employeeEmail);
     setCurrentPage(1);
   };
 
@@ -145,7 +138,7 @@ const WorklogListPage: React.FC = () => {
     {
       title: "Thời lượng",
       width: "90px",
-      render: (w: IWorklog) => `${w.effort} ngày`,
+      render: (w: IWorklog) => `${w.effort} giờ`,
     },
     {
       title: "Mô tả",
@@ -311,17 +304,18 @@ const WorklogListPage: React.FC = () => {
   // ══════════════════════════════════════════════════════════════════════════
   const renderMobileWorkTab = (): React.ReactElement => (
     <div className={styles.workTabWrap}>
-      <MyProjectsPanel
+      <MyWorkPanel
         projectStatuses={ctx.myProjectStatuses}
-        currentWeek={ctx.currentWeek}
-        currentYear={ctx.currentYear}
-        onAddWorklog={(projectId) => navigate(`/reports/create?projectId=${projectId}`)}
-      />
-      <MyPlansPanel
         planStatuses={ctx.myPlanStatuses}
         currentWeek={ctx.currentWeek}
         currentYear={ctx.currentYear}
-        onAddWorklog={(planId, activityType) => navigate(`/reports/create?planId=${planId}&activityType=${activityType}`)}
+        pinnedProjectIds={ctx.pinnedProjectIds}
+        pinnedPlanIds={ctx.pinnedPlanIds}
+        onAddWorklog={(id, type, activityType) => {
+          if (type === "project") navigate(`/reports/create?projectId=${id}`);
+          else navigate(`/reports/create?planId=${id}&activityType=${activityType}`);
+        }}
+        onTogglePin={(type, id) => ctx.togglePin(type, id)}
       />
       {ctx.myProjectStatuses.length === 0 && ctx.myPlanStatuses.length === 0 && !ctx.loading && (
         <div className={styles.emptyState}>
@@ -361,6 +355,7 @@ const WorklogListPage: React.FC = () => {
               key={w.id}
               item={w}
               canEdit={ctx.canEditWorklog(w)}
+              showEmployee={!ctx.isEmployee}
               onEdit={(item) => navigate(`/reports/edit/${item.id}`)}
               onDelete={(item) => setDeleteTarget(item)}
               onClick={(item) => setDetailItem(item)}
@@ -384,7 +379,6 @@ const WorklogListPage: React.FC = () => {
   //  MOBILE RENDER
   // ══════════════════════════════════════════════════════════════════════════
   const showWorkTab = ctx.isEmployee;
-  const unreportedCount = ctx.myProjectStatuses.filter((s) => !s.hasWorklogThisWeek).length;
 
   const renderMobile = (): React.ReactElement => (
     <div className={styles.mobilePageWrap}>
@@ -406,9 +400,6 @@ const WorklogListPage: React.FC = () => {
           >
             <Icon iconName="ProjectDocument" />
             Công việc
-            {unreportedCount > 0 && (
-              <span className={styles.tabWarnDot}>{unreportedCount}</span>
-            )}
           </button>
           <button
             type="button"
@@ -516,8 +507,7 @@ const WorklogListPage: React.FC = () => {
       {/* Tab Content */}
       <div className={styles.mobileTabContent}>
         {ctx.activeMainTab === "work" && showWorkTab && renderMobileWorkTab()}
-        {ctx.activeMainTab === "logs" && renderMobileLogsTab()}
-        {!showWorkTab && renderMobileLogsTab()}
+        {(ctx.activeMainTab === "logs" || !showWorkTab) && renderMobileLogsTab()}
       </div>
 
       {/* FAB */}
@@ -577,6 +567,8 @@ const WorklogListPage: React.FC = () => {
           viewScope={ctx.viewScope}
           canViewDepartment={ctx.canViewDepartment}
           canViewCenter={ctx.canViewCenter}
+          filterEmployeeEmail={ctx.filterEmployeeEmail}
+          employeeOptions={ctx.employeeOptions}
           onApply={handleApplyFilter}
         />
       </>

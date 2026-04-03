@@ -173,7 +173,7 @@ export default class WorklogRepository extends ListRepository {
       });
       return items.map(mapWorklog);
     } catch (err) {
-      logger.error("getByWeek failed:", err);
+      logger.error("getByYear failed:", err);
       throw err;
     }
   }

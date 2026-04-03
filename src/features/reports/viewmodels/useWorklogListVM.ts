@@ -4,12 +4,14 @@ import type { IWorklog, IPlan, ActivityType } from "../models/IWorklog";
 import WorklogRepository from "../repositories/WorklogRepository";
 import PlanRepository from "../repositories/PlanRepository";
 import WeeklyReportRepository from "../repositories/WeeklyReportRepository";
+import PinnedItemsRepository from "../repositories/PinnedItemsRepository";
 import WorklogService from "../services/WorklogService";
 import type { IWorklogScopeInfo, WorklogScope } from "../services/WorklogService";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import ProjectRepository from "@features/projects/repositories/ProjectRepository";
 import type { IProject } from "@features/projects/models/IProject";
+import type { IPinnedItems } from "../models/IPinnedItems";
 import { getCurrentWeek, getWeekRange } from "../services/WeekHelper";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
@@ -37,6 +39,7 @@ export const useWorklogListVM = (
   const reportRepoRef = React.useRef(new WeeklyReportRepository(context));
   const deptRepoRef = React.useRef(new DepartmentRepository(context));
   const projectRepoRef = React.useRef(new ProjectRepository(context));
+  const pinnedRepoRef = React.useRef(new PinnedItemsRepository(context));
   const serviceRef = React.useRef(
     new WorklogService(
       worklogRepoRef.current,
@@ -61,6 +64,7 @@ export const useWorklogListVM = (
   // Filter state — thay thế activeTypeTab đơn
   const [filterTypes, setFilterTypes] = React.useState<ActivityType[]>([]);
   const [filterRiskOnly, setFilterRiskOnly] = React.useState(false);
+  const [filterEmployeeEmail, setFilterEmployeeEmail] = React.useState<string | null>(null);
 
   // Main tab state
   const [activeMainTab, setActiveMainTab] = React.useState<MainTab>("work");
@@ -71,6 +75,11 @@ export const useWorklogListVM = (
   const [isMember, setIsMember] = React.useState(false);
   const [myProjectStatuses, setMyProjectStatuses] = React.useState<IMyProjectStatus[]>([]);
   const [myPlanStatuses, setMyPlanStatuses] = React.useState<IMyPlanStatus[]>([]);
+
+  // ── Pinned state (persisted to LST_REP_PinnedItems) ───────────────────────
+  const pinnedDataRef = React.useRef<IPinnedItems | null>(null);
+  const [pinnedProjectIds, setPinnedProjectIds] = React.useState<number[]>([]);
+  const [pinnedPlanIds, setPinnedPlanIds] = React.useState<number[]>([]);
 
   // ── Role resolution ────────────────────────────────────────────────────────
   React.useEffect(() => {
@@ -96,6 +105,71 @@ export const useWorklogListVM = (
         setRoleResolved(true);
       });
   }, [currentUserEmail]);
+
+  // ── Load pins từ SP sau khi role resolved ─────────────────────────────────
+  React.useEffect(() => {
+    if (!currentUserEmail) return;
+    void pinnedRepoRef.current.getByUser(currentUserEmail).then((data) => {
+      if (data) {
+        pinnedDataRef.current = data;
+        setPinnedProjectIds(data.projectIds);
+        setPinnedPlanIds(data.planIds);
+      } else {
+        pinnedDataRef.current = { userEmail: currentUserEmail, projectIds: [], planIds: [] };
+      }
+    });
+  }, [currentUserEmail]);
+
+  // ── Serial upsert queue: đảm bảo chỉ 1 upsert chạy tại một thời điểm ─────
+  const upsertQueueRef = React.useRef<Promise<void>>(Promise.resolve());
+
+  // ── Toggle pin (optimistic update + serial queue) ─────────────────────────
+  const togglePin = React.useCallback(
+    (type: "project" | "plan", id: number) => {
+      const current = pinnedDataRef.current ?? { userEmail: currentUserEmail, projectIds: [], planIds: [] };
+
+      let nextProjectIds = [...current.projectIds];
+      let nextPlanIds = [...current.planIds];
+
+      if (type === "project") {
+        nextProjectIds = nextProjectIds.includes(id)
+          ? nextProjectIds.filter((i) => i !== id)
+          : [...nextProjectIds, id];
+      } else {
+        nextPlanIds = nextPlanIds.includes(id)
+          ? nextPlanIds.filter((i) => i !== id)
+          : [...nextPlanIds, id];
+      }
+
+      const updated: IPinnedItems = { ...current, projectIds: nextProjectIds, planIds: nextPlanIds };
+      pinnedDataRef.current = updated;
+
+      // Optimistic update — cập nhật UI ngay
+      setPinnedProjectIds(nextProjectIds);
+      setPinnedPlanIds(nextPlanIds);
+
+      // Serial queue: request mới chờ request trước xong rồi mới chạy với data MỚI NHẤT
+      upsertQueueRef.current = upsertQueueRef.current
+        .then(async () => {
+          const latestData = pinnedDataRef.current!;
+          const savedId = await pinnedRepoRef.current.upsert(latestData);
+          // Cập nhật id vào ref (không mutate param đã truyền vào upsert)
+          if (!latestData.id) {
+            pinnedDataRef.current = { ...latestData, id: savedId };
+          }
+        })
+        .catch((err) => {
+          const queueLogger = createLogger("useWorklogListVM");
+          queueLogger.error("togglePin upsert failed:", err);
+          // Rollback về state trước khi toggle
+          setPinnedProjectIds(current.projectIds);
+          setPinnedPlanIds(current.planIds);
+          pinnedDataRef.current = current;
+          toast.error("Không thể lưu trạng thái ghim. Vui lòng thử lại.");
+        });
+    },
+    [currentUserEmail, toast],
+  );
 
   // ── Data loading ───────────────────────────────────────────────────────────
   const load = React.useCallback(async () => {
@@ -183,7 +257,35 @@ export const useWorklogListVM = (
     );
   }, [worklogs]);
 
+  // ── Sync myPlanStatuses khi worklogs thay đổi ────────────────────────────
+  React.useEffect(() => {
+    if (myPlanStatuses.length === 0) return;
+    const reportedPlanIds = new Set(
+      worklogs
+        .filter((w) => w.planId)
+        .map((w) => w.planId as number),
+    );
+    setMyPlanStatuses((prev) =>
+      prev.map((s) => ({
+        ...s,
+        hasWorklogThisWeek: reportedPlanIds.has(s.plan.id),
+      })),
+    );
+  }, [worklogs]);
+
   // ── Filtered ───────────────────────────────────────────────────────────────
+  const employeeOptions = React.useMemo(() => {
+    const map = new Map<string, string>();
+    worklogs.forEach((w) => {
+      if (w.employeeEmail && w.employeeName) {
+        map.set(w.employeeEmail.toLowerCase(), w.employeeName);
+      }
+    });
+    return Array.from(map.entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [worklogs]);
+
   const filteredWorklogs = React.useMemo(() => {
     let list = worklogs;
 
@@ -193,6 +295,12 @@ export const useWorklogListVM = (
 
     if (filterRiskOnly) {
       list = list.filter((w) => !!w.risk && w.risk.trim().length > 0);
+    }
+
+    if (filterEmployeeEmail) {
+      list = list.filter(
+        (w) => w.employeeEmail.toLowerCase() === filterEmployeeEmail.toLowerCase()
+      );
     }
 
     if (searchTerm.trim()) {
@@ -207,10 +315,10 @@ export const useWorklogListVM = (
     }
 
     return list;
-  }, [worklogs, filterTypes, filterRiskOnly, searchTerm]);
+  }, [worklogs, filterTypes, filterRiskOnly, filterEmployeeEmail, searchTerm]);
 
   const activeFilterCount =
-    filterTypes.length + (filterRiskOnly ? 1 : 0);
+    filterTypes.length + (filterRiskOnly ? 1 : 0) + (filterEmployeeEmail ? 1 : 0);
 
   // ── Permissions ────────────────────────────────────────────────────────────
   const isManager = scopeInfo?.role === SRMRole.Manager;
@@ -303,6 +411,9 @@ export const useWorklogListVM = (
     setFilterTypes,
     filterRiskOnly,
     setFilterRiskOnly,
+    filterEmployeeEmail,
+    setFilterEmployeeEmail,
+    employeeOptions,
     activeFilterCount,
 
     activeMainTab,
@@ -324,6 +435,10 @@ export const useWorklogListVM = (
     service: serviceRef.current,
     myProjectStatuses: filteredProjects,
     myPlanStatuses: filteredPlans,
+
+    pinnedProjectIds,
+    pinnedPlanIds,
+    togglePin,
 
     handleDelete,
   };

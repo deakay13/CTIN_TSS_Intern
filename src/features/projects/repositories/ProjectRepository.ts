@@ -481,7 +481,12 @@ export default class ProjectRepository extends ListRepository {
       }
     });
 
-    await Promise.all(tasks);
+    const results = await Promise.allSettled(tasks);
+    results.forEach((r, i) => {
+      if (r.status === "rejected") {
+        logger.warn(`removeCategoryReference: project #${items[i]?.Id} failed:`, r.reason);
+      }
+    });
   }
 
   private async enrichProject(project: IProject): Promise<IProject> {

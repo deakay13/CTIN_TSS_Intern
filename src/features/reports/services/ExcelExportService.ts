@@ -303,8 +303,8 @@ async function buildExcel(
   const bar1Png = renderGroupedBarChart({
     categories: displayP1.map((r) => r.name),
     series: [
-      { label: "Chỉ tiêu (ngày)", values: displayP1.map((r) => r.target), color: CHART_COLORS.target },
-      { label: "Thực tế (ngày)", values: displayP1.map((r) => r.actual), color: CHART_COLORS.actual },
+      { label: "Chỉ tiêu (giờ)", values: displayP1.map((r) => r.target), color: CHART_COLORS.target },
+      { label: "Thực tế (giờ)", values: displayP1.map((r) => r.actual), color: CHART_COLORS.actual },
     ],
     title: `Thống kê phân bổ nhân sự T${input.month1}/${input.year1}`,
     width: 700,
@@ -316,8 +316,8 @@ async function buildExcel(
   const bar2Png = renderGroupedBarChart({
     categories: displayP2.map((r) => r.name),
     series: [
-      { label: "Chỉ tiêu (ngày)", values: displayP2.map((r) => r.target), color: CHART_COLORS.target },
-      { label: "Thực tế (ngày)", values: displayP2.map((r) => r.actual), color: CHART_COLORS.actual },
+      { label: "Chỉ tiêu (giờ)", values: displayP2.map((r) => r.target), color: CHART_COLORS.target },
+      { label: "Thực tế (giờ)", values: displayP2.map((r) => r.actual), color: CHART_COLORS.actual },
     ],
     title: `Thống kê phân bổ nhân sự T${input.month2}/${input.year2}`,
     width: 700,
@@ -618,7 +618,7 @@ function buildPersonnelSheet(
   sheet.getRow(1).height = 22;
 
   // Header
-  const headers = ["Nhân viên", `Chỉ tiêu (ngày)`, "Thực tế (ngày)", "% Đạt"];
+  const headers = ["Nhân viên", `Chỉ tiêu (giờ)`, "Thực tế (giờ)", "% Đạt"];
   ["A", "B", "C", "D"].forEach((col, i) => {
     const cell = sheet.getCell(`${col}3`);
     cell.value = headers[i];
