@@ -1,9 +1,9 @@
 
 require("./WeekSelector.module.css");
 const styles = {
-  weekSelector: 'weekSelector_adbd9ecc',
-  navBtn: 'navBtn_adbd9ecc',
-  weekLabel: 'weekLabel_adbd9ecc'
+  weekSelector: 'weekSelector_5c77f4a5',
+  navBtn: 'navBtn_5c77f4a5',
+  weekLabel: 'weekLabel_5c77f4a5'
 };
 
 export default styles;

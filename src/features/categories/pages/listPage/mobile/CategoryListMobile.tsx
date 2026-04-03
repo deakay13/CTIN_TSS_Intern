@@ -41,108 +41,166 @@ export const CategoryListMobile: React.FC<IListPageViewProps> = ({
         className={styles.searchField}
       />
 
-      <div className={styles.sectionStack}>
-        {groups.map((group) => {
-          const isExpanded = group.key === selectedGroup;
+      {searchValue.trim() ? (
+        <div className={styles.globalSearchPanel}>
+          <div className={styles.groupSummary}>
+            Tìm thấy {items.length} kết quả
+          </div>
+          
+          <div className={cx(styles, "tableHead", canManage && "tableHeadManage")}>
+            <span>Tiêu đề</span>
+            <span>Miêu tả</span>
+            {canManage && <span className={styles.actionHead}>Tác vụ</span>}
+          </div>
 
-          return (
-            <section
-              key={group.key}
-              className={cx(styles, "groupSection", isExpanded && "groupSectionActive")}
-            >
-              <button
-                type="button"
-                className={styles.groupHeader}
-                onClick={() => onGroupSelect(group.key)}
-              >
-                <span className={styles.groupHeaderLabel}>{group.label}</span>
-                <Icon
-                  iconName="ChevronDown"
-                  className={cx(
-                    styles,
-                    "groupHeaderIcon",
-                    isExpanded && "groupHeaderIconOpen",
+          <div className={styles.itemList}>
+            {loading ? (
+              <div className={styles.stateRow}>Đang tải kết quả...</div>
+            ) : items.length > 0 ? (
+              items.map((item) => (
+                <div key={item.id} className={cx(styles, "itemRow", gridClassName)}>
+                  <div className={styles.itemCell}>
+                    <div className={styles.itemTitle}>{item.title}</div>
+                    <div className={styles.itemGroupBadge}>{item.group}</div>
+                  </div>
+
+                  <div className={styles.itemCell}>
+                    <div className={styles.itemDescription}>
+                      {item.description || "—"}
+                    </div>
+                  </div>
+
+                  {canManage && (
+                    <div className={styles.itemActions}>
+                      <EditButton
+                        variant="icon"
+                        className={styles.itemAction}
+                        onClick={() => onEdit(item.id)}
+                      />
+                      <DeleteButton
+                        variant="icon"
+                        className={cx(styles, "itemAction", "deleteAction")}
+                        onClick={async () => {
+                          await onDelete(item.id);
+                        }}
+                        confirmDialog={{
+                          title: "Xóa danh mục",
+                          message: `Bạn chắc chắn muốn xóa danh mục "${item.title}"?`,
+                        }}
+                      />
+                    </div>
                   )}
-                />
-              </button>
+                </div>
+              ))
+            ) : (
+              <div className={styles.stateRow}>Không tìm thấy danh mục phù hợp.</div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className={styles.sectionStack}>
+          {groups.map((group) => {
+            const isExpanded = group.key === selectedGroup;
 
-              {isExpanded && (
-                <div className={styles.groupPanel}>
-                  <div className={styles.groupPanelInner}>
-                    <div className={styles.groupSummary}>
-                      {allItemsCount} danh mục trong nhóm hiện tại
-                    </div>
+            return (
+              <section
+                key={group.key}
+                className={cx(styles, "groupSection", isExpanded && "groupSectionActive")}
+              >
+                <button
+                  type="button"
+                  className={styles.groupHeader}
+                  onClick={() => onGroupSelect(isExpanded ? "" : group.key)}
+                >
+                  <span className={styles.groupHeaderLabel}>{group.label}</span>
+                  <Icon
+                    iconName="ChevronDown"
+                    className={cx(
+                      styles,
+                      "groupHeaderIcon",
+                      isExpanded && "groupHeaderIconOpen",
+                    )}
+                  />
+                </button>
 
-                    <div className={cx(styles, "tableHead", canManage && "tableHeadManage")}>
-                      <span>Tiêu đề</span>
-                      <span>Miêu tả</span>
-                      {canManage && <span className={styles.actionHead}>Tác vụ</span>}
-                    </div>
+                {isExpanded && (
+                  <div className={styles.groupPanel}>
+                    <div className={styles.groupPanelInner}>
+                      <div className={styles.groupSummary}>
+                        {allItemsCount} danh mục trong nhóm hiện tại
+                      </div>
 
-                    <div className={styles.itemList}>
-                      {loading ? (
-                        <div className={styles.stateRow}>Đang tải danh mục...</div>
-                      ) : items.length > 0 ? (
-                        items.map((item) => (
-                          <div key={item.id} className={cx(styles, "itemRow", gridClassName)}>
-                            <div className={styles.itemCell}>
-                              <div className={styles.itemTitle}>{item.title}</div>
-                            </div>
+                      <div className={cx(styles, "tableHead", canManage && "tableHeadManage")}>
+                        <span>Tiêu đề</span>
+                        <span>Miêu tả</span>
+                        {canManage && <span className={styles.actionHead}>Tác vụ</span>}
+                      </div>
 
-                            <div className={styles.itemCell}>
-                              <div className={styles.itemDescription}>
-                                {item.description || "—"}
+                      <div className={styles.itemList}>
+                        {loading ? (
+                          <div className={styles.stateRow}>Đang tải danh mục...</div>
+                        ) : items.length > 0 ? (
+                          items.map((item) => (
+                            <div key={item.id} className={cx(styles, "itemRow", gridClassName)}>
+                              <div className={styles.itemCell}>
+                                <div className={styles.itemTitle}>{item.title}</div>
                               </div>
-                            </div>
 
-                            {canManage && (
-                              <div className={styles.itemActions}>
-                                <EditButton
-                                  variant="icon"
-                                  className={styles.itemAction}
-                                  onClick={() => onEdit(item.id)}
-                                />
-                                <DeleteButton
-                                  variant="icon"
-                                  className={cx(styles, "itemAction", "deleteAction")}
-                                  onClick={async () => {
-                                    await onDelete(item.id);
-                                  }}
-                                  confirmDialog={{
-                                    title: "Xóa danh mục",
-                                    message: `Bạn chắc chắn muốn xóa danh mục "${item.title}"?`,
-                                  }}
-                                />
+                              <div className={styles.itemCell}>
+                                <div className={styles.itemDescription}>
+                                  {item.description || "—"}
+                                </div>
                               </div>
-                            )}
-                          </div>
-                        ))
-                      ) : (
-                        <div className={styles.stateRow}>{emptyDescription}</div>
+
+                              {canManage && (
+                                <div className={styles.itemActions}>
+                                  <EditButton
+                                    variant="icon"
+                                    className={styles.itemAction}
+                                    onClick={() => onEdit(item.id)}
+                                  />
+                                  <DeleteButton
+                                    variant="icon"
+                                    className={cx(styles, "itemAction", "deleteAction")}
+                                    onClick={async () => {
+                                      await onDelete(item.id);
+                                    }}
+                                    confirmDialog={{
+                                      title: "Xóa danh mục",
+                                      message: `Bạn chắc chắn muốn xóa danh mục "${item.title}"?`,
+                                    }}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          ))
+                        ) : (
+                          <div className={styles.stateRow}>{emptyDescription}</div>
+                        )}
+                      </div>
+
+                      {canManage && (
+                        <div className={styles.addRow}>
+                          <button
+                            type="button"
+                            className={styles.iconCircleButton}
+                            onClick={onCreate}
+                            aria-label="Thêm danh mục"
+                            title="Thêm danh mục"
+                          >
+                            <Icon iconName="Add" />
+                          </button>
+                          <span className={styles.addLabel}>Thêm danh mục</span>
+                        </div>
                       )}
                     </div>
-
-                    {canManage && (
-                      <div className={styles.addRow}>
-                        <button
-                          type="button"
-                          className={styles.iconCircleButton}
-                          onClick={onCreate}
-                          aria-label="Thêm danh mục"
-                          title="Thêm danh mục"
-                        >
-                          <Icon iconName="Add" />
-                        </button>
-                        <span className={styles.addLabel}>Thêm danh mục</span>
-                      </div>
-                    )}
                   </div>
-                </div>
-              )}
-            </section>
-          );
-        })}
-      </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
 
       {totalPages > 1 && (
         <div className={styles.paginationWrap}>

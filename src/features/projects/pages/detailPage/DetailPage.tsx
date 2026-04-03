@@ -9,22 +9,11 @@ import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
 import type { IAPCProject, IAPCProjectCode } from "../../models/IApcProject";
 import type { IProject, IProjectHistoryEvent, ProjectSyncCodeStatus } from "../../models/IProject";
 import { convertToVietnameseFormat } from "@core/helper";
+import { useIsMobile } from "@core/hooks";
 import type { ISyncTimelineStep } from "../../services/SyncService";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
 import SyncTimeline from "../../components/SyncTimeline/SyncTimeline";
 
-// ── Hook: detect mobile viewport ─────────────────────────────────────────────
-function useIsMobile(breakpoint = 768): boolean {
-  const [isMobile, setIsMobile] = React.useState(
-    () => window.innerWidth <= breakpoint,
-  );
-  React.useEffect(() => {
-    const handler = (): void => setIsMobile(window.innerWidth <= breakpoint);
-    window.addEventListener("resize", handler);
-    return () => window.removeEventListener("resize", handler);
-  }, [breakpoint]);
-  return isMobile;
-}
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const pageStyle: React.CSSProperties = {

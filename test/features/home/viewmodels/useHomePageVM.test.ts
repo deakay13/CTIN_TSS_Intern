@@ -1,8 +1,6 @@
 import { renderHook, flushPromises } from "../../../helpers/renderHook";
-import {
-  EFFORT_LIMIT,
-  useHomePageVM,
-} from "../../../../src/features/home/viewmodels/useHomePageVM";
+import { useHomePageVM } from "../../../../src/features/home/viewmodels/useHomePageVM";
+import { EFFORT_LIMIT } from "../../../../src/features/home/constants/homeDashboard.constants";
 
 let mockWorklogServiceInstance: any;
 let mockProjectServiceInstance: any;
@@ -116,10 +114,22 @@ const createProject = (
   ...overrides,
 });
 
+type WorklogStub = {
+  effort: number;
+  activityType?: string;
+  employeeEmail?: string;
+  categoryId?: number;
+  categoryTitle?: string;
+  phaseId?: number;
+  phaseTitle?: string;
+  statusId?: number;
+  statusTitle?: string;
+};
+
 const createWorklogServiceMock = (
   role: TSRMRole,
-  ownLogs: Array<{ effort: number; activityType: string }>,
-  teamLogs: Array<{ effort: number; employeeEmail: string }> = [],
+  ownLogs: WorklogStub[],
+  teamLogs: WorklogStub[] = [],
 ) => ({
   getScopeInfo: jest.fn().mockResolvedValue({
     role,
@@ -163,7 +173,10 @@ describe("useHomePageVM", () => {
     mockWorklogRepoInstance = {};
     mockPlanRepoInstance = {};
     mockWeeklyReportRepoInstance = {};
-    mockDepartmentRepoInstance = {};
+    mockDepartmentRepoInstance = {
+      getEmailsByDeptCode: jest.fn().mockResolvedValue([]),
+      getCenterEmails: jest.fn().mockResolvedValue([]),
+    };
     mockProjectRepoInstance = {};
     jest.clearAllMocks();
   });
@@ -197,11 +210,99 @@ describe("useHomePageVM", () => {
     expect(result.role).toBe(SRMRole.Employee);
     expect(result.homeVariant).toBe("employee");
     expect(result.projectCardTitle).toBe("Dự án đang tham gia");
-    expect(result.managerCardTitle).toBe("Tổng quan đơn vị (Tuần này)");
+    expect(result.managerCardTitle).toBe("Tổng quan đơn vị tuần này");
     expect(result.personalEffort).toBe(3.5);
     expect(result.trackedProjects.map((project) => project.id)).toEqual([9, 5, 2]);
-    expect(result.managerSummary).toEqual({ headcount: 0, totalEffort: 0 });
-    expect(EFFORT_LIMIT).toBe(5);
+    expect(result.managerSummary).toEqual({ headcount: 0, totalEffort: 0, totalHeadcount: 0 });
+    expect(EFFORT_LIMIT).toBe(40);
+  });
+
+  it("builds phase breakdown by worklog count within each activity type", async () => {
+    mockWorklogServiceInstance = createWorklogServiceMock(SRMRole.Employee, [
+      {
+        effort: 0.5,
+        activityType: "Project",
+        categoryId: 1,
+        categoryTitle: "AI",
+        phaseId: 10,
+        phaseTitle: "Dang thuc hien",
+        statusId: 100,
+        statusTitle: "On Track",
+      },
+      {
+        effort: 2,
+        activityType: "Project",
+        categoryId: 1,
+        categoryTitle: "AI",
+        phaseId: 10,
+        phaseTitle: "Dang thuc hien",
+        statusId: 101,
+        statusTitle: "At Risk",
+      },
+      {
+        effort: 3,
+        activityType: "Project",
+        categoryId: 1,
+        categoryTitle: "AI",
+        phaseId: 11,
+        phaseTitle: "Hoan thanh",
+        statusId: 100,
+        statusTitle: "On Track",
+      },
+      {
+        effort: 1,
+        activityType: "Seminar",
+        categoryId: 2,
+        categoryTitle: "Cloud",
+        phaseId: 12,
+        phaseTitle: "Chuan bi",
+        statusId: 102,
+        statusTitle: "Open",
+      },
+    ]);
+    mockProjectServiceInstance = createProjectServiceMock(SRMRole.Employee, []);
+
+    const context = createContext();
+    const currentUser = createCurrentUser("employee@ctin.vn");
+    const hook = await renderHook(
+      ({ ctx, user }) => useHomePageVM(ctx, user),
+      { ctx: context, user: currentUser },
+    );
+
+    await flushPromises();
+    await hook.rerender({ ctx: context, user: currentUser });
+
+    const result = hook.getResult();
+    const projectPhase = result.categoryBreakdown.phase.find((group) => group.key === "Project");
+    const seminarPhase = result.categoryBreakdown.phase.find((group) => group.key === "Seminar");
+
+    expect(projectPhase).toMatchObject({
+      key: "Project",
+      totalCount: 3,
+      items: [
+        expect.objectContaining({
+          title: "Dang thuc hien",
+          worklogCount: 2,
+          effort: 0,
+        }),
+        expect.objectContaining({
+          title: "Hoan thanh",
+          worklogCount: 1,
+          effort: 0,
+        }),
+      ],
+    });
+    expect(seminarPhase).toMatchObject({
+      key: "Seminar",
+      totalCount: 1,
+      items: [
+        expect.objectContaining({
+          title: "Chuan bi",
+          worklogCount: 1,
+          effort: 0,
+        }),
+      ],
+    });
   });
 
   it("trả dashboard unit manager với title phòng và summary theo phòng", async () => {
@@ -219,6 +320,12 @@ describe("useHomePageVM", () => {
       createProject(7),
       createProject(4),
     ]);
+    mockDepartmentRepoInstance.getEmailsByDeptCode.mockResolvedValue([
+      "a@ctin.vn",
+      "b@ctin.vn",
+      "c@ctin.vn",
+      "unit.manager@ctin.vn",
+    ]);
 
     const context = createContext();
     const currentUser = createCurrentUser("unit.manager@ctin.vn");
@@ -235,8 +342,12 @@ describe("useHomePageVM", () => {
     expect(result.role).toBe(SRMRole.UnitManager);
     expect(result.homeVariant).toBe("unitManager");
     expect(result.projectCardTitle).toBe("Dự án trong phòng");
-    expect(result.managerCardTitle).toBe("Tổng quan phòng (Tuần này)");
-    expect(result.managerSummary).toEqual({ headcount: 2, totalEffort: 6.5 });
+    expect(result.managerCardTitle).toBe("Tổng quan phòng tuần này");
+    expect(result.managerSummary).toEqual({
+      headcount: 2,
+      totalEffort: 6.5,
+      totalHeadcount: 4,
+    });
     expect(result.trackedProjects.map((project) => project.id)).toEqual([7, 4, 2]);
   });
 
@@ -255,6 +366,13 @@ describe("useHomePageVM", () => {
       createProject(11),
       createProject(8),
     ]);
+    mockDepartmentRepoInstance.getCenterEmails.mockResolvedValue([
+      "a@ctin.vn",
+      "b@ctin.vn",
+      "c@ctin.vn",
+      "d@ctin.vn",
+      "manager@ctin.vn",
+    ]);
 
     const context = createContext();
     const currentUser = createCurrentUser("manager@ctin.vn");
@@ -271,8 +389,12 @@ describe("useHomePageVM", () => {
     expect(result.role).toBe(SRMRole.Manager);
     expect(result.homeVariant).toBe("manager");
     expect(result.projectCardTitle).toBe("Dự án toàn trung tâm");
-    expect(result.managerCardTitle).toBe("Tổng quan trung tâm (Tuần này)");
-    expect(result.managerSummary).toEqual({ headcount: 3, totalEffort: 7 });
+    expect(result.managerCardTitle).toBe("Tổng quan trung tâm tuần này");
+    expect(result.managerSummary).toEqual({
+      headcount: 3,
+      totalEffort: 7,
+      totalHeadcount: 5,
+    });
     expect(result.trackedProjects.map((project) => project.id)).toEqual([11, 8, 1]);
   });
 });

@@ -11,6 +11,7 @@ export interface ICategoryFormViewProps {
   form: ICategoryFormState;
   saving: boolean;
   error: string | null;
+  errors?: Record<string, string>;
   onUpdate: (changes: Partial<ICategoryFormState>) => void;
   onCancel: () => void;
   onSubmit: () => void | Promise<void>;

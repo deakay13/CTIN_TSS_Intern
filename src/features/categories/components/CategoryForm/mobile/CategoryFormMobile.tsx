@@ -1,17 +1,24 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
-import { InlineAlert } from "@core/ui";
+import { ConfirmDialog } from "@core/ui/fields";
+import { InlineAlert, DropdownField } from "@core/ui";
 import { DeleteButton, EditButton } from "@core/ui/buttons";
 import { cx } from "@core/helper/cx";
 import { CATEGORY_GROUPS } from "../../../config/constants";
 import type { ICategoryFormViewProps } from "../CategoryForm.types";
 import styles from "./CategoryFormMobile.module.scss";
 
+const groupOptions = CATEGORY_GROUPS.map((group) => ({
+  value: group.key,
+  label: group.label,
+}));
+
 export const CategoryFormMobile: React.FC<ICategoryFormViewProps> = ({
   pageTitle,
   form,
   saving,
   error,
+  errors,
   onUpdate,
   onCancel,
   onSubmit,
@@ -20,6 +27,13 @@ export const CategoryFormMobile: React.FC<ICategoryFormViewProps> = ({
   onEditExisting,
   onDeleteExisting,
 }) => {
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [confirmConfig, setConfirmConfig] = React.useState<{
+    title: string;
+    subText: string;
+    action: () => void;
+  } | null>(null);
+
   const actionLabel = saving
     ? "Đang lưu..."
     : isEditing
@@ -51,128 +65,162 @@ export const CategoryFormMobile: React.FC<ICategoryFormViewProps> = ({
       <InlineAlert type="error" message={error} />
 
       <div className={styles.sectionStack}>
-        {CATEGORY_GROUPS.map((group) => {
-          const isExpanded = group.key === form.group;
+        {(() => {
+          const groupsToRender = isEditing
+            ? CATEGORY_GROUPS.filter((g) => g.key === form.group)
+            : CATEGORY_GROUPS;
 
-          return (
-            <section
-              key={group.key}
-              className={cx(styles, "groupSection", isExpanded && "groupSectionActive")}
-            >
-              <button
-                type="button"
-                className={styles.groupHeader}
-                onClick={() => onUpdate({ group: group.key })}
+          return groupsToRender.map((group) => {
+            const isExpanded = isEditing ? true : group.key === form.group;
+
+            return (
+              <section
+                key={group.key}
+                className={cx(
+                  styles,
+                  "groupSection",
+                  isExpanded && "groupSectionActive",
+                )}
               >
-                <span>{group.label}</span>
-                <Icon
-                  iconName="ChevronDown"
-                  className={cx(
-                    styles,
-                    "groupHeaderIcon",
-                    isExpanded && "groupHeaderIconOpen",
+                <button
+                  type="button"
+                  className={styles.groupHeader}
+                  onClick={() => {
+                    if (!isEditing) {
+                      onUpdate({ group: isExpanded ? "" : group.key });
+                    }
+                  }}
+                >
+                  <span>{group.label}</span>
+                  {!isEditing && (
+                    <Icon
+                      iconName="ChevronDown"
+                      className={cx(
+                        styles,
+                        "groupHeaderIcon",
+                        isExpanded && "groupHeaderIconOpen",
+                      )}
+                    />
                   )}
-                />
-              </button>
+                </button>
 
-              {isExpanded && (
-                <div className={styles.groupPanel}>
-                  <div className={styles.groupPanelInner}>
-                    <div className={styles.tableHead}>
-                      <span>Tiêu đề</span>
-                      <span>Miêu tả</span>
-                      <span className={styles.actionHead}>Tác vụ</span>
-                    </div>
+                {isExpanded && (
+                  <div className={styles.groupPanel}>
+                    <div className={styles.groupPanelInner}>
+                      <div className={styles.tableHead}>
+                        <span>Tiêu đề</span>
+                        <span>Miêu tả</span>
+                        <span className={styles.actionHead}>Tác vụ</span>
+                      </div>
 
-                    {existingItems.length > 0 ? (
-                      existingItems.map((item) => (
-                        <div key={item.id} className={styles.itemRow}>
-                          <div className={styles.itemCell}>
-                            <div className={styles.itemTitle}>{item.title}</div>
-                          </div>
+                      {existingItems.length > 0 ? (
+                        existingItems.map((item) => (
+                          <div key={item.id} className={styles.itemRow}>
+                            <div className={styles.itemCell}>
+                              <div className={styles.itemTitle}>{item.title}</div>
+                            </div>
 
-                          <div className={styles.itemCell}>
-                            <div className={styles.itemDescription}>
-                              {item.description || "—"}
+                            <div className={styles.itemCell}>
+                              <div className={styles.itemDescription}>
+                                {item.description || "—"}
+                              </div>
+                            </div>
+
+                            <div className={styles.itemActions}>
+                              <EditButton
+                                variant="icon"
+                                className={styles.itemAction}
+                                onClick={() => onEditExisting(item.id)}
+                              />
+                              <DeleteButton
+                                variant="icon"
+                                className={cx(styles, "itemAction", "deleteAction")}
+                                onClick={async () => {
+                                  await onDeleteExisting(item.id);
+                                }}
+                                confirmDialog={{
+                                  title: "Xóa danh mục",
+                                  message: `Bạn chắc chắn muốn xóa danh mục "${item.title}"?`,
+                                }}
+                              />
                             </div>
                           </div>
-
-                          <div className={styles.itemActions}>
-                            <EditButton
-                              variant="icon"
-                              className={styles.itemAction}
-                              onClick={() => onEditExisting(item.id)}
-                            />
-                            <DeleteButton
-                              variant="icon"
-                              className={cx(styles, "itemAction", "deleteAction")}
-                              onClick={async () => {
-                                await onDeleteExisting(item.id);
-                              }}
-                              confirmDialog={{
-                                title: "Xóa danh mục",
-                                message: `Bạn chắc chắn muốn xóa danh mục "${item.title}"?`,
-                              }}
-                            />
-                          </div>
+                        ))
+                      ) : (
+                        <div className={styles.emptyState}>
+                          Nhóm này chưa có danh mục nào.
                         </div>
-                      ))
-                    ) : (
-                      <div className={styles.emptyState}>
-                        Nhóm này chưa có danh mục nào.
-                      </div>
-                    )}
+                      )}
 
-                    <div className={styles.editorStack}>
-                      <input
-                        id="category-mobile-title"
-                        className={styles.inlineInput}
-                        value={form.title}
-                        onChange={(event) => onUpdate({ title: event.target.value })}
-                        placeholder="Tiêu đề"
-                        aria-label="Tiêu đề danh mục"
-                        disabled={saving}
-                      />
-
-                      <input
-                        id="category-mobile-description"
-                        className={styles.inlineInput}
-                        value={form.description}
-                        onChange={(event) =>
-                          onUpdate({ description: event.target.value })
-                        }
-                        placeholder="Miêu tả"
-                        aria-label="Miêu tả danh mục"
-                        disabled={saving}
-                      />
-
-                      <div className={styles.editorActions}>
-                        <button
-                          type="button"
-                          className={cx(
-                            styles,
-                            "saveButton",
-                            saving && "saveButtonSpinning",
-                          )}
-                          onClick={() => {
-                            void onSubmit();
-                          }}
+                      <div className={styles.editorStack}>
+                        <input
+                          id="category-mobile-title"
+                          className={styles.inlineInput}
+                          value={form.title}
+                          onChange={(event) =>
+                            onUpdate({ title: event.target.value })
+                          }
+                          placeholder="Tiêu đề"
+                          aria-label="Tiêu đề danh mục"
                           disabled={saving}
-                          aria-label={actionLabel}
-                          title={actionLabel}
-                        >
-                          <Icon iconName={actionIcon} className={styles.saveButtonIcon} />
-                          <span>{actionLabel}</span>
-                        </button>
+                        />
+
+                        <input
+                          id="category-mobile-description"
+                          className={styles.inlineInput}
+                          value={form.description}
+                          onChange={(event) =>
+                            onUpdate({ description: event.target.value })
+                          }
+                          placeholder="Miêu tả"
+                          aria-label="Miêu tả danh mục"
+                          disabled={saving}
+                        />
+
+                        <div className={styles.editorActions}>
+                          <button
+                            type="button"
+                            className={cx(
+                              styles,
+                              "saveButton",
+                              saving && "saveButtonSpinning",
+                            )}
+                            onClick={() => {
+                              void onSubmit();
+                            }}
+                            disabled={saving}
+                            aria-label={actionLabel}
+                            title={actionLabel}
+                          >
+                            <Icon
+                              iconName={actionIcon}
+                              className={styles.saveButtonIcon}
+                            />
+                            <span>{actionLabel}</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
-            </section>
-          );
-        })}
+                )}
+              </section>
+            );
+          });
+        })()}
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title={confirmConfig?.title || ""}
+        subText={confirmConfig?.subText || ""}
+        confirmLabel="Đồng ý (Hủy thao tác)"
+        cancelLabel="Quay lại"
+        onConfirm={() => {
+          confirmConfig?.action();
+          setConfirmOpen(false);
+        }}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 };

@@ -48,7 +48,7 @@ export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     >
       <>
           <div className={styles.widgetStatCompact}>
-            <div className={styles.widgetStatCompactValue}>{personalEffort.toFixed(1)} ngày</div>
+            <div className={styles.widgetStatCompactValue}>{personalEffort.toFixed(1)} giờ</div>
             <p className={styles.widgetStatMeta}>Tỷ trọng effort theo từng nhóm hoạt động.</p>
           </div>
 
@@ -59,7 +59,7 @@ export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
                   key={segment.key}
                   className={`${styles.segment} ${segment.segmentClass}`}
                   style={{ width: `${(segment.value / personalEffort) * 100}%` }}
-                  title={`${segment.label}: ${segment.value.toFixed(1)} ngày`}
+                  title={`${segment.label}: ${segment.value.toFixed(1)} giờ`}
                 />
               ) : null,
             )}

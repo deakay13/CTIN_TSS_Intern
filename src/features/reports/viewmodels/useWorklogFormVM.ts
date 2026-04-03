@@ -63,6 +63,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
   const [loading, setLoading] = React.useState(!!worklogId);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
 
   // Lookup data
   const [projects, setProjects] = React.useState<IProject[]>([]);
@@ -73,6 +74,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
 
   const setField = React.useCallback(
     <K extends keyof IFormState>(key: K, value: IFormState[K]) => {
+      setErrors((errs) => ({ ...errs, [key]: "" }));
       setForm((prev) => {
         const next = { ...prev, [key]: value };
         
@@ -219,6 +221,26 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
     setSaving(true);
     setError(null);
 
+    // Client-side validate (Inline)
+    const newErrors: Record<string, string> = {};
+    if (!form.week || !form.year) newErrors.week = "Tuần là bắt buộc.";
+    if (!form.activityType) newErrors.activityType = "Loại hoạt động là bắt buộc.";
+    if (form.activityType === "Project" && !form.projectId) newErrors.projectId = "Dự án là bắt buộc.";
+    if (form.activityType && form.activityType !== "Project" && !form.planId) newErrors.planId = "Kế hoạch là bắt buộc.";
+    if (!form.categoryId && form.activityType) newErrors.categoryId = "Vui lòng chọn danh mục công nghệ.";
+    if (!form.phaseId && form.activityType) newErrors.phaseId = "Vui lòng chọn giai đoạn.";
+    if (!form.statusId && form.activityType) newErrors.statusId = "Vui lòng chọn trạng thái.";
+    if (form.activityType && form.activityType !== "Project" && !form.endDate) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
+    if (!form.effort || form.effort < 0.5 || form.effort > 56) newErrors.effort = `Thời lượng phải từ 0.5 đến 56 giờ.`;
+    if (form.effort && form.effort % 0.5 !== 0) newErrors.effort = "Thời lượng phải là bội số của 0.5 (ví dụ: 0.5, 1.0, 1.5...).";
+    if (!form.description?.trim()) newErrors.description = "Mô tả công việc là bắt buộc.";
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      setSaving(false);
+      return null;
+    }
+
     const payload: IWorklogInput = {
       week: form.week,
       year: form.year,
@@ -261,7 +283,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
     if (payload.projectId && result.data) {
       const actorName = context.pageContext.user?.displayName || "Nhân viên";
       const action = worklogId ? "Cập nhật nhật ký công việc" : "Tạo nhật ký công việc mới";
-      const details = `${actorName}: ${payload.description || "(không có mô tả)"}`;
+      const details = `${actorName} đã ghi nhận ${payload.effort} giờ làm việc: ${payload.description || "(không có mô tả)"}`;
       void projectRepo.current.addHistory(payload.projectId, action, details);
     }
 
@@ -273,7 +295,6 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
   // ── Handle Create Plan ──────────────────────────────────────────────────────
   const handleCreatePlan = React.useCallback(async (payload: IPlanInput) => {
     try {
-      const email = context.pageContext.user?.email || "";
       const result = await safeAction(
         () => planRepo.current.create(payload),
         "Tạo kế hoạch mới"
@@ -281,9 +302,10 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
       
       if (result.success && result.data) {
         toast.success("Đã tạo kế hoạch thành công.");
-        
-        // Refresh plans list – chỉ lấy plans của user hiện tại (Bug #3 fix)
-        const allPlans = await planRepo.current.getByCreator(email);
+
+        // Refresh plans list – chỉ lấy plans của user hiện tại
+        const creatorEmail = context.pageContext.user?.email || "";
+        const allPlans = await planRepo.current.getByCreator(creatorEmail);
         setPlans(allPlans);
         
         // Auto-select the newly created plan
@@ -309,11 +331,11 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
       toast.error("Lỗi hệ thống khi tạo kế hoạch.");
       return false;
     }
-  }, [context.pageContext.user?.email, setField, toast]);
+  }, [context, setField, toast]);
 
   return {
     form, setField,
-    loading, saving, error,
+    loading, saving, error, errors,
     projects, plans,
     categoryOptions, phaseOptions, statusOptions,
     handleSubmit,

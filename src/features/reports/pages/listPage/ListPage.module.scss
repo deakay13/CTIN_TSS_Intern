@@ -282,13 +282,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap; /* Cho phép rớt dòng nếu màn quá hẹp (vd: iPhone SE) */
 }
 
 .mobileLogsActions {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .iconBtn {
@@ -296,13 +298,13 @@
   align-items: center;
   justify-content: center;
   position: relative;
-  width: 38px;
-  height: 38px;
+  width: 36px; /* Thu gọn nút */
+  height: 36px;
   border-radius: 8px;
   border: 1.5px solid #e5e7eb;
   background: #fff;
   color: #4b5563;
-  font-size: 16px;
+  font-size: 15px; /* Thu gọn icon */
   cursor: pointer;
   transition: all 0.15s;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);

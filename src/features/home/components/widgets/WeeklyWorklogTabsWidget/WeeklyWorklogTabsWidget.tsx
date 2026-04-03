@@ -25,10 +25,10 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
 
   const dataset = React.useMemo(() => {
     if (!weeklyReports) return [];
-    
+
     const filtered = weeklyReports.filter(r => (r[effortField] as number) > 0);
     filtered.sort((a, b) => (b[effortField] as number) - (a[effortField] as number));
-    
+
     return filtered.slice(0, 5);
   }, [weeklyReports, effortField]);
 
@@ -53,21 +53,29 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
         textAnchor: 'end',
         offsetX: -5,
         style: { fontSize: '12px', colors: ['#fff'] },
-        formatter: (val: number) => `${val.toFixed(1)} ngày`
+        formatter: (val: number) => `${val.toFixed(1)} giờ`
       },
       xaxis: {
         categories: dataset.map(d => d.employeeName || d.employeeEmail.split('@')[0]),
         labels: { formatter: (val: string) => `${val}` }
       },
+      yaxis: {
+        labels: {
+          style: {
+            fontSize: "14px",
+            fontWeight: 600,
+          },
+        },
+      },
       tooltip: {
-        custom: function(props: any) {
+        custom: function (props: any) {
           const { dataPointIndex } = props;
           const item = dataset[dataPointIndex];
           if (!item) return '';
-          
+
           const name = item.employeeName || item.employeeEmail.split('@')[0];
           const effort = item[effortField] as number;
-          
+
           return `
             <div class="${styles.customTooltip}">
               <div class="${styles.tooltipHeader}">
@@ -77,7 +85,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
                 <div class="${styles.tooltipRow}">
                   <span class="${styles.dot}"></span>
                   <span class="${styles.label}">Nỗ lực (Effort)</span>
-                  <span class="${styles.value}"><b>${effort.toFixed(1)}</b> ngày</span>
+                  <span class="${styles.value}"><b>${effort.toFixed(1)}</b> giờ</span>
                 </div>
               </div>
             </div>
@@ -101,35 +109,35 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
 
   return (
     <HomeCell
-      title="Thống kê làm việc tuần"
+      title="Năng suất làm việc tuần này"
       iconName="BarChartHorizontal"
       size={size}
       isLoading={loading}
       errorMessage={weeklyReportsError}
     >
       <div className={styles.container}>
-        <Pivot 
-          selectedKey={selectedTab} 
+        <Pivot
+          selectedKey={selectedTab}
           onLinkClick={(item) => item?.props.itemKey && setSelectedTab(item.props.itemKey as TabKey)}
           linkSize="large"
-          styles={{ 
-            root: { 
+          styles={{
+            root: {
               marginBottom: 16,
               borderBottom: "1px solid #edebe9"
             },
             link: {
               color: "#605e5c",
               selectors: {
-                "&:hover": { 
-                  color: "#106ebe", 
-                  backgroundColor: "#eff6fc" 
+                "&:hover": {
+                  color: "#106ebe",
+                  backgroundColor: "#eff6fc"
                 }
               }
             },
             linkIsSelected: {
               color: "#106ebe",
               selectors: {
-                "&:hover": { 
+                "&:hover": {
                   color: "#005a9e",
                   backgroundColor: "#eff6fc"
                 },
@@ -151,7 +159,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
         <div className={styles.kpiContainer}>
           <div className={styles.kpiCard}>
             <span className={styles.kpiLabel}>Tổng effort nhóm này</span>
-            <span className={styles.kpiValue}>{totalEffort.toFixed(1)} ngày</span>
+            <span className={styles.kpiValue}>{totalEffort.toFixed(1)} giờ</span>
           </div>
           <div className={styles.kpiCard}>
             <span className={styles.kpiLabel}>Số nhân sự phát sinh</span>
@@ -162,11 +170,11 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
         {dataset.length > 0 ? (
           <div className={styles.chartContainer}>
             {/* @ts-ignore */}
-            <ReactApexChart 
-              options={chartData.options as any} 
-              series={chartData.series} 
-              type="bar" 
-              height={250} 
+            <ReactApexChart
+              options={chartData.options as any}
+              series={chartData.series}
+              type="bar"
+              height={250}
             />
           </div>
         ) : (

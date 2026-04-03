@@ -27,6 +27,7 @@ export const CategoryForm: React.FC<ICategoryFormProps> = ({
 
   const [form, setForm] = React.useState<ICategoryFormState>(initialValues);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [formErrors, setFormErrors] = React.useState<Record<string, string>>({});
   const [isMobile, setIsMobile] = React.useState(
     typeof window !== "undefined" ? window.innerWidth <= 768 : false,
   );
@@ -34,6 +35,7 @@ export const CategoryForm: React.FC<ICategoryFormProps> = ({
   React.useEffect(() => {
     setForm(initialValues);
     setFormError(null);
+    setFormErrors({});
   }, [initialValues]);
 
   React.useEffect(() => {
@@ -46,20 +48,20 @@ export const CategoryForm: React.FC<ICategoryFormProps> = ({
 
   const update = React.useCallback((changes: Partial<ICategoryFormState>) => {
     setFormError(null);
+    if (changes.group !== undefined) setFormErrors((e) => ({ ...e, group: "" }));
+    if (changes.title !== undefined) setFormErrors((e) => ({ ...e, title: "" }));
+    if (changes.description !== undefined) setFormErrors((e) => ({ ...e, description: "" }));
     setForm((prev) => ({ ...prev, ...changes }));
   }, []);
 
   const handleSubmit = async () => {
-    if (!form.title.trim()) {
-      setFormError("Tiêu đề là bắt buộc.");
-      return;
-    }
-    if (!form.description.trim()) {
-      setFormError("Miêu tả là bắt buộc.");
-      return;
-    }
-    if (!form.group) {
-      setFormError("Vui lòng chọn nhóm.");
+    const newErrors: Record<string, string> = {};
+    if (!form.group) newErrors.group = "Vui lòng chọn nhóm.";
+    if (!form.title.trim()) newErrors.title = "Tiêu đề là bắt buộc.";
+    if (!form.description.trim()) newErrors.description = "Miêu tả là bắt buộc.";
+
+    if (Object.keys(newErrors).length > 0) {
+      setFormErrors(newErrors);
       return;
     }
 
@@ -103,6 +105,7 @@ export const CategoryForm: React.FC<ICategoryFormProps> = ({
     form,
     saving,
     error: formError || error,
+    errors: formErrors,
     onUpdate: update,
     onCancel,
     onSubmit: handleSubmit,

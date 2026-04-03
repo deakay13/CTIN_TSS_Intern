@@ -107,7 +107,9 @@ export default class PlanRepository extends ListRepository {
     if (payload.endDate) body.EndDate = this.toISODateString(payload.endDate);
 
     const created = await this.addItem<IPlanSPItem>(LIST_TITLE, body);
-    return mapPlan(created);
+    const refreshed = await this.getById(created.Id);
+    if (!refreshed) throw new Error("Không thể tải kế hoạch sau khi tạo.");
+    return refreshed;
   }
 
   public async update(id: number, payload: IPlanInput): Promise<IPlan> {

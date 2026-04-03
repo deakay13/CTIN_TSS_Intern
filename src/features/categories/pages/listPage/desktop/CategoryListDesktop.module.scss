@@ -224,3 +224,13 @@
     min-width: 100%;
   }
 }
+
+.groupBadge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background-color: rgba(0, 106, 173, 0.08);
+  color: #006aad;
+  font-size: 12px;
+  font-weight: 600;
+}

@@ -88,16 +88,17 @@ export const useCategoryListVM = (
 
   // ── Filtered items ─────────────────────────────────────────────────────────
   const groupedItems = React.useMemo(() => {
-    let items = categories.filter((c) => c.group === selectedGroup);
-    if (searchTerm.trim()) {
-      const q = removeVietnameseTones(searchTerm.trim().toLowerCase());
-      items = items.filter(
+    let items = categories;
+    const term = searchTerm.trim();
+    if (term) {
+      const q = removeVietnameseTones(term.toLowerCase());
+      return items.filter(
         (c) =>
           removeVietnameseTones(c.title.toLowerCase()).includes(q) ||
-          removeVietnameseTones(c.description.toLowerCase()).includes(q),
+          removeVietnameseTones(c.description.toLowerCase()).includes(q)
       );
     }
-    return items;
+    return items.filter((c) => c.group === selectedGroup);
   }, [categories, selectedGroup, searchTerm]);
 
   // ── CRUD handlers (Manager only) ───────────────────────────────────────────

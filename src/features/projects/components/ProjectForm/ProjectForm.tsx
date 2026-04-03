@@ -57,7 +57,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   const vm = useProjectFormVM(context, projectId);
   const {
     form, setField,
-    loading, saving, error,
+    loading, saving, error, errors,
     isSyncedFromPMS,
     milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, personOptions, memberOptions, amOptions,
     handleSubmit,
@@ -136,6 +136,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   value={form.milestoneId ? String(form.milestoneId) : ""}
                   onChange={(v) => setField("milestoneId", v ? Number(v) : undefined)}
                   disabled={isFormReadOnly}
+                  error={errors.milestoneId}
                 />
                 <DropdownField
                   label="Trạng thái"
@@ -144,6 +145,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   value={form.statusId ? String(form.statusId) : ""}
                   onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
                   disabled={isFormReadOnly}
+                  error={errors.statusId}
                 />
               </div>
 
@@ -156,6 +158,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   onChange={(v) => setField("title", v)}
                   placeholder="Nhập tên dự án..."
                   readOnly={isFormReadOnly}
+                  error={errors.title}
                 />
               </div>
 
@@ -167,6 +170,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                 onChange={(v) => setField("customer", v)}
                 placeholder="Tên khách hàng / chủ đầu tư"
                 readOnly={isFormReadOnly || isSyncedFromPMS}
+                error={errors.customer}
               />
               <DropdownField
                 label="Business Unit (BU)"
@@ -175,6 +179,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                 value={form.businessUnitCode}
                 onChange={(v) => setField("businessUnitCode", v)}
                 disabled={isFormReadOnly || isSyncedFromPMS}
+                error={errors.businessUnitCode}
               />
 
               {/* AM — full width */}
@@ -187,6 +192,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   onChange={(v) => setField("am", v || "")}
                   placeholder="Chọn AM (Lọc theo BU)..."
                   disabled={isFormReadOnly || isSyncedFromPMS || !form.businessUnitCode}
+                  error={errors.am}
                 />
               </div>
 
@@ -200,6 +206,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   onChange={(v) => setField("leaderEmail", v || "")}
                   placeholder="Chọn người phụ trách..."
                   disabled={isFormReadOnly}
+                  error={errors.leaderEmail}
                 />
               </div>
 
@@ -231,6 +238,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                     setField("technologyIds", arr.map(Number));
                   }}
                   disabled={isFormReadOnly}
+                  error={errors.technologyIds}
                 />
               </div>
 
@@ -240,6 +248,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                 value={form.startDate}
                 onChange={(v) => setField("startDate", v ?? "")}
                 disabled={isFormReadOnly}
+                error={errors.startDate}
               />
               <DropdownField
                 label="Tiến độ"
@@ -248,6 +257,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                 value={form.progressId ? String(form.progressId) : ""}
                 onChange={(v) => setField("progressId", v ? Number(v) : undefined)}
                 disabled={isFormReadOnly}
+                error={errors.progressId}
               />
 
               {/* Mô tả — full width */}

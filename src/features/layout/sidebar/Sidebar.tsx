@@ -29,14 +29,6 @@ const sidebarItems: SidebarItem[] = [
     path: "/",
   },
   {
-    id: "assign-project-code",
-    title: "Cấp mã dự án",
-    icon: "ProjectDocument",
-    iconFilled: "ProjectDocument",
-    path: "/assign-project-code",
-    resourceCode: "assign-project-code",
-  },
-  {
     id: "categories",
     title: "Danh mục",
     icon: "Tag",

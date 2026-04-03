@@ -17,14 +17,6 @@ export const ROUTES: IRouteMeta[] = [
     description: "Trang chủ hệ thống SRM",
   },
   {
-    key: "assign-project-code",
-    path: "/assign-project-code",
-    label: "Cấp mã dự án",
-    icon: "ProjectDocument",
-    description: "Quản lý và Cấp mã dự án theo năm.",
-    resourceCode: "assign-project-code",
-  },
-  {
     key: "categories",
     path: "/categories",
     label: "Danh mục",

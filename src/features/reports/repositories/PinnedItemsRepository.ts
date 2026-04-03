@@ -53,7 +53,11 @@ export default class PinnedItemsRepository extends ListRepository {
     }
   }
 
-  public async upsert(data: IPinnedItems): Promise<void> {
+  /**
+   * Lưu (tạo mới hoặc cập nhật) pinned items cho user.
+   * Trả về id của bản ghi SP (dùng để cập nhật ref bên ngoài, không mutate param).
+   */
+  public async upsert(data: IPinnedItems): Promise<number> {
     const body = {
       Title: data.userEmail.toLowerCase(),
       PinnedProjectIds: JSON.stringify(data.projectIds),
@@ -63,9 +67,10 @@ export default class PinnedItemsRepository extends ListRepository {
     try {
       if (data.id) {
         await this.updateItem(ENV_REP_PINNED_ITEMS_LIST_TITLE, data.id, body);
+        return data.id;
       } else {
         const created = await this.addItem<IPinnedItemsSPItem>(ENV_REP_PINNED_ITEMS_LIST_TITLE, body);
-        data.id = created.Id;
+        return created.Id; // ← trả về id, không mutate param
       }
     } catch (err) {
       logger.error("upsert failed:", err);

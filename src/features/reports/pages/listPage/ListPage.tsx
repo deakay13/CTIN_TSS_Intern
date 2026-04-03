@@ -22,17 +22,9 @@ import WorklogDetailPanel from "../../components/WorklogDetailPanel/WorklogDetai
 import WorklogMobileCard from "../../components/WorklogMobileCard/WorklogMobileCard";
 import MyWorkPanel from "../../components/MyWorkPanel/MyWorkPanel";
 import WorklogFilterModal from "../../components/WorklogFilterModal/WorklogFilterModal";
+import { useIsMobile } from "@core/hooks";
 import styles from "./ListPage.module.scss";
 
-function useIsMobile(breakpoint = 768): boolean {
-  const [isMobile, setIsMobile] = React.useState(window.innerWidth <= breakpoint);
-  React.useEffect(() => {
-    const handleResize = (): void => setIsMobile(window.innerWidth <= breakpoint);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, [breakpoint]);
-  return isMobile;
-}
 
 // Desktop type tabs — giữ nguyên như cũ
 const DESKTOP_TABS: { key: ActivityType | "All"; label: string }[] = [
@@ -108,10 +100,12 @@ const WorklogListPage: React.FC = () => {
     types: ActivityType[],
     riskOnly: boolean,
     scope: WorklogScope,
+    employeeEmail: string | null
   ): void => {
     ctx.setFilterTypes(types);
     ctx.setFilterRiskOnly(riskOnly);
     ctx.setViewScope(scope);
+    ctx.setFilterEmployeeEmail(employeeEmail);
     setCurrentPage(1);
   };
 
@@ -144,7 +138,7 @@ const WorklogListPage: React.FC = () => {
     {
       title: "Thời lượng",
       width: "90px",
-      render: (w: IWorklog) => `${w.effort} ngày`,
+      render: (w: IWorklog) => `${w.effort} giờ`,
     },
     {
       title: "Mô tả",
@@ -573,6 +567,8 @@ const WorklogListPage: React.FC = () => {
           viewScope={ctx.viewScope}
           canViewDepartment={ctx.canViewDepartment}
           canViewCenter={ctx.canViewCenter}
+          filterEmployeeEmail={ctx.filterEmployeeEmail}
+          employeeOptions={ctx.employeeOptions}
           onApply={handleApplyFilter}
         />
       </>

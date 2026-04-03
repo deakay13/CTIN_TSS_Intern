@@ -46,7 +46,7 @@ const WorklogMobileCard: React.FC<IWorklogMobileCardProps> = ({
         <div className={styles.rightGroup}>
           <span className={styles.effortChip}>
             <Icon iconName="Clock" />
-            {item.effort}n
+            {item.effort}h
           </span>
           {canEdit && (
             <>

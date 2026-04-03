@@ -43,8 +43,8 @@ export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
 
         <div className={styles.summaryStats}>
           <div className={styles.summaryStat}>
-            <span className={styles.summaryValue}>{headcount}</span>
-            <span className={styles.summaryLabel}>Nhân sự phát sinh effort</span>
+            <span className={styles.summaryValue}>{managerSummary.totalHeadcount}</span>
+            <span className={styles.summaryLabel}>Tổng nhân sự</span>
           </div>
           <div className={styles.summaryStat}>
             <span className={styles.summaryValue}>{totalEffort.toFixed(1)}</span>

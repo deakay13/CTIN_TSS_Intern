@@ -2,7 +2,6 @@ import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
 import { HomePage } from "@features/home";
-import { AssignProjectCode } from "@features/assignProjectCode";
 import { Categories } from "@features/categories";
 import Projects from "@features/projects/components/Projects/Projects";
 import Reports from "@features/reports/components/Reports/Reports";
@@ -14,11 +13,6 @@ export const usePageFactory = (
 ) => {
   const homePage = React.useMemo(
     () => <HomePage context={context} currentUser={currentUser} routes={ROUTES} />,
-    [context, currentUser],
-  );
-
-  const assignProjectCodePage = React.useMemo(
-    () => <AssignProjectCode context={context} currentUser={currentUser} />,
     [context, currentUser],
   );
 
@@ -39,7 +33,6 @@ export const usePageFactory = (
 
   return {
     homePage,
-    assignProjectCodePage,
     categoriesPage,
     projectsPage,
     reportsPage,
