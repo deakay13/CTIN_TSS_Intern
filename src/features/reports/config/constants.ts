@@ -10,7 +10,7 @@ export const ACTIVITY_TYPES: { value: ActivityType; label: string }[] = [
 ];
 
 export const EFFORT_MIN = 0.5;
-export const EFFORT_MAX = 7;
+export const EFFORT_MAX = 56;
 export const EFFORT_STEP = 0.5;
 
 export const SCOPE_OPTIONS = [

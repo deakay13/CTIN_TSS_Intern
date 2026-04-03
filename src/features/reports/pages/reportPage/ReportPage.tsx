@@ -234,7 +234,7 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
         </div>
         <div className={styles.summaryCard}>
           <span className={styles.summaryLabel}>Tổng effort</span>
-          <span className={styles.summaryValue}>{totals.totalEffort} ngày</span>
+          <span className={styles.summaryValue}>{totals.totalEffort} giờ</span>
         </div>
       </div>
 

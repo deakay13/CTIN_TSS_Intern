@@ -144,7 +144,7 @@ const WorklogListPage: React.FC = () => {
     {
       title: "Thời lượng",
       width: "90px",
-      render: (w: IWorklog) => `${w.effort} ngày`,
+      render: (w: IWorklog) => `${w.effort} giờ`,
     },
     {
       title: "Mô tả",

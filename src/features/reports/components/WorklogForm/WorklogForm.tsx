@@ -222,7 +222,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
           </h3>
           <div className={styles.formGrid}>
             <div>
-              <label className={styles.fieldLabel}>Thời lượng (ngày) <span style={{ color: "red", marginLeft: "4px" }}>*</span></label>
+              <label className={styles.fieldLabel}>Thời lượng (giờ) <span style={{ color: "red", marginLeft: "4px" }}>*</span></label>
               <input
                 type="number"
                 className={styles.effortInput}

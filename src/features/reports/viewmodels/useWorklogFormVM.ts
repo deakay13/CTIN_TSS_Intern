@@ -261,7 +261,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
     if (payload.projectId && result.data) {
       const actorName = context.pageContext.user?.displayName || "Nhân viên";
       const action = worklogId ? "Cập nhật nhật ký công việc" : "Tạo nhật ký công việc mới";
-      const details = `${actorName}: ${payload.description || "(không có mô tả)"}`;
+      const details = `${actorName} đã ghi nhận ${payload.effort} giờ làm việc: ${payload.description || "(không có mô tả)"}`;
       void projectRepo.current.addHistory(payload.projectId, action, details);
     }
 

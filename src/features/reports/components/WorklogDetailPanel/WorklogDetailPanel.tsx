@@ -94,7 +94,7 @@ export const WorklogDetailPanel: React.FC<IWorklogDetailPanelProps> = ({
             {ACTIVITY_TYPE_LABELS[item.activityType]}
           </DetailField>
 
-          <DetailField label="Thời lượng (ngày)">
+          <DetailField label="Thời lượng (giờ)">
             <strong>{item.effort}</strong>
           </DetailField>
 

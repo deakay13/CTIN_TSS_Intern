@@ -119,7 +119,7 @@ export default class WorklogService {
     if (!payload.phaseId) errors.push("Vui lòng chọn giai đoạn."); // Data Def: Phase Required
     if (!payload.statusId) errors.push("Vui lòng chọn trạng thái."); // Data Def: Status Required
     if (!payload.effort || payload.effort < EFFORT_MIN || payload.effort > EFFORT_MAX)
-      errors.push(`Thời lượng phải từ ${EFFORT_MIN} đến ${EFFORT_MAX} ngày.`); // REP-BR-06
+      errors.push(`Thời lượng phải từ ${EFFORT_MIN} đến ${EFFORT_MAX} giờ.`); // REP-BR-06
     if (payload.effort && payload.effort % 0.5 !== 0)
       errors.push("Thời lượng phải là bội số của 0.5 (ví dụ: 0.5, 1.0, 1.5...)."); // REP-BR-06 step
     if (!payload.description?.trim())
