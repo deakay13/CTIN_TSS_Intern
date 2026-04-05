@@ -24,6 +24,10 @@
   min-height: 248px;
 }
 
+.homeCellAutoHeight {
+  min-height: unset;
+}
+
 .homeCellInteractive {
   cursor: pointer;
   transition:
@@ -100,12 +104,26 @@
 
 .skeletonMetric,
 .skeletonLine,
-.skeletonLineShort {
+.skeletonLineShort,
+.skeletonIcon,
+.skeletonTitle {
   border-radius: 999px;
   background:
     linear-gradient(90deg, rgba(220, 231, 246, 0.9) 0%, rgba(241, 245, 249, 0.95) 50%, rgba(220, 231, 246, 0.9) 100%);
   background-size: 220px 100%;
   animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.skeletonIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+
+.skeletonTitle {
+  width: 180px;
+  height: 20px;
 }
 
 .skeletonMetric {

@@ -1,8 +1,8 @@
 import * as React from "react";
 import styles from "./WeeklyWorklogTabsWidget.module.scss";
-import { HomeCell } from "../HomeCell/HomeCell";
+import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
-import { useHomeDashboard } from "../../HomeDashboardContext";
+import { useHomeDashboard } from "../../../context/HomeDashboardContext";
 import ReactApexChart from "react-apexcharts";
 import { Pivot, PivotItem, Icon } from "@fluentui/react";
 
@@ -109,7 +109,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
 
   return (
     <HomeCell
-      title="Năng suất làm việc tuần này"
+      title="Năng suất làm việc kỳ báo cáo"
       iconName="BarChartHorizontal"
       size={size}
       isLoading={loading}
@@ -181,7 +181,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
           <div className={styles.emptyState}>
             <Icon iconName="Inbox" className={styles.emptyStateIcon} />
             <p className={styles.emptyStateText}>
-              Không có dữ liệu phát sinh trong tuần này (phạm vi: {weeklyReportsScopeLabel || "cá nhân"}).
+              Không có dữ liệu phát sinh trong kỳ đã chọn (phạm vi: {weeklyReportsScopeLabel || "cá nhân"}).
             </p>
           </div>
         )}

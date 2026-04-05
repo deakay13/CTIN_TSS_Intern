@@ -6,15 +6,23 @@ import {
   ProjectHistoryWidget,
   WeeklyWorklogTabsWidget,
   CategoryBreakdownTabsWidget,
-} from "./widgets";
+  WeekRangeSelectorWidget,
+} from "../../widgets";
 import type {
   HomeWidgetId,
   HomeLayoutVariant,
   IHomeLayoutItem,
   IHomeWidgetDefinition,
-} from "../models/IHomeWidget";
+} from "../../../models/IHomeWidget";
 
 export const HOME_WIDGET_REGISTRY: IHomeWidgetDefinition[] = [
+  {
+    id: "week-range-selector",
+    label: "Khoảng thời gian",
+    supportedSizes: ["2-cell-horizontal", "3-cell", "4-cell"],
+    defaultSize: "3-cell",
+    component: WeekRangeSelectorWidget,
+  },
   {
     id: "personal-effort",
     label: "Effort tuần này",
@@ -68,6 +76,7 @@ export const HOME_WIDGET_REGISTRY: IHomeWidgetDefinition[] = [
 
 const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
   loading: [
+    { id: "week-range-selector", size: "3-cell" },
     { id: "manager-summary", size: "4-cell" },
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
@@ -81,10 +90,9 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
     { id: "effort-breakdown", size: "2-cell-horizontal" },
     { id: "project-list", size: "2-cell-horizontal" },
     { id: "project-history", size: "2-cell-horizontal" },
-    { id: "weekly-worklog-tabs", size: "4-cell" },
-    { id: "category-breakdown-tabs", size: "4-cell" },
   ],
   unitManager: [
+    { id: "week-range-selector", size: "3-cell" },
     { id: "manager-summary", size: "4-cell" },
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
@@ -94,6 +102,7 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
     { id: "category-breakdown-tabs", size: "4-cell" },
   ],
   manager: [
+    { id: "week-range-selector", size: "3-cell" },
     { id: "manager-summary", size: "4-cell" },
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },

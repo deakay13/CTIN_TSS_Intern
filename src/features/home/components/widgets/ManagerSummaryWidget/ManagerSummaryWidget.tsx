@@ -1,8 +1,9 @@
 import * as React from "react";
+import { Icon } from "@fluentui/react";
 import styles from "./ManagerSummaryWidget.module.scss";
-import { HomeCell } from "../HomeCell/HomeCell";
+import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
-import { useHomeDashboard } from "../../HomeDashboardContext";
+import { useHomeDashboard } from "../../../context/HomeDashboardContext";
 
 export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const { 
@@ -28,7 +29,8 @@ export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     if (headcount === 0 || totalEffort === 0) {
       return (
         <div className={styles.emptyState}>
-          {`Không có hoạt động nào được ghi nhận cho ${weeklyReportsScopeLabel} trong tuần này.`}
+          <Icon iconName="Inbox" className={styles.emptyIcon} />
+          <span>{`Không có hoạt động nào được ghi nhận cho ${weeklyReportsScopeLabel} trong kỳ.`}</span>
         </div>
       );
     }
@@ -37,7 +39,7 @@ export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       <div className={styles.widgetContainer}>
         {weeklyReportsScopeLabel && (
           <div className={styles.metaText}>
-            Tổng quan {weeklyReportsScopeLabel} trong tuần hiện tại
+            Tổng quan {weeklyReportsScopeLabel} trong kỳ hiện tại
           </div>
         )}
 

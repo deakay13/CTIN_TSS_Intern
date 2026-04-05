@@ -4,10 +4,9 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { IRouteMeta } from "@webparts/srm/routing/routes";
 import { useNavigate } from "react-router-dom";
-import { HomeDashboardGrid } from "../components/HomeDashboardGrid";
+import { HomeDashboardGrid } from "../components/ui/HomeDashboardGrid/HomeDashboardGrid";
 import { useHomePageVM } from "../viewmodels/useHomePageVM";
-import { EFFORT_LIMIT } from "../constants/homeDashboard.constants";
-import { HomeDashboardProvider } from "../components/HomeDashboardContext";
+import { HomeDashboardProvider } from "../context/HomeDashboardContext";
 import styles from "./HomePage.module.scss";
 
 export interface IHomePageProps {
@@ -54,31 +53,28 @@ export const HomePage: React.FC<IHomePageProps> = ({ context, currentUser }) => 
   const { greeting, wish } = getGreetingMessage();
 
   const contextValue = React.useMemo(
-    () => ({
-      ...vmState,
-      effortLimit: EFFORT_LIMIT,
-    }),
+    () => vmState,
     [vmState]
   );
 
   return (
     <div className={styles.homeShell}>
-      <header className={styles.homeHeader}>
-        <h1>
-          {greeting}, {displayName}!
-        </h1>
-        <p>{wish}</p>
-      </header>
+      <HomeDashboardProvider value={contextValue}>
+        <header className={styles.homeHeader}>
+          <div className={styles.headerTitles}>
+            <h1>
+              {greeting}, {displayName}!
+            </h1>
+            <p>{wish}</p>
+          </div>
+        </header>
 
-      {vmState.error ? (
-        <InlineAlert type="error" message={vmState.error} className={styles.marginBottom} />
-      ) : null}
-
-      {!vmState.error ? (
-        <HomeDashboardProvider value={contextValue}>
+        {vmState.error ? (
+          <InlineAlert type="error" message={vmState.error} className={styles.marginBottom} />
+        ) : (
           <HomeDashboardGrid homeVariant={vmState.homeVariant} />
-        </HomeDashboardProvider>
-      ) : null}
+        )}
+      </HomeDashboardProvider>
     </div>
   );
 };

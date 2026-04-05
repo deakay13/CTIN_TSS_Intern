@@ -1,8 +1,8 @@
 import * as React from "react";
 import styles from "./EffortBreakdownWidget.module.scss";
-import { HomeCell } from "../HomeCell/HomeCell";
+import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
-import { useHomeDashboard } from "../../HomeDashboardContext";
+import { useHomeDashboard } from "../../../context/HomeDashboardContext";
 
 export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const { loading, effortError, personalEffort, effortBreakdown } = useHomeDashboard();
@@ -44,7 +44,7 @@ export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       size={size}
       isLoading={loading}
       errorMessage={effortError}
-      emptyMessage={personalEffort === 0 ? "Chưa có dữ liệu effort tuần này." : null}
+      emptyMessage={personalEffort === 0 ? "Chưa có dữ liệu effort kỳ báo cáo." : null}
     >
       <>
           <div className={styles.widgetStatCompact}>

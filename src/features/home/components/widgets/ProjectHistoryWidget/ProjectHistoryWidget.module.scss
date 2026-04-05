@@ -126,3 +126,14 @@
   font-size: 14px;
   line-height: 1.6;
 }
+
+@media (max-width: 768px) {
+  .hiddenOnMobile {
+    display: none !important;
+  }
+  
+  .historyContainer {
+    max-height: none;
+    height: auto;
+  }
+}

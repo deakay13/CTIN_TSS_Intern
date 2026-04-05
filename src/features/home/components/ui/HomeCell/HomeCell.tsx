@@ -12,6 +12,7 @@ interface IHomeCellProps {
   errorMessage?: string | null;
   emptyMessage?: string | null;
   onClick?: () => void;
+  isAutoHeight?: boolean;
   children?: React.ReactNode;
 }
 
@@ -59,8 +60,19 @@ const renderBody = (props: IHomeCellProps): React.ReactElement => {
   return <div className={styles.homeCellBody}>{props.children}</div>;
 };
 
-const renderContent = (props: IHomeCellProps): React.ReactElement => (
-  <>
+const renderHeader = (props: IHomeCellProps): React.ReactNode => {
+  if (props.isLoading) {
+    return (
+      <div className={styles.homeCellHeader}>
+        <div className={styles.homeCellTitleGroup}>
+          <div className={styles.skeletonIcon} />
+          <div className={styles.skeletonTitle} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
     <div className={styles.homeCellHeader}>
       <div className={styles.homeCellTitleGroup}>
         <span className={styles.homeCellIcon} aria-hidden="true">
@@ -74,6 +86,12 @@ const renderContent = (props: IHomeCellProps): React.ReactElement => (
         </span>
       ) : null}
     </div>
+  );
+};
+
+const renderContent = (props: IHomeCellProps): React.ReactElement => (
+  <>
+    {renderHeader(props)}
     {renderBody(props)}
   </>
 );
@@ -81,9 +99,9 @@ const renderContent = (props: IHomeCellProps): React.ReactElement => (
 export const HomeCell: React.FC<IHomeCellProps> = (props) => {
   const sizeClass =
     props.size === "2-cell-horizontal" ? styles.homeCellSize2 : styles.homeCellSize1;
-  const className = `${styles.homeCell} ${sizeClass} ${
-    props.onClick ? styles.homeCellInteractive : ""
-  } ${props.isLoading ? styles.homeCellLoading : ""}`;
+  const className = `${styles.homeCell} ${sizeClass} ${props.onClick ? styles.homeCellInteractive : ""
+    } ${props.isLoading ? styles.homeCellLoading : ""} ${props.isAutoHeight ? styles.homeCellAutoHeight : ""
+    }`;
 
   if (props.onClick) {
     return (

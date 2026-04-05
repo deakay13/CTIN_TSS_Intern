@@ -1,8 +1,8 @@
 import * as React from "react";
-import styles from "../pages/HomePage.module.scss";
-import type { HomeVariant } from "../models/IHomeDashboard";
+import styles from "../../../pages/HomePage.module.scss";
+import type { HomeVariant } from "../../../models/IHomeDashboard";
 import { getHomeDashboardLayout, getHomeWidgetDefinition } from "./homeDashboardLayout";
-import { useHomeDashboard } from "./HomeDashboardContext";
+import { useHomeDashboard } from "../../../context/HomeDashboardContext";
 
 interface IHomeDashboardGridProps {
   homeVariant: HomeVariant;
@@ -29,6 +29,8 @@ export const HomeDashboardGrid: React.FC<IHomeDashboardGridProps> = ({
         const itemClassName =
           item.size === "4-cell"
             ? styles.gridItemSpan4
+            : item.size === "3-cell"
+            ? (styles as Record<string, string>).gridItemSpan3 || ""
             : item.size === "2-cell-horizontal"
             ? styles.gridItemSpan2
             : styles.gridItemSpan1;

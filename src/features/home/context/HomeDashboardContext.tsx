@@ -6,6 +6,7 @@ import type {
   IHomeEffortBreakdown,
   IHomeManagerSummary,
   IHomeCategoryBreakdown,
+  IHomeWeekRange,
 } from "../models/IHomeDashboard";
 import type { SRMRole } from "@core/repositories/DepartmentRepository";
 import {
@@ -36,6 +37,9 @@ export interface IHomeDashboardContext {
   weeklyReportsScopeLabel: string;
   effortLimit: number;
   selectedProjectId: number | null;
+  selectedPeriod: IHomeWeekRange | null;
+  selectedPeriodLabel: string;
+  setSelectedPeriod: (period: IHomeWeekRange) => void;
   setSelectedProjectId: (id: number | null) => void;
   reload: () => void;
 }
@@ -61,6 +65,9 @@ const defaultContext: IHomeDashboardContext = {
   weeklyReportsScopeLabel: "",
   effortLimit: EFFORT_LIMIT,
   selectedProjectId: null,
+  selectedPeriod: null,
+  selectedPeriodLabel: "",
+  setSelectedPeriod: () => {},
   setSelectedProjectId: () => {},
   reload: () => {},
 };

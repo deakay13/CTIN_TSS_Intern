@@ -61,6 +61,21 @@ export default class WeeklyReportRepository extends ListRepository {
     }
   }
 
+  public async getByWeekRange(startWeek: number, endWeek: number, year: number): Promise<IWeeklyReport[]> {
+    try {
+      const items = await this.getAllItems<IWeeklyReportSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: `Week ge ${startWeek} and Week le ${endWeek} and Year eq ${year}`,
+        orderBy: [{ field: "Employee/Title", ascending: true }],
+      });
+      return items.map(mapReport);
+    } catch (err) {
+      logger.error("getByWeekRange failed:", err);
+      throw err;
+    }
+  }
+
   public async upsert(
     week: number,
     year: number,

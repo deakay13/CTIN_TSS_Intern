@@ -13,6 +13,13 @@ export interface IHomeManagerSummary {
   totalHeadcount: number;
 }
 
+export interface IHomeWeekRange {
+  year: number;
+  startWeek: number;
+  endWeek: number;
+  weeks: number[];
+}
+
 export type HomeVariant = "employee" | "unitManager" | "manager";
 
 export interface IHomeRoleMeta {

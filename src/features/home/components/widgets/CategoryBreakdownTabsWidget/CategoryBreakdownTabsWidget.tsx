@@ -1,8 +1,8 @@
 import * as React from "react";
 import styles from "./CategoryBreakdownTabsWidget.module.scss";
-import { HomeCell } from "../HomeCell/HomeCell";
+import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
-import { useHomeDashboard } from "../../HomeDashboardContext";
+import { useHomeDashboard } from "../../../context/HomeDashboardContext";
 import ReactApexChart from "react-apexcharts";
 import { Pivot, PivotItem, Icon } from "@fluentui/react";
 import type {
@@ -106,25 +106,37 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
 
   const chartData = React.useMemo(() => {
     if (selectedTab === "technology") {
+      const formattedLabels = technologyDataset.metrics.map((text) => {
+        if (!text) return "";
+        if (text === "SharePoint Framework") return ["SharePoint", "Framework"];
+        if (text === "React / TypeScript") return ["React /", "TypeScript"];
+        if (text.length > 14 && text.includes(" ")) {
+          const parts = text.split(" ");
+          const mid = Math.ceil(parts.length / 2);
+          return [parts.slice(0, mid).join(" "), parts.slice(mid).join(" ")];
+        }
+        return text;
+      });
+
       return {
         type: "radar" as const,
-        height: 600,
+        height: 400,
         options: {
           chart: {
             type: "radar",
             toolbar: { show: false },
             parentHeightOffset: 0,
-            offsetY: -40,
+            offsetY: -20,
           },
           grid: {
             padding: {
-              top: -15,
-              bottom: -15,
-              left: -10,
-              right: -10,
+              top: -20,
+              bottom: -20,
+              left: 30,
+              right: 30,
             },
           },
-          labels: technologyDataset.metrics,
+          labels: formattedLabels,
           stroke: { width: 2 },
           fill: { opacity: 0.2 },
           markers: { size: 4 },
@@ -135,7 +147,7 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
           },
           legend: {
             offsetY: -30,
-            fontSize: "16px",
+            fontSize: "13px",
             markers: {
               width: 16,
               height: 16,
@@ -147,11 +159,11 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
             },
           },
           xaxis: {
-            categories: technologyDataset.metrics,
+            categories: formattedLabels,
             labels: {
               style: {
                 colors: technologyDataset.metrics.map(() => "#000000"),
-                fontSize: "16px",
+                fontSize: "13px",
                 fontWeight: 600,
               },
               formatter: (_value: string, index: number) => {
@@ -167,7 +179,8 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
           tooltip: {
             custom: (props: any): string => {
               const { series, seriesIndex, dataPointIndex, w } = props;
-              const categoryName = w.globals.labels[dataPointIndex];
+              const rawCategoryName = w.globals.labels[dataPointIndex];
+              const categoryName = Array.isArray(rawCategoryName) ? rawCategoryName.join(" ") : rawCategoryName;
               const value = series[seriesIndex][dataPointIndex];
               const seriesName = w.config.series[seriesIndex].name;
 
@@ -198,6 +211,12 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
                 chart: {
                   height: 380,
                   offsetY: -15,
+                },
+                grid: {
+                  padding: {
+                    left: 20,
+                    right: 20,
+                  },
                 },
                 xaxis: {
                   labels: {
@@ -239,7 +258,7 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
     if (selectedTab === "phase") {
       return {
         type: "pie" as const,
-        height: 320,
+        height: 500,
         options: {
           chart: {
             type: "pie",
@@ -385,14 +404,14 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
 
   const emptyStateText =
     selectedTab === "phase" && selectedPhaseGroup
-      ? `Không có dữ liệu tiến độ cho nhóm ${selectedPhaseGroup.label.toLowerCase()} trong tuần này (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`
+      ? `Không có dữ liệu tiến độ cho nhóm ${selectedPhaseGroup.label.toLowerCase()} trong kỳ (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`
       : selectedTab === "status" && selectedStatusGroup
-        ? `Không có dữ liệu kết quả cho nhóm ${selectedStatusGroup.label.toLowerCase()} trong tuần này (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`
-        : `Không có dữ liệu phát sinh trong tuần này (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`;
+        ? `Không có dữ liệu kết quả cho nhóm ${selectedStatusGroup.label.toLowerCase()} trong kỳ (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`
+        : `Không có dữ liệu phát sinh trong kỳ (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`;
 
   return (
     <HomeCell
-      title="Phân loại Effort tuần này"
+      title="Phân loại Effort kỳ báo cáo"
       iconName="DonutChart"
       size={size}
       isLoading={loading}

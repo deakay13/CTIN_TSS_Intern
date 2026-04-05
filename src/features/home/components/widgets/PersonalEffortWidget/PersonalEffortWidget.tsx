@@ -2,9 +2,9 @@ import * as React from "react";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import styles from "./PersonalEffortWidget.module.scss";
-import { HomeCell } from "../HomeCell/HomeCell";
+import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
-import { useHomeDashboard } from "../../HomeDashboardContext";
+import { useHomeDashboard } from "../../../context/HomeDashboardContext";
 
 export const PersonalEffortWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const { loading, effortError, personalEffort, effortLimit, role, managerSummary } =
@@ -29,23 +29,23 @@ export const PersonalEffortWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   if (displayedEffort < displayedEffortLimit / 2) {
     feedback = {
       type: "error" as const,
-      message: `Cảnh báo: ${scopeLabel} còn thiếu ${remainingEffort.toFixed(1)} giờ để đạt mục tiêu tuần này.`,
+      message: `Cảnh báo: ${scopeLabel} còn thiếu ${remainingEffort.toFixed(1)} giờ để đạt mục tiêu kỳ này.`,
     };
   } else if (displayedEffort < displayedEffortLimit) {
     feedback = {
       type: "warning" as const,
-      message: `${scopeLabel} còn thiếu ${remainingEffort.toFixed(1)} giờ để đạt mục tiêu tuần này.`,
+      message: `${scopeLabel} còn thiếu ${remainingEffort.toFixed(1)} giờ để đạt mục tiêu kỳ này.`,
     };
   } else {
     feedback = {
       type: "success" as const,
-      message: `${scopeLabel} đã đạt mục tiêu effort tuần này.`,
+      message: `${scopeLabel} đã đạt mục tiêu effort kỳ này.`,
     };
   }
 
   return (
     <HomeCell
-      title="Effort tuần này"
+      title="Tổng Effort đo được"
       iconName="Clock"
       size={size}
       isLoading={loading}
@@ -60,7 +60,7 @@ export const PersonalEffortWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
               </span>
             </div>
             <p className={styles.widgetStatMeta}>
-              {`Theo dõi effort ${scopeLabel} trong tuần này.`}
+              {`Theo dõi báo cáo effort của ${scopeLabel} trong kỳ.`}
             </p>
           </div>
 

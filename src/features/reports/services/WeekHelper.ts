@@ -113,8 +113,11 @@ function getMaxWeekOfYear(year: number): number {
 /**
  * Get list of weeks for a year (for dropdown).
  */
-export function getWeeksInYear(year: number): { value: number; label: string }[] {
-  const max = getMaxWeekOfYear(year);
+export function getWeeksInYear(year: number, limitToCurrentWeek: boolean = false): { value: number; label: string }[] {
+  let max = getMaxWeekOfYear(year);
+  if (limitToCurrentWeek) {
+    max = Math.min(max, getCurrentWeek().week);
+  }
   const result = [];
   for (let w = 1; w <= max; w++) {
     const range = getWeekRange(w, year);

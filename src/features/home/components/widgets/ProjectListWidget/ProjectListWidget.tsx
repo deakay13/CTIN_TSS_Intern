@@ -1,9 +1,9 @@
 import * as React from "react";
 import styles from "./ProjectListWidget.module.scss";
-import { HomeCell } from "../HomeCell/HomeCell";
+import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import { Icon } from "@fluentui/react/lib/Icon";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
-import { useHomeDashboard } from "../../HomeDashboardContext";
+import { useHomeDashboard } from "../../../context/HomeDashboardContext";
 
 export const ProjectListWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const {
@@ -80,7 +80,12 @@ export const ProjectListWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
             <div
               key={project.id}
               className={`${styles.projectItem} ${isActive ? styles.projectItemActive : ""}`}
-              onClick={() => setSelectedProjectId(project.id)}
+              onClick={() => {
+                setSelectedProjectId(project.id);
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new Event("openProjectHistoryPanel"));
+                }
+              }}
             >
               <div className={styles.projectInfo}>
                 <span className={styles.projectTitle} title={project.title}>

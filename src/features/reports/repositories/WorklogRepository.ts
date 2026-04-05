@@ -163,6 +163,63 @@ export default class WorklogRepository extends ListRepository {
     }
   }
 
+  public async getByWeekRange(startWeek: number, endWeek: number, year: number): Promise<IWorklog[]> {
+    try {
+      const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: `Week ge ${startWeek} and Week le ${endWeek} and Year eq ${year}`,
+        orderBy: [{ field: "Modified", ascending: false }],
+      });
+      return items.map(mapWorklog);
+    } catch (err) {
+      logger.error("getByWeekRange failed:", err);
+      throw err;
+    }
+  }
+
+  public async getByWeekRangeForEmployee(startWeek: number, endWeek: number, year: number, email: string): Promise<IWorklog[]> {
+    try {
+      const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: `Week ge ${startWeek} and Week le ${endWeek} and Year eq ${year} and Employee/EMail eq '${email}'`,
+        orderBy: [{ field: "Modified", ascending: false }],
+      });
+      return items.map(mapWorklog);
+    } catch (err) {
+      logger.error("getByWeekRangeForEmployee failed:", err);
+      throw err;
+    }
+  }
+
+  public async getByWeekRangeForEmails(startWeek: number, endWeek: number, year: number, emails: string[]): Promise<IWorklog[]> {
+    if (emails.length === 0) return [];
+    try {
+      const chunkSize = 30;
+      const allWorklogs: IWorklog[] = [];
+
+      for (let i = 0; i < emails.length; i += chunkSize) {
+        const chunk = emails.slice(i, i + chunkSize);
+        const emailFilter = chunk.map(e => `Employee/EMail eq '${e}'`).join(" or ");
+        const filter = `Week ge ${startWeek} and Week le ${endWeek} and Year eq ${year} and (${emailFilter})`;
+
+        const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+          select: SELECT_FIELDS,
+          expand: EXPAND_FIELDS,
+          filter,
+          orderBy: [{ field: "Modified", ascending: false }],
+        });
+        allWorklogs.push(...items.map(mapWorklog));
+      }
+
+      return allWorklogs;
+    } catch (err) {
+      logger.error("getByWeekRangeForEmails failed:", err);
+      throw err;
+    }
+  }
+
   public async getByYear(year: number): Promise<IWorklog[]> {
     try {
       const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {

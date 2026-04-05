@@ -13,9 +13,10 @@ export type HomeWidgetId =
   | "project-history"
   | "manager-summary"
   | "weekly-worklog-tabs"
-  | "category-breakdown-tabs";
+  | "category-breakdown-tabs"
+  | "week-range-selector";
 
-export type HomeWidgetSize = "1-cell" | "2-cell-horizontal" | "4-cell";
+export type HomeWidgetSize = "1-cell" | "2-cell-horizontal" | "3-cell" | "4-cell";
 
 export type HomeLayoutVariant = HomeVariant | "loading";
 

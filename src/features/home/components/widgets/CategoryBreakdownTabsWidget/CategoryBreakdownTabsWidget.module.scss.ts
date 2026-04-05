@@ -1,22 +1,22 @@
 
 require("./CategoryBreakdownTabsWidget.module.css");
 const styles = {
-  container: 'container_4c0642b6',
-  kpiContainer: 'kpiContainer_4c0642b6',
-  kpiCard: 'kpiCard_4c0642b6',
-  kpiLabel: 'kpiLabel_4c0642b6',
-  kpiValue: 'kpiValue_4c0642b6',
-  chartContainer: 'chartContainer_4c0642b6',
-  emptyState: 'emptyState_4c0642b6',
-  emptyStateIcon: 'emptyStateIcon_4c0642b6',
-  emptyStateText: 'emptyStateText_4c0642b6',
-  customTooltip: 'customTooltip_4c0642b6',
-  tooltipHeader: 'tooltipHeader_4c0642b6',
-  tooltipBody: 'tooltipBody_4c0642b6',
-  tooltipRow: 'tooltipRow_4c0642b6',
-  dot: 'dot_4c0642b6',
-  label: 'label_4c0642b6',
-  value: 'value_4c0642b6'
+  container: 'container_58f5ad86',
+  kpiContainer: 'kpiContainer_58f5ad86',
+  kpiCard: 'kpiCard_58f5ad86',
+  kpiLabel: 'kpiLabel_58f5ad86',
+  kpiValue: 'kpiValue_58f5ad86',
+  chartContainer: 'chartContainer_58f5ad86',
+  emptyState: 'emptyState_58f5ad86',
+  emptyStateIcon: 'emptyStateIcon_58f5ad86',
+  emptyStateText: 'emptyStateText_58f5ad86',
+  customTooltip: 'customTooltip_58f5ad86',
+  tooltipHeader: 'tooltipHeader_58f5ad86',
+  tooltipBody: 'tooltipBody_58f5ad86',
+  tooltipRow: 'tooltipRow_58f5ad86',
+  dot: 'dot_58f5ad86',
+  label: 'label_58f5ad86',
+  value: 'value_58f5ad86'
 };
 
 export default styles;

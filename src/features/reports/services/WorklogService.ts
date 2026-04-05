@@ -69,6 +69,29 @@ export default class WorklogService {
     }
   }
 
+  public async getWorklogsByWeekRange(
+    startWeek: number,
+    endWeek: number,
+    year: number,
+    email: string,
+    scopeInfo?: IWorklogScopeInfo,
+  ): Promise<IWorklog[]> {
+    const info = scopeInfo ?? (await this.getScopeInfo(email));
+
+    switch (info.scope) {
+      case "center":
+        return this.worklogRepo.getByWeekRange(startWeek, endWeek, year);
+      case "department": {
+        if (!info.departmentCode) return [];
+        const deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
+        return this.worklogRepo.getByWeekRangeForEmails(startWeek, endWeek, year, deptEmails);
+      }
+      case "own":
+      default:
+        return this.worklogRepo.getByWeekRangeForEmployee(startWeek, endWeek, year, email);
+    }
+  }
+
   public async getById(id: number): Promise<IWorklog | undefined> {
     return this.worklogRepo.getById(id);
   }
@@ -186,6 +209,33 @@ export default class WorklogService {
       this.worklogRepo.getByWeek(week, year),
     ]);
 
+    return this.enrichAndFilterReports(all, worklogs, email, info);
+  }
+
+  public async getWeeklyReportsByRange(
+    startWeek: number,
+    endWeek: number,
+    year: number,
+    email: string,
+    scopeInfo?: IWorklogScopeInfo,
+  ): Promise<IWeeklyReport[]> {
+    const info = scopeInfo ?? (await this.getScopeInfo(email));
+    
+    // Using parallel fetch for reports and worklogs
+    const [all, worklogs] = await Promise.all([
+      this.reportRepo.getByWeekRange(startWeek, endWeek, year),
+      this.worklogRepo.getByWeekRange(startWeek, endWeek, year),
+    ]);
+
+    return this.enrichAndFilterReports(all, worklogs, email, info);
+  }
+
+  private async enrichAndFilterReports(
+    all: IWeeklyReport[],
+    worklogs: IWorklog[],
+    email: string,
+    info: IWorklogScopeInfo,
+  ): Promise<IWeeklyReport[]> {
     // Build effort lookup: email → { project, learning, seminar, other }
     const effortMap = new Map<string, { project: number; learning: number; seminar: number; other: number }>();
     for (const w of worklogs) {
@@ -203,7 +253,27 @@ export default class WorklogService {
     }
 
     // Enrich reports with effort breakdown
-    const enriched = all.map((r) => {
+    // When there are multiple reports for the same user across weeks, we need to aggregate them too
+    const userReportsMap = new Map<string, IWeeklyReport>();
+    
+    for (const r of all) {
+      const key = r.employeeEmail.toLowerCase();
+      if (!userReportsMap.has(key)) {
+        userReportsMap.set(key, { ...r });
+      } else {
+        const existing = userReportsMap.get(key)!;
+        existing.projectCount += r.projectCount;
+        existing.learningCount += r.learningCount;
+        existing.seminarCount += r.seminarCount;
+        existing.otherCount += r.otherCount;
+        existing.totalWorklog += r.totalWorklog;
+        existing.totalEffort += r.totalEffort;
+      }
+    }
+
+    const mergedReports = Array.from(userReportsMap.values());
+
+    const enriched = mergedReports.map((r) => {
       const e = effortMap.get(r.employeeEmail.toLowerCase());
       return {
         ...r,

@@ -20,12 +20,14 @@ import type {
   IHomeCategoryBreakdown,
   IHomeCategoryBreakdownItem,
   HomeBreakdownActivityType,
+  IHomeWeekRange,
 } from "../models/IHomeDashboard";
 import {
   EMPTY_EFFORT_BREAKDOWN,
   EMPTY_MANAGER_SUMMARY,
   EMPTY_CATEGORY_BREAKDOWN,
   HOME_ROLE_META,
+  EFFORT_LIMIT,
 } from "../constants/homeDashboard.constants";
 
 const logger = createLogger("HomePageVM");
@@ -110,6 +112,19 @@ export const useHomePageVM = (
   const [weeklyReportsError, setWeeklyReportsError] = React.useState<string | null>(null);
   const [weeklyReportsScopeLabel, setWeeklyReportsScopeLabel] = React.useState<string>("");
 
+  const { week: currentW, year: currentY } = getCurrentWeek();
+  const defaultPeriod: IHomeWeekRange = React.useMemo(() => ({
+    year: currentY,
+    startWeek: currentW,
+    endWeek: currentW,
+    weeks: [currentW],
+  }), [currentW, currentY]);
+
+  const [selectedPeriod, setSelectedPeriod] = React.useState<IHomeWeekRange>(defaultPeriod);
+  const selectedPeriodLabel = selectedPeriod.weeks.length > 1
+    ? `Tuần ${selectedPeriod.startWeek} - ${selectedPeriod.endWeek}/${selectedPeriod.year}`
+    : `Tuần ${selectedPeriod.startWeek}/${selectedPeriod.year}`;
+
   const loadDashboard = React.useCallback(async () => {
     if (!currentUser?.email) return;
 
@@ -131,7 +146,7 @@ export const useHomePageVM = (
     setWeeklyReportsScopeLabel("");
 
     const email = currentUser.email.toLowerCase();
-    const { week, year } = getCurrentWeek();
+    const { startWeek, endWeek, year } = selectedPeriod;
 
     try {
       const [worklogScopeResult, projectScopeResult] = await Promise.allSettled([
@@ -158,7 +173,7 @@ export const useHomePageVM = (
       const promises: Promise<any>[] = [
         safeAction(
           () =>
-            worklogServiceRef.current.getWorklogsByWeek(week, year, email, {
+            worklogServiceRef.current.getWorklogsByWeekRange(startWeek, endWeek, year, email, {
               ...scopeInfo,
               scope: "own",
             }),
@@ -176,9 +191,8 @@ export const useHomePageVM = (
         ),
         safeAction(
           () =>
-            worklogServiceRef.current.getWeeklyReports(
-              week,
-              year,
+            worklogServiceRef.current.getWeeklyReportsByRange(
+              startWeek, endWeek, year,
               email,
               scopeInfo
             ),
@@ -195,7 +209,7 @@ export const useHomePageVM = (
         promises.push(
           safeAction(
             () =>
-              worklogServiceRef.current.getWorklogsByWeek(week, year, email, {
+              worklogServiceRef.current.getWorklogsByWeekRange(startWeek, endWeek, year, email, {
                 ...scopeInfo,
                 scope: managerScope,
               }),
@@ -479,7 +493,7 @@ export const useHomePageVM = (
     } finally {
       setLoading(false);
     }
-  }, [currentUser]);
+  }, [currentUser, selectedPeriod]);
 
   React.useEffect(() => {
     void loadDashboard();
@@ -508,6 +522,10 @@ export const useHomePageVM = (
     weeklyReports,
     weeklyReportsError,
     weeklyReportsScopeLabel,
+    selectedPeriod,
+    selectedPeriodLabel,
+    setSelectedPeriod,
+    effortLimit: EFFORT_LIMIT * selectedPeriod.weeks.length,
     reload: loadDashboard,
   };
 };
