@@ -308,77 +308,28 @@ const MobileSyncProgressTab: React.FC<{
       {/* ── Timeline ── */}
       {isLoadingTimeline ? (
         <Spinner label="Đang kiểm tra..." />
+      ) : hasToken ? (
+        <SyncTimeline steps={timeline} />
       ) : (
+        /* Placeholder khi chưa theo dõi */
         <div style={{ position: "relative", paddingLeft: 12 }}>
-          {/* Vertical line */}
           <div style={{
             position: "absolute",
-            left: 18,
-            top: 8,
-            bottom: 8,
-            width: 2,
-            backgroundColor: hasToken ? "#e5e7eb" : "#f3f4f6",
+            left: 18, top: 8, bottom: 8, width: 2,
+            backgroundColor: "#f3f4f6",
           }} />
-
-          {/* Steps */}
-          {hasToken ? (
-            timeline.map((step, idx) => {
-              const isFailed  = step.status === "failed";
-              const isPending = step.status === "pending";
-              const isCompleted = step.status === "done";
-
-              // Node colors
-              const nodeBorder = isFailed   ? "#ef4444"
-                               : isPending  ? "#f97316"
-                               : isCompleted ? "#006aad"
-                               : "#d1d5db";
-              const nodeBg    = isCompleted ? "#006aad" : "#fff";
-              const textColor = isFailed   ? "#ef4444"
-                               : isPending  ? "#f97316"
-                               : isCompleted ? "#1f2937"
-                               : "#9ca3af";
-
-              return (
-                <div key={idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 28 }}>
-                  {/* Node */}
-                  <div style={{
-                    position: "absolute", left: 0, top: 3,
-                    width: 14, height: 14, borderRadius: "50%",
-                    border: `2px solid ${nodeBorder}`,
-                    backgroundColor: nodeBg,
-                    zIndex: 1,
-                  }} />
-                  {/* Label */}
-                  <p style={{
-                    margin: 0,
-                    fontSize: 13,
-                    fontWeight: isPending || isFailed ? 600 : 400,
-                    color: textColor,
-                    lineHeight: 1.4,
-                  }}>
-                    {step.label}
-                    {isPending && (
-                      <span style={{ fontSize: 11, fontWeight: 400, color: "#f97316", marginLeft: 4 }}>(Optional)</span>
-                    )}
-                  </p>
-                </div>
-              );
-            })
-          ) : (
-            /* Placeholder khi chưa theo dõi */
-            EMPTY_SYNC_STEPS.map((label, idx) => (
-              <div key={idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 28 }}>
-                <div style={{
-                  position: "absolute", left: 0, top: 3,
-                  width: 14, height: 14, borderRadius: "50%",
-                  border: "2px solid #e5e7eb",
-                  backgroundColor: "#fff",
-                  zIndex: 1,
-                }} />
-                <p style={{ margin: 0, fontSize: 13, color: "#d1d5db" }}>{label}</p>
-              </div>
-            ))
-          )}
+          {EMPTY_SYNC_STEPS.map((label, idx) => (
+            <div key={idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 28 }}>
+              <div style={{
+                position: "absolute", left: 0, top: 3,
+                width: 14, height: 14, borderRadius: "50%",
+                border: "2px solid #e5e7eb",
+                backgroundColor: "#fff",
+                zIndex: 1,
+              }} />
+              <p style={{ margin: 0, fontSize: 13, color: "#d1d5db" }}>{label}</p>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -704,8 +655,8 @@ const ProjectDetailPage: React.FC = () => {
       const candidates = await ctx.syncService.findCandidates(project);
       setSyncCandidates(candidates);
       setSyncDialogOpen(true);
-    } catch {
-      setSyncError("Không thể tìm kiếm dự án APC.");
+    } catch (err: any) {
+      setSyncError(err?.message || "Không thể tìm kiếm dự án APC.");
     } finally {
       setSyncSearching(false);
     }

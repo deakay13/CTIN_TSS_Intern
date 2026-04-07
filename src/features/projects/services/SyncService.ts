@@ -36,9 +36,8 @@ export default class SyncService {
   }
 
   public async findCandidates(project: IProject): Promise<IAPCProject[]> {
-    if (!project.startDate || !project.businessUnitCode) {
-      logger.warn("findCandidates: project missing startDate or businessUnitCode");
-      return [];
+    if (!project.businessUnitCode) {
+      throw new Error("Dự án chưa có Business Unit. Vui lòng cập nhật thông tin dự án trước khi bật theo dõi.");
     }
 
     const year = this.getResolveYear(project);
