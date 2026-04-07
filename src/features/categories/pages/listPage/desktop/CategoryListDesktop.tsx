@@ -116,11 +116,11 @@ export const CategoryListDesktop: React.FC<IListPageViewProps> = ({
           <div className={styles.headingBlock}>
             <div className={styles.headingRow}>
               <div className={styles.headingIcon}>
-                <Icon iconName={searchValue.trim() ? "Search" : (selectedGroupMeta?.icon || "Tag")} />
+                <Icon iconName={selectedGroupMeta?.icon || "Tag"} />
               </div>
               <div>
                 <p className={styles.headingEyebrow}>Danh mục</p>
-                <h2>{searchValue.trim() ? `Kết quả tìm kiếm "${searchValue}"` : (selectedGroupMeta?.label || selectedGroup)}</h2>
+                <h2>{selectedGroupMeta?.label || selectedGroup}</h2>
               </div>
             </div>
             <div className={styles.summaryPill}>
