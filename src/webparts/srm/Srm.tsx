@@ -15,7 +15,7 @@ import { routes } from "@core/helper/routes_helper";
 import { usePageFactory } from "@core/helper/pageFactory";
 import { buildRoutePath } from "@core/helper/routePathHelper";
 import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
-import { SpotlightSearch, ToastProvider, FeedbackButton, ErrorBoundary } from "@core/ui";
+import { SpotlightSearch, ToastProvider, ErrorBoundary } from "@core/ui";
 import { useActivityLogger } from "@core/hooks/useActivityLogger";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 
@@ -154,7 +154,6 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
               isOpen={spotlightOpen}
               onClose={() => setSpotlightOpen(false)}
             />
-            <FeedbackButton context={context} />
           </HashRouter>
         </ErrorBoundary>
       </ListPreferenceProvider>

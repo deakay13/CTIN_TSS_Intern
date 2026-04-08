@@ -157,233 +157,6 @@ const SyncStatusBadge: React.FC<{ status: SyncCodeStatus }> = ({ status }) => {
   );
 };
 
-// ── SyncProgressTab (Desktop) ─────────────────────────────────────────────────
-const SyncProgressTab: React.FC<{
-  project: IProject;
-  onOpenFollowDialog: () => void;
-  isLoadingTimeline: boolean;
-  timeline: ISyncTimelineStep[];
-  liveCode?: string;
-}> = ({ project, onOpenFollowDialog, isLoadingTimeline, timeline, liveCode }) => {
-  if (!project.projectCode) {
-    return (
-      <div style={{ padding: "32px 24px", textAlign: "center" }}>
-        <Icon iconName="Sync" style={{ fontSize: 36, color: "#d1d5db", display: "block", margin: "0 auto 12px" }} />
-        <p style={{ margin: "0 0 6px", fontSize: 15, fontWeight: 600, color: "#374151" }}>
-          Chưa liên kết với dự án APC
-        </p>
-        <p style={{ margin: "0 0 20px", fontSize: 13, color: "#6b7280" }}>
-          Bật theo dõi để liên kết và nhận trạng thái cấp mã từ APC.
-        </p>
-        <button
-          type="button"
-          className={formControlStyles.buttonPrimary}
-          onClick={onOpenFollowDialog}
-        >
-          <Icon iconName="Sync" style={{ marginRight: 6 }} />
-          Bật theo dõi ngay
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ padding: "20px 24px" }}>
-      {/* Info row */}
-      <div style={{ display: "flex", gap: 24, marginBottom: 20, flexWrap: "wrap" }}>
-        <div>
-          <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Token đang theo dõi</p>
-          <code style={{ fontSize: 13, background: "#f3f4f6", padding: "3px 8px", borderRadius: 4, color: "#374151" }}>
-            {project.projectCode}
-          </code>
-        </div>
-        {liveCode && liveCode !== project.projectCode && (
-          <div>
-            <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Mã DA chính thức</p>
-            <span style={{ fontSize: 14, fontWeight: 700, color: "#059669" }}>{liveCode}</span>
-          </div>
-        )}
-        <div>
-          <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Trạng thái</p>
-          <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
-        </div>
-      </div>
-
-      {/* Timeline */}
-      {isLoadingTimeline ? (
-        <Spinner label="Đang kiểm tra trạng thái APC..." />
-      ) : (
-        <div style={{ position: "relative", paddingLeft: 16 }}>
-          <div style={{ position: "absolute", left: 22, top: 16, bottom: 16, width: 2, backgroundColor: "#e5e7eb" }} />
-          {timeline.map((step, idx) => (
-            <div key={idx} style={{ position: "relative", marginBottom: 20, paddingLeft: 36 }}>
-              <div style={{
-                position: "absolute", left: 0, top: 2,
-                width: 14, height: 14, borderRadius: "50%", border: "2px solid",
-                borderColor: step.status === "done" ? "#059669" : step.status === "pending" ? "#006aad" : step.status === "failed" ? "#dc2626" : "#d1d5db",
-                backgroundColor: step.status === "done" ? "#059669" : step.status === "pending" ? "#eff6ff" : step.status === "failed" ? "#fef2f2" : "#fff",
-                zIndex: 1,
-              }} />
-              <p style={{
-                margin: 0, fontSize: 14, fontWeight: step.status === "pending" ? 600 : 400,
-                color: step.status === "done" ? "#059669" : step.status === "pending" ? "#006aad" : step.status === "failed" ? "#dc2626" : "#9ca3af",
-              }}>
-                {step.label}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-// ── Placeholder steps khi chưa theo dõi ──────────────────────────────────────
-const EMPTY_SYNC_STEPS = [
-  "Liên kết với dự án APC",
-  "Chờ BU phê duyệt",
-  "Chờ BOD phê duyệt",
-  "Cấp mã dự án chính thức",
-];
-
-// ── MobileSyncProgressTab ─────────────────────────────────────────────────────
-const MobileSyncProgressTab: React.FC<{
-  project: IProject;
-  onOpenFollowDialog: () => void;
-  isLoadingTimeline: boolean;
-  timeline: ISyncTimelineStep[];
-  liveCode?: string;
-  showFollowButton: boolean;
-  isSearching: boolean;
-}> = ({ project, onOpenFollowDialog, isLoadingTimeline, timeline, liveCode, showFollowButton, isSearching }) => {
-  const hasToken = !!project.projectCode;
-
-  return (
-    <div style={{ padding: "16px" }}>
-      {/* ── Header ── */}
-      <p style={{
-        margin: "0 0 4px",
-        fontSize: 11, fontWeight: 700, textTransform: "uppercase",
-        letterSpacing: "0.05em", color: "#9ca3af",
-      }}>
-        Tiến trình đồng bộ
-      </p>
-
-      {/* ── Nút Bật theo dõi (chỉ hiện khi Manager + chưa approved) ── */}
-      {showFollowButton && !hasToken && (
-        <button
-          type="button"
-          onClick={onOpenFollowDialog}
-          disabled={isSearching}
-          style={{
-            display: "inline-flex", alignItems: "center", gap: 6,
-            marginBottom: 16, padding: "8px 16px",
-            background: "#006aad", color: "#fff",
-            border: "none", borderRadius: 8,
-            fontSize: 13, fontWeight: 600, cursor: "pointer",
-            opacity: isSearching ? 0.7 : 1,
-          }}
-        >
-          <Icon iconName="Sync" style={{ fontSize: 13 }} />
-          {isSearching ? "Đang tìm..." : "Bật theo dõi"}
-        </button>
-      )}
-
-      {/* ── Token info (hiện khi đã theo dõi) ── */}
-      {hasToken && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-          <code style={{
-            fontSize: 12, background: "#f3f4f6",
-            padding: "2px 8px", borderRadius: 4, color: "#374151",
-          }}>
-            {project.projectCode}
-          </code>
-          {liveCode && liveCode !== project.projectCode && (
-            <span style={{ fontSize: 13, fontWeight: 700, color: "#059669" }}>{liveCode}</span>
-          )}
-          <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
-        </div>
-      )}
-
-      {/* ── Timeline ── */}
-      {isLoadingTimeline ? (
-        <Spinner label="Đang kiểm tra..." />
-      ) : (
-        <div style={{ position: "relative", paddingLeft: 12 }}>
-          {/* Vertical line */}
-          <div style={{
-            position: "absolute",
-            left: 18,
-            top: 8,
-            bottom: 8,
-            width: 2,
-            backgroundColor: hasToken ? "#e5e7eb" : "#f3f4f6",
-          }} />
-
-          {/* Steps */}
-          {hasToken ? (
-            timeline.map((step, idx) => {
-              const isFailed  = step.status === "failed";
-              const isPending = step.status === "pending";
-              const isCompleted = step.status === "done";
-
-              // Node colors
-              const nodeBorder = isFailed   ? "#ef4444"
-                               : isPending  ? "#f97316"
-                               : isCompleted ? "#006aad"
-                               : "#d1d5db";
-              const nodeBg    = isCompleted ? "#006aad" : "#fff";
-              const textColor = isFailed   ? "#ef4444"
-                               : isPending  ? "#f97316"
-                               : isCompleted ? "#1f2937"
-                               : "#9ca3af";
-
-              return (
-                <div key={idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 28 }}>
-                  {/* Node */}
-                  <div style={{
-                    position: "absolute", left: 0, top: 3,
-                    width: 14, height: 14, borderRadius: "50%",
-                    border: `2px solid ${nodeBorder}`,
-                    backgroundColor: nodeBg,
-                    zIndex: 1,
-                  }} />
-                  {/* Label */}
-                  <p style={{
-                    margin: 0,
-                    fontSize: 13,
-                    fontWeight: isPending || isFailed ? 600 : 400,
-                    color: textColor,
-                    lineHeight: 1.4,
-                  }}>
-                    {step.label}
-                    {isPending && (
-                      <span style={{ fontSize: 11, fontWeight: 400, color: "#f97316", marginLeft: 4 }}>(Optional)</span>
-                    )}
-                  </p>
-                </div>
-              );
-            })
-          ) : (
-            /* Placeholder khi chưa theo dõi */
-            EMPTY_SYNC_STEPS.map((label, idx) => (
-              <div key={idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 28 }}>
-                <div style={{
-                  position: "absolute", left: 0, top: 3,
-                  width: 14, height: 14, borderRadius: "50%",
-                  border: "2px solid #e5e7eb",
-                  backgroundColor: "#fff",
-                  zIndex: 1,
-                }} />
-                <p style={{ margin: 0, fontSize: 13, color: "#d1d5db" }}>{label}</p>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-    </div>
-  );
-};
 
 // ── History Timeline ──────────────────────────────────────────────────────────
 const HistoryTimeline: React.FC<{ histories: IProjectHistoryEvent[]; compact?: boolean }> = ({ histories, compact }) => {
@@ -809,15 +582,53 @@ const ProjectDetailPage: React.FC = () => {
                 {/* Tab Đồng bộ — Mobile specific */}
                 {activeTab === "sync" && (
                   <div style={{ backgroundColor: "#fff", margin: "12px", borderRadius: 12, border: "1px solid #e5e7eb", overflow: "hidden" }}>
-                    <MobileSyncProgressTab
-                      project={project}
-                      onOpenFollowDialog={openFollowDialog}
-                      isLoadingTimeline={isLoadingTimeline || false}
-                      timeline={timelineSteps}
-                      liveCode={liveCodeStatus?.code || ""}
-                      showFollowButton={!!canOpenFollowDialog}
-                      isSearching={syncSearching}
-                    />
+                    <div style={{ padding: "16px" }}>
+                      <p style={{
+                        margin: "0 0 12px",
+                        fontSize: 11, fontWeight: 700, textTransform: "uppercase",
+                        letterSpacing: "0.05em", color: "#9ca3af",
+                      }}>
+                        Tiến trình đồng bộ
+                      </p>
+
+                      {/* Token info (hiện khi đã theo dõi) */}
+                      {project.projectCode && (
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+                          <code style={{
+                            fontSize: 12, background: "#f3f4f6",
+                            padding: "2px 8px", borderRadius: 4, color: "#374151",
+                          }}>
+                            {project.projectCode}
+                          </code>
+                          {liveCodeStatus?.code && liveCodeStatus.code !== project.projectCode && (
+                            <span style={{ fontSize: 13, fontWeight: 700, color: "#059669" }}>{liveCodeStatus.code}</span>
+                          )}
+                          <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
+                        </div>
+                      )}
+
+                      {syncError && (
+                        <div style={{ marginBottom: 12 }}>
+                          <InlineAlert type="error" message={syncError} />
+                        </div>
+                      )}
+
+                      {/* Timeline */}
+                      {isLoadingTimeline ? (
+                        <Spinner label="Đang kiểm tra..." />
+                      ) : (
+                        <SyncTimeline
+                          steps={timelineSteps}
+                          direction="vertical"
+                          placeholderSteps={!project.projectCode ? [
+                            "Liên kết với dự án APC",
+                            "Chờ BU phê duyệt",
+                            "Chờ BOD phê duyệt",
+                            "Cấp mã dự án chính thức",
+                          ] : undefined}
+                        />
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -849,8 +660,8 @@ const ProjectDetailPage: React.FC = () => {
                 </button>
               )}
 
-              {/* ── Mobile: Nút Bật theo dõi (nếu cần) ── */}
-              {canOpenFollowDialog && activeTab === "sync" && !project.projectCode && (
+              {/* ── Mobile: Nút Bật/Chọn lại theo dõi ── */}
+              {canOpenFollowDialog && activeTab === "sync" && (
                 <div style={{ position: "fixed", bottom: 88, right: 20, zIndex: 100 }}>
                   <button
                     id="btn-follow-project-mobile"
@@ -1072,51 +883,48 @@ const ProjectDetailPage: React.FC = () => {
 
                   {activeTab === "sync" && (
                     <div style={{ padding: "16px 24px" }}>
+                      {/* Token info header – đồng nhất với mobile */}
+                      {project.projectCode && (
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
+                          <div>
+                            <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Token đang theo dõi</p>
+                            <code style={{ fontSize: 13, background: "#f3f4f6", padding: "3px 8px", borderRadius: 4, color: "#374151" }}>
+                              {project.projectCode}
+                            </code>
+                          </div>
+                          {liveCodeStatus?.code && liveCodeStatus.code !== project.projectCode && (
+                            <div>
+                              <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Mã DA chính thức</p>
+                              <span style={{ fontSize: 14, fontWeight: 700, color: "#059669" }}>{liveCodeStatus.code}</span>
+                            </div>
+                          )}
+                          <div>
+                            <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Trạng thái</p>
+                            <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
+                          </div>
+                        </div>
+                      )}
+
                       {syncError && (
                         <div style={{ marginBottom: 16 }}>
                           <InlineAlert type="error" message={syncError} />
                         </div>
                       )}
-                      {timelineSteps.length > 0 ? (
-                        <SyncTimeline steps={timelineSteps} />
-                      ) : (
-                        <div
-                          style={{
-                            textAlign: "center",
-                            color: "#6b7280",
-                            padding: "40px 0",
-                          }}
-                        >
-                          Không thể tải tiến trình đồng bộ.
-                        </div>
-                      )}
 
-                      {liveCodeStatus?.status && (
-                        <div
-                          style={{
-                            marginTop: 16,
-                            padding: "12px 16px",
-                            borderRadius: 8,
-                            backgroundColor: "#f9fafb",
-                            border: "1px solid #e5e7eb",
-                            fontSize: 13,
-                            color: "#4b5563",
-                          }}
-                        >
-                          Trạng thái hiện tại:{" "}
-                          <strong style={{ color: syncStatusDisplay.color }}>
-                            {liveCodeStatus.status}
-                          </strong>
-                          {project.projectCode && (
-                            <>
-                              {" "}
-                              · Mã DA:{" "}
-                              <strong style={{ color: "#059669" }}>
-                                {project.projectCode}
-                              </strong>
-                            </>
-                          )}
-                        </div>
+                      {/* Timeline */}
+                      {isLoadingTimeline ? (
+                        <Spinner label="Đang kiểm tra trạng thái APC..." />
+                      ) : (
+                        <SyncTimeline
+                          steps={timelineSteps}
+                          direction="horizontal"
+                          placeholderSteps={!project.projectCode ? [
+                            "Liên kết với dự án APC",
+                            "Chờ BU phê duyệt",
+                            "Chờ BOD phê duyệt",
+                            "Cấp mã dự án chính thức",
+                          ] : undefined}
+                        />
                       )}
                     </div>
                   )}
