@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useCategoryContext } from "../../context/CategoryContext";
 import { CATEGORY_GROUPS } from "../../config/constants";
 import { InlineAlert, DataLoader, usePagination } from "@core/ui";
-import { useDebounce } from "@core/hooks";
+import { useDebounce, useIsMobile } from "@core/hooks";
 import { CategoryListDesktop } from "./desktop/CategoryListDesktop";
 import { CategoryListMobile } from "./mobile/CategoryListMobile";
 import styles from "./ListPage.module.scss";
@@ -13,22 +13,12 @@ const CategoryListPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [localSearch, setLocalSearch] = React.useState("");
-  const [isMobile, setIsMobile] = React.useState(
-    typeof window !== "undefined" ? window.innerWidth <= 768 : false,
-  );
+  const isMobile = useIsMobile();
   const debouncedSearch = useDebounce(localSearch, 250);
 
   React.useEffect(() => {
     ctx.setSearchTerm(debouncedSearch);
   }, [ctx.setSearchTerm, debouncedSearch]);
-
-  React.useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 768);
-    handleResize();
-    window.addEventListener("resize", handleResize);
-
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
 
   const handleGroupSelect = React.useCallback(
     (key: string) => {

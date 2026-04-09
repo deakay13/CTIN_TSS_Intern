@@ -46,8 +46,7 @@ const WorklogListPage: React.FC = () => {
   // Desktop state
   const [desktopSearch, setDesktopSearch] = React.useState("");
   const [desktopTypeTab, setDesktopTypeTab] = React.useState<ActivityType | "All">("All");
-  const [isDesktopFilterOpen, setIsDesktopFilterOpen] = React.useState(false);
-  const desktopFilterBtnRef = React.useRef<HTMLDivElement>(null);
+
 
   // Mobile state
   const [isFilterOpen, setIsFilterOpen] = React.useState(false);

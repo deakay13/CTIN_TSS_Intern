@@ -857,7 +857,8 @@ const ProjectListPage: React.FC = () => {
           />
           {/* Panel */}
           <div style={{
-            position: 'fixed', top: 0, right: 0, bottom: 0, width: 420,
+            position: 'fixed', top: 0, right: 0, bottom: 0,
+            width: isMobile ? '100%' : 420,
             backgroundColor: '#fff', zIndex: 1000,
             boxShadow: '-4px 0 24px rgba(0,0,0,0.15)',
             display: 'flex', flexDirection: 'column',

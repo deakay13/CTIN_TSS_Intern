@@ -6,6 +6,7 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import { Persona, PersonaSize } from "@fluentui/react/lib/Persona";
 import { Panel, PanelType } from "@fluentui/react/lib/Panel";
 import { useHomeDashboard } from "../../../context/HomeDashboardContext";
+import { useIsMobile } from "@core/hooks";
 
 const formatDate = (dateStr: string) => {
   const d = new Date(dateStr);
@@ -46,19 +47,9 @@ export const ProjectHistoryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     selectedProjectId,
   } = useHomeDashboard();
 
-  const [isMobile, setIsMobile] = React.useState(
-    typeof window !== "undefined" ? window.matchMedia("(max-width: 768px)").matches : false
-  );
+  const isMobile = useIsMobile();
   
   const [isPanelOpen, setIsPanelOpen] = React.useState(false);
-
-  React.useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.matchMedia("(max-width: 768px)").matches);
-    };
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
 
   React.useEffect(() => {
     const onOpenPanel = () => {

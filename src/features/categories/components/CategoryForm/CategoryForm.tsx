@@ -4,6 +4,7 @@ import { useCategoryContext } from "../../context/CategoryContext";
 import { CategoryFormDesktop } from "./desktop/CategoryFormDesktop";
 import { CategoryFormMobile } from "./mobile/CategoryFormMobile";
 import type { ICategoryFormState } from "./CategoryForm.types";
+import { useIsMobile } from "@core/hooks";
 
 interface ICategoryFormProps {
   initialValues: ICategoryFormState;
@@ -28,23 +29,13 @@ export const CategoryForm: React.FC<ICategoryFormProps> = ({
   const [form, setForm] = React.useState<ICategoryFormState>(initialValues);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [formErrors, setFormErrors] = React.useState<Record<string, string>>({});
-  const [isMobile, setIsMobile] = React.useState(
-    typeof window !== "undefined" ? window.innerWidth <= 768 : false,
-  );
+  const isMobile = useIsMobile();
 
   React.useEffect(() => {
     setForm(initialValues);
     setFormError(null);
     setFormErrors({});
   }, [initialValues]);
-
-  React.useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 768);
-    handleResize();
-    window.addEventListener("resize", handleResize);
-
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
 
   const update = React.useCallback((changes: Partial<ICategoryFormState>) => {
     setFormError(null);

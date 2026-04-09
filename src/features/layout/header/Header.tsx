@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import type { IRouteMeta } from "@webparts/srm/routing/routes";
+import { useIsMobile } from "@core/hooks";
 import styles from "./Header.module.scss";
 import { TimekeepingButton, ApprovalDropdown } from "../components";
 
@@ -19,16 +20,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSearchClick,
   hidden,
 }) => {
-  const [isMobile, setIsMobile] = React.useState(
-    typeof window !== "undefined" ? window.innerWidth <= 768 : false,
-  );
-
-  React.useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 768);
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  const isMobile = useIsMobile();
 
   if (!isMobile && !SHOW_HEADER_NAV && !onSearchClick) {
     return null;
