@@ -1,5 +1,5 @@
 import type * as React from "react";
-import type { IProject } from "@features/projects/models/IProject";
+import type { IProject } from "@features/projects";
 import type {
   HomeVariant,
   IHomeEffortBreakdown,

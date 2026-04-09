@@ -1,19 +1,11 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
-import WorklogRepository from "@features/reports/repositories/WorklogRepository";
-import PlanRepository from "@features/reports/repositories/PlanRepository";
-import WeeklyReportRepository from "@features/reports/repositories/WeeklyReportRepository";
-import type { IWeeklyReport, IWorklog } from "@features/reports/models/IWorklog";
-import DepartmentRepository, {
-  SRMRole,
-} from "@core/repositories/DepartmentRepository";
-import WorklogService from "@features/reports/services/WorklogService";
-import ProjectRepository from "@features/projects/repositories/ProjectRepository";
-import ProjectService from "@features/projects/services/ProjectService";
-import { getCurrentWeek } from "@features/reports/services/WeekHelper";
+import { WorklogRepository, PlanRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService, getCurrentWeek } from "@features/reports";
+import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import { ProjectRepository, ProjectService, type IProject } from "@features/projects";
 import { safeAction, createLogger } from "@core/helper";
-import type { IProject } from "@features/projects/models/IProject";
+
 import type {
   IHomeEffortBreakdown,
   IHomeManagerSummary,

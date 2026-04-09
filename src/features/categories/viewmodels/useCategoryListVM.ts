@@ -9,9 +9,8 @@ import { DEFAULT_GROUP } from "../config/constants";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
 
-import ProjectRepository from "@features/projects/repositories/ProjectRepository";
-import WorklogRepository from "@features/reports/repositories/WorklogRepository";
-import PlanRepository from "@features/reports/repositories/PlanRepository";
+import { ProjectRepository } from "@features/projects";
+import { WorklogRepository, PlanRepository } from "@features/reports";
 
 const logger = createLogger("CategoryListVM");
 

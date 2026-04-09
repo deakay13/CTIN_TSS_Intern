@@ -2,9 +2,8 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import * as ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 
-import ProjectRepository from "@features/projects/repositories/ProjectRepository";
-import type { IProject } from "@features/projects/models/IProject";
-import WorklogRepository from "../repositories/WorklogRepository";
+import { ProjectRepository, type IProject } from "@features/projects";
+import { WorklogRepository } from "@features/reports";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import {
   renderBarChart,

@@ -1,10 +1,10 @@
 import * as React from "react";
 import { AppFooter } from "@core/ui";
 import { IRouteMeta } from "@webparts/srm/routing/routes";
-import { Header } from "@features/layout/header/Header";
-import { Sidebar } from "@features/layout/sidebar";
+import { Header } from "./header/Header";
+import { Sidebar } from "./sidebar";
 import styles from "@webparts/srm/Srm.module.scss";
-import { Breadcrumbs } from "@features/layout/breadcrumbs/Breadcrumbs";
+import { Breadcrumbs } from "./breadcrumbs/Breadcrumbs";
 
 export interface LayoutProps {
   route: IRouteMeta;

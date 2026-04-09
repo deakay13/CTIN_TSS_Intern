@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Callout, DirectionalHint } from "@fluentui/react";
 import { Icon } from "@fluentui/react/lib/Icon";
-import { getWeeksInYear } from "@features/reports/services/WeekHelper";
+import { getWeeksInYear } from "@features/reports";
 import { useHomeDashboard } from "../../../context/HomeDashboardContext";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";

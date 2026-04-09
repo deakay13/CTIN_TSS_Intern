@@ -1,6 +1,6 @@
 import * as React from "react";
-import type { IProject } from "@features/projects/models/IProject";
-import type { IWeeklyReport } from "@features/reports/models/IWorklog";
+import type { IProject } from "@features/projects";
+import type { IWeeklyReport } from "@features/reports";
 import type {
   HomeVariant,
   IHomeEffortBreakdown,

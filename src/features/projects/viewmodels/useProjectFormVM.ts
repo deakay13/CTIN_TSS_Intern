@@ -1,11 +1,10 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { IProject, IProjectInput } from "../models/IProject";
-import type { ICategory } from "@features/categories/models/ICategory";
+import { CategoryRepository, type ICategory } from "@features/categories";
 import ProjectRepository from "../repositories/ProjectRepository";
 import ProjectService from "../services/ProjectService";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
-import CategoryRepository from "@features/categories/repositories/CategoryRepository";
 import { PROJECT_GROUPS } from "../config/constants";
 import { safeAction, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
