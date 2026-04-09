@@ -37,6 +37,8 @@ const pageIcons: { [key: string]: string } = {
   projects: "ProjectDocument",
   reports: "ReportDocument",
   categories: "Tag",
+  weekly: "CalendarWorkWeek",
+  export: "ExcelDocument",
 };
 
 const displayNameMap: Record<string, string> = {
@@ -64,6 +66,8 @@ const displayNameMap: Record<string, string> = {
   projects: "Dự án",
   reports: "Báo cáo",
   categories: "Danh mục",
+  weekly: "Báo cáo tuần",
+  export: "Xuất báo cáo",
 };
 
 const getPageIcon = (pageName: string): string => {
@@ -148,7 +152,7 @@ export const Breadcrumbs: React.FC = () => {
           <li className={styles.breadcrumbItem}>
             <Icon iconName="ChevronRight" className={styles.separator} />
             <span className={styles.breadcrumbCurrent} aria-current="page">
-              <Icon iconName="Document" className={styles.icon} />
+              <Icon iconName={getPageIcon(filteredPathnames[0] || "detail")} className={styles.icon} />
               <span>{breadcrumbLabel || "Chi tiết"}</span>
             </span>
           </li>
