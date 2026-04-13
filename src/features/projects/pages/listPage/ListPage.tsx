@@ -900,11 +900,14 @@ const ProjectListPage: React.FC = () => {
                 </div>
               ) : (
                 <div style={{ position: 'relative', paddingLeft: 8 }}>
-                  <div style={{ position: 'absolute', left: 13, top: 20, bottom: 0, width: 2, backgroundColor: '#e5e7eb' }} />
                   {[...historyPanelProject.histories]
                     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-                    .map((evt, idx) => (
+                    .map((evt, idx, arr) => (
                       <div key={idx} style={{ position: 'relative', marginBottom: 20, paddingLeft: 30 }}>
+                        {/* Line Segment separating dots */}
+                        {idx < arr.length - 1 && (
+                          <div style={{ position: 'absolute', left: 10, top: 12, bottom: -32, width: 2, backgroundColor: '#e5e7eb' }} />
+                        )}
                         {/* Dot */}
                         <div style={{
                           position: 'absolute', left: 5, top: 6,
