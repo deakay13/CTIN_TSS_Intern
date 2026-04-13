@@ -17,7 +17,7 @@ export default class CategoryRepository extends ListRepository {
 
   public async getAll(): Promise<ICategory[]> {
     const items = await this.getAllItems<any>(CATEGORY_LIST_TITLE, {
-      select: ["Id", "Title", "Description", "Group", "Created", "Modified"],
+      select: ["Id", "Title", "Description", "Group", "IsStart", "IsFinish", "Created", "Modified"],
       orderBy: [{ field: "Title", ascending: true }],
     });
     return items.map(this.mapCategory);
@@ -25,7 +25,7 @@ export default class CategoryRepository extends ListRepository {
 
   public async getById(id: number): Promise<ICategory | undefined> {
     const item = await this.getItemById<any>(CATEGORY_LIST_TITLE, id, {
-      select: ["Id", "Title", "Description", "Group", "Created", "Modified"],
+      select: ["Id", "Title", "Description", "Group", "IsStart", "IsFinish", "Created", "Modified"],
     });
     return item ? this.mapCategory(item) : undefined;
   }
@@ -78,6 +78,8 @@ export default class CategoryRepository extends ListRepository {
     title: item.Title || "",
     description: item.Description || "",
     group: item.Group || "",
+    isStart: item.IsStart === true,
+    isFinish: item.IsFinish === true,
     created: item.Created || undefined,
     modified: item.Modified || undefined,
   });

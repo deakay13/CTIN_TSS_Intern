@@ -3,6 +3,7 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import type { IPlan } from "../../models/IPlan";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IPlan";
 import { convertToVietnameseFormat } from "@core/helper";
+import { usePlanContext } from "../../context/PlanContext";
 import styles from "./PlanMobileCard.module.scss";
 
 function getISOWeekNumber(d: Date): number {
@@ -35,7 +36,13 @@ const PlanMobileCard: React.FC<IPlanMobileCardProps> = ({
     modifiedWeek === currentWeekNumber &&
     modifiedDate?.getFullYear() === new Date().getFullYear();
 
-  const isOverdue = plan.endDate && plan.statusTitle !== "Hoàn thành" && new Date(plan.endDate).getTime() < new Date().getTime() - 86400000;
+  const ctx = usePlanContext();
+  const currentStatus = React.useMemo(
+    () => ctx.categories?.find((c) => c.id === plan.statusId),
+    [ctx.categories, plan.statusId]
+  );
+  
+  const isOverdue = plan.endDate && currentStatus?.isFinish !== true && new Date(plan.endDate).getTime() < new Date().getTime() - 86400000;
 
   const endDateDisplay = plan.endDate
     ? (() => {

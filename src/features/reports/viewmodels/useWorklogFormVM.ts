@@ -150,9 +150,11 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
           }
         }
 
-        // Load category options from CategoryProject list
+        let finishedStatusIds = new Set<number>();
         try {
           const allCats = await catRepo.current.getAll();
+          finishedStatusIds = new Set(allCats.filter((c) => c.isFinish).map((c) => c.id));
+          
           setCategoryOptions(
             allCats.filter((c) => c.group === WORKLOG_CAT_GROUPS.CATEGORY).map((c) => ({ id: c.id, title: c.title })),
           );
@@ -167,9 +169,14 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
         }
 
         // If editing, load existing worklog
+        let existingWorklogProjectId: number | undefined;
+        let existingWorklogPlanId: number | undefined;
+
         if (worklogId) {
           const existing = await worklogRepo.current.getById(worklogId);
           if (existing) {
+            existingWorklogProjectId = existing.projectId;
+            existingWorklogPlanId = existing.planId;
             // P0 Security: Kiểm tra quyền sở hữu — chặn xem worklog người khác qua URL
             if (existing.employeeEmail.toLowerCase() !== email.toLowerCase()) {
               setError("Bạn không có quyền chỉnh sửa nhật ký này.");
@@ -206,6 +213,20 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
         } else {
           // No special init needed for new worklog
         }
+
+        // Lọc hiển thị: Giấu những dự án / kế hoạch đã "IsFinish" KHỎI danh sách thả xuống, 
+        // TRỪ KHI đang ở chế độ sửa và chính dự án/kế hoạch đó đang được gắn với worklog này.
+        setProjects((prev) => 
+          prev.filter(
+            (p) => !finishedStatusIds.has(p.statusId) || p.id === existingWorklogProjectId || p.id === preselectedProjectId
+          )
+        );
+        setPlans((prev) => 
+          prev.filter(
+            (p) => !finishedStatusIds.has(p.statusId) || p.id === existingWorklogPlanId
+          )
+        );
+
       } catch (err) {
         logger.error("Init failed:", err);
         setError("Lỗi khi tải dữ liệu.");

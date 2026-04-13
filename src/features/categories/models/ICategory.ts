@@ -3,6 +3,8 @@ export interface ICategory {
   title: string;
   description: string;
   group: string;
+  isStart?: boolean;
+  isFinish?: boolean;
   created?: string;
   modified?: string;
 }

@@ -3,6 +3,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { IPlan } from "../models/IPlan";
 import PlanRepository from "../repositories/PlanRepository";
 import PlanService from "../services/PlanService";
+import { CategoryRepository, type ICategory } from "@features/categories";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
 
@@ -14,9 +15,11 @@ export const usePlanListVM = (
 ) => {
   const repoRef = React.useRef(new PlanRepository(context));
   const serviceRef = React.useRef(new PlanService(repoRef.current));
+  const catRepoRef = React.useRef(new CategoryRepository(context));
   const toast = useToast();
 
   const [plans, setPlans] = React.useState<IPlan[]>([]);
+  const [categories, setCategories] = React.useState<ICategory[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [searchTerm, setSearchTerm] = React.useState("");
@@ -29,11 +32,21 @@ export const usePlanListVM = (
       () => serviceRef.current.getByCreator(currentUserEmail),
       "Tải danh sách kế hoạch"
     );
+    const catResult = await safeAction(
+      () => catRepoRef.current.getAll(),
+      "Tải danh mục"
+    );
+
     if (!result.success) {
       setError(result.error);
     } else {
       setPlans(result.data);
     }
+
+    if (catResult.success) {
+      setCategories(catResult.data);
+    }
+
     setLoading(false);
   }, [currentUserEmail]);
 
@@ -70,6 +83,7 @@ export const usePlanListVM = (
 
   return {
     plans,
+    categories,
     filteredPlans,
     loading,
     error,
