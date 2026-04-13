@@ -426,7 +426,6 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
           gapSpace={2}
           preventDismissOnScroll={false}
           layerProps={{ hostId: undefined, styles: { root: { zIndex: 1000000 } } }}
-          calloutMaxHeight={window.innerHeight * 0.4}
           styles={{
             root: {
               zIndex: 1000000,
@@ -445,7 +444,7 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
             onClick={(e) => e.stopPropagation()}
             style={{
               width: controlRef.current?.clientWidth,
-              maxHeight: window.innerHeight * 0.4,
+              maxHeight: "40vh",
               display: 'flex',
               flexDirection: 'column'
             }}

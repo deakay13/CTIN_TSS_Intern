@@ -95,17 +95,7 @@ function StepDot({ step }: { step: ISyncTimelineStep }): React.ReactElement {
 // ── Vertical Layout ───────────────────────────────────────────────────────────
 const VerticalTimeline: React.FC<{ steps: ISyncTimelineStep[] }> = ({ steps }) => (
   <div style={{ position: "relative", paddingLeft: 12 }}>
-    {/* Vertical line */}
-    <div style={{
-      position: "absolute",
-      left: 18,
-      top: 8,
-      bottom: 8,
-      width: 2,
-      backgroundColor: "#e5e7eb",
-    }} />
-
-    {steps.map((step, idx) => {
+    {steps.map((step, idx, arr) => {
       const isFailed = step.status === "failed";
       const isPending = step.status === "pending";
       const isCompleted = step.status === "done";
@@ -122,6 +112,13 @@ const VerticalTimeline: React.FC<{ steps: ISyncTimelineStep[] }> = ({ steps }) =
 
       return (
         <div key={step.key || idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 28 }}>
+          {/* Segment */}
+          {idx < arr.length - 1 && (
+            <div style={{
+              position: "absolute", left: 6, top: 10, bottom: -26, width: 2,
+              backgroundColor: "#e5e7eb", zIndex: 0
+            }} />
+          )}
           {/* Node */}
           <div style={{
             position: "absolute", left: 0, top: 3,
@@ -156,16 +153,14 @@ const VerticalTimeline: React.FC<{ steps: ISyncTimelineStep[] }> = ({ steps }) =
 // ── Vertical Placeholder ──────────────────────────────────────────────────────
 const VerticalPlaceholder: React.FC<{ labels: string[] }> = ({ labels }) => (
   <div style={{ position: "relative", paddingLeft: 12 }}>
-    <div style={{
-      position: "absolute",
-      left: 18,
-      top: 8,
-      bottom: 8,
-      width: 2,
-      backgroundColor: "#f3f4f6",
-    }} />
-    {labels.map((label, idx) => (
+    {labels.map((label, idx, arr) => (
       <div key={idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 28 }}>
+        {idx < arr.length - 1 && (
+          <div style={{
+            position: "absolute", left: 6, top: 10, bottom: -26, width: 2,
+            backgroundColor: "#f3f4f6", zIndex: 0
+          }} />
+        )}
         <div style={{
           position: "absolute", left: 0, top: 3,
           width: VERTICAL_DOT_SIZE, height: VERTICAL_DOT_SIZE, borderRadius: "50%",

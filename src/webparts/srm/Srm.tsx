@@ -74,7 +74,8 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
-          height: "100vh",
+          minHeight: 300,
+          padding: "40px 0",
           color: "#6b7280",
         }}
       >

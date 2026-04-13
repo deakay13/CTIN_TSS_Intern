@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
 import { ListEmptyState } from "@core";
+import { useIsMobile } from "@core/hooks";
 import styles from "./DataTable.module.scss";
 
 export type Column<T> = {
@@ -171,9 +172,7 @@ function DataTable<T>({
 
   // Initialize pinned state from columns config
   // Check for mobile view (adjust breakpoint as needed, e.g., 768px)
-  const isMobile = React.useMemo(() => {
-    return window.innerWidth <= 768;
-  }, []);
+  const isMobile = useIsMobile(768);
 
   const [pinnedIndices, setPinnedIndices] = React.useState<number[]>(() => {
     // If mobile, start with no columns pinned
