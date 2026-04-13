@@ -37,6 +37,14 @@ const sidebarItems: SidebarItem[] = [
     resourceCode: "categories",
   },
   {
+    id: "plans",
+    title: "Kế hoạch",
+    icon: "TaskManager",
+    iconFilled: "TaskManager",
+    path: "/plans",
+    resourceCode: "plans",
+  },
+  {
     id: "projects",
     title: "Dự án",
     icon: "ProjectCollection",

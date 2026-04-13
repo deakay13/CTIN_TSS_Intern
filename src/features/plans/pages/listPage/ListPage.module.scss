@@ -1,0 +1,213 @@
+.listPageWrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.headerContainer {
+  padding: 16px 0px 0;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: #111827;
+  }
+}
+
+.headerLayout {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.tableWrap {
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.titleLink {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-weight: 600;
+  color: #006aad;
+  text-align: left;
+  font-size: 14px;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: #00528a;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(0, 106, 173, 0.18);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+
+.typeBadge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: #f3f4f6;
+  color: #374151;
+  white-space: nowrap;
+}
+
+.typeLearning { background: #dbeafe; color: #1d4ed8; }
+.typeSeminar  { background: #fef9c3; color: #854d0e; }
+.typeOther    { background: #f3f4f6; color: #374151; }
+
+.actionBtns {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* ── Mobile ── */
+.mobileCardList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 100px;
+}
+
+.mobileLoading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 60px 0;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.mobileEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
+  text-align: center;
+}
+
+.fab {
+  position: fixed;
+  bottom: 90px;
+  right: 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #006aad;
+  border: none;
+  box-shadow: 0 4px 16px rgba(0, 106, 173, 0.40), 0 2px 6px rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 100;
+  transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    background: #005a96;
+    transform: scale(1.08);
+    box-shadow: 0 6px 20px rgba(0, 106, 173, 0.5), 0 3px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+
+/* ── Confirm dialog (reused from core if possible, or override here) ── */
+.confirmOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 299;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fadeIn 0.15s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.confirmDialog {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 400px;
+  width: 100%;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.confirmDialog h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.confirmDialog p {
+  margin: 0 0 20px;
+  font-size: 14px;
+  color: #4b5563;
+  line-height: 1.5;
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .listPageWrap {
+    padding: 16px;
+  }
+
+  .headerContainer {
+    padding: 0;
+  }
+
+  .headerLayout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

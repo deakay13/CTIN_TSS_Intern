@@ -1,7 +1,7 @@
 import * as React from "react";
 import { formControlStyles } from "@core/ui";
 import { Modal } from "@core/ui/Modal/Modal";
-import type { IPlanInput, ActivityType } from "../../models/IWorklog";
+import type { IPlanInput, ActivityType } from "@features/plans";
 import { DropdownField, DateField, CustomTextField } from "@core/ui";
 import styles from "./CreatePlanModal.module.scss";
 

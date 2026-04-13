@@ -1,5 +1,5 @@
 import type WorklogRepository from "../repositories/WorklogRepository";
-import type PlanRepository from "../repositories/PlanRepository";
+import type { default as PlanRepository } from "@features/plans/repositories/PlanRepository";
 import type WeeklyReportRepository from "../repositories/WeeklyReportRepository";
 import type DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";

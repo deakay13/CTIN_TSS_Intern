@@ -1,15 +1,14 @@
 // ── Activity Types ────────────────────────────────────────────────────────────
-export type ActivityType = "" | "Project" | "Learning" | "Seminar" | "Other";
+// Re-export từ @features/plans để dùng chung, tránh duplicate
+export type { ActivityType } from "@features/plans";
+export { ACTIVITY_TYPE_LABELS } from "@features/plans";
 
-export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
-  "": "",
-  Project: "Dự án",
-  Learning: "Học tập",
-  Seminar: "Hội thảo",
-  Other: "Khác",
-};
+// IPlan re-export để tránh breaking change với useWorklogListVM
+export type { IPlan } from "@features/plans";
 
 // ── Worklog ───────────────────────────────────────────────────────────────────
+
+import type { ActivityType } from "@features/plans";
 
 export interface IWorklog {
   id: number;
@@ -76,49 +75,6 @@ export interface IWorklogInput {
   nextPlan?: string;
   risk?: string;
   recommendation?: string;
-}
-
-// ── Plan ──────────────────────────────────────────────────────────────────────
-
-export interface IPlan {
-  id: number;
-  title: string;
-  content: string;
-  activityType: ActivityType;
-  categoryId?: number;
-  categoryTitle?: string;
-  phaseId?: number;
-  phaseTitle?: string;
-  statusId?: number;
-  statusTitle?: string;
-  endDate?: string;
-  createdByEmail: string;
-  createdAt: string;
-  modifiedAt: string;
-}
-
-export interface IPlanSPItem {
-  Id: number;
-  Title: string;
-  Content?: string;
-  ActivityType: string;
-  Category?: { Id: number; Title?: string };
-  Progress?: { Id: number; Title?: string };
-  Status?: { Id: number; Title?: string };
-  EndDate?: string;
-  Author?: { EMail?: string };
-  Created: string;
-  Modified: string;
-}
-
-export interface IPlanInput {
-  title: string;
-  content?: string;
-  activityType: ActivityType;
-  categoryId?: number;
-  phaseId?: number;
-  statusId?: number;
-  endDate?: string;
 }
 
 // ── Weekly Report ─────────────────────────────────────────────────────────────

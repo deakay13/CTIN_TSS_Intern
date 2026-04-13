@@ -13,7 +13,6 @@ import {
 import { useWorklogFormVM } from "../../viewmodels/useWorklogFormVM";
 import { ACTIVITY_TYPES, EFFORT_MIN, EFFORT_MAX, EFFORT_STEP } from "../../config/constants";
 import WeekSelector from "../WeekSelector/WeekSelector";
-import CreatePlanModal from "../CreatePlanModal/CreatePlanModal";
 import { useIsMobile } from "@core/hooks";
 import styles from "./WorklogForm.module.scss";
 
@@ -40,9 +39,6 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     projects, plans,
     categoryOptions, phaseOptions, statusOptions,
     handleSubmit,
-    isPlanModalOpen,
-    setPlanModalOpen,
-    handleCreatePlan,
   } = useWorklogFormVM(context, worklogId, preselectedProjectId);
 
   const isEdit = !!worklogId;
@@ -147,7 +143,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                   />
                 </div>
               ) : (
-                <div className={`${styles.fullWidth} ${(styles as any).planInputWrap}`}>
+                <div className={styles.fullWidth}>
                   <SearchableDropdown
                     label="Kế hoạch"
                     required
@@ -157,14 +153,6 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     placeholder="Chọn kế hoạch..."
                     error={errors.planId}
                   />
-                  <button
-                    type="button"
-                    className={`${formControlStyles.buttonSecondary} ${(styles as any).addPlanBtn}`}
-                    onClick={() => setPlanModalOpen(true)}
-                    title="Tạo kế hoạch mới"
-                  >
-                    <Icon iconName="Add" /> Mới
-                  </button>
                 </div>
               )}
 
@@ -306,18 +294,6 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
           </button>
         </div>
       </div>
-
-      {!isProject && (
-        <CreatePlanModal
-          isOpen={isPlanModalOpen}
-          onClose={() => setPlanModalOpen(false)}
-          onSave={handleCreatePlan}
-          categoryOptions={catOpts}
-          phaseOptions={phOpts}
-          statusOptions={stOpts}
-          defaultActivityType={form.activityType}
-        />
-      )}
     </div>
   );
 };

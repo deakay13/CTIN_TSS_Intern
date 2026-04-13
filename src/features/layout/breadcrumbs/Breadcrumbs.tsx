@@ -39,6 +39,7 @@ const pageIcons: { [key: string]: string } = {
   categories: "Tag",
   weekly: "CalendarWorkWeek",
   export: "ExcelDocument",
+  plans: "TaskManager",
 };
 
 const displayNameMap: Record<string, string> = {
@@ -68,6 +69,7 @@ const displayNameMap: Record<string, string> = {
   categories: "Danh mục",
   weekly: "Báo cáo tuần",
   export: "Xuất báo cáo",
+  plans: "Kế hoạch",
 };
 
 const getPageIcon = (pageName: string): string => {

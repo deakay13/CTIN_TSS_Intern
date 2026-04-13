@@ -1,8 +1,9 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import type { IWorklog, IPlan, ActivityType } from "../models/IWorklog";
+import type { IWorklog, ActivityType } from "../models/IWorklog";
+import type { IPlan } from "@features/plans";
+import { PlanRepository } from "@features/plans";
 import WorklogRepository from "../repositories/WorklogRepository";
-import PlanRepository from "../repositories/PlanRepository";
 import WeeklyReportRepository from "../repositories/WeeklyReportRepository";
 import PinnedItemsRepository from "../repositories/PinnedItemsRepository";
 import WorklogService from "../services/WorklogService";

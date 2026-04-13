@@ -1,0 +1,148 @@
+import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import type { IPlan, IPlanInput, ActivityType } from "../models/IPlan";
+import PlanRepository from "../repositories/PlanRepository";
+import PlanService from "../services/PlanService";
+import { CategoryRepository } from "@features/categories";
+import { safeAction, createLogger } from "@core/helper";
+import { useToast } from "@core/ui";
+import { PLAN_CAT_GROUPS } from "../config/constants";
+
+const logger = createLogger("PlanFormVM");
+
+interface IFormState {
+  title: string;
+  content: string;
+  activityType: ActivityType;
+  categoryId?: number;
+  phaseId?: number;
+  statusId?: number;
+  endDate?: string;
+}
+
+const INITIAL_FORM: IFormState = {
+  title: "",
+  content: "",
+  activityType: "" as ActivityType,
+};
+
+export const usePlanFormVM = (
+  context: WebPartContext,
+  planId?: number
+) => {
+  const repoRef = React.useRef(new PlanRepository(context));
+  const serviceRef = React.useRef(new PlanService(repoRef.current));
+  const catRepoRef = React.useRef(new CategoryRepository(context));
+  const toast = useToast();
+
+  const [form, setFormState] = React.useState<IFormState>(INITIAL_FORM);
+  const [loading, setLoading] = React.useState(!!planId);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+
+  const [categoryOptions, setCategoryOptions] = React.useState<{ id: number; title: string }[]>([]);
+  const [phaseOptions, setPhaseOptions] = React.useState<{ id: number; title: string }[]>([]);
+  const [statusOptions, setStatusOptions] = React.useState<{ id: number; title: string }[]>([]);
+
+  const setField = React.useCallback(
+    <K extends keyof IFormState>(key: K, value: IFormState[K]) => {
+      setErrors((errs) => ({ ...errs, [key]: "" }));
+      setFormState((prev) => ({ ...prev, [key]: value }));
+    },
+    []
+  );
+
+  React.useEffect(() => {
+    const init = async () => {
+      try {
+        setLoading(true);
+
+        const allCats = await catRepoRef.current.getAll();
+        setCategoryOptions(
+          allCats.filter((c) => c.group === PLAN_CAT_GROUPS.CATEGORY).map((c) => ({ id: c.id, title: c.title }))
+        );
+        setPhaseOptions(
+          allCats.filter((c) => c.group === PLAN_CAT_GROUPS.PHASE).map((c) => ({ id: c.id, title: c.title }))
+        );
+        setStatusOptions(
+          allCats.filter((c) => c.group === PLAN_CAT_GROUPS.STATUS).map((c) => ({ id: c.id, title: c.title }))
+        );
+
+        if (planId) {
+          const existing = await serviceRef.current.getById(planId);
+          if (existing) {
+            setFormState({
+              title: existing.title,
+              content: existing.content || "",
+              activityType: existing.activityType,
+              categoryId: existing.categoryId,
+              phaseId: existing.phaseId,
+              statusId: existing.statusId,
+              endDate: existing.endDate,
+            });
+          } else {
+            setError("Không tìm thấy kế hoạch.");
+          }
+        }
+      } catch (err) {
+        logger.error("Init failed:", err);
+        setError("Lỗi khi tải dữ liệu.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    void init();
+  }, [planId]);
+
+  const handleSubmit = React.useCallback(async (): Promise<IPlan | null> => {
+    setSaving(true);
+    setError(null);
+
+    const newErrors: Record<string, string> = {};
+    if (!form.title?.trim()) newErrors.title = "Tiêu đề là bắt buộc.";
+    if (!form.activityType) newErrors.activityType = "Loại hoạt động là bắt buộc.";
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      setSaving(false);
+      return null;
+    }
+
+    const payload: IPlanInput = {
+      title: form.title.trim(),
+      content: form.content,
+      activityType: form.activityType,
+      categoryId: form.categoryId,
+      phaseId: form.phaseId,
+      statusId: form.statusId,
+      endDate: form.endDate,
+    };
+
+    const result = await safeAction(
+      () =>
+        planId
+          ? serviceRef.current.update(planId, payload)
+          : serviceRef.current.create(payload),
+      planId ? "Chỉnh sửa kế hoạch" : "Tạo kế hoạch"
+    );
+
+    setSaving(false);
+
+    if (!result.success) {
+      setError(result.error);
+      toast.error(result.error);
+      return null;
+    }
+
+    toast.success(planId ? "Đã chỉnh sửa kế hoạch." : "Đã tạo kế hoạch mới.");
+    return result.data;
+  }, [form, planId, toast]);
+
+  return {
+    form, setField,
+    loading, saving, error, errors,
+    categoryOptions, phaseOptions, statusOptions,
+    handleSubmit,
+  };
+};

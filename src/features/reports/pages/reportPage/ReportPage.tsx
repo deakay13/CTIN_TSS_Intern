@@ -4,7 +4,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { Icon } from "@fluentui/react/lib/Icon";
 import type { IWeeklyReport } from "../../models/IWorklog";
 import WorklogRepository from "../../repositories/WorklogRepository";
-import PlanRepository from "../../repositories/PlanRepository";
+import PlanRepository from "@features/plans/repositories/PlanRepository";
 import WeeklyReportRepository from "../../repositories/WeeklyReportRepository";
 import WorklogService from "../../services/WorklogService";
 import type { IWorklogScopeInfo, WorklogScope } from "../../services/WorklogService";

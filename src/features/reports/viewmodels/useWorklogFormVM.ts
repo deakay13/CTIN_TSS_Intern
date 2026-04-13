@@ -1,8 +1,9 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import type { IWorklog, IWorklogInput, ActivityType, IPlan, IPlanInput } from "../models/IWorklog";
+import type { IWorklog, IWorklogInput, ActivityType } from "../models/IWorklog";
+import type { IPlan } from "@features/plans";
+import { PlanRepository } from "@features/plans";
 import WorklogRepository from "../repositories/WorklogRepository";
-import PlanRepository from "../repositories/PlanRepository";
 import WeeklyReportRepository from "../repositories/WeeklyReportRepository";
 import WorklogService from "../services/WorklogService";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
@@ -289,56 +290,11 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
     return result.data;
   }, [form, worklogId, toast]);
 
-  const [isPlanModalOpen, setPlanModalOpen] = React.useState(false);
-
-  // ── Handle Create Plan ──────────────────────────────────────────────────────
-  const handleCreatePlan = React.useCallback(async (payload: IPlanInput) => {
-    try {
-      const result = await safeAction(
-        () => planRepo.current.create(payload),
-        "Tạo kế hoạch mới"
-      );
-      
-      if (result.success && result.data) {
-        toast.success("Đã tạo kế hoạch thành công.");
-
-        // Refresh plans list – chỉ lấy plans của user hiện tại
-        const creatorEmail = context.pageContext.user?.email || "";
-        const allPlans = await planRepo.current.getByCreator(creatorEmail);
-        setPlans(allPlans);
-        
-        // Auto-select the newly created plan
-        setField("planId", result.data.id);
-        
-        // Also auto-select phase, status, category, endDate from the payload
-        // Note: setField("planId") uses stale plans state due to React batching,
-        // so we explicitly set all fields from the payload here.
-        if (payload.categoryId) setField("categoryId", payload.categoryId);
-        if (payload.phaseId) setField("phaseId", payload.phaseId);
-        if (payload.statusId) setField("statusId", payload.statusId);
-        if (payload.endDate) setField("endDate", payload.endDate);
-        // Auto-fill mô tả công việc từ nội dung kế hoạch
-        if (payload.content) setField("description", payload.content);
-        
-        return true;
-      } else {
-        toast.error(result.error);
-        return false;
-      }
-    } catch (err) {
-      logger.error("handleCreatePlan failed:", err);
-      toast.error("Lỗi hệ thống khi tạo kế hoạch.");
-      return false;
-    }
-  }, [context, setField, toast]);
-
   return {
     form, setField,
     loading, saving, error, errors,
     projects, plans,
     categoryOptions, phaseOptions, statusOptions,
     handleSubmit,
-    isPlanModalOpen, setPlanModalOpen,
-    handleCreatePlan,
   };
 };

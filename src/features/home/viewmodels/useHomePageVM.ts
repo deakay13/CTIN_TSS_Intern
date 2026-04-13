@@ -1,7 +1,8 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
-import { WorklogRepository, PlanRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService, getCurrentWeek } from "@features/reports";
+import { WorklogRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService, getCurrentWeek } from "@features/reports";
+import { PlanRepository } from "@features/plans";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { ProjectRepository, ProjectService, type IProject } from "@features/projects";
 import { safeAction, createLogger } from "@core/helper";

@@ -5,6 +5,7 @@ import { HomePage } from "@features/home";
 import { Categories } from "@features/categories";
 import Projects from "@features/projects/components/Projects/Projects";
 import Reports from "@features/reports/components/Reports/Reports";
+import Plans from "@features/plans/components/Plans/Plans";
 import { ROUTES } from "@webparts/srm/routing/routes";
 
 export const usePageFactory = (
@@ -21,6 +22,11 @@ export const usePageFactory = (
     [context, currentUser],
   );
 
+  const plansPage = React.useMemo(
+    () => <Plans context={context} currentUser={currentUser} />,
+    [context, currentUser],
+  );
+
   const projectsPage = React.useMemo(
     () => <Projects context={context} currentUser={currentUser} />,
     [context, currentUser],
@@ -34,6 +40,7 @@ export const usePageFactory = (
   return {
     homePage,
     categoriesPage,
+    plansPage,
     projectsPage,
     reportsPage,
   };

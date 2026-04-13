@@ -1,10 +1,10 @@
 // Models
-export type { IWorklog, IPlan, IWeeklyReport, IWorklogInput, IPlanInput } from "./models/IWorklog";
+export type { IWorklog, IPlan, IWeeklyReport, IWorklogInput } from "./models/IWorklog";
 export type { ActivityType } from "./models/IWorklog";
 
 // Repositories
 export { default as WorklogRepository } from "./repositories/WorklogRepository";
-export { default as PlanRepository } from "./repositories/PlanRepository";
+export { PlanRepository } from "@features/plans";
 export { default as WeeklyReportRepository } from "./repositories/WeeklyReportRepository";
 
 // Services

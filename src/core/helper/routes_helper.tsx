@@ -5,6 +5,7 @@ export const routes = (
   currentUser: any,
   homePageElement?: React.ReactNode,
   categoriesElement?: React.ReactNode,
+  plansElement?: React.ReactNode,
   projectsElement?: React.ReactNode,
   reportsElement?: React.ReactNode,
 ) => {
@@ -16,6 +17,8 @@ export const routes = (
         element = homePageElement;
       } else if (route.key === "categories") {
         element = categoriesElement;
+      } else if (route.key === "plans") {
+        element = plansElement;
       } else if (route.key === "projects") {
         element = projectsElement;
       } else if (route.key === "reports") {
@@ -27,6 +30,7 @@ export const routes = (
   }, [
     homePageElement,
     categoriesElement,
+    plansElement,
     projectsElement,
     reportsElement,
     currentUser,

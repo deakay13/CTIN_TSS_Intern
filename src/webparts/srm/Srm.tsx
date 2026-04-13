@@ -88,9 +88,9 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
 };
 
 const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
-  const { homePage, categoriesPage, projectsPage, reportsPage } = usePageFactory(context, currentUser);
+  const { homePage, categoriesPage, plansPage, projectsPage, reportsPage } = usePageFactory(context, currentUser);
 
-  const routeElements = routes(currentUser, homePage, categoriesPage, projectsPage, reportsPage);
+  const routeElements = routes(currentUser, homePage, categoriesPage, plansPage, projectsPage, reportsPage);
 
   const [spotlightOpen, setSpotlightOpen] = React.useState(false);
   const [hiddenSidebarItems, setHiddenSidebarItems] = React.useState<string[]>([]);
@@ -101,9 +101,9 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
     deptRepo.getUserSRMRole(currentUser.email)
       .then((role) => {
         if (role === SRMRole.Employee) {
-          setHiddenSidebarItems(["categories"]); // Hide Categories menu for Employee
+          setHiddenSidebarItems(["categories"]); // Employee: ẩn Danh mục, thấy Kế hoạch
         } else {
-          setHiddenSidebarItems([]);
+          setHiddenSidebarItems(["plans"]); // Manager/UnitManager: ẩn Kế hoạch
         }
       })
       .catch(console.error);

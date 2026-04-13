@@ -25,6 +25,14 @@ export const ROUTES: IRouteMeta[] = [
     resourceCode: "categories",
   },
   {
+    key: "plans",
+    path: "/plans",
+    label: "Kế hoạch",
+    icon: "TaskManager",
+    description: "Quản lý kế hoạch cá nhân.",
+    resourceCode: "plans",
+  },
+  {
     key: "projects",
     path: "/projects",
     label: "Dự án",
