@@ -185,9 +185,11 @@ const HistoryTimeline: React.FC<{ histories: IProjectHistoryEvent[]; compact?: b
   if (compact) {
     return (
       <div style={{ position: "relative", padding: "12px 16px" }}>
-        <div style={{ position: "absolute", left: 23, top: 20, bottom: 0, width: 2, backgroundColor: "#e5e7eb" }} />
-        {sorted.map((item, idx) => (
+        {sorted.map((item, idx, arr) => (
           <div key={idx} style={{ position: "relative", marginBottom: 16, paddingLeft: 30 }}>
+            {idx < arr.length - 1 && (
+              <div style={{ position: "absolute", left: 2, top: 9, bottom: -25, width: 2, backgroundColor: "#e5e7eb" }} />
+            )}
             <div style={{
               position: "absolute", left: -2, top: 4, width: 10, height: 10,
               borderRadius: "50%", border: "2px solid #006aad", backgroundColor: "#fff", zIndex: 1,
@@ -212,21 +214,23 @@ const HistoryTimeline: React.FC<{ histories: IProjectHistoryEvent[]; compact?: b
 
   return (
     <div style={{ position: "relative", paddingLeft: 16, paddingTop: 16 }}>
-      <div
-        style={{
-          position: "absolute",
-          left: 21,
-          top: 24,
-          bottom: 0,
-          width: 2,
-          backgroundColor: "#e5e7eb",
-        }}
-      />
-      {sorted.map((item, index) => (
+      {sorted.map((item, index, arr) => (
         <div
           key={index}
           style={{ position: "relative", marginBottom: 24, paddingLeft: 32 }}
         >
+          {index < arr.length - 1 && (
+            <div
+              style={{
+                position: "absolute",
+                left: 4,
+                top: 10,
+                bottom: -34,
+                width: 2,
+                backgroundColor: "#e5e7eb",
+              }}
+            />
+          )}
           <div
             style={{
               position: "absolute",
