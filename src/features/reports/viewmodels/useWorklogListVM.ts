@@ -116,8 +116,11 @@ export const useWorklogListVM = (
       } else {
         pinnedDataRef.current = { userEmail: currentUserEmail, projectIds: [], planIds: [] };
       }
+    }).catch(err => {
+      logger.error("Failed to load pinned items:", err);
+      toast.error("Không thể tải danh sách ghim.");
     });
-  }, [currentUserEmail]);
+  }, [currentUserEmail, toast]);
 
   // ── Serial upsert queue: đảm bảo chỉ 1 upsert chạy tại một thời điểm ─────
   const upsertQueueRef = React.useRef<Promise<void>>(Promise.resolve());
@@ -221,8 +224,11 @@ export const useWorklogListVM = (
           return { project, hasWorklogThisWeek: existing?.hasWorklogThisWeek ?? false };
         }),
       );
+    }).catch(err => {
+      logger.error("Failed to load user projects for status check:", err);
+      toast.error("Không thể tải danh sách dự án của bạn.");
     });
-  }, [roleResolved, scopeInfo, currentUserEmail]);
+  }, [roleResolved, scopeInfo, currentUserEmail, toast]);
 
   // ── My Plans (chỉ load khi là Employee) ─────────────────────────────────
   React.useEffect(() => {
@@ -237,8 +243,11 @@ export const useWorklogListVM = (
           return { plan, hasWorklogThisWeek: existing?.hasWorklogThisWeek ?? false };
         }),
       );
+    }).catch(err => {
+      logger.error("Failed to load user plans for status check:", err);
+      toast.error("Không thể tải danh sách kế hoạch của bạn.");
     });
-  }, [roleResolved, scopeInfo, currentUserEmail]);
+  }, [roleResolved, scopeInfo, currentUserEmail, toast]);
 
   // ── Sync myProjectStatuses khi worklogs thay đổi ─────────────────────────
   React.useEffect(() => {

@@ -228,7 +228,8 @@ async function aggregatePersonnel(
       }
     }
   } catch (err) {
-    console.warn("Failed to fetch worklogs for personnel aggregation", err);
+    console.error("Failed to fetch worklogs for personnel aggregation", err);
+    throw new Error("Không thể tải dữ liệu worklog để thống kê nhân sự. Vui lòng thử lại sau.");
   }
 
   const empMap = new Map<string, { name: string; effort: number }>();

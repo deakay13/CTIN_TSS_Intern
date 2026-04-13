@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useIsMobile } from "@core/hooks";
 import { AppFooter } from "@core/ui";
 import { IRouteMeta } from "@webparts/srm/routing/routes";
 import { Header } from "./header/Header";
@@ -13,6 +14,7 @@ export interface LayoutProps {
 }
 
 export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarItems }) => {
+  const isMobile = useIsMobile();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [headerHidden, setHeaderHidden] = React.useState(false);
 
@@ -28,8 +30,8 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
 
     const updateHeaderState = (scrollTop: number) => {
       // Only apply on mobile
-      if (window.innerWidth > 768) {
-        if (headerHidden) setHeaderHidden(false);
+      if (!isMobile) {
+        setHeaderHidden(prev => prev ? false : prev);
         return;
       }
 
@@ -40,15 +42,15 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
 
       if (scrollDelta > 0 && scrollTop > 100) {
         // Scrolling down
-        if (!headerHidden) setHeaderHidden(true);
+        setHeaderHidden(prev => !prev ? true : prev);
       } else if (scrollDelta < -15) {
         // Scrolling up significantly
-        if (headerHidden) setHeaderHidden(false);
+        setHeaderHidden(prev => prev ? false : prev);
       }
 
       // Always show header when at the top
       if (scrollTop <= 50) {
-        if (headerHidden) setHeaderHidden(false);
+        setHeaderHidden(prev => prev ? false : prev);
       }
 
       lastScrollTop.current = scrollTop;
@@ -86,7 +88,7 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
       if (mainEl) mainEl.removeEventListener("scroll", handleScroll);
       window.removeEventListener("scroll", handleScroll);
     };
-  }, [headerHidden]);
+  }, [isMobile]);
 
   const getActiveSidebarItem = (path: string): string => {
     const segments = path.split("/");

@@ -803,8 +803,8 @@ const ProjectListPage: React.FC = () => {
           styles={{
             calloutMain: {
               padding: 0,
-              width: isMobile ? undefined : 480,
-              maxWidth: isMobile ? Math.min(window.innerWidth - 24, 360) : undefined,
+              width: isMobile ? "100%" : 480,
+              maxWidth: isMobile ? "min(calc(100vw - 24px), 360px)" : undefined,
               maxHeight: "75vh",
               overflowY: "auto",
               borderRadius: 8,
