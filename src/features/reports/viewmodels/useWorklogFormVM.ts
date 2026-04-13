@@ -56,6 +56,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
   const service = React.useRef(
     new WorklogService(worklogRepo.current, planRepo.current, reportRepo.current, deptRepo.current),
   );
+  const existingWorklogRef = React.useRef<IWorklog | null>(null);
 
   const toast = useToast();
 
@@ -96,8 +97,6 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
             next.phaseId = plan.phaseId;
             next.statusId = plan.statusId;
             next.endDate = plan.endDate;
-            // Auto-fill mô tả công việc từ nội dung kế hoạch (user có thể sửa lại)
-            if (plan.content) next.description = plan.content;
           }
         } else if (key === "activityType") {
           // Reset project/plan and dependent fields when changing activity type
@@ -176,12 +175,13 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
               setError("Bạn không có quyền chỉnh sửa nhật ký này.");
               return;
             }
-            // Nếu là loại Plan → lấy endDate từ plan đã load
             let planEndDate: string | undefined;
             if (existing.planId) {
               const matchedPlan = allPlans.find((p) => p.id === existing.planId);
               planEndDate = matchedPlan?.endDate;
             }
+            
+            existingWorklogRef.current = existing;
 
             setForm({
               week: existing.week,
@@ -279,12 +279,43 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
 
     toast.success(worklogId ? "Đã cập nhật nhật ký." : "Đã tạo nhật ký mới.");
 
-    // Ghi lịch sử vào dự án liên quan (chạy nền — không chờ)
-    if (payload.projectId && result.data) {
+    // Ghi lịch sử vào dự án hoặc kế hoạch liên quan (chạy nền — không chờ)
+    if (result.data) {
       const actorName = context.pageContext.user?.displayName || "Nhân viên";
-      const action = worklogId ? "Cập nhật nhật ký công việc" : "Tạo nhật ký công việc mới";
-      const details = `${actorName} đã ghi nhận ${payload.effort} giờ làm việc: ${payload.description || "(không có mô tả)"}`;
-      void projectRepo.current.addHistory(payload.projectId, action, details);
+      const oldW = existingWorklogRef.current;
+      
+      let action = "Tạo nhật ký công việc mới";
+      
+      if (payload.projectId) {
+        let details = `${actorName} đã ghi nhận ${payload.effort} giờ làm việc: ${payload.description || "(không có mô tả)"}`;
+        if (worklogId && oldW) {
+          action = "Cập nhật nhật ký công việc";
+          const diffs: string[] = [];
+          if (oldW.effort !== payload.effort) diffs.push(`Từ ${oldW.effort}h thành ${payload.effort}h`);
+          if (oldW.description !== payload.description) diffs.push(`Mô tả: "${payload.description}"`);
+          if (oldW.nextPlan !== payload.nextPlan) diffs.push(`Kế hoạch tiếp: "${payload.nextPlan}"`);
+          if (oldW.risk !== payload.risk) diffs.push(`Rủi ro: "${payload.risk}"`);
+          if (oldW.recommendation !== payload.recommendation) diffs.push(`Đề xuất: "${payload.recommendation}"`);
+
+          details = diffs.length > 0 ? `${actorName} đã thay đổi: ` + diffs.join(" | ") : `${actorName} cập nhật (không đổi dữ liệu quan trọng)`;
+        }
+        void projectRepo.current.addHistory(payload.projectId, action, details);
+      }
+
+      if (payload.planId) {
+        let details = `${actorName} báo cáo tiến độ: ${payload.description || "(không có mô tả)"}`;
+        if (worklogId && oldW) {
+          action = "Cập nhật nhật ký công việc";
+          const diffs: string[] = [];
+          if (oldW.description !== payload.description) diffs.push(`Nội dung: "${payload.description}"`);
+          if (oldW.nextPlan !== payload.nextPlan) diffs.push(`Kế hoạch tiếp: "${payload.nextPlan}"`);
+          if (oldW.risk !== payload.risk) diffs.push(`Rủi ro: "${payload.risk}"`);
+          if (oldW.recommendation !== payload.recommendation) diffs.push(`Đề xuất: "${payload.recommendation}"`);
+
+          details = diffs.length > 0 ? `${actorName} đã thay đổi: ` + diffs.join(" | ") : `${actorName} cập nhật (không đổi nội dung chính)`;
+        }
+        void planRepo.current.addHistory(payload.planId, action, details);
+      }
     }
 
     return result.data;

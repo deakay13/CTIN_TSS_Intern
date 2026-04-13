@@ -1,8 +1,15 @@
 .detailWrap {
   width: 100%;
-  max-width: 800px;
+  max-width: 1100px;
   margin: 0 auto;
-  padding: 16px 20px 60px;
+  padding: 16px 24px 60px;
+}
+
+.mainLayout {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 40px;
+  align-items: start;
 }
 
 /* ── Actions ── */
@@ -62,14 +69,13 @@
   background: #fdfdfd;
   border: 1px solid #e5e7eb;
   border-radius: 8px;
-  padding: 24px;
-  margin-bottom: 32px;
+  padding: 20px;
 }
 
 .metaGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .metaItem {
@@ -119,9 +125,15 @@
 }
 
 /* ── Responsive ── */
+@media (max-width: 900px) {
+  .mainLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 768px) {
   .detailWrap {
-    padding: 16px 12px 40px;
+    padding: 16px 16px 40px;
   }
 
   .planTitle {
@@ -129,12 +141,9 @@
   }
 
   .metaGrid {
+    display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 20px;
-  }
-
-  .metaContainer {
-    padding: 16px;
   }
 }
 

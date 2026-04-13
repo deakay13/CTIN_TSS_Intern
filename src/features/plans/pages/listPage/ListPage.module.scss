@@ -191,6 +191,27 @@
   gap: 10px;
 }
 
+.updateCellBtn {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 6px;
+  cursor: pointer;
+  width: calc(100% + 12px);
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: #eff6ff;
+  }
+}
+
 /* ── Responsive ── */
 @media (max-width: 768px) {
   .listPageWrap {

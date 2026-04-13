@@ -2,7 +2,17 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import ListRepository from "@core/repositories/ListRepository";
 import { ENV_SRM_TARGET_SITE_URL } from "@config/EnvConfig";
 import { createLogger } from "@core/helper";
-import type { IPlan, IPlanSPItem, IPlanInput } from "../models/IPlan";
+import type { IPlan, IPlanSPItem, IPlanInput, IPlanHistoryEvent } from "../models/IPlan";
+
+function parseHistories(historiesStr?: string): IPlanHistoryEvent[] {
+  if (!historiesStr) return [];
+  try {
+    return JSON.parse(historiesStr) || [];
+  } catch {
+    return [];
+  }
+}
+
 
 const logger = createLogger("PlanRepository");
 
@@ -14,7 +24,7 @@ const SELECT_FIELDS = [
   "Progress/Id", "Progress/Title",
   "Status/Id", "Status/Title",
   "EndDate", "Author/EMail", "Author/Id", "Author/Title",
-  "Created", "Modified",
+  "Created", "Modified", "Histories",
 ];
 
 const EXPAND_FIELDS = ["Category", "Progress", "Status", "Author"];
@@ -34,6 +44,7 @@ function mapPlan(item: IPlanSPItem): IPlan {
     endDate: item.EndDate || undefined,
     createdByEmail: item.Author?.EMail || "",
     createdByName: item.Author?.Title || "",
+    histories: parseHistories(item.Histories),
     createdAt: item.Created || "",
     modifiedAt: item.Modified || "",
   };
@@ -82,6 +93,36 @@ export default class PlanRepository extends ListRepository {
     }
   }
 
+  private appendHistory(
+    existingHistoriesStr: string | undefined,
+    action: string,
+    details?: string
+  ): string {
+    const histories = parseHistories(existingHistoriesStr);
+    const event: IPlanHistoryEvent = {
+      action,
+      timestamp: new Date().toISOString(),
+      actorName: this.context.pageContext?.user?.displayName || "System",
+      actorEmail: this.context.pageContext?.user?.email || "system@local",
+      details,
+    };
+    histories.push(event);
+    return JSON.stringify(histories);
+  }
+
+  public async addHistory(
+    id: number,
+    action: string,
+    details?: string,
+  ): Promise<void> {
+    const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
+      select: ["Histories"],
+    });
+
+    const histories = this.appendHistory(oldItem?.Histories, action, details);
+    await this.updateItem(LIST_TITLE, id, { Histories: histories });
+  }
+
   public async getById(id: number): Promise<IPlan | undefined> {
     try {
       const item = await this.getItemById<IPlanSPItem>(LIST_TITLE, id, {
@@ -106,6 +147,8 @@ export default class PlanRepository extends ListRepository {
     if (payload.statusId) body.StatusId = payload.statusId;
     if (payload.endDate) body.EndDate = this.toISODateString(payload.endDate);
 
+    body.Histories = this.appendHistory(undefined, "Khởi tạo kế hoạch", `Tạo mới kế hoạch: ${payload.title}`);
+
     const created = await this.addItem<IPlanSPItem>(LIST_TITLE, body);
     const refreshed = await this.getById(created.Id);
     if (!refreshed) throw new Error("Không thể tải kế hoạch sau khi tạo.");
@@ -113,6 +156,10 @@ export default class PlanRepository extends ListRepository {
   }
 
   public async update(id: number, payload: IPlanInput): Promise<IPlan> {
+    const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
+      select: ["Title", "Content", "ActivityType", "CategoryId", "ProgressId", "StatusId", "EndDate", "Histories"],
+    });
+
     const body: Record<string, any> = {
       Title: payload.title,
       Content: payload.content || "",
@@ -123,6 +170,25 @@ export default class PlanRepository extends ListRepository {
     if (payload.statusId !== undefined) body.StatusId = payload.statusId || null;
     if (payload.endDate) body.EndDate = this.toISODateString(payload.endDate);
     else body.EndDate = null;
+
+    const diffs: string[] = [];
+    if (oldItem?.Title && oldItem.Title !== payload.title) diffs.push(`Tiêu đề`);
+    if ((oldItem?.Content || "") !== (payload.content || "")) diffs.push(`Nội dung`);
+    if (oldItem?.ActivityType !== payload.activityType) diffs.push(`Loại hoạt động`);
+    if (oldItem?.CategoryId !== payload.categoryId) diffs.push(`Danh mục`);
+    if (oldItem?.ProgressId !== payload.phaseId) diffs.push(`Giai đoạn`);
+    if (oldItem?.StatusId !== payload.statusId) diffs.push(`Trạng thái`);
+    
+    // compare dates roughly 
+    const oldDate = oldItem?.EndDate ? oldItem.EndDate.split("T")[0] : null;
+    if (oldDate !== payload.endDate) diffs.push(`Ngày kết thúc`);
+
+    let details = "Thay đổi thông tin chung";
+    if (diffs.length > 0) {
+      details = `Đã cập nhật các thông tin: ${diffs.join(", ")}`;
+    }
+
+    body.Histories = this.appendHistory(oldItem?.Histories, "Cập nhật kế hoạch", details);
 
     await this.updateItem(LIST_TITLE, id, body);
     const updated = await this.getById(id);

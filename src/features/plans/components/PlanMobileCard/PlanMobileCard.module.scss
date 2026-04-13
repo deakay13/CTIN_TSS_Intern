@@ -116,6 +116,49 @@
   text-overflow: ellipsis;
 }
 
+// ── Modified timestamp ──
+.cardModified {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+}
+
+.weekBadge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.weekBadgeCurrent {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.weekBadgeOld {
+  background: #f3f4f6;
+  color: #6b7280;
+  border: 1px solid #e5e7eb;
+}
+
+.modifiedTime {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.overdueBadge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  margin-left: 6px;
+}
+
 // ── Action buttons row ──
 .cardActions {
   display: flex;

@@ -1,22 +1,23 @@
 
 require("./DetailPage.module.css");
 const styles = {
-  detailWrap: 'detailWrap_8d26b1dc',
-  header: 'header_8d26b1dc',
-  headerActions: 'headerActions_8d26b1dc',
-  titleArea: 'titleArea_8d26b1dc',
-  planTitle: 'planTitle_8d26b1dc',
-  badges: 'badges_8d26b1dc',
-  typeBadge: 'typeBadge_8d26b1dc',
-  statusBadge: 'statusBadge_8d26b1dc',
-  metaContainer: 'metaContainer_8d26b1dc',
-  metaGrid: 'metaGrid_8d26b1dc',
-  metaItem: 'metaItem_8d26b1dc',
-  metaLabel: 'metaLabel_8d26b1dc',
-  metaValue: 'metaValue_8d26b1dc',
-  contentArea: 'contentArea_8d26b1dc',
-  contentBody: 'contentBody_8d26b1dc',
-  contentEmpty: 'contentEmpty_8d26b1dc'
+  detailWrap: 'detailWrap_81b5dfa4',
+  mainLayout: 'mainLayout_81b5dfa4',
+  header: 'header_81b5dfa4',
+  headerActions: 'headerActions_81b5dfa4',
+  titleArea: 'titleArea_81b5dfa4',
+  planTitle: 'planTitle_81b5dfa4',
+  badges: 'badges_81b5dfa4',
+  typeBadge: 'typeBadge_81b5dfa4',
+  statusBadge: 'statusBadge_81b5dfa4',
+  metaContainer: 'metaContainer_81b5dfa4',
+  metaGrid: 'metaGrid_81b5dfa4',
+  metaItem: 'metaItem_81b5dfa4',
+  metaLabel: 'metaLabel_81b5dfa4',
+  metaValue: 'metaValue_81b5dfa4',
+  contentArea: 'contentArea_81b5dfa4',
+  contentBody: 'contentBody_81b5dfa4',
+  contentEmpty: 'contentEmpty_81b5dfa4'
 };
 
 export default styles;

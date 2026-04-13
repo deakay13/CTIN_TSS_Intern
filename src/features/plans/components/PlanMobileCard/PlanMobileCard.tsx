@@ -5,6 +5,14 @@ import { ACTIVITY_TYPE_LABELS } from "../../models/IPlan";
 import { convertToVietnameseFormat } from "@core/helper";
 import styles from "./PlanMobileCard.module.scss";
 
+function getISOWeekNumber(d: Date): number {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
 interface IPlanMobileCardProps {
   plan: IPlan;
   onEdit?: (plan: IPlan) => void;
@@ -19,6 +27,15 @@ const PlanMobileCard: React.FC<IPlanMobileCardProps> = ({
   onClick,
 }) => {
   const activityLabel = ACTIVITY_TYPE_LABELS[plan.activityType] || plan.activityType;
+
+  const currentWeekNumber = getISOWeekNumber(new Date());
+  const modifiedDate = plan.modifiedAt ? new Date(plan.modifiedAt) : null;
+  const modifiedWeek = modifiedDate ? getISOWeekNumber(modifiedDate) : null;
+  const isCurrentWeek =
+    modifiedWeek === currentWeekNumber &&
+    modifiedDate?.getFullYear() === new Date().getFullYear();
+
+  const isOverdue = plan.endDate && plan.statusTitle !== "Hoàn thành" && new Date(plan.endDate).getTime() < new Date().getTime() - 86400000;
 
   const endDateDisplay = plan.endDate
     ? (() => {
@@ -61,7 +78,10 @@ const PlanMobileCard: React.FC<IPlanMobileCardProps> = ({
         </div>
         <div className={styles.cardField}>
           <span className={`${styles.fieldLabel} ${styles.fieldLabelMuted}`}>Hạn chót</span>
-          <span className={styles.fieldValue}>{endDateDisplay || "—"}</span>
+          <span className={styles.fieldValue}>
+            {endDateDisplay || "—"}
+            {isOverdue && <span className={styles.overdueBadge}>Trễ hạn</span>}
+          </span>
         </div>
 
         {plan.content && (
@@ -75,6 +95,28 @@ const PlanMobileCard: React.FC<IPlanMobileCardProps> = ({
           </div>
         )}
       </div>
+
+      {/* ── Modified timestamp ── */}
+      {modifiedDate && (
+        <div className={styles.cardModified}>
+          <span
+            className={`${styles.weekBadge} ${isCurrentWeek ? styles.weekBadgeCurrent : styles.weekBadgeOld}`}
+          >
+            Tuần {modifiedWeek}
+          </span>
+          <span className={styles.modifiedTime}>
+            {modifiedDate.toLocaleDateString("vi-VN", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+            })}{" "}
+            {modifiedDate.toLocaleTimeString("vi-VN", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </span>
+        </div>
+      )}
 
       {/* ── Action buttons ── */}
       <div

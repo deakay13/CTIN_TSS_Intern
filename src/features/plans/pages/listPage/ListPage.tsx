@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { Panel, PanelType } from "@fluentui/react/lib/Panel";
 import {
   SearchBox,
   formControlStyles,
@@ -15,10 +16,20 @@ import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
 import { useIsMobile, useDebounce } from "@core/hooks";
 import { usePlanContext } from "../../context/PlanContext";
 import type { IPlan } from "../../models/IPlan";
+import { getCurrentWeek } from "@features/reports/services/WeekHelper";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IPlan";
 import { PAGE_SIZE } from "../../config/constants";
 import PlanMobileCard from "../../components/PlanMobileCard/PlanMobileCard";
 import styles from "./ListPage.module.scss";
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+function getISOWeekNumber(d: Date): number {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
 
 const PlanListPage: React.FC = () => {
   const ctx = usePlanContext();
@@ -30,6 +41,9 @@ const PlanListPage: React.FC = () => {
   const debouncedSearch = useDebounce(localSearch, 250);
   const [deleteTarget, setDeleteTarget] = React.useState<IPlan | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [historyPanelPlan, setHistoryPanelPlan] = React.useState<IPlan | null>(null);
+  
+  const currentWeekNumber = getCurrentWeek().week;
 
   React.useEffect(() => {
     ctx.setSearchTerm(debouncedSearch);
@@ -49,6 +63,53 @@ const PlanListPage: React.FC = () => {
 
   const columns: Column<IPlan>[] = React.useMemo(
     () => [
+      {
+        title: "Cập nhật",
+        width: "120px",
+        sticky: "left",
+        sortAccessor: (p) => (p.modifiedAt ? new Date(p.modifiedAt) : null),
+        render: (p) => {
+          if (!p.modifiedAt) return "—";
+          const d = new Date(p.modifiedAt);
+          const weekNum = getISOWeekNumber(d);
+          const isCurrent = weekNum === currentWeekNumber && d.getFullYear() === new Date().getFullYear();
+          
+          const dateStr = d.toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' });
+          const timeStr = d.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });
+
+          return (
+            <button
+              type="button"
+              className={styles.updateCellBtn}
+              onClick={(e) => { e.stopPropagation(); setHistoryPanelPlan(p); }}
+              title="Xem lịch sử thay đổi"
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                {isCurrent ? (
+                  <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#10b981', flexShrink: 0 }} />
+                ) : (
+                  <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#d1d5db', flexShrink: 0 }} />
+                )}
+                <span style={{ fontSize: 13, fontWeight: 500, color: '#374151' }}>{dateStr}</span>
+              </div>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', paddingLeft: 12 }}>
+                <span style={{ 
+                  fontSize: 11, 
+                  padding: '2px 6px', 
+                  borderRadius: 4, 
+                  backgroundColor: isCurrent ? '#ecfdf5' : '#f3f4f6', 
+                  color: isCurrent ? '#059669' : '#6b7280',
+                  border: `1px solid ${isCurrent ? '#a7f3d0' : '#e5e7eb'}`,
+                  fontWeight: 500
+                }}>
+                  Tuần {weekNum}
+                </span>
+                <span style={{ fontSize: 11, color: '#9ca3af' }}>{timeStr}</span>
+              </div>
+            </button>
+          );
+        },
+      },
       {
         title: "Loại",
         width: "110px",
@@ -258,6 +319,125 @@ const PlanListPage: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* ── History Side Panel ── */}
+        {historyPanelPlan && (
+          <>
+            {/* Overlay */}
+            <div
+              style={{
+                position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.25)', zIndex: 999,
+              }}
+              onClick={() => setHistoryPanelPlan(null)}
+            />
+            {/* Panel */}
+            <div style={{
+              position: 'fixed', top: 0, right: 0, bottom: 0,
+              width: isMobile ? '100%' : 420,
+              backgroundColor: '#fff', zIndex: 1000,
+              boxShadow: '-4px 0 24px rgba(0,0,0,0.15)',
+              display: 'flex', flexDirection: 'column',
+            }}>
+              {/* Header */}
+              <div style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                padding: '16px 20px', borderBottom: '1px solid #e5e7eb',
+                backgroundColor: '#f9fafb',
+              }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#111827' }}>
+                    Lịch sử thay đổi
+                  </h3>
+                  <p style={{ margin: '2px 0 0', fontSize: 13, color: '#6b7280' }}>
+                    {historyPanelPlan.title}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHistoryPanelPlan(null)}
+                  style={{
+                    border: 'none', background: 'none', cursor: 'pointer',
+                    padding: 6, borderRadius: 6, color: '#6b7280', fontSize: 18, lineHeight: 1,
+                  }}
+                  title="Đóng"
+                >
+                  ×
+                </button>
+              </div>
+
+              {/* Body */}
+              <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px' }}>
+                {(!historyPanelPlan.histories || historyPanelPlan.histories.length === 0) ? (
+                  <div style={{ textAlign: 'center', padding: '40px 0', color: '#9ca3af' }}>
+                    <Icon iconName="History" style={{ fontSize: 32, display: 'block', margin: '0 auto 12px', color: '#d1d5db' }} />
+                    <p style={{ margin: 0, fontWeight: 500 }}>Chưa có lịch sử hoạt động</p>
+                  </div>
+                ) : (
+                  <div style={{ position: 'relative', paddingLeft: 8 }}>
+                    {[...historyPanelPlan.histories]
+                      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+                      .map((evt, idx, arr) => (
+                        <div key={idx} style={{ position: 'relative', marginBottom: 20, paddingLeft: 30 }}>
+                          {/* Line Segment separating dots */}
+                          {idx < arr.length - 1 && (
+                            <div style={{ position: 'absolute', left: 10, top: 12, bottom: -32, width: 2, backgroundColor: '#e5e7eb' }} />
+                          )}
+                          {/* Dot */}
+                          <div style={{
+                            position: 'absolute', left: 5, top: 6,
+                            width: 12, height: 12, borderRadius: '50%',
+                            border: '2px solid #006aad', backgroundColor: '#fff', zIndex: 1,
+                          }} />
+                          {/* Card */}
+                          <div style={{
+                            backgroundColor: '#f9fafb', border: '1px solid #e5e7eb',
+                            borderRadius: 8, padding: '12px 14px',
+                          }}>
+                            <p style={{ margin: '0 0 4px', fontWeight: 600, fontSize: 13, color: '#111827' }}>
+                              {evt.action}
+                            </p>
+                            <p style={{ margin: '0 0 6px', fontSize: 12, color: '#9ca3af' }}>
+                              {new Date(evt.timestamp).toLocaleString('vi-VN', {
+                                hour: '2-digit', minute: '2-digit',
+                                day: '2-digit', month: '2-digit', year: 'numeric'
+                              })}
+                              {evt.actorName ? ` — ${evt.actorName}` : ''}
+                            </p>
+                            {evt.details && (
+                              <p style={{
+                                margin: 0, fontSize: 12, color: '#4b5563',
+                                whiteSpace: 'pre-line', wordBreak: 'break-word',
+                                backgroundColor: '#fff', borderRadius: 6,
+                                padding: '8px 10px', border: '1px solid #e5e7eb',
+                              }}>
+                                {evt.details}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div style={{ padding: '12px 20px', borderTop: '1px solid #e5e7eb', backgroundColor: '#f9fafb' }}>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/plans/${historyPanelPlan.id}`)}
+                  style={{
+                    width: '100%', padding: '9px 0', borderRadius: 8,
+                    border: '1px solid #006aad', backgroundColor: 'transparent',
+                    color: '#006aad', fontWeight: 600, fontSize: 13, cursor: 'pointer',
+                  }}
+                >
+                  Xem chi tiết kế hoạch
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+
       </div>
     </DataLoader>
   );

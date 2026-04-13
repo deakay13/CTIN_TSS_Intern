@@ -1,5 +1,14 @@
 export type ActivityType = "" | "Project" | "Learning" | "Seminar" | "Other";
 
+export interface IPlanHistoryEvent {
+  action: string;
+  timestamp: string;
+  actorName: string;
+  actorEmail: string;
+  details?: string;
+}
+
+
 export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
   "": "",
   Project: "Dự án",
@@ -28,6 +37,7 @@ export interface IPlan {
   endDate?: string;
   createdByEmail: string;
   createdByName?: string;
+  histories: IPlanHistoryEvent[];
   createdAt: string;
   modifiedAt: string;
 }
@@ -42,6 +52,7 @@ export interface IPlanSPItem {
   Status?: { Id: number; Title?: string };
   EndDate?: string;
   Author?: { Id?: number; Title?: string; EMail?: string };
+  Histories?: string;
   Created: string;
   Modified: string;
 }
