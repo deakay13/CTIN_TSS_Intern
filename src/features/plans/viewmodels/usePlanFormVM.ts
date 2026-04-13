@@ -4,7 +4,7 @@ import type { IPlan, IPlanInput, ActivityType } from "../models/IPlan";
 import PlanRepository from "../repositories/PlanRepository";
 import PlanService from "../services/PlanService";
 import { CategoryRepository } from "@features/categories";
-import { safeAction, createLogger } from "@core/helper";
+import { safeAction, createLogger, convertToVietnameseFormat } from "@core/helper";
 import { useToast } from "@core/ui";
 import { PLAN_CAT_GROUPS } from "../config/constants";
 
@@ -79,7 +79,7 @@ export const usePlanFormVM = (
               categoryId: existing.categoryId,
               phaseId: existing.phaseId,
               statusId: existing.statusId,
-              endDate: existing.endDate,
+              endDate: existing.endDate ? convertToVietnameseFormat(existing.endDate) : undefined,
             });
           } else {
             setError("Không tìm thấy kế hoạch.");

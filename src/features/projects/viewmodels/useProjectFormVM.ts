@@ -6,7 +6,7 @@ import ProjectRepository from "../repositories/ProjectRepository";
 import ProjectService from "../services/ProjectService";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { PROJECT_GROUPS } from "../config/constants";
-import { safeAction, createLogger } from "@core/helper";
+import { safeAction, createLogger, convertToVietnameseFormat } from "@core/helper";
 import { useToast } from "@core/ui";
 
 const logger = createLogger("ProjectFormVM");
@@ -181,7 +181,7 @@ export const useProjectFormVM = (
               internalCode: project.internalCode || "",
               title: project.title,
               description: project.description,
-              startDate: project.startDate || "",
+              startDate: project.startDate ? convertToVietnameseFormat(project.startDate) : "",
               milestoneId: project.milestoneId,
               progressId: project.progressId,
               statusId: project.statusId,

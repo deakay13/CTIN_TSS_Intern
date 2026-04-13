@@ -39,6 +39,7 @@ const FormSkeleton: React.FC = () => (
 interface IPlanFormProps {
   context: WebPartContext;
   planId?: number;
+  canEdit?: boolean;
   onSaved: () => void;
   onCancel: () => void;
 }
@@ -46,6 +47,7 @@ interface IPlanFormProps {
 const PlanForm: React.FC<IPlanFormProps> = ({
   context,
   planId,
+  canEdit = true,
   onSaved,
   onCancel,
 }) => {
@@ -57,6 +59,7 @@ const PlanForm: React.FC<IPlanFormProps> = ({
   } = usePlanFormVM(context, planId);
 
   const isEdit = !!planId;
+  const isFormReadOnly = !canEdit;
 
   const catOpts = categoryOptions.map((c) => ({ value: String(c.id), label: c.title }));
   const phOpts = phaseOptions.map((c) => ({ value: String(c.id), label: c.title }));
@@ -64,6 +67,7 @@ const PlanForm: React.FC<IPlanFormProps> = ({
   const activityOpts = PLAN_ACTIVITY_TYPES.map((t) => ({ value: t.value, label: t.label }));
 
   const handleSave = async (): Promise<void> => {
+    if (!canEdit) return;
     const result = await handleSubmit();
     if (result) onSaved();
   };
@@ -77,6 +81,13 @@ const PlanForm: React.FC<IPlanFormProps> = ({
           <h2>{isEdit ? "Chỉnh sửa kế hoạch" : "Tạo kế hoạch mới"}</h2>
         </div>
       </div>
+
+      {!canEdit && (
+        <InlineAlert
+          type="warning"
+          message="Bạn không có quyền chỉnh sửa kế hoạch này."
+        />
+      )}
 
       <InlineAlert type="error" message={error} />
 
@@ -100,32 +111,22 @@ const PlanForm: React.FC<IPlanFormProps> = ({
                   onChange={(v) => setField("title", v)}
                   placeholder="Nhập tiêu đề kế hoạch..."
                   error={errors.title}
+                  readOnly={isFormReadOnly}
                 />
               </div>
 
               {/* Loại hoạt động + Kết thúc: 2 cột */}
-              <div className={styles.twoColRow}>
-                <DropdownField
-                  label="Loại hoạt động"
-                  required
-                  options={[{ value: "", label: "— Chọn —" }, ...activityOpts]}
-                  value={form.activityType}
-                  onChange={(v) => setField("activityType", v as typeof form.activityType)}
-                  error={errors.activityType}
-                />
-                <DateField
-                  label="Ngày kết thúc"
-                  value={
-                    form.endDate && form.endDate.includes("T")
-                      ? (() => {
-                          const d = new Date(form.endDate!);
-                          return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
-                        })()
-                      : form.endDate || ""
-                  }
-                  onChange={(val) => setField("endDate", val || undefined)}
-                />
-              </div>
+              <CustomTextField
+                label="Loại hoạt động"
+                readOnly
+                value={form.activityType && PLAN_ACTIVITY_TYPES.find(a => a.value === form.activityType)?.label || form.activityType}
+              />
+              <DateField
+                label="Ngày kết thúc"
+                value={form.endDate}
+                onChange={(val) => setField("endDate", val || undefined)}
+                disabled={isFormReadOnly}
+              />
 
               {/* Nội dung — full width */}
               <div className={styles.fullWidth}>
@@ -136,6 +137,7 @@ const PlanForm: React.FC<IPlanFormProps> = ({
                   value={form.content}
                   onChange={(v) => setField("content", v)}
                   placeholder="Mô tả nội dung công việc dự kiến..."
+                  readOnly={isFormReadOnly}
                 />
               </div>
             </div>
@@ -154,12 +156,14 @@ const PlanForm: React.FC<IPlanFormProps> = ({
                   options={[{ value: "", label: "— Chọn —" }, ...phOpts]}
                   value={form.phaseId ? String(form.phaseId) : ""}
                   onChange={(v) => setField("phaseId", v ? Number(v) : undefined)}
+                  disabled={isFormReadOnly}
                 />
                 <DropdownField
                   label="Trạng thái"
                   options={[{ value: "", label: "— Chọn —" }, ...stOpts]}
                   value={form.statusId ? String(form.statusId) : ""}
                   onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
+                  disabled={isFormReadOnly}
                 />
               </div>
 
@@ -170,6 +174,7 @@ const PlanForm: React.FC<IPlanFormProps> = ({
                   options={[{ value: "", label: "— Chọn —" }, ...catOpts]}
                   value={form.categoryId ? String(form.categoryId) : ""}
                   onChange={(v) => setField("categoryId", v ? Number(v) : undefined)}
+                  disabled={isFormReadOnly}
                 />
               </div>
             </div>
@@ -183,17 +188,19 @@ const PlanForm: React.FC<IPlanFormProps> = ({
               onClick={onCancel}
               disabled={saving}
             >
-              Huỷ
+              {isFormReadOnly ? "Đóng" : "Huỷ"}
             </button>
-            <button
-              type="button"
-              className={formControlStyles.buttonPrimary}
-              onClick={handleSave}
-              disabled={saving}
-            >
-              {saving && <span className={styles.spinner} />}
-              {saving ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo kế hoạch"}
-            </button>
+            {!isFormReadOnly && (
+              <button
+                type="button"
+                className={formControlStyles.buttonPrimary}
+                onClick={handleSave}
+                disabled={saving}
+              >
+                {saving && <span className={styles.spinner} />}
+                {saving ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo kế hoạch"}
+              </button>
+            )}
           </div>
         </div>
       )}

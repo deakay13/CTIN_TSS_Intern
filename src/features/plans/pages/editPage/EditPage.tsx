@@ -15,6 +15,8 @@ const PlanEditPage: React.FC = () => {
     () => ctx.plans.find((p) => p.id === planId),
     [ctx.plans, planId]
   );
+  
+  const canEdit = !!plan;
 
   React.useEffect(() => {
     if (!plan?.title) return;
@@ -40,6 +42,7 @@ const PlanEditPage: React.FC = () => {
     <PlanForm
       context={ctx.context}
       planId={planId}
+      canEdit={canEdit}
       onSaved={() => {
         ctx.reload();
         navigate("/plans");

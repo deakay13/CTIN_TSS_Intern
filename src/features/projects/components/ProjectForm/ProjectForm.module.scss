@@ -246,10 +246,10 @@
     gap: 14px;
   }
 
-  /* 2-col rows remain 2-col on mobile */
+  /* Switch 2-col rows to 1-col on mobile for better UX */
   .twoColRow {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    grid-template-columns: 1fr;
+    gap: 14px;
   }
 
   /* Footer sticky ở đáy màn hình */

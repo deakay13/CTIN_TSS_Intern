@@ -181,7 +181,8 @@ export default class PlanRepository extends ListRepository {
     
     // compare dates roughly 
     const oldDate = oldItem?.EndDate ? oldItem.EndDate.split("T")[0] : null;
-    if (oldDate !== payload.endDate) diffs.push(`Ngày kết thúc`);
+    const newISODate = payload.endDate ? this.toISODateString(payload.endDate) : null;
+    if (oldDate !== newISODate) diffs.push(`Ngày kết thúc`);
 
     let details = "Thay đổi thông tin chung";
     if (diffs.length > 0) {
