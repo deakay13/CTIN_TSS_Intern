@@ -225,20 +225,23 @@ const PlanListPage: React.FC = () => {
             </h2>
           </div>
 
-          <div className={styles.actions}>
-            <div style={{ flex: 1, maxWidth: 320 }}>
+          <div className={styles.actions} style={isMobile ? { flexDirection: "row" } : undefined}>
+            <div style={{ flex: 1, maxWidth: isMobile ? "none" : 320 }}>
               <SearchBox
                 value={localSearch}
                 onChange={setLocalSearch}
                 placeholder="Tìm kiếm kế hoạch..."
               />
             </div>
+            
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <button
                 type="button"
                 ref={historyBtnRef}
                 className={`${styles.historyToggle} ${historyCalloutOpen ? styles.historyToggleActive : ""}`}
                 onClick={() => setHistoryCalloutOpen(!historyCalloutOpen)}
+                style={isMobile ? { padding: "0 10px", justifyContent: "center", flexShrink: 0 } : undefined}
+                title="Thay đổi gần đây"
               >
                 <Icon iconName="History" style={{ fontSize: 14 }} />
                 {!isMobile && "Thay đổi gần đây"}
