@@ -80,6 +80,8 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
       if (div && div.parentNode) {
         div.parentNode.removeChild(div);
       }
+      // Guard: restore overflow if panel was open when component unmounts
+      document.body.style.overflow = "";
     };
   }, []);
 

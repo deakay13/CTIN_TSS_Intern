@@ -511,9 +511,15 @@ const WorklogListPage: React.FC = () => {
 
       {/* FAB */}
       {ctx.canCreate && (
-        <div className={styles.fab} onClick={() => navigate("/reports/create")}>
+        <button
+          type="button"
+          className={styles.fab}
+          onClick={() => navigate("/reports/create")}
+          title="Thêm nhật ký mới"
+          aria-label="Thêm nhật ký mới"
+        >
           <Icon iconName="Add" />
-        </div>
+        </button>
       )}
     </div>
   );

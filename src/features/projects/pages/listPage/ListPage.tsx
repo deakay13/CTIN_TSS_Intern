@@ -659,6 +659,7 @@ const ProjectListPage: React.FC = () => {
             calloutMain: {
               padding: 0,
               width: 640,
+              maxWidth: "calc(100vw - 32px)",
               maxHeight: "75vh",
               overflowY: "auto",
               borderRadius: 8,

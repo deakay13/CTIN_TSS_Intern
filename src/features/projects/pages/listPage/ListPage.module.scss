@@ -428,23 +428,13 @@
   gap: 0;
   position: relative;
   padding-left: 20px;
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: 5px;
-    top: 8px;
-    bottom: 8px;
-    width: 2px;
-    background: #d1d5db;
-    border-radius: 1px;
-  }
 }
 
 .timelineItem {
   position: relative;
   padding: 6px 0 6px 0;
 
+  /* Dot */
   &::before {
     content: '';
     position: absolute;
@@ -455,6 +445,19 @@
     border-radius: 50%;
     background: #ffffff;
     border: 2px solid #93c5fd;
+    z-index: 1;
+  }
+
+  /* Connector line between dots — hidden on last item */
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: -16px;
+    top: 22px;
+    bottom: -6px;
+    width: 2px;
+    background: #d1d5db;
+    border-radius: 1px;
   }
 }
 
@@ -515,7 +518,7 @@
 /* ── Floating action button (FAB) ────────────────────────────────── */
 .fab {
   position: fixed;
-  bottom: 150px;
+  bottom: 90px;
   right: 20px;
   width: 56px;
   height: 56px;
