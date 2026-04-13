@@ -2,6 +2,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { Panel, PanelType } from "@fluentui/react/lib/Panel";
+import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import {
   SearchBox,
   formControlStyles,
@@ -43,6 +44,9 @@ const PlanListPage: React.FC = () => {
   const [isDeleting, setIsDeleting] = React.useState(false);
   const [historyPanelPlan, setHistoryPanelPlan] = React.useState<IPlan | null>(null);
   
+  const [historyCalloutOpen, setHistoryCalloutOpen] = React.useState(false);
+  const historyBtnRef = React.useRef<HTMLButtonElement>(null);
+
   const currentWeekNumber = getCurrentWeek().week;
 
   React.useEffect(() => {
@@ -53,6 +57,24 @@ const PlanListPage: React.FC = () => {
     usePagination(ctx.filteredPlans, PAGE_SIZE, [debouncedSearch]);
 
   const isFirstLoad = ctx.loading && ctx.plans.length === 0;
+
+  const recentChanges = React.useMemo(() => {
+    const all: { planTitle: string; planId: number; action: string; details?: string; timestamp: string }[] = [];
+    for (const p of paginatedItems as IPlan[]) {
+      for (const evt of (p.histories || [])) {
+        all.push({
+          planTitle: p.title,
+          planId: p.id,
+          action: evt.action,
+          details: evt.details,
+          timestamp: evt.timestamp,
+        });
+      }
+    }
+    return all
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, 20);
+  }, [paginatedItems]);
 
   const handleDeleteConfirm = React.useCallback(async (plan: IPlan) => {
     setIsDeleting(true);
@@ -211,16 +233,28 @@ const PlanListPage: React.FC = () => {
                 placeholder="Tìm kiếm kế hoạch..."
               />
             </div>
-            {!isMobile && (
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <button
                 type="button"
-                className={formControlStyles.buttonPrimary}
-                onClick={() => navigate("create")}
+                ref={historyBtnRef}
+                className={`${styles.historyToggle} ${historyCalloutOpen ? styles.historyToggleActive : ""}`}
+                onClick={() => setHistoryCalloutOpen(!historyCalloutOpen)}
               >
-                <Icon iconName="Add" style={{ marginRight: 6 }} />
-                Thêm kế hoạch
+                <Icon iconName="History" style={{ fontSize: 14 }} />
+                {!isMobile && "Thay đổi gần đây"}
               </button>
-            )}
+
+              {!isMobile && (
+                <button
+                  type="button"
+                  className={formControlStyles.buttonPrimary}
+                  onClick={() => navigate("create")}
+                >
+                  <Icon iconName="Add" style={{ marginRight: 6 }} />
+                  Thêm kế hoạch
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -439,6 +473,57 @@ const PlanListPage: React.FC = () => {
         )}
 
       </div>
+
+      {/* ── History Callout (Desktop + Mobile) ── */}
+      {historyCalloutOpen && (
+        <Callout
+          target={historyBtnRef.current}
+          onDismiss={() => setHistoryCalloutOpen(false)}
+          directionalHint={DirectionalHint.bottomAutoEdge}
+          isBeakVisible={false}
+          gapSpace={4}
+          setInitialFocus
+          styles={{
+            calloutMain: {
+              padding: 0,
+              width: isMobile ? "100%" : 480,
+              maxWidth: isMobile ? "min(calc(100vw - 24px), 360px)" : undefined,
+              maxHeight: "75vh",
+              overflowY: "auto",
+              borderRadius: 8,
+              boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
+            }
+          }}
+        >
+          <div style={{ padding: "12px 16px", borderBottom: "1px solid #e5e7eb", backgroundColor: "#f9fafb", borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
+            <h4 style={{ margin: 0, fontSize: 14, color: "#111827", fontWeight: 600 }}>Thay đổi gần đây</h4>
+          </div>
+          <div style={{ maxHeight: 420, overflowY: "auto", padding: "8px 16px 16px" }}>
+            {recentChanges.length === 0 ? (
+              <div style={{ padding: 20, textAlign: "center", color: "#9ca3af", fontSize: 13, fontStyle: "italic" }}>
+                Chưa có thay đổi nào trong danh sách.
+              </div>
+            ) : (
+              <div className={styles.timeline}>
+                {recentChanges.map((evt, i) => (
+                  <div key={i} className={styles.timelineItem}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span className={styles.timelineAction}>{evt.action}</span>
+                    </div>
+                    {evt.details && (
+                      <div className={styles.timelineDetails}>{evt.details}</div>
+                    )}
+                    <div className={styles.timelineDate}>
+                      {new Date(evt.timestamp).toLocaleDateString("vi-VN")} {new Date(evt.timestamp).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
+                      {" — "}{evt.planTitle}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </Callout>
+      )}
     </DataLoader>
   );
 };
