@@ -503,6 +503,7 @@ const ProjectDetailPage: React.FC = () => {
         const followFn =
           ctx.service.followProject?.bind(ctx.service) ||
           ctx.service.syncProject?.bind(ctx.service);
+        const isReselect = !!project.syncReference;
 
         if (!followFn) {
           throw new Error("Follow action is not available.");
@@ -511,7 +512,9 @@ const ProjectDetailPage: React.FC = () => {
         const updatedProject = await followFn(
           project.id,
           selected.projectId,
-          `Theo dõi dự án APC: ${selected.projectName} (${selected.projectId})`,
+          isReselect
+            ? `Cập nhật dự án theo dõi APC: ${selected.projectName} (${selected.projectId})`
+            : `Theo dõi dự án APC: ${selected.projectName} (${selected.projectId})`,
           selected.projectName,
         );
 

@@ -5,6 +5,7 @@ import type { IProject, IProjectInput } from "../../models/IProject";
 import { useProjectContext } from "../../context/ProjectContext";
 import { ConfirmDialog } from "@core/ui";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import { getProjectTrackingToken } from "../../utils/projectDisplay";
 import styles from "./ProjectMobileCard.module.scss";
 
 // ── Props ─────────────────────────────────────────────────────────────────────
@@ -45,6 +46,7 @@ function buildPayload(p: IProject, memberEmails: string[]): IProjectInput {
 // ── Sub-component: ProjectCodeBadge ───────────────────────────────────────────
 
 const ProjectCodeBadge: React.FC<{ project: IProject; onClick?: () => void }> = ({ project: p, onClick }) => {
+  const trackingToken = getProjectTrackingToken(p);
   if (p.isSyncedFromPMS && p.projectCode) {
     return (
       <button
@@ -61,9 +63,12 @@ const ProjectCodeBadge: React.FC<{ project: IProject; onClick?: () => void }> = 
   if (p.syncCodeStatus) {
     const isPending = p.syncCodeStatus.startsWith("pending") || p.syncCodeStatus.startsWith("Pending");
     return (
-      <span className={`${styles.codeBadge} ${isPending ? styles.codeBadgePending : styles.codeBadgeError}`}>
+      <span
+        className={`${styles.codeBadge} ${isPending ? styles.codeBadgePending : styles.codeBadgeError}`}
+        title={trackingToken || undefined}
+      >
         <Icon iconName={isPending ? "Clock" : "ErrorBadge"} className={styles.codeBadgeIcon} />
-        {isPending ? "Chờ duyệt" : "Lỗi đồng bộ"}
+        {isPending && trackingToken ? trackingToken : isPending ? "Chờ duyệt" : "Lỗi đồng bộ"}
       </span>
     );
   }
@@ -79,6 +84,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   const ctx = useProjectContext();
   const navigate = useNavigate();
   const canEdit = ctx.canEditProject(p);
+  const trackingToken = getProjectTrackingToken(p);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
 
   // ── Member panel state ────────────────────────────────────────────────────
@@ -224,14 +230,14 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
       <div className={styles.cardGrid}>
         <div className={styles.cardField}>
           <span className={styles.fieldLabel}>Mã DA</span>
-          {p.projectCode ? (
+          {p.projectCode || trackingToken ? (
             <button
               type="button"
               className={`${styles.fieldValue} ${styles.fieldValueLink}`}
               onClick={() => navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })}
-              title={`Xem chi tiết (${p.projectCode})`}
+              title={`Xem chi tiết (${p.projectCode || trackingToken})`}
             >
-              {p.projectCode}
+              {p.projectCode || trackingToken}
             </button>
           ) : (
             <span className={styles.fieldValue}>—</span>

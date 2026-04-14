@@ -22,7 +22,7 @@ import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMob
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
 import type { IAPCProject } from "../../models/IApcProject";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
-import { getProjectPrimaryCode } from "../../utils/projectDisplay";
+import { getProjectPrimaryCode, getProjectTrackingToken } from "../../utils/projectDisplay";
 import styles from "./ListPage.module.scss";
 
 
@@ -118,7 +118,7 @@ const ProjectListPage: React.FC = () => {
     if (!syncDialogProject) return;
     setIsSyncConfirming(true);
     try {
-      const isReselect = !!syncDialogProject.projectCode;
+      const isReselect = !!syncDialogProject.syncReference;
       const followFn = ctx.service.followProject?.bind(ctx.service) || ctx.service.syncProject?.bind(ctx.service);
       const updated = await followFn(
         syncDialogProject.id,
@@ -323,8 +323,9 @@ const ProjectListPage: React.FC = () => {
       {
         title: "Mã DA",
         width: "110px",
-        sortAccessor: (p) => p.projectCode || "",
+        sortAccessor: (p) => p.projectCode || p.syncReference || "",
         render: (p) => {
+          const trackingToken = getProjectTrackingToken(p);
           if (p.syncCodeStatus === "Approved" && p.projectCode) {
             return (
               <button
@@ -343,26 +344,38 @@ const ProjectListPage: React.FC = () => {
             p.syncCodeStatus === "PendingBODApproval"
           ) {
             return (
-              <span style={{
-                fontSize: 12, fontWeight: 500, color: "#ea580c",
-                backgroundColor: "#fff7ed",
-                border: "1px solid #fed7aa",
-                borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
-              }}>
-                Chờ xác nhận
-              </span>
+              <div>
+                <span style={{
+                  fontSize: 12, fontWeight: 500, color: "#ea580c",
+                  backgroundColor: "#fff7ed",
+                  border: "1px solid #fed7aa",
+                  borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
+                }}>
+                  Chờ xác nhận
+                </span>
+                {trackingToken && (
+                  <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 4, whiteSpace: "nowrap" }}>
+                    {trackingToken}
+                  </div>
+                )}
+              </div>
             );
           }
-          if (p.isSyncedFromPMS) {
+          if (p.isSyncedFromPMS && trackingToken) {
             return (
-              <span style={{
-                fontSize: 12, fontWeight: 500, color: "#2563eb",
-                backgroundColor: "#eff6ff",
-                border: "1px solid #bfdbfe",
-                borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
-              }}>
-                Đang theo dõi
-              </span>
+              <div>
+                <span style={{
+                  fontSize: 12, fontWeight: 500, color: "#2563eb",
+                  backgroundColor: "#eff6ff",
+                  border: "1px solid #bfdbfe",
+                  borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
+                }}>
+                  Đang theo dõi
+                </span>
+                <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 4, whiteSpace: "nowrap" }}>
+                  {trackingToken}
+                </div>
+              </div>
             );
           }
           return <span style={{ color: "#d1d5db", fontSize: 12 }}>—</span>;
