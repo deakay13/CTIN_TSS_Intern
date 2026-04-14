@@ -73,6 +73,16 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
   const [phaseOptions, setPhaseOptions] = React.useState<{ id: number; title: string }[]>([]);
   const [statusOptions, setStatusOptions] = React.useState<{ id: number; title: string }[]>([]);
 
+  const availablePlans = React.useMemo(() => {
+    if (!form.activityType || form.activityType === "Project") {
+      return plans;
+    }
+
+    return plans.filter(
+      (plan) => plan.activityType === form.activityType || plan.id === form.planId,
+    );
+  }, [plans, form.activityType, form.planId]);
+
   const setField = React.useCallback(
     <K extends keyof IFormState>(key: K, value: IFormState[K]) => {
       setErrors((errs) => ({ ...errs, [key]: "" }));
@@ -345,7 +355,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
   return {
     form, setField,
     loading, saving, error, errors,
-    projects, plans,
+    projects, plans: availablePlans,
     categoryOptions, phaseOptions, statusOptions,
     handleSubmit,
   };
