@@ -12,6 +12,7 @@ import {
 } from "@core/ui";
 import { useWorklogFormVM } from "../../viewmodels/useWorklogFormVM";
 import { ACTIVITY_TYPES, EFFORT_MIN, EFFORT_MAX, EFFORT_STEP } from "../../config/constants";
+import { getProjectCodeSummary } from "../../../projects/utils/projectDisplay";
 import WeekSelector from "../WeekSelector/WeekSelector";
 import { useIsMobile } from "@core/hooks";
 import styles from "./WorklogForm.module.scss";
@@ -47,7 +48,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   const projectOpts = projects.map((p) => ({
     value: String(p.id),
     label: p.title,
-    subtitle: p.internalCode,
+    subtitle: getProjectCodeSummary(p),
   }));
 
   const planOpts = plans.map((p) => ({

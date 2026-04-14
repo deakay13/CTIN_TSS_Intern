@@ -121,7 +121,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
             <div className={styles.formGrid}>
               {/* Mã nội bộ — readonly, full width */}
               <div className={`${styles.readonlyField} ${styles.fullWidth}`}>
-                <span className={styles.readonlyLabel}>Mã dự án</span>
+                <span className={styles.readonlyLabel}>Mã nội bộ</span>
                 <div className={styles.readonlyValue}>
                  {isEdit ? (form.internalCode || "—") : "Tự động sinh"}
                 </div>

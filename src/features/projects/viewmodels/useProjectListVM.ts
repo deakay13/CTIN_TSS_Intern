@@ -91,6 +91,8 @@ export const useProjectListVM = (
         removeVietnameseTones(p.title.toLowerCase()).includes(q) ||
         removeVietnameseTones(p.customer.toLowerCase()).includes(q) ||
         (p.internalCode && removeVietnameseTones(p.internalCode.toLowerCase()).includes(q)) ||
+        (p.projectCode && removeVietnameseTones(p.projectCode.toLowerCase()).includes(q)) ||
+        (p.syncReference && removeVietnameseTones(p.syncReference.toLowerCase()).includes(q)) ||
         (p.am && p.am.toLowerCase().includes(q)),
     );
   }, [projects, searchTerm]);

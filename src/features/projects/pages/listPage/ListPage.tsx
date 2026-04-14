@@ -22,6 +22,7 @@ import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMob
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
 import type { IAPCProject } from "../../models/IApcProject";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { getProjectPrimaryCode } from "../../utils/projectDisplay";
 import styles from "./ListPage.module.scss";
 
 
@@ -241,7 +242,7 @@ const ProjectListPage: React.FC = () => {
       for (const evt of (p.histories || [])) {
         all.push({
           projectTitle: p.title,
-          projectCode: p.internalCode || p.projectCode || "",
+          projectCode: getProjectPrimaryCode(p) || "",
           action: evt.action,
           details: evt.details,
           timestamp: evt.timestamp,
@@ -875,7 +876,7 @@ const ProjectListPage: React.FC = () => {
                   Lịch sử thay đổi
                 </h3>
                 <p style={{ margin: '2px 0 0', fontSize: 13, color: '#6b7280' }}>
-                  <span style={{ fontWeight: 600, color: '#006aad' }}>{historyPanelProject.internalCode}</span>
+                  <span style={{ fontWeight: 600, color: '#006aad' }}>{getProjectPrimaryCode(historyPanelProject) || "—"}</span>
                   {' '}{historyPanelProject.title}
                 </p>
               </div>

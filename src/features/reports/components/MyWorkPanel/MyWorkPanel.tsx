@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import type { IMyProjectStatus, IMyPlanStatus } from "../../viewmodels/useWorklogListVM";
 import { ACTIVITY_TYPE_LABELS, type ActivityType } from "../../models/IWorklog";
+import { getProjectPrimaryCode } from "../../../projects/utils/projectDisplay";
 import styles from "./MyWorkPanel.module.scss";
 
 type WorkItemType = "project" | "plan";
@@ -52,7 +53,7 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
         id: s.project.id,
         title: s.project.title,
         hasWorklogThisWeek: s.hasWorklogThisWeek,
-        code: s.project.projectCode || s.project.internalCode,
+        code: getProjectPrimaryCode(s.project),
         phaseTitle: s.project.progressTitle,
         isPinned: pinnedProjectIds.includes(s.project.id),
       });

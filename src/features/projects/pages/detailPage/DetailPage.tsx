@@ -13,6 +13,7 @@ import { useIsMobile } from "@core/hooks";
 import type { ISyncTimelineStep } from "../../services/SyncService";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
 import SyncTimeline from "../../components/SyncTimeline/SyncTimeline";
+import { getProjectTrackingToken } from "../../utils/projectDisplay";
 
 
 // ── Styles ────────────────────────────────────────────────────────────────────
@@ -342,7 +343,7 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
 
     {/* Info grid 2 cols */}
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
-      <MobileField label="Mã dự án" value={p.internalCode} />
+      <MobileField label="Mã nội bộ" value={p.internalCode} />
       <MobileField label="Trạng thái đồng bộ" value={<SyncStatusBadge status={p.syncCodeStatus ?? "none"} />} />
       <MobileField label="Bắt đầu" value={p.startDate ? convertToVietnameseFormat(p.startDate) : undefined} muted />
       <MobileField label="Trạng thái" value={p.statusTitle} />
@@ -459,6 +460,8 @@ const ProjectDetailPage: React.FC = () => {
 
   const canEdit = project ? ctx.canEditProject(project) : false;
   const syncStatusDisplay = getSyncStatusDisplay(project);
+  const trackingToken = project ? getProjectTrackingToken(project) : undefined;
+  const officialProjectCode = project?.projectCode || liveCodeStatus?.code?.trim() || undefined;
   const canOpenFollowDialog =
     !!project &&
     ctx.isManager &&
@@ -596,16 +599,22 @@ const ProjectDetailPage: React.FC = () => {
                       </p>
 
                       {/* Token info (hiện khi đã theo dõi) */}
-                      {project.projectCode && (
+                      {trackingToken && (
                         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-                          <code style={{
-                            fontSize: 12, background: "#f3f4f6",
-                            padding: "2px 8px", borderRadius: 4, color: "#374151",
-                          }}>
-                            {project.projectCode}
-                          </code>
-                          {liveCodeStatus?.code && liveCodeStatus.code !== project.projectCode && (
-                            <span style={{ fontSize: 13, fontWeight: 700, color: "#059669" }}>{liveCodeStatus.code}</span>
+                          <div>
+                            <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Token đang theo dõi</p>
+                            <code style={{
+                              fontSize: 12, background: "#f3f4f6",
+                              padding: "2px 8px", borderRadius: 4, color: "#374151",
+                            }}>
+                              {trackingToken}
+                            </code>
+                          </div>
+                          {officialProjectCode && officialProjectCode !== trackingToken && (
+                            <div>
+                              <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Mã DA chính thức</p>
+                              <span style={{ fontSize: 13, fontWeight: 700, color: "#059669" }}>{officialProjectCode}</span>
+                            </div>
                           )}
                           <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
                         </div>
@@ -624,7 +633,7 @@ const ProjectDetailPage: React.FC = () => {
                         <SyncTimeline
                           steps={timelineSteps}
                           direction="vertical"
-                          placeholderSteps={!project.projectCode ? [
+                          placeholderSteps={!officialProjectCode ? [
                             "Liên kết với dự án APC",
                             "Chờ BU phê duyệt",
                             "Chờ BOD phê duyệt",
@@ -795,7 +804,7 @@ const ProjectDetailPage: React.FC = () => {
                 label="Mã DA"
                 value={
                   <span style={{ fontWeight: 600, color: "#059669" }}>
-                    {project.projectCode || "—"}
+                    {officialProjectCode || "—"}
                   </span>
                 }
               />
@@ -888,18 +897,18 @@ const ProjectDetailPage: React.FC = () => {
                   {activeTab === "sync" && (
                     <div style={{ padding: "16px 24px" }}>
                       {/* Token info header – đồng nhất với mobile */}
-                      {project.projectCode && (
+                      {trackingToken && (
                         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
                           <div>
                             <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Token đang theo dõi</p>
                             <code style={{ fontSize: 13, background: "#f3f4f6", padding: "3px 8px", borderRadius: 4, color: "#374151" }}>
-                              {project.projectCode}
+                              {trackingToken}
                             </code>
                           </div>
-                          {liveCodeStatus?.code && liveCodeStatus.code !== project.projectCode && (
+                          {officialProjectCode && officialProjectCode !== trackingToken && (
                             <div>
                               <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Mã DA chính thức</p>
-                              <span style={{ fontSize: 14, fontWeight: 700, color: "#059669" }}>{liveCodeStatus.code}</span>
+                              <span style={{ fontSize: 14, fontWeight: 700, color: "#059669" }}>{officialProjectCode}</span>
                             </div>
                           )}
                           <div>
@@ -922,7 +931,7 @@ const ProjectDetailPage: React.FC = () => {
                         <SyncTimeline
                           steps={timelineSteps}
                           direction="horizontal"
-                          placeholderSteps={!project.projectCode ? [
+                          placeholderSteps={!officialProjectCode ? [
                             "Liên kết với dự án APC",
                             "Chờ BU phê duyệt",
                             "Chờ BOD phê duyệt",
