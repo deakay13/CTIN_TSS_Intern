@@ -1,7 +1,6 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
-import { Panel, PanelType } from "@fluentui/react/lib/Panel";
 import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import {
   SearchBox,
@@ -10,7 +9,6 @@ import {
   DataLoader,
   usePagination,
   PaginationControls,
-  useToast,
 } from "@core/ui";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
@@ -36,8 +34,6 @@ const PlanListPage: React.FC = () => {
   const ctx = usePlanContext();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const toast = useToast();
-
   const [localSearch, setLocalSearch] = React.useState("");
   const debouncedSearch = useDebounce(localSearch, 250);
   const [deleteTarget, setDeleteTarget] = React.useState<IPlan | null>(null);
@@ -60,7 +56,7 @@ const PlanListPage: React.FC = () => {
 
   const recentChanges = React.useMemo(() => {
     const all: { planTitle: string; planId: number; action: string; details?: string; timestamp: string }[] = [];
-    for (const p of paginatedItems as IPlan[]) {
+    for (const p of ctx.plans) {
       for (const evt of (p.histories || [])) {
         all.push({
           planTitle: p.title,
@@ -74,7 +70,7 @@ const PlanListPage: React.FC = () => {
     return all
       .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
       .slice(0, 20);
-  }, [paginatedItems]);
+  }, [ctx.plans]);
 
   const handleDeleteConfirm = React.useCallback(async (plan: IPlan) => {
     setIsDeleting(true);
@@ -195,7 +191,9 @@ const PlanListPage: React.FC = () => {
             <EditButton variant="icon" onClick={() => navigate(`/plans/edit/${p.id}`)} />
             <DeleteButton
               variant="icon"
-              onClick={() => setDeleteTarget(p)}
+              onClick={async () => {
+                await ctx.handleDelete(p.id);
+              }}
               confirmDialog={{
                 title: "Xóa kế hoạch",
                 message: `Bạn có chắc muốn xóa kế hoạch "${p.title}" không?`,
@@ -205,14 +203,15 @@ const PlanListPage: React.FC = () => {
         ),
       },
     ],
-    [navigate]
+    [ctx, navigate]
   );
 
   return (
     <DataLoader
-      loading={ctx.loading && ctx.plans.length === 0}
+      loading={!ctx.roleResolved || (ctx.loading && ctx.plans.length === 0)}
       loadingMessage="Đang tải kế hoạch..."
-      hasAccess={true}
+      hasAccess={ctx.canView}
+      accessDeniedMessage="Bạn không có quyền truy cập module Kế hoạch."
       showBackButton={false}
     >
       <div className={styles.listPageWrap}>

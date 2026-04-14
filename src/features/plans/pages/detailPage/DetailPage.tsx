@@ -333,10 +333,11 @@ const PlanDetailPage: React.FC = () => {
 
   return (
     <DataLoader
-      loading={ctx.loading && !plan}
+      loading={!ctx.roleResolved || (ctx.loading && !plan)}
       loadingMessage="Đang tải kế hoạch..."
       showBackButton={false}
-      hasAccess={true}
+      hasAccess={ctx.canView}
+      accessDeniedMessage="Bạn không có quyền truy cập module Kế hoạch."
     >
       <div style={isMobile ? mobilePageStyle : pageStyle}>
         {!ctx.loading && !plan && <InlineAlert type="error" message="Không tìm thấy kế hoạch." />}

@@ -4,6 +4,7 @@ import type { IPlan } from "../models/IPlan";
 import PlanRepository from "../repositories/PlanRepository";
 import PlanService from "../services/PlanService";
 import { CategoryRepository, type ICategory } from "@features/categories";
+import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
 
@@ -16,6 +17,7 @@ export const usePlanListVM = (
   const repoRef = React.useRef(new PlanRepository(context));
   const serviceRef = React.useRef(new PlanService(repoRef.current));
   const catRepoRef = React.useRef(new CategoryRepository(context));
+  const deptRepoRef = React.useRef(new DepartmentRepository(context));
   const toast = useToast();
 
   const [plans, setPlans] = React.useState<IPlan[]>([]);
@@ -23,11 +25,56 @@ export const usePlanListVM = (
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [searchTerm, setSearchTerm] = React.useState("");
+  const [roleResolved, setRoleResolved] = React.useState(false);
+  const [isEmployee, setIsEmployee] = React.useState(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    const resolveRole = async () => {
+      if (!currentUserEmail) {
+        if (!cancelled) {
+          setIsEmployee(false);
+          setRoleResolved(true);
+          setLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const role = await deptRepoRef.current.getUserSRMRole(currentUserEmail.toLowerCase());
+        if (!cancelled) {
+          setIsEmployee(role === SRMRole.Employee);
+          setRoleResolved(true);
+        }
+      } catch (err) {
+        logger.error("Failed to resolve plan access role:", err);
+        if (!cancelled) {
+          setError("Không thể xác thực quyền truy cập module Kế hoạch.");
+          setIsEmployee(false);
+          setRoleResolved(true);
+          setLoading(false);
+        }
+      }
+    };
+
+    void resolveRole();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserEmail]);
 
   const load = React.useCallback(async () => {
-    if (!currentUserEmail) return;
+    if (!currentUserEmail || !isEmployee) {
+      setPlans([]);
+      setCategories([]);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
+
     const result = await safeAction(
       () => serviceRef.current.getByCreator(currentUserEmail),
       "Tải danh sách kế hoạch"
@@ -48,11 +95,18 @@ export const usePlanListVM = (
     }
 
     setLoading(false);
-  }, [currentUserEmail]);
+  }, [currentUserEmail, isEmployee]);
 
   React.useEffect(() => {
+    if (!roleResolved) return;
+    if (!isEmployee) {
+      setPlans([]);
+      setCategories([]);
+      setLoading(false);
+      return;
+    }
     void load();
-  }, [load]);
+  }, [roleResolved, isEmployee, load]);
 
   const filteredPlans = React.useMemo(() => {
     if (!searchTerm.trim()) return plans;
@@ -91,6 +145,9 @@ export const usePlanListVM = (
     searchTerm,
     setSearchTerm,
     handleDelete,
+    roleResolved,
+    isEmployee,
+    canView: roleResolved && isEmployee,
     service: serviceRef.current,
     repo: repoRef.current,
   };

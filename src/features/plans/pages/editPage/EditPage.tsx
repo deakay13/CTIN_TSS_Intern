@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
+import { DataLoader, InlineAlert } from "@core/ui";
 import { usePlanContext } from "../../context/PlanContext";
-import { Spinner } from "@core/ui";
 import PlanForm from "../../components/PlanForm/PlanForm";
 
 const PlanEditPage: React.FC = () => {
@@ -15,8 +15,6 @@ const PlanEditPage: React.FC = () => {
     () => ctx.plans.find((p) => p.id === planId),
     [ctx.plans, planId]
   );
-  
-  const canEdit = !!plan;
 
   React.useEffect(() => {
     if (!plan?.title) return;
@@ -29,26 +27,36 @@ const PlanEditPage: React.FC = () => {
     }
   }, [location.pathname, location.state, navigate, plan?.title]);
 
-
-  if (ctx.loading) {
-    return (
-      <div style={{ display: "flex", justifyContent: "center", minHeight: 320, alignItems: "center" }}>
-        <Spinner size="large" label="Đang tải..." />
-      </div>
-    );
-  }
-
   return (
-    <PlanForm
-      context={ctx.context}
-      planId={planId}
-      canEdit={canEdit}
-      onSaved={() => {
-        ctx.reload();
-        navigate("/plans");
-      }}
-      onCancel={() => navigate("/plans")}
-    />
+    <DataLoader
+      loading={!ctx.roleResolved || ctx.loading}
+      loadingMessage={
+        !ctx.roleResolved
+          ? "Đang kiểm tra phân quyền..."
+          : "Đang tải kế hoạch..."
+      }
+      hasAccess={ctx.canView}
+      accessDeniedMessage="Bạn không có quyền truy cập module Kế hoạch."
+      showBackButton={false}
+    >
+      {!planId || !plan ? (
+        <InlineAlert
+          type="error"
+          message="Không tìm thấy kế hoạch hoặc bạn không có quyền chỉnh sửa."
+        />
+      ) : (
+        <PlanForm
+          context={ctx.context}
+          planId={planId}
+          canEdit
+          onSaved={() => {
+            ctx.reload();
+            navigate("/plans");
+          }}
+          onCancel={() => navigate("/plans")}
+        />
+      )}
+    </DataLoader>
   );
 };
 
