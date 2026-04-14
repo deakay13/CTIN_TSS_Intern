@@ -13,7 +13,6 @@ import { usePlanFormVM } from "../../viewmodels/usePlanFormVM";
 import { PLAN_ACTIVITY_TYPES } from "../../config/constants";
 import styles from "./PlanForm.module.scss";
 
-// ── FormSkeleton — shimmer loading placeholder ────────────────────────────────
 const FieldSkeleton: React.FC<{ textarea?: boolean }> = ({ textarea }) => (
   <div className={styles.fieldSkeleton}>
     <div className={styles.skeletonLabel} />
@@ -74,7 +73,6 @@ const PlanForm: React.FC<IPlanFormProps> = ({
 
   return (
     <div className={styles.formPageWrap}>
-      {/* ── Header ── */}
       <div className={styles.headerContainer}>
         <div className={styles.headerLeft}>
           <BackButton label="Quay lại" onClick={onCancel} />
@@ -95,14 +93,12 @@ const PlanForm: React.FC<IPlanFormProps> = ({
         <FormSkeleton />
       ) : (
         <div className={styles.formContainer}>
-          {/* ── Section: Thông tin cơ bản ── */}
           <div className={styles.formSection}>
             <h3>
               <Icon iconName="ClipboardList" />
               Thông tin kế hoạch
             </h3>
             <div className={styles.formGrid}>
-              {/* Tiêu đề — full width */}
               <div className={styles.fullWidth}>
                 <CustomTextField
                   label="Tiêu đề kế hoạch"
@@ -115,35 +111,40 @@ const PlanForm: React.FC<IPlanFormProps> = ({
                 />
               </div>
 
-              {/* Loại hoạt động + Kết thúc: 2 cột */}
-              <CustomTextField
+              <DropdownField
                 label="Loại hoạt động"
-                readOnly
-                value={form.activityType && PLAN_ACTIVITY_TYPES.find(a => a.value === form.activityType)?.label || form.activityType}
+                required
+                options={[{ value: "", label: "— Chọn —" }, ...activityOpts]}
+                value={form.activityType}
+                onChange={(v) => setField("activityType", v as typeof form.activityType)}
+                disabled={isFormReadOnly}
+                error={errors.activityType}
               />
               <DateField
                 label="Ngày kết thúc"
+                required
                 value={form.endDate}
                 onChange={(val) => setField("endDate", val || undefined)}
                 disabled={isFormReadOnly}
+                error={errors.endDate}
               />
 
-              {/* Nội dung — full width */}
               <div className={styles.fullWidth}>
                 <CustomTextField
                   label="Nội dung kế hoạch"
+                  required
                   multiline
                   rows={4}
                   value={form.content}
                   onChange={(v) => setField("content", v)}
                   placeholder="Mô tả nội dung công việc dự kiến..."
                   readOnly={isFormReadOnly}
+                  error={errors.content}
                 />
               </div>
             </div>
           </div>
 
-          {/* ── Section: Phân loại ── */}
           <div className={styles.formSection}>
             <h3>
               <Icon iconName="Tag" />
@@ -153,34 +154,38 @@ const PlanForm: React.FC<IPlanFormProps> = ({
               <div className={styles.twoColRow}>
                 <DropdownField
                   label="Giai đoạn"
+                  required
                   options={[{ value: "", label: "— Chọn —" }, ...phOpts]}
                   value={form.phaseId ? String(form.phaseId) : ""}
                   onChange={(v) => setField("phaseId", v ? Number(v) : undefined)}
                   disabled={isFormReadOnly}
+                  error={errors.phaseId}
                 />
                 <DropdownField
                   label="Trạng thái"
+                  required
                   options={[{ value: "", label: "— Chọn —" }, ...stOpts]}
                   value={form.statusId ? String(form.statusId) : ""}
                   onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
                   disabled={isFormReadOnly}
+                  error={errors.statusId}
                 />
               </div>
 
-              {/* Danh mục (dùng 1 ô) */}
               <div className={styles.fullWidth}>
                 <DropdownField
-                  label="Danh mục liên quan"
+                  label="Danh mục công nghệ"
+                  required
                   options={[{ value: "", label: "— Chọn —" }, ...catOpts]}
                   value={form.categoryId ? String(form.categoryId) : ""}
                   onChange={(v) => setField("categoryId", v ? Number(v) : undefined)}
                   disabled={isFormReadOnly}
+                  error={errors.categoryId}
                 />
               </div>
             </div>
           </div>
 
-          {/* ── Footer ── */}
           <div className={styles.footerActions}>
             <button
               type="button"

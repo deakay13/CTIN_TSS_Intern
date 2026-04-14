@@ -33,8 +33,14 @@ export default class PlanService {
     const errors: string[] = [];
     if (!payload.title?.trim()) errors.push("Tiêu đề kế hoạch là bắt buộc.");
     if (!payload.activityType) errors.push("Loại hoạt động là bắt buộc.");
-    if (payload.activityType === "Project")
+    if (!payload.content?.trim()) errors.push("Nội dung kế hoạch là bắt buộc.");
+    if (!payload.categoryId) errors.push("Danh mục công nghệ là bắt buộc.");
+    if (!payload.phaseId) errors.push("Giai đoạn là bắt buộc.");
+    if (!payload.statusId) errors.push("Trạng thái là bắt buộc.");
+    if (!payload.endDate?.trim()) errors.push("Ngày kết thúc là bắt buộc.");
+    if (payload.activityType === "Project") {
       errors.push("Kế hoạch không thể có loại hoạt động là Dự án.");
+    }
     if (errors.length > 0) throw new Error(errors.join(" "));
     logger.log("Plan validated successfully");
   }

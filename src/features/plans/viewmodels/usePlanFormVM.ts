@@ -59,14 +59,18 @@ export const usePlanFormVM = (
         setLoading(true);
 
         const allCats = await catRepoRef.current.getAll();
+        const categoryCats = allCats.filter((c) => c.group === PLAN_CAT_GROUPS.CATEGORY);
+        const phaseCats = allCats.filter((c) => c.group === PLAN_CAT_GROUPS.PHASE);
+        const statusCats = allCats.filter((c) => c.group === PLAN_CAT_GROUPS.STATUS);
+
         setCategoryOptions(
-          allCats.filter((c) => c.group === PLAN_CAT_GROUPS.CATEGORY).map((c) => ({ id: c.id, title: c.title }))
+          categoryCats.map((c) => ({ id: c.id, title: c.title }))
         );
         setPhaseOptions(
-          allCats.filter((c) => c.group === PLAN_CAT_GROUPS.PHASE).map((c) => ({ id: c.id, title: c.title }))
+          phaseCats.map((c) => ({ id: c.id, title: c.title }))
         );
         setStatusOptions(
-          allCats.filter((c) => c.group === PLAN_CAT_GROUPS.STATUS).map((c) => ({ id: c.id, title: c.title }))
+          statusCats.map((c) => ({ id: c.id, title: c.title }))
         );
 
         if (planId) {
@@ -84,6 +88,15 @@ export const usePlanFormVM = (
           } else {
             setError("Không tìm thấy kế hoạch.");
           }
+        } else {
+          const defaultPhaseId = phaseCats.find((c) => c.isStart)?.id ?? phaseCats[0]?.id;
+          const defaultStatusId = statusCats.find((c) => c.isStart)?.id ?? statusCats[0]?.id;
+
+          setFormState((prev) => ({
+            ...prev,
+            phaseId: prev.phaseId ?? defaultPhaseId,
+            statusId: prev.statusId ?? defaultStatusId,
+          }));
         }
       } catch (err) {
         logger.error("Init failed:", err);
@@ -102,6 +115,11 @@ export const usePlanFormVM = (
     const newErrors: Record<string, string> = {};
     if (!form.title?.trim()) newErrors.title = "Tiêu đề là bắt buộc.";
     if (!form.activityType) newErrors.activityType = "Loại hoạt động là bắt buộc.";
+    if (!form.content?.trim()) newErrors.content = "Nội dung là bắt buộc.";
+    if (!form.categoryId) newErrors.categoryId = "Danh mục công nghệ là bắt buộc.";
+    if (!form.phaseId) newErrors.phaseId = "Giai đoạn là bắt buộc.";
+    if (!form.statusId) newErrors.statusId = "Trạng thái là bắt buộc.";
+    if (!form.endDate?.trim()) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -111,7 +129,7 @@ export const usePlanFormVM = (
 
     const payload: IPlanInput = {
       title: form.title.trim(),
-      content: form.content,
+      content: form.content.trim(),
       activityType: form.activityType,
       categoryId: form.categoryId,
       phaseId: form.phaseId,
