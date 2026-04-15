@@ -46,6 +46,18 @@
   &::-webkit-scrollbar-corner {
     background: transparent;
   }
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    background: #e1e1e1;
+    z-index: 120;
+    pointer-events: none;
+  }
 }
 
 .table {
@@ -222,7 +234,7 @@
 
 .scrolled {
   .lastSticky {
-    border-right: none;
+    border-right: 1px solid #e1e1e1;
   }
 }
 

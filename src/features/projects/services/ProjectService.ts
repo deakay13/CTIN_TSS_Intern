@@ -57,8 +57,17 @@ export default class ProjectService {
     return this.repo.getProjectsByScope(info.scope, email, deptEmails);
   }
 
-  public async getById(id: number): Promise<IProject | undefined> {
-    return this.repo.getById(id);
+  public async getById(
+    id: number,
+    email: string,
+    scopeInfo?: IProjectScopeInfo,
+  ): Promise<IProject | undefined> {
+    const project = await this.repo.getById(id);
+    if (!project) return undefined;
+
+    const info = scopeInfo ?? (await this.getScopeInfo(email));
+    const canView = await this.canView(info, project, email);
+    return canView ? project : undefined;
   }
 
   // ── Auto-generate mã nội bộ ────────────────────────────────────────────────
@@ -81,7 +90,9 @@ export default class ProjectService {
 
   public async create(
     payload: IProjectInput,
+    actorEmail: string,
   ): Promise<IProject> {
+    await this.assertCanCreate(actorEmail);
     this.validate(payload);
 
     let attempts = 0;
@@ -159,5 +170,36 @@ export default class ProjectService {
       return projectEmails.some((e) => deptEmails.includes(e));
     }
     return false; // Employee: read-only
+  }
+
+  private async assertCanCreate(email: string): Promise<void> {
+    const info = await this.getScopeInfo(email);
+    if (info.role !== SRMRole.Manager && info.role !== SRMRole.UnitManager) {
+      throw new Error("Bạn không có quyền tạo dự án.");
+    }
+  }
+
+  private async canView(
+    scopeInfo: IProjectScopeInfo,
+    project: IProject,
+    email: string,
+  ): Promise<boolean> {
+    if (scopeInfo.role === SRMRole.Manager) {
+      return true;
+    }
+
+    const normalizedEmail = email.toLowerCase();
+    const projectEmails = [
+      ...(project.leaderEmail ? [project.leaderEmail.toLowerCase()] : []),
+      ...(project.memberEmails || []).map((memberEmail) => memberEmail.toLowerCase()),
+    ];
+
+    if (scopeInfo.role === SRMRole.UnitManager) {
+      if (!scopeInfo.departmentCode) return false;
+      const deptEmails = await this.deptRepo.getEmailsByDeptCode(scopeInfo.departmentCode);
+      return projectEmails.some((projectEmail) => deptEmails.includes(projectEmail));
+    }
+
+    return projectEmails.includes(normalizedEmail);
   }
 }

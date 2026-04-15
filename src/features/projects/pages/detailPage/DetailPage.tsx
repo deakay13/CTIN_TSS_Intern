@@ -391,11 +391,11 @@ const ProjectDetailPage: React.FC = () => {
 
     setLoading(true);
     ctx.service
-      .getById(parseInt(id, 10))
+      .getById(parseInt(id, 10), ctx.currentUser.email ?? "")
       .then((loadedProject) => {
         setProject(loadedProject);
         if (!loadedProject) {
-          setError("Không tìm thấy dự án.");
+          setError("Không tìm thấy dự án hoặc bạn không có quyền truy cập.");
         }
       })
       .catch(() => setError("Lỗi khi tải dự án."))

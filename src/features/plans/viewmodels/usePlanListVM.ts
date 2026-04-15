@@ -24,9 +24,11 @@ export const usePlanListVM = (
   const [categories, setCategories] = React.useState<ICategory[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [categoryWarning, setCategoryWarning] = React.useState<string | null>(null);
   const [searchTerm, setSearchTerm] = React.useState("");
   const [roleResolved, setRoleResolved] = React.useState(false);
   const [isEmployee, setIsEmployee] = React.useState(false);
+  const [categoryMetaLoaded, setCategoryMetaLoaded] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -68,12 +70,15 @@ export const usePlanListVM = (
     if (!currentUserEmail || !isEmployee) {
       setPlans([]);
       setCategories([]);
+      setCategoryWarning(null);
+      setCategoryMetaLoaded(false);
       setLoading(false);
       return;
     }
 
     setLoading(true);
     setError(null);
+    setCategoryWarning(null);
 
     const result = await safeAction(
       () => serviceRef.current.getByCreator(currentUserEmail),
@@ -92,6 +97,13 @@ export const usePlanListVM = (
 
     if (catResult.success) {
       setCategories(catResult.data);
+      setCategoryMetaLoaded(true);
+    } else {
+      setCategories([]);
+      setCategoryMetaLoaded(false);
+      setCategoryWarning(
+        "Không thể tải metadata trạng thái kế hoạch. Một số cảnh báo hiển thị có thể chưa chính xác.",
+      );
     }
 
     setLoading(false);
@@ -102,6 +114,8 @@ export const usePlanListVM = (
     if (!isEmployee) {
       setPlans([]);
       setCategories([]);
+      setCategoryWarning(null);
+      setCategoryMetaLoaded(false);
       setLoading(false);
       return;
     }
@@ -121,7 +135,7 @@ export const usePlanListVM = (
   const handleDelete = React.useCallback(
     async (id: number) => {
       const result = await safeAction(
-        () => serviceRef.current.delete(id),
+        () => serviceRef.current.delete(id, currentUserEmail),
         "Xóa kế hoạch"
       );
       if (!result.success) {
@@ -132,12 +146,14 @@ export const usePlanListVM = (
       await load();
       return true;
     },
-    [load, toast]
+    [currentUserEmail, load, toast]
   );
 
   return {
     plans,
     categories,
+    categoryWarning,
+    categoryMetaLoaded,
     filteredPlans,
     loading,
     error,

@@ -235,6 +235,34 @@ export default class WorklogRepository extends ListRepository {
     }
   }
 
+  public async getByYearForEmails(year: number, emails: string[]): Promise<IWorklog[]> {
+    if (emails.length === 0) return [];
+
+    try {
+      const chunkSize = 30;
+      const allWorklogs: IWorklog[] = [];
+
+      for (let i = 0; i < emails.length; i += chunkSize) {
+        const chunk = emails.slice(i, i + chunkSize);
+        const emailFilter = chunk.map((email) => `Employee/EMail eq '${email}'`).join(" or ");
+        const filter = `Year eq ${year} and (${emailFilter})`;
+
+        const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+          select: SELECT_FIELDS,
+          expand: EXPAND_FIELDS,
+          filter,
+          orderBy: [{ field: "Week", ascending: true }],
+        });
+        allWorklogs.push(...items.map(mapWorklog));
+      }
+
+      return allWorklogs;
+    } catch (err) {
+      logger.error("getByYearForEmails failed:", err);
+      throw err;
+    }
+  }
+
   public async getById(id: number): Promise<IWorklog | undefined> {
     try {
       const item = await this.getItemById<IWorklogSPItem>(LIST_TITLE, id, {

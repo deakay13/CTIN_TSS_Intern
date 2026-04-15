@@ -100,6 +100,7 @@ export default class WorklogService {
     payload: IWorklogInput,
     employeeEmail: string,
   ): Promise<IWorklog> {
+    await this.assertCanCreate(employeeEmail);
     this.validate(payload);
     const created = await this.worklogRepo.create(payload, employeeEmail);
     // Trigger aggregate in background
@@ -108,9 +109,22 @@ export default class WorklogService {
   }
 
   public async update(id: number, payload: IWorklogInput, employeeEmail: string): Promise<IWorklog> {
+    const existing = await this.worklogRepo.getById(id);
+    if (!existing) throw new Error("Worklog không tồn tại.");
+    if (!this.canEdit(employeeEmail, existing)) {
+      throw new Error("Bạn không có quyền cập nhật worklog này.");
+    }
+
     this.validate(payload);
     const updated = await this.worklogRepo.update(id, payload);
-    void this.aggregateWeeklyReport(payload.week, payload.year, employeeEmail);
+
+    const aggregateTasks = [this.aggregateWeeklyReport(payload.week, payload.year, employeeEmail)];
+    if (existing.week !== payload.week || existing.year !== payload.year) {
+      aggregateTasks.push(
+        this.aggregateWeeklyReport(existing.week, existing.year, employeeEmail),
+      );
+    }
+    void Promise.allSettled(aggregateTasks);
     return updated;
   }
 
@@ -204,10 +218,7 @@ export default class WorklogService {
     scopeInfo?: IWorklogScopeInfo,
   ): Promise<IWeeklyReport[]> {
     const info = scopeInfo ?? (await this.getScopeInfo(email));
-    const [all, worklogs] = await Promise.all([
-      this.reportRepo.getByWeek(week, year),
-      this.worklogRepo.getByWeek(week, year),
-    ]);
+    const [all, worklogs] = await this.getScopedWeeklyData(week, year, email, info);
 
     return this.enrichAndFilterReports(all, worklogs, email, info);
   }
@@ -220,14 +231,90 @@ export default class WorklogService {
     scopeInfo?: IWorklogScopeInfo,
   ): Promise<IWeeklyReport[]> {
     const info = scopeInfo ?? (await this.getScopeInfo(email));
-    
-    // Using parallel fetch for reports and worklogs
-    const [all, worklogs] = await Promise.all([
-      this.reportRepo.getByWeekRange(startWeek, endWeek, year),
-      this.worklogRepo.getByWeekRange(startWeek, endWeek, year),
-    ]);
+    const [all, worklogs] = await this.getScopedWeeklyRangeData(
+      startWeek,
+      endWeek,
+      year,
+      email,
+      info,
+    );
 
     return this.enrichAndFilterReports(all, worklogs, email, info);
+  }
+
+  private async assertCanCreate(employeeEmail: string): Promise<void> {
+    if (!employeeEmail) {
+      throw new Error("Không xác định được người dùng hiện tại.");
+    }
+
+    const normalizedEmail = employeeEmail.toLowerCase();
+    const [scopeInfo, isMember] = await Promise.all([
+      this.getScopeInfo(normalizedEmail),
+      this.deptRepo.isMemberOfCenter(normalizedEmail),
+    ]);
+
+    if (scopeInfo.role !== SRMRole.Employee || !isMember) {
+      throw new Error("Bạn không có quyền tạo nhật ký công việc.");
+    }
+  }
+
+  private async getScopedWeeklyData(
+    week: number,
+    year: number,
+    email: string,
+    info: IWorklogScopeInfo,
+  ): Promise<[IWeeklyReport[], IWorklog[]]> {
+    switch (info.scope) {
+      case "center":
+        return Promise.all([
+          this.reportRepo.getByWeek(week, year),
+          this.worklogRepo.getByWeek(week, year),
+        ]);
+      case "department": {
+        if (!info.departmentCode) return [[], []];
+        const deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
+        return Promise.all([
+          this.reportRepo.getByWeekForEmails(week, year, deptEmails),
+          this.worklogRepo.getByWeekForEmails(week, year, deptEmails),
+        ]);
+      }
+      case "own":
+      default:
+        return Promise.all([
+          this.reportRepo.getByWeekForEmployee(week, year, email),
+          this.worklogRepo.getByWeekForEmployee(week, year, email),
+        ]);
+    }
+  }
+
+  private async getScopedWeeklyRangeData(
+    startWeek: number,
+    endWeek: number,
+    year: number,
+    email: string,
+    info: IWorklogScopeInfo,
+  ): Promise<[IWeeklyReport[], IWorklog[]]> {
+    switch (info.scope) {
+      case "center":
+        return Promise.all([
+          this.reportRepo.getByWeekRange(startWeek, endWeek, year),
+          this.worklogRepo.getByWeekRange(startWeek, endWeek, year),
+        ]);
+      case "department": {
+        if (!info.departmentCode) return [[], []];
+        const deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
+        return Promise.all([
+          this.reportRepo.getByWeekRangeForEmails(startWeek, endWeek, year, deptEmails),
+          this.worklogRepo.getByWeekRangeForEmails(startWeek, endWeek, year, deptEmails),
+        ]);
+      }
+      case "own":
+      default:
+        return Promise.all([
+          this.reportRepo.getByWeekRangeForEmployee(startWeek, endWeek, year, email),
+          this.worklogRepo.getByWeekRangeForEmployee(startWeek, endWeek, year, email),
+        ]);
+    }
   }
 
   private async enrichAndFilterReports(

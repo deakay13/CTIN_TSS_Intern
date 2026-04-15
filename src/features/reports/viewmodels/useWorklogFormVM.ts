@@ -46,7 +46,18 @@ const INITIAL_FORM: IFormState = {
   recommendation: "",
 };
 
-export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, preselectedProjectId?: number) => {
+interface IWorklogFormPrefill {
+  preselectedProjectId?: number;
+  preselectedPlanId?: number;
+  preselectedActivityType?: ActivityType;
+}
+
+export const useWorklogFormVM = (
+  context: WebPartContext,
+  worklogId?: number,
+  prefill?: IWorklogFormPrefill,
+) => {
+  const { preselectedProjectId, preselectedPlanId, preselectedActivityType } = prefill ?? {};
   const worklogRepo = React.useRef(new WorklogRepository(context));
   const planRepo = React.useRef(new PlanRepository(context));
   const reportRepo = React.useRef(new WeeklyReportRepository(context));
@@ -160,6 +171,28 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
           }
         }
 
+        if (!worklogId && !preselectedProjectId && preselectedActivityType) {
+          setForm((prev) => ({
+            ...prev,
+            activityType: preselectedActivityType,
+          }));
+        }
+
+        if (preselectedPlanId && !worklogId) {
+          const targetPlan = allPlans.find((plan) => plan.id === preselectedPlanId);
+          if (targetPlan) {
+            setForm((prev) => ({
+              ...prev,
+              activityType: preselectedActivityType || targetPlan.activityType,
+              planId: targetPlan.id,
+              categoryId: targetPlan.categoryId,
+              phaseId: targetPlan.phaseId,
+              statusId: targetPlan.statusId,
+              endDate: targetPlan.endDate,
+            }));
+          }
+        }
+
         let finishedStatusIds = new Set<number>();
         try {
           const allCats = await catRepo.current.getAll();
@@ -233,7 +266,10 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
         );
         setPlans((prev) => 
           prev.filter(
-            (p) => !finishedStatusIds.has(p.statusId) || p.id === existingWorklogPlanId
+            (p) =>
+              !finishedStatusIds.has(p.statusId) ||
+              p.id === existingWorklogPlanId ||
+              p.id === preselectedPlanId
           )
         );
 
@@ -245,7 +281,7 @@ export const useWorklogFormVM = (context: WebPartContext, worklogId?: number, pr
       }
     };
     void init();
-  }, [worklogId, preselectedProjectId]);
+  }, [worklogId, preselectedProjectId, preselectedPlanId, preselectedActivityType]);
 
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = React.useCallback(async (): Promise<IWorklog | null> => {

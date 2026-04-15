@@ -219,7 +219,10 @@ async function aggregatePersonnel(
   const target = getWorkingDays(year, month);
   const allWorklogs: any[] = [];
   try {
-    const allYearWorklogs = await worklogRepo.getByYear(year);
+    const allYearWorklogs =
+      filterEmails && filterEmails.length > 0
+        ? await worklogRepo.getByYearForEmails(year, filterEmails)
+        : await worklogRepo.getByYear(year);
     for (const wl of allYearWorklogs) {
       if (wl.year !== year) continue;
       const { start } = getWeekBounds(wl.week, wl.year);

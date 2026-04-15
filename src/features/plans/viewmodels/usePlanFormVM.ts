@@ -74,7 +74,8 @@ export const usePlanFormVM = (
         );
 
         if (planId) {
-          const existing = await serviceRef.current.getById(planId);
+          const actorEmail = context.pageContext.user?.email || "";
+          const existing = await serviceRef.current.getById(planId, actorEmail);
           if (existing) {
             setFormState({
               title: existing.title,
@@ -140,7 +141,7 @@ export const usePlanFormVM = (
     const result = await safeAction(
       () =>
         planId
-          ? serviceRef.current.update(planId, payload)
+          ? serviceRef.current.update(planId, payload, context.pageContext.user?.email || "")
           : serviceRef.current.create(payload),
       planId ? "Chỉnh sửa kế hoạch" : "Tạo kế hoạch"
     );

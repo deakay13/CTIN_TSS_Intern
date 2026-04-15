@@ -22,12 +22,15 @@ import PlanMobileCard from "../../components/PlanMobileCard/PlanMobileCard";
 import styles from "./ListPage.module.scss";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
-function getISOWeekNumber(d: Date): number {
+function getISOWeekInfo(d: Date): { week: number; year: number } {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const dayNum = date.getUTCDay() || 7;
   date.setUTCDate(date.getUTCDate() + 4 - dayNum);
   const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return {
+    week: Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7),
+    year: date.getUTCFullYear(),
+  };
 }
 
 const PlanListPage: React.FC = () => {
@@ -43,7 +46,7 @@ const PlanListPage: React.FC = () => {
   const [historyCalloutOpen, setHistoryCalloutOpen] = React.useState(false);
   const historyBtnRef = React.useRef<HTMLButtonElement>(null);
 
-  const currentWeekNumber = getCurrentWeek().week;
+  const currentWeekInfo = getCurrentWeek();
 
   React.useEffect(() => {
     ctx.setSearchTerm(debouncedSearch);
@@ -89,8 +92,10 @@ const PlanListPage: React.FC = () => {
         render: (p) => {
           if (!p.modifiedAt) return "—";
           const d = new Date(p.modifiedAt);
-          const weekNum = getISOWeekNumber(d);
-          const isCurrent = weekNum === currentWeekNumber && d.getFullYear() === new Date().getFullYear();
+          const modifiedWeekInfo = getISOWeekInfo(d);
+          const isCurrent =
+            modifiedWeekInfo.week === currentWeekInfo.week &&
+            modifiedWeekInfo.year === currentWeekInfo.year;
           
           const dateStr = d.toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' });
           const timeStr = d.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });
@@ -120,7 +125,7 @@ const PlanListPage: React.FC = () => {
                   border: `1px solid ${isCurrent ? '#a7f3d0' : '#e5e7eb'}`,
                   fontWeight: 500
                 }}>
-                  Tuần {weekNum}
+                  Tuần {modifiedWeekInfo.week}
                 </span>
                 <span style={{ fontSize: 11, color: '#9ca3af' }}>{timeStr}</span>
               </div>
@@ -130,7 +135,7 @@ const PlanListPage: React.FC = () => {
       },
       {
         title: "Loại",
-        width: "110px",
+        width: "96px",
         render: (p) => (
           <span className={`${styles.typeBadge} ${(styles as any)[`type${p.activityType}`] ?? ""}`}>
             {ACTIVITY_TYPE_LABELS[p.activityType] || p.activityType}
@@ -140,6 +145,7 @@ const PlanListPage: React.FC = () => {
       {
         title: "Tiêu đề",
         sortAccessor: (p) => p.title,
+        wrapText: true,
         render: (p) => (
           <button
             type="button"
@@ -153,10 +159,10 @@ const PlanListPage: React.FC = () => {
       },
       {
         title: "Nội dung",
-        width: "200px",
+        wrapText: true,
         render: (p) =>
           p.content ? (
-            <span style={{ color: "#6b7280", fontSize: 13 }}>
+            <span className={styles.contentText}>
               {p.content.length > 60 ? p.content.substring(0, 60) + "..." : p.content}
             </span>
           ) : (
@@ -165,26 +171,26 @@ const PlanListPage: React.FC = () => {
       },
       {
         title: "Danh mục",
-        width: "120px",
         sortAccessor: (p) => p.categoryTitle || "",
+        wrapText: true,
         render: (p) => p.categoryTitle || "—",
       },
       {
         title: "Trạng thái",
-        width: "120px",
         sortAccessor: (p) => p.statusTitle || "",
+        wrapText: true,
         render: (p) => p.statusTitle || "—",
       },
       {
         title: "Kết thúc",
-        width: "110px",
+        width: "100px",
         sortAccessor: (p) => (p.endDate ? new Date(p.endDate) : null),
         render: (p) =>
           p.endDate ? new Date(p.endDate).toLocaleDateString("vi-VN") : "—",
       },
       {
         title: "Hành động",
-        width: "110px",
+        width: "96px",
         render: (p) => (
           <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
             <ViewButton variant="icon" onClick={() => navigate(`/plans/${p.id}`)} />
@@ -203,7 +209,7 @@ const PlanListPage: React.FC = () => {
         ),
       },
     ],
-    [ctx, navigate]
+    [ctx, currentWeekInfo, navigate]
   );
 
   return (
@@ -261,6 +267,7 @@ const PlanListPage: React.FC = () => {
         </div>
 
         <InlineAlert type="error" message={ctx.error} />
+        <InlineAlert type="warning" message={ctx.categoryWarning} />
 
         {/* ── Desktop table / Mobile cards ── */}
         {isMobile ? (
@@ -296,6 +303,7 @@ const PlanListPage: React.FC = () => {
               items={paginatedItems as IPlan[]}
               columns={columns}
               loading={isFirstLoad}
+              wrapperStyle={{ maxHeight: "none" }}
               onRowClick={(p: IPlan) => navigate(`/plans/${p.id}`)}
               emptyTitle="Chưa có kế hoạch nào"
               emptyDescription={

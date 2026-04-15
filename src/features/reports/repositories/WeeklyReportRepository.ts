@@ -18,6 +18,7 @@ const SELECT_FIELDS = [
 ];
 
 const EXPAND_FIELDS = ["Employee"];
+const EMAIL_CHUNK_SIZE = 30;
 
 function mapReport(item: IWeeklyReportSPItem): IWeeklyReport {
   return {
@@ -61,6 +62,54 @@ export default class WeeklyReportRepository extends ListRepository {
     }
   }
 
+  public async getByWeekForEmployee(
+    week: number,
+    year: number,
+    email: string,
+  ): Promise<IWeeklyReport[]> {
+    try {
+      const items = await this.getAllItems<IWeeklyReportSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: `Week eq ${week} and Year eq ${year} and Employee/EMail eq '${email}'`,
+        orderBy: [{ field: "Employee/Title", ascending: true }],
+      });
+      return items.map(mapReport);
+    } catch (err) {
+      logger.error("getByWeekForEmployee failed:", err);
+      throw err;
+    }
+  }
+
+  public async getByWeekForEmails(
+    week: number,
+    year: number,
+    emails: string[],
+  ): Promise<IWeeklyReport[]> {
+    if (emails.length === 0) return [];
+
+    try {
+      const reports: IWeeklyReport[] = [];
+
+      for (let i = 0; i < emails.length; i += EMAIL_CHUNK_SIZE) {
+        const chunk = emails.slice(i, i + EMAIL_CHUNK_SIZE);
+        const emailFilter = chunk.map((email) => `Employee/EMail eq '${email}'`).join(" or ");
+        const items = await this.getAllItems<IWeeklyReportSPItem>(LIST_TITLE, {
+          select: SELECT_FIELDS,
+          expand: EXPAND_FIELDS,
+          filter: `Week eq ${week} and Year eq ${year} and (${emailFilter})`,
+          orderBy: [{ field: "Employee/Title", ascending: true }],
+        });
+        reports.push(...items.map(mapReport));
+      }
+
+      return reports;
+    } catch (err) {
+      logger.error("getByWeekForEmails failed:", err);
+      throw err;
+    }
+  }
+
   public async getByWeekRange(startWeek: number, endWeek: number, year: number): Promise<IWeeklyReport[]> {
     try {
       const items = await this.getAllItems<IWeeklyReportSPItem>(LIST_TITLE, {
@@ -72,6 +121,56 @@ export default class WeeklyReportRepository extends ListRepository {
       return items.map(mapReport);
     } catch (err) {
       logger.error("getByWeekRange failed:", err);
+      throw err;
+    }
+  }
+
+  public async getByWeekRangeForEmployee(
+    startWeek: number,
+    endWeek: number,
+    year: number,
+    email: string,
+  ): Promise<IWeeklyReport[]> {
+    try {
+      const items = await this.getAllItems<IWeeklyReportSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: `Week ge ${startWeek} and Week le ${endWeek} and Year eq ${year} and Employee/EMail eq '${email}'`,
+        orderBy: [{ field: "Employee/Title", ascending: true }],
+      });
+      return items.map(mapReport);
+    } catch (err) {
+      logger.error("getByWeekRangeForEmployee failed:", err);
+      throw err;
+    }
+  }
+
+  public async getByWeekRangeForEmails(
+    startWeek: number,
+    endWeek: number,
+    year: number,
+    emails: string[],
+  ): Promise<IWeeklyReport[]> {
+    if (emails.length === 0) return [];
+
+    try {
+      const reports: IWeeklyReport[] = [];
+
+      for (let i = 0; i < emails.length; i += EMAIL_CHUNK_SIZE) {
+        const chunk = emails.slice(i, i + EMAIL_CHUNK_SIZE);
+        const emailFilter = chunk.map((email) => `Employee/EMail eq '${email}'`).join(" or ");
+        const items = await this.getAllItems<IWeeklyReportSPItem>(LIST_TITLE, {
+          select: SELECT_FIELDS,
+          expand: EXPAND_FIELDS,
+          filter: `Week ge ${startWeek} and Week le ${endWeek} and Year eq ${year} and (${emailFilter})`,
+          orderBy: [{ field: "Employee/Title", ascending: true }],
+        });
+        reports.push(...items.map(mapReport));
+      }
+
+      return reports;
+    } catch (err) {
+      logger.error("getByWeekRangeForEmails failed:", err);
       throw err;
     }
   }

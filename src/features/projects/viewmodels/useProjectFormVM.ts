@@ -173,7 +173,8 @@ export const useProjectFormVM = (
 
         // Load existing project if editing
         if (projectId) {
-          const project = await repoRef.current.getById(projectId);
+          const userEmail = (context.pageContext.user?.email || "").toLowerCase();
+          const project = await serviceRef.current.getById(projectId, userEmail);
           if (project) {
             // Guard: nếu đã theo dõi APC thì lock 3 field matching criteria
             setIsSyncedFromPMS(project.isSyncedFromPMS);
@@ -194,6 +195,8 @@ export const useProjectFormVM = (
             };
             setForm(initialData);
             originalFormRef.current = initialData;
+          } else {
+            setError("Không tìm thấy dự án hoặc bạn không có quyền truy cập.");
           }
         }
       } catch (err) {
@@ -289,7 +292,7 @@ export const useProjectFormVM = (
         );
       } else {
         result = await safeAction(
-          () => serviceRef.current.create(payload),
+          () => serviceRef.current.create(payload, context.pageContext.user?.email || ""),
           "Tạo dự án",
         );
       }
@@ -303,7 +306,7 @@ export const useProjectFormVM = (
       toast.success(projectId ? "Cập nhật dự án thành công!" : "Tạo dự án thành công!");
       return result.data;
     },
-    [form, projectId, toast, milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, amOptions, personOptions],
+    [form, projectId, toast, milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, amOptions, personOptions, context],
   );
 
   return {

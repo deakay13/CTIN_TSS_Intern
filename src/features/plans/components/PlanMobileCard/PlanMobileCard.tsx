@@ -4,14 +4,18 @@ import type { IPlan } from "../../models/IPlan";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IPlan";
 import { convertToVietnameseFormat } from "@core/helper";
 import { usePlanContext } from "../../context/PlanContext";
+import { getCurrentWeek } from "@features/reports/services/WeekHelper";
 import styles from "./PlanMobileCard.module.scss";
 
-function getISOWeekNumber(d: Date): number {
+function getISOWeekInfo(d: Date): { week: number; year: number } {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const dayNum = date.getUTCDay() || 7;
   date.setUTCDate(date.getUTCDate() + 4 - dayNum);
   const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return {
+    week: Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7),
+    year: date.getUTCFullYear(),
+  };
 }
 
 interface IPlanMobileCardProps {
@@ -29,12 +33,12 @@ const PlanMobileCard: React.FC<IPlanMobileCardProps> = ({
 }) => {
   const activityLabel = ACTIVITY_TYPE_LABELS[plan.activityType] || plan.activityType;
 
-  const currentWeekNumber = getISOWeekNumber(new Date());
+  const currentWeekInfo = getCurrentWeek();
   const modifiedDate = plan.modifiedAt ? new Date(plan.modifiedAt) : null;
-  const modifiedWeek = modifiedDate ? getISOWeekNumber(modifiedDate) : null;
+  const modifiedWeekInfo = modifiedDate ? getISOWeekInfo(modifiedDate) : null;
   const isCurrentWeek =
-    modifiedWeek === currentWeekNumber &&
-    modifiedDate?.getFullYear() === new Date().getFullYear();
+    modifiedWeekInfo?.week === currentWeekInfo.week &&
+    modifiedWeekInfo?.year === currentWeekInfo.year;
 
   const ctx = usePlanContext();
   const currentStatus = React.useMemo(
@@ -42,7 +46,12 @@ const PlanMobileCard: React.FC<IPlanMobileCardProps> = ({
     [ctx.categories, plan.statusId]
   );
   
-  const isOverdue = plan.endDate && currentStatus?.isFinish !== true && new Date(plan.endDate).getTime() < new Date().getTime() - 86400000;
+  const isOverdue =
+    !!plan.endDate &&
+    ctx.categoryMetaLoaded &&
+    !!currentStatus &&
+    currentStatus.isFinish !== true &&
+    new Date(plan.endDate).getTime() < new Date().getTime() - 86400000;
 
   const endDateDisplay = plan.endDate
     ? (() => {
@@ -109,7 +118,7 @@ const PlanMobileCard: React.FC<IPlanMobileCardProps> = ({
           <span
             className={`${styles.weekBadge} ${isCurrentWeek ? styles.weekBadgeCurrent : styles.weekBadgeOld}`}
           >
-            Tuần {modifiedWeek}
+            Tuần {modifiedWeekInfo?.week}
           </span>
           <span className={styles.modifiedTime}>
             {modifiedDate.toLocaleDateString("vi-VN", {

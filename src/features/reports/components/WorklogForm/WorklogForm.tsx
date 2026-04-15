@@ -11,6 +11,7 @@ import {
   BackButton,
 } from "@core/ui";
 import { useWorklogFormVM } from "../../viewmodels/useWorklogFormVM";
+import type { ActivityType } from "../../models/IWorklog";
 import { ACTIVITY_TYPES, EFFORT_MIN, EFFORT_MAX, EFFORT_STEP } from "../../config/constants";
 import { getProjectCodeSummary } from "../../../projects/utils/projectDisplay";
 import WeekSelector from "../WeekSelector/WeekSelector";
@@ -22,6 +23,8 @@ interface IWorklogFormProps {
   context: WebPartContext;
   worklogId?: number;
   preselectedProjectId?: number;
+  preselectedPlanId?: number;
+  preselectedActivityType?: ActivityType;
   onSaved: () => void;
   onCancel: () => void;
 }
@@ -30,6 +33,8 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   context,
   worklogId,
   preselectedProjectId,
+  preselectedPlanId,
+  preselectedActivityType,
   onSaved,
   onCancel,
 }) => {
@@ -40,7 +45,11 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     projects, plans,
     categoryOptions, phaseOptions, statusOptions,
     handleSubmit,
-  } = useWorklogFormVM(context, worklogId, preselectedProjectId);
+  } = useWorklogFormVM(context, worklogId, {
+    preselectedProjectId,
+    preselectedPlanId,
+    preselectedActivityType,
+  });
 
   const isEdit = !!worklogId;
   const isProject = form.activityType === "Project";

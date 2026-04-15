@@ -11,8 +11,10 @@ export default class PlanService {
     return this.repo.getByCreator(email);
   }
 
-  public async getById(id: number): Promise<IPlan | undefined> {
-    return this.repo.getById(id);
+  public async getById(id: number, actorEmail: string): Promise<IPlan | undefined> {
+    const plan = await this.repo.getById(id);
+    if (!plan) return undefined;
+    return this.isOwner(plan, actorEmail) ? plan : undefined;
   }
 
   public async create(payload: IPlanInput): Promise<IPlan> {
@@ -20,12 +22,22 @@ export default class PlanService {
     return this.repo.create(payload);
   }
 
-  public async update(id: number, payload: IPlanInput): Promise<IPlan> {
+  public async update(id: number, payload: IPlanInput, actorEmail: string): Promise<IPlan> {
+    const existing = await this.repo.getById(id);
+    if (!existing) throw new Error("Không tìm thấy kế hoạch.");
+    if (!this.isOwner(existing, actorEmail)) {
+      throw new Error("Bạn không có quyền chỉnh sửa kế hoạch này.");
+    }
     this.validate(payload);
     return this.repo.update(id, payload);
   }
 
-  public async delete(id: number): Promise<void> {
+  public async delete(id: number, actorEmail: string): Promise<void> {
+    const existing = await this.repo.getById(id);
+    if (!existing) throw new Error("Không tìm thấy kế hoạch.");
+    if (!this.isOwner(existing, actorEmail)) {
+      throw new Error("Bạn không có quyền xóa kế hoạch này.");
+    }
     await this.repo.delete(id);
   }
 
@@ -43,5 +55,10 @@ export default class PlanService {
     }
     if (errors.length > 0) throw new Error(errors.join(" "));
     logger.log("Plan validated successfully");
+  }
+
+  private isOwner(plan: IPlan, actorEmail: string): boolean {
+    if (!actorEmail) return false;
+    return plan.createdByEmail.toLowerCase() === actorEmail.toLowerCase();
   }
 }

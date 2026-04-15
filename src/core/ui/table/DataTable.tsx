@@ -21,6 +21,7 @@ type DataTableProps<T> = {
   loading?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
+  wrapperStyle?: React.CSSProperties;
   groupBy?: (item: T) => string;
   onRowClick?: (item: T) => void;
   onContextMenu?: (e: React.MouseEvent, item: T) => void;
@@ -148,6 +149,7 @@ function DataTable<T>({
   loading = false,
   emptyTitle = "No data",
   emptyDescription = "Try adjusting your filter or search keyword.",
+  wrapperStyle,
   groupBy,
   onRowClick,
   onContextMenu,
@@ -280,7 +282,7 @@ function DataTable<T>({
 
   if (loading) {
     return (
-      <div className={styles.tableWrapper}>
+      <div className={styles.tableWrapper} style={wrapperStyle}>
         <table className={styles.table}>
           <thead>
             <tr>
@@ -380,6 +382,7 @@ function DataTable<T>({
     <div
       ref={wrapperRef}
       className={`${styles.tableWrapper} ${isScrolled ? styles.scrolled : ""}`}
+      style={wrapperStyle}
       onScroll={handleScroll}
     >
       <table className={styles.table}>
