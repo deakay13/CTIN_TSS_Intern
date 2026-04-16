@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { formatEffortDaysFromHours } from "@core/helper";
 import type { IWeeklyReport } from "../../models/IWorklog";
 import styles from "./WeeklyReportMobileCard.module.scss";
 
@@ -27,11 +28,11 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
         {/* Tiêu đề cột */}
         <div className={styles.statHeaderRow}>
           <div className={styles.statLabel}></div>
-          <div className={styles.statValues}>
-            <div className={styles.valueHeader}>Số lượng</div>
-            <div className={styles.valueHeader}>Giờ</div>
+            <div className={styles.statValues}>
+              <div className={styles.valueHeader}>Số lượng</div>
+              <div className={styles.valueHeader}>Ngày</div>
+            </div>
           </div>
-        </div>
 
         {/* Dự án */}
         <div className={styles.statRow}>
@@ -43,7 +44,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
               <span>{report.projectCount}</span>
             </div>
             <div className={styles.valueItem}>
-              <span>{report.projectEffort}</span>
+              <span>{formatEffortDaysFromHours(report.projectEffort)}</span>
             </div>
           </div>
         </div>
@@ -58,7 +59,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
               <span>{report.learningCount}</span>
             </div>
             <div className={styles.valueItem}>
-              <span>{report.learningEffort}</span>
+              <span>{formatEffortDaysFromHours(report.learningEffort)}</span>
             </div>
           </div>
         </div>
@@ -73,7 +74,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
               <span>{report.seminarCount}</span>
             </div>
             <div className={styles.valueItem}>
-              <span>{report.seminarEffort}</span>
+              <span>{formatEffortDaysFromHours(report.seminarEffort)}</span>
             </div>
           </div>
         </div>
@@ -88,7 +89,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
               <span>{report.otherCount}</span>
             </div>
             <div className={styles.valueItem}>
-              <span>{report.otherEffort}</span>
+              <span>{formatEffortDaysFromHours(report.otherEffort)}</span>
             </div>
           </div>
         </div>
@@ -104,7 +105,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
               <span>{report.totalWorklog}</span>
             </div>
             <div className={`${styles.valueItem} ${styles.totalHighlight}`}>
-              <span>{report.totalEffort}</span>
+              <span>{formatEffortDaysFromHours(report.totalEffort)}</span>
             </div>
           </div>
         </div>

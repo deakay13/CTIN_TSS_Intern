@@ -5,7 +5,7 @@ import type DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import type { IWorklog, IWorklogInput, IWeeklyReport } from "../models/IWorklog";
 import { EFFORT_MIN, EFFORT_MAX } from "../config/constants";
-import { createLogger } from "@core/helper";
+import { createLogger, EFFORT_DAY_MAX, EFFORT_DAY_MIN } from "@core/helper";
 
 const logger = createLogger("WorklogService");
 
@@ -158,9 +158,9 @@ export default class WorklogService {
     if (payload.activityType && payload.activityType !== "Project" && !payload.endDate)
       errors.push("Ngày kết thúc là bắt buộc."); // REP-BR-09
     if (!payload.effort || payload.effort < EFFORT_MIN || payload.effort > EFFORT_MAX)
-      errors.push(`Thời lượng phải từ ${EFFORT_MIN} đến ${EFFORT_MAX} giờ.`); // REP-BR-06
+      errors.push(`Thời lượng phải từ ${EFFORT_DAY_MIN} đến ${EFFORT_DAY_MAX} ngày.`); // REP-BR-06
     if (payload.effort && payload.effort % 0.5 !== 0)
-      errors.push("Thời lượng phải là bội số của 0.5 (ví dụ: 0.5, 1.0, 1.5...)."); // REP-BR-06 step
+      errors.push("Thời lượng phải là bội số của 0.5 ngày (ví dụ: 0.5, 1.0, 1.5...)."); // REP-BR-06 step
     if (!payload.description?.trim())
       errors.push("Mô tả công việc là bắt buộc."); // REP-BR-07
 

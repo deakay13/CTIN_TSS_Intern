@@ -219,6 +219,12 @@ export const useProjectFormVM = (
 
   const handleSubmit = React.useCallback(
     async (): Promise<IProject | null> => {
+      const formatHistoryDate = (value?: string): string => {
+        if (!value) return "Trống";
+        if (value.includes("/")) return value;
+        return convertToVietnameseFormat(value) || value;
+      };
+
       const payload: IProjectInput = {
         title: form.title,
         description: form.description,
@@ -265,7 +271,7 @@ export const useProjectFormVM = (
 
           if (orig.title !== form.title) changes.push(`• Tên dự án: "${orig.title}" ➔ "${form.title}"`);
           if (orig.description !== form.description) changes.push(`• Mô tả: "${orig.description || ''}" ➔ "${form.description || ''}"`);
-          if (orig.startDate !== form.startDate) changes.push(`• Ngày bắt đầu: ${orig.startDate ? new Date(orig.startDate).toLocaleDateString('vi-VN') : 'Trống'} ➔ ${form.startDate ? new Date(form.startDate).toLocaleDateString('vi-VN') : 'Trống'}`);
+          if (orig.startDate !== form.startDate) changes.push(`• Ngày bắt đầu: ${formatHistoryDate(orig.startDate)} ➔ ${formatHistoryDate(form.startDate)}`);
           if (orig.milestoneId !== form.milestoneId) changes.push(`• Giai đoạn: ${getLabel(milestoneOptions, orig.milestoneId) || 'Trống'} ➔ ${getLabel(milestoneOptions, form.milestoneId) || 'Trống'}`);
           if (orig.progressId !== form.progressId) changes.push(`• Tiến độ: ${getLabel(progressOptions, orig.progressId) || 'Trống'} ➔ ${getLabel(progressOptions, form.progressId) || 'Trống'}`);
           if (orig.statusId !== form.statusId) changes.push(`• Trạng thái: ${getLabel(statusOptions, orig.statusId) || 'Trống'} ➔ ${getLabel(statusOptions, form.statusId) || 'Trống'}`);

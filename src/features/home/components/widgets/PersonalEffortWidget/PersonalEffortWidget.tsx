@@ -1,5 +1,6 @@
 import * as React from "react";
 import { InlineAlert } from "@core/ui/InlineAlert";
+import { formatEffortDaysFromHours } from "@core/helper";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import styles from "./PersonalEffortWidget.module.scss";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
@@ -24,17 +25,20 @@ export const PersonalEffortWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const safeEffortLimit = displayedEffortLimit > 0 ? displayedEffortLimit : 1;
   const progressWidth = `${Math.min((displayedEffort / safeEffortLimit) * 100, 100)}%`;
   const remainingEffort = Math.max(displayedEffortLimit - displayedEffort, 0);
+  const displayedEffortLabel = formatEffortDaysFromHours(displayedEffort);
+  const displayedEffortLimitLabel = formatEffortDaysFromHours(displayedEffortLimit);
+  const remainingEffortLabel = formatEffortDaysFromHours(remainingEffort);
 
   let feedback;
   if (displayedEffort < displayedEffortLimit / 2) {
     feedback = {
       type: "error" as const,
-      message: `Cảnh báo: ${scopeLabel} còn thiếu ${remainingEffort.toFixed(1)} giờ để đạt mục tiêu kỳ này.`,
+      message: `Cảnh báo: ${scopeLabel} còn thiếu ${remainingEffortLabel} ngày để đạt mục tiêu kỳ này.`,
     };
   } else if (displayedEffort < displayedEffortLimit) {
     feedback = {
       type: "warning" as const,
-      message: `${scopeLabel} còn thiếu ${remainingEffort.toFixed(1)} giờ để đạt mục tiêu kỳ này.`,
+      message: `${scopeLabel} còn thiếu ${remainingEffortLabel} ngày để đạt mục tiêu kỳ này.`,
     };
   } else {
     feedback = {
@@ -54,9 +58,9 @@ export const PersonalEffortWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       <>
           <div className={styles.widgetStat}>
             <div className={styles.widgetStatValue}>
-              {displayedEffort.toFixed(1)}
+              {displayedEffortLabel}
               <span className={styles.widgetStatSuffix}>
-                / {displayedEffortLimit.toFixed(1)} giờ
+                / {displayedEffortLimitLabel} ngày
               </span>
             </div>
             <p className={styles.widgetStatMeta}>

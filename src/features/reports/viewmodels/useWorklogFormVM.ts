@@ -11,7 +11,16 @@ import { ProjectRepository, type IProject } from "@features/projects";
 import { CategoryRepository } from "@features/categories";
 import { getCurrentWeek } from "../services/WeekHelper";
 import { WORKLOG_CAT_GROUPS } from "../config/constants";
-import { safeAction, createLogger } from "@core/helper";
+import {
+  safeAction,
+  createLogger,
+  daysToHours,
+  hoursToDays,
+  EFFORT_DAY_MIN,
+  EFFORT_DAY_MAX,
+  EFFORT_DAY_STEP,
+  formatEffortWithDayUnitFromHours,
+} from "@core/helper";
 import { useToast } from "@core/ui";
 
 const logger = createLogger("WorklogFormVM");
@@ -243,7 +252,7 @@ export const useWorklogFormVM = (
               phaseId: existing.phaseId,
               statusId: existing.statusId,
               endDate: planEndDate,
-              effort: existing.effort,
+              effort: hoursToDays(existing.effort),
               scope: existing.scope,
               description: existing.description,
               nextPlan: existing.nextPlan || "",
@@ -288,6 +297,13 @@ export const useWorklogFormVM = (
     setSaving(true);
     setError(null);
 
+    const existingEffortInDays = existingWorklogRef.current
+      ? hoursToDays(existingWorklogRef.current.effort)
+      : null;
+    const allowExistingEffort =
+      existingEffortInDays !== null &&
+      Math.abs(form.effort - existingEffortInDays) < 0.0001;
+
     // Client-side validate (Inline)
     const newErrors: Record<string, string> = {};
     if (!form.week || !form.year) newErrors.week = "Tuần là bắt buộc.";
@@ -298,8 +314,12 @@ export const useWorklogFormVM = (
     if (!form.phaseId && form.activityType) newErrors.phaseId = "Vui lòng chọn giai đoạn.";
     if (!form.statusId && form.activityType) newErrors.statusId = "Vui lòng chọn trạng thái.";
     if (form.activityType && form.activityType !== "Project" && !form.endDate) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
-    if (!form.effort || form.effort < 0.5 || form.effort > 56) newErrors.effort = `Thời lượng phải từ 0.5 đến 56 giờ.`;
-    if (form.effort && form.effort % 0.5 !== 0) newErrors.effort = "Thời lượng phải là bội số của 0.5 (ví dụ: 0.5, 1.0, 1.5...).";
+    if ((!form.effort || form.effort < EFFORT_DAY_MIN || form.effort > EFFORT_DAY_MAX) && !allowExistingEffort) {
+      newErrors.effort = `Thời lượng phải từ ${EFFORT_DAY_MIN} đến ${EFFORT_DAY_MAX} ngày.`;
+    }
+    if (form.effort && form.effort % EFFORT_DAY_STEP !== 0 && !allowExistingEffort) {
+      newErrors.effort = "Thời lượng phải là bội số của 0.5 ngày (ví dụ: 0.5, 1.0, 1.5...).";
+    }
     if (!form.description?.trim()) newErrors.description = "Mô tả công việc là bắt buộc.";
 
     if (Object.keys(newErrors).length > 0) {
@@ -318,7 +338,7 @@ export const useWorklogFormVM = (
       phaseId: form.phaseId,
       statusId: form.statusId,
       endDate: form.activityType !== "Project" ? form.endDate : undefined,
-      effort: form.effort,
+      effort: daysToHours(form.effort),
       scope: form.scope,
       description: form.description,
       nextPlan: form.nextPlan,
@@ -354,11 +374,13 @@ export const useWorklogFormVM = (
       let action = "Tạo nhật ký công việc mới";
       
       if (payload.projectId) {
-        let details = `${actorName} đã ghi nhận ${payload.effort} giờ làm việc: ${payload.description || "(không có mô tả)"}`;
+        let details = `${actorName} đã ghi nhận ${formatEffortWithDayUnitFromHours(payload.effort)} làm việc: ${payload.description || "(không có mô tả)"}`;
         if (worklogId && oldW) {
           action = "Cập nhật nhật ký công việc";
           const diffs: string[] = [];
-          if (oldW.effort !== payload.effort) diffs.push(`Từ ${oldW.effort}h thành ${payload.effort}h`);
+          if (oldW.effort !== payload.effort) {
+            diffs.push(`Từ ${formatEffortWithDayUnitFromHours(oldW.effort)} thành ${formatEffortWithDayUnitFromHours(payload.effort)}`);
+          }
           if (oldW.description !== payload.description) diffs.push(`Mô tả: "${payload.description}"`);
           if (oldW.nextPlan !== payload.nextPlan) diffs.push(`Kế hoạch tiếp: "${payload.nextPlan}"`);
           if (oldW.risk !== payload.risk) diffs.push(`Rủi ro: "${payload.risk}"`);

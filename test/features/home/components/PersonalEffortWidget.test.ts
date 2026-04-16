@@ -61,7 +61,7 @@ describe("PersonalEffortWidget", () => {
     mockInlineAlert.mockClear();
   });
 
-  it("hiển thị effort cá nhân theo quota giờ chuẩn tuần", () => {
+  it("hiển thị effort cá nhân theo quota ngày chuẩn tuần", () => {
     mockUseHomeDashboard.mockReturnValue(createDashboardState());
 
     const renderer = create(
@@ -69,13 +69,13 @@ describe("PersonalEffortWidget", () => {
     );
     const text = flattenText(renderer.toJSON());
 
-    expect(text).toContain("3.5");
-    expect(text).toContain("/ 40.0 giờ");
-    expect(text).toContain("Theo dõi effort cá nhân trong tuần này.");
+    expect(text).toContain("0.4");
+    expect(text).toContain("/ 5.0 ngày");
+    expect(text).toContain("Theo dõi báo cáo effort của cá nhân trong kỳ.");
     expect(mockInlineAlert).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "error",
-        message: "Cảnh báo: cá nhân còn thiếu 36.5 giờ để đạt mục tiêu tuần này.",
+        message: "Cảnh báo: cá nhân còn thiếu 4.6 ngày để đạt mục tiêu kỳ này.",
       }),
     );
 
@@ -100,13 +100,13 @@ describe("PersonalEffortWidget", () => {
     );
     const text = flattenText(renderer.toJSON());
 
-    expect(text).toContain("6.5");
-    expect(text).toContain("/ 160.0 giờ");
-    expect(text).toContain("Theo dõi effort toàn phòng trong tuần này.");
+    expect(text).toContain("0.8");
+    expect(text).toContain("/ 20.0 ngày");
+    expect(text).toContain("Theo dõi báo cáo effort của toàn phòng trong kỳ.");
     expect(mockInlineAlert).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "error",
-        message: "Cảnh báo: toàn phòng còn thiếu 153.5 giờ để đạt mục tiêu tuần này.",
+        message: "Cảnh báo: toàn phòng còn thiếu 19.2 ngày để đạt mục tiêu kỳ này.",
       }),
     );
 

@@ -14,6 +14,7 @@ import type { ISyncTimelineStep } from "../../services/SyncService";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
 import SyncTimeline from "../../components/SyncTimeline/SyncTimeline";
 import { getProjectTrackingToken } from "../../utils/projectDisplay";
+import { formatProjectPerson } from "../../utils/projectPeople";
 
 
 // ── Styles ────────────────────────────────────────────────────────────────────
@@ -349,10 +350,10 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
       <MobileField label="Trạng thái" value={p.statusTitle} />
       <MobileField label="Khách hàng" value={p.customer} />
       <MobileField label="BU" value={<strong style={{ color: "#006aad" }}>{p.businessUnitCode}</strong>} />
-      <MobileField label="AM" value={p.am} muted />
+      <MobileField label="AM" value={formatProjectPerson(p.am)} muted />
       <MobileField label="Phụ trách" value={p.leaderName} />
       {p.description && (
-        <MobileField label="Miêu tả" value={p.description} fullWidth />
+        <MobileField label="Mô tả" value={p.description} fullWidth />
       )}
       {p.memberNames && p.memberNames.length > 0 && (
         <MobileField label="Thành viên" value={p.memberNames.join(", ")} fullWidth />
@@ -615,7 +616,7 @@ const ProjectDetailPage: React.FC = () => {
                           </div>
                           {officialProjectCode && officialProjectCode !== trackingToken && (
                             <div>
-                              <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Mã DA chính thức</p>
+                              <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Mã Công Ty chính thức</p>
                               <span style={{ fontSize: 13, fontWeight: 700, color: "#059669" }}>{officialProjectCode}</span>
                             </div>
                           )}
@@ -804,7 +805,7 @@ const ProjectDetailPage: React.FC = () => {
                 }
               />
               <Field
-                label="Mã DA"
+                label="Mã Công Ty"
                 value={
                   <span style={{ fontWeight: 600, color: "#059669" }}>
                     {officialProjectCode || "—"}
@@ -864,10 +865,10 @@ const ProjectDetailPage: React.FC = () => {
                       <HField label="BU" value={project.businessUnitCode} />
                       <HField label="Giai đoạn" value={project.milestoneTitle} />
                       <HField label="Tiến độ" value={project.progressTitle} />
-                      <HField label="AM" value={project.am} />
+                      <HField label="AM" value={formatProjectPerson(project.am)} />
                       <HField label="Phụ trách" value={project.leaderName} />
                       <HField
-                        label="Miêu tả"
+                        label="Mô tả"
                         value={project.description}
                         fullWidth
                         alignTop
@@ -910,7 +911,7 @@ const ProjectDetailPage: React.FC = () => {
                           </div>
                           {officialProjectCode && officialProjectCode !== trackingToken && (
                             <div>
-                              <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Mã DA chính thức</p>
+                              <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Mã Công Ty chính thức</p>
                               <span style={{ fontSize: 14, fontWeight: 700, color: "#059669" }}>{officialProjectCode}</span>
                             </div>
                           )}

@@ -6,6 +6,7 @@ import { useProjectContext } from "../../context/ProjectContext";
 import { ConfirmDialog } from "@core/ui";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { getProjectTrackingToken } from "../../utils/projectDisplay";
+import { formatProjectPerson } from "../../utils/projectPeople";
 import styles from "./ProjectMobileCard.module.scss";
 
 // ── Props ─────────────────────────────────────────────────────────────────────
@@ -229,7 +230,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
       {/* ── Info grid (2 columns) ── */}
       <div className={styles.cardGrid}>
         <div className={styles.cardField}>
-          <span className={styles.fieldLabel}>Mã DA</span>
+          <span className={styles.fieldLabel}>Mã Công Ty</span>
           {p.projectCode || trackingToken ? (
             <button
               type="button"
@@ -270,7 +271,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
 
         <div className={styles.cardField}>
           <span className={`${styles.fieldLabel} ${styles.fieldLabelMuted}`}>AM</span>
-          <span className={styles.fieldValue}>{p.am || "—"}</span>
+          <span className={styles.fieldValue}>{formatProjectPerson(p.am) || "—"}</span>
         </div>
         <div className={styles.cardField}>
           <span className={styles.fieldLabel}>Phụ trách</span>

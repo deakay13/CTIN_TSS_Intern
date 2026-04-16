@@ -12,7 +12,12 @@ import {
 } from "@core/ui";
 import { useWorklogFormVM } from "../../viewmodels/useWorklogFormVM";
 import type { ActivityType } from "../../models/IWorklog";
-import { ACTIVITY_TYPES, EFFORT_MIN, EFFORT_MAX, EFFORT_STEP } from "../../config/constants";
+import {
+  ACTIVITY_TYPES,
+  EFFORT_INPUT_MIN,
+  EFFORT_INPUT_MAX,
+  EFFORT_INPUT_STEP,
+} from "../../config/constants";
 import { getProjectCodeSummary } from "../../../projects/utils/projectDisplay";
 import WeekSelector from "../WeekSelector/WeekSelector";
 import { useIsMobile } from "@core/hooks";
@@ -219,13 +224,13 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
           </h3>
           <div className={styles.formGrid}>
             <div>
-              <label className={styles.fieldLabel}>Thời lượng (giờ) <span style={{ color: "red", marginLeft: "4px" }}>*</span></label>
+              <label className={styles.fieldLabel}>Thời lượng (ngày) <span style={{ color: "red", marginLeft: "4px" }}>*</span></label>
               <input
                 type="number"
                 className={styles.effortInput}
-                min={EFFORT_MIN}
-                max={EFFORT_MAX}
-                step={EFFORT_STEP}
+                min={EFFORT_INPUT_MIN}
+                max={EFFORT_INPUT_MAX}
+                step={EFFORT_INPUT_STEP}
                 value={form.effort}
                 onChange={(e) => setField("effort", Number(e.target.value))}
               />

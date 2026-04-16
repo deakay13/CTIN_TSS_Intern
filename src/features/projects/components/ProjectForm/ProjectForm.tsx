@@ -25,12 +25,12 @@ const FieldSkeleton: React.FC<{ textarea?: boolean }> = ({ textarea }) => (
 
 const FormSkeleton: React.FC = () => (
   <div className={styles.skeletonWrap}>
-    {[2, 4, 2].map((count, si) => (
+    {[4, 3, 4].map((count, si) => (
       <div key={si} className={styles.skeletonSection}>
         <div className={styles.skeletonSectionTitle} />
         <div className={styles.formGrid}>
           {Array.from({ length: count }).map((_, fi) => (
-            <FieldSkeleton key={fi} textarea={si === 2 && fi === 0} />
+            <FieldSkeleton key={fi} textarea={si === 0 && fi === 1} />
           ))}
         </div>
       </div>
@@ -112,23 +112,129 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
         <FormSkeleton />
       ) : (
         <div className={styles.formContainer}>
-          {/* ── Section: Thông tin cơ bản ── */}
+          {/* ── Section: Thông tin chính ── */}
           <div className={styles.formSection}>
             <h3>
               <Icon iconName="Info" />
-              Thông tin cơ bản
+              Thông tin chính
             </h3>
             <div className={styles.formGrid}>
-              {/* Mã nội bộ — readonly, full width */}
-              <div className={`${styles.readonlyField} ${styles.fullWidth}`}>
+              <div className={styles.fullWidth}>
+                <CustomTextField
+                  label="Tên dự án"
+                  required
+                  value={form.title}
+                  onChange={(v) => setField("title", v)}
+                  placeholder="Nhập tên dự án..."
+                  readOnly={isFormReadOnly}
+                  error={errors.title}
+                />
+              </div>
+
+              {/* Mô tả — full width */}
+              <div className={styles.fullWidth}>
+                <CustomTextField
+                  label="Mô tả"
+                  multiline
+                  rows={4}
+                  value={form.description}
+                  onChange={(v) => setField("description", v)}
+                  placeholder="Mô tả chi tiết dự án..."
+                  readOnly={isFormReadOnly}
+                />
+              </div>
+
+              <div className={styles.twoColRow}>
+                <DropdownField
+                  label="BU"
+                  required
+                  options={[{ value: "", label: "— Chọn BU —" }, ...buOpts]}
+                  value={form.businessUnitCode}
+                  onChange={(v) => setField("businessUnitCode", v)}
+                  disabled={isFormReadOnly || isSyncedFromPMS}
+                  error={errors.businessUnitCode}
+                />
+                <SearchableDropdown
+                  label="AM"
+                  required
+                  options={amOpts}
+                  value={form.am || null}
+                  onChange={(v) => setField("am", v || "")}
+                  placeholder="Chọn AM (lọc theo BU)..."
+                  disabled={isFormReadOnly || isSyncedFromPMS || !form.businessUnitCode}
+                  error={errors.am}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ── Section: Khách hàng & đội ngũ ── */}
+          <div className={styles.formSection}>
+            <h3>
+              <Icon iconName="People" />
+              Khách hàng & đội ngũ
+            </h3>
+            <div className={styles.formGrid}>
+              <CustomTextField
+                label="Khách hàng"
+                required
+                value={form.customer}
+                onChange={(v) => setField("customer", v)}
+                placeholder="Tên khách hàng / chủ đầu tư"
+                readOnly={isFormReadOnly || isSyncedFromPMS}
+                error={errors.customer}
+              />
+
+              <SearchableDropdown
+                label="Người phụ trách chính"
+                required
+                options={personOpts}
+                value={form.leaderEmail || null}
+                onChange={(v) => setField("leaderEmail", v || "")}
+                placeholder="Chọn người phụ trách..."
+                disabled={isFormReadOnly}
+                error={errors.leaderEmail}
+              />
+
+              <div className={styles.fullWidth}>
+                <MultiSelectDropdown
+                  label="Thành viên tham gia"
+                  multiple
+                  options={memberOpts}
+                  value={form.memberEmails}
+                  onChange={(vals) => {
+                    const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];
+                    setField("memberEmails", arr.map(String));
+                  }}
+                  disabled={isFormReadOnly}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ── Section: Theo dõi dự án ── */}
+          <div className={styles.formSection}>
+            <h3>
+              <Icon iconName="Calendar" />
+              Theo dõi dự án
+            </h3>
+            <div className={styles.formGrid}>
+              <div className={styles.readonlyField}>
                 <span className={styles.readonlyLabel}>Mã nội bộ</span>
                 <div className={styles.readonlyValue}>
-                 {isEdit ? (form.internalCode || "—") : "Tự động sinh"}
+                  {isEdit ? (form.internalCode || "—") : "Tự động sinh"}
                 </div>
               </div>
 
-              {/* Giai đoạn + Trạng thái: 2 cột cạnh nhau */}
-              <div className={styles.twoColRow}>
+              <DateField
+                label="Ngày bắt đầu"
+                value={form.startDate}
+                onChange={(v) => setField("startDate", v ?? "")}
+                disabled={isFormReadOnly}
+                error={errors.startDate}
+              />
+
+              <div className={styles.threeColRow}>
                 <DropdownField
                   label="Giai đoạn"
                   required
@@ -147,85 +253,17 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   disabled={isFormReadOnly}
                   error={errors.statusId}
                 />
-              </div>
-
-              {/* Tên dự án — full width */}
-              <div className={styles.fullWidth}>
-                <CustomTextField
-                  label="Tên dự án"
+                <DropdownField
+                  label="Tiến độ"
                   required
-                  value={form.title}
-                  onChange={(v) => setField("title", v)}
-                  placeholder="Nhập tên dự án..."
-                  readOnly={isFormReadOnly}
-                  error={errors.title}
-                />
-              </div>
-
-              {/* Khách hàng + BU: 2 cột */}
-              <CustomTextField
-                label="Khách hàng"
-                required
-                value={form.customer}
-                onChange={(v) => setField("customer", v)}
-                placeholder="Tên khách hàng / chủ đầu tư"
-                readOnly={isFormReadOnly || isSyncedFromPMS}
-                error={errors.customer}
-              />
-              <DropdownField
-                label="Business Unit (BU)"
-                required
-                options={[{ value: "", label: "— Chọn BU —" }, ...buOpts]}
-                value={form.businessUnitCode}
-                onChange={(v) => setField("businessUnitCode", v)}
-                disabled={isFormReadOnly || isSyncedFromPMS}
-                error={errors.businessUnitCode}
-              />
-
-              {/* AM — full width */}
-              <div className={styles.fullWidth}>
-                <SearchableDropdown
-                  label="AM (Account Manager)"
-                  required
-                  options={amOpts}
-                  value={form.am || null}
-                  onChange={(v) => setField("am", v || "")}
-                  placeholder="Chọn AM (Lọc theo BU)..."
-                  disabled={isFormReadOnly || isSyncedFromPMS || !form.businessUnitCode}
-                  error={errors.am}
-                />
-              </div>
-
-              {/* Phụ trách — full width */}
-              <div className={styles.fullWidth}>
-                <SearchableDropdown
-                  label="Người phụ trách chính"
-                  required
-                  options={personOpts}
-                  value={form.leaderEmail || null}
-                  onChange={(v) => setField("leaderEmail", v || "")}
-                  placeholder="Chọn người phụ trách..."
+                  options={[{ value: "", label: "— Chọn tiến độ —" }, ...progressOpts]}
+                  value={form.progressId ? String(form.progressId) : ""}
+                  onChange={(v) => setField("progressId", v ? Number(v) : undefined)}
                   disabled={isFormReadOnly}
-                  error={errors.leaderEmail}
+                  error={errors.progressId}
                 />
               </div>
 
-              {/* Thành viên — full width */}
-              <div className={styles.fullWidth}>
-                <MultiSelectDropdown
-                  label="Thành viên tham gia"
-                  multiple
-                  options={memberOpts}
-                  value={form.memberEmails}
-                  onChange={(vals) => {
-                    const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];
-                    setField("memberEmails", arr.map(String));
-                  }}
-                  disabled={isFormReadOnly}
-                />
-              </div>
-
-              {/* Công nghệ — full width */}
               <div className={styles.fullWidth}>
                 <MultiSelectDropdown
                   label="Công nghệ"
@@ -239,37 +277,6 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   }}
                   disabled={isFormReadOnly}
                   error={errors.technologyIds}
-                />
-              </div>
-
-              {/* Bắt đầu + Tiến độ: 2 cột */}
-              <DateField
-                label="Ngày bắt đầu"
-                value={form.startDate}
-                onChange={(v) => setField("startDate", v ?? "")}
-                disabled={isFormReadOnly}
-                error={errors.startDate}
-              />
-              <DropdownField
-                label="Tiến độ"
-                required
-                options={[{ value: "", label: "— Chọn tiến độ —" }, ...progressOpts]}
-                value={form.progressId ? String(form.progressId) : ""}
-                onChange={(v) => setField("progressId", v ? Number(v) : undefined)}
-                disabled={isFormReadOnly}
-                error={errors.progressId}
-              />
-
-              {/* Mô tả — full width */}
-              <div className={styles.fullWidth}>
-                <CustomTextField
-                  label="Mô tả"
-                  multiline
-                  rows={4}
-                  value={form.description}
-                  onChange={(v) => setField("description", v)}
-                  placeholder="Mô tả chi tiết dự án..."
-                  readOnly={isFormReadOnly}
                 />
               </div>
             </div>

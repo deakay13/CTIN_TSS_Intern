@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { SidePanel } from "@core/ui/SidePanel";
+import { formatEffortDaysFromHours } from "@core/helper";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import type { IWorklog } from "../../models/IWorklog";
 import styles from "./WorklogDetailPanel.module.scss";
@@ -94,8 +95,8 @@ export const WorklogDetailPanel: React.FC<IWorklogDetailPanelProps> = ({
             {ACTIVITY_TYPE_LABELS[item.activityType]}
           </DetailField>
 
-          <DetailField label="Thời lượng (giờ)">
-            <strong>{item.effort}</strong>
+          <DetailField label="Thời lượng (ngày)">
+            <strong>{formatEffortDaysFromHours(item.effort)}</strong>
           </DetailField>
 
           {item.activityType === "Project" ? (

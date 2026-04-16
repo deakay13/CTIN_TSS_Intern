@@ -1,4 +1,11 @@
 import type { ActivityType } from "../models/IWorklog";
+import {
+  EFFORT_DAY_MAX,
+  EFFORT_DAY_MIN,
+  EFFORT_DAY_STEP,
+  EFFORT_HOUR_MAX,
+  EFFORT_HOUR_MIN,
+} from "@core/helper";
 
 export const PAGE_SIZE = 10;
 
@@ -9,9 +16,12 @@ export const ACTIVITY_TYPES: { value: ActivityType; label: string }[] = [
   { value: "Other", label: "Khác" },
 ];
 
-export const EFFORT_MIN = 0.5;
-export const EFFORT_MAX = 56;
-export const EFFORT_STEP = 0.5;
+export const EFFORT_MIN = EFFORT_HOUR_MIN;
+export const EFFORT_MAX = EFFORT_HOUR_MAX;
+export const EFFORT_STEP = EFFORT_DAY_STEP;
+export const EFFORT_INPUT_MIN = EFFORT_DAY_MIN;
+export const EFFORT_INPUT_MAX = EFFORT_DAY_MAX;
+export const EFFORT_INPUT_STEP = EFFORT_DAY_STEP;
 
 export const SCOPE_OPTIONS = [
   { value: "department", label: "Phòng" },

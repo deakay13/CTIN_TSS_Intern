@@ -1,4 +1,5 @@
 import * as React from "react";
+import { formatDaysValue, hoursToDays } from "@core/helper";
 import styles from "./WeeklyWorklogTabsWidget.module.scss";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
@@ -53,7 +54,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
         textAnchor: 'end',
         offsetX: -5,
         style: { fontSize: '12px', colors: ['#fff'] },
-        formatter: (val: number) => `${val.toFixed(1)} giờ`
+        formatter: (val: number) => `${formatDaysValue(val)} ngày`
       },
       xaxis: {
         categories: dataset.map(d => d.employeeName || d.employeeEmail.split('@')[0]),
@@ -74,7 +75,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
           if (!item) return '';
 
           const name = item.employeeName || item.employeeEmail.split('@')[0];
-          const effort = item[effortField] as number;
+          const effort = hoursToDays(item[effortField] as number);
 
           return `
             <div class="${styles.customTooltip}">
@@ -85,7 +86,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
                 <div class="${styles.tooltipRow}">
                   <span class="${styles.dot}"></span>
                   <span class="${styles.label}">Nỗ lực (Effort)</span>
-                  <span class="${styles.value}"><b>${effort.toFixed(1)}</b> giờ</span>
+                  <span class="${styles.value}"><b>${formatDaysValue(effort)}</b> ngày</span>
                 </div>
               </div>
             </div>
@@ -103,7 +104,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
       colors: ["#106ebe"]
     },
     series: [
-      { name: "Effort", data: dataset.map(d => d[effortField] as number) }
+      { name: "Effort", data: dataset.map(d => hoursToDays(d[effortField] as number)) }
     ]
   };
 
@@ -159,7 +160,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
         <div className={styles.kpiContainer}>
           <div className={styles.kpiCard}>
             <span className={styles.kpiLabel}>Tổng effort nhóm này</span>
-            <span className={styles.kpiValue}>{totalEffort.toFixed(1)} giờ</span>
+            <span className={styles.kpiValue}>{formatDaysValue(hoursToDays(totalEffort))} ngày</span>
           </div>
           <div className={styles.kpiCard}>
             <span className={styles.kpiLabel}>Số nhân sự phát sinh</span>

@@ -300,11 +300,6 @@ export default class ProjectRepository extends ListRepository {
 
   public async create(payload: IProjectInput & { internalCode: string }): Promise<IProject> {
     const body = await this.buildSPPayload(payload);
-    body.Histories = this.appendHistory(
-      undefined,
-      "Khởi tạo dự án",
-      `Hệ thống cấp mã nội bộ ${payload.internalCode}`,
-    );
 
     const result = await this.addItem(LIST_TITLE, body);
     const created = await this.getById(result.Id);
@@ -374,7 +369,7 @@ export default class ProjectRepository extends ListRepository {
       details || `Liên kết theo dõi với dự án APC: ${syncReference}`;
     const normalizedDetails =
       nextStoredValue !== syncReference
-        ? `${baseDetails} · Mã DA lưu tại SRM: ${nextStoredValue}`
+        ? `${baseDetails} · Mã Công Ty lưu tại SRM: ${nextStoredValue}`
         : baseDetails;
     const detailWithProjectName =
       nextProjectName && nextProjectName !== previousProjectName

@@ -23,6 +23,7 @@ import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDia
 import type { IAPCProject } from "../../models/IApcProject";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { getProjectPrimaryCode, getProjectTrackingToken } from "../../utils/projectDisplay";
+import { formatProjectPerson } from "../../utils/projectPeople";
 import styles from "./ListPage.module.scss";
 
 
@@ -198,8 +199,16 @@ const ProjectListPage: React.FC = () => {
 
   // ── AM, Leader, Member options ────────────────────────────────────────────
   const amOptions = React.useMemo(() => {
-    const titles = new Set(ctx.filteredProjects.map((p) => p.am || "").filter(Boolean));
-    return [{ value: "", label: "Tất cả AM" }, ...Array.from(titles).sort().map((t) => ({ value: t, label: t }))];
+    const titles = Array.from(
+      new Set(ctx.filteredProjects.map((p) => p.am || "").filter(Boolean)),
+    )
+      .sort()
+      .map((value) => ({
+        value,
+        label: formatProjectPerson(value) || value,
+      }));
+
+    return [{ value: "", label: "Tất cả AM" }, ...titles];
   }, [ctx.filteredProjects]);
 
   const leaderOptions = React.useMemo(() => {
@@ -321,7 +330,7 @@ const ProjectListPage: React.FC = () => {
         ),
       },
       {
-        title: "Mã DA",
+        title: "Mã Công Ty",
         width: "110px",
         sortAccessor: (p) => p.projectCode || p.syncReference || "",
         render: (p) => {
@@ -427,7 +436,7 @@ const ProjectListPage: React.FC = () => {
         title: "AM",
         width: "100px",
         sortAccessor: (p) => p.am,
-        render: (p) => p.am || "—",
+        render: (p) => formatProjectPerson(p.am) || "—",
       },
       {
         title: "Phụ trách",

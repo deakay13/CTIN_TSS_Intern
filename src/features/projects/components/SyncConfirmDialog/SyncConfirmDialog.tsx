@@ -2,6 +2,7 @@ import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { formControlStyles } from "@core/ui";
 import type { IAPCProject } from "../../models/IApcProject";
+import { formatProjectPerson } from "../../utils/projectPeople";
 
 interface ISyncConfirmDialogProps {
   amName: string;
@@ -77,7 +78,7 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
           </div>
 
           <p style={{ margin: "0 0 6px", fontSize: 15, color: "#374151", lineHeight: 1.6 }}>
-            AM <strong>{amName || "N/A"}</strong>, thuộc <strong>{bu || "N/A"}</strong>
+            AM <strong>{formatProjectPerson(amName) || "N/A"}</strong>, thuộc <strong>{bu || "N/A"}</strong>
           </p>
           <p
             style={{
@@ -140,7 +141,7 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
                       </div>
                       <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 4 }}>
                         Mã PMS: <strong>{candidate.projectId || "—"}</strong>
-                        {candidate.amName && <> · AM: {candidate.amName}</>}
+                        {candidate.amName && <> · AM: {formatProjectPerson(candidate.amName) || candidate.amName}</>}
                       </div>
                       {candidate.description && (
                         <div

@@ -5,7 +5,12 @@ import type { IWorklog, IWeeklyReport } from "../../models/IWorklog";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import WorklogRepository from "../../repositories/WorklogRepository";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import { safeAction, createLogger } from "@core/helper";
+import {
+  safeAction,
+  createLogger,
+  formatEffortDaysFromHours,
+  formatEffortWithDayUnitFromHours,
+} from "@core/helper";
 import styles from "./EmployeeWorklogPanel.module.scss";
 
 const logger = createLogger("EmployeeWorklogPanel");
@@ -79,7 +84,7 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
           <span className={styles.summaryLabel}>Tổng</span>
         </div>
         <div className={styles.summaryItem}>
-          <span className={styles.summaryNumber}>{report.totalEffort}</span>
+          <span className={styles.summaryNumber}>{formatEffortDaysFromHours(report.totalEffort)}</span>
           <span className={styles.summaryLabel}>Effort</span>
         </div>
         {report.projectCount > 0 && (
@@ -135,7 +140,7 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
                     <span className={`${styles.typeBadge} ${BADGE_CLASS[w.activityType] || ""}`}>
                       {ACTIVITY_TYPE_LABELS[w.activityType] || "—"}
                     </span>
-                    <span>{w.effort} giờ</span>
+                    <span>{formatEffortWithDayUnitFromHours(w.effort)}</span>
                   </dd>
                 </div>
 

@@ -4,6 +4,7 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useReportContext } from "../../context/ReportContext";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
+import { formatEffortWithDayUnitFromHours } from "@core/helper";
 import {
   SearchBox,
   formControlStyles,
@@ -137,7 +138,7 @@ const WorklogListPage: React.FC = () => {
     {
       title: "Thời lượng",
       width: "90px",
-      render: (w: IWorklog) => `${w.effort} giờ`,
+      render: (w: IWorklog) => formatEffortWithDayUnitFromHours(w.effort),
     },
     {
       title: "Mô tả",

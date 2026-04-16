@@ -12,7 +12,7 @@ import {
   formControlStyles,
   BackButton,
 } from "@core/ui";
-import { safeAction } from "@core/helper";
+import { safeAction, formatEffortDaysFromHours } from "@core/helper";
 import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import EmployeeWorklogPanel from "../../components/EmployeeWorklogPanel/EmployeeWorklogPanel";
@@ -206,7 +206,7 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
           </div>
           <div className={styles.summaryCard}>
             <span className={styles.summaryLabel}>Tổng effort</span>
-            <span className={styles.summaryValue}>{totals.totalEffort} giờ</span>
+            <span className={styles.summaryValue}>{formatEffortDaysFromHours(totals.totalEffort)} ngày</span>
           </div>
         </div>
 
@@ -217,7 +217,7 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
                 <th rowSpan={2} className={styles.thFixed}>Tuần</th>
                 <th rowSpan={2} className={styles.thFixed}>Nhân viên</th>
                 <th colSpan={5} className={styles.thGroup}>Tổng số công việc thực hiện</th>
-                <th colSpan={5} className={styles.thGroup}>Tổng thời gian thực hiện</th>
+                <th colSpan={5} className={styles.thGroup}>Tổng thời gian thực hiện (ngày)</th>
               </tr>
               <tr>
                 <th>Dự án</th>
@@ -253,11 +253,11 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
                   <td>{report.seminarCount}</td>
                   <td>{report.otherCount}</td>
                   <td className={styles.tdTotal}><strong>{report.totalWorklog}</strong></td>
-                  <td>{report.projectEffort}</td>
-                  <td>{report.learningEffort}</td>
-                  <td>{report.seminarEffort}</td>
-                  <td>{report.otherEffort}</td>
-                  <td className={styles.tdTotal}><strong>{report.totalEffort}</strong></td>
+                  <td>{formatEffortDaysFromHours(report.projectEffort)}</td>
+                  <td>{formatEffortDaysFromHours(report.learningEffort)}</td>
+                  <td>{formatEffortDaysFromHours(report.seminarEffort)}</td>
+                  <td>{formatEffortDaysFromHours(report.otherEffort)}</td>
+                  <td className={styles.tdTotal}><strong>{formatEffortDaysFromHours(report.totalEffort)}</strong></td>
                 </tr>
               ))}
             </tbody>
