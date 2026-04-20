@@ -24,6 +24,7 @@ export interface IProject {
   progressTitle?: string;
   statusId?: number;
   statusTitle?: string;
+  budget?: number;
   customer: string;
   businessUnitCode: string;
   businessUnitName?: string;
@@ -79,6 +80,7 @@ export interface IProjectInput {
   milestoneId?: number;
   progressId?: number;
   statusId?: number;
+  budget?: number;
   customer: string;
   businessUnitCode: string;
   am: string;

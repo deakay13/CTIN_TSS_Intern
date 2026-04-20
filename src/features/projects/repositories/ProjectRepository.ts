@@ -5,6 +5,7 @@ import {
   ENV_SRM_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import { createLogger, convertFromVietnameseFormat } from "@core/helper";
+import { CategoryRepository } from "@features/categories";
 import type {
   IProject,
   IProjectHistoryEvent,
@@ -36,6 +37,7 @@ const SELECT_FIELDS = [
   "Progress/Title",
   "Status/Id",
   "Status/Title",
+  "Budget",
   "Customer",
   "BusinessUnit",
   "AM",
@@ -159,6 +161,11 @@ function normalizeTextValue(value?: string): string | undefined {
   return normalized ? normalized : undefined;
 }
 
+function formatBudget(value?: number): string {
+  if (typeof value !== "number" || Number.isNaN(value)) return "Trống";
+  return `${value.toLocaleString("vi-VN")} VND`;
+}
+
 function mapProject(item: any): IProject {
   const milestone = extractLookup(item.Milestone);
   const progress = extractLookup(item.Progress);
@@ -179,6 +186,7 @@ function mapProject(item: any): IProject {
     progressTitle: progress?.Title,
     statusId: status?.Id,
     statusTitle: status?.Title,
+    budget: item.Budget ?? undefined,
     customer: item.Customer || "",
     businessUnitCode: item.BusinessUnit || "",
     am: item.AM || "",
@@ -203,10 +211,12 @@ function mapProject(item: any): IProject {
 
 export default class ProjectRepository extends ListRepository {
   private readonly syncRepo: SyncRepository;
+  private readonly categoryRepo: CategoryRepository;
 
   constructor(context: WebPartContext) {
     super(context, ENV_SRM_TARGET_SITE_URL);
     this.syncRepo = new SyncRepository(context);
+    this.categoryRepo = new CategoryRepository(context);
   }
 
   public async getAll(): Promise<IProject[]> {
@@ -309,14 +319,67 @@ export default class ProjectRepository extends ListRepository {
 
   public async update(id: number, payload: IProjectInput, details?: string): Promise<IProject> {
     const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
-      select: ["Histories"],
+      select: SELECT_FIELDS,
+      expand: EXPAND_FIELDS,
     });
+    const oldProject = oldItem ? mapProject(oldItem) : undefined;
 
     const body = await this.buildSPPayload(payload);
+
+    const historyChanges: string[] = [];
+    if (oldProject) {
+      if (oldProject.title !== payload.title) {
+        historyChanges.push(`• Tên dự án: "${oldProject.title}" ➔ "${payload.title}"`);
+      }
+      if (oldProject.description !== payload.description) {
+        historyChanges.push(`• Mô tả: "${oldProject.description || ""}" ➔ "${payload.description || ""}"`);
+      }
+      if ((oldProject.startDate || "") !== (payload.startDate || "")) {
+        historyChanges.push(`• Ngày bắt đầu: ${oldProject.startDate || "Trống"} ➔ ${payload.startDate || "Trống"}`);
+      }
+      if (oldProject.milestoneId !== payload.milestoneId) {
+        const nextMilestone = await this.resolveCategoryTitleById(payload.milestoneId);
+        historyChanges.push(`• Giai đoạn: ${oldProject.milestoneTitle || "Trống"} ➔ ${nextMilestone}`);
+      }
+      if (oldProject.progressId !== payload.progressId) {
+        const nextProgress = await this.resolveCategoryTitleById(payload.progressId);
+        historyChanges.push(`• Tiến độ: ${oldProject.progressTitle || "Trống"} ➔ ${nextProgress}`);
+      }
+      if (oldProject.statusId !== payload.statusId) {
+        const nextStatus = await this.resolveCategoryTitleById(payload.statusId);
+        historyChanges.push(`• Kết quả dự án: ${oldProject.statusTitle || "Trống"} ➔ ${nextStatus}`);
+      }
+      if ((oldProject.budget ?? undefined) !== (payload.budget ?? undefined)) {
+        historyChanges.push(`• Ngân sách: ${formatBudget(oldProject.budget)} ➔ ${formatBudget(payload.budget)}`);
+      }
+      if (oldProject.customer !== payload.customer) {
+        historyChanges.push(`• Khách hàng: "${oldProject.customer || ""}" ➔ "${payload.customer || ""}"`);
+      }
+      if (oldProject.businessUnitCode !== payload.businessUnitCode) {
+        historyChanges.push(`• BU: ${oldProject.businessUnitCode || "Trống"} ➔ ${payload.businessUnitCode || "Trống"}`);
+      }
+      if (oldProject.am !== payload.am) {
+        historyChanges.push(`• AM: ${oldProject.am || "Trống"} ➔ ${payload.am || "Trống"}`);
+      }
+      if (JSON.stringify(oldProject.technologyIds) !== JSON.stringify(payload.technologyIds)) {
+        const nextTechTitles = payload.technologyIds.length > 0
+          ? (await Promise.all(payload.technologyIds.map((id) => this.resolveCategoryTitleById(id)))).join(", ")
+          : "Trống";
+        historyChanges.push(`• Công nghệ: ${oldProject.technologyTitles?.join(", ") || "Trống"} ➔ ${nextTechTitles}`);
+      }
+      if ((oldProject.leaderEmail || "") !== (payload.leaderEmail || "")) {
+        historyChanges.push(`• Người phụ trách: ${oldProject.leaderEmail || "Trống"} ➔ ${payload.leaderEmail || "Trống"}`);
+      }
+      if (JSON.stringify(oldProject.memberEmails || []) !== JSON.stringify(payload.memberEmails || [])) {
+        historyChanges.push(`• Thành viên: ${(oldProject.memberEmails || []).join(", ") || "Trống"} ➔ ${(payload.memberEmails || []).join(", ") || "Trống"}`);
+      }
+    }
+
+    const autoDetails = historyChanges.length > 0 ? historyChanges.join("\n") : "";
     body.Histories = this.appendHistory(
       oldItem?.Histories,
       "Cập nhật thông tin dự án",
-      details,
+      details || autoDetails,
     );
 
     await this.updateItem(LIST_TITLE, id, body);
@@ -365,16 +428,15 @@ export default class ProjectRepository extends ListRepository {
         ? "Chọn lại dự án theo dõi"
         : "Bật theo dõi dự án";
 
-    const baseDetails =
-      details || `Liên kết theo dõi với dự án APC: ${syncReference}`;
-    const normalizedDetails =
-      nextStoredValue !== syncReference
-        ? `${baseDetails} · Mã Công Ty lưu tại SRM: ${nextStoredValue}`
-        : baseDetails;
-    const detailWithProjectName =
+    const historyLines = [
+      details || `Liên kết theo dõi với dự án APC: ${syncReference}`,
+      nextStoredValue !== syncReference ? `Mã Công Ty lưu tại SRM: ${nextStoredValue}` : "",
       nextProjectName && nextProjectName !== previousProjectName
-        ? `${normalizedDetails} · Tên dự án đồng bộ: ${previousProjectName ? `"${previousProjectName}" -> "${nextProjectName}"` : `"${nextProjectName}"`}`
-        : normalizedDetails;
+        ? `Tên dự án đồng bộ: ${previousProjectName ? `"${previousProjectName}" -> "${nextProjectName}"` : `"${nextProjectName}"`}`
+        : "",
+    ].filter(Boolean);
+
+    const detailWithProjectName = historyLines.map((line) => `• ${line}`).join("\n");
 
     const histories = this.appendHistory(
       oldItem?.Histories,
@@ -675,6 +737,9 @@ export default class ProjectRepository extends ListRepository {
     body.MilestoneId = payload.milestoneId || null;
     body.ProgressId = payload.progressId || null;
     body.StatusId = payload.statusId || null;
+    if (payload.budget !== undefined) {
+      body.Budget = payload.budget;
+    }
 
     if (payload.technologyIds && payload.technologyIds.length > 0) {
       body.TechnologiesId = { results: payload.technologyIds };
@@ -699,5 +764,15 @@ export default class ProjectRepository extends ListRepository {
     }
 
     return body;
+  }
+
+  private async resolveCategoryTitleById(id?: number): Promise<string> {
+    if (!id) return "Trống";
+    try {
+      const category = await this.categoryRepo.getById(id);
+      return category?.title || String(id);
+    } catch {
+      return String(id);
+    }
   }
 }

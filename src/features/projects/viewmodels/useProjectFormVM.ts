@@ -31,6 +31,7 @@ interface FormState {
   milestoneId: number | undefined;
   progressId: number | undefined;
   statusId: number | undefined;
+  budget: number | undefined;
   customer: string;
   businessUnitCode: string;
   am: string;
@@ -47,6 +48,7 @@ const EMPTY_FORM: FormState = {
   milestoneId: undefined,
   progressId: undefined,
   statusId: undefined,
+  budget: undefined,
   customer: "",
   businessUnitCode: "",
   am: "",
@@ -186,6 +188,7 @@ export const useProjectFormVM = (
               milestoneId: project.milestoneId,
               progressId: project.progressId,
               statusId: project.statusId,
+              budget: project.budget,
               customer: project.customer,
               businessUnitCode: project.businessUnitCode,
               am: project.am,
@@ -232,6 +235,7 @@ export const useProjectFormVM = (
         milestoneId: form.milestoneId,
         progressId: form.progressId,
         statusId: form.statusId,
+        budget: form.budget,
         customer: form.customer,
         businessUnitCode: form.businessUnitCode,
         am: form.am,
@@ -246,7 +250,7 @@ export const useProjectFormVM = (
       if (!payload.technologyIds || payload.technologyIds.length === 0) newErrors.technologyIds = "Vui lòng chọn ít nhất một công nghệ.";
       if (!payload.milestoneId) newErrors.milestoneId = "Vui lòng chọn giai đoạn dự án.";
       if (!payload.progressId) newErrors.progressId = "Vui lòng chọn tiến độ dự án.";
-      if (!payload.statusId) newErrors.statusId = "Vui lòng chọn trạng thái dự án.";
+      if (!payload.statusId) newErrors.statusId = "Vui lòng chọn kết quả dự án.";
       if (!payload.customer?.trim()) newErrors.customer = "Thông tin khách hàng là bắt buộc.";
       if (!payload.businessUnitCode?.trim()) newErrors.businessUnitCode = "Vui lòng chọn Business Unit.";
       if (!payload.am?.trim()) newErrors.am = "Vui lòng nhập email Account Manager.";
@@ -274,7 +278,8 @@ export const useProjectFormVM = (
           if (orig.startDate !== form.startDate) changes.push(`• Ngày bắt đầu: ${formatHistoryDate(orig.startDate)} ➔ ${formatHistoryDate(form.startDate)}`);
           if (orig.milestoneId !== form.milestoneId) changes.push(`• Giai đoạn: ${getLabel(milestoneOptions, orig.milestoneId) || 'Trống'} ➔ ${getLabel(milestoneOptions, form.milestoneId) || 'Trống'}`);
           if (orig.progressId !== form.progressId) changes.push(`• Tiến độ: ${getLabel(progressOptions, orig.progressId) || 'Trống'} ➔ ${getLabel(progressOptions, form.progressId) || 'Trống'}`);
-          if (orig.statusId !== form.statusId) changes.push(`• Trạng thái: ${getLabel(statusOptions, orig.statusId) || 'Trống'} ➔ ${getLabel(statusOptions, form.statusId) || 'Trống'}`);
+          if (orig.statusId !== form.statusId) changes.push(`• Kết quả dự án: ${getLabel(statusOptions, orig.statusId) || 'Trống'} ➔ ${getLabel(statusOptions, form.statusId) || 'Trống'}`);
+          if (orig.budget !== form.budget) changes.push(`• Ngân sách: ${orig.budget ?? 'Trống'} ➔ ${form.budget ?? 'Trống'}`);
           if (orig.customer !== form.customer) changes.push(`• Khách hàng: "${orig.customer || ''}" ➔ "${form.customer || ''}"`);
           if (orig.businessUnitCode !== form.businessUnitCode) changes.push(`• BU: ${getLabel(buOptions, orig.businessUnitCode) || 'Trống'} ➔ ${getLabel(buOptions, form.businessUnitCode) || 'Trống'}`);
           if (orig.am !== form.am) changes.push(`• AM: ${getLabel(amOptions, orig.am) || 'Trống'} ➔ ${getLabel(amOptions, form.am) || 'Trống'}`);

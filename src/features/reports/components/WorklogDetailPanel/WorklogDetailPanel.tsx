@@ -117,6 +117,12 @@ export const WorklogDetailPanel: React.FC<IWorklogDetailPanelProps> = ({
             {item.statusTitle}
           </DetailField>
 
+          {item.activityType === "Project" && (
+            <DetailField label="Phạm vi">
+              {item.scope || "—"}
+            </DetailField>
+          )}
+
           {item.categoryTitle && (
             <DetailField label="Danh mục công nghệ">
               {item.categoryTitle}

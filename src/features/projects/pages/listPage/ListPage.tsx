@@ -66,6 +66,7 @@ const ProjectListPage: React.FC = () => {
     toDate: "",
     milestone: "",
     status: "",
+    budget: "",
     bu: "",
     am: "",
     leader: "",
@@ -181,7 +182,7 @@ const ProjectListPage: React.FC = () => {
       ctx.filteredProjects.map((p) => p.statusTitle || "").filter(Boolean),
     );
     return [
-      { value: "", label: "Tất cả trạng thái" },
+      { value: "", label: "Tất cả kết quả dự án" },
       ...Array.from(titles).sort().map((t) => ({ value: t, label: t })),
     ];
   }, [ctx.filteredProjects]);
@@ -227,6 +228,7 @@ const ProjectListPage: React.FC = () => {
     if (filters.bu) items = items.filter((p) => p.businessUnitCode === filters.bu);
     if (filters.milestone) items = items.filter((p) => p.milestoneTitle === filters.milestone);
     if (filters.status) items = items.filter((p) => p.statusTitle === filters.status);
+    if (filters.budget) items = items.filter((p) => String(p.budget ?? "") === filters.budget);
     if (filters.customer) items = items.filter((p) => p.customer === filters.customer);
     if (filters.am) items = items.filter((p) => p.am === filters.am);
     if (filters.leader) items = items.filter((p) => p.leaderName === filters.leader);
@@ -419,6 +421,12 @@ const ProjectListPage: React.FC = () => {
         width: "110px",
         sortAccessor: (p) => p.progressTitle || "",
         render: (p) => p.progressTitle || "—",
+      },
+      {
+        title: "Ngân sách",
+        width: "120px",
+        sortAccessor: (p) => p.budget ?? 0,
+        render: (p) => (typeof p.budget === "number" ? p.budget.toLocaleString("vi-VN") : "—"),
       },
       {
         title: "Khách hàng",
@@ -713,8 +721,15 @@ const ProjectListPage: React.FC = () => {
                   <input type="date" className={formControlStyles.inputControl} value={pendingFilters.toDate}
                     onChange={(e) => setPendingFilters(p => ({ ...p, toDate: e.target.value }))} />
                 </div>
-                <DropdownField label="Trạng thái" options={statusOptions} value={pendingFilters.status}
+                <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
                   onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
+                <input
+                  type="text"
+                  className={formControlStyles.inputControl}
+                  placeholder="Ngân sách"
+                  value={pendingFilters.budget}
+                  onChange={(e) => setPendingFilters(p => ({ ...p, budget: e.target.value.replace(/[^\d]/g, "") }))}
+                />
                 <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
                   onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
                 <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
@@ -725,7 +740,7 @@ const ProjectListPage: React.FC = () => {
           <div style={{ padding: "12px 16px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", justifyContent: "flex-end", gap: 10, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, position: "sticky", bottom: 0 }}>
             <button type="button" className={formControlStyles.buttonGhost}
               onClick={() => {
-                const empty = { fromDate: "", toDate: "", milestone: "", status: "", bu: "", am: "", leader: "", member: "", customer: "" };
+                const empty = { fromDate: "", toDate: "", milestone: "", status: "", budget: "", bu: "", am: "", leader: "", member: "", customer: "" };
                 setPendingFilters(empty); setFilters(empty); setFilterCalloutOpen(false);
               }}
               style={{ marginRight: "auto", color: "#dc2626" }}
@@ -783,10 +798,17 @@ const ProjectListPage: React.FC = () => {
               </div>
               <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
                 onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
-              <DropdownField label="Trạng thái" options={statusOptions} value={pendingFilters.status}
+              <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
                 onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
               <DropdownField label="BU" options={buOptions} value={pendingFilters.bu}
                 onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} />
+              <input
+                type="text"
+                className={formControlStyles.inputControl}
+                placeholder="Ngân sách"
+                value={pendingFilters.budget}
+                onChange={(e) => setPendingFilters(p => ({ ...p, budget: e.target.value.replace(/[^\d]/g, "") }))}
+              />
               <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
                 onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
               <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
@@ -801,7 +823,7 @@ const ProjectListPage: React.FC = () => {
             <div style={{ padding: "12px 16px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", gap: 10, flexShrink: 0 }}>
               <button type="button" className={formControlStyles.buttonGhost}
                 onClick={() => {
-                  const empty = { fromDate: "", toDate: "", milestone: "", status: "", bu: "", am: "", leader: "", member: "", customer: "" };
+                  const empty = { fromDate: "", toDate: "", milestone: "", status: "", budget: "", bu: "", am: "", leader: "", member: "", customer: "" };
                   setPendingFilters(empty); setFilters(empty); setFilterCalloutOpen(false);
                 }}
                 style={{ marginRight: "auto", color: "#dc2626" }}

@@ -134,6 +134,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
       milestoneId: project.milestoneId,
       progressId: project.progressId,
       statusId: project.statusId,
+      budget: project.budget,
       customer: project.customer,
       businessUnitCode: project.businessUnitCode,
       am: project.am,

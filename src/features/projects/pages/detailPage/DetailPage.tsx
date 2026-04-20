@@ -347,7 +347,8 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
       <MobileField label="Mã nội bộ" value={p.internalCode} />
       <MobileField label="Trạng thái đồng bộ" value={<SyncStatusBadge status={p.syncCodeStatus ?? "none"} />} />
       <MobileField label="Bắt đầu" value={p.startDate ? convertToVietnameseFormat(p.startDate) : undefined} muted />
-      <MobileField label="Trạng thái" value={p.statusTitle} />
+      <MobileField label="Kết quả dự án" value={p.statusTitle} />
+      <MobileField label="Ngân sách" value={typeof p.budget === "number" ? p.budget.toLocaleString("vi-VN") : undefined} />
       <MobileField label="Khách hàng" value={p.customer} />
       <MobileField label="BU" value={<strong style={{ color: "#006aad" }}>{p.businessUnitCode}</strong>} />
       <MobileField label="AM" value={formatProjectPerson(p.am)} muted />
@@ -833,7 +834,8 @@ const ProjectDetailPage: React.FC = () => {
                     : "—"
                 }
               />
-              <Field label="Trạng thái" value={project.statusTitle} />
+              <Field label="Kết quả dự án" value={project.statusTitle} />
+              <Field label="Ngân sách" value={typeof project.budget === "number" ? project.budget.toLocaleString("vi-VN") : "—"} />
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -865,6 +867,7 @@ const ProjectDetailPage: React.FC = () => {
                       <HField label="BU" value={project.businessUnitCode} />
                       <HField label="Giai đoạn" value={project.milestoneTitle} />
                       <HField label="Tiến độ" value={project.progressTitle} />
+                      <HField label="Ngân sách" value={typeof project.budget === "number" ? project.budget.toLocaleString("vi-VN") : "—"} />
                       <HField label="AM" value={formatProjectPerson(project.am)} />
                       <HField label="Phụ trách" value={project.leaderName} />
                       <HField
@@ -916,7 +919,7 @@ const ProjectDetailPage: React.FC = () => {
                             </div>
                           )}
                           <div>
-                            <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Trạng thái</p>
+                            <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Kết quả dự án</p>
                             <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
                           </div>
                         </div>

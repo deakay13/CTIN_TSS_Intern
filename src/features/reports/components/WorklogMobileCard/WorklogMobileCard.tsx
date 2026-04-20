@@ -42,6 +42,9 @@ const WorklogMobileCard: React.FC<IWorklogMobileCardProps> = ({
           {item.statusTitle && (
             <span className={styles.statusTag}>{item.statusTitle}</span>
           )}
+          {item.activityType === "Project" && item.scope && (
+            <span className={styles.phaseTag}>{item.scope}</span>
+          )}
         </div>
 
         <div className={styles.rightGroup}>

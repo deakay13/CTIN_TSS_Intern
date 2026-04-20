@@ -48,7 +48,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     form, setField,
     loading, saving, error, errors,
     projects, plans,
-    categoryOptions, phaseOptions, statusOptions,
+    categoryOptions, phaseOptions, statusOptions, scopeOptions,
     handleSubmit,
   } = useWorklogFormVM(context, worklogId, {
     preselectedProjectId,
@@ -198,6 +198,19 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
                     error={errors.statusId}
                   />
+                  {isProject && (
+                    <DropdownField
+                      label="Phạm vi"
+                      required
+                      options={[
+                        { value: "", label: "— Chọn —" },
+                        ...scopeOptions.map((opt) => ({ value: String(opt.id), label: opt.title })),
+                      ]}
+                      value={form.scope}
+                      onChange={(v) => setField("scope", v)}
+                      error={errors.scope}
+                    />
+                  )}
                   {/* Ngày kết thúc: chỉ hiện với loại kế hoạch (Plan) */}
                   {!isProject && (
                     <DateField

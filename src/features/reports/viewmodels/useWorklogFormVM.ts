@@ -92,6 +92,7 @@ export const useWorklogFormVM = (
   const [categoryOptions, setCategoryOptions] = React.useState<{ id: number; title: string }[]>([]);
   const [phaseOptions, setPhaseOptions] = React.useState<{ id: number; title: string }[]>([]);
   const [statusOptions, setStatusOptions] = React.useState<{ id: number; title: string }[]>([]);
+  const [scopeOptions, setScopeOptions] = React.useState<{ id: number; title: string }[]>([]);
 
   const availablePlans = React.useMemo(() => {
     if (!form.activityType || form.activityType === "Project") {
@@ -136,6 +137,7 @@ export const useWorklogFormVM = (
           next.phaseId = undefined;
           next.statusId = undefined;
           next.endDate = undefined;
+          next.scope = "";
         }
 
         return next;
@@ -215,6 +217,9 @@ export const useWorklogFormVM = (
           );
           setStatusOptions(
             allCats.filter((c) => c.group === WORKLOG_CAT_GROUPS.STATUS).map((c) => ({ id: c.id, title: c.title })),
+          );
+          setScopeOptions(
+            allCats.filter((c) => c.group === WORKLOG_CAT_GROUPS.SCOPE).map((c) => ({ id: c.id, title: c.title })),
           );
         } catch {
           logger.warn("Could not load category options");
@@ -339,7 +344,7 @@ export const useWorklogFormVM = (
       statusId: form.statusId,
       endDate: form.activityType !== "Project" ? form.endDate : undefined,
       effort: daysToHours(form.effort),
-      scope: form.scope,
+      scope: form.activityType === "Project" ? (scopeOptions.find((c) => c.id === Number(form.scope))?.title || form.scope) : form.scope,
       description: form.description,
       nextPlan: form.nextPlan,
       risk: form.risk,
@@ -414,7 +419,7 @@ export const useWorklogFormVM = (
     form, setField,
     loading, saving, error, errors,
     projects, plans: availablePlans,
-    categoryOptions, phaseOptions, statusOptions,
+    categoryOptions, phaseOptions, statusOptions, scopeOptions,
     handleSubmit,
   };
 };

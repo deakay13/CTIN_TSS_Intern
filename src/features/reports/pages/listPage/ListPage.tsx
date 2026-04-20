@@ -136,6 +136,11 @@ const WorklogListPage: React.FC = () => {
       render: (w: IWorklog) => w.statusTitle || "—",
     },
     {
+      title: "Phạm vi",
+      width: "110px",
+      render: (w: IWorklog) => w.scope || "—",
+    },
+    {
       title: "Thời lượng",
       width: "90px",
       render: (w: IWorklog) => formatEffortWithDayUnitFromHours(w.effort),

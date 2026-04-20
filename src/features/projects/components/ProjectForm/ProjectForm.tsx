@@ -38,6 +38,67 @@ const FormSkeleton: React.FC = () => (
   </div>
 );
 
+const VI_DIGITS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
+
+function readThreeDigits(value: number, hasLeadingZero: boolean, forceHundreds: boolean): string {
+  const hundreds = Math.floor(value / 100);
+  const tens = Math.floor((value % 100) / 10);
+  const ones = value % 10;
+  const parts: string[] = [];
+
+  if (hundreds > 0 || forceHundreds) {
+    parts.push(`${VI_DIGITS[hundreds]} trăm`);
+  }
+
+  if (tens > 1) {
+    parts.push(`${VI_DIGITS[tens]} mươi`);
+  } else if (tens === 1) {
+    parts.push("mười");
+  } else if ((hundreds > 0 || forceHundreds) && ones > 0) {
+    parts.push("lẻ");
+  }
+
+  if (ones > 0) {
+    if (tens > 1 && ones === 1) {
+      parts.push("mốt");
+    } else if (tens >= 1 && ones === 5) {
+      parts.push("lăm");
+    } else {
+      parts.push(VI_DIGITS[ones]);
+    }
+  }
+
+  if (parts.length === 0 && hasLeadingZero) {
+    return "";
+  }
+
+  return parts.join(" ");
+}
+
+function numberToVietnameseWords(value: number): string {
+  if (!Number.isFinite(value)) return "";
+  if (value === 0) return "không";
+
+  const scales = ["", " nghìn", " triệu", " tỷ", " nghìn tỷ", " triệu tỷ"];
+  const chunks: number[] = [];
+  let n = Math.trunc(Math.abs(value));
+
+  while (n > 0) {
+    chunks.push(n % 1000);
+    n = Math.floor(n / 1000);
+  }
+
+  const parts: string[] = [];
+  for (let i = chunks.length - 1; i >= 0; i--) {
+    const chunk = chunks[i];
+    if (chunk === 0) continue;
+    const text = readThreeDigits(chunk, i !== chunks.length - 1, i < chunks.length - 1);
+    if (text) parts.push(`${text}${scales[i]}`);
+  }
+
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
 interface IProjectFormProps {
   context: WebPartContext;
   projectId?: number;
@@ -83,6 +144,12 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   };
 
   const isFormReadOnly = !canEdit;
+  const budgetDisplay = typeof form.budget === "number"
+    ? `${form.budget.toLocaleString("en-US")} VND`
+    : "";
+  const budgetWords = typeof form.budget === "number"
+    ? `${numberToVietnameseWords(form.budget)} VND`
+    : "chưa có";
 
   return (
     <div className={styles.formPageWrap}>
@@ -245,9 +312,9 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   error={errors.milestoneId}
                 />
                 <DropdownField
-                  label="Trạng thái"
+                  label="Kết quả dự án"
                   required
-                  options={[{ value: "", label: "— Chọn trạng thái —" }, ...statusOpts]}
+                  options={[{ value: "", label: "— Chọn kết quả dự án —" }, ...statusOpts]}
                   value={form.statusId ? String(form.statusId) : ""}
                   onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
                   disabled={isFormReadOnly}
@@ -262,6 +329,27 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   disabled={isFormReadOnly}
                   error={errors.progressId}
                 />
+              </div>
+
+              <div className={styles.fullWidth}>
+                <div className={styles.budgetFieldWrap}>
+                  <CustomTextField
+                    label="Ngân sách"
+                    value={budgetDisplay}
+                    onChange={(v) => {
+                      const normalized = v.replace(/[^\d]/g, "");
+                      setField("budget", normalized ? Number(normalized) : undefined);
+                    }}
+                    placeholder="Nhập ngân sách..."
+                    readOnly={isFormReadOnly}
+                    type="text"
+                  />
+                  <div className={styles.budgetHint}>
+                    {typeof form.budget === "number"
+                      ? `Số tiền đang nhập: ${budgetWords}`
+                      : "Số tiền đang nhập: chưa có"}
+                  </div>
+                </div>
               </div>
 
               <div className={styles.fullWidth}>
