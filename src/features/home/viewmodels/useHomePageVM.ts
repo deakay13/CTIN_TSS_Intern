@@ -1,4 +1,4 @@
-import * as React from "react";
+﻿import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
 import { WorklogRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService, getCurrentWeek } from "@features/reports";
@@ -407,8 +407,9 @@ export const useHomePageVM = (
       };
 
       breakdownLogs.forEach((worklog) => {
-        const techId = worklog.categoryId ? worklog.categoryId : "unassigned";
-        const techLabel = worklog.categoryId ? (worklog.categoryTitle || "Không rõ") : "Chưa gán";
+        const hasCategories = !!worklog.categoryIds && worklog.categoryIds.length > 0;
+        const techId = hasCategories ? worklog.categoryIds.join(",") : "unassigned";
+        const techLabel = hasCategories ? (worklog.categoryTitle || "Không rõ") : "Chưa gán";
         const activityType = normalizeBreakdownActivityType(worklog.activityType);
 
         let techEntry = techRadarMap.get(techId);

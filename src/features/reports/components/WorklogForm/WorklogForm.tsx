@@ -5,6 +5,7 @@ import {
   CustomTextField,
   DropdownField,
   DateField,
+  MultiSelectDropdown,
   SearchableDropdown,
   formControlStyles,
   InlineAlert,
@@ -174,13 +175,17 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
               {/* 3 field phụ: chỉ hiện khi đã chọn dự án hoặc kế hoạch */}
               {((isProject && form.projectId) || (!isProject && form.planId)) && (
                 <>
-                  <DropdownField
+                  <MultiSelectDropdown
                     label="Danh mục"
                     required
-                    options={[{ value: "", label: "— Chọn —" }, ...catOpts]}
-                    value={form.categoryId ? String(form.categoryId) : ""}
-                    onChange={(v) => setField("categoryId", v ? Number(v) : undefined)}
-                    error={errors.categoryId}
+                    multiple
+                    options={catOpts}
+                    value={form.categoryIds.map(String)}
+                    onChange={(vals) => {
+                      const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];
+                      setField("categoryIds", arr.map(Number));
+                    }}
+                    error={errors.categoryIds}
                   />
                   <DropdownField
                     label="Giai đoạn"
@@ -206,9 +211,9 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                         { value: "", label: "— Chọn —" },
                         ...scopeOptions.map((opt) => ({ value: String(opt.id), label: opt.title })),
                       ]}
-                      value={form.scope}
-                      onChange={(v) => setField("scope", v)}
-                      error={errors.scope}
+                      value={form.scopeId ? String(form.scopeId) : ""}
+                      onChange={(v) => setField("scopeId", v ? Number(v) : undefined)}
+                      error={errors.scopeId}
                     />
                   )}
                   {/* Ngày kết thúc: chỉ hiện với loại kế hoạch (Plan) */}

@@ -74,6 +74,28 @@
   }
 }
 
+.projectTechHint {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #dbe4ee;
+  background: #f8fbff;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #334155;
+}
+
+.projectTechLabel {
+  font-weight: 600;
+  margin-right: 6px;
+  color: #0f172a;
+}
+
+.projectTechValue {
+  color: #1d4ed8;
+  font-weight: 500;
+}
+
 .addPlanBtn {
   height: 42px; /* Standardize with input height if needed, or allow flex alignment */
   flex-shrink: 0;

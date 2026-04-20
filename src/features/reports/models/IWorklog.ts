@@ -22,12 +22,13 @@ export interface IWorklog {
   projectTitle?: string;
   planId?: number;
   planTitle?: string;
-  categoryId?: number;
+  categoryIds?: number[];
   categoryTitle?: string;
   phaseId?: number;
   phaseTitle?: string;
   statusId?: number;
   statusTitle?: string;
+  scopeId?: number;
   effort: number;
   scope: string;
   description: string;
@@ -50,7 +51,7 @@ export interface IWorklogSPItem {
   Progress?: { Id: number; Title?: string };
   Status?: { Id: number; Title?: string };
   Effort: number;
-  Scope?: string;
+  WorklogScope?: { Id: number; Title?: string };
   Description?: string;
   NextPlan?: string;
   Risk?: string;
@@ -65,12 +66,12 @@ export interface IWorklogInput {
   activityType: ActivityType;
   projectId?: number;
   planId?: number;
-  categoryId?: number;
+  categoryIds?: number[];
   phaseId?: number;
   statusId?: number;
   endDate?: string;
   effort: number;
-  scope?: string;
+  scopeId?: number;
   description: string;
   nextPlan?: string;
   risk?: string;

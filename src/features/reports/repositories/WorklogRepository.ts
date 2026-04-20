@@ -19,20 +19,51 @@ const SELECT_FIELDS = [
   "Category/Id", "Category/Title",
   "Progress/Id", "Progress/Title",
   "Status/Id", "Status/Title",
+  "WorklogScope/Id", "WorklogScope/Title",
   "Effort", "Description",
   "NextPlan", "Risk", "Recommendation",
   "Created", "Modified",
 ];
 
 const EXPAND_FIELDS = [
-  "Employee", "Project", "Plan", "Category", "Progress", "Status",
+  "Employee", "Project", "Plan", "Category", "Progress", "Status", "WorklogScope",
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function extractLookup(field: any): { id: number; title?: string } | undefined {
-  if (!field || !field.Id) return undefined;
-  return { id: field.Id, title: field.Title };
+  if (!field) return undefined;
+  if (Array.isArray(field.results)) {
+    const first = field.results[0];
+    if (!first?.Id) return undefined;
+    return { id: first.Id, title: first.Title };
+  }
+  if (field.Id) return { id: field.Id, title: field.Title };
+  return undefined;
+}
+
+function extractLookupIds(field: any): number[] {
+  if (!field) return [];
+  if (Array.isArray(field.results)) {
+    return field.results.map((entry: any) => entry.Id).filter(Boolean);
+  }
+  if (Array.isArray(field)) {
+    return field.map((entry: any) => entry.Id).filter(Boolean);
+  }
+  if (field.Id) return [field.Id];
+  return [];
+}
+
+function extractLookupTitles(field: any): string[] {
+  if (!field) return [];
+  if (Array.isArray(field.results)) {
+    return field.results.map((entry: any) => entry.Title).filter(Boolean);
+  }
+  if (Array.isArray(field)) {
+    return field.map((entry: any) => entry.Title).filter(Boolean);
+  }
+  if (field.Title) return [field.Title];
+  return [];
 }
 
 const stripHtml = (html?: string): string => {
@@ -47,8 +78,11 @@ function mapWorklog(item: IWorklogSPItem): IWorklog {
   const projectTitle = item.Project?.ProjectName;
   const plan = extractLookup(item.Plan);
   const category = extractLookup(item.Category);
+  const categoryIds = extractLookupIds(item.Category);
+  const categoryTitles = extractLookupTitles(item.Category);
   const phase = extractLookup(item.Progress);
   const status = extractLookup(item.Status);
+  const scope = extractLookup(item.WorklogScope);
   const range = getWeekRange(item.Week, item.Year);
 
   return {
@@ -63,14 +97,15 @@ function mapWorklog(item: IWorklogSPItem): IWorklog {
     projectTitle,
     planId: plan?.id,
     planTitle: plan?.title,
-    categoryId: category?.id,
-    categoryTitle: category?.title,
+    categoryIds,
+    categoryTitle: categoryTitles.join(", ") || category?.title,
     phaseId: phase?.id,
     phaseTitle: phase?.title,
     statusId: status?.id,
     statusTitle: status?.title,
+    scopeId: scope?.id,
     effort: item.Effort ?? 0,
-    scope: stripHtml(item.Scope),
+    scope: scope?.title || "",
     description: stripHtml(item.Description),
     nextPlan: stripHtml(item.NextPlan) || undefined,
     risk: stripHtml(item.Risk) || undefined,
@@ -349,9 +384,15 @@ export default class WorklogRepository extends ListRepository {
     // Lookups
     if (payload.projectId) body.ProjectId = payload.projectId;
     if (payload.planId) body.PlanId = payload.planId;
-    if (payload.categoryId) body.CategoryId = payload.categoryId;
+    if (payload.categoryIds && payload.categoryIds.length > 0) {
+      body.CategoryId = {
+        __metadata: { type: "Collection(Edm.Int32)" },
+        results: payload.categoryIds,
+      };
+    }
     if (payload.phaseId) body.ProgressId = payload.phaseId;
     if (payload.statusId) body.StatusId = payload.statusId;
+    if (payload.scopeId) body.WorklogScopeId = payload.scopeId;
 
     return body;
   }
@@ -374,14 +415,26 @@ export default class WorklogRepository extends ListRepository {
     if (payload.planId) body.PlanId = payload.planId;
     else body.PlanId = null;
 
-    if (payload.categoryId) body.CategoryId = payload.categoryId;
-    else body.CategoryId = null;
+    if (payload.categoryIds && payload.categoryIds.length > 0) {
+      body.CategoryId = {
+        __metadata: { type: "Collection(Edm.Int32)" },
+        results: payload.categoryIds,
+      };
+    } else {
+      body.CategoryId = {
+        __metadata: { type: "Collection(Edm.Int32)" },
+        results: [],
+      };
+    }
 
     if (payload.phaseId) body.ProgressId = payload.phaseId;
     else body.ProgressId = null;
 
     if (payload.statusId) body.StatusId = payload.statusId;
     else body.StatusId = null;
+
+    if (payload.scopeId) body.WorklogScopeId = payload.scopeId;
+    else body.WorklogScopeId = null;
 
     return body;
   }

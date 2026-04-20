@@ -1,4 +1,4 @@
-import * as React from "react";
+﻿import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { IWorklog, IWorklogInput, ActivityType } from "../models/IWorklog";
 import type { IPlan } from "@features/plans";
@@ -31,12 +31,12 @@ interface IFormState {
   activityType: ActivityType;
   projectId?: number;
   planId?: number;
-  categoryId?: number;
+  categoryIds: number[];
   phaseId?: number;
   statusId?: number;
+  scopeId?: number;
   endDate?: string;
   effort: number;
-  scope: string;
   description: string;
   nextPlan: string;
   risk: string;
@@ -48,7 +48,7 @@ const INITIAL_FORM: IFormState = {
   year: getCurrentWeek().year,
   activityType: "" as ActivityType,
   effort: 1,
-  scope: "",
+  categoryIds: [],
   description: "",
   nextPlan: "",
   risk: "",
@@ -116,15 +116,12 @@ export const useWorklogFormVM = (
           if (project) {
             next.phaseId = project.progressId;
             next.statusId = project.statusId;
-            // Project has multiple technologies, Worklog stores one category. Auto-fill the first if available.
-            if (project.technologyIds && project.technologyIds.length > 0) {
-              next.categoryId = project.technologyIds[0];
-            }
+            next.categoryIds = project.technologyIds || [];
           }
         } else if (key === "planId" && value) {
           const plan = plans.find(p => p.id === value);
           if (plan) {
-            next.categoryId = plan.categoryId;
+            next.categoryIds = plan.categoryId ? [plan.categoryId] : [];
             next.phaseId = plan.phaseId;
             next.statusId = plan.statusId;
             next.endDate = plan.endDate;
@@ -133,11 +130,11 @@ export const useWorklogFormVM = (
           // Reset project/plan and dependent fields when changing activity type
           next.projectId = undefined;
           next.planId = undefined;
-          next.categoryId = undefined;
+          next.categoryIds = [];
           next.phaseId = undefined;
           next.statusId = undefined;
           next.endDate = undefined;
-          next.scope = "";
+          next.scopeId = undefined;
         }
 
         return next;
@@ -177,7 +174,7 @@ export const useWorklogFormVM = (
               projectId: targetProject.id,
               phaseId: targetProject.progressId,
               statusId: targetProject.statusId,
-              categoryId: targetProject.technologyIds?.[0],
+              categoryIds: targetProject.technologyIds || [],
             }));
           }
         }
@@ -196,7 +193,7 @@ export const useWorklogFormVM = (
               ...prev,
               activityType: preselectedActivityType || targetPlan.activityType,
               planId: targetPlan.id,
-              categoryId: targetPlan.categoryId,
+              categoryIds: targetPlan.categoryId ? [targetPlan.categoryId] : [],
               phaseId: targetPlan.phaseId,
               statusId: targetPlan.statusId,
               endDate: targetPlan.endDate,
@@ -253,12 +250,12 @@ export const useWorklogFormVM = (
               activityType: existing.activityType,
               projectId: existing.projectId,
               planId: existing.planId,
-              categoryId: existing.categoryId,
+              categoryIds: existing.categoryIds || [],
               phaseId: existing.phaseId,
               statusId: existing.statusId,
               endDate: planEndDate,
               effort: hoursToDays(existing.effort),
-              scope: existing.scope,
+              scopeId: existing.scopeId,
               description: existing.description,
               nextPlan: existing.nextPlan || "",
               risk: existing.risk || "",
@@ -315,9 +312,10 @@ export const useWorklogFormVM = (
     if (!form.activityType) newErrors.activityType = "Loại hoạt động là bắt buộc.";
     if (form.activityType === "Project" && !form.projectId) newErrors.projectId = "Dự án là bắt buộc.";
     if (form.activityType && form.activityType !== "Project" && !form.planId) newErrors.planId = "Kế hoạch là bắt buộc.";
-    if (!form.categoryId && form.activityType) newErrors.categoryId = "Vui lòng chọn danh mục công nghệ.";
+    if (!form.categoryIds || form.categoryIds.length === 0) newErrors.categoryIds = "Vui lòng chọn danh mục công nghệ.";
     if (!form.phaseId && form.activityType) newErrors.phaseId = "Vui lòng chọn giai đoạn.";
     if (!form.statusId && form.activityType) newErrors.statusId = "Vui lòng chọn trạng thái.";
+    if (form.activityType === "Project" && !form.scopeId) newErrors.scopeId = "Vui lòng chọn phạm vi.";
     if (form.activityType && form.activityType !== "Project" && !form.endDate) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
     if ((!form.effort || form.effort < EFFORT_DAY_MIN || form.effort > EFFORT_DAY_MAX) && !allowExistingEffort) {
       newErrors.effort = `Thời lượng phải từ ${EFFORT_DAY_MIN} đến ${EFFORT_DAY_MAX} ngày.`;
@@ -339,12 +337,12 @@ export const useWorklogFormVM = (
       activityType: form.activityType,
       projectId: form.activityType === "Project" ? form.projectId : undefined,
       planId: form.activityType !== "Project" ? form.planId : undefined,
-      categoryId: form.categoryId,
+      categoryIds: form.categoryIds,
       phaseId: form.phaseId,
       statusId: form.statusId,
       endDate: form.activityType !== "Project" ? form.endDate : undefined,
       effort: daysToHours(form.effort),
-      scope: form.activityType === "Project" ? (scopeOptions.find((c) => c.id === Number(form.scope))?.title || form.scope) : form.scope,
+      scopeId: form.activityType === "Project" ? form.scopeId : undefined,
       description: form.description,
       nextPlan: form.nextPlan,
       risk: form.risk,

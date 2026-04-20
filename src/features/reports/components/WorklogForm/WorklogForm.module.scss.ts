@@ -1,23 +1,26 @@
 
 require("./WorklogForm.module.css");
 const styles = {
-  formPageWrap: 'formPageWrap_338d7b7b',
-  headerContainer: 'headerContainer_338d7b7b',
-  headerLeft: 'headerLeft_338d7b7b',
-  formContainer: 'formContainer_338d7b7b',
-  formSection: 'formSection_338d7b7b',
-  formGrid: 'formGrid_338d7b7b',
-  fullWidth: 'fullWidth_338d7b7b',
-  planInputWrap: 'planInputWrap_338d7b7b',
-  addPlanBtn: 'addPlanBtn_338d7b7b',
-  fieldLabel: 'fieldLabel_338d7b7b',
-  effortInput: 'effortInput_338d7b7b',
-  footerActions: 'footerActions_338d7b7b',
-  pillGroup: 'pillGroup_338d7b7b',
-  pillBtn: 'pillBtn_338d7b7b',
-  pillActive: 'pillActive_338d7b7b',
-  spinner: 'spinner_338d7b7b',
-  spin: 'spin_338d7b7b'
+  formPageWrap: 'formPageWrap_6a4fe1dc',
+  headerContainer: 'headerContainer_6a4fe1dc',
+  headerLeft: 'headerLeft_6a4fe1dc',
+  formContainer: 'formContainer_6a4fe1dc',
+  formSection: 'formSection_6a4fe1dc',
+  formGrid: 'formGrid_6a4fe1dc',
+  fullWidth: 'fullWidth_6a4fe1dc',
+  planInputWrap: 'planInputWrap_6a4fe1dc',
+  projectTechHint: 'projectTechHint_6a4fe1dc',
+  projectTechLabel: 'projectTechLabel_6a4fe1dc',
+  projectTechValue: 'projectTechValue_6a4fe1dc',
+  addPlanBtn: 'addPlanBtn_6a4fe1dc',
+  fieldLabel: 'fieldLabel_6a4fe1dc',
+  effortInput: 'effortInput_6a4fe1dc',
+  footerActions: 'footerActions_6a4fe1dc',
+  pillGroup: 'pillGroup_6a4fe1dc',
+  pillBtn: 'pillBtn_6a4fe1dc',
+  pillActive: 'pillActive_6a4fe1dc',
+  spinner: 'spinner_6a4fe1dc',
+  spin: 'spin_6a4fe1dc'
 };
 
 export default styles;

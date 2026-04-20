@@ -152,7 +152,7 @@ export default class WorklogService {
       errors.push("Dự án là bắt buộc khi loại hoạt động là Dự án."); // REP-BR-03
     if (payload.activityType !== "Project" && !payload.planId)
       errors.push("Kế hoạch là bắt buộc khi loại hoạt động là Học tập, Hội thảo hoặc Khác."); // REP-BR-08
-    if (!payload.categoryId) errors.push("Vui lòng chọn danh mục công nghệ."); // Data Def: Category Required
+    if (!payload.categoryIds || payload.categoryIds.length === 0) errors.push("Vui lòng chọn danh mục công nghệ."); // Data Def: Category Required
     if (!payload.phaseId) errors.push("Vui lòng chọn giai đoạn."); // Data Def: Phase Required
     if (!payload.statusId) errors.push("Vui lòng chọn trạng thái."); // Data Def: Status Required
     if (payload.activityType && payload.activityType !== "Project" && !payload.endDate)
