@@ -73,9 +73,10 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
   const showScopeSection = canViewDepartment || canViewCenter;
 
   const availableScopes = SCOPE_OPTIONS.filter((opt) => {
+    if (opt.value === "own") return false;
     if (opt.value === "department") return canViewDepartment;
     if (opt.value === "center") return canViewCenter;
-    return true;
+    return false;
   });
 
   return (

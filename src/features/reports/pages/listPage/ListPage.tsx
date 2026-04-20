@@ -240,9 +240,10 @@ const WorklogListPage: React.FC = () => {
         {/* Scope bar — desktop only */}
         {(() => {
           const availableOptions = SCOPE_OPTIONS.filter((opt) => {
+            if (opt.value === "own") return false;
             if (opt.value === "department") return ctx.canViewDepartment;
             if (opt.value === "center") return ctx.canViewCenter;
-            return true;
+            return false;
           });
           if (availableOptions.length <= 1) return null;
           return (
