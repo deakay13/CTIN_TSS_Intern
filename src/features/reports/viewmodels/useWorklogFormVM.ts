@@ -373,45 +373,135 @@ export const useWorklogFormVM = (
     if (result.data) {
       const actorName = context.pageContext.user?.displayName || "Nhân viên";
       const oldW = existingWorklogRef.current;
-      
-      let action = "Tạo nhật ký công việc mới";
-      
-      if (payload.projectId) {
-        let details = `${actorName} đã ghi nhận ${formatEffortWithDayUnitFromHours(payload.effort)} làm việc: ${payload.description || "(không có mô tả)"}`;
-        if (worklogId && oldW) {
-          action = "Cập nhật nhật ký công việc";
-          const diffs: string[] = [];
-          if (oldW.effort !== payload.effort) {
-            diffs.push(`Từ ${formatEffortWithDayUnitFromHours(oldW.effort)} thành ${formatEffortWithDayUnitFromHours(payload.effort)}`);
-          }
-          if (oldW.description !== payload.description) diffs.push(`Mô tả: "${payload.description}"`);
-          if (oldW.nextPlan !== payload.nextPlan) diffs.push(`Kế hoạch tiếp: "${payload.nextPlan}"`);
-          if (oldW.risk !== payload.risk) diffs.push(`Rủi ro: "${payload.risk}"`);
-          if (oldW.recommendation !== payload.recommendation) diffs.push(`Đề xuất: "${payload.recommendation}"`);
-
-          details = diffs.length > 0 ? `${actorName} đã thay đổi: ` + diffs.join(" | ") : `${actorName} cập nhật (không đổi dữ liệu quan trọng)`;
+      const fallbackText = "Trống";
+      const findTitle = (
+        options: { id: number; title: string }[],
+        id?: number,
+        fallback?: string,
+      ) => {
+        if (!id) return fallback || fallbackText;
+        return options.find((option) => option.id === id)?.title || fallback || fallbackText;
+      };
+      const stringifyCategories = (ids?: number[], fallback?: string) => {
+        if (!ids || ids.length === 0) return fallback || fallbackText;
+        return ids.map((id) => findTitle(categoryOptions, id)).join(", ");
+      };
+      const buildProjectDetails = (targetProjectId: number) => {
+        if (!worklogId || !oldW) {
+          return `${actorName} đã ghi nhận ${formatEffortWithDayUnitFromHours(payload.effort)} làm việc: ${payload.description || "(không có mô tả)"}`;
         }
-        void projectRepo.current.addHistory(payload.projectId, action, details);
+
+        const diffs: string[] = [];
+        if (oldW.projectId !== targetProjectId) {
+          diffs.push(`Dự án: "${oldW.projectTitle || fallbackText}" -> "${projects.find((p) => p.id === targetProjectId)?.title || fallbackText}"`);
+        }
+        if (JSON.stringify(oldW.categoryIds || []) !== JSON.stringify(payload.categoryIds || [])) {
+          diffs.push(`Danh mục công nghệ: ${stringifyCategories(oldW.categoryIds, oldW.categoryTitle)} -> ${stringifyCategories(payload.categoryIds)}`);
+        }
+        if (oldW.phaseId !== payload.phaseId) {
+          diffs.push(`Giai đoạn: ${findTitle(phaseOptions, oldW.phaseId, oldW.phaseTitle)} -> ${findTitle(phaseOptions, payload.phaseId)}`);
+        }
+        if (oldW.statusId !== payload.statusId) {
+          diffs.push(`Trạng thái: ${findTitle(statusOptions, oldW.statusId, oldW.statusTitle)} -> ${findTitle(statusOptions, payload.statusId)}`);
+        }
+        if (oldW.scopeId !== payload.scopeId) {
+          diffs.push(`Phạm vi: ${findTitle(scopeOptions, oldW.scopeId, oldW.scope)} -> ${findTitle(scopeOptions, payload.scopeId)}`);
+        }
+        if (oldW.effort !== payload.effort) {
+          diffs.push(`Thời lượng: ${formatEffortWithDayUnitFromHours(oldW.effort)} -> ${formatEffortWithDayUnitFromHours(payload.effort)}`);
+        }
+        if ((oldW.description || "") !== (payload.description || "")) {
+          diffs.push(`Mô tả: "${oldW.description || ""}" -> "${payload.description || ""}"`);
+        }
+        if ((oldW.nextPlan || "") !== (payload.nextPlan || "")) {
+          diffs.push(`Kế hoạch tiếp: "${oldW.nextPlan || ""}" -> "${payload.nextPlan || ""}"`);
+        }
+        if ((oldW.risk || "") !== (payload.risk || "")) {
+          diffs.push(`Rủi ro: "${oldW.risk || ""}" -> "${payload.risk || ""}"`);
+        }
+        if ((oldW.recommendation || "") !== (payload.recommendation || "")) {
+          diffs.push(`Đề xuất: "${oldW.recommendation || ""}" -> "${payload.recommendation || ""}"`);
+        }
+
+        return diffs.length > 0
+          ? diffs.map((diff) => `• ${diff}`).join("\n")
+          : `${actorName} cập nhật nhật ký công việc nhưng không thay đổi dữ liệu chính.`;
+      };
+      const buildPlanDetails = (targetPlanId: number) => {
+        if (!worklogId || !oldW) {
+          return `${actorName} báo cáo tiến độ: ${payload.description || "(không có mô tả)"}`;
+        }
+
+        const diffs: string[] = [];
+        if (oldW.planId !== targetPlanId) {
+          diffs.push(`Kế hoạch: "${oldW.planTitle || fallbackText}" -> "${plans.find((p) => p.id === targetPlanId)?.title || fallbackText}"`);
+        }
+        if (JSON.stringify(oldW.categoryIds || []) !== JSON.stringify(payload.categoryIds || [])) {
+          diffs.push(`Danh mục: ${stringifyCategories(oldW.categoryIds, oldW.categoryTitle)} -> ${stringifyCategories(payload.categoryIds)}`);
+        }
+        if (oldW.phaseId !== payload.phaseId) {
+          diffs.push(`Giai đoạn: ${findTitle(phaseOptions, oldW.phaseId, oldW.phaseTitle)} -> ${findTitle(phaseOptions, payload.phaseId)}`);
+        }
+        if (oldW.statusId !== payload.statusId) {
+          diffs.push(`Trạng thái: ${findTitle(statusOptions, oldW.statusId, oldW.statusTitle)} -> ${findTitle(statusOptions, payload.statusId)}`);
+        }
+        if (oldW.effort !== payload.effort) {
+          diffs.push(`Thời lượng: ${formatEffortWithDayUnitFromHours(oldW.effort)} -> ${formatEffortWithDayUnitFromHours(payload.effort)}`);
+        }
+        if ((oldW.description || "") !== (payload.description || "")) {
+          diffs.push(`Nội dung: "${oldW.description || ""}" -> "${payload.description || ""}"`);
+        }
+        if ((oldW.nextPlan || "") !== (payload.nextPlan || "")) {
+          diffs.push(`Kế hoạch tiếp: "${oldW.nextPlan || ""}" -> "${payload.nextPlan || ""}"`);
+        }
+        if ((oldW.risk || "") !== (payload.risk || "")) {
+          diffs.push(`Rủi ro: "${oldW.risk || ""}" -> "${payload.risk || ""}"`);
+        }
+        if ((oldW.recommendation || "") !== (payload.recommendation || "")) {
+          diffs.push(`Đề xuất: "${oldW.recommendation || ""}" -> "${payload.recommendation || ""}"`);
+        }
+
+        return diffs.length > 0
+          ? diffs.map((diff) => `• ${diff}`).join("\n")
+          : `${actorName} cập nhật nhật ký công việc nhưng không thay đổi dữ liệu chính.`;
+      };
+
+      if (worklogId && oldW) {
+        if (oldW.projectId && oldW.projectId !== payload.projectId) {
+          void projectRepo.current.addHistory(
+            oldW.projectId,
+            "Cập nhật nhật ký công việc",
+            `• ${actorName} đã chuyển nhật ký này sang dự án khác.`,
+          );
+        }
+        if (oldW.planId && oldW.planId !== payload.planId) {
+          void planRepo.current.addHistory(
+            oldW.planId,
+            "Cập nhật nhật ký công việc",
+            `• ${actorName} đã chuyển nhật ký này sang kế hoạch khác.`,
+          );
+        }
+      }
+
+      if (payload.projectId) {
+        void projectRepo.current.addHistory(
+          payload.projectId,
+          worklogId ? "Cập nhật nhật ký công việc" : "Tạo nhật ký công việc mới",
+          buildProjectDetails(payload.projectId),
+        );
       }
 
       if (payload.planId) {
-        let details = `${actorName} báo cáo tiến độ: ${payload.description || "(không có mô tả)"}`;
-        if (worklogId && oldW) {
-          action = "Cập nhật nhật ký công việc";
-          const diffs: string[] = [];
-          if (oldW.description !== payload.description) diffs.push(`Nội dung: "${payload.description}"`);
-          if (oldW.nextPlan !== payload.nextPlan) diffs.push(`Kế hoạch tiếp: "${payload.nextPlan}"`);
-          if (oldW.risk !== payload.risk) diffs.push(`Rủi ro: "${payload.risk}"`);
-          if (oldW.recommendation !== payload.recommendation) diffs.push(`Đề xuất: "${payload.recommendation}"`);
-
-          details = diffs.length > 0 ? `${actorName} đã thay đổi: ` + diffs.join(" | ") : `${actorName} cập nhật (không đổi nội dung chính)`;
-        }
-        void planRepo.current.addHistory(payload.planId, action, details);
+        void planRepo.current.addHistory(
+          payload.planId,
+          worklogId ? "Cập nhật nhật ký công việc" : "Tạo nhật ký công việc mới",
+          buildPlanDetails(payload.planId),
+        );
       }
     }
 
     return result.data;
-  }, [form, worklogId, toast]);
+  }, [form, worklogId, toast, categoryOptions, phaseOptions, statusOptions, scopeOptions, projects, plans]);
 
   return {
     form, setField,
