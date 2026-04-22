@@ -367,6 +367,115 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
 );
 
 // ── Main component ────────────────────────────────────────────────────────────
+const ReorderedMobileDetailTab: React.FC<{ project: IProject }> = ({ project }) => (
+  <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
+      {project.isSyncedFromPMS && project.projectCode && (
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 700,
+            color: "#059669",
+            background: "#ecfdf5",
+            border: "1px solid #a7f3d0",
+            borderRadius: 6,
+            padding: "2px 8px",
+          }}
+        >
+          {project.projectCode}
+        </span>
+      )}
+    </div>
+
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
+      <MobileField label="Mã Công Ty" value={project.projectCode} />
+      <MobileField
+        label="Cập nhật gần nhất"
+        value={project.modifiedAt ? convertToVietnameseFormat(project.modifiedAt) : undefined}
+      />
+      <MobileField label="Mã nội bộ" value={project.internalCode} />
+      <MobileField label="Kết quả dự án" value={project.statusTitle} />
+      <MobileField label="Tên dự án" value={project.title} fullWidth />
+      <MobileField label="Giai đoạn" value={project.milestoneTitle} />
+      {project.description && <MobileField label="Mô tả" value={project.description} fullWidth />}
+      <MobileField label="Tiến độ hiện tại" value={project.progressTitle} />
+      <MobileField label="Khách hàng" value={project.customer} />
+      <MobileField label="Phụ trách" value={project.leaderName} />
+      <MobileField
+        label="BU"
+        value={<strong style={{ color: "#006aad" }}>{project.businessUnitCode}</strong>}
+      />
+      {project.memberNames && project.memberNames.length > 0 && (
+        <MobileField label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
+      )}
+      <MobileField label="AM" value={formatProjectPerson(project.am)} muted />
+      {project.technologyTitles && project.technologyTitles.length > 0 && (
+        <MobileField label="Công nghệ" value={project.technologyTitles.join(", ")} fullWidth />
+      )}
+      <MobileField
+        label="Bắt đầu"
+        value={project.startDate ? convertToVietnameseFormat(project.startDate) : undefined}
+        muted
+      />
+      <MobileField
+        label="Ngân sách"
+        value={
+          typeof project.budget === "number" ? project.budget.toLocaleString("vi-VN") : undefined
+        }
+      />
+    </div>
+  </div>
+);
+
+const ReorderedDesktopSidebar: React.FC<{
+  project: IProject;
+  officialProjectCode?: string;
+}> = ({ project, officialProjectCode }) => (
+  <>
+    <Field
+      label="Mã Công Ty"
+      value={<span style={{ fontWeight: 600, color: "#059669" }}>{officialProjectCode || "—"}</span>}
+    />
+    <Field label="Mã nội bộ" value={project.internalCode || "—"} />
+    <Field
+      label="Tên dự án"
+      value={<span style={{ fontWeight: 600, color: "#006aad" }}>{project.title}</span>}
+    />
+    <Field label="Mô tả" value={project.description || "—"} />
+    <Field label="Khách hàng" value={project.customer || "—"} />
+    <Field label="BU" value={project.businessUnitCode || "—"} />
+    <Field label="AM" value={formatProjectPerson(project.am) || "—"} />
+    <Field
+      label="Bắt đầu"
+      value={project.startDate ? convertToVietnameseFormat(project.startDate) : "—"}
+    />
+    <Field
+      label="Ngân sách"
+      value={typeof project.budget === "number" ? project.budget.toLocaleString("vi-VN") : "—"}
+    />
+  </>
+);
+
+const ReorderedDesktopDetailGrid: React.FC<{ project: IProject }> = ({ project }) => (
+  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
+    <HField
+      label="Cập nhật gần nhất"
+      value={project.modifiedAt ? convertToVietnameseFormat(project.modifiedAt) : "—"}
+    />
+    <HField label="Kết quả dự án" value={project.statusTitle} />
+    <HField label="Giai đoạn" value={project.milestoneTitle} />
+    <HField label="Tiến độ hiện tại" value={project.progressTitle} />
+    <HField label="Phụ trách" value={project.leaderName} />
+    {project.memberNames && project.memberNames.length > 0 && (
+      <HField label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
+    )}
+    {project.technologyTitles && project.technologyTitles.length > 0 && (
+      <HField label="Công nghệ" value={project.technologyTitles.join(", ")} fullWidth />
+    )}
+  </div>
+);
+
 const ProjectDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const ctx = useProjectContext();
@@ -580,7 +689,7 @@ const ProjectDetailPage: React.FC = () => {
                       <p style={{ margin: "0 0 2px", fontSize: 11, color: "#9ca3af", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>Tên dự án</p>
                       <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#111827" }}>{project.title}</p>
                     </div>
-                    <MobileDetailTab project={project} />
+                    <ReorderedMobileDetailTab project={project} />
                   </div>
                 )}
 
@@ -797,45 +906,10 @@ const ProjectDetailPage: React.FC = () => {
                 padding: 20,
               }}
             >
-              <Field
-                label="Trạng thái đồng bộ"
-                value={
-                  <span style={{ color: syncStatusDisplay.color }}>
-                    {syncStatusDisplay.text}
-                  </span>
-                }
+              <ReorderedDesktopSidebar
+                project={project}
+                officialProjectCode={officialProjectCode}
               />
-              <Field
-                label="Mã Công Ty"
-                value={
-                  <span style={{ fontWeight: 600, color: "#059669" }}>
-                    {officialProjectCode || "—"}
-                  </span>
-                }
-              />
-              <Field label="Mã nội bộ" value={project.internalCode || "—"} />
-              <Field
-                label="Tên dự án"
-                value={<span style={{ fontWeight: 600, color: "#006aad" }}>{project.title}</span>}
-              />
-              <Field
-                label="Bắt đầu"
-                value={
-                  project.startDate
-                    ? convertToVietnameseFormat(project.startDate)
-                    : "—"
-                }
-              />
-              <Field
-                label="Cập nhật gần nhất"
-                value={
-                  project.modifiedAt
-                    ? convertToVietnameseFormat(project.modifiedAt)
-                    : "—"
-                }
-              />
-              <Field label="Kết quả dự án" value={project.statusTitle} />
-              <Field label="Ngân sách" value={typeof project.budget === "number" ? project.budget.toLocaleString("vi-VN") : "—"} />
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -862,37 +936,7 @@ const ProjectDetailPage: React.FC = () => {
 
                 <div style={{ padding: 0 }}>
                   {activeTab === "detail" && (
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
-                      <HField label="Khách hàng" value={project.customer} />
-                      <HField label="BU" value={project.businessUnitCode} />
-                      <HField label="Giai đoạn" value={project.milestoneTitle} />
-                      <HField label="Tiến độ" value={project.progressTitle} />
-                      <HField label="Ngân sách" value={typeof project.budget === "number" ? project.budget.toLocaleString("vi-VN") : "—"} />
-                      <HField label="AM" value={formatProjectPerson(project.am)} />
-                      <HField label="Phụ trách" value={project.leaderName} />
-                      <HField
-                        label="Mô tả"
-                        value={project.description}
-                        fullWidth
-                        alignTop
-                      />
-
-                      {project.memberNames && project.memberNames.length > 0 && (
-                        <HField
-                          label="Thành viên"
-                          value={project.memberNames.join(", ")}
-                          fullWidth
-                        />
-                      )}
-                      {project.technologyTitles &&
-                        project.technologyTitles.length > 0 && (
-                          <HField
-                            label="Công nghệ"
-                            value={project.technologyTitles.join(", ")}
-                            fullWidth
-                          />
-                        )}
-                    </div>
+                    <ReorderedDesktopDetailGrid project={project} />
                   )}
 
                   {activeTab === "history" && (
@@ -970,3 +1014,4 @@ const ProjectDetailPage: React.FC = () => {
 };
 
 export default ProjectDetailPage;
+
