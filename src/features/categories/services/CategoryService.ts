@@ -10,8 +10,6 @@ import type { WorklogRepository, PlanRepository } from "@features/reports";
 
 const logger = createLogger("CategoryService");
 
-// ── Service ──────────────────────────────────────────────────────────────────
-
 export default class CategoryService {
   constructor(
     private readonly repo: CategoryRepository,
@@ -21,13 +19,11 @@ export default class CategoryService {
     private readonly planRepo: PlanRepository,
   ) {}
 
-  // ── Phân quyền ─────────────────────────────────────────────────────────────
-
   /**
    * Lấy SRM role của user cho module CAT.
-   * Manager  → CRUD toàn bộ
-   * UnitManager → View + Search only
-   * Employee → không có quyền vào CAT
+   * Manager -> CRUD toàn bộ
+   * UnitManager -> View + Search only
+   * Employee -> không có quyền vào CAT
    */
   public async getUserRole(email: string): Promise<SRMRole> {
     if (!email) return SRMRole.Employee;
@@ -50,9 +46,6 @@ export default class CategoryService {
     return role === SRMRole.Manager || role === SRMRole.UnitManager;
   }
 
-
-  // ── CRUD ────────────────────────────────────────────────────────────────────
-
   public async getAll(): Promise<ICategory[]> {
     return this.repo.getAll();
   }
@@ -71,35 +64,36 @@ export default class CategoryService {
   }
 
   /**
-   * Validate và cập nhật. Trả về ICategory đã cập nhật hoặc throw Error.
+   * Validate và cập nhật. Group là thuộc tính cố định sau khi tạo,
+   * nên luôn giữ lại group hiện tại của danh mục.
    */
   public async update(id: number, payload: ICategoryInput): Promise<ICategory> {
-    this.validatePayload(payload);
-    await this.assertUnique(payload.title, payload.group, id);
-    return this.repo.update(id, payload);
+    const existing = await this.repo.getById(id);
+    if (!existing) throw new Error(`Không tìm thấy danh mục #${id} để cập nhật.`);
+
+    const nextPayload: ICategoryInput = {
+      ...payload,
+      group: existing.group,
+    };
+
+    this.validatePayload(nextPayload);
+    await this.assertUnique(nextPayload.title, nextPayload.group, id);
+    return this.repo.update(id, nextPayload);
   }
 
   /**
-   * Xóa danh mục. Khi xoá, sẽ gỡ bỏ các tham chiếu tới danh mục này trong Dự án, Worklog, và Plan.
+   * Xóa danh mục. Khi xóa, sẽ gỡ bỏ các tham chiếu tới danh mục này trong Dự án,
+   * Worklog, và Plan.
    */
   public async delete(id: number): Promise<void> {
     const category = await this.repo.getById(id);
-    if (!category) throw new Error(`Không tìm thấy danh mục #${id} để xoá.`);
+    if (!category) throw new Error(`Không tìm thấy danh mục #${id} để xóa.`);
 
-    // 1. Dọn dẹp tham chiếu trong Dự án (kèm ghi log Histories)
     await this.projectRepo.removeCategoryReference(id, category.title);
-
-    // 2. Dọn dẹp tham chiếu trong Worklog
     await this.worklogRepo.removeCategoryReference(id);
-
-    // 3. Dọn dẹp tham chiếu trong Plan
     await this.planRepo.removeCategoryReference(id);
-
-    // 4. Xóa Category
     await this.repo.delete(id);
   }
-
-  // ── Private ─────────────────────────────────────────────────────────────────
 
   private validatePayload(payload: ICategoryInput): void {
     if (!payload.title?.trim()) throw new Error("Tiêu đề là bắt buộc.");

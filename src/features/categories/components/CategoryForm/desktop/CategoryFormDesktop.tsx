@@ -26,6 +26,9 @@ export const CategoryFormDesktop: React.FC<ICategoryFormViewProps> = ({
   onSubmit,
   isEditing,
 }) => {
+  const selectedGroupLabel =
+    CATEGORY_GROUPS.find((group) => group.key === form.group)?.label || form.group;
+
   return (
     <div className={styles.desktopShell}>
       <div className={styles.headerRow}>
@@ -42,15 +45,24 @@ export const CategoryFormDesktop: React.FC<ICategoryFormViewProps> = ({
       <div className={styles.formCard}>
         <InlineAlert type="error" message={error} />
 
-        <DropdownField
-          label="Nhóm"
-          options={groupOptions}
-          value={form.group}
-          onChange={(value) => onUpdate({ group: value })}
-          required
-          disabled={saving}
-          error={errors?.group}
-        />
+        {isEditing ? (
+          <CustomTextField
+            label="Nhóm"
+            value={selectedGroupLabel}
+            readOnly
+            disabled={saving}
+          />
+        ) : (
+          <DropdownField
+            label="Nhóm"
+            options={groupOptions}
+            value={form.group}
+            onChange={(value) => onUpdate({ group: value })}
+            required
+            disabled={saving}
+            error={errors?.group}
+          />
+        )}
 
         <CustomTextField
           label="Tiêu đề"
