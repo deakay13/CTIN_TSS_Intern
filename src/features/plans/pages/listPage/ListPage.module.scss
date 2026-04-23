@@ -48,9 +48,16 @@
 .actionGroup {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
   gap: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   min-width: 0;
+
+  button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }
 
 .tableWrap {
@@ -271,6 +278,10 @@
 
   .searchSlot {
     max-width: none;
+  }
+
+  .actionGroup {
+    flex-wrap: wrap;
   }
 }
 

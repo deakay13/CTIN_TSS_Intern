@@ -24,6 +24,11 @@
   gap: 12px;
   flex-wrap: wrap;
   min-width: 0;
+
+  > button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }
 
 /* ── Scope bar ── */
