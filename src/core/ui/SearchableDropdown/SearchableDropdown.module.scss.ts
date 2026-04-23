@@ -1,27 +1,27 @@
 
 require("./SearchableDropdown.module.css");
 const styles = {
-  searchableDropdown: 'searchableDropdown_ba0f257a',
-  control: 'control_ba0f257a',
-  label: 'label_ba0f257a',
-  fieldError: 'fieldError_ba0f257a',
-  controlError: 'controlError_ba0f257a',
-  disabled: 'disabled_ba0f257a',
-  value: 'value_ba0f257a',
-  placeholder: 'placeholder_ba0f257a',
-  actions: 'actions_ba0f257a',
-  clearBtn: 'clearBtn_ba0f257a',
-  arrow: 'arrow_ba0f257a',
-  arrowOpen: 'arrowOpen_ba0f257a',
-  menu: 'menu_ba0f257a',
-  searchInput: 'searchInput_ba0f257a',
-  options: 'options_ba0f257a',
-  option: 'option_ba0f257a',
-  optionContent: 'optionContent_ba0f257a',
-  optionLabel: 'optionLabel_ba0f257a',
-  optionSubtitle: 'optionSubtitle_ba0f257a',
-  optionSelected: 'optionSelected_ba0f257a',
-  noOptions: 'noOptions_ba0f257a'
+  searchableDropdown: 'searchableDropdown_bf8f4df4',
+  control: 'control_bf8f4df4',
+  label: 'label_bf8f4df4',
+  fieldError: 'fieldError_bf8f4df4',
+  controlError: 'controlError_bf8f4df4',
+  disabled: 'disabled_bf8f4df4',
+  value: 'value_bf8f4df4',
+  placeholder: 'placeholder_bf8f4df4',
+  actions: 'actions_bf8f4df4',
+  clearBtn: 'clearBtn_bf8f4df4',
+  arrow: 'arrow_bf8f4df4',
+  arrowOpen: 'arrowOpen_bf8f4df4',
+  menu: 'menu_bf8f4df4',
+  searchInput: 'searchInput_bf8f4df4',
+  options: 'options_bf8f4df4',
+  option: 'option_bf8f4df4',
+  optionContent: 'optionContent_bf8f4df4',
+  optionLabel: 'optionLabel_bf8f4df4',
+  optionSubtitle: 'optionSubtitle_bf8f4df4',
+  optionSelected: 'optionSelected_bf8f4df4',
+  noOptions: 'noOptions_bf8f4df4'
 };
 
 export default styles;

@@ -38,6 +38,7 @@
   justify-content: space-between;
   gap: 8px;
   min-height: 24px;
+  min-width: 0;
 }
 
 .metaGroup {
@@ -89,6 +90,7 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+  max-width: 100%;
 }
 
 .effortChip {
@@ -123,6 +125,8 @@
   align-items: center;
   gap: 6px;
   min-height: 18px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .riskChip {
@@ -153,6 +157,7 @@
   border-radius: 4px;
   white-space: nowrap;
   flex-shrink: 0;
+  max-width: 100%;
 
   i { font-size: 11px; color: #3b82f6; }
 }

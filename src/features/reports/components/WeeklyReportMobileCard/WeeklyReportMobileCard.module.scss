@@ -17,9 +17,11 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 12px;
   margin-bottom: 16px;
   padding-bottom: 12px;
   border-bottom: 1px dashed #e5e7eb;
+  min-width: 0;
 }
 
 .employeeName {
@@ -30,6 +32,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .weekBadge {
@@ -41,6 +48,7 @@
   padding: 4px 10px;
   border-radius: 20px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .statsGrid {
@@ -53,13 +61,17 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .statHeaderRow {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   margin-bottom: -4px;
+  min-width: 0;
 }
 
 .valueHeader {
@@ -78,6 +90,7 @@
   font-size: 14px;
   color: #4b5563;
   font-weight: 500;
+  min-width: 0;
 
   i {
     font-size: 14px;
@@ -89,6 +102,7 @@
   display: flex;
   gap: 16px;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .valueItem {

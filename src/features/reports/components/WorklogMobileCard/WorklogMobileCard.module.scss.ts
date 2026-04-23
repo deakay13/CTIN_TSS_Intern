@@ -1,22 +1,22 @@
 
 require("./WorklogMobileCard.module.css");
 const styles = {
-  card: 'card_dbba5c2a',
-  hasRisk: 'hasRisk_dbba5c2a',
-  topRow: 'topRow_dbba5c2a',
-  metaGroup: 'metaGroup_dbba5c2a',
-  typeBadge: 'typeBadge_dbba5c2a',
-  phaseTag: 'phaseTag_dbba5c2a',
-  statusTag: 'statusTag_dbba5c2a',
-  rightGroup: 'rightGroup_dbba5c2a',
-  effortChip: 'effortChip_dbba5c2a',
-  title: 'title_dbba5c2a',
-  bottomRow: 'bottomRow_dbba5c2a',
-  riskChip: 'riskChip_dbba5c2a',
-  employeeChip: 'employeeChip_dbba5c2a',
-  desc: 'desc_dbba5c2a',
-  actionBtn: 'actionBtn_dbba5c2a',
-  deleteBtn: 'deleteBtn_dbba5c2a'
+  card: 'card_0ebd3806',
+  hasRisk: 'hasRisk_0ebd3806',
+  topRow: 'topRow_0ebd3806',
+  metaGroup: 'metaGroup_0ebd3806',
+  typeBadge: 'typeBadge_0ebd3806',
+  phaseTag: 'phaseTag_0ebd3806',
+  statusTag: 'statusTag_0ebd3806',
+  rightGroup: 'rightGroup_0ebd3806',
+  effortChip: 'effortChip_0ebd3806',
+  title: 'title_0ebd3806',
+  bottomRow: 'bottomRow_0ebd3806',
+  riskChip: 'riskChip_0ebd3806',
+  employeeChip: 'employeeChip_0ebd3806',
+  desc: 'desc_0ebd3806',
+  actionBtn: 'actionBtn_0ebd3806',
+  deleteBtn: 'deleteBtn_0ebd3806'
 };
 
 export default styles;

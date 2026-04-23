@@ -1,20 +1,20 @@
 
 require("./WeeklyReportMobileCard.module.css");
 const styles = {
-  cardWrap: 'cardWrap_5e8abccd',
-  header: 'header_5e8abccd',
-  employeeName: 'employeeName_5e8abccd',
-  weekBadge: 'weekBadge_5e8abccd',
-  statsGrid: 'statsGrid_5e8abccd',
-  statRow: 'statRow_5e8abccd',
-  statHeaderRow: 'statHeaderRow_5e8abccd',
-  valueHeader: 'valueHeader_5e8abccd',
-  statLabel: 'statLabel_5e8abccd',
-  statValues: 'statValues_5e8abccd',
-  valueItem: 'valueItem_5e8abccd',
-  totalRow: 'totalRow_5e8abccd',
-  totalLabel: 'totalLabel_5e8abccd',
-  totalHighlight: 'totalHighlight_5e8abccd'
+  cardWrap: 'cardWrap_2800cd5b',
+  header: 'header_2800cd5b',
+  employeeName: 'employeeName_2800cd5b',
+  weekBadge: 'weekBadge_2800cd5b',
+  statsGrid: 'statsGrid_2800cd5b',
+  statRow: 'statRow_2800cd5b',
+  statHeaderRow: 'statHeaderRow_2800cd5b',
+  valueHeader: 'valueHeader_2800cd5b',
+  statLabel: 'statLabel_2800cd5b',
+  statValues: 'statValues_2800cd5b',
+  valueItem: 'valueItem_2800cd5b',
+  totalRow: 'totalRow_2800cd5b',
+  totalLabel: 'totalLabel_2800cd5b',
+  totalHighlight: 'totalHighlight_2800cd5b'
 };
 
 export default styles;

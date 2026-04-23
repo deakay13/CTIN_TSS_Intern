@@ -30,16 +30,28 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
+  min-width: 0;
 }
 
 .rightActions {
   display: flex;
   align-items: center;
   gap: 10px;
+  justify-content: flex-end;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+
+  button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }
 
 .searchWrap {
-  min-width: 220px;
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 320px;
 }
 
 /* ── Scope bar ──────────────────────────────────────────────────────── */
@@ -120,6 +132,12 @@
   display: flex;
   align-items: flex-start;
   gap: 6px;
+
+  span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .riskIcon {
@@ -187,6 +205,7 @@
   padding-bottom: 100px;
   gap: 0;
   min-height: 100%;
+  min-width: 0;
 }
 
 .mobilePageHeader {
@@ -268,6 +287,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 /* ── Work Tab ── */
@@ -284,6 +304,7 @@
   justify-content: space-between;
   gap: 6px;
   flex-wrap: wrap; /* Cho phép rớt dòng nếu màn quá hẹp (vd: iPhone SE) */
+  min-width: 0;
 }
 
 .mobileLogsActions {
@@ -291,6 +312,7 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  max-width: 100%;
 }
 
 .iconBtn {
@@ -349,6 +371,9 @@
   border-radius: 10px;
   padding: 8px 12px;
   animation: expandDown 0.2s ease;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 
   &:focus-within {
     border-color: #006aad;
@@ -370,6 +395,7 @@
 
 .searchInput {
   flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
   font-size: 14px;
@@ -400,6 +426,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
 
 .filterChip {

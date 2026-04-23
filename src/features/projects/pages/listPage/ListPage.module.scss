@@ -85,6 +85,22 @@
   gap: 12px;
 }
 
+.searchSlot {
+  flex: 1 1 320px;
+  min-width: 0;
+  max-width: 320px;
+  padding-right: 16px;
+  box-sizing: border-box;
+}
+
+.actionGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 .filterBtnWrap {
   position: relative;
   display: inline-block;
@@ -316,6 +332,18 @@
   .actions {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .searchSlot {
+    flex: none;
+    width: 100%;
+    max-width: none;
+    padding-right: 0;
+  }
+
+  .actionGroup {
+    width: 100%;
+    justify-content: flex-start;
   }
 
   .filterDropdown {

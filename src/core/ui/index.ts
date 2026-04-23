@@ -3,6 +3,7 @@ export { default as formControlStyles } from "./styles/FormControls.module.scss"
 export * from "./buttons";
 export * from "./pager";
 export * from "./pagination";
+export * from "./paginationmobile";
 export * from "./footer";
 export * from "./list";
 export * from "./SidebarTooltip";

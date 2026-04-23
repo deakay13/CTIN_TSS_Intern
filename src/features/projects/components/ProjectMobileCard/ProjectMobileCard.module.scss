@@ -27,6 +27,7 @@
   justify-content: space-between;
   padding: 10px 14px 0;
   gap: 8px;
+  min-width: 0;
 }
 
 .cardCodes {
@@ -34,12 +35,19 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .internalCode {
   font-size: 13px;
   font-weight: 700;
   color: #006aad;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 // ── Code badges ───────────────────────────────────────────────────────────────
@@ -120,6 +128,7 @@
   color: #111827;
   padding: 8px 14px 10px;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 // ── Info grid ─────────────────────────────────────────────────────────────────
@@ -162,6 +171,7 @@
   font-size: 13px;
   color: #1f2937;
   font-weight: 500;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -285,6 +295,7 @@
   cursor: pointer;
   text-align: left;
   gap: 6px;
+  min-width: 0;
 
   &:hover {
     color: #006aad;

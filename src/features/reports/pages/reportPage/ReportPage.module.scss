@@ -23,6 +23,7 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 /* ── Scope bar ── */
@@ -80,6 +81,7 @@
   background: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
+  min-width: 0;
 }
 
 .summaryLabel {
@@ -94,6 +96,9 @@
   font-size: 22px;
   font-weight: 700;
   color: #111827;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .cardProject .summaryValue {
@@ -230,6 +235,7 @@
 
   .scopeBar {
     width: 100%;
+    max-width: 100%;
     overflow-x: auto;
     
     .scopeBtn {
@@ -246,6 +252,7 @@
     padding-bottom: 12px;
     margin-right: 0;
     padding-right: 0;
+    min-width: 0;
     
     .summaryCard {
       padding: 12px;

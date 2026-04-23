@@ -521,8 +521,11 @@ const ProjectListPage: React.FC = () => {
           </div>
 
           {/* ── Filter bar & Tabs ── */}
-          <div className={styles.actions} style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-            <div style={{ flex: 1, maxWidth: 320, paddingRight: 16 }}>
+          <div
+            className={styles.actions}
+            style={isMobile ? undefined : { justifyContent: "space-between", alignItems: "flex-start" }}
+          >
+            <div className={styles.searchSlot}>
               <SearchBox
                 value={localSearch}
                 onChange={setLocalSearch}
@@ -530,7 +533,7 @@ const ProjectListPage: React.FC = () => {
               />
             </div>
             
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <div className={styles.actionGroup}>
               {/* Thay đổi gần đây */}
               <button
                 type="button"

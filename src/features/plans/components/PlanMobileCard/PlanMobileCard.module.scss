@@ -27,6 +27,7 @@
   justify-content: space-between;
   padding: 10px 14px 0;
   gap: 8px;
+  min-width: 0;
 }
 
 .cardCodes {
@@ -34,6 +35,8 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 // ── Type badges ──
@@ -69,6 +72,7 @@
   color: #111827;
   padding: 8px 14px 10px;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 // ── Info grid ──
@@ -111,6 +115,7 @@
   font-size: 13px;
   color: #1f2937;
   font-weight: 500;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

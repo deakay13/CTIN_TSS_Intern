@@ -40,6 +40,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  width: 100%;
 }
 
 .projectTitle {
@@ -61,6 +62,9 @@
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .pagination {
@@ -104,5 +108,9 @@
   .projectItem {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .projectStatus {
+    align-self: flex-start;
   }
 }

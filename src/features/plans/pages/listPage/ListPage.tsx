@@ -230,8 +230,8 @@ const PlanListPage: React.FC = () => {
             </h2>
           </div>
 
-          <div className={styles.actions} style={isMobile ? { flexDirection: "row" } : undefined}>
-            <div style={{ flex: 1, maxWidth: isMobile ? "none" : 320 }}>
+          <div className={`${styles.actions} ${isMobile ? styles.actionsMobile : ""}`}>
+            <div className={styles.searchSlot}>
               <SearchBox
                 value={localSearch}
                 onChange={setLocalSearch}
@@ -239,7 +239,7 @@ const PlanListPage: React.FC = () => {
               />
             </div>
             
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div className={styles.actionGroup}>
               <button
                 type="button"
                 ref={historyBtnRef}

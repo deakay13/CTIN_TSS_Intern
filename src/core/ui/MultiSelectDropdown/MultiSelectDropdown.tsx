@@ -322,6 +322,12 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
     }
   };
 
+  const calloutWidth = React.useMemo(() => {
+    const controlWidth = controlRef.current?.clientWidth || 0;
+    if (typeof window === "undefined") return controlWidth;
+    return Math.min(controlWidth || window.innerWidth - 24, Math.max(220, window.innerWidth - 24));
+  }, [isOpen]);
+
   return (
     <div className={styles.searchableDropdown} ref={dropdownRef}>
       {label && (
@@ -435,7 +441,8 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
               boxShadow: "0 18px 40px rgba(0, 74, 122, 0.18)",
               border: "1px solid rgba(148, 163, 184, 0.28)",
               background: "#ffffff",
-              overflow: "hidden"
+              overflow: "hidden",
+              maxWidth: "calc(100vw - 24px)",
             },
           }}
         >
@@ -443,10 +450,11 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
             className={styles.menu}
             onClick={(e) => e.stopPropagation()}
             style={{
-              width: controlRef.current?.clientWidth,
+              width: calloutWidth,
+              maxWidth: "calc(100vw - 24px)",
               maxHeight: "40vh",
-              display: 'flex',
-              flexDirection: 'column'
+              display: "flex",
+              flexDirection: "column",
             }}
           >
             <input
