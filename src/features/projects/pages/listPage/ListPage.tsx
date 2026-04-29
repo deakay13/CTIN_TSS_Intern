@@ -1112,15 +1112,16 @@ const ProjectListPage: React.FC = () => {
               maxWidth: isMobile ? "min(calc(100vw - 24px), 360px)" : undefined,
               maxHeight: "75vh",
               overflowY: "auto",
+              overflowX: "hidden",
               borderRadius: 8,
               boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
             }
           }}
         >
-          <div style={{ padding: "12px 16px", borderBottom: "1px solid #e5e7eb", backgroundColor: "#f9fafb", borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
-            <h4 style={{ margin: 0, fontSize: 14, color: "#111827", fontWeight: 600 }}>Thay đổi gần đây</h4>
+          <div className={styles.historyCalloutHeader}>
+            <h4>Thay đổi gần đây</h4>
           </div>
-          <div style={{ maxHeight: 420, overflowY: "auto", padding: "8px 16px 16px" }}>
+          <div className={styles.historyCalloutBody}>
             {recentChanges.length === 0 ? (
               <div style={{ padding: 20, textAlign: "center", color: "#9ca3af", fontSize: 13, fontStyle: "italic" }}>
                 Chưa có thay đổi nào.
@@ -1129,8 +1130,8 @@ const ProjectListPage: React.FC = () => {
               <div className={styles.timeline}>
                 {recentChanges.map((evt, i) => (
                   <div key={i} className={styles.timelineItem}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: "#006aad", backgroundColor: "#eff6ff", padding: "1px 6px", borderRadius: 4, flexShrink: 0 }}>
+                    <div className={styles.timelineHeader}>
+                      <span className={styles.timelineCode}>
                         {evt.projectCode}
                       </span>
                       <span className={styles.timelineAction}>{evt.action}</span>
