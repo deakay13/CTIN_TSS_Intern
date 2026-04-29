@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { SidePanel } from "@core/ui/SidePanel";
-import { formatEffortDaysFromHours } from "@core/helper";
+import { formatEffortWithDayUnitFromHours } from "@core/helper";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import type { IWorklog } from "../../models/IWorklog";
 import styles from "./WorklogDetailPanel.module.scss";
@@ -23,6 +23,63 @@ const DetailField: React.FC<{ label: string; children: React.ReactNode; fullWidt
   <div className={`${styles.field} ${fullWidth ? styles.fieldFull : ""}`}>
     <dt className={styles.fieldLabel}>{label}</dt>
     <dd className={styles.fieldValue}>{children || "—"}</dd>
+  </div>
+);
+
+type WorklogBadgeTone = "neutral" | "info" | "success" | "warning" | "danger";
+
+function getBadgeClass(tone: WorklogBadgeTone): string {
+  switch (tone) {
+    case "success":
+      return styles.badgeSuccess;
+    case "warning":
+      return styles.badgeWarning;
+    case "danger":
+      return styles.badgeDanger;
+    case "info":
+      return styles.badgeInfo;
+    default:
+      return styles.badgeNeutral;
+  }
+}
+
+function getStatusTone(value?: string): WorklogBadgeTone {
+  const text = (value || "").trim().toLocaleLowerCase("vi-VN");
+
+  if (!text) return "neutral";
+  if (text.includes("khó") || text.includes("rủi ro") || text.includes("fail") || text.includes("lỗi")) return "danger";
+  if (text.includes("chờ") || text.includes("tạm") || text.includes("pending")) return "warning";
+  if (text.includes("hoàn thành") || text.includes("xong") || text.includes("đã")) return "success";
+  if (text.includes("đang") || text.includes("thực hiện") || text.includes("triển khai")) return "info";
+
+  return "neutral";
+}
+
+const DetailBadge: React.FC<{
+  children: React.ReactNode;
+  tone?: WorklogBadgeTone;
+  iconName?: string;
+}> = ({ children, tone = "neutral", iconName }) => (
+  <span className={`${styles.detailBadge} ${getBadgeClass(tone)}`}>
+    {iconName && <Icon iconName={iconName} className={styles.detailBadgeIcon} />}
+    <span>{children}</span>
+  </span>
+);
+
+const SummaryCard: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  iconName: string;
+  emphasized?: boolean;
+}> = ({ label, value, iconName, emphasized }) => (
+  <div className={styles.summaryCard}>
+    <Icon iconName={iconName} className={styles.summaryIcon} />
+    <div className={styles.summaryText}>
+      <span className={styles.summaryLabel}>{label}</span>
+      <strong className={emphasized ? styles.summaryValueStrong : styles.summaryValue}>
+        {value || "—"}
+      </strong>
+    </div>
   </div>
 );
 
@@ -79,47 +136,55 @@ export const WorklogDetailPanel: React.FC<IWorklogDetailPanelProps> = ({
       onClose={onClose}
       title="Chi tiết Nhật ký công việc"
       headerIcon="TextDocument"
+      width="wide"
       footer={footerContent}
     >
       <section className={styles.section}>
+        <div className={styles.summaryGrid}>
+          <SummaryCard
+            label="Nhân viên"
+            value={item.employeeName}
+            iconName="Contact"
+            emphasized
+          />
+          <SummaryCard
+            label="Tuần báo cáo"
+            value={`Tuần ${item.week} (${item.year})`}
+            iconName="CalendarWeek"
+          />
+          <SummaryCard
+            label="Thời lượng"
+            value={formatEffortWithDayUnitFromHours(item.effort)}
+            iconName="Timer"
+            emphasized
+          />
+          <SummaryCard
+            label={item.activityType === "Project" ? "Dự án" : "Kế hoạch"}
+            value={item.activityType === "Project" ? item.projectTitle : item.planTitle}
+            iconName={item.activityType === "Project" ? "ProjectCollection" : "TaskManager"}
+          />
+        </div>
+
         <dl className={styles.fieldList}>
-          <DetailField label="Nhân viên">
-            <strong>{item.employeeName}</strong>
-          </DetailField>
-
-          <DetailField label="Tuần báo cáo">
-            Tuần {item.week} ({item.year})
-          </DetailField>
-
           <DetailField label="Loại công việc">
-            {ACTIVITY_TYPE_LABELS[item.activityType]}
+            <DetailBadge tone="neutral" iconName="WorkItem">
+              {ACTIVITY_TYPE_LABELS[item.activityType]}
+            </DetailBadge>
           </DetailField>
-
-          <DetailField label="Thời lượng (ngày)">
-            <strong>{formatEffortDaysFromHours(item.effort)}</strong>
-          </DetailField>
-
-          {item.activityType === "Project" ? (
-            <DetailField label="Dự án">
-              {item.projectTitle}
-            </DetailField>
-          ) : (
-            <DetailField label="Kế hoạch">
-              {item.planTitle}
-            </DetailField>
-          )}
 
           <DetailField label="Giai đoạn">
-            {item.phaseTitle}
+            <DetailBadge tone="neutral">{item.phaseTitle || "—"}</DetailBadge>
           </DetailField>
 
           <DetailField label="Trạng thái">
-            {item.statusTitle}
+            <DetailBadge tone={getStatusTone(item.statusTitle)}>
+              {item.statusTitle || "—"}
+            </DetailBadge>
           </DetailField>
 
           {item.activityType === "Project" && (
             <DetailField label="Phạm vi">
-              {item.scope || "—"}
+              <DetailBadge tone="info">{item.scope || "—"}</DetailBadge>
             </DetailField>
           )}
 

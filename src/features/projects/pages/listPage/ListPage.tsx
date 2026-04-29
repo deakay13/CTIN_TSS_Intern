@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useProjectContext } from "../../context/ProjectContext";
-import type { IProject } from "../../models/IProject";
+import type { IProject, IProjectHistoryEvent } from "../../models/IProject";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { SidePanel } from "@core/ui/SidePanel";
 import {
@@ -50,6 +50,12 @@ interface IProjectFilters {
   customer: string;
 }
 
+interface IHistoryEventGroup {
+  dateKey: string;
+  dateLabel: string;
+  events: IProjectHistoryEvent[];
+}
+
 const EMPTY_FILTERS: IProjectFilters = {
   timeMode: "",
   fromDate: "",
@@ -84,6 +90,56 @@ const QUARTER_OPTIONS = [
   { value: "3", label: "Quý 3" },
   { value: "4", label: "Quý 4" },
 ];
+
+function getHistoryActionIcon(action: string): string {
+  const text = action.toLocaleLowerCase("vi-VN");
+
+  if (text.includes("xóa") || text.includes("xoá")) return "Delete";
+  if (text.includes("tạo")) return "Add";
+  if (text.includes("cập nhật")) return "Edit";
+  if (text.includes("đồng bộ") || text.includes("theo dõi")) return "Sync";
+
+  return "History";
+}
+
+function getHistoryActionToneClass(action: string): string {
+  const text = action.toLocaleLowerCase("vi-VN");
+
+  if (text.includes("xóa") || text.includes("xoá")) return styles.historyEventIconDanger;
+  if (text.includes("tạo")) return styles.historyEventIconSuccess;
+  if (text.includes("đồng bộ") || text.includes("theo dõi")) return styles.historyEventIconInfo;
+
+  return styles.historyEventIconNeutral;
+}
+
+function groupHistoryEvents(histories: IProjectHistoryEvent[]): IHistoryEventGroup[] {
+  const groups: IHistoryEventGroup[] = [];
+  const groupMap = new Map<string, IHistoryEventGroup>();
+
+  [...histories]
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .forEach((evt) => {
+      const date = new Date(evt.timestamp);
+      const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      const dateLabel = date.toLocaleDateString("vi-VN", {
+        weekday: "long",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+
+      let group = groupMap.get(dateKey);
+      if (!group) {
+        group = { dateKey, dateLabel, events: [] };
+        groupMap.set(dateKey, group);
+        groups.push(group);
+      }
+
+      group.events.push(evt);
+    });
+
+  return groups;
+}
 
 function getISOWeekInfo(d: Date): { week: number; year: number } {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -511,13 +567,14 @@ const ProjectListPage: React.FC = () => {
 
   // ── Aggregated recent changes for callout ───────────────────────────────
   const recentChanges = React.useMemo(() => {
-    const all: { projectTitle: string; projectCode: string; action: string; details?: string; timestamp: string }[] = [];
+    const all: { projectTitle: string; projectCode: string; action: string; actorName?: string; details?: string; timestamp: string }[] = [];
     for (const p of localFiltered) {
       for (const evt of (p.histories || [])) {
         all.push({
           projectTitle: p.title,
           projectCode: getProjectPrimaryCode(p) || "",
           action: evt.action,
+          actorName: evt.actorName,
           details: evt.details,
           timestamp: evt.timestamp,
         });
@@ -1140,6 +1197,7 @@ const ProjectListPage: React.FC = () => {
                       <div className={styles.timelineDetails}>{evt.details}</div>
                     )}
                     <div className={styles.timelineDate}>
+                      {evt.actorName ? `${evt.actorName} • ` : ""}
                       {new Date(evt.timestamp).toLocaleDateString("vi-VN")} {new Date(evt.timestamp).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
                       {" — "}{evt.projectTitle}
                     </div>
@@ -1158,7 +1216,7 @@ const ProjectListPage: React.FC = () => {
           onClose={() => setHistoryPanelProject(null)}
           title="Lịch sử thay đổi"
           headerIcon="History"
-          width="medium"
+          width="wide"
           footer={
             <div className={styles.historyPanelFooter}>
               <button
@@ -1186,32 +1244,40 @@ const ProjectListPage: React.FC = () => {
               </div>
             ) : (
               <div className={styles.historyPanelTimeline}>
-                {[...historyPanelProject.histories]
-                  .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-                  .map((evt, idx, arr) => (
-                    <div key={idx} className={styles.historyPanelItem}>
-                      {idx < arr.length - 1 && <div className={styles.historyPanelLine} />}
-                      <div className={styles.historyPanelDot} />
-                      <article className={styles.historyEventCard}>
-                        <h3 className={styles.historyEventTitle}>{evt.action}</h3>
-                        <p className={styles.historyEventMeta}>
-                          {new Date(evt.timestamp).toLocaleString("vi-VN", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            day: "2-digit",
-                            month: "2-digit",
-                            year: "numeric",
-                          })}
-                          {evt.actorName ? ` — ${evt.actorName}` : ""}
-                        </p>
-                        {evt.details && (
-                          <div className={styles.historyEventDetails}>
-                            {evt.details}
+                {groupHistoryEvents(historyPanelProject.histories || []).map((group) => (
+                  <section key={group.dateKey} className={styles.historyPanelGroup}>
+                    <div className={styles.historyPanelDate}>{group.dateLabel}</div>
+                    {group.events.map((evt, idx) => (
+                      <div key={`${group.dateKey}-${idx}`} className={styles.historyPanelItem}>
+                        {idx < group.events.length - 1 && <div className={styles.historyPanelLine} />}
+                        <div className={styles.historyPanelDot} />
+                        <article className={styles.historyEventCard}>
+                          <div className={styles.historyEventHeader}>
+                            <span className={`${styles.historyEventIcon} ${getHistoryActionToneClass(evt.action)}`}>
+                              <Icon iconName={getHistoryActionIcon(evt.action)} />
+                            </span>
+                            <div className={styles.historyEventHeading}>
+                              <h3 className={styles.historyEventTitle}>{evt.action}</h3>
+                              <p className={styles.historyEventMeta}>
+                                {evt.actorName || "Không rõ người thao tác"}
+                                {" • "}
+                                {new Date(evt.timestamp).toLocaleTimeString("vi-VN", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </p>
+                            </div>
                           </div>
-                        )}
-                      </article>
-                    </div>
-                  ))}
+                          {evt.details && (
+                            <div className={styles.historyEventDetails}>
+                              {evt.details}
+                            </div>
+                          )}
+                        </article>
+                      </div>
+                    ))}
+                  </section>
+                ))}
               </div>
             )}
           </div>
