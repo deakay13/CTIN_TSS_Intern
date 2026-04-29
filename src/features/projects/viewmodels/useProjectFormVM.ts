@@ -87,6 +87,7 @@ export const useProjectFormVM = (
 
   // BU options from LST_Departments
   const [buOptions, setBuOptions] = React.useState<{ code: string; name: string }[]>([]);
+  const [customerOptions, setCustomerOptions] = React.useState<string[]>([]);
 
   // Employee options (for Leader / Members picker)
   const [personOptions, setPersonOptions] = React.useState<IPersonOption[]>([]);
@@ -146,6 +147,23 @@ export const useProjectFormVM = (
         const employees = await deptRepoRef.current.getAllEmployees();
         const userEmail = (context.pageContext.user?.email || "").toLowerCase();
         const role = await deptRepoRef.current.getUserSRMRole(userEmail);
+
+        const customerOptionsResult = await safeAction(
+          () => serviceRef.current.getProjectsByScope(userEmail),
+          "Tải danh sách khách hàng",
+        );
+        if (customerOptionsResult.success) {
+          const distinctCustomers = Array.from(
+            new Set(
+              customerOptionsResult.data
+                .map((project) => project.customer?.trim())
+                .filter((customer): customer is string => !!customer),
+            ),
+          ).sort((a, b) => a.localeCompare(b));
+          setCustomerOptions(distinctCustomers);
+        } else {
+          setCustomerOptions([]);
+        }
 
         let allowedEmails: Set<string> | null = null;
         if (role === SRMRole.Manager) {
@@ -333,6 +351,7 @@ export const useProjectFormVM = (
     statusOptions,
     technologyOptions,
     buOptions,
+    customerOptions,
     personOptions,
     memberOptions,
     amOptions,

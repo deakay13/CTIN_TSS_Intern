@@ -483,6 +483,22 @@ export default class ProjectRepository extends ListRepository {
     }
   }
 
+  public async getActiveInternalCodes(): Promise<string[]> {
+    try {
+      const items = await this.getAllItems<any>(LIST_TITLE, {
+        select: ["ProjectInternalCode"],
+        filter: "IsDeleted ne 1",
+      });
+
+      return items
+        .map((item) => item.ProjectInternalCode)
+        .filter((code): code is string => typeof code === "string" && code.trim().length > 0);
+    } catch (err) {
+      logger.error("getActiveInternalCodes error:", err);
+      throw err;
+    }
+  }
+
   public async addHistory(
     id: number,
     action: string,

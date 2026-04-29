@@ -99,6 +99,136 @@ function numberToVietnameseWords(value: number): string {
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
 
+interface ICustomerFreeformDropdownProps {
+  label: string;
+  required?: boolean;
+  value: string;
+  options: string[];
+  placeholder?: string;
+  disabled?: boolean;
+  error?: string;
+  onChange: (value: string) => void;
+}
+
+const CustomerFreeformDropdown: React.FC<ICustomerFreeformDropdownProps> = ({
+  label,
+  required,
+  value,
+  options,
+  placeholder,
+  disabled,
+  error,
+  onChange,
+}) => {
+  const wrapperRef = React.useRef<HTMLDivElement | null>(null);
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const [isOpen, setIsOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (!wrapperRef.current?.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const filteredOptions = React.useMemo(() => {
+    const search = value.trim().toLowerCase();
+    if (!search) return options;
+
+    return options.filter((option) => option.toLowerCase().includes(search));
+  }, [options, value]);
+
+  const wrapperClassName = [
+    styles.customerCombo,
+    disabled ? styles.customerComboDisabled : "",
+  ].filter(Boolean).join(" ");
+  const controlClassName = [
+    styles.customerComboControl,
+    isOpen ? styles.customerComboControlOpen : "",
+    error ? styles.customerComboControlError : "",
+  ].filter(Boolean).join(" ");
+
+  const selectOption = (option: string) => {
+    onChange(option);
+    setIsOpen(false);
+    inputRef.current?.focus();
+  };
+
+  return (
+    <div className={wrapperClassName} ref={wrapperRef}>
+      <label className={styles.customerComboLabel}>
+        {label}
+        {required && <span style={{ color: "red", marginLeft: 4 }}>*</span>}
+      </label>
+      <div className={controlClassName}>
+        <input
+          ref={inputRef}
+          className={styles.customerComboInput}
+          value={value}
+          placeholder={placeholder}
+          disabled={disabled}
+          onFocus={() => !disabled && setIsOpen(true)}
+          onChange={(event) => {
+            onChange(event.target.value);
+            setIsOpen(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setIsOpen(false);
+            }
+          }}
+        />
+        <button
+          type="button"
+          className={styles.customerComboButton}
+          disabled={disabled}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            if (disabled) return;
+            setIsOpen((current) => !current);
+            inputRef.current?.focus();
+          }}
+          aria-label="Mở danh sách khách hàng"
+        >
+          <Icon iconName="ChevronDown" className={isOpen ? styles.customerComboArrowOpen : ""} />
+        </button>
+      </div>
+
+      {isOpen && !disabled && (
+        <div className={styles.customerComboMenu} role="listbox">
+          {filteredOptions.length > 0 ? (
+            filteredOptions.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="option"
+                aria-selected={option === value}
+                className={[
+                  styles.customerComboOption,
+                  option === value ? styles.customerComboOptionSelected : "",
+                ].filter(Boolean).join(" ")}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => selectOption(option)}
+                title={option}
+              >
+                {option}
+              </button>
+            ))
+          ) : (
+            <div className={styles.customerComboEmpty}>Không có gợi ý phù hợp</div>
+          )}
+        </div>
+      )}
+
+      {error && <span className={styles.customerComboErrorText}>{error}</span>}
+    </div>
+  );
+};
+
 interface IProjectFormProps {
   context: WebPartContext;
   projectId?: number;
@@ -120,7 +250,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
     form, setField,
     loading, saving, error, errors,
     isSyncedFromPMS,
-    milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, personOptions, memberOptions, amOptions,
+    milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, customerOptions, personOptions, memberOptions, amOptions,
     handleSubmit,
   } = vm;
 
@@ -242,13 +372,14 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               Khách hàng & đội ngũ
             </h3>
             <div className={styles.formGrid}>
-              <CustomTextField
+              <CustomerFreeformDropdown
                 label="Khách hàng"
                 required
                 value={form.customer}
-                onChange={(v) => setField("customer", v)}
-                placeholder="Tên khách hàng / chủ đầu tư"
-                readOnly={isFormReadOnly || isSyncedFromPMS}
+                options={customerOptions}
+                onChange={(value) => setField("customer", value)}
+                placeholder="Nhập hoặc chọn khách hàng / chủ đầu tư"
+                disabled={isFormReadOnly || isSyncedFromPMS}
                 error={errors.customer}
               />
 

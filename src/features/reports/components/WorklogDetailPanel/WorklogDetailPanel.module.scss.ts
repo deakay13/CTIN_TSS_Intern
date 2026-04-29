@@ -1,22 +1,22 @@
 
 require("./WorklogDetailPanel.module.css");
 const styles = {
-  section: 'section_59123936',
-  sectionTitle: 'sectionTitle_59123936',
-  fieldList: 'fieldList_59123936',
-  field: 'field_59123936',
-  fieldFull: 'fieldFull_59123936',
-  fieldLabel: 'fieldLabel_59123936',
-  fieldValue: 'fieldValue_59123936',
-  descriptionBox: 'descriptionBox_59123936',
-  riskBox: 'riskBox_59123936',
-  riskHeader: 'riskHeader_59123936',
-  riskText: 'riskText_59123936',
-  footerActions: 'footerActions_59123936',
-  btnIcon: 'btnIcon_59123936',
-  btnGhost: 'btnGhost_59123936',
-  btnOutlinePrimary: 'btnOutlinePrimary_59123936',
-  btnDanger: 'btnDanger_59123936'
+  section: 'section_b9acf0ed',
+  sectionTitle: 'sectionTitle_b9acf0ed',
+  fieldList: 'fieldList_b9acf0ed',
+  field: 'field_b9acf0ed',
+  fieldFull: 'fieldFull_b9acf0ed',
+  fieldLabel: 'fieldLabel_b9acf0ed',
+  fieldValue: 'fieldValue_b9acf0ed',
+  descriptionBox: 'descriptionBox_b9acf0ed',
+  riskBox: 'riskBox_b9acf0ed',
+  riskHeader: 'riskHeader_b9acf0ed',
+  riskText: 'riskText_b9acf0ed',
+  footerActions: 'footerActions_b9acf0ed',
+  btnIcon: 'btnIcon_b9acf0ed',
+  btnGhost: 'btnGhost_b9acf0ed',
+  btnOutlinePrimary: 'btnOutlinePrimary_b9acf0ed',
+  btnDanger: 'btnDanger_b9acf0ed'
 };
 
 export default styles;

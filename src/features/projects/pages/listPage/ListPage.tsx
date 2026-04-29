@@ -5,6 +5,7 @@ import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useProjectContext } from "../../context/ProjectContext";
 import type { IProject } from "../../models/IProject";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
+import { SidePanel } from "@core/ui/SidePanel";
 import {
   SearchBox,
   formControlStyles,
@@ -29,15 +30,125 @@ import styles from "./ListPage.module.scss";
 
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
-function getISOWeekNumber(d: Date): number {
+type TimeFilterMode = "" | "dateRange" | "week" | "month" | "quarter" | "year";
+
+interface IProjectFilters {
+  timeMode: TimeFilterMode;
+  fromDate: string;
+  toDate: string;
+  week: string;
+  month: string;
+  quarter: string;
+  year: string;
+  milestone: string;
+  status: string;
+  budget: string;
+  bu: string;
+  am: string;
+  leader: string;
+  member: string;
+  customer: string;
+}
+
+const EMPTY_FILTERS: IProjectFilters = {
+  timeMode: "",
+  fromDate: "",
+  toDate: "",
+  week: "",
+  month: "",
+  quarter: "",
+  year: "",
+  milestone: "",
+  status: "",
+  budget: "",
+  bu: "",
+  am: "",
+  leader: "",
+  member: "",
+  customer: "",
+};
+
+const TIME_MODE_OPTIONS = [
+  { value: "", label: "Tất cả thời gian" },
+  { value: "dateRange", label: "Khoảng ngày" },
+  { value: "week", label: "Theo tuần" },
+  { value: "month", label: "Theo tháng" },
+  { value: "quarter", label: "Theo quý" },
+  { value: "year", label: "Theo năm" },
+];
+
+const QUARTER_OPTIONS = [
+  { value: "", label: "Chọn quý" },
+  { value: "1", label: "Quý 1" },
+  { value: "2", label: "Quý 2" },
+  { value: "3", label: "Quý 3" },
+  { value: "4", label: "Quý 4" },
+];
+
+function getISOWeekInfo(d: Date): { week: number; year: number } {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const dayNum = date.getUTCDay() || 7;
   date.setUTCDate(date.getUTCDate() + 4 - dayNum);
   const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return {
+    week: Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7),
+    year: date.getUTCFullYear(),
+  };
 }
 
+function getISOWeekNumber(d: Date): number {
+  return getISOWeekInfo(d).week;
+}
 
+function getProjectStartDate(project: IProject): Date | null {
+  if (!project.startDate) return null;
+  const date = new Date(project.startDate);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function matchesTimeFilter(project: IProject, filters: IProjectFilters): boolean {
+  const mode = filters.timeMode;
+
+  if (!mode) {
+    return true;
+  }
+
+  if (mode === "dateRange" && !filters.fromDate && !filters.toDate) return true;
+  if (mode === "week" && (!filters.year || !filters.week)) return true;
+  if (mode === "month" && !filters.month) return true;
+  if (mode === "quarter" && (!filters.year || !filters.quarter)) return true;
+  if (mode === "year" && !filters.year) return true;
+
+  const startDate = getProjectStartDate(project);
+  if (!startDate) return false;
+
+  if (mode === "dateRange") {
+    if (filters.fromDate && startDate < new Date(filters.fromDate)) return false;
+    if (filters.toDate && startDate > new Date(filters.toDate)) return false;
+    return true;
+  }
+
+  if (mode === "week") {
+    const weekInfo = getISOWeekInfo(startDate);
+    return weekInfo.year === Number(filters.year) && weekInfo.week === Number(filters.week);
+  }
+
+  if (mode === "month") {
+    const [year, month] = filters.month.split("-").map(Number);
+    return startDate.getFullYear() === year && startDate.getMonth() + 1 === month;
+  }
+
+  if (mode === "quarter") {
+    const quarter = Math.floor(startDate.getMonth() / 3) + 1;
+    return startDate.getFullYear() === Number(filters.year) && quarter === Number(filters.quarter);
+  }
+
+  if (mode === "year") {
+    return startDate.getFullYear() === Number(filters.year);
+  }
+
+  return true;
+}
 
 function isPendingSyncProject(project: IProject): boolean {
   return (
@@ -61,26 +172,179 @@ const ProjectListPage: React.FC = () => {
   const [localSearch, setLocalSearch] = React.useState("");
   const debouncedSearch = useDebounce(localSearch, 250);
 
-  const [filters, setFilters] = React.useState({
-    fromDate: "",
-    toDate: "",
-    milestone: "",
-    status: "",
-    budget: "",
-    bu: "",
-    am: "",
-    leader: "",
-    member: "",
-    customer: "",
-  });
+  const [filters, setFilters] = React.useState<IProjectFilters>({ ...EMPTY_FILTERS });
 
   const [pendingFilters, setPendingFilters] = React.useState(filters);
   const [filterCalloutOpen, setFilterCalloutOpen] = React.useState(false);
   const filterBtnRef = React.useRef<HTMLButtonElement>(null);
+  const currentYear = new Date().getFullYear();
 
   const activeFilterCount = React.useMemo(() => {
-    return Object.values(filters).filter((v) => !!v).length;
+    let count = 0;
+
+    if (filters.timeMode === "dateRange" && (filters.fromDate || filters.toDate)) count += 1;
+    if (filters.timeMode === "week" && filters.year && filters.week) count += 1;
+    if (filters.timeMode === "month" && filters.month) count += 1;
+    if (filters.timeMode === "quarter" && filters.year && filters.quarter) count += 1;
+    if (filters.timeMode === "year" && filters.year) count += 1;
+
+    const fieldKeys: (keyof IProjectFilters)[] = [
+      "milestone",
+      "status",
+      "budget",
+      "bu",
+      "am",
+      "leader",
+      "member",
+      "customer",
+    ];
+
+    return count + fieldKeys.filter((key) => !!filters[key]).length;
   }, [filters]);
+
+  const handleTimeModeChange = React.useCallback((value: string) => {
+    const mode = value as TimeFilterMode;
+    const now = new Date();
+    const currentMonth = `${currentYear}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+    setPendingFilters((previous) => ({
+      ...previous,
+      timeMode: mode,
+      fromDate: "",
+      toDate: "",
+      week: mode === "week" ? String(currentWeekNumber) : "",
+      month: mode === "month" ? currentMonth : "",
+      quarter: mode === "quarter" ? String(Math.floor(now.getMonth() / 3) + 1) : "",
+      year: mode === "week" || mode === "quarter" || mode === "year" ? String(currentYear) : "",
+    }));
+  }, [currentWeekNumber, currentYear]);
+
+  const renderTimeFilterControls = React.useCallback((isCompact: boolean = false) => {
+    const timeGridStyle: React.CSSProperties = {
+      display: "grid",
+      gridTemplateColumns: isCompact ? "1fr" : "repeat(2, minmax(0, 1fr))",
+      gap: 12,
+      marginTop: 12,
+    };
+
+    return (
+      <div
+        style={{
+          paddingBottom: 18,
+          borderBottom: "1px solid #e5e7eb",
+        }}
+      >
+        <DropdownField
+          label="Ngày bắt đầu"
+          options={TIME_MODE_OPTIONS}
+          value={pendingFilters.timeMode}
+          onChange={handleTimeModeChange}
+        />
+
+        {pendingFilters.timeMode === "dateRange" && (
+          <div style={timeGridStyle}>
+            <div>
+              <label className={formControlStyles.fieldLabel}>Từ ngày</label>
+              <input
+                type="date"
+                className={formControlStyles.inputControl}
+                value={pendingFilters.fromDate}
+                onChange={(e) => setPendingFilters((p) => ({ ...p, fromDate: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className={formControlStyles.fieldLabel}>Đến ngày</label>
+              <input
+                type="date"
+                className={formControlStyles.inputControl}
+                value={pendingFilters.toDate}
+                onChange={(e) => setPendingFilters((p) => ({ ...p, toDate: e.target.value }))}
+              />
+            </div>
+          </div>
+        )}
+
+        {pendingFilters.timeMode === "week" && (
+          <div style={timeGridStyle}>
+            <div>
+              <label className={formControlStyles.fieldLabel}>Năm</label>
+              <input
+                type="number"
+                min="2000"
+                max="2100"
+                className={formControlStyles.inputControl}
+                value={pendingFilters.year}
+                onChange={(e) => setPendingFilters((p) => ({ ...p, year: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className={formControlStyles.fieldLabel}>Tuần</label>
+              <input
+                type="number"
+                min="1"
+                max="53"
+                className={formControlStyles.inputControl}
+                value={pendingFilters.week}
+                onChange={(e) => setPendingFilters((p) => ({ ...p, week: e.target.value }))}
+              />
+            </div>
+          </div>
+        )}
+
+        {pendingFilters.timeMode === "month" && (
+          <div style={timeGridStyle}>
+            <div>
+              <label className={formControlStyles.fieldLabel}>Tháng / năm</label>
+              <input
+                type="month"
+                className={formControlStyles.inputControl}
+                value={pendingFilters.month}
+                onChange={(e) => setPendingFilters((p) => ({ ...p, month: e.target.value }))}
+              />
+            </div>
+          </div>
+        )}
+
+        {pendingFilters.timeMode === "quarter" && (
+          <div style={timeGridStyle}>
+            <div>
+              <label className={formControlStyles.fieldLabel}>Năm</label>
+              <input
+                type="number"
+                min="2000"
+                max="2100"
+                className={formControlStyles.inputControl}
+                value={pendingFilters.year}
+                onChange={(e) => setPendingFilters((p) => ({ ...p, year: e.target.value }))}
+              />
+            </div>
+            <DropdownField
+              label="Quý"
+              options={QUARTER_OPTIONS}
+              value={pendingFilters.quarter}
+              onChange={(value) => setPendingFilters((p) => ({ ...p, quarter: value }))}
+            />
+          </div>
+        )}
+
+        {pendingFilters.timeMode === "year" && (
+          <div style={timeGridStyle}>
+            <div>
+              <label className={formControlStyles.fieldLabel}>Năm</label>
+              <input
+                type="number"
+                min="2000"
+                max="2100"
+                className={formControlStyles.inputControl}
+                value={pendingFilters.year}
+                onChange={(e) => setPendingFilters((p) => ({ ...p, year: e.target.value }))}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }, [handleTimeModeChange, pendingFilters]);
 
   React.useEffect(() => {
     ctx.setSearchTerm(debouncedSearch);
@@ -225,6 +489,7 @@ const ProjectListPage: React.FC = () => {
   // ── Local filter after VM search ──────────────────────────────────────────
   const localFiltered = React.useMemo(() => {
     let items = ctx.filteredProjects;
+    items = items.filter((p) => matchesTimeFilter(p, filters));
     if (filters.bu) items = items.filter((p) => p.businessUnitCode === filters.bu);
     if (filters.milestone) items = items.filter((p) => p.milestoneTitle === filters.milestone);
     if (filters.status) items = items.filter((p) => p.statusTitle === filters.status);
@@ -233,8 +498,6 @@ const ProjectListPage: React.FC = () => {
     if (filters.am) items = items.filter((p) => p.am === filters.am);
     if (filters.leader) items = items.filter((p) => p.leaderName === filters.leader);
     if (filters.member) items = items.filter((p) => p.memberNames?.includes(filters.member));
-    if (filters.fromDate) items = items.filter((p) => p.startDate && new Date(p.startDate) >= new Date(filters.fromDate));
-    if (filters.toDate) items = items.filter((p) => p.startDate && new Date(p.startDate) <= new Date(filters.toDate));
     return items;
   }, [ctx.filteredProjects, filters]);
 
@@ -702,39 +965,38 @@ const ProjectListPage: React.FC = () => {
           }}
         >
           <div style={{ padding: "20px 24px" }}>
-            <div style={{ display: "flex", gap: 24, flexDirection: "row" }}>
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
-                <div>
-                  <label className={formControlStyles.fieldLabel}>Từ ngày</label>
-                  <input type="date" className={formControlStyles.inputControl} value={pendingFilters.fromDate}
-                    onChange={(e) => setPendingFilters(p => ({ ...p, fromDate: e.target.value }))} />
-                </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              {renderTimeFilterControls(false)}
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gap: "16px 24px",
+                }}
+              >
                 <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
                   onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
-                <DropdownField label="BU" options={buOptions} value={pendingFilters.bu}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} />
-                <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} />
-                <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
-              </div>
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
-                <div>
-                  <label className={formControlStyles.fieldLabel}>Đến ngày</label>
-                  <input type="date" className={formControlStyles.inputControl} value={pendingFilters.toDate}
-                    onChange={(e) => setPendingFilters(p => ({ ...p, toDate: e.target.value }))} />
-                </div>
                 <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
                   onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
-                <input
-                  type="text"
-                  className={formControlStyles.inputControl}
-                  placeholder="Ngân sách"
-                  value={pendingFilters.budget}
-                  onChange={(e) => setPendingFilters(p => ({ ...p, budget: e.target.value.replace(/[^\d]/g, "") }))}
-                />
+                <DropdownField label="BU" options={buOptions} value={pendingFilters.bu}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} />
+                <div>
+                  <label className={formControlStyles.fieldLabel}>Ngân sách</label>
+                  <input
+                    type="text"
+                    className={formControlStyles.inputControl}
+                    placeholder="Nhập ngân sách"
+                    value={pendingFilters.budget}
+                    onChange={(e) => setPendingFilters(p => ({ ...p, budget: e.target.value.replace(/[^\d]/g, "") }))}
+                  />
+                </div>
+                <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} />
                 <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
                   onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
+                <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
                 <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
                   onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} />
               </div>
@@ -743,7 +1005,7 @@ const ProjectListPage: React.FC = () => {
           <div style={{ padding: "12px 16px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", justifyContent: "flex-end", gap: 10, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, position: "sticky", bottom: 0 }}>
             <button type="button" className={formControlStyles.buttonGhost}
               onClick={() => {
-                const empty = { fromDate: "", toDate: "", milestone: "", status: "", budget: "", bu: "", am: "", leader: "", member: "", customer: "" };
+                const empty = { ...EMPTY_FILTERS };
                 setPendingFilters(empty); setFilters(empty); setFilterCalloutOpen(false);
               }}
               style={{ marginRight: "auto", color: "#dc2626" }}
@@ -789,29 +1051,23 @@ const ProjectListPage: React.FC = () => {
 
             {/* Scrollable filter fields — 1 column, touch-friendly */}
             <div style={{ overflowY: "auto", flex: 1, padding: "16px", display: "flex", flexDirection: "column", gap: 16 }}>
-              <div>
-                <label className={formControlStyles.fieldLabel}>Từ ngày</label>
-                <input type="date" className={formControlStyles.inputControl} value={pendingFilters.fromDate}
-                  onChange={(e) => setPendingFilters(p => ({ ...p, fromDate: e.target.value }))} />
-              </div>
-              <div>
-                <label className={formControlStyles.fieldLabel}>Đến ngày</label>
-                <input type="date" className={formControlStyles.inputControl} value={pendingFilters.toDate}
-                  onChange={(e) => setPendingFilters(p => ({ ...p, toDate: e.target.value }))} />
-              </div>
+              {renderTimeFilterControls(true)}
               <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
                 onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
               <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
                 onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
               <DropdownField label="BU" options={buOptions} value={pendingFilters.bu}
                 onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} />
-              <input
-                type="text"
-                className={formControlStyles.inputControl}
-                placeholder="Ngân sách"
-                value={pendingFilters.budget}
-                onChange={(e) => setPendingFilters(p => ({ ...p, budget: e.target.value.replace(/[^\d]/g, "") }))}
-              />
+              <div>
+                <label className={formControlStyles.fieldLabel}>Ngân sách</label>
+                <input
+                  type="text"
+                  className={formControlStyles.inputControl}
+                  placeholder="Nhập ngân sách"
+                  value={pendingFilters.budget}
+                  onChange={(e) => setPendingFilters(p => ({ ...p, budget: e.target.value.replace(/[^\d]/g, "") }))}
+                />
+              </div>
               <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
                 onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
               <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
@@ -826,7 +1082,7 @@ const ProjectListPage: React.FC = () => {
             <div style={{ padding: "12px 16px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", gap: 10, flexShrink: 0 }}>
               <button type="button" className={formControlStyles.buttonGhost}
                 onClick={() => {
-                  const empty = { fromDate: "", toDate: "", milestone: "", status: "", budget: "", bu: "", am: "", leader: "", member: "", customer: "" };
+                  const empty = { ...EMPTY_FILTERS };
                   setPendingFilters(empty); setFilters(empty); setFilterCalloutOpen(false);
                 }}
                 style={{ marginRight: "auto", color: "#dc2626" }}
@@ -896,121 +1152,69 @@ const ProjectListPage: React.FC = () => {
 
       {/* ── History Side Panel ── */}
       {historyPanelProject && (
-        <>
-          {/* Overlay */}
-          <div
-            style={{
-              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.25)', zIndex: 999,
-            }}
-            onClick={() => setHistoryPanelProject(null)}
-          />
-          {/* Panel */}
-          <div style={{
-            position: 'fixed', top: 0, right: 0, bottom: 0,
-            width: isMobile ? '100%' : 420,
-            backgroundColor: '#fff', zIndex: 1000,
-            boxShadow: '-4px 0 24px rgba(0,0,0,0.15)',
-            display: 'flex', flexDirection: 'column',
-          }}>
-            {/* Header */}
-            <div style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              padding: '16px 20px', borderBottom: '1px solid #e5e7eb',
-              backgroundColor: '#f9fafb',
-            }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#111827' }}>
-                  Lịch sử thay đổi
-                </h3>
-                <p style={{ margin: '2px 0 0', fontSize: 13, color: '#6b7280' }}>
-                  <span style={{ fontWeight: 600, color: '#006aad' }}>{getProjectPrimaryCode(historyPanelProject) || "—"}</span>
-                  {' '}{historyPanelProject.title}
-                </p>
-              </div>
+        <SidePanel
+          isOpen={!!historyPanelProject}
+          onClose={() => setHistoryPanelProject(null)}
+          title="Lịch sử thay đổi"
+          headerIcon="History"
+          width="medium"
+          footer={
+            <div className={styles.historyPanelFooter}>
               <button
                 type="button"
-                onClick={() => setHistoryPanelProject(null)}
-                style={{
-                  border: 'none', background: 'none', cursor: 'pointer',
-                  padding: 6, borderRadius: 6, color: '#6b7280', fontSize: 18, lineHeight: 1,
-                }}
-                title="Đóng"
-              >
-                ×
-              </button>
-            </div>
-
-            {/* Body */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px' }}>
-              {(!historyPanelProject.histories || historyPanelProject.histories.length === 0) ? (
-                <div style={{ textAlign: 'center', padding: '40px 0', color: '#9ca3af' }}>
-                  <Icon iconName="History" style={{ fontSize: 32, display: 'block', margin: '0 auto 12px', color: '#d1d5db' }} />
-                  <p style={{ margin: 0, fontWeight: 500 }}>Chưa có lịch sử hoạt động</p>
-                </div>
-              ) : (
-                <div style={{ position: 'relative', paddingLeft: 8 }}>
-                  {[...historyPanelProject.histories]
-                    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-                    .map((evt, idx, arr) => (
-                      <div key={idx} style={{ position: 'relative', marginBottom: 20, paddingLeft: 30 }}>
-                        {/* Line Segment separating dots */}
-                        {idx < arr.length - 1 && (
-                          <div style={{ position: 'absolute', left: 10, top: 12, bottom: -32, width: 2, backgroundColor: '#e5e7eb' }} />
-                        )}
-                        {/* Dot */}
-                        <div style={{
-                          position: 'absolute', left: 5, top: 6,
-                          width: 12, height: 12, borderRadius: '50%',
-                          border: '2px solid #006aad', backgroundColor: '#fff', zIndex: 1,
-                        }} />
-                        {/* Card */}
-                        <div style={{
-                          backgroundColor: '#f9fafb', border: '1px solid #e5e7eb',
-                          borderRadius: 8, padding: '12px 14px',
-                        }}>
-                          <p style={{ margin: '0 0 4px', fontWeight: 600, fontSize: 13, color: '#111827' }}>
-                            {evt.action}
-                          </p>
-                          <p style={{ margin: '0 0 6px', fontSize: 12, color: '#9ca3af' }}>
-                            {new Date(evt.timestamp).toLocaleString('vi-VN', {
-                              hour: '2-digit', minute: '2-digit',
-                              day: '2-digit', month: '2-digit', year: 'numeric'
-                            })}
-                            {evt.actorName ? ` — ${evt.actorName}` : ''}
-                          </p>
-                          {evt.details && (
-                            <p style={{
-                              margin: 0, fontSize: 12, color: '#4b5563',
-                              whiteSpace: 'pre-line', wordBreak: 'break-word',
-                              backgroundColor: '#fff', borderRadius: 6,
-                              padding: '8px 10px', border: '1px solid #e5e7eb',
-                            }}>
-                              {evt.details}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-            </div>
-
-            {/* Footer */}
-            <div style={{ padding: '12px 20px', borderTop: '1px solid #e5e7eb', backgroundColor: '#f9fafb' }}>
-              <button
-                type="button"
+                className={styles.historyPanelAction}
                 onClick={() => navigate(`/projects/${historyPanelProject.id}`)}
-                style={{
-                  width: '100%', padding: '9px 0', borderRadius: 8,
-                  border: '1px solid #006aad', backgroundColor: 'transparent',
-                  color: '#006aad', fontWeight: 600, fontSize: 13, cursor: 'pointer',
-                }}
               >
                 Xem chi tiết dự án
               </button>
             </div>
+          }
+        >
+          <div className={styles.historyPanelBody}>
+            <div className={styles.historyProjectMeta}>
+              <span className={styles.historyProjectCode}>
+                {getProjectPrimaryCode(historyPanelProject) || "—"}
+              </span>
+              <span className={styles.historyProjectTitle}>{historyPanelProject.title}</span>
+            </div>
+
+            {(!historyPanelProject.histories || historyPanelProject.histories.length === 0) ? (
+              <div className={styles.historyPanelEmpty}>
+                <Icon iconName="History" />
+                <p>Chưa có lịch sử hoạt động</p>
+              </div>
+            ) : (
+              <div className={styles.historyPanelTimeline}>
+                {[...historyPanelProject.histories]
+                  .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+                  .map((evt, idx, arr) => (
+                    <div key={idx} className={styles.historyPanelItem}>
+                      {idx < arr.length - 1 && <div className={styles.historyPanelLine} />}
+                      <div className={styles.historyPanelDot} />
+                      <article className={styles.historyEventCard}>
+                        <h3 className={styles.historyEventTitle}>{evt.action}</h3>
+                        <p className={styles.historyEventMeta}>
+                          {new Date(evt.timestamp).toLocaleString("vi-VN", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                          })}
+                          {evt.actorName ? ` — ${evt.actorName}` : ""}
+                        </p>
+                        {evt.details && (
+                          <div className={styles.historyEventDetails}>
+                            {evt.details}
+                          </div>
+                        )}
+                      </article>
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
-        </>
+        </SidePanel>
       )}
     </DataLoader>
   );

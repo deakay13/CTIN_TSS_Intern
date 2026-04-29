@@ -2,6 +2,9 @@
   padding-bottom: 24px;
   margin-bottom: 24px;
   border-bottom: 1px solid var(--color-border);
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
 
   &:last-child {
     border-bottom: none;
@@ -29,10 +32,13 @@
   border: 1px solid #e5e7eb;
   padding: 8px 16px;
   margin: 0;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
 
   @media (min-width: 769px) {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 20px 24px;
     padding: 24px;
     background: transparent;
@@ -47,6 +53,8 @@
   gap: 6px;
   padding: 12px 0;
   border-bottom: 1px solid #f3f4f6;
+  max-width: 100%;
+  min-width: 0;
 
   &:last-child {
     border-bottom: none;
@@ -76,11 +84,12 @@
   font-weight: 500;
   color: #111827;
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: block;
   line-height: 1.5;
-  word-wrap: break-word;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .descriptionBox {
@@ -88,9 +97,15 @@
   padding: 16px;
   border-radius: 8px;
   border: 1px solid #e5e7eb;
+  box-sizing: border-box;
   font-size: 14px;
   line-height: 1.6;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
+  word-break: break-word;
   color: #374151;
   margin-top: 4px;
 }
@@ -101,16 +116,24 @@
   border: 1px solid #fecaca;
   padding: 16px;
   border-radius: 8px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .riskHeader {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   color: #b91c1c;
   font-weight: 600;
   font-size: 13px;
   margin-bottom: 6px;
+  min-width: 0;
 }
 
 .riskText {
@@ -118,6 +141,11 @@
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 /* Footer Actions */
@@ -125,9 +153,12 @@
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  padding: 16px 24px;
-  background: white;
-  border-top: 1px solid var(--color-border);
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border-top: none;
 }
 
 .btnIcon {

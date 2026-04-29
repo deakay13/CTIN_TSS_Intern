@@ -122,14 +122,14 @@ const MobileField: React.FC<{ label: string; value: React.ReactNode; muted?: boo
     }}>
       {label}
     </span>
-    <span style={{
+    <div style={{
       fontSize: 13,
       color: "#1f2937",
       fontWeight: 500,
       wordBreak: "break-word",
     }}>
       {value || "—"}
-    </span>
+    </div>
   </div>
 );
 
@@ -156,6 +156,215 @@ const SyncStatusBadge: React.FC<{ status: SyncCodeStatus }> = ({ status }) => {
       <Icon iconName={cfg.icon} style={{ fontSize: 11 }} />
       {cfg.label}
     </span>
+  );
+};
+
+type ProjectBadgeTone = "success" | "progress" | "warning" | "danger" | "neutral";
+
+const PROJECT_BADGE_TONES: Record<ProjectBadgeTone, { bg: string; border: string; color: string; icon: string }> = {
+  success:  { bg: "#ecfdf5", border: "#a7f3d0", color: "#047857", icon: "CheckMark" },
+  progress: { bg: "#f0fdf4", border: "#bbf7d0", color: "#15803d", icon: "Play" },
+  warning:  { bg: "#fffbeb", border: "#fde68a", color: "#b45309", icon: "Clock" },
+  danger:   { bg: "#fef2f2", border: "#fecaca", color: "#b91c1c", icon: "Warning" },
+  neutral:  { bg: "#f8fafc", border: "#e2e8f0", color: "#475569", icon: "Info" },
+};
+
+function normalizeStatusText(value?: string): string {
+  return (value || "").trim().toLocaleLowerCase("vi-VN");
+}
+
+function getProjectBadgeTone(kind: "result" | "progress" | "phase", value?: string): ProjectBadgeTone {
+  const text = normalizeStatusText(value);
+
+  if (!text) return "neutral";
+  if (text.includes("rớt") || text.includes("thua") || text.includes("hủy") || text.includes("huỷ")) return "danger";
+  if (kind === "phase") return "neutral";
+  if (text.includes("chờ") || text.includes("pending") || text.includes("tạm")) return "warning";
+  if (text.includes("trúng") || text.includes("hoàn thành") || text.includes("đã")) return "success";
+  if (
+    kind === "progress" &&
+    (text.includes("đang") || text.includes("triển khai") || text.includes("thực hiện"))
+  ) {
+    return "progress";
+  }
+
+  return "neutral";
+}
+
+const ProjectStatusBadge: React.FC<{
+  label?: string;
+  kind: "result" | "progress" | "phase";
+}> = ({ label, kind }) => {
+  if (!label) return <span>—</span>;
+
+  const toneName = getProjectBadgeTone(kind, label);
+  const tone = PROJECT_BADGE_TONES[toneName];
+  const showIcon = kind === "result";
+
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: showIcon ? 4 : 0,
+        maxWidth: "100%",
+        padding: "2px 8px",
+        border: `1px solid ${tone.border}`,
+        borderRadius: 999,
+        background: tone.bg,
+        color: tone.color,
+        fontSize: 12,
+        fontWeight: 700,
+        lineHeight: 1.25,
+        verticalAlign: "middle",
+      }}
+    >
+      {showIcon && <Icon iconName={tone.icon} style={{ fontSize: 10, flexShrink: 0 }} />}
+      <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{label}</span>
+    </span>
+  );
+};
+
+const CustomerHighlight: React.FC<{ value?: string }> = ({ value }) => {
+  if (!value) return <span>—</span>;
+
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        maxWidth: "100%",
+        padding: "4px 10px",
+        border: "1px solid #bfdbfe",
+        borderRadius: 999,
+        background: "#eff6ff",
+        color: "#005a96",
+        fontSize: 12,
+        fontWeight: 800,
+        lineHeight: 1.35,
+        overflowWrap: "anywhere",
+      }}
+    >
+      {value}
+    </span>
+  );
+};
+
+const BudgetHighlight: React.FC<{ value?: number }> = ({ value }) => {
+  if (typeof value !== "number") return <span>—</span>;
+
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 8,
+        maxWidth: "100%",
+        color: "#111827",
+        fontSize: 15,
+        fontWeight: 800,
+        lineHeight: 1.35,
+        overflowWrap: "anywhere",
+      }}
+    >
+      {value.toLocaleString("vi-VN")}
+      <span
+        style={{
+          padding: "1px 5px",
+          border: "1px solid #e5e7eb",
+          borderRadius: 4,
+          background: "#f9fafb",
+          color: "#4b5563",
+          fontSize: 10,
+          fontWeight: 800,
+          lineHeight: 1.4,
+          letterSpacing: "0.02em",
+        }}
+      >
+        VND
+      </span>
+    </span>
+  );
+};
+
+const CompanyCodeHighlight: React.FC<{
+  code?: string;
+  canAction?: boolean;
+  actionLabel?: string;
+  actionBusy?: boolean;
+  onAction?: () => void;
+}> = ({ code, canAction, actionLabel, actionBusy, onAction }) => {
+  if (code) {
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          maxWidth: "100%",
+          padding: "4px 10px",
+          border: "1px solid #a7f3d0",
+          borderRadius: 999,
+          background: "#ecfdf5",
+          color: "#047857",
+          fontSize: 12,
+          fontWeight: 800,
+          lineHeight: 1.35,
+        }}
+      >
+        <Icon iconName="CheckMark" style={{ fontSize: 11, flexShrink: 0 }} />
+        <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{code}</span>
+      </span>
+    );
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          padding: "4px 10px",
+          border: "1px solid #fde68a",
+          borderRadius: 999,
+          background: "#fffbeb",
+          color: "#b45309",
+          fontSize: 12,
+          fontWeight: 800,
+          lineHeight: 1.35,
+        }}
+      >
+        <Icon iconName="Warning" style={{ fontSize: 11 }} />
+        Chưa có mã Công Ty
+      </span>
+
+      {canAction && onAction && (
+        <button
+          type="button"
+          onClick={onAction}
+          disabled={actionBusy}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            minHeight: 30,
+            padding: "0 10px",
+            border: "1px solid #006aad",
+            borderRadius: 6,
+            background: "#ffffff",
+            color: "#006aad",
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: actionBusy ? "wait" : "pointer",
+            opacity: actionBusy ? 0.7 : 1,
+          }}
+        >
+          {actionBusy ? <Spinner size={1} /> : <Icon iconName="Sync" style={{ fontSize: 12 }} />}
+          {actionBusy ? "Đang tìm..." : actionLabel || "Bật theo dõi"}
+        </button>
+      )}
+    </div>
   );
 };
 
@@ -330,7 +539,7 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
   <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
     {/* Sync status */}
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <SyncStatusBadge status={p.syncCodeStatus ?? "none"} />
+      {!p.projectCode && <SyncStatusBadge status={p.syncCodeStatus ?? "none"} />}
       {p.isSyncedFromPMS && p.projectCode && (
         <span style={{
           fontSize: 12, fontWeight: 700, color: "#059669",
@@ -345,11 +554,13 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
     {/* Info grid 2 cols */}
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
       <MobileField label="Mã nội bộ" value={p.internalCode} />
-      <MobileField label="Trạng thái đồng bộ" value={<SyncStatusBadge status={p.syncCodeStatus ?? "none"} />} />
+      {!p.projectCode && (
+        <MobileField label="Trạng thái đồng bộ" value={<SyncStatusBadge status={p.syncCodeStatus ?? "none"} />} />
+      )}
       <MobileField label="Bắt đầu" value={p.startDate ? convertToVietnameseFormat(p.startDate) : undefined} muted />
       <MobileField label="Kết quả dự án" value={p.statusTitle} />
-      <MobileField label="Ngân sách" value={typeof p.budget === "number" ? p.budget.toLocaleString("vi-VN") : undefined} />
-      <MobileField label="Khách hàng" value={p.customer} />
+      <MobileField label="Ngân sách" value={<BudgetHighlight value={p.budget} />} />
+      <MobileField label="Khách hàng" value={<CustomerHighlight value={p.customer} />} />
       <MobileField label="BU" value={<strong style={{ color: "#006aad" }}>{p.businessUnitCode}</strong>} />
       <MobileField label="AM" value={formatProjectPerson(p.am)} muted />
       <MobileField label="Phụ trách" value={p.leaderName} />
@@ -367,95 +578,112 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
 );
 
 // ── Main component ────────────────────────────────────────────────────────────
-const ReorderedMobileDetailTab: React.FC<{ project: IProject }> = ({ project }) => (
-  <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
-      {project.isSyncedFromPMS && project.projectCode && (
-        <span
-          style={{
-            fontSize: 12,
-            fontWeight: 700,
-            color: "#059669",
-            background: "#ecfdf5",
-            border: "1px solid #a7f3d0",
-            borderRadius: 6,
-            padding: "2px 8px",
-          }}
-        >
-          {project.projectCode}
-        </span>
-      )}
-    </div>
+const ReorderedMobileDetailTab: React.FC<{
+  project: IProject;
+  officialProjectCode?: string;
+  canOpenFollowDialog?: boolean;
+  onOpenFollowDialog?: () => void;
+  syncBusy?: boolean;
+}> = ({ project, officialProjectCode, canOpenFollowDialog, onOpenFollowDialog, syncBusy }) => {
+  const companyCode = officialProjectCode || project.projectCode;
+  const syncActionLabel = project.isSyncedFromPMS ? "Chọn lại dự án" : "Bật theo dõi";
 
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
-      <MobileField label="Mã Công Ty" value={project.projectCode} />
-      <MobileField
-        label="Cập nhật gần nhất"
-        value={project.modifiedAt ? convertToVietnameseFormat(project.modifiedAt) : undefined}
-      />
-      <MobileField label="Mã nội bộ" value={project.internalCode} />
-      <MobileField label="Kết quả dự án" value={project.statusTitle} />
-      <MobileField label="Tên dự án" value={project.title} fullWidth />
-      <MobileField label="Giai đoạn" value={project.milestoneTitle} />
-      {project.description && <MobileField label="Mô tả" value={project.description} fullWidth />}
-      <MobileField label="Tiến độ hiện tại" value={project.progressTitle} />
-      <MobileField label="Khách hàng" value={project.customer} />
-      <MobileField label="Phụ trách" value={project.leaderName} />
-      <MobileField
-        label="BU"
-        value={<strong style={{ color: "#006aad" }}>{project.businessUnitCode}</strong>}
-      />
-      {project.memberNames && project.memberNames.length > 0 && (
-        <MobileField label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
-      )}
-      <MobileField label="AM" value={formatProjectPerson(project.am)} muted />
-      {project.technologyTitles && project.technologyTitles.length > 0 && (
-        <MobileField label="Công nghệ" value={project.technologyTitles.join(", ")} fullWidth />
-      )}
-      <MobileField
-        label="Bắt đầu"
-        value={project.startDate ? convertToVietnameseFormat(project.startDate) : undefined}
-        muted
-      />
-      <MobileField
-        label="Ngân sách"
-        value={
-          typeof project.budget === "number" ? project.budget.toLocaleString("vi-VN") : undefined
-        }
-      />
+  return (
+    <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
+        <MobileField
+          label="Mã Công Ty"
+          value={
+            <CompanyCodeHighlight
+              code={companyCode}
+              canAction={canOpenFollowDialog}
+              actionLabel={syncActionLabel}
+              actionBusy={syncBusy}
+              onAction={onOpenFollowDialog}
+            />
+          }
+          fullWidth={!companyCode}
+        />
+        <MobileField
+          label="Cập nhật gần nhất"
+          value={project.modifiedAt ? convertToVietnameseFormat(project.modifiedAt) : undefined}
+        />
+        <MobileField label="Mã nội bộ" value={project.internalCode} />
+        <MobileField label="Kết quả dự án" value={<ProjectStatusBadge kind="result" label={project.statusTitle} />} />
+        <MobileField label="Tên dự án" value={project.title} fullWidth />
+        <MobileField label="Giai đoạn" value={<ProjectStatusBadge kind="phase" label={project.milestoneTitle} />} />
+        {project.description && <MobileField label="Mô tả" value={project.description} fullWidth />}
+        <MobileField label="Tiến độ hiện tại" value={<ProjectStatusBadge kind="progress" label={project.progressTitle} />} />
+        <MobileField label="Khách hàng" value={<CustomerHighlight value={project.customer} />} />
+        <MobileField label="Phụ trách" value={project.leaderName} />
+        <MobileField
+          label="BU"
+          value={<strong style={{ color: "#006aad" }}>{project.businessUnitCode}</strong>}
+        />
+        {project.memberNames && project.memberNames.length > 0 && (
+          <MobileField label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
+        )}
+        <MobileField label="AM" value={formatProjectPerson(project.am)} muted />
+        {project.technologyTitles && project.technologyTitles.length > 0 && (
+          <MobileField label="Công nghệ" value={project.technologyTitles.join(", ")} fullWidth />
+        )}
+        <MobileField
+          label="Bắt đầu"
+          value={project.startDate ? convertToVietnameseFormat(project.startDate) : undefined}
+          muted
+        />
+        <MobileField
+          label="Ngân sách"
+          value={<BudgetHighlight value={project.budget} />}
+        />
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const ReorderedDesktopSidebar: React.FC<{
   project: IProject;
   officialProjectCode?: string;
-}> = ({ project, officialProjectCode }) => (
-  <>
-    <Field
-      label="Mã Công Ty"
-      value={<span style={{ fontWeight: 600, color: "#059669" }}>{officialProjectCode || "—"}</span>}
-    />
-    <Field label="Mã nội bộ" value={project.internalCode || "—"} />
-    <Field
-      label="Tên dự án"
-      value={<span style={{ fontWeight: 600, color: "#006aad" }}>{project.title}</span>}
-    />
-    <Field label="Mô tả" value={project.description || "—"} />
-    <Field label="Khách hàng" value={project.customer || "—"} />
-    <Field label="BU" value={project.businessUnitCode || "—"} />
-    <Field label="AM" value={formatProjectPerson(project.am) || "—"} />
-    <Field
-      label="Bắt đầu"
-      value={project.startDate ? convertToVietnameseFormat(project.startDate) : "—"}
-    />
-    <Field
-      label="Ngân sách"
-      value={typeof project.budget === "number" ? project.budget.toLocaleString("vi-VN") : "—"}
-    />
-  </>
-);
+  canOpenFollowDialog?: boolean;
+  onOpenFollowDialog?: () => void;
+  syncBusy?: boolean;
+}> = ({ project, officialProjectCode, canOpenFollowDialog, onOpenFollowDialog, syncBusy }) => {
+  const syncActionLabel = project.isSyncedFromPMS ? "Chọn lại dự án theo dõi" : "Bật theo dõi";
+
+  return (
+    <>
+      <Field
+        label="Mã Công Ty"
+        value={
+          <CompanyCodeHighlight
+            code={officialProjectCode}
+            canAction={canOpenFollowDialog}
+            actionLabel={syncActionLabel}
+            actionBusy={syncBusy}
+            onAction={onOpenFollowDialog}
+          />
+        }
+      />
+      <Field label="Mã nội bộ" value={project.internalCode || "—"} />
+      <Field
+        label="Tên dự án"
+        value={<span style={{ fontWeight: 600, color: "#006aad" }}>{project.title}</span>}
+      />
+      <Field label="Mô tả" value={project.description || "—"} />
+      <Field label="Khách hàng" value={<CustomerHighlight value={project.customer} />} />
+      <Field label="BU" value={project.businessUnitCode || "—"} />
+      <Field label="AM" value={formatProjectPerson(project.am) || "—"} />
+      <Field
+        label="Bắt đầu"
+        value={project.startDate ? convertToVietnameseFormat(project.startDate) : "—"}
+      />
+      <Field
+        label="Ngân sách"
+        value={<BudgetHighlight value={project.budget} />}
+      />
+    </>
+  );
+};
 
 const ReorderedDesktopDetailGrid: React.FC<{ project: IProject }> = ({ project }) => (
   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
@@ -463,9 +691,9 @@ const ReorderedDesktopDetailGrid: React.FC<{ project: IProject }> = ({ project }
       label="Cập nhật gần nhất"
       value={project.modifiedAt ? convertToVietnameseFormat(project.modifiedAt) : "—"}
     />
-    <HField label="Kết quả dự án" value={project.statusTitle} />
-    <HField label="Giai đoạn" value={project.milestoneTitle} />
-    <HField label="Tiến độ hiện tại" value={project.progressTitle} />
+    <HField label="Kết quả dự án" value={<ProjectStatusBadge kind="result" label={project.statusTitle} />} />
+    <HField label="Giai đoạn" value={<ProjectStatusBadge kind="phase" label={project.milestoneTitle} />} />
+    <HField label="Tiến độ hiện tại" value={<ProjectStatusBadge kind="progress" label={project.progressTitle} />} />
     <HField label="Phụ trách" value={project.leaderName} />
     {project.memberNames && project.memberNames.length > 0 && (
       <HField label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
@@ -689,7 +917,13 @@ const ProjectDetailPage: React.FC = () => {
                       <p style={{ margin: "0 0 2px", fontSize: 11, color: "#9ca3af", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>Tên dự án</p>
                       <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#111827" }}>{project.title}</p>
                     </div>
-                    <ReorderedMobileDetailTab project={project} />
+                    <ReorderedMobileDetailTab
+                      project={project}
+                      officialProjectCode={officialProjectCode}
+                      canOpenFollowDialog={canOpenFollowDialog}
+                      onOpenFollowDialog={openFollowDialog}
+                      syncBusy={syncSearching || syncSaving}
+                    />
                   </div>
                 )}
 
@@ -730,7 +964,9 @@ const ProjectDetailPage: React.FC = () => {
                               <span style={{ fontSize: 13, fontWeight: 700, color: "#059669" }}>{officialProjectCode}</span>
                             </div>
                           )}
-                          <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
+                          {!officialProjectCode && (
+                            <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
+                          )}
                         </div>
                       )}
 
@@ -909,6 +1145,9 @@ const ProjectDetailPage: React.FC = () => {
               <ReorderedDesktopSidebar
                 project={project}
                 officialProjectCode={officialProjectCode}
+                canOpenFollowDialog={canOpenFollowDialog}
+                onOpenFollowDialog={openFollowDialog}
+                syncBusy={syncSearching || syncSaving}
               />
             </div>
 
@@ -962,10 +1201,12 @@ const ProjectDetailPage: React.FC = () => {
                               <span style={{ fontSize: 14, fontWeight: 700, color: "#059669" }}>{officialProjectCode}</span>
                             </div>
                           )}
-                          <div>
-                            <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Kết quả dự án</p>
-                            <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
-                          </div>
+                          {!officialProjectCode && (
+                            <div>
+                              <p style={{ margin: "0 0 4px", fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Trạng thái đồng bộ</p>
+                              <SyncStatusBadge status={project.syncCodeStatus ?? "none"} />
+                            </div>
+                          )}
                         </div>
                       )}
 

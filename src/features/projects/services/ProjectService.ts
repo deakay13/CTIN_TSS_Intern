@@ -5,6 +5,7 @@ import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { createLogger } from "@core/helper";
 
 const logger = createLogger("ProjectService");
+const INTERNAL_CODE_SEQUENCE_MAX = 999;
 
 export type ProjectScope = "center" | "department" | "assigned";
 
@@ -12,6 +13,26 @@ export interface IProjectScopeInfo {
   role: SRMRole;
   scope: ProjectScope;
   departmentCode?: string;
+}
+
+function normalizeBusinessUnitCode(value: string): string {
+  return value.trim().replace(/\s+/g, "").toUpperCase() || "BU";
+}
+
+function extractAmCode(value: string): string {
+  return (value.trim().split("@")[0] || value.trim()).replace(/\s+/g, "").toLowerCase() || "am";
+}
+
+function getCreationYearCode(): string {
+  return String(new Date().getFullYear()).slice(-2);
+}
+
+function formatInternalCodeSequence(value: number): string {
+  return String(value).padStart(3, "0");
+}
+
+function getRandomInternalCodeSequence(): number {
+  return Math.floor(Math.random() * INTERNAL_CODE_SEQUENCE_MAX) + 1;
 }
 
 // ── Service ───────────────────────────────────────────────────────────────────
@@ -72,17 +93,36 @@ export default class ProjectService {
 
   // ── Auto-generate mã nội bộ ────────────────────────────────────────────────
 
-  public async generateInternalCode(): Promise<string> {
+  public async generateInternalCode(payload: Pick<IProjectInput, "businessUnitCode" | "am">): Promise<string> {
+    const prefix = `${normalizeBusinessUnitCode(payload.businessUnitCode)}${extractAmCode(payload.am)}${getCreationYearCode()}`;
+
     try {
-      const lastCode = await this.repo.getLastInternalCode();
-      if (!lastCode) return "PRJ-001";
-      const match = lastCode.match(/(\d+)$/);
-      if (!match) return "PRJ-001";
-      const nextNum = parseInt(match[1], 10) + 1;
-      return `PRJ-${String(nextNum).padStart(3, "0")}`;
+      const existingCodes = await this.repo.getActiveInternalCodes();
+      const usedSequences = new Set(
+        existingCodes
+          .filter((code) => code.startsWith(prefix))
+          .map((code) => code.slice(prefix.length))
+          .filter((suffix) => /^\d{3}$/.test(suffix)),
+      );
+
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const sequence = formatInternalCodeSequence(getRandomInternalCodeSequence());
+        if (!usedSequences.has(sequence)) {
+          return `${prefix}${sequence}`;
+        }
+      }
+
+      for (let sequenceValue = 1; sequenceValue <= INTERNAL_CODE_SEQUENCE_MAX; sequenceValue += 1) {
+        const sequence = formatInternalCodeSequence(sequenceValue);
+        if (!usedSequences.has(sequence)) {
+          return `${prefix}${sequence}`;
+        }
+      }
+
+      throw new Error(`Đã dùng hết dải số thứ tự cho tiền tố ${prefix}.`);
     } catch (err) {
       logger.error("generateInternalCode error:", err);
-      return `PRJ-${Date.now()}`;
+      return `${prefix}${formatInternalCodeSequence(getRandomInternalCodeSequence())}`;
     }
   }
 
@@ -98,7 +138,7 @@ export default class ProjectService {
     let attempts = 0;
     while (attempts < 3) {
       try {
-        const internalCode = await this.generateInternalCode();
+        const internalCode = await this.generateInternalCode(payload);
         return await this.repo.create({
           ...payload,
           internalCode,
