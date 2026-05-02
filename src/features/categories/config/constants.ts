@@ -14,9 +14,8 @@ export interface ICategoryGroup {
 export const CATEGORY_GROUPS: ICategoryGroup[] = [
   { key: "Công nghệ", label: "Công nghệ", icon: "Devices2" },
   { key: "Phạm vi công việc", label: "Phạm vi công việc", icon: "WorkFlow" },
-  { key: "Tiến độ / Trạng thái", label: "Tiến độ / Trạng thái", icon: "Clock" },
   { key: "Kết quả dự án", label: "Kết quả dự án", icon: "Trophy2" },
-  { key: "Giai đoạn / Cột mốc", label: "Giai đoạn / Cột mốc", icon: "Flag" },
+  { key: "Giai đoạn", label: "Giai đoạn", icon: "Flag" },
 ];
 
 export const DEFAULT_GROUP = CATEGORY_GROUPS[0].key;

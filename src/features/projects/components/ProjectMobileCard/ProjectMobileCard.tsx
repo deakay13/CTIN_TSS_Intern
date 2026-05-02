@@ -33,7 +33,7 @@ function buildPayload(p: IProject, memberEmails: string[]): IProjectInput {
     description: p.description,
     startDate: p.startDate || "",
     milestoneId: p.milestoneId,
-    progressId: p.progressId,
+    currentProgress: p.currentProgress || "",
     statusId: p.statusId,
     budget: p.budget,
     customer: p.customer,
@@ -259,6 +259,10 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
         <div className={styles.cardField}>
           <span className={styles.fieldLabel}>Kết quả dự án</span>
           <span className={styles.fieldValue}>{p.statusTitle || "—"}</span>
+        </div>
+        <div className={`${styles.cardField} ${styles.fieldFullWidth}`}>
+          <span className={styles.fieldLabel}>Tiến độ hiện tại</span>
+          <span className={styles.fieldValue}>{p.currentProgress || "—"}</span>
         </div>
         <div className={styles.cardField}>
           <span className={styles.fieldLabel}>Ngân sách</span>

@@ -154,6 +154,8 @@ export default class WorklogService {
       errors.push("Kế hoạch là bắt buộc khi loại hoạt động là Học tập, Hội thảo hoặc Khác."); // REP-BR-08
     if (!payload.categoryIds || payload.categoryIds.length === 0) errors.push("Vui lòng chọn danh mục công nghệ."); // Data Def: Category Required
     if (!payload.phaseId) errors.push("Vui lòng chọn giai đoạn."); // Data Def: Phase Required
+    if (payload.activityType === "Project" && !payload.currentProgress?.trim())
+      errors.push("Vui lòng nhập tiến độ hiện tại.");
     if (!payload.statusId) errors.push("Vui lòng chọn trạng thái."); // Data Def: Status Required
     if (payload.activityType && payload.activityType !== "Project" && !payload.endDate)
       errors.push("Ngày kết thúc là bắt buộc."); // REP-BR-09

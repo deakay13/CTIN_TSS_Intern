@@ -54,7 +54,7 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
         title: s.project.title,
         hasWorklogThisWeek: s.hasWorklogThisWeek,
         code: getProjectPrimaryCode(s.project),
-        phaseTitle: s.project.progressTitle,
+        phaseTitle: s.project.milestoneTitle,
         isPinned: pinnedProjectIds.includes(s.project.id),
       });
     });

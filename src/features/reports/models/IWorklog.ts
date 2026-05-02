@@ -26,6 +26,7 @@ export interface IWorklog {
   categoryTitle?: string;
   phaseId?: number;
   phaseTitle?: string;
+  currentProgress?: string;
   statusId?: number;
   statusTitle?: string;
   scopeId?: number;
@@ -49,6 +50,7 @@ export interface IWorklogSPItem {
   Plan?: { Id: number; Title?: string };
   Category?: { Id: number; Title?: string };
   Progress?: { Id: number; Title?: string };
+  CurrentProgress?: string;
   Status?: { Id: number; Title?: string };
   Effort: number;
   WorklogScope?: { Id: number; Title?: string };
@@ -68,6 +70,7 @@ export interface IWorklogInput {
   planId?: number;
   categoryIds?: number[];
   phaseId?: number;
+  currentProgress?: string;
   statusId?: number;
   endDate?: string;
   effort: number;

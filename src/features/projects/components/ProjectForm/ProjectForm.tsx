@@ -250,14 +250,13 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
     form, setField,
     loading, saving, error, errors,
     isSyncedFromPMS,
-    milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, customerOptions, personOptions, memberOptions, amOptions,
+    milestoneOptions, statusOptions, technologyOptions, buOptions, customerOptions, personOptions, memberOptions, amOptions,
     handleSubmit,
   } = vm;
 
   const isEdit = !!projectId;
 
   const milestoneOpts = milestoneOptions.map(o => ({ value: String(o.id), label: o.title }));
-  const progressOpts = progressOptions.map(o => ({ value: String(o.id), label: o.title }));
   const statusOpts = statusOptions.map(o => ({ value: String(o.id), label: o.title }));
   const techOpts = technologyOptions.map(o => ({ value: String(o.id), label: o.title }));
   const personOpts = personOptions.map(p => ({ value: p.email, label: p.title, subtitle: p.email }));
@@ -451,14 +450,16 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   disabled={isFormReadOnly}
                   error={errors.statusId}
                 />
-                <DropdownField
-                  label="Tiến độ"
+                <CustomTextField
+                  label="Tiến độ hiện tại"
                   required
-                  options={[{ value: "", label: "— Chọn tiến độ —" }, ...progressOpts]}
-                  value={form.progressId ? String(form.progressId) : ""}
-                  onChange={(v) => setField("progressId", v ? Number(v) : undefined)}
-                  disabled={isFormReadOnly}
-                  error={errors.progressId}
+                  multiline
+                  rows={3}
+                  value={form.currentProgress}
+                  onChange={(v) => setField("currentProgress", v)}
+                  placeholder="Nhập tiến độ hiện tại..."
+                  readOnly={isFormReadOnly}
+                  error={errors.currentProgress}
                 />
               </div>
 

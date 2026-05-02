@@ -131,6 +131,11 @@ const WorklogListPage: React.FC = () => {
       render: (w: IWorklog) => w.phaseTitle || "—",
     },
     {
+      title: "Tiến độ hiện tại",
+      width: "160px",
+      render: (w: IWorklog) => w.currentProgress || "—",
+    },
+    {
       title: "Trạng thái",
       width: "110px",
       render: (w: IWorklog) => w.statusTitle || "—",

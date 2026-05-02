@@ -10,7 +10,7 @@ import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { ProjectRepository, type IProject } from "@features/projects";
 import { CategoryRepository } from "@features/categories";
 import { getCurrentWeek } from "../services/WeekHelper";
-import { WORKLOG_CAT_GROUPS } from "../config/constants";
+import { isWorklogCategoryGroup } from "../config/constants";
 import {
   safeAction,
   createLogger,
@@ -33,6 +33,7 @@ interface IFormState {
   planId?: number;
   categoryIds: number[];
   phaseId?: number;
+  currentProgress: string;
   statusId?: number;
   scopeId?: number;
   endDate?: string;
@@ -49,6 +50,7 @@ const INITIAL_FORM: IFormState = {
   activityType: "" as ActivityType,
   effort: 1,
   categoryIds: [],
+  currentProgress: "",
   description: "",
   nextPlan: "",
   risk: "",
@@ -114,7 +116,8 @@ export const useWorklogFormVM = (
         if (key === "projectId" && value) {
           const project = projects.find(p => p.id === value);
           if (project) {
-            next.phaseId = project.progressId;
+            next.phaseId = project.milestoneId;
+            next.currentProgress = project.currentProgress || "";
             next.statusId = project.statusId;
             next.categoryIds = project.technologyIds || [];
           }
@@ -132,6 +135,7 @@ export const useWorklogFormVM = (
           next.planId = undefined;
           next.categoryIds = [];
           next.phaseId = undefined;
+          next.currentProgress = "";
           next.statusId = undefined;
           next.endDate = undefined;
           next.scopeId = undefined;
@@ -172,7 +176,8 @@ export const useWorklogFormVM = (
               ...prev,
               activityType: "Project",
               projectId: targetProject.id,
-              phaseId: targetProject.progressId,
+              phaseId: targetProject.milestoneId,
+              currentProgress: targetProject.currentProgress || "",
               statusId: targetProject.statusId,
               categoryIds: targetProject.technologyIds || [],
             }));
@@ -207,16 +212,16 @@ export const useWorklogFormVM = (
           finishedStatusIds = new Set(allCats.filter((c) => c.isFinish).map((c) => c.id));
           
           setCategoryOptions(
-            allCats.filter((c) => c.group === WORKLOG_CAT_GROUPS.CATEGORY).map((c) => ({ id: c.id, title: c.title })),
+            allCats.filter((c) => isWorklogCategoryGroup(c.group, "CATEGORY")).map((c) => ({ id: c.id, title: c.title })),
           );
           setPhaseOptions(
-            allCats.filter((c) => c.group === WORKLOG_CAT_GROUPS.PHASE).map((c) => ({ id: c.id, title: c.title })),
+            allCats.filter((c) => isWorklogCategoryGroup(c.group, "PHASE")).map((c) => ({ id: c.id, title: c.title })),
           );
           setStatusOptions(
-            allCats.filter((c) => c.group === WORKLOG_CAT_GROUPS.STATUS).map((c) => ({ id: c.id, title: c.title })),
+            allCats.filter((c) => isWorklogCategoryGroup(c.group, "STATUS")).map((c) => ({ id: c.id, title: c.title })),
           );
           setScopeOptions(
-            allCats.filter((c) => c.group === WORKLOG_CAT_GROUPS.SCOPE).map((c) => ({ id: c.id, title: c.title })),
+            allCats.filter((c) => isWorklogCategoryGroup(c.group, "SCOPE")).map((c) => ({ id: c.id, title: c.title })),
           );
         } catch {
           logger.warn("Could not load category options");
@@ -252,6 +257,7 @@ export const useWorklogFormVM = (
               planId: existing.planId,
               categoryIds: existing.categoryIds || [],
               phaseId: existing.phaseId,
+              currentProgress: existing.currentProgress || "",
               statusId: existing.statusId,
               endDate: planEndDate,
               effort: hoursToDays(existing.effort),
@@ -314,6 +320,7 @@ export const useWorklogFormVM = (
     if (form.activityType && form.activityType !== "Project" && !form.planId) newErrors.planId = "Kế hoạch là bắt buộc.";
     if (!form.categoryIds || form.categoryIds.length === 0) newErrors.categoryIds = "Vui lòng chọn danh mục công nghệ.";
     if (!form.phaseId && form.activityType) newErrors.phaseId = "Vui lòng chọn giai đoạn.";
+    if (form.activityType === "Project" && !form.currentProgress?.trim()) newErrors.currentProgress = "Vui lòng nhập tiến độ hiện tại.";
     if (!form.statusId && form.activityType) newErrors.statusId = "Vui lòng chọn trạng thái.";
     if (form.activityType === "Project" && !form.scopeId) newErrors.scopeId = "Vui lòng chọn phạm vi.";
     if (form.activityType && form.activityType !== "Project" && !form.endDate) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
@@ -339,6 +346,7 @@ export const useWorklogFormVM = (
       planId: form.activityType !== "Project" ? form.planId : undefined,
       categoryIds: form.categoryIds,
       phaseId: form.phaseId,
+      currentProgress: form.activityType === "Project" ? form.currentProgress : undefined,
       statusId: form.statusId,
       endDate: form.activityType !== "Project" ? form.endDate : undefined,
       effort: daysToHours(form.effort),
@@ -400,6 +408,9 @@ export const useWorklogFormVM = (
         }
         if (oldW.phaseId !== payload.phaseId) {
           diffs.push(`Giai đoạn: ${findTitle(phaseOptions, oldW.phaseId, oldW.phaseTitle)} -> ${findTitle(phaseOptions, payload.phaseId)}`);
+        }
+        if ((oldW.currentProgress || "") !== (payload.currentProgress || "")) {
+          diffs.push(`Tiến độ hiện tại: ${oldW.currentProgress || fallbackText} -> ${payload.currentProgress || fallbackText}`);
         }
         if (oldW.statusId !== payload.statusId) {
           diffs.push(`Trạng thái: ${findTitle(statusOptions, oldW.statusId, oldW.statusTitle)} -> ${findTitle(statusOptions, payload.statusId)}`);

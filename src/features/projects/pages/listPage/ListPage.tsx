@@ -737,10 +737,10 @@ const ProjectListPage: React.FC = () => {
         render: (p) => p.milestoneTitle || "—",
       },
       {
-        title: "Tiến độ",
-        width: "110px",
-        sortAccessor: (p) => p.progressTitle || "",
-        render: (p) => p.progressTitle || "—",
+        title: "Tiến độ hiện tại",
+        width: "150px",
+        sortAccessor: (p) => p.currentProgress || "",
+        render: (p) => p.currentProgress || "—",
       },
       {
         title: "Ngân sách",

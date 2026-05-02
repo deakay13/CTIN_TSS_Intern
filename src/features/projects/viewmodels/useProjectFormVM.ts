@@ -5,7 +5,7 @@ import { CategoryRepository, type ICategory } from "@features/categories";
 import ProjectRepository from "../repositories/ProjectRepository";
 import ProjectService from "../services/ProjectService";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
-import { PROJECT_GROUPS } from "../config/constants";
+import { isProjectGroup } from "../config/constants";
 import { safeAction, createLogger, convertToVietnameseFormat } from "@core/helper";
 import { useToast } from "@core/ui";
 
@@ -29,7 +29,7 @@ interface FormState {
   description: string;
   startDate: string;
   milestoneId: number | undefined;
-  progressId: number | undefined;
+  currentProgress: string;
   statusId: number | undefined;
   budget: number | undefined;
   customer: string;
@@ -46,7 +46,7 @@ const EMPTY_FORM: FormState = {
   description: "",
   startDate: "",
   milestoneId: undefined,
-  progressId: undefined,
+  currentProgress: "",
   statusId: undefined,
   budget: undefined,
   customer: "",
@@ -81,7 +81,6 @@ export const useProjectFormVM = (
 
   // Lookup options from CAT
   const [milestoneOptions, setMilestoneOptions] = React.useState<ICategoryOption[]>([]);
-  const [progressOptions, setProgressOptions] = React.useState<ICategoryOption[]>([]);
   const [statusOptions, setStatusOptions] = React.useState<ICategoryOption[]>([]);
   const [technologyOptions, setTechnologyOptions] = React.useState<ICategoryOption[]>([]);
 
@@ -133,10 +132,9 @@ export const useProjectFormVM = (
       try {
         // Load categories
         const allCats = await catRepoRef.current.getAll();
-        setMilestoneOptions(allCats.filter(c => c.group === PROJECT_GROUPS.MILESTONE).map(c => ({ id: c.id, title: c.title, group: c.group })));
-        setProgressOptions(allCats.filter(c => c.group === PROJECT_GROUPS.PROGRESS).map(c => ({ id: c.id, title: c.title, group: c.group })));
-        setStatusOptions(allCats.filter(c => c.group === PROJECT_GROUPS.STATUS).map(c => ({ id: c.id, title: c.title, group: c.group })));
-        setTechnologyOptions(allCats.filter(c => c.group === PROJECT_GROUPS.TECHNOLOGY).map(c => ({ id: c.id, title: c.title, group: c.group })));
+        setMilestoneOptions(allCats.filter(c => isProjectGroup(c.group, "MILESTONE")).map(c => ({ id: c.id, title: c.title, group: c.group })));
+        setStatusOptions(allCats.filter(c => isProjectGroup(c.group, "STATUS")).map(c => ({ id: c.id, title: c.title, group: c.group })));
+        setTechnologyOptions(allCats.filter(c => isProjectGroup(c.group, "TECHNOLOGY")).map(c => ({ id: c.id, title: c.title, group: c.group })));
 
         // Load BU list from departments (depts without parent or code pattern)
         const depts = await deptRepoRef.current.getAllDepartments();
@@ -204,7 +202,7 @@ export const useProjectFormVM = (
               description: project.description,
               startDate: project.startDate ? convertToVietnameseFormat(project.startDate) : "",
               milestoneId: project.milestoneId,
-              progressId: project.progressId,
+              currentProgress: project.currentProgress || "",
               statusId: project.statusId,
               budget: project.budget,
               customer: project.customer,
@@ -251,7 +249,7 @@ export const useProjectFormVM = (
         description: form.description,
         startDate: form.startDate,
         milestoneId: form.milestoneId,
-        progressId: form.progressId,
+        currentProgress: form.currentProgress,
         statusId: form.statusId,
         budget: form.budget,
         customer: form.customer,
@@ -267,7 +265,7 @@ export const useProjectFormVM = (
       if (!payload.title?.trim()) newErrors.title = "Tên dự án là bắt buộc.";
       if (!payload.technologyIds || payload.technologyIds.length === 0) newErrors.technologyIds = "Vui lòng chọn ít nhất một công nghệ.";
       if (!payload.milestoneId) newErrors.milestoneId = "Vui lòng chọn giai đoạn dự án.";
-      if (!payload.progressId) newErrors.progressId = "Vui lòng chọn tiến độ dự án.";
+      if (!payload.currentProgress?.trim()) newErrors.currentProgress = "Vui lòng nhập tiến độ hiện tại.";
       if (!payload.statusId) newErrors.statusId = "Vui lòng chọn kết quả dự án.";
       if (!payload.customer?.trim()) newErrors.customer = "Thông tin khách hàng là bắt buộc.";
       if (!payload.businessUnitCode?.trim()) newErrors.businessUnitCode = "Vui lòng chọn Business Unit.";
@@ -295,7 +293,7 @@ export const useProjectFormVM = (
           if (orig.description !== form.description) changes.push(`• Mô tả: "${orig.description || ''}" ➔ "${form.description || ''}"`);
           if (orig.startDate !== form.startDate) changes.push(`• Ngày bắt đầu: ${formatHistoryDate(orig.startDate)} ➔ ${formatHistoryDate(form.startDate)}`);
           if (orig.milestoneId !== form.milestoneId) changes.push(`• Giai đoạn: ${getLabel(milestoneOptions, orig.milestoneId) || 'Trống'} ➔ ${getLabel(milestoneOptions, form.milestoneId) || 'Trống'}`);
-          if (orig.progressId !== form.progressId) changes.push(`• Tiến độ: ${getLabel(progressOptions, orig.progressId) || 'Trống'} ➔ ${getLabel(progressOptions, form.progressId) || 'Trống'}`);
+          if (orig.currentProgress !== form.currentProgress) changes.push(`• Tiến độ hiện tại: ${orig.currentProgress || 'Trống'} ➔ ${form.currentProgress || 'Trống'}`);
           if (orig.statusId !== form.statusId) changes.push(`• Kết quả dự án: ${getLabel(statusOptions, orig.statusId) || 'Trống'} ➔ ${getLabel(statusOptions, form.statusId) || 'Trống'}`);
           if (orig.budget !== form.budget) changes.push(`• Ngân sách: ${orig.budget ?? 'Trống'} ➔ ${form.budget ?? 'Trống'}`);
           if (orig.customer !== form.customer) changes.push(`• Khách hàng: "${orig.customer || ''}" ➔ "${form.customer || ''}"`);
@@ -335,7 +333,7 @@ export const useProjectFormVM = (
       toast.success(projectId ? "Cập nhật dự án thành công!" : "Tạo dự án thành công!");
       return result.data;
     },
-    [form, projectId, toast, milestoneOptions, progressOptions, statusOptions, technologyOptions, buOptions, amOptions, personOptions, context],
+    [form, projectId, toast, milestoneOptions, statusOptions, technologyOptions, buOptions, amOptions, personOptions, context],
   );
 
   return {
@@ -347,7 +345,6 @@ export const useProjectFormVM = (
     errors,
     isSyncedFromPMS,
     milestoneOptions,
-    progressOptions,
     statusOptions,
     technologyOptions,
     buOptions,

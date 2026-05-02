@@ -79,7 +79,7 @@ const WorklogMobileCard: React.FC<IWorklogMobileCardProps> = ({
       <div className={styles.title}>{label}</div>
 
       {/* ── Dòng 3: Nhân viên / Mô tả / Rủi ro ── */}
-      {(item.description || hasRisk || showEmployee) && (
+      {(item.description || item.currentProgress || hasRisk || showEmployee) && (
         <div className={styles.bottomRow}>
           {showEmployee && (
             <span className={styles.employeeChip}>
@@ -92,6 +92,9 @@ const WorklogMobileCard: React.FC<IWorklogMobileCardProps> = ({
               <Icon iconName="Warning" />
               Có rủi ro
             </span>
+          )}
+          {item.currentProgress && (
+            <span className={styles.desc}>{item.currentProgress}</span>
           )}
           {item.description && (
             <span className={styles.desc}>{item.description}</span>

@@ -155,6 +155,13 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
                     <dd className={styles.fieldValue}>{w.phaseTitle}</dd>
                   </div>
                 )}
+
+                {w.currentProgress && (
+                  <div className={styles.field}>
+                    <dt className={styles.fieldLabel}>Tiến độ hiện tại</dt>
+                    <dd className={styles.fieldValue}>{w.currentProgress}</dd>
+                  </div>
+                )}
                 
                 {w.statusTitle && (
                   <div className={styles.field}>

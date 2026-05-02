@@ -32,6 +32,23 @@ export const SCOPE_OPTIONS = [
 export const WORKLOG_CAT_GROUPS = {
   CATEGORY: "Công nghệ",
   SCOPE: "Phạm vi công việc",
-  PHASE: "Tiến độ / Trạng thái",
+  PHASE: "Giai đoạn",
   STATUS: "Kết quả dự án",
 } as const;
+
+export type WorklogCategoryGroupKey = keyof typeof WORKLOG_CAT_GROUPS;
+
+export const WORKLOG_CAT_GROUP_ALIASES: Record<WorklogCategoryGroupKey, readonly string[]> = {
+  CATEGORY: ["Công nghệ"],
+  SCOPE: ["Phạm vi công việc"],
+  PHASE: ["Giai đoạn", "Giai đoạn / Cột mốc", "Tiến độ / Trạng thái"],
+  STATUS: ["Kết quả dự án"],
+};
+
+export function isWorklogCategoryGroup(
+  group: string | undefined,
+  key: WorklogCategoryGroupKey,
+): boolean {
+  if (!group) return false;
+  return WORKLOG_CAT_GROUP_ALIASES[key].includes(group);
+}

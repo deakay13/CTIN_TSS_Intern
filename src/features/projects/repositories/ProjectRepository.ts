@@ -35,6 +35,7 @@ const SELECT_FIELDS = [
   "Milestone/Title",
   "Progress/Id",
   "Progress/Title",
+  "CurrentProgress",
   "Status/Id",
   "Status/Title",
   "Budget",
@@ -184,6 +185,7 @@ function mapProject(item: any): IProject {
     milestoneTitle: milestone?.Title,
     progressId: progress?.Id,
     progressTitle: progress?.Title,
+    currentProgress: item.CurrentProgress || progress?.Title || undefined,
     statusId: status?.Id,
     statusTitle: status?.Title,
     budget: item.Budget ?? undefined,
@@ -341,9 +343,8 @@ export default class ProjectRepository extends ListRepository {
         const nextMilestone = await this.resolveCategoryTitleById(payload.milestoneId);
         historyChanges.push(`• Giai đoạn: ${oldProject.milestoneTitle || "Trống"} ➔ ${nextMilestone}`);
       }
-      if (oldProject.progressId !== payload.progressId) {
-        const nextProgress = await this.resolveCategoryTitleById(payload.progressId);
-        historyChanges.push(`• Tiến độ: ${oldProject.progressTitle || "Trống"} ➔ ${nextProgress}`);
+      if ((oldProject.currentProgress || "") !== (payload.currentProgress || "")) {
+        historyChanges.push(`• Tiến độ hiện tại: ${oldProject.currentProgress || "Trống"} ➔ ${payload.currentProgress || "Trống"}`);
       }
       if (oldProject.statusId !== payload.statusId) {
         const nextStatus = await this.resolveCategoryTitleById(payload.statusId);
@@ -751,7 +752,7 @@ export default class ProjectRepository extends ListRepository {
     }
 
     body.MilestoneId = payload.milestoneId || null;
-    body.ProgressId = payload.progressId || null;
+    body.CurrentProgress = payload.currentProgress || "";
     body.StatusId = payload.statusId || null;
     if (payload.budget !== undefined) {
       body.Budget = payload.budget;

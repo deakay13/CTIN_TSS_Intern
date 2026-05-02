@@ -204,6 +204,20 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     error={errors.statusId}
                   />
                   {isProject && (
+                    <div className={styles.fullWidth}>
+                      <CustomTextField
+                        label="Tiến độ hiện tại"
+                        required
+                        multiline
+                        rows={2}
+                        value={form.currentProgress}
+                        onChange={(v) => setField("currentProgress", v)}
+                        placeholder="Nhập tiến độ hiện tại của dự án..."
+                        error={errors.currentProgress}
+                      />
+                    </div>
+                  )}
+                  {isProject && (
                     <DropdownField
                       label="Phạm vi"
                       required

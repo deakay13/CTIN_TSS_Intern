@@ -18,6 +18,7 @@ const SELECT_FIELDS = [
   "Plan/Id", "Plan/Title",
   "Category/Id", "Category/Title",
   "Progress/Id", "Progress/Title",
+  "CurrentProgress",
   "Status/Id", "Status/Title",
   "WorklogScope/Id", "WorklogScope/Title",
   "Effort", "Description",
@@ -101,6 +102,7 @@ function mapWorklog(item: IWorklogSPItem): IWorklog {
     categoryTitle: categoryTitles.join(", ") || category?.title,
     phaseId: phase?.id,
     phaseTitle: phase?.title,
+    currentProgress: item.CurrentProgress || undefined,
     statusId: status?.id,
     statusTitle: status?.title,
     scopeId: scope?.id,
@@ -391,6 +393,7 @@ export default class WorklogRepository extends ListRepository {
       };
     }
     if (payload.phaseId) body.ProgressId = payload.phaseId;
+    body.CurrentProgress = payload.currentProgress || "";
     if (payload.statusId) body.StatusId = payload.statusId;
     if (payload.scopeId) body.WorklogScopeId = payload.scopeId;
 
@@ -429,6 +432,8 @@ export default class WorklogRepository extends ListRepository {
 
     if (payload.phaseId) body.ProgressId = payload.phaseId;
     else body.ProgressId = null;
+
+    body.CurrentProgress = payload.currentProgress || "";
 
     if (payload.statusId) body.StatusId = payload.statusId;
     else body.StatusId = null;

@@ -289,11 +289,7 @@ const BudgetHighlight: React.FC<{ value?: number }> = ({ value }) => {
 
 const CompanyCodeHighlight: React.FC<{
   code?: string;
-  canAction?: boolean;
-  actionLabel?: string;
-  actionBusy?: boolean;
-  onAction?: () => void;
-}> = ({ code, canAction, actionLabel, actionBusy, onAction }) => {
+}> = ({ code }) => {
   if (code) {
     return (
       <span
@@ -339,31 +335,6 @@ const CompanyCodeHighlight: React.FC<{
         Chưa có mã Công Ty
       </span>
 
-      {canAction && onAction && (
-        <button
-          type="button"
-          onClick={onAction}
-          disabled={actionBusy}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-            minHeight: 30,
-            padding: "0 10px",
-            border: "1px solid #006aad",
-            borderRadius: 6,
-            background: "#ffffff",
-            color: "#006aad",
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: actionBusy ? "wait" : "pointer",
-            opacity: actionBusy ? 0.7 : 1,
-          }}
-        >
-          {actionBusy ? <Spinner size={1} /> : <Icon iconName="Sync" style={{ fontSize: 12 }} />}
-          {actionBusy ? "Đang tìm..." : actionLabel || "Bật theo dõi"}
-        </button>
-      )}
     </div>
   );
 };
@@ -581,27 +552,15 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
 const ReorderedMobileDetailTab: React.FC<{
   project: IProject;
   officialProjectCode?: string;
-  canOpenFollowDialog?: boolean;
-  onOpenFollowDialog?: () => void;
-  syncBusy?: boolean;
-}> = ({ project, officialProjectCode, canOpenFollowDialog, onOpenFollowDialog, syncBusy }) => {
+}> = ({ project, officialProjectCode }) => {
   const companyCode = officialProjectCode || project.projectCode;
-  const syncActionLabel = project.isSyncedFromPMS ? "Chọn lại dự án" : "Bật theo dõi";
 
   return (
     <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
         <MobileField
           label="Mã Công Ty"
-          value={
-            <CompanyCodeHighlight
-              code={companyCode}
-              canAction={canOpenFollowDialog}
-              actionLabel={syncActionLabel}
-              actionBusy={syncBusy}
-              onAction={onOpenFollowDialog}
-            />
-          }
+          value={<CompanyCodeHighlight code={companyCode} />}
           fullWidth={!companyCode}
         />
         <MobileField
@@ -613,7 +572,7 @@ const ReorderedMobileDetailTab: React.FC<{
         <MobileField label="Tên dự án" value={project.title} fullWidth />
         <MobileField label="Giai đoạn" value={<ProjectStatusBadge kind="phase" label={project.milestoneTitle} />} />
         {project.description && <MobileField label="Mô tả" value={project.description} fullWidth />}
-        <MobileField label="Tiến độ hiện tại" value={<ProjectStatusBadge kind="progress" label={project.progressTitle} />} />
+        <MobileField label="Tiến độ hiện tại" value={project.currentProgress || "—"} />
         <MobileField label="Khách hàng" value={<CustomerHighlight value={project.customer} />} />
         <MobileField label="Phụ trách" value={project.leaderName} />
         <MobileField
@@ -644,25 +603,12 @@ const ReorderedMobileDetailTab: React.FC<{
 const ReorderedDesktopSidebar: React.FC<{
   project: IProject;
   officialProjectCode?: string;
-  canOpenFollowDialog?: boolean;
-  onOpenFollowDialog?: () => void;
-  syncBusy?: boolean;
-}> = ({ project, officialProjectCode, canOpenFollowDialog, onOpenFollowDialog, syncBusy }) => {
-  const syncActionLabel = project.isSyncedFromPMS ? "Chọn lại dự án theo dõi" : "Bật theo dõi";
-
+}> = ({ project, officialProjectCode }) => {
   return (
     <>
       <Field
         label="Mã Công Ty"
-        value={
-          <CompanyCodeHighlight
-            code={officialProjectCode}
-            canAction={canOpenFollowDialog}
-            actionLabel={syncActionLabel}
-            actionBusy={syncBusy}
-            onAction={onOpenFollowDialog}
-          />
-        }
+        value={<CompanyCodeHighlight code={officialProjectCode} />}
       />
       <Field label="Mã nội bộ" value={project.internalCode || "—"} />
       <Field
@@ -693,7 +639,7 @@ const ReorderedDesktopDetailGrid: React.FC<{ project: IProject }> = ({ project }
     />
     <HField label="Kết quả dự án" value={<ProjectStatusBadge kind="result" label={project.statusTitle} />} />
     <HField label="Giai đoạn" value={<ProjectStatusBadge kind="phase" label={project.milestoneTitle} />} />
-    <HField label="Tiến độ hiện tại" value={<ProjectStatusBadge kind="progress" label={project.progressTitle} />} />
+    <HField label="Tiến độ hiện tại" value={project.currentProgress || "—"} />
     <HField label="Phụ trách" value={project.leaderName} />
     {project.memberNames && project.memberNames.length > 0 && (
       <HField label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
@@ -920,9 +866,6 @@ const ProjectDetailPage: React.FC = () => {
                     <ReorderedMobileDetailTab
                       project={project}
                       officialProjectCode={officialProjectCode}
-                      canOpenFollowDialog={canOpenFollowDialog}
-                      onOpenFollowDialog={openFollowDialog}
-                      syncBusy={syncSearching || syncSaving}
                     />
                   </div>
                 )}
@@ -1145,9 +1088,6 @@ const ProjectDetailPage: React.FC = () => {
               <ReorderedDesktopSidebar
                 project={project}
                 officialProjectCode={officialProjectCode}
-                canOpenFollowDialog={canOpenFollowDialog}
-                onOpenFollowDialog={openFollowDialog}
-                syncBusy={syncSearching || syncSaving}
               />
             </div>
 

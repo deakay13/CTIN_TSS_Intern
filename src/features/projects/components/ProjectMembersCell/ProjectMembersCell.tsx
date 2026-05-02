@@ -132,7 +132,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
       description: project.description,
       startDate: project.startDate || "",
       milestoneId: project.milestoneId,
-      progressId: project.progressId,
+      currentProgress: project.currentProgress || "",
       statusId: project.statusId,
       budget: project.budget,
       customer: project.customer,

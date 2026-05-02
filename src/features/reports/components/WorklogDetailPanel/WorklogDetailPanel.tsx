@@ -176,6 +176,14 @@ export const WorklogDetailPanel: React.FC<IWorklogDetailPanelProps> = ({
             <DetailBadge tone="neutral">{item.phaseTitle || "—"}</DetailBadge>
           </DetailField>
 
+          {item.activityType === "Project" && (
+            <DetailField label="Tiến độ hiện tại" fullWidth>
+              <div className={styles.descriptionBox}>
+                {item.currentProgress || "—"}
+              </div>
+            </DetailField>
+          )}
+
           <DetailField label="Trạng thái">
             <DetailBadge tone={getStatusTone(item.statusTitle)}>
               {item.statusTitle || "—"}
