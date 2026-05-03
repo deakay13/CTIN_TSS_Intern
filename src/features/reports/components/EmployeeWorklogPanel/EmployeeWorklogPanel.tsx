@@ -165,14 +165,14 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
                 
                 {w.statusTitle && (
                   <div className={styles.field}>
-                    <dt className={styles.fieldLabel}>{w.activityType === "Project" ? "Kết quả dự án" : "Trạng thái"}</dt>
+                    <dt className={styles.fieldLabel}>Kết quả dự án</dt>
                     <dd className={styles.fieldValue}>{w.statusTitle}</dd>
                   </div>
                 )}
                 
                 {w.categoryTitle && (
                   <div className={styles.field}>
-                    <dt className={styles.fieldLabel}>Danh mục công nghệ</dt>
+                    <dt className={styles.fieldLabel}>Công nghệ</dt>
                     <dd className={styles.fieldValue}>{w.categoryTitle}</dd>
                   </div>
                 )}

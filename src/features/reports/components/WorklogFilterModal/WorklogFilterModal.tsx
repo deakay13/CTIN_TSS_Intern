@@ -117,9 +117,9 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
             </div>
           </div>
 
-          {/* Trạng thái */}
+          {/* Rủi ro */}
           <div className={styles.section}>
-            <div className={styles.sectionLabel}>Trạng thái</div>
+            <div className={styles.sectionLabel}>Rủi ro</div>
             <button
               type="button"
               className={`${styles.toggleRow} ${localRiskOnly ? styles.toggleActive : ""}`}

@@ -284,7 +284,7 @@ async function buildExcel(
       { label: "Hoàn thành", values: statusRows.map((r) => r.completed), color: CHART_COLORS.completed },
       { label: "Tạm hoãn/Hủy", values: statusRows.map((r) => r.paused + r.cancelled), color: CHART_COLORS.paused },
     ],
-    title: "Trạng thái dự án",
+    title: "Kết quả dự án",
     width: 700,
     height: 320,
   });
@@ -413,7 +413,7 @@ async function buildExcel(
   sheet.getCell("F9").font = { bold: true, size: 11 };
 
   // ── Table header row 10 ────────────────────────────────────────────────────
-  const tHeaders = ["Trạng thái dự án", "Đang thực hiện", "Hoàn thành", "Tạm hoãn", "Đã dừng/Hủy", "Tổng"];
+  const tHeaders = ["Kết quả dự án", "Đang thực hiện", "Hoàn thành", "Tạm hoãn", "Đã dừng/Hủy", "Tổng"];
   ["A", "B", "C", "D", "E", "F"].forEach((col, i) => {
     const cell = sheet.getCell(`${col}10`);
     cell.value = tHeaders[i];

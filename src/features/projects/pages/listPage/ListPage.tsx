@@ -6,6 +6,7 @@ import { useProjectContext } from "../../context/ProjectContext";
 import type { IProject, IProjectHistoryEvent } from "../../models/IProject";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { SidePanel } from "@core/ui/SidePanel";
+import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
 import {
   SearchBox,
   formControlStyles,
@@ -18,10 +19,13 @@ import {
 } from "@core/ui";
 import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
 import { useDebounce, useIsMobile } from "@core/hooks";
+import { convertToVietnameseFormat } from "@core/helper";
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
-import type { IAPCProject } from "../../models/IApcProject";
+import SyncTimeline from "../../components/SyncTimeline/SyncTimeline";
+import type { IAPCProject, IAPCProjectCode } from "../../models/IApcProject";
+import type { ISyncTimelineStep } from "../../services/SyncService";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { getProjectPrimaryCode, getProjectTrackingToken } from "../../utils/projectDisplay";
 import { formatProjectPerson } from "../../utils/projectPeople";
@@ -55,6 +59,22 @@ interface IHistoryEventGroup {
   dateLabel: string;
   events: IProjectHistoryEvent[];
 }
+
+type ProjectPanelTabId = "detail" | "history" | "sync";
+
+const PROJECT_PANEL_BASE_TABS: TabItem[] = [
+  { id: "detail", label: "Chi tiết dự án" },
+  { id: "history", label: "Lịch sử" },
+];
+
+const PROJECT_PANEL_SYNC_TAB: TabItem = { id: "sync", label: "Đồng bộ" };
+
+const SYNC_PLACEHOLDER_STEPS = [
+  "Liên kết với dự án APC",
+  "Chờ BU phê duyệt",
+  "Chờ BOD phê duyệt",
+  "Cấp mã dự án chính thức",
+];
 
 const EMPTY_FILTERS: IProjectFilters = {
   timeMode: "",
@@ -213,6 +233,61 @@ function isPendingSyncProject(project: IProject): boolean {
       project.syncCodeStatus === "PendingBODApproval")
   );
 }
+
+function formatPanelDate(value?: string): string {
+  if (!value) return "—";
+  const converted = convertToVietnameseFormat(value);
+  if (converted) return converted;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("vi-VN");
+}
+
+function formatPanelBudget(value?: number): string {
+  return typeof value === "number" ? `${value.toLocaleString("vi-VN")} VND` : "—";
+}
+
+function getPanelSyncStatusLabel(project?: IProject, officialProjectCode?: string): string {
+  if (!project?.isSyncedFromPMS) return "Chưa theo dõi";
+  if (officialProjectCode) return "Đã cấp mã";
+  if (
+    project.syncCodeStatus === "PendingBUApproval" ||
+    project.syncCodeStatus === "PendingBODApproval"
+  ) {
+    return "Chờ xác nhận";
+  }
+  return "Đang theo dõi";
+}
+
+const ProjectPanelField: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  fullWidth?: boolean;
+}> = ({ label, value, fullWidth }) => (
+  <div className={`${styles.projectPanelField} ${fullWidth ? styles.projectPanelFieldFull : ""}`}>
+    <span className={styles.projectPanelFieldLabel}>{label}</span>
+    <div className={styles.projectPanelFieldValue}>{value || "—"}</div>
+  </div>
+);
+
+const ProjectPanelBadge: React.FC<{
+  children: React.ReactNode;
+  tone?: "blue" | "green" | "amber" | "gray";
+}> = ({ children, tone = "gray" }) => {
+  const toneClass =
+    tone === "blue"
+      ? styles.projectPanelBadgeBlue
+      : tone === "green"
+        ? styles.projectPanelBadgeGreen
+        : tone === "amber"
+          ? styles.projectPanelBadgeAmber
+          : styles.projectPanelBadgeGray;
+
+  return (
+    <span className={`${styles.projectPanelBadge} ${toneClass}`}>
+      {children || "—"}
+    </span>
+  );
+};
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 const ProjectListPage: React.FC = () => {
@@ -412,6 +487,11 @@ const ProjectListPage: React.FC = () => {
 
   // ── History side panel state ──────────────────────────────────────────────
   const [historyPanelProject, setHistoryPanelProject] = React.useState<IProject | null>(null);
+  const [projectPanelActiveTab, setProjectPanelActiveTab] = React.useState<ProjectPanelTabId>("history");
+  const [projectPanelTimelineSteps, setProjectPanelTimelineSteps] = React.useState<ISyncTimelineStep[]>([]);
+  const [projectPanelLiveCodeStatus, setProjectPanelLiveCodeStatus] = React.useState<IAPCProjectCode | null>(null);
+  const [projectPanelSyncLoading, setProjectPanelSyncLoading] = React.useState(false);
+  const [projectPanelSyncError, setProjectPanelSyncError] = React.useState<string | null>(null);
 
   // ── Sync dialog state (Mobile) ───────────────────────────────────────────
   const [syncDialogProject, setSyncDialogProject] = React.useState<IProject | null>(null);
@@ -420,9 +500,37 @@ const ProjectListPage: React.FC = () => {
   const [isSyncConfirming, setIsSyncConfirming] = React.useState(false);
 
   const isManager = ctx.scopeInfo?.role === SRMRole.Manager;
+  const canUseProjectSync = isManager;
+  const projectPanelTabs = React.useMemo(
+    () => (canUseProjectSync ? [...PROJECT_PANEL_BASE_TABS, PROJECT_PANEL_SYNC_TAB] : PROJECT_PANEL_BASE_TABS),
+    [canUseProjectSync],
+  );
+
+  const openProjectPanel = React.useCallback((project: IProject) => {
+    setHistoryPanelProject(project);
+    setProjectPanelActiveTab("history");
+    setProjectPanelTimelineSteps([]);
+    setProjectPanelLiveCodeStatus(null);
+    setProjectPanelSyncError(null);
+  }, []);
+
+  const closeProjectPanel = React.useCallback(() => {
+    setHistoryPanelProject(null);
+    setProjectPanelActiveTab("history");
+    setProjectPanelTimelineSteps([]);
+    setProjectPanelLiveCodeStatus(null);
+    setProjectPanelSyncError(null);
+    setProjectPanelSyncLoading(false);
+  }, []);
+
+  React.useEffect(() => {
+    if (!canUseProjectSync && projectPanelActiveTab === "sync") {
+      setProjectPanelActiveTab("history");
+    }
+  }, [canUseProjectSync, projectPanelActiveTab]);
 
   const handleSyncClick = React.useCallback(async (project: IProject) => {
-    if (!isManager) return;
+    if (!canUseProjectSync) return;
     setSyncDialogProject(project);
     setIsSyncSearching(true);
     try {
@@ -434,7 +542,7 @@ const ProjectListPage: React.FC = () => {
     } finally {
       setIsSyncSearching(false);
     }
-  }, [isManager, ctx.syncService]);
+  }, [canUseProjectSync, ctx.syncService, toast]);
 
   const handleSyncConfirm = React.useCallback(async (selected: IAPCProject) => {
     if (!syncDialogProject) return;
@@ -449,6 +557,8 @@ const ProjectListPage: React.FC = () => {
         selected.projectName,
       );
       ctx.updateProjectInList(updated.id, updated);
+      setHistoryPanelProject((current) => (current?.id === updated.id ? updated : current));
+      setProjectPanelActiveTab("sync");
       setSyncDialogProject(null);
       toast.success(isReselect ? "Đã cập nhật dự án theo dõi." : "Đã bật theo dõi dự án thành công.");
     } catch (err: any) {
@@ -456,7 +566,60 @@ const ProjectListPage: React.FC = () => {
     } finally {
       setIsSyncConfirming(false);
     }
-  }, [syncDialogProject, ctx]);
+  }, [syncDialogProject, ctx, toast]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    const loadProjectPanelSyncState = async () => {
+      if (!canUseProjectSync || !historyPanelProject || projectPanelActiveTab !== "sync") return;
+
+      setProjectPanelSyncError(null);
+      if (!historyPanelProject.isSyncedFromPMS) {
+        setProjectPanelLiveCodeStatus(null);
+        setProjectPanelTimelineSteps([]);
+        return;
+      }
+
+      setProjectPanelSyncLoading(true);
+      try {
+        const codeStatus = await ctx.syncService.getProjectCodeStatus(historyPanelProject);
+        const apcProject = await ctx.syncService.getApcProject(historyPanelProject, codeStatus);
+
+        if (cancelled) return;
+        setProjectPanelLiveCodeStatus(codeStatus);
+        setProjectPanelTimelineSteps(ctx.syncService.buildTimeline(historyPanelProject, apcProject, codeStatus));
+      } catch {
+        if (cancelled) return;
+        setProjectPanelLiveCodeStatus(null);
+        setProjectPanelTimelineSteps([]);
+        setProjectPanelSyncError("Không thể tải tiến trình đồng bộ.");
+      } finally {
+        if (!cancelled) setProjectPanelSyncLoading(false);
+      }
+    };
+
+    void loadProjectPanelSyncState();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canUseProjectSync, ctx.syncService, historyPanelProject, projectPanelActiveTab]);
+
+  const projectPanelTrackingToken = historyPanelProject
+    ? getProjectTrackingToken(historyPanelProject)
+    : undefined;
+  const projectPanelOfficialCode =
+    historyPanelProject?.projectCode ||
+    projectPanelLiveCodeStatus?.code?.trim() ||
+    undefined;
+  const projectPanelHeaderCode = projectPanelOfficialCode || historyPanelProject?.internalCode;
+  const projectPanelHeaderCodeLabel = projectPanelOfficialCode ? "Mã Công Ty" : "Mã nội bộ";
+  const canFollowProjectFromPanel =
+    !!historyPanelProject &&
+    canUseProjectSync &&
+    (!historyPanelProject.isSyncedFromPMS ||
+      historyPanelProject.syncCodeStatus !== "Approved");
 
   const openProjectDetail = React.useCallback(
     (project: IProject) => {
@@ -606,7 +769,7 @@ const ProjectListPage: React.FC = () => {
             <button
               type="button"
               className={styles.updateCellBtn}
-              onClick={(e) => { e.stopPropagation(); setHistoryPanelProject(p); }}
+              onClick={(e) => { e.stopPropagation(); openProjectPanel(p); }}
               title="Xem lịch sử thay đổi"
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
@@ -830,7 +993,7 @@ const ProjectListPage: React.FC = () => {
         },
       },
     ],
-    [ctx, navigate, openProjectDetail],
+    [ctx, navigate, openProjectDetail, openProjectPanel],
   );
 
   return (
@@ -981,7 +1144,7 @@ const ProjectListPage: React.FC = () => {
           <div style={{
             position: "fixed", inset: 0,
             backgroundColor: "rgba(0,0,0,0.45)",
-            zIndex: 1100,
+            zIndex: 100200,
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>
             <div style={{
@@ -1228,9 +1391,9 @@ const ProjectListPage: React.FC = () => {
       {historyPanelProject && (
         <SidePanel
           isOpen={!!historyPanelProject}
-          onClose={() => setHistoryPanelProject(null)}
-          title="Lịch sử thay đổi"
-          headerIcon="History"
+          onClose={closeProjectPanel}
+          title="Thông tin dự án"
+          headerIcon="ProjectCollection"
           width="wide"
           footer={
             <div className={styles.historyPanelFooter}>
@@ -1246,53 +1409,170 @@ const ProjectListPage: React.FC = () => {
         >
           <div className={styles.historyPanelBody}>
             <div className={styles.historyProjectMeta}>
-              <span className={styles.historyProjectCode}>
-                {getProjectPrimaryCode(historyPanelProject) || "—"}
-              </span>
-              <span className={styles.historyProjectTitle}>{historyPanelProject.title}</span>
+              <div className={styles.historyProjectIdentity}>
+                <div className={styles.historyProjectCodeLine}>
+                  <span className={styles.historyProjectCodeLabel}>{projectPanelHeaderCodeLabel}</span>
+                  <span className={styles.historyProjectCode}>{projectPanelHeaderCode || "—"}</span>
+                </div>
+                <span className={styles.historyProjectTitle}>{historyPanelProject.title}</span>
+              </div>
+              {canUseProjectSync && (
+                <span className={styles.projectPanelSyncStatus}>
+                  {getPanelSyncStatusLabel(historyPanelProject, projectPanelOfficialCode)}
+                </span>
+              )}
             </div>
 
-            {(!historyPanelProject.histories || historyPanelProject.histories.length === 0) ? (
-              <div className={styles.historyPanelEmpty}>
-                <Icon iconName="History" />
-                <p>Chưa có lịch sử hoạt động</p>
+            <div className={styles.projectPanelTabs}>
+              <TabBar
+                tabs={projectPanelTabs}
+                activeId={projectPanelActiveTab}
+                onChange={(tabId) => setProjectPanelActiveTab(tabId as ProjectPanelTabId)}
+              />
+            </div>
+
+            {projectPanelActiveTab === "detail" && (
+              <div className={styles.projectPanelDetailGrid}>
+                <ProjectPanelField
+                  label="Mã Công Ty"
+                  value={
+                    projectPanelOfficialCode
+                      ? <ProjectPanelBadge tone="green">{projectPanelOfficialCode}</ProjectPanelBadge>
+                      : <ProjectPanelBadge tone="amber">Chưa có mã Công Ty</ProjectPanelBadge>
+                  }
+                />
+                <ProjectPanelField label="Mã nội bộ" value={historyPanelProject.internalCode || "—"} />
+                <ProjectPanelField label="Tên dự án" value={historyPanelProject.title || "—"} fullWidth />
+                <ProjectPanelField label="Mô tả" value={historyPanelProject.description || "—"} fullWidth />
+                <ProjectPanelField
+                  label="Giai đoạn"
+                  value={<ProjectPanelBadge tone="gray">{historyPanelProject.milestoneTitle}</ProjectPanelBadge>}
+                />
+                <ProjectPanelField
+                  label="Kết quả dự án"
+                  value={<ProjectPanelBadge tone="blue">{historyPanelProject.statusTitle}</ProjectPanelBadge>}
+                />
+                <ProjectPanelField
+                  label="Tiến độ hiện tại"
+                  value={historyPanelProject.currentProgress || "—"}
+                  fullWidth
+                />
+                <ProjectPanelField label="Khách hàng" value={historyPanelProject.customer || "—"} />
+                <ProjectPanelField label="BU" value={historyPanelProject.businessUnitCode || "—"} />
+                <ProjectPanelField label="AM" value={formatProjectPerson(historyPanelProject.am) || "—"} />
+                <ProjectPanelField label="Phụ trách" value={historyPanelProject.leaderName || "—"} />
+                <ProjectPanelField label="Bắt đầu" value={formatPanelDate(historyPanelProject.startDate)} />
+                <ProjectPanelField label="Ngân sách" value={formatPanelBudget(historyPanelProject.budget)} />
+                <ProjectPanelField
+                  label="Thành viên"
+                  value={historyPanelProject.memberNames?.join(", ") || "—"}
+                  fullWidth
+                />
+                <ProjectPanelField
+                  label="Công nghệ"
+                  value={historyPanelProject.technologyTitles?.join(", ") || "—"}
+                  fullWidth
+                />
               </div>
-            ) : (
-              <div className={styles.historyPanelTimeline}>
-                {groupHistoryEvents(historyPanelProject.histories || []).map((group) => (
-                  <section key={group.dateKey} className={styles.historyPanelGroup}>
-                    <div className={styles.historyPanelDate}>{group.dateLabel}</div>
-                    {group.events.map((evt, idx) => (
-                      <div key={`${group.dateKey}-${idx}`} className={styles.historyPanelItem}>
-                        {idx < group.events.length - 1 && <div className={styles.historyPanelLine} />}
-                        <div className={styles.historyPanelDot} />
-                        <article className={styles.historyEventCard}>
-                          <div className={styles.historyEventHeader}>
-                            <span className={`${styles.historyEventIcon} ${getHistoryActionToneClass(evt.action)}`}>
-                              <Icon iconName={getHistoryActionIcon(evt.action)} />
-                            </span>
-                            <div className={styles.historyEventHeading}>
-                              <h3 className={styles.historyEventTitle}>{evt.action}</h3>
-                              <p className={styles.historyEventMeta}>
-                                {evt.actorName || "Không rõ người thao tác"}
-                                {" • "}
-                                {new Date(evt.timestamp).toLocaleTimeString("vi-VN", {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              </p>
-                            </div>
+            )}
+
+            {projectPanelActiveTab === "history" && (
+              <>
+                {(!historyPanelProject.histories || historyPanelProject.histories.length === 0) ? (
+                  <div className={styles.historyPanelEmpty}>
+                    <Icon iconName="History" />
+                    <p>Chưa có lịch sử hoạt động</p>
+                  </div>
+                ) : (
+                  <div className={styles.historyPanelTimeline}>
+                    {groupHistoryEvents(historyPanelProject.histories || []).map((group) => (
+                      <section key={group.dateKey} className={styles.historyPanelGroup}>
+                        <div className={styles.historyPanelDate}>{group.dateLabel}</div>
+                        {group.events.map((evt, idx) => (
+                          <div key={`${group.dateKey}-${idx}`} className={styles.historyPanelItem}>
+                            {idx < group.events.length - 1 && <div className={styles.historyPanelLine} />}
+                            <div className={styles.historyPanelDot} />
+                            <article className={styles.historyEventCard}>
+                              <div className={styles.historyEventHeader}>
+                                <span className={`${styles.historyEventIcon} ${getHistoryActionToneClass(evt.action)}`}>
+                                  <Icon iconName={getHistoryActionIcon(evt.action)} />
+                                </span>
+                                <div className={styles.historyEventHeading}>
+                                  <h3 className={styles.historyEventTitle}>{evt.action}</h3>
+                                  <p className={styles.historyEventMeta}>
+                                    {evt.actorName || "Không rõ người thao tác"}
+                                    {" • "}
+                                    {new Date(evt.timestamp).toLocaleTimeString("vi-VN", {
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })}
+                                  </p>
+                                </div>
+                              </div>
+                              {evt.details && (
+                                <div className={styles.historyEventDetails}>
+                                  {evt.details}
+                                </div>
+                              )}
+                            </article>
                           </div>
-                          {evt.details && (
-                            <div className={styles.historyEventDetails}>
-                              {evt.details}
-                            </div>
-                          )}
-                        </article>
-                      </div>
+                        ))}
+                      </section>
                     ))}
-                  </section>
-                ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {projectPanelActiveTab === "sync" && (
+              <div className={styles.projectPanelSyncBody}>
+                <div className={styles.projectPanelSyncSummary}>
+                  <ProjectPanelField
+                    label="Trạng thái đồng bộ"
+                    value={
+                      <ProjectPanelBadge tone={projectPanelOfficialCode ? "green" : historyPanelProject.isSyncedFromPMS ? "blue" : "amber"}>
+                        {getPanelSyncStatusLabel(historyPanelProject, projectPanelOfficialCode)}
+                      </ProjectPanelBadge>
+                    }
+                  />
+                  <ProjectPanelField label="Token theo dõi" value={projectPanelTrackingToken || "—"} />
+                  <ProjectPanelField label="Mã Công Ty chính thức" value={projectPanelOfficialCode || "—"} />
+                </div>
+
+                {projectPanelSyncError && (
+                  <InlineAlert type="error" message={projectPanelSyncError} />
+                )}
+
+                {canFollowProjectFromPanel && (
+                  <button
+                    type="button"
+                    className={styles.projectPanelSyncButton}
+                    onClick={() => handleSyncClick(historyPanelProject)}
+                    disabled={isSyncSearching || isSyncConfirming}
+                  >
+                    <Icon iconName="Sync" />
+                    {isSyncSearching
+                      ? "Đang tìm..."
+                      : historyPanelProject.isSyncedFromPMS
+                        ? "Chọn lại dự án theo dõi"
+                        : "Bật theo dõi"}
+                  </button>
+                )}
+
+                <div className={styles.projectPanelSyncTimeline}>
+                  {projectPanelSyncLoading ? (
+                    <div className={styles.projectPanelLoading}>
+                      <Icon iconName="Sync" />
+                      <span>Đang kiểm tra trạng thái APC...</span>
+                    </div>
+                  ) : (
+                    <SyncTimeline
+                      steps={projectPanelTimelineSteps}
+                      direction="vertical"
+                      placeholderSteps={SYNC_PLACEHOLDER_STEPS}
+                    />
+                  )}
+                </div>
               </div>
             )}
           </div>

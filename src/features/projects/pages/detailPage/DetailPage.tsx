@@ -499,11 +499,12 @@ function getSyncStatusDisplay(project?: IProject): {
   return { text: "Đang theo dõi", color: "#2563eb" };
 }
 
-const MOBILE_TABS: TabItem[] = [
+const MOBILE_BASE_TABS: TabItem[] = [
   { id: "detail",   label: "Chi tiết" },
   { id: "history",  label: "Lịch sử" },
-  { id: "sync",     label: "Đồng bộ" },
 ];
+
+const MOBILE_SYNC_TAB: TabItem = { id: "sync", label: "Đồng bộ" };
 
 // ── Mobile Detail Content ─────────────────────────────────────────────────────
 const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
@@ -670,6 +671,7 @@ const ProjectDetailPage: React.FC = () => {
   const [syncError, setSyncError] = React.useState<string | null>(null);
   const [liveCodeStatus, setLiveCodeStatus] = React.useState<IAPCProjectCode | null>(null);
   const [isLoadingTimeline, setIsLoadingTimeline] = React.useState(false);
+  const canUseProjectSync = ctx.isManager;
 
   React.useEffect(() => {
     if (!id) return;
@@ -700,16 +702,17 @@ const ProjectDetailPage: React.FC = () => {
   }, [location.pathname, location.state, navigate, project?.title]);
 
   React.useEffect(() => {
-    if (activeTab === "sync" && !project?.isSyncedFromPMS) {
+    const canShowSyncTab = canUseProjectSync && (isMobile || project?.isSyncedFromPMS);
+    if (activeTab === "sync" && !canShowSyncTab) {
       setActiveTab("detail");
     }
-  }, [activeTab, project?.isSyncedFromPMS]);
+  }, [activeTab, canUseProjectSync, isMobile, project?.isSyncedFromPMS]);
 
   React.useEffect(() => {
     let cancelled = false;
 
     const loadSyncState = async () => {
-      if (!project?.isSyncedFromPMS) {
+      if (!canUseProjectSync || !project?.isSyncedFromPMS) {
         setLiveCodeStatus(null);
         setTimelineSteps([]);
         return;
@@ -741,7 +744,7 @@ const ProjectDetailPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [ctx.syncService, project]);
+  }, [canUseProjectSync, ctx.syncService, project]);
 
   const canEdit = project ? ctx.canEditProject(project) : false;
   const syncStatusDisplay = getSyncStatusDisplay(project);
@@ -749,16 +752,21 @@ const ProjectDetailPage: React.FC = () => {
   const officialProjectCode = project?.projectCode || liveCodeStatus?.code?.trim() || undefined;
   const canOpenFollowDialog =
     !!project &&
-    ctx.isManager &&
+    canUseProjectSync &&
     (!project.isSyncedFromPMS || project.syncCodeStatus !== "Approved");
 
   const displayTabs = React.useMemo(() => {
     const baseTabs = [...TABS];
-    if (project?.isSyncedFromPMS) {
+    if (canUseProjectSync && project?.isSyncedFromPMS) {
       baseTabs.push({ id: "sync", label: "Tiến trình đồng bộ" });
     }
     return baseTabs;
-  }, [project?.isSyncedFromPMS]);
+  }, [canUseProjectSync, project?.isSyncedFromPMS]);
+
+  const mobileTabs = React.useMemo(
+    () => (canUseProjectSync ? [...MOBILE_BASE_TABS, MOBILE_SYNC_TAB] : MOBILE_BASE_TABS),
+    [canUseProjectSync],
+  );
 
   const openFollowDialog = React.useCallback(async () => {
     if (!project) return;
@@ -847,7 +855,7 @@ const ProjectDetailPage: React.FC = () => {
 
                 {/* Tab bar */}
                 <TabBar
-                  tabs={MOBILE_TABS}
+                  tabs={mobileTabs}
                   activeId={activeTab}
                   onChange={setActiveTab}
                 />

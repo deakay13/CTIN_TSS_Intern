@@ -38,7 +38,7 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
           position: "fixed",
           inset: 0,
           backgroundColor: "rgba(0,0,0,0.35)",
-          zIndex: 1100,
+          zIndex: 100200,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -49,7 +49,7 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
       <div
         style={{
           position: "fixed",
-          zIndex: 1101,
+          zIndex: 100201,
           top: "50%",
           left: "50%",
           transform: "translate(-50%, -50%)",

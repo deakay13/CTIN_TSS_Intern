@@ -170,13 +170,13 @@ const PlanListPage: React.FC = () => {
           ),
       },
       {
-        title: "Danh mục",
+        title: "Công nghệ",
         sortAccessor: (p) => p.categoryTitle || "",
         wrapText: true,
         render: (p) => p.categoryTitle || "—",
       },
       {
-        title: "Trạng thái",
+        title: "Kết quả dự án",
         sortAccessor: (p) => p.statusTitle || "",
         wrapText: true,
         render: (p) => p.statusTitle || "—",

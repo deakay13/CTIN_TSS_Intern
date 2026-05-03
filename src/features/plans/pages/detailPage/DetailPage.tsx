@@ -291,7 +291,7 @@ const MobileDetailTab: React.FC<{ plan: IPlan }> = ({ plan: p }) => (
     {/* Info grid 2 cols */}
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
       <MobileField label="Tên kế hoạch" value={<strong style={{ color: "#006aad" }}>{p.title}</strong>} fullWidth />
-      <MobileField label="Danh mục" value={p.categoryTitle} />
+      <MobileField label="Công nghệ" value={p.categoryTitle} />
       <MobileField label="Giai đoạn" value={p.phaseTitle} />
       <MobileField label="Hoàn thành" value={p.endDate ? convertToVietnameseFormat(p.endDate) : undefined} muted />
       <MobileField label="Người tạo" value={p.createdByName || p.createdByEmail} />
@@ -450,7 +450,7 @@ const PlanDetailPage: React.FC = () => {
                 }
               />
               <Field label="Người tạo" value={plan.createdByName || plan.createdByEmail} />
-              <Field label="Trạng thái" value={plan.statusTitle} />
+              <Field label="Kết quả dự án" value={plan.statusTitle} />
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -478,7 +478,7 @@ const PlanDetailPage: React.FC = () => {
                 <div style={{ padding: 0 }}>
                   {activeTab === "detail" && (
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
-                      <HField label="Danh mục" value={plan.categoryTitle} />
+                      <HField label="Công nghệ" value={plan.categoryTitle} />
                       <HField label="Giai đoạn" value={plan.phaseTitle} />
                       <HField label="Mục tiêu hoàn thành" value={plan.endDate ? convertToVietnameseFormat(plan.endDate) : undefined} />
                       <HField

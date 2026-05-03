@@ -175,9 +175,9 @@ export default class PlanRepository extends ListRepository {
     if (oldItem?.Title && oldItem.Title !== payload.title) diffs.push(`Tiêu đề`);
     if ((oldItem?.Content || "") !== (payload.content || "")) diffs.push(`Nội dung`);
     if (oldItem?.ActivityType !== payload.activityType) diffs.push(`Loại hoạt động`);
-    if (oldItem?.CategoryId !== payload.categoryId) diffs.push(`Danh mục`);
+    if (oldItem?.CategoryId !== payload.categoryId) diffs.push(`Công nghệ`);
     if (oldItem?.ProgressId !== payload.phaseId) diffs.push(`Giai đoạn`);
-    if (oldItem?.StatusId !== payload.statusId) diffs.push(`Trạng thái`);
+    if (oldItem?.StatusId !== payload.statusId) diffs.push(`Kết quả dự án`);
     
     // compare dates roughly 
     const oldDate = oldItem?.EndDate ? oldItem.EndDate.split("T")[0] : null;

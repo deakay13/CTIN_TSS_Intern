@@ -102,7 +102,7 @@ export const usePlanListVM = (
       setCategories([]);
       setCategoryMetaLoaded(false);
       setCategoryWarning(
-        "Không thể tải metadata trạng thái kế hoạch. Một số cảnh báo hiển thị có thể chưa chính xác.",
+        "Không thể tải metadata kết quả dự án của kế hoạch. Một số cảnh báo hiển thị có thể chưa chính xác.",
       );
     }
 

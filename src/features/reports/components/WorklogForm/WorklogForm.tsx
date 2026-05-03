@@ -182,7 +182,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
               {((isProject && form.projectId) || (!isProject && form.planId)) && (
                 <>
                   <MultiSelectDropdown
-                    label="Danh mục"
+                    label="Công nghệ"
                     required
                     multiple
                     options={catOpts}
@@ -202,7 +202,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     error={errors.phaseId}
                   />
                   <DropdownField
-                    label={isProject ? "Kết quả dự án" : "Trạng thái"}
+                    label="Kết quả dự án"
                     required
                     options={[{ value: "", label: "— Chọn —" }, ...stOpts]}
                     value={form.statusId ? String(form.statusId) : ""}

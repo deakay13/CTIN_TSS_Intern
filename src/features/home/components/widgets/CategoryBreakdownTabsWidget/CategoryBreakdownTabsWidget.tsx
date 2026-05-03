@@ -404,9 +404,9 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
 
   const emptyStateText =
     selectedTab === "phase" && selectedPhaseGroup
-      ? `Không có dữ liệu tiến độ cho nhóm ${selectedPhaseGroup.label.toLowerCase()} trong kỳ (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`
+      ? `Không có dữ liệu giai đoạn cho nhóm ${selectedPhaseGroup.label.toLowerCase()} trong kỳ (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`
       : selectedTab === "status" && selectedStatusGroup
-        ? `Không có dữ liệu kết quả cho nhóm ${selectedStatusGroup.label.toLowerCase()} trong kỳ (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`
+        ? `Không có dữ liệu kết quả dự án cho nhóm ${selectedStatusGroup.label.toLowerCase()} trong kỳ (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`
         : `Không có dữ liệu phát sinh trong kỳ (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`;
 
   return (
@@ -441,7 +441,7 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
           }}
         >
           <PivotItem headerText="Công nghệ" itemKey="technology" />
-          <PivotItem headerText="Tiến độ" itemKey="phase" />
+          <PivotItem headerText="Giai đoạn" itemKey="phase" />
           <PivotItem headerText="Kết quả dự án" itemKey="status" />
         </Pivot>
 

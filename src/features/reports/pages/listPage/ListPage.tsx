@@ -264,7 +264,7 @@ const WorklogListPage: React.FC = () => {
   const columns: Column<IWorklog>[] = [
     {
       title: "Loại",
-      width: "76px",
+      width: "96px",
       sticky: "left",
       render: (w: IWorklog) => (
         <span className={`${styles.typeBadge} ${w.activityType ? (styles as any)[`type${w.activityType}`] ?? "" : ""}`}>

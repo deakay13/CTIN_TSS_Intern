@@ -89,7 +89,7 @@ const PlanMobileCard: React.FC<IPlanMobileCardProps> = ({
       {/* ── Info grid (2 columns) ── */}
       <div className={styles.cardGrid}>
         <div className={styles.cardField}>
-          <span className={styles.fieldLabel}>Danh mục</span>
+          <span className={styles.fieldLabel}>Công nghệ</span>
           <span className={styles.fieldValue}>{plan.categoryTitle || "—"}</span>
         </div>
         <div className={styles.cardField}>

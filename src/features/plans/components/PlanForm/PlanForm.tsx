@@ -162,7 +162,7 @@ const PlanForm: React.FC<IPlanFormProps> = ({
                   error={errors.phaseId}
                 />
                 <DropdownField
-                  label="Trạng thái"
+                  label="Kết quả dự án"
                   required
                   options={[{ value: "", label: "— Chọn —" }, ...stOpts]}
                   value={form.statusId ? String(form.statusId) : ""}
@@ -174,7 +174,7 @@ const PlanForm: React.FC<IPlanFormProps> = ({
 
               <div className={styles.fullWidth}>
                 <DropdownField
-                  label="Danh mục công nghệ"
+                  label="Công nghệ"
                   required
                   options={[{ value: "", label: "— Chọn —" }, ...catOpts]}
                   value={form.categoryId ? String(form.categoryId) : ""}

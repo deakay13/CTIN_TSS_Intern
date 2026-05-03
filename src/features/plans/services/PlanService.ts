@@ -46,9 +46,9 @@ export default class PlanService {
     if (!payload.title?.trim()) errors.push("Tiêu đề kế hoạch là bắt buộc.");
     if (!payload.activityType) errors.push("Loại hoạt động là bắt buộc.");
     if (!payload.content?.trim()) errors.push("Nội dung kế hoạch là bắt buộc.");
-    if (!payload.categoryId) errors.push("Danh mục công nghệ là bắt buộc.");
+    if (!payload.categoryId) errors.push("Công nghệ là bắt buộc.");
     if (!payload.phaseId) errors.push("Giai đoạn là bắt buộc.");
-    if (!payload.statusId) errors.push("Trạng thái là bắt buộc.");
+    if (!payload.statusId) errors.push("Kết quả dự án là bắt buộc.");
     if (!payload.endDate?.trim()) errors.push("Ngày kết thúc là bắt buộc.");
     if (payload.activityType === "Project") {
       errors.push("Kế hoạch không thể có loại hoạt động là Dự án.");

@@ -38,7 +38,7 @@ $border-color: rgba(148, 163, 184, 0.2);
   background: $overlay-bg;
   z-index: 100000;
   animation: overlayFadeIn 0.25s ease-out;
-  font-family: "Segoe UI", ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
 
   &.closing {
     animation: overlayFadeOut 0.25s ease-out forwards;

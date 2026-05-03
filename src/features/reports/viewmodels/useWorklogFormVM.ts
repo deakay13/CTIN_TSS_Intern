@@ -321,10 +321,10 @@ export const useWorklogFormVM = (
     if (!form.activityType) newErrors.activityType = "Loại hoạt động là bắt buộc.";
     if (form.activityType === "Project" && !form.projectId) newErrors.projectId = "Dự án là bắt buộc.";
     if (form.activityType && form.activityType !== "Project" && !form.planId) newErrors.planId = "Kế hoạch là bắt buộc.";
-    if (!form.categoryIds || form.categoryIds.length === 0) newErrors.categoryIds = "Vui lòng chọn danh mục công nghệ.";
+    if (!form.categoryIds || form.categoryIds.length === 0) newErrors.categoryIds = "Vui lòng chọn công nghệ.";
     if (!form.phaseId && form.activityType) newErrors.phaseId = "Vui lòng chọn giai đoạn.";
     if (form.activityType === "Project" && !form.currentProgress?.trim()) newErrors.currentProgress = "Vui lòng nhập tiến độ hiện tại.";
-    if (!form.statusId && form.activityType) newErrors.statusId = "Vui lòng chọn trạng thái.";
+    if (!form.statusId && form.activityType) newErrors.statusId = "Vui lòng chọn kết quả dự án.";
     if (form.activityType === "Project" && !form.scopeId) newErrors.scopeId = "Vui lòng chọn phạm vi.";
     if (form.activityType && form.activityType !== "Project" && !form.endDate) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
     if ((!form.effort || form.effort < EFFORT_DAY_MIN || form.effort > EFFORT_DAY_MAX) && !allowExistingEffort) {
@@ -407,7 +407,7 @@ export const useWorklogFormVM = (
           diffs.push(`Dự án: "${oldW.projectTitle || fallbackText}" -> "${projects.find((p) => p.id === targetProjectId)?.title || fallbackText}"`);
         }
         if (JSON.stringify(oldW.categoryIds || []) !== JSON.stringify(payload.categoryIds || [])) {
-          diffs.push(`Danh mục công nghệ: ${stringifyCategories(oldW.categoryIds, oldW.categoryTitle)} -> ${stringifyCategories(payload.categoryIds)}`);
+          diffs.push(`Công nghệ: ${stringifyCategories(oldW.categoryIds, oldW.categoryTitle)} -> ${stringifyCategories(payload.categoryIds)}`);
         }
         if (oldW.phaseId !== payload.phaseId) {
           diffs.push(`Giai đoạn: ${findTitle(phaseOptions, oldW.phaseId, oldW.phaseTitle)} -> ${findTitle(phaseOptions, payload.phaseId)}`);
@@ -451,13 +451,13 @@ export const useWorklogFormVM = (
           diffs.push(`Kế hoạch: "${oldW.planTitle || fallbackText}" -> "${plans.find((p) => p.id === targetPlanId)?.title || fallbackText}"`);
         }
         if (JSON.stringify(oldW.categoryIds || []) !== JSON.stringify(payload.categoryIds || [])) {
-          diffs.push(`Danh mục: ${stringifyCategories(oldW.categoryIds, oldW.categoryTitle)} -> ${stringifyCategories(payload.categoryIds)}`);
+          diffs.push(`Công nghệ: ${stringifyCategories(oldW.categoryIds, oldW.categoryTitle)} -> ${stringifyCategories(payload.categoryIds)}`);
         }
         if (oldW.phaseId !== payload.phaseId) {
           diffs.push(`Giai đoạn: ${findTitle(phaseOptions, oldW.phaseId, oldW.phaseTitle)} -> ${findTitle(phaseOptions, payload.phaseId)}`);
         }
         if (oldW.statusId !== payload.statusId) {
-          diffs.push(`Trạng thái: ${findTitle(statusOptions, oldW.statusId, oldW.statusTitle)} -> ${findTitle(statusOptions, payload.statusId)}`);
+          diffs.push(`Kết quả dự án: ${findTitle(statusOptions, oldW.statusId, oldW.statusTitle)} -> ${findTitle(statusOptions, payload.statusId)}`);
         }
         if (oldW.effort !== payload.effort) {
           diffs.push(`Thời lượng: ${formatEffortWithDayUnitFromHours(oldW.effort)} -> ${formatEffortWithDayUnitFromHours(payload.effort)}`);

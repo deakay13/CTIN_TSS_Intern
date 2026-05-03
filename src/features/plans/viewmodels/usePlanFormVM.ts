@@ -4,6 +4,7 @@ import type { IPlan, IPlanInput, ActivityType } from "../models/IPlan";
 import PlanRepository from "../repositories/PlanRepository";
 import PlanService from "../services/PlanService";
 import { CategoryRepository } from "@features/categories";
+import { isCategoryGroup } from "@features/categories/config/constants";
 import { safeAction, createLogger, convertToVietnameseFormat } from "@core/helper";
 import { useToast } from "@core/ui";
 import { PLAN_CAT_GROUPS } from "../config/constants";
@@ -59,9 +60,9 @@ export const usePlanFormVM = (
         setLoading(true);
 
         const allCats = await catRepoRef.current.getAll();
-        const categoryCats = allCats.filter((c) => c.group === PLAN_CAT_GROUPS.CATEGORY);
-        const phaseCats = allCats.filter((c) => c.group === PLAN_CAT_GROUPS.PHASE);
-        const statusCats = allCats.filter((c) => c.group === PLAN_CAT_GROUPS.STATUS);
+        const categoryCats = allCats.filter((c) => isCategoryGroup(c.group, PLAN_CAT_GROUPS.CATEGORY));
+        const phaseCats = allCats.filter((c) => isCategoryGroup(c.group, PLAN_CAT_GROUPS.PHASE));
+        const statusCats = allCats.filter((c) => isCategoryGroup(c.group, PLAN_CAT_GROUPS.STATUS));
 
         setCategoryOptions(
           categoryCats.map((c) => ({ id: c.id, title: c.title }))
@@ -117,9 +118,9 @@ export const usePlanFormVM = (
     if (!form.title?.trim()) newErrors.title = "Tiêu đề là bắt buộc.";
     if (!form.activityType) newErrors.activityType = "Loại hoạt động là bắt buộc.";
     if (!form.content?.trim()) newErrors.content = "Nội dung là bắt buộc.";
-    if (!form.categoryId) newErrors.categoryId = "Danh mục công nghệ là bắt buộc.";
+    if (!form.categoryId) newErrors.categoryId = "Công nghệ là bắt buộc.";
     if (!form.phaseId) newErrors.phaseId = "Giai đoạn là bắt buộc.";
-    if (!form.statusId) newErrors.statusId = "Trạng thái là bắt buộc.";
+    if (!form.statusId) newErrors.statusId = "Kết quả dự án là bắt buộc.";
     if (!form.endDate?.trim()) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
 
     if (Object.keys(newErrors).length > 0) {

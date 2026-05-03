@@ -10,6 +10,6 @@ export const PLAN_ACTIVITY_TYPES: { value: ActivityType; label: string }[] = [
 
 export const PLAN_CAT_GROUPS = {
   CATEGORY: "Công nghệ",
-  PHASE: "Tiến độ / Trạng thái",
+  PHASE: "Giai đoạn",
   STATUS: "Kết quả dự án",
 } as const;
