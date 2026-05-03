@@ -116,12 +116,13 @@ function GroupRow<T>({
                 return (
                   <td
                     key={i}
-                    className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                    className={`${isSticky ? styles.stickyLeft : ""} ${col.sticky === "right" ? styles.stickyRight : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
                     style={{
                       width: col.width,
                       minWidth: col.width,
                       maxWidth: col.width,
                       left,
+                      right: col.sticky === "right" ? col.right ?? 0 : undefined,
                       ...(cellBackgroundColor
                         ? { backgroundColor: cellBackgroundColor }
                         : undefined),
@@ -289,6 +290,7 @@ function DataTable<T>({
               {columns.map((col, i) => {
                 const { isSticky, left } = getStickyState(i);
                 const isSortable = Boolean(col.sortAccessor);
+                const canPin = col.sticky !== "right";
                 const isActiveSort = sortState?.index === i;
                 const sortIconName = isActiveSort
                   ? sortState?.direction === "asc"
@@ -298,12 +300,13 @@ function DataTable<T>({
                 return (
                   <th
                     key={i}
-                    className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                    className={`${isSticky ? styles.stickyLeft : ""} ${col.sticky === "right" ? styles.stickyRight : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
                     style={{
                       width: col.width,
                       minWidth: col.width,
                       maxWidth: col.width,
                       left,
+                      right: col.sticky === "right" ? col.right ?? 0 : undefined,
                       cursor: isSortable ? "pointer" : "default",
                     }}
                     onClick={() => {
@@ -335,16 +338,18 @@ function DataTable<T>({
                             }
                           />
                         )}
-                        <Icon
-                          iconName="Pinned"
-                          className={`${styles.pinIcon} ${pinnedIndices.includes(i) ? styles.pinIconActive : ""
-                            }`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            togglePin(i);
-                          }}
-                          title={pinnedIndices.includes(i) ? "Bỏ ghim cột" : "Ghim cột"}
-                        />
+                        {canPin && (
+                          <Icon
+                            iconName="Pinned"
+                            className={`${styles.pinIcon} ${pinnedIndices.includes(i) ? styles.pinIconActive : ""
+                              }`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              togglePin(i);
+                            }}
+                            title={pinnedIndices.includes(i) ? "Bỏ ghim cột" : "Ghim cột"}
+                          />
+                        )}
                       </span>
                     </div>
                   </th>
@@ -360,8 +365,8 @@ function DataTable<T>({
                   return (
                     <td
                       key={colIndex}
-                      className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && colIndex === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
-                      style={{ left }}
+                      className={`${isSticky ? styles.stickyLeft : ""} ${col.sticky === "right" ? styles.stickyRight : ""} ${isSticky && colIndex === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                      style={{ left, right: col.sticky === "right" ? col.right ?? 0 : undefined }}
                     >
                       <div
                         className={styles.skeletonCell}
@@ -391,6 +396,7 @@ function DataTable<T>({
             {columns.map((col, i) => {
               const { isSticky, left } = getStickyState(i);
               const isSortable = Boolean(col.sortAccessor);
+              const canPin = col.sticky !== "right";
               const isActiveSort = sortState?.index === i;
               const sortIconName = isActiveSort
                 ? sortState?.direction === "asc"
@@ -400,10 +406,11 @@ function DataTable<T>({
               return (
                 <th
                   key={i}
-                  className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                  className={`${isSticky ? styles.stickyLeft : ""} ${col.sticky === "right" ? styles.stickyRight : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
                   style={{
                     minWidth: col.width,
                     left,
+                    right: col.sticky === "right" ? col.right ?? 0 : undefined,
                     cursor: isSortable ? "pointer" : "default",
                   }}
                   onClick={() => {
@@ -435,16 +442,18 @@ function DataTable<T>({
                           }
                         />
                       )}
-                      <Icon
-                        iconName="Pinned"
-                        className={`${styles.pinIcon} ${pinnedIndices.includes(i) ? styles.pinIconActive : ""
-                          }`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          togglePin(i);
-                        }}
-                        title={pinnedIndices.includes(i) ? "Bỏ ghim cột" : "Ghim cột"}
-                      />
+                      {canPin && (
+                        <Icon
+                          iconName="Pinned"
+                          className={`${styles.pinIcon} ${pinnedIndices.includes(i) ? styles.pinIconActive : ""
+                            }`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            togglePin(i);
+                          }}
+                          title={pinnedIndices.includes(i) ? "Bỏ ghim cột" : "Ghim cột"}
+                        />
+                      )}
                     </span>
                   </div>
                 </th>
@@ -475,12 +484,13 @@ function DataTable<T>({
                         return (
                           <td
                             key={i}
-                            className={`${isSticky ? styles.stickyLeft : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
+                            className={`${isSticky ? styles.stickyLeft : ""} ${col.sticky === "right" ? styles.stickyRight : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
                             style={{
                               width: col.width,
                               minWidth: col.width,
                               maxWidth: col.width,
                               left,
+                              right: col.sticky === "right" ? col.right ?? 0 : undefined,
                               ...(cellBackgroundColor
                                 ? { backgroundColor: cellBackgroundColor }
                                 : undefined),

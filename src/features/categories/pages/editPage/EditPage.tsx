@@ -17,6 +17,8 @@ const EditPage: React.FC = () => {
     title: string;
     description: string;
     group: string;
+    isStart: boolean;
+    isFinish: boolean;
   } | null>(null);
 
   const numericId = id ? parseInt(id, 10) : NaN;
@@ -34,6 +36,8 @@ const EditPage: React.FC = () => {
         title: cached.title,
         description: cached.description,
         group: cached.group,
+        isStart: cached.isStart === true,
+        isFinish: cached.isFinish === true,
       });
       return;
     }
@@ -52,6 +56,8 @@ const EditPage: React.FC = () => {
           title: result.data.title,
           description: result.data.description,
           group: result.data.group,
+          isStart: result.data.isStart === true,
+          isFinish: result.data.isFinish === true,
         });
       }
     });
@@ -79,6 +85,8 @@ const EditPage: React.FC = () => {
     title: string;
     description: string;
     group: string;
+    isStart: boolean;
+    isFinish: boolean;
   }) => {
     setSaving(true);
     setError(null);

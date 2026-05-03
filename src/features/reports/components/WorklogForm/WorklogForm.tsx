@@ -33,6 +33,7 @@ interface IWorklogFormProps {
   preselectedActivityType?: ActivityType;
   onSaved: () => void;
   onCancel: () => void;
+  embedded?: boolean;
 }
 
 const WorklogForm: React.FC<IWorklogFormProps> = ({
@@ -43,6 +44,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   preselectedActivityType,
   onSaved,
   onCancel,
+  embedded = false,
 }) => {
   const isMobile = useIsMobile();
   const {
@@ -84,27 +86,31 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
 
   if (loading) {
     return (
-      <div className={styles.formPageWrap}>
-        <div className={styles.headerContainer}>
-          <div className={styles.headerLeft}>
-            <BackButton label="Quay lại" onClick={onCancel} />
-            <h2>{isEdit ? "Cập nhật báo cáo" : "Lưu báo cáo"}</h2>
+      <div className={[styles.formPageWrap, embedded ? styles.embeddedForm : ""].filter(Boolean).join(" ")}>
+        {!embedded && (
+          <div className={styles.headerContainer}>
+            <div className={styles.headerLeft}>
+              <BackButton label="Quay lại" onClick={onCancel} />
+              <h2>{isEdit ? "Cập nhật báo cáo" : "Lưu báo cáo"}</h2>
+            </div>
           </div>
-        </div>
+        )}
         <div style={{ textAlign: "center", padding: 60, color: "#9ca3af" }}>Đang tải...</div>
       </div>
     );
   }
 
   return (
-    <div className={styles.formPageWrap}>
+    <div className={[styles.formPageWrap, embedded ? styles.embeddedForm : ""].filter(Boolean).join(" ")}>
       {/* ── Header ── */}
-      <div className={styles.headerContainer}>
-        <div className={styles.headerLeft}>
-          <BackButton label="Quay lại" onClick={onCancel} />
-          <h2>{isEdit ? "Cập nhật báo cáo" : "Lưu báo cáo"}</h2>
+      {!embedded && (
+        <div className={styles.headerContainer}>
+          <div className={styles.headerLeft}>
+            <BackButton label="Quay lại" onClick={onCancel} />
+            <h2>{isEdit ? "Cập nhật báo cáo" : "Lưu báo cáo"}</h2>
+          </div>
         </div>
-      </div>
+      )}
 
       <InlineAlert type="error" message={error} />
 
@@ -196,7 +202,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     error={errors.phaseId}
                   />
                   <DropdownField
-                    label="Trạng thái"
+                    label={isProject ? "Kết quả dự án" : "Trạng thái"}
                     required
                     options={[{ value: "", label: "— Chọn —" }, ...stOpts]}
                     value={form.statusId ? String(form.statusId) : ""}

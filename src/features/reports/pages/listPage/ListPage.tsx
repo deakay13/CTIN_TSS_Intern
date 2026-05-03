@@ -5,6 +5,7 @@ import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useReportContext } from "../../context/ReportContext";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { formatEffortWithDayUnitFromHours } from "@core/helper";
+import { SidePanel } from "@core/ui/SidePanel";
 import {
   SearchBox,
   formControlStyles,
@@ -18,11 +19,13 @@ import type { IWorklog, ActivityType } from "../../models/IWorklog";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
 import type { WorklogScope } from "../../services/WorklogService";
+import type { WorklogTimeFilterMode } from "../../viewmodels/useWorklogListVM";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import WorklogDetailPanel from "../../components/WorklogDetailPanel/WorklogDetailPanel";
 import WorklogMobileCard from "../../components/WorklogMobileCard/WorklogMobileCard";
 import MyWorkPanel from "../../components/MyWorkPanel/MyWorkPanel";
 import WorklogFilterModal from "../../components/WorklogFilterModal/WorklogFilterModal";
+import WorklogForm from "../../components/WorklogForm/WorklogForm";
 import { useIsMobile } from "@core/hooks";
 import styles from "./ListPage.module.scss";
 
@@ -36,6 +39,27 @@ const DESKTOP_TABS: { key: ActivityType | "All"; label: string }[] = [
   { key: "Other", label: "Khác" },
 ];
 
+const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => ({
+  value: index + 1,
+  label: `Tháng ${index + 1}`,
+}));
+
+const QUARTER_OPTIONS = [
+  { value: 1, label: "Quý 1" },
+  { value: 2, label: "Quý 2" },
+  { value: 3, label: "Quý 3" },
+  { value: 4, label: "Quý 4" },
+];
+
+type WorklogFormPanelState =
+  | {
+      mode: "create";
+      preselectedProjectId?: number;
+      preselectedPlanId?: number;
+      preselectedActivityType?: ActivityType;
+    }
+  | { mode: "edit"; worklogId: number };
+
 const WorklogListPage: React.FC = () => {
   const ctx = useReportContext();
   const navigate = useNavigate();
@@ -43,6 +67,7 @@ const WorklogListPage: React.FC = () => {
 
   const [deleteTarget, setDeleteTarget] = React.useState<IWorklog | null>(null);
   const [detailItem, setDetailItem] = React.useState<IWorklog | null>(null);
+  const [formPanel, setFormPanel] = React.useState<WorklogFormPanelState | null>(null);
 
   // Desktop state
   const [desktopSearch, setDesktopSearch] = React.useState("");
@@ -96,6 +121,30 @@ const WorklogListPage: React.FC = () => {
     setCurrentPage(1);
   };
 
+  const openCreateWorklog = React.useCallback(
+    (prefill: Omit<Extract<WorklogFormPanelState, { mode: "create" }>, "mode"> = {}) => {
+      setDetailItem(null);
+      setFormPanel({ mode: "create", ...prefill });
+    },
+    [],
+  );
+
+  const openEditWorklog = React.useCallback((worklogId: number) => {
+    setDetailItem(null);
+    setFormPanel({ mode: "edit", worklogId });
+  }, []);
+
+  const closeFormPanel = React.useCallback(() => {
+    setFormPanel(null);
+  }, []);
+
+  const handleFormSaved = React.useCallback(() => {
+    setFormPanel(null);
+    setDetailItem(null);
+    ctx.setActiveMainTab("logs");
+    void ctx.reload();
+  }, [ctx]);
+
   const handleApplyFilter = (
     types: ActivityType[],
     riskOnly: boolean,
@@ -109,11 +158,114 @@ const WorklogListPage: React.FC = () => {
     setCurrentPage(1);
   };
 
+  const timeFilterLabel = React.useMemo(() => {
+    if (ctx.timeFilterMode === "month") {
+      return `Tháng ${ctx.currentMonth}/${ctx.currentYear}`;
+    }
+    if (ctx.timeFilterMode === "quarter") {
+      return `Quý ${ctx.currentQuarter}/${ctx.currentYear}`;
+    }
+    if (ctx.timeFilterMode === "year") {
+      return `Năm ${ctx.currentYear}`;
+    }
+    return `Tuần ${ctx.currentWeek}/${ctx.currentYear}`;
+  }, [
+    ctx.timeFilterMode,
+    ctx.currentWeek,
+    ctx.currentMonth,
+    ctx.currentQuarter,
+    ctx.currentYear,
+  ]);
+
+  const renderTimeControls = (): React.ReactElement => {
+    const setMode = (mode: WorklogTimeFilterMode): void => {
+      ctx.setTimeFilterMode(mode);
+      setCurrentPage(1);
+    };
+
+    const setYear = (value: number): void => {
+      if (!Number.isFinite(value)) return;
+      ctx.setCurrentYear(value);
+      setCurrentPage(1);
+    };
+
+    return (
+      <div className={styles.timeFilterControls}>
+        <select
+          className={styles.timeFilterSelect}
+          value={ctx.timeFilterMode}
+          onChange={(event) => setMode(event.target.value as WorklogTimeFilterMode)}
+          aria-label="Kiểu lọc thời gian"
+        >
+          <option value="week">Tuần</option>
+          <option value="month">Tháng</option>
+          <option value="quarter">Quý</option>
+          <option value="year">Năm</option>
+        </select>
+
+        {ctx.timeFilterMode === "week" && (
+          <WeekSelector
+            week={ctx.currentWeek}
+            year={ctx.currentYear}
+            onChange={handleWeekChange}
+          />
+        )}
+
+        {ctx.timeFilterMode === "month" && (
+          <select
+            className={styles.timeFilterSelect}
+            value={ctx.currentMonth}
+            onChange={(event) => {
+              ctx.setCurrentMonth(Number(event.target.value));
+              setCurrentPage(1);
+            }}
+            aria-label="Chọn tháng"
+          >
+            {MONTH_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {ctx.timeFilterMode === "quarter" && (
+          <select
+            className={styles.timeFilterSelect}
+            value={ctx.currentQuarter}
+            onChange={(event) => {
+              ctx.setCurrentQuarter(Number(event.target.value));
+              setCurrentPage(1);
+            }}
+            aria-label="Chọn quý"
+          >
+            {QUARTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {ctx.timeFilterMode !== "week" && (
+          <input
+            className={styles.timeFilterYear}
+            type="number"
+            value={ctx.currentYear}
+            onChange={(event) => setYear(Number(event.target.value))}
+            aria-label="Chọn năm"
+          />
+        )}
+      </div>
+    );
+  };
+
   // ── Desktop columns (giữ nguyên như cũ) ────────────────────────────────────
   const columns: Column<IWorklog>[] = [
     {
       title: "Loại",
-      width: "100px",
+      width: "76px",
+      sticky: "left",
       render: (w: IWorklog) => (
         <span className={`${styles.typeBadge} ${w.activityType ? (styles as any)[`type${w.activityType}`] ?? "" : ""}`}>
           {w.activityType ? ACTIVITY_TYPE_LABELS[w.activityType] : "—"}
@@ -122,36 +274,39 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Dự án / Kế hoạch",
-      width: "200px",
+      width: "170px",
       render: (w: IWorklog) => w.projectTitle || w.planTitle || "—",
     },
     {
       title: "Giai đoạn",
-      width: "110px",
+      width: "105px",
       render: (w: IWorklog) => w.phaseTitle || "—",
     },
     {
-      title: "Tiến độ hiện tại",
-      width: "160px",
-      render: (w: IWorklog) => w.currentProgress || "—",
-    },
-    {
-      title: "Trạng thái",
-      width: "110px",
+      title: "Kết quả dự án",
+      width: "120px",
       render: (w: IWorklog) => w.statusTitle || "—",
     },
     {
+      title: "Tiến độ hiện tại",
+      width: "145px",
+      wrapText: true,
+      render: (w: IWorklog) => w.currentProgress || "—",
+    },
+    {
       title: "Phạm vi",
-      width: "110px",
+      width: "74px",
       render: (w: IWorklog) => w.scope || "—",
     },
     {
       title: "Thời lượng",
-      width: "90px",
+      width: "86px",
       render: (w: IWorklog) => formatEffortWithDayUnitFromHours(w.effort),
     },
     {
       title: "Mô tả",
+      width: "190px",
+      wrapText: true,
       render: (w: IWorklog) => (
         <div className={styles.descCell}>
           {w.risk && <Icon iconName="Warning" className={styles.riskIcon} title="Có rủi ro" />}
@@ -161,19 +316,21 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Nhân viên",
-      width: "140px",
+      width: "120px",
       render: (w: IWorklog) => w.employeeName,
     },
     {
       title: "Hành động",
-      width: "80px",
+      width: "72px",
+      sticky: "right",
+      right: 0,
       render: (w: IWorklog) =>
         ctx.canEditWorklog(w) ? (
           <div className={styles.actionBtns}>
             <button
               type="button"
               className={styles.actionBtn}
-              onClick={(e) => { e.stopPropagation(); navigate(`/reports/edit/${w.id}`); }}
+              onClick={(e) => { e.stopPropagation(); openEditWorklog(w.id); }}
               title="Sửa"
             >
               <Icon iconName="Edit" />
@@ -206,11 +363,7 @@ const WorklogListPage: React.FC = () => {
         </div>
 
         <div className={styles.actions}>
-          <WeekSelector
-            week={ctx.currentWeek}
-            year={ctx.currentYear}
-            onChange={handleWeekChange}
-          />
+          {renderTimeControls()}
           <div className={styles.rightActions}>
             <div className={styles.searchWrap}>
               <SearchBox
@@ -223,7 +376,7 @@ const WorklogListPage: React.FC = () => {
               <button
                 type="button"
                 className={formControlStyles.buttonPrimary}
-                onClick={() => navigate("/reports/create")}
+                onClick={() => openCreateWorklog()}
               >
                 <Icon iconName="Add" style={{ marginRight: 6 }} />
                 Thêm mới
@@ -320,11 +473,18 @@ const WorklogListPage: React.FC = () => {
         planStatuses={ctx.myPlanStatuses}
         currentWeek={ctx.currentWeek}
         currentYear={ctx.currentYear}
+        periodLabel={timeFilterLabel}
         pinnedProjectIds={ctx.pinnedProjectIds}
         pinnedPlanIds={ctx.pinnedPlanIds}
         onAddWorklog={(id, type, activityType) => {
-          if (type === "project") navigate(`/reports/create?projectId=${id}`);
-          else navigate(`/reports/create?planId=${id}&activityType=${activityType}`);
+          if (type === "project") {
+            openCreateWorklog({ preselectedProjectId: id });
+          } else {
+            openCreateWorklog({
+              preselectedPlanId: id,
+              preselectedActivityType: activityType,
+            });
+          }
         }}
         onTogglePin={(type, id) => ctx.togglePin(type, id)}
       />
@@ -367,7 +527,7 @@ const WorklogListPage: React.FC = () => {
               item={w}
               canEdit={ctx.canEditWorklog(w)}
               showEmployee={!ctx.isEmployee}
-              onEdit={(item) => navigate(`/reports/edit/${item.id}`)}
+              onEdit={(item) => openEditWorklog(item.id)}
               onDelete={(item) => setDeleteTarget(item)}
               onClick={(item) => setDetailItem(item)}
             />
@@ -425,11 +585,7 @@ const WorklogListPage: React.FC = () => {
 
       {/* Global Mobile Controls (Week + Actions) */}
       <div className={styles.mobileLogsControls}>
-        <WeekSelector
-          week={ctx.currentWeek}
-          year={ctx.currentYear}
-          onChange={handleWeekChange}
-        />
+        {renderTimeControls()}
         <div className={styles.mobileLogsActions}>
           {(ctx.canViewDepartment || ctx.canViewCenter) && (
             <button
@@ -526,7 +682,7 @@ const WorklogListPage: React.FC = () => {
         <button
           type="button"
           className={styles.fab}
-          onClick={() => navigate("/reports/create")}
+          onClick={() => openCreateWorklog()}
           title="Thêm nhật ký mới"
           aria-label="Thêm nhật ký mới"
         >
@@ -569,7 +725,7 @@ const WorklogListPage: React.FC = () => {
           item={detailItem}
           onClose={() => setDetailItem(null)}
           canEdit={detailItem ? ctx.canEditWorklog(detailItem) : false}
-          onEdit={(item) => navigate(`/reports/edit/${item.id}`)}
+          onEdit={(item) => openEditWorklog(item.id)}
           onDelete={(item) => {
             setDetailItem(null);
             setDeleteTarget(item);
@@ -588,6 +744,33 @@ const WorklogListPage: React.FC = () => {
           employeeOptions={ctx.employeeOptions}
           onApply={handleApplyFilter}
         />
+
+        {formPanel && (
+          <SidePanel
+            isOpen={!!formPanel}
+            onClose={closeFormPanel}
+            title={formPanel.mode === "edit" ? "Cập nhật Nhật ký" : "Thêm Nhật ký"}
+            headerIcon={formPanel.mode === "edit" ? "Edit" : "Add"}
+            width="wide"
+          >
+            <WorklogForm
+              context={ctx.context}
+              worklogId={formPanel.mode === "edit" ? formPanel.worklogId : undefined}
+              preselectedProjectId={
+                formPanel.mode === "create" ? formPanel.preselectedProjectId : undefined
+              }
+              preselectedPlanId={
+                formPanel.mode === "create" ? formPanel.preselectedPlanId : undefined
+              }
+              preselectedActivityType={
+                formPanel.mode === "create" ? formPanel.preselectedActivityType : undefined
+              }
+              onSaved={handleFormSaved}
+              onCancel={closeFormPanel}
+              embedded
+            />
+          </SidePanel>
+        )}
       </>
     </DataLoader>
   );

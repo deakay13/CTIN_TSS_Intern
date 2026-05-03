@@ -92,6 +92,27 @@ export default class WorklogService {
     }
   }
 
+  public async getWorklogsByYear(
+    year: number,
+    email: string,
+    scopeInfo?: IWorklogScopeInfo,
+  ): Promise<IWorklog[]> {
+    const info = scopeInfo ?? (await this.getScopeInfo(email));
+
+    switch (info.scope) {
+      case "center":
+        return this.worklogRepo.getByYear(year);
+      case "department": {
+        if (!info.departmentCode) return [];
+        const deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
+        return this.worklogRepo.getByYearForEmails(year, deptEmails);
+      }
+      case "own":
+      default:
+        return this.worklogRepo.getByYearForEmails(year, [email]);
+    }
+  }
+
   public async getById(id: number): Promise<IWorklog | undefined> {
     return this.worklogRepo.getById(id);
   }

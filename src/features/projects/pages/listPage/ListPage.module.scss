@@ -283,10 +283,32 @@
   }
 }
 
+.projectNameCell,
+.compactTextCell,
+.currentProgressCell {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.projectNameCell {
+  color: #111827;
+  font-weight: 600;
+}
+
+.currentProgressCell {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .actionBtns {
   display: flex;
   gap: 4px;
   align-items: center;
+  justify-content: center;
 }
 
 /* ── SidePanel detail body ───────────────────────────────────────────── */

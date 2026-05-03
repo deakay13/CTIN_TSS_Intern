@@ -274,11 +274,14 @@ export const useWorklogFormVM = (
           // No special init needed for new worklog
         }
 
-        // Lọc hiển thị: Giấu những dự án / kế hoạch đã "IsFinish" KHỎI danh sách thả xuống, 
-        // TRỪ KHI đang ở chế độ sửa và chính dự án/kế hoạch đó đang được gắn với worklog này.
+        // Ẩn dự án/kế hoạch đã hoàn thành khỏi danh sách tạo Worklog mới,
+        // nhưng vẫn giữ item hiện tại khi sửa Worklog cũ hoặc mở từ item đã chọn sẵn.
         setProjects((prev) => 
           prev.filter(
-            (p) => !finishedStatusIds.has(p.statusId) || p.id === existingWorklogProjectId || p.id === preselectedProjectId
+            (p) =>
+              !finishedStatusIds.has(p.statusId) ||
+              p.id === existingWorklogProjectId ||
+              p.id === preselectedProjectId
           )
         );
         setPlans((prev) => 
@@ -413,7 +416,7 @@ export const useWorklogFormVM = (
           diffs.push(`Tiến độ hiện tại: ${oldW.currentProgress || fallbackText} -> ${payload.currentProgress || fallbackText}`);
         }
         if (oldW.statusId !== payload.statusId) {
-          diffs.push(`Trạng thái: ${findTitle(statusOptions, oldW.statusId, oldW.statusTitle)} -> ${findTitle(statusOptions, payload.statusId)}`);
+          diffs.push(`Kết quả dự án: ${findTitle(statusOptions, oldW.statusId, oldW.statusTitle)} -> ${findTitle(statusOptions, payload.statusId)}`);
         }
         if (oldW.scopeId !== payload.scopeId) {
           diffs.push(`Phạm vi: ${findTitle(scopeOptions, oldW.scopeId, oldW.scope)} -> ${findTitle(scopeOptions, payload.scopeId)}`);

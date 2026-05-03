@@ -55,9 +55,12 @@ export interface IProjectSPItem {
   ProjectName: string;
   Description?: string;
   StartDate?: string;
+  MilestoneId?: number;
   Milestone?: { Id: number; Title?: string };
+  ProgressId?: number;
   Progress?: { Id: number; Title?: string };
   CurrentProgress?: string;
+  StatusId?: number;
   Status?: { Id: number; Title?: string };
   Customer: string;
   BusinessUnit?: string;

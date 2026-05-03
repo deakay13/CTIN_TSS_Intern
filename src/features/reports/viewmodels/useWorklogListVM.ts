@@ -27,8 +27,81 @@ export interface IMyPlanStatus {
 }
 
 export type MainTab = "work" | "logs";
+export type WorklogTimeFilterMode = "week" | "month" | "quarter" | "year";
 
 const logger = createLogger("WorklogListVM");
+
+function getQuarter(date: Date): number {
+  return Math.floor(date.getMonth() / 3) + 1;
+}
+
+function getDateRangeForTimeFilter(
+  mode: WorklogTimeFilterMode,
+  year: number,
+  month: number,
+  quarter: number,
+): { start: Date; end: Date } | null {
+  if (mode === "week") return null;
+
+  if (mode === "month") {
+    return {
+      start: new Date(year, month - 1, 1, 0, 0, 0, 0),
+      end: new Date(year, month, 0, 23, 59, 59, 999),
+    };
+  }
+
+  if (mode === "quarter") {
+    const startMonth = (quarter - 1) * 3;
+    return {
+      start: new Date(year, startMonth, 1, 0, 0, 0, 0),
+      end: new Date(year, startMonth + 3, 0, 23, 59, 59, 999),
+    };
+  }
+
+  return {
+    start: new Date(year, 0, 1, 0, 0, 0, 0),
+    end: new Date(year, 11, 31, 23, 59, 59, 999),
+  };
+}
+
+function worklogOverlapsDateRange(worklog: IWorklog, start: Date, end: Date): boolean {
+  const range = getWeekRange(worklog.week, worklog.year);
+  const worklogStart = new Date(range.start);
+  worklogStart.setHours(0, 0, 0, 0);
+
+  const worklogEnd = new Date(range.end);
+  worklogEnd.setDate(worklogEnd.getDate() + 2);
+  worklogEnd.setHours(23, 59, 59, 999);
+
+  return worklogStart <= end && worklogEnd >= start;
+}
+
+function getYearsForTimeFilter(
+  mode: WorklogTimeFilterMode,
+  year: number,
+  month: number,
+  quarter: number,
+): number[] {
+  if (mode === "month") {
+    if (month === 1) return [year - 1, year];
+    if (month === 12) return [year, year + 1];
+    return [year];
+  }
+
+  if (mode === "quarter") {
+    if (quarter === 1) return [year - 1, year];
+    if (quarter === 4) return [year, year + 1];
+    return [year];
+  }
+
+  return [year];
+}
+
+function uniqueWorklogs(worklogs: IWorklog[]): IWorklog[] {
+  const map = new Map<number, IWorklog>();
+  worklogs.forEach((worklog) => map.set(worklog.id, worklog));
+  return Array.from(map.values());
+}
 
 export const useWorklogListVM = (
   context: WebPartContext,
@@ -60,6 +133,9 @@ export const useWorklogListVM = (
   const initial = getCurrentWeek();
   const [currentWeek, setCurrentWeek] = React.useState(initial.week);
   const [currentYear, setCurrentYear] = React.useState(initial.year);
+  const [timeFilterMode, setTimeFilterMode] = React.useState<WorklogTimeFilterMode>("week");
+  const [currentMonth, setCurrentMonth] = React.useState(() => new Date().getMonth() + 1);
+  const [currentQuarter, setCurrentQuarter] = React.useState(() => getQuarter(new Date()));
 
   // Filter state — thay thế activeTypeTab đơn
   const [filterTypes, setFilterTypes] = React.useState<ActivityType[]>([]);
@@ -183,13 +259,50 @@ export const useWorklogListVM = (
     const overrideScope: IWorklogScopeInfo = { ...scopeInfo, scope: viewScope };
 
     const result = await safeAction(
-      () =>
-        serviceRef.current.getWorklogsByWeek(
-          currentWeek,
+      async () => {
+        if (timeFilterMode === "week") {
+          return serviceRef.current.getWorklogsByWeek(
+            currentWeek,
+            currentYear,
+            currentUserEmail,
+            overrideScope,
+          );
+        }
+
+        const years = getYearsForTimeFilter(
+          timeFilterMode,
           currentYear,
-          currentUserEmail,
-          overrideScope,
-        ),
+          currentMonth,
+          currentQuarter,
+        );
+        const worklogsByYear = await Promise.all(
+          years.map((year) =>
+            serviceRef.current.getWorklogsByYear(
+              year,
+              currentUserEmail,
+              overrideScope,
+            ),
+          ),
+        );
+        const yearWorklogs = uniqueWorklogs(
+          worklogsByYear.reduce<IWorklog[]>((acc, items) => acc.concat(items), []),
+        );
+
+        const range = getDateRangeForTimeFilter(
+          timeFilterMode,
+          currentYear,
+          currentMonth,
+          currentQuarter,
+        );
+
+        if (!range || timeFilterMode === "year") {
+          return yearWorklogs;
+        }
+
+        return yearWorklogs.filter((worklog) =>
+          worklogOverlapsDateRange(worklog, range.start, range.end),
+        );
+      },
       "Tải nhật ký công việc",
     );
     if (!result.success) {
@@ -198,7 +311,16 @@ export const useWorklogListVM = (
       setWorklogs(result.data);
     }
     setLoading(false);
-  }, [scopeInfo, currentWeek, currentYear, currentUserEmail, viewScope]);
+  }, [
+    scopeInfo,
+    timeFilterMode,
+    currentWeek,
+    currentMonth,
+    currentQuarter,
+    currentYear,
+    currentUserEmail,
+    viewScope,
+  ]);
 
   React.useEffect(() => {
     if (roleResolved && scopeInfo) load();
@@ -369,13 +491,21 @@ export const useWorklogListVM = (
 
   // ── Lọc theo thời gian (Time Filter) ──────────────────────────────────────
   const { filteredProjects, filteredPlans } = React.useMemo(() => {
-    const range = getWeekRange(currentWeek, currentYear);
-    const weekStart = new Date(range.start);
+    const periodRange = getDateRangeForTimeFilter(
+      timeFilterMode,
+      currentYear,
+      currentMonth,
+      currentQuarter,
+    );
+
+    const weekRange = getWeekRange(currentWeek, currentYear);
+    const weekStart = new Date(periodRange?.start || weekRange.start);
     weekStart.setHours(0, 0, 0, 0);
 
-    // getWeekRange trả về end là Thứ 6, +2 để tính đến 23:59:59 của Chủ nhật
-    const weekEnd = new Date(range.end);
-    weekEnd.setDate(weekEnd.getDate() + 2);
+    const weekEnd = new Date(periodRange?.end || weekRange.end);
+    if (!periodRange) {
+      weekEnd.setDate(weekEnd.getDate() + 2);
+    }
     weekEnd.setHours(23, 59, 59, 999);
 
     const _projects = myProjectStatuses.filter((s) => {
@@ -399,7 +529,15 @@ export const useWorklogListVM = (
     });
 
     return { filteredProjects: _projects, filteredPlans: _plans };
-  }, [myProjectStatuses, myPlanStatuses, currentWeek, currentYear]);
+  }, [
+    myProjectStatuses,
+    myPlanStatuses,
+    timeFilterMode,
+    currentWeek,
+    currentMonth,
+    currentQuarter,
+    currentYear,
+  ]);
 
   return {
     worklogs,
@@ -413,8 +551,14 @@ export const useWorklogListVM = (
 
     currentWeek,
     currentYear,
+    timeFilterMode,
+    currentMonth,
+    currentQuarter,
     setCurrentWeek,
     setCurrentYear,
+    setTimeFilterMode,
+    setCurrentMonth,
+    setCurrentQuarter,
 
     filterTypes,
     setFilterTypes,

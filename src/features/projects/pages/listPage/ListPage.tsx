@@ -590,7 +590,7 @@ const ProjectListPage: React.FC = () => {
     () => [
       {
         title: "Cập nhật",
-        width: "120px",
+        width: "116px",
         sticky: "left",
         sortAccessor: (p) => (p.modifiedAt ? new Date(p.modifiedAt) : null),
         render: (p) => {
@@ -638,7 +638,7 @@ const ProjectListPage: React.FC = () => {
 
       {
         title: "Mã nội bộ",
-        width: "110px",
+        width: "118px",
         sortAccessor: (p) => p.internalCode || "",
         render: (p) => (
           <button
@@ -653,7 +653,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Mã Công Ty",
-        width: "110px",
+        width: "118px",
         sortAccessor: (p) => p.projectCode || p.syncReference || "",
         render: (p) => {
           const trackingToken = getProjectTrackingToken(p);
@@ -715,15 +715,16 @@ const ProjectListPage: React.FC = () => {
 
       {
         title: "Tên dự án",
-        width: "200px",
+        width: "170px",
+        wrapText: true,
         sortAccessor: (p) => p.title,
         render: (p) => (
-          <span style={{ fontWeight: 500 }}>{p.title}</span>
+          <span className={styles.projectNameCell}>{p.title}</span>
         ),
       },
       {
         title: "Bắt đầu",
-        width: "110px",
+        width: "92px",
         sortAccessor: (p) => (p.startDate ? new Date(p.startDate) : null),
         render: (p) =>
           p.startDate
@@ -732,49 +733,61 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Giai đoạn",
-        width: "110px",
+        width: "108px",
+        wrapText: true,
         sortAccessor: (p) => p.milestoneTitle || "",
-        render: (p) => p.milestoneTitle || "—",
+        render: (p) => <span className={styles.compactTextCell}>{p.milestoneTitle || "—"}</span>,
+      },
+      {
+        title: "Kết quả dự án",
+        width: "126px",
+        wrapText: true,
+        sortAccessor: (p) => p.statusTitle || "",
+        render: (p) => <span className={styles.compactTextCell}>{p.statusTitle || "—"}</span>,
       },
       {
         title: "Tiến độ hiện tại",
         width: "150px",
+        wrapText: true,
         sortAccessor: (p) => p.currentProgress || "",
-        render: (p) => p.currentProgress || "—",
+        render: (p) => <span className={styles.currentProgressCell}>{p.currentProgress || "—"}</span>,
       },
       {
         title: "Ngân sách",
-        width: "120px",
+        width: "108px",
         sortAccessor: (p) => p.budget ?? 0,
         render: (p) => (typeof p.budget === "number" ? p.budget.toLocaleString("vi-VN") : "—"),
       },
       {
         title: "Khách hàng",
-        width: "140px",
+        width: "120px",
+        wrapText: true,
         sortAccessor: (p) => p.customer,
-        render: (p) => p.customer || "—",
+        render: (p) => <span className={styles.compactTextCell}>{p.customer || "—"}</span>,
       },
       {
         title: "BU",
-        width: "80px",
+        width: "64px",
         sortAccessor: (p) => p.businessUnitCode,
         render: (p) => p.businessUnitCode || "—",
       },
       {
         title: "AM",
-        width: "100px",
+        width: "92px",
+        wrapText: true,
         sortAccessor: (p) => p.am,
-        render: (p) => formatProjectPerson(p.am) || "—",
+        render: (p) => <span className={styles.compactTextCell}>{formatProjectPerson(p.am) || "—"}</span>,
       },
       {
         title: "Phụ trách",
         width: "120px",
+        wrapText: true,
         sortAccessor: (p) => p.leaderName || "",
-        render: (p) => p.leaderName || "—",
+        render: (p) => <span className={styles.compactTextCell}>{p.leaderName || "—"}</span>,
       },
       {
         title: "Thành viên",
-        width: "110px",
+        width: "104px",
         render: (p) => (
           <div onClick={(e) => e.stopPropagation()}>
             <ProjectMembersCell project={p} />
@@ -783,7 +796,9 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Hành động",
-        width: "110px",
+        width: "112px",
+        sticky: "right",
+        right: 0,
         render: (p) => {
           const canEdit = ctx.canEditProject(p);
           return (

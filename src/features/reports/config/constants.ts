@@ -42,7 +42,7 @@ export const WORKLOG_CAT_GROUP_ALIASES: Record<WorklogCategoryGroupKey, readonly
   CATEGORY: ["Công nghệ"],
   SCOPE: ["Phạm vi công việc"],
   PHASE: ["Giai đoạn", "Giai đoạn / Cột mốc", "Tiến độ / Trạng thái"],
-  STATUS: ["Kết quả dự án"],
+  STATUS: ["Kết quả dự án", "Trạng thái"],
 };
 
 export function isWorklogCategoryGroup(

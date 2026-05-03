@@ -74,6 +74,27 @@ export const CategoryFormDesktop: React.FC<ICategoryFormViewProps> = ({
           error={errors?.description}
         />
 
+        <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={form.isStart}
+              onChange={(event) => onUpdate({ isStart: event.target.checked })}
+              disabled={saving}
+            />
+            IsStart
+          </label>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={form.isFinish}
+              onChange={(event) => onUpdate({ isFinish: event.target.checked })}
+              disabled={saving}
+            />
+            IsFinish
+          </label>
+        </div>
+
         <div className={styles.actionRow}>
           <button
             type="button"

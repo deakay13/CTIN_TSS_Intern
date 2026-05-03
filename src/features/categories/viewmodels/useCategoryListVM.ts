@@ -1,11 +1,11 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICategory } from "../models/ICategory";
-import CategoryRepository from "../repositories/CategoryRepository";
+import CategoryRepository, { type ICategoryInput } from "../repositories/CategoryRepository";
 import CategoryService from "../services/CategoryService";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
-import { DEFAULT_GROUP } from "../config/constants";
+import { DEFAULT_GROUP, isCategoryGroup } from "../config/constants";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
 
@@ -97,12 +97,12 @@ export const useCategoryListVM = (
           removeVietnameseTones(c.description.toLowerCase()).includes(q)
       );
     }
-    return items.filter((c) => c.group === selectedGroup);
+    return items.filter((c) => isCategoryGroup(c.group, selectedGroup));
   }, [categories, selectedGroup, searchTerm]);
 
   // ── CRUD handlers (Manager only) ───────────────────────────────────────────
   const handleCreate = React.useCallback(
-    async (payload: { title: string; description: string; group: string }) => {
+    async (payload: ICategoryInput) => {
       if (!isManager) throw new Error("Chỉ Manager mới có quyền tạo danh mục.");
       const result = await safeAction(
         () => serviceRef.current.create(payload),
@@ -119,7 +119,7 @@ export const useCategoryListVM = (
   const handleUpdate = React.useCallback(
     async (
       id: number,
-      payload: { title: string; description: string; group: string },
+      payload: ICategoryInput,
     ) => {
       if (!isManager) throw new Error("Chỉ Manager mới có quyền sửa danh mục.");
       const result = await safeAction(

@@ -14,7 +14,7 @@ interface IWorkItem {
   id: number;
   title: string;
   hasWorklogThisWeek: boolean;
-  activityType?: string;
+  activityType?: ActivityType;
   code?: string;
   phaseTitle?: string;
   isPinned: boolean;
@@ -25,9 +25,10 @@ interface IMyWorkPanelProps {
   planStatuses: IMyPlanStatus[];
   currentWeek: number;
   currentYear: number;
+  periodLabel?: string;
   pinnedProjectIds: number[];
   pinnedPlanIds: number[];
-  onAddWorklog: (id: number, type: WorkItemType, activityType?: string) => void;
+  onAddWorklog: (id: number, type: WorkItemType, activityType?: ActivityType) => void;
   onTogglePin: (type: WorkItemType, id: number) => void;
 }
 
@@ -36,6 +37,7 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
   planStatuses,
   currentWeek,
   currentYear,
+  periodLabel,
   pinnedProjectIds,
   pinnedPlanIds,
   onAddWorklog,
@@ -206,7 +208,7 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
             <span>Công việc của tôi</span>
             <span className={styles.badge}>{allItems.length}</span>
           </div>
-          <div className={styles.weekLabel}>Tuần {currentWeek}/{currentYear}</div>
+          <div className={styles.weekLabel}>{periodLabel || `Tuần ${currentWeek}/${currentYear}`}</div>
           <Icon iconName={collapsed ? "ChevronDown" : "ChevronUp"} className={styles.chevron} />
         </div>
 

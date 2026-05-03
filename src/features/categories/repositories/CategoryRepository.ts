@@ -8,6 +8,8 @@ export interface ICategoryInput {
   title: string;
   description: string;
   group: string;
+  isStart?: boolean;
+  isFinish?: boolean;
 }
 
 export default class CategoryRepository extends ListRepository {
@@ -48,6 +50,8 @@ export default class CategoryRepository extends ListRepository {
       Title: payload.title,
       Description: payload.description,
       Group: payload.group,
+      IsStart: payload.isStart === true,
+      IsFinish: payload.isFinish === true,
     });
     return this.mapCategory(created);
   }
@@ -60,6 +64,8 @@ export default class CategoryRepository extends ListRepository {
     if (payload.title !== undefined) data.Title = payload.title;
     if (payload.description !== undefined) data.Description = payload.description;
     if (payload.group !== undefined) data.Group = payload.group;
+    if (payload.isStart !== undefined) data.IsStart = payload.isStart === true;
+    if (payload.isFinish !== undefined) data.IsFinish = payload.isFinish === true;
 
     await this.updateItem<any>(CATEGORY_LIST_TITLE, id, data);
 

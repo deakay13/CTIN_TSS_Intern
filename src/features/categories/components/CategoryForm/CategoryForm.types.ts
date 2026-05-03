@@ -4,6 +4,8 @@ export interface ICategoryFormState {
   title: string;
   description: string;
   group: string;
+  isStart: boolean;
+  isFinish: boolean;
 }
 
 export interface ICategoryFormViewProps {

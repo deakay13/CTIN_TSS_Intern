@@ -204,6 +204,14 @@
   /* Visual separator */
 }
 
+.stickyRight {
+  position: sticky;
+  z-index: 3;
+  background-color: #fff;
+  border-left: 1px solid #e1e1e1;
+  box-shadow: -8px 0 10px -10px rgba(0, 0, 0, 0.35);
+}
+
 .table thead th.stickyLeft {
   z-index: 110;
   /* Higher than regular header (100) and body sticky (2) */
@@ -211,9 +219,18 @@
   /* Match header bg */
 }
 
+.table thead th.stickyRight {
+  z-index: 111;
+  background-color: #f3f3f3;
+}
+
 .table tbody tr:hover .stickyLeft {
   background-color: #fafafa;
   /* Match hover bg */
+}
+
+.table tbody tr:hover .stickyRight {
+  background-color: #fafafa;
 }
 
 /* Shadow for the last sticky column on scroll */

@@ -184,7 +184,7 @@ export const WorklogDetailPanel: React.FC<IWorklogDetailPanelProps> = ({
             </DetailField>
           )}
 
-          <DetailField label="Trạng thái">
+          <DetailField label={item.activityType === "Project" ? "Kết quả dự án" : "Trạng thái"}>
             <DetailBadge tone={getStatusTone(item.statusTitle)}>
               {item.statusTitle || "—"}
             </DetailBadge>

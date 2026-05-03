@@ -70,6 +70,41 @@
   grid-column: 1 / -1;
 }
 
+.trackingGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.trackingGrid > * {
+  min-width: 0;
+}
+
+.trackingCode {
+  max-width: none;
+}
+
+.trackingStartDate,
+.trackingMilestone,
+.trackingResult {
+  min-width: 0;
+}
+
+.trackingProgress {
+  grid-column: 1 / -1;
+
+  textarea {
+    min-height: 112px;
+  }
+}
+
+.trackingBudget {
+  grid-column: 1 / 2;
+}
+
+.trackingTechnology {
+  grid-column: 2 / -1;
+}
+
 /* ── Readonly field ──────────────────────────────────────────────────── */
 .readonlyField {
   display: flex;
@@ -77,6 +112,10 @@
   gap: 6px;
   align-self: start;
   max-width: 360px;
+}
+
+.readonlyField.trackingCode {
+  max-width: none;
 }
 
 .readonlyLabel {
@@ -377,6 +416,18 @@
 }
 
 /* ── Responsive ────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .trackingGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .trackingProgress,
+  .trackingBudget,
+  .trackingTechnology {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 768px) {
   .formPageWrap {
     padding: 0;

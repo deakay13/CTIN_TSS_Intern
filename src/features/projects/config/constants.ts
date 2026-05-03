@@ -8,7 +8,7 @@ export type ProjectGroupKey = keyof typeof PROJECT_GROUPS;
 
 export const PROJECT_GROUP_ALIASES: Record<ProjectGroupKey, readonly string[]> = {
   MILESTONE: ["Giai đoạn", "Giai đoạn / Cột mốc"],
-  STATUS: ["Kết quả dự án"],
+  STATUS: ["Kết quả dự án", "Trạng thái"],
   TECHNOLOGY: ["Công nghệ"],
 };
 

@@ -54,6 +54,36 @@
   max-width: 320px;
 }
 
+.timeFilterControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.timeFilterSelect,
+.timeFilterYear {
+  height: 36px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 10px;
+  outline: none;
+
+  &:focus {
+    border-color: #006aad;
+    box-shadow: 0 0 0 2px rgba(0, 106, 173, 0.12);
+  }
+}
+
+.timeFilterYear {
+  width: 86px;
+}
+
 /* ── Scope bar ──────────────────────────────────────────────────────── */
 .scopeBar {
   display: flex;
@@ -136,7 +166,11 @@
   span {
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    white-space: normal;
+    word-break: break-word;
   }
 }
 
@@ -313,6 +347,10 @@
   gap: 6px;
   flex-shrink: 0;
   max-width: 100%;
+}
+
+.mobileLogsControls .timeFilterControls {
+  flex: 1 1 auto;
 }
 
 .iconBtn {

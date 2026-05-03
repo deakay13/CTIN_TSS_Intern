@@ -20,6 +20,8 @@ const CreatePage: React.FC = () => {
     title: string;
     description: string;
     group: string;
+    isStart: boolean;
+    isFinish: boolean;
   }) => {
     setSaving(true);
     setError(null);
@@ -40,6 +42,8 @@ const CreatePage: React.FC = () => {
         title: "",
         description: "",
         group: ctx.selectedGroup,
+        isStart: false,
+        isFinish: false,
       }}
       onSubmit={handleSubmit}
       onCancel={() => navigate("..")}

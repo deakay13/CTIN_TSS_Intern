@@ -7,6 +7,21 @@
   padding: 24px;
 }
 
+.embeddedForm {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+
+  .formContainer {
+    gap: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
 .headerContainer {
   display: flex;
   justify-content: space-between;
@@ -194,6 +209,11 @@
   .formPageWrap {
     padding: 16px;
     padding-bottom: 80px; /* Nhường chỗ cho sticky footer */
+  }
+
+  .embeddedForm {
+    padding: 0;
+    padding-bottom: 0;
   }
 
   .headerContainer {

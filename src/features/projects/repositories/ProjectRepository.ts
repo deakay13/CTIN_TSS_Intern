@@ -31,11 +31,14 @@ const SELECT_FIELDS = [
   "ProjectName",
   "Description",
   "StartDate",
+  "MilestoneId",
   "Milestone/Id",
   "Milestone/Title",
+  "ProgressId",
   "Progress/Id",
   "Progress/Title",
   "CurrentProgress",
+  "StatusId",
   "Status/Id",
   "Status/Title",
   "Budget",
@@ -65,10 +68,26 @@ const EXPAND_FIELDS = [
   "Members",
 ];
 
-function extractLookup(field: any): { Id: number; Title?: string } | undefined {
-  if (!field) return undefined;
-  if (field.Id) return { Id: field.Id, Title: field.Title };
-  return undefined;
+function parseLookupId(value: any): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function extractLookup(field: any, fallbackId?: any): { Id: number; Title?: string } | undefined {
+  const id = parseLookupId(field?.Id ?? field?.ID ?? fallbackId);
+  if (!id) return undefined;
+  return { Id: id, Title: field?.Title };
+}
+
+function resolveCategoryTitle(
+  id: number | undefined,
+  currentTitle: string | undefined,
+  categoryTitleById: Map<number, string>,
+): string | undefined {
+  if (currentTitle) return currentTitle;
+  if (!id) return undefined;
+  return categoryTitleById.get(id);
 }
 
 function extractMultiLookupIds(field: any): number[] {
@@ -168,9 +187,9 @@ function formatBudget(value?: number): string {
 }
 
 function mapProject(item: any): IProject {
-  const milestone = extractLookup(item.Milestone);
-  const progress = extractLookup(item.Progress);
-  const status = extractLookup(item.Status);
+  const milestone = extractLookup(item.Milestone, item.MilestoneId);
+  const progress = extractLookup(item.Progress, item.ProgressId);
+  const status = extractLookup(item.Status, item.StatusId);
   const leader = extractLookup(item.Leader);
   const syncReference = item.ProjectCode || undefined;
 
@@ -573,6 +592,27 @@ export default class ProjectRepository extends ListRepository {
 
     const statusMapByYear = new Map<number, Map<string, IAPCProjectCode>>();
     const normalizationTasks: Promise<void>[] = [];
+    const missingCategoryIds = new Set<number>();
+
+    for (const project of projects) {
+      if (project.milestoneId && !project.milestoneTitle) missingCategoryIds.add(project.milestoneId);
+      if (project.progressId && !project.progressTitle) missingCategoryIds.add(project.progressId);
+      if (project.statusId && !project.statusTitle) missingCategoryIds.add(project.statusId);
+    }
+
+    const categoryTitleById = new Map<number, string>();
+    if (missingCategoryIds.size > 0) {
+      try {
+        const categories = await this.categoryRepo.getAll();
+        categories.forEach((category) => {
+          if (missingCategoryIds.has(category.id)) {
+            categoryTitleById.set(category.id, category.title);
+          }
+        });
+      } catch (err) {
+        logger.warn("Không thể tải fallback title danh mục cho dự án:", err);
+      }
+    }
 
     const projectsByYear = new Map<number, string[]>();
     for (const project of projects) {
@@ -592,9 +632,20 @@ export default class ProjectRepository extends ListRepository {
     }
 
     const enrichedProjects = projects.map((project) => {
+      const milestoneTitle = resolveCategoryTitle(project.milestoneId, project.milestoneTitle, categoryTitleById);
+      const progressTitle = resolveCategoryTitle(project.progressId, project.progressTitle, categoryTitleById);
+      const statusTitle = resolveCategoryTitle(project.statusId, project.statusTitle, categoryTitleById);
+      const withCategoryTitles: IProject = {
+        ...project,
+        milestoneTitle,
+        progressTitle,
+        currentProgress: project.currentProgress || progressTitle,
+        statusTitle,
+      };
+
       if (!project.syncReference) {
         return {
-          ...project,
+          ...withCategoryTitles,
           projectCode: undefined,
           syncCodeStatus: null,
           isSyncedFromPMS: false,
@@ -625,7 +676,7 @@ export default class ProjectRepository extends ListRepository {
       }
 
       return {
-        ...project,
+        ...withCategoryTitles,
         syncReference: nextStoredValue,
         projectCode: resolvedState.displayProjectCode,
         syncCodeStatus: resolvedState.normalizedStatus,

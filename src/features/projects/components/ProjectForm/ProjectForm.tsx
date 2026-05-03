@@ -415,23 +415,25 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               <Icon iconName="Calendar" />
               Theo dõi dự án
             </h3>
-            <div className={styles.formGrid}>
-              <div className={styles.readonlyField}>
+            <div className={`${styles.formGrid} ${styles.trackingGrid}`}>
+              <div className={`${styles.readonlyField} ${styles.trackingCode}`}>
                 <span className={styles.readonlyLabel}>Mã nội bộ</span>
                 <div className={styles.readonlyValue}>
                   {isEdit ? (form.internalCode || "—") : "Tự động sinh"}
                 </div>
               </div>
 
-              <DateField
-                label="Ngày bắt đầu"
-                value={form.startDate}
-                onChange={(v) => setField("startDate", v ?? "")}
-                disabled={isFormReadOnly}
-                error={errors.startDate}
-              />
+              <div className={styles.trackingStartDate}>
+                <DateField
+                  label="Ngày bắt đầu"
+                  value={form.startDate}
+                  onChange={(v) => setField("startDate", v ?? "")}
+                  disabled={isFormReadOnly}
+                  error={errors.startDate}
+                />
+              </div>
 
-              <div className={styles.threeColRow}>
+              <div className={styles.trackingMilestone}>
                 <DropdownField
                   label="Giai đoạn"
                   required
@@ -441,6 +443,8 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   disabled={isFormReadOnly}
                   error={errors.milestoneId}
                 />
+              </div>
+              <div className={styles.trackingResult}>
                 <DropdownField
                   label="Kết quả dự án"
                   required
@@ -450,11 +454,13 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   disabled={isFormReadOnly}
                   error={errors.statusId}
                 />
+              </div>
+              <div className={styles.trackingProgress}>
                 <CustomTextField
                   label="Tiến độ hiện tại"
                   required
                   multiline
-                  rows={3}
+                  rows={4}
                   value={form.currentProgress}
                   onChange={(v) => setField("currentProgress", v)}
                   placeholder="Nhập tiến độ hiện tại..."
@@ -463,7 +469,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                 />
               </div>
 
-              <div className={styles.fullWidth}>
+              <div className={styles.trackingBudget}>
                 <div className={styles.budgetFieldWrap}>
                   <CustomTextField
                     label="Ngân sách"
@@ -484,7 +490,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                 </div>
               </div>
 
-              <div className={styles.fullWidth}>
+              <div className={styles.trackingTechnology}>
                 <MultiSelectDropdown
                   label="Công nghệ"
                   required
