@@ -19,7 +19,7 @@ import type { IWorklog, ActivityType } from "../../models/IWorklog";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
 import type { WorklogScope } from "../../services/WorklogService";
-import type { WorklogTimeFilterMode } from "../../viewmodels/useWorklogListVM";
+import type { WorklogTimeFilterMode, IMyProjectStatus } from "../../viewmodels/useWorklogListVM";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import WorklogDetailPanel from "../../components/WorklogDetailPanel/WorklogDetailPanel";
 import WorklogMobileCard from "../../components/WorklogMobileCard/WorklogMobileCard";
@@ -350,8 +350,83 @@ const WorklogListPage: React.FC = () => {
   ];
 
   // ══════════════════════════════════════════════════════════════════════════
-  //  DESKTOP RENDER — giữ nguyên như cũ
+  //  DESKTOP: Project columns (Employee tab "Dự án của tôi")
   // ══════════════════════════════════════════════════════════════════════════
+  const projectColumns: Column<IMyProjectStatus>[] = [
+    {
+      title: "Mã nội bộ",
+      width: "130px",
+      sticky: "left",
+      render: (s: IMyProjectStatus) => (
+        <span style={{ fontWeight: 600, color: "#2563eb" }}>{s.project.internalCode || "—"}</span>
+      ),
+    },
+    {
+      title: "Tên dự án",
+      width: "220px",
+      wrapText: true,
+      render: (s: IMyProjectStatus) => s.project.title || "—",
+    },
+    {
+      title: "Giai đoạn",
+      width: "120px",
+      render: (s: IMyProjectStatus) => s.project.milestoneTitle || "—",
+    },
+    {
+      title: "Kết quả dự án",
+      width: "130px",
+      wrapText: true,
+      render: (s: IMyProjectStatus) => s.project.statusTitle || "—",
+    },
+    {
+      title: "Tiến độ hiện tại",
+      width: "180px",
+      wrapText: true,
+      render: (s: IMyProjectStatus) => s.project.currentProgress || "—",
+    },
+    {
+      title: "Phụ trách",
+      width: "120px",
+      render: (s: IMyProjectStatus) => s.project.leaderName || "—",
+    },
+    {
+      title: "Trạng thái",
+      width: "120px",
+      render: (s: IMyProjectStatus) => (
+        <span style={{
+          fontSize: 12, fontWeight: 500, padding: "3px 10px", borderRadius: 12,
+          backgroundColor: s.hasWorklogThisWeek ? "#dcfce7" : "#fef3c7",
+          color: s.hasWorklogThisWeek ? "#15803d" : "#92400e",
+        }}>
+          {s.hasWorklogThisWeek ? "✓ Đã báo cáo" : "Chưa báo cáo"}
+        </span>
+      ),
+    },
+    {
+      title: "",
+      width: "130px",
+      sticky: "right",
+      right: 0,
+      render: (s: IMyProjectStatus) => (
+        <button
+          type="button"
+          className={formControlStyles.buttonPrimary}
+          onClick={(e) => { e.stopPropagation(); openCreateWorklog({ preselectedProjectId: s.project.id }); }}
+          style={{ fontSize: 12, padding: "5px 12px", whiteSpace: "nowrap" }}
+        >
+          <Icon iconName="Add" style={{ marginRight: 4 }} />
+          Tạo nhật ký
+        </button>
+      ),
+    },
+  ];
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  DESKTOP RENDER
+  // ══════════════════════════════════════════════════════════════════════════
+  const showWorkTab = ctx.isEmployee;
+  const isLogsTab = ctx.activeMainTab === "logs" || !showWorkTab;
+
   const renderDesktop = (): React.ReactElement => (
     <div className={styles.listPageWrap}>
       {/* Header */}
@@ -363,17 +438,41 @@ const WorklogListPage: React.FC = () => {
           </h2>
         </div>
 
+        {/* Main tabs — Employee only */}
+        {showWorkTab && (
+          <div className={styles.mainTabs}>
+            <button
+              type="button"
+              className={`${styles.mainTab} ${ctx.activeMainTab === "work" ? styles.mainTabActive : ""}`}
+              onClick={() => ctx.setActiveMainTab("work")}
+            >
+              <Icon iconName="ProjectDocument" />
+              Dự án của tôi
+            </button>
+            <button
+              type="button"
+              className={`${styles.mainTab} ${ctx.activeMainTab === "logs" ? styles.mainTabActive : ""}`}
+              onClick={() => ctx.setActiveMainTab("logs")}
+            >
+              <Icon iconName="BulletedList" />
+              Nhật ký
+            </button>
+          </div>
+        )}
+
         <div className={styles.actions}>
           {renderTimeControls()}
           <div className={styles.rightActions}>
-            <div className={styles.searchWrap}>
-              <SearchBox
-                value={desktopSearch}
-                onChange={setDesktopSearch}
-                placeholder="Tìm kiếm..."
-              />
-            </div>
-            {ctx.canCreate && (
+            {isLogsTab && (
+              <div className={styles.searchWrap}>
+                <SearchBox
+                  value={desktopSearch}
+                  onChange={setDesktopSearch}
+                  placeholder="Tìm kiếm..."
+                />
+              </div>
+            )}
+            {ctx.canCreate && isLogsTab && (
               <button
                 type="button"
                 className={formControlStyles.buttonPrimary}
@@ -396,71 +495,90 @@ const WorklogListPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Scope bar — desktop only */}
-        {(() => {
-          const availableOptions = SCOPE_OPTIONS.filter((opt) => {
-            if (opt.value === "own") return false;
-            if (opt.value === "department") return ctx.canViewDepartment;
-            if (opt.value === "center") return ctx.canViewCenter;
-            return false;
-          });
-          if (availableOptions.length <= 1) return null;
-          return (
-            <div className={styles.scopeBar}>
-              {availableOptions.map((opt) => (
+        {/* Scope bar + type tabs — logs tab only */}
+        {isLogsTab && (
+          <>
+            {(() => {
+              const availableOptions = SCOPE_OPTIONS.filter((opt) => {
+                if (opt.value === "own") return false;
+                if (opt.value === "department") return ctx.canViewDepartment;
+                if (opt.value === "center") return ctx.canViewCenter;
+                return false;
+              });
+              if (availableOptions.length <= 1) return null;
+              return (
+                <div className={styles.scopeBar}>
+                  {availableOptions.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`${styles.scopeBtn} ${ctx.viewScope === opt.value ? styles.scopeActive : ""}`}
+                      onClick={() => ctx.setViewScope(opt.value as any)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
+
+            <div className={styles.typeTabs}>
+              {DESKTOP_TABS.map((tab) => (
                 <button
-                  key={opt.value}
+                  key={tab.key}
                   type="button"
-                  className={`${styles.scopeBtn} ${ctx.viewScope === opt.value ? styles.scopeActive : ""}`}
-                  onClick={() => ctx.setViewScope(opt.value as any)}
+                  className={`${styles.typeTab} ${desktopTypeTab === tab.key ? styles.typeTabActive : ""}`}
+                  onClick={() => { setDesktopTypeTab(tab.key); setCurrentPage(1); }}
                 >
-                  {opt.label}
+                  {tab.label}
                 </button>
               ))}
             </div>
-          );
-        })()}
-
-        {/* Type tabs — desktop only */}
-        <div className={styles.typeTabs}>
-          {DESKTOP_TABS.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              className={`${styles.typeTab} ${desktopTypeTab === tab.key ? styles.typeTabActive : ""}`}
-              onClick={() => { setDesktopTypeTab(tab.key); setCurrentPage(1); }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+          </>
+        )}
       </div>
 
+      {/* ── Project Tab (Employee only) ── */}
+      {ctx.activeMainTab === "work" && showWorkTab && (
+        <>
+          <DataTable
+            items={ctx.myProjectStatuses}
+            columns={projectColumns}
+            loading={ctx.loading && ctx.myProjectStatuses.length === 0}
+            emptyTitle="Chưa có dự án nào"
+            emptyDescription="Bạn chưa được gán vào dự án nào. Liên hệ quản lý để được phân công."
+          />
+        </>
+      )}
 
+      {/* ── Logs Tab ── */}
+      {isLogsTab && (
+        <>
+          <InlineAlert type="error" message={ctx.error} />
 
-      <InlineAlert type="error" message={ctx.error} />
+          <DataTable
+            items={paginatedItems}
+            columns={columns}
+            loading={isFirstLoad}
+            onRowClick={(item: IWorklog) => setDetailItem(item)}
+            emptyTitle="Chưa có nhật ký nào"
+            emptyDescription={
+              desktopSearch || desktopTypeTab !== "All"
+                ? "Không tìm thấy nhật ký phù hợp."
+                : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
+            }
+          />
 
-      <DataTable
-        items={paginatedItems}
-        columns={columns}
-        loading={isFirstLoad}
-        onRowClick={(item: IWorklog) => setDetailItem(item)}
-        emptyTitle="Chưa có nhật ký nào"
-        emptyDescription={
-          desktopSearch || desktopTypeTab !== "All"
-            ? "Không tìm thấy nhật ký phù hợp."
-            : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
-        }
-      />
-
-      <PaginationControls
-        currentPage={currentPage}
-        totalPages={totalPages}
-        pageSize={pageSize}
-        totalItems={items.length}
-        onPageChange={setCurrentPage}
-        onPageSizeChange={setPageSize}
-      />
+          <PaginationControls
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={items.length}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+          />
+        </>
+      )}
     </div>
   );
 
@@ -550,8 +668,6 @@ const WorklogListPage: React.FC = () => {
   // ══════════════════════════════════════════════════════════════════════════
   //  MOBILE RENDER
   // ══════════════════════════════════════════════════════════════════════════
-  const showWorkTab = ctx.isEmployee;
-
   const renderMobile = (): React.ReactElement => (
     <div className={styles.mobilePageWrap}>
       {/* Page Header */}

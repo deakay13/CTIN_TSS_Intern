@@ -169,6 +169,7 @@
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
+    line-clamp: 3;
     white-space: normal;
     word-break: break-word;
   }
@@ -266,11 +267,12 @@
   color: #006aad;
 }
 
-/* ── Main Tabs ── */
+/* ── Main Tabs (shared desktop + mobile) ── */
 .mainTabs {
   display: flex;
   border-bottom: 2px solid #e5e7eb;
   margin-bottom: 14px;
+  width: fit-content;
 }
 
 .mainTab {
@@ -278,8 +280,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  flex: 1;
-  padding: 10px 12px;
+  flex: none;
+  padding: 10px 20px;
   border: none;
   background: transparent;
   font-size: 13px;
@@ -289,6 +291,7 @@
   border-bottom: 3px solid transparent;
   margin-bottom: -2px;
   transition: all 0.2s;
+  white-space: nowrap;
 
   i { font-size: 14px; }
 

@@ -5,6 +5,7 @@ import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useProjectContext } from "../../context/ProjectContext";
 import type { ProjectTimeFilterMode } from "../../viewmodels/useProjectListVM";
 import type { IProject, IProjectHistoryEvent } from "../../models/IProject";
+import type { IWorklog } from "@features/reports/models/IWorklog";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { SidePanel } from "@core/ui/SidePanel";
 import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
@@ -373,7 +374,7 @@ const ProjectListPage: React.FC = () => {
   }, [canUseProjectSync, projectPanelActiveTab]);
 
   // ── Project Report tab state ─────────────────────────────────────────────
-  const [projectReports, setProjectReports] = React.useState<any[]>([]);
+  const [projectReports, setProjectReports] = React.useState<IWorklog[]>([]);
   const [projectReportsLoading, setProjectReportsLoading] = React.useState(false);
 
   React.useEffect(() => {
@@ -408,7 +409,7 @@ const ProjectListPage: React.FC = () => {
         })
         .finally(() => setProjectReportsLoading(false));
     }
-  }, [projectPanelActiveTab, historyPanelProject, ctx]);
+  }, [projectPanelActiveTab, historyPanelProject, ctx.worklogRepo, ctx.timeFilterMode, ctx.currentWeek, ctx.currentYear, ctx.currentMonth, ctx.currentQuarter, ctx.isUnitManager, ctx.isManager, ctx.deptEmails]);
 
   const handleSyncClick = React.useCallback(async (project: IProject) => {
     if (!canUseProjectSync) return;
