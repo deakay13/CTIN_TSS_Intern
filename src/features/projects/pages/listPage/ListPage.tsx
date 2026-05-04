@@ -1499,7 +1499,9 @@ const ProjectListPage: React.FC = () => {
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, paddingBottom: 12, borderBottom: "1px dashed #e5e7eb" }}>
                               <div style={{ display: "flex", alignItems: "baseline" }}>
                                 <strong style={{ color: "#111827", fontSize: 14 }}>{evt.employeeName}</strong>
-                                <span style={{ color: "#6b7280", fontSize: 12, marginLeft: 8 }}>Tuần {evt.week}/{evt.year}</span>
+                                <span style={{ color: "#6b7280", fontSize: 12, marginLeft: 8 }}>
+                                  Tuần {evt.week}/{evt.year} <span style={{ margin: "0 4px" }}>•</span> {new Date(evt.modifiedAt || evt.createdAt).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}
+                                </span>
                               </div>
                             </div>
                             
