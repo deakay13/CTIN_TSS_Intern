@@ -24,6 +24,7 @@ import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectM
 import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
 import SyncTimeline from "../../components/SyncTimeline/SyncTimeline";
+import WeekSelector from "@features/reports/components/WeekSelector/WeekSelector";
 import type { IAPCProject, IAPCProjectCode } from "../../models/IApcProject";
 import type { ISyncTimelineStep } from "../../services/SyncService";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
@@ -94,14 +95,17 @@ const EMPTY_FILTERS: IProjectFilters = {
   customer: "",
 };
 
-const TIME_MODE_OPTIONS = [
-  { value: "", label: "Tất cả thời gian" },
-  { value: "dateRange", label: "Khoảng ngày" },
-  { value: "week", label: "Theo tuần" },
-  { value: "month", label: "Theo tháng" },
-  { value: "quarter", label: "Theo quý" },
-  { value: "year", label: "Theo năm" },
+const QUICK_TIME_MODE_OPTIONS: { value: Exclude<TimeFilterMode, "" | "dateRange">; label: string }[] = [
+  { value: "week", label: "Tuần" },
+  { value: "month", label: "Tháng" },
+  { value: "quarter", label: "Quý" },
+  { value: "year", label: "Năm" },
 ];
+
+const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => ({
+  value: index + 1,
+  label: `Tháng ${index + 1}`,
+}));
 
 const QUARTER_OPTIONS = [
   { value: "", label: "Chọn quý" },
@@ -110,6 +114,8 @@ const QUARTER_OPTIONS = [
   { value: "3", label: "Quý 3" },
   { value: "4", label: "Quý 4" },
 ];
+
+const QUICK_QUARTER_OPTIONS = QUARTER_OPTIONS.filter((option) => option.value);
 
 function getHistoryActionIcon(action: string): string {
   const text = action.toLocaleLowerCase("vi-VN");
@@ -226,6 +232,23 @@ function matchesTimeFilter(project: IProject, filters: IProjectFilters): boolean
   return true;
 }
 
+function getMonthFilterValue(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+function clearAdvancedFilters(source: IProjectFilters): IProjectFilters {
+  return {
+    ...EMPTY_FILTERS,
+    timeMode: source.timeMode,
+    fromDate: source.fromDate,
+    toDate: source.toDate,
+    week: source.week,
+    month: source.month,
+    quarter: source.quarter,
+    year: source.year,
+  };
+}
+
 function isPendingSyncProject(project: IProject): boolean {
   return (
     project.isSyncedFromPMS &&
@@ -296,29 +319,31 @@ const ProjectListPage: React.FC = () => {
   const isMobile = useIsMobile();
   const toast = useToast();
 
-  // Tính trong render để luôn đúng nếu app mở qua đêm sang tuần mới
-  const currentWeekNumber = React.useMemo(() => getISOWeekNumber(new Date()), []);
+  // Mặc định lọc dự án theo tuần hiện tại, giống màn Nhật ký công việc.
+  const initialDate = React.useMemo(() => new Date(), []);
+  const currentWeekNumber = React.useMemo(() => getISOWeekNumber(initialDate), [initialDate]);
+  const currentYear = initialDate.getFullYear();
+  const initialFilters = React.useMemo<IProjectFilters>(
+    () => ({
+      ...EMPTY_FILTERS,
+      timeMode: "week",
+      week: String(currentWeekNumber),
+      year: String(currentYear),
+    }),
+    [currentWeekNumber, currentYear],
+  );
 
   // ── Search & filter state ─────────────────────────────────────────────────
   const [localSearch, setLocalSearch] = React.useState("");
   const debouncedSearch = useDebounce(localSearch, 250);
 
-  const [filters, setFilters] = React.useState<IProjectFilters>({ ...EMPTY_FILTERS });
+  const [filters, setFilters] = React.useState<IProjectFilters>(initialFilters);
 
   const [pendingFilters, setPendingFilters] = React.useState(filters);
   const [filterCalloutOpen, setFilterCalloutOpen] = React.useState(false);
   const filterBtnRef = React.useRef<HTMLButtonElement>(null);
-  const currentYear = new Date().getFullYear();
 
   const activeFilterCount = React.useMemo(() => {
-    let count = 0;
-
-    if (filters.timeMode === "dateRange" && (filters.fromDate || filters.toDate)) count += 1;
-    if (filters.timeMode === "week" && filters.year && filters.week) count += 1;
-    if (filters.timeMode === "month" && filters.month) count += 1;
-    if (filters.timeMode === "quarter" && filters.year && filters.quarter) count += 1;
-    if (filters.timeMode === "year" && filters.year) count += 1;
-
     const fieldKeys: (keyof IProjectFilters)[] = [
       "milestone",
       "status",
@@ -330,152 +355,199 @@ const ProjectListPage: React.FC = () => {
       "customer",
     ];
 
-    return count + fieldKeys.filter((key) => !!filters[key]).length;
+    return fieldKeys.filter((key) => !!filters[key]).length;
   }, [filters]);
 
-  const handleTimeModeChange = React.useCallback((value: string) => {
-    const mode = value as TimeFilterMode;
-    const now = new Date();
-    const currentMonth = `${currentYear}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const hasAnyFilter = Boolean(filters.timeMode || activeFilterCount > 0);
 
-    setPendingFilters((previous) => ({
-      ...previous,
-      timeMode: mode,
+  const applyQuickTimeFilter = React.useCallback((patch: Pick<IProjectFilters, "timeMode"> & Partial<IProjectFilters>) => {
+    const nextTimeFields: Partial<IProjectFilters> = {
       fromDate: "",
       toDate: "",
-      week: mode === "week" ? String(currentWeekNumber) : "",
-      month: mode === "month" ? currentMonth : "",
-      quarter: mode === "quarter" ? String(Math.floor(now.getMonth() / 3) + 1) : "",
-      year: mode === "week" || mode === "quarter" || mode === "year" ? String(currentYear) : "",
-    }));
-  }, [currentWeekNumber, currentYear]);
-
-  const renderTimeFilterControls = React.useCallback((isCompact: boolean = false) => {
-    const timeGridStyle: React.CSSProperties = {
-      display: "grid",
-      gridTemplateColumns: isCompact ? "1fr" : "repeat(2, minmax(0, 1fr))",
-      gap: 12,
-      marginTop: 12,
+      week: "",
+      month: "",
+      quarter: "",
+      year: "",
+      ...patch,
     };
 
+    setFilters((previous) => ({ ...previous, ...nextTimeFields }));
+    setPendingFilters((previous) => ({ ...previous, ...nextTimeFields }));
+  }, []);
+
+  const handleQuickTimeModeChange = React.useCallback((mode: Exclude<TimeFilterMode, "" | "dateRange">) => {
+    const now = new Date();
+    const month = now.getMonth() + 1;
+
+    if (mode === "week") {
+      applyQuickTimeFilter({
+        timeMode: "week",
+        week: String(currentWeekNumber),
+        year: String(currentYear),
+      });
+      return;
+    }
+
+    if (mode === "month") {
+      applyQuickTimeFilter({
+        timeMode: "month",
+        month: getMonthFilterValue(currentYear, month),
+        year: String(currentYear),
+      });
+      return;
+    }
+
+    if (mode === "quarter") {
+      applyQuickTimeFilter({
+        timeMode: "quarter",
+        quarter: String(Math.floor(now.getMonth() / 3) + 1),
+        year: String(currentYear),
+      });
+      return;
+    }
+
+    applyQuickTimeFilter({
+      timeMode: "year",
+      year: String(currentYear),
+    });
+  }, [applyQuickTimeFilter, currentWeekNumber, currentYear]);
+
+  const renderQuickTimeControls = React.useCallback(() => {
+    const mode = (
+      filters.timeMode === "month" ||
+      filters.timeMode === "quarter" ||
+      filters.timeMode === "year"
+        ? filters.timeMode
+        : "week"
+    ) as Exclude<TimeFilterMode, "" | "dateRange">;
+    const selectedYear = Number(filters.year) || currentYear;
+    const selectedMonth = filters.month ? Number(filters.month.split("-")[1]) || initialDate.getMonth() + 1 : initialDate.getMonth() + 1;
+    const selectedQuarter = Number(filters.quarter) || Math.floor(initialDate.getMonth() / 3) + 1;
+
     return (
-      <div
-        style={{
-          paddingBottom: 18,
-          borderBottom: "1px solid #e5e7eb",
-        }}
-      >
-        <DropdownField
-          label="Ngày bắt đầu"
-          options={TIME_MODE_OPTIONS}
-          value={pendingFilters.timeMode}
-          onChange={handleTimeModeChange}
-        />
+      <div className={styles.timeFilterControls}>
+        <select
+          className={styles.timeFilterSelect}
+          value={mode}
+          onChange={(event) => handleQuickTimeModeChange(event.target.value as Exclude<TimeFilterMode, "" | "dateRange">)}
+          aria-label="Kiểu lọc thời gian"
+        >
+          {QUICK_TIME_MODE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
 
-        {pendingFilters.timeMode === "dateRange" && (
-          <div style={timeGridStyle}>
-            <div>
-              <label className={formControlStyles.fieldLabel}>Từ ngày</label>
-              <input
-                type="date"
-                className={formControlStyles.inputControl}
-                value={pendingFilters.fromDate}
-                onChange={(e) => setPendingFilters((p) => ({ ...p, fromDate: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className={formControlStyles.fieldLabel}>Đến ngày</label>
-              <input
-                type="date"
-                className={formControlStyles.inputControl}
-                value={pendingFilters.toDate}
-                onChange={(e) => setPendingFilters((p) => ({ ...p, toDate: e.target.value }))}
-              />
-            </div>
-          </div>
+        {mode === "week" && (
+          <WeekSelector
+            week={Number(filters.week) || currentWeekNumber}
+            year={selectedYear}
+            onChange={(week, year) => {
+              applyQuickTimeFilter({
+                timeMode: "week",
+                week: String(week),
+                year: String(year),
+              });
+            }}
+          />
         )}
 
-        {pendingFilters.timeMode === "week" && (
-          <div style={timeGridStyle}>
-            <div>
-              <label className={formControlStyles.fieldLabel}>Năm</label>
-              <input
-                type="number"
-                min="2000"
-                max="2100"
-                className={formControlStyles.inputControl}
-                value={pendingFilters.year}
-                onChange={(e) => setPendingFilters((p) => ({ ...p, year: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className={formControlStyles.fieldLabel}>Tuần</label>
-              <input
-                type="number"
-                min="1"
-                max="53"
-                className={formControlStyles.inputControl}
-                value={pendingFilters.week}
-                onChange={(e) => setPendingFilters((p) => ({ ...p, week: e.target.value }))}
-              />
-            </div>
-          </div>
+        {mode === "month" && (
+          <select
+            className={styles.timeFilterSelect}
+            value={selectedMonth}
+            onChange={(event) => {
+              const month = Number(event.target.value);
+              applyQuickTimeFilter({
+                timeMode: "month",
+                month: getMonthFilterValue(selectedYear, month),
+                year: String(selectedYear),
+              });
+            }}
+            aria-label="Chọn tháng"
+          >
+            {MONTH_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         )}
 
-        {pendingFilters.timeMode === "month" && (
-          <div style={timeGridStyle}>
-            <div>
-              <label className={formControlStyles.fieldLabel}>Tháng / năm</label>
-              <input
-                type="month"
-                className={formControlStyles.inputControl}
-                value={pendingFilters.month}
-                onChange={(e) => setPendingFilters((p) => ({ ...p, month: e.target.value }))}
-              />
-            </div>
-          </div>
+        {mode === "quarter" && (
+          <select
+            className={styles.timeFilterSelect}
+            value={String(selectedQuarter)}
+            onChange={(event) => {
+              applyQuickTimeFilter({
+                timeMode: "quarter",
+                quarter: event.target.value,
+                year: String(selectedYear),
+              });
+            }}
+            aria-label="Chọn quý"
+          >
+            {QUICK_QUARTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         )}
 
-        {pendingFilters.timeMode === "quarter" && (
-          <div style={timeGridStyle}>
-            <div>
-              <label className={formControlStyles.fieldLabel}>Năm</label>
-              <input
-                type="number"
-                min="2000"
-                max="2100"
-                className={formControlStyles.inputControl}
-                value={pendingFilters.year}
-                onChange={(e) => setPendingFilters((p) => ({ ...p, year: e.target.value }))}
-              />
-            </div>
-            <DropdownField
-              label="Quý"
-              options={QUARTER_OPTIONS}
-              value={pendingFilters.quarter}
-              onChange={(value) => setPendingFilters((p) => ({ ...p, quarter: value }))}
-            />
-          </div>
-        )}
+        {mode !== "week" && (
+          <input
+            className={styles.timeFilterYear}
+            type="number"
+            min="2000"
+            max="2100"
+            value={selectedYear}
+            onChange={(event) => {
+              if (!event.target.value) return;
+              const year = Number(event.target.value);
+              if (!Number.isFinite(year)) return;
 
-        {pendingFilters.timeMode === "year" && (
-          <div style={timeGridStyle}>
-            <div>
-              <label className={formControlStyles.fieldLabel}>Năm</label>
-              <input
-                type="number"
-                min="2000"
-                max="2100"
-                className={formControlStyles.inputControl}
-                value={pendingFilters.year}
-                onChange={(e) => setPendingFilters((p) => ({ ...p, year: e.target.value }))}
-              />
-            </div>
-          </div>
+              if (mode === "month") {
+                applyQuickTimeFilter({
+                  timeMode: "month",
+                  month: getMonthFilterValue(year, selectedMonth),
+                  year: String(year),
+                });
+                return;
+              }
+
+              if (mode === "quarter") {
+                applyQuickTimeFilter({
+                  timeMode: "quarter",
+                  quarter: String(selectedQuarter),
+                  year: String(year),
+                });
+                return;
+              }
+
+              applyQuickTimeFilter({
+                timeMode: "year",
+                year: String(year),
+              });
+            }}
+            aria-label="Chọn năm"
+          />
         )}
       </div>
     );
-  }, [handleTimeModeChange, pendingFilters]);
+  }, [
+    applyQuickTimeFilter,
+    currentWeekNumber,
+    currentYear,
+    filters.month,
+    filters.quarter,
+    filters.timeMode,
+    filters.week,
+    filters.year,
+    handleQuickTimeModeChange,
+    initialDate,
+  ]);
 
   React.useEffect(() => {
     ctx.setSearchTerm(debouncedSearch);
@@ -1031,6 +1103,10 @@ const ProjectListPage: React.FC = () => {
               />
             </div>
             
+            <div className={styles.timeFilterSlot}>
+              {renderQuickTimeControls()}
+            </div>
+
             <div className={styles.actionGroup}>
               {/* Thay đổi gần đây */}
               <button
@@ -1087,7 +1163,7 @@ const ProjectListPage: React.FC = () => {
                 <Icon iconName="ProjectDocument" style={{ fontSize: 40, color: "#d1d5db", display: "block", marginBottom: 12 }} />
                 <p style={{ margin: 0, fontWeight: 600, color: "#6b7280" }}>Chưa có dự án nào</p>
                 <p style={{ margin: "4px 0 0", fontSize: 13, color: "#9ca3af" }}>
-                  {localSearch || activeFilterCount > 0
+                  {localSearch || hasAnyFilter
                     ? "Không tìm thấy dự án phù hợp với bộ lọc hiện tại."
                     : "Thêm dự án mới để bắt đầu quản lý."}
                 </p>
@@ -1110,7 +1186,7 @@ const ProjectListPage: React.FC = () => {
               loading={isFirstLoad}
               emptyTitle="Chưa có dự án nào"
               emptyDescription={
-                localSearch || activeFilterCount > 0
+                localSearch || hasAnyFilter
                   ? "Không tìm thấy dự án phù hợp với bộ lọc hiện tại."
                   : "Thêm dự án mới để bắt đầu quản lý."
               }
@@ -1201,8 +1277,6 @@ const ProjectListPage: React.FC = () => {
         >
           <div style={{ padding: "20px 24px" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-              {renderTimeFilterControls(false)}
-
               <div
                 style={{
                   display: "grid",
@@ -1240,7 +1314,7 @@ const ProjectListPage: React.FC = () => {
           <div style={{ padding: "12px 16px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", justifyContent: "flex-end", gap: 10, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, position: "sticky", bottom: 0 }}>
             <button type="button" className={formControlStyles.buttonGhost}
               onClick={() => {
-                const empty = { ...EMPTY_FILTERS };
+                const empty = clearAdvancedFilters(filters);
                 setPendingFilters(empty); setFilters(empty); setFilterCalloutOpen(false);
               }}
               style={{ marginRight: "auto", color: "#dc2626" }}
@@ -1286,7 +1360,6 @@ const ProjectListPage: React.FC = () => {
 
             {/* Scrollable filter fields — 1 column, touch-friendly */}
             <div style={{ overflowY: "auto", flex: 1, padding: "16px", display: "flex", flexDirection: "column", gap: 16 }}>
-              {renderTimeFilterControls(true)}
               <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
                 onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
               <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
@@ -1317,7 +1390,7 @@ const ProjectListPage: React.FC = () => {
             <div style={{ padding: "12px 16px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", gap: 10, flexShrink: 0 }}>
               <button type="button" className={formControlStyles.buttonGhost}
                 onClick={() => {
-                  const empty = { ...EMPTY_FILTERS };
+                  const empty = clearAdvancedFilters(filters);
                   setPendingFilters(empty); setFilters(empty); setFilterCalloutOpen(false);
                 }}
                 style={{ marginRight: "auto", color: "#dc2626" }}

@@ -295,7 +295,8 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Phạm vi",
-      width: "74px",
+      width: "120px",
+      wrapText: true,
       render: (w: IWorklog) => w.scope || "—",
     },
     {

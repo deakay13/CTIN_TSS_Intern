@@ -178,6 +178,8 @@ export default class WorklogService {
     if (payload.activityType === "Project" && !payload.currentProgress?.trim())
       errors.push("Vui lòng nhập tiến độ hiện tại.");
     if (!payload.statusId) errors.push("Vui lòng chọn kết quả dự án."); // Data Def: Status Required
+    if (payload.activityType === "Project" && (!payload.scopeIds || payload.scopeIds.length === 0))
+      errors.push("Vui lòng chọn phạm vi.");
     if (payload.activityType && payload.activityType !== "Project" && !payload.endDate)
       errors.push("Ngày kết thúc là bắt buộc."); // REP-BR-09
     if (!payload.effort || payload.effort < EFFORT_MIN || payload.effort > EFFORT_MAX)

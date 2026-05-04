@@ -35,7 +35,7 @@ interface IFormState {
   phaseId?: number;
   currentProgress: string;
   statusId?: number;
-  scopeId?: number;
+  scopeIds: number[];
   endDate?: string;
   effort: number;
   description: string;
@@ -50,6 +50,7 @@ const INITIAL_FORM: IFormState = {
   activityType: "" as ActivityType,
   effort: 1,
   categoryIds: [],
+  scopeIds: [],
   currentProgress: "",
   description: "",
   nextPlan: "",
@@ -138,7 +139,7 @@ export const useWorklogFormVM = (
           next.currentProgress = "";
           next.statusId = undefined;
           next.endDate = undefined;
-          next.scopeId = undefined;
+          next.scopeIds = [];
         }
 
         return next;
@@ -261,7 +262,11 @@ export const useWorklogFormVM = (
               statusId: existing.statusId,
               endDate: planEndDate,
               effort: hoursToDays(existing.effort),
-              scopeId: existing.scopeId,
+              scopeIds: existing.scopeIds && existing.scopeIds.length > 0
+                ? existing.scopeIds
+                : existing.scopeId
+                  ? [existing.scopeId]
+                  : [],
               description: existing.description,
               nextPlan: existing.nextPlan || "",
               risk: existing.risk || "",
@@ -325,7 +330,7 @@ export const useWorklogFormVM = (
     if (!form.phaseId && form.activityType) newErrors.phaseId = "Vui lòng chọn giai đoạn.";
     if (form.activityType === "Project" && !form.currentProgress?.trim()) newErrors.currentProgress = "Vui lòng nhập tiến độ hiện tại.";
     if (!form.statusId && form.activityType) newErrors.statusId = "Vui lòng chọn kết quả dự án.";
-    if (form.activityType === "Project" && !form.scopeId) newErrors.scopeId = "Vui lòng chọn phạm vi.";
+    if (form.activityType === "Project" && form.scopeIds.length === 0) newErrors.scopeIds = "Vui lòng chọn phạm vi.";
     if (form.activityType && form.activityType !== "Project" && !form.endDate) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
     if ((!form.effort || form.effort < EFFORT_DAY_MIN || form.effort > EFFORT_DAY_MAX) && !allowExistingEffort) {
       newErrors.effort = `Thời lượng phải từ ${EFFORT_DAY_MIN} đến ${EFFORT_DAY_MAX} ngày.`;
@@ -353,7 +358,7 @@ export const useWorklogFormVM = (
       statusId: form.statusId,
       endDate: form.activityType !== "Project" ? form.endDate : undefined,
       effort: daysToHours(form.effort),
-      scopeId: form.activityType === "Project" ? form.scopeId : undefined,
+      scopeIds: form.activityType === "Project" ? form.scopeIds : undefined,
       description: form.description,
       nextPlan: form.nextPlan,
       risk: form.risk,
@@ -397,6 +402,10 @@ export const useWorklogFormVM = (
         if (!ids || ids.length === 0) return fallback || fallbackText;
         return ids.map((id) => findTitle(categoryOptions, id)).join(", ");
       };
+      const stringifyScopes = (ids?: number[], fallback?: string) => {
+        if (!ids || ids.length === 0) return fallback || fallbackText;
+        return ids.map((id) => findTitle(scopeOptions, id)).join(", ");
+      };
       const buildProjectDetails = (targetProjectId: number) => {
         if (!worklogId || !oldW) {
           return `${actorName} đã ghi nhận ${formatEffortWithDayUnitFromHours(payload.effort)} làm việc: ${payload.description || "(không có mô tả)"}`;
@@ -418,8 +427,8 @@ export const useWorklogFormVM = (
         if (oldW.statusId !== payload.statusId) {
           diffs.push(`Kết quả dự án: ${findTitle(statusOptions, oldW.statusId, oldW.statusTitle)} -> ${findTitle(statusOptions, payload.statusId)}`);
         }
-        if (oldW.scopeId !== payload.scopeId) {
-          diffs.push(`Phạm vi: ${findTitle(scopeOptions, oldW.scopeId, oldW.scope)} -> ${findTitle(scopeOptions, payload.scopeId)}`);
+        if (JSON.stringify(oldW.scopeIds || []) !== JSON.stringify(payload.scopeIds || [])) {
+          diffs.push(`Phạm vi: ${stringifyScopes(oldW.scopeIds, oldW.scope)} -> ${stringifyScopes(payload.scopeIds)}`);
         }
         if (oldW.effort !== payload.effort) {
           diffs.push(`Thời lượng: ${formatEffortWithDayUnitFromHours(oldW.effort)} -> ${formatEffortWithDayUnitFromHours(payload.effort)}`);

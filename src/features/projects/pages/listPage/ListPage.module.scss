@@ -93,6 +93,41 @@
   box-sizing: border-box;
 }
 
+.timeFilterSlot {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.timeFilterControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.timeFilterSelect,
+.timeFilterYear {
+  height: 36px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 10px;
+  outline: none;
+
+  &:focus {
+    border-color: #006aad;
+    box-shadow: 0 0 0 2px rgba(0, 106, 173, 0.12);
+  }
+}
+
+.timeFilterYear {
+  width: 86px;
+}
+
 .actionGroup {
   display: flex;
   align-items: center;
@@ -368,6 +403,11 @@
     width: 100%;
     max-width: none;
     padding-right: 0;
+  }
+
+  .timeFilterSlot {
+    flex: none;
+    width: 100%;
   }
 
   .actionGroup {

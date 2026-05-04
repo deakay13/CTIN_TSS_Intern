@@ -30,6 +30,8 @@ export interface IWorklog {
   statusId?: number;
   statusTitle?: string;
   scopeId?: number;
+  scopeIds?: number[];
+  scopeTitles?: string[];
   effort: number;
   scope: string;
   description: string;
@@ -53,7 +55,9 @@ export interface IWorklogSPItem {
   CurrentProgress?: string;
   Status?: { Id: number; Title?: string };
   Effort: number;
-  WorklogScope?: { Id: number; Title?: string };
+  WorklogScope?:
+    | { results?: { Id: number; Title?: string }[] }
+    | { Id: number; Title?: string };
   Description?: string;
   NextPlan?: string;
   Risk?: string;
@@ -75,6 +79,7 @@ export interface IWorklogInput {
   endDate?: string;
   effort: number;
   scopeId?: number;
+  scopeIds?: number[];
   description: string;
   nextPlan?: string;
   risk?: string;

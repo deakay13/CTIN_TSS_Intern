@@ -84,6 +84,8 @@ function mapWorklog(item: IWorklogSPItem): IWorklog {
   const phase = extractLookup(item.Progress);
   const status = extractLookup(item.Status);
   const scope = extractLookup(item.WorklogScope);
+  const scopeIds = extractLookupIds(item.WorklogScope);
+  const scopeTitles = extractLookupTitles(item.WorklogScope);
   const range = getWeekRange(item.Week, item.Year);
 
   return {
@@ -105,9 +107,11 @@ function mapWorklog(item: IWorklogSPItem): IWorklog {
     currentProgress: item.CurrentProgress || undefined,
     statusId: status?.id,
     statusTitle: status?.title,
-    scopeId: scope?.id,
+    scopeId: scopeIds[0] || scope?.id,
+    scopeIds,
+    scopeTitles,
     effort: item.Effort ?? 0,
-    scope: scope?.title || "",
+    scope: scopeTitles.join(", ") || scope?.title || "",
     description: stripHtml(item.Description),
     nextPlan: stripHtml(item.NextPlan) || undefined,
     risk: stripHtml(item.Risk) || undefined,
@@ -395,7 +399,13 @@ export default class WorklogRepository extends ListRepository {
     if (payload.phaseId) body.ProgressId = payload.phaseId;
     body.CurrentProgress = payload.currentProgress || "";
     if (payload.statusId) body.StatusId = payload.statusId;
-    if (payload.scopeId) body.WorklogScopeId = payload.scopeId;
+    const scopeIds = payload.scopeIds ?? (payload.scopeId ? [payload.scopeId] : []);
+    if (scopeIds.length > 0) {
+      body.WorklogScopeId = {
+        __metadata: { type: "Collection(Edm.Int32)" },
+        results: scopeIds,
+      };
+    }
 
     return body;
   }
@@ -438,8 +448,11 @@ export default class WorklogRepository extends ListRepository {
     if (payload.statusId) body.StatusId = payload.statusId;
     else body.StatusId = null;
 
-    if (payload.scopeId) body.WorklogScopeId = payload.scopeId;
-    else body.WorklogScopeId = null;
+    const scopeIds = payload.scopeIds ?? (payload.scopeId ? [payload.scopeId] : []);
+    body.WorklogScopeId = {
+      __metadata: { type: "Collection(Edm.Int32)" },
+      results: scopeIds,
+    };
 
     return body;
   }

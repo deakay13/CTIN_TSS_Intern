@@ -224,16 +224,17 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     </div>
                   )}
                   {isProject && (
-                    <DropdownField
+                    <MultiSelectDropdown
                       label="Phạm vi"
                       required
-                      options={[
-                        { value: "", label: "— Chọn —" },
-                        ...scopeOptions.map((opt) => ({ value: String(opt.id), label: opt.title })),
-                      ]}
-                      value={form.scopeId ? String(form.scopeId) : ""}
-                      onChange={(v) => setField("scopeId", v ? Number(v) : undefined)}
-                      error={errors.scopeId}
+                      multiple
+                      options={scopeOptions.map((opt) => ({ value: String(opt.id), label: opt.title }))}
+                      value={form.scopeIds.map(String)}
+                      onChange={(vals) => {
+                        const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];
+                        setField("scopeIds", arr.map(Number));
+                      }}
+                      error={errors.scopeIds}
                     />
                   )}
                   {/* Ngày kết thúc: chỉ hiện với loại kế hoạch (Plan) */}
