@@ -307,6 +307,8 @@ export const useProjectListVM = (
     canEditProject,
     handleDelete,
     updateProjectInList,
+    worklogRepo: worklogRepoRef.current,
+    deptEmails,
   };
 };
 
