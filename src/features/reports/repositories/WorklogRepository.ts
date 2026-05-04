@@ -456,4 +456,23 @@ export default class WorklogRepository extends ListRepository {
 
     return body;
   }
+
+  public async getByProjectId(projectId: number): Promise<IWorklog[]> {
+    try {
+      const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: "Project/Id eq ${projectId}",
+        orderBy: [
+          { field: "Year", ascending: false },
+          { field: "Week", ascending: false },
+          { field: "Modified", ascending: false }
+        ]
+      });
+      return items.map(mapWorklog);
+    } catch (err) {
+      logger.error("getByProjectId failed:", err);
+      throw err;
+    }
+  }
 }

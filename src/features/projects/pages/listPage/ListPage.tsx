@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useProjectContext } from "../../context/ProjectContext";
+import type { ProjectTimeFilterMode } from "../../viewmodels/useProjectListVM";
 import type { IProject, IProjectHistoryEvent } from "../../models/IProject";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { SidePanel } from "@core/ui/SidePanel";
@@ -35,16 +36,8 @@ import styles from "./ListPage.module.scss";
 
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
-type TimeFilterMode = "" | "dateRange" | "week" | "month" | "quarter" | "year";
 
 interface IProjectFilters {
-  timeMode: TimeFilterMode;
-  fromDate: string;
-  toDate: string;
-  week: string;
-  month: string;
-  quarter: string;
-  year: string;
   milestone: string;
   status: string;
   budget: string;
@@ -78,13 +71,6 @@ const SYNC_PLACEHOLDER_STEPS = [
 ];
 
 const EMPTY_FILTERS: IProjectFilters = {
-  timeMode: "",
-  fromDate: "",
-  toDate: "",
-  week: "",
-  month: "",
-  quarter: "",
-  year: "",
   milestone: "",
   status: "",
   budget: "",
@@ -95,7 +81,7 @@ const EMPTY_FILTERS: IProjectFilters = {
   customer: "",
 };
 
-const QUICK_TIME_MODE_OPTIONS: { value: Exclude<TimeFilterMode, "" | "dateRange">; label: string }[] = [
+const QUICK_TIME_MODE_OPTIONS: { value: ProjectTimeFilterMode; label: string }[] = [
   { value: "week", label: "Tuần" },
   { value: "month", label: "Tháng" },
   { value: "quarter", label: "Quý" },
@@ -108,14 +94,11 @@ const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => ({
 }));
 
 const QUARTER_OPTIONS = [
-  { value: "", label: "Chọn quý" },
-  { value: "1", label: "Quý 1" },
-  { value: "2", label: "Quý 2" },
-  { value: "3", label: "Quý 3" },
-  { value: "4", label: "Quý 4" },
+  { value: 1, label: "Quý 1" },
+  { value: 2, label: "Quý 2" },
+  { value: 3, label: "Quý 3" },
+  { value: 4, label: "Quý 4" },
 ];
-
-const QUICK_QUARTER_OPTIONS = QUARTER_OPTIONS.filter((option) => option.value);
 
 function getHistoryActionIcon(action: string): string {
   const text = action.toLocaleLowerCase("vi-VN");
@@ -167,86 +150,12 @@ function groupHistoryEvents(histories: IProjectHistoryEvent[]): IHistoryEventGro
   return groups;
 }
 
-function getISOWeekInfo(d: Date): { week: number; year: number } {
+function getISOWeekNumber(d: Date): number {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const dayNum = date.getUTCDay() || 7;
   date.setUTCDate(date.getUTCDate() + 4 - dayNum);
   const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  return {
-    week: Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7),
-    year: date.getUTCFullYear(),
-  };
-}
-
-function getISOWeekNumber(d: Date): number {
-  return getISOWeekInfo(d).week;
-}
-
-function getProjectStartDate(project: IProject): Date | null {
-  if (!project.startDate) return null;
-  const date = new Date(project.startDate);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function matchesTimeFilter(project: IProject, filters: IProjectFilters): boolean {
-  const mode = filters.timeMode;
-
-  if (!mode) {
-    return true;
-  }
-
-  if (mode === "dateRange" && !filters.fromDate && !filters.toDate) return true;
-  if (mode === "week" && (!filters.year || !filters.week)) return true;
-  if (mode === "month" && !filters.month) return true;
-  if (mode === "quarter" && (!filters.year || !filters.quarter)) return true;
-  if (mode === "year" && !filters.year) return true;
-
-  const startDate = getProjectStartDate(project);
-  if (!startDate) return false;
-
-  if (mode === "dateRange") {
-    if (filters.fromDate && startDate < new Date(filters.fromDate)) return false;
-    if (filters.toDate && startDate > new Date(filters.toDate)) return false;
-    return true;
-  }
-
-  if (mode === "week") {
-    const weekInfo = getISOWeekInfo(startDate);
-    return weekInfo.year === Number(filters.year) && weekInfo.week === Number(filters.week);
-  }
-
-  if (mode === "month") {
-    const [year, month] = filters.month.split("-").map(Number);
-    return startDate.getFullYear() === year && startDate.getMonth() + 1 === month;
-  }
-
-  if (mode === "quarter") {
-    const quarter = Math.floor(startDate.getMonth() / 3) + 1;
-    return startDate.getFullYear() === Number(filters.year) && quarter === Number(filters.quarter);
-  }
-
-  if (mode === "year") {
-    return startDate.getFullYear() === Number(filters.year);
-  }
-
-  return true;
-}
-
-function getMonthFilterValue(year: number, month: number): string {
-  return `${year}-${String(month).padStart(2, "0")}`;
-}
-
-function clearAdvancedFilters(source: IProjectFilters): IProjectFilters {
-  return {
-    ...EMPTY_FILTERS,
-    timeMode: source.timeMode,
-    fromDate: source.fromDate,
-    toDate: source.toDate,
-    week: source.week,
-    month: source.month,
-    quarter: source.quarter,
-    year: source.year,
-  };
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
 }
 
 function isPendingSyncProject(project: IProject): boolean {
@@ -319,117 +228,25 @@ const ProjectListPage: React.FC = () => {
   const isMobile = useIsMobile();
   const toast = useToast();
 
-  // Mặc định lọc dự án theo tuần hiện tại, giống màn Nhật ký công việc.
-  const initialDate = React.useMemo(() => new Date(), []);
-  const currentWeekNumber = React.useMemo(() => getISOWeekNumber(initialDate), [initialDate]);
-  const currentYear = initialDate.getFullYear();
-  const initialFilters = React.useMemo<IProjectFilters>(
-    () => ({
-      ...EMPTY_FILTERS,
-      timeMode: "week",
-      week: String(currentWeekNumber),
-      year: String(currentYear),
-    }),
-    [currentWeekNumber, currentYear],
-  );
-
-  // ── Search & filter state ─────────────────────────────────────────────────
+  // â”€â”€ Search & filter state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [localSearch, setLocalSearch] = React.useState("");
   const debouncedSearch = useDebounce(localSearch, 250);
 
-  const [filters, setFilters] = React.useState<IProjectFilters>(initialFilters);
+  const [filters, setFilters] = React.useState<IProjectFilters>(EMPTY_FILTERS);
 
   const [pendingFilters, setPendingFilters] = React.useState(filters);
   const [filterCalloutOpen, setFilterCalloutOpen] = React.useState(false);
   const filterBtnRef = React.useRef<HTMLButtonElement>(null);
 
-  const activeFilterCount = React.useMemo(() => {
-    const fieldKeys: (keyof IProjectFilters)[] = [
-      "milestone",
-      "status",
-      "budget",
-      "bu",
-      "am",
-      "leader",
-      "member",
-      "customer",
-    ];
-
-    return fieldKeys.filter((key) => !!filters[key]).length;
-  }, [filters]);
-
-  const hasAnyFilter = Boolean(filters.timeMode || activeFilterCount > 0);
-
-  const applyQuickTimeFilter = React.useCallback((patch: Pick<IProjectFilters, "timeMode"> & Partial<IProjectFilters>) => {
-    const nextTimeFields: Partial<IProjectFilters> = {
-      fromDate: "",
-      toDate: "",
-      week: "",
-      month: "",
-      quarter: "",
-      year: "",
-      ...patch,
-    };
-
-    setFilters((previous) => ({ ...previous, ...nextTimeFields }));
-    setPendingFilters((previous) => ({ ...previous, ...nextTimeFields }));
-  }, []);
-
-  const handleQuickTimeModeChange = React.useCallback((mode: Exclude<TimeFilterMode, "" | "dateRange">) => {
-    const now = new Date();
-    const month = now.getMonth() + 1;
-
-    if (mode === "week") {
-      applyQuickTimeFilter({
-        timeMode: "week",
-        week: String(currentWeekNumber),
-        year: String(currentYear),
-      });
-      return;
-    }
-
-    if (mode === "month") {
-      applyQuickTimeFilter({
-        timeMode: "month",
-        month: getMonthFilterValue(currentYear, month),
-        year: String(currentYear),
-      });
-      return;
-    }
-
-    if (mode === "quarter") {
-      applyQuickTimeFilter({
-        timeMode: "quarter",
-        quarter: String(Math.floor(now.getMonth() / 3) + 1),
-        year: String(currentYear),
-      });
-      return;
-    }
-
-    applyQuickTimeFilter({
-      timeMode: "year",
-      year: String(currentYear),
-    });
-  }, [applyQuickTimeFilter, currentWeekNumber, currentYear]);
+  const activeFilterCount = React.useMemo(() => { let count = 0; const fieldKeys: (keyof IProjectFilters)[] = ['milestone', 'status', 'budget', 'bu', 'am', 'leader', 'member', 'customer']; for (const key of fieldKeys) { if (filters[key]) count++; } return count; }, [filters]); const hasAnyFilter = activeFilterCount > 0;
 
   const renderQuickTimeControls = React.useCallback(() => {
-    const mode = (
-      filters.timeMode === "month" ||
-      filters.timeMode === "quarter" ||
-      filters.timeMode === "year"
-        ? filters.timeMode
-        : "week"
-    ) as Exclude<TimeFilterMode, "" | "dateRange">;
-    const selectedYear = Number(filters.year) || currentYear;
-    const selectedMonth = filters.month ? Number(filters.month.split("-")[1]) || initialDate.getMonth() + 1 : initialDate.getMonth() + 1;
-    const selectedQuarter = Number(filters.quarter) || Math.floor(initialDate.getMonth() / 3) + 1;
-
     return (
       <div className={styles.timeFilterControls}>
         <select
           className={styles.timeFilterSelect}
-          value={mode}
-          onChange={(event) => handleQuickTimeModeChange(event.target.value as Exclude<TimeFilterMode, "" | "dateRange">)}
+          value={ctx.timeFilterMode}
+          onChange={(event) => ctx.setTimeFilterMode(event.target.value as ProjectTimeFilterMode)}
           aria-label="Kiểu lọc thời gian"
         >
           {QUICK_TIME_MODE_OPTIONS.map((option) => (
@@ -439,32 +256,22 @@ const ProjectListPage: React.FC = () => {
           ))}
         </select>
 
-        {mode === "week" && (
+        {ctx.timeFilterMode === "week" && (
           <WeekSelector
-            week={Number(filters.week) || currentWeekNumber}
-            year={selectedYear}
+            week={ctx.currentWeek}
+            year={ctx.currentYear}
             onChange={(week, year) => {
-              applyQuickTimeFilter({
-                timeMode: "week",
-                week: String(week),
-                year: String(year),
-              });
+              ctx.setCurrentWeek(week);
+              ctx.setCurrentYear(year);
             }}
           />
         )}
 
-        {mode === "month" && (
+        {ctx.timeFilterMode === "month" && (
           <select
             className={styles.timeFilterSelect}
-            value={selectedMonth}
-            onChange={(event) => {
-              const month = Number(event.target.value);
-              applyQuickTimeFilter({
-                timeMode: "month",
-                month: getMonthFilterValue(selectedYear, month),
-                year: String(selectedYear),
-              });
-            }}
+            value={ctx.currentMonth}
+            onChange={(event) => ctx.setCurrentMonth(Number(event.target.value))}
             aria-label="Chọn tháng"
           >
             {MONTH_OPTIONS.map((option) => (
@@ -475,20 +282,14 @@ const ProjectListPage: React.FC = () => {
           </select>
         )}
 
-        {mode === "quarter" && (
+        {ctx.timeFilterMode === "quarter" && (
           <select
             className={styles.timeFilterSelect}
-            value={String(selectedQuarter)}
-            onChange={(event) => {
-              applyQuickTimeFilter({
-                timeMode: "quarter",
-                quarter: event.target.value,
-                year: String(selectedYear),
-              });
-            }}
+            value={ctx.currentQuarter}
+            onChange={(event) => ctx.setCurrentQuarter(Number(event.target.value))}
             aria-label="Chọn quý"
           >
-            {QUICK_QUARTER_OPTIONS.map((option) => (
+            {QUARTER_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -496,58 +297,24 @@ const ProjectListPage: React.FC = () => {
           </select>
         )}
 
-        {mode !== "week" && (
+        {ctx.timeFilterMode !== "week" && (
           <input
             className={styles.timeFilterYear}
             type="number"
             min="2000"
             max="2100"
-            value={selectedYear}
+            value={ctx.currentYear}
             onChange={(event) => {
               if (!event.target.value) return;
               const year = Number(event.target.value);
-              if (!Number.isFinite(year)) return;
-
-              if (mode === "month") {
-                applyQuickTimeFilter({
-                  timeMode: "month",
-                  month: getMonthFilterValue(year, selectedMonth),
-                  year: String(year),
-                });
-                return;
-              }
-
-              if (mode === "quarter") {
-                applyQuickTimeFilter({
-                  timeMode: "quarter",
-                  quarter: String(selectedQuarter),
-                  year: String(year),
-                });
-                return;
-              }
-
-              applyQuickTimeFilter({
-                timeMode: "year",
-                year: String(year),
-              });
+              if (Number.isFinite(year)) ctx.setCurrentYear(year);
             }}
             aria-label="Chọn năm"
           />
         )}
       </div>
     );
-  }, [
-    applyQuickTimeFilter,
-    currentWeekNumber,
-    currentYear,
-    filters.month,
-    filters.quarter,
-    filters.timeMode,
-    filters.week,
-    filters.year,
-    handleQuickTimeModeChange,
-    initialDate,
-  ]);
+  }, [ctx, ctx.setTimeFilterMode]);
 
   React.useEffect(() => {
     ctx.setSearchTerm(debouncedSearch);
@@ -780,7 +547,6 @@ const ProjectListPage: React.FC = () => {
   // ── Local filter after VM search ──────────────────────────────────────────
   const localFiltered = React.useMemo(() => {
     let items = ctx.filteredProjects;
-    items = items.filter((p) => matchesTimeFilter(p, filters));
     if (filters.bu) items = items.filter((p) => p.businessUnitCode === filters.bu);
     if (filters.milestone) items = items.filter((p) => p.milestoneTitle === filters.milestone);
     if (filters.status) items = items.filter((p) => p.statusTitle === filters.status);
@@ -832,7 +598,7 @@ const ProjectListPage: React.FC = () => {
           if (!p.modifiedAt) return "—";
           const d = new Date(p.modifiedAt);
           const weekNum = getISOWeekNumber(d);
-          const isCurrent = weekNum === currentWeekNumber && d.getFullYear() === new Date().getFullYear();
+          const isCurrent = weekNum === ctx.currentWeek && d.getFullYear() === new Date().getFullYear();
           
           const dateStr = d.toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' });
           const timeStr = d.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });
@@ -1314,8 +1080,7 @@ const ProjectListPage: React.FC = () => {
           <div style={{ padding: "12px 16px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", justifyContent: "flex-end", gap: 10, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, position: "sticky", bottom: 0 }}>
             <button type="button" className={formControlStyles.buttonGhost}
               onClick={() => {
-                const empty = clearAdvancedFilters(filters);
-                setPendingFilters(empty); setFilters(empty); setFilterCalloutOpen(false);
+                setPendingFilters(EMPTY_FILTERS); setFilters(EMPTY_FILTERS); setFilterCalloutOpen(false);
               }}
               style={{ marginRight: "auto", color: "#dc2626" }}
             >Xoá lọc</button>
@@ -1390,8 +1155,7 @@ const ProjectListPage: React.FC = () => {
             <div style={{ padding: "12px 16px", borderTop: "1px solid #e5e7eb", backgroundColor: "#f9fafb", display: "flex", gap: 10, flexShrink: 0 }}>
               <button type="button" className={formControlStyles.buttonGhost}
                 onClick={() => {
-                  const empty = clearAdvancedFilters(filters);
-                  setPendingFilters(empty); setFilters(empty); setFilterCalloutOpen(false);
+                  setPendingFilters(EMPTY_FILTERS); setFilters(EMPTY_FILTERS); setFilterCalloutOpen(false);
                 }}
                 style={{ marginRight: "auto", color: "#dc2626" }}
               >Xoá lọc</button>
@@ -1656,3 +1420,7 @@ const ProjectListPage: React.FC = () => {
 };
 
 export default ProjectListPage;
+
+
+
+
