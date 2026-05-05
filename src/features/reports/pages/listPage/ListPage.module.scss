@@ -563,3 +563,65 @@
     background: #004e82;
   }
 }
+
+/* ── Project Details in Panel ── */
+.projectPanelTabs {
+  margin: -4px -4px 2px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #ffffff;
+}
+
+.projectPanelDetailGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  min-width: 0;
+}
+
+.projectPanelField {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.projectPanelFieldFull {
+  grid-column: 1 / -1;
+}
+
+.projectPanelFieldLabel {
+  display: block;
+  margin-bottom: 4px;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.projectPanelFieldValue {
+  min-width: 0;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.projectPanelBadge {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.projectPanelBadgeBlue { border-color: #bfdbfe; background: #eff6ff; color: #006aad; }
+.projectPanelBadgeGreen { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+.projectPanelBadgeAmber { border-color: #fde68a; background: #fffbeb; color: #b45309; }
+.projectPanelBadgeGray { border-color: #e5e7eb; background: #f9fafb; color: #475569; }

@@ -62,6 +62,8 @@ const PROJECT_PANEL_BASE_TABS: TabItem[] = [
   { id: "history", label: "Lịch sử" },
 ];
 
+const PROJECT_PANEL_DETAIL_TAB: TabItem =  { id: "detail", label: "Chi tiết dự án" };
+const PROJECT_PANEL_HISTORY_TAB: TabItem = { id: "history", label: "Lịch sử" };
 const PROJECT_PANEL_SYNC_TAB: TabItem = { id: "sync", label: "Đồng bộ" };
 const PROJECT_PANEL_REPORT_TAB: TabItem = { id: "report", label: "Báo cáo" };
 
@@ -123,30 +125,120 @@ function getHistoryActionToneClass(action: string): string {
   return styles.historyEventIconNeutral;
 }
 
-function groupHistoryEvents(histories: IProjectHistoryEvent[]): IHistoryEventGroup[] {
-  const groups: IHistoryEventGroup[] = [];
-  const groupMap = new Map<string, IHistoryEventGroup>();
+interface IHistoryEventGroup {
+  dateKey: string;
+  dateLabel: string;
+  events: IProjectHistoryEvent[];
+}
 
-  [...histories]
+interface IHistoryWeekGroup {
+  weekKey: string;
+  weekLabel: string;
+  days: IHistoryEventGroup[];
+}
+
+function getMondayOfDate(d: Date): Date {
+  const date = new Date(d);
+  const day = date.getDay() || 7;
+  date.setDate(date.getDate() - day + 1);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function groupHistoryEventsByWeek(
+  histories: IProjectHistoryEvent[],
+  weeksOffset: number
+): { groups: IHistoryWeekGroup[]; hasMore: boolean } {
+  const todayMonday = getMondayOfDate(new Date());
+  
+  const cutoffDate = new Date(todayMonday);
+  cutoffDate.setDate(cutoffDate.getDate() - weeksOffset * 7);
+
+  const filtered = histories.filter((evt) => new Date(evt.timestamp) >= cutoffDate);
+  const hasMore = histories.some((evt) => new Date(evt.timestamp) < cutoffDate);
+
+  const weekMap = new Map<string, IHistoryWeekGroup>();
+  const groups: IHistoryWeekGroup[] = [];
+
+  [...filtered]
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
     .forEach((evt) => {
       const date = new Date(evt.timestamp);
-      const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-      const dateLabel = date.toLocaleDateString("vi-VN", {
-        weekday: "long",
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      });
+      
+      const evtMonday = getMondayOfDate(date);
+      const evtFriday = new Date(evtMonday);
+      evtFriday.setDate(evtFriday.getDate() + 4);
+      
+      const fmt = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+      
+      const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+      const dayNum = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+      const year = d.getUTCFullYear();
+      const week = Math.ceil(((d.getTime() - new Date(Date.UTC(year, 0, 1)).getTime()) / 86400000 + 1) / 7);
 
-      let group = groupMap.get(dateKey);
-      if (!group) {
-        group = { dateKey, dateLabel, events: [] };
-        groupMap.set(dateKey, group);
-        groups.push(group);
+      const weekKey = `${year}-W${String(week).padStart(2, "0")}`;
+      
+      let weekGroup = weekMap.get(weekKey);
+      if (!weekGroup) {
+        weekGroup = {
+          weekKey,
+          weekLabel: `Tuần ${week}/${year} (${fmt(evtMonday)} - ${fmt(evtFriday)})`,
+          days: []
+        };
+        weekMap.set(weekKey, weekGroup);
+        groups.push(weekGroup);
       }
 
-      group.events.push(evt);
+      const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      let dayGroup = weekGroup.days.find(d => d.dateKey === dateKey);
+      if (!dayGroup) {
+        const dateLabel = date.toLocaleDateString("vi-VN", {
+          weekday: "long",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        });
+        dayGroup = { dateKey, dateLabel, events: [] };
+        weekGroup.days.push(dayGroup);
+      }
+      dayGroup.events.push(evt);
+    });
+
+  return { groups, hasMore };
+}
+
+interface IReportWeekGroup {
+  weekKey: string;
+  weekLabel: string;
+  reports: IWorklog[];
+}
+
+function groupReportsByWeek(reports: IWorklog[]): IReportWeekGroup[] {
+  const groups: IReportWeekGroup[] = [];
+  const map = new Map<string, IReportWeekGroup>();
+
+  [...reports]
+    .sort((a, b) => {
+      if (a.year !== b.year) return b.year - a.year;
+      if (a.week !== b.week) return b.week - a.week;
+      return new Date(b.modifiedAt || b.createdAt).getTime() - new Date(a.modifiedAt || a.createdAt).getTime();
+    })
+    .forEach((evt) => {
+      const weekKey = `${evt.year}-W${String(evt.week).padStart(2, "0")}`;
+      let group = map.get(weekKey);
+      if (!group) {
+        const monday = getMondayOfDate(new Date(evt.year, 0, 1 + (evt.week - 1) * 7));
+        const friday = new Date(monday);
+        friday.setDate(monday.getDate() + 4);
+        const fmt = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+        const weekLabel = `Tuần ${evt.week}/${evt.year} (${fmt(monday)} - ${fmt(friday)})`;
+        
+        group = { weekKey, weekLabel, reports: [] };
+        map.set(weekKey, group);
+        groups.push(group);
+      }
+      group.reports.push(evt);
     });
 
   return groups;
@@ -328,7 +420,8 @@ const ProjectListPage: React.FC = () => {
 
   // ── History side panel state ──────────────────────────────────────────────
   const [historyPanelProject, setHistoryPanelProject] = React.useState<IProject | null>(null);
-  const [projectPanelActiveTab, setProjectPanelActiveTab] = React.useState<ProjectPanelTabId>("history");
+  const [projectPanelActiveTab, setProjectPanelActiveTab] = React.useState<ProjectPanelTabId>("detail");
+  const [historyWeeksOffset, setHistoryWeeksOffset] = React.useState<number>(1);
   const [projectPanelTimelineSteps, setProjectPanelTimelineSteps] = React.useState<ISyncTimelineStep[]>([]);
   const [projectPanelLiveCodeStatus, setProjectPanelLiveCodeStatus] = React.useState<IAPCProjectCode | null>(null);
   const [projectPanelSyncLoading, setProjectPanelSyncLoading] = React.useState(false);
@@ -344,34 +437,38 @@ const ProjectListPage: React.FC = () => {
   const canUseProjectSync = isManager;
   const canViewReport = ctx.isManager || ctx.isUnitManager;
   const projectPanelTabs = React.useMemo(() => {
-    let tabs = [...PROJECT_PANEL_BASE_TABS];
+    let tabs = [];
+    tabs.push(PROJECT_PANEL_DETAIL_TAB);
     if (canViewReport) tabs.push(PROJECT_PANEL_REPORT_TAB);
     if (canUseProjectSync) tabs.push(PROJECT_PANEL_SYNC_TAB);
+    tabs.push(PROJECT_PANEL_HISTORY_TAB);
     return tabs;
   }, [canUseProjectSync, canViewReport]);
 
   const openProjectPanel = React.useCallback((project: IProject) => {
     setHistoryPanelProject(project);
-    setProjectPanelActiveTab("history");
+    setProjectPanelActiveTab(canViewReport ? "report" : "detail");
+    setHistoryWeeksOffset(1);
     setProjectPanelTimelineSteps([]);
     setProjectPanelLiveCodeStatus(null);
     setProjectPanelSyncError(null);
-  }, []);
+  }, [canViewReport]);
 
   const closeProjectPanel = React.useCallback(() => {
     setHistoryPanelProject(null);
-    setProjectPanelActiveTab("history");
+    setProjectPanelActiveTab(canViewReport ? "report" : "detail");
+    setHistoryWeeksOffset(1);
     setProjectPanelTimelineSteps([]);
     setProjectPanelLiveCodeStatus(null);
     setProjectPanelSyncError(null);
     setProjectPanelSyncLoading(false);
-  }, []);
+  }, [canViewReport]);
 
   React.useEffect(() => {
     if (!canUseProjectSync && projectPanelActiveTab === "sync") {
-      setProjectPanelActiveTab("history");
+      setProjectPanelActiveTab(canViewReport ? "report" : "detail");
     }
-  }, [canUseProjectSync, projectPanelActiveTab]);
+  }, [canUseProjectSync, projectPanelActiveTab, canViewReport]);
 
   // ── Project Report tab state ─────────────────────────────────────────────
   const [projectReports, setProjectReports] = React.useState<IWorklog[]>([]);
@@ -641,7 +738,7 @@ const ProjectListPage: React.FC = () => {
           if (!p.modifiedAt) return "—";
           const d = new Date(p.modifiedAt);
           const weekNum = getISOWeekNumber(d);
-          const isCurrent = weekNum === ctx.currentWeek && d.getFullYear() === new Date().getFullYear();
+          const isCurrent = weekNum === ctx.currentWeek && d.getFullYear() === ctx.currentYear;
           
           const dateStr = d.toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' });
           const timeStr = d.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });
@@ -847,10 +944,7 @@ const ProjectListPage: React.FC = () => {
           const canEdit = ctx.canEditProject(p);
           return (
             <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
-              <ViewButton
-                variant="icon"
-                onClick={() => openProjectDetail(p)}
-              />
+
               {canEdit && (
                 <>
                   <EditButton
@@ -1356,53 +1450,7 @@ const ProjectListPage: React.FC = () => {
               </div>
             )}
 
-            {projectPanelActiveTab === "history" && (
-              <>
-                {(!historyPanelProject.histories || historyPanelProject.histories.length === 0) ? (
-                  <div className={styles.historyPanelEmpty}>
-                    <Icon iconName="History" />
-                    <p>Chưa có lịch sử hoạt động</p>
-                  </div>
-                ) : (
-                  <div className={styles.historyPanelTimeline}>
-                    {groupHistoryEvents(historyPanelProject.histories || []).map((group) => (
-                      <section key={group.dateKey} className={styles.historyPanelGroup}>
-                        <div className={styles.historyPanelDate}>{group.dateLabel}</div>
-                        {group.events.map((evt, idx) => (
-                          <div key={`${group.dateKey}-${idx}`} className={styles.historyPanelItem}>
-                            {idx < group.events.length - 1 && <div className={styles.historyPanelLine} />}
-                            <div className={styles.historyPanelDot} />
-                            <article className={styles.historyEventCard}>
-                              <div className={styles.historyEventHeader}>
-                                <span className={`${styles.historyEventIcon} ${getHistoryActionToneClass(evt.action)}`}>
-                                  <Icon iconName={getHistoryActionIcon(evt.action)} />
-                                </span>
-                                <div className={styles.historyEventHeading}>
-                                  <h3 className={styles.historyEventTitle}>{evt.action}</h3>
-                                  <p className={styles.historyEventMeta}>
-                                    {evt.actorName || "Không rõ người thao tác"}
-                                    {" • "}
-                                    {new Date(evt.timestamp).toLocaleTimeString("vi-VN", {
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    })}
-                                  </p>
-                                </div>
-                              </div>
-                              {evt.details && (
-                                <div className={styles.historyEventDetails}>
-                                  {evt.details}
-                                </div>
-                              )}
-                            </article>
-                          </div>
-                        ))}
-                      </section>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
+           
 
             {projectPanelActiveTab === "sync" && (
               <div className={styles.projectPanelSyncBody} style={{ display: "flex", flexDirection: "column", gap: 16, padding: 16 }}>
@@ -1492,61 +1540,162 @@ const ProjectListPage: React.FC = () => {
                     </div>
                     
                     <div className={styles.historyPanelTimeline}>
-                      {projectReports.map((evt, idx) => (
-                        <div key={evt.id} className={styles.historyPanelItem}>
-                          {idx < projectReports.length - 1 && <div className={styles.historyPanelLine} />}
-                          <div className={styles.historyPanelDot} />
-                          <article className={styles.historyEventCard} style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 16, width: "100%", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, paddingBottom: 12, borderBottom: "1px dashed #e5e7eb" }}>
-                              <div style={{ display: "flex", alignItems: "baseline" }}>
-                                <strong style={{ color: "#111827", fontSize: 14 }}>{evt.employeeName}</strong>
-                                <span style={{ color: "#6b7280", fontSize: 12, marginLeft: 8 }}>
-                                  Tuần {evt.week}/{evt.year} <span style={{ margin: "0 4px" }}>•</span> {new Date(evt.modifiedAt || evt.createdAt).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}
-                                </span>
-                              </div>
-                            </div>
-                            
-                            <div style={{ fontSize: 13, marginBottom: 12 }}>
-                              <div style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 6 }}>
-                                <Icon iconName="SkypeCircleCheck" style={{ color: "#3b82f6", marginTop: 2 }} />
-                                <div>
-                                  <span style={{ fontWeight: 600, color: "#374151" }}>Tiến độ: </span>
-                                  <span style={{ color: "#111827" }}>{evt.currentProgress || evt.phaseTitle || "—"}</span>
-                                </div>
-                              </div>
-                              
-                              <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
-                                <Icon iconName="AlignLeft" style={{ color: "#9ca3af", marginTop: 2 }} />
-                                <div style={{ color: "#4b5563", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
-                                  {evt.description}
-                                </div>
-                              </div>
-                            </div>
+                      {groupReportsByWeek(projectReports).map((weekGroup) => (
+                        <div key={weekGroup.weekKey} className={styles.historyWeekGroup}>
+                          <div className={styles.weekGroupHeader}>
+                            <span>{weekGroup.weekLabel}</span>
+                          </div>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 8, paddingLeft: 4 }}>
+                            {weekGroup.reports.map((evt, idx) => (
+                              <div key={evt.id} className={styles.historyPanelItem}>
+                                {idx < weekGroup.reports.length - 1 && <div className={styles.historyPanelLine} />}
+                                <div className={styles.historyPanelDot} />
+                                <article className={styles.historyEventCard} style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 16, width: "100%", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+                                  <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, paddingBottom: 12, borderBottom: "1px dashed #e5e7eb" }}>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                      <Icon iconName="Clock" style={{ color: "#2563eb", fontSize: 14 }} />
+                                      <strong style={{ color: "#1d4ed8", fontSize: 14 }}>
+                                        {new Date(evt.modifiedAt || evt.createdAt).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                                      </strong>
+                                    </div>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 6, paddingLeft: 2 }}>
+                                      <Icon iconName="Contact" style={{ color: "#6b7280", fontSize: 14 }} />
+                                      <span style={{ color: "#4b5563", fontSize: 14, fontWeight: 500 }}>
+                                        {evt.employeeName}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  
+                                  <div style={{ fontSize: 13, marginBottom: 12 }}>
+                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 6 }}>
+                                      <Icon iconName="SkypeCircleCheck" style={{ color: "#3b82f6", marginTop: 2 }} />
+                                      <div>
+                                        <span style={{ fontWeight: 600, color: "#374151" }}>Tiến độ: </span>
+                                        <span style={{ color: "#111827" }}>{evt.currentProgress || evt.phaseTitle || "—"}</span>
+                                      </div>
+                                    </div>
+                                    
+                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
+                                      <Icon iconName="AlignLeft" style={{ color: "#9ca3af", marginTop: 2 }} />
+                                      <div style={{ color: "#4b5563", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
+                                        {evt.description}
+                                      </div>
+                                    </div>
+                                  </div>
 
-                            {evt.risk && (
-                              <div style={{ backgroundColor: "#fef2f2", color: "#991b1b", padding: "8px 12px", borderRadius: 6, fontSize: 13, marginBottom: 8, borderLeft: "3px solid #ef4444" }}>
-                                <strong>⚠️ Rủi ro/Khó khăn:</strong> {evt.risk}
-                              </div>
-                            )}
+                                  {evt.risk && (
+                                    <div style={{ backgroundColor: "#fef2f2", color: "#991b1b", padding: "10px 12px", borderRadius: 6, fontSize: 13, marginBottom: 8, borderLeft: "3px solid #ef4444" }}>
+                                      <strong style={{ display: "block", marginBottom: 4, color: "#b91c1c" }}>⚠️ Rủi ro/Khó khăn:</strong>
+                                      <div style={{ whiteSpace: "pre-wrap" }}>{evt.risk}</div>
+                                    </div>
+                                  )}
 
-                            {evt.recommendation && (
-                              <div style={{ backgroundColor: "#eff6ff", color: "#1e40af", padding: "8px 12px", borderRadius: 6, fontSize: 13, marginBottom: 8, borderLeft: "3px solid #3b82f6" }}>
-                                <strong>💡 Đề xuất:</strong> {evt.recommendation}
-                              </div>
-                            )}
+                                  {evt.recommendation && (
+                                    <div style={{ backgroundColor: "#eff6ff", color: "#1e40af", padding: "10px 12px", borderRadius: 6, fontSize: 13, marginBottom: 8, borderLeft: "3px solid #3b82f6" }}>
+                                      <strong style={{ display: "block", marginBottom: 4, color: "#1d4ed8" }}>💡 Đề xuất:</strong>
+                                      <div style={{ whiteSpace: "pre-wrap" }}>{evt.recommendation}</div>
+                                    </div>
+                                  )}
 
-                            {evt.nextPlan && (
-                              <div style={{ fontSize: 13, color: "#4b5563", marginTop: 8 }}>
-                                <strong>⏭ Kế hoạch tới:</strong> {evt.nextPlan}
+                                  {evt.nextPlan && (
+                                    <div style={{ fontSize: 13, color: "#4b5563", marginTop: 8, padding: "8px 12px", backgroundColor: "#f9fafb", borderRadius: 6 }}>
+                                      <strong style={{ color: "#374151" }}>⏭ Kế hoạch tới:</strong> 
+                                      <div style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{evt.nextPlan}</div>
+                                    </div>
+                                  )}
+                                </article>
                               </div>
-                            )}
-                          </article>
+                            ))}
+                          </div>
                         </div>
                       ))}
                     </div>
                   </>
                 )}
               </div>
+            )}
+
+             {projectPanelActiveTab === "history" && (
+              (() => {
+                const { groups, hasMore } = groupHistoryEventsByWeek(historyPanelProject.histories || [], historyWeeksOffset);
+                return (
+                  <>
+                    {groups.length === 0 ? (
+                      <div className={styles.historyPanelEmpty}>
+                        <Icon iconName="History" />
+                        <p>Chưa có sự kiện nào trong khoảng thời gian này</p>
+                        {hasMore && (
+                          <button 
+                            type="button" 
+                            className={styles.loadMoreHistoryBtn}
+                            onClick={() => setHistoryWeeksOffset(prev => prev + 2)}
+                            style={{ marginTop: 16 }}
+                          >
+                            Tải thêm lịch sử cũ
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <div className={styles.historyPanelTimeline}>
+                          {groups.map((weekGroup) => (
+                            <div key={weekGroup.weekKey} className={styles.historyWeekGroup}>
+                              <div className={styles.weekGroupHeader}>
+                                <span>{weekGroup.weekLabel}</span>
+                              </div>
+                              {weekGroup.days.map((group) => (
+                                <section key={group.dateKey} className={styles.historyPanelGroup}>
+                                  <div className={styles.historyPanelDate}>{group.dateLabel}</div>
+                                  {group.events.map((evt, idx) => (
+                                    <div key={`${group.dateKey}-${idx}`} className={styles.historyPanelItem}>
+                                      {idx < group.events.length - 1 && <div className={styles.historyPanelLine} />}
+                                      <div className={styles.historyPanelDot} />
+                                      <article className={styles.historyEventCard}>
+                                        <div className={styles.historyEventHeader}>
+                                          <span className={`${styles.historyEventIcon} ${getHistoryActionToneClass(evt.action)}`}>
+                                            <Icon iconName={getHistoryActionIcon(evt.action)} />
+                                          </span>
+                                          <div className={styles.historyEventHeading}>
+                                            <h3 className={styles.historyEventTitle}>{evt.action}</h3>
+                                            <p className={styles.historyEventMeta}>
+                                              {evt.actorName || "Không rõ người thao tác"}
+                                              {" • "}
+                                              {new Date(evt.timestamp).toLocaleTimeString("vi-VN", {
+                                                hour: "2-digit",
+                                                minute: "2-digit",
+                                              })}
+                                            </p>
+                                          </div>
+                                        </div>
+                                        {evt.details && (
+                                          <div className={styles.historyEventDetails}>
+                                            {evt.details}
+                                          </div>
+                                        )}
+                                      </article>
+                                    </div>
+                                  ))}
+                                </section>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                        {hasMore && (
+                          <div style={{ textAlign: "center", marginTop: 24, marginBottom: 12 }}>
+                            <button 
+                              type="button" 
+                              className={styles.loadMoreHistoryBtn}
+                              onClick={() => setHistoryWeeksOffset(prev => prev + 2)}
+                            >
+                              Tải thêm lịch sử cũ
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
+                );
+              })()
             )}
           </div>
         </SidePanel>

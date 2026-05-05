@@ -14,6 +14,7 @@ import {
   usePagination,
   PaginationControls,
   ConfirmDialog,
+  TabBar,
 } from "@core/ui";
 import type { IWorklog, ActivityType } from "../../models/IWorklog";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
@@ -60,6 +61,44 @@ type WorklogFormPanelState =
     }
   | { mode: "edit"; worklogId: number };
 
+const formatPanelDate = (value?: string): string => {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("vi-VN");
+};
+
+const formatPanelBudget = (value?: number): string => {
+  return typeof value === "number" ? `${value.toLocaleString("vi-VN")} VND` : "—";
+};
+
+const ProjectPanelField: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  fullWidth?: boolean;
+}> = ({ label, value, fullWidth }) => (
+  <div className={`${styles.projectPanelField} ${fullWidth ? styles.projectPanelFieldFull : ""}`}>
+    <span className={styles.projectPanelFieldLabel}>{label}</span>
+    <div className={styles.projectPanelFieldValue}>{value || "—"}</div>
+  </div>
+);
+
+const ProjectPanelBadge: React.FC<{
+  children: React.ReactNode;
+  tone?: "blue" | "green" | "amber" | "gray";
+}> = ({ children, tone = "gray" }) => {
+  const map: Record<string, string> = {
+    blue: styles.projectPanelBadgeBlue,
+    green: styles.projectPanelBadgeGreen,
+    amber: styles.projectPanelBadgeAmber,
+    gray: styles.projectPanelBadgeGray,
+  };
+  return (
+    <span className={`${styles.projectPanelBadge} ${map[tone] || map.gray}`}>
+      {children}
+    </span>
+  );
+};
+
 const WorklogListPage: React.FC = () => {
   const ctx = useReportContext();
   const navigate = useNavigate();
@@ -68,6 +107,7 @@ const WorklogListPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = React.useState<IWorklog | null>(null);
   const [detailItem, setDetailItem] = React.useState<IWorklog | null>(null);
   const [formPanel, setFormPanel] = React.useState<WorklogFormPanelState | null>(null);
+  const [formPanelActiveTab, setFormPanelActiveTab] = React.useState<"form" | "project">("form");
 
   // Desktop state
   const [desktopSearch, setDesktopSearch] = React.useState("");
@@ -124,6 +164,7 @@ const WorklogListPage: React.FC = () => {
   const openCreateWorklog = React.useCallback(
     (prefill: Omit<Extract<WorklogFormPanelState, { mode: "create" }>, "mode"> = {}) => {
       setDetailItem(null);
+      setFormPanelActiveTab("form");
       setFormPanel({ mode: "create", ...prefill });
     },
     [],
@@ -131,6 +172,7 @@ const WorklogListPage: React.FC = () => {
 
   const openEditWorklog = React.useCallback((worklogId: number) => {
     setDetailItem(null);
+    setFormPanelActiveTab("form");
     setFormPanel({ mode: "edit", worklogId });
   }, []);
 
@@ -479,7 +521,7 @@ const WorklogListPage: React.FC = () => {
                 onClick={() => openCreateWorklog()}
               >
                 <Icon iconName="Add" style={{ marginRight: 6 }} />
-                Thêm mới
+                Tạo mới
               </button>
             )}
             {(ctx.canViewDepartment || ctx.canViewCenter) && (
@@ -866,26 +908,94 @@ const WorklogListPage: React.FC = () => {
           <SidePanel
             isOpen={!!formPanel}
             onClose={closeFormPanel}
-            title={formPanel.mode === "edit" ? "Cập nhật Nhật ký" : "Thêm Nhật ký"}
-            headerIcon={formPanel.mode === "edit" ? "Edit" : "Add"}
+            title={formPanel.mode === "edit" ? "Cập nhật Nhật ký" : "Tạo Nhật ký"}
+            headerIcon={formPanel.mode === "edit" ? "Edit" : undefined}
             width="wide"
           >
-            <WorklogForm
-              context={ctx.context}
-              worklogId={formPanel.mode === "edit" ? formPanel.worklogId : undefined}
-              preselectedProjectId={
-                formPanel.mode === "create" ? formPanel.preselectedProjectId : undefined
-              }
-              preselectedPlanId={
-                formPanel.mode === "create" ? formPanel.preselectedPlanId : undefined
-              }
-              preselectedActivityType={
-                formPanel.mode === "create" ? formPanel.preselectedActivityType : undefined
-              }
-              onSaved={handleFormSaved}
-              onCancel={closeFormPanel}
-              embedded
-            />
+            {(() => {
+              const preselectedProjectId = formPanel.mode === "create" ? formPanel.preselectedProjectId : undefined;
+              const hasProjectTab = formPanel.mode === "create" && !!preselectedProjectId;
+              const selectedProject = hasProjectTab 
+                ? ctx.myProjectStatuses.find((s) => s.project.id === preselectedProjectId)?.project 
+                : null;
+
+              return (
+                <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+                  {hasProjectTab && selectedProject && (
+                    <div className={styles.projectPanelTabs}>
+                      <TabBar
+                        tabs={[
+                          { id: "form", label: "Ghi nhật ký" },
+                          { id: "project", label: "Chi tiết dự án" }
+                        ]}
+                        activeId={formPanelActiveTab}
+                        onChange={(id) => setFormPanelActiveTab(id as "form" | "project")}
+                      />
+                    </div>
+                  )}
+
+                  <div style={{ flex: 1, overflowY: "auto", display: formPanelActiveTab === "form" || !hasProjectTab ? "block" : "none" }}>
+                    <WorklogForm
+                      context={ctx.context}
+                      worklogId={formPanel.mode === "edit" ? formPanel.worklogId : undefined}
+                      preselectedProjectId={preselectedProjectId}
+                      preselectedPlanId={formPanel.mode === "create" ? formPanel.preselectedPlanId : undefined}
+                      preselectedActivityType={formPanel.mode === "create" ? formPanel.preselectedActivityType : undefined}
+                      onSaved={handleFormSaved}
+                      onCancel={closeFormPanel}
+                      embedded
+                    />
+                  </div>
+
+                  {hasProjectTab && selectedProject && (
+                    <div style={{ flex: 1, overflowY: "auto", padding: "24px", display: formPanelActiveTab === "project" ? "block" : "none" }}>
+                      <div className={styles.projectPanelDetailGrid}>
+                        <ProjectPanelField
+                          label="Mã Công Ty"
+                          value={
+                            selectedProject.projectCode
+                              ? <ProjectPanelBadge tone="green">{selectedProject.projectCode}</ProjectPanelBadge>
+                              : <ProjectPanelBadge tone="amber">Chưa có mã Công Ty</ProjectPanelBadge>
+                          }
+                        />
+                        <ProjectPanelField label="Mã nội bộ" value={selectedProject.internalCode || "—"} />
+                        <ProjectPanelField label="Tên dự án" value={selectedProject.title || "—"} fullWidth />
+                        <ProjectPanelField label="Mô tả" value={selectedProject.description || "—"} fullWidth />
+                        <ProjectPanelField
+                          label="Giai đoạn"
+                          value={<ProjectPanelBadge tone="gray">{selectedProject.milestoneTitle || "—"}</ProjectPanelBadge>}
+                        />
+                        <ProjectPanelField
+                          label="Kết quả dự án"
+                          value={<ProjectPanelBadge tone="blue">{selectedProject.statusTitle || "—"}</ProjectPanelBadge>}
+                        />
+                        <ProjectPanelField
+                          label="Tiến độ hiện tại"
+                          value={selectedProject.currentProgress || "—"}
+                          fullWidth
+                        />
+                        <ProjectPanelField label="Khách hàng" value={selectedProject.customer || "—"} />
+                        <ProjectPanelField label="BU" value={selectedProject.businessUnitCode || "—"} />
+                        <ProjectPanelField label="AM" value={selectedProject.am || "—"} />
+                        <ProjectPanelField label="Phụ trách" value={selectedProject.leaderName || selectedProject.leaderEmail || "—"} />
+                        <ProjectPanelField label="Bắt đầu" value={formatPanelDate(selectedProject.startDate)} />
+                        <ProjectPanelField label="Ngân sách" value={formatPanelBudget(selectedProject.budget)} />
+                        <ProjectPanelField
+                          label="Thành viên"
+                          value={selectedProject.memberNames?.join(", ") || "—"}
+                          fullWidth
+                        />
+                        <ProjectPanelField
+                          label="Công nghệ"
+                          value={selectedProject.technologyTitles?.join(", ") || "—"}
+                          fullWidth
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </SidePanel>
         )}
       </>
