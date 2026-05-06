@@ -1369,17 +1369,6 @@ const ProjectListPage: React.FC = () => {
           title="Thông tin dự án"
           headerIcon="ProjectCollection"
           width="wide"
-          footer={
-            <div className={styles.historyPanelFooter}>
-              <button
-                type="button"
-                className={styles.historyPanelAction}
-                onClick={() => navigate(`/projects/${historyPanelProject.id}`)}
-              >
-                Xem chi tiết dự án
-              </button>
-            </div>
-          }
         >
           <div className={styles.historyPanelBody}>
             <div className={styles.historyProjectMeta}>

@@ -5,6 +5,7 @@ import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useReportContext } from "../../context/ReportContext";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { formatEffortWithDayUnitFromHours } from "@core/helper";
+import WorklogRepository from "../../repositories/WorklogRepository";
 import { SidePanel } from "@core/ui/SidePanel";
 import {
   SearchBox,
@@ -107,7 +108,7 @@ const WorklogListPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = React.useState<IWorklog | null>(null);
   const [detailItem, setDetailItem] = React.useState<IWorklog | null>(null);
   const [formPanel, setFormPanel] = React.useState<WorklogFormPanelState | null>(null);
-  const [formPanelActiveTab, setFormPanelActiveTab] = React.useState<"form" | "project">("form");
+  const [formPanelActiveTab, setFormPanelActiveTab] = React.useState<"form" | "project" | "history">("form");
 
   // Desktop state
   const [desktopSearch, setDesktopSearch] = React.useState("");
@@ -119,6 +120,31 @@ const WorklogListPage: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
   const [mobileSearch, setMobileSearch] = React.useState("");
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+
+  // ── Worklog history for project (3rd tab in create panel) ──
+  const worklogRepoRef = React.useRef(new WorklogRepository(ctx.context));
+  const [projectWorklogs, setProjectWorklogs] = React.useState<IWorklog[]>([]);
+  const [projectWorklogsLoading, setProjectWorklogsLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!formPanel || formPanel.mode !== "create" || !formPanel.preselectedProjectId) {
+      setProjectWorklogs([]);
+      return;
+    }
+    setProjectWorklogsLoading(true);
+    void worklogRepoRef.current.getByProjectId(formPanel.preselectedProjectId).then((all) => {
+      const myEmail = (ctx.currentUser?.email || "").toLowerCase();
+      setProjectWorklogs(
+        all
+          .filter((w) => w.employeeEmail.toLowerCase() === myEmail)
+          .sort((a, b) => (a.year !== b.year ? b.year - a.year : b.week - a.week)),
+      );
+    }).catch(() => {
+      setProjectWorklogs([]);
+    }).finally(() => {
+      setProjectWorklogsLoading(false);
+    });
+  }, [formPanel, ctx.currentUser?.email]);
 
   // Sync search theo platform
   React.useEffect(() => {
@@ -926,7 +952,8 @@ const WorklogListPage: React.FC = () => {
                       <TabBar
                         tabs={[
                           { id: "form", label: "Ghi nhật ký" },
-                          { id: "project", label: "Chi tiết dự án" }
+                          { id: "history", label: "Hoạt động gần đây" },
+                          { id: "project", label: "Chi tiết dự án" },
                         ]}
                         activeId={formPanelActiveTab}
                         onChange={(id) => setFormPanelActiveTab(id as "form" | "project")}
@@ -946,6 +973,145 @@ const WorklogListPage: React.FC = () => {
                       embedded
                     />
                   </div>
+
+                  {hasProjectTab && (
+                    <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px", display: formPanelActiveTab === "history" ? "block" : "none" }}>
+                      {projectWorklogsLoading ? (
+                        <div className={styles.worklogHistoryEmpty}>
+                          <Icon iconName="Clock" style={{ fontSize: 32 }} />
+                          <span>Đang tải lịch sử...</span>
+                        </div>
+                      ) : projectWorklogs.length === 0 ? (
+                        <div className={styles.worklogHistoryEmpty}>
+                          <Icon iconName="DocumentSet" style={{ fontSize: 32 }} />
+                          <span>Chưa có nhật ký nào cho dự án này</span>
+                        </div>
+                      ) : (
+                        <>
+                          <div className={styles.timelineWrap}>
+                            {Array.from(
+                              [...projectWorklogs]
+                                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                                .reduce((acc, w) => {
+                                  const key = `${w.year}-W${w.week}`;
+                                  if (!acc.has(key)) {
+                                    // Transform "Tuần 17 (20/04 - 24/04)" -> "Tuần 17/2026 (20/04 - 24/04)"
+                                    const parts = w.weekLabel.split(' ');
+                                    const newLabel = parts.length >= 2 
+                                      ? `${parts[0]} ${parts[1]}/${w.year} ${parts.slice(2).join(' ')}`
+                                      : w.weekLabel;
+                                    acc.set(key, { label: newLabel, items: [] });
+                                  }
+                                  acc.get(key)!.items.push(w);
+                                  return acc;
+                                }, new Map<string, { label: string; items: IWorklog[] }>())
+                                .values()
+                            ).map((group, gIdx) => (
+                              <div key={gIdx} className={styles.weekGroup}>
+                                <div className={styles.weekBadge}>{group.label}</div>
+                                <div className={styles.weekItems}>
+                                  {group.items.map((w) => {
+                                    const dateObj = new Date(w.createdAt);
+                                    const timeStr = dateObj.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });
+                                    const dateStr = dateObj.toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' });
+                                    
+                                    return (
+                                      <div key={w.id} className={styles.timelineItem}>
+                                        <div className={styles.timelineDot} />
+                                        
+                                        <div 
+                                          className={styles.timelineCard}
+                                          onClick={() => setDetailItem(w)}
+                                          role="button"
+                                          tabIndex={0}
+                                        >
+                                          {/* ── Header: Time + Badges ── */}
+                                          <div className={styles.cardHeader}>
+                                            <span className={styles.cardTime}>{timeStr} {dateStr}</span>
+                                            {(w.effort > 0 || w.phaseTitle) && (
+                                              <div className={styles.cardMeta}>
+                                                {w.effort > 0 && (
+                                                  <span className={`${styles.historyBadge} ${styles.historyBadgePhase}`}>
+                                                    {formatEffortWithDayUnitFromHours(w.effort)}
+                                                  </span>
+                                                )}
+                                                {w.phaseTitle && (
+                                                  <span className={`${styles.historyBadge} ${styles.historyBadgePhase}`}>
+                                                    {w.phaseTitle}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            )}
+                                          </div>
+
+                                          {/* ── Body ── */}
+                                          <div className={styles.cardBody}>
+                                            {w.currentProgress && (
+                                              <div className={styles.cardProgressLine}>
+                                                <strong>Tiến độ:</strong> {w.currentProgress}
+                                              </div>
+                                            )}
+                                            
+                                            {w.description && (
+                                              <div className={styles.cardDesc}>{w.description}</div>
+                                            )}
+                                          </div>
+
+                                          {/* ── Status Blocks ── */}
+                                          {w.risk && (
+                                            <div className={`${styles.statusBlock} ${styles.blockRisk}`}>
+                                              <div className={styles.statusBlockTitle}>
+                                                <Icon iconName="Warning" /> Rủi ro/Khó khăn:
+                                              </div>
+                                              <div className={styles.statusBlockContent}>{w.risk}</div>
+                                            </div>
+                                          )}
+
+                                          {w.recommendation && (
+                                            <div className={`${styles.statusBlock} ${styles.blockRec}`}>
+                                              <div className={styles.statusBlockTitle}>
+                                                <Icon iconName="Lightbulb" /> Đề xuất:
+                                              </div>
+                                              <div className={styles.statusBlockContent}>{w.recommendation}</div>
+                                            </div>
+                                          )}
+
+                                          {w.nextPlan && (
+                                            <div className={`${styles.statusBlock} ${styles.blockPlan}`}>
+                                              <div className={styles.statusBlockTitle}>
+                                                <Icon iconName="FastForward" /> Kế hoạch tới:
+                                              </div>
+                                              <div className={styles.statusBlockContent}>{w.nextPlan}</div>
+                                            </div>
+                                          )}
+
+                                          {/* ── Footer Badges ── */}
+                                          {(w.categoryTitle || w.statusTitle) && (
+                                            <div className={styles.cardFooterBadges}>
+                                              {w.categoryTitle && (
+                                                <span className={`${styles.historyBadge} ${styles.historyBadgeTech}`}>
+                                                  {w.categoryTitle}
+                                                </span>
+                                              )}
+                                              {w.statusTitle && (
+                                                <span className={`${styles.historyBadge} ${styles.historyBadgeStatus}`}>
+                                                  {w.statusTitle}
+                                                </span>
+                                              )}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
 
                   {hasProjectTab && selectedProject && (
                     <div style={{ flex: 1, overflowY: "auto", padding: "24px", display: formPanelActiveTab === "project" ? "block" : "none" }}>

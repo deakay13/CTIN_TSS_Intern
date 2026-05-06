@@ -195,10 +195,25 @@
   line-height: 1.35;
 }
 
-.typeProject  { background: #dbeafe; color: #1d4ed8; }
-.typeLearning { background: #d1fae5; color: #047857; }
-.typeSeminar  { background: #fef3c7; color: #b45309; }
-.typeOther    { background: #f3f4f6; color: #6b7280; }
+.typeProject {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.typeLearning {
+  background: #d1fae5;
+  color: #047857;
+}
+
+.typeSeminar {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.typeOther {
+  background: #f3f4f6;
+  color: #6b7280;
+}
 
 /* ── Actions ─────────────────────────────────────────────────────────── */
 .actionBtns {
@@ -293,7 +308,9 @@
   transition: all 0.2s;
   white-space: nowrap;
 
-  i { font-size: 14px; }
+  i {
+    font-size: 14px;
+  }
 
   &:hover {
     color: #374151;
@@ -342,7 +359,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  flex-wrap: wrap; /* Cho phép rớt dòng nếu màn quá hẹp (vd: iPhone SE) */
+  flex-wrap: wrap;
+  /* Cho phép rớt dòng nếu màn quá hẹp (vd: iPhone SE) */
   min-width: 0;
 }
 
@@ -363,13 +381,15 @@
   align-items: center;
   justify-content: center;
   position: relative;
-  width: 36px; /* Thu gọn nút */
+  width: 36px;
+  /* Thu gọn nút */
   height: 36px;
   border-radius: 8px;
   border: 1.5px solid #e5e7eb;
   background: #fff;
   color: #4b5563;
-  font-size: 15px; /* Thu gọn icon */
+  font-size: 15px;
+  /* Thu gọn icon */
   cursor: pointer;
   transition: all 0.15s;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -426,8 +446,16 @@
 }
 
 @keyframes expandDown {
-  from { opacity: 0; transform: scaleY(0.8); transform-origin: top; }
-  to   { opacity: 1; transform: scaleY(1); }
+  from {
+    opacity: 0;
+    transform: scaleY(0.8);
+    transform-origin: top;
+  }
+
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
 }
 
 .searchIcon {
@@ -445,7 +473,9 @@
   color: #111827;
   outline: none;
 
-  &::placeholder { color: #9ca3af; }
+  &::placeholder {
+    color: #9ca3af;
+  }
 }
 
 .searchClear {
@@ -461,7 +491,9 @@
   font-size: 10px;
   cursor: pointer;
 
-  &:hover { background: #d1d5db; }
+  &:hover {
+    background: #d1d5db;
+  }
 }
 
 /* ── Active Filters ── */
@@ -484,7 +516,9 @@
   font-size: 12px;
   font-weight: 500;
 
-  i { font-size: 11px; }
+  i {
+    font-size: 11px;
+  }
 
   button {
     display: flex;
@@ -497,7 +531,9 @@
     font-size: 10px;
     line-height: 1;
 
-    &:hover { color: #1d4ed8; }
+    &:hover {
+      color: #1d4ed8;
+    }
   }
 }
 
@@ -621,7 +657,362 @@
   overflow-wrap: anywhere;
 }
 
-.projectPanelBadgeBlue { border-color: #bfdbfe; background: #eff6ff; color: #006aad; }
-.projectPanelBadgeGreen { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
-.projectPanelBadgeAmber { border-color: #fde68a; background: #fffbeb; color: #b45309; }
-.projectPanelBadgeGray { border-color: #e5e7eb; background: #f9fafb; color: #475569; }
+.projectPanelBadgeBlue {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #006aad;
+}
+
+.projectPanelBadgeGreen {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.projectPanelBadgeAmber {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.projectPanelBadgeGray {
+  border-color: #e5e7eb;
+  background: #f9fafb;
+  color: #475569;
+}
+
+/* ── Worklog History Tab ── */
+.worklogHistoryEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  text-align: center;
+  gap: 12px;
+  color: #9ca3af;
+
+  span {
+    font-size: 14px;
+  }
+}
+
+.worklogHistorySummary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e5e7eb;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.worklogHistorySummaryValue {
+  color: #111827;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* ── Timeline Redesign ── */
+.timelineWrap {
+  display: flex;
+  flex-direction: column;
+  margin-top: 16px;
+}
+
+.weekGroup {
+  margin-bottom: 24px;
+}
+
+.weekBadge {
+  display: inline-block;
+  background-color: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 16px;
+}
+
+.weekItems {
+  position: relative;
+  padding-left: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.timelineItem {
+  position: relative;
+  
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: -23px; /* -28 + 5 = -23 */
+    top: 24px; /* below dot */
+    bottom: -16px; /* reach next dot */
+    width: 1px;
+    background: #d1d5db;
+    z-index: 0;
+  }
+}
+
+.timelineDot {
+  position: absolute;
+  left: -28px;
+  top: 12px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #3b82f6;
+  z-index: 1;
+}
+
+.timelineCard {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  cursor: pointer;
+
+  &:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    border-color: #d1d5db;
+  }
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cardTime {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1d4ed8;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cardProgressLine {
+  font-size: 13px;
+  color: #374151;
+  line-height: 20px;
+  
+  strong {
+    color: #1d4ed8;
+    margin-right: 4px;
+  }
+}
+
+.cardDesc {
+  font-size: 13px;
+  line-height: 20px;
+  color: #4b5563;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cardFooterBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Status Blocks */
+.statusBlock {
+  padding: 8px 12px;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.statusBlockTitle {
+  font-weight: 600;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  
+  i { font-size: 13px; }
+}
+
+.statusBlockContent {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.blockRisk {
+  background-color: #fef2f2;
+  border-left: 3px solid #ef4444;
+  
+  .statusBlockTitle { color: #b91c1c; }
+  .statusBlockContent { color: #991b1b; }
+}
+
+.blockRec {
+  background-color: #eff6ff;
+  border-left: 3px solid #3b82f6;
+  
+  .statusBlockTitle { color: #1d4ed8; }
+  .statusBlockContent { color: #1e40af; }
+}
+
+.blockPlan {
+  background-color: #f9fafb;
+  border-left: 3px solid #6b7280;
+  
+  .statusBlockTitle { color: #374151; }
+  .statusBlockContent { color: #4b5563; }
+}
+
+.historyHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.historyBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+}
+
+.historyBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+
+  i { font-size: 12px; }
+}
+
+.historyBadgeTech { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.historyBadgePhase { background: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb; }
+.historyBadgeStatus { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+
+.historyEffort {
+  font-size: 13px;
+  font-weight: 700;
+  color: #059669;
+  background: #dcfce7;
+  padding: 4px 10px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.historyDesc {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #111827;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.historyProgress {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e5e7eb;
+  font-size: 13px;
+  color: #374151;
+  line-height: 1.5;
+
+  .progressLabel {
+    font-weight: 600;
+    color: #4b5563;
+    margin-right: 4px;
+  }
+}
+
+.worklogHistoryExtras {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #f9fafb;
+  border-radius: 8px;
+  border-left: 3px solid #d1d5db;
+}
+
+.worklogHistoryExtraItem {
+  font-size: 13px;
+  color: #4b5563;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  
+  .extraLabel {
+    font-weight: 600;
+    color: #374151;
+    white-space: nowrap;
+  }
+}
+
+.riskText {
+  color: #b91c1c;
+  .extraLabel {
+    color: #991b1b;
+  }
+  i {
+    color: #ef4444;
+    font-size: 14px;
+    margin-top: 2px;
+  }
+}
+
+.worklogHistoryMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px dashed #e5e7eb;
+}
+
+.worklogHistoryMetaItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  color: #4b5563;
+
+  i {
+    color: #6b7280;
+    margin-top: 1px;
+  }
+
+  span {
+    flex: 1;
+    line-height: 1.4;
+  }
+}
