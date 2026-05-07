@@ -27,6 +27,7 @@ import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMob
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
 import SyncTimeline from "../../components/SyncTimeline/SyncTimeline";
 import WeekSelector from "@features/reports/components/WeekSelector/WeekSelector";
+import { getWeekRange } from "@features/reports/services/WeekHelper";
 import type { IAPCProject, IAPCProjectCode } from "../../models/IApcProject";
 import type { ISyncTimelineStep } from "../../services/SyncService";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
@@ -244,6 +245,56 @@ function groupReportsByWeek(reports: IWorklog[]): IReportWeekGroup[] {
   return groups;
 }
 
+function formatReportWeekKey(week: number, year: number): string {
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
+function rangesOverlap(startA: Date, endA: Date, startB: Date, endB: Date): boolean {
+  return startA <= endB && endA >= startB;
+}
+
+function getReportWeekScrollTarget(
+  groups: IReportWeekGroup[],
+  mode: ProjectTimeFilterMode,
+  week: number,
+  year: number,
+  month: number,
+  quarter: number,
+): string | undefined {
+  if (groups.length === 0) return undefined;
+
+  if (mode === "week") {
+    const weekKey = formatReportWeekKey(week, year);
+    return groups.some((group) => group.weekKey === weekKey) ? weekKey : undefined;
+  }
+
+  if (mode === "year") {
+    return groups.find((group) => group.reports.some((report) => report.year === year))?.weekKey;
+  }
+
+  const rangeStart = mode === "month"
+    ? new Date(year, month - 1, 1, 0, 0, 0, 0)
+    : new Date(year, (quarter - 1) * 3, 1, 0, 0, 0, 0);
+  const rangeEnd = mode === "month"
+    ? new Date(year, month, 0, 23, 59, 59, 999)
+    : new Date(year, quarter * 3, 0, 23, 59, 59, 999);
+
+  return groups.find((group) => {
+    const report = group.reports[0];
+    if (!report) return false;
+
+    const reportWeekRange = getWeekRange(report.week, report.year);
+    const weekStart = new Date(reportWeekRange.start);
+    weekStart.setHours(0, 0, 0, 0);
+
+    const weekEnd = new Date(reportWeekRange.end);
+    weekEnd.setDate(weekEnd.getDate() + 2);
+    weekEnd.setHours(23, 59, 59, 999);
+
+    return rangesOverlap(weekStart, weekEnd, rangeStart, rangeEnd);
+  })?.weekKey;
+}
+
 function getISOWeekNumber(d: Date): number {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const dayNum = date.getUTCDay() || 7;
@@ -447,66 +498,115 @@ const ProjectListPage: React.FC = () => {
 
   const openProjectPanel = React.useCallback((project: IProject) => {
     setHistoryPanelProject(project);
-    setProjectPanelActiveTab(canViewReport ? "report" : "detail");
+    setProjectPanelActiveTab("detail");
     setHistoryWeeksOffset(1);
     setProjectPanelTimelineSteps([]);
     setProjectPanelLiveCodeStatus(null);
     setProjectPanelSyncError(null);
-  }, [canViewReport]);
+  }, []);
 
   const closeProjectPanel = React.useCallback(() => {
     setHistoryPanelProject(null);
-    setProjectPanelActiveTab(canViewReport ? "report" : "detail");
+    setProjectPanelActiveTab("detail");
     setHistoryWeeksOffset(1);
     setProjectPanelTimelineSteps([]);
     setProjectPanelLiveCodeStatus(null);
     setProjectPanelSyncError(null);
     setProjectPanelSyncLoading(false);
-  }, [canViewReport]);
+  }, []);
 
   React.useEffect(() => {
     if (!canUseProjectSync && projectPanelActiveTab === "sync") {
-      setProjectPanelActiveTab(canViewReport ? "report" : "detail");
+      setProjectPanelActiveTab("detail");
     }
-  }, [canUseProjectSync, projectPanelActiveTab, canViewReport]);
+  }, [canUseProjectSync, projectPanelActiveTab]);
 
   // ── Project Report tab state ─────────────────────────────────────────────
   const [projectReports, setProjectReports] = React.useState<IWorklog[]>([]);
   const [projectReportsLoading, setProjectReportsLoading] = React.useState(false);
+  const [projectReportsProjectId, setProjectReportsProjectId] = React.useState<number | null>(null);
+  const reportWeekRefs = React.useRef<Record<string, HTMLDivElement | null>>({});
 
   React.useEffect(() => {
     if (projectPanelActiveTab === "report" && historyPanelProject) {
+      let cancelled = false;
+      const projectId = historyPanelProject.id;
+
       setProjectReportsLoading(true);
-      ctx.worklogRepo.getByProjectId(historyPanelProject.id)
+      setProjectReportsProjectId(null);
+      setProjectReports([]);
+      reportWeekRefs.current = {};
+
+      ctx.worklogRepo.getByProjectId(projectId)
         .then(logs => {
           let filtered = logs;
-          
-          if (ctx.timeFilterMode === "week") {
-            filtered = logs.filter(l => l.week === ctx.currentWeek && l.year === ctx.currentYear);
-          } else if (ctx.timeFilterMode === "month") {
-            filtered = logs.filter(l => {
-              const d = new Date(l.createdAt);
-              return l.year === ctx.currentYear && (d.getMonth() + 1) === ctx.currentMonth;
-            });
-          } else if (ctx.timeFilterMode === "quarter") {
-            filtered = logs.filter(l => {
-              const d = new Date(l.createdAt);
-              return l.year === ctx.currentYear && (Math.floor(d.getMonth() / 3) + 1) === ctx.currentQuarter;
-            });
-          } else if (ctx.timeFilterMode === "year") {
-            filtered = logs.filter(l => l.year === ctx.currentYear);
-          }
-          
+
           if (ctx.isUnitManager && !ctx.isManager && ctx.deptEmails && ctx.deptEmails.length > 0) {
             const lowerEmails = ctx.deptEmails.map(e => e.toLowerCase());
             filtered = filtered.filter(l => lowerEmails.includes(l.employeeEmail.toLowerCase()));
           }
           
+          if (cancelled) return;
           setProjectReports(filtered);
+          setProjectReportsProjectId(projectId);
         })
-        .finally(() => setProjectReportsLoading(false));
+        .finally(() => {
+          if (!cancelled) setProjectReportsLoading(false);
+        });
+
+      return () => { cancelled = true; };
     }
-  }, [projectPanelActiveTab, historyPanelProject, ctx.worklogRepo, ctx.timeFilterMode, ctx.currentWeek, ctx.currentYear, ctx.currentMonth, ctx.currentQuarter, ctx.isUnitManager, ctx.isManager, ctx.deptEmails]);
+  }, [projectPanelActiveTab, historyPanelProject, ctx.worklogRepo, ctx.isUnitManager, ctx.isManager, ctx.deptEmails]);
+
+  const projectReportWeekGroups = React.useMemo(
+    () => groupReportsByWeek(projectReports),
+    [projectReports],
+  );
+
+  const projectReportScrollTargetWeekKey = React.useMemo(
+    () => getReportWeekScrollTarget(
+      projectReportWeekGroups,
+      ctx.timeFilterMode,
+      ctx.currentWeek,
+      ctx.currentYear,
+      ctx.currentMonth,
+      ctx.currentQuarter,
+    ),
+    [
+      projectReportWeekGroups,
+      ctx.timeFilterMode,
+      ctx.currentWeek,
+      ctx.currentYear,
+      ctx.currentMonth,
+      ctx.currentQuarter,
+    ],
+  );
+
+  React.useEffect(() => {
+    if (
+      projectPanelActiveTab !== "report" ||
+      projectReportsLoading ||
+      projectReportsProjectId !== historyPanelProject?.id ||
+      !projectReportScrollTargetWeekKey
+    ) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      reportWeekRefs.current[projectReportScrollTargetWeekKey]?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 100);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [
+    projectPanelActiveTab,
+    projectReportsLoading,
+    projectReportsProjectId,
+    historyPanelProject?.id,
+    projectReportScrollTargetWeekKey,
+  ]);
 
   const handleSyncClick = React.useCallback(async (project: IProject) => {
     if (!canUseProjectSync) return;
@@ -785,7 +885,10 @@ const ProjectListPage: React.FC = () => {
           <button
             type="button"
             className={styles.internalCodeLink}
-            onClick={() => openProjectDetail(p)}
+            onClick={(event) => {
+              event.stopPropagation();
+              openProjectDetail(p);
+            }}
             title={`Xem chi tiết ${p.internalCode || "dự án"}`}
           >
             {p.internalCode || "—"}
@@ -803,7 +906,10 @@ const ProjectListPage: React.FC = () => {
               <button
                 type="button"
                 className={styles.internalCodeLink}
-                onClick={() => openProjectDetail(p)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openProjectDetail(p);
+                }}
                 title={`Xem chi tiết ${p.projectCode}`}
                 style={{ color: "#059669" }}
               >
@@ -1087,6 +1193,7 @@ const ProjectListPage: React.FC = () => {
               items={paginatedItems as IProject[]}
               columns={columns}
               loading={isFirstLoad}
+              onRowClick={openProjectPanel}
               emptyTitle="Chưa có dự án nào"
               emptyDescription={
                 localSearch || hasAnyFilter
@@ -1503,7 +1610,7 @@ const ProjectListPage: React.FC = () => {
                 ) : projectReports.length === 0 ? (
                   <div className={styles.historyPanelEmpty}>
                     <Icon iconName="ReportDocument" />
-                    <p>Chưa có báo cáo nào trong thời gian này.</p>
+                    <p>Chưa có báo cáo nào cho dự án này.</p>
                   </div>
                 ) : (
                   <>
@@ -1529,17 +1636,28 @@ const ProjectListPage: React.FC = () => {
                     </div>
                     
                     <div className={styles.historyPanelTimeline}>
-                      {groupReportsByWeek(projectReports).map((weekGroup) => (
-                        <div key={weekGroup.weekKey} className={styles.historyWeekGroup}>
-                          <div className={styles.weekGroupHeader}>
-                            <span>{weekGroup.weekLabel}</span>
-                          </div>
-                          <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 8, paddingLeft: 4 }}>
-                            {weekGroup.reports.map((evt, idx) => (
-                              <div key={evt.id} className={styles.historyPanelItem}>
-                                {idx < weekGroup.reports.length - 1 && <div className={styles.historyPanelLine} />}
-                                <div className={styles.historyPanelDot} />
-                                <article className={styles.historyEventCard} style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 16, width: "100%", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+                      {projectReportWeekGroups.map((weekGroup) => {
+                        const isScrollTarget = weekGroup.weekKey === projectReportScrollTargetWeekKey;
+
+                        return (
+                          <div
+                            key={weekGroup.weekKey}
+                            ref={(element) => { reportWeekRefs.current[weekGroup.weekKey] = element; }}
+                            className={styles.historyWeekGroup}
+                            style={{ scrollMarginTop: 16 }}
+                          >
+                            <div
+                              className={styles.weekGroupHeader}
+                              style={isScrollTarget ? { backgroundColor: "#eff6ff", borderColor: "#93c5fd", color: "#1d4ed8" } : undefined}
+                            >
+                              <span>{weekGroup.weekLabel}</span>
+                            </div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 8, paddingLeft: 4 }}>
+                              {weekGroup.reports.map((evt, idx) => (
+                                <div key={evt.id} className={styles.historyPanelItem}>
+                                  {idx < weekGroup.reports.length - 1 && <div className={styles.historyPanelLine} />}
+                                  <div className={styles.historyPanelDot} />
+                                  <article className={styles.historyEventCard} style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 16, width: "100%", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
                                   <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, paddingBottom: 12, borderBottom: "1px dashed #e5e7eb" }}>
                                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                                       <Icon iconName="Clock" style={{ color: "#2563eb", fontSize: 14 }} />
@@ -1609,12 +1727,13 @@ const ProjectListPage: React.FC = () => {
                                       <div style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{evt.nextPlan}</div>
                                     </div>
                                   )}
-                                </article>
-                              </div>
-                            ))}
+                                  </article>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </>
                 )}

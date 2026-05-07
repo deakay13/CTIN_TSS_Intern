@@ -9,7 +9,6 @@ import {
   DataLoader,
   usePagination,
   PaginationControls,
-  formControlStyles,
   BackButton,
 } from "@core/ui";
 import { safeAction, formatEffortDaysFromHours } from "@core/helper";
@@ -172,15 +171,6 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
               );
             })()}
 
-            <button
-              type="button"
-              className={formControlStyles.buttonSecondary}
-              onClick={() => navigate("/reports/export")}
-              title="Xuất báo cáo tháng (.xlsx)"
-            >
-              <Icon iconName="ExcelDocument" style={{ marginRight: 6 }} />
-              Xuất báo cáo
-            </button>
           </div>
         </div>
 

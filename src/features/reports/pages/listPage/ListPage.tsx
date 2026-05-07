@@ -133,10 +133,14 @@ const WorklogListPage: React.FC = () => {
       setProjectWorklogs([]);
       return;
     }
+
+    const currentUserEmail = (ctx.currentUser?.email || "").toLowerCase();
+
     setProjectWorklogsLoading(true);
     void worklogRepoRef.current.getByProjectId(formPanel.preselectedProjectId).then((all) => {
       setProjectWorklogs(
         all
+          .filter((worklog) => worklog.employeeEmail.toLowerCase() === currentUserEmail)
           .sort((a, b) => (a.year !== b.year ? b.year - a.year : b.week - a.week)),
       );
     }).catch(() => {
@@ -207,11 +211,17 @@ const WorklogListPage: React.FC = () => {
   }, []);
 
   const handleFormSaved = React.useCallback(() => {
+    const shouldKeepWorkTab =
+      formPanel?.mode === "create" &&
+      (!!formPanel.preselectedProjectId || !!formPanel.preselectedPlanId || !!formPanel.preselectedActivityType);
+
     setFormPanel(null);
     setDetailItem(null);
-    ctx.setActiveMainTab("logs");
+    if (!shouldKeepWorkTab) {
+      ctx.setActiveMainTab("logs");
+    }
     void ctx.reload();
-  }, [ctx]);
+  }, [ctx, formPanel]);
 
   const handleApplyFilter = (
     types: ActivityType[],
@@ -329,7 +339,7 @@ const WorklogListPage: React.FC = () => {
   };
 
   // ── Desktop columns (giữ nguyên như cũ) ────────────────────────────────────
-  const columns: Column<IWorklog>[] = [
+  const baseColumns: Column<IWorklog>[] = [
     {
       title: "Loại",
       width: "96px",
@@ -388,34 +398,39 @@ const WorklogListPage: React.FC = () => {
       width: "120px",
       render: (w: IWorklog) => w.employeeName,
     },
-    {
-      title: "Hành động",
-      width: "72px",
-      sticky: "right",
-      right: 0,
-      render: (w: IWorklog) =>
-        ctx.canEditWorklog(w) ? (
-          <div className={styles.actionBtns}>
-            <button
-              type="button"
-              className={styles.actionBtn}
-              onClick={(e) => { e.stopPropagation(); openEditWorklog(w.id); }}
-              title="Sửa"
-            >
-              <Icon iconName="Edit" />
-            </button>
-            <button
-              type="button"
-              className={`${styles.actionBtn} ${styles.deleteBtn}`}
-              onClick={(e) => { e.stopPropagation(); setDeleteTarget(w); }}
-              title="Xóa"
-            >
-              <Icon iconName="Delete" />
-            </button>
-          </div>
-        ) : null,
-    },
   ];
+
+  const actionColumn: Column<IWorklog> = {
+    title: "Hành động",
+    width: "72px",
+    sticky: "right",
+    right: 0,
+    render: (w: IWorklog) =>
+      ctx.canEditWorklog(w) ? (
+        <div className={styles.actionBtns}>
+          <button
+            type="button"
+            className={styles.actionBtn}
+            onClick={(e) => { e.stopPropagation(); openEditWorklog(w.id); }}
+            title="Sửa"
+          >
+            <Icon iconName="Edit" />
+          </button>
+          <button
+            type="button"
+            className={`${styles.actionBtn} ${styles.deleteBtn}`}
+            onClick={(e) => { e.stopPropagation(); setDeleteTarget(w); }}
+            title="Xóa"
+          >
+            <Icon iconName="Delete" />
+          </button>
+        </div>
+      ) : null,
+  };
+
+  const columns: Column<IWorklog>[] = items.some((item) => ctx.canEditWorklog(item))
+    ? [...baseColumns, actionColumn]
+    : baseColumns;
 
   // ══════════════════════════════════════════════════════════════════════════
   //  DESKTOP: Project columns (Employee tab "Dự án của tôi")
@@ -1003,14 +1018,18 @@ const WorklogListPage: React.FC = () => {
                       ) : projectWorklogs.length === 0 ? (
                         <div className={styles.worklogHistoryEmpty}>
                           <Icon iconName="DocumentSet" style={{ fontSize: 32 }} />
-                          <span>Chưa có nhật ký nào cho dự án này</span>
+                          <span>Bạn chưa có nhật ký nào cho dự án này</span>
                         </div>
                       ) : (
                         <>
                           <div className={styles.timelineWrap}>
                             {Array.from(
                               [...projectWorklogs]
-                                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                                .sort((a, b) => {
+                                  if (a.year !== b.year) return b.year - a.year;
+                                  if (a.week !== b.week) return b.week - a.week;
+                                  return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+                                })
                                 .reduce((acc, w) => {
                                   const key = `${w.year}-W${w.week}`;
                                   if (!acc.has(key)) {
