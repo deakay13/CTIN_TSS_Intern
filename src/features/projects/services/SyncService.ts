@@ -18,7 +18,9 @@ export interface ISyncTimelineStep {
 const TRACKING_HISTORY_ACTIONS = new Set([
   "Bật theo dõi đồng bộ",
   "Bật theo dõi dự án",
+  "Bật theo dõi mã Công Ty",
   "Chọn lại dự án theo dõi",
+  "Chọn lại dự án APC theo dõi",
 ]);
 
 export default class SyncService {

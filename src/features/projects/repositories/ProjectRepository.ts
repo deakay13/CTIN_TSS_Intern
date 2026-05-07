@@ -21,7 +21,9 @@ const LIST_TITLE = ENV_PROJECT_DETAIL_LIST_PREFIX || "LST_Projects";
 const TRACKING_HISTORY_ACTIONS = new Set([
   "Bật theo dõi đồng bộ",
   "Bật theo dõi dự án",
+  "Bật theo dõi mã Công Ty",
   "Chọn lại dự án theo dõi",
+  "Chọn lại dự án APC theo dõi",
 ]);
 
 const SELECT_FIELDS = [
@@ -348,57 +350,77 @@ export default class ProjectRepository extends ListRepository {
     const body = await this.buildSPPayload(payload);
 
     const historyChanges: string[] = [];
+    const changedGroups = new Set<"info" | "progress" | "staff">();
     if (oldProject) {
       if (oldProject.title !== payload.title) {
         historyChanges.push(`• Tên dự án: "${oldProject.title}" ➔ "${payload.title}"`);
+        changedGroups.add("info");
       }
       if (oldProject.description !== payload.description) {
         historyChanges.push(`• Mô tả: "${oldProject.description || ""}" ➔ "${payload.description || ""}"`);
+        changedGroups.add("info");
       }
       if ((oldProject.startDate || "") !== (payload.startDate || "")) {
         historyChanges.push(`• Ngày bắt đầu: ${oldProject.startDate || "Trống"} ➔ ${payload.startDate || "Trống"}`);
+        changedGroups.add("info");
       }
       if (oldProject.milestoneId !== payload.milestoneId) {
         const nextMilestone = await this.resolveCategoryTitleById(payload.milestoneId);
         historyChanges.push(`• Giai đoạn: ${oldProject.milestoneTitle || "Trống"} ➔ ${nextMilestone}`);
+        changedGroups.add("progress");
       }
       if ((oldProject.currentProgress || "") !== (payload.currentProgress || "")) {
         historyChanges.push(`• Tiến độ hiện tại: ${oldProject.currentProgress || "Trống"} ➔ ${payload.currentProgress || "Trống"}`);
+        changedGroups.add("progress");
       }
       if (oldProject.statusId !== payload.statusId) {
         const nextStatus = await this.resolveCategoryTitleById(payload.statusId);
         historyChanges.push(`• Kết quả dự án: ${oldProject.statusTitle || "Trống"} ➔ ${nextStatus}`);
+        changedGroups.add("progress");
       }
       if ((oldProject.budget ?? undefined) !== (payload.budget ?? undefined)) {
         historyChanges.push(`• Ngân sách: ${formatBudget(oldProject.budget)} ➔ ${formatBudget(payload.budget)}`);
+        changedGroups.add("info");
       }
       if (oldProject.customer !== payload.customer) {
         historyChanges.push(`• Khách hàng: "${oldProject.customer || ""}" ➔ "${payload.customer || ""}"`);
+        changedGroups.add("info");
       }
       if (oldProject.businessUnitCode !== payload.businessUnitCode) {
         historyChanges.push(`• BU: ${oldProject.businessUnitCode || "Trống"} ➔ ${payload.businessUnitCode || "Trống"}`);
+        changedGroups.add("info");
       }
       if (oldProject.am !== payload.am) {
         historyChanges.push(`• AM: ${oldProject.am || "Trống"} ➔ ${payload.am || "Trống"}`);
+        changedGroups.add("info");
       }
       if (JSON.stringify(oldProject.technologyIds) !== JSON.stringify(payload.technologyIds)) {
         const nextTechTitles = payload.technologyIds.length > 0
           ? (await Promise.all(payload.technologyIds.map((id) => this.resolveCategoryTitleById(id)))).join(", ")
           : "Trống";
         historyChanges.push(`• Công nghệ: ${oldProject.technologyTitles?.join(", ") || "Trống"} ➔ ${nextTechTitles}`);
+        changedGroups.add("info");
       }
       if ((oldProject.leaderEmail || "") !== (payload.leaderEmail || "")) {
         historyChanges.push(`• Người phụ trách: ${oldProject.leaderEmail || "Trống"} ➔ ${payload.leaderEmail || "Trống"}`);
+        changedGroups.add("staff");
       }
       if (JSON.stringify(oldProject.memberEmails || []) !== JSON.stringify(payload.memberEmails || [])) {
         historyChanges.push(`• Thành viên: ${(oldProject.memberEmails || []).join(", ") || "Trống"} ➔ ${(payload.memberEmails || []).join(", ") || "Trống"}`);
+        changedGroups.add("staff");
       }
     }
 
     const autoDetails = historyChanges.length > 0 ? historyChanges.join("\n") : "";
+    const projectUpdateAction =
+      changedGroups.size === 1 && changedGroups.has("staff")
+        ? "Cập nhật nhân sự dự án"
+        : changedGroups.size === 1 && changedGroups.has("progress")
+          ? "Cập nhật tiến độ dự án"
+          : "Cập nhật thông tin dự án";
     body.Histories = this.appendHistory(
       oldItem?.Histories,
-      "Cập nhật thông tin dự án",
+      projectUpdateAction,
       details || autoDetails,
     );
 
@@ -445,8 +467,8 @@ export default class ProjectRepository extends ListRepository {
 
     const action =
       oldItem?.ProjectCode && oldItem.ProjectCode !== nextStoredValue
-        ? "Chọn lại dự án theo dõi"
-        : "Bật theo dõi dự án";
+        ? "Chọn lại dự án APC theo dõi"
+        : "Bật theo dõi mã Công Ty";
 
     const historyLines = [
       details || `Liên kết theo dõi với dự án APC: ${syncReference}`,
@@ -569,7 +591,7 @@ export default class ProjectRepository extends ListRepository {
       }
 
       if (isChanged) {
-        changes.Histories = this.appendHistory(p.Histories, "Cập nhật tự động", details);
+        changes.Histories = this.appendHistory(p.Histories, "Cập nhật tự động do thay đổi danh mục", details);
         await this.updateItem(LIST_TITLE, p.Id, changes);
       }
     });

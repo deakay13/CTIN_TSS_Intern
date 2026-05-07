@@ -448,7 +448,7 @@ export const useWorklogFormVM = (
 
         return diffs.length > 0
           ? diffs.map((diff) => `• ${diff}`).join("\n")
-          : `${actorName} cập nhật nhật ký công việc nhưng không thay đổi dữ liệu chính.`;
+          : `${actorName} cập nhật báo cáo công việc nhưng không thay đổi dữ liệu chính.`;
       };
       const buildPlanDetails = (targetPlanId: number) => {
         if (!worklogId || !oldW) {
@@ -486,22 +486,22 @@ export const useWorklogFormVM = (
 
         return diffs.length > 0
           ? diffs.map((diff) => `• ${diff}`).join("\n")
-          : `${actorName} cập nhật nhật ký công việc nhưng không thay đổi dữ liệu chính.`;
+          : `${actorName} cập nhật báo cáo công việc nhưng không thay đổi dữ liệu chính.`;
       };
 
       if (worklogId && oldW) {
         if (oldW.projectId && oldW.projectId !== payload.projectId) {
           void projectRepo.current.addHistory(
             oldW.projectId,
-            "Cập nhật nhật ký công việc",
-            `• ${actorName} đã chuyển nhật ký này sang dự án khác.`,
+            "Cập nhật báo cáo công việc",
+            `• ${actorName} đã chuyển báo cáo này sang dự án khác.`,
           );
         }
         if (oldW.planId && oldW.planId !== payload.planId) {
           void planRepo.current.addHistory(
             oldW.planId,
-            "Cập nhật nhật ký công việc",
-            `• ${actorName} đã chuyển nhật ký này sang kế hoạch khác.`,
+            "Cập nhật báo cáo công việc",
+            `• ${actorName} đã chuyển báo cáo này sang kế hoạch khác.`,
           );
         }
       }
@@ -509,7 +509,7 @@ export const useWorklogFormVM = (
       if (payload.projectId) {
         void projectRepo.current.addHistory(
           payload.projectId,
-          worklogId ? "Cập nhật nhật ký công việc" : "Tạo nhật ký công việc mới",
+          worklogId ? "Cập nhật báo cáo công việc" : "Tạo báo cáo công việc",
           buildProjectDetails(payload.projectId),
         );
       }
@@ -517,7 +517,7 @@ export const useWorklogFormVM = (
       if (payload.planId) {
         void planRepo.current.addHistory(
           payload.planId,
-          worklogId ? "Cập nhật nhật ký công việc" : "Tạo nhật ký công việc mới",
+          worklogId ? "Cập nhật báo cáo công việc" : "Tạo báo cáo công việc",
           buildPlanDetails(payload.planId),
         );
       }

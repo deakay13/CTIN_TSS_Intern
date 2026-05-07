@@ -21,7 +21,7 @@ import {
 } from "@core/ui";
 import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
 import { useDebounce, useIsMobile } from "@core/hooks";
-import { convertToVietnameseFormat } from "@core/helper";
+import { convertToVietnameseFormat, formatEffortWithDayUnitFromHours } from "@core/helper";
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
@@ -1541,11 +1541,19 @@ const ProjectListPage: React.FC = () => {
                                 <div className={styles.historyPanelDot} />
                                 <article className={styles.historyEventCard} style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 16, width: "100%", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
                                   <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, paddingBottom: 12, borderBottom: "1px dashed #e5e7eb" }}>
-                                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                                       <Icon iconName="Clock" style={{ color: "#2563eb", fontSize: 14 }} />
+                                      <span style={{ color: "#4b5563", fontSize: 13 }}>
+                                        Cập nhật:
+                                      </span>
                                       <strong style={{ color: "#1d4ed8", fontSize: 14 }}>
                                         {new Date(evt.modifiedAt || evt.createdAt).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                                       </strong>
+                                      {evt.effort > 0 && (
+                                        <span style={{ fontSize: 12, fontWeight: 600, color: "#374151", backgroundColor: "#f3f4f6", border: "1px solid #e5e7eb", borderRadius: 999, padding: "2px 8px" }}>
+                                          {formatEffortWithDayUnitFromHours(evt.effort)}
+                                        </span>
+                                      )}
                                     </div>
                                     <div style={{ display: "flex", alignItems: "center", gap: 6, paddingLeft: 2 }}>
                                       <Icon iconName="Contact" style={{ color: "#6b7280", fontSize: 14 }} />
@@ -1566,16 +1574,17 @@ const ProjectListPage: React.FC = () => {
 
                                     <div style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 6 }}>
                                       <Icon iconName="BulletedList" style={{ color: "#3b82f6", marginTop: 2 }} />
-                                      <div>
+                                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                                         <span style={{ fontWeight: 600, color: "#374151" }}>Phạm vi: </span>
-                                        <span style={{ color: "#111827" }}>{evt.scope || evt.scopeTitles?.join(", ") || "—"}</span>
+                                        <span style={{ color: "#1d4ed8", backgroundColor: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 999, padding: "1px 8px", fontSize: 12, fontWeight: 600 }}>{evt.scope || evt.scopeTitles?.join(", ") || "—"}</span>
                                       </div>
                                     </div>
                                     
                                     <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
                                       <Icon iconName="AlignLeft" style={{ color: "#9ca3af", marginTop: 2 }} />
                                       <div style={{ color: "#4b5563", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
-                                        {evt.description}
+                                        <span style={{ fontWeight: 600, color: "#374151" }}>Nội dung: </span>
+                                        {evt.description || "—"}
                                       </div>
                                     </div>
                                   </div>

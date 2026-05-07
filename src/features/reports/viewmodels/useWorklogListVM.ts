@@ -474,6 +474,13 @@ export const useWorklogListVM = (
   // ── CRUD handlers ──────────────────────────────────────────────────────────
   const handleDelete = React.useCallback(
     async (id: number) => {
+      let deletedWorklog: IWorklog | undefined;
+      try {
+        deletedWorklog = await worklogRepoRef.current.getById(id);
+      } catch (err) {
+        logger.warn("Could not load worklog before delete for history:", err);
+      }
+
       const result = await safeAction(
         () => serviceRef.current.delete(id, currentUserEmail),
         "Xóa nhật ký",
@@ -483,6 +490,34 @@ export const useWorklogListVM = (
         return false;
       }
       toast.success("Đã xóa nhật ký công việc.");
+      if (deletedWorklog) {
+        const actorName = deletedWorklog.employeeName || currentUserEmail || "Nhân viên";
+        const details = `• ${actorName} đã xóa báo cáo công việc: ${deletedWorklog.description || "(không có mô tả)"}`;
+        const historyTasks: Promise<void>[] = [];
+
+        if (deletedWorklog.projectId) {
+          historyTasks.push(
+            projectRepoRef.current.addHistory(
+              deletedWorklog.projectId,
+              "Xóa báo cáo công việc",
+              details,
+            ),
+          );
+        }
+        if (deletedWorklog.planId) {
+          historyTasks.push(
+            planRepoRef.current.addHistory(
+              deletedWorklog.planId,
+              "Xóa báo cáo công việc",
+              details,
+            ),
+          );
+        }
+
+        if (historyTasks.length > 0) {
+          await Promise.allSettled(historyTasks);
+        }
+      }
       await load();
       return true;
     },

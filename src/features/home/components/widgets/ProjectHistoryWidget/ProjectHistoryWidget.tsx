@@ -24,14 +24,22 @@ const getDotColorForAction = (action: string) => {
     case "Khởi tạo dự án":
       return "#059669";
     case "Cập nhật thông tin dự án":
+    case "Cập nhật tiến độ dự án":
+    case "Cập nhật nhân sự dự án":
     case "Cập nhật tự động":
+    case "Cập nhật tự động do thay đổi danh mục":
       return "#006aad";
     case "Bật theo dõi dự án":
+    case "Bật theo dõi mã Công Ty":
     case "Chọn lại dự án theo dõi":
+    case "Chọn lại dự án APC theo dõi":
       return "#f59e0b";
     case "Tạo nhật ký công việc mới":
+    case "Tạo báo cáo công việc":
     case "Cập nhật nhật ký công việc":
+    case "Cập nhật báo cáo công việc":
       return "#8b5cf6";
+    case "Xóa báo cáo công việc":
     case "Xoá dự án":
       return "#dc2626";
     default:

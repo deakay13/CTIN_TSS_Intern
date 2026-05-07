@@ -135,10 +135,8 @@ const WorklogListPage: React.FC = () => {
     }
     setProjectWorklogsLoading(true);
     void worklogRepoRef.current.getByProjectId(formPanel.preselectedProjectId).then((all) => {
-      const myEmail = (ctx.currentUser?.email || "").toLowerCase();
       setProjectWorklogs(
         all
-          .filter((w) => w.employeeEmail.toLowerCase() === myEmail)
           .sort((a, b) => (a.year !== b.year ? b.year - a.year : b.week - a.week)),
       );
     }).catch(() => {
@@ -424,12 +422,31 @@ const WorklogListPage: React.FC = () => {
   // ══════════════════════════════════════════════════════════════════════════
   const projectColumns: Column<IMyProjectStatus>[] = [
     {
-      title: "Mã nội bộ",
-      width: "130px",
+      title: "Mã dự án",
+      width: "150px",
       sticky: "left",
-      render: (s: IMyProjectStatus) => (
-        <span style={{ fontWeight: 600, color: "#2563eb" }}>{s.project.internalCode || "—"}</span>
-      ),
+      render: (s: IMyProjectStatus) => {
+        const companyCode = s.project.projectCode?.trim();
+        const internalCode = s.project.internalCode?.trim();
+
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontWeight: 700, color: companyCode ? "#059669" : "#2563eb" }}>
+              {companyCode || internalCode || "—"}
+            </span>
+            {companyCode && internalCode && companyCode !== internalCode && (
+              <span style={{ fontSize: 11, color: "#6b7280", whiteSpace: "nowrap" }}>
+                Mã nội bộ: {internalCode}
+              </span>
+            )}
+            {!companyCode && internalCode && (
+              <span style={{ fontSize: 11, color: "#92400e", whiteSpace: "nowrap" }}>
+                Chưa có mã Công Ty
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: "Tên dự án",
@@ -473,8 +490,8 @@ const WorklogListPage: React.FC = () => {
       ),
     },
     {
-      title: "",
-      width: "130px",
+      title: "Thao tác",
+      width: "110px",
       sticky: "right",
       right: 0,
       render: (s: IMyProjectStatus) => (
@@ -485,7 +502,7 @@ const WorklogListPage: React.FC = () => {
           style={{ fontSize: 12, padding: "5px 12px", whiteSpace: "nowrap" }}
         >
           <Icon iconName="Add" style={{ marginRight: 4 }} />
-          Tạo nhật ký
+          Báo cáo
         </button>
       ),
     },
@@ -1048,6 +1065,13 @@ const WorklogListPage: React.FC = () => {
 
                                           {/* ── Body ── */}
                                           <div className={styles.cardBody}>
+                                            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+                                              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 999, backgroundColor: "#eff6ff", border: "1px solid #bfdbfe", color: "#1d4ed8", fontSize: 13, fontWeight: 700 }}>
+                                                <Icon iconName="Contact" style={{ color: "#2563eb", fontSize: 14 }} />
+                                                {w.employeeName || w.employeeEmail || "—"}
+                                              </span>
+                                            </div>
+
                                             {w.currentProgress && (
                                               <div className={styles.cardProgressLine}>
                                                 <strong>Tiến độ:</strong> {w.currentProgress}
