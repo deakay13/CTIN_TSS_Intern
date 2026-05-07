@@ -1563,6 +1563,14 @@ const ProjectListPage: React.FC = () => {
                                         <span style={{ color: "#111827" }}>{evt.currentProgress || evt.phaseTitle || "—"}</span>
                                       </div>
                                     </div>
+
+                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 6 }}>
+                                      <Icon iconName="BulletedList" style={{ color: "#3b82f6", marginTop: 2 }} />
+                                      <div>
+                                        <span style={{ fontWeight: 600, color: "#374151" }}>Phạm vi: </span>
+                                        <span style={{ color: "#111827" }}>{evt.scope || evt.scopeTitles?.join(", ") || "—"}</span>
+                                      </div>
+                                    </div>
                                     
                                     <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
                                       <Icon iconName="AlignLeft" style={{ color: "#9ca3af", marginTop: 2 }} />

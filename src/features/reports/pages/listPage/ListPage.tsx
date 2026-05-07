@@ -62,6 +62,8 @@ type WorklogFormPanelState =
     }
   | { mode: "edit"; worklogId: number };
 
+type WorklogFormPanelTabId = "project" | "form" | "history";
+
 const formatPanelDate = (value?: string): string => {
   if (!value) return "—";
   const parsed = new Date(value);
@@ -108,7 +110,7 @@ const WorklogListPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = React.useState<IWorklog | null>(null);
   const [detailItem, setDetailItem] = React.useState<IWorklog | null>(null);
   const [formPanel, setFormPanel] = React.useState<WorklogFormPanelState | null>(null);
-  const [formPanelActiveTab, setFormPanelActiveTab] = React.useState<"form" | "project" | "history">("form");
+  const [formPanelActiveTab, setFormPanelActiveTab] = React.useState<WorklogFormPanelTabId>("form");
 
   // Desktop state
   const [desktopSearch, setDesktopSearch] = React.useState("");
@@ -190,7 +192,7 @@ const WorklogListPage: React.FC = () => {
   const openCreateWorklog = React.useCallback(
     (prefill: Omit<Extract<WorklogFormPanelState, { mode: "create" }>, "mode"> = {}) => {
       setDetailItem(null);
-      setFormPanelActiveTab("form");
+      setFormPanelActiveTab(prefill.preselectedProjectId ? "project" : "form");
       setFormPanel({ mode: "create", ...prefill });
     },
     [],
@@ -951,12 +953,12 @@ const WorklogListPage: React.FC = () => {
                     <div className={styles.projectPanelTabs}>
                       <TabBar
                         tabs={[
-                          { id: "form", label: "Ghi nhật ký" },
-                          { id: "history", label: "Hoạt động gần đây" },
                           { id: "project", label: "Chi tiết dự án" },
+                          { id: "form", label: "Báo cáo công việc" },
+                          { id: "history", label: "Hoạt động gần đây" },
                         ]}
                         activeId={formPanelActiveTab}
-                        onChange={(id) => setFormPanelActiveTab(id as "form" | "project")}
+                        onChange={(id) => setFormPanelActiveTab(id as WorklogFormPanelTabId)}
                       />
                     </div>
                   )}
