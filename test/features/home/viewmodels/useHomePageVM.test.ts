@@ -214,7 +214,7 @@ describe("useHomePageVM", () => {
     expect(result.personalEffort).toBe(3.5);
     expect(result.trackedProjects.map((project) => project.id)).toEqual([9, 5, 2]);
     expect(result.managerSummary).toEqual({ headcount: 0, totalEffort: 0, totalHeadcount: 0 });
-    expect(EFFORT_LIMIT).toBe(40);
+    expect(EFFORT_LIMIT).toBe(5);
   });
 
   it("builds phase breakdown by worklog count within each activity type", async () => {

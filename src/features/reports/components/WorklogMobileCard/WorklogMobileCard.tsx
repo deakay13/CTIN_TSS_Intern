@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
-import { formatEffortDaysFromHours } from "@core/helper";
+import { formatEffortDays } from "@core/helper";
 import type { IWorklog } from "../../models/IWorklog";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import styles from "./WorklogMobileCard.module.scss";
@@ -50,7 +50,7 @@ const WorklogMobileCard: React.FC<IWorklogMobileCardProps> = ({
         <div className={styles.rightGroup}>
           <span className={styles.effortChip}>
             <Icon iconName="Clock" />
-            {formatEffortDaysFromHours(item.effort)} ngày
+            {formatEffortDays(item.effort)} ngày
           </span>
           {canEdit && (
             <>

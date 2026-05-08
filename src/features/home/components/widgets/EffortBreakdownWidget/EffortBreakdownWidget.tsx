@@ -1,5 +1,5 @@
 import * as React from "react";
-import { formatEffortDaysFromHours } from "@core/helper";
+import { formatEffortDays } from "@core/helper";
 import styles from "./EffortBreakdownWidget.module.scss";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
@@ -49,7 +49,7 @@ export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     >
       <>
           <div className={styles.widgetStatCompact}>
-            <div className={styles.widgetStatCompactValue}>{formatEffortDaysFromHours(personalEffort)} ngày</div>
+            <div className={styles.widgetStatCompactValue}>{formatEffortDays(personalEffort)} ngày</div>
             <p className={styles.widgetStatMeta}>Tỷ trọng effort theo từng nhóm hoạt động.</p>
           </div>
 
@@ -60,7 +60,7 @@ export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
                   key={segment.key}
                   className={`${styles.segment} ${segment.segmentClass}`}
                   style={{ width: `${(segment.value / personalEffort) * 100}%` }}
-                  title={`${segment.label}: ${formatEffortDaysFromHours(segment.value)} ngày`}
+                  title={`${segment.label}: ${formatEffortDays(segment.value)} ngày`}
                 />
               ) : null,
             )}
@@ -71,7 +71,7 @@ export const EffortBreakdownWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
               <div key={segment.key} className={styles.legendItem}>
                 <span className={`${styles.legendSwatch} ${segment.swatchClass}`} />
                 <span className={styles.legendLabel}>{segment.label}</span>
-                <span className={styles.legendValue}>{formatEffortDaysFromHours(segment.value)}</span>
+                <span className={styles.legendValue}>{formatEffortDays(segment.value)}</span>
               </div>
             ))}
           </div>

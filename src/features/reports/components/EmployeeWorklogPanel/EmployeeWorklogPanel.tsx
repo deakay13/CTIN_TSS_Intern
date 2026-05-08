@@ -8,8 +8,8 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import {
   safeAction,
   createLogger,
-  formatEffortDaysFromHours,
-  formatEffortWithDayUnitFromHours,
+  formatEffortDays,
+  formatEffortWithDayUnit,
 } from "@core/helper";
 import styles from "./EmployeeWorklogPanel.module.scss";
 
@@ -84,7 +84,7 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
           <span className={styles.summaryLabel}>Tổng</span>
         </div>
         <div className={styles.summaryItem}>
-          <span className={styles.summaryNumber}>{formatEffortDaysFromHours(report.totalEffort)}</span>
+          <span className={styles.summaryNumber}>{formatEffortDays(report.totalEffort)}</span>
           <span className={styles.summaryLabel}>Effort</span>
         </div>
         {report.projectCount > 0 && (
@@ -140,7 +140,7 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
                     <span className={`${styles.typeBadge} ${BADGE_CLASS[w.activityType] || ""}`}>
                       {ACTIVITY_TYPE_LABELS[w.activityType] || "—"}
                     </span>
-                    <span>{formatEffortWithDayUnitFromHours(w.effort)}</span>
+                    <span>{formatEffortWithDayUnit(w.effort)}</span>
                   </dd>
                 </div>
 

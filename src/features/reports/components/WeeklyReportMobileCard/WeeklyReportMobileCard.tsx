@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
-import { formatEffortDaysFromHours } from "@core/helper";
+import { formatEffortDays } from "@core/helper";
 import type { IWeeklyReport } from "../../models/IWorklog";
 import styles from "./WeeklyReportMobileCard.module.scss";
 
@@ -44,7 +44,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
               <span>{report.projectCount}</span>
             </div>
             <div className={styles.valueItem}>
-              <span>{formatEffortDaysFromHours(report.projectEffort)}</span>
+              <span>{formatEffortDays(report.projectEffort)}</span>
             </div>
           </div>
         </div>
@@ -59,7 +59,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
               <span>{report.learningCount}</span>
             </div>
             <div className={styles.valueItem}>
-              <span>{formatEffortDaysFromHours(report.learningEffort)}</span>
+              <span>{formatEffortDays(report.learningEffort)}</span>
             </div>
           </div>
         </div>
@@ -74,7 +74,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
               <span>{report.seminarCount}</span>
             </div>
             <div className={styles.valueItem}>
-              <span>{formatEffortDaysFromHours(report.seminarEffort)}</span>
+              <span>{formatEffortDays(report.seminarEffort)}</span>
             </div>
           </div>
         </div>
@@ -89,7 +89,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
               <span>{report.otherCount}</span>
             </div>
             <div className={styles.valueItem}>
-              <span>{formatEffortDaysFromHours(report.otherEffort)}</span>
+              <span>{formatEffortDays(report.otherEffort)}</span>
             </div>
           </div>
         </div>
@@ -105,7 +105,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
               <span>{report.totalWorklog}</span>
             </div>
             <div className={`${styles.valueItem} ${styles.totalHighlight}`}>
-              <span>{formatEffortDaysFromHours(report.totalEffort)}</span>
+              <span>{formatEffortDays(report.totalEffort)}</span>
             </div>
           </div>
         </div>

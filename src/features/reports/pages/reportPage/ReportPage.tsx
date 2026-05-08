@@ -11,7 +11,7 @@ import {
   PaginationControls,
   BackButton,
 } from "@core/ui";
-import { safeAction, formatEffortDaysFromHours } from "@core/helper";
+import { safeAction, formatEffortDays } from "@core/helper";
 import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import EmployeeWorklogPanel from "../../components/EmployeeWorklogPanel/EmployeeWorklogPanel";
@@ -197,7 +197,7 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
           </div>
           <div className={styles.summaryCard}>
             <span className={styles.summaryLabel}>Tổng effort</span>
-            <span className={styles.summaryValue}>{formatEffortDaysFromHours(totals.totalEffort)} ngày</span>
+            <span className={styles.summaryValue}>{formatEffortDays(totals.totalEffort)} ngày</span>
           </div>
         </div>
 
@@ -244,11 +244,11 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
                   <td>{report.seminarCount}</td>
                   <td>{report.otherCount}</td>
                   <td className={styles.tdTotal}><strong>{report.totalWorklog}</strong></td>
-                  <td>{formatEffortDaysFromHours(report.projectEffort)}</td>
-                  <td>{formatEffortDaysFromHours(report.learningEffort)}</td>
-                  <td>{formatEffortDaysFromHours(report.seminarEffort)}</td>
-                  <td>{formatEffortDaysFromHours(report.otherEffort)}</td>
-                  <td className={styles.tdTotal}><strong>{formatEffortDaysFromHours(report.totalEffort)}</strong></td>
+                  <td>{formatEffortDays(report.projectEffort)}</td>
+                  <td>{formatEffortDays(report.learningEffort)}</td>
+                  <td>{formatEffortDays(report.seminarEffort)}</td>
+                  <td>{formatEffortDays(report.otherEffort)}</td>
+                  <td className={styles.tdTotal}><strong>{formatEffortDays(report.totalEffort)}</strong></td>
                 </tr>
               ))}
             </tbody>

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
-import { formatEffortDaysFromHours } from "@core/helper";
+import { formatEffortDays } from "@core/helper";
 import styles from "./ManagerSummaryWidget.module.scss";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
@@ -50,11 +50,11 @@ export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
             <span className={styles.summaryLabel}>Tổng nhân sự</span>
           </div>
           <div className={styles.summaryStat}>
-            <span className={styles.summaryValue}>{formatEffortDaysFromHours(totalEffort)} ngày</span>
+            <span className={styles.summaryValue}>{formatEffortDays(totalEffort)} ngày</span>
             <span className={styles.summaryLabel}>Tổng effort</span>
           </div>
           <div className={styles.summaryStat}>
-            <span className={styles.summaryValue}>{formatEffortDaysFromHours(avgEffort)} ngày</span>
+            <span className={styles.summaryValue}>{formatEffortDays(avgEffort)} ngày</span>
             <span className={styles.summaryLabel}>Effort bình quân / nhân sự</span>
           </div>
           <div className={styles.summaryStat}>
@@ -67,28 +67,28 @@ export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
           <div className={styles.activityChip}>
             <span className={styles.chipLabel}>Dự án</span>
             <div className={styles.chipStat}>
-              <span className={styles.chipValue}>{formatEffortDaysFromHours(projectEffort)} ngày</span>
+              <span className={styles.chipValue}>{formatEffortDays(projectEffort)} ngày</span>
               <span className={styles.chipPercent}>({((projectEffort / totalEffort) * 100).toFixed(0)}%)</span>
             </div>
           </div>
           <div className={styles.activityChip}>
             <span className={styles.chipLabel}>Học tập</span>
             <div className={styles.chipStat}>
-              <span className={styles.chipValue}>{formatEffortDaysFromHours(learningEffort)} ngày</span>
+              <span className={styles.chipValue}>{formatEffortDays(learningEffort)} ngày</span>
               <span className={styles.chipPercent}>({((learningEffort / totalEffort) * 100).toFixed(0)}%)</span>
             </div>
           </div>
           <div className={styles.activityChip}>
             <span className={styles.chipLabel}>Hội thảo</span>
             <div className={styles.chipStat}>
-              <span className={styles.chipValue}>{formatEffortDaysFromHours(seminarEffort)} ngày</span>
+              <span className={styles.chipValue}>{formatEffortDays(seminarEffort)} ngày</span>
               <span className={styles.chipPercent}>({((seminarEffort / totalEffort) * 100).toFixed(0)}%)</span>
             </div>
           </div>
           <div className={styles.activityChip}>
             <span className={styles.chipLabel}>Khác</span>
             <div className={styles.chipStat}>
-              <span className={styles.chipValue}>{formatEffortDaysFromHours(otherEffort)} ngày</span>
+              <span className={styles.chipValue}>{formatEffortDays(otherEffort)} ngày</span>
               <span className={styles.chipPercent}>({((otherEffort / totalEffort) * 100).toFixed(0)}%)</span>
             </div>
           </div>

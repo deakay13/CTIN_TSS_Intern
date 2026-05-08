@@ -6,7 +6,7 @@ import {
   IHomeCategoryBreakdown,
 } from "../models/IHomeDashboard";
 
-export const EFFORT_LIMIT = 40.0; // Mốc cảnh báo 40 giờ (tương đương 5 ngày) / người / tuần
+export const EFFORT_LIMIT = 5.0; // Mốc cảnh báo 5 ngày / người / tuần
 
 export const EMPTY_EFFORT_BREAKDOWN: IHomeEffortBreakdown = {
   Project: 0,

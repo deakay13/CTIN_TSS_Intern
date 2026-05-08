@@ -14,12 +14,10 @@ import { isWorklogCategoryGroup } from "../config/constants";
 import {
   safeAction,
   createLogger,
-  daysToHours,
-  hoursToDays,
   EFFORT_DAY_MIN,
   EFFORT_DAY_MAX,
   EFFORT_DAY_STEP,
-  formatEffortWithDayUnitFromHours,
+  formatEffortWithDayUnit,
 } from "@core/helper";
 import { useToast } from "@core/ui";
 
@@ -261,7 +259,7 @@ export const useWorklogFormVM = (
               currentProgress: existing.currentProgress || "",
               statusId: existing.statusId,
               endDate: planEndDate,
-              effort: hoursToDays(existing.effort),
+              effort: existing.effort,
               scopeIds: existing.scopeIds && existing.scopeIds.length > 0
                 ? existing.scopeIds
                 : existing.scopeId
@@ -314,7 +312,7 @@ export const useWorklogFormVM = (
     setError(null);
 
     const existingEffortInDays = existingWorklogRef.current
-      ? hoursToDays(existingWorklogRef.current.effort)
+      ? existingWorklogRef.current.effort
       : null;
     const allowExistingEffort =
       existingEffortInDays !== null &&
@@ -357,7 +355,7 @@ export const useWorklogFormVM = (
       currentProgress: form.activityType === "Project" ? form.currentProgress : undefined,
       statusId: form.statusId,
       endDate: form.activityType !== "Project" ? form.endDate : undefined,
-      effort: daysToHours(form.effort),
+      effort: form.effort,
       scopeIds: form.activityType === "Project" ? form.scopeIds : undefined,
       description: form.description,
       nextPlan: form.nextPlan,
@@ -408,7 +406,7 @@ export const useWorklogFormVM = (
       };
       const buildProjectDetails = (targetProjectId: number) => {
         if (!worklogId || !oldW) {
-          return `${actorName} đã ghi nhận ${formatEffortWithDayUnitFromHours(payload.effort)} làm việc: ${payload.description || "(không có mô tả)"}`;
+          return `${actorName} đã ghi nhận ${formatEffortWithDayUnit(payload.effort)} làm việc: ${payload.description || "(không có mô tả)"}`;
         }
 
         const diffs: string[] = [];
@@ -431,7 +429,7 @@ export const useWorklogFormVM = (
           diffs.push(`Phạm vi: ${stringifyScopes(oldW.scopeIds, oldW.scope)} -> ${stringifyScopes(payload.scopeIds)}`);
         }
         if (oldW.effort !== payload.effort) {
-          diffs.push(`Thời lượng: ${formatEffortWithDayUnitFromHours(oldW.effort)} -> ${formatEffortWithDayUnitFromHours(payload.effort)}`);
+          diffs.push(`Thời lượng: ${formatEffortWithDayUnit(oldW.effort)} -> ${formatEffortWithDayUnit(payload.effort)}`);
         }
         if ((oldW.description || "") !== (payload.description || "")) {
           diffs.push(`Mô tả: "${oldW.description || ""}" -> "${payload.description || ""}"`);
@@ -469,7 +467,7 @@ export const useWorklogFormVM = (
           diffs.push(`Kết quả dự án: ${findTitle(statusOptions, oldW.statusId, oldW.statusTitle)} -> ${findTitle(statusOptions, payload.statusId)}`);
         }
         if (oldW.effort !== payload.effort) {
-          diffs.push(`Thời lượng: ${formatEffortWithDayUnitFromHours(oldW.effort)} -> ${formatEffortWithDayUnitFromHours(payload.effort)}`);
+          diffs.push(`Thời lượng: ${formatEffortWithDayUnit(oldW.effort)} -> ${formatEffortWithDayUnit(payload.effort)}`);
         }
         if ((oldW.description || "") !== (payload.description || "")) {
           diffs.push(`Nội dung: "${oldW.description || ""}" -> "${payload.description || ""}"`);

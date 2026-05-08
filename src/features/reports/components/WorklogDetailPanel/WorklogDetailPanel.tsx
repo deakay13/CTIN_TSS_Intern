@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { SidePanel } from "@core/ui/SidePanel";
-import { formatEffortWithDayUnitFromHours } from "@core/helper";
+import { formatEffortWithDayUnit } from "@core/helper";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import type { IWorklog } from "../../models/IWorklog";
 import styles from "./WorklogDetailPanel.module.scss";
@@ -154,7 +154,7 @@ export const WorklogDetailPanel: React.FC<IWorklogDetailPanelProps> = ({
           />
           <SummaryCard
             label="Thời lượng"
-            value={formatEffortWithDayUnitFromHours(item.effort)}
+            value={formatEffortWithDayUnit(item.effort)}
             iconName="Timer"
             emphasized
           />

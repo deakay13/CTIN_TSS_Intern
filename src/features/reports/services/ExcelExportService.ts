@@ -5,7 +5,6 @@ import { saveAs } from "file-saver";
 import { ProjectRepository, type IProject } from "@features/projects";
 import { WorklogRepository } from "@features/reports";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
-import { hoursToDays } from "@core/helper";
 import {
   renderBarChart,
   renderPieChart,
@@ -247,7 +246,7 @@ async function aggregatePersonnel(
   return Array.from(empMap.values()).map(({ name, effort }) => ({
     name,
     target,
-    actual: Math.round(hoursToDays(effort) * 10) / 10,
+    actual: Math.round((effort || 0) * 10) / 10,
   }));
 }
 

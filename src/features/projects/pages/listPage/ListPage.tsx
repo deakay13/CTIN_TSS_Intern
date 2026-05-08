@@ -21,7 +21,7 @@ import {
 } from "@core/ui";
 import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
 import { useDebounce, useIsMobile } from "@core/hooks";
-import { convertToVietnameseFormat, formatEffortWithDayUnitFromHours } from "@core/helper";
+import { convertToVietnameseFormat, formatEffortWithDayUnit } from "@core/helper";
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
@@ -1669,7 +1669,7 @@ const ProjectListPage: React.FC = () => {
                                       </strong>
                                       {evt.effort > 0 && (
                                         <span style={{ fontSize: 12, fontWeight: 600, color: "#374151", backgroundColor: "#f3f4f6", border: "1px solid #e5e7eb", borderRadius: 999, padding: "2px 8px" }}>
-                                          {formatEffortWithDayUnitFromHours(evt.effort)}
+                                          {formatEffortWithDayUnit(evt.effort)}
                                         </span>
                                       )}
                                     </div>

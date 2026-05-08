@@ -1,5 +1,5 @@
 import * as React from "react";
-import { formatDaysValue, hoursToDays } from "@core/helper";
+import { formatDaysValue } from "@core/helper";
 import styles from "./WeeklyWorklogTabsWidget.module.scss";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
@@ -75,7 +75,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
           if (!item) return '';
 
           const name = item.employeeName || item.employeeEmail.split('@')[0];
-          const effort = hoursToDays(item[effortField] as number);
+          const effort = item[effortField] as number;
 
           return `
             <div class="${styles.customTooltip}">
@@ -104,7 +104,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
       colors: ["#106ebe"]
     },
     series: [
-      { name: "Effort", data: dataset.map(d => hoursToDays(d[effortField] as number)) }
+      { name: "Effort", data: dataset.map(d => d[effortField] as number) }
     ]
   };
 
@@ -160,7 +160,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
         <div className={styles.kpiContainer}>
           <div className={styles.kpiCard}>
             <span className={styles.kpiLabel}>Tổng effort nhóm này</span>
-            <span className={styles.kpiValue}>{formatDaysValue(hoursToDays(totalEffort))} ngày</span>
+            <span className={styles.kpiValue}>{formatDaysValue(totalEffort)} ngày</span>
           </div>
           <div className={styles.kpiCard}>
             <span className={styles.kpiLabel}>Số nhân sự phát sinh</span>

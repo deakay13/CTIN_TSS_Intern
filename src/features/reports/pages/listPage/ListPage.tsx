@@ -4,7 +4,7 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useReportContext } from "../../context/ReportContext";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
-import { formatEffortWithDayUnitFromHours } from "@core/helper";
+import { formatEffortWithDayUnit } from "@core/helper";
 import WorklogRepository from "../../repositories/WorklogRepository";
 import { SidePanel } from "@core/ui/SidePanel";
 import {
@@ -380,7 +380,7 @@ const WorklogListPage: React.FC = () => {
     {
       title: "Thời lượng",
       width: "86px",
-      render: (w: IWorklog) => formatEffortWithDayUnitFromHours(w.effort),
+      render: (w: IWorklog) => formatEffortWithDayUnit(w.effort),
     },
     {
       title: "Mô tả",
@@ -1070,7 +1070,7 @@ const WorklogListPage: React.FC = () => {
                                               <div className={styles.cardMeta}>
                                                 {w.effort > 0 && (
                                                   <span className={`${styles.historyBadge} ${styles.historyBadgePhase}`}>
-                                                    {formatEffortWithDayUnitFromHours(w.effort)}
+                                                    {formatEffortWithDayUnit(w.effort)}
                                                   </span>
                                                 )}
                                                 {w.phaseTitle && (

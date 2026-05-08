@@ -38,7 +38,7 @@ const createDashboardState = (overrides: Record<string, unknown> = {}): any => (
   loading: false,
   effortError: null,
   personalEffort: 3.5,
-  effortLimit: 40,
+  effortLimit: 5,
   role: SRMRole.Employee,
   managerSummary: {
     headcount: 0,
@@ -69,13 +69,13 @@ describe("PersonalEffortWidget", () => {
     );
     const text = flattenText(renderer.toJSON());
 
-    expect(text).toContain("0.4");
+    expect(text).toContain("3.5");
     expect(text).toContain("/ 5.0 ngày");
     expect(text).toContain("Theo dõi báo cáo effort của cá nhân trong kỳ.");
     expect(mockInlineAlert).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: "error",
-        message: "Cảnh báo: cá nhân còn thiếu 4.6 ngày để đạt mục tiêu kỳ này.",
+        type: "warning",
+        message: "cá nhân còn thiếu 1.5 ngày để đạt mục tiêu kỳ này.",
       }),
     );
 
@@ -100,13 +100,13 @@ describe("PersonalEffortWidget", () => {
     );
     const text = flattenText(renderer.toJSON());
 
-    expect(text).toContain("0.8");
+    expect(text).toContain("6.5");
     expect(text).toContain("/ 20.0 ngày");
     expect(text).toContain("Theo dõi báo cáo effort của toàn phòng trong kỳ.");
     expect(mockInlineAlert).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "error",
-        message: "Cảnh báo: toàn phòng còn thiếu 19.2 ngày để đạt mục tiêu kỳ này.",
+        message: "Cảnh báo: toàn phòng còn thiếu 13.5 ngày để đạt mục tiêu kỳ này.",
       }),
     );
 

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { InlineAlert } from "@core/ui/InlineAlert";
-import { formatEffortDaysFromHours } from "@core/helper";
+import { formatEffortDays } from "@core/helper";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import styles from "./PersonalEffortWidget.module.scss";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
@@ -25,9 +25,9 @@ export const PersonalEffortWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const safeEffortLimit = displayedEffortLimit > 0 ? displayedEffortLimit : 1;
   const progressWidth = `${Math.min((displayedEffort / safeEffortLimit) * 100, 100)}%`;
   const remainingEffort = Math.max(displayedEffortLimit - displayedEffort, 0);
-  const displayedEffortLabel = formatEffortDaysFromHours(displayedEffort);
-  const displayedEffortLimitLabel = formatEffortDaysFromHours(displayedEffortLimit);
-  const remainingEffortLabel = formatEffortDaysFromHours(remainingEffort);
+  const displayedEffortLabel = formatEffortDays(displayedEffort);
+  const displayedEffortLimitLabel = formatEffortDays(displayedEffortLimit);
+  const remainingEffortLabel = formatEffortDays(remainingEffort);
 
   let feedback;
   if (displayedEffort < displayedEffortLimit / 2) {
