@@ -7,6 +7,8 @@ import { useReportContext } from "../../context/ReportContext";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import ExcelExportService from "../../services/ExcelExportService";
 import type { IExportInput } from "../../services/ExcelExportService";
+import { getCurrentWeek } from "../../services/WeekHelper";
+import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import styles from "./ExportPage.module.scss";
 
 interface IExportPageProps {
@@ -23,13 +25,13 @@ const ExportPage: React.FC<IExportPageProps> = ({ context }) => {
   const ctx = useReportContext();
 
   const now = new Date();
-  const isoWeek = getISOWeek(now);
+  const currentWeek = getCurrentWeek();
   const currentMonth = now.getMonth() + 1;
   const previousMonth = currentMonth === 1 ? 12 : currentMonth - 1;
   const previousMonthYear = currentMonth === 1 ? now.getFullYear() - 1 : now.getFullYear();
 
-  const [week, setWeek] = React.useState(isoWeek.week);
-  const [year, setYear] = React.useState(isoWeek.year);
+  const [week, setWeek] = React.useState(currentWeek.week);
+  const [year, setYear] = React.useState(currentWeek.year);
   const [month1, setMonth1] = React.useState(previousMonth);
   const [month2, setMonth2] = React.useState(currentMonth);
   const [year1, setYear1] = React.useState(previousMonthYear);
@@ -100,31 +102,14 @@ const ExportPage: React.FC<IExportPageProps> = ({ context }) => {
             <div className={styles.row}>
               <div className={styles.field}>
                 <label className={styles.label}>Tuần báo cáo</label>
-                <div className={styles.weekNav}>
-                  <button
-                    type="button"
-                    className={styles.navBtn}
-                    onClick={() => {
-                      const prev = prevWeek(week, year);
-                      setWeek(prev.week);
-                      setYear(prev.year);
-                    }}
-                  >
-                    ‹
-                  </button>
-                  <span className={styles.weekLabel}>Tuần {week} / {year}</span>
-                  <button
-                    type="button"
-                    className={styles.navBtn}
-                    onClick={() => {
-                      const next = nextWeek(week, year);
-                      setWeek(next.week);
-                      setYear(next.year);
-                    }}
-                  >
-                    ›
-                  </button>
-                </div>
+                <WeekSelector
+                  week={week}
+                  year={year}
+                  onChange={(nextWeek, nextYear) => {
+                    setWeek(nextWeek);
+                    setYear(nextYear);
+                  }}
+                />
               </div>
             </div>
           </div>
@@ -257,41 +242,5 @@ const ExportPage: React.FC<IExportPageProps> = ({ context }) => {
     </DataLoader>
   );
 };
-
-function getISOWeek(date: Date): { week: number; year: number } {
-  const normalizedDate = new Date(date);
-  normalizedDate.setHours(0, 0, 0, 0);
-  normalizedDate.setDate(normalizedDate.getDate() + 3 - ((normalizedDate.getDay() + 6) % 7));
-  const week1 = new Date(normalizedDate.getFullYear(), 0, 4);
-  const week =
-    1 +
-    Math.round(
-      ((normalizedDate.getTime() - week1.getTime()) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7,
-    );
-
-  return { week, year: normalizedDate.getFullYear() };
-}
-
-function prevWeek(week: number, year: number): { week: number; year: number } {
-  if (week <= 1) {
-    return { week: getMaxWeek(year - 1), year: year - 1 };
-  }
-
-  return { week: week - 1, year };
-}
-
-function nextWeek(week: number, year: number): { week: number; year: number } {
-  const maxWeek = getMaxWeek(year);
-  if (week >= maxWeek) {
-    return { week: 1, year: year + 1 };
-  }
-
-  return { week: week + 1, year };
-}
-
-function getMaxWeek(year: number): number {
-  const dec28 = new Date(year, 11, 28);
-  return getISOWeek(dec28).week;
-}
 
 export default ExportPage;

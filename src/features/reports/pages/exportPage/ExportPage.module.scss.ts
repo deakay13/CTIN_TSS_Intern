@@ -1,26 +1,23 @@
 
 require("./ExportPage.module.css");
 const styles = {
-  exportPage: 'exportPage_b0aacaab',
-  header: 'header_b0aacaab',
-  subtitle: 'subtitle_b0aacaab',
-  form: 'form_b0aacaab',
-  section: 'section_b0aacaab',
-  sectionTitle: 'sectionTitle_b0aacaab',
-  sectionIcon: 'sectionIcon_b0aacaab',
-  row: 'row_b0aacaab',
-  field: 'field_b0aacaab',
-  label: 'label_b0aacaab',
-  weekNav: 'weekNav_b0aacaab',
-  navBtn: 'navBtn_b0aacaab',
-  weekLabel: 'weekLabel_b0aacaab',
-  monthSelect: 'monthSelect_b0aacaab',
-  select: 'select_b0aacaab',
-  textarea: 'textarea_b0aacaab',
-  actions: 'actions_b0aacaab',
-  cancelBtn: 'cancelBtn_b0aacaab',
-  exportBtn: 'exportBtn_b0aacaab',
-  spinner: 'spinner_b0aacaab'
+  exportPage: 'exportPage_5a787a55',
+  header: 'header_5a787a55',
+  subtitle: 'subtitle_5a787a55',
+  form: 'form_5a787a55',
+  section: 'section_5a787a55',
+  sectionTitle: 'sectionTitle_5a787a55',
+  sectionIcon: 'sectionIcon_5a787a55',
+  row: 'row_5a787a55',
+  field: 'field_5a787a55',
+  label: 'label_5a787a55',
+  monthSelect: 'monthSelect_5a787a55',
+  select: 'select_5a787a55',
+  textarea: 'textarea_5a787a55',
+  actions: 'actions_5a787a55',
+  cancelBtn: 'cancelBtn_5a787a55',
+  exportBtn: 'exportBtn_5a787a55',
+  spinner: 'spinner_5a787a55'
 };
 
 export default styles;

@@ -97,46 +97,6 @@
   color: #374151;
 }
 
-.weekNav {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 8px 12px;
-  width: fit-content;
-}
-
-.navBtn {
-  background: none;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 14px;
-  color: #4b5563;
-  transition: all 0.15s;
-
-  &:hover {
-    background: #1f5c2e;
-    color: #fff;
-    border-color: #1f5c2e;
-  }
-}
-
-.weekLabel {
-  font-size: 14px;
-  font-weight: 600;
-  color: #111827;
-  min-width: 120px;
-  text-align: center;
-}
-
 .monthSelect {
   display: flex;
   gap: 8px;

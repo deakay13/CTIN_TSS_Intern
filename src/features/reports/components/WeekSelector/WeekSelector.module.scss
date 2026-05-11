@@ -40,6 +40,75 @@
   white-space: nowrap;
 }
 
+.weekPicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.weekText,
+.weekDivider {
+  flex: 0 0 auto;
+}
+
+.weekInput,
+.yearInput {
+  -moz-appearance: textfield;
+  appearance: textfield;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #111827;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  outline: none;
+  box-sizing: border-box;
+
+  &:hover {
+    border-color: #d1d5db;
+    background: #f9fafb;
+  }
+
+  &:focus {
+    border-color: #006aad;
+    background: #ffffff;
+    box-shadow: 0 0 0 2px rgba(0, 106, 173, 0.12);
+  }
+}
+
+.weekInput::-webkit-outer-spin-button,
+.weekInput::-webkit-inner-spin-button,
+.yearInput::-webkit-outer-spin-button,
+.yearInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.weekInput {
+  width: 44px;
+}
+
+.yearInput {
+  width: 64px;
+}
+
+.weekDates {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #4b5563;
+  font-weight: 500;
+}
+
 @media (max-width: 480px) {
   .weekLabel {
     min-width: 0;
@@ -52,5 +121,22 @@
   .navBtn {
     width: 28px;
     height: 28px;
+  }
+
+  .weekPicker {
+    gap: 2px;
+    font-size: 13px;
+  }
+
+  .weekInput {
+    width: 38px;
+  }
+
+  .yearInput {
+    width: 58px;
+  }
+
+  .weekDates {
+    display: none;
   }
 }
