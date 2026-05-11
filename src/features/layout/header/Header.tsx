@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import type { IRouteMeta } from "@webparts/srm/routing/routes";
+import { useIsMobile } from "@core/hooks";
 import styles from "./Header.module.scss";
 import { TimekeepingButton, ApprovalDropdown } from "../components";
 
@@ -19,16 +20,11 @@ export const Header: React.FC<HeaderProps> = ({
   onSearchClick,
   hidden,
 }) => {
-  const [isMobile, setIsMobile] = React.useState(
-    typeof window !== "undefined" ? window.innerWidth <= 768 : false,
-  );
+  const isMobile = useIsMobile();
 
-  React.useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 768);
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  if (!isMobile && !SHOW_HEADER_NAV && !onSearchClick) {
+    return null;
+  }
 
   return (
     <>
@@ -41,9 +37,22 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               className={styles.sidebarToggleButton}
               onClick={onMenuClick}
+              aria-label="Mở menu điều hướng"
+              title="Mở menu điều hướng"
             >
               <Icon iconName="GlobalNavButton" />
             </button>
+
+            <div className={styles.mobileRouteMeta}>
+              <div className={styles.mobileRouteIcon}>
+                <Icon iconName={route.icon || "Page"} />
+              </div>
+
+              <div style={{ minWidth: 0 }}>
+                <div className={styles.mobileRouteLabel}>SRM</div>
+                <div className={styles.mobileRouteTitle}>{route.label}</div>
+              </div>
+            </div>
 
             {SHOW_HEADER_NAV && (
               <div className={styles.mobileNavScrollable}>

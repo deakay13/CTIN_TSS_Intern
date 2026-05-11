@@ -42,6 +42,7 @@ interface MultiSelectDropdownProps {
   showSelectAll?: boolean;
   selectAllText?: string;
   error?: string;
+  required?: boolean;
 }
 
 const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
@@ -56,6 +57,7 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
   showSelectAll = false,
   selectAllText = "Chọn tất cả",
   error,
+  required,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -320,9 +322,20 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
     }
   };
 
+  const calloutWidth = React.useMemo(() => {
+    const controlWidth = controlRef.current?.clientWidth || 0;
+    if (typeof window === "undefined") return controlWidth;
+    return Math.min(controlWidth || window.innerWidth - 24, Math.max(220, window.innerWidth - 24));
+  }, [isOpen]);
+
   return (
     <div className={styles.searchableDropdown} ref={dropdownRef}>
-      {label && <label className={styles.label}>{label}</label>}
+      {label && (
+        <label className={styles.label}>
+          {label}
+          {required && <span style={{ color: "red", marginLeft: "4px" }}>*</span>}
+        </label>
+      )}
 
       <div
         ref={controlRef}
@@ -419,7 +432,6 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
           gapSpace={2}
           preventDismissOnScroll={false}
           layerProps={{ hostId: undefined, styles: { root: { zIndex: 1000000 } } }}
-          calloutMaxHeight={window.innerHeight * 0.4}
           styles={{
             root: {
               zIndex: 1000000,
@@ -429,7 +441,8 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
               boxShadow: "0 18px 40px rgba(0, 74, 122, 0.18)",
               border: "1px solid rgba(148, 163, 184, 0.28)",
               background: "#ffffff",
-              overflow: "hidden"
+              overflow: "hidden",
+              maxWidth: "calc(100vw - 24px)",
             },
           }}
         >
@@ -437,10 +450,11 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
             className={styles.menu}
             onClick={(e) => e.stopPropagation()}
             style={{
-              width: controlRef.current?.clientWidth,
-              maxHeight: window.innerHeight * 0.4,
-              display: 'flex',
-              flexDirection: 'column'
+              width: calloutWidth,
+              maxWidth: "calc(100vw - 24px)",
+              maxHeight: "40vh",
+              display: "flex",
+              flexDirection: "column",
             }}
           >
             <input

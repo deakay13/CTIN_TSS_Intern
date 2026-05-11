@@ -1,63 +1,108 @@
 .homeShell {
-    padding: 32px;
-    min-height: calc(100vh - 120px);
-    background: #f5f5f5;
+  --home-bg: #f3f6fb;
+  --home-surface: #ffffff;
+  --home-border: #dbe5f0;
+  --home-text: #1f2937;
+  --home-muted: #64748b;
+  --home-accent: #0f6cbd;
+  --home-accent-soft: #e0ecfb;
+  --home-success: #0f766e;
+  --home-warning: #b45309;
+  --home-shadow: 0 18px 40px rgba(15, 35, 95, 0.08);
+
+  min-height: calc(100vh - 48px);
+  padding: 32px;
+  background:
+    radial-gradient(circle at top left, rgba(15, 108, 189, 0.08), transparent 28%),
+    linear-gradient(180deg, #f8fbff 0%, var(--home-bg) 100%);
 }
 
 .homeHeader {
-    margin-bottom: 32px;
+  margin-bottom: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+
+  .headerTitles {
+    flex: 1 1 auto;
+    min-width: 250px;
 
     h1 {
-        font-size: 28px;
-        font-weight: 600;
-        color: #323130;
-        margin: 0 0 8px 0;
+      margin: 0 0 10px;
+      color: var(--home-text);
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
     }
 
     p {
-        font-size: 14px;
-        color: #605e5c;
-        margin: 0;
+      margin: 0;
+      max-width: 620px;
+      color: var(--home-muted);
+      font-size: 15px;
+      line-height: 1.6;
     }
+  }
 }
 
-.contentGrid {
-    display: grid;
-    grid-template-columns: 1fr 320px;
-    gap: 24px;
-    align-items: start;
+.marginBottom {
+  margin-bottom: 20px;
 }
 
-.mainColumn {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
+.dashboardGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
 }
 
-.sideColumn {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
+.gridItem {
+  min-width: 0;
+  display: flex;
 }
 
-@media (max-width: 992px) {
-    .contentGrid {
-        grid-template-columns: 1fr;
-    }
+.gridItemSpan1 {
+  grid-column: span 1;
+}
 
-    .sideColumn {
-        order: -1;
-    }
+.gridItemSpan2 {
+  grid-column: span 2;
+}
+
+.gridItemSpan4 {
+  grid-column: span 4;
+}
+
+.gridItemSpan3 {
+  grid-column: span 3;
 }
 
 @media (max-width: 768px) {
-    .homeShell {
-        padding: 16px;
+  .homeShell {
+    padding: 16px;
+  }
+
+  .homeHeader {
+    h1 {
+      font-size: 24px;
     }
 
-    .homeHeader {
-        h1 {
-            font-size: 22px;
-        }
+    p {
+      font-size: 14px;
     }
+  }
+
+  .dashboardGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .gridItemSpan1,
+  .gridItemSpan2,
+  .gridItemSpan3,
+  .gridItemSpan4 {
+    grid-column: span 1;
+  }
 }

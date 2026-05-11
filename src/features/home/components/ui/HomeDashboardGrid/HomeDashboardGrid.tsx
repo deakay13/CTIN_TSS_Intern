@@ -1,0 +1,49 @@
+import * as React from "react";
+import styles from "../../../pages/HomePage.module.scss";
+import type { HomeVariant } from "../../../models/IHomeDashboard";
+import { getHomeDashboardLayout, getHomeWidgetDefinition } from "./homeDashboardLayout";
+import { useHomeDashboard } from "../../../context/HomeDashboardContext";
+
+interface IHomeDashboardGridProps {
+  homeVariant: HomeVariant;
+}
+
+export const HomeDashboardGrid: React.FC<IHomeDashboardGridProps> = ({
+  homeVariant,
+}) => {
+  const { loading } = useHomeDashboard();
+  const layout = getHomeDashboardLayout(
+    loading ? "loading" : homeVariant,
+  );
+
+  return (
+    <section className={styles.dashboardGrid} aria-label="Tổng quan dashboard">
+      {layout.map((item, index) => {
+        const widgetDefinition = getHomeWidgetDefinition(item.id);
+
+        if (!widgetDefinition) {
+          return null;
+        }
+
+        const WidgetComponent = widgetDefinition.component;
+        const itemClassName =
+          item.size === "4-cell"
+            ? styles.gridItemSpan4
+            : item.size === "3-cell"
+            ? (styles as Record<string, string>).gridItemSpan3 || ""
+            : item.size === "2-cell-horizontal"
+            ? styles.gridItemSpan2
+            : styles.gridItemSpan1;
+
+        return (
+          <div
+            key={`${item.id}-${index}`}
+            className={`${styles.gridItem} ${itemClassName}`}
+          >
+            <WidgetComponent size={item.size} />
+          </div>
+        );
+      })}
+    </section>
+  );
+};

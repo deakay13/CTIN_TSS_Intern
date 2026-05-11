@@ -1,0 +1,142 @@
+.weekSelector {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 4px 8px;
+  user-select: none;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.navBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #006aad;
+  font-size: 14px;
+  transition: background 0.15s;
+
+  &:hover {
+    background: #f3f4f6;
+  }
+}
+
+.weekLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+  min-width: 160px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.weekPicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.weekText,
+.weekDivider {
+  flex: 0 0 auto;
+}
+
+.weekInput,
+.yearInput {
+  -moz-appearance: textfield;
+  appearance: textfield;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #111827;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  outline: none;
+  box-sizing: border-box;
+
+  &:hover {
+    border-color: #d1d5db;
+    background: #f9fafb;
+  }
+
+  &:focus {
+    border-color: #006aad;
+    background: #ffffff;
+    box-shadow: 0 0 0 2px rgba(0, 106, 173, 0.12);
+  }
+}
+
+.weekInput::-webkit-outer-spin-button,
+.weekInput::-webkit-inner-spin-button,
+.yearInput::-webkit-outer-spin-button,
+.yearInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.weekInput {
+  width: 44px;
+}
+
+.yearInput {
+  width: 64px;
+}
+
+.weekDates {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #4b5563;
+  font-weight: 500;
+}
+
+@media (max-width: 480px) {
+  .weekLabel {
+    min-width: 0;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .navBtn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .weekPicker {
+    gap: 2px;
+    font-size: 13px;
+  }
+
+  .weekInput {
+    width: 38px;
+  }
+
+  .yearInput {
+    width: 58px;
+  }
+
+  .weekDates {
+    display: none;
+  }
+}

@@ -68,7 +68,9 @@ export const formatNumber = (value: number | string | null | undefined): string 
  */
 export const convertToVietnameseFormat = (isoDate: string): string => {
   if (!isoDate) return "";
-  const [year, month, day] = isoDate.split("-");
+  // Split by "T" or " " to remove time part if present (e.g., "2026-01-14T17:00:00Z")
+  const datePart = isoDate.split(/T|\s/)[0];
+  const [year, month, day] = datePart.split("-");
   if (!year || !month || !day) return "";
   return `${day}/${month}/${year}`;
 };

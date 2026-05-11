@@ -1,0 +1,40 @@
+
+require("./CategoryListMobile.module.css");
+const styles = {
+  mobileLayout: 'mobileLayout_26933671',
+  searchField: 'searchField_26933671',
+  sectionStack: 'sectionStack_26933671',
+  groupSection: 'groupSection_26933671',
+  groupSectionActive: 'groupSectionActive_26933671',
+  groupHeader: 'groupHeader_26933671',
+  groupHeaderLabel: 'groupHeaderLabel_26933671',
+  groupHeaderIcon: 'groupHeaderIcon_26933671',
+  groupHeaderIconOpen: 'groupHeaderIconOpen_26933671',
+  groupPanel: 'groupPanel_26933671',
+  panelEnter: 'panelEnter_26933671',
+  groupPanelInner: 'groupPanelInner_26933671',
+  groupSummary: 'groupSummary_26933671',
+  tableHead: 'tableHead_26933671',
+  tableHeadManage: 'tableHeadManage_26933671',
+  actionHead: 'actionHead_26933671',
+  itemList: 'itemList_26933671',
+  rowGrid: 'rowGrid_26933671',
+  rowGridManage: 'rowGridManage_26933671',
+  rowGridReadOnly: 'rowGridReadOnly_26933671',
+  itemRow: 'itemRow_26933671',
+  itemCell: 'itemCell_26933671',
+  itemTitle: 'itemTitle_26933671',
+  itemDescription: 'itemDescription_26933671',
+  itemActions: 'itemActions_26933671',
+  itemAction: 'itemAction_26933671',
+  deleteAction: 'deleteAction_26933671',
+  stateRow: 'stateRow_26933671',
+  addRow: 'addRow_26933671',
+  addLabel: 'addLabel_26933671',
+  iconCircleButton: 'iconCircleButton_26933671',
+  paginationWrap: 'paginationWrap_26933671',
+  itemGroupBadge: 'itemGroupBadge_26933671',
+  globalSearchPanel: 'globalSearchPanel_26933671'
+};
+
+export default styles;

@@ -1,58 +1,80 @@
 import * as React from "react";
-import { MessageBar, MessageBarType } from "@fluentui/react";
 import type { ICurrentUser } from "@core/models";
-import { IRouteMeta } from "@webparts/srm/routing/routes";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import type { IRouteMeta } from "@webparts/srm/routing/routes";
+import { useNavigate } from "react-router-dom";
+import { HomeDashboardGrid } from "../components/ui/HomeDashboardGrid/HomeDashboardGrid";
+import { useHomePageVM } from "../viewmodels/useHomePageVM";
+import { HomeDashboardProvider } from "../context/HomeDashboardContext";
 import styles from "./HomePage.module.scss";
 
 export interface IHomePageProps {
+  context: WebPartContext;
   currentUser: ICurrentUser;
   routes: IRouteMeta[];
 }
 
-export const HomePage: React.FC<IHomePageProps> = ({ currentUser }) => {
-  const displayName = currentUser?.displayName || "Bạn";
+const getGreetingMessage = (): { greeting: string; wish: string } => {
+  const hour = new Date().getHours();
 
-  const getGreetingMessage = (): { greeting: string; wish: string } => {
-    const hour = new Date().getHours();
-    if (hour >= 5 && hour < 12) {
-      return {
-        greeting: "Chào buổi sáng",
-        wish: "Chúc bạn một ngày làm việc hiệu quả!",
-      };
-    }
-    if (hour >= 12 && hour < 18) {
-      return {
-        greeting: "Chào buổi chiều",
-        wish: "Chúc bạn buổi chiều làm việc năng suất!",
-      };
-    }
-    if (hour >= 18 && hour < 22) {
-      return {
-        greeting: "Chào buổi tối",
-        wish: "Chúc bạn buổi tối vui vẻ!",
-      };
-    }
+  if (hour >= 5 && hour < 12) {
     return {
-      greeting: "Xin chào",
-      wish: "Chúc bạn nghỉ ngơi tốt!",
+      greeting: "Chào buổi sáng",
+      wish: "Chúc bạn một ngày làm việc hiệu quả!",
     };
-  };
+  }
 
+  if (hour >= 12 && hour < 18) {
+    return {
+      greeting: "Chào buổi chiều",
+      wish: "Chúc bạn buổi chiều làm việc năng suất!",
+    };
+  }
+
+  if (hour >= 18 && hour < 22) {
+    return {
+      greeting: "Chào buổi tối",
+      wish: "Chúc bạn buổi tối vui vẻ!",
+    };
+  }
+
+  return {
+    greeting: "Xin chào",
+    wish: "Chúc bạn nghỉ ngơi tốt!",
+  };
+};
+
+export const HomePage: React.FC<IHomePageProps> = ({ context, currentUser }) => {
+  const displayName = currentUser?.displayName || "Bạn";
+  const navigate = useNavigate();
+
+  const vmState = useHomePageVM(context, currentUser);
   const { greeting, wish } = getGreetingMessage();
+
+  const contextValue = React.useMemo(
+    () => vmState,
+    [vmState]
+  );
 
   return (
     <div className={styles.homeShell}>
-      <div className={styles.homeHeader}>
-        <h1>
-          {greeting}, {displayName}!
-        </h1>
-        <p>{wish}</p>
-      </div>
+      <HomeDashboardProvider value={contextValue}>
+        <header className={styles.homeHeader}>
+          <div className={styles.headerTitles}>
+            <h1>
+              {greeting}, {displayName}!
+            </h1>
+            <p>{wish}</p>
+          </div>
+        </header>
 
-      <MessageBar messageBarType={MessageBarType.warning}>
-        Màn hình dashboard đang được cập nhật. Tính năng này đang được phát
-        triển và chưa sẵn sàng.
-      </MessageBar>
+        {vmState.error ? (
+          <InlineAlert type="error" message={vmState.error} className={styles.marginBottom} />
+        ) : (
+          <HomeDashboardGrid homeVariant={vmState.homeVariant} />
+        )}
+      </HomeDashboardProvider>
     </div>
   );
 };

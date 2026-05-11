@@ -1,12 +1,14 @@
 
 require("./InlineAlert.module.css");
 const styles = {
-  inlineAlert: 'inlineAlert_bbcc4041',
-  icon: 'icon_bbcc4041',
-  error: 'error_bbcc4041',
-  warning: 'warning_bbcc4041',
-  info: 'info_bbcc4041',
-  success: 'success_bbcc4041'
+  inlineAlert: 'inlineAlert_f75b3b58',
+  iconWrapper: 'iconWrapper_f75b3b58',
+  icon: 'icon_f75b3b58',
+  message: 'message_f75b3b58',
+  error: 'error_f75b3b58',
+  warning: 'warning_f75b3b58',
+  info: 'info_f75b3b58',
+  success: 'success_f75b3b58'
 };
 
 export default styles;

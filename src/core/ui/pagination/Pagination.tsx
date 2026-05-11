@@ -1,4 +1,6 @@
 import * as React from "react";
+import { useIsMobile } from "@core/hooks";
+import { MobilePaginationControls } from "../paginationmobile";
 import styles from "./Pagination.module.scss";
 
 export interface IPaginationProps {
@@ -22,7 +24,7 @@ export interface IPaginationResult<T> {
 export function usePagination<T>(
   items: T[],
   initialPageSize: number = 20,
-  dependencies: any[] = []
+  dependencies: any[] = [],
 ): IPaginationResult<T> {
   const [currentPage, setCurrentPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(initialPageSize);
@@ -62,16 +64,24 @@ export interface IPaginationControlsProps {
   className?: string;
 }
 
-export const PaginationControls: React.FC<IPaginationControlsProps> = ({
-  currentPage,
-  totalPages,
-  pageSize,
-  totalItems,
-  pageSizeOptions = [10, 20, 50, 100],
-  onPageChange,
-  onPageSizeChange,
-  className,
-}) => {
+export const PaginationControls: React.FC<IPaginationControlsProps> = (props) => {
+  const isMobile = useIsMobile();
+
+  if (isMobile) {
+    return <MobilePaginationControls {...props} />;
+  }
+
+  const {
+    currentPage,
+    totalPages,
+    pageSize,
+    totalItems,
+    pageSizeOptions = [10, 20, 50, 100],
+    onPageChange,
+    onPageSizeChange,
+    className,
+  } = props;
+
   if (totalItems === 0) return null;
 
   const startItem = (currentPage - 1) * pageSize + 1;

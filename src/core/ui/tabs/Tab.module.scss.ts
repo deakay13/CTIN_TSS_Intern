@@ -1,15 +1,15 @@
 
 require("./Tab.module.css");
 const styles = {
-  tabsWrapper: 'tabsWrapper_42f51e59',
-  canScrollLeft: 'canScrollLeft_42f51e59',
-  canScrollRight: 'canScrollRight_42f51e59',
-  tabs: 'tabs_42f51e59',
-  tab: 'tab_42f51e59',
-  disabled: 'disabled_42f51e59',
-  active: 'active_42f51e59',
-  label: 'label_42f51e59',
-  indicator: 'indicator_42f51e59'
+  tabsWrapper: 'tabsWrapper_310fe916',
+  canScrollLeft: 'canScrollLeft_310fe916',
+  canScrollRight: 'canScrollRight_310fe916',
+  tabs: 'tabs_310fe916',
+  tab: 'tab_310fe916',
+  disabled: 'disabled_310fe916',
+  active: 'active_310fe916',
+  label: 'label_310fe916',
+  indicator: 'indicator_310fe916'
 };
 
 export default styles;

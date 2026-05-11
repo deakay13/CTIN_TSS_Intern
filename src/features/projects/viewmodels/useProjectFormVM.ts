@@ -1,0 +1,357 @@
+import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import type { IProject, IProjectInput } from "../models/IProject";
+import { CategoryRepository, type ICategory } from "@features/categories";
+import ProjectRepository from "../repositories/ProjectRepository";
+import ProjectService from "../services/ProjectService";
+import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import { isProjectGroup } from "../config/constants";
+import { safeAction, createLogger, convertToVietnameseFormat } from "@core/helper";
+import { useToast } from "@core/ui";
+
+const logger = createLogger("ProjectFormVM");
+
+export interface ICategoryOption {
+  id: number;
+  title: string;
+  group: string;
+}
+
+export interface IPersonOption {
+  id: number;
+  title: string;
+  email: string;
+}
+
+interface FormState {
+  internalCode: string;
+  title: string;
+  description: string;
+  startDate: string;
+  milestoneId: number | undefined;
+  currentProgress: string;
+  statusId: number | undefined;
+  budget: number | undefined;
+  customer: string;
+  businessUnitCode: string;
+  am: string;
+  technologyIds: number[];
+  leaderEmail: string;
+  memberEmails: string[];
+}
+
+const EMPTY_FORM: FormState = {
+  internalCode: "",
+  title: "",
+  description: "",
+  startDate: "",
+  milestoneId: undefined,
+  currentProgress: "",
+  statusId: undefined,
+  budget: undefined,
+  customer: "",
+  businessUnitCode: "",
+  am: "",
+  technologyIds: [],
+  leaderEmail: "",
+  memberEmails: [],
+};
+
+export const useProjectFormVM = (
+  context: WebPartContext,
+  projectId?: number,
+) => {
+  const repoRef = React.useRef(new ProjectRepository(context));
+  const deptRepoRef = React.useRef(new DepartmentRepository(context));
+  const catRepoRef = React.useRef(new CategoryRepository(context));
+  const serviceRef = React.useRef(
+    new ProjectService(repoRef.current, deptRepoRef.current),
+  );
+
+  const toast = useToast();
+
+  const [form, setForm] = React.useState<FormState>(EMPTY_FORM);
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [isSyncedFromPMS, setIsSyncedFromPMS] = React.useState(false);
+
+  const originalFormRef = React.useRef<FormState | null>(null);
+
+  // Lookup options from CAT
+  const [milestoneOptions, setMilestoneOptions] = React.useState<ICategoryOption[]>([]);
+  const [statusOptions, setStatusOptions] = React.useState<ICategoryOption[]>([]);
+  const [technologyOptions, setTechnologyOptions] = React.useState<ICategoryOption[]>([]);
+
+  // BU options from LST_Departments
+  const [buOptions, setBuOptions] = React.useState<{ code: string; name: string }[]>([]);
+  const [customerOptions, setCustomerOptions] = React.useState<string[]>([]);
+
+  // Employee options (for Leader / Members picker)
+  const [personOptions, setPersonOptions] = React.useState<IPersonOption[]>([]);
+  // memberOptions: same as personOptions but Manager bị loại khỏi danh sách thành viên
+  const [memberOptions, setMemberOptions] = React.useState<IPersonOption[]>([]);
+  const [allPersonOptions, setAllPersonOptions] = React.useState<IPersonOption[]>([]); // To resolve AM cross-BU
+  const [buEmailSet, setBuEmailSet] = React.useState<Set<string>>(new Set());
+
+  React.useEffect(() => {
+    if (!form.businessUnitCode) {
+      setBuEmailSet(new Set());
+      return;
+    }
+    let isMounted = true;
+    deptRepoRef.current.getEmailsByDeptCode(form.businessUnitCode).then((emails) => {
+      if (isMounted) setBuEmailSet(new Set(emails));
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [form.businessUnitCode]);
+
+  const amOptions = React.useMemo(() => {
+    // buEmailSet đã load → filter theo BU như bình thường
+    if (buEmailSet.size > 0) {
+      return allPersonOptions.filter((p) => buEmailSet.has(p.email));
+    }
+    // buEmailSet chưa load xong nhưng form đã có am value (đang edit dự án cũ)
+    // → giữ lại option của AM hiện tại để tránh field bị trống và lỗi validate
+    if (form.am) {
+      const existing = allPersonOptions.find(
+        (p) => p.email.toLowerCase() === form.am.toLowerCase(),
+      );
+      if (existing) return [existing];
+    }
+    return [];
+  }, [allPersonOptions, buEmailSet, form.am]);
+
+  // Load lookup data + existing project
+  React.useEffect(() => {
+    const init = async () => {
+      setLoading(true);
+      try {
+        // Load categories
+        const allCats = await catRepoRef.current.getAll();
+        setMilestoneOptions(allCats.filter(c => isProjectGroup(c.group, "MILESTONE")).map(c => ({ id: c.id, title: c.title, group: c.group })));
+        setStatusOptions(allCats.filter(c => isProjectGroup(c.group, "STATUS")).map(c => ({ id: c.id, title: c.title, group: c.group })));
+        setTechnologyOptions(allCats.filter(c => isProjectGroup(c.group, "TECHNOLOGY")).map(c => ({ id: c.id, title: c.title, group: c.group })));
+
+        // Load BU list from departments (depts without parent or code pattern)
+        const depts = await deptRepoRef.current.getAllDepartments();
+        const buDepts = depts.filter(d => d.Code && d.Code.startsWith("BU"));
+        setBuOptions(buDepts.map(d => ({ code: d.Code, name: d.Title })));
+
+        // Load employees for people picker (scoped by role)
+        const employees = await deptRepoRef.current.getAllEmployees();
+        const userEmail = (context.pageContext.user?.email || "").toLowerCase();
+        const role = await deptRepoRef.current.getUserSRMRole(userEmail);
+
+        const customerOptionsResult = await safeAction(
+          () => serviceRef.current.getProjectsByScope(userEmail),
+          "Tải danh sách khách hàng",
+        );
+        if (customerOptionsResult.success) {
+          const distinctCustomers = Array.from(
+            new Set(
+              customerOptionsResult.data
+                .map((project) => project.customer?.trim())
+                .filter((customer): customer is string => !!customer),
+            ),
+          ).sort((a, b) => a.localeCompare(b));
+          setCustomerOptions(distinctCustomers);
+        } else {
+          setCustomerOptions([]);
+        }
+
+        let allowedEmails: Set<string> | null = null;
+        if (role === SRMRole.Manager) {
+          // Manager: toàn bộ nhân viên TVGP + phòng con
+          const centerEmails = await deptRepoRef.current.getCenterEmails();
+          allowedEmails = new Set(centerEmails);
+        } else if (role === SRMRole.UnitManager) {
+          // UnitManager: chỉ nhân viên trong phòng mình
+          const profile = await deptRepoRef.current.getEmployeeProfile(userEmail);
+          if (profile?.deptCode) {
+            const deptEmails = await deptRepoRef.current.getEmailsByDeptCode(profile.deptCode);
+            allowedEmails = new Set(deptEmails);
+          }
+        }
+
+        const filteredEmployees = allowedEmails
+          ? employees.filter((e) => allowedEmails!.has(e.email))
+          : employees;
+        setPersonOptions(filteredEmployees.map(e => ({ id: e.id, title: e.name, email: e.email })));
+        setAllPersonOptions(employees.map(e => ({ id: e.id, title: e.name, email: e.email })));
+
+        // Manager không được tự add mình vào Members — loại email của họ ra khỏi memberOptions
+        const memberList = role === SRMRole.Manager
+          ? filteredEmployees.filter(e => e.email.toLowerCase() !== userEmail)
+          : filteredEmployees;
+        setMemberOptions(memberList.map(e => ({ id: e.id, title: e.name, email: e.email })));
+
+        // Load existing project if editing
+        if (projectId) {
+          const userEmail = (context.pageContext.user?.email || "").toLowerCase();
+          const project = await serviceRef.current.getById(projectId, userEmail);
+          if (project) {
+            // Guard: nếu đã theo dõi APC thì lock 3 field matching criteria
+            setIsSyncedFromPMS(project.isSyncedFromPMS);
+            const initialData = {
+              internalCode: project.internalCode || "",
+              title: project.title,
+              description: project.description,
+              startDate: project.startDate ? convertToVietnameseFormat(project.startDate) : "",
+              milestoneId: project.milestoneId,
+              currentProgress: project.currentProgress || "",
+              statusId: project.statusId,
+              budget: project.budget,
+              customer: project.customer,
+              businessUnitCode: project.businessUnitCode,
+              am: project.am,
+              technologyIds: project.technologyIds,
+              leaderEmail: project.leaderEmail || "",
+              memberEmails: project.memberEmails || [],
+            };
+            setForm(initialData);
+            originalFormRef.current = initialData;
+          } else {
+            setError("Không tìm thấy dự án hoặc bạn không có quyền truy cập.");
+          }
+        }
+      } catch (err) {
+        logger.error("init error:", err);
+        setError("Không thể tải dữ liệu form.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    void init();
+  }, [projectId]);
+
+  const setField = React.useCallback(
+    <K extends keyof FormState>(key: K, value: FormState[K]) => {
+      setForm((prev) => ({ ...prev, [key]: value }));
+      setErrors((prev) => ({ ...prev, [key]: "" }));
+    },
+    [],
+  );
+
+  const handleSubmit = React.useCallback(
+    async (): Promise<IProject | null> => {
+      const formatHistoryDate = (value?: string): string => {
+        if (!value) return "Trống";
+        if (value.includes("/")) return value;
+        return convertToVietnameseFormat(value) || value;
+      };
+
+      const payload: IProjectInput = {
+        title: form.title,
+        description: form.description,
+        startDate: form.startDate,
+        milestoneId: form.milestoneId,
+        currentProgress: form.currentProgress,
+        statusId: form.statusId,
+        budget: form.budget,
+        customer: form.customer,
+        businessUnitCode: form.businessUnitCode,
+        am: form.am,
+        technologyIds: form.technologyIds,
+        leaderEmail: form.leaderEmail,
+        memberEmails: form.memberEmails,
+      };
+
+      // Client-side validate (Inline)
+      const newErrors: Record<string, string> = {};
+      if (!payload.title?.trim()) newErrors.title = "Tên dự án là bắt buộc.";
+      if (!payload.technologyIds || payload.technologyIds.length === 0) newErrors.technologyIds = "Vui lòng chọn ít nhất một công nghệ.";
+      if (!payload.milestoneId) newErrors.milestoneId = "Vui lòng chọn giai đoạn dự án.";
+      if (!payload.currentProgress?.trim()) newErrors.currentProgress = "Vui lòng nhập tiến độ hiện tại.";
+      if (!payload.statusId) newErrors.statusId = "Vui lòng chọn kết quả dự án.";
+      if (!payload.customer?.trim()) newErrors.customer = "Thông tin khách hàng là bắt buộc.";
+      if (!payload.businessUnitCode?.trim()) newErrors.businessUnitCode = "Vui lòng chọn Business Unit.";
+      if (!payload.am?.trim()) newErrors.am = "Vui lòng nhập email Account Manager.";
+      if (!payload.leaderEmail) newErrors.leaderEmail = "Vui lòng chọn người phụ trách chính.";
+
+      if (Object.keys(newErrors).length > 0) {
+        setErrors(newErrors);
+        return null;
+      }
+
+      setSaving(true);
+      let result;
+      if (projectId) {
+        let details = "";
+        if (originalFormRef.current) {
+          const orig = originalFormRef.current;
+          const changes = [];
+
+          const getLabel = (opts: any[], val: any) => opts.find(o => o.id === val || o.code === val)?.title || opts.find(o => o.id === val || o.code === val)?.name || val;
+          const getPersons = (emails: string[]) => emails.map(e => personOptions.find(p => p.email === e)?.title || e).join(", ");
+          const getTechs = (ids: number[]) => ids.map(id => technologyOptions.find(t => t.id === id)?.title || id).join(", ");
+
+          if (orig.title !== form.title) changes.push(`• Tên dự án: "${orig.title}" ➔ "${form.title}"`);
+          if (orig.description !== form.description) changes.push(`• Mô tả: "${orig.description || ''}" ➔ "${form.description || ''}"`);
+          if (orig.startDate !== form.startDate) changes.push(`• Ngày bắt đầu: ${formatHistoryDate(orig.startDate)} ➔ ${formatHistoryDate(form.startDate)}`);
+          if (orig.milestoneId !== form.milestoneId) changes.push(`• Giai đoạn: ${getLabel(milestoneOptions, orig.milestoneId) || 'Trống'} ➔ ${getLabel(milestoneOptions, form.milestoneId) || 'Trống'}`);
+          if (orig.currentProgress !== form.currentProgress) changes.push(`• Tiến độ hiện tại: ${orig.currentProgress || 'Trống'} ➔ ${form.currentProgress || 'Trống'}`);
+          if (orig.statusId !== form.statusId) changes.push(`• Kết quả dự án: ${getLabel(statusOptions, orig.statusId) || 'Trống'} ➔ ${getLabel(statusOptions, form.statusId) || 'Trống'}`);
+          if (orig.budget !== form.budget) changes.push(`• Ngân sách: ${orig.budget ?? 'Trống'} ➔ ${form.budget ?? 'Trống'}`);
+          if (orig.customer !== form.customer) changes.push(`• Khách hàng: "${orig.customer || ''}" ➔ "${form.customer || ''}"`);
+          if (orig.businessUnitCode !== form.businessUnitCode) changes.push(`• BU: ${getLabel(buOptions, orig.businessUnitCode) || 'Trống'} ➔ ${getLabel(buOptions, form.businessUnitCode) || 'Trống'}`);
+          if (orig.am !== form.am) changes.push(`• AM: ${getLabel(amOptions, orig.am) || 'Trống'} ➔ ${getLabel(amOptions, form.am) || 'Trống'}`);
+          if (orig.leaderEmail !== form.leaderEmail) changes.push(`• Phụ trách: ${getPersons(orig.leaderEmail ? [orig.leaderEmail] : []) || 'Trống'} ➔ ${getPersons(form.leaderEmail ? [form.leaderEmail] : []) || 'Trống'}`);
+
+          if (JSON.stringify(orig.memberEmails) !== JSON.stringify(form.memberEmails)) {
+            changes.push(`• Thành viên: ${getPersons(orig.memberEmails) || 'Trống'} ➔ ${getPersons(form.memberEmails) || 'Trống'}`);
+          }
+          if (JSON.stringify(orig.technologyIds) !== JSON.stringify(form.technologyIds)) {
+            changes.push(`• Công nghệ: ${getTechs(orig.technologyIds) || 'Trống'} ➔ ${getTechs(form.technologyIds) || 'Trống'}`);
+          }
+
+          if (changes.length > 0) {
+            details = "Chi tiết cập nhật:\n" + changes.join("\n");
+          }
+        }
+
+        result = await safeAction(
+          () => serviceRef.current.update(projectId, payload, details),
+          "Cập nhật dự án",
+        );
+      } else {
+        result = await safeAction(
+          () => serviceRef.current.create(payload, context.pageContext.user?.email || ""),
+          "Tạo dự án",
+        );
+      }
+      setSaving(false);
+
+      if (!result.success) {
+        toast.error(result.error);
+        return null;
+      }
+
+      toast.success(projectId ? "Cập nhật dự án thành công!" : "Tạo dự án thành công!");
+      return result.data;
+    },
+    [form, projectId, toast, milestoneOptions, statusOptions, technologyOptions, buOptions, amOptions, personOptions, context],
+  );
+
+  return {
+    form,
+    setField,
+    loading,
+    saving,
+    error,
+    errors,
+    isSyncedFromPMS,
+    milestoneOptions,
+    statusOptions,
+    technologyOptions,
+    buOptions,
+    customerOptions,
+    personOptions,
+    memberOptions,
+    amOptions,
+    handleSubmit,
+  };
+};

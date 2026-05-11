@@ -22,6 +22,7 @@ export interface ICustomTextFieldProps {
   placeholderOption?: string;
   multiline?: boolean;
   rows?: number;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   onChange?: (value: string) => void;
   className?: string;
 }
@@ -40,6 +41,7 @@ const CustomTextField: React.FC<ICustomTextFieldProps> = ({
   placeholderOption,
   multiline,
   rows = 4,
+  inputMode,
   onChange,
   className
 }) => {
@@ -86,6 +88,7 @@ const CustomTextField: React.FC<ICustomTextFieldProps> = ({
           disabled={disabled}
           readOnly={readOnly}
           type={type}
+          inputMode={inputMode}
         />
       )}
       {error && <span className={styles.fieldError}>{error}</span>}

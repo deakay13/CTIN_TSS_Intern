@@ -42,6 +42,10 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [width, setWidth] = useState<number>(0);
+  const menuWidth = useMemo(() => {
+    if (typeof window === "undefined") return width;
+    return Math.min(width || window.innerWidth - 24, Math.max(180, window.innerWidth - 24));
+  }, [width]);
 
   const selectedOption = useMemo(
     () => options.find((option) => option.value === value),
@@ -150,6 +154,7 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
                 overflow: "visible",
                 background: "transparent",
                 borderRadius: 0,
+                maxWidth: "calc(100vw - 24px)",
               },
             }}
           >
@@ -161,7 +166,8 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
                 left: "auto",
                 right: "auto",
                 marginTop: 0,
-                width: width,
+                width: menuWidth,
+                maxWidth: "calc(100vw - 24px)",
                 maxHeight: "none",
                 overflow: "hidden",
                 display: "flex",

@@ -1,0 +1,526 @@
+/* ─────────────────────────────────────────────────────────────
+   ProjectMobileCard — styles
+   ───────────────────────────────────────────────────────────── */
+
+// ── Card wrapper ──────────────────────────────────────────────────────────────
+.card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.07);
+  transition: box-shadow 0.2s ease, transform 0.15s ease;
+  display: flex;
+  flex-direction: column;
+
+  &:active {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    transform: translateY(-1px);
+  }
+}
+
+// ── Top bar ───────────────────────────────────────────────────────────────────
+.cardTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 0;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cardCodes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.internalCode {
+  font-size: 13px;
+  font-weight: 700;
+  color: #006aad;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// ── Code badges ───────────────────────────────────────────────────────────────
+.codeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.codeBadgeIcon {
+  font-size: 10px;
+}
+
+.codeBadgeSynced {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.codeBadgePending {
+  background: #fff7ed;
+  color: #ea580c;
+  border: 1px solid #fed7aa;
+}
+
+.codeBadgeError {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.codeBadgeNone {
+  background: #f3f4f6;
+  color: #9ca3af;
+  border: 1px solid #e5e7eb;
+}
+
+// ── Sync button ───────────────────────────────────────────────────────────────
+.syncBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #006aad;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  flex-shrink: 0;
+
+  i {
+    font-size: 12px;
+  }
+
+  &:hover {
+    background: #dbeafe;
+    border-color: #93c5fd;
+  }
+
+  &:active {
+    background: #bfdbfe;
+  }
+}
+
+// ── Title ─────────────────────────────────────────────────────────────────────
+.cardTitle {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+  padding: 8px 14px 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+// ── Info grid ─────────────────────────────────────────────────────────────────
+.cardGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  background: #f9fafb;
+  border-top: 1px solid #f3f4f6;
+  border-bottom: 1px solid #f3f4f6;
+  padding: 10px 14px;
+  row-gap: 8px;
+  column-gap: 16px;
+}
+
+.cardField {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fieldFullWidth {
+  grid-column: 1 / -1;
+}
+
+.fieldLabel {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+}
+
+.fieldLabelMuted {
+  color: #9ca3af;
+}
+
+.fieldValue {
+  font-size: 13px;
+  color: #1f2937;
+  font-weight: 500;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// ── Modified timestamp ────────────────────────────────────────────────────────
+.cardModified {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+}
+
+.weekBadge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.weekBadgeCurrent {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.weekBadgeOld {
+  background: #f3f4f6;
+  color: #6b7280;
+  border: 1px solid #e5e7eb;
+}
+
+.modifiedTime {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+// ── Action buttons row ────────────────────────────────────────────────────────
+.cardActions {
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid #e5e7eb;
+}
+
+.actionDivider {
+  width: 1px;
+  background: #e5e7eb;
+  flex-shrink: 0;
+}
+
+%actionBtnBase {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  i {
+    font-size: 13px;
+  }
+}
+
+.actionBtnView {
+  @extend %actionBtnBase;
+  color: #374151;
+
+  &:hover {
+    background: #f3f4f6;
+  }
+
+  &:active {
+    background: #e5e7eb;
+  }
+}
+
+.actionBtnEdit {
+  @extend %actionBtnBase;
+  color: #0284c7;
+
+  &:hover {
+    background: #eff6ff;
+  }
+
+  &:active {
+    background: #dbeafe;
+  }
+}
+
+.actionBtnDelete {
+  @extend %actionBtnBase;
+  color: #dc2626;
+
+  &:hover {
+    background: #fef2f2;
+  }
+
+  &:active {
+    background: #fecaca;
+  }
+}
+
+// ── Member trigger button ─────────────────────────────────────────────────────
+.memberTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1f2937;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  gap: 6px;
+  min-width: 0;
+
+  &:hover {
+    color: #006aad;
+  }
+}
+
+.memberTriggerIcon {
+  font-size: 10px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.memberPlaceholder {
+  color: #9ca3af;
+  font-style: italic;
+  font-size: 12px;
+}
+
+// ── Inline member panel ───────────────────────────────────────────────────────
+.memberPanel {
+  margin: 0 14px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  animation: memberPanelIn 0.18s ease;
+}
+
+@keyframes memberPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.memberPanelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 13px;
+  font-weight: 700;
+  color: #374151;
+}
+
+.memberPanelClose {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #9ca3af;
+  font-size: 12px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+
+  &:hover {
+    color: #374151;
+  }
+}
+
+.memberPanelLoading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  color: #9ca3af;
+  font-size: 13px;
+}
+
+.memberPanelList {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.memberRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border-bottom: 1px solid #f3f4f6;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.memberName {
+  font-size: 13px;
+  color: #1f2937;
+  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memberNameAvailable {
+  color: #6b7280;
+  font-weight: 400;
+}
+
+.memberBtnRemove {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #ef4444;
+  font-size: 13px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background 0.15s;
+
+  &:hover:not(:disabled) {
+    background: #fef2f2;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
+}
+
+.memberBtnAdd {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #0ea5e9;
+  font-size: 15px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background 0.15s;
+
+  &:hover:not(:disabled) {
+    background: #eff6ff;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
+}
+
+.memberDivider {
+  height: 1px;
+  background: #e5e7eb;
+  margin: 4px 0;
+}
+
+.memberEmpty {
+  text-align: center;
+  color: #9ca3af;
+  font-size: 13px;
+  padding: 16px;
+  margin: 0;
+}
+
+// ── Clickable code links ───────────────────────────────────────────────────────
+.internalCodeLink {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 2px;
+  transition: color 0.15s, text-decoration-color 0.15s;
+
+  &:hover {
+    color: #004e82;
+    text-decoration-color: #006aad;
+  }
+
+  &:active {
+    opacity: 0.8;
+  }
+}
+
+.codeBadgeLink {
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s, box-shadow 0.15s;
+
+  &:hover {
+    opacity: 0.85;
+    box-shadow: 0 0 0 2px #a7f3d0;
+  }
+
+  &:active {
+    opacity: 0.7;
+  }
+}
+
+.fieldValueLink {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  color: #059669;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 2px;
+  transition: color 0.15s, text-decoration-color 0.15s;
+
+  &:hover {
+    color: #047857;
+    text-decoration-color: #059669;
+  }
+
+  &:active {
+    opacity: 0.8;
+  }
+}

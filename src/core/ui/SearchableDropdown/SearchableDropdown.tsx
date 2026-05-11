@@ -19,6 +19,7 @@ export interface SearchableOption {
 
 interface SearchableDropdownProps {
   label?: string;
+  required?: boolean;
   placeholder?: string;
   value: string | null;
   options: SearchableOption[];
@@ -42,6 +43,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
   onSearch,
   debounceMs = 300,
   error,
+  required,
   className,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -146,7 +148,12 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
 
   return (
     <div className={wrapperClassName} ref={dropdownRef}>
-      {label && <label className={styles.label}>{label}</label>}
+      {label && (
+        <label className={styles.label}>
+          {label}
+          {required && <span style={{ color: "red", marginLeft: "4px" }}>*</span>}
+        </label>
+      )}
 
       <div
         className={`${styles.control} ${disabled ? styles.disabled : ""} ${error ? styles.controlError : ""

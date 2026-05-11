@@ -1,0 +1,1217 @@
+import * as React from "react";
+import { useNavigate } from "react-router-dom";
+import { Icon } from "@fluentui/react/lib/Icon";
+import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
+import { useReportContext } from "../../context/ReportContext";
+import DataTable, { type Column } from "@core/ui/table/DataTable";
+import { formatEffortWithDayUnit } from "@core/helper";
+import WorklogRepository from "../../repositories/WorklogRepository";
+import { SidePanel } from "@core/ui/SidePanel";
+import {
+  SearchBox,
+  formControlStyles,
+  InlineAlert,
+  DataLoader,
+  usePagination,
+  PaginationControls,
+  ConfirmDialog,
+  TabBar,
+} from "@core/ui";
+import type { IWorklog, ActivityType } from "../../models/IWorklog";
+import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
+import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
+import type { WorklogScope } from "../../services/WorklogService";
+import type { WorklogTimeFilterMode, IMyProjectStatus } from "../../viewmodels/useWorklogListVM";
+import WeekSelector from "../../components/WeekSelector/WeekSelector";
+import WorklogDetailPanel from "../../components/WorklogDetailPanel/WorklogDetailPanel";
+import WorklogMobileCard from "../../components/WorklogMobileCard/WorklogMobileCard";
+import MyWorkPanel from "../../components/MyWorkPanel/MyWorkPanel";
+import WorklogFilterModal from "../../components/WorklogFilterModal/WorklogFilterModal";
+import WorklogForm from "../../components/WorklogForm/WorklogForm";
+import { useIsMobile } from "@core/hooks";
+import styles from "./ListPage.module.scss";
+
+
+// Desktop type tabs — giữ nguyên như cũ
+const DESKTOP_TABS: { key: ActivityType | "All"; label: string }[] = [
+  { key: "All", label: "Tất cả" },
+  { key: "Project", label: "Dự án" },
+  { key: "Learning", label: "Học tập" },
+  { key: "Seminar", label: "Hội thảo" },
+  { key: "Other", label: "Khác" },
+];
+
+const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => ({
+  value: index + 1,
+  label: `Tháng ${index + 1}`,
+}));
+
+const QUARTER_OPTIONS = [
+  { value: 1, label: "Quý 1" },
+  { value: 2, label: "Quý 2" },
+  { value: 3, label: "Quý 3" },
+  { value: 4, label: "Quý 4" },
+];
+
+type WorklogFormPanelState =
+  | {
+      mode: "create";
+      preselectedProjectId?: number;
+      preselectedPlanId?: number;
+      preselectedActivityType?: ActivityType;
+    }
+  | { mode: "edit"; worklogId: number };
+
+type WorklogFormPanelTabId = "project" | "form" | "history";
+
+const formatPanelDate = (value?: string): string => {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("vi-VN");
+};
+
+const formatPanelBudget = (value?: number): string => {
+  return typeof value === "number" ? `${value.toLocaleString("vi-VN")} VND` : "—";
+};
+
+const ProjectPanelField: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  fullWidth?: boolean;
+}> = ({ label, value, fullWidth }) => (
+  <div className={`${styles.projectPanelField} ${fullWidth ? styles.projectPanelFieldFull : ""}`}>
+    <span className={styles.projectPanelFieldLabel}>{label}</span>
+    <div className={styles.projectPanelFieldValue}>{value || "—"}</div>
+  </div>
+);
+
+const ProjectPanelBadge: React.FC<{
+  children: React.ReactNode;
+  tone?: "blue" | "green" | "amber" | "gray";
+}> = ({ children, tone = "gray" }) => {
+  const map: Record<string, string> = {
+    blue: styles.projectPanelBadgeBlue,
+    green: styles.projectPanelBadgeGreen,
+    amber: styles.projectPanelBadgeAmber,
+    gray: styles.projectPanelBadgeGray,
+  };
+  return (
+    <span className={`${styles.projectPanelBadge} ${map[tone] || map.gray}`}>
+      {children}
+    </span>
+  );
+};
+
+const WorklogListPage: React.FC = () => {
+  const ctx = useReportContext();
+  const navigate = useNavigate();
+  const isMobile = useIsMobile();
+
+  const [deleteTarget, setDeleteTarget] = React.useState<IWorklog | null>(null);
+  const [detailItem, setDetailItem] = React.useState<IWorklog | null>(null);
+  const [formPanel, setFormPanel] = React.useState<WorklogFormPanelState | null>(null);
+  const [formPanelActiveTab, setFormPanelActiveTab] = React.useState<WorklogFormPanelTabId>("form");
+
+  // Desktop state
+  const [desktopSearch, setDesktopSearch] = React.useState("");
+  const [desktopTypeTab, setDesktopTypeTab] = React.useState<ActivityType | "All">("All");
+
+
+  // Mobile state
+  const [isFilterOpen, setIsFilterOpen] = React.useState(false);
+  const [isSearchOpen, setIsSearchOpen] = React.useState(false);
+  const [mobileSearch, setMobileSearch] = React.useState("");
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+
+  // ── Worklog history for project (3rd tab in create panel) ──
+  const worklogRepoRef = React.useRef(new WorklogRepository(ctx.context));
+  const [projectWorklogs, setProjectWorklogs] = React.useState<IWorklog[]>([]);
+  const [projectWorklogsLoading, setProjectWorklogsLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!formPanel || formPanel.mode !== "create" || !formPanel.preselectedProjectId) {
+      setProjectWorklogs([]);
+      return;
+    }
+
+    const currentUserEmail = (ctx.currentUser?.email || "").toLowerCase();
+
+    setProjectWorklogsLoading(true);
+    void worklogRepoRef.current.getByProjectId(formPanel.preselectedProjectId).then((all) => {
+      setProjectWorklogs(
+        all
+          .filter((worklog) => worklog.employeeEmail.toLowerCase() === currentUserEmail)
+          .sort((a, b) => (a.year !== b.year ? b.year - a.year : b.week - a.week)),
+      );
+    }).catch(() => {
+      setProjectWorklogs([]);
+    }).finally(() => {
+      setProjectWorklogsLoading(false);
+    });
+  }, [formPanel, ctx.currentUser?.email]);
+
+  // Sync search theo platform
+  React.useEffect(() => {
+    if (!isMobile) ctx.setSearchTerm(desktopSearch);
+  }, [desktopSearch, isMobile]);
+
+  React.useEffect(() => {
+    if (isMobile) ctx.setSearchTerm(mobileSearch);
+  }, [mobileSearch, isMobile]);
+
+  // Desktop type tab → filterTypes
+  React.useEffect(() => {
+    if (!isMobile) {
+      ctx.setFilterTypes(desktopTypeTab === "All" ? [] : [desktopTypeTab]);
+    }
+  }, [desktopTypeTab, isMobile]);
+
+  // Focus search khi mở (mobile)
+  React.useEffect(() => {
+    if (isSearchOpen && searchInputRef.current) {
+      searchInputRef.current.focus();
+    }
+  }, [isSearchOpen]);
+
+  const items = ctx.filteredWorklogs;
+  const {
+    paginatedItems,
+    currentPage,
+    totalPages,
+    pageSize,
+    setCurrentPage,
+    setPageSize,
+  } = usePagination(items, PAGE_SIZE);
+
+  const isFirstLoad = ctx.loading && items.length === 0;
+
+  const handleWeekChange = (w: number, y: number): void => {
+    ctx.setCurrentWeek(w);
+    ctx.setCurrentYear(y);
+    setCurrentPage(1);
+  };
+
+  const openCreateWorklog = React.useCallback(
+    (prefill: Omit<Extract<WorklogFormPanelState, { mode: "create" }>, "mode"> = {}) => {
+      setDetailItem(null);
+      setFormPanelActiveTab(prefill.preselectedProjectId ? "project" : "form");
+      setFormPanel({ mode: "create", ...prefill });
+    },
+    [],
+  );
+
+  const openEditWorklog = React.useCallback((worklogId: number) => {
+    setDetailItem(null);
+    setFormPanelActiveTab("form");
+    setFormPanel({ mode: "edit", worklogId });
+  }, []);
+
+  const closeFormPanel = React.useCallback(() => {
+    setFormPanel(null);
+  }, []);
+
+  const handleFormSaved = React.useCallback(() => {
+    const shouldKeepWorkTab =
+      formPanel?.mode === "create" &&
+      (!!formPanel.preselectedProjectId || !!formPanel.preselectedPlanId || !!formPanel.preselectedActivityType);
+
+    setFormPanel(null);
+    setDetailItem(null);
+    if (!shouldKeepWorkTab) {
+      ctx.setActiveMainTab("logs");
+    }
+    void ctx.reload();
+  }, [ctx, formPanel]);
+
+  const handleApplyFilter = (
+    types: ActivityType[],
+    riskOnly: boolean,
+    scope: WorklogScope,
+    employeeEmail: string | null
+  ): void => {
+    ctx.setFilterTypes(types);
+    ctx.setFilterRiskOnly(riskOnly);
+    ctx.setViewScope(scope);
+    ctx.setFilterEmployeeEmail(employeeEmail);
+    setCurrentPage(1);
+  };
+
+  const timeFilterLabel = React.useMemo(() => {
+    if (ctx.timeFilterMode === "month") {
+      return `Tháng ${ctx.currentMonth}/${ctx.currentYear}`;
+    }
+    if (ctx.timeFilterMode === "quarter") {
+      return `Quý ${ctx.currentQuarter}/${ctx.currentYear}`;
+    }
+    if (ctx.timeFilterMode === "year") {
+      return `Năm ${ctx.currentYear}`;
+    }
+    return `Tuần ${ctx.currentWeek}/${ctx.currentYear}`;
+  }, [
+    ctx.timeFilterMode,
+    ctx.currentWeek,
+    ctx.currentMonth,
+    ctx.currentQuarter,
+    ctx.currentYear,
+  ]);
+
+  const renderTimeControls = (): React.ReactElement => {
+    const setMode = (mode: WorklogTimeFilterMode): void => {
+      ctx.setTimeFilterMode(mode);
+      setCurrentPage(1);
+    };
+
+    const setYear = (value: number): void => {
+      if (!Number.isFinite(value)) return;
+      ctx.setCurrentYear(value);
+      setCurrentPage(1);
+    };
+
+    return (
+      <div className={styles.timeFilterControls}>
+        <select
+          className={styles.timeFilterSelect}
+          value={ctx.timeFilterMode}
+          onChange={(event) => setMode(event.target.value as WorklogTimeFilterMode)}
+          aria-label="Kiểu lọc thời gian"
+        >
+          <option value="week">Tuần</option>
+          <option value="month">Tháng</option>
+          <option value="quarter">Quý</option>
+          <option value="year">Năm</option>
+        </select>
+
+        {ctx.timeFilterMode === "week" && (
+          <WeekSelector
+            week={ctx.currentWeek}
+            year={ctx.currentYear}
+            onChange={handleWeekChange}
+          />
+        )}
+
+        {ctx.timeFilterMode === "month" && (
+          <select
+            className={styles.timeFilterSelect}
+            value={ctx.currentMonth}
+            onChange={(event) => {
+              ctx.setCurrentMonth(Number(event.target.value));
+              setCurrentPage(1);
+            }}
+            aria-label="Chọn tháng"
+          >
+            {MONTH_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {ctx.timeFilterMode === "quarter" && (
+          <select
+            className={styles.timeFilterSelect}
+            value={ctx.currentQuarter}
+            onChange={(event) => {
+              ctx.setCurrentQuarter(Number(event.target.value));
+              setCurrentPage(1);
+            }}
+            aria-label="Chọn quý"
+          >
+            {QUARTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {ctx.timeFilterMode !== "week" && (
+          <input
+            className={styles.timeFilterYear}
+            type="number"
+            value={ctx.currentYear}
+            onChange={(event) => setYear(Number(event.target.value))}
+            aria-label="Chọn năm"
+          />
+        )}
+      </div>
+    );
+  };
+
+  // ── Desktop columns (giữ nguyên như cũ) ────────────────────────────────────
+  const baseColumns: Column<IWorklog>[] = [
+    {
+      title: "Loại",
+      width: "96px",
+      sticky: "left",
+      render: (w: IWorklog) => (
+        <span className={`${styles.typeBadge} ${w.activityType ? (styles as any)[`type${w.activityType}`] ?? "" : ""}`}>
+          {w.activityType ? ACTIVITY_TYPE_LABELS[w.activityType] : "—"}
+        </span>
+      ),
+    },
+    {
+      title: "Dự án / Kế hoạch",
+      width: "170px",
+      render: (w: IWorklog) => w.projectTitle || w.planTitle || "—",
+    },
+    {
+      title: "Giai đoạn",
+      width: "105px",
+      render: (w: IWorklog) => w.phaseTitle || "—",
+    },
+    {
+      title: "Kết quả dự án",
+      width: "120px",
+      render: (w: IWorklog) => w.statusTitle || "—",
+    },
+    {
+      title: "Tiến độ hiện tại",
+      width: "145px",
+      wrapText: true,
+      render: (w: IWorklog) => w.currentProgress || "—",
+    },
+    {
+      title: "Phạm vi",
+      width: "120px",
+      wrapText: true,
+      render: (w: IWorklog) => w.scope || "—",
+    },
+    {
+      title: "Thời lượng",
+      width: "86px",
+      render: (w: IWorklog) => formatEffortWithDayUnit(w.effort),
+    },
+    {
+      title: "Mô tả",
+      width: "190px",
+      wrapText: true,
+      render: (w: IWorklog) => (
+        <div className={styles.descCell}>
+          {w.risk && <Icon iconName="Warning" className={styles.riskIcon} title="Có rủi ro" />}
+          <span>{w.description.length > 80 ? w.description.substring(0, 80) + "..." : w.description}</span>
+        </div>
+      ),
+    },
+    {
+      title: "Nhân viên",
+      width: "120px",
+      render: (w: IWorklog) => w.employeeName,
+    },
+  ];
+
+  const actionColumn: Column<IWorklog> = {
+    title: "Hành động",
+    width: "72px",
+    sticky: "right",
+    right: 0,
+    render: (w: IWorklog) =>
+      ctx.canEditWorklog(w) ? (
+        <div className={styles.actionBtns}>
+          <button
+            type="button"
+            className={styles.actionBtn}
+            onClick={(e) => { e.stopPropagation(); openEditWorklog(w.id); }}
+            title="Sửa"
+          >
+            <Icon iconName="Edit" />
+          </button>
+          <button
+            type="button"
+            className={`${styles.actionBtn} ${styles.deleteBtn}`}
+            onClick={(e) => { e.stopPropagation(); setDeleteTarget(w); }}
+            title="Xóa"
+          >
+            <Icon iconName="Delete" />
+          </button>
+        </div>
+      ) : null,
+  };
+
+  const columns: Column<IWorklog>[] = items.some((item) => ctx.canEditWorklog(item))
+    ? [...baseColumns, actionColumn]
+    : baseColumns;
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  DESKTOP: Project columns (Employee tab "Dự án của tôi")
+  // ══════════════════════════════════════════════════════════════════════════
+  const projectColumns: Column<IMyProjectStatus>[] = [
+    {
+      title: "Mã dự án",
+      width: "150px",
+      sticky: "left",
+      render: (s: IMyProjectStatus) => {
+        const companyCode = s.project.projectCode?.trim();
+        const internalCode = s.project.internalCode?.trim();
+
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontWeight: 700, color: companyCode ? "#059669" : "#2563eb" }}>
+              {companyCode || internalCode || "—"}
+            </span>
+            {companyCode && internalCode && companyCode !== internalCode && (
+              <span style={{ fontSize: 11, color: "#6b7280", whiteSpace: "nowrap" }}>
+                Mã nội bộ: {internalCode}
+              </span>
+            )}
+            {!companyCode && internalCode && (
+              <span style={{ fontSize: 11, color: "#92400e", whiteSpace: "nowrap" }}>
+                Chưa có mã Công Ty
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: "Tên dự án",
+      width: "220px",
+      wrapText: true,
+      render: (s: IMyProjectStatus) => s.project.title || "—",
+    },
+    {
+      title: "Giai đoạn",
+      width: "120px",
+      render: (s: IMyProjectStatus) => s.project.milestoneTitle || "—",
+    },
+    {
+      title: "Kết quả dự án",
+      width: "130px",
+      wrapText: true,
+      render: (s: IMyProjectStatus) => s.project.statusTitle || "—",
+    },
+    {
+      title: "Tiến độ hiện tại",
+      width: "180px",
+      wrapText: true,
+      render: (s: IMyProjectStatus) => s.project.currentProgress || "—",
+    },
+    {
+      title: "Phụ trách",
+      width: "120px",
+      render: (s: IMyProjectStatus) => s.project.leaderName || "—",
+    },
+    {
+      title: "Trạng thái",
+      width: "120px",
+      render: (s: IMyProjectStatus) => (
+        <span style={{
+          fontSize: 12, fontWeight: 500, padding: "3px 10px", borderRadius: 12,
+          backgroundColor: s.hasWorklogThisWeek ? "#dcfce7" : "#fef3c7",
+          color: s.hasWorklogThisWeek ? "#15803d" : "#92400e",
+        }}>
+          {s.hasWorklogThisWeek ? "✓ Đã báo cáo" : "Chưa báo cáo"}
+        </span>
+      ),
+    },
+    {
+      title: "Thao tác",
+      width: "110px",
+      sticky: "right",
+      right: 0,
+      render: (s: IMyProjectStatus) => (
+        <button
+          type="button"
+          className={formControlStyles.buttonPrimary}
+          onClick={(e) => { e.stopPropagation(); openCreateWorklog({ preselectedProjectId: s.project.id }); }}
+          style={{ fontSize: 12, padding: "5px 12px", whiteSpace: "nowrap" }}
+        >
+          <Icon iconName="Add" style={{ marginRight: 4 }} />
+          Báo cáo
+        </button>
+      ),
+    },
+  ];
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  DESKTOP RENDER
+  // ══════════════════════════════════════════════════════════════════════════
+  const showWorkTab = ctx.isEmployee;
+  const isLogsTab = ctx.activeMainTab === "logs" || !showWorkTab;
+
+  const renderDesktop = (): React.ReactElement => (
+    <div className={styles.listPageWrap}>
+      {/* Header */}
+      <div className={styles.headerContainer}>
+        <div className={styles.headerLayout}>
+          <h2 style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Icon iconName="WorkItem" style={{ fontSize: 22, color: "#006aad" }} />
+            Nhật ký công việc
+          </h2>
+        </div>
+
+        {/* Main tabs — Employee only */}
+        {showWorkTab && (
+          <div className={styles.mainTabs}>
+            <button
+              type="button"
+              className={`${styles.mainTab} ${ctx.activeMainTab === "work" ? styles.mainTabActive : ""}`}
+              onClick={() => ctx.setActiveMainTab("work")}
+            >
+              <Icon iconName="ProjectDocument" />
+              Dự án của tôi
+            </button>
+            <button
+              type="button"
+              className={`${styles.mainTab} ${ctx.activeMainTab === "logs" ? styles.mainTabActive : ""}`}
+              onClick={() => ctx.setActiveMainTab("logs")}
+            >
+              <Icon iconName="BulletedList" />
+              Nhật ký
+            </button>
+          </div>
+        )}
+
+        <div className={styles.actions}>
+          {renderTimeControls()}
+          <div className={styles.rightActions}>
+            {isLogsTab && (
+              <div className={styles.searchWrap}>
+                <SearchBox
+                  value={desktopSearch}
+                  onChange={setDesktopSearch}
+                  placeholder="Tìm kiếm..."
+                />
+              </div>
+            )}
+            {ctx.canCreate && isLogsTab && (
+              <button
+                type="button"
+                className={formControlStyles.buttonPrimary}
+                onClick={() => openCreateWorklog()}
+              >
+                <Icon iconName="Add" style={{ marginRight: 6 }} />
+                Tạo mới
+              </button>
+            )}
+            {(ctx.canViewDepartment || ctx.canViewCenter) && (
+              <button
+                type="button"
+                className={formControlStyles.buttonSecondary}
+                onClick={() => navigate("/reports/weekly")}
+              >
+                <Icon iconName="ReportDocument" style={{ marginRight: 6 }} />
+                Báo cáo tuần
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Scope bar + type tabs — logs tab only */}
+        {isLogsTab && (
+          <>
+            {(() => {
+              const availableOptions = SCOPE_OPTIONS.filter((opt) => {
+                if (opt.value === "own") return false;
+                if (opt.value === "department") return ctx.canViewDepartment;
+                if (opt.value === "center") return ctx.canViewCenter;
+                return false;
+              });
+              if (availableOptions.length <= 1) return null;
+              return (
+                <div className={styles.scopeBar}>
+                  {availableOptions.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`${styles.scopeBtn} ${ctx.viewScope === opt.value ? styles.scopeActive : ""}`}
+                      onClick={() => ctx.setViewScope(opt.value as any)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
+
+            <div className={styles.typeTabs}>
+              {DESKTOP_TABS.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  className={`${styles.typeTab} ${desktopTypeTab === tab.key ? styles.typeTabActive : ""}`}
+                  onClick={() => { setDesktopTypeTab(tab.key); setCurrentPage(1); }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* ── Project Tab (Employee only) ── */}
+      {ctx.activeMainTab === "work" && showWorkTab && (
+        <>
+          <DataTable
+            items={ctx.myProjectStatuses}
+            columns={projectColumns}
+            loading={ctx.loading && ctx.myProjectStatuses.length === 0}
+            emptyTitle="Chưa có dự án nào"
+            emptyDescription="Bạn chưa được gán vào dự án nào. Liên hệ quản lý để được phân công."
+          />
+        </>
+      )}
+
+      {/* ── Logs Tab ── */}
+      {isLogsTab && (
+        <>
+          <InlineAlert type="error" message={ctx.error} />
+
+          <DataTable
+            items={paginatedItems}
+            columns={columns}
+            loading={isFirstLoad}
+            onRowClick={(item: IWorklog) => setDetailItem(item)}
+            emptyTitle="Chưa có nhật ký nào"
+            emptyDescription={
+              desktopSearch || desktopTypeTab !== "All"
+                ? "Không tìm thấy nhật ký phù hợp."
+                : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
+            }
+          />
+
+          <PaginationControls
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={items.length}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+          />
+        </>
+      )}
+    </div>
+  );
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  MOBILE TAB: Công việc
+  // ══════════════════════════════════════════════════════════════════════════
+  const renderMobileWorkTab = (): React.ReactElement => (
+    <div className={styles.workTabWrap}>
+      <MyWorkPanel
+        projectStatuses={ctx.myProjectStatuses}
+        planStatuses={ctx.myPlanStatuses}
+        currentWeek={ctx.currentWeek}
+        currentYear={ctx.currentYear}
+        periodLabel={timeFilterLabel}
+        pinnedProjectIds={ctx.pinnedProjectIds}
+        pinnedPlanIds={ctx.pinnedPlanIds}
+        onAddWorklog={(id, type, activityType) => {
+          if (type === "project") {
+            openCreateWorklog({ preselectedProjectId: id });
+          } else {
+            openCreateWorklog({
+              preselectedPlanId: id,
+              preselectedActivityType: activityType,
+            });
+          }
+        }}
+        onTogglePin={(type, id) => ctx.togglePin(type, id)}
+      />
+      {ctx.myProjectStatuses.length === 0 && ctx.myPlanStatuses.length === 0 && !ctx.loading && (
+        <div className={styles.emptyState}>
+          <Icon iconName="ProjectDocument" className={styles.emptyIcon} />
+          <p className={styles.emptyTitle}>Chưa có dự án nào</p>
+          <p className={styles.emptyDesc}>
+            Bạn chưa được gán vào dự án nào. Liên hệ quản lý để được phân công.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  MOBILE TAB: Nhật ký
+  // ══════════════════════════════════════════════════════════════════════════
+  const renderMobileLogsTab = (): React.ReactElement => (
+    <>
+      <InlineAlert type="error" message={ctx.error} />
+
+      <div className={styles.mobileList}>
+        {paginatedItems.length === 0 && !isFirstLoad ? (
+          <div className={styles.emptyState}>
+            <Icon iconName="WorkItem" className={styles.emptyIcon} />
+            <p className={styles.emptyTitle}>
+              {mobileSearch || ctx.activeFilterCount > 0 ? "Không tìm thấy nhật ký phù hợp" : "Chưa có nhật ký nào"}
+            </p>
+            <p className={styles.emptyDesc}>
+              {mobileSearch || ctx.activeFilterCount > 0
+                ? "Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm."
+                : "Chuyển sang tab \"Công việc\" để thêm báo cáo."}
+            </p>
+          </div>
+        ) : (
+          paginatedItems.map((w) => (
+            <WorklogMobileCard
+              key={w.id}
+              item={w}
+              canEdit={ctx.canEditWorklog(w)}
+              showEmployee={!ctx.isEmployee}
+              onEdit={(item) => openEditWorklog(item.id)}
+              onDelete={(item) => setDeleteTarget(item)}
+              onClick={(item) => setDetailItem(item)}
+            />
+          ))
+        )}
+      </div>
+
+      <PaginationControls
+        currentPage={currentPage}
+        totalPages={totalPages}
+        pageSize={pageSize}
+        totalItems={items.length}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+      />
+    </>
+  );
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  MOBILE RENDER
+  // ══════════════════════════════════════════════════════════════════════════
+  const renderMobile = (): React.ReactElement => (
+    <div className={styles.mobilePageWrap}>
+      {/* Page Header */}
+      <div className={styles.mobilePageHeader}>
+        <h2 className={styles.mobilePageTitle}>
+          <Icon iconName="WorkItem" className={styles.pageTitleIcon} />
+          Nhật ký công việc
+        </h2>
+      </div>
+
+      {/* Main Tabs — chỉ Employee mới thấy tab Công việc */}
+      {showWorkTab && (
+        <div className={styles.mainTabs}>
+          <button
+            type="button"
+            className={`${styles.mainTab} ${ctx.activeMainTab === "work" ? styles.mainTabActive : ""}`}
+            onClick={() => ctx.setActiveMainTab("work")}
+          >
+            <Icon iconName="ProjectDocument" />
+            Công việc
+          </button>
+          <button
+            type="button"
+            className={`${styles.mainTab} ${ctx.activeMainTab === "logs" ? styles.mainTabActive : ""}`}
+            onClick={() => ctx.setActiveMainTab("logs")}
+          >
+            <Icon iconName="BulletedList" />
+            Nhật ký
+          </button>
+        </div>
+      )}
+
+      {/* Global Mobile Controls (Week + Actions) */}
+      <div className={styles.mobileLogsControls}>
+        {renderTimeControls()}
+        <div className={styles.mobileLogsActions}>
+          {(ctx.canViewDepartment || ctx.canViewCenter) && (
+            <button
+              type="button"
+              className={styles.iconBtn}
+              onClick={() => navigate("/reports/weekly")}
+              title="Báo cáo tuần"
+            >
+              <Icon iconName="ReportDocument" />
+            </button>
+          )}
+
+          {/* Chỉ hiển thị Search và Filter ở tab Nhật ký */}
+          {ctx.activeMainTab === "logs" && (
+            <>
+              <button
+                type="button"
+                className={`${styles.iconBtn} ${isSearchOpen ? styles.iconBtnActive : ""}`}
+                onClick={() => setIsSearchOpen((v) => !v)}
+                title="Tìm kiếm"
+              >
+                <Icon iconName="Search" />
+              </button>
+              <button
+                type="button"
+                className={`${styles.iconBtn} ${ctx.activeFilterCount > 0 ? styles.iconBtnActive : ""}`}
+                onClick={() => setIsFilterOpen(true)}
+                title="Lọc nâng cao"
+              >
+                <Icon iconName="Filter" />
+                {ctx.activeFilterCount > 0 && (
+                  <span className={styles.filterDot}>{ctx.activeFilterCount}</span>
+                )}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Search bar expandable (chỉ ở tab logs) */}
+      {ctx.activeMainTab === "logs" && isSearchOpen && (
+        <div className={styles.searchBar}>
+          <Icon iconName="Search" className={styles.searchIcon} />
+          <input
+            ref={searchInputRef}
+            type="text"
+            className={styles.searchInput}
+            placeholder="Tìm kiếm..."
+            value={mobileSearch}
+            onChange={(e) => setMobileSearch(e.target.value)}
+          />
+          {mobileSearch && (
+            <button type="button" className={styles.searchClear} onClick={() => setMobileSearch("")}>
+              <Icon iconName="Cancel" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Active filter chips (chỉ ở tab logs) */}
+      {ctx.activeMainTab === "logs" && (ctx.filterTypes.length > 0 || ctx.filterRiskOnly) && (
+        <div className={styles.activeFilters}>
+          {ctx.filterTypes.map((type) => (
+            <span key={type} className={styles.filterChip}>
+              {ACTIVITY_TYPE_LABELS[type]}
+              <button
+                type="button"
+                onClick={() => ctx.setFilterTypes(ctx.filterTypes.filter((t) => t !== type))}
+              >
+                <Icon iconName="Cancel" />
+              </button>
+            </span>
+          ))}
+          {ctx.filterRiskOnly && (
+            <span className={styles.filterChip}>
+              <Icon iconName="Warning" />
+              Có rủi ro
+              <button type="button" onClick={() => ctx.setFilterRiskOnly(false)}>
+                <Icon iconName="Cancel" />
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Tab Content */}
+      <div className={styles.mobileTabContent}>
+        {ctx.activeMainTab === "work" && showWorkTab && renderMobileWorkTab()}
+        {(ctx.activeMainTab === "logs" || !showWorkTab) && renderMobileLogsTab()}
+      </div>
+
+      {/* FAB */}
+      {ctx.canCreate && (
+        <button
+          type="button"
+          className={styles.fab}
+          onClick={() => openCreateWorklog()}
+          title="Thêm nhật ký mới"
+          aria-label="Thêm nhật ký mới"
+        >
+          <Icon iconName="Add" />
+        </button>
+      )}
+    </div>
+  );
+
+  // ── Main ──────────────────────────────────────────────────────────────────
+  return (
+    <DataLoader
+      loading={!ctx.roleResolved || ctx.loading}
+      loadingMessage={!ctx.roleResolved ? "Đang kiểm tra phân quyền..." : "Đang tải nhật ký..."}
+      hasAccess={ctx.canView}
+      accessDeniedMessage="Bạn không có quyền truy cập module Nhật ký công việc."
+      showBackButton={false}
+    >
+      <>
+        {!isMobile && renderDesktop()}
+        {isMobile && renderMobile()}
+
+        <ConfirmDialog
+          open={!!deleteTarget}
+          title="Xoá nhật ký công việc"
+          subText={deleteTarget ? `Bạn có chắc muốn xoá nhật ký "${deleteTarget.description.substring(0, 50)}..."?` : ""}
+          confirmLabel="Xoá"
+          cancelLabel="Huỷ"
+          onConfirm={async () => {
+            if (deleteTarget) {
+              await ctx.handleDelete(deleteTarget.id);
+              setDeleteTarget(null);
+            }
+          }}
+          onCancel={() => setDeleteTarget(null)}
+        />
+
+        <WorklogDetailPanel
+          isOpen={!!detailItem}
+          item={detailItem}
+          onClose={() => setDetailItem(null)}
+          canEdit={detailItem ? ctx.canEditWorklog(detailItem) : false}
+          onEdit={(item) => openEditWorklog(item.id)}
+          onDelete={(item) => {
+            setDetailItem(null);
+            setDeleteTarget(item);
+          }}
+        />
+
+        <WorklogFilterModal
+          isOpen={isFilterOpen}
+          onDismiss={() => setIsFilterOpen(false)}
+          filterTypes={ctx.filterTypes}
+          filterRiskOnly={ctx.filterRiskOnly}
+          viewScope={ctx.viewScope}
+          canViewDepartment={ctx.canViewDepartment}
+          canViewCenter={ctx.canViewCenter}
+          filterEmployeeEmail={ctx.filterEmployeeEmail}
+          employeeOptions={ctx.employeeOptions}
+          onApply={handleApplyFilter}
+        />
+
+        {formPanel && (
+          <SidePanel
+            isOpen={!!formPanel}
+            onClose={closeFormPanel}
+            title={formPanel.mode === "edit" ? "Cập nhật Nhật ký" : "Tạo Nhật ký"}
+            headerIcon={formPanel.mode === "edit" ? "Edit" : undefined}
+            width="wide"
+          >
+            {(() => {
+              const preselectedProjectId = formPanel.mode === "create" ? formPanel.preselectedProjectId : undefined;
+              const hasProjectTab = formPanel.mode === "create" && !!preselectedProjectId;
+              const selectedProject = hasProjectTab 
+                ? ctx.myProjectStatuses.find((s) => s.project.id === preselectedProjectId)?.project 
+                : null;
+
+              return (
+                <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+                  {hasProjectTab && selectedProject && (
+                    <div className={styles.projectPanelTabs}>
+                      <TabBar
+                        tabs={[
+                          { id: "project", label: "Chi tiết dự án" },
+                          { id: "form", label: "Báo cáo công việc" },
+                          { id: "history", label: "Hoạt động gần đây" },
+                        ]}
+                        activeId={formPanelActiveTab}
+                        onChange={(id) => setFormPanelActiveTab(id as WorklogFormPanelTabId)}
+                      />
+                    </div>
+                  )}
+
+                  <div style={{ flex: 1, overflowY: "auto", display: formPanelActiveTab === "form" || !hasProjectTab ? "block" : "none" }}>
+                    <WorklogForm
+                      context={ctx.context}
+                      worklogId={formPanel.mode === "edit" ? formPanel.worklogId : undefined}
+                      preselectedProjectId={preselectedProjectId}
+                      preselectedPlanId={formPanel.mode === "create" ? formPanel.preselectedPlanId : undefined}
+                      preselectedActivityType={formPanel.mode === "create" ? formPanel.preselectedActivityType : undefined}
+                      onSaved={handleFormSaved}
+                      onCancel={closeFormPanel}
+                      embedded
+                    />
+                  </div>
+
+                  {hasProjectTab && (
+                    <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px", display: formPanelActiveTab === "history" ? "block" : "none" }}>
+                      {projectWorklogsLoading ? (
+                        <div className={styles.worklogHistoryEmpty}>
+                          <Icon iconName="Clock" style={{ fontSize: 32 }} />
+                          <span>Đang tải lịch sử...</span>
+                        </div>
+                      ) : projectWorklogs.length === 0 ? (
+                        <div className={styles.worklogHistoryEmpty}>
+                          <Icon iconName="DocumentSet" style={{ fontSize: 32 }} />
+                          <span>Bạn chưa có nhật ký nào cho dự án này</span>
+                        </div>
+                      ) : (
+                        <>
+                          <div className={styles.timelineWrap}>
+                            {Array.from(
+                              [...projectWorklogs]
+                                .sort((a, b) => {
+                                  if (a.year !== b.year) return b.year - a.year;
+                                  if (a.week !== b.week) return b.week - a.week;
+                                  return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+                                })
+                                .reduce((acc, w) => {
+                                  const key = `${w.year}-W${w.week}`;
+                                  if (!acc.has(key)) {
+                                    // Transform "Tuần 17 (20/04 - 24/04)" -> "Tuần 17/2026 (20/04 - 24/04)"
+                                    const parts = w.weekLabel.split(' ');
+                                    const newLabel = parts.length >= 2 
+                                      ? `${parts[0]} ${parts[1]}/${w.year} ${parts.slice(2).join(' ')}`
+                                      : w.weekLabel;
+                                    acc.set(key, { label: newLabel, items: [] });
+                                  }
+                                  acc.get(key)!.items.push(w);
+                                  return acc;
+                                }, new Map<string, { label: string; items: IWorklog[] }>())
+                                .values()
+                            ).map((group, gIdx) => (
+                              <div key={gIdx} className={styles.weekGroup}>
+                                <div className={styles.weekBadge}>{group.label}</div>
+                                <div className={styles.weekItems}>
+                                  {group.items.map((w) => {
+                                    const dateObj = new Date(w.createdAt);
+                                    const timeStr = dateObj.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });
+                                    const dateStr = dateObj.toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' });
+                                    
+                                    return (
+                                      <div key={w.id} className={styles.timelineItem}>
+                                        <div className={styles.timelineDot} />
+                                        
+                                        <div 
+                                          className={styles.timelineCard}
+                                          onClick={() => setDetailItem(w)}
+                                          role="button"
+                                          tabIndex={0}
+                                        >
+                                          {/* ── Header: Time + Badges ── */}
+                                          <div className={styles.cardHeader}>
+                                            <span className={styles.cardTime}>{timeStr} {dateStr}</span>
+                                            {(w.effort > 0 || w.phaseTitle) && (
+                                              <div className={styles.cardMeta}>
+                                                {w.effort > 0 && (
+                                                  <span className={`${styles.historyBadge} ${styles.historyBadgePhase}`}>
+                                                    {formatEffortWithDayUnit(w.effort)}
+                                                  </span>
+                                                )}
+                                                {w.phaseTitle && (
+                                                  <span className={`${styles.historyBadge} ${styles.historyBadgePhase}`}>
+                                                    {w.phaseTitle}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            )}
+                                          </div>
+
+                                          {/* ── Body ── */}
+                                          <div className={styles.cardBody}>
+                                            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+                                              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 999, backgroundColor: "#eff6ff", border: "1px solid #bfdbfe", color: "#1d4ed8", fontSize: 13, fontWeight: 700 }}>
+                                                <Icon iconName="Contact" style={{ color: "#2563eb", fontSize: 14 }} />
+                                                {w.employeeName || w.employeeEmail || "—"}
+                                              </span>
+                                            </div>
+
+                                            {w.currentProgress && (
+                                              <div className={styles.cardProgressLine}>
+                                                <strong>Tiến độ:</strong> {w.currentProgress}
+                                              </div>
+                                            )}
+                                            
+                                            {w.description && (
+                                              <div className={styles.cardDesc}>{w.description}</div>
+                                            )}
+                                          </div>
+
+                                          {/* ── Status Blocks ── */}
+                                          {w.risk && (
+                                            <div className={`${styles.statusBlock} ${styles.blockRisk}`}>
+                                              <div className={styles.statusBlockTitle}>
+                                                <Icon iconName="Warning" /> Rủi ro/Khó khăn:
+                                              </div>
+                                              <div className={styles.statusBlockContent}>{w.risk}</div>
+                                            </div>
+                                          )}
+
+                                          {w.recommendation && (
+                                            <div className={`${styles.statusBlock} ${styles.blockRec}`}>
+                                              <div className={styles.statusBlockTitle}>
+                                                <Icon iconName="Lightbulb" /> Đề xuất:
+                                              </div>
+                                              <div className={styles.statusBlockContent}>{w.recommendation}</div>
+                                            </div>
+                                          )}
+
+                                          {w.nextPlan && (
+                                            <div className={`${styles.statusBlock} ${styles.blockPlan}`}>
+                                              <div className={styles.statusBlockTitle}>
+                                                <Icon iconName="FastForward" /> Kế hoạch tới:
+                                              </div>
+                                              <div className={styles.statusBlockContent}>{w.nextPlan}</div>
+                                            </div>
+                                          )}
+
+                                          {/* ── Footer Badges ── */}
+                                          {(w.categoryTitle || w.statusTitle) && (
+                                            <div className={styles.cardFooterBadges}>
+                                              {w.categoryTitle && (
+                                                <span className={`${styles.historyBadge} ${styles.historyBadgeTech}`}>
+                                                  {w.categoryTitle}
+                                                </span>
+                                              )}
+                                              {w.statusTitle && (
+                                                <span className={`${styles.historyBadge} ${styles.historyBadgeStatus}`}>
+                                                  {w.statusTitle}
+                                                </span>
+                                              )}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {hasProjectTab && selectedProject && (
+                    <div style={{ flex: 1, overflowY: "auto", padding: "24px", display: formPanelActiveTab === "project" ? "block" : "none" }}>
+                      <div className={styles.projectPanelDetailGrid}>
+                        <ProjectPanelField
+                          label="Mã Công Ty"
+                          value={
+                            selectedProject.projectCode
+                              ? <ProjectPanelBadge tone="green">{selectedProject.projectCode}</ProjectPanelBadge>
+                              : <ProjectPanelBadge tone="amber">Chưa có mã Công Ty</ProjectPanelBadge>
+                          }
+                        />
+                        <ProjectPanelField label="Mã nội bộ" value={selectedProject.internalCode || "—"} />
+                        <ProjectPanelField label="Tên dự án" value={selectedProject.title || "—"} fullWidth />
+                        <ProjectPanelField label="Mô tả" value={selectedProject.description || "—"} fullWidth />
+                        <ProjectPanelField
+                          label="Giai đoạn"
+                          value={<ProjectPanelBadge tone="gray">{selectedProject.milestoneTitle || "—"}</ProjectPanelBadge>}
+                        />
+                        <ProjectPanelField
+                          label="Kết quả dự án"
+                          value={<ProjectPanelBadge tone="blue">{selectedProject.statusTitle || "—"}</ProjectPanelBadge>}
+                        />
+                        <ProjectPanelField
+                          label="Tiến độ hiện tại"
+                          value={selectedProject.currentProgress || "—"}
+                          fullWidth
+                        />
+                        <ProjectPanelField label="Khách hàng" value={selectedProject.customer || "—"} />
+                        <ProjectPanelField label="BU" value={selectedProject.businessUnitCode || "—"} />
+                        <ProjectPanelField label="AM" value={selectedProject.am || "—"} />
+                        <ProjectPanelField label="Phụ trách" value={selectedProject.leaderName || selectedProject.leaderEmail || "—"} />
+                        <ProjectPanelField label="Bắt đầu" value={formatPanelDate(selectedProject.startDate)} />
+                        <ProjectPanelField label="Ngân sách" value={formatPanelBudget(selectedProject.budget)} />
+                        <ProjectPanelField
+                          label="Thành viên"
+                          value={selectedProject.memberNames?.join(", ") || "—"}
+                          fullWidth
+                        />
+                        <ProjectPanelField
+                          label="Công nghệ"
+                          value={selectedProject.technologyTitles?.join(", ") || "—"}
+                          fullWidth
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </SidePanel>
+        )}
+      </>
+    </DataLoader>
+  );
+};
+
+export default WorklogListPage;

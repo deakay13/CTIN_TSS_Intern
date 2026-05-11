@@ -1,8 +1,16 @@
 .searchBox {
   position: relative;
-  flex: 1;
-  max-width: 420px;
-  min-width: 320px;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: min(420px, 100%);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .searchBox {
+    max-width: 100%;
+  }
 }
 
 .searchIcon {

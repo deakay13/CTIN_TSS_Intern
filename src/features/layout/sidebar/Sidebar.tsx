@@ -29,19 +29,45 @@ const sidebarItems: SidebarItem[] = [
     path: "/",
   },
   {
-    id: "assign-project-code",
-    title: "Cấp mã dự án",
-    icon: "ProjectDocument",
-    iconFilled: "ProjectDocument",
-    path: "/assign-project-code",
-    resourceCode: "assign-project-code",
+    id: "categories",
+    title: "Danh mục",
+    icon: "Tag",
+    iconFilled: "Tag",
+    path: "/categories",
+    resourceCode: "categories",
+  },
+  {
+    id: "plans",
+    title: "Kế hoạch",
+    icon: "TaskManager",
+    iconFilled: "TaskManager",
+    path: "/plans",
+    resourceCode: "plans",
+  },
+  {
+    id: "projects",
+    title: "Dự án",
+    icon: "ProjectCollection",
+    iconFilled: "ProjectCollection",
+    path: "/projects",
+    resourceCode: "projects",
+  },
+  {
+    id: "reports",
+    title: "Nhật ký công việc",
+    icon: "ReportDocument",
+    iconFilled: "ReportDocument",
+    path: "/reports",
+    resourceCode: "reports",
   },
 ];
+
 
 export interface SidebarProps {
   activeItem?: string;
   open?: boolean;
   onClose?: () => void;
+  hiddenItemIds?: string[];
 }
 
 const SidebarMenuItem: React.FC<{
@@ -209,10 +235,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeItem,
   open,
   onClose,
+  hiddenItemIds = [],
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = React.useState(false);
+
+  // Filter ra những item không có quyền xem
+  const visibleItems = sidebarItems.filter(
+    (item) => !hiddenItemIds.includes(item.id),
+  );
 
   const handleItemClick = (item: SidebarItem) => {
     navigate(item.path);
@@ -268,7 +300,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <nav className={styles.sidebarNav}>
         <ul className={styles.sidebarList}>
-          {sidebarItems.map((item) =>
+          {visibleItems.map((item) =>
             item.children ? (
               <SidebarExpandableMenuItem
                 key={item.id}

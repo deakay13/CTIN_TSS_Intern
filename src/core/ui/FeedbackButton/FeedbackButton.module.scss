@@ -455,15 +455,15 @@
 }
 
 // Responsive
-@media (max-width: 480px) {
-    .panel {
-        right: 12px;
-        bottom: 80px;
-        width: calc(100vw - 24px);
-    }
-
+@media (max-width: 768px) {
     .fab {
         right: 16px;
-        bottom: 20px;
+        bottom: 80px; // tránh bị che bởi sticky footer của form (cao ~60px)
+    }
+
+    .panel {
+        right: 12px;
+        bottom: 140px;
+        width: calc(100vw - 24px);
     }
 }

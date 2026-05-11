@@ -34,6 +34,12 @@ const pageIcons: { [key: string]: string } = {
   attachments: "Attach",
   departments: "Org",
   "assign-project-code": "ProjectDocument",
+  projects: "ProjectDocument",
+  reports: "ReportDocument",
+  categories: "Tag",
+  weekly: "CalendarWorkWeek",
+  export: "ExcelDocument",
+  plans: "TaskManager",
 };
 
 const displayNameMap: Record<string, string> = {
@@ -58,6 +64,12 @@ const displayNameMap: Record<string, string> = {
   bulk: "Giải trình hàng loạt",
   preview: "Xem trước",
   "assign-project-code": "Cấp mã dự án",
+  projects: "Dự án",
+  reports: "Báo cáo",
+  categories: "Danh mục",
+  weekly: "Báo cáo tuần",
+  export: "Xuất báo cáo",
+  plans: "Kế hoạch",
 };
 
 const getPageIcon = (pageName: string): string => {
@@ -77,13 +89,24 @@ const isNumericId = (value: string): boolean => {
   return /^\d+$/.test(value);
 };
 
+const isIdLikeSegment = (value: string): boolean => {
+  // Numeric IDs or UUID-like strings
+  return /^\d+$/.test(value) || /^[0-9a-f-]{8,}$/i.test(value);
+};
+
 export const Breadcrumbs: React.FC = () => {
   const location = useLocation();
   const breadcrumbLabel = (location.state as any)?.breadcrumbLabel as
     | string
     | undefined;
   const pathnames = location.pathname.split("/").filter((x) => x);
+
+  // Keep ID segments but they will be replaced by breadcrumbLabel
   const filteredPathnames = pathnames.filter((value) => !isNumericId(value));
+
+  // Check if last segment is an ID-like value → we want to append breadcrumbLabel
+  const lastSegment = pathnames[pathnames.length - 1];
+  const lastIsId = lastSegment ? isIdLikeSegment(lastSegment) : false;
 
   // Don't show breadcrumbs on home page
   if (pathnames.length === 0) {
@@ -104,11 +127,9 @@ export const Breadcrumbs: React.FC = () => {
           const originalIndex = pathnames.indexOf(value);
           const to = "/" + pathnames.slice(0, originalIndex + 1).join("/");
           const iconName = getPageIcon(value);
-          const isLast = index === filteredPathnames.length - 1;
-          const displayName =
-            isLast && breadcrumbLabel
-              ? breadcrumbLabel
-              : displayNameMap[value] || value;
+          // If last segment is an ID, none of the filteredPathnames is "last" visually
+          const isLast = !lastIsId && index === filteredPathnames.length - 1;
+          const displayName = displayNameMap[value] || value;
 
           return (
             <li key={to} className={styles.breadcrumbItem}>
@@ -127,6 +148,17 @@ export const Breadcrumbs: React.FC = () => {
             </li>
           );
         })}
+
+        {/* If the last URL segment is an ID, render breadcrumbLabel as the final crumb */}
+        {lastIsId && (
+          <li className={styles.breadcrumbItem}>
+            <Icon iconName="ChevronRight" className={styles.separator} />
+            <span className={styles.breadcrumbCurrent} aria-current="page">
+              <Icon iconName={getPageIcon(filteredPathnames[0] || "detail")} className={styles.icon} />
+              <span>{breadcrumbLabel || "Chi tiết"}</span>
+            </span>
+          </li>
+        )}
       </ol>
     </nav>
   );

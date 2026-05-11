@@ -1,0 +1,245 @@
+import type ProjectRepository from "../repositories/ProjectRepository";
+import type { IProject, IProjectInput } from "../models/IProject";
+import type DepartmentRepository from "@core/repositories/DepartmentRepository";
+import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { createLogger } from "@core/helper";
+
+const logger = createLogger("ProjectService");
+const INTERNAL_CODE_SEQUENCE_MAX = 999;
+
+export type ProjectScope = "center" | "department" | "assigned";
+
+export interface IProjectScopeInfo {
+  role: SRMRole;
+  scope: ProjectScope;
+  departmentCode?: string;
+}
+
+function normalizeBusinessUnitCode(value: string): string {
+  return value.trim().replace(/\s+/g, "").toUpperCase() || "BU";
+}
+
+function extractAmCode(value: string): string {
+  return (value.trim().split("@")[0] || value.trim()).replace(/\s+/g, "").toLowerCase() || "am";
+}
+
+function getCreationYearCode(): string {
+  return String(new Date().getFullYear()).slice(-2);
+}
+
+function formatInternalCodeSequence(value: number): string {
+  return String(value).padStart(3, "0");
+}
+
+function getRandomInternalCodeSequence(): number {
+  return Math.floor(Math.random() * INTERNAL_CODE_SEQUENCE_MAX) + 1;
+}
+
+// ── Service ───────────────────────────────────────────────────────────────────
+
+export default class ProjectService {
+  constructor(
+    private readonly repo: ProjectRepository,
+    private readonly deptRepo: DepartmentRepository,
+  ) { }
+
+  // ── Phân quyền & scope ─────────────────────────────────────────────────────
+
+  public async getScopeInfo(email: string): Promise<IProjectScopeInfo> {
+    const role = await this.deptRepo.getUserSRMRole(email);
+    if (role === SRMRole.Manager) {
+      return { role, scope: "center" };
+    }
+    if (role === SRMRole.UnitManager) {
+      const profile = await this.deptRepo.getEmployeeProfile(email);
+      return {
+        role,
+        scope: "department",
+        departmentCode: profile?.deptCode,
+      };
+    }
+    return { role, scope: "assigned" };
+  }
+
+  // ── Data access (scope-aware) ──────────────────────────────────────────────
+
+  public async getProjectsByScope(
+    email: string,
+    scopeInfo?: IProjectScopeInfo,
+  ): Promise<IProject[]> {
+    const info = scopeInfo ?? (await this.getScopeInfo(email));
+
+    let deptEmails: string[] = [];
+    if (info.scope === "department" && info.departmentCode) {
+      deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
+    }
+
+    // Two-pass fetch: Server-side identity filter -> Allowed Data Only
+    return this.repo.getProjectsByScope(info.scope, email, deptEmails);
+  }
+
+  public async getById(
+    id: number,
+    email: string,
+    scopeInfo?: IProjectScopeInfo,
+  ): Promise<IProject | undefined> {
+    const project = await this.repo.getById(id);
+    if (!project) return undefined;
+
+    const info = scopeInfo ?? (await this.getScopeInfo(email));
+    const canView = await this.canView(info, project, email);
+    return canView ? project : undefined;
+  }
+
+  // ── Auto-generate mã nội bộ ────────────────────────────────────────────────
+
+  public async generateInternalCode(payload: Pick<IProjectInput, "businessUnitCode" | "am">): Promise<string> {
+    const prefix = `${normalizeBusinessUnitCode(payload.businessUnitCode)}${extractAmCode(payload.am)}${getCreationYearCode()}`;
+
+    try {
+      const existingCodes = await this.repo.getActiveInternalCodes();
+      const usedSequences = new Set(
+        existingCodes
+          .filter((code) => code.startsWith(prefix))
+          .map((code) => code.slice(prefix.length))
+          .filter((suffix) => /^\d{3}$/.test(suffix)),
+      );
+
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const sequence = formatInternalCodeSequence(getRandomInternalCodeSequence());
+        if (!usedSequences.has(sequence)) {
+          return `${prefix}${sequence}`;
+        }
+      }
+
+      for (let sequenceValue = 1; sequenceValue <= INTERNAL_CODE_SEQUENCE_MAX; sequenceValue += 1) {
+        const sequence = formatInternalCodeSequence(sequenceValue);
+        if (!usedSequences.has(sequence)) {
+          return `${prefix}${sequence}`;
+        }
+      }
+
+      throw new Error(`Đã dùng hết dải số thứ tự cho tiền tố ${prefix}.`);
+    } catch (err) {
+      logger.error("generateInternalCode error:", err);
+      return `${prefix}${formatInternalCodeSequence(getRandomInternalCodeSequence())}`;
+    }
+  }
+
+  // ── CRUD ───────────────────────────────────────────────────────────────────
+
+  public async create(
+    payload: IProjectInput,
+    actorEmail: string,
+  ): Promise<IProject> {
+    await this.assertCanCreate(actorEmail);
+    this.validate(payload);
+
+    let attempts = 0;
+    while (attempts < 3) {
+      try {
+        const internalCode = await this.generateInternalCode(payload);
+        return await this.repo.create({
+          ...payload,
+          internalCode,
+        });
+      } catch (err: any) {
+        attempts++;
+        if (attempts >= 3) {
+          logger.error("Failed to create project after 3 attempts due to concurrency:", err);
+          throw new Error("Hệ thống đang bận hoặc có xung đột mã dự án, vui lòng thử lại sau.");
+        }
+        // Random jitter 500ms - 1500ms before retrying
+        await new Promise(resolve => setTimeout(resolve, 500 + Math.random() * 1000));
+      }
+    }
+    throw new Error("Không thể tạo dự án");
+  }
+
+  public async update(id: number, payload: IProjectInput, details?: string): Promise<IProject> {
+    this.validate(payload);
+    return this.repo.update(id, payload, details);
+  }
+
+  public async delete(id: number): Promise<void> {
+    await this.repo.delete(id);
+  }
+
+  public async followProject(
+    id: number,
+    syncReference: string,
+    details?: string,
+    apcProjectName?: string,
+  ): Promise<IProject> {
+    return this.repo.followProject(id, syncReference, details, apcProjectName);
+  }
+
+  public async syncProject(
+    id: number,
+    syncedProjectId: string,
+    details?: string,
+    apcProjectName?: string,
+  ): Promise<IProject> {
+    return this.followProject(id, syncedProjectId, details, apcProjectName);
+  }
+
+  // ── Validation ─────────────────────────────────────────────────────────────
+
+  public validate(payload: IProjectInput): void {
+    if (!payload.title?.trim()) throw new Error("Tên dự án là bắt buộc."); // PRJ-BR-01
+    if (!payload.technologyIds || payload.technologyIds.length === 0)
+      throw new Error("Vui lòng chọn ít nhất một công nghệ."); // PRJ-BR-02
+    if (!payload.milestoneId) throw new Error("Vui lòng chọn giai đoạn dự án."); // PRJ-BR-06
+    if (!payload.currentProgress?.trim()) throw new Error("Vui lòng nhập tiến độ hiện tại."); // PRJ-BR-07
+    if (!payload.statusId) throw new Error("Vui lòng chọn kết quả dự án.");
+    if (!payload.customer?.trim()) throw new Error("Thông tin khách hàng là bắt buộc."); // PRJ-BR-05
+    if (!payload.businessUnitCode?.trim()) throw new Error("Vui lòng chọn Business Unit.");
+    if (!payload.am?.trim()) throw new Error("Vui lòng nhập email Account Manager."); // PRJ-BR-04
+    if (!payload.leaderEmail) throw new Error("Vui lòng chọn người phụ trách chính."); // PRJ-BR-03
+  }
+
+  // ── Scope edit check ───────────────────────────────────────────────────────
+
+  public canEdit(role: SRMRole, project: IProject, userEmail?: string, deptEmails: string[] = []): boolean {
+    if (role === SRMRole.Manager) return true;
+    if (role === SRMRole.UnitManager && userEmail) {
+      const projectEmails = [
+        ...(project.leaderEmail ? [project.leaderEmail.toLowerCase()] : []),
+        ...(project.memberEmails || []).map((e) => e.toLowerCase()),
+      ];
+      return projectEmails.some((e) => deptEmails.includes(e));
+    }
+    return false; // Employee: read-only
+  }
+
+  private async assertCanCreate(email: string): Promise<void> {
+    const info = await this.getScopeInfo(email);
+    if (info.role !== SRMRole.Manager && info.role !== SRMRole.UnitManager) {
+      throw new Error("Bạn không có quyền tạo dự án.");
+    }
+  }
+
+  private async canView(
+    scopeInfo: IProjectScopeInfo,
+    project: IProject,
+    email: string,
+  ): Promise<boolean> {
+    if (scopeInfo.role === SRMRole.Manager) {
+      return true;
+    }
+
+    const normalizedEmail = email.toLowerCase();
+    const projectEmails = [
+      ...(project.leaderEmail ? [project.leaderEmail.toLowerCase()] : []),
+      ...(project.memberEmails || []).map((memberEmail) => memberEmail.toLowerCase()),
+    ];
+
+    if (scopeInfo.role === SRMRole.UnitManager) {
+      if (!scopeInfo.departmentCode) return false;
+      const deptEmails = await this.deptRepo.getEmailsByDeptCode(scopeInfo.departmentCode);
+      return projectEmails.some((projectEmail) => deptEmails.includes(projectEmail));
+    }
+
+    return projectEmails.includes(normalizedEmail);
+  }
+}

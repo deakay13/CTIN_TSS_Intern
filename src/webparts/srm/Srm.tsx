@@ -15,53 +15,15 @@ import { routes } from "@core/helper/routes_helper";
 import { usePageFactory } from "@core/helper/pageFactory";
 import { buildRoutePath } from "@core/helper/routePathHelper";
 import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
-import { SpotlightSearch, ToastProvider, FeedbackButton } from "@core/ui";
+import { SpotlightSearch, ToastProvider, ErrorBoundary } from "@core/ui";
 import { useActivityLogger } from "@core/hooks/useActivityLogger";
+import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 
 export interface ISrmProps {
   context: WebPartContext;
   currentUser: ICurrentUser;
 }
 
-class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean; message?: string }
-> {
-  public constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  public static getDerivedStateFromError(error: Error): {
-    hasError: boolean;
-    message: string;
-  } {
-    return { hasError: true, message: error.message };
-  }
-
-  public componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
-    console.error("Srm ErrorBoundary caught error", error, errorInfo);
-  }
-
-  public render(): React.ReactNode {
-    if (this.state.hasError) {
-      return (
-        <div
-          style={{
-            padding: "24px",
-            color: "#b91c1c",
-            background: "#fee2e2",
-            borderRadius: 12,
-          }}
-        >
-          <h2>Đã xảy ra lỗi khi tải Srm</h2>
-          <p>{this.state.message}</p>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 interface IDeepLinkNavigatorProps {
   context: WebPartContext;
@@ -112,7 +74,8 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
-          height: "100vh",
+          minHeight: 300,
+          padding: "40px 0",
           color: "#6b7280",
         }}
       >
@@ -125,11 +88,26 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
 };
 
 const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
-  const { assignProjectCodePage } = usePageFactory(context, currentUser);
+  const { homePage, categoriesPage, plansPage, projectsPage, reportsPage } = usePageFactory(context, currentUser);
 
-  const routeElements = routes(currentUser, assignProjectCodePage);
+  const routeElements = routes(currentUser, homePage, categoriesPage, plansPage, projectsPage, reportsPage);
 
   const [spotlightOpen, setSpotlightOpen] = React.useState(false);
+  const [hiddenSidebarItems, setHiddenSidebarItems] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    // Check role to hide specific sidebar items dynamically
+    const deptRepo = new DepartmentRepository(context);
+    deptRepo.getUserSRMRole(currentUser.email)
+      .then((role) => {
+        if (role === SRMRole.Employee) {
+          setHiddenSidebarItems(["categories"]); // Employee: ẩn Danh mục, thấy Kế hoạch
+        } else {
+          setHiddenSidebarItems(["plans"]); // Manager/UnitManager: ẩn Kế hoạch
+        }
+      })
+      .catch(console.error);
+  }, [context, currentUser.email]);
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -163,7 +141,7 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
                       key={route.key}
                       path={buildRoutePath(route)}
                       element={
-                        <Layout route={route}>
+                        <Layout route={route} hiddenSidebarItems={hiddenSidebarItems}>
                           {element}
                         </Layout>
                       }
@@ -177,7 +155,6 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
               isOpen={spotlightOpen}
               onClose={() => setSpotlightOpen(false)}
             />
-            <FeedbackButton context={context} />
           </HashRouter>
         </ErrorBoundary>
       </ListPreferenceProvider>
