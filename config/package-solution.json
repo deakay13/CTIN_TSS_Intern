@@ -2,7 +2,7 @@
   "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
   "solution": {
     "name": "srm-client-side-solution-staging",
-    "id": "80e663ad-d07b-4c9d-a0a2-f29206757c9b",
+    "id": "d1e2f3a4-b5c6-4d7e-8f90-abcdef123456",
     "version": "1.0.0.0",
     "includeClientSideAssets": true,
     "skipFeatureDeployment": true,
@@ -29,7 +29,7 @@
       {
         "title": "Srm Feature",
         "description": "Kích hoạt webpart Srm tổng hợp.",
-        "id": "9bf04e27-83c5-5cd2-0b48-4g87ef89d5e2",
+        "id": "f5e4d3c2-b1a0-4987-a6b5-c4d3e2f1a0b9",
         "version": "1.0.0.0"
       }
     ]

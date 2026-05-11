@@ -7,12 +7,18 @@ import { type IPropertyPaneConfiguration } from "@microsoft/sp-property-pane";
 import Srm from "./Srm";
 import type { ISrmProps } from "./Srm";
 import type { ICurrentUser } from "@core/models";
+import { initializeIcons } from "@fluentui/react/lib/Icons";
 
 export interface ISrmWebPartProps {
   description?: string;
 }
 
 export default class SrmWebPart extends BaseClientSideWebPart<ISrmWebPartProps> {
+  public async onInit(): Promise<void> {
+    initializeIcons(undefined, { disableWarnings: true });
+    return super.onInit();
+  }
+
   public render(): void {
     const currentUser = this.resolveCurrentUser();
 
