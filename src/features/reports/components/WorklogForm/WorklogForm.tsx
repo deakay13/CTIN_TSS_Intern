@@ -91,7 +91,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
           <div className={styles.headerContainer}>
             <div className={styles.headerLeft}>
               <BackButton label="Quay lại" onClick={onCancel} />
-              <h2>{isEdit ? "Cập nhật báo cáo" : "Lưu báo cáo"}</h2>
+              <h2>{isEdit ? "Lưu" : "Lưu báo cáo"}</h2>
             </div>
           </div>
         )}
@@ -107,7 +107,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
         <div className={styles.headerContainer}>
           <div className={styles.headerLeft}>
             <BackButton label="Quay lại" onClick={onCancel} />
-            <h2>{isEdit ? "Cập nhật báo cáo" : "Lưu báo cáo"}</h2>
+            <h2>{isEdit ? "Lưu" : "Lưu báo cáo"}</h2>
           </div>
         </div>
       )}
@@ -131,6 +131,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                   setField("week", w);
                   setField("year", y);
                 }}
+                disabled={isEdit}
               />
             </div>
             <DropdownField
@@ -215,11 +216,13 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                         label="Tiến độ hiện tại"
                         required
                         multiline
-                        rows={2}
+                        rows={4}
+                        autoResize
                         value={form.currentProgress}
                         onChange={(v) => setField("currentProgress", v)}
                         placeholder="Nhập tiến độ hiện tại của dự án..."
                         error={errors.currentProgress}
+                        className={styles.worklogLongTextField}
                       />
                     </div>
                   )}
@@ -281,11 +284,13 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                 label="Mô tả công việc"
                 required
                 multiline
-                rows={3}
+                rows={5}
+                autoResize
                 value={form.description}
                 onChange={(v) => setField("description", v)}
                 placeholder="Mô tả chi tiết công việc đã thực hiện..."
                 error={errors.description}
+                className={styles.worklogDescriptionField}
               />
             </div>
           </div>
@@ -302,10 +307,12 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
               <CustomTextField
                 label="Kế hoạch tiếp theo"
                 multiline
-                rows={2}
+                rows={3}
+                autoResize
                 value={form.nextPlan}
                 onChange={(v) => setField("nextPlan", v)}
                 placeholder="Dự kiến công việc kỳ tới..."
+                className={styles.worklogLongTextField}
               />
             </div>
             <CustomTextField
@@ -344,7 +351,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
             disabled={saving}
           >
             {saving && <span className={styles.spinner} />}
-            {saving ? "Đang lưu..." : isEdit ? "Cập nhật báo cáo" : "Lưu báo cáo"}
+            {saving ? "Đang lưu..." : isEdit ? "Lưu" : "Lưu báo cáo"}
           </button>
         </div>
       </div>

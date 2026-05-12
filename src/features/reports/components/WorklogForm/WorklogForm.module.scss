@@ -5,6 +5,8 @@
   max-width: 800px;
   margin: 0 auto;
   padding: 24px;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .embeddedForm {
@@ -53,6 +55,8 @@
   border: 1px solid rgba(186, 198, 211, 0.68);
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
   box-shadow: 0 14px 32px rgba(15, 23, 42, 0.06);
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .formSection {
@@ -73,6 +77,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 20px;
+  min-width: 0;
 }
 
 .fullWidth {
@@ -126,6 +131,25 @@
   font-weight: 600;
   color: #374151;
   margin-bottom: 6px;
+}
+
+.worklogLongTextField,
+.worklogDescriptionField {
+  textarea {
+    line-height: 1.5;
+    min-height: 112px;
+    resize: none;
+    overflow-y: hidden;
+    max-height: 220px;
+    scrollbar-gutter: stable;
+  }
+}
+
+.worklogDescriptionField {
+  textarea {
+    min-height: 140px;
+    max-height: 260px;
+  }
 }
 
 .effortInput {

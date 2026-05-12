@@ -81,16 +81,91 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 12px;
 }
 
 .searchSlot {
-  flex: 1 1 320px;
+  flex: 0 0 40px;
   min-width: 0;
-  max-width: 320px;
-  padding-right: 16px;
+  width: 40px;
+  padding-right: 0;
   box-sizing: border-box;
+}
+
+.searchSlotOpen {
+  flex: 0 0 320px;
+  width: 320px;
+}
+
+.projectSearch {
+  display: flex;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: #fff;
+  box-sizing: border-box;
+  transition: width 0.18s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: #006aad;
+    box-shadow: 0 0 0 2px rgba(0, 106, 173, 0.12);
+  }
+}
+
+.projectSearchOpen {
+  width: 320px;
+}
+
+.projectSearchToggle,
+.projectSearchClose {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 15px;
+  transition: color 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    color: #006aad;
+    background: #f3f4f6;
+  }
+}
+
+.projectSearchToggle {
+  border-radius: 9px;
+}
+
+.projectSearchToggleActive {
+  color: #006aad;
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.projectSearchInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #111827;
+  font-size: 13px;
+  padding: 0 4px 0 0;
+  box-sizing: border-box;
+
+  &::placeholder {
+    color: #94a3b8;
+  }
 }
 
 .timeFilterSlot {
@@ -380,6 +455,35 @@
 }
 
 /* ── Responsive ──────────────────────────────────────────────────────── */
+@media (max-width: 1120px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .searchSlot {
+    flex: none;
+    width: 40px;
+    padding-right: 0;
+  }
+
+  .searchSlotOpen,
+  .projectSearchOpen {
+    width: min(320px, 100%);
+  }
+
+  .timeFilterSlot {
+    flex: none;
+    width: 100%;
+  }
+
+  .actionGroup {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
 @media (max-width: 768px) {
   .listPageWrap {
     padding: 16px;
@@ -401,9 +505,13 @@
 
   .searchSlot {
     flex: none;
-    width: 100%;
-    max-width: none;
+    width: 40px;
     padding-right: 0;
+  }
+
+  .searchSlotOpen,
+  .projectSearchOpen {
+    width: 100%;
   }
 
   .timeFilterSlot {

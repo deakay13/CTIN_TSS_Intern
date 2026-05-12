@@ -22,6 +22,7 @@ export interface ICustomTextFieldProps {
   placeholderOption?: string;
   multiline?: boolean;
   rows?: number;
+  autoResize?: boolean;
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   onChange?: (value: string) => void;
   className?: string;
@@ -41,14 +42,48 @@ const CustomTextField: React.FC<ICustomTextFieldProps> = ({
   placeholderOption,
   multiline,
   rows = 4,
+  autoResize = false,
   inputMode,
   onChange,
   className
 }) => {
+  const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+
+  const resizeTextarea = React.useCallback(() => {
+    const textarea = textareaRef.current;
+    if (!autoResize || !textarea) return;
+
+    const computed = window.getComputedStyle(textarea);
+    const minHeight = Number.parseFloat(computed.minHeight);
+    const maxHeight = Number.parseFloat(computed.maxHeight);
+
+    textarea.style.height = "auto";
+    const nextHeight = Math.max(
+      textarea.scrollHeight,
+      Number.isFinite(minHeight) ? minHeight : 0,
+    );
+
+    if (Number.isFinite(maxHeight) && maxHeight > 0 && nextHeight > maxHeight) {
+      textarea.style.height = `${maxHeight}px`;
+      textarea.style.overflowY = "auto";
+      return;
+    }
+
+    textarea.style.height = `${nextHeight}px`;
+    textarea.style.overflowY = "hidden";
+  }, [autoResize]);
+
+  React.useEffect(() => {
+    resizeTextarea();
+  }, [resizeTextarea, value]);
+
   const handleChange = (
     event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     onChange?.(event.target.value);
+    if (autoResize && event.target instanceof HTMLTextAreaElement) {
+      requestAnimationFrame(resizeTextarea);
+    }
   };
 
   const controlClassName = [styles.inputControl, error ? styles.inputControlError : ''].filter(Boolean).join(' ');
@@ -71,6 +106,7 @@ const CustomTextField: React.FC<ICustomTextFieldProps> = ({
         </select>
       ) : multiline ? (
         <textarea
+          ref={textareaRef}
           className={controlClassName}
           value={value}
           placeholder={placeholder}

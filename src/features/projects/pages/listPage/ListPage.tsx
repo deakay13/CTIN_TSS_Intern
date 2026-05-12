@@ -10,7 +10,6 @@ import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { SidePanel } from "@core/ui/SidePanel";
 import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
 import {
-  SearchBox,
   formControlStyles,
   InlineAlert,
   DataLoader,
@@ -375,7 +374,10 @@ const ProjectListPage: React.FC = () => {
 
   // â”€â”€ Search & filter state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [localSearch, setLocalSearch] = React.useState("");
+  const [projectSearchOpen, setProjectSearchOpen] = React.useState(false);
+  const projectSearchInputRef = React.useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebounce(localSearch, 250);
+  const isProjectSearchActive = projectSearchOpen || !!localSearch.trim();
 
   const [filters, setFilters] = React.useState<IProjectFilters>(EMPTY_FILTERS);
 
@@ -384,6 +386,12 @@ const ProjectListPage: React.FC = () => {
   const filterBtnRef = React.useRef<HTMLButtonElement>(null);
 
   const activeFilterCount = React.useMemo(() => { let count = 0; const fieldKeys: (keyof IProjectFilters)[] = ['milestone', 'status', 'budget', 'bu', 'am', 'leader', 'member', 'customer']; for (const key of fieldKeys) { if (filters[key]) count++; } return count; }, [filters]); const hasAnyFilter = activeFilterCount > 0;
+
+  React.useEffect(() => {
+    if (projectSearchOpen) {
+      projectSearchInputRef.current?.focus();
+    }
+  }, [projectSearchOpen]);
 
   const renderQuickTimeControls = React.useCallback(() => {
     return (
@@ -1104,12 +1112,63 @@ const ProjectListPage: React.FC = () => {
             className={styles.actions}
             style={isMobile ? undefined : { justifyContent: "space-between", alignItems: "flex-start" }}
           >
-            <div className={styles.searchSlot}>
-              <SearchBox
-                value={localSearch}
-                onChange={setLocalSearch}
-                placeholder="Tìm kiếm dự án..."
-              />
+            <div className={`${styles.searchSlot} ${isProjectSearchActive ? styles.searchSlotOpen : ""}`}>
+              <div className={`${styles.projectSearch} ${isProjectSearchActive ? styles.projectSearchOpen : ""}`}>
+                <button
+                  type="button"
+                  className={`${styles.projectSearchToggle} ${isProjectSearchActive ? styles.projectSearchToggleActive : ""}`}
+                  onClick={() => {
+                    if (projectSearchOpen) {
+                      projectSearchInputRef.current?.focus();
+                    } else {
+                      setProjectSearchOpen(true);
+                    }
+                  }}
+                  aria-label="Mở tìm kiếm dự án"
+                  aria-expanded={isProjectSearchActive}
+                  title="Tìm kiếm dự án"
+                >
+                  <Icon iconName="Search" />
+                </button>
+
+                {isProjectSearchActive && (
+                  <>
+                    <input
+                      ref={projectSearchInputRef}
+                      type="text"
+                      className={styles.projectSearchInput}
+                      value={localSearch}
+                      onChange={(event) => setLocalSearch(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          if (localSearch) {
+                            setLocalSearch("");
+                          } else {
+                            setProjectSearchOpen(false);
+                          }
+                        }
+                      }}
+                      placeholder="Tìm kiếm dự án..."
+                    />
+                    <button
+                      type="button"
+                      className={styles.projectSearchClose}
+                      onClick={() => {
+                        if (localSearch) {
+                          setLocalSearch("");
+                          projectSearchInputRef.current?.focus();
+                        } else {
+                          setProjectSearchOpen(false);
+                        }
+                      }}
+                      aria-label={localSearch ? "Xóa tìm kiếm dự án" : "Thu gọn tìm kiếm"}
+                      title={localSearch ? "Xóa tìm kiếm" : "Thu gọn"}
+                    >
+                      <Icon iconName="Cancel" />
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
             
             <div className={styles.timeFilterSlot}>

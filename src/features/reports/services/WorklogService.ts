@@ -135,6 +135,9 @@ export default class WorklogService {
     if (!this.canEdit(employeeEmail, existing)) {
       throw new Error("Bạn không có quyền cập nhật worklog này.");
     }
+    if (existing.week !== payload.week || existing.year !== payload.year) {
+      throw new Error("Không thể thay đổi tuần báo cáo khi cập nhật worklog.");
+    }
 
     this.validate(payload);
     const updated = await this.worklogRepo.update(id, payload);

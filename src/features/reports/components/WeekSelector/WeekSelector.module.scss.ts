@@ -1,15 +1,15 @@
 
 require("./WeekSelector.module.css");
 const styles = {
-  weekSelector: 'weekSelector_e852f242',
-  navBtn: 'navBtn_e852f242',
-  weekLabel: 'weekLabel_e852f242',
-  weekPicker: 'weekPicker_e852f242',
-  weekText: 'weekText_e852f242',
-  weekDivider: 'weekDivider_e852f242',
-  weekInput: 'weekInput_e852f242',
-  yearInput: 'yearInput_e852f242',
-  weekDates: 'weekDates_e852f242'
+  weekSelector: 'weekSelector_aeb3541d',
+  navBtn: 'navBtn_aeb3541d',
+  weekLabel: 'weekLabel_aeb3541d',
+  weekPicker: 'weekPicker_aeb3541d',
+  weekText: 'weekText_aeb3541d',
+  weekDivider: 'weekDivider_aeb3541d',
+  weekInput: 'weekInput_aeb3541d',
+  yearInput: 'yearInput_aeb3541d',
+  weekDates: 'weekDates_aeb3541d'
 };
 
 export default styles;

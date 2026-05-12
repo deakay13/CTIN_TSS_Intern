@@ -134,6 +134,7 @@ export const CategoryListDesktop: React.FC<IListPageViewProps> = ({
               onChange={onSearchChange}
               placeholder="Tìm kiếm danh mục..."
               className={styles.searchField}
+              collapsible
             />
             {canManage && (
               <button

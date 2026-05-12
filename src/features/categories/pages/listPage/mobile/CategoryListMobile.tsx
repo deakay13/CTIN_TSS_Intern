@@ -39,6 +39,7 @@ export const CategoryListMobile: React.FC<IListPageViewProps> = ({
         onChange={onSearchChange}
         placeholder="Tìm kiếm"
         className={styles.searchField}
+        collapsible
       />
 
       {searchValue.trim() ? (

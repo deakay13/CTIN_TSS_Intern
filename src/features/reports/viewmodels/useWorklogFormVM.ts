@@ -318,9 +318,16 @@ export const useWorklogFormVM = (
       existingEffortInDays !== null &&
       Math.abs(form.effort - existingEffortInDays) < 0.0001;
 
+    const reportWeek = worklogId && existingWorklogRef.current
+      ? existingWorklogRef.current.week
+      : form.week;
+    const reportYear = worklogId && existingWorklogRef.current
+      ? existingWorklogRef.current.year
+      : form.year;
+
     // Client-side validate (Inline)
     const newErrors: Record<string, string> = {};
-    if (!form.week || !form.year) newErrors.week = "Tuần là bắt buộc.";
+    if (!reportWeek || !reportYear) newErrors.week = "Tuần là bắt buộc.";
     if (!form.activityType) newErrors.activityType = "Loại hoạt động là bắt buộc.";
     if (form.activityType === "Project" && !form.projectId) newErrors.projectId = "Dự án là bắt buộc.";
     if (form.activityType && form.activityType !== "Project" && !form.planId) newErrors.planId = "Kế hoạch là bắt buộc.";
@@ -345,8 +352,8 @@ export const useWorklogFormVM = (
     }
 
     const payload: IWorklogInput = {
-      week: form.week,
-      year: form.year,
+      week: reportWeek,
+      year: reportYear,
       activityType: form.activityType,
       projectId: form.activityType === "Project" ? form.projectId : undefined,
       planId: form.activityType !== "Project" ? form.planId : undefined,

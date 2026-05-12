@@ -566,13 +566,13 @@ const WorklogListPage: React.FC = () => {
           {renderTimeControls()}
           <div className={styles.rightActions}>
             {isLogsTab && (
-              <div className={styles.searchWrap}>
-                <SearchBox
-                  value={desktopSearch}
-                  onChange={setDesktopSearch}
-                  placeholder="Tìm kiếm..."
-                />
-              </div>
+              <SearchBox
+                value={desktopSearch}
+                onChange={setDesktopSearch}
+                placeholder="Tìm kiếm..."
+                className={styles.searchWrap}
+                collapsible
+              />
             )}
             {ctx.canCreate && isLogsTab && (
               <button
@@ -968,7 +968,7 @@ const WorklogListPage: React.FC = () => {
           <SidePanel
             isOpen={!!formPanel}
             onClose={closeFormPanel}
-            title={formPanel.mode === "edit" ? "Cập nhật Nhật ký" : "Tạo Nhật ký"}
+            title={formPanel.mode === "edit" ? "Chỉnh sửa Nhật ký" : "Tạo Nhật ký"}
             headerIcon={formPanel.mode === "edit" ? "Edit" : undefined}
             width="wide"
           >
@@ -980,7 +980,7 @@ const WorklogListPage: React.FC = () => {
                 : null;
 
               return (
-                <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+                <div style={{ display: "flex", flexDirection: "column", height: "100%", minWidth: 0, overflow: "hidden" }}>
                   {hasProjectTab && selectedProject && (
                     <div className={styles.projectPanelTabs}>
                       <TabBar
@@ -995,7 +995,7 @@ const WorklogListPage: React.FC = () => {
                     </div>
                   )}
 
-                  <div style={{ flex: 1, overflowY: "auto", display: formPanelActiveTab === "form" || !hasProjectTab ? "block" : "none" }}>
+                  <div style={{ flex: 1, minWidth: 0, overflowY: "auto", overflowX: "hidden", display: formPanelActiveTab === "form" || !hasProjectTab ? "block" : "none" }}>
                     <WorklogForm
                       context={ctx.context}
                       worklogId={formPanel.mode === "edit" ? formPanel.worklogId : undefined}
@@ -1009,7 +1009,7 @@ const WorklogListPage: React.FC = () => {
                   </div>
 
                   {hasProjectTab && (
-                    <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px", display: formPanelActiveTab === "history" ? "block" : "none" }}>
+                    <div style={{ flex: 1, minWidth: 0, overflowY: "auto", overflowX: "hidden", padding: "16px 24px", boxSizing: "border-box", display: formPanelActiveTab === "history" ? "block" : "none" }}>
                       {projectWorklogsLoading ? (
                         <div className={styles.worklogHistoryEmpty}>
                           <Icon iconName="Clock" style={{ fontSize: 32 }} />
@@ -1159,7 +1159,7 @@ const WorklogListPage: React.FC = () => {
                   )}
 
                   {hasProjectTab && selectedProject && (
-                    <div style={{ flex: 1, overflowY: "auto", padding: "24px", display: formPanelActiveTab === "project" ? "block" : "none" }}>
+                    <div style={{ flex: 1, minWidth: 0, overflowY: "auto", overflowX: "hidden", padding: "24px", boxSizing: "border-box", display: formPanelActiveTab === "project" ? "block" : "none" }}>
                       <div className={styles.projectPanelDetailGrid}>
                         <ProjectPanelField
                           label="Mã Công Ty"

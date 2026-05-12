@@ -231,13 +231,13 @@ const PlanListPage: React.FC = () => {
           </div>
 
           <div className={`${styles.actions} ${isMobile ? styles.actionsMobile : ""}`}>
-            <div className={styles.searchSlot}>
-              <SearchBox
-                value={localSearch}
-                onChange={setLocalSearch}
-                placeholder="Tìm kiếm kế hoạch..."
-              />
-            </div>
+            <SearchBox
+              value={localSearch}
+              onChange={setLocalSearch}
+              placeholder="Tìm kiếm kế hoạch..."
+              className={styles.searchSlot}
+              collapsible
+            />
             
             <div className={styles.actionGroup}>
               <button

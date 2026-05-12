@@ -13,6 +13,53 @@
   }
 }
 
+.searchBoxCollapsible {
+  transition: width 0.18s ease, flex-basis 0.18s ease;
+}
+
+.searchBoxCollapsible.searchBoxCollapsed {
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+}
+
+.searchBoxCollapsible.searchBoxExpanded {
+  flex: 0 0 320px;
+  width: 320px;
+  min-width: 0;
+  max-width: min(420px, 100%);
+}
+
+@media (max-width: 768px) {
+  .searchBoxCollapsible.searchBoxExpanded {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+.searchToggle {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: #fff;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 15px;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    color: #006aad;
+    border-color: #93c5fd;
+    background: #eff6ff;
+  }
+}
+
 .searchIcon {
   position: absolute;
   left: 14px;
