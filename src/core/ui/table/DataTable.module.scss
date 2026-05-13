@@ -66,6 +66,46 @@
   border-spacing: 0;
 }
 
+.tableWrapperCompact {
+  max-height: calc(100vh - 238px);
+  margin-top: 8px;
+  border-radius: 8px;
+  clip-path: inset(0 round 8px);
+}
+
+.tableWrapperCompact .table th,
+.tableWrapperCompact .table td {
+  padding: 7px 9px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.tableWrapperCompact .table thead th {
+  font-size: 12px;
+}
+
+.tableWrapperCompact .headerContent {
+  min-height: 16px;
+}
+
+.tableWrapperCompact .headerIcons {
+  gap: 2px;
+}
+
+.tableWrapperCompact .sortIcon,
+.tableWrapperCompact .pinIcon {
+  padding: 3px;
+  font-size: 11px;
+}
+
+.tableWrapperCompact .skeletonRow td {
+  padding: 7px 9px;
+}
+
+.tableWrapperCompact .skeletonCell {
+  height: 14px;
+}
+
 .table thead tr {
   background: #f3f3f3;
 }

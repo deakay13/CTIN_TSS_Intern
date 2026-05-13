@@ -28,6 +28,7 @@ import WorklogMobileCard from "../../components/WorklogMobileCard/WorklogMobileC
 import MyWorkPanel from "../../components/MyWorkPanel/MyWorkPanel";
 import WorklogFilterModal from "../../components/WorklogFilterModal/WorklogFilterModal";
 import WorklogForm from "../../components/WorklogForm/WorklogForm";
+import { formatProjectPerson } from "@features/projects/utils/projectPeople";
 import { useIsMobile } from "@core/hooks";
 import styles from "./ListPage.module.scss";
 
@@ -342,7 +343,7 @@ const WorklogListPage: React.FC = () => {
   const baseColumns: Column<IWorklog>[] = [
     {
       title: "Loại",
-      width: "96px",
+      width: "82px",
       sticky: "left",
       render: (w: IWorklog) => (
         <span className={`${styles.typeBadge} ${w.activityType ? (styles as any)[`type${w.activityType}`] ?? "" : ""}`}>
@@ -352,22 +353,22 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Dự án / Kế hoạch",
-      width: "170px",
+      width: "176px",
       render: (w: IWorklog) => w.projectTitle || w.planTitle || "—",
     },
     {
       title: "Giai đoạn",
-      width: "105px",
+      width: "104px",
       render: (w: IWorklog) => w.phaseTitle || "—",
     },
     {
       title: "Kết quả dự án",
-      width: "120px",
+      width: "118px",
       render: (w: IWorklog) => w.statusTitle || "—",
     },
     {
       title: "Công việc thực hiện trong Tuần",
-      width: "220px",
+      width: "300px",
       wrapText: true,
       render: (w: IWorklog) => (
         <div className={styles.descCell}>
@@ -378,25 +379,25 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Phạm vi",
-      width: "120px",
+      width: "96px",
       wrapText: true,
       render: (w: IWorklog) => w.scope || "—",
     },
     {
       title: "Thời lượng",
-      width: "86px",
+      width: "78px",
       render: (w: IWorklog) => formatEffortWithDayUnit(w.effort),
     },
     {
       title: "Nhân viên",
-      width: "120px",
+      width: "112px",
       render: (w: IWorklog) => w.employeeName,
     },
   ];
 
   const actionColumn: Column<IWorklog> = {
     title: "Hành động",
-    width: "72px",
+    width: "68px",
     sticky: "right",
     right: 0,
     render: (w: IWorklog) =>
@@ -465,29 +466,29 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Mô tả dự án",
-      width: "220px",
+      width: "300px",
       wrapText: true,
       render: (s: IMyProjectStatus) => s.project.description || "—",
     },
     {
       title: "Giai đoạn",
-      width: "120px",
+      width: "108px",
       render: (s: IMyProjectStatus) => s.project.milestoneTitle || "—",
     },
     {
       title: "Kết quả dự án",
-      width: "130px",
+      width: "124px",
       wrapText: true,
       render: (s: IMyProjectStatus) => s.project.statusTitle || "—",
     },
     {
       title: "Phụ trách",
-      width: "120px",
+      width: "116px",
       render: (s: IMyProjectStatus) => s.project.leaderName || "—",
     },
     {
       title: "Trạng thái",
-      width: "120px",
+      width: "110px",
       render: (s: IMyProjectStatus) => (
         <span style={{
           fontSize: 12, fontWeight: 500, padding: "3px 10px", borderRadius: 12,
@@ -624,6 +625,7 @@ const WorklogListPage: React.FC = () => {
             items={ctx.myProjectStatuses}
             columns={projectColumns}
             loading={ctx.loading && ctx.myProjectStatuses.length === 0}
+            compact
             onRowClick={(item: IMyProjectStatus) => openCreateWorklog({ preselectedProjectId: item.project.id })}
             emptyTitle="Chưa có dự án nào"
             emptyDescription="Bạn chưa được gán vào dự án nào. Liên hệ quản lý để được phân công."
@@ -640,6 +642,7 @@ const WorklogListPage: React.FC = () => {
             items={paginatedItems}
             columns={columns}
             loading={isFirstLoad}
+            compact
             onRowClick={(item: IWorklog) => setDetailItem(item)}
             emptyTitle="Chưa có nhật ký nào"
             emptyDescription={
@@ -1157,7 +1160,7 @@ const WorklogListPage: React.FC = () => {
                         />
                         <ProjectPanelField label="Khách hàng" value={selectedProject.customer || "—"} />
                         <ProjectPanelField label="BU" value={selectedProject.businessUnitCode || "—"} />
-                        <ProjectPanelField label="AM" value={selectedProject.am || "—"} />
+                        <ProjectPanelField label="AM" value={formatProjectPerson(selectedProject.am) || "—"} />
                         <ProjectPanelField label="Phụ trách" value={selectedProject.leaderName || selectedProject.leaderEmail || "—"} />
                         <ProjectPanelField label="Bắt đầu" value={formatPanelDate(selectedProject.startDate)} />
                         <ProjectPanelField label="Ngân sách" value={formatPanelBudget(selectedProject.budget)} />

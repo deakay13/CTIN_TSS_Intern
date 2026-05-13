@@ -59,7 +59,7 @@ export const CategoryListDesktop: React.FC<IListPageViewProps> = ({
     if (canManage) {
       desktopColumns.push({
         title: "Hành động",
-        width: "116px",
+        width: "88px",
         render: (item) => (
           <div className={styles.actionGroup}>
             <EditButton
@@ -156,6 +156,7 @@ export const CategoryListDesktop: React.FC<IListPageViewProps> = ({
             items={items}
             columns={columns}
             loading={loading}
+            compact
             emptyTitle="Không có dữ liệu"
             emptyDescription={emptyDescription}
           />

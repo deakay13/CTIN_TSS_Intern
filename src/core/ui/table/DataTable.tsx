@@ -20,6 +20,7 @@ type DataTableProps<T> = {
   items: T[];
   columns: Column<T>[];
   loading?: boolean;
+  compact?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
   wrapperStyle?: React.CSSProperties;
@@ -30,6 +31,7 @@ type DataTableProps<T> = {
   hideGroupCount?: boolean;
   renderExpandRow?: (item: T) => React.ReactNode | null;
   getRowStyle?: (item: T) => React.CSSProperties | undefined;
+  scrollContainerRef?: React.MutableRefObject<HTMLDivElement | null>;
 };
 
 function getHeaderAlignClass(align?: "left" | "center" | "right"): string {
@@ -155,6 +157,7 @@ function DataTable<T>({
   items,
   columns,
   loading = false,
+  compact = false,
   emptyTitle = "No data",
   emptyDescription = "Try adjusting your filter or search keyword.",
   wrapperStyle,
@@ -165,6 +168,7 @@ function DataTable<T>({
   hideGroupCount,
   renderExpandRow,
   getRowStyle,
+  scrollContainerRef,
 }: DataTableProps<T>) {
   const hasItems = items && items.length > 0;
   const [sortState, setSortState] = React.useState<{
@@ -174,6 +178,15 @@ function DataTable<T>({
 
   const [isScrolled, setIsScrolled] = React.useState(false);
   const wrapperRef = React.useRef<HTMLDivElement>(null);
+  const setWrapperElement = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      wrapperRef.current = element;
+      if (scrollContainerRef) {
+        scrollContainerRef.current = element;
+      }
+    },
+    [scrollContainerRef],
+  );
 
   const handleScroll = React.useCallback((e: React.UIEvent<HTMLDivElement>) => {
     const scrollLeft = e.currentTarget.scrollLeft;
@@ -290,7 +303,11 @@ function DataTable<T>({
 
   if (loading) {
     return (
-      <div className={styles.tableWrapper} style={wrapperStyle}>
+      <div
+        ref={setWrapperElement}
+        className={`${styles.tableWrapper} ${compact ? styles.tableWrapperCompact : ""}`}
+        style={wrapperStyle}
+      >
         <table className={styles.table}>
           <thead>
             <tr>
@@ -393,8 +410,8 @@ function DataTable<T>({
 
   return (
     <div
-      ref={wrapperRef}
-      className={`${styles.tableWrapper} ${isScrolled ? styles.scrolled : ""}`}
+      ref={setWrapperElement}
+      className={`${styles.tableWrapper} ${compact ? styles.tableWrapperCompact : ""} ${isScrolled ? styles.scrolled : ""}`}
       style={wrapperStyle}
       onScroll={handleScroll}
     >
@@ -416,7 +433,9 @@ function DataTable<T>({
                   key={i}
                   className={`${isSticky ? styles.stickyLeft : ""} ${col.sticky === "right" ? styles.stickyRight : ""} ${isSticky && i === lastStickyIndex && isScrolled ? styles.lastSticky : ""}`}
                   style={{
+                    width: col.width,
                     minWidth: col.width,
+                    maxWidth: col.width,
                     left,
                     right: col.sticky === "right" ? col.right ?? 0 : undefined,
                     cursor: isSortable ? "pointer" : "default",

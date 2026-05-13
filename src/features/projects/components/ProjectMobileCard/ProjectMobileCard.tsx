@@ -13,6 +13,8 @@ import styles from "./ProjectMobileCard.module.scss";
 
 interface IProjectMobileCardProps {
   project: IProject;
+  isHighlighted?: boolean;
+  onOpenProject?: (project: IProject) => void;
   onSyncClick?: (project: IProject) => void;
 }
 
@@ -81,6 +83,8 @@ const ProjectCodeBadge: React.FC<{ project: IProject; onClick?: () => void }> = 
 
 export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   project: p,
+  isHighlighted,
+  onOpenProject,
   onSyncClick,
 }) => {
   const ctx = useProjectContext();
@@ -109,6 +113,15 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   const isCurrentWeek =
     modifiedWeek === currentWeekNumber &&
     modifiedDate?.getFullYear() === new Date().getFullYear();
+
+  const handleOpenProject = React.useCallback(() => {
+    if (onOpenProject) {
+      onOpenProject(p);
+      return;
+    }
+
+    navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } });
+  }, [navigate, onOpenProject, p]);
 
   // ── Open member panel: load people list (role-scoped) on first open ──────
   const openMemberPanel = React.useCallback(async () => {
@@ -191,21 +204,21 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   );
 
   return (
-    <div className={styles.card}>
+    <div className={`${styles.card} ${isHighlighted ? styles.cardHighlighted : ""}`}>
       {/* ── Top bar: Mã nội bộ + Sync button ── */}
       <div className={styles.cardTopBar}>
         <div className={styles.cardCodes}>
           <button
             type="button"
             className={`${styles.internalCode} ${styles.internalCodeLink}`}
-            onClick={() => navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })}
+            onClick={handleOpenProject}
             title={`Xem chi tiết dự án (${p.internalCode})`}
           >
             {p.internalCode || "—"}
           </button>
           <ProjectCodeBadge
             project={p}
-            onClick={() => navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })}
+            onClick={handleOpenProject}
           />
         </div>
         {canEdit && onSyncClick && (
@@ -236,7 +249,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
             <button
               type="button"
               className={`${styles.fieldValue} ${styles.fieldValueLink}`}
-              onClick={() => navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })}
+              onClick={handleOpenProject}
               title={`Xem chi tiết (${p.projectCode || trackingToken})`}
             >
               {p.projectCode || trackingToken}
@@ -417,9 +430,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
         <button
           type="button"
           className={styles.actionBtnView}
-          onClick={() =>
-            navigate(`/projects/${p.id}`, { state: { breadcrumbLabel: p.title } })
-          }
+          onClick={handleOpenProject}
         >
           <Icon iconName="View" />
           <span>Xem</span>

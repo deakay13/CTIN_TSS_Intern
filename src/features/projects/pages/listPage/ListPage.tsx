@@ -85,6 +85,146 @@ const EMPTY_FILTERS: IProjectFilters = {
   customer: "",
 };
 
+const PROJECT_LIST_RETURN_STATE_KEY = "srm.projects.listReturnState";
+const PROJECT_LIST_HIGHLIGHT_DURATION_MS = 3200;
+
+interface IProjectListReturnState {
+  projectId: number;
+  savedAt: number;
+  windowScrollX: number;
+  windowScrollY: number;
+  ancestorScrolls: IScrollPosition[];
+  tableScrollTop: number;
+  tableScrollLeft: number;
+  currentPage: number;
+  pageSize: number;
+  localSearch: string;
+  projectSearchOpen: boolean;
+  filters: IProjectFilters;
+  timeFilterMode: ProjectTimeFilterMode;
+  currentWeek: number;
+  currentYear: number;
+  currentMonth: number;
+  currentQuarter: number;
+}
+
+interface IScrollPosition {
+  top: number;
+  left: number;
+}
+
+function normalizeProjectFilters(value?: Partial<IProjectFilters> | null): IProjectFilters {
+  return {
+    ...EMPTY_FILTERS,
+    ...(value || {}),
+  };
+}
+
+function getScrollableAncestors(element: HTMLElement | null): HTMLElement[] {
+  if (!element || typeof window === "undefined") return [];
+
+  const ancestors: HTMLElement[] = [];
+  let current = element.parentElement;
+
+  while (current && current !== document.body) {
+    const style = window.getComputedStyle(current);
+    const overflow = `${style.overflow} ${style.overflowX} ${style.overflowY}`;
+    const canScroll = /(auto|scroll|overlay)/.test(overflow);
+    const hasScrollableContent =
+      current.scrollHeight > current.clientHeight ||
+      current.scrollWidth > current.clientWidth;
+
+    if (canScroll && hasScrollableContent) {
+      ancestors.push(current);
+    }
+
+    current = current.parentElement;
+  }
+
+  return ancestors;
+}
+
+function getScrollableAncestorPositions(element: HTMLElement | null): IScrollPosition[] {
+  return getScrollableAncestors(element).map((ancestor) => ({
+    top: ancestor.scrollTop,
+    left: ancestor.scrollLeft,
+  }));
+}
+
+function restoreScrollableAncestorPositions(
+  element: HTMLElement | null,
+  positions: IScrollPosition[],
+): void {
+  if (!positions.length) return;
+
+  getScrollableAncestors(element).forEach((ancestor, index) => {
+    const position = positions[index];
+    if (!position) return;
+
+    ancestor.scrollTop = position.top;
+    ancestor.scrollLeft = position.left;
+  });
+}
+
+function readProjectListReturnState(): IProjectListReturnState | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = window.sessionStorage.getItem(PROJECT_LIST_RETURN_STATE_KEY);
+    if (!raw) return null;
+
+    const parsed = JSON.parse(raw) as Partial<IProjectListReturnState>;
+    if (typeof parsed.projectId !== "number") return null;
+
+    return {
+      projectId: parsed.projectId,
+      savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : Date.now(),
+      windowScrollX: typeof parsed.windowScrollX === "number" ? parsed.windowScrollX : 0,
+      windowScrollY: typeof parsed.windowScrollY === "number" ? parsed.windowScrollY : 0,
+      ancestorScrolls: Array.isArray(parsed.ancestorScrolls)
+        ? parsed.ancestorScrolls.map((position) => ({
+            top: typeof position?.top === "number" ? position.top : 0,
+            left: typeof position?.left === "number" ? position.left : 0,
+          }))
+        : [],
+      tableScrollTop: typeof parsed.tableScrollTop === "number" ? parsed.tableScrollTop : 0,
+      tableScrollLeft: typeof parsed.tableScrollLeft === "number" ? parsed.tableScrollLeft : 0,
+      currentPage: typeof parsed.currentPage === "number" ? parsed.currentPage : 1,
+      pageSize: typeof parsed.pageSize === "number" ? parsed.pageSize : 10,
+      localSearch: typeof parsed.localSearch === "string" ? parsed.localSearch : "",
+      projectSearchOpen: Boolean(parsed.projectSearchOpen || parsed.localSearch),
+      filters: normalizeProjectFilters(parsed.filters),
+      timeFilterMode: parsed.timeFilterMode || "year",
+      currentWeek: typeof parsed.currentWeek === "number" ? parsed.currentWeek : getISOWeekNumber(new Date()),
+      currentYear: typeof parsed.currentYear === "number" ? parsed.currentYear : new Date().getFullYear(),
+      currentMonth: typeof parsed.currentMonth === "number" ? parsed.currentMonth : new Date().getMonth() + 1,
+      currentQuarter: typeof parsed.currentQuarter === "number" ? parsed.currentQuarter : Math.floor(new Date().getMonth() / 3) + 1,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeProjectListReturnState(state: IProjectListReturnState): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.sessionStorage.setItem(PROJECT_LIST_RETURN_STATE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage failures; navigation should still work.
+  }
+}
+
+function clearProjectListReturnState(): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.sessionStorage.removeItem(PROJECT_LIST_RETURN_STATE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
 const QUICK_TIME_MODE_OPTIONS: { value: ProjectTimeFilterMode; label: string }[] = [
   { value: "week", label: "Tuần" },
   { value: "month", label: "Tháng" },
@@ -490,15 +630,25 @@ const ProjectListPage: React.FC = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const toast = useToast();
+  const initialReturnStateRef = React.useRef<IProjectListReturnState | null>(readProjectListReturnState());
+  const listPageRootRef = React.useRef<HTMLDivElement | null>(null);
+  const projectTableScrollRef = React.useRef<HTMLDivElement | null>(null);
+  const hasRestoredTimeFilterRef = React.useRef(false);
+  const hasRestoredListReturnRef = React.useRef(false);
 
   // â”€â”€ Search & filter state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const [localSearch, setLocalSearch] = React.useState("");
-  const [projectSearchOpen, setProjectSearchOpen] = React.useState(false);
+  const [localSearch, setLocalSearch] = React.useState(() => initialReturnStateRef.current?.localSearch ?? "");
+  const [projectSearchOpen, setProjectSearchOpen] = React.useState(
+    () => Boolean(initialReturnStateRef.current?.projectSearchOpen || initialReturnStateRef.current?.localSearch?.trim()),
+  );
   const projectSearchInputRef = React.useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebounce(localSearch, 250);
   const isProjectSearchActive = projectSearchOpen || !!localSearch.trim();
 
-  const [filters, setFilters] = React.useState<IProjectFilters>(EMPTY_FILTERS);
+  const [filters, setFilters] = React.useState<IProjectFilters>(
+    () => normalizeProjectFilters(initialReturnStateRef.current?.filters),
+  );
+  const [highlightedProjectId, setHighlightedProjectId] = React.useState<number | null>(null);
 
   const [pendingFilters, setPendingFilters] = React.useState(filters);
   const [filterCalloutOpen, setFilterCalloutOpen] = React.useState(false);
@@ -511,6 +661,25 @@ const ProjectListPage: React.FC = () => {
       projectSearchInputRef.current?.focus();
     }
   }, [projectSearchOpen]);
+
+  React.useEffect(() => {
+    if (hasRestoredTimeFilterRef.current) return;
+    const returnState = initialReturnStateRef.current;
+    if (!returnState) return;
+
+    hasRestoredTimeFilterRef.current = true;
+    ctx.setTimeFilterMode(returnState.timeFilterMode);
+    ctx.setCurrentWeek(returnState.currentWeek);
+    ctx.setCurrentYear(returnState.currentYear);
+    ctx.setCurrentMonth(returnState.currentMonth);
+    ctx.setCurrentQuarter(returnState.currentQuarter);
+  }, [
+    ctx.setCurrentMonth,
+    ctx.setCurrentQuarter,
+    ctx.setCurrentWeek,
+    ctx.setCurrentYear,
+    ctx.setTimeFilterMode,
+  ]);
 
   const renderQuickTimeControls = React.useCallback(() => {
     return (
@@ -823,21 +992,18 @@ const ProjectListPage: React.FC = () => {
     (!historyPanelProject.isSyncedFromPMS ||
       historyPanelProject.syncCodeStatus !== "Approved");
 
-  const openProjectDetail = React.useCallback(
-    (project: IProject) => {
-      navigate(`/projects/${project.id}`, {
-        state: { breadcrumbLabel: project.title },
-      });
-    },
-    [navigate],
-  );
-
   const getProjectRowStyle = React.useCallback(
     (project: IProject): React.CSSProperties | undefined =>
-      isPendingSyncProject(project)
-        ? { backgroundColor: "#eff6ff" }
-        : undefined,
-    [],
+      highlightedProjectId === project.id
+        ? {
+            backgroundColor: "#eff6ff",
+            boxShadow: "inset 3px 0 0 #006aad",
+            transition: "background-color 0.2s ease, box-shadow 0.2s ease",
+          }
+        : isPendingSyncProject(project)
+          ? { backgroundColor: "#eff6ff" }
+          : undefined,
+    [highlightedProjectId],
   );
 
   // ── BU options from data ──────────────────────────────────────────────────
@@ -928,12 +1094,145 @@ const ProjectListPage: React.FC = () => {
   const hasData = ctx.filteredProjects.length > 0;
   const isFirstLoad = ctx.loading && !hasData;
 
+  const saveReturnStateBeforeOpenProject = React.useCallback(
+    (project: IProject) => {
+      const tableScroll = projectTableScrollRef.current;
+
+      writeProjectListReturnState({
+        projectId: project.id,
+        savedAt: Date.now(),
+        windowScrollX: typeof window !== "undefined" ? window.scrollX : 0,
+        windowScrollY: typeof window !== "undefined" ? window.scrollY : 0,
+        ancestorScrolls: getScrollableAncestorPositions(listPageRootRef.current),
+        tableScrollTop: tableScroll?.scrollTop ?? 0,
+        tableScrollLeft: tableScroll?.scrollLeft ?? 0,
+        currentPage,
+        pageSize,
+        localSearch,
+        projectSearchOpen,
+        filters,
+        timeFilterMode: ctx.timeFilterMode,
+        currentWeek: ctx.currentWeek,
+        currentYear: ctx.currentYear,
+        currentMonth: ctx.currentMonth,
+        currentQuarter: ctx.currentQuarter,
+      });
+    },
+    [
+      ctx.currentMonth,
+      ctx.currentQuarter,
+      ctx.currentWeek,
+      ctx.currentYear,
+      ctx.timeFilterMode,
+      currentPage,
+      filters,
+      localSearch,
+      pageSize,
+      projectSearchOpen,
+    ],
+  );
+
+  const openProjectDetail = React.useCallback(
+    (project: IProject) => {
+      saveReturnStateBeforeOpenProject(project);
+      navigate(`/projects/${project.id}`, {
+        state: { breadcrumbLabel: project.title, fromProjectList: true },
+      });
+    },
+    [navigate, saveReturnStateBeforeOpenProject],
+  );
+
+  React.useEffect(() => {
+    const returnState = initialReturnStateRef.current;
+    if (!returnState || hasRestoredListReturnRef.current || isFirstLoad) return;
+    if (ctx.searchTerm !== debouncedSearch) return;
+    if (
+      ctx.timeFilterMode !== returnState.timeFilterMode ||
+      ctx.currentWeek !== returnState.currentWeek ||
+      ctx.currentYear !== returnState.currentYear ||
+      ctx.currentMonth !== returnState.currentMonth ||
+      ctx.currentQuarter !== returnState.currentQuarter ||
+      ctx.worklogLoading
+    ) {
+      return;
+    }
+
+    const targetPageSize = Math.max(1, returnState.pageSize || 10);
+    if (pageSize !== targetPageSize) {
+      setPageSize(targetPageSize);
+      return;
+    }
+
+    const targetPage = Math.min(Math.max(1, returnState.currentPage || 1), totalPages);
+    if (currentPage !== targetPage) {
+      setCurrentPage(targetPage);
+      return;
+    }
+
+    hasRestoredListReturnRef.current = true;
+    setHighlightedProjectId(returnState.projectId);
+    clearProjectListReturnState();
+
+    if (typeof window === "undefined") return;
+
+    let secondFrameId: number | undefined;
+    const firstFrameId = window.requestAnimationFrame(() => {
+      secondFrameId = window.requestAnimationFrame(() => {
+        const tableScroll = projectTableScrollRef.current;
+        if (tableScroll) {
+          tableScroll.scrollTop = returnState.tableScrollTop;
+          tableScroll.scrollLeft = returnState.tableScrollLeft;
+        }
+
+        restoreScrollableAncestorPositions(
+          listPageRootRef.current,
+          returnState.ancestorScrolls,
+        );
+
+        window.scrollTo({
+          left: returnState.windowScrollX,
+          top: returnState.windowScrollY,
+          behavior: "auto",
+        });
+      });
+    });
+
+    const timeoutId = window.setTimeout(() => {
+      setHighlightedProjectId((current) =>
+        current === returnState.projectId ? null : current,
+      );
+    }, PROJECT_LIST_HIGHLIGHT_DURATION_MS);
+
+    return () => {
+      window.cancelAnimationFrame(firstFrameId);
+      if (secondFrameId !== undefined) {
+        window.cancelAnimationFrame(secondFrameId);
+      }
+      window.clearTimeout(timeoutId);
+    };
+  }, [
+    ctx.currentMonth,
+    ctx.currentQuarter,
+    ctx.currentWeek,
+    ctx.currentYear,
+    ctx.searchTerm,
+    ctx.timeFilterMode,
+    ctx.worklogLoading,
+    currentPage,
+    debouncedSearch,
+    isFirstLoad,
+    pageSize,
+    setCurrentPage,
+    setPageSize,
+    totalPages,
+  ]);
+
   // ── Column definitions ────────────────────────────────────────────────────
   const columns: Column<IProject>[] = React.useMemo(
     () => [
       {
         title: "Cập nhật",
-        width: "112px",
+        width: "104px",
         align: "center",
         sortAccessor: (p) => (p.modifiedAt ? new Date(p.modifiedAt) : null),
         render: (p) => {
@@ -948,31 +1247,19 @@ const ProjectListPage: React.FC = () => {
           return (
             <button
               type="button"
-              className={`${styles.updateCellBtn} ${styles.cellCenter}`}
+              className={styles.updateCellBtn}
               onClick={(e) => { e.stopPropagation(); openProjectPanel(p); }}
               title="Xem lịch sử thay đổi"
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                {isCurrent ? (
-                  <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#10b981', flexShrink: 0 }} />
-                ) : (
-                  <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#d1d5db', flexShrink: 0 }} />
-                )}
-                <span style={{ fontSize: 13, fontWeight: 500, color: '#374151' }}>{dateStr}</span>
+              <div className={styles.updateDateRow}>
+                <span className={`${styles.updateDot} ${isCurrent ? styles.updateDotCurrent : ""}`} />
+                <span className={styles.updateDate}>{dateStr}</span>
               </div>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center', paddingLeft: 0 }}>
-                <span style={{ 
-                  fontSize: 11, 
-                  padding: '2px 6px', 
-                  borderRadius: 4, 
-                  backgroundColor: isCurrent ? '#ecfdf5' : '#f3f4f6', 
-                  color: isCurrent ? '#059669' : '#6b7280',
-                  border: `1px solid ${isCurrent ? '#a7f3d0' : '#e5e7eb'}`,
-                  fontWeight: 500
-                }}>
+              <div className={styles.updateMetaRow}>
+                <span className={`${styles.updateWeekBadge} ${isCurrent ? styles.updateWeekBadgeCurrent : ""}`}>
                   Tuần {weekNum}
                 </span>
-                <span style={{ fontSize: 11, color: '#9ca3af' }}>{timeStr}</span>
+                <span className={styles.updateTime}>{timeStr}</span>
               </div>
             </button>
           );
@@ -981,7 +1268,7 @@ const ProjectListPage: React.FC = () => {
 
       {
         title: "Mã dự án",
-        width: "180px",
+        width: "160px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => `${p.projectCode || ""} ${p.internalCode || ""}`,
@@ -993,7 +1280,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Tên dự án",
-        width: "210px",
+        width: "200px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.title,
@@ -1011,7 +1298,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Bắt đầu",
-        width: "100px",
+        width: "96px",
         align: "center",
         sortAccessor: (p) => (p.startDate ? new Date(p.startDate) : null),
         render: (p) =>
@@ -1023,7 +1310,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Giai đoạn",
-        width: "120px",
+        width: "110px",
         align: "center",
         wrapText: true,
         sortAccessor: (p) => p.milestoneTitle || "",
@@ -1031,7 +1318,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Kết quả dự án",
-        width: "150px",
+        width: "132px",
         align: "center",
         wrapText: true,
         sortAccessor: (p) => p.statusTitle || "",
@@ -1039,7 +1326,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Ngân sách",
-        width: "126px",
+        width: "106px",
         align: "right",
         sortAccessor: (p) => p.budget ?? 0,
         render: (p) => (
@@ -1050,7 +1337,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Khách hàng",
-        width: "150px",
+        width: "128px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.customer,
@@ -1058,14 +1345,14 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "BU",
-        width: "70px",
+        width: "58px",
         align: "center",
         sortAccessor: (p) => p.businessUnitCode,
         render: (p) => <span className={styles.cellCenter}>{p.businessUnitCode || "—"}</span>,
       },
       {
         title: "AM",
-        width: "120px",
+        width: "64px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.am,
@@ -1073,7 +1360,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Phụ trách",
-        width: "150px",
+        width: "128px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.leaderName || "",
@@ -1081,7 +1368,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Thành viên",
-        width: "118px",
+        width: "96px",
         align: "center",
         render: (p) => (
           <div className={styles.cellCenter} onClick={(e) => e.stopPropagation()}>
@@ -1091,7 +1378,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Hành động",
-        width: "116px",
+        width: "96px",
         align: "center",
         render: (p: IProject) => {
           const canEdit = ctx.canEditProject(p);
@@ -1142,7 +1429,7 @@ const ProjectListPage: React.FC = () => {
       accessDeniedMessage="Bạn không có quyền truy cập module Dự án."
       showBackButton={false}
     >
-      <div className={styles.listPageWrap}>
+      <div ref={listPageRootRef} className={styles.listPageWrap}>
         {/* ── Header ── */}
         <div className={styles.headerContainer}>
           <div className={styles.headerLayout}>
@@ -1275,6 +1562,8 @@ const ProjectListPage: React.FC = () => {
                 <ProjectMobileCard
                   key={p.id}
                   project={p}
+                  isHighlighted={highlightedProjectId === p.id}
+                  onOpenProject={openProjectDetail}
                   onSyncClick={isManager && !p.isSyncedFromPMS ? handleSyncClick : undefined}
                 />
               ))
@@ -1286,7 +1575,10 @@ const ProjectListPage: React.FC = () => {
               items={paginatedItems as IProject[]}
               columns={columns}
               loading={isFirstLoad}
+              compact
+              scrollContainerRef={projectTableScrollRef}
               onRowClick={openProjectPanel}
+              getRowStyle={getProjectRowStyle}
               emptyTitle="Chưa có dự án nào"
               emptyDescription={
                 localSearch || hasAnyFilter

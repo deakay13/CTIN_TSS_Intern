@@ -3,22 +3,24 @@
 ══════════════════════════════════════════════════════════════════════════ */
 
 .listPageWrap {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 24px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 /* ── Header ─────────────────────────────────────────────────────────── */
 .headerContainer {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 }
 
 .headerLayout {
   h2 {
     margin: 0;
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
     color: #111827;
   }
@@ -64,12 +66,12 @@
 
 .timeFilterSelect,
 .timeFilterYear {
-  height: 36px;
+  height: 34px;
   border: 1px solid #d1d5db;
   border-radius: 8px;
   background: #fff;
   color: #111827;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   padding: 0 10px;
   outline: none;
@@ -89,17 +91,17 @@
   display: flex;
   gap: 4px;
   background: #f3f4f6;
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 3px;
   width: fit-content;
 }
 
 .scopeBtn {
-  padding: 6px 16px;
+  padding: 5px 14px;
   border: none;
   background: transparent;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   color: #6b7280;
   cursor: pointer;
@@ -132,10 +134,10 @@
 }
 
 .typeTab {
-  padding: 8px 18px;
+  padding: 7px 16px;
   border: none;
   background: transparent;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   color: #6b7280;
   cursor: pointer;
@@ -187,9 +189,9 @@
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.35;
@@ -225,14 +227,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border: none;
   background: transparent;
   border-radius: 6px;
   cursor: pointer;
   color: #6b7280;
-  font-size: 14px;
+  font-size: 13px;
   transition: all 0.15s;
 
   &:hover {

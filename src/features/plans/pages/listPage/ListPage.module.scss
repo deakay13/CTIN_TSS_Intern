@@ -1,19 +1,21 @@
 .listPageWrap {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 24px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 .headerContainer {
-  padding: 16px 0px 0;
-  margin-bottom: 12px;
+  padding: 0;
+  margin-bottom: 10px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 
   h2 {
     margin: 0;
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
     color: #111827;
   }
@@ -62,8 +64,9 @@
 
 .tableWrap {
   background: #fff;
-  border-radius: 12px;
+  border-radius: 8px;
   overflow: hidden;
+  font-size: 12px;
 }
 
 .titleLink {
@@ -76,8 +79,8 @@
   font-weight: 600;
   color: #006aad;
   text-align: left;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.35;
   white-space: normal;
   word-break: break-word;
   transition: color 0.15s ease, text-decoration-color 0.15s ease;
@@ -100,8 +103,8 @@
 .contentText {
   display: block;
   color: #6b7280;
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.35;
   white-space: normal;
   word-break: break-word;
 }
@@ -234,17 +237,18 @@
 .updateCellBtn {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  align-items: stretch;
+  gap: 3px;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.25;
   text-align: left;
   background: none;
   border: none;
-  padding: 4px 6px;
-  margin: -4px -6px;
+  padding: 2px 0;
+  margin: 0;
   border-radius: 6px;
   cursor: pointer;
-  width: calc(100% + 12px);
+  width: 100%;
   transition: background-color 0.15s ease;
 
   &:hover {
@@ -252,10 +256,74 @@
   }
 }
 
+.updateDateRow,
+.updateMetaRow {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.updateDateRow {
+  justify-content: flex-start;
+  gap: 5px;
+}
+
+.updateMetaRow {
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.updateDot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d1d5db;
+}
+
+.updateDotCurrent {
+  background: #10b981;
+}
+
+.updateDate {
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.updateWeekBadge {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  background: #f3f4f6;
+  color: #6b7280;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.updateWeekBadgeCurrent {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.updateTime {
+  flex: 0 0 auto;
+  color: #6b7280;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+  word-break: normal;
+}
+
 /* ── Responsive ── */
 @media (max-width: 768px) {
   .listPageWrap {
-    padding: 16px;
+    padding: 0;
   }
 
   .headerContainer {

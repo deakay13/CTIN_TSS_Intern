@@ -86,7 +86,7 @@ const PlanListPage: React.FC = () => {
     () => [
       {
         title: "Cập nhật",
-        width: "120px",
+        width: "104px",
         sticky: "left",
         sortAccessor: (p) => (p.modifiedAt ? new Date(p.modifiedAt) : null),
         render: (p) => {
@@ -107,27 +107,15 @@ const PlanListPage: React.FC = () => {
               onClick={(e) => { e.stopPropagation(); setHistoryPanelPlan(p); }}
               title="Xem lịch sử thay đổi"
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                {isCurrent ? (
-                  <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#10b981', flexShrink: 0 }} />
-                ) : (
-                  <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#d1d5db', flexShrink: 0 }} />
-                )}
-                <span style={{ fontSize: 13, fontWeight: 500, color: '#374151' }}>{dateStr}</span>
+              <div className={styles.updateDateRow}>
+                <span className={`${styles.updateDot} ${isCurrent ? styles.updateDotCurrent : ""}`} />
+                <span className={styles.updateDate}>{dateStr}</span>
               </div>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', paddingLeft: 12 }}>
-                <span style={{ 
-                  fontSize: 11, 
-                  padding: '2px 6px', 
-                  borderRadius: 4, 
-                  backgroundColor: isCurrent ? '#ecfdf5' : '#f3f4f6', 
-                  color: isCurrent ? '#059669' : '#6b7280',
-                  border: `1px solid ${isCurrent ? '#a7f3d0' : '#e5e7eb'}`,
-                  fontWeight: 500
-                }}>
+              <div className={styles.updateMetaRow}>
+                <span className={`${styles.updateWeekBadge} ${isCurrent ? styles.updateWeekBadgeCurrent : ""}`}>
                   Tuần {modifiedWeekInfo.week}
                 </span>
-                <span style={{ fontSize: 11, color: '#9ca3af' }}>{timeStr}</span>
+                <span className={styles.updateTime}>{timeStr}</span>
               </div>
             </button>
           );
@@ -135,7 +123,7 @@ const PlanListPage: React.FC = () => {
       },
       {
         title: "Loại",
-        width: "96px",
+        width: "76px",
         render: (p) => (
           <span className={`${styles.typeBadge} ${(styles as any)[`type${p.activityType}`] ?? ""}`}>
             {ACTIVITY_TYPE_LABELS[p.activityType] || p.activityType}
@@ -144,6 +132,7 @@ const PlanListPage: React.FC = () => {
       },
       {
         title: "Tiêu đề",
+        width: "220px",
         sortAccessor: (p) => p.title,
         wrapText: true,
         render: (p) => (
@@ -159,6 +148,7 @@ const PlanListPage: React.FC = () => {
       },
       {
         title: "Nội dung",
+        width: "320px",
         wrapText: true,
         render: (p) =>
           p.content ? (
@@ -171,26 +161,28 @@ const PlanListPage: React.FC = () => {
       },
       {
         title: "Công nghệ",
+        width: "126px",
         sortAccessor: (p) => p.categoryTitle || "",
         wrapText: true,
         render: (p) => p.categoryTitle || "—",
       },
       {
         title: "Kết quả dự án",
+        width: "128px",
         sortAccessor: (p) => p.statusTitle || "",
         wrapText: true,
         render: (p) => p.statusTitle || "—",
       },
       {
         title: "Kết thúc",
-        width: "100px",
+        width: "92px",
         sortAccessor: (p) => (p.endDate ? new Date(p.endDate) : null),
         render: (p) =>
           p.endDate ? new Date(p.endDate).toLocaleDateString("vi-VN") : "—",
       },
       {
         title: "Hành động",
-        width: "96px",
+        width: "88px",
         render: (p) => (
           <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
             <ViewButton variant="icon" onClick={() => navigate(`/plans/${p.id}`)} />
@@ -303,6 +295,7 @@ const PlanListPage: React.FC = () => {
               items={paginatedItems as IPlan[]}
               columns={columns}
               loading={isFirstLoad}
+              compact
               wrapperStyle={{ maxHeight: "none" }}
               onRowClick={(p: IPlan) => navigate(`/plans/${p.id}`)}
               emptyTitle="Chưa có kế hoạch nào"

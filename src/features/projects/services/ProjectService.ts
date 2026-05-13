@@ -20,7 +20,7 @@ function normalizeBusinessUnitCode(value: string): string {
 }
 
 function extractAmCode(value: string): string {
-  return (value.trim().split("@")[0] || value.trim()).replace(/\s+/g, "").toLowerCase() || "am";
+  return (value.trim().split("@")[0] || value.trim()).replace(/\s+/g, "").toUpperCase() || "AM";
 }
 
 function getCreationYearCode(): string {
