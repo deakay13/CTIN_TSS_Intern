@@ -366,10 +366,15 @@ const WorklogListPage: React.FC = () => {
       render: (w: IWorklog) => w.statusTitle || "—",
     },
     {
-      title: "Tiến độ hiện tại",
-      width: "145px",
+      title: "Công việc thực hiện trong Tuần",
+      width: "220px",
       wrapText: true,
-      render: (w: IWorklog) => w.currentProgress || "—",
+      render: (w: IWorklog) => (
+        <div className={styles.descCell}>
+          {w.risk && <Icon iconName="Warning" className={styles.riskIcon} title="Có rủi ro" />}
+          <span>{w.description.length > 120 ? w.description.substring(0, 120) + "..." : w.description}</span>
+        </div>
+      ),
     },
     {
       title: "Phạm vi",
@@ -381,17 +386,6 @@ const WorklogListPage: React.FC = () => {
       title: "Thời lượng",
       width: "86px",
       render: (w: IWorklog) => formatEffortWithDayUnit(w.effort),
-    },
-    {
-      title: "Mô tả",
-      width: "190px",
-      wrapText: true,
-      render: (w: IWorklog) => (
-        <div className={styles.descCell}>
-          {w.risk && <Icon iconName="Warning" className={styles.riskIcon} title="Có rủi ro" />}
-          <span>{w.description.length > 80 ? w.description.substring(0, 80) + "..." : w.description}</span>
-        </div>
-      ),
     },
     {
       title: "Nhân viên",
@@ -470,6 +464,12 @@ const WorklogListPage: React.FC = () => {
       render: (s: IMyProjectStatus) => s.project.title || "—",
     },
     {
+      title: "Mô tả dự án",
+      width: "220px",
+      wrapText: true,
+      render: (s: IMyProjectStatus) => s.project.description || "—",
+    },
+    {
       title: "Giai đoạn",
       width: "120px",
       render: (s: IMyProjectStatus) => s.project.milestoneTitle || "—",
@@ -479,12 +479,6 @@ const WorklogListPage: React.FC = () => {
       width: "130px",
       wrapText: true,
       render: (s: IMyProjectStatus) => s.project.statusTitle || "—",
-    },
-    {
-      title: "Tiến độ hiện tại",
-      width: "180px",
-      wrapText: true,
-      render: (s: IMyProjectStatus) => s.project.currentProgress || "—",
     },
     {
       title: "Phụ trách",
@@ -502,23 +496,6 @@ const WorklogListPage: React.FC = () => {
         }}>
           {s.hasWorklogThisWeek ? "✓ Đã báo cáo" : "Chưa báo cáo"}
         </span>
-      ),
-    },
-    {
-      title: "Thao tác",
-      width: "110px",
-      sticky: "right",
-      right: 0,
-      render: (s: IMyProjectStatus) => (
-        <button
-          type="button"
-          className={formControlStyles.buttonPrimary}
-          onClick={(e) => { e.stopPropagation(); openCreateWorklog({ preselectedProjectId: s.project.id }); }}
-          style={{ fontSize: 12, padding: "5px 12px", whiteSpace: "nowrap" }}
-        >
-          <Icon iconName="Add" style={{ marginRight: 4 }} />
-          Báo cáo
-        </button>
       ),
     },
   ];
@@ -647,6 +624,7 @@ const WorklogListPage: React.FC = () => {
             items={ctx.myProjectStatuses}
             columns={projectColumns}
             loading={ctx.loading && ctx.myProjectStatuses.length === 0}
+            onRowClick={(item: IMyProjectStatus) => openCreateWorklog({ preselectedProjectId: item.project.id })}
             emptyTitle="Chưa có dự án nào"
             emptyDescription="Bạn chưa được gán vào dự án nào. Liên hệ quản lý để được phân công."
           />
@@ -1002,6 +980,7 @@ const WorklogListPage: React.FC = () => {
                       preselectedProjectId={preselectedProjectId}
                       preselectedPlanId={formPanel.mode === "create" ? formPanel.preselectedPlanId : undefined}
                       preselectedActivityType={formPanel.mode === "create" ? formPanel.preselectedActivityType : undefined}
+                      lockPreselectedProject={hasProjectTab}
                       onSaved={handleFormSaved}
                       onCancel={closeFormPanel}
                       embedded
@@ -1091,14 +1070,10 @@ const WorklogListPage: React.FC = () => {
                                               </span>
                                             </div>
 
-                                            {w.currentProgress && (
-                                              <div className={styles.cardProgressLine}>
-                                                <strong>Tiến độ:</strong> {w.currentProgress}
-                                              </div>
-                                            )}
-                                            
                                             {w.description && (
-                                              <div className={styles.cardDesc}>{w.description}</div>
+                                              <div className={styles.cardDesc}>
+                                                <strong>Công việc thực hiện trong Tuần:</strong> {w.description}
+                                              </div>
                                             )}
                                           </div>
 
@@ -1179,11 +1154,6 @@ const WorklogListPage: React.FC = () => {
                         <ProjectPanelField
                           label="Kết quả dự án"
                           value={<ProjectPanelBadge tone="blue">{selectedProject.statusTitle || "—"}</ProjectPanelBadge>}
-                        />
-                        <ProjectPanelField
-                          label="Tiến độ hiện tại"
-                          value={selectedProject.currentProgress || "—"}
-                          fullWidth
                         />
                         <ProjectPanelField label="Khách hàng" value={selectedProject.customer || "—"} />
                         <ProjectPanelField label="BU" value={selectedProject.businessUnitCode || "—"} />

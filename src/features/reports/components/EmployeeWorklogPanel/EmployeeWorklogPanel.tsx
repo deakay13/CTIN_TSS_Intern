@@ -156,13 +156,6 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
                   </div>
                 )}
 
-                {w.currentProgress && (
-                  <div className={styles.field}>
-                    <dt className={styles.fieldLabel}>Tiến độ hiện tại</dt>
-                    <dd className={styles.fieldValue}>{w.currentProgress}</dd>
-                  </div>
-                )}
-                
                 {w.statusTitle && (
                   <div className={styles.field}>
                     <dt className={styles.fieldLabel}>Kết quả dự án</dt>
@@ -179,7 +172,7 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
 
                 {w.description && (
                   <div className={styles.field}>
-                    <dt className={styles.fieldLabel}>Chi tiết công việc / Kết quả</dt>
+                    <dt className={styles.fieldLabel}>Công việc thực hiện trong Tuần</dt>
                     <dd className={styles.descriptionBox}>{w.description}</dd>
                   </div>
                 )}

@@ -323,8 +323,8 @@ function formatPanelBudget(value?: number): string {
 }
 
 function getPanelSyncStatusLabel(project?: IProject, officialProjectCode?: string): string {
-  if (!project?.isSyncedFromPMS) return "Chưa theo dõi";
-  if (officialProjectCode) return "Đã cấp mã";
+  if (!project?.isSyncedFromPMS) return "Chưa đồng bộ";
+  if (officialProjectCode) return "Đã đồng bộ";
   if (
     project.syncCodeStatus === "PendingBUApproval" ||
     project.syncCodeStatus === "PendingBODApproval"
@@ -332,6 +332,36 @@ function getPanelSyncStatusLabel(project?: IProject, officialProjectCode?: strin
     return "Chờ xác nhận";
   }
   return "Đang theo dõi";
+}
+
+function getProjectSyncBadge(project: IProject): {
+  label: string;
+  tone: "blue" | "green" | "amber" | "gray";
+  iconName: string;
+} {
+  if (project.syncCodeStatus === "Approved" && project.projectCode) {
+    return { label: "Đã đồng bộ", tone: "green", iconName: "CompletedSolid" };
+  }
+
+  if (
+    project.syncCodeStatus === "PendingBUApproval" ||
+    project.syncCodeStatus === "PendingBODApproval"
+  ) {
+    return { label: "Chờ xác nhận", tone: "amber", iconName: "Clock" };
+  }
+
+  if (project.isSyncedFromPMS) {
+    return { label: "Đang theo dõi", tone: "blue", iconName: "Sync" };
+  }
+
+  return { label: "Chưa đồng bộ", tone: "gray", iconName: "CircleRing" };
+}
+
+function getProjectSyncBadgeToneClass(tone: "blue" | "green" | "amber" | "gray"): string {
+  if (tone === "green") return styles.projectSyncBadgeGreen;
+  if (tone === "amber") return styles.projectSyncBadgeAmber;
+  if (tone === "blue") return styles.projectSyncBadgeBlue;
+  return styles.projectSyncBadgeGray;
 }
 
 const ProjectPanelField: React.FC<{
@@ -362,6 +392,95 @@ const ProjectPanelBadge: React.FC<{
     <span className={`${styles.projectPanelBadge} ${toneClass}`}>
       {children || "—"}
     </span>
+  );
+};
+
+const ProjectCodeSummaryCell: React.FC<{
+  project: IProject;
+  onOpenDetail: (project: IProject) => void;
+}> = ({ project, onOpenDetail }) => {
+  const syncBadge = getProjectSyncBadge(project);
+  const trackingToken = getProjectTrackingToken(project);
+  const primaryCode = project.projectCode || project.internalCode || trackingToken;
+  const secondaryCode =
+    primaryCode === project.projectCode
+      ? project.internalCode
+      : project.projectCode || trackingToken;
+  const secondaryLabel =
+    secondaryCode === project.internalCode
+      ? "Nội bộ"
+      : secondaryCode === project.projectCode
+        ? "Công Ty"
+        : "Theo dõi";
+
+  return (
+    <div className={styles.projectCodeSummaryCell}>
+      <div className={styles.projectCodeSummaryMain}>
+        <button
+          type="button"
+          className={styles.internalCodeLink}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenDetail(project);
+          }}
+          title={`Xem chi tiết ${primaryCode || "dự án"}`}
+        >
+          {primaryCode || "—"}
+        </button>
+      </div>
+      <div className={styles.projectCodeSummaryMeta}>
+        <span
+          className={`${styles.projectSyncBadge} ${getProjectSyncBadgeToneClass(syncBadge.tone)}`}
+          title={syncBadge.label}
+          aria-label={syncBadge.label}
+        >
+          <Icon iconName={syncBadge.iconName} className={styles.projectSyncBadgeIcon} />
+          {syncBadge.label}
+        </span>
+        {secondaryCode && secondaryCode !== primaryCode && (
+          <span className={styles.projectSecondaryCode}>{secondaryLabel}: {secondaryCode}</span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const ProjectPanelCodeSummary: React.FC<{
+  project: IProject;
+  officialCode?: string;
+}> = ({ project, officialCode }) => {
+  const syncBadge = getProjectSyncBadge({
+    ...project,
+    projectCode: officialCode || project.projectCode,
+  });
+  const trackingToken = getProjectTrackingToken(project);
+  const primaryCode = officialCode || project.internalCode || trackingToken || "—";
+  const primaryCodeType = officialCode ? "Mã Công Ty" : project.internalCode ? "Mã nội bộ" : "Token theo dõi";
+
+  return (
+    <div className={styles.projectPanelCodeSummary}>
+      <div className={styles.projectPanelCodeSummaryHeader}>
+        <div className={styles.projectPanelPrimaryCode}>
+          <span className={styles.projectPanelCodeType}>{primaryCodeType}</span>
+          <span className={styles.projectPanelCodeSummaryTitle}>{primaryCode}</span>
+        </div>
+        <ProjectPanelBadge tone={syncBadge.tone}>
+          <Icon iconName={syncBadge.iconName} className={styles.projectPanelBadgeIcon} />
+          {syncBadge.label}
+        </ProjectPanelBadge>
+      </div>
+      <div className={styles.projectPanelCodeRows}>
+        {primaryCodeType !== "Mã nội bộ" && (
+          <span>Mã nội bộ: {project.internalCode || "Chưa có"}</span>
+        )}
+        {primaryCodeType !== "Mã Công Ty" && (
+          <span>Mã Công Ty: {officialCode || "Chưa có"}</span>
+        )}
+        {trackingToken && trackingToken !== officialCode && (
+          <span>Token theo dõi: {trackingToken}</span>
+        )}
+      </div>
+    </div>
   );
 };
 
@@ -701,7 +820,7 @@ const ProjectListPage: React.FC = () => {
     projectPanelLiveCodeStatus?.code?.trim() ||
     undefined;
   const projectPanelHeaderCode = projectPanelOfficialCode || historyPanelProject?.internalCode;
-  const projectPanelHeaderCodeLabel = projectPanelOfficialCode ? "Mã Công Ty" : "Mã nội bộ";
+  const projectPanelHeaderCodeLabel = "Mã dự án";
   const canFollowProjectFromPanel =
     !!historyPanelProject &&
     canUseProjectSync &&
@@ -886,88 +1005,14 @@ const ProjectListPage: React.FC = () => {
       },
 
       {
-        title: "Mã nội bộ",
-        width: "118px",
-        sortAccessor: (p) => p.internalCode || "",
+        title: "Mã dự án",
+        width: "190px",
+        wrapText: true,
+        sortAccessor: (p) => `${p.projectCode || ""} ${p.internalCode || ""}`,
         render: (p) => (
-          <button
-            type="button"
-            className={styles.internalCodeLink}
-            onClick={(event) => {
-              event.stopPropagation();
-              openProjectDetail(p);
-            }}
-            title={`Xem chi tiết ${p.internalCode || "dự án"}`}
-          >
-            {p.internalCode || "—"}
-          </button>
+          <ProjectCodeSummaryCell project={p} onOpenDetail={openProjectDetail} />
         ),
       },
-      {
-        title: "Mã Công Ty",
-        width: "118px",
-        sortAccessor: (p) => p.projectCode || p.syncReference || "",
-        render: (p) => {
-          const trackingToken = getProjectTrackingToken(p);
-          if (p.syncCodeStatus === "Approved" && p.projectCode) {
-            return (
-              <button
-                type="button"
-                className={styles.internalCodeLink}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  openProjectDetail(p);
-                }}
-                title={`Xem chi tiết ${p.projectCode}`}
-                style={{ color: "#059669" }}
-              >
-                {p.projectCode}
-              </button>
-            );
-          }
-          if (
-            p.syncCodeStatus === "PendingBUApproval" ||
-            p.syncCodeStatus === "PendingBODApproval"
-          ) {
-            return (
-              <div>
-                <span style={{
-                  fontSize: 12, fontWeight: 500, color: "#ea580c",
-                  backgroundColor: "#fff7ed",
-                  border: "1px solid #fed7aa",
-                  borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
-                }}>
-                  Chờ xác nhận
-                </span>
-                {trackingToken && (
-                  <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 4, whiteSpace: "nowrap" }}>
-                    {trackingToken}
-                  </div>
-                )}
-              </div>
-            );
-          }
-          if (p.isSyncedFromPMS && trackingToken) {
-            return (
-              <div>
-                <span style={{
-                  fontSize: 12, fontWeight: 500, color: "#2563eb",
-                  backgroundColor: "#eff6ff",
-                  border: "1px solid #bfdbfe",
-                  borderRadius: 4, padding: "2px 6px", display: "inline-block", whiteSpace: "nowrap"
-                }}>
-                  Đang theo dõi
-                </span>
-                <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 4, whiteSpace: "nowrap" }}>
-                  {trackingToken}
-                </div>
-              </div>
-            );
-          }
-          return <span style={{ color: "#d1d5db", fontSize: 12 }}>—</span>;
-        },
-      },
-
       {
         title: "Tên dự án",
         width: "170px",
@@ -976,6 +1021,13 @@ const ProjectListPage: React.FC = () => {
         render: (p) => (
           <span className={styles.projectNameCell}>{p.title}</span>
         ),
+      },
+      {
+        title: "Mô tả dự án",
+        width: "210px",
+        wrapText: true,
+        sortAccessor: (p) => p.description || "",
+        render: (p) => <span className={styles.currentProgressCell}>{p.description || "—"}</span>,
       },
       {
         title: "Bắt đầu",
@@ -999,13 +1051,6 @@ const ProjectListPage: React.FC = () => {
         wrapText: true,
         sortAccessor: (p) => p.statusTitle || "",
         render: (p) => <span className={styles.compactTextCell}>{p.statusTitle || "—"}</span>,
-      },
-      {
-        title: "Tiến độ hiện tại",
-        width: "150px",
-        wrapText: true,
-        sortAccessor: (p) => p.currentProgress || "",
-        render: (p) => <span className={styles.currentProgressCell}>{p.currentProgress || "—"}</span>,
       },
       {
         title: "Ngân sách",
@@ -1049,12 +1094,12 @@ const ProjectListPage: React.FC = () => {
           </div>
         ),
       },
-      {
+      ...(localFiltered.some((p) => ctx.canEditProject(p)) ? [{
         title: "Hành động",
         width: "112px",
-        sticky: "right",
+        sticky: "right" as const,
         right: 0,
-        render: (p) => {
+        render: (p: IProject) => {
           const canEdit = ctx.canEditProject(p);
           return (
             <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
@@ -1080,9 +1125,9 @@ const ProjectListPage: React.FC = () => {
             </div>
           );
         },
-      },
+      }] : []),
     ],
-    [ctx, navigate, openProjectDetail, openProjectPanel],
+    [ctx, navigate, openProjectDetail, openProjectPanel, localFiltered],
   );
 
   return (
@@ -1563,15 +1608,10 @@ const ProjectListPage: React.FC = () => {
             {projectPanelActiveTab === "detail" && (
               <div className={styles.projectPanelDetailGrid}>
                 <ProjectPanelField
-                  label="Mã Công Ty"
-                  value={
-                    projectPanelOfficialCode
-                      ? <ProjectPanelBadge tone="green">{projectPanelOfficialCode}</ProjectPanelBadge>
-                      : <ProjectPanelBadge tone="amber">Chưa có mã Công Ty</ProjectPanelBadge>
-                  }
+                  label="Mã dự án"
+                  value={<ProjectPanelCodeSummary project={historyPanelProject} officialCode={projectPanelOfficialCode} />}
                 />
-                <ProjectPanelField label="Mã nội bộ" value={historyPanelProject.internalCode || "—"} />
-                <ProjectPanelField label="Tên dự án" value={historyPanelProject.title || "—"} fullWidth />
+                <ProjectPanelField label="Tên dự án" value={historyPanelProject.title || "—"} />
                 <ProjectPanelField label="Mô tả" value={historyPanelProject.description || "—"} fullWidth />
                 <ProjectPanelField
                   label="Giai đoạn"
@@ -1580,11 +1620,6 @@ const ProjectListPage: React.FC = () => {
                 <ProjectPanelField
                   label="Kết quả dự án"
                   value={<ProjectPanelBadge tone="blue">{historyPanelProject.statusTitle}</ProjectPanelBadge>}
-                />
-                <ProjectPanelField
-                  label="Tiến độ hiện tại"
-                  value={historyPanelProject.currentProgress || "—"}
-                  fullWidth
                 />
                 <ProjectPanelField label="Khách hàng" value={historyPanelProject.customer || "—"} />
                 <ProjectPanelField label="BU" value={historyPanelProject.businessUnitCode || "—"} />
@@ -1742,10 +1777,18 @@ const ProjectListPage: React.FC = () => {
                                   
                                   <div style={{ fontSize: 13, marginBottom: 12 }}>
                                     <div style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 6 }}>
+                                      <Icon iconName="Flag" style={{ color: "#3b82f6", marginTop: 2 }} />
+                                      <div>
+                                        <span style={{ fontWeight: 600, color: "#374151" }}>Giai đoạn: </span>
+                                        <span style={{ color: "#111827" }}>{evt.phaseTitle || "—"}</span>
+                                      </div>
+                                    </div>
+
+                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 6 }}>
                                       <Icon iconName="SkypeCircleCheck" style={{ color: "#3b82f6", marginTop: 2 }} />
                                       <div>
-                                        <span style={{ fontWeight: 600, color: "#374151" }}>Tiến độ: </span>
-                                        <span style={{ color: "#111827" }}>{evt.currentProgress || evt.phaseTitle || "—"}</span>
+                                        <span style={{ fontWeight: 600, color: "#374151" }}>Kết quả: </span>
+                                        <span style={{ color: "#111827" }}>{evt.statusTitle || "—"}</span>
                                       </div>
                                     </div>
 
@@ -1760,7 +1803,7 @@ const ProjectListPage: React.FC = () => {
                                     <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
                                       <Icon iconName="AlignLeft" style={{ color: "#9ca3af", marginTop: 2 }} />
                                       <div style={{ color: "#4b5563", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
-                                        <span style={{ fontWeight: 600, color: "#374151" }}>Nội dung: </span>
+                                        <span style={{ fontWeight: 600, color: "#374151" }}>Công việc thực hiện trong Tuần: </span>
                                         {evt.description || "—"}
                                       </div>
                                     </div>

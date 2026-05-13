@@ -46,7 +46,7 @@ const sidebarItems: SidebarItem[] = [
   },
   {
     id: "projects",
-    title: "Dự án",
+    title: "Tổng hợp Dự án",
     icon: "ProjectCollection",
     iconFilled: "ProjectCollection",
     path: "/projects",

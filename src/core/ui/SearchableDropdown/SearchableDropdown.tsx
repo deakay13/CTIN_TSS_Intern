@@ -169,7 +169,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         </div>
 
         <div className={styles.actions}>
-          {selectedOption && (
+          {selectedOption && !disabled && (
             <button
               type="button"
               className={styles.clearBtn}

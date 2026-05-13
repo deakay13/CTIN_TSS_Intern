@@ -455,19 +455,6 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   error={errors.statusId}
                 />
               </div>
-              <div className={styles.trackingProgress}>
-                <CustomTextField
-                  label="Tiến độ hiện tại"
-                  required
-                  multiline
-                  rows={4}
-                  value={form.currentProgress}
-                  onChange={(v) => setField("currentProgress", v)}
-                  placeholder="Nhập tiến độ hiện tại..."
-                  readOnly={isFormReadOnly}
-                  error={errors.currentProgress}
-                />
-              </div>
 
               <div className={styles.trackingBudget}>
                 <div className={styles.budgetFieldWrap}>

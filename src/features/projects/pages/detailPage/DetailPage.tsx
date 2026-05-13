@@ -20,7 +20,7 @@ import { formatProjectPerson } from "../../utils/projectPeople";
 // ── Styles ────────────────────────────────────────────────────────────────────
 const pageStyle: React.CSSProperties = {
   padding: "24px",
-  maxWidth: 900,
+  maxWidth: 980,
   margin: "0 auto",
   paddingBottom: 0,
 };
@@ -60,38 +60,40 @@ const Field: React.FC<{ label: string; value: React.ReactNode; fullWidth?: boole
   </div>
 );
 
-const HField: React.FC<{
+const DetailTile: React.FC<{
   label: string;
   value: React.ReactNode;
   fullWidth?: boolean;
-  alignTop?: boolean;
-}> = ({ label, value, fullWidth, alignTop }) => (
+  muted?: boolean;
+}> = ({ label, value, fullWidth, muted }) => (
   <div
     style={{
       gridColumn: fullWidth ? "1 / -1" : undefined,
-      display: fullWidth ? "block" : "flex",
-      alignItems: alignTop ? "flex-start" : "center",
-      padding: "12px 16px",
-      borderBottom: "1px solid #f3f4f6",
+      minWidth: 0,
+      padding: "14px 16px",
+      border: "1px solid #e5e7eb",
+      borderRadius: 8,
+      background: muted ? "#f9fafb" : "#ffffff",
     }}
   >
-    <div
+    <p
       style={{
-        minWidth: 140,
-        fontSize: 13,
+        margin: "0 0 6px",
         color: "#6b7280",
-        fontWeight: 500,
-        marginBottom: fullWidth ? 6 : 0,
+        fontSize: 12,
+        fontWeight: 600,
+        lineHeight: 1.35,
       }}
     >
       {label}
-    </div>
+    </p>
     <div
       style={{
-        flex: 1,
-        fontSize: 14,
+        minWidth: 0,
         color: "#111827",
-        fontWeight: 500,
+        fontSize: 14,
+        fontWeight: 600,
+        lineHeight: 1.45,
         wordBreak: "break-word",
       }}
     >
@@ -573,7 +575,6 @@ const ReorderedMobileDetailTab: React.FC<{
         <MobileField label="Tên dự án" value={project.title} fullWidth />
         <MobileField label="Giai đoạn" value={<ProjectStatusBadge kind="phase" label={project.milestoneTitle} />} />
         {project.description && <MobileField label="Mô tả" value={project.description} fullWidth />}
-        <MobileField label="Tiến độ hiện tại" value={project.currentProgress || "—"} />
         <MobileField label="Khách hàng" value={<CustomerHighlight value={project.customer} />} />
         <MobileField label="Phụ trách" value={project.leaderName} />
         <MobileField
@@ -608,14 +609,14 @@ const ReorderedDesktopSidebar: React.FC<{
   return (
     <>
       <Field
+        label="Tên dự án"
+        value={<span style={{ fontWeight: 700, color: "#006aad" }}>{project.title}</span>}
+      />
+      <Field
         label="Mã Công Ty"
         value={<CompanyCodeHighlight code={officialProjectCode} />}
       />
       <Field label="Mã nội bộ" value={project.internalCode || "—"} />
-      <Field
-        label="Tên dự án"
-        value={<span style={{ fontWeight: 600, color: "#006aad" }}>{project.title}</span>}
-      />
       <Field label="Mô tả" value={project.description || "—"} />
       <Field label="Khách hàng" value={<CustomerHighlight value={project.customer} />} />
       <Field label="BU" value={project.businessUnitCode || "—"} />
@@ -633,20 +634,27 @@ const ReorderedDesktopSidebar: React.FC<{
 };
 
 const ReorderedDesktopDetailGrid: React.FC<{ project: IProject }> = ({ project }) => (
-  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
-    <HField
+  <div
+    style={{
+      display: "grid",
+      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+      gap: 12,
+      padding: 16,
+      background: "#ffffff",
+    }}
+  >
+    <DetailTile
       label="Cập nhật gần nhất"
       value={project.modifiedAt ? convertToVietnameseFormat(project.modifiedAt) : "—"}
     />
-    <HField label="Kết quả dự án" value={<ProjectStatusBadge kind="result" label={project.statusTitle} />} />
-    <HField label="Giai đoạn" value={<ProjectStatusBadge kind="phase" label={project.milestoneTitle} />} />
-    <HField label="Tiến độ hiện tại" value={project.currentProgress || "—"} />
-    <HField label="Phụ trách" value={project.leaderName} />
+    <DetailTile label="Kết quả dự án" value={<ProjectStatusBadge kind="result" label={project.statusTitle} />} />
+    <DetailTile label="Giai đoạn" value={<ProjectStatusBadge kind="phase" label={project.milestoneTitle} />} />
+    <DetailTile label="Phụ trách" value={project.leaderName || "—"} />
     {project.memberNames && project.memberNames.length > 0 && (
-      <HField label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
+      <DetailTile label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
     )}
     {project.technologyTitles && project.technologyTitles.length > 0 && (
-      <HField label="Công nghệ" value={project.technologyTitles.join(", ")} fullWidth />
+      <DetailTile label="Công nghệ" value={project.technologyTitles.join(", ")} fullWidth />
     )}
   </div>
 );
@@ -1093,6 +1101,17 @@ const ProjectDetailPage: React.FC = () => {
                 padding: 20,
               }}
             >
+              <p
+                style={{
+                  margin: "0 0 16px",
+                  color: "#111827",
+                  fontSize: 15,
+                  fontWeight: 800,
+                  lineHeight: 1.35,
+                }}
+              >
+                Thông tin chính
+              </p>
               <ReorderedDesktopSidebar
                 project={project}
                 officialProjectCode={officialProjectCode}

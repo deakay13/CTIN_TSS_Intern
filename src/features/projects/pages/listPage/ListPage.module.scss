@@ -393,6 +393,82 @@
   }
 }
 
+.projectCodeSummaryCell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.projectCodeSummaryMain {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.projectCodeSummaryMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.projectSecondaryCode {
+  max-width: 100%;
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.projectSyncBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.projectSyncBadgeIcon {
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+
+.projectSyncBadgeGreen {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.projectSyncBadgeAmber {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.projectSyncBadgeBlue {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #006aad;
+}
+
+.projectSyncBadgeGray {
+  border-color: #e5e7eb;
+  background: #f9fafb;
+  color: #6b7280;
+}
+
 .projectNameCell,
 .compactTextCell,
 .currentProgressCell {
@@ -876,6 +952,8 @@
 
 .projectPanelBadge {
   display: inline-flex;
+  align-items: center;
+  gap: 4px;
   max-width: 100%;
   padding: 2px 8px;
   border: 1px solid #e5e7eb;
@@ -908,6 +986,59 @@
   border-color: #e5e7eb;
   background: #f9fafb;
   color: #475569;
+}
+
+.projectPanelBadgeIcon {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+.projectPanelCodeSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.projectPanelCodeSummaryHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.projectPanelPrimaryCode {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.projectPanelCodeType {
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.projectPanelCodeSummaryTitle {
+  min-width: 0;
+  color: #111827;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.projectPanelCodeRows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: #4b5563;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
 }
 
 .projectPanelSyncBody {

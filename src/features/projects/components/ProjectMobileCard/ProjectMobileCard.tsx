@@ -260,10 +260,12 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
           <span className={styles.fieldLabel}>Kết quả dự án</span>
           <span className={styles.fieldValue}>{p.statusTitle || "—"}</span>
         </div>
-        <div className={`${styles.cardField} ${styles.fieldFullWidth}`}>
-          <span className={styles.fieldLabel}>Tiến độ hiện tại</span>
-          <span className={styles.fieldValue}>{p.currentProgress || "—"}</span>
-        </div>
+        {p.description && (
+          <div className={`${styles.cardField} ${styles.fieldFullWidth}`}>
+            <span className={styles.fieldLabel}>Mô tả dự án</span>
+            <span className={styles.fieldValue}>{p.description}</span>
+          </div>
+        )}
         <div className={styles.cardField}>
           <span className={styles.fieldLabel}>Ngân sách</span>
           <span className={styles.fieldValue}>

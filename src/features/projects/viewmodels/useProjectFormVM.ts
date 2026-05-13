@@ -265,7 +265,6 @@ export const useProjectFormVM = (
       if (!payload.title?.trim()) newErrors.title = "Tên dự án là bắt buộc.";
       if (!payload.technologyIds || payload.technologyIds.length === 0) newErrors.technologyIds = "Vui lòng chọn ít nhất một công nghệ.";
       if (!payload.milestoneId) newErrors.milestoneId = "Vui lòng chọn giai đoạn dự án.";
-      if (!payload.currentProgress?.trim()) newErrors.currentProgress = "Vui lòng nhập tiến độ hiện tại.";
       if (!payload.statusId) newErrors.statusId = "Vui lòng chọn kết quả dự án.";
       if (!payload.customer?.trim()) newErrors.customer = "Thông tin khách hàng là bắt buộc.";
       if (!payload.businessUnitCode?.trim()) newErrors.businessUnitCode = "Vui lòng chọn Business Unit.";

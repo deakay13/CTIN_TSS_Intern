@@ -31,6 +31,7 @@ interface IWorklogFormProps {
   preselectedProjectId?: number;
   preselectedPlanId?: number;
   preselectedActivityType?: ActivityType;
+  lockPreselectedProject?: boolean;
   onSaved: () => void;
   onCancel: () => void;
   embedded?: boolean;
@@ -42,6 +43,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   preselectedProjectId,
   preselectedPlanId,
   preselectedActivityType,
+  lockPreselectedProject = false,
   onSaved,
   onCancel,
   embedded = false,
@@ -61,6 +63,15 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
 
   const isEdit = !!worklogId;
   const isProject = form.activityType === "Project";
+  const isProjectContextLocked =
+    !isEdit &&
+    lockPreselectedProject &&
+    isProject &&
+    !!preselectedProjectId &&
+    form.projectId === preselectedProjectId;
+  const selectedProject = isProject && form.projectId
+    ? projects.find((project) => project.id === form.projectId)
+    : undefined;
 
   const projectOpts = projects.map((p) => ({
     value: String(p.id),
@@ -141,6 +152,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
               value={form.activityType}
               onChange={(v) => setField("activityType", v as typeof form.activityType)}
               error={errors.activityType}
+              disabled={isProjectContextLocked}
             />
           </div>
         </div>
@@ -163,6 +175,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     onChange={(v) => setField("projectId", v ? Number(v) : undefined)}
                     placeholder="Chọn dự án..."
                     error={errors.projectId}
+                    disabled={isProjectContextLocked}
                   />
                 </div>
               ) : (
@@ -176,6 +189,15 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     placeholder="Chọn kế hoạch..."
                     error={errors.planId}
                   />
+                </div>
+              )}
+
+              {isProject && selectedProject && (
+                <div className={styles.fullWidth}>
+                  <label className={styles.fieldLabel}>Mô tả dự án</label>
+                  <div className={styles.projectDescriptionValue}>
+                    {selectedProject.description || "Chưa có mô tả dự án."}
+                  </div>
                 </div>
               )}
 
@@ -258,11 +280,11 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
           </div>
         )}
 
-        {/* ── Section 3: Effort & Mô tả ── */}
+        {/* ── Section 3: Effort & work summary ── */}
         <div className={styles.formSection}>
           <h3>
             <Icon iconName="Clock" />
-            Nội dung công việc
+            Công việc thực hiện trong Tuần
           </h3>
           <div className={styles.formGrid}>
             <div>
@@ -281,14 +303,14 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
             <div /> {/* Spacer */}
             <div className={styles.fullWidth}>
               <CustomTextField
-                label="Mô tả công việc"
+                label="Công việc thực hiện trong Tuần"
                 required
                 multiline
                 rows={5}
                 autoResize
                 value={form.description}
                 onChange={(v) => setField("description", v)}
-                placeholder="Mô tả chi tiết công việc đã thực hiện..."
+                placeholder="Nhập công việc đã thực hiện trong tuần..."
                 error={errors.description}
                 className={styles.worklogDescriptionField}
               />

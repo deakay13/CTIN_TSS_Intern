@@ -190,7 +190,7 @@ export default class WorklogService {
     if (payload.effort && payload.effort % 0.5 !== 0)
       errors.push("Thời lượng phải là bội số của 0.5 ngày (ví dụ: 0.5, 1.0, 1.5...)."); // REP-BR-06 step
     if (!payload.description?.trim())
-      errors.push("Mô tả công việc là bắt buộc."); // REP-BR-07
+      errors.push("Công việc thực hiện trong Tuần là bắt buộc."); // REP-BR-07
 
     if (errors.length > 0) throw new Error(errors.join(" "));
   }

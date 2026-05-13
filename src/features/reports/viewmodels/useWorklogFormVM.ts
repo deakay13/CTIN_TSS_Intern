@@ -343,7 +343,7 @@ export const useWorklogFormVM = (
     if (form.effort && form.effort % EFFORT_DAY_STEP !== 0 && !allowExistingEffort) {
       newErrors.effort = "Thời lượng phải là bội số của 0.5 ngày (ví dụ: 0.5, 1.0, 1.5...).";
     }
-    if (!form.description?.trim()) newErrors.description = "Mô tả công việc là bắt buộc.";
+    if (!form.description?.trim()) newErrors.description = "Công việc thực hiện trong Tuần là bắt buộc.";
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -413,7 +413,7 @@ export const useWorklogFormVM = (
       };
       const buildProjectDetails = (targetProjectId: number) => {
         if (!worklogId || !oldW) {
-          return `${actorName} đã ghi nhận ${formatEffortWithDayUnit(payload.effort)} làm việc: ${payload.description || "(không có mô tả)"}`;
+          return `${actorName} đã ghi nhận ${formatEffortWithDayUnit(payload.effort)} làm việc: ${payload.description || "(chưa có công việc thực hiện trong tuần)"}`;
         }
 
         const diffs: string[] = [];
@@ -439,7 +439,7 @@ export const useWorklogFormVM = (
           diffs.push(`Thời lượng: ${formatEffortWithDayUnit(oldW.effort)} -> ${formatEffortWithDayUnit(payload.effort)}`);
         }
         if ((oldW.description || "") !== (payload.description || "")) {
-          diffs.push(`Mô tả: "${oldW.description || ""}" -> "${payload.description || ""}"`);
+          diffs.push(`Công việc thực hiện trong Tuần: "${oldW.description || ""}" -> "${payload.description || ""}"`);
         }
         if ((oldW.nextPlan || "") !== (payload.nextPlan || "")) {
           diffs.push(`Kế hoạch tiếp: "${oldW.nextPlan || ""}" -> "${payload.nextPlan || ""}"`);
@@ -457,7 +457,7 @@ export const useWorklogFormVM = (
       };
       const buildPlanDetails = (targetPlanId: number) => {
         if (!worklogId || !oldW) {
-          return `${actorName} báo cáo tiến độ: ${payload.description || "(không có mô tả)"}`;
+          return `${actorName} báo cáo công việc thực hiện trong tuần: ${payload.description || "(chưa có nội dung)"}`;
         }
 
         const diffs: string[] = [];
@@ -477,7 +477,7 @@ export const useWorklogFormVM = (
           diffs.push(`Thời lượng: ${formatEffortWithDayUnit(oldW.effort)} -> ${formatEffortWithDayUnit(payload.effort)}`);
         }
         if ((oldW.description || "") !== (payload.description || "")) {
-          diffs.push(`Nội dung: "${oldW.description || ""}" -> "${payload.description || ""}"`);
+          diffs.push(`Công việc thực hiện trong Tuần: "${oldW.description || ""}" -> "${payload.description || ""}"`);
         }
         if ((oldW.nextPlan || "") !== (payload.nextPlan || "")) {
           diffs.push(`Kế hoạch tiếp: "${oldW.nextPlan || ""}" -> "${payload.nextPlan || ""}"`);

@@ -116,6 +116,22 @@
   font-weight: 500;
 }
 
+.projectDescriptionValue {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1px solid rgba(176, 190, 197, 0.5);
+  border-radius: 14px;
+  background: #f5f7f9;
+  box-sizing: border-box;
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .addPlanBtn {
   height: 42px; /* Standardize with input height if needed, or allow flex alignment */
   flex-shrink: 0;

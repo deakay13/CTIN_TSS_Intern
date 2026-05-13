@@ -64,7 +64,7 @@ const displayNameMap: Record<string, string> = {
   bulk: "Giải trình hàng loạt",
   preview: "Xem trước",
   "assign-project-code": "Cấp mã dự án",
-  projects: "Dự án",
+  projects: "Tổng hợp Dự án",
   reports: "Báo cáo",
   categories: "Danh mục",
   weekly: "Báo cáo tuần",

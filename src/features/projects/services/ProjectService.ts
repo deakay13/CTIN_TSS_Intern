@@ -190,7 +190,6 @@ export default class ProjectService {
     if (!payload.technologyIds || payload.technologyIds.length === 0)
       throw new Error("Vui lòng chọn ít nhất một công nghệ."); // PRJ-BR-02
     if (!payload.milestoneId) throw new Error("Vui lòng chọn giai đoạn dự án."); // PRJ-BR-06
-    if (!payload.currentProgress?.trim()) throw new Error("Vui lòng nhập tiến độ hiện tại."); // PRJ-BR-07
     if (!payload.statusId) throw new Error("Vui lòng chọn kết quả dự án.");
     if (!payload.customer?.trim()) throw new Error("Thông tin khách hàng là bắt buộc."); // PRJ-BR-05
     if (!payload.businessUnitCode?.trim()) throw new Error("Vui lòng chọn Business Unit.");

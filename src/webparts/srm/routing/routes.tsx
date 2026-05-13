@@ -35,7 +35,7 @@ export const ROUTES: IRouteMeta[] = [
   {
     key: "projects",
     path: "/projects",
-    label: "Dự án",
+    label: "Tổng hợp Dự án",
     icon: "ProjectCollection",
     description: "Quản lý dự án nội bộ của trung tâm.",
     resourceCode: "projects",
