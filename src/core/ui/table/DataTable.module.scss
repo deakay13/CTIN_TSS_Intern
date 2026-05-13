@@ -126,18 +126,35 @@
 }
 
 .headerContent {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  position: relative;
+  display: block;
+  min-height: 18px;
 }
 
 .headerTitle {
-  flex: 1 1 auto;
+  display: block;
+  width: 100%;
   min-width: 0;
+  text-align: left;
+}
+
+.headerContentCenter {
+  .headerTitle {
+    text-align: center;
+  }
+}
+
+.headerContentRight {
+  .headerTitle {
+    text-align: right;
+  }
 }
 
 .headerIcons {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   gap: 4px;

@@ -30,7 +30,7 @@ import { getWeekRange } from "@features/reports/services/WeekHelper";
 import type { IAPCProject, IAPCProjectCode } from "../../models/IApcProject";
 import type { ISyncTimelineStep } from "../../services/SyncService";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
-import { getProjectPrimaryCode, getProjectTrackingToken } from "../../utils/projectDisplay";
+import { getProjectTrackingToken } from "../../utils/projectDisplay";
 import { formatProjectPerson } from "../../utils/projectPeople";
 import styles from "./ListPage.module.scss";
 
@@ -397,8 +397,8 @@ const ProjectPanelBadge: React.FC<{
 
 const ProjectCodeSummaryCell: React.FC<{
   project: IProject;
-  onOpenDetail: (project: IProject) => void;
-}> = ({ project, onOpenDetail }) => {
+  onOpenProject: (project: IProject) => void;
+}> = ({ project, onOpenProject }) => {
   const syncBadge = getProjectSyncBadge(project);
   const trackingToken = getProjectTrackingToken(project);
   const primaryCode = project.projectCode || project.internalCode || trackingToken;
@@ -421,9 +421,9 @@ const ProjectCodeSummaryCell: React.FC<{
           className={styles.internalCodeLink}
           onClick={(event) => {
             event.stopPropagation();
-            onOpenDetail(project);
+            onOpenProject(project);
           }}
-          title={`Xem chi tiết ${primaryCode || "dự án"}`}
+          title={`Xem thông tin ${primaryCode || "dự án"}`}
         >
           {primaryCode || "—"}
         </button>
@@ -591,10 +591,6 @@ const ProjectListPage: React.FC = () => {
   React.useEffect(() => {
     ctx.setSearchTerm(debouncedSearch);
   }, [debouncedSearch, ctx.setSearchTerm]);
-
-  // ── History callout state ────────────────────────────────────────────────
-  const [historyCalloutOpen, setHistoryCalloutOpen] = React.useState(false);
-  const historyBtnRef = React.useRef<HTMLButtonElement>(null);
 
   // ── History side panel state ──────────────────────────────────────────────
   const [historyPanelProject, setHistoryPanelProject] = React.useState<IProject | null>(null);
@@ -836,7 +832,6 @@ const ProjectListPage: React.FC = () => {
     [navigate],
   );
 
-
   const getProjectRowStyle = React.useCallback(
     (project: IProject): React.CSSProperties | undefined =>
       isPendingSyncProject(project)
@@ -933,36 +928,16 @@ const ProjectListPage: React.FC = () => {
   const hasData = ctx.filteredProjects.length > 0;
   const isFirstLoad = ctx.loading && !hasData;
 
-  // ── Aggregated recent changes for callout ───────────────────────────────
-  const recentChanges = React.useMemo(() => {
-    const all: { projectTitle: string; projectCode: string; action: string; actorName?: string; details?: string; timestamp: string }[] = [];
-    for (const p of localFiltered) {
-      for (const evt of (p.histories || [])) {
-        all.push({
-          projectTitle: p.title,
-          projectCode: getProjectPrimaryCode(p) || "",
-          action: evt.action,
-          actorName: evt.actorName,
-          details: evt.details,
-          timestamp: evt.timestamp,
-        });
-      }
-    }
-    return all
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-      .slice(0, 20);
-  }, [localFiltered]);
-
   // ── Column definitions ────────────────────────────────────────────────────
   const columns: Column<IProject>[] = React.useMemo(
     () => [
       {
         title: "Cập nhật",
-        width: "116px",
-        sticky: "left",
+        width: "112px",
+        align: "center",
         sortAccessor: (p) => (p.modifiedAt ? new Date(p.modifiedAt) : null),
         render: (p) => {
-          if (!p.modifiedAt) return "—";
+          if (!p.modifiedAt) return <span className={styles.cellCenter}>—</span>;
           const d = new Date(p.modifiedAt);
           const weekNum = getISOWeekNumber(d);
           const isCurrent = weekNum === ctx.currentWeek && d.getFullYear() === ctx.currentYear;
@@ -973,7 +948,7 @@ const ProjectListPage: React.FC = () => {
           return (
             <button
               type="button"
-              className={styles.updateCellBtn}
+              className={`${styles.updateCellBtn} ${styles.cellCenter}`}
               onClick={(e) => { e.stopPropagation(); openProjectPanel(p); }}
               title="Xem lịch sử thay đổi"
             >
@@ -985,7 +960,7 @@ const ProjectListPage: React.FC = () => {
                 )}
                 <span style={{ fontSize: 13, fontWeight: 500, color: '#374151' }}>{dateStr}</span>
               </div>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', paddingLeft: 12 }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center', paddingLeft: 0 }}>
                 <span style={{ 
                   fontSize: 11, 
                   padding: '2px 6px', 
@@ -1006,103 +981,128 @@ const ProjectListPage: React.FC = () => {
 
       {
         title: "Mã dự án",
-        width: "190px",
+        width: "180px",
+        align: "left",
         wrapText: true,
         sortAccessor: (p) => `${p.projectCode || ""} ${p.internalCode || ""}`,
         render: (p) => (
-          <ProjectCodeSummaryCell project={p} onOpenDetail={openProjectDetail} />
+          <div className={styles.cellLeft}>
+            <ProjectCodeSummaryCell project={p} onOpenProject={openProjectPanel} />
+          </div>
         ),
       },
       {
         title: "Tên dự án",
-        width: "170px",
+        width: "210px",
+        align: "left",
         wrapText: true,
         sortAccessor: (p) => p.title,
         render: (p) => (
-          <span className={styles.projectNameCell}>{p.title}</span>
+          <span className={`${styles.projectNameCell} ${styles.cellLeft}`}>{p.title}</span>
         ),
       },
       {
         title: "Mô tả dự án",
-        width: "210px",
+        width: "260px",
+        align: "left",
         wrapText: true,
         sortAccessor: (p) => p.description || "",
-        render: (p) => <span className={styles.currentProgressCell}>{p.description || "—"}</span>,
+        render: (p) => <span className={`${styles.currentProgressCell} ${styles.cellLeft}`}>{p.description || "—"}</span>,
       },
       {
         title: "Bắt đầu",
-        width: "92px",
+        width: "100px",
+        align: "center",
         sortAccessor: (p) => (p.startDate ? new Date(p.startDate) : null),
         render: (p) =>
-          p.startDate
-            ? new Date(p.startDate).toLocaleDateString("vi-VN")
-            : "—",
+          <span className={styles.cellCenter}>
+            {p.startDate
+              ? new Date(p.startDate).toLocaleDateString("vi-VN")
+              : "—"}
+          </span>,
       },
       {
         title: "Giai đoạn",
-        width: "108px",
+        width: "120px",
+        align: "center",
         wrapText: true,
         sortAccessor: (p) => p.milestoneTitle || "",
-        render: (p) => <span className={styles.compactTextCell}>{p.milestoneTitle || "—"}</span>,
+        render: (p) => <span className={`${styles.compactTextCell} ${styles.cellCenter}`}>{p.milestoneTitle || "—"}</span>,
       },
       {
         title: "Kết quả dự án",
-        width: "126px",
+        width: "150px",
+        align: "center",
         wrapText: true,
         sortAccessor: (p) => p.statusTitle || "",
-        render: (p) => <span className={styles.compactTextCell}>{p.statusTitle || "—"}</span>,
+        render: (p) => <span className={`${styles.compactTextCell} ${styles.cellCenter}`}>{p.statusTitle || "—"}</span>,
       },
       {
         title: "Ngân sách",
-        width: "108px",
+        width: "126px",
+        align: "right",
         sortAccessor: (p) => p.budget ?? 0,
-        render: (p) => (typeof p.budget === "number" ? p.budget.toLocaleString("vi-VN") : "—"),
+        render: (p) => (
+          <span className={styles.amountCell}>
+            {typeof p.budget === "number" ? p.budget.toLocaleString("vi-VN") : "—"}
+          </span>
+        ),
       },
       {
         title: "Khách hàng",
-        width: "120px",
+        width: "150px",
+        align: "left",
         wrapText: true,
         sortAccessor: (p) => p.customer,
-        render: (p) => <span className={styles.compactTextCell}>{p.customer || "—"}</span>,
+        render: (p) => <span className={`${styles.compactTextCell} ${styles.cellLeft}`}>{p.customer || "—"}</span>,
       },
       {
         title: "BU",
-        width: "64px",
+        width: "70px",
+        align: "center",
         sortAccessor: (p) => p.businessUnitCode,
-        render: (p) => p.businessUnitCode || "—",
+        render: (p) => <span className={styles.cellCenter}>{p.businessUnitCode || "—"}</span>,
       },
       {
         title: "AM",
-        width: "92px",
+        width: "120px",
+        align: "left",
         wrapText: true,
         sortAccessor: (p) => p.am,
-        render: (p) => <span className={styles.compactTextCell}>{formatProjectPerson(p.am) || "—"}</span>,
+        render: (p) => <span className={`${styles.compactTextCell} ${styles.cellLeft}`}>{formatProjectPerson(p.am) || "—"}</span>,
       },
       {
         title: "Phụ trách",
-        width: "120px",
+        width: "150px",
+        align: "left",
         wrapText: true,
         sortAccessor: (p) => p.leaderName || "",
-        render: (p) => <span className={styles.compactTextCell}>{p.leaderName || "—"}</span>,
+        render: (p) => <span className={`${styles.compactTextCell} ${styles.cellLeft}`}>{p.leaderName || "—"}</span>,
       },
       {
         title: "Thành viên",
-        width: "104px",
+        width: "118px",
+        align: "center",
         render: (p) => (
-          <div onClick={(e) => e.stopPropagation()}>
+          <div className={styles.cellCenter} onClick={(e) => e.stopPropagation()}>
             <ProjectMembersCell project={p} />
           </div>
         ),
       },
-      ...(localFiltered.some((p) => ctx.canEditProject(p)) ? [{
+      {
         title: "Hành động",
-        width: "112px",
-        sticky: "right" as const,
-        right: 0,
+        width: "116px",
+        align: "center",
         render: (p: IProject) => {
           const canEdit = ctx.canEditProject(p);
           return (
             <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
+              <ViewButton
+                variant="icon"
+                title="Xem chi tiết"
+                aria-label="Xem chi tiết dự án"
+                onClick={() => openProjectDetail(p)}
+              />
 
               {canEdit && (
                 <>
@@ -1125,9 +1125,9 @@ const ProjectListPage: React.FC = () => {
             </div>
           );
         },
-      }] : []),
+      },
     ],
-    [ctx, navigate, openProjectDetail, openProjectPanel, localFiltered],
+    [ctx, navigate, openProjectDetail, openProjectPanel],
   );
 
   return (
@@ -1221,17 +1221,6 @@ const ProjectListPage: React.FC = () => {
             </div>
 
             <div className={styles.actionGroup}>
-              {/* Thay đổi gần đây */}
-              <button
-                type="button"
-                ref={historyBtnRef}
-                className={`${styles.historyToggle} ${historyCalloutOpen ? styles.historyToggleActive : ""}`}
-                onClick={() => setHistoryCalloutOpen(!historyCalloutOpen)}
-              >
-                <Icon iconName="History" style={{ fontSize: 14 }} />
-                {!isMobile && "Thay đổi gần đây"}
-              </button>
-
               <button
                 type="button"
                 ref={filterBtnRef}
@@ -1514,62 +1503,6 @@ const ProjectListPage: React.FC = () => {
             </div>
           </div>
         </>
-      )}
-
-      {/* ── History Callout (Desktop + Mobile) ── */}
-      {historyCalloutOpen && (
-        <Callout
-          target={historyBtnRef.current}
-          onDismiss={() => setHistoryCalloutOpen(false)}
-          directionalHint={DirectionalHint.bottomAutoEdge}
-          isBeakVisible={false}
-          gapSpace={4}
-          setInitialFocus
-          styles={{
-            calloutMain: {
-              padding: 0,
-              width: isMobile ? "100%" : 480,
-              maxWidth: isMobile ? "min(calc(100vw - 24px), 360px)" : undefined,
-              maxHeight: "75vh",
-              overflowY: "auto",
-              overflowX: "hidden",
-              borderRadius: 8,
-              boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
-            }
-          }}
-        >
-          <div className={styles.historyCalloutHeader}>
-            <h4>Thay đổi gần đây</h4>
-          </div>
-          <div className={styles.historyCalloutBody}>
-            {recentChanges.length === 0 ? (
-              <div style={{ padding: 20, textAlign: "center", color: "#9ca3af", fontSize: 13, fontStyle: "italic" }}>
-                Chưa có thay đổi nào.
-              </div>
-            ) : (
-              <div className={styles.timeline}>
-                {recentChanges.map((evt, i) => (
-                  <div key={i} className={styles.timelineItem}>
-                    <div className={styles.timelineHeader}>
-                      <span className={styles.timelineCode}>
-                        {evt.projectCode}
-                      </span>
-                      <span className={styles.timelineAction}>{evt.action}</span>
-                    </div>
-                    {evt.details && (
-                      <div className={styles.timelineDetails}>{evt.details}</div>
-                    )}
-                    <div className={styles.timelineDate}>
-                      {evt.actorName ? `${evt.actorName} • ` : ""}
-                      {new Date(evt.timestamp).toLocaleDateString("vi-VN")} {new Date(evt.timestamp).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
-                      {" — "}{evt.projectTitle}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </Callout>
       )}
 
       {/* ── History Side Panel ── */}

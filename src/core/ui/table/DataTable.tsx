@@ -8,6 +8,7 @@ export type Column<T> = {
   title: React.ReactNode;
   render: (item: T) => React.ReactNode;
   width?: string;
+  align?: "left" | "center" | "right";
   wrapText?: boolean;
   sticky?: "left" | "right";
   left?: string | number;
@@ -30,6 +31,12 @@ type DataTableProps<T> = {
   renderExpandRow?: (item: T) => React.ReactNode | null;
   getRowStyle?: (item: T) => React.CSSProperties | undefined;
 };
+
+function getHeaderAlignClass(align?: "left" | "center" | "right"): string {
+  if (align === "center") return styles.headerContentCenter;
+  if (align === "right") return styles.headerContentRight;
+  return "";
+}
 
 function GroupRow<T>({
   groupName,
@@ -308,6 +315,7 @@ function DataTable<T>({
                       left,
                       right: col.sticky === "right" ? col.right ?? 0 : undefined,
                       cursor: isSortable ? "pointer" : "default",
+                      textAlign: col.align,
                     }}
                     onClick={() => {
                       if (!isSortable) return;
@@ -322,7 +330,7 @@ function DataTable<T>({
                       });
                     }}
                   >
-                    <div className={styles.headerContent}>
+                    <div className={`${styles.headerContent} ${getHeaderAlignClass(col.align)}`}>
                       <span className={styles.headerTitle}>{col.title}</span>
                       <span className={styles.headerIcons}>
                         {isSortable && (
@@ -412,6 +420,7 @@ function DataTable<T>({
                     left,
                     right: col.sticky === "right" ? col.right ?? 0 : undefined,
                     cursor: isSortable ? "pointer" : "default",
+                    textAlign: col.align,
                   }}
                   onClick={() => {
                     if (!isSortable) return;
@@ -426,7 +435,7 @@ function DataTable<T>({
                     });
                   }}
                 >
-                  <div className={styles.headerContent}>
+                  <div className={`${styles.headerContent} ${getHeaderAlignClass(col.align)}`}>
                     <span className={styles.headerTitle}>{col.title}</span>
                     <span className={styles.headerIcons}>
                       {isSortable && (
