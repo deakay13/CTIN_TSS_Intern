@@ -324,19 +324,28 @@ export const useWorklogFormVM = (
     const reportYear = worklogId && existingWorklogRef.current
       ? existingWorklogRef.current.year
       : form.year;
+    const reportActivityType = worklogId && existingWorklogRef.current
+      ? existingWorklogRef.current.activityType
+      : form.activityType;
+    const reportProjectId = worklogId && existingWorklogRef.current
+      ? existingWorklogRef.current.projectId
+      : form.projectId;
+    const reportPlanId = worklogId && existingWorklogRef.current
+      ? existingWorklogRef.current.planId
+      : form.planId;
 
     // Client-side validate (Inline)
     const newErrors: Record<string, string> = {};
     if (!reportWeek || !reportYear) newErrors.week = "Tuần là bắt buộc.";
-    if (!form.activityType) newErrors.activityType = "Loại hoạt động là bắt buộc.";
-    if (form.activityType === "Project" && !form.projectId) newErrors.projectId = "Dự án là bắt buộc.";
-    if (form.activityType && form.activityType !== "Project" && !form.planId) newErrors.planId = "Kế hoạch là bắt buộc.";
+    if (!reportActivityType) newErrors.activityType = "Loại hoạt động là bắt buộc.";
+    if (reportActivityType === "Project" && !reportProjectId) newErrors.projectId = "Dự án là bắt buộc.";
+    if (reportActivityType && reportActivityType !== "Project" && !reportPlanId) newErrors.planId = "Kế hoạch là bắt buộc.";
     if (!form.categoryIds || form.categoryIds.length === 0) newErrors.categoryIds = "Vui lòng chọn công nghệ.";
-    if (!form.phaseId && form.activityType) newErrors.phaseId = "Vui lòng chọn giai đoạn.";
-    if (form.activityType === "Project" && !form.currentProgress?.trim()) newErrors.currentProgress = "Vui lòng nhập tiến độ hiện tại.";
-    if (!form.statusId && form.activityType) newErrors.statusId = "Vui lòng chọn kết quả dự án.";
-    if (form.activityType === "Project" && form.scopeIds.length === 0) newErrors.scopeIds = "Vui lòng chọn phạm vi.";
-    if (form.activityType && form.activityType !== "Project" && !form.endDate) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
+    if (!form.phaseId && reportActivityType) newErrors.phaseId = "Vui lòng chọn giai đoạn.";
+    if (reportActivityType === "Project" && !form.currentProgress?.trim()) newErrors.currentProgress = "Vui lòng nhập tiến độ hiện tại.";
+    if (!form.statusId && reportActivityType) newErrors.statusId = "Vui lòng chọn kết quả dự án.";
+    if (reportActivityType === "Project" && form.scopeIds.length === 0) newErrors.scopeIds = "Vui lòng chọn phạm vi.";
+    if (reportActivityType && reportActivityType !== "Project" && !form.endDate) newErrors.endDate = "Ngày kết thúc là bắt buộc.";
     if ((!form.effort || form.effort < EFFORT_DAY_MIN || form.effort > EFFORT_DAY_MAX) && !allowExistingEffort) {
       newErrors.effort = `Thời lượng phải từ ${EFFORT_DAY_MIN} đến ${EFFORT_DAY_MAX} ngày.`;
     }
@@ -354,16 +363,16 @@ export const useWorklogFormVM = (
     const payload: IWorklogInput = {
       week: reportWeek,
       year: reportYear,
-      activityType: form.activityType,
-      projectId: form.activityType === "Project" ? form.projectId : undefined,
-      planId: form.activityType !== "Project" ? form.planId : undefined,
+      activityType: reportActivityType,
+      projectId: reportActivityType === "Project" ? reportProjectId : undefined,
+      planId: reportActivityType !== "Project" ? reportPlanId : undefined,
       categoryIds: form.categoryIds,
       phaseId: form.phaseId,
-      currentProgress: form.activityType === "Project" ? form.currentProgress : undefined,
+      currentProgress: reportActivityType === "Project" ? form.currentProgress : undefined,
       statusId: form.statusId,
-      endDate: form.activityType !== "Project" ? form.endDate : undefined,
+      endDate: reportActivityType !== "Project" ? form.endDate : undefined,
       effort: form.effort,
-      scopeIds: form.activityType === "Project" ? form.scopeIds : undefined,
+      scopeIds: reportActivityType === "Project" ? form.scopeIds : undefined,
       description: form.description,
       nextPlan: form.nextPlan,
       risk: form.risk,

@@ -152,7 +152,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
               value={form.activityType}
               onChange={(v) => setField("activityType", v as typeof form.activityType)}
               error={errors.activityType}
-              disabled={isProjectContextLocked}
+              disabled={isEdit || isProjectContextLocked}
             />
           </div>
         </div>
@@ -175,7 +175,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     onChange={(v) => setField("projectId", v ? Number(v) : undefined)}
                     placeholder="Chọn dự án..."
                     error={errors.projectId}
-                    disabled={isProjectContextLocked}
+                    disabled={isEdit || isProjectContextLocked}
                   />
                 </div>
               ) : (
@@ -188,6 +188,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     onChange={(v) => setField("planId", v ? Number(v) : undefined)}
                     placeholder="Chọn kế hoạch..."
                     error={errors.planId}
+                    disabled={isEdit}
                   />
                 </div>
               )}

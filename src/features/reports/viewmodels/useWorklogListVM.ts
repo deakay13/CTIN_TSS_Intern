@@ -133,7 +133,7 @@ export const useWorklogListVM = (
   const initial = getCurrentWeek();
   const [currentWeek, setCurrentWeek] = React.useState(initial.week);
   const [currentYear, setCurrentYear] = React.useState(initial.year);
-  const [timeFilterMode, setTimeFilterMode] = React.useState<WorklogTimeFilterMode>("week");
+  const [timeFilterMode, setTimeFilterMode] = React.useState<WorklogTimeFilterMode>("year");
   const [currentMonth, setCurrentMonth] = React.useState(() => new Date().getMonth() + 1);
   const [currentQuarter, setCurrentQuarter] = React.useState(() => getQuarter(new Date()));
 
