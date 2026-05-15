@@ -77,6 +77,40 @@ function hasEmail(field: any, email: string): boolean {
   return extractEmailArray(field).includes(email);
 }
 
+function normalizeEmail(value?: string | null): string {
+  return (value || "").trim().toLowerCase();
+}
+
+function extractPersonEmail(field: any): string {
+  if (!field) return "";
+  if (Array.isArray(field.results)) {
+    return normalizeEmail(field.results[0]?.EMail || field.results[0]?.Email);
+  }
+  if (Array.isArray(field)) {
+    return normalizeEmail(field[0]?.EMail || field[0]?.Email);
+  }
+  return normalizeEmail(field.EMail || field.Email);
+}
+
+function extractPersonTitle(field: any): string {
+  if (!field) return "";
+  if (Array.isArray(field.results)) {
+    return field.results[0]?.Title || "";
+  }
+  if (Array.isArray(field)) {
+    return field[0]?.Title || "";
+  }
+  return field.Title || "";
+}
+
+function getEmployeeEmail(item: any): string {
+  return extractPersonEmail(item.Account) || normalizeEmail(item.AccountEmail || item.Email);
+}
+
+function getEmployeeName(item: any, fallbackEmail = ""): string {
+  return extractPersonTitle(item.Account) || item.Title || fallbackEmail;
+}
+
 
 // ── Repository ────────────────────────────────────────────────────────────────
 
@@ -136,18 +170,21 @@ export default class DepartmentRepository extends ListRepository {
   public async getEmailsByDeptCode(deptCode: string): Promise<string[]> {
     if (!deptCode) return [];
     const depts = await this.getAllDepartments();
-    const dept = depts.find((d) => d.Code === deptCode);
-    if (!dept) return [];
+    const normalizedDeptCode = deptCode.trim().toUpperCase();
+    const matchedDepts = depts.filter((d) => d.Code?.trim().toUpperCase() === normalizedDeptCode);
+    if (matchedDepts.length === 0) return [];
     
     const emails = new Set<string>();
     const addEmails = (field: any) => {
       extractEmailArray(field).forEach((e) => emails.add(e));
     };
     
-    addEmails(dept.Manager);
-    addEmails(dept.DeputyManager);
-    addEmails(dept.Members);
-    addEmails(dept.Collaborators);
+    matchedDepts.forEach((dept) => {
+      addEmails(dept.Manager);
+      addEmails(dept.DeputyManager);
+      addEmails(dept.Members);
+      addEmails(dept.Collaborators);
+    });
     
     return Array.from(emails);
   }
@@ -155,13 +192,14 @@ export default class DepartmentRepository extends ListRepository {
   public async getAllEmployeeNames(): Promise<Record<string, string>> {
     try {
       const items = await this.getAllItems<any>(this.empListTitle, {
-        select: ["Title", "AccountEmail"],
+        select: ["Title", "AccountEmail", "Account/EMail", "Account/Title"],
+        expand: ["Account"],
       });
       const map: Record<string, string> = {};
       for (const item of items) {
-        const email = item.AccountEmail || item.Email;
-        if (email && item.Title) {
-          map[email.toLowerCase()] = item.Title;
+        const email = getEmployeeEmail(item);
+        if (email) {
+          map[email] = getEmployeeName(item, email);
         }
       }
       return map;
@@ -174,16 +212,18 @@ export default class DepartmentRepository extends ListRepository {
   public async getAllEmployees(): Promise<{ id: number; name: string; email: string }[]> {
     try {
       const items = await this.getAllItems<any>(this.empListTitle, {
+        select: ["Id", "Title", "AccountEmail", "Account/EMail", "Account/Title"],
+        expand: ["Account"],
         orderBy: [{ field: "Title", ascending: true }],
       });
       return items
-        .filter((i: any) => i.AccountEmail || i.Email)
+        .filter((i: any) => !!getEmployeeEmail(i))
         .map((i: any) => {
-          const email = i.AccountEmail || i.Email || "";
+          const email = getEmployeeEmail(i);
           return {
             id: i.Id,
-            name: i.Title || email,
-            email: email.toLowerCase(),
+            name: getEmployeeName(i, email),
+            email,
           };
         });
     } catch (err) {
@@ -199,15 +239,14 @@ export default class DepartmentRepository extends ListRepository {
     try {
       const allDepts = await this.getAllDepartments();
       const employees = await this.getAllItems<any>(this.empListTitle, {
-        filter: `AccountEmail eq '${email}'`,
-        select: ["Title", "AccountEmail"],
+        select: ["Title", "AccountEmail", "Account/EMail", "Account/Title"],
+        expand: ["Account"],
       });
 
-      const employee = employees[0];
-      const displayName = employee?.Title || email.split("@")[0];
-      const profile: IEmployeeProfile = { name: displayName, email };
-
-      const normalizedEmail = email.toLowerCase();
+      const normalizedEmail = normalizeEmail(email);
+      const employee = employees.find((item: any) => getEmployeeEmail(item) === normalizedEmail);
+      const displayName = employee ? getEmployeeName(employee, normalizedEmail) : email.split("@")[0];
+      const profile: IEmployeeProfile = { name: displayName, email: normalizedEmail };
 
       // Tìm TẤT CẢ dept mà user xuất hiện
       const matchingDepts = allDepts.filter(
@@ -255,17 +294,16 @@ export default class DepartmentRepository extends ListRepository {
     if (emails.size === 0) return {};
     try {
       const emailList = Array.from(emails);
-      const filter = emailList
-        .map((e) => `AccountEmail eq '${e}'`)
-        .join(" or ");
+      const requestedEmails = new Set(emailList.map((email) => normalizeEmail(email)));
       const items = await this.getAllItems<any>(this.empListTitle, {
-        filter,
-        select: ["AccountEmail", "Title"],
+        select: ["AccountEmail", "Title", "Account/EMail", "Account/Title"],
+        expand: ["Account"],
       });
       const map: Record<string, string> = {};
       for (const item of items) {
-        if (item.AccountEmail && item.Title) {
-          map[item.AccountEmail.toLowerCase()] = item.Title;
+        const itemEmail = getEmployeeEmail(item);
+        if (itemEmail && requestedEmails.has(itemEmail)) {
+          map[itemEmail] = getEmployeeName(item, itemEmail);
         }
       }
       return map;
