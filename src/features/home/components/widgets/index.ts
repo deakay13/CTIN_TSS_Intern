@@ -6,3 +6,4 @@ export { ProjectHistoryWidget } from "./ProjectHistoryWidget/ProjectHistoryWidge
 export { WeeklyWorklogTabsWidget } from "./WeeklyWorklogTabsWidget/WeeklyWorklogTabsWidget";
 export { CategoryBreakdownTabsWidget } from "./CategoryBreakdownTabsWidget/CategoryBreakdownTabsWidget";
 export { WeekRangeSelectorWidget } from "./WeekRangeSelectorWidget/WeekRangeSelectorWidget";
+export { ManagerReportWidget } from "./ManagerReportWidget/ManagerReportWidget";

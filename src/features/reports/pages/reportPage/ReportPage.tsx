@@ -12,7 +12,7 @@ import {
   BackButton,
 } from "@core/ui";
 import { safeAction, formatEffortDays } from "@core/helper";
-import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
+import { PAGE_SIZE } from "../../config/constants";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
 import EmployeeWorklogPanel from "../../components/EmployeeWorklogPanel/EmployeeWorklogPanel";
 import WeeklyReportMobileCard from "../../components/WeeklyReportMobileCard/WeeklyReportMobileCard";
@@ -47,9 +47,9 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
 
   React.useEffect(() => {
     if (!ctx.roleResolved || scopeInitialized) return;
-    setViewScope(ctx.viewScope);
+    setViewScope(ctx.canViewCenter ? "center" : ctx.viewScope);
     setScopeInitialized(true);
-  }, [ctx.roleResolved, ctx.viewScope, scopeInitialized]);
+  }, [ctx.roleResolved, ctx.canViewCenter, ctx.viewScope, scopeInitialized]);
 
   React.useEffect(() => {
     if (!ctx.roleResolved || !scopeInitialized || !ctx.scopeInfo) return;
@@ -141,35 +141,6 @@ const ReportPage: React.FC<IReportPageProps> = ({ context }) => {
                 setCurrentPage(1);
               }}
             />
-
-            {(() => {
-              const availableOptions = SCOPE_OPTIONS.filter((opt) => {
-                if (opt.value === "own") return false;
-                if (opt.value === "department") return ctx.canViewDepartment;
-                if (opt.value === "center") return ctx.canViewCenter;
-                return false;
-              });
-
-              if (availableOptions.length <= 1) return null;
-
-              return (
-                <div className={styles.scopeBar}>
-                  {availableOptions.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      className={`${styles.scopeBtn} ${viewScope === opt.value ? styles.scopeActive : ""}`}
-                      onClick={() => {
-                        setViewScope(opt.value as WorklogScope);
-                        setCurrentPage(1);
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              );
-            })()}
 
           </div>
         </div>

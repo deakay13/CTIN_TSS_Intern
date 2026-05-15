@@ -3,7 +3,6 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import type { ActivityType } from "../../models/IWorklog";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
 import type { WorklogScope } from "../../services/WorklogService";
-import { SCOPE_OPTIONS } from "../../config/constants";
 import { DropdownField } from "@core/ui";
 import styles from "./WorklogFilterModal.module.scss";
 
@@ -34,20 +33,18 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
   employeeOptions,
   onApply,
 }) => {
+  const effectiveScope: WorklogScope = canViewCenter ? "center" : viewScope;
+  const showEmployeeFilter = canViewCenter || (canViewDepartment && effectiveScope !== "own");
   const [localTypes, setLocalTypes] = React.useState<ActivityType[]>(filterTypes);
   const [localRiskOnly, setLocalRiskOnly] = React.useState(filterRiskOnly);
-  const [localScope, setLocalScope] = React.useState<WorklogScope>(viewScope);
   const [localEmployeeEmail, setLocalEmployeeEmail] = React.useState<string | null>(filterEmployeeEmail);
 
-  // Sync khi mở lại
   React.useEffect(() => {
-    if (isOpen) {
-      setLocalTypes(filterTypes);
-      setLocalRiskOnly(filterRiskOnly);
-      setLocalScope(viewScope);
-      setLocalEmployeeEmail(filterEmployeeEmail);
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    setLocalTypes(filterTypes);
+    setLocalRiskOnly(filterRiskOnly);
+    setLocalEmployeeEmail(filterEmployeeEmail);
+  }, [isOpen, filterTypes, filterRiskOnly, filterEmployeeEmail]);
 
   if (!isOpen) return null;
 
@@ -60,29 +57,19 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
   const handleReset = (): void => {
     setLocalTypes([]);
     setLocalRiskOnly(false);
-    setLocalScope(viewScope);
     setLocalEmployeeEmail(null);
   };
 
   const handleApply = (): void => {
-    onApply(localTypes, localRiskOnly, localScope, localEmployeeEmail);
+    onApply(localTypes, localRiskOnly, effectiveScope, localEmployeeEmail);
     onDismiss();
   };
 
   const activeCount = localTypes.length + (localRiskOnly ? 1 : 0) + (localEmployeeEmail ? 1 : 0);
-  const showScopeSection = canViewDepartment || canViewCenter;
-
-  const availableScopes = SCOPE_OPTIONS.filter((opt) => {
-    if (opt.value === "own") return false;
-    if (opt.value === "department") return canViewDepartment;
-    if (opt.value === "center") return canViewCenter;
-    return false;
-  });
 
   return (
     <div className={styles.overlay} onClick={onDismiss}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
         <div className={styles.header}>
           <div className={styles.headerLeft}>
             <Icon iconName="Filter" className={styles.headerIcon} />
@@ -97,7 +84,6 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
         </div>
 
         <div className={styles.body}>
-          {/* Loại hoạt động */}
           <div className={styles.section}>
             <div className={styles.sectionLabel}>Loại hoạt động</div>
             <div className={styles.chipRow}>
@@ -117,7 +103,6 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
             </div>
           </div>
 
-          {/* Rủi ro */}
           <div className={styles.section}>
             <div className={styles.sectionLabel}>Rủi ro</div>
             <button
@@ -138,34 +123,7 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
             </button>
           </div>
 
-          {/* Phạm vi xem — chỉ Manager */}
-          {showScopeSection && (
-            <div className={styles.section}>
-              <div className={styles.sectionLabel}>Phạm vi xem</div>
-              <div className={styles.scopeRow}>
-                <button
-                  type="button"
-                  className={`${styles.scopeBtn} ${localScope === "own" ? styles.scopeActive : ""}`}
-                  onClick={() => setLocalScope("own")}
-                >
-                  Của tôi
-                </button>
-                {availableScopes.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`${styles.scopeBtn} ${localScope === opt.value ? styles.scopeActive : ""}`}
-                    onClick={() => setLocalScope(opt.value as WorklogScope)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Lọc đích danh nhân viên — chỉ Manager & scope != own */}
-          {showScopeSection && localScope !== "own" && (
+          {showEmployeeFilter && (
             <div className={styles.section}>
               <div className={styles.sectionLabel}>Lọc theo nhân sự</div>
               <div style={{ marginTop: "8px" }}>
@@ -183,7 +141,6 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
           )}
         </div>
 
-        {/* Footer */}
         <div className={styles.footer}>
           <button type="button" className={styles.resetBtn} onClick={handleReset}>
             Đặt lại

@@ -8,16 +8,25 @@ import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
 import { useHomeDashboard } from "../../../context/HomeDashboardContext";
 
 export const PersonalEffortWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
-  const { loading, effortError, personalEffort, effortLimit, role, managerSummary } =
-    useHomeDashboard();
-  const isManagedScope = role === SRMRole.Manager || role === SRMRole.UnitManager;
+  const {
+    loading,
+    effortError,
+    personalEffort,
+    effortLimit,
+    role,
+    managerSummary,
+  } = useHomeDashboard();
+  const isManagedScope =
+    role === SRMRole.Manager || role === SRMRole.UnitManager;
   const scopeLabel =
     role === SRMRole.Manager
-      ? "toàn trung tâm"
+      ? "Toàn trung tâm"
       : role === SRMRole.UnitManager
         ? "toàn phòng"
         : "cá nhân";
-  const displayedEffort = isManagedScope ? managerSummary.totalEffort : personalEffort;
+  const displayedEffort = isManagedScope
+    ? managerSummary.totalEffort
+    : personalEffort;
   const headcount = isManagedScope
     ? managerSummary.totalHeadcount || managerSummary.headcount
     : 1;
@@ -56,28 +65,31 @@ export const PersonalEffortWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       errorMessage={effortError}
     >
       <>
-          <div className={styles.widgetStat}>
-            <div className={styles.widgetStatValue}>
-              {displayedEffortLabel}
-              <span className={styles.widgetStatSuffix}>
-                / {displayedEffortLimitLabel} ngày
-              </span>
-            </div>
-            <p className={styles.widgetStatMeta}>
-              {`Theo dõi báo cáo effort của ${scopeLabel} trong kỳ.`}
-            </p>
+        <div className={styles.widgetStat}>
+          <div className={styles.widgetStatValue}>
+            {displayedEffortLabel}
+            <span className={styles.widgetStatSuffix}>
+              / {displayedEffortLimitLabel} ngày
+            </span>
           </div>
+          <p className={styles.widgetStatMeta}>
+            {`Theo dõi báo cáo effort của ${scopeLabel} trong kỳ.`}
+          </p>
+        </div>
 
-          <div className={styles.progressStrip} aria-hidden="true">
-            <span className={styles.progressFill} style={{ width: progressWidth }} />
-          </div>
-
-          <InlineAlert
-            type={feedback.type}
-            message={feedback.message}
-            className={styles.feedbackAlert}
+        <div className={styles.progressStrip} aria-hidden="true">
+          <span
+            className={styles.progressFill}
+            style={{ width: progressWidth }}
           />
-        </>
+        </div>
+
+        <InlineAlert
+          type={feedback.type}
+          message={feedback.message}
+          className={styles.feedbackAlert}
+        />
+      </>
     </HomeCell>
   );
 };

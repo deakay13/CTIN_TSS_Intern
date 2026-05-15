@@ -154,7 +154,10 @@ export const Breadcrumbs: React.FC = () => {
           <li className={styles.breadcrumbItem}>
             <Icon iconName="ChevronRight" className={styles.separator} />
             <span className={styles.breadcrumbCurrent} aria-current="page">
-              <Icon iconName={getPageIcon(filteredPathnames[0] || "detail")} className={styles.icon} />
+              <Icon
+                iconName={getPageIcon(filteredPathnames[0] || "detail")}
+                className={styles.icon}
+              />
               <span>{breadcrumbLabel || "Chi tiết"}</span>
             </span>
           </li>

@@ -7,6 +7,7 @@ import type {
   IHomeManagerSummary,
   IHomeCategoryBreakdown,
   IHomeWeekRange,
+  IHomeMonthlyReport,
 } from "../models/IHomeDashboard";
 import type { SRMRole } from "@core/repositories/DepartmentRepository";
 import {
@@ -14,6 +15,7 @@ import {
   EMPTY_MANAGER_SUMMARY,
   EFFORT_LIMIT,
   EMPTY_CATEGORY_BREAKDOWN,
+  EMPTY_MONTHLY_REPORT,
 } from "../constants/homeDashboard.constants";
 
 export interface IHomeDashboardContext {
@@ -32,6 +34,7 @@ export interface IHomeDashboardContext {
   categoryBreakdown: IHomeCategoryBreakdown;
   trackedProjects: IProject[];
   managerSummary: IHomeManagerSummary;
+  monthlyReport: IHomeMonthlyReport;
   weeklyReports: IWeeklyReport[];
   weeklyReportsError: string | null;
   weeklyReportsScopeLabel: string;
@@ -60,6 +63,7 @@ const defaultContext: IHomeDashboardContext = {
   categoryBreakdown: EMPTY_CATEGORY_BREAKDOWN,
   trackedProjects: [],
   managerSummary: EMPTY_MANAGER_SUMMARY,
+  monthlyReport: EMPTY_MONTHLY_REPORT,
   weeklyReports: [],
   weeklyReportsError: null,
   weeklyReportsScopeLabel: "",

@@ -12,6 +12,7 @@ export type HomeWidgetId =
   | "project-list"
   | "project-history"
   | "manager-summary"
+  | "manager-report"
   | "weekly-worklog-tabs"
   | "category-breakdown-tabs"
   | "week-range-selector";

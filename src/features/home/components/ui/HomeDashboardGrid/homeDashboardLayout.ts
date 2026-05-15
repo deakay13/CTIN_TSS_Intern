@@ -7,6 +7,7 @@ import {
   WeeklyWorklogTabsWidget,
   CategoryBreakdownTabsWidget,
   WeekRangeSelectorWidget,
+  ManagerReportWidget,
 } from "../../widgets";
 import type {
   HomeWidgetId,
@@ -59,6 +60,13 @@ export const HOME_WIDGET_REGISTRY: IHomeWidgetDefinition[] = [
     component: ManagerSummaryWidget,
   },
   {
+    id: "manager-report",
+    label: "Báo cáo quản lý",
+    supportedSizes: ["4-cell"],
+    defaultSize: "4-cell",
+    component: ManagerReportWidget,
+  },
+  {
     id: "weekly-worklog-tabs",
     label: "Thống kê tuần",
     supportedSizes: ["4-cell"],
@@ -78,6 +86,7 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
   loading: [
     { id: "week-range-selector", size: "3-cell" },
     { id: "manager-summary", size: "4-cell" },
+    { id: "manager-report", size: "4-cell" },
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
     { id: "project-list", size: "2-cell-horizontal" },
@@ -94,6 +103,7 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
   unitManager: [
     { id: "week-range-selector", size: "3-cell" },
     { id: "manager-summary", size: "4-cell" },
+    { id: "manager-report", size: "4-cell" },
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
     { id: "project-list", size: "2-cell-horizontal" },
@@ -104,6 +114,7 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
   manager: [
     { id: "week-range-selector", size: "3-cell" },
     { id: "manager-summary", size: "4-cell" },
+    { id: "manager-report", size: "4-cell" },
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
     { id: "project-list", size: "2-cell-horizontal" },

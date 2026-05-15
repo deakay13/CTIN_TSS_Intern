@@ -1,10 +1,11 @@
 ﻿import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
-import { WorklogRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService, getCurrentWeek } from "@features/reports";
+import { WorklogRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService } from "@features/reports";
 import { PlanRepository } from "@features/plans";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { ProjectRepository, ProjectService, type IProject } from "@features/projects";
+import { CategoryRepository, type ICategory } from "@features/categories";
 import { safeAction, createLogger } from "@core/helper";
 
 import type {
@@ -19,9 +20,12 @@ import {
   EMPTY_EFFORT_BREAKDOWN,
   EMPTY_MANAGER_SUMMARY,
   EMPTY_CATEGORY_BREAKDOWN,
+  EMPTY_MONTHLY_REPORT,
   HOME_ROLE_META,
   EFFORT_LIMIT,
 } from "../constants/homeDashboard.constants";
+import { buildMonthlyReport, WORK_PACKAGE_DEFINITIONS, type IMonthlyReportCategoryConfig } from "../utils/monthlyReportDashboard";
+import { getMonthPeriodLabel, getMonthWeekRange } from "../utils/monthPeriod";
 
 const logger = createLogger("HomePageVM");
 
@@ -31,6 +35,63 @@ const BREAKDOWN_ACTIVITY_TYPES: HomeBreakdownActivityType[] = [
   "Learning",
   "Other",
 ];
+
+function normalizeForSearch(value?: string | null): string {
+  const text = (value || "").toLowerCase();
+  const normalized =
+    typeof text.normalize === "function"
+      ? text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      : text;
+
+  return normalized.replace(/đ/g, "d").replace(/\s+/g, " ").trim();
+}
+
+function isCategoryGroup(category: ICategory, groupKey: "milestone" | "status" | "scope"): boolean {
+  const group = normalizeForSearch(category.group);
+  if (groupKey === "milestone") return group.includes("giai doan") || group.includes("cot moc");
+  if (groupKey === "status") return group.includes("ket qua") || group === "trang thai";
+  return group.includes("pham vi") && group.includes("cong viec");
+}
+
+function getScopePackageKey(title: string): typeof WORK_PACKAGE_DEFINITIONS[number]["key"] | null {
+  const raw = (title || "").trim().toUpperCase();
+  const exact = WORK_PACKAGE_DEFINITIONS.find(
+    (definition) => raw === definition.key || raw.startsWith(`${definition.key} -`),
+  );
+  if (exact) return exact.key;
+
+  const text = normalizeForSearch(title);
+  return WORK_PACKAGE_DEFINITIONS.find((definition) => {
+    const label = normalizeForSearch(definition.label);
+    return label && (text.includes(label) || label.includes(text));
+  })?.key || null;
+}
+
+function buildMonthlyCategoryConfig(categories: ICategory[]): IMonthlyReportCategoryConfig {
+  const milestoneLabels = categories
+    .filter((category) => isCategoryGroup(category, "milestone"))
+    .map((category) => category.title)
+    .filter(Boolean);
+  const statusLabels = categories
+    .filter((category) => isCategoryGroup(category, "status"))
+    .map((category) => category.title)
+    .filter(Boolean);
+  const workPackageDefinitions = categories
+    .filter((category) => isCategoryGroup(category, "scope"))
+    .map((category) => {
+      const key = getScopePackageKey(category.title);
+      return key ? { key, label: category.title } : null;
+    })
+    .filter((definition): definition is NonNullable<typeof definition> => !!definition);
+
+  return {
+    milestoneLabels: Array.from(new Set(milestoneLabels)),
+    statusLabels: Array.from(new Set(statusLabels)),
+    workPackageDefinitions: Array.from(
+      new Map(workPackageDefinitions.map((definition) => [definition.key, definition])).values(),
+    ),
+  };
+}
 
 const sortProjectsForRole = (
   projects: IProject[],
@@ -67,6 +128,7 @@ export const useHomePageVM = (
   const reportRepoRef = React.useRef(new WeeklyReportRepository(context));
   const deptRepoRef = React.useRef(new DepartmentRepository(context));
   const projectRepoRef = React.useRef(new ProjectRepository(context));
+  const categoryRepoRef = React.useRef(new CategoryRepository(context));
 
   const worklogServiceRef = React.useRef(
     new WorklogService(
@@ -99,24 +161,20 @@ export const useHomePageVM = (
   const [managerSummary, setManagerSummary] = React.useState<IHomeManagerSummary>(
     EMPTY_MANAGER_SUMMARY,
   );
+  const [monthlyReport, setMonthlyReport] = React.useState(EMPTY_MONTHLY_REPORT);
   const [selectedProjectId, setSelectedProjectId] = React.useState<number | null>(null);
 
   const [weeklyReports, setWeeklyReports] = React.useState<IWeeklyReport[]>([]);
   const [weeklyReportsError, setWeeklyReportsError] = React.useState<string | null>(null);
   const [weeklyReportsScopeLabel, setWeeklyReportsScopeLabel] = React.useState<string>("");
 
-  const { week: currentW, year: currentY } = getCurrentWeek();
-  const defaultPeriod: IHomeWeekRange = React.useMemo(() => ({
-    year: currentY,
-    startWeek: currentW,
-    endWeek: currentW,
-    weeks: [currentW],
-  }), [currentW, currentY]);
+  const defaultPeriod: IHomeWeekRange = React.useMemo(() => {
+    const now = new Date();
+    return getMonthWeekRange(now.getFullYear(), now.getMonth() + 1);
+  }, []);
 
   const [selectedPeriod, setSelectedPeriod] = React.useState<IHomeWeekRange>(defaultPeriod);
-  const selectedPeriodLabel = selectedPeriod.weeks.length > 1
-    ? `Tuần ${selectedPeriod.startWeek} - ${selectedPeriod.endWeek}/${selectedPeriod.year}`
-    : `Tuần ${selectedPeriod.startWeek}/${selectedPeriod.year}`;
+  const selectedPeriodLabel = getMonthPeriodLabel(selectedPeriod);
 
   const loadDashboard = React.useCallback(async () => {
     if (!currentUser?.email) return;
@@ -133,6 +191,7 @@ export const useHomePageVM = (
     setCategoryBreakdown(EMPTY_CATEGORY_BREAKDOWN);
     setTrackedProjects([]);
     setManagerSummary(EMPTY_MANAGER_SUMMARY);
+    setMonthlyReport(EMPTY_MONTHLY_REPORT);
     setSelectedProjectId(null);
     setWeeklyReports([]);
     setWeeklyReportsError(null);
@@ -140,6 +199,7 @@ export const useHomePageVM = (
 
     const email = currentUser.email.toLowerCase();
     const { startWeek, endWeek, year } = selectedPeriod;
+    const periodLabel = getMonthPeriodLabel(selectedPeriod);
 
     try {
       const [worklogScopeResult, projectScopeResult] = await Promise.allSettled([
@@ -159,8 +219,8 @@ export const useHomePageVM = (
       setRole(nextRole);
 
       let scopeLabel = "cá nhân";
-      if (nextRole === SRMRole.UnitManager) scopeLabel = "phòng ban";
-      if (nextRole === SRMRole.Manager) scopeLabel = "toàn trung tâm";
+      if (nextRole === SRMRole.UnitManager) scopeLabel = "Phòng ban";
+      if (nextRole === SRMRole.Manager) scopeLabel = "Toàn trung tâm";
       setWeeklyReportsScopeLabel(scopeLabel);
 
       const promises: Promise<any>[] = [
@@ -190,6 +250,10 @@ export const useHomePageVM = (
               scopeInfo
             ),
           "Tải dữ liệu báo cáo tuần"
+        ),
+        safeAction(
+          () => categoryRepoRef.current.getAll(),
+          "Tải danh mục báo cáo tháng",
         ),
       ];
 
@@ -230,6 +294,13 @@ export const useHomePageVM = (
       }
 
       const results = await Promise.allSettled(promises);
+      let scopedProjects: IProject[] = [];
+      let managerWorklogs: IWorklog[] = [];
+      const categoriesResult = results[3];
+      const monthlyCategoryConfig =
+        categoriesResult.status === "fulfilled" && categoriesResult.value.success
+          ? buildMonthlyCategoryConfig(categoriesResult.value.data)
+          : undefined;
 
       const ownWorklogResult = results[0];
       if (ownWorklogResult.status === "fulfilled") {
@@ -270,6 +341,7 @@ export const useHomePageVM = (
       if (projectsResult.status === "fulfilled") {
         if (projectsResult.value.success) {
           const allProjects = projectsResult.value.data;
+          scopedProjects = allProjects;
           const sortedProjects = sortProjectsForRole(allProjects, nextRole, email);
           setTrackedProjects(sortedProjects);
         } else {
@@ -302,6 +374,7 @@ export const useHomePageVM = (
           if (teamResult.status === "fulfilled") {
             if (teamResult.value.success) {
               const teamLogs = teamResult.value.data;
+              managerWorklogs = teamLogs;
               let teamTotalEffort = 0;
               const userSet = new Set<string>();
 
@@ -324,6 +397,16 @@ export const useHomePageVM = (
             setManagerError(teamResult.reason?.message || "Lỗi hệ thống khi tải tổng quan");
           }
         }
+
+        setMonthlyReport(
+          buildMonthlyReport({
+            projects: scopedProjects,
+            worklogs: managerWorklogs,
+            selectedPeriod,
+            scopeLabel,
+            categoryConfig: monthlyCategoryConfig,
+          }),
+        );
       }
 
       const weeklyResult = results[2];
@@ -511,6 +594,7 @@ export const useHomePageVM = (
     categoryBreakdownError,
     trackedProjects,
     managerSummary,
+    monthlyReport,
     selectedProjectId,
     setSelectedProjectId,
     weeklyReports,

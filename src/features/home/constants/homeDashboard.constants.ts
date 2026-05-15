@@ -4,6 +4,7 @@ import {
   IHomeManagerSummary,
   IHomeRoleMeta,
   IHomeCategoryBreakdown,
+  IHomeMonthlyReport,
 } from "../models/IHomeDashboard";
 
 export const EFFORT_LIMIT = 5.0; // Mốc cảnh báo 5 ngày / người / tuần
@@ -28,6 +29,27 @@ export const EMPTY_CATEGORY_BREAKDOWN: IHomeCategoryBreakdown = {
   status: [],
 };
 
+export const EMPTY_MONTHLY_REPORT: IHomeMonthlyReport = {
+  periodLabel: "",
+  scopeLabel: "",
+  totalProjects: 0,
+  projectsWithWorklogs: 0,
+  participantCount: 0,
+  totalWorklogs: 0,
+  totalEffort: 0,
+  milestoneLabels: [],
+  statusLabels: [],
+  appendix01Rows: [],
+  appendix02Rows: [],
+  statusMatrix: [],
+  statusTotals: { total: 0 },
+  buDistribution: [],
+  workPackageMatrix: [],
+  riskItems: [],
+  nextPlanItems: [],
+  recommendationItems: [],
+};
+
 export const HOME_ROLE_META: Record<SRMRole, IHomeRoleMeta> = {
   [SRMRole.Employee]: {
     homeVariant: "employee",
@@ -41,7 +63,7 @@ export const HOME_ROLE_META: Record<SRMRole, IHomeRoleMeta> = {
   },
   [SRMRole.Manager]: {
     homeVariant: "manager",
-    projectCardTitle: "Dự án toàn trung tâm",
+    projectCardTitle: "Dự án Toàn trung tâm",
     managerCardTitle: "Tổng quan trung tâm tuần này",
   },
 };

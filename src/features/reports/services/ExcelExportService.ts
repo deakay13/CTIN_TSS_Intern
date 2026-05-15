@@ -30,7 +30,7 @@ export interface IExportInput {
   feedback: string;
   /** Role của user hiện tại */
   role: "Manager" | "UnitManager";
-  /** Mã phòng ban (chỉ dùng khi role = UnitManager) */
+  /** Mã Phòng ban (chỉ dùng khi role = UnitManager) */
   departmentCode?: string;
 }
 

@@ -37,6 +37,11 @@ interface IWorklogFormProps {
   embedded?: boolean;
 }
 
+const getScopeDescription = (description?: string): string | undefined => {
+  const trimmedDescription = description?.trim();
+  return trimmedDescription || undefined;
+};
+
 const WorklogForm: React.FC<IWorklogFormProps> = ({
   context,
   worklogId,
@@ -254,7 +259,11 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                       label="Phạm vi"
                       required
                       multiple
-                      options={scopeOptions.map((opt) => ({ value: String(opt.id), label: opt.title }))}
+                      options={scopeOptions.map((opt) => ({
+                        value: String(opt.id),
+                        label: opt.title,
+                        subtitle: getScopeDescription(opt.description),
+                      }))}
                       value={form.scopeIds.map(String)}
                       onChange={(vals) => {
                         const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];

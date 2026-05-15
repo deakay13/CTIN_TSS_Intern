@@ -221,36 +221,6 @@
 }
 
 /* ── Scope ── */
-.scopeRow {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.scopeBtn {
-  padding: 6px 16px;
-  border-radius: 20px;
-  border: 1.5px solid #e5e7eb;
-  background: #fff;
-  font-size: 13px;
-  font-weight: 500;
-  color: #4b5563;
-  cursor: pointer;
-  transition: all 0.15s;
-
-  &:hover {
-    border-color: #006aad;
-    color: #006aad;
-  }
-}
-
-.scopeActive {
-  background: #eff6ff;
-  border-color: #006aad;
-  color: #006aad;
-  font-weight: 600;
-}
-
 /* ── Footer ── */
 .footer {
   display: flex;

@@ -93,7 +93,7 @@ export const useWorklogFormVM = (
   const [categoryOptions, setCategoryOptions] = React.useState<{ id: number; title: string }[]>([]);
   const [phaseOptions, setPhaseOptions] = React.useState<{ id: number; title: string }[]>([]);
   const [statusOptions, setStatusOptions] = React.useState<{ id: number; title: string }[]>([]);
-  const [scopeOptions, setScopeOptions] = React.useState<{ id: number; title: string }[]>([]);
+  const [scopeOptions, setScopeOptions] = React.useState<{ id: number; title: string; description?: string }[]>([]);
 
   const availablePlans = React.useMemo(() => {
     if (!form.activityType || form.activityType === "Project") {
@@ -220,7 +220,9 @@ export const useWorklogFormVM = (
             allCats.filter((c) => isWorklogCategoryGroup(c.group, "STATUS")).map((c) => ({ id: c.id, title: c.title })),
           );
           setScopeOptions(
-            allCats.filter((c) => isWorklogCategoryGroup(c.group, "SCOPE")).map((c) => ({ id: c.id, title: c.title })),
+            allCats
+              .filter((c) => isWorklogCategoryGroup(c.group, "SCOPE"))
+              .map((c) => ({ id: c.id, title: c.title, description: c.description })),
           );
         } catch {
           logger.warn("Could not load category options");

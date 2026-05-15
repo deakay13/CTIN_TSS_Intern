@@ -19,7 +19,7 @@ import {
 } from "@core/ui";
 import type { IWorklog, ActivityType } from "../../models/IWorklog";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IWorklog";
-import { SCOPE_OPTIONS, PAGE_SIZE } from "../../config/constants";
+import { PAGE_SIZE } from "../../config/constants";
 import type { WorklogScope } from "../../services/WorklogService";
 import type { WorklogTimeFilterMode, IMyProjectStatus } from "../../viewmodels/useWorklogListVM";
 import WeekSelector from "../../components/WeekSelector/WeekSelector";
@@ -578,30 +578,6 @@ const WorklogListPage: React.FC = () => {
         {/* Scope bar + type tabs — logs tab only */}
         {isLogsTab && (
           <>
-            {(() => {
-              const availableOptions = SCOPE_OPTIONS.filter((opt) => {
-                if (opt.value === "own") return false;
-                if (opt.value === "department") return ctx.canViewDepartment;
-                if (opt.value === "center") return ctx.canViewCenter;
-                return false;
-              });
-              if (availableOptions.length <= 1) return null;
-              return (
-                <div className={styles.scopeBar}>
-                  {availableOptions.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      className={`${styles.scopeBtn} ${ctx.viewScope === opt.value ? styles.scopeActive : ""}`}
-                      onClick={() => ctx.setViewScope(opt.value as any)}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              );
-            })()}
-
             <div className={styles.typeTabs}>
               {DESKTOP_TABS.map((tab) => (
                 <button
@@ -797,7 +773,6 @@ const WorklogListPage: React.FC = () => {
               <Icon iconName="ReportDocument" />
             </button>
           )}
-
           {/* Chỉ hiển thị Search và Filter ở tab Nhật ký */}
           {ctx.activeMainTab === "logs" && (
             <>

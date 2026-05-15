@@ -9,6 +9,7 @@ let mockPlanRepoInstance: any;
 let mockWeeklyReportRepoInstance: any;
 let mockDepartmentRepoInstance: any;
 let mockProjectRepoInstance: any;
+let mockCategoryRepoInstance: any;
 
 const SRMRole = {
   Manager: "Manager",
@@ -46,6 +47,11 @@ jest.mock("../../../../src/core/repositories/DepartmentRepository", () => ({
 jest.mock("../../../../src/features/projects/repositories/ProjectRepository", () => ({
   __esModule: true,
   default: jest.fn(() => mockProjectRepoInstance),
+}));
+
+jest.mock("../../../../src/features/categories/repositories/CategoryRepository", () => ({
+  __esModule: true,
+  default: jest.fn(() => mockCategoryRepoInstance),
 }));
 
 jest.mock("../../../../src/features/reports/services/WorklogService", () => ({
@@ -152,6 +158,19 @@ const createWorklogServiceMock = (
       return teamLogs;
     },
   ),
+  getWorklogsByWeekRange: jest.fn(
+    async (
+      _startWeek: number,
+      _endWeek: number,
+      _year: number,
+      _email: string,
+      scopeInfo?: { scope?: string },
+    ) => {
+      if (scopeInfo?.scope === "own") return ownLogs;
+      return teamLogs;
+    },
+  ),
+  getWeeklyReportsByRange: jest.fn().mockResolvedValue([]),
 });
 
 const createProjectServiceMock = (role: TSRMRole, projects: any[]) => ({
@@ -178,6 +197,9 @@ describe("useHomePageVM", () => {
       getCenterEmails: jest.fn().mockResolvedValue([]),
     };
     mockProjectRepoInstance = {};
+    mockCategoryRepoInstance = {
+      getAll: jest.fn().mockResolvedValue([]),
+    };
     jest.clearAllMocks();
   });
 
@@ -351,7 +373,7 @@ describe("useHomePageVM", () => {
     expect(result.trackedProjects.map((project) => project.id)).toEqual([7, 4, 2]);
   });
 
-  it("trả dashboard manager với title trung tâm và project scope toàn trung tâm", async () => {
+  it("trả dashboard manager với title trung tâm và project scope Toàn trung tâm", async () => {
     mockWorklogServiceInstance = createWorklogServiceMock(
       SRMRole.Manager,
       [{ effort: 5, activityType: "Project" }],
@@ -388,7 +410,7 @@ describe("useHomePageVM", () => {
 
     expect(result.role).toBe(SRMRole.Manager);
     expect(result.homeVariant).toBe("manager");
-    expect(result.projectCardTitle).toBe("Dự án toàn trung tâm");
+    expect(result.projectCardTitle).toBe("Dự án Toàn trung tâm");
     expect(result.managerCardTitle).toBe("Tổng quan trung tâm tuần này");
     expect(result.managerSummary).toEqual({
       headcount: 3,

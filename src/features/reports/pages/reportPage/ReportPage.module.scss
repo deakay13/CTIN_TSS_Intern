@@ -32,43 +32,6 @@
 }
 
 /* ── Scope bar ── */
-.scopeBar {
-  display: flex;
-  gap: 4px;
-  background: #f3f4f6;
-  border-radius: 10px;
-  padding: 3px;
-}
-
-.scopeBtn {
-  padding: 6px 16px;
-  border: none;
-  background: transparent;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #6b7280;
-  cursor: pointer;
-  transition: all 0.2s;
-
-  &:hover:not(:disabled) {
-    background: #e5e7eb;
-    color: #374151;
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-}
-
-.scopeActive {
-  background: #fff !important;
-  color: #111827 !important;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-  font-weight: 600;
-}
-
 /* ── Summary grid ── */
 .summaryGrid {
   display: grid;
@@ -236,18 +199,6 @@
     flex-direction: column;
     align-items: stretch;
     width: 100%;
-  }
-
-  .scopeBar {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: auto;
-    
-    .scopeBtn {
-      flex: 1;
-      white-space: nowrap;
-      text-align: center;
-    }
   }
 
   .summaryGrid {
