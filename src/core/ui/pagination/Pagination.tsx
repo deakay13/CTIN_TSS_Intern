@@ -94,7 +94,7 @@ export const PaginationControls: React.FC<IPaginationControlsProps> = (props) =>
       </div>
 
       <div className={styles.paginationControls}>
-        <button
+        <button type="button"
           className={styles.paginationButton}
           onClick={() => onPageChange(1)}
           disabled={currentPage === 1}
@@ -102,7 +102,7 @@ export const PaginationControls: React.FC<IPaginationControlsProps> = (props) =>
         >
           ⟪
         </button>
-        <button
+        <button type="button"
           className={styles.paginationButton}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
           disabled={currentPage === 1}
@@ -115,7 +115,7 @@ export const PaginationControls: React.FC<IPaginationControlsProps> = (props) =>
           Trang {currentPage} / {totalPages}
         </span>
 
-        <button
+        <button type="button"
           className={styles.paginationButton}
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
           disabled={currentPage === totalPages}
@@ -123,7 +123,7 @@ export const PaginationControls: React.FC<IPaginationControlsProps> = (props) =>
         >
           ›
         </button>
-        <button
+        <button type="button"
           className={styles.paginationButton}
           onClick={() => onPageChange(totalPages)}
           disabled={currentPage === totalPages}

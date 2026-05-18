@@ -95,9 +95,10 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
               className={styles.projectCodeLink}
               onClick={(e) => { e.stopPropagation(); navigate(`/projects/${item.id}`); }}
               title="Xem chi tiết dự án"
+              aria-label={`Xem chi tiết dự án ${item.code}`}
             >
               {item.code}
-              <Icon iconName="OpenInNewWindow" className={styles.projectCodeLinkIcon} />
+              <Icon iconName="OpenInNewWindow" className={styles.projectCodeLinkIcon} aria-hidden="true" />
             </button>
           ) : (
             <span className={`${styles.typeBadge} ${item.activityType ? (styles as any)[`type${item.activityType}`] ?? "" : ""}`}>
@@ -133,8 +134,9 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
           className={`${styles.pinBtn} ${item.isPinned ? styles.pinned : ""}`}
           onClick={(e) => { e.stopPropagation(); onTogglePin(item.type, item.id); }}
           title={item.isPinned ? "Bỏ ghim" : "Ghim lên đầu"}
+          aria-label={item.isPinned ? `Bỏ ghim ${item.title}` : `Ghim ${item.title} lên đầu`}
         >
-          <Icon iconName={item.isPinned ? "PinnedSolid" : "Pinned"} />
+          <Icon iconName={item.isPinned ? "PinnedSolid" : "Pinned"} aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -159,8 +161,9 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
           className={styles.pinnedUnpinBtn}
           onClick={(e) => { e.stopPropagation(); onTogglePin(item.type, item.id); }}
           title="Bỏ ghim"
+          aria-label={`Bỏ ghim ${item.title}`}
         >
-          <Icon iconName="PinnedSolid" />
+          <Icon iconName="PinnedSolid" aria-hidden="true" />
         </button>
       </div>
       <div className={styles.pinnedTitle}>{item.title}</div>
@@ -202,18 +205,24 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
 
       <div className={styles.panel}>
         {/* ── Panel Header ── */}
-        <div className={styles.panelHeader} onClick={() => setCollapsed((c) => !c)}>
+        <button 
+          type="button" 
+          className={styles.panelHeader} 
+          onClick={() => setCollapsed((c) => !c)}
+          aria-expanded={!collapsed}
+          aria-controls="my-work-panel-content"
+        >
           <div className={styles.panelTitle}>
-            <Icon iconName="WorkItem" className={styles.titleIcon} />
+            <Icon iconName="WorkItem" className={styles.titleIcon} aria-hidden="true" />
             <span>Công việc của tôi</span>
-            <span className={styles.badge}>{allItems.length}</span>
+            <span className={styles.badge} aria-label={`${allItems.length} công việc`}>{allItems.length}</span>
           </div>
           <div className={styles.weekLabel}>{periodLabel || `Tuần ${currentWeek}/${currentYear}`}</div>
-          <Icon iconName={collapsed ? "ChevronDown" : "ChevronUp"} className={styles.chevron} />
-        </div>
+          <Icon iconName={collapsed ? "ChevronDown" : "ChevronUp"} className={styles.chevron} aria-hidden="true" />
+        </button>
 
         {!collapsed && (
-          <div className={styles.projectList}>
+          <div id="my-work-panel-content" className={styles.projectList}>
 
 
           {/* ── Section: Chưa báo cáo ── */}

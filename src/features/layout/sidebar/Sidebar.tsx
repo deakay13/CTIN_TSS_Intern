@@ -185,7 +185,7 @@ const SidebarExpandableMenuItem: React.FC<{
       <div className={styles.submenuTooltip}>
         <div className={styles.submenuTooltipTitle}>{item.title}</div>
         {item.children?.map((child) => (
-          <button
+          <button type="button"
             key={child.id}
             className={`${styles.submenuTooltipItem} ${isChildActive(child.path) ? styles.active : ""
               }`}

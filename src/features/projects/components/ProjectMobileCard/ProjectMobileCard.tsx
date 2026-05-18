@@ -312,12 +312,14 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
               type="button"
               className={styles.memberTrigger}
               onClick={(e) => { e.stopPropagation(); void openMemberPanel(); }}
+              aria-expanded={showMemberPanel}
+              aria-controls="member-panel"
             >
               {memberNames && memberNames.length > 0
                 ? memberNames.join(", ")
                 : <span className={styles.memberPlaceholder}>Chưa có thành viên — Bấm để thêm</span>
               }
-              <Icon iconName="ChevronDown" className={styles.memberTriggerIcon} />
+              <Icon iconName="ChevronDown" className={styles.memberTriggerIcon} aria-hidden="true" />
             </button>
           ) : (
             <span className={styles.fieldValue}>
@@ -336,8 +338,9 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
               type="button"
               className={styles.memberPanelClose}
               onClick={() => setShowMemberPanel(false)}
+              aria-label="Đóng bảng thành viên"
             >
-              <Icon iconName="Cancel" />
+              <Icon iconName="Cancel" aria-hidden="true" />
             </button>
           </div>
 

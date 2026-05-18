@@ -78,8 +78,8 @@ const WorklogFilterModal: React.FC<IWorklogFilterModalProps> = ({
               <span className={styles.activeBadge}>{activeCount}</span>
             )}
           </div>
-          <button type="button" className={styles.closeBtn} onClick={onDismiss}>
-            <Icon iconName="Cancel" />
+          <button type="button" className={styles.closeBtn} onClick={onDismiss} aria-label="Đóng bảng lọc">
+            <Icon iconName="Cancel" aria-hidden="true" />
           </button>
         </div>
 

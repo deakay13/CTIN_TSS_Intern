@@ -59,7 +59,7 @@ export const ModalButton: React.FC<IModalButtonProps> = ({
     const variantStyle = buttonStyles[variant] || buttonStyles.secondary;
 
     return (
-        <button
+        <button type="button"
             {...props}
             disabled={disabled || loading}
             style={{

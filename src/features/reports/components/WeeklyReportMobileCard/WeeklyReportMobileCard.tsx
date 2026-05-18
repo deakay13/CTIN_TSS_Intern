@@ -14,7 +14,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
   onClick,
 }) => {
   return (
-    <div className={styles.cardWrap} onClick={onClick}>
+    <button type="button" className={styles.cardWrap} onClick={onClick}>
       <div className={styles.header}>
         <h3 className={styles.employeeName}>
           <Icon iconName="Contact" style={{ color: "#006aad" }} />
@@ -110,7 +110,7 @@ const WeeklyReportMobileCard: React.FC<IWeeklyReportMobileCardProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </button>
   );
 };
 

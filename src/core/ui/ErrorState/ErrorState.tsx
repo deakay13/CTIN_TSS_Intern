@@ -29,7 +29,7 @@ export const ErrorState: React.FC<IErrorStateProps> = ({
       <p>{message}</p>
       {onRetry && (
         <div className={styles.action}>
-          <button onClick={onRetry} className={styles.retryBtn}>
+          <button type="button" onClick={onRetry} className={styles.retryBtn}>
             Thử lại
           </button>
         </div>

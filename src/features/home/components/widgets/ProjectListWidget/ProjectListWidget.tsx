@@ -100,14 +100,14 @@ export const ProjectListWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
 
       {trackedProjects.length > ITEMS_PER_PAGE && (
         <div className={styles.pagination}>
-          <button 
+          <button type="button" 
             className={styles.pageBtn} 
             onClick={handlePrev} 
             disabled={currentPage === 0}
           >
             <Icon iconName="ChevronLeft" />
           </button>
-          <button 
+          <button type="button" 
             className={styles.pageBtn} 
             onClick={handleNext} 
             disabled={currentPage >= totalPages - 1}

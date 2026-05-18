@@ -1,0 +1,74 @@
+// ────────────────────────────────────────────────────────────────────────────
+// DESIGN TOKENS (CSS VARIABLES)
+// Dùng chung cho toàn bộ dự án
+// ────────────────────────────────────────────────────────────────────────────
+
+:global(:root) {
+  /* ========================================================================
+     BRAND COLORS (Blue)
+     ======================================================================== */
+  --color-primary-50: #f0f9ff;
+  --color-primary-100: #e0f2fe;
+  --color-primary-200: #bae6fd;
+  --color-primary-300: #7dd3fc;
+  --color-primary-400: #38bdf8;
+  --color-primary-500: #0284c7; // Secondary blue
+  --color-primary-600: #006aad; // Core Primary
+  --color-primary-700: #0369a1;
+  --color-primary-800: #004a7a; // Dark Primary
+
+  /* RGB variants for rgba() usage */
+  --color-primary-500-rgb: 2, 132, 199;
+  --color-primary-600-rgb: 0, 106, 173;
+  --color-primary-800-rgb: 0, 74, 122;
+
+  /* ========================================================================
+     ACCENT COLORS (Orange)
+     ======================================================================== */
+  --color-accent-500: #f59e0b;
+  --color-accent-600: #ec921a;
+  --color-accent-700: #c87406;
+
+  --color-accent-600-rgb: 236, 146, 26;
+
+  /* ========================================================================
+     NEUTRAL COLORS (Slate / Gray)
+     ======================================================================== */
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1f2937;
+  --color-neutral-900: #0f172a;
+
+  --color-neutral-900-rgb: 15, 23, 42;
+  --color-neutral-400-rgb: 148, 163, 184;
+  --color-neutral-200-rgb: 226, 232, 240;
+
+  /* ========================================================================
+     SEMANTIC COLORS (Status)
+     ======================================================================== */
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+
+  --color-danger-500-rgb: 239, 68, 68;
+
+  --color-success-500: #10b981;
+  --color-success-600: #059669;
+
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+
+  /* ========================================================================
+     SURFACE & BORDER
+     ======================================================================== */
+  --color-surface-base: #ffffff;
+  --color-surface-muted: #f8fafc;
+  --color-border-base: #e2e8f0;
+  --color-border-muted: #cbd5e1;
+}

@@ -47,7 +47,7 @@ export const NotificationPopup: React.FC<INotificationPopupProps> = ({
                 <Icon iconName={getIconName()} />
                 <span>{message}</span>
             </div>
-            <button className={styles.notificationClose} onClick={onClose}>
+            <button type="button" className={styles.notificationClose} onClick={onClose}>
                 <Icon iconName="Cancel" />
             </button>
         </div>

@@ -42,7 +42,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background-color: #fff;
+  background-color: var(--color-surface-base);
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18);
   animation: slideUp 0.28s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -67,7 +67,7 @@
     margin: 0;
     font-size: 20px;
     font-weight: 700;
-    color: #111827;
+    color: var(--color-neutral-900);
   }
 }
 
@@ -106,14 +106,14 @@
   width: 40px;
   height: 36px;
   overflow: hidden;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-neutral-300);
   border-radius: 8px;
-  background: #fff;
+  background: var(--color-surface-base);
   box-sizing: border-box;
   transition: width 0.18s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 
   &:focus-within {
-    border-color: #006aad;
+    border-color: var(--color-primary-600);
     box-shadow: 0 0 0 2px rgba(0, 106, 173, 0.12);
   }
 }
@@ -138,8 +138,8 @@
   transition: color 0.15s ease, background 0.15s ease;
 
   &:hover {
-    color: #006aad;
-    background: #f3f4f6;
+    color: var(--color-primary-600);
+    background: var(--color-neutral-100);
   }
 }
 
@@ -148,9 +148,9 @@
 }
 
 .projectSearchToggleActive {
-  color: #006aad;
+  color: var(--color-primary-600);
   border-color: #93c5fd;
-  background: #eff6ff;
+  background: var(--color-primary-50);
 }
 
 .projectSearchInput {
@@ -160,13 +160,13 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: #111827;
+  color: var(--color-neutral-900);
   font-size: 12px;
   padding: 0 4px 0 0;
   box-sizing: border-box;
 
   &::placeholder {
-    color: #94a3b8;
+    color: var(--color-neutral-400);
   }
 }
 
@@ -186,17 +186,17 @@
 .timeFilterSelect,
 .timeFilterYear {
   height: 34px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-neutral-300);
   border-radius: 8px;
-  background: #fff;
-  color: #111827;
+  background: var(--color-surface-base);
+  color: var(--color-neutral-900);
   font-size: 12px;
   font-weight: 600;
   padding: 0 10px;
   outline: none;
 
   &:focus {
-    border-color: #006aad;
+    border-color: var(--color-primary-600);
     box-shadow: 0 0 0 2px rgba(0, 106, 173, 0.12);
   }
 }
@@ -229,7 +229,7 @@
   position: absolute;
   top: -6px;
   right: -6px;
-  background-color: #ef4444;
+  background-color: var(--color-danger-500);
   color: white;
   font-size: 10px;
   font-weight: bold;
@@ -256,13 +256,13 @@
   align-items: center;
   justify-content: center;
   padding: 0 14px;
-  background: #ffffff;
-  border: 1px solid #d1d5db;
+  background: var(--color-surface-base);
+  border: 1px solid var(--color-neutral-300);
   /* Lighter border, matches toolbar buttons */
   border-radius: 8px;
   /* Matches formControlStyles button */
   font-size: 13px;
-  color: #374151;
+  color: var(--color-neutral-700);
   /* Dark gray */
   cursor: pointer;
   outline: none;
@@ -273,15 +273,15 @@
   transition: all 0.2s ease;
 
   &:hover:not(.activeFilter) {
-    background: #f3f4f6;
-    border-color: #9ca3af;
+    background: var(--color-neutral-100);
+    border-color: var(--color-neutral-400);
   }
 }
 
 .activeFilter {
   background: #bae6fd;
   color: #000;
-  border-color: #0284c7;
+  border-color: var(--color-primary-500);
   font-weight: 500;
 }
 
@@ -311,7 +311,7 @@
   padding: 0 4px;
 
   &:hover {
-    color: #dc2626;
+    color: var(--color-danger-600);
   }
 }
 
@@ -339,7 +339,7 @@
 
 /* ── Table area ──────────────────────────────────────────────────────── */
 .tableWrap {
-  background: #fff;
+  background: var(--color-surface-base);
   border-radius: 8px;
   overflow: hidden;
   font-size: 12px;
@@ -395,9 +395,9 @@
   border-radius: 9999px;
   font-size: 12px;
   font-weight: 500;
-  background: #f3f4f6;
-  color: #6b7280;
-  border: 1px solid #e5e7eb;
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-500);
+  border: 1px solid var(--color-border-base);
 }
 
 /* ── Action buttons ──────────────────────────────────────────────────── */
@@ -407,7 +407,7 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: #006aad;
+  color: var(--color-primary-600);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -453,7 +453,7 @@
 
 .projectSecondaryCode {
   max-width: 100%;
-  color: #6b7280;
+  color: var(--color-neutral-500);
   font-size: 10px;
   font-weight: 500;
   line-height: 1.3;
@@ -467,7 +467,7 @@
   flex: 0 0 auto;
   max-width: 100%;
   padding: 1px 6px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-border-base);
   border-radius: 999px;
   font-size: 10px;
   font-weight: 600;
@@ -494,14 +494,14 @@
 
 .projectSyncBadgeBlue {
   border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #006aad;
+  background: var(--color-primary-50);
+  color: var(--color-primary-600);
 }
 
 .projectSyncBadgeGray {
-  border-color: #e5e7eb;
-  background: #f9fafb;
-  color: #6b7280;
+  border-color: var(--color-border-base);
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-500);
 }
 
 .projectNameCell,
@@ -516,7 +516,7 @@
 }
 
 .projectNameCell {
-  color: #111827;
+  color: var(--color-neutral-900);
   font-weight: 600;
 }
 
@@ -554,12 +554,12 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #9ca3af;
+  color: var(--color-neutral-400);
 }
 
 .detailValue {
   font-size: 14px;
-  color: #111827;
+  color: var(--color-neutral-900);
   word-break: break-word;
 }
 
@@ -674,7 +674,7 @@
   transition: background-color 0.15s ease;
 
   &:hover {
-    background-color: #eff6ff;
+    background-color: var(--color-primary-50);
   }
 }
 
@@ -701,32 +701,32 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #d1d5db;
+  background: var(--color-neutral-300);
 }
 
 .updateDotCurrent {
-  background: #10b981;
+  background: var(--color-success-500);
 }
 
 .updateDate {
-  color: #374151;
+  color: var(--color-neutral-700);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.25;
 }
 
 .updateWeek {
-  color: #6b7280;
+  color: var(--color-neutral-500);
   font-size: 11px;
 }
 
 .updateWeekBadge {
   flex: 0 0 auto;
   padding: 1px 5px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-border-base);
   border-radius: 4px;
-  background: #f3f4f6;
-  color: #6b7280;
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-500);
   font-size: 10px;
   font-weight: 600;
   line-height: 1.25;
@@ -735,12 +735,12 @@
 .updateWeekBadgeCurrent {
   border-color: #a7f3d0;
   background: #ecfdf5;
-  color: #059669;
+  color: var(--color-success-600);
 }
 
 .updateTime {
   flex: 0 0 auto;
-  color: #6b7280;
+  color: var(--color-neutral-500);
   font-size: 10px;
   line-height: 1.25;
   white-space: nowrap;
@@ -749,18 +749,18 @@
 
 .updateCurrent {
   .updateWeek {
-    color: #059669;
+    color: var(--color-success-600);
     font-weight: 600;
   }
 }
 
 /* ── Expandable history row ─────────────────────────────────────────── */
 .historyRow {
-  background-color: #f9fafb !important;
+  background-color: var(--color-neutral-50) !important;
 
   td {
     padding: 0 !important;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--color-border-base);
   }
 }
 
@@ -783,7 +783,7 @@
   gap: 8px;
   min-width: 0;
   padding-bottom: 14px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--color-border-base);
 }
 
 .historyProjectIdentity {
@@ -803,7 +803,7 @@
 
 .historyProjectCodeLabel {
   flex-shrink: 0;
-  color: #6b7280;
+  color: var(--color-neutral-500);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
@@ -811,7 +811,7 @@
 
 .historyProjectCode {
   min-width: 0;
-  color: #006aad;
+  color: var(--color-primary-600);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
@@ -820,7 +820,7 @@
 
 .historyProjectTitle {
   min-width: 0;
-  color: #4b5563;
+  color: var(--color-neutral-600);
   font-size: 14px;
   font-weight: 500;
   line-height: 1.4;
@@ -833,8 +833,8 @@
   padding: 3px 8px;
   border: 1px solid #dbeafe;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #006aad;
+  background: var(--color-primary-50);
+  color: var(--color-primary-600);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.35;
@@ -843,8 +843,8 @@
 
 .projectPanelTabs {
   margin: -4px -4px 2px;
-  border-bottom: 1px solid #e5e7eb;
-  background: #ffffff;
+  border-bottom: 1px solid var(--color-border-base);
+  background: var(--color-surface-base);
 }
 
 .projectPanelDetailGrid,
@@ -864,9 +864,9 @@
 .projectPanelField {
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-border-base);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--color-surface-base);
 }
 
 .projectPanelFieldFull {
@@ -876,7 +876,7 @@
 .projectPanelFieldLabel {
   display: block;
   margin-bottom: 4px;
-  color: #6b7280;
+  color: var(--color-neutral-500);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
@@ -884,7 +884,7 @@
 
 .projectPanelFieldValue {
   min-width: 0;
-  color: #111827;
+  color: var(--color-neutral-900);
   font-size: 14px;
   font-weight: 500;
   line-height: 1.45;
@@ -898,7 +898,7 @@
   gap: 4px;
   max-width: 100%;
   padding: 2px 8px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-border-base);
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
@@ -908,8 +908,8 @@
 
 .projectPanelBadgeBlue {
   border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #006aad;
+  background: var(--color-primary-50);
+  color: var(--color-primary-600);
 }
 
 .projectPanelBadgeGreen {
@@ -925,9 +925,9 @@
 }
 
 .projectPanelBadgeGray {
-  border-color: #e5e7eb;
-  background: #f9fafb;
-  color: #475569;
+  border-color: var(--color-border-base);
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-600);
 }
 
 .projectPanelBadgeIcon {
@@ -958,7 +958,7 @@
 }
 
 .projectPanelCodeType {
-  color: #6b7280;
+  color: var(--color-neutral-500);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.35;
@@ -966,7 +966,7 @@
 
 .projectPanelCodeSummaryTitle {
   min-width: 0;
-  color: #111827;
+  color: var(--color-neutral-900);
   font-size: 16px;
   font-weight: 700;
   line-height: 1.4;
@@ -977,7 +977,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
-  color: #4b5563;
+  color: var(--color-neutral-600);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.45;
@@ -997,10 +997,10 @@
   gap: 8px;
   min-height: 36px;
   padding: 8px 14px;
-  border: 1px solid #006aad;
+  border: 1px solid var(--color-primary-600);
   border-radius: 6px;
-  background: #ffffff;
-  color: #006aad;
+  background: var(--color-surface-base);
+  color: var(--color-primary-600);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -1010,7 +1010,7 @@
   }
 
   &:hover:not(:disabled) {
-    background: #eff6ff;
+    background: var(--color-primary-50);
     border-color: #005a96;
     color: #005a96;
   }
@@ -1024,21 +1024,21 @@
 .projectPanelSyncTimeline {
   min-width: 0;
   padding: 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-border-base);
   border-radius: 8px;
-  background: #f9fafb;
+  background: var(--color-neutral-50);
 }
 
 .projectPanelLoading {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #4b5563;
+  color: var(--color-neutral-600);
   font-size: 13px;
   font-weight: 700;
 
   i {
-    color: #006aad;
+    color: var(--color-primary-600);
     font-size: 16px;
     animation: spin 1s linear infinite;
   }
@@ -1062,7 +1062,7 @@
   justify-content: center;
   gap: 10px;
   padding: 48px 16px;
-  color: #9ca3af;
+  color: var(--color-neutral-400);
   text-align: center;
 
   i {
@@ -1103,15 +1103,15 @@
   position: sticky;
   top: -1px;
   z-index: 2;
-  background-color: #f3f4f6;
+  background-color: var(--color-neutral-100);
   padding: 6px 12px;
   border-radius: 6px;
   display: inline-block;
   width: fit-content;
-  color: #374151;
+  color: var(--color-neutral-700);
   font-size: 13px;
   font-weight: 700;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-border-base);
 }
 
 .loadMoreHistoryBtn {
@@ -1119,25 +1119,25 @@
   align-items: center;
   justify-content: center;
   padding: 8px 24px;
-  background: #ffffff;
-  border: 1px solid #d1d5db;
+  background: var(--color-surface-base);
+  border: 1px solid var(--color-neutral-300);
   border-radius: 20px;
   font-size: 13px;
   font-weight: 600;
-  color: #4b5563;
+  color: var(--color-neutral-600);
   cursor: pointer;
   transition: all 0.2s;
   box-shadow: 0 1px 2px rgba(0,0,0,0.05);
 
   &:hover {
-    background: #f9fafb;
-    border-color: #9ca3af;
-    color: #111827;
+    background: var(--color-neutral-50);
+    border-color: var(--color-neutral-400);
+    color: var(--color-neutral-900);
   }
 }
 
 .reportWeekBadge {
-  background-color: #eff6ff;
+  background-color: var(--color-primary-50);
   color: #1d4ed8;
   padding: 4px 10px;
   border-radius: 6px;
@@ -1155,10 +1155,10 @@
   width: fit-content;
   max-width: 100%;
   padding: 3px 9px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-border-base);
   border-radius: 999px;
-  background: #ffffff;
-  color: #475569;
+  background: var(--color-surface-base);
+  color: var(--color-neutral-600);
   font-size: 11px;
   font-weight: 800;
   line-height: 1.4;
@@ -1193,18 +1193,18 @@
   width: 9px;
   height: 9px;
   box-sizing: border-box;
-  border: 2px solid #006aad;
+  border: 2px solid var(--color-primary-600);
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--color-surface-base);
 }
 
 .historyEventCard {
   min-width: 0;
   max-width: 100%;
   padding: 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-border-base);
   border-radius: 8px;
-  background: #f9fafb;
+  background: var(--color-neutral-50);
 }
 
 .historyEventHeader {
@@ -1222,8 +1222,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e5e7eb;
-  background: #ffffff;
+  border: 1px solid var(--color-border-base);
+  background: var(--color-surface-base);
 
   i {
     font-size: 12px;
@@ -1231,13 +1231,13 @@
 }
 
 .historyEventIconNeutral {
-  color: #475569;
+  color: var(--color-neutral-600);
 }
 
 .historyEventIconInfo {
   border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #006aad;
+  background: var(--color-primary-50);
+  color: var(--color-primary-600);
 }
 
 .historyEventIconSuccess {
@@ -1248,7 +1248,7 @@
 
 .historyEventIconDanger {
   border-color: #fecaca;
-  background: #fef2f2;
+  background: var(--color-danger-50);
   color: #b91c1c;
 }
 
@@ -1259,7 +1259,7 @@
 
 .historyEventTitle {
   margin: 0 0 4px;
-  color: #111827;
+  color: var(--color-neutral-900);
   font-size: 13px;
   font-weight: 700;
   line-height: 1.4;
@@ -1268,7 +1268,7 @@
 
 .historyEventMeta {
   margin: 0 0 8px;
-  color: #6b7280;
+  color: var(--color-neutral-500);
   font-size: 12px;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -1278,7 +1278,7 @@
   box-sizing: border-box;
   max-width: 100%;
   margin-top: 10px;
-  color: #374151;
+  color: var(--color-neutral-700);
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -1296,17 +1296,17 @@
   width: 100%;
   min-height: 36px;
   padding: 8px 14px;
-  border: 1px solid #006aad;
+  border: 1px solid var(--color-primary-600);
   border-radius: 6px;
-  background: #ffffff;
-  color: #006aad;
+  background: var(--color-surface-base);
+  color: var(--color-primary-600);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 
   &:hover {
-    background: #eff6ff;
+    background: var(--color-primary-50);
     border-color: #005a96;
     color: #005a96;
   }
@@ -1333,7 +1333,7 @@
   gap: 12px;
   padding: 60px 0;
   font-size: 14px;
-  color: #6b7280;
+  color: var(--color-neutral-500);
 }
 
 .mobileEmpty {
@@ -1353,7 +1353,7 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: #006aad;
+  background: var(--color-primary-600);
   border: none;
   box-shadow: 0 4px 16px rgba(0, 106, 173, 0.40), 0 2px 6px rgba(0, 0, 0, 0.18);
   display: flex;
