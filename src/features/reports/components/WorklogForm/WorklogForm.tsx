@@ -11,6 +11,7 @@ import {
   InlineAlert,
   BackButton,
 } from "@core/ui";
+import { useUnsavedChangesGuard } from "@core/hooks";
 import { useWorklogFormVM } from "../../viewmodels/useWorklogFormVM";
 import type { ActivityType } from "../../models/IWorklog";
 import {
@@ -34,6 +35,7 @@ interface IWorklogFormProps {
   lockPreselectedProject?: boolean;
   onSaved: () => void;
   onCancel: () => void;
+  onDirtyStateChange?: (isDirty: boolean) => void;
   embedded?: boolean;
 }
 
@@ -51,6 +53,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   lockPreselectedProject = false,
   onSaved,
   onCancel,
+  onDirtyStateChange,
   embedded = false,
 }) => {
   const isMobile = useIsMobile();
@@ -60,6 +63,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     projects, plans,
     categoryOptions, phaseOptions, statusOptions, scopeOptions,
     handleSubmit,
+    originalForm,
   } = useWorklogFormVM(context, worklogId, {
     preselectedProjectId,
     preselectedPlanId,
@@ -67,6 +71,14 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   });
 
   const isEdit = !!worklogId;
+  const isDirty = useUnsavedChangesGuard(form, originalForm, !saving);
+  
+  React.useEffect(() => {
+    if (onDirtyStateChange) {
+      onDirtyStateChange(isDirty);
+    }
+  }, [isDirty, onDirtyStateChange]);
+
   const isProject = form.activityType === "Project";
   const isProjectContextLocked =
     !isEdit &&

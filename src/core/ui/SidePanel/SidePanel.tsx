@@ -18,6 +18,10 @@ export interface ISidePanelProps {
   width?: SidePanelWidth;
   /** Footer content */
   footer?: React.ReactNode;
+  /** If true, clicking overlay or pressing Escape will not call onClose, but onCloseAttempt instead */
+  isBlocking?: boolean;
+  /** Called when the user attempts to close a blocking panel */
+  onCloseAttempt?: () => void;
   /** Children content for panel body */
   children: React.ReactNode;
 }
@@ -29,6 +33,8 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
   headerIcon,
   width = "medium",
   footer,
+  isBlocking = false,
+  onCloseAttempt,
   children,
 }) => {
   const [isClosing, setIsClosing] = React.useState(false);
@@ -94,8 +100,12 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
 
   // Handle close
   const handleClose = React.useCallback(() => {
-    onClose();
-  }, [onClose]);
+    if (isBlocking) {
+      if (onCloseAttempt) onCloseAttempt();
+    } else {
+      onClose();
+    }
+  }, [isBlocking, onClose, onCloseAttempt]);
 
   // Handle Escape key
   React.useEffect(() => {

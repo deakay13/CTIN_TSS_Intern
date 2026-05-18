@@ -83,6 +83,7 @@ export const useWorklogFormVM = (
   const toast = useToast();
 
   const [form, setForm] = React.useState<IFormState>(INITIAL_FORM);
+  const originalFormRef = React.useRef<IFormState | null>(null);
   const [loading, setLoading] = React.useState(!!worklogId);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -251,7 +252,7 @@ export const useWorklogFormVM = (
             
             existingWorklogRef.current = existing;
 
-            setForm({
+            const loadedForm = {
               week: existing.week,
               year: existing.year,
               activityType: existing.activityType,
@@ -272,7 +273,9 @@ export const useWorklogFormVM = (
               nextPlan: existing.nextPlan || "",
               risk: existing.risk || "",
               recommendation: existing.recommendation || "",
-            });
+            };
+            setForm(loadedForm);
+            originalFormRef.current = loadedForm;
           } else {
             setError("Không tìm thấy nhật ký công việc.");
           }
@@ -550,5 +553,6 @@ export const useWorklogFormVM = (
     projects, plans: availablePlans,
     categoryOptions, phaseOptions, statusOptions, scopeOptions,
     handleSubmit,
+    originalForm: originalFormRef.current,
   };
 };

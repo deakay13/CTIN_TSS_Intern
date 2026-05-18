@@ -112,6 +112,8 @@ const WorklogListPage: React.FC = () => {
   const [detailItem, setDetailItem] = React.useState<IWorklog | null>(null);
   const [formPanel, setFormPanel] = React.useState<WorklogFormPanelState | null>(null);
   const [formPanelActiveTab, setFormPanelActiveTab] = React.useState<WorklogFormPanelTabId>("form");
+  const [isWorklogFormDirty, setIsWorklogFormDirty] = React.useState(false);
+  const [showFormCancelConfirm, setShowFormCancelConfirm] = React.useState(false);
 
   // Desktop state
   const [desktopSearch, setDesktopSearch] = React.useState("");
@@ -209,7 +211,17 @@ const WorklogListPage: React.FC = () => {
 
   const closeFormPanel = React.useCallback(() => {
     setFormPanel(null);
+    setIsWorklogFormDirty(false);
+    setShowFormCancelConfirm(false);
   }, []);
+
+  const requestCloseFormPanel = React.useCallback(() => {
+    if (isWorklogFormDirty) {
+      setShowFormCancelConfirm(true);
+    } else {
+      closeFormPanel();
+    }
+  }, [isWorklogFormDirty, closeFormPanel]);
 
   const handleFormSaved = React.useCallback(() => {
     const shouldKeepWorkTab =
@@ -895,6 +907,16 @@ const WorklogListPage: React.FC = () => {
           onCancel={() => setDeleteTarget(null)}
         />
 
+        <ConfirmDialog
+          open={showFormCancelConfirm}
+          title="Bạn có dữ liệu chưa lưu"
+          subText="Nếu rời trang bây giờ, toàn bộ thông tin đã nhập sẽ bị mất. Bạn có chắc muốn huỷ?"
+          confirmLabel="Đóng và huỷ thay đổi"
+          cancelLabel="Tiếp tục báo cáo"
+          onConfirm={closeFormPanel}
+          onCancel={() => setShowFormCancelConfirm(false)}
+        />
+
         <WorklogDetailPanel
           isOpen={!!detailItem}
           item={detailItem}
@@ -924,6 +946,8 @@ const WorklogListPage: React.FC = () => {
           <SidePanel
             isOpen={!!formPanel}
             onClose={closeFormPanel}
+            isBlocking={isWorklogFormDirty}
+            onCloseAttempt={requestCloseFormPanel}
             title={formPanel.mode === "edit" ? "Chỉnh sửa Nhật ký" : "Tạo Nhật ký"}
             headerIcon={formPanel.mode === "edit" ? "Edit" : undefined}
             width="wide"
@@ -960,7 +984,8 @@ const WorklogListPage: React.FC = () => {
                       preselectedActivityType={formPanel.mode === "create" ? formPanel.preselectedActivityType : undefined}
                       lockPreselectedProject={hasProjectTab}
                       onSaved={handleFormSaved}
-                      onCancel={closeFormPanel}
+                      onCancel={requestCloseFormPanel}
+                      onDirtyStateChange={setIsWorklogFormDirty}
                       embedded
                     />
                   </div>
