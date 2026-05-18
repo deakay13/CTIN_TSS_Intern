@@ -1,23 +1,30 @@
 import * as React from "react";
 
 /**
- * Detect mobile viewport với debounce resize.
+ * Detect mobile viewport via matchMedia API.
  * An toàn với SSR / SPFx (guard typeof window).
+ * Dùng matchMedia thay vì resize event để tránh layout thrashing.
  *
  * @param breakpoint - chiều rộng (px) để coi là mobile. Mặc định 768px.
  */
 export function useIsMobile(breakpoint = 768): boolean {
+  const query = `(max-width: ${breakpoint}px)`;
+
   const [isMobile, setIsMobile] = React.useState<boolean>(
-    () => typeof window !== "undefined" && window.innerWidth <= breakpoint,
+    () => typeof window !== "undefined" && window.matchMedia(query).matches,
   );
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const handler = (): void => setIsMobile(window.innerWidth <= breakpoint);
-    window.addEventListener("resize", handler);
-    return () => window.removeEventListener("resize", handler);
-  }, [breakpoint]);
+    const mql = window.matchMedia(query);
+    // Sync state in case breakpoint changed
+    setIsMobile(mql.matches);
+
+    const handler = (e: MediaQueryListEvent): void => setIsMobile(e.matches);
+    mql.addEventListener("change", handler);
+    return () => mql.removeEventListener("change", handler);
+  }, [query]);
 
   return isMobile;
 }

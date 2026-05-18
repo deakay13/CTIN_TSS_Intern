@@ -271,7 +271,7 @@ $accent-color-dark: #c87406;
 }
 
 .memberChipText {
-  max-width: 180px;
+  max-width: min(180px, 50vw);
   overflow: hidden;
   text-overflow: ellipsis;
 }

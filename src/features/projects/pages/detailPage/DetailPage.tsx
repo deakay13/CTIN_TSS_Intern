@@ -266,10 +266,10 @@ const BudgetHighlight: React.FC<{ value?: number }> = ({ value }) => {
         fontSize: 15,
         fontWeight: 800,
         lineHeight: 1.35,
-        overflowWrap: "anywhere",
+        flexWrap: "wrap",
       }}
     >
-      {value.toLocaleString("vi-VN")}
+      <span style={{ wordBreak: "break-word" }}>{value.toLocaleString("vi-VN")}</span>
       <span
         style={{
           padding: "1px 5px",
@@ -281,6 +281,8 @@ const BudgetHighlight: React.FC<{ value?: number }> = ({ value }) => {
           fontWeight: 800,
           lineHeight: 1.4,
           letterSpacing: "0.02em",
+          whiteSpace: "nowrap",
+          flexShrink: 0,
         }}
       >
         VND
@@ -526,7 +528,7 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
     </div>
 
     {/* Info grid 2 cols */}
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "12px 16px" }}>
       <MobileField label="Mã nội bộ" value={p.internalCode} />
       {!p.projectCode && (
         <MobileField label="Trạng thái đồng bộ" value={<SyncStatusBadge status={p.syncCodeStatus ?? "none"} />} />
@@ -560,7 +562,7 @@ const ReorderedMobileDetailTab: React.FC<{
 
   return (
     <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "12px 16px" }}>
         <MobileField
           label="Mã Công Ty"
           value={<CompanyCodeHighlight code={companyCode} />}
@@ -637,7 +639,7 @@ const ReorderedDesktopDetailGrid: React.FC<{ project: IProject }> = ({ project }
   <div
     style={{
       display: "grid",
-      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+      gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
       gap: 12,
       padding: 16,
       background: "#ffffff",

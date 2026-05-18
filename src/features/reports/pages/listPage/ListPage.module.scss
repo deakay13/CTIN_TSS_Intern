@@ -41,7 +41,7 @@
   gap: 10px;
   justify-content: flex-end;
   flex: 1 1 auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   min-width: 0;
 
   button {
@@ -542,7 +542,7 @@
 /* ── FAB ── */
 .fab {
   position: fixed;
-  bottom: 150px;
+  bottom: 100px;
   right: 24px;
   width: 56px;
   height: 56px;
@@ -561,6 +561,30 @@
   &:active {
     transform: scale(0.95);
     background: #004e82;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — Tablet + Desktop adjustments
+══════════════════════════════════════════════════════════════════════════ */
+
+/* Tablet landscape: desktop layout nhưng cần thu gọn controls */
+@media (max-width: 1024px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rightActions {
+    justify-content: flex-start;
+  }
+
+  .searchWrap {
+    max-width: 100%;
+  }
+
+  .projectPanelDetailGrid {
+    grid-template-columns: 1fr;
   }
 }
 

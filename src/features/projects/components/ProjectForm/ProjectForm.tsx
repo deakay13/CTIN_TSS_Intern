@@ -11,7 +11,9 @@ import {
   formControlStyles,
   InlineAlert,
   BackButton,
+  ConfirmDialog,
 } from "@core/ui";
+import { useUnsavedChangesGuard } from "@core/hooks";
 import { BU_CODES } from "../../config/constants";
 import styles from "./ProjectForm.module.scss";
 
@@ -252,9 +254,12 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
     isSyncedFromPMS,
     milestoneOptions, statusOptions, technologyOptions, buOptions, customerOptions, personOptions, memberOptions, amOptions,
     handleSubmit,
+    originalForm,
   } = vm;
 
   const isEdit = !!projectId;
+  const isDirty = useUnsavedChangesGuard(form, originalForm, !saving);
+  const [showCancelConfirm, setShowCancelConfirm] = React.useState(false);
 
   const milestoneOpts = milestoneOptions.map(o => ({ value: String(o.id), label: o.title }));
   const statusOpts = statusOptions.map(o => ({ value: String(o.id), label: o.title }));
@@ -356,7 +361,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   options={amOpts}
                   value={form.am || null}
                   onChange={(v) => setField("am", v || "")}
-                  placeholder="Chọn AM (lọc theo BU)..."
+                  placeholder={!form.businessUnitCode ? "Vui lòng chọn BU trước..." : "Chọn AM (lọc theo BU)..."}
                   disabled={isFormReadOnly || isSyncedFromPMS || !form.businessUnitCode}
                   error={errors.am}
                 />
@@ -468,6 +473,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                     placeholder="Nhập ngân sách..."
                     readOnly={isFormReadOnly}
                     type="text"
+                    inputMode="numeric"
                   />
                   <div className={styles.budgetHint}>
                     {typeof form.budget === "number"
@@ -500,7 +506,13 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
           <button
             type="button"
             className={formControlStyles.buttonGhost}
-            onClick={onCancel}
+            onClick={() => {
+              if (isDirty) {
+                setShowCancelConfirm(true);
+              } else {
+                onCancel();
+              }
+            }}
             disabled={saving}
           >
             {isFormReadOnly ? "Đóng" : "Huỷ"}
@@ -516,6 +528,15 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               {saving ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo dự án"}
             </button>
           )}
+          <ConfirmDialog
+            open={showCancelConfirm}
+            title="Bạn có dữ liệu chưa lưu"
+            subText="Nếu rời trang bây giờ, toàn bộ thông tin đã nhập sẽ bị mất. Bạn có chắc muốn huỷ?"
+            confirmLabel="Rời trang"
+            cancelLabel="Tiếp tục chỉnh sửa"
+            onConfirm={onCancel}
+            onCancel={() => setShowCancelConfirm(false)}
+          />
         </div>
       </div>
       )}

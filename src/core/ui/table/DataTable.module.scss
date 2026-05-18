@@ -2,6 +2,7 @@
   width: 100%;
   overflow: auto;
   max-height: calc(100vh - 280px);
+  max-height: calc(100dvh - 280px);
   /* Adjust based on header+breadcrumb+filters height */
   margin-top: 12px;
   border-radius: 12px;
@@ -68,6 +69,7 @@
 
 .tableWrapperCompact {
   max-height: calc(100vh - 238px);
+  max-height: calc(100dvh - 238px);
   margin-top: 8px;
   border-radius: 8px;
   clip-path: inset(0 round 8px);
@@ -325,6 +327,18 @@
 
   @media (max-width: 480px) {
     max-width: 80px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .tableWrapper {
+    max-height: calc(100vh - 340px);
+    max-height: calc(100dvh - 340px);
+  }
+
+  .tableWrapperCompact {
+    max-height: calc(100vh - 300px);
+    max-height: calc(100dvh - 300px);
   }
 }
 

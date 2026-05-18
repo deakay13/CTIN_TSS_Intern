@@ -459,7 +459,7 @@ function formatPanelDate(value?: string): string {
 }
 
 function formatPanelBudget(value?: number): string {
-  return typeof value === "number" ? `${value.toLocaleString("vi-VN")} VND` : "—";
+  return typeof value === "number" ? `${value.toLocaleString("vi-VN")}\u00a0VND` : "—";
 }
 
 function getPanelSyncStatusLabel(project?: IProject, officialProjectCode?: string): string {
@@ -1404,7 +1404,7 @@ const ProjectListPage: React.FC = () => {
                     }}
                     confirmDialog={{
                       title: "Xóa dự án",
-                      message: `Bạn có chắc muốn xóa dự án "${p.title}" không?`,
+                      message: `Bạn có chắc muốn xóa dự án "${p.title}" không?\n\nToàn bộ lịch sử thay đổi sẽ bị xóa vĩnh viễn và không thể hoàn tác.`,
                     }}
                   />
                 </>

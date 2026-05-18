@@ -5,7 +5,7 @@ import PlanRepository from "../repositories/PlanRepository";
 import PlanService from "../services/PlanService";
 import { CategoryRepository } from "@features/categories";
 import { isCategoryGroup } from "@features/categories/config/constants";
-import { safeAction, createLogger, convertToVietnameseFormat } from "@core/helper";
+import { safeAction, createLogger, convertToVietnameseFormat, scrollToFirstError } from "@core/helper";
 import { useToast } from "@core/ui";
 import { PLAN_CAT_GROUPS } from "../config/constants";
 
@@ -41,6 +41,7 @@ export const usePlanFormVM = (
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const originalFormRef = React.useRef<IFormState | null>(null);
 
   const [categoryOptions, setCategoryOptions] = React.useState<{ id: number; title: string }[]>([]);
   const [phaseOptions, setPhaseOptions] = React.useState<{ id: number; title: string }[]>([]);
@@ -87,6 +88,15 @@ export const usePlanFormVM = (
               statusId: existing.statusId,
               endDate: existing.endDate ? convertToVietnameseFormat(existing.endDate) : undefined,
             });
+            originalFormRef.current = {
+              title: existing.title,
+              content: existing.content || "",
+              activityType: existing.activityType,
+              categoryId: existing.categoryId,
+              phaseId: existing.phaseId,
+              statusId: existing.statusId,
+              endDate: existing.endDate ? convertToVietnameseFormat(existing.endDate) : undefined,
+            };
           } else {
             setError("Không tìm thấy kế hoạch.");
           }
@@ -125,6 +135,7 @@ export const usePlanFormVM = (
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      scrollToFirstError(newErrors);
       setSaving(false);
       return null;
     }
@@ -164,5 +175,6 @@ export const usePlanFormVM = (
     loading, saving, error, errors,
     categoryOptions, phaseOptions, statusOptions,
     handleSubmit,
+    originalForm: originalFormRef.current,
   };
 };

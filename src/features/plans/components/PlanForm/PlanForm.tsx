@@ -8,7 +8,9 @@ import {
   formControlStyles,
   InlineAlert,
   BackButton,
+  ConfirmDialog,
 } from "@core/ui";
+import { useUnsavedChangesGuard } from "@core/hooks";
 import { usePlanFormVM } from "../../viewmodels/usePlanFormVM";
 import { PLAN_ACTIVITY_TYPES } from "../../config/constants";
 import styles from "./PlanForm.module.scss";
@@ -55,10 +57,13 @@ const PlanForm: React.FC<IPlanFormProps> = ({
     loading, saving, error, errors,
     categoryOptions, phaseOptions, statusOptions,
     handleSubmit,
+    originalForm,
   } = usePlanFormVM(context, planId);
 
   const isEdit = !!planId;
   const isFormReadOnly = !canEdit;
+  const isDirty = useUnsavedChangesGuard(form, originalForm, !saving);
+  const [showCancelConfirm, setShowCancelConfirm] = React.useState(false);
 
   const catOpts = categoryOptions.map((c) => ({ value: String(c.id), label: c.title }));
   const phOpts = phaseOptions.map((c) => ({ value: String(c.id), label: c.title }));
@@ -190,7 +195,13 @@ const PlanForm: React.FC<IPlanFormProps> = ({
             <button
               type="button"
               className={formControlStyles.buttonGhost}
-              onClick={onCancel}
+              onClick={() => {
+                if (isDirty) {
+                  setShowCancelConfirm(true);
+                } else {
+                  onCancel();
+                }
+              }}
               disabled={saving}
             >
               {isFormReadOnly ? "Đóng" : "Huỷ"}
@@ -206,6 +217,15 @@ const PlanForm: React.FC<IPlanFormProps> = ({
                 {saving ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo kế hoạch"}
               </button>
             )}
+            <ConfirmDialog
+              open={showCancelConfirm}
+              title="Bạn có dữ liệu chưa lưu"
+              subText="Nếu rời trang bây giờ, toàn bộ thông tin đã nhập sẽ bị mất. Bạn có chắc muốn huỷ?"
+              confirmLabel="Rời trang"
+              cancelLabel="Tiếp tục chỉnh sửa"
+              onConfirm={onCancel}
+              onCancel={() => setShowCancelConfirm(false)}
+            />
           </div>
         </div>
       )}

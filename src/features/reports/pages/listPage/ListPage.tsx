@@ -883,7 +883,7 @@ const WorklogListPage: React.FC = () => {
         <ConfirmDialog
           open={!!deleteTarget}
           title="Xoá nhật ký công việc"
-          subText={deleteTarget ? `Bạn có chắc muốn xoá nhật ký "${deleteTarget.description.substring(0, 50)}..."?` : ""}
+          subText={deleteTarget ? `Bạn có chắc muốn xoá nhật ký "${deleteTarget.description.length > 50 ? deleteTarget.description.substring(0, 50) + "..." : deleteTarget.description}"? Hành động này không thể hoàn tác.` : ""}
           confirmLabel="Xoá"
           cancelLabel="Huỷ"
           onConfirm={async () => {

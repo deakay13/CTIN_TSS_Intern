@@ -1,16 +1,16 @@
 
 require("./HomePage.module.css");
 const styles = {
-  homeShell: 'homeShell_ac3f5cf3',
-  homeHeader: 'homeHeader_ac3f5cf3',
-  headerTitles: 'headerTitles_ac3f5cf3',
-  marginBottom: 'marginBottom_ac3f5cf3',
-  dashboardGrid: 'dashboardGrid_ac3f5cf3',
-  gridItem: 'gridItem_ac3f5cf3',
-  gridItemSpan1: 'gridItemSpan1_ac3f5cf3',
-  gridItemSpan2: 'gridItemSpan2_ac3f5cf3',
-  gridItemSpan4: 'gridItemSpan4_ac3f5cf3',
-  gridItemSpan3: 'gridItemSpan3_ac3f5cf3'
+  homeShell: 'homeShell_e02510dc',
+  homeHeader: 'homeHeader_e02510dc',
+  headerTitles: 'headerTitles_e02510dc',
+  marginBottom: 'marginBottom_e02510dc',
+  dashboardGrid: 'dashboardGrid_e02510dc',
+  gridItem: 'gridItem_e02510dc',
+  gridItemSpan1: 'gridItemSpan1_e02510dc',
+  gridItemSpan2: 'gridItemSpan2_e02510dc',
+  gridItemSpan4: 'gridItemSpan4_e02510dc',
+  gridItemSpan3: 'gridItemSpan3_e02510dc'
 };
 
 export default styles;

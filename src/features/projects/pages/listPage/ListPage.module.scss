@@ -83,7 +83,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -96,8 +96,8 @@
 }
 
 .searchSlotOpen {
-  flex: 0 0 320px;
-  width: 320px;
+  flex: 0 0 min(320px, 100%);
+  width: min(320px, 100%);
 }
 
 .projectSearch {
@@ -119,7 +119,7 @@
 }
 
 .projectSearchOpen {
-  width: 320px;
+  width: min(320px, 100%);
 }
 
 .projectSearchToggle,
@@ -855,6 +855,12 @@
   min-width: 0;
 }
 
+/* Narrow panel (360px) — 2 cột quá chật, chuyển 1 cột */
+.panel.narrow .projectPanelDetailGrid,
+.panel.narrow .projectPanelSyncSummary {
+  grid-template-columns: 1fr;
+}
+
 .projectPanelField {
   min-width: 0;
   padding: 10px 12px;
@@ -1342,7 +1348,7 @@
 /* ── Floating action button (FAB) ────────────────────────────────── */
 .fab {
   position: fixed;
-  bottom: 90px;
+  bottom: 100px;
   right: 20px;
   width: 56px;
   height: 56px;

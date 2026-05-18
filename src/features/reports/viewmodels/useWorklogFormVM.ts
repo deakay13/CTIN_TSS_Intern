@@ -1,4 +1,4 @@
-﻿import * as React from "react";
+import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { IWorklog, IWorklogInput, ActivityType } from "../models/IWorklog";
 import type { IPlan } from "@features/plans";
@@ -18,6 +18,7 @@ import {
   EFFORT_DAY_MAX,
   EFFORT_DAY_STEP,
   formatEffortWithDayUnit,
+  scrollToFirstError,
 } from "@core/helper";
 import { useToast } from "@core/ui";
 
@@ -358,6 +359,7 @@ export const useWorklogFormVM = (
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      scrollToFirstError(newErrors);
       setSaving(false);
       return null;
     }

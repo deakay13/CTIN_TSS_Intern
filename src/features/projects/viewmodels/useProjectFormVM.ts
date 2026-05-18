@@ -6,7 +6,7 @@ import ProjectRepository from "../repositories/ProjectRepository";
 import ProjectService from "../services/ProjectService";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { isProjectGroup } from "../config/constants";
-import { safeAction, createLogger, convertToVietnameseFormat } from "@core/helper";
+import { safeAction, createLogger, convertToVietnameseFormat, scrollToFirstError } from "@core/helper";
 import { useToast } from "@core/ui";
 
 const logger = createLogger("ProjectFormVM");
@@ -273,6 +273,7 @@ export const useProjectFormVM = (
 
       if (Object.keys(newErrors).length > 0) {
         setErrors(newErrors);
+        scrollToFirstError(newErrors);
         return null;
       }
 
@@ -352,5 +353,6 @@ export const useProjectFormVM = (
     memberOptions,
     amOptions,
     handleSubmit,
+    originalForm: originalFormRef.current,
   };
 };
