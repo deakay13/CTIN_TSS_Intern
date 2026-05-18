@@ -32,6 +32,8 @@ interface IWorklogFormProps {
   preselectedProjectId?: number;
   preselectedPlanId?: number;
   preselectedActivityType?: ActivityType;
+  preselectedWeek?: number;
+  preselectedYear?: number;
   lockPreselectedProject?: boolean;
   onSaved: () => void;
   onCancel: () => void;
@@ -50,6 +52,8 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   preselectedProjectId,
   preselectedPlanId,
   preselectedActivityType,
+  preselectedWeek,
+  preselectedYear,
   lockPreselectedProject = false,
   onSaved,
   onCancel,
@@ -68,6 +72,8 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     preselectedProjectId,
     preselectedPlanId,
     preselectedActivityType,
+    preselectedWeek,
+    preselectedYear,
   });
 
   const isEdit = !!worklogId;

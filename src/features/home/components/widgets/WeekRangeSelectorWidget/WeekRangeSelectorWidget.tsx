@@ -222,61 +222,11 @@ export const WeekRangeSelectorWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
     setSelectedPeriod(buildPeriod(nextYear, nextType, nextStartMonth, nextEndMonth, nextQuarter));
   };
 
-  const applyPreset = (preset: "thisMonth" | "previousMonth" | "thisQuarter" | "thisYear") => {
-    const now = new Date();
-    const currentMonth = now.getMonth() + 1;
-    const currentYear = now.getFullYear();
 
-    if (preset === "thisMonth") {
-      setSelectedPeriod(getMonthWeekRange(currentYear, currentMonth));
-      return;
-    }
-
-    if (preset === "previousMonth") {
-      const previous = new Date(currentYear, currentMonth - 2, 1);
-      setSelectedPeriod(getMonthWeekRange(previous.getFullYear(), previous.getMonth() + 1));
-      return;
-    }
-
-    if (preset === "thisQuarter") {
-      const quarter = Math.ceil(currentMonth / 3) as 1 | 2 | 3 | 4;
-      setSelectedPeriod(getQuarterWeekRange(currentYear, quarter));
-      return;
-    }
-
-    setSelectedPeriod(getYearWeekRange(currentYear));
-  };
 
   return (
     <HomeCell title="Kỳ báo cáo" iconName="Calendar" size={size} isAutoHeight={true}>
       <div className={styles.widgetBody}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-          {[
-            { key: "thisMonth", text: "Tháng này" },
-            { key: "previousMonth", text: "Tháng trước" },
-            { key: "thisQuarter", text: "Quý này" },
-            { key: "thisYear", text: "Năm nay" },
-          ].map((preset) => (
-            <button
-              key={preset.key}
-              type="button"
-              onClick={() => applyPreset(preset.key as "thisMonth" | "previousMonth" | "thisQuarter" | "thisYear")}
-              style={{
-                border: "1px solid #d1d5db",
-                background: "#fff",
-                color: "#334155",
-                borderRadius: 6,
-                padding: "6px 10px",
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
-            >
-              {preset.text}
-            </button>
-          ))}
-        </div>
-
         <div className={styles.rangeSelectorWrapper}>
           <SelectField
             label="Loại kỳ"

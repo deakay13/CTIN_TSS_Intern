@@ -1094,12 +1094,12 @@ const ProjectListPage: React.FC = () => {
   const hasData = ctx.filteredProjects.length > 0;
   const isFirstLoad = ctx.loading && !hasData;
 
-  const saveReturnStateBeforeOpenProject = React.useCallback(
-    (project: IProject) => {
+  const saveReturnState = React.useCallback(
+    (projectId: number = -1) => {
       const tableScroll = projectTableScrollRef.current;
 
       writeProjectListReturnState({
-        projectId: project.id,
+        projectId,
         savedAt: Date.now(),
         windowScrollX: typeof window !== "undefined" ? window.scrollX : 0,
         windowScrollY: typeof window !== "undefined" ? window.scrollY : 0,
@@ -1134,12 +1134,12 @@ const ProjectListPage: React.FC = () => {
 
   const openProjectDetail = React.useCallback(
     (project: IProject) => {
-      saveReturnStateBeforeOpenProject(project);
+      saveReturnState(project.id);
       navigate(`/projects/${project.id}`, {
         state: { breadcrumbLabel: project.title, fromProjectList: true },
       });
     },
-    [navigate, saveReturnStateBeforeOpenProject],
+    [navigate, saveReturnState],
   );
 
   React.useEffect(() => {
@@ -1395,7 +1395,10 @@ const ProjectListPage: React.FC = () => {
                 <>
                   <EditButton
                     variant="icon"
-                    onClick={() => navigate(`/projects/edit/${p.id}`)}
+                    onClick={() => {
+                      saveReturnState(p.id);
+                      navigate(`/projects/edit/${p.id}`);
+                    }}
                   />
                   <DeleteButton
                     variant="icon"
@@ -1526,7 +1529,10 @@ const ProjectListPage: React.FC = () => {
                 <button
                   type="button"
                   className={formControlStyles.buttonPrimary}
-                  onClick={() => navigate("create")}
+                  onClick={() => {
+                    saveReturnState(-1);
+                    navigate("create");
+                  }}
                 >
                   <Icon iconName="Add" style={{ marginRight: 6 }} />
                   Thêm mới
@@ -1603,7 +1609,10 @@ const ProjectListPage: React.FC = () => {
           <button
             type="button"
             className={styles.fab}
-            onClick={() => navigate("create")}
+            onClick={() => {
+              saveReturnState(-1);
+              navigate("create");
+            }}
             title="Thêm dự án mới"
           >
             <Icon iconName="Add" style={{ fontSize: 24, color: "#fff" }} />

@@ -61,6 +61,8 @@ interface IWorklogFormPrefill {
   preselectedProjectId?: number;
   preselectedPlanId?: number;
   preselectedActivityType?: ActivityType;
+  preselectedWeek?: number;
+  preselectedYear?: number;
 }
 
 export const useWorklogFormVM = (
@@ -68,7 +70,7 @@ export const useWorklogFormVM = (
   worklogId?: number,
   prefill?: IWorklogFormPrefill,
 ) => {
-  const { preselectedProjectId, preselectedPlanId, preselectedActivityType } = prefill ?? {};
+  const { preselectedProjectId, preselectedPlanId, preselectedActivityType, preselectedWeek, preselectedYear } = prefill ?? {};
   const worklogRepo = React.useRef(new WorklogRepository(context));
   const planRepo = React.useRef(new PlanRepository(context));
   const reportRepo = React.useRef(new WeeklyReportRepository(context));
@@ -82,7 +84,11 @@ export const useWorklogFormVM = (
 
   const toast = useToast();
 
-  const [form, setForm] = React.useState<IFormState>(INITIAL_FORM);
+  const [form, setForm] = React.useState<IFormState>(() => ({
+    ...INITIAL_FORM,
+    week: preselectedWeek ?? INITIAL_FORM.week,
+    year: preselectedYear ?? INITIAL_FORM.year,
+  }));
   const originalFormRef = React.useRef<IFormState | null>(null);
   const [loading, setLoading] = React.useState(!!worklogId);
   const [saving, setSaving] = React.useState(false);

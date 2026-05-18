@@ -350,7 +350,7 @@ export function buildMonthlyReport({
   const activeProjects = projects.filter((project) => !project.isDeleted);
   const projectById = new Map(activeProjects.map((project) => [project.id, project]));
   const reportProjectMap = new Map<number, IProject>();
-  activeProjects.forEach((project) => reportProjectMap.set(project.id, project));
+  
   projectWorklogs.forEach((_logs, projectId) => {
     const project = projectById.get(projectId);
     if (project) reportProjectMap.set(projectId, project);

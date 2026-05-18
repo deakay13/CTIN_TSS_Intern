@@ -60,6 +60,8 @@ type WorklogFormPanelState =
       preselectedProjectId?: number;
       preselectedPlanId?: number;
       preselectedActivityType?: ActivityType;
+      preselectedWeek?: number;
+      preselectedYear?: number;
     }
   | { mode: "edit"; worklogId: number };
 
@@ -195,12 +197,17 @@ const WorklogListPage: React.FC = () => {
   };
 
   const openCreateWorklog = React.useCallback(
-    (prefill: Omit<Extract<WorklogFormPanelState, { mode: "create" }>, "mode"> = {}) => {
+    (prefill: Omit<Extract<WorklogFormPanelState, { mode: "create" }>, "mode" | "preselectedWeek" | "preselectedYear"> = {}) => {
       setDetailItem(null);
       setFormPanelActiveTab(prefill.preselectedProjectId ? "project" : "form");
-      setFormPanel({ mode: "create", ...prefill });
+      setFormPanel({ 
+        mode: "create", 
+        ...prefill,
+        preselectedWeek: ctx.currentWeek,
+        preselectedYear: ctx.currentYear
+      });
     },
-    [],
+    [ctx.currentWeek, ctx.currentYear],
   );
 
   const openEditWorklog = React.useCallback((worklogId: number) => {
@@ -982,6 +989,8 @@ const WorklogListPage: React.FC = () => {
                       preselectedProjectId={preselectedProjectId}
                       preselectedPlanId={formPanel.mode === "create" ? formPanel.preselectedPlanId : undefined}
                       preselectedActivityType={formPanel.mode === "create" ? formPanel.preselectedActivityType : undefined}
+                      preselectedWeek={formPanel.mode === "create" ? formPanel.preselectedWeek : undefined}
+                      preselectedYear={formPanel.mode === "create" ? formPanel.preselectedYear : undefined}
                       lockPreselectedProject={hasProjectTab}
                       onSaved={handleFormSaved}
                       onCancel={requestCloseFormPanel}
