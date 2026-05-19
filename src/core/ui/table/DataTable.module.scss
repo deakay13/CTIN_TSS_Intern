@@ -1,13 +1,9 @@
 .tableWrapper {
   width: 100%;
   overflow: auto;
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
-  /* Adjust based on header+breadcrumb+filters height */
-  margin-top: 12px;
-  border-radius: 12px;
-  border: 1px solid #e1e1e1;
-  background: #fff;
+  margin-top: 8px;
   position: relative;
   /* Context for sticky */
   clip-path: inset(0 round 12px); /* TẮT TRÀN VIỀN/BLEEDING KHỎI GÓC BO TRÒN KHI PHÓNG TO HOẶC CUỘN */

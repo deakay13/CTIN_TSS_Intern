@@ -10,7 +10,8 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 160px);
+  flex: 1 1 auto;
+  max-height: calc(100vh - 160px);
 }
 
 /* ── Header ─────────────────────────────────────────────────────────── */

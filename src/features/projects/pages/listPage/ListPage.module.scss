@@ -55,7 +55,6 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 160px);
 }
 
 /* ── Header ─────────────────────────────────────────────────────────── */
@@ -1327,12 +1326,12 @@
   background: var(--color-surface-base);
   box-shadow: 0 4px 6px -1px rgba(var(--color-neutral-900-rgb), 0.1),
     0 2px 4px -1px rgba(var(--color-neutral-900-rgb), 0.06);
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   position: relative;
-  min-height: calc(100vh - 280px);
+  max-height: calc(100vh - 220px);
 }
 
 /* ── Mobile card list ──────────────────────────────────────────────── */
