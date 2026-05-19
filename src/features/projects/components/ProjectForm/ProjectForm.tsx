@@ -279,7 +279,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
 
   const isFormReadOnly = !canEdit;
   const budgetDisplay = typeof form.budget === "number"
-    ? `${form.budget.toLocaleString("en-US")} VND`
+    ? form.budget.toLocaleString("en-US")
     : "";
   const budgetWords = typeof form.budget === "number"
     ? `${numberToVietnameseWords(form.budget)} VND`
@@ -462,7 +462,8 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
               </div>
 
               <div className={styles.trackingBudget}>
-                <div className={styles.budgetFieldWrap}>
+              <div className={styles.budgetFieldWrap}>
+                <div className={styles.budgetInputGroup}>
                   <CustomTextField
                     label="Ngân sách"
                     value={budgetDisplay}
@@ -475,12 +476,14 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                     type="text"
                     inputMode="numeric"
                   />
-                  <div className={styles.budgetHint}>
-                    {typeof form.budget === "number"
-                      ? `Số tiền đang nhập: ${budgetWords}`
-                      : "Số tiền đang nhập: chưa có"}
-                  </div>
+                  <span className={styles.budgetSuffix}>VND</span>
                 </div>
+                <div className={styles.budgetHint}>
+                  {typeof form.budget === "number"
+                    ? `Số tiền đang nhập: ${budgetWords}`
+                    : "Số tiền đang nhập: chưa có"}
+                </div>
+              </div>
               </div>
 
               <div className={styles.trackingTechnology}>

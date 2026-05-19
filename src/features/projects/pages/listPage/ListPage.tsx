@@ -1378,7 +1378,7 @@ const ProjectListPage: React.FC = () => {
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.leaderName || "",
-        render: (p) => <span className={`${styles.compactTextCell} ${styles.cellLeft}`}>{p.leaderName || "—"}</span>,
+        render: (p) => <span className={`${styles.compactTextCell} ${styles.cellLeft}`}>{formatProjectPerson(p.leaderEmail) || "—"}</span>,
       },
       {
         title: "Thành viên",
