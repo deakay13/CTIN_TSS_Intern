@@ -193,6 +193,69 @@ function DataTable<T>({
     setIsScrolled(scrollLeft > 0);
   }, []);
 
+  /* ── Drag-to-scroll ──────────────────────────────────── */
+  const dragState = React.useRef<{
+    isDown: boolean;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  }>({ isDown: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
+
+  const onMouseDown = React.useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    // Don't drag on interactive elements
+    const tag = (e.target as HTMLElement).tagName;
+    if (tag === "BUTTON" || tag === "INPUT" || tag === "A" || tag === "SELECT") return;
+    if ((e.target as HTMLElement).closest("button, a, input, select")) return;
+
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+
+    dragState.current = {
+      isDown: true,
+      startX: e.pageX - wrapper.offsetLeft,
+      startY: e.pageY - wrapper.offsetTop,
+      scrollLeft: wrapper.scrollLeft,
+      scrollTop: wrapper.scrollTop,
+    };
+    wrapper.style.cursor = "grabbing";
+    wrapper.style.userSelect = "none";
+  }, []);
+
+  const onMouseMove = React.useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (!dragState.current.isDown) return;
+    e.preventDefault();
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+
+    const x = e.pageX - wrapper.offsetLeft;
+    const y = e.pageY - wrapper.offsetTop;
+    const walkX = (x - dragState.current.startX) * 1.2;
+    const walkY = (y - dragState.current.startY) * 1.2;
+    wrapper.scrollLeft = dragState.current.scrollLeft - walkX;
+    wrapper.scrollTop = dragState.current.scrollTop - walkY;
+  }, []);
+
+  const onMouseUp = React.useCallback(() => {
+    dragState.current.isDown = false;
+    const wrapper = wrapperRef.current;
+    if (wrapper) {
+      wrapper.style.cursor = "";
+      wrapper.style.userSelect = "";
+    }
+  }, []);
+
+  const onMouseLeave = React.useCallback(() => {
+    if (dragState.current.isDown) {
+      dragState.current.isDown = false;
+      const wrapper = wrapperRef.current;
+      if (wrapper) {
+        wrapper.style.cursor = "";
+        wrapper.style.userSelect = "";
+      }
+    }
+  }, []);
+
   // Initialize pinned state from columns config
   // Check for mobile view (adjust breakpoint as needed, e.g., 768px)
   const isMobile = useIsMobile(768);
@@ -412,8 +475,12 @@ function DataTable<T>({
     <div
       ref={setWrapperElement}
       className={`${styles.tableWrapper} ${compact ? styles.tableWrapperCompact : ""} ${isScrolled ? styles.scrolled : ""}`}
-      style={wrapperStyle}
+      style={{ ...wrapperStyle, cursor: "grab" }}
       onScroll={handleScroll}
+      onMouseDown={onMouseDown}
+      onMouseMove={onMouseMove}
+      onMouseUp={onMouseUp}
+      onMouseLeave={onMouseLeave}
     >
       <table className={styles.table}>
         <thead>
