@@ -402,7 +402,7 @@
 
 .mainContent {
   flex: 1 1 auto;
-  overflow: hidden;
+  overflow: auto;
   padding: 0 24px 24px 24px;
   display: flex;
   flex-direction: column;
@@ -411,6 +411,14 @@
   width: 100%;
   max-width: 1600px;
   margin: 0 auto;
+
+  /* Ẩn thanh cuộn nhưng vẫn cho cuộn (cho Trang chủ) */
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .mainContent .featureHeader {
