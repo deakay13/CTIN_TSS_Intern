@@ -1083,6 +1083,14 @@ const ProjectListPage: React.FC = () => {
     if (filters.am) items = items.filter((p) => p.am === filters.am);
     if (filters.leader) items = items.filter((p) => p.leaderName === filters.leader);
     if (filters.member) items = items.filter((p) => p.memberNames?.includes(filters.member));
+
+    // Mặc định sort theo ngày cập nhật mới nhất trước
+    items = [...items].sort((a, b) => {
+      const dateA = a.modifiedAt ? new Date(a.modifiedAt).getTime() : 0;
+      const dateB = b.modifiedAt ? new Date(b.modifiedAt).getTime() : 0;
+      return dateB - dateA;
+    });
+
     return items;
   }, [ctx.filteredProjects, filters]);
 
