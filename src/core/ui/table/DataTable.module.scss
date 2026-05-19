@@ -1,12 +1,11 @@
 .tableWrapper {
   width: 100%;
   overflow: auto;
-  flex: 0 1 auto;
+  flex: 1;
   min-height: 0;
   margin-top: 8px;
   position: relative;
   /* Context for sticky */
-  clip-path: inset(0 round 12px); /* TẮT TRÀN VIỀN/BLEEDING KHỎI GÓC BO TRÒN KHI PHÓNG TO HOẶC CUỘN */
 
   /* ── Custom scrollbar ──────────────────────────────── */
   scrollbar-width: thin;

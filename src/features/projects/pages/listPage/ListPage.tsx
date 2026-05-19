@@ -1606,17 +1606,17 @@ const ProjectListPage: React.FC = () => {
                   : "Thêm dự án mới để bắt đầu quản lý."
               }
             />
+
+            <PaginationControls
+              currentPage={currentPage}
+              totalPages={totalPages}
+              pageSize={pageSize}
+              totalItems={localFiltered.length}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+            />
           </div>
         )}
-
-        <PaginationControls
-          currentPage={currentPage}
-          totalPages={totalPages}
-          pageSize={pageSize}
-          totalItems={localFiltered.length}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={setPageSize}
-        />
 
         {/* ── FAB: Thêm mới (Mobile only) ── */}
         {isMobile && ctx.canCreate && (
