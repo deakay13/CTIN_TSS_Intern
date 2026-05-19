@@ -401,8 +401,13 @@
 
 @media (max-width: 768px) {
   .contentArea {
-    height: calc(100vh - 56px);
-    height: calc(100dvh - 56px);
+    height: auto;
+    min-height: calc(100vh - 56px);
+    min-height: calc(100dvh - 56px);
+    overflow: visible;
+  }
+  .mainContent {
+    overflow: visible;
   }
 }
 

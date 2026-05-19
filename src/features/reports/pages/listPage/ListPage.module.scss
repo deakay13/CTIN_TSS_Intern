@@ -14,6 +14,11 @@
   min-height: 0;
   height: 100%;
   overflow: hidden;
+
+  @media (max-width: 768px) {
+    height: auto;
+    overflow: visible;
+  }
 }
 
 .tableWrap {
@@ -29,6 +34,12 @@
   position: relative;
   min-height: 0;
   height: 100%;
+
+  @media (max-width: 768px) {
+    height: auto;
+    overflow: visible;
+    flex: none;
+  }
 }
 
 /* ── Header ─────────────────────────────────────────────────────────── */

@@ -1588,6 +1588,17 @@ const ProjectListPage: React.FC = () => {
                 />
               ))
             )}
+            
+            {paginatedItems.length > 0 && totalPages > 1 && (
+              <PaginationControls
+                currentPage={currentPage}
+                totalPages={totalPages}
+                pageSize={pageSize}
+                totalItems={localFiltered.length}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
+            )}
           </div>
         ) : (
           <div className={styles.tableWrap}>

@@ -68,6 +68,11 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+
+  @media (max-width: 768px) {
+    height: auto;
+    overflow: visible;
+  }
 }
 
 /* ── Header ─────────────────────────────────────────────────────────── */
@@ -1346,6 +1351,12 @@
   overflow: hidden;
   position: relative;
   min-height: 0;
+
+  @media (max-width: 768px) {
+    height: auto;
+    overflow: visible;
+    flex: none;
+  }
 }
 
 /* ── Mobile card list ──────────────────────────────────────────────── */
