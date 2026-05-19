@@ -104,13 +104,22 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
   }, [isOpen, allEmployees.length, toast]);
 
   const filteredEmployees = React.useMemo(() => {
-    if (!searchQuery) return allEmployees;
-    const q = removeVietnameseTones(searchQuery.toLowerCase());
-    return allEmployees.filter(emp => 
-      removeVietnameseTones(emp.name.toLowerCase()).includes(q) ||
-      emp.email.toLowerCase().includes(q)
-    );
-  }, [allEmployees, searchQuery]);
+    let list = allEmployees;
+    if (searchQuery) {
+      const q = removeVietnameseTones(searchQuery.toLowerCase());
+      list = list.filter(emp =>
+        removeVietnameseTones(emp.name.toLowerCase()).includes(q) ||
+        emp.email.toLowerCase().includes(q)
+      );
+    }
+    // Ðua thành viên dã tham gia lên d?u danh sách
+    const memberSet = new Set(project.memberEmails || []);
+    return [...list].sort((a, b) => {
+      const aM = memberSet.has(a.email) ? 0 : 1;
+      const bM = memberSet.has(b.email) ? 0 : 1;
+      return aM - bM;
+    });
+  }, [allEmployees, searchQuery, project.memberEmails]);
 
   // Handle Update Action
   const toggleMember = async (empEmail: string, isAdding: boolean) => {
