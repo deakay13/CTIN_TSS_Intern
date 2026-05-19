@@ -1,8 +1,10 @@
 .desktopLayout {
   display: grid;
   grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-rows: 1fr;
   gap: 24px;
-  align-items: start;
+  align-items: stretch;
+  flex: 1;
 }
 
 .sidebar {
@@ -187,6 +189,7 @@
 
 .tableFooter {
   padding: 8px 16px 16px;
+  margin-top: auto;
 }
 
 .titleCell {
