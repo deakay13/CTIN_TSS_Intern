@@ -52,7 +52,8 @@
 }
 
 .homeTitle {
-  font-size: 40px; /* 8-point scale (2.5rem) */
+  font-size: 40px;
+  /* 8-point scale (2.5rem) */
   font-weight: 700;
   margin: 0;
   color: var(--color-neutral-900);
@@ -159,19 +160,22 @@
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px; /* 8-point scale */
+  gap: 24px;
+  /* 8-point scale */
 }
 
 .featureCard {
   background: var(--color-surface-base);
   border: none;
   border-radius: 20px;
-  padding: 24px; /* 8-point scale */
+  padding: 24px;
+  /* 8-point scale */
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px; /* 8-point scale */
+  gap: 16px;
+  /* 8-point scale */
   text-align: center;
   cursor: pointer;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
@@ -238,8 +242,10 @@
 
 .featureBadge {
   position: absolute;
-  top: 24px; /* 8-point scale */
-  right: -48px; /* 8-point scale */
+  top: 24px;
+  /* 8-point scale */
+  right: -48px;
+  /* 8-point scale */
   transform: rotate(45deg);
   transform-origin: center;
   background: var(--color-danger-500);

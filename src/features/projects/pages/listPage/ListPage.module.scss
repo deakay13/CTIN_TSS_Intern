@@ -12,8 +12,13 @@
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .filterOverlay {
@@ -25,8 +30,13 @@
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .mobileFilterSheet {
@@ -1050,6 +1060,7 @@
 }
 
 @media (max-width: 768px) {
+
   .projectPanelDetailGrid,
   .projectPanelSyncSummary {
     grid-template-columns: 1fr;
@@ -1132,7 +1143,7 @@
   color: var(--color-neutral-600);
   cursor: pointer;
   transition: all 0.2s;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 
   &:hover {
     background: var(--color-neutral-50);

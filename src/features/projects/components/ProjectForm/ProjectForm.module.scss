@@ -144,35 +144,6 @@
   gap: 6px;
 }
 
-.budgetInputGroup {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-
-  /* Let the input take all available width */
-  > *:first-child {
-    flex: 1;
-    min-width: 0;
-  }
-}
-
-.budgetSuffix {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 46px;
-  padding: 0 12px;
-  border-radius: 14px;
-  border: 1px solid rgba(176, 190, 197, 0.5);
-  background: rgba(241, 245, 249, 0.9);
-  color: #475569;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  flex-shrink: 0;
-  user-select: none;
-}
 
 .budgetHint {
   font-size: 12px;

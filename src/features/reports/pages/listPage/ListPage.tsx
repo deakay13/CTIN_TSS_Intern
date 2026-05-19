@@ -616,15 +616,17 @@ const WorklogListPage: React.FC = () => {
       {/* ── Project Tab (Employee only) ── */}
       {ctx.activeMainTab === "work" && showWorkTab && (
         <>
-          <DataTable
-            items={ctx.myProjectStatuses}
-            columns={projectColumns}
-            loading={ctx.loading && ctx.myProjectStatuses.length === 0}
-            compact
-            onRowClick={(item: IMyProjectStatus) => openCreateWorklog({ preselectedProjectId: item.project.id })}
-            emptyTitle="Chưa có dự án nào"
-            emptyDescription="Bạn chưa được gán vào dự án nào. Liên hệ quản lý để được phân công."
-          />
+          <div className={styles.tableWrap}>
+            <DataTable
+              items={ctx.myProjectStatuses}
+              columns={projectColumns}
+              loading={ctx.loading && ctx.myProjectStatuses.length === 0}
+              compact
+              onRowClick={(item: IMyProjectStatus) => openCreateWorklog({ preselectedProjectId: item.project.id })}
+              emptyTitle="Chưa có dự án nào"
+              emptyDescription="Bạn chưa được gán vào dự án nào. Liên hệ quản lý để được phân công."
+            />
+          </div>
         </>
       )}
 
@@ -633,28 +635,30 @@ const WorklogListPage: React.FC = () => {
         <>
           <InlineAlert type="error" message={ctx.error} />
 
-          <DataTable
-            items={paginatedItems}
-            columns={columns}
-            loading={isFirstLoad}
-            compact
-            onRowClick={(item: IWorklog) => setDetailItem(item)}
-            emptyTitle="Chưa có nhật ký nào"
-            emptyDescription={
-              desktopSearch || desktopTypeTab !== "All"
-                ? "Không tìm thấy nhật ký phù hợp."
-                : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
-            }
-          />
+          <div className={styles.tableWrap}>
+            <DataTable
+              items={paginatedItems}
+              columns={columns}
+              loading={isFirstLoad}
+              compact
+              onRowClick={(item: IWorklog) => setDetailItem(item)}
+              emptyTitle="Chưa có nhật ký nào"
+              emptyDescription={
+                desktopSearch || desktopTypeTab !== "All"
+                  ? "Không tìm thấy nhật ký phù hợp."
+                  : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
+              }
+            />
 
-          <PaginationControls
-            currentPage={currentPage}
-            totalPages={totalPages}
-            pageSize={pageSize}
-            totalItems={items.length}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={setPageSize}
-          />
+            <PaginationControls
+              currentPage={currentPage}
+              totalPages={totalPages}
+              pageSize={pageSize}
+              totalItems={items.length}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+            />
+          </div>
         </>
       )}
     </div>

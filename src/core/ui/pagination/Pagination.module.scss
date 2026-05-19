@@ -1,23 +1,24 @@
 .paginationContainer {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: 16px;
-  padding: 16px 0;
-  margin-top: 16px;
+  padding: 16px 24px;
+  margin-top: auto; /* Push to bottom if container is flex */
   border-top: 1px solid #e1e1e1;
 }
 
 .paginationInfo {
   font-size: 14px;
   color: #605e5c;
+  justify-self: start;
 }
 
 .paginationControls {
   display: flex;
   align-items: center;
   gap: 4px;
+  justify-self: center;
 }
 
 .paginationButton {
@@ -61,10 +62,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  justify-self: end;
 
   label {
     font-size: 14px;
     color: #605e5c;
+    margin-right: 8px;
   }
 }
 
@@ -73,9 +76,7 @@
   border: 1px solid #d1d1d1;
   border-radius: 6px;
   font-size: 14px;
-  background: #fff
-    url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")
-    right 8px center no-repeat;
+  background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") right 8px center no-repeat;
   background-size: 16px;
   appearance: none;
   cursor: pointer;
@@ -94,6 +95,7 @@
 
 @media (max-width: 768px) {
   .paginationContainer {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
@@ -102,15 +104,18 @@
   .paginationInfo {
     text-align: center;
     order: 1;
+    justify-self: auto;
   }
 
   .paginationControls {
     justify-content: center;
     order: 2;
+    justify-self: auto;
   }
 
   .pageSizeSelector {
     justify-content: center;
     order: 3;
+    justify-self: auto;
   }
 }

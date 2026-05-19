@@ -12,6 +12,7 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  height: 100%;
   overflow: hidden;
 }
 
@@ -27,6 +28,7 @@
   overflow: hidden;
   position: relative;
   min-height: 0;
+  height: 100%;
 }
 
 /* ── Header ─────────────────────────────────────────────────────────── */
@@ -755,13 +757,16 @@
 
 .timelineItem {
   position: relative;
-  
+
   &:not(:last-child)::after {
     content: '';
     position: absolute;
-    left: -23px; /* -28 + 5 = -23 */
-    top: 24px; /* below dot */
-    bottom: -16px; /* reach next dot */
+    left: -23px;
+    /* -28 + 5 = -23 */
+    top: 24px;
+    /* below dot */
+    bottom: -16px;
+    /* reach next dot */
     width: 1px;
     background: var(--color-neutral-300);
     z-index: 0;
@@ -826,7 +831,7 @@
   font-size: 13px;
   color: var(--color-neutral-700);
   line-height: 20px;
-  
+
   strong {
     color: #1d4ed8;
     margin-right: 4px;
@@ -862,8 +867,10 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  
-  i { font-size: 13px; }
+
+  i {
+    font-size: 13px;
+  }
 }
 
 .statusBlockContent {
@@ -874,25 +881,40 @@
 .blockRisk {
   background-color: var(--color-danger-50);
   border-left: 3px solid var(--color-danger-500);
-  
-  .statusBlockTitle { color: #b91c1c; }
-  .statusBlockContent { color: #991b1b; }
+
+  .statusBlockTitle {
+    color: #b91c1c;
+  }
+
+  .statusBlockContent {
+    color: #991b1b;
+  }
 }
 
 .blockRec {
   background-color: var(--color-primary-50);
   border-left: 3px solid #3b82f6;
-  
-  .statusBlockTitle { color: #1d4ed8; }
-  .statusBlockContent { color: #1e40af; }
+
+  .statusBlockTitle {
+    color: #1d4ed8;
+  }
+
+  .statusBlockContent {
+    color: #1e40af;
+  }
 }
 
 .blockPlan {
   background-color: var(--color-neutral-50);
   border-left: 3px solid var(--color-neutral-500);
-  
-  .statusBlockTitle { color: var(--color-neutral-700); }
-  .statusBlockContent { color: var(--color-neutral-600); }
+
+  .statusBlockTitle {
+    color: var(--color-neutral-700);
+  }
+
+  .statusBlockContent {
+    color: var(--color-neutral-600);
+  }
 }
 
 .historyHeader {
@@ -920,12 +942,28 @@
   font-weight: 600;
   line-height: 1.4;
 
-  i { font-size: 12px; }
+  i {
+    font-size: 12px;
+  }
 }
 
-.historyBadgeTech { background: var(--color-primary-50); color: #1d4ed8; border: 1px solid #bfdbfe; }
-.historyBadgePhase { background: var(--color-neutral-100); color: var(--color-neutral-600); border: 1px solid var(--color-border-base); }
-.historyBadgeStatus { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+.historyBadgeTech {
+  background: var(--color-primary-50);
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.historyBadgePhase {
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-600);
+  border: 1px solid var(--color-border-base);
+}
+
+.historyBadgeStatus {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
 
 .historyEffort {
   font-size: 13px;
@@ -978,7 +1016,7 @@
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  
+
   .extraLabel {
     font-weight: 600;
     color: var(--color-neutral-700);
@@ -988,9 +1026,11 @@
 
 .riskText {
   color: #b91c1c;
+
   .extraLabel {
     color: #991b1b;
   }
+
   i {
     color: var(--color-danger-500);
     font-size: 14px;

@@ -4,6 +4,12 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 .headerContainer {
@@ -63,10 +69,18 @@
 }
 
 .tableWrap {
+  border-radius: 12px;
+  border: 1px solid rgba(186, 198, 211, 0.45);
   background: var(--color-surface-base);
-  border-radius: 8px;
+  box-shadow: 0 4px 6px -1px rgba(var(--color-neutral-900-rgb), 0.1),
+    0 2px 4px -1px rgba(var(--color-neutral-900-rgb), 0.06);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  font-size: 12px;
+  position: relative;
+  min-height: 0;
+  height: 100%;
 }
 
 .titleLink {

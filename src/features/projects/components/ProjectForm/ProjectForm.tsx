@@ -463,9 +463,8 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
 
               <div className={styles.trackingBudget}>
               <div className={styles.budgetFieldWrap}>
-                <div className={styles.budgetInputGroup}>
                   <CustomTextField
-                    label="Ngân sách"
+                    label="Ngân sách (VND)"
                     value={budgetDisplay}
                     onChange={(v) => {
                       const normalized = v.replace(/[^\d]/g, "");
@@ -476,8 +475,6 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                     type="text"
                     inputMode="numeric"
                   />
-                  <span className={styles.budgetSuffix}>VND</span>
-                </div>
                 <div className={styles.budgetHint}>
                   {typeof form.budget === "number"
                     ? `Số tiền đang nhập: ${budgetWords}`
