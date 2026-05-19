@@ -1239,7 +1239,13 @@ const ProjectListPage: React.FC = () => {
           if (!p.modifiedAt) return <span className={styles.cellCenter}>—</span>;
           const d = new Date(p.modifiedAt);
           const weekNum = getISOWeekNumber(d);
-          const isCurrent = weekNum === ctx.currentWeek && d.getFullYear() === ctx.currentYear;
+          // Năm mode: highlight tuần hiện tại thực tế; các mode khác: highlight theo filter
+          const now = new Date();
+          const realWeek = getISOWeekNumber(now);
+          const realYear = now.getFullYear();
+          const isCurrent = ctx.timeFilterMode === "year"
+            ? (weekNum === realWeek && d.getFullYear() === realYear)
+            : (weekNum === ctx.currentWeek && d.getFullYear() === ctx.currentYear);
           
           const dateStr = d.toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' });
           const timeStr = d.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });
