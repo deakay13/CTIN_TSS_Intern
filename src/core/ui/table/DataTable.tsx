@@ -196,11 +196,12 @@ function DataTable<T>({
   /* ── Drag-to-scroll ──────────────────────────────────── */
   const dragState = React.useRef<{
     isDown: boolean;
+    didDrag: boolean;
     startX: number;
     startY: number;
     scrollLeft: number;
     scrollTop: number;
-  }>({ isDown: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
+  }>({ isDown: false, didDrag: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
 
   const onMouseDown = React.useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     // Don't drag on interactive elements
@@ -213,6 +214,7 @@ function DataTable<T>({
 
     dragState.current = {
       isDown: true,
+      didDrag: false,
       startX: e.pageX - wrapper.offsetLeft,
       startY: e.pageY - wrapper.offsetTop,
       scrollLeft: wrapper.scrollLeft,
@@ -232,6 +234,12 @@ function DataTable<T>({
     const y = e.pageY - wrapper.offsetTop;
     const walkX = (x - dragState.current.startX) * 1.2;
     const walkY = (y - dragState.current.startY) * 1.2;
+
+    // Mark as drag if moved more than 5px in any direction
+    if (Math.abs(walkX) > 5 || Math.abs(walkY) > 5) {
+      dragState.current.didDrag = true;
+    }
+
     wrapper.scrollLeft = dragState.current.scrollLeft - walkX;
     wrapper.scrollTop = dragState.current.scrollTop - walkY;
   }, []);
@@ -363,6 +371,15 @@ function DataTable<T>({
     }
     return keys;
   }, [groupedItems, sortGroups]);
+
+  // Wrap onRowClick to prevent firing after drag-scroll
+  const safeRowClick = React.useCallback((item: T) => {
+    if (dragState.current.didDrag) {
+      dragState.current.didDrag = false;
+      return;
+    }
+    onRowClick && onRowClick(item);
+  }, [onRowClick]);
 
   if (loading) {
     return (
@@ -567,7 +584,7 @@ function DataTable<T>({
 
                   return (
                     <tr
-                      onClick={() => onRowClick && onRowClick(item)}
+                      onClick={() => safeRowClick(item)}
                       onContextMenu={(e) => onContextMenu && onContextMenu(e, item)}
                       style={{
                         ...(onRowClick ? { cursor: "pointer" } : undefined),
@@ -619,7 +636,7 @@ function DataTable<T>({
                   groupName={groupName}
                   groupItems={groupItems}
                   columns={columns}
-                  onRowClick={onRowClick}
+                  onRowClick={safeRowClick}
                   onContextMenu={onContextMenu}
                   hideGroupCount={hideGroupCount}
                   getStickyState={getStickyState}

@@ -1366,7 +1366,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "AM",
-        width: "64px",
+        width: "84px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.am,
@@ -1374,7 +1374,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Phụ trách",
-        width: "128px",
+        width: "96px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.leaderName || "",
