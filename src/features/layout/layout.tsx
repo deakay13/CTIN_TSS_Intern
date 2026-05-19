@@ -134,7 +134,7 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
           <div className={styles.mainContent} ref={mainContentRef}>
             {children}
           </div>
-          <AppFooter variant="surface" />
+          {/* <AppFooter variant="surface" /> */}
         </div>
       </div>
     </>
