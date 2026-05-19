@@ -18,7 +18,13 @@ export type ProjectTimeFilterMode = "week" | "month" | "quarter" | "year";
 
 const logger = createLogger("ProjectListVM");
 
-
+function getISOWeekNumber(d: Date): number {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
 
 export const useProjectListVM = (
   context: WebPartContext,
@@ -134,19 +140,44 @@ export const useProjectListVM = (
 
       if (timeFilterMode === "week") {
         worklogs = await loadByWeek(currentWeek, currentYear);
+      } else if (timeFilterMode === "year") {
+        // "Năm" không dùng filter worklog, nên không cần tải để tránh nghẽn mạng!
+        worklogs = [];
       } else {
-        // For month/quarter/year: load by year(s), then filter client-side
-        const years = timeFilterMode === "month" && currentMonth === 1
-          ? [currentYear - 1, currentYear]
-          : timeFilterMode === "month" && currentMonth === 12
-            ? [currentYear, currentYear + 1]
-            : timeFilterMode === "quarter" && currentQuarter === 1
-              ? [currentYear - 1, currentYear]
-              : timeFilterMode === "quarter" && currentQuarter === 4
-                ? [currentYear, currentYear + 1]
-                : [currentYear];
+        // timeFilterMode === "month" or "quarter"
+        // Dùng getByWeekRange thay vì getByYear để giảm tải tối đa số lượng Worklog tải về
+        let startWeek = 1;
+        let endWeek = 53;
+        
+        if (timeFilterMode === "month") {
+           const startD = new Date(currentYear, currentMonth - 1, 1);
+           const endD = new Date(currentYear, currentMonth, 0);
+           startWeek = getISOWeekNumber(startD);
+           endWeek = getISOWeekNumber(endD);
+        } else if (timeFilterMode === "quarter") {
+           const startMonth = (currentQuarter - 1) * 3;
+           const startD = new Date(currentYear, startMonth, 1);
+           const endD = new Date(currentYear, startMonth + 3, 0);
+           startWeek = getISOWeekNumber(startD);
+           endWeek = getISOWeekNumber(endD);
+        }
 
-        const allWorklogs = (await Promise.all(years.map(loadByYear))).flat();
+        // Handle edge cases where endWeek < startWeek (e.g. end of year spans to week 1 of next year)
+        if (endWeek < startWeek) {
+           endWeek = 53; 
+        }
+
+        const loadByWeekRange = async (sW: number, eW: number, y: number): Promise<IWorklog[]> => {
+          if (scopeInfo.role === SRMRole.Manager) {
+            return repo.getByWeekRange(sW, eW, y);
+          }
+          if (scopeInfo.role === SRMRole.UnitManager && deptEmails.length > 0) {
+            return repo.getByWeekRangeForEmails(sW, eW, y, deptEmails);
+          }
+          return repo.getByWeekRangeForEmployee(sW, eW, y, currentUserEmail);
+        };
+
+        const allWorklogs = await loadByWeekRange(startWeek, endWeek, currentYear);
         // Deduplicate
         const seen = new Map<number, IWorklog>();
         allWorklogs.forEach((w) => seen.set(w.id, w));
