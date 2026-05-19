@@ -18,64 +18,7 @@ export type ProjectTimeFilterMode = "week" | "month" | "quarter" | "year";
 
 const logger = createLogger("ProjectListVM");
 
-interface IDateRange {
-  start: Date;
-  end: Date;
-}
 
-function getProjectTimeRange(
-  mode: ProjectTimeFilterMode,
-  week: number,
-  year: number,
-  month: number,
-  quarter: number,
-): IDateRange {
-  if (mode === "week") {
-    const range = getWeekRange(week, year);
-    const start = new Date(range.start);
-    start.setHours(0, 0, 0, 0);
-
-    const end = new Date(range.end);
-    end.setDate(end.getDate() + 2);
-    end.setHours(23, 59, 59, 999);
-
-    return { start, end };
-  }
-
-  if (mode === "month") {
-    return {
-      start: new Date(year, month - 1, 1, 0, 0, 0, 0),
-      end: new Date(year, month, 0, 23, 59, 59, 999),
-    };
-  }
-
-  if (mode === "quarter") {
-    const startMonth = (quarter - 1) * 3;
-    return {
-      start: new Date(year, startMonth, 1, 0, 0, 0, 0),
-      end: new Date(year, startMonth + 3, 0, 23, 59, 59, 999),
-    };
-  }
-
-  return {
-    start: new Date(year, 0, 1, 0, 0, 0, 0),
-    end: new Date(year, 11, 31, 23, 59, 59, 999),
-  };
-}
-
-function parseProjectDate(value?: string): Date | null {
-  if (!value) return null;
-
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function isProjectCreatedInRange(project: IProject, range: IDateRange): boolean {
-  const createdDate = parseProjectDate(project.createdAt || project.startDate);
-  if (!createdDate) return false;
-
-  return createdDate >= range.start && createdDate <= range.end;
-}
 
 export const useProjectListVM = (
   context: WebPartContext,
@@ -247,20 +190,15 @@ export const useProjectListVM = (
     if (roleResolved && scopeInfo) void loadWorklogProjectIds();
   }, [roleResolved, scopeInfo, loadWorklogProjectIds]);
 
-  const projectTimeRange = React.useMemo(
-    () => getProjectTimeRange(timeFilterMode, currentWeek, currentYear, currentMonth, currentQuarter),
-    [timeFilterMode, currentWeek, currentYear, currentMonth, currentQuarter],
-  );
-
   // ── Filtered ───────────────────────────────────────────────────────────────
   const filteredProjects = React.useMemo(() => {
     let list = projects;
 
-    list = list.filter(
-      (p) =>
-        isProjectCreatedInRange(p, projectTimeRange) ||
-        (worklogProjectIds?.has(p.id) ?? false),
-    );
+    // "Năm" = hiển thị tất cả dự án (không lọc theo thời gian)
+    // "Quý / Tháng / Tuần" = chỉ hiển thị dự án có nhật ký trong kỳ đó
+    if (timeFilterMode !== "year") {
+      list = list.filter((p) => worklogProjectIds?.has(p.id) ?? false);
+    }
 
     if (searchTerm.trim()) {
       const q = removeVietnameseTones(searchTerm.trim().toLowerCase());
@@ -276,7 +214,7 @@ export const useProjectListVM = (
     }
 
     return list;
-  }, [projects, searchTerm, worklogProjectIds, projectTimeRange]);
+  }, [projects, searchTerm, worklogProjectIds, timeFilterMode]);
 
   // ── Computed permissions ───────────────────────────────────────────────────
   const isManager = scopeInfo?.role === SRMRole.Manager;
