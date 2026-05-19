@@ -1096,7 +1096,7 @@ const ProjectListPage: React.FC = () => {
 
   // ── Pagination ────────────────────────────────────────────────────────────
   const { paginatedItems, currentPage, totalPages, pageSize, setCurrentPage, setPageSize } =
-    usePagination(localFiltered, 10, [debouncedSearch, filters]);
+    usePagination(localFiltered, 50, [debouncedSearch, filters]);
 
   // ── Loading states ────────────────────────────────────────────────────────
   const hasData = ctx.filteredProjects.length > 0;
@@ -1282,7 +1282,7 @@ const ProjectListPage: React.FC = () => {
 
       {
         title: "Mã dự án",
-        width: "160px",
+        width: "130px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => `${p.projectCode || ""} ${p.internalCode || ""}`,
@@ -1304,7 +1304,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Mô tả dự án",
-        width: "260px",
+        width: "220px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.description || "",
