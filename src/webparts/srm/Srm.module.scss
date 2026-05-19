@@ -389,12 +389,8 @@
   width: 100%;
 
   height: calc(100vh - 60px);
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
   background-color: #f4f6f8;
-
-  -ms-overflow-style: none;
-  scrollbar-width: none;
 }
 
 @media (max-width: 768px) {
@@ -406,7 +402,7 @@
 
 .mainContent {
   flex: 1 1 auto;
-  overflow: auto;
+  overflow: hidden;
   padding: 0 24px 24px 24px;
   display: flex;
   flex-direction: column;
