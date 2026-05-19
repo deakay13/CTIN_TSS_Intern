@@ -1,8 +1,8 @@
 .tableWrapper {
   width: 100%;
   overflow: auto;
-  max-height: calc(100vh - 450px);
-  max-height: calc(100dvh - 450px);
+  flex: 1;
+  min-height: 0;
   /* Adjust based on header+breadcrumb+filters height */
   margin-top: 12px;
   border-radius: 12px;
@@ -68,8 +68,6 @@
 }
 
 .tableWrapperCompact {
-  max-height: calc(100vh - 420px);
-  max-height: calc(100dvh - 420px);
   margin-top: 8px;
   border-radius: 8px;
   clip-path: inset(0 round 8px);
