@@ -271,6 +271,11 @@
   /* Align to right */
 }
 
+.listTabsWrap {
+  margin: 12px 0 16px 0;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
 .filterBtn {
   display: flex;
   align-items: center;

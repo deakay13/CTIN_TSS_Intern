@@ -113,6 +113,7 @@ interface IProjectListReturnState {
   currentYear: number;
   currentMonth: number;
   currentQuarter: number;
+  activeListTab: "active" | "no-update";
 }
 
 interface IScrollPosition {
@@ -206,6 +207,7 @@ function readProjectListReturnState(): IProjectListReturnState | null {
       currentYear: typeof parsed.currentYear === "number" ? parsed.currentYear : new Date().getFullYear(),
       currentMonth: typeof parsed.currentMonth === "number" ? parsed.currentMonth : new Date().getMonth() + 1,
       currentQuarter: typeof parsed.currentQuarter === "number" ? parsed.currentQuarter : Math.floor(new Date().getMonth() / 3) + 1,
+      activeListTab: parsed.activeListTab === "no-update" ? "no-update" : "active",
     };
   } catch {
     return null;
@@ -452,12 +454,14 @@ const ProjectListPage: React.FC = () => {
     ctx.setCurrentYear(returnState.currentYear);
     ctx.setCurrentMonth(returnState.currentMonth);
     ctx.setCurrentQuarter(returnState.currentQuarter);
+    ctx.setActiveListTab(returnState.activeListTab || "active");
   }, [
     ctx.setCurrentMonth,
     ctx.setCurrentQuarter,
     ctx.setCurrentWeek,
     ctx.setCurrentYear,
     ctx.setTimeFilterMode,
+    ctx.setActiveListTab,
   ]);
 
   const renderQuickTimeControls = React.useCallback(() => {
@@ -903,6 +907,7 @@ const ProjectListPage: React.FC = () => {
         currentYear: ctx.currentYear,
         currentMonth: ctx.currentMonth,
         currentQuarter: ctx.currentQuarter,
+        activeListTab: ctx.activeListTab,
       });
     },
     [
@@ -911,6 +916,7 @@ const ProjectListPage: React.FC = () => {
       ctx.currentWeek,
       ctx.currentYear,
       ctx.timeFilterMode,
+      ctx.activeListTab,
       currentPage,
       filters,
       localSearch,
@@ -939,6 +945,7 @@ const ProjectListPage: React.FC = () => {
       ctx.currentYear !== returnState.currentYear ||
       ctx.currentMonth !== returnState.currentMonth ||
       ctx.currentQuarter !== returnState.currentQuarter ||
+      ctx.activeListTab !== returnState.activeListTab ||
       ctx.worklogLoading
     ) {
       return;
@@ -1004,6 +1011,7 @@ const ProjectListPage: React.FC = () => {
     ctx.currentYear,
     ctx.searchTerm,
     ctx.timeFilterMode,
+    ctx.activeListTab,
     ctx.worklogLoading,
     currentPage,
     debouncedSearch,
@@ -1338,10 +1346,21 @@ const ProjectListPage: React.FC = () => {
 
         <InlineAlert type="error" message={ctx.error} />
 
+        <div className={styles.listTabsWrap}>
+          <TabBar
+            tabs={[
+              { id: "active", label: ctx.timeFilterMode === "year" ? "Tất cả dự án" : "Dự án có cập nhật" },
+              { id: "no-update", label: "Dự án không có cập nhật" },
+            ]}
+            activeId={ctx.activeListTab}
+            onChange={(id) => ctx.setActiveListTab(id as "active" | "no-update")}
+          />
+        </div>
+
         {/* ── DataTable (Desktop) / Card list (Mobile) ── */}
         {isMobile ? (
           <div className={styles.mobileCardList}>
-            {isFirstLoad ? (
+            {isFirstLoad || ctx.worklogLoading ? (
               <div className={styles.mobileLoading}>
                 <Icon iconName="ProgressRingDots" style={{ fontSize: 24, color: "#006aad" }} />
                 <span>Đang tải dự án...</span>
@@ -1384,7 +1403,7 @@ const ProjectListPage: React.FC = () => {
             <DataTable
               items={paginatedItems as IProject[]}
               columns={columns}
-              loading={isFirstLoad}
+              loading={isFirstLoad || ctx.worklogLoading}
               compact
               scrollContainerRef={projectTableScrollRef}
               onRowClick={openProjectPanel}
