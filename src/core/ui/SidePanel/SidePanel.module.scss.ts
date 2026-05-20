@@ -1,23 +1,21 @@
 
 require("./SidePanel.module.css");
 const styles = {
-  overlay: 'overlay_bc366ad2',
-  overlayFadeIn: 'overlayFadeIn_bc366ad2',
-  closing: 'closing_bc366ad2',
-  overlayFadeOut: 'overlayFadeOut_bc366ad2',
-  panel: 'panel_bc366ad2',
-  slideInFromRight: 'slideInFromRight_bc366ad2',
-  slideOutToRight: 'slideOutToRight_bc366ad2',
-  narrow: 'narrow_bc366ad2',
-  medium: 'medium_bc366ad2',
-  wide: 'wide_bc366ad2',
-  extraWide: 'extraWide_bc366ad2',
-  full: 'full_bc366ad2',
-  panelHeader: 'panelHeader_bc366ad2',
-  headerIcon: 'headerIcon_bc366ad2',
-  closeButton: 'closeButton_bc366ad2',
-  panelBody: 'panelBody_bc366ad2',
-  panelFooter: 'panelFooter_bc366ad2'
+  overlay: 'overlay_85af8608',
+  overlayFadeIn: 'overlayFadeIn_85af8608',
+  closing: 'closing_85af8608',
+  overlayFadeOut: 'overlayFadeOut_85af8608',
+  panel: 'panel_85af8608',
+  slideInFromRight: 'slideInFromRight_85af8608',
+  slideOutToRight: 'slideOutToRight_85af8608',
+  narrow: 'narrow_85af8608',
+  medium: 'medium_85af8608',
+  wide: 'wide_85af8608',
+  panelHeader: 'panelHeader_85af8608',
+  headerIcon: 'headerIcon_85af8608',
+  closeButton: 'closeButton_85af8608',
+  panelBody: 'panelBody_85af8608',
+  panelFooter: 'panelFooter_85af8608'
 };
 
 export default styles;

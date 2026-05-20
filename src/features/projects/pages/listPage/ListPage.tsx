@@ -1617,7 +1617,7 @@ const ProjectListPage: React.FC = () => {
           onClose={closeProjectPanel}
           title="Thông tin dự án"
           headerIcon="ProjectCollection"
-          width={projectPanelActiveTab === "report" ? "extraWide" : "wide"}
+          width="wide"
         >
           <div className={styles.historyPanelBody}>
             <div className={styles.historyProjectMeta}>
@@ -1696,7 +1696,7 @@ const ProjectListPage: React.FC = () => {
               />
             )}
 
-            {/* Tab: Báo cáo — Panel tự mở rộng sang extraWide */}
+            {/* Tab: Báo cáo */}
             {projectPanelActiveTab === "report" && (
               <div className={styles.projectPanelSyncBody} style={{ display: "flex", flexDirection: "column", gap: 16, padding: 16 }}>
                 <ProjectReportTab
