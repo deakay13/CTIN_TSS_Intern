@@ -67,7 +67,7 @@ Hệ thống sẽ chạy Import với trình tự sau:
 - Quét qua từng dòng Nhật ký.
 - **Cross-Validation:** Kiểm tra Email nhân viên có thực sự là Leader/Member của Dự án ở Sheet 1 hay không.
 - Tạo payload cho Batch 2 (Insert vào `LST_WorkLog`).
-- **Bypass Project History:** Cố tình KHÔNG gọi hàm `projectRepo.addHistory` để tránh làm phình to cột `Histories` của dự án với hàng ngàn log cũ, gây chậm và lỗi vượt quá giới hạn chuỗi của SharePoint.
+- **Pre-compute Project History:** Không gọi hàm API `addHistory` thông thường (vì gây quá tải). Thay vào đó, ngay tại RAM, gom tất cả Worklog của từng Dự án, chuyển đổi thành mảng object History chuẩn và `JSON.stringify()`. Gắn trực tiếp chuỗi JSON này vào trường `Histories` của payload Dự án ở Batch 1. Nhờ vậy, Tab "Lịch sử" vẫn hiển thị đầy đủ timeline ngay sau khi import!
 - **Tính toán Báo cáo tuần:** Tự động gom nhóm các dòng nhật ký theo `Tuần + Năm + Email`. Tính tổng `effort` theo loại (Project, Learning...). Lấy `deptCode` của nhân viên từ Cache `LST_Employees` để gắn vào trường `Department` (bắt buộc của `LST_Reports`).
 - Tạo payload cho Batch 3 (Upsert vào `LST_Reports`).
 
@@ -78,9 +78,13 @@ Hệ thống sẽ chạy Import với trình tự sau:
 
 *(Logic trên giúp loại bỏ hoàn toàn bước nhập Nhân sự thủ công, tránh sai sót dữ liệu và đảm bảo báo cáo thống kê chính xác tuyệt đối).*
 
-## 4. Các bước Lập trình (Task List)
-- **Step 1:** Nâng cấp `ListRepository.ts` thêm phương thức `addItemsInBatch(listTitle, items[])` bằng OData `$batch`.
+## 4. Tối ưu Hiệu năng Toàn Hệ Thống (Performance Optimization)
+Do dữ liệu Import có thể lên tới 5 năm (hàng chục nghìn Worklog), hệ thống được tối ưu sẵn:
+- **Tối ưu Project List Filter (Đã xong):** Ở Màn hình Dự án (`useProjectListVM.ts`), khi người dùng lọc theo "Năm", hệ thống sẽ **không tải Worklog** nữa. Khi lọc theo "Tháng/Quý", hệ thống tính ra khoảng Tuần và dùng hàm `getByWeekRange` để chỉ tải chính xác dữ liệu của 4-13 tuần đó, tránh sập trình duyệt và vượt ngưỡng 5000 items của SharePoint.
+
+## 5. Các bước Lập trình (Task List)
+- **Step 1:** Nâng cấp `ListRepository.ts` thêm phương thức `addItemsInBatch(listTitle, items[])` bằng OData `$batch`. (Đã hoàn thành)
 - **Step 2:** Thêm Route `/system-sync` và phân quyền hiển thị chỉ cho `SRMRole.Manager` tại `Sidebar.tsx`.
 - **Step 3:** Khởi tạo UI Module `systemSync` (Có chức năng kéo thả Upload file và Preview 2 Tab dữ liệu).
 - **Step 4:** Tích hợp `exceljs` để parse file và code logic `ImportValidationService` để map chéo dữ liệu.
-- **Step 5:** Thực thi Insert, hiện Progress bar, tải file Error log nếu có dòng fail.
+- **Step 5:** Thực thi Insert (Gồm 3 Batch & thuật toán Pre-compute History), hiện Progress bar, tải file Error log nếu có dòng fail.

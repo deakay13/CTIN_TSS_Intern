@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "@fluentui/react";
 import styles from "./SidePanel.module.scss";
 
-export type SidePanelWidth = "narrow" | "medium" | "wide";
+export type SidePanelWidth = "narrow" | "medium" | "wide" | "extraWide" | "full";
 
 export interface ISidePanelProps {
   /** Whether the panel is open */
@@ -140,7 +140,7 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
     return null;
   }
 
-  const widthClass = styles[width] || styles.medium;
+  const widthClass = (styles as Record<string, string>)[width] || styles.medium;
 
   const panelContent = (
     <div

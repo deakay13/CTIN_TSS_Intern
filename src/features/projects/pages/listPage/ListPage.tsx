@@ -24,7 +24,6 @@ import { convertToVietnameseFormat, formatEffortWithDayUnit } from "@core/helper
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
-import SyncTimeline from "../../components/SyncTimeline/SyncTimeline";
 import WeekSelector from "@features/reports/components/WeekSelector/WeekSelector";
 import { getWeekRange } from "@features/reports/services/WeekHelper";
 import type { IAPCProject, IAPCProjectCode } from "../../models/IApcProject";
@@ -32,6 +31,19 @@ import type { ISyncTimelineStep } from "../../services/SyncService";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { getProjectTrackingToken } from "../../utils/projectDisplay";
 import { formatProjectPerson } from "../../utils/projectPeople";
+import { ProjectSyncTab } from "./panels/ProjectSyncTab";
+import { ProjectReportTab } from "./panels/ProjectReportTab";
+import {
+  groupHistoryEventsByWeek,
+  groupReportsByWeek,
+  getReportWeekScrollTarget,
+  getHistoryActionIcon,
+  getPanelSyncStatusLabel,
+  formatPanelDate,
+  formatPanelBudget,
+  getProjectSyncBadge,
+} from "./panels/ProjectPanelShared";
+import type { IReportWeekGroup } from "./panels/ProjectPanelShared";
 import styles from "./ListPage.module.scss";
 
 
@@ -67,12 +79,7 @@ const PROJECT_PANEL_HISTORY_TAB: TabItem = { id: "history", label: "Lịch sử"
 const PROJECT_PANEL_SYNC_TAB: TabItem = { id: "sync", label: "Đồng bộ" };
 const PROJECT_PANEL_REPORT_TAB: TabItem = { id: "report", label: "Báo cáo" };
 
-const SYNC_PLACEHOLDER_STEPS = [
-  "Liên kết với dự án APC",
-  "Chờ BU phê duyệt",
-  "Chờ BOD phê duyệt",
-  "Cấp mã dự án chính thức",
-];
+
 
 const EMPTY_FILTERS: IProjectFilters = {
   milestone: "",
@@ -244,196 +251,6 @@ const QUARTER_OPTIONS = [
   { value: 4, label: "Quý 4" },
 ];
 
-function getHistoryActionIcon(action: string): string {
-  const text = action.toLocaleLowerCase("vi-VN");
-
-  if (text.includes("xóa") || text.includes("xoá")) return "Delete";
-  if (text.includes("tạo")) return "Add";
-  if (text.includes("cập nhật")) return "Edit";
-  if (text.includes("đồng bộ") || text.includes("theo dõi")) return "Sync";
-
-  return "History";
-}
-
-function getHistoryActionToneClass(action: string): string {
-  const text = action.toLocaleLowerCase("vi-VN");
-
-  if (text.includes("xóa") || text.includes("xoá")) return styles.historyEventIconDanger;
-  if (text.includes("tạo")) return styles.historyEventIconSuccess;
-  if (text.includes("đồng bộ") || text.includes("theo dõi")) return styles.historyEventIconInfo;
-
-  return styles.historyEventIconNeutral;
-}
-
-interface IHistoryEventGroup {
-  dateKey: string;
-  dateLabel: string;
-  events: IProjectHistoryEvent[];
-}
-
-interface IHistoryWeekGroup {
-  weekKey: string;
-  weekLabel: string;
-  days: IHistoryEventGroup[];
-}
-
-function getMondayOfDate(d: Date): Date {
-  const date = new Date(d);
-  const day = date.getDay() || 7;
-  date.setDate(date.getDate() - day + 1);
-  date.setHours(0, 0, 0, 0);
-  return date;
-}
-
-function groupHistoryEventsByWeek(
-  histories: IProjectHistoryEvent[],
-  weeksOffset: number
-): { groups: IHistoryWeekGroup[]; hasMore: boolean } {
-  const todayMonday = getMondayOfDate(new Date());
-  
-  const cutoffDate = new Date(todayMonday);
-  cutoffDate.setDate(cutoffDate.getDate() - weeksOffset * 7);
-
-  const filtered = histories.filter((evt) => new Date(evt.timestamp) >= cutoffDate);
-  const hasMore = histories.some((evt) => new Date(evt.timestamp) < cutoffDate);
-
-  const weekMap = new Map<string, IHistoryWeekGroup>();
-  const groups: IHistoryWeekGroup[] = [];
-
-  [...filtered]
-    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-    .forEach((evt) => {
-      const date = new Date(evt.timestamp);
-      
-      const evtMonday = getMondayOfDate(date);
-      const evtFriday = new Date(evtMonday);
-      evtFriday.setDate(evtFriday.getDate() + 4);
-      
-      const fmt = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
-      
-      const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-      const dayNum = d.getUTCDay() || 7;
-      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-      const year = d.getUTCFullYear();
-      const week = Math.ceil(((d.getTime() - new Date(Date.UTC(year, 0, 1)).getTime()) / 86400000 + 1) / 7);
-
-      const weekKey = `${year}-W${String(week).padStart(2, "0")}`;
-      
-      let weekGroup = weekMap.get(weekKey);
-      if (!weekGroup) {
-        weekGroup = {
-          weekKey,
-          weekLabel: `Tuần ${week}/${year} (${fmt(evtMonday)} - ${fmt(evtFriday)})`,
-          days: []
-        };
-        weekMap.set(weekKey, weekGroup);
-        groups.push(weekGroup);
-      }
-
-      const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-      let dayGroup = weekGroup.days.find(d => d.dateKey === dateKey);
-      if (!dayGroup) {
-        const dateLabel = date.toLocaleDateString("vi-VN", {
-          weekday: "long",
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-        });
-        dayGroup = { dateKey, dateLabel, events: [] };
-        weekGroup.days.push(dayGroup);
-      }
-      dayGroup.events.push(evt);
-    });
-
-  return { groups, hasMore };
-}
-
-interface IReportWeekGroup {
-  weekKey: string;
-  weekLabel: string;
-  reports: IWorklog[];
-}
-
-function groupReportsByWeek(reports: IWorklog[]): IReportWeekGroup[] {
-  const groups: IReportWeekGroup[] = [];
-  const map = new Map<string, IReportWeekGroup>();
-
-  [...reports]
-    .sort((a, b) => {
-      if (a.year !== b.year) return b.year - a.year;
-      if (a.week !== b.week) return b.week - a.week;
-      return new Date(b.modifiedAt || b.createdAt).getTime() - new Date(a.modifiedAt || a.createdAt).getTime();
-    })
-    .forEach((evt) => {
-      const weekKey = `${evt.year}-W${String(evt.week).padStart(2, "0")}`;
-      let group = map.get(weekKey);
-      if (!group) {
-        const monday = getMondayOfDate(new Date(evt.year, 0, 1 + (evt.week - 1) * 7));
-        const friday = new Date(monday);
-        friday.setDate(monday.getDate() + 4);
-        const fmt = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
-        const weekLabel = `Tuần ${evt.week}/${evt.year} (${fmt(monday)} - ${fmt(friday)})`;
-        
-        group = { weekKey, weekLabel, reports: [] };
-        map.set(weekKey, group);
-        groups.push(group);
-      }
-      group.reports.push(evt);
-    });
-
-  return groups;
-}
-
-function formatReportWeekKey(week: number, year: number): string {
-  return `${year}-W${String(week).padStart(2, "0")}`;
-}
-
-function rangesOverlap(startA: Date, endA: Date, startB: Date, endB: Date): boolean {
-  return startA <= endB && endA >= startB;
-}
-
-function getReportWeekScrollTarget(
-  groups: IReportWeekGroup[],
-  mode: ProjectTimeFilterMode,
-  week: number,
-  year: number,
-  month: number,
-  quarter: number,
-): string | undefined {
-  if (groups.length === 0) return undefined;
-
-  if (mode === "week") {
-    const weekKey = formatReportWeekKey(week, year);
-    return groups.some((group) => group.weekKey === weekKey) ? weekKey : undefined;
-  }
-
-  if (mode === "year") {
-    return groups.find((group) => group.reports.some((report) => report.year === year))?.weekKey;
-  }
-
-  const rangeStart = mode === "month"
-    ? new Date(year, month - 1, 1, 0, 0, 0, 0)
-    : new Date(year, (quarter - 1) * 3, 1, 0, 0, 0, 0);
-  const rangeEnd = mode === "month"
-    ? new Date(year, month, 0, 23, 59, 59, 999)
-    : new Date(year, quarter * 3, 0, 23, 59, 59, 999);
-
-  return groups.find((group) => {
-    const report = group.reports[0];
-    if (!report) return false;
-
-    const reportWeekRange = getWeekRange(report.week, report.year);
-    const weekStart = new Date(reportWeekRange.start);
-    weekStart.setHours(0, 0, 0, 0);
-
-    const weekEnd = new Date(reportWeekRange.end);
-    weekEnd.setDate(weekEnd.getDate() + 2);
-    weekEnd.setHours(23, 59, 59, 999);
-
-    return rangesOverlap(weekStart, weekEnd, rangeStart, rangeEnd);
-  })?.weekKey;
-}
-
 function getISOWeekNumber(d: Date): number {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const dayNum = date.getUTCDay() || 7;
@@ -450,51 +267,12 @@ function isPendingSyncProject(project: IProject): boolean {
   );
 }
 
-function formatPanelDate(value?: string): string {
-  if (!value) return "—";
-  const converted = convertToVietnameseFormat(value);
-  if (converted) return converted;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("vi-VN");
-}
-
-function formatPanelBudget(value?: number): string {
-  return typeof value === "number" ? `${value.toLocaleString("vi-VN")}\u00a0VND` : "—";
-}
-
-function getPanelSyncStatusLabel(project?: IProject, officialProjectCode?: string): string {
-  if (!project?.isSyncedFromPMS) return "Chưa đồng bộ";
-  if (officialProjectCode) return "Đã đồng bộ";
-  if (
-    project.syncCodeStatus === "PendingBUApproval" ||
-    project.syncCodeStatus === "PendingBODApproval"
-  ) {
-    return "Chờ xác nhận";
-  }
-  return "Đang theo dõi";
-}
-
-function getProjectSyncBadge(project: IProject): {
-  label: string;
-  tone: "blue" | "green" | "amber" | "gray";
-  iconName: string;
-} {
-  if (project.syncCodeStatus === "Approved" && project.projectCode) {
-    return { label: "Đã đồng bộ", tone: "green", iconName: "CompletedSolid" };
-  }
-
-  if (
-    project.syncCodeStatus === "PendingBUApproval" ||
-    project.syncCodeStatus === "PendingBODApproval"
-  ) {
-    return { label: "Chờ xác nhận", tone: "amber", iconName: "Clock" };
-  }
-
-  if (project.isSyncedFromPMS) {
-    return { label: "Đang theo dõi", tone: "blue", iconName: "Sync" };
-  }
-
-  return { label: "Chưa đồng bộ", tone: "gray", iconName: "CircleRing" };
+function getHistoryActionToneClass(action: string): string {
+  const text = action.toLocaleLowerCase("vi-VN");
+  if (text.includes("xóa") || text.includes("xoá")) return styles.historyEventIconDanger;
+  if (text.includes("tạo")) return styles.historyEventIconSuccess;
+  if (text.includes("đồng bộ") || text.includes("theo dõi")) return styles.historyEventIconInfo;
+  return styles.historyEventIconNeutral;
 }
 
 function getProjectSyncBadgeToneClass(tone: "blue" | "green" | "amber" | "gray"): string {
@@ -503,6 +281,7 @@ function getProjectSyncBadgeToneClass(tone: "blue" | "green" | "amber" | "gray")
   if (tone === "blue") return styles.projectSyncBadgeBlue;
   return styles.projectSyncBadgeGray;
 }
+
 
 const ProjectPanelField: React.FC<{
   label: string;
@@ -1831,14 +1610,14 @@ const ProjectListPage: React.FC = () => {
         </>
       )}
 
-      {/* ── History Side Panel ── */}
+      {/* ── Project Side Panel ── */}
       {historyPanelProject && (
         <SidePanel
           isOpen={!!historyPanelProject}
           onClose={closeProjectPanel}
           title="Thông tin dự án"
           headerIcon="ProjectCollection"
-          width="wide"
+          width={projectPanelActiveTab === "report" ? "extraWide" : "wide"}
         >
           <div className={styles.historyPanelBody}>
             <div className={styles.historyProjectMeta}>
@@ -1864,6 +1643,7 @@ const ProjectListPage: React.FC = () => {
               />
             </div>
 
+            {/* Tab: Chi tiết */}
             {projectPanelActiveTab === "detail" && (
               <div className={styles.projectPanelDetailGrid}>
                 <ProjectPanelField
@@ -1899,209 +1679,38 @@ const ProjectListPage: React.FC = () => {
               </div>
             )}
 
-           
-
+            {/* Tab: Đồng bộ */}
             {projectPanelActiveTab === "sync" && (
-              <div className={styles.projectPanelSyncBody} style={{ display: "flex", flexDirection: "column", gap: 16, padding: 16 }}>
-                <div className={styles.projectPanelSyncSummary}>
-                  <ProjectPanelField
-                    label="Trạng thái đồng bộ"
-                    value={
-                      <ProjectPanelBadge tone={projectPanelOfficialCode ? "green" : historyPanelProject.isSyncedFromPMS ? "blue" : "amber"}>
-                        {getPanelSyncStatusLabel(historyPanelProject, projectPanelOfficialCode)}
-                      </ProjectPanelBadge>
-                    }
-                  />
-                  <ProjectPanelField label="Token theo dõi" value={projectPanelTrackingToken || "—"} />
-                  <ProjectPanelField label="Mã Công Ty chính thức" value={projectPanelOfficialCode || "—"} />
-                </div>
-
-                {projectPanelSyncError && (
-                  <InlineAlert type="error" message={projectPanelSyncError} />
-                )}
-
-                {canFollowProjectFromPanel && (
-                  <button
-                    type="button"
-                    className={styles.projectPanelSyncButton}
-                    onClick={() => handleSyncClick(historyPanelProject)}
-                    disabled={isSyncSearching || isSyncConfirming}
-                  >
-                    <Icon iconName="Sync" />
-                    {isSyncSearching
-                      ? "Đang tìm..."
-                      : historyPanelProject.isSyncedFromPMS
-                        ? "Chọn lại dự án theo dõi"
-                        : "Bật theo dõi"}
-                  </button>
-                )}
-
-                <div className={styles.projectPanelSyncTimeline}>
-                  {projectPanelSyncLoading ? (
-                    <div className={styles.projectPanelLoading}>
-                      <Icon iconName="Sync" />
-                      <span>Đang kiểm tra trạng thái APC...</span>
-                    </div>
-                  ) : (
-                    <SyncTimeline
-                      steps={projectPanelTimelineSteps}
-                      direction="vertical"
-                      placeholderSteps={SYNC_PLACEHOLDER_STEPS}
-                    />
-                  )}
-                </div>
-              </div>
+              <ProjectSyncTab
+                project={historyPanelProject}
+                officialCode={projectPanelOfficialCode}
+                trackingToken={projectPanelTrackingToken}
+                syncStatusLabel={getPanelSyncStatusLabel(historyPanelProject, projectPanelOfficialCode)}
+                canFollowProject={canFollowProjectFromPanel}
+                isSyncSearching={isSyncSearching}
+                isSyncConfirming={isSyncConfirming}
+                syncLoading={projectPanelSyncLoading}
+                syncError={projectPanelSyncError}
+                timelineSteps={projectPanelTimelineSteps}
+                onFollowClick={() => handleSyncClick(historyPanelProject)}
+              />
             )}
 
+            {/* Tab: Báo cáo — Panel tự mở rộng sang extraWide */}
             {projectPanelActiveTab === "report" && (
               <div className={styles.projectPanelSyncBody} style={{ display: "flex", flexDirection: "column", gap: 16, padding: 16 }}>
-                {projectReportsLoading ? (
-                  <div className={styles.projectPanelLoading}>
-                    <Icon iconName="Sync" style={{ animation: "spin 1s linear infinite" }} />
-                    <span>Đang tải báo cáo...</span>
-                  </div>
-                ) : projectReports.length === 0 ? (
-                  <div className={styles.historyPanelEmpty}>
-                    <Icon iconName="ReportDocument" />
-                    <p>Chưa có báo cáo nào cho dự án này.</p>
-                  </div>
-                ) : (
-                  <>
-                    <div className={styles.projectPanelSyncSummary}>
-                      <ProjectPanelField
-                        label="Số rủi ro ghi nhận"
-                        value={
-                          <ProjectPanelBadge 
-                            tone={projectReports.filter(r => r.risk && r.risk.trim() !== "").length > 0 ? "amber" : "green"}
-                          >
-                            {projectReports.filter(r => r.risk && r.risk.trim() !== "").length} rủi ro
-                          </ProjectPanelBadge>
-                        }
-                      />
-                      <ProjectPanelField 
-                        label="Số nhân sự báo cáo" 
-                        value={
-                          <ProjectPanelBadge tone="gray">
-                            {new Set(projectReports.map(r => r.employeeEmail)).size} người
-                          </ProjectPanelBadge>
-                        } 
-                      />
-                    </div>
-                    
-                    <div className={styles.historyPanelTimeline}>
-                      {projectReportWeekGroups.map((weekGroup) => {
-                        const isScrollTarget = weekGroup.weekKey === projectReportScrollTargetWeekKey;
-
-                        return (
-                          <div
-                            key={weekGroup.weekKey}
-                            ref={(element) => { reportWeekRefs.current[weekGroup.weekKey] = element; }}
-                            className={styles.historyWeekGroup}
-                            style={{ scrollMarginTop: 16 }}
-                          >
-                            <div
-                              className={styles.weekGroupHeader}
-                              style={isScrollTarget ? { backgroundColor: "#eff6ff", borderColor: "#93c5fd", color: "#1d4ed8" } : undefined}
-                            >
-                              <span>{weekGroup.weekLabel}</span>
-                            </div>
-                            <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 8, paddingLeft: 4 }}>
-                              {weekGroup.reports.map((evt, idx) => (
-                                <div key={evt.id} className={styles.historyPanelItem}>
-                                  {idx < weekGroup.reports.length - 1 && <div className={styles.historyPanelLine} />}
-                                  <div className={styles.historyPanelDot} />
-                                  <article className={styles.historyEventCard} style={{ backgroundColor: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, padding: 16, width: "100%", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-                                  <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, paddingBottom: 12, borderBottom: "1px dashed #e5e7eb" }}>
-                                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                                      <Icon iconName="Clock" style={{ color: "#2563eb", fontSize: 14 }} />
-                                      <span style={{ color: "#4b5563", fontSize: 13 }}>
-                                        Cập nhật:
-                                      </span>
-                                      <strong style={{ color: "#1d4ed8", fontSize: 14 }}>
-                                        {new Date(evt.modifiedAt || evt.createdAt).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-                                      </strong>
-                                      {evt.effort > 0 && (
-                                        <span style={{ fontSize: 12, fontWeight: 600, color: "#374151", backgroundColor: "#f3f4f6", border: "1px solid #e5e7eb", borderRadius: 999, padding: "2px 8px" }}>
-                                          {formatEffortWithDayUnit(evt.effort)}
-                                        </span>
-                                      )}
-                                    </div>
-                                    <div style={{ display: "flex", alignItems: "center", gap: 6, paddingLeft: 2 }}>
-                                      <Icon iconName="Contact" style={{ color: "#6b7280", fontSize: 14 }} />
-                                      <span style={{ color: "#4b5563", fontSize: 14, fontWeight: 500 }}>
-                                        {evt.employeeName}
-                                      </span>
-                                    </div>
-                                  </div>
-                                  
-                                  <div style={{ fontSize: 13, marginBottom: 12 }}>
-                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 6 }}>
-                                      <Icon iconName="Flag" style={{ color: "#3b82f6", marginTop: 2 }} />
-                                      <div>
-                                        <span style={{ fontWeight: 600, color: "#374151" }}>Giai đoạn: </span>
-                                        <span style={{ color: "#111827" }}>{evt.phaseTitle || "—"}</span>
-                                      </div>
-                                    </div>
-
-                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 6 }}>
-                                      <Icon iconName="SkypeCircleCheck" style={{ color: "#3b82f6", marginTop: 2 }} />
-                                      <div>
-                                        <span style={{ fontWeight: 600, color: "#374151" }}>Kết quả: </span>
-                                        <span style={{ color: "#111827" }}>{evt.statusTitle || "—"}</span>
-                                      </div>
-                                    </div>
-
-                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 6 }}>
-                                      <Icon iconName="BulletedList" style={{ color: "#3b82f6", marginTop: 2 }} />
-                                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                                        <span style={{ fontWeight: 600, color: "#374151" }}>Phạm vi: </span>
-                                        <span style={{ color: "#1d4ed8", backgroundColor: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 999, padding: "1px 8px", fontSize: 12, fontWeight: 600 }}>{evt.scope || evt.scopeTitles?.join(", ") || "—"}</span>
-                                      </div>
-                                    </div>
-                                    
-                                    <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
-                                      <Icon iconName="AlignLeft" style={{ color: "#9ca3af", marginTop: 2 }} />
-                                      <div style={{ color: "#4b5563", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
-                                        <span style={{ fontWeight: 600, color: "#374151" }}>Công việc thực hiện trong Tuần: </span>
-                                        {evt.description || "—"}
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  {evt.risk && (
-                                    <div style={{ backgroundColor: "#fef2f2", color: "#991b1b", padding: "10px 12px", borderRadius: 6, fontSize: 13, marginBottom: 8, borderLeft: "3px solid #ef4444" }}>
-                                      <strong style={{ display: "block", marginBottom: 4, color: "#b91c1c" }}>⚠️ Rủi ro/Khó khăn:</strong>
-                                      <div style={{ whiteSpace: "pre-wrap" }}>{evt.risk}</div>
-                                    </div>
-                                  )}
-
-                                  {evt.recommendation && (
-                                    <div style={{ backgroundColor: "#eff6ff", color: "#1e40af", padding: "10px 12px", borderRadius: 6, fontSize: 13, marginBottom: 8, borderLeft: "3px solid #3b82f6" }}>
-                                      <strong style={{ display: "block", marginBottom: 4, color: "#1d4ed8" }}>💡 Đề xuất:</strong>
-                                      <div style={{ whiteSpace: "pre-wrap" }}>{evt.recommendation}</div>
-                                    </div>
-                                  )}
-
-                                  {evt.nextPlan && (
-                                    <div style={{ fontSize: 13, color: "#4b5563", marginTop: 8, padding: "8px 12px", backgroundColor: "#f9fafb", borderRadius: 6 }}>
-                                      <strong style={{ color: "#374151" }}>⏭ Kế hoạch tới:</strong> 
-                                      <div style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{evt.nextPlan}</div>
-                                    </div>
-                                  )}
-                                  </article>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
+                <ProjectReportTab
+                  loading={projectReportsLoading}
+                  reports={projectReports}
+                  weekGroups={projectReportWeekGroups}
+                  scrollTargetWeekKey={projectReportScrollTargetWeekKey}
+                  reportWeekRefs={reportWeekRefs}
+                />
               </div>
             )}
 
-             {projectPanelActiveTab === "history" && (
+            {/* Tab: Lịch sử */}
+            {projectPanelActiveTab === "history" && (
               (() => {
                 const { groups, hasMore } = groupHistoryEventsByWeek(historyPanelProject.histories || [], historyWeeksOffset);
                 return (
@@ -2111,8 +1720,8 @@ const ProjectListPage: React.FC = () => {
                         <Icon iconName="History" />
                         <p>Chưa có sự kiện nào trong khoảng thời gian này</p>
                         {hasMore && (
-                          <button 
-                            type="button" 
+                          <button
+                            type="button"
                             className={styles.loadMoreHistoryBtn}
                             onClick={() => setHistoryWeeksOffset(prev => prev + 2)}
                             style={{ marginTop: 16 }}
@@ -2168,8 +1777,8 @@ const ProjectListPage: React.FC = () => {
                         </div>
                         {hasMore && (
                           <div style={{ textAlign: "center", marginTop: 24, marginBottom: 12 }}>
-                            <button 
-                              type="button" 
+                            <button
+                              type="button"
                               className={styles.loadMoreHistoryBtn}
                               onClick={() => setHistoryWeeksOffset(prev => prev + 2)}
                             >
@@ -2186,12 +1795,9 @@ const ProjectListPage: React.FC = () => {
           </div>
         </SidePanel>
       )}
+
     </DataLoader>
   );
 };
 
 export default ProjectListPage;
-
-
-
-
