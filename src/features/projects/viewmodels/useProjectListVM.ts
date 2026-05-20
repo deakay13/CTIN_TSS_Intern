@@ -61,6 +61,7 @@ export const useProjectListVM = (
   // null = not yet loaded, Set = loaded (may be empty)
   const [worklogProjectIds, setWorklogProjectIds] = React.useState<Set<number> | null>(null);
   const [worklogLoading, setWorklogLoading] = React.useState(false);
+  const [activeListTab, setActiveListTab] = React.useState<"active" | "no-update">("active");
 
   // ── Scope / role detection ─────────────────────────────────────────────────
   React.useEffect(() => {
@@ -141,8 +142,12 @@ export const useProjectListVM = (
       if (timeFilterMode === "week") {
         worklogs = await loadByWeek(currentWeek, currentYear);
       } else if (timeFilterMode === "year") {
-        // "Năm" không dùng filter worklog, nên không cần tải để tránh nghẽn mạng!
-        worklogs = [];
+        if (activeListTab === "no-update") {
+          worklogs = await loadByYear(currentYear);
+        } else {
+          // "Năm" không dùng filter worklog khi xem tab Hoạt động để tránh nghẽn mạng!
+          worklogs = [];
+        }
       } else {
         // timeFilterMode === "month" or "quarter"
         // Dùng getByWeekRange thay vì getByYear để giảm tải tối đa số lượng Worklog tải về
@@ -215,20 +220,32 @@ export const useProjectListVM = (
       setWorklogProjectIds(new Set());
     }
     setWorklogLoading(false);
-  }, [scopeInfo, roleResolved, currentUserEmail, deptEmails, timeFilterMode, currentWeek, currentYear, currentMonth, currentQuarter]);
+  }, [scopeInfo, roleResolved, currentUserEmail, deptEmails, timeFilterMode, currentWeek, currentYear, currentMonth, currentQuarter, activeListTab]);
 
   React.useEffect(() => {
     if (roleResolved && scopeInfo) void loadWorklogProjectIds();
-  }, [roleResolved, scopeInfo, loadWorklogProjectIds]);
+  }, [roleResolved, scopeInfo, loadWorklogProjectIds, activeListTab]);
 
   // ── Filtered ───────────────────────────────────────────────────────────────
   const filteredProjects = React.useMemo(() => {
     let list = projects;
 
-    // "Năm" = hiển thị tất cả dự án (không lọc theo thời gian)
-    // "Quý / Tháng / Tuần" = chỉ hiển thị dự án có nhật ký trong kỳ đó
-    if (timeFilterMode !== "year") {
-      list = list.filter((p) => worklogProjectIds?.has(p.id) ?? false);
+    if (activeListTab === "no-update") {
+      if (worklogProjectIds === null) {
+        list = [];
+      } else {
+        list = list.filter((p) => !worklogProjectIds.has(p.id));
+      }
+    } else {
+      // "Năm" = hiển thị tất cả dự án (không lọc theo thời gian)
+      // "Quý / Tháng / Tuần" = chỉ hiển thị dự án có nhật ký trong kỳ đó
+      if (timeFilterMode !== "year") {
+        if (worklogProjectIds === null) {
+          list = [];
+        } else {
+          list = list.filter((p) => worklogProjectIds.has(p.id));
+        }
+      }
     }
 
     if (searchTerm.trim()) {
@@ -328,6 +345,8 @@ export const useProjectListVM = (
     // Worklog-based filtering
     worklogProjectIds,
     worklogLoading,
+    activeListTab,
+    setActiveListTab,
 
     scopeInfo,
     isManager,

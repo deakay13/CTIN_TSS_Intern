@@ -63,6 +63,85 @@ Khi người dùng ở trang **Tổng hợp Dự án**, nhấp vào một dự �
 
 ---
 
+**Bước 3 — Trình bày cập nhật của nhóm nhân sự theo cột (Column View):**
+
+Đây là yếu tố then chốt giúp Quản lý **so sánh nhanh tiến độ** giữa các thành viên trong cùng dự án thay vì đọc từng dòng timeline.
+
+#### 3a. Vấn đề của layout hiện tại (Timeline View)
+
+Layout hiện tại hiển thị tất cả worklog theo **thứ tự thời gian đảo ngược** (tuần gần nhất trên đầu), mỗi dòng là một báo cáo của một nhân sự. Để so sánh tiến độ tuần 20 của Nhân sự A và Nhân sự B, người dùng phải cuộn và lọc thủ công.
+
+```
+── Tuần 20/2026 ──────────────────────
+  [Nguyễn A] Viết spec module X | 3 ngày
+  [Trần B]   Meeting khách hàng | 1 ngày
+  [Lê C]     Coding API Gateway  | 4 ngày
+
+── Tuần 19/2026 ──────────────────────
+  [Nguyễn A] Review thiết kế    | 2 ngày
+  [Trần B]   Không có báo cáo   ← khó phát hiện
+  ...
+```
+
+#### 3b. Thiết kế layout mới: Xem theo Cột nhân sự
+
+Thêm nút toggle **"Xem theo người"** / **"Xem theo tuần"** ở đầu tab Báo cáo.
+
+**Khi bật "Xem theo người" (Column View):**
+
+```
+           │ Nguyễn A        │ Trần B          │ Lê C            │
+───────────┼─────────────────┼─────────────────┼─────────────────┤
+T20/2026   │ Spec module X   │ Meeting KH      │ API Gateway     │
+           │ 📊 3 ngày       │ 📊 1 ngày       │ 📊 4 ngày       │
+───────────┼─────────────────┼─────────────────┼─────────────────┤
+T19/2026   │ Review TK       │ ⚠️ Chưa BC      │ Nghiên cứu     │
+           │ 📊 2 ngày       │ (không có)      │ 📊 3 ngày       │
+───────────┼─────────────────┼─────────────────┼─────────────────┤
+T18/2026   │ Kickoff         │ Kickoff          │ Kickoff         │
+           │ 📊 1 ngày       │ 📊 1 ngày       │ 📊 1 ngày       │
+```
+
+**Quy tắc hiển thị từng ô (cell):**
+- **Có báo cáo:** Hiển thị `phaseTitle` + `effort` tóm tắt. Click để xem chi tiết (popover).
+- **Không có báo cáo:** Ô màu cam nhạt + icon ⚠️ → đánh dấu rõ ai chưa cập nhật tuần đó.
+- **Mức nỗ lực thấp (< 1 ngày):** Badge màu xám để cảnh báo báo cáo thiếu thực chất.
+
+#### 3c. Cấu trúc dữ liệu để render Column View
+
+```typescript
+// Từ projectReports: IWorklog[] đã tải sẵn
+// Nhóm theo (weekKey, employeeEmail)
+interface IColumnCell {
+  weekKey: string;      // "2026-W20"
+  weekLabel: string;    // "Tuần 20 (12/05 – 18/05)"
+  reports: IWorklog[];  // 0 = chưa báo cáo, ≥1 = có báo cáo
+}
+
+interface IEmployeeColumn {
+  email: string;
+  name: string;
+  weeks: IColumnCell[];
+}
+```
+
+Hàm `buildColumnView(reports: IWorklog[]): IEmployeeColumn[]` sẽ:
+1. Xác định danh sách tuần duy nhất từ tất cả worklogs.
+2. Xác định danh sách nhân sự duy nhất (theo `employeeEmail`).
+3. Với mỗi cặp `(nhân sự, tuần)`, tập hợp các worklog tương ứng (có thể rỗng).
+4. Trả về mảng cột, mỗi cột là một nhân sự với đủ dữ liệu cho mọi tuần.
+
+#### 3d. Tóm tắt thay đổi file cho tính năng Column View
+
+| Thao tác | File | Nội dung |
+|----------|------|----------|
+| `[MODIFY]` | `panels/ProjectReportTab.tsx` | Thêm toggle button `"Xem theo người" / "Xem theo tuần"` và render `ColumnView` |
+| `[NEW]` | `panels/ProjectReportColumnView.tsx` | Component bảng cột nhân sự × tuần |
+| `[MODIFY]` | `panels/ProjectPanelShared.tsx` | Thêm hàm `buildColumnView()` |
+
+---
+
+
 ### Task 3: Hiển thị nhân sự CHƯA báo cáo tuần lên Dashboard theo Phòng ban
 
 **Thuật toán xác định:**
@@ -143,6 +222,9 @@ Trong `Srm.tsx`, vai trò quản lý (Manager/UnitManager) bị ẩn hoàn toàn
 | Thao tác | File | Nội dung thay đổi |
 |----------|------|-------------------|
 | `[MODIFY]` | `src/features/projects/pages/listPage/ListPage.tsx` | Dùng width động `"extraWide"` khi tab là `"report"`, ngược lại `"wide"` |
+| `[MODIFY]` | `src/features/projects/pages/listPage/panels/ProjectReportTab.tsx` | Thêm toggle "Xem theo người / Xem theo tuần", tích hợp `ProjectReportColumnView` |
+| `[NEW]` | `src/features/projects/pages/listPage/panels/ProjectReportColumnView.tsx` | Component bảng cột nhân sự × tuần — hiển thị ô theo trạng thái báo cáo |
+| `[MODIFY]` | `src/features/projects/pages/listPage/panels/ProjectPanelShared.tsx` | Thêm hàm `buildColumnView()`, interface `IEmployeeColumn`, `IColumnCell` |
 
 ### Feature: home (Dashboard)
 
