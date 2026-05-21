@@ -37,6 +37,7 @@
 
   @media (min-width: 769px) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
   }
 }
 
@@ -87,6 +88,10 @@
   font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .summaryValueStrong {

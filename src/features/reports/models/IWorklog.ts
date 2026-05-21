@@ -12,6 +12,7 @@ import type { ActivityType } from "@features/plans";
 
 export interface IWorklog {
   id: number;
+  employeeId?: number;
   employeeEmail: string;
   employeeName: string;
   week: number;

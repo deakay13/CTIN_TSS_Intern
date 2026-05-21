@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "@fluentui/react";
 import styles from "./SidePanel.module.scss";
 
-export type SidePanelWidth = "narrow" | "medium" | "wide";
+export type SidePanelWidth = "narrow" | "medium" | "wide" | "extra-wide";
 
 export interface ISidePanelProps {
   /** Whether the panel is open */
@@ -14,7 +14,7 @@ export interface ISidePanelProps {
   title?: string;
   /** Icon name for the header (Fluent UI icon) */
   headerIcon?: string;
-  /** Panel width preset: narrow (360px) | medium (480px) | wide (600px) */
+  /** Panel width preset: narrow (360px) | medium (480px) | wide (600px) | extra-wide (780px) */
   width?: SidePanelWidth;
   /** Footer content */
   footer?: React.ReactNode;
@@ -140,7 +140,13 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
     return null;
   }
 
-  const widthClass = (styles as Record<string, string>)[width] || styles.medium;
+  const widthClassMap: Record<string, string> = {
+    narrow: styles.narrow,
+    medium: styles.medium,
+    wide: styles.wide,
+    "extra-wide": (styles as Record<string, string>)["extra-wide"] || (styles as Record<string, string>)["extraWide"] || styles.wide,
+  };
+  const widthClass = widthClassMap[width] || styles.medium;
 
   const panelContent = (
     <div

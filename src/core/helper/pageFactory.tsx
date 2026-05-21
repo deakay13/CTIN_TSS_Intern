@@ -6,6 +6,7 @@ import { Categories } from "@features/categories";
 import Projects from "@features/projects/components/Projects/Projects";
 import Reports from "@features/reports/components/Reports/Reports";
 import Plans from "@features/plans/components/Plans/Plans";
+import { ImportHubPage } from "@features/systemSync";
 import { ROUTES } from "@webparts/srm/routing/routes";
 
 export const usePageFactory = (
@@ -37,11 +38,17 @@ export const usePageFactory = (
     [context, currentUser],
   );
 
+  const systemSyncPage = React.useMemo(
+    () => <ImportHubPage context={context} />,
+    [context],
+  );
+
   return {
     homePage,
     categoriesPage,
     plansPage,
     projectsPage,
     reportsPage,
+    systemSyncPage,
   };
 };

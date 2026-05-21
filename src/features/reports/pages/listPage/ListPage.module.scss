@@ -928,6 +928,21 @@
   }
 }
 
+.blockWork {
+  background-color: #f0f9ff;
+  border-left: 3px solid #0ea5e9;
+
+  .statusBlockTitle {
+    color: #0369a1;
+  }
+
+  .statusBlockContent {
+    color: #0c4a6e;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+}
+
 .historyHeader {
   display: flex;
   align-items: flex-start;

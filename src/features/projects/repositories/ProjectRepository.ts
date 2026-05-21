@@ -702,7 +702,7 @@ export default class ProjectRepository extends ListRepository {
         syncReference: nextStoredValue,
         projectCode: resolvedState.displayProjectCode,
         syncCodeStatus: resolvedState.normalizedStatus,
-        isSyncedFromPMS: !!nextStoredValue,
+        isSyncedFromPMS: resolvedState.isSynced,
         lastSyncAt: codeStatus?.modified || this.getTrackingTimestamp(project),
       };
     });

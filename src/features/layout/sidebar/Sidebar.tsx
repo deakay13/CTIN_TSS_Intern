@@ -60,6 +60,14 @@ const sidebarItems: SidebarItem[] = [
     path: "/reports",
     resourceCode: "reports",
   },
+  {
+    id: "systemSync",
+    title: "Import Hub",
+    icon: "DatabaseSync",
+    iconFilled: "DatabaseSync",
+    path: "/import-hub",
+    resourceCode: "systemSync",
+  },
 ];
 
 

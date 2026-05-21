@@ -140,20 +140,27 @@ const WorklogListPage: React.FC = () => {
     }
 
     const currentUserEmail = (ctx.currentUser?.email || "").toLowerCase();
+    const currentUserId = ctx.currentUser?.id;
 
     setProjectWorklogsLoading(true);
     void worklogRepoRef.current.getByProjectId(formPanel.preselectedProjectId).then((all) => {
+      const filtered = all.filter((worklog) => {
+        // Ưu tiên so sánh bằng SP User ID (chính xác nhất)
+        if (currentUserId && worklog.employeeId) {
+          return worklog.employeeId === currentUserId;
+        }
+        // Fallback: so sánh email
+        return worklog.employeeEmail.toLowerCase() === currentUserEmail;
+      });
       setProjectWorklogs(
-        all
-          .filter((worklog) => worklog.employeeEmail.toLowerCase() === currentUserEmail)
-          .sort((a, b) => (a.year !== b.year ? b.year - a.year : b.week - a.week)),
+        filtered.sort((a, b) => (a.year !== b.year ? b.year - a.year : b.week - a.week)),
       );
     }).catch(() => {
       setProjectWorklogs([]);
     }).finally(() => {
       setProjectWorklogsLoading(false);
     });
-  }, [formPanel, ctx.currentUser?.email]);
+  }, [formPanel, ctx.currentUser?.email, ctx.currentUser?.id]);
 
   // Sync search theo platform
   React.useEffect(() => {
@@ -961,7 +968,7 @@ const WorklogListPage: React.FC = () => {
             onCloseAttempt={requestCloseFormPanel}
             title={formPanel.mode === "edit" ? "Chỉnh sửa Nhật ký" : "Tạo Nhật ký"}
             headerIcon={formPanel.mode === "edit" ? "Edit" : undefined}
-            width="wide"
+            width="extra-wide"
           >
             {(() => {
               const preselectedProjectId = formPanel.mode === "create" ? formPanel.preselectedProjectId : undefined;
@@ -1087,8 +1094,11 @@ const WorklogListPage: React.FC = () => {
                                             </div>
 
                                             {w.description && (
-                                              <div className={styles.cardDesc}>
-                                                <strong>Công việc thực hiện trong Tuần:</strong> {w.description}
+                                              <div className={`${styles.statusBlock} ${styles.blockWork}`}>
+                                                <div className={styles.statusBlockTitle}>
+                                                  <Icon iconName="TaskList" /> Công việc thực hiện trong Tuần:
+                                                </div>
+                                                <div className={styles.statusBlockContent}>{w.description}</div>
                                               </div>
                                             )}
                                           </div>

@@ -48,6 +48,14 @@ export const ROUTES: IRouteMeta[] = [
     description: "Ghi nhận nhật ký và xem báo cáo tuần.",
     resourceCode: "reports",
   },
+  {
+    key: "systemSync",
+    path: "/import-hub",
+    label: "Import Hub",
+    icon: "DatabaseSync",
+    description: "Đồng bộ dữ liệu lịch sử từ Excel.",
+    resourceCode: "systemSync",
+  },
 ];
 
 export const DEFAULT_ROUTE_PATH = "/";

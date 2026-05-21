@@ -136,7 +136,7 @@ export const WorklogDetailPanel: React.FC<IWorklogDetailPanelProps> = ({
       onClose={onClose}
       title="Chi tiết Nhật ký công việc"
       headerIcon="TextDocument"
-      width="wide"
+      width="extra-wide"
       footer={footerContent}
     >
       <section className={styles.section}>

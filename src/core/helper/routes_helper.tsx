@@ -8,6 +8,7 @@ export const routes = (
   plansElement?: React.ReactNode,
   projectsElement?: React.ReactNode,
   reportsElement?: React.ReactNode,
+  systemSyncElement?: React.ReactNode,
 ) => {
   return React.useMemo(() => {
     return ROUTES.map((route) => {
@@ -23,6 +24,8 @@ export const routes = (
         element = projectsElement;
       } else if (route.key === "reports") {
         element = reportsElement;
+      } else if (route.key === "systemSync") {
+        element = systemSyncElement;
       }
 
       return { route, element };
@@ -33,6 +36,7 @@ export const routes = (
     plansElement,
     projectsElement,
     reportsElement,
+    systemSyncElement,
     currentUser,
   ]);
 };

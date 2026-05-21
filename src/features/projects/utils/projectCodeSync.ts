@@ -13,6 +13,7 @@ export interface IResolvedProjectCodeSyncState {
   displayProjectCode?: string;
   normalizedStatus: ProjectSyncCodeStatus | null;
   hasSyncFailure: boolean;
+  isSynced: boolean;
 }
 
 export function normalizeProjectSyncStatus(
@@ -51,6 +52,7 @@ export function resolveProjectCodeSyncState(
       displayProjectCode: undefined,
       normalizedStatus: null,
       hasSyncFailure: false,
+      isSynced: false,
     };
   }
 
@@ -64,6 +66,7 @@ export function resolveProjectCodeSyncState(
       displayProjectCode: code,
       normalizedStatus,
       hasSyncFailure: false,
+      isSynced: true,
     };
   }
 
@@ -76,13 +79,36 @@ export function resolveProjectCodeSyncState(
       displayProjectCode: undefined,
       normalizedStatus,
       hasSyncFailure: false,
+      isSynced: true,
     };
   }
 
+  // Nếu không tìm thấy trạng thái trong APC (status là null/undefined)
+  // Xác định xem token có phải là token/ID đang chờ đồng bộ hay là mã tự chọn.
+  // - Nếu là số (ví dụ: draft ID của dự án APC như "12345")
+  // - Hoặc có cấu trúc giống mã APC chuẩn (như "1TC25001")
+  // -> Coi là đang đồng bộ và có lỗi tìm kiếm/đồng bộ (sync failure).
+  const isNumericToken = /^\d+$/.test(token);
+  const isApcCode = looksLikeApcGeneratedCode(token);
+  const isTrackingToken = isNumericToken || isApcCode;
+
+  if (isTrackingToken) {
+    return {
+      persistedValue: projectId || token,
+      displayProjectCode: isApcCode ? token : undefined,
+      normalizedStatus,
+      hasSyncFailure: true,
+      isSynced: true,
+    };
+  }
+
+  // Ngược lại, nếu là mã tự nhập (chữ, gạch dưới như "BU5_CAPBinhDuong_CNTT")
+  // -> Coi là dự án nội bộ tự nhập mã dự án, không theo dõi từ APC.
   return {
-    persistedValue: projectId || token,
-    displayProjectCode: looksLikeApcGeneratedCode(token) ? token : undefined,
-    normalizedStatus,
-    hasSyncFailure: true,
+    persistedValue: token,
+    displayProjectCode: token,
+    normalizedStatus: null,
+    hasSyncFailure: false,
+    isSynced: false,
   };
 }

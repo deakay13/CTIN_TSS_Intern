@@ -2,8 +2,7 @@ import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import type { IWorklog } from "@features/reports/models/IWorklog";
 import { formatEffortWithDayUnit } from "@core/helper";
-import { buildColumnView, type IReportWeekGroup } from "./ProjectPanelShared";
-import { ProjectReportColumnView } from "./ProjectReportColumnView";
+import type { IReportWeekGroup } from "./ProjectPanelShared";
 import styles from "../ListPage.module.scss";
 
 // ── Local shared atoms (only used in this file) ───────────────────────────────
@@ -134,17 +133,27 @@ const WorklogCard: React.FC<{ report: IWorklog }> = ({ report: evt }) => (
           </span>
         </div>
       </div>
-
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
-        <Icon iconName="AlignLeft" style={{ color: "#9ca3af", marginTop: 2 }} />
-        <div style={{ color: "#4b5563", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
-          <span style={{ fontWeight: 600, color: "#374151" }}>Công việc thực hiện trong Tuần: </span>
-          {evt.description || "—"}
-        </div>
-      </div>
     </div>
 
-    {/* Risk */}
+    {/* Description */}
+    {evt.description && (
+      <div
+        style={{
+          backgroundColor: "#f0f9ff",
+          color: "#0c4a6e",
+          padding: "10px 12px",
+          borderRadius: 6,
+          fontSize: 13,
+          marginBottom: 8,
+          borderLeft: "3px solid #0ea5e9",
+        }}
+      >
+        <strong style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4, color: "#0369a1" }}>
+          <Icon iconName="TaskList" style={{ fontSize: 13 }} /> Công việc thực hiện trong Tuần:
+        </strong>
+        <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{evt.description}</div>
+      </div>
+    )}
     {evt.risk && (
       <div
         style={{
@@ -184,22 +193,20 @@ const WorklogCard: React.FC<{ report: IWorklog }> = ({ report: evt }) => (
       </div>
     )}
 
-    {/* Next Week Plan */}
+    {/* Next plan */}
     {evt.nextPlan && (
       <div
         style={{
-          backgroundColor: "#f0fdf4",
-          color: "#166534",
-          padding: "10px 12px",
-          borderRadius: 6,
           fontSize: 13,
-          borderLeft: "3px solid #22c55e",
+          color: "#4b5563",
+          marginTop: 8,
+          padding: "8px 12px",
+          backgroundColor: "#f9fafb",
+          borderRadius: 6,
         }}
       >
-        <strong style={{ display: "block", marginBottom: 4, color: "#15803d" }}>
-          🎯 Kế hoạch tuần tới:
-        </strong>
-        <div style={{ whiteSpace: "pre-wrap" }}>{evt.nextPlan}</div>
+        <strong style={{ color: "#374151" }}>⏭ Kế hoạch tới:</strong>
+        <div style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{evt.nextPlan}</div>
       </div>
     )}
   </article>
@@ -222,8 +229,6 @@ export const ProjectReportTab: React.FC<IProjectReportTabProps> = ({
   scrollTargetWeekKey,
   reportWeekRefs,
 }) => {
-  const [viewMode, setViewMode] = React.useState<"timeline" | "column">("timeline");
-
   if (loading) {
     return (
       <div className={styles.projectPanelLoading}>
@@ -245,146 +250,63 @@ export const ProjectReportTab: React.FC<IProjectReportTabProps> = ({
   const riskCount = reports.filter((r) => r.risk && r.risk.trim() !== "").length;
   const reporterCount = new Set(reports.map((r) => r.employeeEmail)).size;
 
-  // Build Column View matrix
-  const { columns, weekKeys, weekLabels } = buildColumnView(reports);
-
   return (
     <>
-      {/* View switch and summary badges */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 12,
-          marginBottom: 16,
-          paddingBottom: 16,
-          borderBottom: "1px solid #e5e7eb",
-        }}
-      >
-        <div className={styles.projectPanelSyncSummary} style={{ marginBottom: 0, border: "none", padding: 0 }}>
-          <ProjectPanelField
-            label="Số rủi ro ghi nhận"
-            value={
-              <ProjectPanelBadge tone={riskCount > 0 ? "amber" : "green"}>
-                {riskCount} rủi ro
-              </ProjectPanelBadge>
-            }
-          />
-          <ProjectPanelField
-            label="Số nhân sự báo cáo"
-            value={<ProjectPanelBadge tone="gray">{reporterCount} người</ProjectPanelBadge>}
-          />
-        </div>
-
-        {/* Beautiful Modern View Switch Segmented Controls */}
-        <div
-          style={{
-            display: "flex",
-            backgroundColor: "#f3f4f6",
-            padding: 3,
-            borderRadius: 8,
-            border: "1px solid #e5e7eb",
-          }}
-        >
-          <button
-            onClick={() => setViewMode("timeline")}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              border: "none",
-              backgroundColor: viewMode === "timeline" ? "#ffffff" : "transparent",
-              color: viewMode === "timeline" ? "#1f2937" : "#4b5563",
-              padding: "6px 12px",
-              borderRadius: 6,
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: "pointer",
-              boxShadow: viewMode === "timeline" ? "0 1px 3px rgba(0,0,0,0.1)" : "none",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <Icon iconName="CalendarAgenda" style={{ fontSize: 14 }} />
-            Xem theo tuần
-          </button>
-          <button
-            onClick={() => setViewMode("column")}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              border: "none",
-              backgroundColor: viewMode === "column" ? "#ffffff" : "transparent",
-              color: viewMode === "column" ? "#1f2937" : "#4b5563",
-              padding: "6px 12px",
-              borderRadius: 6,
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: "pointer",
-              boxShadow: viewMode === "column" ? "0 1px 3px rgba(0,0,0,0.1)" : "none",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <Icon iconName="Columns" style={{ fontSize: 14 }} />
-            Xem theo người
-          </button>
-        </div>
+      {/* Summary badges */}
+      <div className={styles.projectPanelSyncSummary}>
+        <ProjectPanelField
+          label="Số rủi ro ghi nhận"
+          value={
+            <ProjectPanelBadge tone={riskCount > 0 ? "amber" : "green"}>
+              {riskCount} rủi ro
+            </ProjectPanelBadge>
+          }
+        />
+        <ProjectPanelField
+          label="Số nhân sự báo cáo"
+          value={<ProjectPanelBadge tone="gray">{reporterCount} người</ProjectPanelBadge>}
+        />
       </div>
 
-      {viewMode === "timeline" ? (
-        /* Timeline View */
-        <div className={styles.historyPanelTimeline}>
-          {weekGroups.map((weekGroup) => {
-            const isScrollTarget = weekGroup.weekKey === scrollTargetWeekKey;
-            return (
+      {/* Timeline */}
+      <div className={styles.historyPanelTimeline}>
+        {weekGroups.map((weekGroup) => {
+          const isScrollTarget = weekGroup.weekKey === scrollTargetWeekKey;
+          return (
+            <div
+              key={weekGroup.weekKey}
+              ref={(el) => { reportWeekRefs.current[weekGroup.weekKey] = el; }}
+              className={styles.historyWeekGroup}
+              style={{ scrollMarginTop: 16 }}
+            >
               <div
-                key={weekGroup.weekKey}
-                ref={(el) => {
-                  if (reportWeekRefs.current) {
-                    reportWeekRefs.current[weekGroup.weekKey] = el;
-                  }
-                }}
-                className={styles.historyWeekGroup}
-                style={{ scrollMarginTop: 16 }}
+                className={styles.weekGroupHeader}
+                style={
+                  isScrollTarget
+                    ? { backgroundColor: "#eff6ff", borderColor: "#93c5fd", color: "#1d4ed8" }
+                    : undefined
+                }
               >
-                <div
-                  className={styles.weekGroupHeader}
-                  style={
-                    isScrollTarget
-                      ? { backgroundColor: "#eff6ff", borderColor: "#93c5fd", color: "#1d4ed8" }
-                      : undefined
-                  }
-                >
-                  <span>{weekGroup.weekLabel}</span>
-                </div>
-
-                <div
-                  style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 8, paddingLeft: 4 }}
-                >
-                  {weekGroup.reports.map((evt, idx) => (
-                    <div key={evt.id} className={styles.historyPanelItem}>
-                      {idx < weekGroup.reports.length - 1 && (
-                        <div className={styles.historyPanelLine} />
-                      )}
-                      <div className={styles.historyPanelDot} />
-                      <WorklogCard report={evt} />
-                    </div>
-                  ))}
-                </div>
+                <span>{weekGroup.weekLabel}</span>
               </div>
-            );
-          })}
-        </div>
-      ) : (
-        /* Column View */
-        <ProjectReportColumnView
-          columns={columns}
-          weekKeys={weekKeys}
-          weekLabels={weekLabels}
-        />
-      )}
+
+              <div
+                style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 8, paddingLeft: 4 }}
+              >
+                {weekGroup.reports.map((evt, idx) => (
+                  <div key={evt.id} className={styles.historyPanelItem}>
+                    {idx < weekGroup.reports.length - 1 && (
+                      <div className={styles.historyPanelLine} />
+                    )}
+                    <div className={styles.historyPanelDot} />
+                    <WorklogCard report={evt} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 };
