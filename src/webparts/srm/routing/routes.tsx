@@ -8,6 +8,8 @@ export interface IRouteMeta {
   resourceCode?: string;
 }
 
+export const SHOW_IMPORT_HUB = false; // Thay đổi thành true khi muốn hiển thị chức năng Import Hub (Import Data)
+
 export const ROUTES: IRouteMeta[] = [
   {
     key: "home",
@@ -48,14 +50,18 @@ export const ROUTES: IRouteMeta[] = [
     description: "Ghi nhận nhật ký và xem báo cáo tuần.",
     resourceCode: "reports",
   },
-  {
-    key: "systemSync",
-    path: "/import-hub",
-    label: "Import Hub",
-    icon: "DatabaseSync",
-    description: "Đồng bộ dữ liệu lịch sử từ Excel.",
-    resourceCode: "systemSync",
-  },
+  ...(SHOW_IMPORT_HUB
+    ? [
+        {
+          key: "systemSync",
+          path: "/import-hub",
+          label: "Import Hub",
+          icon: "DatabaseSync",
+          description: "Đồng bộ dữ liệu lịch sử từ Excel.",
+          resourceCode: "systemSync",
+        },
+      ]
+    : []),
 ];
 
 export const DEFAULT_ROUTE_PATH = "/";
