@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { SidebarTooltip } from "@core/ui";
 import styles from "./Sidebar.module.scss";
+import { SHOW_IMPORT_HUB } from "@webparts/srm/routing/routes";
 
 export interface SidebarSubItem {
   id: string;
@@ -249,9 +250,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const location = useLocation();
   const [collapsed, setCollapsed] = React.useState(false);
 
-  // Filter ra những item không có quyền xem
+  // Filter ra những item không có quyền xem hoặc bị vô hiệu hóa
   const visibleItems = sidebarItems.filter(
-    (item) => !hiddenItemIds.includes(item.id),
+    (item) =>
+      !hiddenItemIds.includes(item.id) &&
+      (item.id !== "systemSync" || SHOW_IMPORT_HUB),
   );
 
   const handleItemClick = (item: SidebarItem) => {

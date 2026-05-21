@@ -45,7 +45,7 @@ export interface IWorklog {
 
 export interface IWorklogSPItem {
   Id: number;
-  Employee?: { Id: number; Title?: string; EMail?: string };
+  Employee?: { Id: number; Title?: string; EMail?: string; Email?: string };
   Week: number;
   Year: number;
   ActivityType: string;
@@ -112,7 +112,7 @@ export interface IWeeklyReport {
 export interface IWeeklyReportSPItem {
   Id: number;
   Title?: string;
-  Employee?: { Id: number; Title?: string; EMail?: string };
+  Employee?: { Id: number; Title?: string; EMail?: string; Email?: string };
   Week: number;
   Year: number;
   Department?: string;

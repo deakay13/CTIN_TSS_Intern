@@ -91,7 +91,7 @@ function mapWorklog(item: IWorklogSPItem): IWorklog {
   return {
     id: item.Id,
     employeeId: item.Employee?.Id,
-    employeeEmail: item.Employee?.EMail || "",
+    employeeEmail: item.Employee?.EMail || item.Employee?.Email || "",
     employeeName: item.Employee?.Title || "",
     week: item.Week,
     year: item.Year,
