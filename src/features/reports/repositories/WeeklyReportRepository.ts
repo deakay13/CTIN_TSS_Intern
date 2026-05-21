@@ -25,7 +25,7 @@ function mapReport(item: IWeeklyReportSPItem): IWeeklyReport {
     id: item.Id,
     week: item.Week,
     year: item.Year,
-    employeeEmail: item.Employee?.EMail || "",
+    employeeEmail: item.Employee?.EMail || item.Employee?.Email || "",
     employeeName: item.Employee?.Title || "",
     department: item.Department || undefined,
     projectCount: item.ProjectCount || 0,
@@ -189,7 +189,7 @@ export default class WeeklyReportRepository extends ListRepository {
       });
 
       const match = fullItems.find(
-        (i) => i.Employee?.EMail?.toLowerCase() === employeeEmail.toLowerCase(),
+        (i) => (i.Employee?.EMail || i.Employee?.Email)?.toLowerCase() === employeeEmail.toLowerCase(),
       );
 
       const body: Record<string, any> = {

@@ -52,15 +52,15 @@ export const ROUTES: IRouteMeta[] = [
   },
   ...(SHOW_IMPORT_HUB
     ? [
-        {
-          key: "systemSync",
-          path: "/import-hub",
-          label: "Import Hub",
-          icon: "DatabaseSync",
-          description: "Đồng bộ dữ liệu lịch sử từ Excel.",
-          resourceCode: "systemSync",
-        },
-      ]
+      {
+        key: "systemSync",
+        path: "/import-hub",
+        label: "Import Hub",
+        icon: "DatabaseSync",
+        description: "Đồng bộ dữ liệu lịch sử từ Excel.",
+        resourceCode: "systemSync",
+      },
+    ]
     : []),
 ];
 
