@@ -144,6 +144,7 @@ const WorklogListPage: React.FC = () => {
 
     setProjectWorklogsLoading(true);
     void worklogRepoRef.current.getByProjectId(formPanel.preselectedProjectId).then((all) => {
+      console.log("[DEBUG] getByProjectId result:", all, "for Project ID:", formPanel.preselectedProjectId);
       const filtered = all.filter((worklog) => {
         // Ưu tiên so sánh bằng SP User ID (chính xác nhất)
         if (currentUserId && worklog.employeeId) {
