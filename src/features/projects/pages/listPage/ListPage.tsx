@@ -1078,7 +1078,18 @@ const ProjectListPage: React.FC = () => {
         wrapText: true,
         sortAccessor: (p) => p.title,
         render: (p) => (
-          <span className={`${styles.projectNameCell} ${styles.cellLeft}`}>{p.title}</span>
+          <div
+            className={`${styles.projectNameCell} ${styles.cellLeft}`}
+            title={p.title}
+            style={{
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {p.title}
+          </div>
         ),
       },
       {
@@ -1087,7 +1098,20 @@ const ProjectListPage: React.FC = () => {
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.description || "",
-        render: (p) => <span className={`${styles.currentProgressCell} ${styles.cellLeft}`}>{p.description || "—"}</span>,
+        render: (p) => (
+          <div
+            className={`${styles.currentProgressCell} ${styles.cellLeft}`}
+            title={p.description || ""}
+            style={{
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {p.description || "—"}
+          </div>
+        ),
       },
       {
         title: "Bắt đầu",
@@ -1134,7 +1158,20 @@ const ProjectListPage: React.FC = () => {
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.customer,
-        render: (p) => <span className={`${styles.compactTextCell} ${styles.cellLeft}`}>{p.customer || "—"}</span>,
+        render: (p) => (
+          <div
+            className={`${styles.compactTextCell} ${styles.cellLeft}`}
+            title={p.customer || ""}
+            style={{
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {p.customer || "—"}
+          </div>
+        ),
       },
       {
         title: "BU",
