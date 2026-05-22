@@ -144,7 +144,7 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
     narrow: styles.narrow,
     medium: styles.medium,
     wide: styles.wide,
-    "extra-wide": (styles as Record<string, string>)["extra-wide"] || (styles as Record<string, string>)["extraWide"] || styles.wide,
+    "extra-wide": (styles as Record<string, string>)["extraWide"] || styles.wide,
   };
   const widthClass = widthClassMap[width] || styles.medium;
 

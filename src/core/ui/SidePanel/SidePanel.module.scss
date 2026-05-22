@@ -85,7 +85,6 @@ $border-color: rgba(148, 163, 184, 0.2);
     width: 600px;
   }
 
-  &.extra-wide,
   &.extraWide {
     width: 780px;
   }
@@ -216,7 +215,6 @@ $border-color: rgba(148, 163, 184, 0.2);
     &.narrow,
     &.medium,
     &.wide,
-    &.extra-wide,
     &.extraWide {
       width: 100%;
     }

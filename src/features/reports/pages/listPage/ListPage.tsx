@@ -140,19 +140,16 @@ const WorklogListPage: React.FC = () => {
     }
 
     const currentUserEmail = (ctx.currentUser?.email || "").toLowerCase();
-    const currentUserId = ctx.currentUser?.id;
+    if (!currentUserEmail) {
+      setProjectWorklogs([]);
+      return;
+    }
 
     setProjectWorklogsLoading(true);
-    void worklogRepoRef.current.getByProjectId(formPanel.preselectedProjectId).then((all) => {
-      console.log("[DEBUG] getByProjectId result:", all, "for Project ID:", formPanel.preselectedProjectId);
-      const filtered = all.filter((worklog) => {
-        // Ưu tiên so sánh bằng SP User ID (chính xác nhất)
-        if (currentUserId && worklog.employeeId) {
-          return worklog.employeeId === currentUserId;
-        }
-        // Fallback: so sánh email
-        return worklog.employeeEmail.toLowerCase() === currentUserEmail;
-      });
+    void worklogRepoRef.current.getByProjectIdForEmployee(
+      formPanel.preselectedProjectId,
+      currentUserEmail,
+    ).then((filtered) => {
       setProjectWorklogs(
         filtered.sort((a, b) => (a.year !== b.year ? b.year - a.year : b.week - a.week)),
       );
@@ -161,7 +158,7 @@ const WorklogListPage: React.FC = () => {
     }).finally(() => {
       setProjectWorklogsLoading(false);
     });
-  }, [formPanel, ctx.currentUser?.email, ctx.currentUser?.id]);
+  }, [formPanel, ctx.currentUser?.email]);
 
   // Sync search theo platform
   React.useEffect(() => {
