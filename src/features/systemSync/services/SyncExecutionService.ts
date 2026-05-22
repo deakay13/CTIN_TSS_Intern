@@ -91,10 +91,11 @@ export default class SyncExecutionService extends ListRepository {
       onProgress("Đang đồng bộ danh mục dự án...", 25);
       const categories = await this.categoryRepo.getAll();
       const existingProjects = await this.getAllItems<any>(this.projectListTitle, {
-        select: ["Id", "ProjectCode", "ProjectInternalCode", "ProjectName", "MembersId", "LeaderId"]
+        select: ["Id", "ProjectCode", "ProjectInternalCode", "ProjectName", "MembersId", "LeaderId", "TechnologiesId"]
       });
 
       const projectMap = new Map<string, number>(); // Excel project code (lower) -> SharePoint ID
+      const projectTechnologiesMap = new Map<string, number[]>(); // Excel project code (lower) -> List of technology IDs
       const existingInternalCodes = new Set<string>();
 
       existingProjects.forEach(p => {
@@ -133,6 +134,9 @@ export default class SyncExecutionService extends ListRepository {
         if (matchedExisting) {
           // Lưu vào projectMap để worklog khớp được
           projectMap.set(p.code.toLowerCase(), matchedExisting.Id);
+
+          const techIds = this.extractLookupIds(matchedExisting.TechnologiesId);
+          projectTechnologiesMap.set(p.code.toLowerCase(), techIds);
 
           // Xác định leader hiện tại hoặc leader mới
           const effectiveLeaderId = matchedExisting.LeaderId || leaderId;
@@ -193,6 +197,8 @@ export default class SyncExecutionService extends ListRepository {
           const progressId = this.findCategoryId("Giai đoạn", p.currentProgress, categories);
           const statusId = this.findCategoryId("Kết quả dự án", p.result, categories);
           const techIds = this.findTechnologyIds(p.technologies, categories);
+
+          projectTechnologiesMap.set(p.code.toLowerCase(), techIds);
 
           const body: Record<string, any> = {
             __metadata: { type: projectEntityTypeName },
@@ -330,8 +336,10 @@ export default class SyncExecutionService extends ListRepository {
         if (!empInfo) continue;
 
         let projectId: number | null = null;
+        let projectTechIds: number[] = [];
         if (w.activityType === "PROJECT" && w.projCode) {
           projectId = projectMap.get(w.projCode.toLowerCase()) || null;
+          projectTechIds = projectTechnologiesMap.get(w.projCode.toLowerCase()) || [];
         }
 
         const activityStr = w.activityType === "PROJECT" ? "Project" :
@@ -355,7 +363,6 @@ export default class SyncExecutionService extends ListRepository {
 
         const body: Record<string, any> = {
           __metadata: { type: worklogEntityTypeName },
-          Title: `W${w.week}-${w.year}-${empInfo.email}`,
           Week: w.week,
           Year: w.year,
           ActivityType: activityStr,
@@ -379,6 +386,12 @@ export default class SyncExecutionService extends ListRepository {
         }
         if (scopeIds.length > 0) {
           body.WorklogScopeId = { results: scopeIds };
+        }
+        if (projectTechIds.length > 0) {
+          body.CategoryId = {
+            __metadata: { type: "Collection(Edm.Int32)" },
+            results: projectTechIds
+          };
         }
 
         worklogRequests.push({
@@ -710,6 +723,27 @@ export default class SyncExecutionService extends ListRepository {
 
   private delay(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  private extractLookupIds(field: any): number[] {
+    if (!field) return [];
+    if (Array.isArray(field)) {
+      return field
+        .map((entry: any) => (typeof entry === "object" ? entry.Id ?? entry.ID : Number(entry)))
+        .filter((id: any): id is number => typeof id === "number" && !isNaN(id) && id > 0);
+    }
+    if (Array.isArray(field.results)) {
+      return field.results
+        .map((entry: any) => (typeof entry === "object" ? entry.Id ?? entry.ID : Number(entry)))
+        .filter((id: any): id is number => typeof id === "number" && !isNaN(id) && id > 0);
+    }
+    if (typeof field === "object" && (field.Id || field.ID)) {
+      const id = field.Id ?? field.ID;
+      return typeof id === "number" ? [id] : [];
+    }
+    const num = Number(field);
+    if (!isNaN(num) && num > 0) return [num];
+    return [];
   }
 
   private isLeaderRole(role?: string): boolean {
