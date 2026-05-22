@@ -463,7 +463,7 @@ export default class WorklogRepository extends ListRepository {
       const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,
-        filter: `Project/Id eq ${projectId}`,
+        filter: `ProjectId eq ${projectId}`,
         orderBy: [
           { field: "Year", ascending: false },
           { field: "Week", ascending: false },
