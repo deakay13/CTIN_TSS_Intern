@@ -45,7 +45,7 @@ export const ROUTES: IRouteMeta[] = [
   {
     key: "reports",
     path: "/reports",
-    label: "Nhật ký công việc",
+    label: "Dự án của tôi",
     icon: "ReportDocument",
     description: "Ghi nhận nhật ký và xem báo cáo tuần.",
     resourceCode: "reports",

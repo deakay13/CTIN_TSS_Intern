@@ -10,6 +10,7 @@ import {
   formControlStyles,
   InlineAlert,
   BackButton,
+  ConfirmDialog,
 } from "@core/ui";
 import { useUnsavedChangesGuard } from "@core/hooks";
 import { useWorklogFormVM } from "../../viewmodels/useWorklogFormVM";
@@ -68,6 +69,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     categoryOptions, phaseOptions, statusOptions, scopeOptions,
     handleSubmit,
     originalForm,
+    isEdit,
   } = useWorklogFormVM(context, worklogId, {
     preselectedProjectId,
     preselectedPlanId,
@@ -76,8 +78,14 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     preselectedYear,
   });
 
-  const isEdit = !!worklogId;
-  const isDirty = useUnsavedChangesGuard(form, originalForm, !saving);
+  const { week, year, activityType, projectId, planId, ...currentInput } = form;
+  const originalInput = React.useMemo(() => {
+    if (!originalForm) return null;
+    const { week: w, year: y, activityType: a, projectId: p, planId: pl, ...rest } = originalForm;
+    return rest;
+  }, [originalForm]);
+
+  const isDirty = useUnsavedChangesGuard(currentInput, originalInput, !saving);
   
   React.useEffect(() => {
     if (onDirtyStateChange) {
@@ -85,9 +93,50 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     }
   }, [isDirty, onDirtyStateChange]);
 
+  const isExplicitEdit = !!worklogId;
   const isProject = form.activityType === "Project";
+
+  const [confirmDialog, setConfirmDialog] = React.useState<{
+    isOpen: boolean;
+    pendingKey?: keyof typeof form;
+    pendingValue?: any;
+    pendingExtraKey?: keyof typeof form;
+    pendingExtraValue?: any;
+  }>({ isOpen: false });
+
+  const handleFieldChangeWithConfirm = (key: keyof typeof form, value: any, extraKey?: keyof typeof form, extraValue?: any) => {
+    if (isDirty) {
+      setConfirmDialog({
+        isOpen: true,
+        pendingKey: key,
+        pendingValue: value,
+        pendingExtraKey: extraKey,
+        pendingExtraValue: extraValue,
+      });
+      return;
+    }
+    setField(key, value);
+    if (extraKey !== undefined) {
+      setField(extraKey, extraValue);
+    }
+  };
+
+  const onConfirmDialogYes = () => {
+    if (confirmDialog.pendingKey) {
+      setField(confirmDialog.pendingKey, confirmDialog.pendingValue);
+      if (confirmDialog.pendingExtraKey !== undefined) {
+        setField(confirmDialog.pendingExtraKey, confirmDialog.pendingExtraValue);
+      }
+    }
+    setConfirmDialog({ isOpen: false });
+  };
+
+  const onConfirmDialogNo = () => {
+    setConfirmDialog({ isOpen: false });
+  };
+
   const isProjectContextLocked =
-    !isEdit &&
+    !isExplicitEdit &&
     lockPreselectedProject &&
     isProject &&
     !!preselectedProjectId &&
@@ -161,11 +210,8 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
               <WeekSelector
                 week={form.week}
                 year={form.year}
-                onChange={(w, y) => {
-                  setField("week", w);
-                  setField("year", y);
-                }}
-                disabled={isEdit}
+                onChange={(w, y) => handleFieldChangeWithConfirm("week", w, "year", y)}
+                disabled={isExplicitEdit}
               />
             </div>
             <DropdownField
@@ -173,9 +219,9 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
               required
               options={[{ value: "", label: "— Chọn —" }, ...activityOpts]}
               value={form.activityType}
-              onChange={(v) => setField("activityType", v as typeof form.activityType)}
+              onChange={(v) => handleFieldChangeWithConfirm("activityType", v as typeof form.activityType)}
               error={errors.activityType}
-              disabled={isEdit || isProjectContextLocked}
+              disabled={isExplicitEdit || isProjectContextLocked}
             />
           </div>
         </div>
@@ -195,10 +241,10 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     required
                     options={projectOpts}
                     value={form.projectId ? String(form.projectId) : null}
-                    onChange={(v) => setField("projectId", v ? Number(v) : undefined)}
+                    onChange={(v) => handleFieldChangeWithConfirm("projectId", v ? Number(v) : undefined)}
                     placeholder="Chọn dự án..."
                     error={errors.projectId}
-                    disabled={isEdit || isProjectContextLocked}
+                    disabled={isExplicitEdit || isProjectContextLocked}
                   />
                 </div>
               ) : (
@@ -208,19 +254,18 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     required
                     options={planOpts}
                     value={form.planId ? String(form.planId) : null}
-                    onChange={(v) => setField("planId", v ? Number(v) : undefined)}
+                    onChange={(v) => handleFieldChangeWithConfirm("planId", v ? Number(v) : undefined)}
                     placeholder="Chọn kế hoạch..."
                     error={errors.planId}
-                    disabled={isEdit}
+                    disabled={isExplicitEdit}
                   />
                 </div>
               )}
 
               {isProject && selectedProject && (
-                <div className={styles.fullWidth}>
-                  <label className={styles.fieldLabel}>Mô tả dự án</label>
-                  <div className={styles.projectDescriptionValue}>
-                    {selectedProject.description || "Chưa có mô tả dự án."}
+                <div className={styles.fullWidth} style={{ marginTop: "-8px", marginBottom: "8px" }}>
+                  <div style={{ padding: "8px 12px", backgroundColor: "#f3f2f1", borderRadius: "4px", fontSize: "13px", color: "#605e5c", borderLeft: "3px solid #0078d4", lineHeight: "1.4" }}>
+                    <strong>Mô tả: </strong>{selectedProject.description || "Chưa có thông tin mô tả."}
                   </div>
                 </div>
               )}
@@ -256,22 +301,6 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
                     onChange={(v) => setField("statusId", v ? Number(v) : undefined)}
                     error={errors.statusId}
                   />
-                  {isProject && (
-                    <div className={styles.fullWidth}>
-                      <CustomTextField
-                        label="Tiến độ hiện tại"
-                        required
-                        multiline
-                        rows={4}
-                        autoResize
-                        value={form.currentProgress}
-                        onChange={(v) => setField("currentProgress", v)}
-                        placeholder="Nhập tiến độ hiện tại của dự án..."
-                        error={errors.currentProgress}
-                        className={styles.worklogLongTextField}
-                      />
-                    </div>
-                  )}
                   {isProject && (
                     <MultiSelectDropdown
                       label="Phạm vi"
@@ -329,12 +358,30 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
               {errors.effort && <span style={{ color: "#a4262c", fontSize: "12px", paddingTop: "5px", display: "block" }}>{errors.effort}</span>}
             </div>
             <div /> {/* Spacer */}
+            
+            {isProject && (
+              <div className={styles.fullWidth}>
+                <CustomTextField
+                  label="Tiến độ hiện tại"
+                  required
+                  multiline
+                  rows={3}
+                  autoResize
+                  value={form.currentProgress}
+                  onChange={(v) => setField("currentProgress", v)}
+                  placeholder="Nhập tiến độ hiện tại của dự án..."
+                  error={errors.currentProgress}
+                  className={styles.worklogLongTextField}
+                />
+              </div>
+            )}
+
             <div className={styles.fullWidth}>
               <CustomTextField
                 label="Công việc thực hiện trong Tuần"
                 required
                 multiline
-                rows={5}
+                rows={3}
                 autoResize
                 value={form.description}
                 onChange={(v) => setField("description", v)}
@@ -405,6 +452,16 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
           </button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDialog.isOpen}
+        title="Bạn có dữ liệu chưa lưu"
+        subText="Việc chuyển đổi tuần hoặc dự án sẽ làm mất toàn bộ các thay đổi chưa lưu trên form. Bạn có chắc chắn muốn tiếp tục?"
+        confirmLabel="Đóng và huỷ thay đổi"
+        cancelLabel="Tiếp tục báo cáo"
+        onConfirm={onConfirmDialogYes}
+        onCancel={onConfirmDialogNo}
+      />
     </div>
   );
 };

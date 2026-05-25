@@ -55,7 +55,7 @@ const sidebarItems: SidebarItem[] = [
   },
   {
     id: "reports",
-    title: "Nhật ký công việc",
+    title: "Dự án của tôi",
     icon: "ReportDocument",
     iconFilled: "ReportDocument",
     path: "/reports",

@@ -484,15 +484,35 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Tên dự án",
-      width: "220px",
+      width: "180px",
       wrapText: true,
-      render: (s: IMyProjectStatus) => s.project.title || "—",
+      render: (s: IMyProjectStatus) => (
+        <div style={{
+          display: "-webkit-box",
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: "vertical",
+          overflow: "hidden",
+          textOverflow: "ellipsis"
+        }} title={s.project.title}>
+          {s.project.title || "—"}
+        </div>
+      ),
     },
     {
       title: "Mô tả dự án",
-      width: "300px",
+      width: "220px",
       wrapText: true,
-      render: (s: IMyProjectStatus) => s.project.description || "—",
+      render: (s: IMyProjectStatus) => (
+        <div style={{
+          display: "-webkit-box",
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: "vertical",
+          overflow: "hidden",
+          textOverflow: "ellipsis"
+        }} title={s.project.description}>
+          {s.project.description || "—"}
+        </div>
+      ),
     },
     {
       title: "Giai đoạn",
@@ -500,15 +520,32 @@ const WorklogListPage: React.FC = () => {
       render: (s: IMyProjectStatus) => s.project.milestoneTitle || "—",
     },
     {
+      title: "Khách hàng",
+      width: "140px",
+      render: (s: IMyProjectStatus) => s.project.customer || "—",
+    },
+    {
+      title: "Đội dự án",
+      width: "180px",
+      wrapText: true,
+      render: (s: IMyProjectStatus) => {
+        const leader = s.project.leaderName ? `Phụ trách: ${s.project.leaderName}` : "";
+        const members = s.project.memberNames && s.project.memberNames.length > 0
+          ? `Thành viên: ${s.project.memberNames.join(", ")}`
+          : "";
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {leader && <div>{leader}</div>}
+            {members && <div style={{ color: "#605e5c", fontSize: 12 }}>{members}</div>}
+          </div>
+        );
+      },
+    },
+    {
       title: "Kết quả dự án",
       width: "124px",
       wrapText: true,
       render: (s: IMyProjectStatus) => s.project.statusTitle || "—",
-    },
-    {
-      title: "Phụ trách",
-      width: "116px",
-      render: (s: IMyProjectStatus) => s.project.leaderName || "—",
     },
     {
       title: "Trạng thái",
@@ -538,7 +575,7 @@ const WorklogListPage: React.FC = () => {
         <div className={styles.headerLayout}>
           <h2 style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <Icon iconName="WorkItem" style={{ fontSize: 22, color: "#006aad" }} />
-            Nhật ký công việc
+            Dự án của tôi
           </h2>
         </div>
 
@@ -761,7 +798,7 @@ const WorklogListPage: React.FC = () => {
       <div className={styles.mobilePageHeader}>
         <h2 className={styles.mobilePageTitle}>
           <Icon iconName="WorkItem" className={styles.pageTitleIcon} />
-          Nhật ký công việc
+          Dự án của tôi
         </h2>
       </div>
 

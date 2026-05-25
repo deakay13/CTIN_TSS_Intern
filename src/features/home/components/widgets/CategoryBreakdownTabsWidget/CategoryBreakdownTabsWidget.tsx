@@ -143,7 +143,6 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
           yaxis: {
             show: false,
             min: 0,
-            max: 7,
           },
           legend: {
             offsetY: -30,

@@ -495,4 +495,28 @@ export default class WorklogRepository extends ListRepository {
       throw err;
     }
   }
+
+  public async getExistingWorklog(email: string, week: number, year: number, projectId?: number, planId?: number): Promise<IWorklog | null> {
+    try {
+      let filter = `Employee/EMail eq '${email}' and Week eq ${week} and Year eq ${year}`;
+      if (projectId) {
+        filter += ` and ProjectId eq ${projectId}`;
+      } else if (planId) {
+        filter += ` and PlanId eq ${planId}`;
+      } else {
+        return null;
+      }
+      
+      const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
+        select: SELECT_FIELDS,
+        expand: EXPAND_FIELDS,
+        filter: filter,
+        top: 1
+      });
+      return items.length > 0 ? mapWorklog(items[0]) : null;
+    } catch (err) {
+      logger.error("getExistingWorklog failed:", err);
+      return null;
+    }
+  }
 }

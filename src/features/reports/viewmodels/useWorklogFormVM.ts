@@ -89,10 +89,24 @@ export const useWorklogFormVM = (
     week: preselectedWeek ?? INITIAL_FORM.week,
     year: preselectedYear ?? INITIAL_FORM.year,
   }));
+  const [currentWorklogId, setCurrentWorklogId] = React.useState<number | undefined>(worklogId);
   const originalFormRef = React.useRef<IFormState | null>(null);
   const [loading, setLoading] = React.useState(!!worklogId);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  // Sync prop to state
+  React.useEffect(() => {
+    setCurrentWorklogId(worklogId);
+  }, [worklogId]);
+
+  // Capture initial baseline for unsaved changes guard in Create mode
+  React.useEffect(() => {
+    if (!loading && originalFormRef.current === null) {
+      originalFormRef.current = form;
+    }
+  }, [loading, form]);
+
   const [errors, setErrors] = React.useState<Record<string, string>>({});
 
   // Lookup data
@@ -330,19 +344,19 @@ export const useWorklogFormVM = (
       existingEffortInDays !== null &&
       Math.abs(form.effort - existingEffortInDays) < 0.0001;
 
-    const reportWeek = worklogId && existingWorklogRef.current
+    const reportWeek = currentWorklogId && existingWorklogRef.current
       ? existingWorklogRef.current.week
       : form.week;
-    const reportYear = worklogId && existingWorklogRef.current
+    const reportYear = currentWorklogId && existingWorklogRef.current
       ? existingWorklogRef.current.year
       : form.year;
-    const reportActivityType = worklogId && existingWorklogRef.current
+    const reportActivityType = currentWorklogId && existingWorklogRef.current
       ? existingWorklogRef.current.activityType
       : form.activityType;
-    const reportProjectId = worklogId && existingWorklogRef.current
+    const reportProjectId = currentWorklogId && existingWorklogRef.current
       ? existingWorklogRef.current.projectId
       : form.projectId;
-    const reportPlanId = worklogId && existingWorklogRef.current
+    const reportPlanId = currentWorklogId && existingWorklogRef.current
       ? existingWorklogRef.current.planId
       : form.planId;
 
@@ -396,10 +410,10 @@ export const useWorklogFormVM = (
 
     const result = await safeAction(
       () =>
-        worklogId
-          ? service.current.update(worklogId, payload, email)
+        currentWorklogId
+          ? service.current.update(currentWorklogId, payload, email)
           : service.current.create(payload, email),
-      worklogId ? "Cập nhật nhật ký" : "Tạo nhật ký",
+      currentWorklogId ? "Cập nhật nhật ký" : "Tạo nhật ký",
     );
 
     setSaving(false);
@@ -410,7 +424,7 @@ export const useWorklogFormVM = (
       return null;
     }
 
-    toast.success(worklogId ? "Đã cập nhật nhật ký." : "Đã tạo nhật ký mới.");
+    toast.success(currentWorklogId ? "Đã cập nhật nhật ký." : "Đã tạo nhật ký mới.");
 
     // Ghi lịch sử vào dự án hoặc kế hoạch liên quan (chạy nền — không chờ)
     if (result.data) {
@@ -434,7 +448,7 @@ export const useWorklogFormVM = (
         return ids.map((id) => findTitle(scopeOptions, id)).join(", ");
       };
       const buildProjectDetails = (targetProjectId: number) => {
-        if (!worklogId || !oldW) {
+        if (!currentWorklogId || !oldW) {
           return `${actorName} đã ghi nhận ${formatEffortWithDayUnit(payload.effort)} làm việc: ${payload.description || "(chưa có công việc thực hiện trong tuần)"}`;
         }
 
@@ -478,7 +492,7 @@ export const useWorklogFormVM = (
           : `${actorName} cập nhật báo cáo công việc nhưng không thay đổi dữ liệu chính.`;
       };
       const buildPlanDetails = (targetPlanId: number) => {
-        if (!worklogId || !oldW) {
+        if (!currentWorklogId || !oldW) {
           return `${actorName} báo cáo công việc thực hiện trong tuần: ${payload.description || "(chưa có nội dung)"}`;
         }
 
@@ -516,7 +530,7 @@ export const useWorklogFormVM = (
           : `${actorName} cập nhật báo cáo công việc nhưng không thay đổi dữ liệu chính.`;
       };
 
-      if (worklogId && oldW) {
+      if (currentWorklogId && oldW) {
         if (oldW.projectId && oldW.projectId !== payload.projectId) {
           void projectRepo.current.addHistory(
             oldW.projectId,
@@ -536,7 +550,7 @@ export const useWorklogFormVM = (
       if (payload.projectId) {
         void projectRepo.current.addHistory(
           payload.projectId,
-          worklogId ? "Cập nhật báo cáo công việc" : "Tạo báo cáo công việc",
+          currentWorklogId ? "Cập nhật báo cáo công việc" : "Tạo báo cáo công việc",
           buildProjectDetails(payload.projectId),
         );
       }
@@ -544,7 +558,7 @@ export const useWorklogFormVM = (
       if (payload.planId) {
         void planRepo.current.addHistory(
           payload.planId,
-          worklogId ? "Cập nhật báo cáo công việc" : "Tạo báo cáo công việc",
+          currentWorklogId ? "Cập nhật báo cáo công việc" : "Tạo báo cáo công việc",
           buildPlanDetails(payload.planId),
         );
       }
@@ -553,6 +567,89 @@ export const useWorklogFormVM = (
     return result.data;
   }, [form, worklogId, toast, categoryOptions, phaseOptions, statusOptions, scopeOptions, projects, plans]);
 
+  // Auto-load existing worklog when context changes
+  React.useEffect(() => {
+    // If worklogId was explicitly passed as prop (edit mode from outside), don't auto-load
+    if (worklogId) return; 
+    
+    // Only auto-load if we have enough context
+    if (!form.week || !form.year || !form.activityType) return;
+    if (form.activityType === "Project" && !form.projectId) return;
+    if (form.activityType && form.activityType !== "Project" && !form.planId) return;
+
+    let isActive = true;
+
+    const checkExisting = async () => {
+      const email = context.pageContext.user?.email || "";
+      const existing = await worklogRepo.current.getExistingWorklog(
+        email, form.week, form.year, form.projectId, form.planId
+      );
+
+      // Chốt chặn 2: Chống Race Condition
+      // Nếu user đã chuyển sang tuần/dự án khác trước khi request này về thì huỷ kết quả này
+      if (!isActive) return;
+
+      if (existing) {
+        setCurrentWorklogId(existing.id);
+        existingWorklogRef.current = existing;
+        
+        let planEndDate: string | undefined;
+        if (existing.planId) {
+          const matchedPlan = plans.find((p) => p.id === existing.planId);
+          planEndDate = matchedPlan?.endDate;
+        }
+
+        const loadedForm = {
+          week: existing.week,
+          year: existing.year,
+          activityType: existing.activityType,
+          projectId: existing.projectId,
+          planId: existing.planId,
+          categoryIds: existing.categoryIds || [],
+          phaseId: existing.phaseId,
+          currentProgress: existing.currentProgress || "",
+          statusId: existing.statusId,
+          endDate: planEndDate,
+          effort: existing.effort,
+          scopeIds: existing.scopeIds && existing.scopeIds.length > 0
+            ? existing.scopeIds
+            : existing.scopeId
+              ? [existing.scopeId]
+              : [],
+          description: existing.description,
+          nextPlan: existing.nextPlan || "",
+          risk: existing.risk || "",
+          recommendation: existing.recommendation || "",
+        };
+        
+        setForm(loadedForm);
+        originalFormRef.current = loadedForm;
+        toast.info(`Tự động tải nội dung báo cáo của Tuần ${form.week}.`);
+      } else {
+        // Changed to a context with no worklog
+        setCurrentWorklogId(undefined);
+        existingWorklogRef.current = null;
+        originalFormRef.current = null; // Forces recapture of baseline
+
+        setForm(prev => ({
+           ...prev,
+           effort: 1,
+           description: "",
+           nextPlan: "",
+           risk: "",
+           recommendation: "",
+           currentProgress: prev.activityType === "Project" && prev.projectId ? 
+              (projects.find(p => p.id === prev.projectId)?.currentProgress || "") : ""
+        }));
+      }
+    };
+    void checkExisting();
+
+    return () => {
+      isActive = false;
+    };
+  }, [form.week, form.year, form.projectId, form.planId, form.activityType, worklogId, context.pageContext.user?.email, plans, projects]);
+
   return {
     form, setField,
     loading, saving, error, errors,
@@ -560,5 +657,6 @@ export const useWorklogFormVM = (
     categoryOptions, phaseOptions, statusOptions, scopeOptions,
     handleSubmit,
     originalForm: originalFormRef.current,
+    isEdit: !!currentWorklogId,
   };
 };
