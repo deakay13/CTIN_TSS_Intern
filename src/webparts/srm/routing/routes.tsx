@@ -8,7 +8,7 @@ export interface IRouteMeta {
   resourceCode?: string;
 }
 
-export const SHOW_IMPORT_HUB = false; // Thay đổi thành true khi muốn hiển thị chức năng Import Hub (Import Data)
+export const SHOW_IMPORT_HUB = true; // Thay đổi thành true khi muốn hiển thị chức năng Import Hub (Import Data)
 
 export const ROUTES: IRouteMeta[] = [
   {
