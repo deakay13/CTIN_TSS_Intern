@@ -47,6 +47,11 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin-bottom: 10px;
+
+  .mainTabs {
+    margin-bottom: 0;
+  }
 }
 
 .headerLayout {

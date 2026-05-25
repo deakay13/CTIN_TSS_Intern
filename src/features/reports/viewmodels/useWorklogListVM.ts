@@ -524,7 +524,7 @@ export const useWorklogListVM = (
     [load, toast, currentUserEmail],
   );
 
-  // ── Lọc theo thời gian (Time Filter) ──────────────────────────────────────
+  // ── Lọc theo thời gian & Tìm kiếm (Time Filter & Search) ───────────────────
   const { filteredProjects, filteredPlans } = React.useMemo(() => {
     const periodRange = getDateRangeForTimeFilter(
       timeFilterMode,
@@ -543,7 +543,7 @@ export const useWorklogListVM = (
     }
     weekEnd.setHours(23, 59, 59, 999);
 
-    const _projects = myProjectStatuses.filter((s) => {
+    let _projects = myProjectStatuses.filter((s) => {
       if (s.project.startDate) {
         const start = new Date(s.project.startDate);
         if (!isNaN(start.getTime()) && start > weekEnd) return false;
@@ -551,7 +551,7 @@ export const useWorklogListVM = (
       return true;
     });
 
-    const _plans = myPlanStatuses.filter((s) => {
+    let _plans = myPlanStatuses.filter((s) => {
       if (s.plan.createdAt) {
         const created = new Date(s.plan.createdAt);
         if (!isNaN(created.getTime()) && created > weekEnd) return false;
@@ -563,6 +563,20 @@ export const useWorklogListVM = (
       return true;
     });
 
+    if (searchTerm.trim()) {
+      const q = removeVietnameseTones(searchTerm.trim().toLowerCase());
+      _projects = _projects.filter(
+        (s) =>
+          removeVietnameseTones(s.project.title.toLowerCase()).includes(q) ||
+          removeVietnameseTones((s.project.projectCode || "").toLowerCase()).includes(q) ||
+          removeVietnameseTones((s.project.internalCode || "").toLowerCase()).includes(q),
+      );
+      _plans = _plans.filter(
+        (s) =>
+          removeVietnameseTones(s.plan.title.toLowerCase()).includes(q),
+      );
+    }
+
     return { filteredProjects: _projects, filteredPlans: _plans };
   }, [
     myProjectStatuses,
@@ -572,6 +586,7 @@ export const useWorklogListVM = (
     currentMonth,
     currentQuarter,
     currentYear,
+    searchTerm,
   ]);
 
   return {

@@ -8,6 +8,8 @@ import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepo
 import { getProjectTrackingToken } from "../../utils/projectDisplay";
 import { formatProjectPerson } from "../../utils/projectPeople";
 import styles from "./ProjectMobileCard.module.scss";
+import { removeVietnameseTones } from "@core/helper";
+
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
@@ -16,9 +18,39 @@ interface IProjectMobileCardProps {
   isHighlighted?: boolean;
   onOpenProject?: (project: IProject) => void;
   onSyncClick?: (project: IProject) => void;
+  employees?: { email: string; name: string }[];
 }
 
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
+function matchEmployeeName(empCode: string, employees: { email: string; name: string }[]): string | null {
+  const cleanCode = removeVietnameseTones(empCode || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!cleanCode) return null;
+
+  const matchByPrefix = employees.find(e => {
+    const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+    return prefix === cleanCode;
+  });
+  if (matchByPrefix) return matchByPrefix.name;
+
+  const codeWithoutTrailingDigits = cleanCode.replace(/\d+$/, "");
+  if (codeWithoutTrailingDigits && codeWithoutTrailingDigits !== cleanCode) {
+    const matchByStripped = employees.find(e => {
+      const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      return prefix === codeWithoutTrailingDigits;
+    });
+    if (matchByStripped) return matchByStripped.name;
+  }
+
+  const matchByName = employees.find(e => {
+    const cleanName = removeVietnameseTones(e.name).toLowerCase().replace(/[^a-z0-9]/g, "");
+    return cleanName === cleanCode;
+  });
+  if (matchByName) return matchByName.name;
+
+  return null;
+}
+
 
 function getISOWeekNumber(d: Date): number {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -86,6 +118,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   isHighlighted,
   onOpenProject,
   onSyncClick,
+  employees,
 }) => {
   const ctx = useProjectContext();
   const navigate = useNavigate();
@@ -297,7 +330,9 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
 
         <div className={styles.cardField}>
           <span className={`${styles.fieldLabel} ${styles.fieldLabelMuted}`}>AM</span>
-          <span className={styles.fieldValue}>{formatProjectPerson(p.am) || "—"}</span>
+          <span className={styles.fieldValue}>
+            {matchEmployeeName(p.am, employees || []) || formatProjectPerson(p.am) || "—"}
+          </span>
         </div>
         <div className={styles.cardField}>
           <span className={styles.fieldLabel}>Phụ trách</span>

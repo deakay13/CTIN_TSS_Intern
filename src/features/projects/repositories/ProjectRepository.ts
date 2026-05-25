@@ -340,7 +340,11 @@ export default class ProjectRepository extends ListRepository {
     return created;
   }
 
-  public async update(id: number, payload: IProjectInput, details?: string): Promise<IProject> {
+  public async update(
+    id: number,
+    payload: IProjectInput & { internalCode?: string },
+    details?: string,
+  ): Promise<IProject> {
     const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
       select: SELECT_FIELDS,
       expand: EXPAND_FIELDS,

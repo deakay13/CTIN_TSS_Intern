@@ -15,12 +15,23 @@ export interface IProjectScopeInfo {
   departmentCode?: string;
 }
 
+function stripAccents(str: string): string {
+  if (!str) return "";
+  return str
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D");
+}
+
 function normalizeBusinessUnitCode(value: string): string {
-  return value.trim().replace(/\s+/g, "").toUpperCase() || "BU";
+  const clean = stripAccents(value || "BU");
+  return clean.trim().replace(/\s+/g, "").toUpperCase() || "BU";
 }
 
 function extractAmCode(value: string): string {
-  return (value.trim().split("@")[0] || value.trim()).replace(/\s+/g, "").toUpperCase() || "AM";
+  const clean = stripAccents(value || "AM");
+  return (clean.trim().split("@")[0] || clean.trim()).replace(/\s+/g, "").toUpperCase() || "AM";
 }
 
 function getCreationYearCode(): string {
@@ -158,7 +169,24 @@ export default class ProjectService {
 
   public async update(id: number, payload: IProjectInput, details?: string): Promise<IProject> {
     this.validate(payload);
-    return this.repo.update(id, payload, details);
+
+    const existingProject = await this.repo.getById(id);
+    const finalPayload: IProjectInput & { internalCode?: string } = { ...payload };
+
+    if (existingProject) {
+      const buChanged = existingProject.businessUnitCode !== payload.businessUnitCode;
+      const amChanged = existingProject.am !== payload.am;
+
+      if (buChanged || amChanged) {
+        const newInternalCode = await this.generateInternalCode(payload);
+        finalPayload.internalCode = newInternalCode;
+
+        const codeChangeMsg = `• Mã nội bộ: "${existingProject.internalCode || ""}" ➔ "${newInternalCode}"`;
+        details = details ? `${details}\n${codeChangeMsg}` : `Chi tiết cập nhật:\n${codeChangeMsg}`;
+      }
+    }
+
+    return this.repo.update(id, finalPayload, details);
   }
 
   public async delete(id: number): Promise<void> {

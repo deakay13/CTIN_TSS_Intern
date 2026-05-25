@@ -20,7 +20,7 @@ import {
 } from "@core/ui";
 import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
 import { useDebounce, useIsMobile } from "@core/hooks";
-import { convertToVietnameseFormat, formatEffortWithDayUnit } from "@core/helper";
+import { convertToVietnameseFormat, formatEffortWithDayUnit, removeVietnameseTones } from "@core/helper";
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
@@ -28,7 +28,7 @@ import WeekSelector from "@features/reports/components/WeekSelector/WeekSelector
 import { getWeekRange } from "@features/reports/services/WeekHelper";
 import type { IAPCProject, IAPCProjectCode } from "../../models/IApcProject";
 import type { ISyncTimelineStep } from "../../services/SyncService";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { getProjectTrackingToken } from "../../utils/projectDisplay";
 import { formatProjectPerson } from "../../utils/projectPeople";
 import { ProjectSyncTab } from "./panels/ProjectSyncTab";
@@ -49,6 +49,34 @@ import styles from "./ListPage.module.scss";
 
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+function matchEmployeeName(empCode: string, employees: { email: string; name: string }[]): string | null {
+  const cleanCode = removeVietnameseTones(empCode || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!cleanCode) return null;
+
+  const matchByPrefix = employees.find(e => {
+    const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+    return prefix === cleanCode;
+  });
+  if (matchByPrefix) return matchByPrefix.name;
+
+  const codeWithoutTrailingDigits = cleanCode.replace(/\d+$/, "");
+  if (codeWithoutTrailingDigits && codeWithoutTrailingDigits !== cleanCode) {
+    const matchByStripped = employees.find(e => {
+      const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      return prefix === codeWithoutTrailingDigits;
+    });
+    if (matchByStripped) return matchByStripped.name;
+  }
+
+  const matchByName = employees.find(e => {
+    const cleanName = removeVietnameseTones(e.name).toLowerCase().replace(/[^a-z0-9]/g, "");
+    return cleanName === cleanCode;
+  });
+  if (matchByName) return matchByName.name;
+
+  return null;
+}
 
 interface IProjectFilters {
   milestone: string;
@@ -410,6 +438,14 @@ const ProjectListPage: React.FC = () => {
   const isMobile = useIsMobile();
   const toast = useToast();
   const initialReturnStateRef = React.useRef<IProjectListReturnState | null>(readProjectListReturnState());
+  const [employees, setEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
+
+  React.useEffect(() => {
+    const deptRepo = new DepartmentRepository(ctx.context);
+    deptRepo.getAllEmployees()
+      .then((data) => setEmployees(data))
+      .catch((err) => console.error("Failed to load employees for AM lookup", err));
+  }, [ctx.context]);
   const listPageRootRef = React.useRef<HTMLDivElement | null>(null);
   const projectTableScrollRef = React.useRef<HTMLDivElement | null>(null);
   const hasRestoredTimeFilterRef = React.useRef(false);
@@ -577,6 +613,15 @@ const ProjectListPage: React.FC = () => {
   }, []);
 
   const closeProjectPanel = React.useCallback(() => {
+    if (historyPanelProject) {
+      const closedId = historyPanelProject.id;
+      setHighlightedProjectId(closedId);
+      window.setTimeout(() => {
+        setHighlightedProjectId((current) =>
+          current === closedId ? null : current,
+        );
+      }, PROJECT_LIST_HIGHLIGHT_DURATION_MS);
+    }
     setHistoryPanelProject(null);
     setProjectPanelActiveTab("detail");
     setHistoryWeeksOffset(1);
@@ -584,7 +629,7 @@ const ProjectListPage: React.FC = () => {
     setProjectPanelLiveCodeStatus(null);
     setProjectPanelSyncError(null);
     setProjectPanelSyncLoading(false);
-  }, []);
+  }, [historyPanelProject]);
 
   React.useEffect(() => {
     if (!canUseProjectSync && projectPanelActiveTab === "sync") {
@@ -829,17 +874,24 @@ const ProjectListPage: React.FC = () => {
 
   // ── AM, Leader, Member options ────────────────────────────────────────────
   const amOptions = React.useMemo(() => {
-    const titles = Array.from(
-      new Set(ctx.filteredProjects.map((p) => p.am || "").filter(Boolean)),
-    )
-      .sort()
-      .map((value) => ({
+    const nameToValueMap = new Map<string, string>();
+    ctx.filteredProjects.forEach((p) => {
+      if (!p.am) return;
+      const resolvedName = matchEmployeeName(p.am, employees) || formatProjectPerson(p.am) || p.am;
+      if (!nameToValueMap.has(resolvedName)) {
+        nameToValueMap.set(resolvedName, p.am);
+      }
+    });
+
+    const titles = Array.from(nameToValueMap.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], "vi"))
+      .map(([label, value]) => ({
         value,
-        label: formatProjectPerson(value) || value,
+        label,
       }));
 
     return [{ value: "", label: "Tất cả AM" }, ...titles];
-  }, [ctx.filteredProjects]);
+  }, [ctx.filteredProjects, employees]);
 
   const leaderOptions = React.useMemo(() => {
     const titles = new Set(ctx.filteredProjects.map((p) => p.leaderName || "").filter(Boolean));
@@ -859,7 +911,13 @@ const ProjectListPage: React.FC = () => {
     if (filters.status) items = items.filter((p) => p.statusTitle === filters.status);
     if (filters.budget) items = items.filter((p) => String(p.budget ?? "") === filters.budget);
     if (filters.customer) items = items.filter((p) => p.customer === filters.customer);
-    if (filters.am) items = items.filter((p) => p.am === filters.am);
+    if (filters.am) {
+      items = items.filter((p) => {
+        const projectAmName = matchEmployeeName(p.am, employees) || formatProjectPerson(p.am) || p.am;
+        const filterAmName = matchEmployeeName(filters.am, employees) || formatProjectPerson(filters.am) || filters.am;
+        return projectAmName.toLowerCase() === filterAmName.toLowerCase();
+      });
+    }
     if (filters.leader) items = items.filter((p) => p.leaderName === filters.leader);
     if (filters.member) items = items.filter((p) => p.memberNames?.includes(filters.member));
 
@@ -1061,7 +1119,7 @@ const ProjectListPage: React.FC = () => {
 
       {
         title: "Mã dự án",
-        width: "130px",
+        width: "150px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => `${p.projectCode || ""} ${p.internalCode || ""}`,
@@ -1186,7 +1244,18 @@ const ProjectListPage: React.FC = () => {
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.am,
-        render: (p) => <span className={`${styles.compactTextCell} ${styles.cellLeft}`}>{formatProjectPerson(p.am) || "—"}</span>,
+        render: (p) => {
+          const fullName = matchEmployeeName(p.am, employees);
+          const initials = formatProjectPerson(p.am) || "—";
+          return (
+            <span
+              className={`${styles.compactTextCell} ${styles.cellLeft}`}
+              title={fullName || initials}
+            >
+              {initials}
+            </span>
+          );
+        },
       },
       {
         title: "Phụ trách",
@@ -1401,6 +1470,7 @@ const ProjectListPage: React.FC = () => {
                   isHighlighted={highlightedProjectId === p.id}
                   onOpenProject={openProjectDetail}
                   onSyncClick={isManager && !p.isSyncedFromPMS ? handleSyncClick : undefined}
+                  employees={employees}
                 />
               ))
             )}
@@ -1529,12 +1599,20 @@ const ProjectListPage: React.FC = () => {
                   gap: "16px 24px",
                 }}
               >
-                <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
-                <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
                 <DropdownField label="BU" options={buOptions} value={pendingFilters.bu}
                   onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} />
+                <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
+                <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} />
+                <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
+                <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
+                <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
+                <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} />
                 <div>
                   <label className={formControlStyles.fieldLabel}>Ngân sách</label>
                   <input
@@ -1545,14 +1623,6 @@ const ProjectListPage: React.FC = () => {
                     onChange={(e) => setPendingFilters(p => ({ ...p, budget: e.target.value.replace(/[^\d]/g, "") }))}
                   />
                 </div>
-                <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} />
-                <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
-                <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
-                <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} />
               </div>
             </div>
           </div>
@@ -1604,12 +1674,20 @@ const ProjectListPage: React.FC = () => {
 
             {/* Scrollable filter fields — 1 column, touch-friendly */}
             <div style={{ overflowY: "auto", flex: 1, padding: "16px", display: "flex", flexDirection: "column", gap: 16 }}>
-              <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
-                onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
-              <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
-                onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
               <DropdownField label="BU" options={buOptions} value={pendingFilters.bu}
                 onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} />
+              <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
+                onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
+              <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
+                onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
+              <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
+                onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} />
+              <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
+                onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
+              <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
+                onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
+              <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
+                onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} />
               <div>
                 <label className={formControlStyles.fieldLabel}>Ngân sách</label>
                 <input
@@ -1620,14 +1698,6 @@ const ProjectListPage: React.FC = () => {
                   onChange={(e) => setPendingFilters(p => ({ ...p, budget: e.target.value.replace(/[^\d]/g, "") }))}
                 />
               </div>
-              <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
-                onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
-              <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
-                onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} />
-              <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
-                onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
-              <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
-                onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} />
             </div>
 
             {/* Sticky footer */}
@@ -1665,11 +1735,23 @@ const ProjectListPage: React.FC = () => {
                 </div>
                 <span className={styles.historyProjectTitle}>{historyPanelProject.title}</span>
               </div>
-              {canUseProjectSync && (
-                <span className={styles.projectPanelSyncStatus}>
-                  {getPanelSyncStatusLabel(historyPanelProject, projectPanelOfficialCode)}
-                </span>
-              )}
+              <div className={styles.projectPanelActions}>
+                {ctx.canEditProject(historyPanelProject) && (
+                  <EditButton
+                    variant="ghost"
+                    className={styles.projectPanelEditBtn}
+                    onClick={() => {
+                      saveReturnState(historyPanelProject.id);
+                      navigate(`/projects/edit/${historyPanelProject.id}`);
+                    }}
+                  />
+                )}
+                {canUseProjectSync && (
+                  <span className={styles.projectPanelSyncStatus}>
+                    {getPanelSyncStatusLabel(historyPanelProject, projectPanelOfficialCode)}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className={styles.projectPanelTabs}>
@@ -1699,7 +1781,7 @@ const ProjectListPage: React.FC = () => {
                 />
                 <ProjectPanelField label="Khách hàng" value={historyPanelProject.customer || "—"} />
                 <ProjectPanelField label="BU" value={historyPanelProject.businessUnitCode || "—"} />
-                <ProjectPanelField label="AM" value={formatProjectPerson(historyPanelProject.am) || "—"} />
+                <ProjectPanelField label="AM" value={matchEmployeeName(historyPanelProject.am, employees) || formatProjectPerson(historyPanelProject.am) || "—"} />
                 <ProjectPanelField label="Phụ trách" value={historyPanelProject.leaderName || "—"} />
                 <ProjectPanelField label="Bắt đầu" value={formatPanelDate(historyPanelProject.startDate)} />
                 <ProjectPanelField label="Ngân sách" value={formatPanelBudget(historyPanelProject.budget)} />

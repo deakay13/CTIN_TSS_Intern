@@ -110,6 +110,14 @@ export default class SyncExecutionService extends ListRepository {
       const projRequestMeta: { type: "CREATE" | "UPDATE"; projectCode: string; name: string; existingId?: number }[] = [];
 
       for (const p of projects) {
+        // Chuẩn hóa tự động chuyển đổi tên AM viết tắt sang email (ví dụ: "QuangHM" -> "quanghm@ctin.vn")
+        if (p.am && !p.am.includes("@")) {
+          const matchedEmail = this.matchEmployeeEmail(p.am, employees);
+          if (matchedEmail) {
+            p.am = matchedEmail;
+          }
+        }
+
         // Thu thập toàn bộ thành viên tham gia từ các dòng worklog của dự án này trong file Excel
         const projWorklogs = worklogs.filter(w => w.projCode?.toLowerCase() === p.code.toLowerCase());
         const memberIdsSet = new Set<number>();
@@ -501,22 +509,21 @@ export default class SyncExecutionService extends ListRepository {
   }
 
   private matchEmployeeEmail(empCode: string, employees: { email: string; name: string }[]): string | null {
-    const cleanCode = this.stripAccents(empCode);
-    const codeLower = cleanCode.trim().toLowerCase();
-    if (!codeLower) return null;
+    const cleanCode = this.stripAccents(empCode).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!cleanCode) return null;
 
-    // 1. Khớp chính xác với phần tiền tố email (ví dụ: "khoith" -> "khoith@ctin.vn")
+    // 1. Khớp chính xác với phần tiền tố email (ví dụ: "khoith" -> "khoith@ctin.vn", loại bỏ ký tự phi chữ số như dấu chấm)
     const matchByPrefix = employees.find(e => {
-      const prefix = e.email.split("@")[0].toLowerCase();
-      return prefix === codeLower;
+      const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      return prefix === cleanCode;
     });
     if (matchByPrefix) return matchByPrefix.email;
 
     // 2. Khớp bằng cách loại bỏ số cuối (ví dụ: "khoith2" -> tìm "khoith")
-    const codeWithoutTrailingDigits = codeLower.replace(/\d+$/, "");
-    if (codeWithoutTrailingDigits && codeWithoutTrailingDigits !== codeLower) {
+    const codeWithoutTrailingDigits = cleanCode.replace(/\d+$/, "");
+    if (codeWithoutTrailingDigits && codeWithoutTrailingDigits !== cleanCode) {
       const matchByStripped = employees.find(e => {
-        const prefix = e.email.split("@")[0].toLowerCase();
+        const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
         return prefix === codeWithoutTrailingDigits;
       });
       if (matchByStripped) return matchByStripped.email;
@@ -524,8 +531,8 @@ export default class SyncExecutionService extends ListRepository {
 
     // 3. Khớp theo tên nhân viên (bỏ dấu) nếu mã trùng khớp với tên
     const matchByName = employees.find(e => {
-      const cleanName = this.stripAccents(e.name).toLowerCase().replace(/\s+/g, "");
-      return cleanName === codeLower;
+      const cleanName = this.stripAccents(e.name).toLowerCase().replace(/[^a-z0-9]/g, "");
+      return cleanName === cleanCode;
     });
     if (matchByName) return matchByName.email;
 

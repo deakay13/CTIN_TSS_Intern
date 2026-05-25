@@ -30,7 +30,10 @@ import WorklogFilterModal from "../../components/WorklogFilterModal/WorklogFilte
 import WorklogForm from "../../components/WorklogForm/WorklogForm";
 import { formatProjectPerson } from "@features/projects/utils/projectPeople";
 import { useIsMobile } from "@core/hooks";
+import DepartmentRepository from "@core/repositories/DepartmentRepository";
+import { removeVietnameseTones } from "@core/helper";
 import styles from "./ListPage.module.scss";
+
 
 
 // Desktop type tabs — giữ nguyên như cũ
@@ -77,6 +80,34 @@ const formatPanelBudget = (value?: number): string => {
   return typeof value === "number" ? `${value.toLocaleString("vi-VN")} VND` : "—";
 };
 
+function matchEmployeeName(empCode: string, employees: { email: string; name: string }[]): string | null {
+  const cleanCode = removeVietnameseTones(empCode || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!cleanCode) return null;
+
+  const matchByPrefix = employees.find(e => {
+    const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+    return prefix === cleanCode;
+  });
+  if (matchByPrefix) return matchByPrefix.name;
+
+  const codeWithoutTrailingDigits = cleanCode.replace(/\d+$/, "");
+  if (codeWithoutTrailingDigits && codeWithoutTrailingDigits !== cleanCode) {
+    const matchByStripped = employees.find(e => {
+      const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      return prefix === codeWithoutTrailingDigits;
+    });
+    if (matchByStripped) return matchByStripped.name;
+  }
+
+  const matchByName = employees.find(e => {
+    const cleanName = removeVietnameseTones(e.name).toLowerCase().replace(/[^a-z0-9]/g, "");
+    return cleanName === cleanCode;
+  });
+  if (matchByName) return matchByName.name;
+
+  return null;
+}
+
 const ProjectPanelField: React.FC<{
   label: string;
   value: React.ReactNode;
@@ -109,6 +140,14 @@ const WorklogListPage: React.FC = () => {
   const ctx = useReportContext();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
+  const [employees, setEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
+
+  React.useEffect(() => {
+    const deptRepo = new DepartmentRepository(ctx.context);
+    deptRepo.getAllEmployees()
+      .then((data) => setEmployees(data))
+      .catch((err) => console.error("Failed to load employees for AM lookup in reports ListPage", err));
+  }, [ctx.context]);
 
   const [deleteTarget, setDeleteTarget] = React.useState<IWorklog | null>(null);
   const [detailItem, setDetailItem] = React.useState<IWorklog | null>(null);
@@ -116,6 +155,8 @@ const WorklogListPage: React.FC = () => {
   const [formPanelActiveTab, setFormPanelActiveTab] = React.useState<WorklogFormPanelTabId>("form");
   const [isWorklogFormDirty, setIsWorklogFormDirty] = React.useState(false);
   const [showFormCancelConfirm, setShowFormCancelConfirm] = React.useState(false);
+  const [highlightedProjectId, setHighlightedProjectId] = React.useState<number | null>(null);
+  const [highlightedWorklogId, setHighlightedWorklogId] = React.useState<number | null>(null);
 
   // Desktop state
   const [desktopSearch, setDesktopSearch] = React.useState("");
@@ -193,6 +234,15 @@ const WorklogListPage: React.FC = () => {
     setPageSize,
   } = usePagination(items, PAGE_SIZE);
 
+  const {
+    paginatedItems: paginatedProjects,
+    currentPage: projectCurrentPage,
+    totalPages: projectTotalPages,
+    pageSize: projectPageSize,
+    setCurrentPage: setProjectCurrentPage,
+    setPageSize: setProjectPageSize,
+  } = usePagination(ctx.myProjectStatuses, PAGE_SIZE);
+
   const isFirstLoad = ctx.loading && items.length === 0;
 
   const handleWeekChange = (w: number, y: number): void => {
@@ -222,10 +272,29 @@ const WorklogListPage: React.FC = () => {
   }, []);
 
   const closeFormPanel = React.useCallback(() => {
+    if (formPanel) {
+      if (formPanel.mode === "edit") {
+        const closedId = formPanel.worklogId;
+        setHighlightedWorklogId(closedId);
+        window.setTimeout(() => {
+          setHighlightedWorklogId((current) =>
+            current === closedId ? null : current,
+          );
+        }, 3200);
+      } else if (formPanel.mode === "create" && formPanel.preselectedProjectId) {
+        const closedId = formPanel.preselectedProjectId;
+        setHighlightedProjectId(closedId);
+        window.setTimeout(() => {
+          setHighlightedProjectId((current) =>
+            current === closedId ? null : current,
+          );
+        }, 3200);
+      }
+    }
     setFormPanel(null);
     setIsWorklogFormDirty(false);
     setShowFormCancelConfirm(false);
-  }, []);
+  }, [formPanel]);
 
   const requestCloseFormPanel = React.useCallback(() => {
     if (isWorklogFormDirty) {
@@ -240,6 +309,26 @@ const WorklogListPage: React.FC = () => {
       formPanel?.mode === "create" &&
       (!!formPanel.preselectedProjectId || !!formPanel.preselectedPlanId || !!formPanel.preselectedActivityType);
 
+    if (formPanel) {
+      if (formPanel.mode === "edit") {
+        const closedId = formPanel.worklogId;
+        setHighlightedWorklogId(closedId);
+        window.setTimeout(() => {
+          setHighlightedWorklogId((current) =>
+            current === closedId ? null : current,
+          );
+        }, 3200);
+      } else if (formPanel.mode === "create" && formPanel.preselectedProjectId) {
+        const closedId = formPanel.preselectedProjectId;
+        setHighlightedProjectId(closedId);
+        window.setTimeout(() => {
+          setHighlightedProjectId((current) =>
+            current === closedId ? null : current,
+          );
+        }, 3200);
+      }
+    }
+
     setFormPanel(null);
     setDetailItem(null);
     if (!shouldKeepWorkTab) {
@@ -247,6 +336,44 @@ const WorklogListPage: React.FC = () => {
     }
     void ctx.reload();
   }, [ctx, formPanel]);
+
+  const closeDetailItem = React.useCallback(() => {
+    if (detailItem) {
+      const closedId = detailItem.id;
+      setHighlightedWorklogId(closedId);
+      window.setTimeout(() => {
+        setHighlightedWorklogId((current) =>
+          current === closedId ? null : current,
+        );
+      }, 3200);
+    }
+    setDetailItem(null);
+  }, [detailItem]);
+
+  const getProjectRowStyle = React.useCallback(
+    (item: IMyProjectStatus): React.CSSProperties | undefined =>
+      highlightedProjectId === item.project.id
+        ? {
+            backgroundColor: "#eff6ff",
+            boxShadow: "inset 3px 0 0 #006aad",
+            transition: "background-color 0.2s ease, box-shadow 0.2s ease",
+          }
+        : undefined,
+    [highlightedProjectId],
+  );
+
+  const getWorklogRowStyle = React.useCallback(
+    (item: IWorklog): React.CSSProperties | undefined =>
+      highlightedWorklogId === item.id
+        ? {
+            backgroundColor: "#eff6ff",
+            boxShadow: "inset 3px 0 0 #006aad",
+            transition: "background-color 0.2s ease, box-shadow 0.2s ease",
+          }
+        : undefined,
+    [highlightedWorklogId],
+  );
+
 
   const handleApplyFilter = (
     types: ActivityType[],
@@ -457,7 +584,7 @@ const WorklogListPage: React.FC = () => {
   const projectColumns: Column<IMyProjectStatus>[] = [
     {
       title: "Mã dự án",
-      width: "150px",
+      width: "170px",
       sticky: "left",
       render: (s: IMyProjectStatus) => {
         const companyCode = s.project.projectCode?.trim();
@@ -604,15 +731,12 @@ const WorklogListPage: React.FC = () => {
         <div className={styles.actions}>
           {renderTimeControls()}
           <div className={styles.rightActions}>
-            {isLogsTab && (
-              <SearchBox
-                value={desktopSearch}
-                onChange={setDesktopSearch}
-                placeholder="Tìm kiếm..."
-                className={styles.searchWrap}
-                collapsible
-              />
-            )}
+            <SearchBox
+              value={desktopSearch}
+              onChange={setDesktopSearch}
+              placeholder="Tìm kiếm..."
+              className={styles.searchWrap}
+            />
             {ctx.canCreate && isLogsTab && (
               <button
                 type="button"
@@ -660,13 +784,23 @@ const WorklogListPage: React.FC = () => {
         <>
           <div className={styles.tableWrap}>
             <DataTable
-              items={ctx.myProjectStatuses}
+              items={paginatedProjects}
               columns={projectColumns}
               loading={ctx.loading && ctx.myProjectStatuses.length === 0}
               compact
               onRowClick={(item: IMyProjectStatus) => openCreateWorklog({ preselectedProjectId: item.project.id })}
+              getRowStyle={getProjectRowStyle}
               emptyTitle="Chưa có dự án nào"
               emptyDescription="Bạn chưa được gán vào dự án nào. Liên hệ quản lý để được phân công."
+            />
+
+            <PaginationControls
+              currentPage={projectCurrentPage}
+              totalPages={projectTotalPages}
+              pageSize={projectPageSize}
+              totalItems={ctx.myProjectStatuses.length}
+              onPageChange={setProjectCurrentPage}
+              onPageSizeChange={setProjectPageSize}
             />
           </div>
         </>
@@ -684,6 +818,7 @@ const WorklogListPage: React.FC = () => {
               loading={isFirstLoad}
               compact
               onRowClick={(item: IWorklog) => setDetailItem(item)}
+              getRowStyle={getWorklogRowStyle}
               emptyTitle="Chưa có nhật ký nào"
               emptyDescription={
                 desktopSearch || desktopTypeTab !== "All"
@@ -838,35 +973,33 @@ const WorklogListPage: React.FC = () => {
               <Icon iconName="ReportDocument" />
             </button>
           )}
-          {/* Chỉ hiển thị Search và Filter ở tab Nhật ký */}
+          {/* Hiển thị nút Search ở cả 2 tab, nút Lọc nâng cao chỉ ở tab Nhật ký */}
+          <button
+            type="button"
+            className={`${styles.iconBtn} ${isSearchOpen ? styles.iconBtnActive : ""}`}
+            onClick={() => setIsSearchOpen((v) => !v)}
+            title="Tìm kiếm"
+          >
+            <Icon iconName="Search" />
+          </button>
           {ctx.activeMainTab === "logs" && (
-            <>
-              <button
-                type="button"
-                className={`${styles.iconBtn} ${isSearchOpen ? styles.iconBtnActive : ""}`}
-                onClick={() => setIsSearchOpen((v) => !v)}
-                title="Tìm kiếm"
-              >
-                <Icon iconName="Search" />
-              </button>
-              <button
-                type="button"
-                className={`${styles.iconBtn} ${ctx.activeFilterCount > 0 ? styles.iconBtnActive : ""}`}
-                onClick={() => setIsFilterOpen(true)}
-                title="Lọc nâng cao"
-              >
-                <Icon iconName="Filter" />
-                {ctx.activeFilterCount > 0 && (
-                  <span className={styles.filterDot}>{ctx.activeFilterCount}</span>
-                )}
-              </button>
-            </>
+            <button
+              type="button"
+              className={`${styles.iconBtn} ${ctx.activeFilterCount > 0 ? styles.iconBtnActive : ""}`}
+              onClick={() => setIsFilterOpen(true)}
+              title="Lọc nâng cao"
+            >
+              <Icon iconName="Filter" />
+              {ctx.activeFilterCount > 0 && (
+                <span className={styles.filterDot}>{ctx.activeFilterCount}</span>
+              )}
+            </button>
           )}
         </div>
       </div>
 
-      {/* Search bar expandable (chỉ ở tab logs) */}
-      {ctx.activeMainTab === "logs" && isSearchOpen && (
+      {/* Search bar expandable hiển thị khi click icon Search */}
+      {isSearchOpen && (
         <div className={styles.searchBar}>
           <Icon iconName="Search" className={styles.searchIcon} />
           <input
@@ -973,7 +1106,7 @@ const WorklogListPage: React.FC = () => {
         <WorklogDetailPanel
           isOpen={!!detailItem}
           item={detailItem}
-          onClose={() => setDetailItem(null)}
+          onClose={closeDetailItem}
           canEdit={detailItem ? ctx.canEditWorklog(detailItem) : false}
           onEdit={(item) => openEditWorklog(item.id)}
           onDelete={(item) => {
@@ -1218,7 +1351,7 @@ const WorklogListPage: React.FC = () => {
                         />
                         <ProjectPanelField label="Khách hàng" value={selectedProject.customer || "—"} />
                         <ProjectPanelField label="BU" value={selectedProject.businessUnitCode || "—"} />
-                        <ProjectPanelField label="AM" value={formatProjectPerson(selectedProject.am) || "—"} />
+                        <ProjectPanelField label="AM" value={matchEmployeeName(selectedProject.am, employees) || formatProjectPerson(selectedProject.am) || "—"} />
                         <ProjectPanelField label="Phụ trách" value={selectedProject.leaderName || selectedProject.leaderEmail || "—"} />
                         <ProjectPanelField label="Bắt đầu" value={formatPanelDate(selectedProject.startDate)} />
                         <ProjectPanelField label="Ngân sách" value={formatPanelBudget(selectedProject.budget)} />

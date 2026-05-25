@@ -6,10 +6,42 @@ import ProjectRepository from "../repositories/ProjectRepository";
 import ProjectService from "../services/ProjectService";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { isProjectGroup } from "../config/constants";
-import { safeAction, createLogger, convertToVietnameseFormat, scrollToFirstError } from "@core/helper";
+import { safeAction, createLogger, convertToVietnameseFormat, scrollToFirstError, removeVietnameseTones } from "@core/helper";
 import { useToast } from "@core/ui";
 
 const logger = createLogger("ProjectFormVM");
+
+function matchEmployeeEmail(empCode: string, employees: { email: string; name: string }[]): string | null {
+  const cleanCode = removeVietnameseTones(empCode || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!cleanCode) return null;
+
+  // 1. Khớp chính xác tiền tố email
+  const matchByPrefix = employees.find(e => {
+    const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+    return prefix === cleanCode;
+  });
+  if (matchByPrefix) return matchByPrefix.email;
+
+  // 2. Khớp bỏ chữ số cuối
+  const codeWithoutTrailingDigits = cleanCode.replace(/\d+$/, "");
+  if (codeWithoutTrailingDigits && codeWithoutTrailingDigits !== cleanCode) {
+    const matchByStripped = employees.find(e => {
+      const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      return prefix === codeWithoutTrailingDigits;
+    });
+    if (matchByStripped) return matchByStripped.email;
+  }
+
+  // 3. Khớp theo tên nhân viên bỏ dấu
+  const matchByName = employees.find(e => {
+    const cleanName = removeVietnameseTones(e.name).toLowerCase().replace(/[^a-z0-9]/g, "");
+    return cleanName === cleanCode;
+  });
+  if (matchByName) return matchByName.email;
+
+  return null;
+}
+
 
 export interface ICategoryOption {
   id: number;
@@ -207,7 +239,7 @@ export const useProjectFormVM = (
               budget: project.budget,
               customer: project.customer,
               businessUnitCode: project.businessUnitCode,
-              am: project.am,
+              am: matchEmployeeEmail(project.am, employees) || project.am,
               technologyIds: project.technologyIds,
               leaderEmail: project.leaderEmail || "",
               memberEmails: project.memberEmails || [],

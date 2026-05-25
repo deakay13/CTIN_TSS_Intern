@@ -15,7 +15,39 @@ import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDia
 import SyncTimeline from "../../components/SyncTimeline/SyncTimeline";
 import { getProjectTrackingToken } from "../../utils/projectDisplay";
 import { formatProjectPerson } from "../../utils/projectPeople";
+import DepartmentRepository from "@core/repositories/DepartmentRepository";
+import { removeVietnameseTones } from "@core/helper";
 
+
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function matchEmployeeName(empCode: string, employees: { email: string; name: string }[]): string | null {
+  const cleanCode = removeVietnameseTones(empCode || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!cleanCode) return null;
+
+  const matchByPrefix = employees.find(e => {
+    const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+    return prefix === cleanCode;
+  });
+  if (matchByPrefix) return matchByPrefix.name;
+
+  const codeWithoutTrailingDigits = cleanCode.replace(/\d+$/, "");
+  if (codeWithoutTrailingDigits && codeWithoutTrailingDigits !== cleanCode) {
+    const matchByStripped = employees.find(e => {
+      const prefix = e.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      return prefix === codeWithoutTrailingDigits;
+    });
+    if (matchByStripped) return matchByStripped.name;
+  }
+
+  const matchByName = employees.find(e => {
+    const cleanName = removeVietnameseTones(e.name).toLowerCase().replace(/[^a-z0-9]/g, "");
+    return cleanName === cleanCode;
+  });
+  if (matchByName) return matchByName.name;
+
+  return null;
+}
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const pageStyle: React.CSSProperties = {
@@ -511,7 +543,7 @@ const MOBILE_BASE_TABS: TabItem[] = [
 const MOBILE_SYNC_TAB: TabItem = { id: "sync", label: "Đồng bộ" };
 
 // ── Mobile Detail Content ─────────────────────────────────────────────────────
-const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
+const MobileDetailTab: React.FC<{ project: IProject; employees: { email: string; name: string }[] }> = ({ project: p, employees }) => (
   <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
     {/* Sync status */}
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -538,7 +570,7 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
       <MobileField label="Ngân sách" value={<BudgetHighlight value={p.budget} />} />
       <MobileField label="Khách hàng" value={<CustomerHighlight value={p.customer} />} />
       <MobileField label="BU" value={<strong style={{ color: "#006aad" }}>{p.businessUnitCode}</strong>} />
-      <MobileField label="AM" value={formatProjectPerson(p.am)} muted />
+      <MobileField label="AM" value={matchEmployeeName(p.am, employees) || formatProjectPerson(p.am) || "—"} muted />
       <MobileField label="Phụ trách" value={p.leaderName} />
       {p.description && (
         <MobileField label="Mô tả" value={p.description} fullWidth />
@@ -557,7 +589,8 @@ const MobileDetailTab: React.FC<{ project: IProject }> = ({ project: p }) => (
 const ReorderedMobileDetailTab: React.FC<{
   project: IProject;
   officialProjectCode?: string;
-}> = ({ project, officialProjectCode }) => {
+  employees: { email: string; name: string }[];
+}> = ({ project, officialProjectCode, employees }) => {
   const companyCode = officialProjectCode || project.projectCode;
 
   return (
@@ -586,7 +619,7 @@ const ReorderedMobileDetailTab: React.FC<{
         {project.memberNames && project.memberNames.length > 0 && (
           <MobileField label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
         )}
-        <MobileField label="AM" value={formatProjectPerson(project.am)} muted />
+        <MobileField label="AM" value={matchEmployeeName(project.am, employees) || formatProjectPerson(project.am) || "—"} muted />
         {project.technologyTitles && project.technologyTitles.length > 0 && (
           <MobileField label="Công nghệ" value={project.technologyTitles.join(", ")} fullWidth />
         )}
@@ -607,7 +640,8 @@ const ReorderedMobileDetailTab: React.FC<{
 const ReorderedDesktopSidebar: React.FC<{
   project: IProject;
   officialProjectCode?: string;
-}> = ({ project, officialProjectCode }) => {
+  employees: { email: string; name: string }[];
+}> = ({ project, officialProjectCode, employees }) => {
   return (
     <>
       <Field
@@ -622,7 +656,7 @@ const ReorderedDesktopSidebar: React.FC<{
       <Field label="Mô tả" value={project.description || "—"} />
       <Field label="Khách hàng" value={<CustomerHighlight value={project.customer} />} />
       <Field label="BU" value={project.businessUnitCode || "—"} />
-      <Field label="AM" value={formatProjectPerson(project.am) || "—"} />
+      <Field label="AM" value={matchEmployeeName(project.am, employees) || formatProjectPerson(project.am) || "—"} />
       <Field
         label="Bắt đầu"
         value={project.startDate ? convertToVietnameseFormat(project.startDate) : "—"}
@@ -681,7 +715,15 @@ const ProjectDetailPage: React.FC = () => {
   const [syncError, setSyncError] = React.useState<string | null>(null);
   const [liveCodeStatus, setLiveCodeStatus] = React.useState<IAPCProjectCode | null>(null);
   const [isLoadingTimeline, setIsLoadingTimeline] = React.useState(false);
+  const [employees, setEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
   const canUseProjectSync = ctx.isManager;
+
+  React.useEffect(() => {
+    const deptRepo = new DepartmentRepository(ctx.context);
+    deptRepo.getAllEmployees()
+      .then((data) => setEmployees(data))
+      .catch((err) => console.error("Failed to load employees for AM lookup in DetailPage", err));
+  }, [ctx.context]);
 
   React.useEffect(() => {
     if (!id) return;
@@ -884,6 +926,7 @@ const ProjectDetailPage: React.FC = () => {
                     <ReorderedMobileDetailTab
                       project={project}
                       officialProjectCode={officialProjectCode}
+                      employees={employees}
                     />
                   </div>
                 )}
@@ -1117,6 +1160,7 @@ const ProjectDetailPage: React.FC = () => {
               <ReorderedDesktopSidebar
                 project={project}
                 officialProjectCode={officialProjectCode}
+                employees={employees}
               />
             </div>
 

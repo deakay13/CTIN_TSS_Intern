@@ -304,7 +304,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
       {isSyncedFromPMS && (
         <InlineAlert
           type="warning"
-          message="Dự án này đang được theo dõi từ APC. Bạn không thể thay đổi BU, khách hàng và AM."
+          message="Dự án này đang được theo dõi từ APC. Bạn không thể thay đổi khách hàng."
         />
       )}
       <InlineAlert type="error" message={error} />
@@ -352,7 +352,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   options={[{ value: "", label: "— Chọn BU —" }, ...buOpts]}
                   value={form.businessUnitCode}
                   onChange={(v) => setField("businessUnitCode", v)}
-                  disabled={isFormReadOnly || isSyncedFromPMS}
+                  disabled={isFormReadOnly}
                   error={errors.businessUnitCode}
                 />
                 <SearchableDropdown
@@ -362,7 +362,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   value={form.am || null}
                   onChange={(v) => setField("am", v || "")}
                   placeholder={!form.businessUnitCode ? "Vui lòng chọn BU trước..." : "Chọn AM (lọc theo BU)..."}
-                  disabled={isFormReadOnly || isSyncedFromPMS || !form.businessUnitCode}
+                  disabled={isFormReadOnly || !form.businessUnitCode}
                   error={errors.am}
                 />
               </div>
