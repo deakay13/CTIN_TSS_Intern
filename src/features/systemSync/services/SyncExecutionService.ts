@@ -94,6 +94,61 @@ export default class SyncExecutionService extends ListRepository {
         select: ["Id", "ProjectCode", "ProjectInternalCode", "ProjectName", "MembersId", "LeaderId", "TechnologiesId"]
       });
 
+      const depts = await this.deptRepo.getAllDepartments();
+      const buDepts = depts.filter(d => d.Code && d.Code.startsWith("BU"));
+
+      for (const p of projects) {
+        // 2a. Validate BU
+        const normExcelBu = this.normalizeString(p.bu);
+        let matchedBuCode = "";
+        
+        if (!normExcelBu) {
+          summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): BU bị để trống.`);
+        } else {
+          const matchedBu = buDepts.find(d => {
+            const normCode = this.normalizeString(d.Code);
+            const normTitle = this.normalizeString(d.Title);
+            return normCode === normExcelBu || normTitle.includes(normExcelBu) || normExcelBu.includes(normCode);
+          });
+
+          if (matchedBu) {
+            matchedBuCode = matchedBu.Code;
+            p.bu = matchedBu.Code; // Tự động chuẩn hóa
+          } else {
+            summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): BU "${p.bu}" không hợp lệ hoặc không tồn tại trong hệ thống. Sẽ lưu dạng text thô.`);
+          }
+        }
+
+        // 2b. Validate AM
+        let resolvedAmEmail = "";
+        if (p.am) {
+          if (p.am.includes("@")) {
+            resolvedAmEmail = p.am.toLowerCase();
+          } else {
+            const matchedEmail = this.matchEmployeeEmail(p.am, employees);
+            if (matchedEmail) {
+              resolvedAmEmail = matchedEmail.toLowerCase();
+            }
+          }
+        }
+
+        if (p.am && !resolvedAmEmail) {
+          summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): AM "${p.am}" không tìm thấy trong danh sách nhân sự. Sẽ lưu dạng text thô.`);
+        } else if (resolvedAmEmail) {
+          // Cập nhật email đã phân giải cho AM
+          p.am = resolvedAmEmail;
+
+          // Kiểm tra xem AM có thuộc BU hay không (nếu BU chuẩn hóa thành công)
+          if (matchedBuCode) {
+            const buEmails = await this.deptRepo.getEmailsByDeptCode(matchedBuCode);
+            const buEmailSet = new Set(buEmails.map(e => e.toLowerCase()));
+            if (!buEmailSet.has(resolvedAmEmail)) {
+              summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): AM "${p.am}" không thuộc bộ phận BU "${matchedBuCode}".`);
+            }
+          }
+        }
+      }
+
       const projectMap = new Map<string, number>(); // Excel project code (lower) -> SharePoint ID
       const projectTechnologiesMap = new Map<string, number[]>(); // Excel project code (lower) -> List of technology IDs
       const existingInternalCodes = new Set<string>();
@@ -110,14 +165,6 @@ export default class SyncExecutionService extends ListRepository {
       const projRequestMeta: { type: "CREATE" | "UPDATE"; projectCode: string; name: string; existingId?: number }[] = [];
 
       for (const p of projects) {
-        // Chuẩn hóa tự động chuyển đổi tên AM viết tắt sang email (ví dụ: "QuangHM" -> "quanghm@ctin.vn")
-        if (p.am && !p.am.includes("@")) {
-          const matchedEmail = this.matchEmployeeEmail(p.am, employees);
-          if (matchedEmail) {
-            p.am = matchedEmail;
-          }
-        }
-
         // Thu thập toàn bộ thành viên tham gia từ các dòng worklog của dự án này trong file Excel
         const projWorklogs = worklogs.filter(w => w.projCode?.toLowerCase() === p.code.toLowerCase());
         const memberIdsSet = new Set<number>();
@@ -506,6 +553,11 @@ export default class SyncExecutionService extends ListRepository {
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/đ/g, "d")
       .replace(/Đ/g, "D");
+  }
+
+  private normalizeString(str: string): string {
+    if (!str) return "";
+    return this.stripAccents(str).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   }
 
   private matchEmployeeEmail(empCode: string, employees: { email: string; name: string }[]): string | null {
