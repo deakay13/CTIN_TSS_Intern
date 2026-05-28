@@ -420,7 +420,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 10px;
+  padding: 0 14px;
+  min-height: 44px; // Apple HIG minimum touch target
   border-radius: 6px;
   background: #006aad;
   color: #fff;
@@ -429,6 +430,7 @@
   border: none;
   cursor: pointer;
   white-space: nowrap;
+  touch-action: manipulation; // Remove 300ms tap delay
   transition: background 0.15s, transform 0.1s;
 
   &:hover { background: #004e82; }
@@ -440,14 +442,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 44px; // Apple HIG minimum touch target
+  height: 44px;
   border-radius: 6px;
   background: transparent;
   border: 1px solid #e5e7eb;
   color: #6b7280;
   font-size: 12px;
   cursor: pointer;
+  touch-action: manipulation; // Remove 300ms tap delay
   transition: all 0.15s;
 
   &:hover { background: #f3f4f6; color: #374151; border-color: #d1d5db; }
@@ -457,14 +460,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 44px; // Apple HIG minimum touch target
+  height: 44px;
   border: none;
   border-radius: 6px;
   background: transparent;
   cursor: pointer;
   color: #d1d5db;
   font-size: 13px;
+  touch-action: manipulation; // Remove 300ms tap delay
   transition: all 0.2s;
   flex-shrink: 0;
 

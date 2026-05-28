@@ -155,10 +155,13 @@ $border-color: rgba(148, 163, 184, 0.2);
 .closeButton {
     background: rgba(255, 255, 255, 0.15);
     border: none;
-    padding: 8px;
+    padding: 0;
+    min-width: 44px;
+    min-height: 44px;
     cursor: pointer;
     border-radius: 8px;
     color: #ffffff;
+    touch-action: manipulation; // Remove 300ms tap delay
     transition: all 0.2s ease;
     display: flex;
     align-items: center;
@@ -187,6 +190,7 @@ $border-color: rgba(148, 163, 184, 0.2);
     overflow-y: auto;
     flex: 1;
     min-height: 0; // Important for flex scroll
+    overscroll-behavior: contain; // Prevent scroll chaining to background
 
     // Custom scrollbar
     &::-webkit-scrollbar {

@@ -277,6 +277,22 @@ function DataTable<T>({
       .filter((index) => index !== -1);
   });
 
+  // Reactively reset/restore pinned columns when viewport transitions desktop ↔ mobile
+  // The useState initializer only runs once, so without this effect, pinned columns
+  // persist incorrectly when the window is resized.
+  React.useEffect(() => {
+    if (isMobile) {
+      setPinnedIndices([]);
+    } else {
+      setPinnedIndices(
+        columns
+          .map((col, index) => (col.sticky === "left" ? index : -1))
+          .filter((index) => index !== -1)
+      );
+    }
+  }, [isMobile]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Note: columns intentionally omitted — only viewport change should trigger reset
+
   const togglePin = React.useCallback((index: number) => {
     setPinnedIndices((prev) => {
       if (prev.includes(index)) {

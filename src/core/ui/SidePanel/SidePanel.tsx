@@ -42,6 +42,7 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
   const panelRef = React.useRef<HTMLDivElement>(null);
   const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
   const prevIsOpenRef = React.useRef(isOpen);
+  const scrollYRef = React.useRef(0); // Store scroll position for iOS body-lock restore
 
   // Handle open/close state with animation
   React.useEffect(() => {
@@ -50,13 +51,23 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
     if (isOpen && !prevIsOpenRef.current) {
       setShouldRender(true);
       setIsClosing(false);
+      // iOS Safari fix: position:fixed prevents momentum scroll on background
+      scrollYRef.current = window.pageYOffset || document.documentElement.scrollTop;
       document.body.style.overflow = "hidden";
+      document.body.style.position = "fixed";
+      document.body.style.top = `-${scrollYRef.current}px`;
+      document.body.style.width = "100%";
     } else if (!isOpen && prevIsOpenRef.current) {
       setIsClosing(true);
       timer = setTimeout(() => {
         setShouldRender(false);
         setIsClosing(false);
+        // Restore body scroll + scroll position
         document.body.style.overflow = "";
+        document.body.style.position = "";
+        document.body.style.top = "";
+        document.body.style.width = "";
+        window.scrollTo(0, scrollYRef.current);
       }, 250);
     }
 
@@ -64,8 +75,11 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
 
     return () => {
       if (timer) clearTimeout(timer);
-      if (document.body.style.overflow === "hidden") {
+      if (document.body.style.position === "fixed") {
         document.body.style.overflow = "";
+        document.body.style.position = "";
+        document.body.style.top = "";
+        document.body.style.width = "";
       }
     };
   }, [isOpen]);
@@ -86,8 +100,13 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
       if (div && div.parentNode) {
         div.parentNode.removeChild(div);
       }
-      // Guard: restore overflow if panel was open when component unmounts
-      document.body.style.overflow = "";
+      // Guard: restore body if panel was open when component unmounts
+      if (document.body.style.position === "fixed") {
+        document.body.style.overflow = "";
+        document.body.style.position = "";
+        document.body.style.top = "";
+        document.body.style.width = "";
+      }
     };
   }, []);
 

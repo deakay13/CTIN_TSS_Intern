@@ -127,14 +127,19 @@ const CustomerFreeformDropdown: React.FC<ICustomerFreeformDropdownProps> = ({
   const [isOpen, setIsOpen] = React.useState(false);
 
   React.useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (!wrapperRef.current?.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    // iOS Safari doesn't reliably fire mousedown on non-interactive elements
+    document.addEventListener("touchstart", handleClickOutside as EventListener, { passive: true });
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside as EventListener);
+    };
   }, []);
 
   const filteredOptions = React.useMemo(() => {

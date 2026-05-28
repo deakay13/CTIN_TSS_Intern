@@ -227,14 +227,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 44px; // Apple HIG minimum touch target
+  height: 44px;
   border: none;
   background: transparent;
   border-radius: 6px;
   cursor: pointer;
   color: var(--color-neutral-500);
   font-size: 13px;
+  touch-action: manipulation; // Remove 300ms tap delay
   transition: all 0.15s;
 
   &:hover {
@@ -580,7 +581,8 @@
 /* ── FAB ── */
 .fab {
   position: fixed;
-  bottom: 100px;
+  bottom: 100px; // Fallback
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px)); // iPhone home indicator
   right: 24px;
   width: 56px;
   height: 56px;
@@ -593,6 +595,7 @@
   font-size: 24px;
   box-shadow: 0 4px 10px rgba(0, 106, 173, 0.4);
   cursor: pointer;
+  touch-action: manipulation; // Remove 300ms tap delay
   z-index: 99;
   transition: transform 0.2s, background 0.2s;
 

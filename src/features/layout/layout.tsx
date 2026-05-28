@@ -25,9 +25,9 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
   const toggleSidebar = () => setSidebarOpen(!sidebarOpen);
 
   // Auto-hide header on mobile when scrolling down
-  React.useEffect(() => {
-    let ticking = false;
+  const tickingRef = React.useRef(false); // useRef to survive re-renders without resetting
 
+  React.useEffect(() => {
     const updateHeaderState = (scrollTop: number) => {
       // Only apply on mobile
       if (!isMobile) {
@@ -56,31 +56,32 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
       lastScrollTop.current = scrollTop;
     };
 
-    const handleScroll = (e: any) => {
-      if (!ticking) {
+    const handleScroll = (e: Event) => {
+      if (!tickingRef.current) {
+        tickingRef.current = true; // Must set BEFORE rAF to guard against queued events
         window.requestAnimationFrame(() => {
-          const target = e.target;
+          const target = e.target as HTMLElement | Document | Window;
           let scrollTop = 0;
           if (target === document || target === window) {
-            scrollTop =
-              window.pageYOffset || document.documentElement.scrollTop;
+            scrollTop = window.pageYOffset || document.documentElement.scrollTop;
           } else {
-            scrollTop = target.scrollTop;
+            scrollTop = (target as HTMLElement).scrollTop;
           }
           updateHeaderState(scrollTop);
-          ticking = false;
+          tickingRef.current = false;
         });
-        ticking = true;
       }
     };
 
     const contentEl = contentAreaRef.current;
     const mainEl = mainContentRef.current;
 
-    if (contentEl)
-      contentEl.addEventListener("scroll", handleScroll, { passive: true });
-    if (mainEl)
-      mainEl.addEventListener("scroll", handleScroll, { passive: true });
+    // On mobile, contentArea and mainContent overflow:visible — they never scroll.
+    // Only attach their listeners on desktop to avoid wasting memory.
+    if (!isMobile) {
+      if (contentEl) contentEl.addEventListener("scroll", handleScroll, { passive: true });
+      if (mainEl) mainEl.addEventListener("scroll", handleScroll, { passive: true });
+    }
     window.addEventListener("scroll", handleScroll, { passive: true });
 
     return () => {
@@ -89,6 +90,7 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
       window.removeEventListener("scroll", handleScroll);
     };
   }, [isMobile]);
+
 
   const getActiveSidebarItem = (path: string): string => {
     const segments = path.split("/");

@@ -88,6 +88,8 @@ const SidebarMenuItem: React.FC<{
   const buttonContent = (
     <button
       type="button"
+      aria-label={item.title}
+      aria-current={isActive ? "page" : undefined}
       className={`${styles.sidebarButton} ${isActive ? styles.active : ""}`}
       onClick={onClick}
     >
@@ -169,6 +171,9 @@ const SidebarExpandableMenuItem: React.FC<{
   const buttonContent = (
     <button
       type="button"
+      aria-label={item.title}
+      aria-current={isActive ? "page" : undefined}
+      aria-expanded={!collapsed ? expanded : undefined}
       className={`${styles.sidebarButton} ${isActive ? styles.active : ""}`}
       onClick={handleToggle}
     >
@@ -292,6 +297,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside
       className={`${styles.sidebar} ${open ? styles.open : ""} ${collapsed ? styles.collapsed : styles.expanded
         }`}
+      aria-label="Thanh điều hướng chính"
     >
       <div className={styles.sidebarHeader}>
         <button
@@ -309,7 +315,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {!collapsed && <h3 className={styles.sidebarTitle}>SRM</h3>}
       </div>
 
-      <nav className={styles.sidebarNav}>
+      <nav className={styles.sidebarNav} aria-label="Menu chính">
         <ul className={styles.sidebarList}>
           {visibleItems.map((item) =>
             item.children ? (

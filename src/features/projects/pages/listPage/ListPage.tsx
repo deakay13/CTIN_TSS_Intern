@@ -469,6 +469,27 @@ const ProjectListPage: React.FC = () => {
   const [filterCalloutOpen, setFilterCalloutOpen] = React.useState(false);
   const filterBtnRef = React.useRef<HTMLButtonElement>(null);
 
+  // ── Swipe-to-dismiss for mobile bottom sheet ─────────────────────────────
+  const sheetTouchStartY = React.useRef(0);
+  const [sheetDragY, setSheetDragY] = React.useState(0);
+
+  const handleSheetTouchStart = React.useCallback((e: React.TouchEvent) => {
+    sheetTouchStartY.current = e.touches[0].clientY;
+    setSheetDragY(0);
+  }, []);
+
+  const handleSheetTouchMove = React.useCallback((e: React.TouchEvent) => {
+    const delta = e.touches[0].clientY - sheetTouchStartY.current;
+    if (delta > 0) setSheetDragY(delta); // only drag downward
+  }, []);
+
+  const handleSheetTouchEnd = React.useCallback(() => {
+    if (sheetDragY > 80) {
+      setFilterCalloutOpen(false);
+    }
+    setSheetDragY(0);
+  }, [sheetDragY]);
+
   const activeFilterCount = React.useMemo(() => { let count = 0; const fieldKeys: (keyof IProjectFilters)[] = ['milestone', 'status', 'budget', 'bu', 'am', 'leader', 'member', 'customer']; for (const key of fieldKeys) { if (filters[key]) count++; } return count; }, [filters]); const hasAnyFilter = activeFilterCount > 0;
 
   React.useEffect(() => {
@@ -1648,14 +1669,25 @@ const ProjectListPage: React.FC = () => {
           <div className={styles.filterOverlay} onClick={() => setFilterCalloutOpen(false)} />
 
           {/* Sheet */}
-          <div className={styles.mobileFilterSheet}>
-            {/* Drag handle */}
-            <div style={{ display: "flex", justifyContent: "center", padding: "10px 0 4px", flexShrink: 0 }}>
-              <div style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: "#d1d5db" }} />
+          <div
+            className={styles.mobileFilterSheet}
+            style={{
+              transform: sheetDragY > 0 ? `translateY(${sheetDragY}px)` : undefined,
+              transition: sheetDragY > 0 ? "none" : "transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)",
+            }}
+          >
+            {/* Drag handle — touch zone for swipe-to-dismiss */}
+            <div
+              style={{ display: "flex", justifyContent: "center", padding: "14px 0 6px", flexShrink: 0, cursor: "grab" }}
+              onTouchStart={handleSheetTouchStart}
+              onTouchMove={handleSheetTouchMove}
+              onTouchEnd={handleSheetTouchEnd}
+            >
+              <div style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: sheetDragY > 40 ? "#006aad" : "#d1d5db", transition: "background-color 0.2s" }} />
             </div>
 
             {/* Header */}
-            <div style={{ display: "flex", alignItems: "center", padding: "8px 16px 12px", borderBottom: "1px solid #e5e7eb", flexShrink: 0, gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", padding: "4px 16px 12px", borderBottom: "1px solid #e5e7eb", flexShrink: 0, gap: 8 }}>
               <span style={{ fontWeight: 700, fontSize: 16, color: "#111827", flex: 1 }}>Bộ lọc</span>
               {activeFilterCount > 0 && (
                 <span style={{ fontSize: 12, fontWeight: 600, backgroundColor: "#006aad", color: "#fff", borderRadius: 10, padding: "2px 8px" }}>
@@ -1665,8 +1697,9 @@ const ProjectListPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFilterCalloutOpen(false)}
-                style={{ border: "none", background: "none", fontSize: 22, cursor: "pointer", color: "#6b7280", lineHeight: 1, padding: "4px 8px" }}
+                style={{ border: "none", background: "none", fontSize: 22, cursor: "pointer", color: "#6b7280", lineHeight: 1, minWidth: 44, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center" }}
                 title="Đóng"
+                aria-label="Đóng bộ lọc"
               >
                 ×
               </button>

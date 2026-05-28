@@ -56,6 +56,7 @@ export const Modal: React.FC<IModalProps> = ({
     const modalRef = React.useRef<HTMLDivElement>(null);
     const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
     const prevIsOpenRef = React.useRef(isOpen);
+    const scrollYRef = React.useRef(0); // Store scroll position for iOS body-lock restore
 
     // Handle open/close state with animation
     React.useEffect(() => {
@@ -64,13 +65,23 @@ export const Modal: React.FC<IModalProps> = ({
         if (isOpen && !prevIsOpenRef.current) {
             setShouldRender(true);
             setIsClosing(false);
+            // iOS Safari fix: position:fixed prevents momentum scroll on background
+            scrollYRef.current = window.pageYOffset || document.documentElement.scrollTop;
             document.body.style.overflow = "hidden";
+            document.body.style.position = "fixed";
+            document.body.style.top = `-${scrollYRef.current}px`;
+            document.body.style.width = "100%";
         } else if (!isOpen && prevIsOpenRef.current) {
             setIsClosing(true);
             timer = setTimeout(() => {
                 setShouldRender(false);
                 setIsClosing(false);
+                // Restore body scroll + scroll position
                 document.body.style.overflow = "";
+                document.body.style.position = "";
+                document.body.style.top = "";
+                document.body.style.width = "";
+                window.scrollTo(0, scrollYRef.current);
             }, 300);
         }
 
@@ -78,8 +89,11 @@ export const Modal: React.FC<IModalProps> = ({
 
         return () => {
             if (timer) clearTimeout(timer);
-            if (document.body.style.overflow === "hidden") {
+            if (document.body.style.position === "fixed") {
                 document.body.style.overflow = "";
+                document.body.style.position = "";
+                document.body.style.top = "";
+                document.body.style.width = "";
             }
         };
     }, [isOpen]);

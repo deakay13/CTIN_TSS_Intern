@@ -348,6 +348,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
               <label className={styles.fieldLabel}>Thời lượng (ngày) <span style={{ color: "red", marginLeft: "4px" }}>*</span></label>
               <input
                 type="number"
+                inputMode="decimal"
                 className={styles.effortInput}
                 min={EFFORT_INPUT_MIN}
                 max={EFFORT_INPUT_MAX}

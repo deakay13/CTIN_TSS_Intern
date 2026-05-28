@@ -8,7 +8,8 @@ import { BackButton, DataLoader, InlineAlert, formControlStyles, useToast } from
 import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
 import type { IAPCProject, IAPCProjectCode } from "../../models/IApcProject";
 import type { IProject, IProjectHistoryEvent, ProjectSyncCodeStatus } from "../../models/IProject";
-import { convertToVietnameseFormat } from "@core/helper";
+import type { IWorklog } from "@features/reports/models/IWorklog";
+import { convertToVietnameseFormat, formatEffortWithDayUnit } from "@core/helper";
 import { useIsMobile } from "@core/hooks";
 import type { ISyncTimelineStep } from "../../services/SyncService";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
@@ -541,6 +542,7 @@ const MOBILE_BASE_TABS: TabItem[] = [
 ];
 
 const MOBILE_SYNC_TAB: TabItem = { id: "sync", label: "Đồng bộ" };
+const MOBILE_REPORT_TAB: TabItem = { id: "report", label: "Báo cáo" };
 
 // ── Mobile Detail Content ─────────────────────────────────────────────────────
 const MobileDetailTab: React.FC<{ project: IProject; employees: { email: string; name: string }[] }> = ({ project: p, employees }) => (
@@ -816,9 +818,52 @@ const ProjectDetailPage: React.FC = () => {
   }, [canUseProjectSync, project?.isSyncedFromPMS]);
 
   const mobileTabs = React.useMemo(
-    () => (canUseProjectSync ? [...MOBILE_BASE_TABS, MOBILE_SYNC_TAB] : MOBILE_BASE_TABS),
-    [canUseProjectSync],
+    // Đồng nhất với desktop: chỉ hiện tab Đồng bộ khi project đã được theo dõi (isSyncedFromPMS)
+    // Desktop điều kiện: canUseProjectSync && project?.isSyncedFromPMS
+    // Nút "Bật theo dõi" được cung cấp qua secondary FAB khi canOpenFollowDialog
+    () => (canUseProjectSync && project?.isSyncedFromPMS ? [...MOBILE_BASE_TABS, MOBILE_SYNC_TAB] : MOBILE_BASE_TABS),
+    [canUseProjectSync, project?.isSyncedFromPMS],
   );
+
+  // ── Mobile Báo cáo tab state ──────────────────────────────────────────────
+  const canViewReport = ctx.isManager || ctx.isUnitManager;
+  const [mobileReports, setMobileReports] = React.useState<IWorklog[]>([]);
+  const [mobileReportsLoading, setMobileReportsLoading] = React.useState(false);
+
+  const mobileTabsWithReport = React.useMemo(() => {
+    const tabs = [...mobileTabs];
+    if (canViewReport) {
+      // Insert "Báo cáo" before "Đồng bộ" if present
+      const syncIdx = tabs.findIndex((t) => t.id === "sync");
+      if (syncIdx >= 0) {
+        tabs.splice(syncIdx, 0, MOBILE_REPORT_TAB);
+      } else {
+        tabs.push(MOBILE_REPORT_TAB);
+      }
+    }
+    return tabs;
+  }, [mobileTabs, canViewReport]);
+
+  React.useEffect(() => {
+    if (!isMobile || !canViewReport || activeTab !== "report" || !project) return;
+    let cancelled = false;
+
+    setMobileReportsLoading(true);
+    ctx.worklogRepo.getByProjectId(project.id)
+      .then((logs) => {
+        if (cancelled) return;
+        let filtered = logs;
+        if (ctx.isUnitManager && !ctx.isManager && ctx.deptEmails && ctx.deptEmails.length > 0) {
+          const lower = ctx.deptEmails.map((e) => e.toLowerCase());
+          filtered = filtered.filter((l) => lower.includes(l.employeeEmail.toLowerCase()));
+        }
+        setMobileReports(filtered);
+      })
+      .catch(() => { if (!cancelled) setMobileReports([]); })
+      .finally(() => { if (!cancelled) setMobileReportsLoading(false); });
+
+    return () => { cancelled = true; };
+  }, [isMobile, canViewReport, activeTab, project, ctx]);
 
   const openFollowDialog = React.useCallback(async () => {
     if (!project) return;
@@ -907,7 +952,7 @@ const ProjectDetailPage: React.FC = () => {
 
                 {/* Tab bar */}
                 <TabBar
-                  tabs={mobileTabs}
+                  tabs={mobileTabsWithReport}
                   activeId={activeTab}
                   onChange={setActiveTab}
                 />
@@ -935,6 +980,89 @@ const ProjectDetailPage: React.FC = () => {
                 {activeTab === "history" && (
                   <div style={{ margin: "12px" }}>
                     <HistoryTimeline histories={project.histories || []} compact />
+                  </div>
+                )}
+
+                {/* Tab Báo cáo — Mobile (Manager / UnitManager only) */}
+                {activeTab === "report" && canViewReport && (
+                  <div style={{ margin: "12px" }}>
+                    {mobileReportsLoading ? (
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "40px 0", gap: 12, color: "#6b7280" }}>
+                        <Icon iconName="Sync" style={{ fontSize: 28, animation: "spin 1s linear infinite" }} />
+                        <span style={{ fontSize: 13 }}>Đang tải báo cáo...</span>
+                      </div>
+                    ) : mobileReports.length === 0 ? (
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "40px 0", gap: 12, color: "#9ca3af" }}>
+                        <Icon iconName="ReportDocument" style={{ fontSize: 36, display: "block" }} />
+                        <span style={{ fontSize: 14, fontWeight: 500 }}>Chưa có báo cáo nào cho dự án này.</span>
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                        {/* Summary row */}
+                        <div style={{ display: "flex", gap: 10, marginBottom: 4 }}>
+                          <span style={{ fontSize: 12, fontWeight: 600, background: "#f3f4f6", border: "1px solid #e5e7eb", borderRadius: 8, padding: "4px 10px", color: "#374151" }}>
+                            {mobileReports.length} báo cáo
+                          </span>
+                          <span style={{ fontSize: 12, fontWeight: 600, background: mobileReports.filter(r => r.risk && r.risk.trim()).length > 0 ? "#fff7ed" : "#f0fdf4", border: `1px solid ${mobileReports.filter(r => r.risk && r.risk.trim()).length > 0 ? "#fed7aa" : "#bbf7d0"}`, borderRadius: 8, padding: "4px 10px", color: mobileReports.filter(r => r.risk && r.risk.trim()).length > 0 ? "#ea580c" : "#15803d" }}>
+                            {mobileReports.filter(r => r.risk && r.risk.trim()).length} rủi ro
+                          </span>
+                        </div>
+                        {[...mobileReports]
+                          .sort((a, b) => {
+                            if (a.year !== b.year) return b.year - a.year;
+                            if (a.week !== b.week) return b.week - a.week;
+                            return new Date(b.modifiedAt || b.createdAt).getTime() - new Date(a.modifiedAt || a.createdAt).getTime();
+                          })
+                          .map((report) => (
+                            <div key={report.id} style={{
+                              background: "#fff", border: "1px solid #e5e7eb",
+                              borderRadius: 10, padding: 14,
+                              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
+                            }}>
+                              {/* Header */}
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10, flexWrap: "wrap", gap: 6 }}>
+                                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                  <span style={{ fontWeight: 700, fontSize: 13, color: "#1d4ed8" }}>Tuần {report.week}/{report.year}</span>
+                                  {report.effort > 0 && (
+                                    <span style={{ fontSize: 12, fontWeight: 600, background: "#f3f4f6", border: "1px solid #e5e7eb", borderRadius: 999, padding: "1px 8px", color: "#374151" }}>
+                                      {formatEffortWithDayUnit(report.effort)}
+                                    </span>
+                                  )}
+                                </div>
+                                <span style={{ fontSize: 12, color: "#6b7280" }}>{report.employeeName}</span>
+                              </div>
+                              {/* Fields */}
+                              <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
+                                {report.phaseTitle && (
+                                  <div><span style={{ color: "#6b7280", fontWeight: 600 }}>Giai đoạn: </span>{report.phaseTitle}</div>
+                                )}
+                                {report.statusTitle && (
+                                  <div><span style={{ color: "#6b7280", fontWeight: 600 }}>Kết quả: </span>{report.statusTitle}</div>
+                                )}
+                                {report.description && (
+                                  <div style={{ background: "#f0f9ff", color: "#0c4a6e", borderLeft: "3px solid #0ea5e9", padding: "8px 10px", borderRadius: 6, fontSize: 12, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                                    <strong style={{ display: "block", marginBottom: 3, fontSize: 11 }}>Công việc thực hiện:</strong>
+                                    {report.description}
+                                  </div>
+                                )}
+                                {report.risk && (
+                                  <div style={{ background: "#fef2f2", color: "#991b1b", borderLeft: "3px solid #ef4444", padding: "8px 10px", borderRadius: 6, fontSize: 12, whiteSpace: "pre-wrap" }}>
+                                    <strong style={{ display: "block", marginBottom: 3, fontSize: 11 }}>⚠️ Rủi ro:</strong>
+                                    {report.risk}
+                                  </div>
+                                )}
+                                {report.nextPlan && (
+                                  <div style={{ background: "#f9fafb", borderLeft: "3px solid #d1d5db", padding: "8px 10px", borderRadius: 6, fontSize: 12 }}>
+                                    <strong style={{ color: "#374151", display: "block", marginBottom: 3, fontSize: 11 }}>⏭ Kế hoạch tới:</strong>
+                                    {report.nextPlan}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ))
+                        }
+                      </div>
+                    )}
                   </div>
                 )}
 

@@ -195,13 +195,14 @@
 
 .toastClose {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    top: 8px;
+    right: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
+    // Visual size stays compact but touch target is 44×44px (Apple HIG)
+    width: 44px;
+    height: 44px;
     border: none;
     background: transparent;
     border-radius: 6px;
@@ -259,11 +260,14 @@
     &.topRight {
         top: 0;
         right: 0;
+        // Account for iPhone X+ notch and Dynamic Island
+        padding-top: max(16px, env(safe-area-inset-top, 16px));
     }
 
     &.topLeft {
         top: 0;
         left: 0;
+        padding-top: max(16px, env(safe-area-inset-top, 16px));
 
         .toast {
             animation-name: slideInLeft;
@@ -291,6 +295,7 @@
     &.bottomRight {
         bottom: 0;
         right: 0;
+        padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
     }
 
     &.bottomLeft {
@@ -310,6 +315,8 @@
         bottom: 0;
         left: 50%;
         transform: translateX(-50%);
+        // Clear iOS home indicator bar
+        padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
 
         .toast {
             animation-name: slideInUp;

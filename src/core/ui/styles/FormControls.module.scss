@@ -49,6 +49,11 @@ $accent-color-dark: var(--color-accent-700);
     box-shadow 0.2s ease,
     background 0.2s ease;
   box-sizing: border-box;
+
+  // iOS Safari auto-zooms when font-size < 16px — fix this
+  @media (max-width: 768px) {
+    font-size: 16px;
+  }
 }
 
 .inputControl:focus,
@@ -114,11 +119,17 @@ $accent-color-dark: var(--color-accent-700);
   font-size: 14px;
   color: var(--color-neutral-800);
   cursor: pointer;
+  touch-action: manipulation; // Eliminate 300ms tap delay
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease,
     background 0.2s ease;
   text-align: left;
+
+  // iOS Safari auto-zoom fix
+  @media (max-width: 768px) {
+    font-size: 16px;
+  }
 }
 
 .dropdownControl:focus-visible {
@@ -301,6 +312,7 @@ $accent-color-dark: var(--color-accent-700);
   font-weight: 600;
   font-size: 14px;
   border: 1px solid transparent;
+  touch-action: manipulation; // Eliminate 300ms tap delay
   transition:
     transform 0.15s ease,
     box-shadow 0.2s ease,
@@ -353,6 +365,7 @@ $accent-color-dark: var(--color-accent-700);
   font-weight: 600;
   font-size: 14px;
   border: 1px solid transparent;
+  touch-action: manipulation; // Eliminate 300ms tap delay
   transition:
     transform 0.15s ease,
     box-shadow 0.2s ease,

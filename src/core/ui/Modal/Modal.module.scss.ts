@@ -1,23 +1,23 @@
 
 require("./Modal.module.css");
 const styles = {
-  modalOverlay: 'modalOverlay_600e06cb',
-  fadeIn: 'fadeIn_600e06cb',
-  closing: 'closing_600e06cb',
-  fadeOut: 'fadeOut_600e06cb',
-  modalContent: 'modalContent_600e06cb',
-  slideIn: 'slideIn_600e06cb',
-  slideOut: 'slideOut_600e06cb',
-  small: 'small_600e06cb',
-  medium: 'medium_600e06cb',
-  large: 'large_600e06cb',
-  xlarge: 'xlarge_600e06cb',
-  fullscreen: 'fullscreen_600e06cb',
-  modalHeader: 'modalHeader_600e06cb',
-  headerIcon: 'headerIcon_600e06cb',
-  closeButton: 'closeButton_600e06cb',
-  modalBody: 'modalBody_600e06cb',
-  modalFooter: 'modalFooter_600e06cb'
+  modalOverlay: 'modalOverlay_61708574',
+  fadeIn: 'fadeIn_61708574',
+  closing: 'closing_61708574',
+  fadeOut: 'fadeOut_61708574',
+  modalContent: 'modalContent_61708574',
+  slideIn: 'slideIn_61708574',
+  slideOut: 'slideOut_61708574',
+  small: 'small_61708574',
+  medium: 'medium_61708574',
+  large: 'large_61708574',
+  xlarge: 'xlarge_61708574',
+  fullscreen: 'fullscreen_61708574',
+  modalHeader: 'modalHeader_61708574',
+  headerIcon: 'headerIcon_61708574',
+  closeButton: 'closeButton_61708574',
+  modalBody: 'modalBody_61708574',
+  modalFooter: 'modalFooter_61708574'
 };
 
 export default styles;

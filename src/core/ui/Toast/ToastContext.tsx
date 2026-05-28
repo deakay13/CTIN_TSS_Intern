@@ -1,6 +1,7 @@
 import * as React from "react";
 import { IToast, ToastType, ToastPosition } from "./Toast";
 import { ToastContainer } from "./ToastContainer";
+import { useIsMobile } from "@core/hooks";
 
 // Helper to generate unique IDs
 const generateId = (): string => {
@@ -37,7 +38,7 @@ export interface IToastProviderProps {
     children: React.ReactNode;
     /** Maximum number of toasts to show at once */
     maxToasts?: number;
-    /** Position where toasts appear */
+    /** Position where toasts appear (desktop). On mobile it auto-switches to bottom-center. */
     position?: ToastPosition;
     /** Default duration for toasts in ms */
     defaultDuration?: number;
@@ -45,7 +46,8 @@ export interface IToastProviderProps {
 
 /**
  * Toast Provider Component
- * Provides toast notification functionality to the entire app
+ * Provides toast notification functionality to the entire app.
+ * Automatically uses bottom-center on mobile for better UX (avoids notch/Dynamic Island).
  */
 export const ToastProvider: React.FC<IToastProviderProps> = ({
     children,
@@ -53,6 +55,10 @@ export const ToastProvider: React.FC<IToastProviderProps> = ({
     position = "top-right",
     defaultDuration = 5000,
 }) => {
+    const isMobile = useIsMobile();
+    // On mobile, bottom-center avoids notch/Dynamic Island and follows native app conventions
+    const effectivePosition: ToastPosition = isMobile ? "bottom-center" : position;
+
     const [toasts, setToasts] = React.useState<IToast[]>([]);
 
     const removeToast = React.useCallback((id: string) => {
@@ -143,7 +149,7 @@ export const ToastProvider: React.FC<IToastProviderProps> = ({
             {children}
             <ToastContainer
                 toasts={toasts}
-                position={position}
+                position={effectivePosition}
                 onRemoveToast={removeToast}
             />
         </ToastContext.Provider>

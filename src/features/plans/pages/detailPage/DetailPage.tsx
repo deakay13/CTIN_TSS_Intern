@@ -295,6 +295,17 @@ const MobileDetailTab: React.FC<{ plan: IPlan }> = ({ plan: p }) => (
       <MobileField label="Giai đoạn" value={p.phaseTitle} />
       <MobileField label="Hoàn thành" value={p.endDate ? convertToVietnameseFormat(p.endDate) : undefined} muted />
       <MobileField label="Người tạo" value={p.createdByName || p.createdByEmail} />
+      {/* Fields present on desktop sidebar but missing on mobile */}
+      <MobileField
+        label="Ngày tạo"
+        value={p.createdAt ? convertToVietnameseFormat(p.createdAt) : undefined}
+        muted
+      />
+      <MobileField
+        label="Cập nhật gần nhất"
+        value={p.modifiedAt ? convertToVietnameseFormat(p.modifiedAt) : undefined}
+        muted
+      />
       {p.content && (
         <MobileField label="Mô tả chi tiết" value={p.content} fullWidth />
       )}

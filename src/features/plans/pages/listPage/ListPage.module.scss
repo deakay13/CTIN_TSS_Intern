@@ -86,6 +86,12 @@
   position: relative;
   min-height: 0;
   height: 100%;
+
+  @media (max-width: 768px) {
+    height: auto;
+    overflow: visible;
+    flex: none;
+  }
 }
 
 .titleLink {
@@ -179,7 +185,8 @@
 
 .fab {
   position: fixed;
-  bottom: 100px;
+  bottom: 100px; // Fallback
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px)); // iPhone home indicator
   right: 20px;
   width: 56px;
   height: 56px;
@@ -191,6 +198,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  touch-action: manipulation; // Remove 300ms tap delay
   z-index: 100;
   transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
 

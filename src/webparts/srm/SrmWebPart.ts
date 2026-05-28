@@ -16,8 +16,32 @@ export interface ISrmWebPartProps {
 export default class SrmWebPart extends BaseClientSideWebPart<ISrmWebPartProps> {
   public async onInit(): Promise<void> {
     initializeIcons(undefined, { disableWarnings: true });
+
+    // SPFx doesn't control the HTML host — SharePoint may not include viewport-fit=cover.
+    // Without it, env(safe-area-inset-*) returns 0 on iPhone X/11/12/13/14/15 and newer.
+    // This must run before React renders so safe-area values are immediately available.
+    this._ensureViewportMeta();
+
     return super.onInit();
   }
+
+  private _ensureViewportMeta(): void {
+    if (typeof document === "undefined") return;
+
+    const existing = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!existing) {
+      const meta = document.createElement("meta");
+      meta.name = "viewport";
+      meta.content = "width=device-width, initial-scale=1, viewport-fit=cover";
+      document.head.appendChild(meta);
+    } else {
+      const content = existing.getAttribute("content") ?? "";
+      if (!content.includes("viewport-fit")) {
+        existing.setAttribute("content", `${content}, viewport-fit=cover`);
+      }
+    }
+  }
+
 
   public render(): void {
     const currentUser = this.resolveCurrentUser();

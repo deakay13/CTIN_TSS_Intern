@@ -47,6 +47,7 @@
   border-radius: 8px;
   cursor: pointer;
   color: #323130;
+  touch-action: manipulation; // Remove 300ms tap delay
   transition: all 0.2s ease;
   flex-shrink: 0;
 }
@@ -81,6 +82,7 @@
   padding: 18px 0;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain; // Prevent scroll chaining to page behind
 }
 
 .sidebarList {
@@ -113,6 +115,7 @@
   font-size: 15px;
   border-left: 4px solid transparent;
   border-radius: 6px;
+  touch-action: manipulation; // Remove 300ms tap delay on all nav buttons
   transition: all 0.25s ease;
   gap: 12px;
   box-sizing: border-box;
@@ -296,10 +299,12 @@
     position: fixed;
     top: 0;
     left: 0;
-    height: 100vh;
+    height: 100vh; // Fallback
+    height: 100dvh; // iOS dynamic viewport — excludes address bar
     z-index: 1100;
     width: min(300px, calc(100vw - 48px));
     /* Increased from 280px */
+    will-change: transform; // Pre-create GPU layer for smooth slide animation
     transform: translateX(-100%);
     transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     display: flex;
@@ -309,6 +314,11 @@
 
   .sidebar.open {
     transform: translateX(0);
+  }
+
+  /* Giải phóng GPU layer sau khi sidebar đóng hoàn toàn */
+  .sidebar:not(.open) {
+    will-change: auto;
   }
 
   /* Ẩn nút hamburger bên trong sidebar trên mobile vì đã có nút trong header */
@@ -387,5 +397,6 @@
   .sidebarOverlay.open {
     opacity: 1;
     pointer-events: auto;
+    overscroll-behavior: none; // Prevent background page scroll when overlay is active
   }
 }

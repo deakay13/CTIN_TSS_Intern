@@ -48,7 +48,8 @@
   width: 100%;
   box-sizing: border-box;
   border-radius: 16px 16px 0 0;
-  max-height: 88vh;
+  max-height: 88vh; // Fallback for browsers that don't support dvh
+  max-height: 88dvh; // iOS Safari dynamic viewport fix
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1431,7 +1432,8 @@
 /* ── Floating action button (FAB) ────────────────────────────────── */
 .fab {
   position: fixed;
-  bottom: 100px;
+  bottom: 100px; // Fallback for browsers without env() support
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px)); // iPhone home indicator
   right: 20px;
   width: 56px;
   height: 56px;
@@ -1443,6 +1445,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  touch-action: manipulation; // Remove 300ms tap delay
   z-index: 100;
   transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
 

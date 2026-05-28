@@ -191,6 +191,21 @@
   border-color: var(--color-primary-500);
 }
 
+// On touch devices: no hover, use :active for press feedback
+@media (hover: none) {
+  .featureCard:hover {
+    transform: none;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+    border-color: transparent;
+  }
+
+  .featureCard:active {
+    transform: scale(0.97);
+    box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.08);
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+  }
+}
+
 .featureCard:disabled {
   cursor: not-allowed;
   opacity: 0.6;
@@ -257,6 +272,10 @@
   padding: 6px 56px;
   box-shadow: 0 4px 6px -1px rgba(var(--color-danger-500-rgb), 0.2);
   white-space: nowrap;
+
+  @media (max-width: 768px) {
+    font-size: 12px; // 10px is unreadable on mobile
+  }
 }
 
 .noResult {
