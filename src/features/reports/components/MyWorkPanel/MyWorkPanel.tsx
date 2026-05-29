@@ -85,6 +85,9 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
   const renderRow = (item: IWorkItem) => (
     <div
       key={item.uid}
+      data-project-id={item.type === "project" ? item.id : undefined}
+      data-plan-id={item.type === "plan" ? item.id : undefined}
+      data-item-uid={item.uid}
       className={`${styles.projectRow} ${item.hasWorklogThisWeek ? styles.row_reported : styles.row_unreported} ${item.isPinned ? styles.row_pinned_accent : ""}`}
     >
       <div className={styles.projectInfo}>
@@ -93,7 +96,10 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
             <button
               type="button"
               className={styles.projectCodeLink}
-              onClick={(e) => { e.stopPropagation(); navigate(`/projects/${item.id}`); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/projects/${item.id}`, { state: { fromReports: true } });
+              }}
               title="Xem chi tiết dự án"
               aria-label={`Xem chi tiết dự án ${item.code}`}
             >
@@ -146,6 +152,9 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
   const renderPinnedCard = (item: IWorkItem) => (
     <div
       key={`pin_${item.uid}`}
+      data-project-id={item.type === "project" ? item.id : undefined}
+      data-plan-id={item.type === "plan" ? item.id : undefined}
+      data-item-uid={`pin_${item.uid}`}
       className={`${styles.pinnedCard} ${item.hasWorklogThisWeek ? styles.pinnedCard_reported : ""}`}
     >
       <div className={styles.pinnedCardMeta}>

@@ -721,6 +721,15 @@ const ProjectDetailPage: React.FC = () => {
   const [employees, setEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
   const canUseProjectSync = ctx.isManager;
 
+  const handleBack = React.useCallback(() => {
+    const state = location.state as { fromProjectList?: boolean; fromReports?: boolean } | null;
+    if (state?.fromReports) {
+      navigate("/reports", { state: { highlightProjectId: project?.id } });
+    } else {
+      navigate("/projects", { state: { highlightProjectId: project?.id } });
+    }
+  }, [navigate, location.state, project?.id]);
+
   React.useEffect(() => {
     const deptRepo = new DepartmentRepository(ctx.context);
     deptRepo.getAllEmployees()
@@ -1004,7 +1013,7 @@ const ProjectDetailPage: React.FC = () => {
                   display: "flex", alignItems: "center", gap: 10,
                   padding: "10px 16px 0",
                 }}>
-                  <BackButton label="Quay lại" onClick={() => navigate("/projects")} />
+                  <BackButton label="Quay lại" onClick={handleBack} />
                   <span style={{
                     fontSize: 15, fontWeight: 700, color: "#111827",
                     whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
@@ -1078,7 +1087,7 @@ const ProjectDetailPage: React.FC = () => {
                             <div
                               key={weekGroup.weekKey}
                               ref={(el) => { mobileReportWeekRefs.current[weekGroup.weekKey] = el; }}
-                              style={{ scrollMarginTop: 16, display: "flex", flexDirection: "column", gap: 10 }}
+                              style={{ scrollMarginTop: 100, display: "flex", flexDirection: "column", gap: 10 }}
                             >
                               {/* Week header */}
                               <div
@@ -1327,7 +1336,7 @@ const ProjectDetailPage: React.FC = () => {
             marginBottom: 20,
           }}
         >
-          <BackButton label="Quay lại" onClick={() => navigate("/projects")} />
+          <BackButton label="Quay lại" onClick={handleBack} />
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {project && canOpenFollowDialog && (

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useProjectContext } from "../../context/ProjectContext";
@@ -435,6 +435,7 @@ const ProjectPanelCodeSummary: React.FC<{
 const ProjectListPage: React.FC = () => {
   const ctx = useProjectContext();
   const navigate = useNavigate();
+  const location = useLocation();
   const isMobile = useIsMobile();
   const toast = useToast();
   const initialReturnStateRef = React.useRef<IProjectListReturnState | null>(readProjectListReturnState());
@@ -1093,6 +1094,28 @@ const ProjectListPage: React.FC = () => {
     totalPages,
   ]);
 
+  React.useEffect(() => {
+    const state = location.state as { highlightProjectId?: number } | null;
+    if (state?.highlightProjectId) {
+      setHighlightedProjectId(state.highlightProjectId);
+      navigate(location.pathname, { replace: true, state: { ...location.state, highlightProjectId: undefined } });
+    }
+  }, [location.state, navigate]);
+
+  React.useEffect(() => {
+    if (highlightedProjectId === null) return;
+
+    const timeoutId = window.setTimeout(() => {
+      const selector = `[data-project-id="${highlightedProjectId}"], [data-item-id="${highlightedProjectId}"]`;
+      const element = document.querySelector(selector);
+      if (element) {
+        element.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 500);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [highlightedProjectId]);
+
   // ── Column definitions ────────────────────────────────────────────────────
   const columns: Column<IProject>[] = React.useMemo(
     () => [
@@ -1490,6 +1513,10 @@ const ProjectListPage: React.FC = () => {
                   project={p}
                   isHighlighted={highlightedProjectId === p.id}
                   onOpenProject={openProjectDetail}
+                  onEditClick={(project) => {
+                    saveReturnState(project.id);
+                    navigate(`/projects/edit/${project.id}`);
+                  }}
                   onSyncClick={isManager && !p.isSyncedFromPMS ? handleSyncClick : undefined}
                   employees={employees}
                 />

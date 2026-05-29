@@ -31,9 +31,9 @@ const ProjectEditPage: React.FC = () => {
       canEdit={canEdit}
       onSaved={() => {
         ctx.reload();
-        navigate("/projects");
+        navigate("/projects", { state: { highlightProjectId: projectId } });
       }}
-      onCancel={() => navigate("/projects")}
+      onCancel={() => navigate("/projects", { state: { highlightProjectId: projectId } })}
     />
   );
 };

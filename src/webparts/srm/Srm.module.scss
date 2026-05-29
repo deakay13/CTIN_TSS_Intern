@@ -419,10 +419,15 @@
 }
 
 @media (max-width: 768px) {
+  .srm {
+    /* Remove 100vh dependency on mobile — prevents shaking when address bar shows/hides */
+    min-height: 0;
+  }
+
   .contentArea {
     height: auto;
-    min-height: calc(100vh - 56px);
-    min-height: calc(100dvh - 56px);
+    /* svh = Small Viewport Height — stable, doesn't change with address bar */
+    min-height: calc(100svh - 56px);
     overflow: visible;
   }
   .mainContent {
@@ -457,6 +462,8 @@
 
 @media (max-width: 768px) {
   .homeShell {
+    /* Remove min-height: 100vh — causes layout jump when address bar shows/hides on mobile */
+    min-height: unset;
     padding: 80px 16px 72px;
     gap: 36px;
     --launcher-width: 100%;

@@ -17,6 +17,7 @@ interface IProjectMobileCardProps {
   project: IProject;
   isHighlighted?: boolean;
   onOpenProject?: (project: IProject) => void;
+  onEditClick?: (project: IProject) => void;
   onSyncClick?: (project: IProject) => void;
   employees?: { email: string; name: string }[];
 }
@@ -117,6 +118,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   project: p,
   isHighlighted,
   onOpenProject,
+  onEditClick,
   onSyncClick,
   employees,
 }) => {
@@ -237,7 +239,10 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   );
 
   return (
-    <div className={`${styles.card} ${isHighlighted ? styles.cardHighlighted : ""}`}>
+    <div
+      className={`${styles.card} ${isHighlighted ? styles.cardHighlighted : ""}`}
+      data-project-id={p.id}
+    >
       {/* ── Top bar: Mã nội bộ + Sync button ── */}
       <div className={styles.cardTopBar}>
         <div className={styles.cardCodes}>
@@ -480,7 +485,13 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
             <button
               type="button"
               className={styles.actionBtnEdit}
-              onClick={() => navigate(`/projects/edit/${p.id}`)}
+              onClick={() => {
+                if (onEditClick) {
+                  onEditClick(p);
+                } else {
+                  navigate(`/projects/edit/${p.id}`);
+                }
+              }}
             >
               <Icon iconName="Edit" />
               <span>Sửa</span>

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { Callout, DirectionalHint } from "@fluentui/react/lib/Callout";
 import { useReportContext } from "../../context/ReportContext";
@@ -139,6 +139,7 @@ const ProjectPanelBadge: React.FC<{
 const WorklogListPage: React.FC = () => {
   const ctx = useReportContext();
   const navigate = useNavigate();
+  const location = useLocation();
   const isMobile = useIsMobile();
   const [employees, setEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
 
@@ -336,6 +337,28 @@ const WorklogListPage: React.FC = () => {
     }
     void ctx.reload();
   }, [ctx, formPanel]);
+
+  React.useEffect(() => {
+    const state = location.state as { highlightProjectId?: number } | null;
+    if (state?.highlightProjectId) {
+      setHighlightedProjectId(state.highlightProjectId);
+      navigate(location.pathname, { replace: true, state: { ...location.state, highlightProjectId: undefined } });
+    }
+  }, [location.state, navigate]);
+
+  React.useEffect(() => {
+    if (highlightedProjectId === null) return;
+
+    const timeoutId = window.setTimeout(() => {
+      const selector = `[data-project-id="${highlightedProjectId}"], [data-item-id="${highlightedProjectId}"]`;
+      const element = document.querySelector(selector);
+      if (element) {
+        element.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 500);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [highlightedProjectId]);
 
   const closeDetailItem = React.useCallback(() => {
     if (detailItem) {

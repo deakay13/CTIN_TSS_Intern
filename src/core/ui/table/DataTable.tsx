@@ -107,10 +107,12 @@ function GroupRow<T>({
         groupItems.map((item, index) => {
           const rowStyle = getRowStyle?.(item);
           const cellBackgroundColor = rowStyle?.backgroundColor;
+          const itemId = item && typeof item === "object" && "id" in item ? (item as any).id : undefined;
 
           return (
             <tr
               key={index}
+              data-item-id={itemId}
               className={`${styles.rowTransition} ${isVisible ? styles.rowVisible : styles.rowHidden
                 }`}
               onClick={() => onRowClick && onRowClick(item)}
@@ -597,9 +599,11 @@ function DataTable<T>({
                 {(() => {
                   const rowStyle = getRowStyle?.(item);
                   const cellBackgroundColor = rowStyle?.backgroundColor;
+                  const itemId = item && typeof item === "object" && "id" in item ? (item as any).id : undefined;
 
                   return (
                     <tr
+                      data-item-id={itemId}
                       onClick={() => safeRowClick(item)}
                       onContextMenu={(e) => onContextMenu && onContextMenu(e, item)}
                       style={{
