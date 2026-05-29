@@ -1,9 +1,9 @@
 
 require("./Plans.module.css");
 const styles = {
-  root: 'root_fe2f2bc9',
-  layout: 'layout_fe2f2bc9',
-  pageContainer: 'pageContainer_fe2f2bc9'
+  root: 'root_4193e506',
+  layout: 'layout_4193e506',
+  pageContainer: 'pageContainer_4193e506'
 };
 
 export default styles;

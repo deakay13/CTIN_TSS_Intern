@@ -18,6 +18,7 @@ import { getProjectTrackingToken } from "../../utils/projectDisplay";
 import { formatProjectPerson } from "../../utils/projectPeople";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { removeVietnameseTones } from "@core/helper";
+import { groupReportsByWeek, getReportWeekScrollTarget, type IReportWeekGroup } from "../listPage/panels/ProjectPanelShared";
 
 
 
@@ -817,32 +818,95 @@ const ProjectDetailPage: React.FC = () => {
     return baseTabs;
   }, [canUseProjectSync, project?.isSyncedFromPMS]);
 
-  const mobileTabs = React.useMemo(
-    // Đồng nhất với desktop: chỉ hiện tab Đồng bộ khi project đã được theo dõi (isSyncedFromPMS)
-    // Desktop điều kiện: canUseProjectSync && project?.isSyncedFromPMS
-    // Nút "Bật theo dõi" được cung cấp qua secondary FAB khi canOpenFollowDialog
-    () => (canUseProjectSync && project?.isSyncedFromPMS ? [...MOBILE_BASE_TABS, MOBILE_SYNC_TAB] : MOBILE_BASE_TABS),
-    [canUseProjectSync, project?.isSyncedFromPMS],
-  );
-
   // ── Mobile Báo cáo tab state ──────────────────────────────────────────────
   const canViewReport = ctx.isManager || ctx.isUnitManager;
   const [mobileReports, setMobileReports] = React.useState<IWorklog[]>([]);
   const [mobileReportsLoading, setMobileReportsLoading] = React.useState(false);
+  const mobileReportWeekRefs = React.useRef<Record<string, HTMLDivElement | null>>({});
+
+  const mobileReportWeekGroups = React.useMemo(
+    () => groupReportsByWeek(mobileReports),
+    [mobileReports],
+  );
+
+  const mobileReportScrollTargetWeekKey = React.useMemo(
+    () => getReportWeekScrollTarget(
+      mobileReportWeekGroups,
+      ctx.timeFilterMode,
+      ctx.currentWeek,
+      ctx.currentYear,
+      ctx.currentMonth,
+      ctx.currentQuarter,
+    ),
+    [
+      mobileReportWeekGroups,
+      ctx.timeFilterMode,
+      ctx.currentWeek,
+      ctx.currentYear,
+      ctx.currentMonth,
+      ctx.currentQuarter,
+    ],
+  );
+
+  // Auto-scroll to target week on mobile report tab activation
+  React.useEffect(() => {
+    if (
+      !isMobile ||
+      activeTab !== "report" ||
+      mobileReportsLoading ||
+      !mobileReportScrollTargetWeekKey
+    ) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      const el = mobileReportWeekRefs.current[mobileReportScrollTargetWeekKey];
+      if (el) {
+        el.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+
+        // Highlight header elements inside the week group
+        const headerEl = el.firstElementChild as HTMLElement;
+        if (headerEl) {
+          headerEl.style.transition = "background-color 0.3s ease, border-color 0.3s ease";
+          const originalBg = headerEl.style.background || "";
+          const originalBorder = headerEl.style.borderColor || "";
+          
+          headerEl.style.background = "#eff6ff";
+          headerEl.style.borderColor = "#93c5fd";
+          headerEl.style.color = "#1d4ed8";
+          
+          const resetTimer = setTimeout(() => {
+            headerEl.style.background = originalBg;
+            headerEl.style.borderColor = originalBorder;
+            headerEl.style.color = "";
+          }, 1500);
+          return () => clearTimeout(resetTimer);
+        }
+      }
+    }, 250);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [
+    isMobile,
+    activeTab,
+    mobileReportsLoading,
+    mobileReportScrollTargetWeekKey,
+  ]);
 
   const mobileTabsWithReport = React.useMemo(() => {
-    const tabs = [...mobileTabs];
+    const tabs: TabItem[] = [{ id: "detail", label: "Chi tiết" }];
     if (canViewReport) {
-      // Insert "Báo cáo" before "Đồng bộ" if present
-      const syncIdx = tabs.findIndex((t) => t.id === "sync");
-      if (syncIdx >= 0) {
-        tabs.splice(syncIdx, 0, MOBILE_REPORT_TAB);
-      } else {
-        tabs.push(MOBILE_REPORT_TAB);
-      }
+      tabs.push(MOBILE_REPORT_TAB);
+    }
+    tabs.push({ id: "history", label: "Lịch sử" });
+    if (canUseProjectSync && project?.isSyncedFromPMS) {
+      tabs.push(MOBILE_SYNC_TAB);
     }
     return tabs;
-  }, [mobileTabs, canViewReport]);
+  }, [canViewReport, canUseProjectSync, project?.isSyncedFromPMS]);
 
   React.useEffect(() => {
     if (!isMobile || !canViewReport || activeTab !== "report" || !project) return;
@@ -997,7 +1061,7 @@ const ProjectDetailPage: React.FC = () => {
                         <span style={{ fontSize: 14, fontWeight: 500 }}>Chưa có báo cáo nào cho dự án này.</span>
                       </div>
                     ) : (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                         {/* Summary row */}
                         <div style={{ display: "flex", gap: 10, marginBottom: 4 }}>
                           <span style={{ fontSize: 12, fontWeight: 600, background: "#f3f4f6", border: "1px solid #e5e7eb", borderRadius: 8, padding: "4px 10px", color: "#374151" }}>
@@ -1007,60 +1071,104 @@ const ProjectDetailPage: React.FC = () => {
                             {mobileReports.filter(r => r.risk && r.risk.trim()).length} rủi ro
                           </span>
                         </div>
-                        {[...mobileReports]
-                          .sort((a, b) => {
-                            if (a.year !== b.year) return b.year - a.year;
-                            if (a.week !== b.week) return b.week - a.week;
-                            return new Date(b.modifiedAt || b.createdAt).getTime() - new Date(a.modifiedAt || a.createdAt).getTime();
-                          })
-                          .map((report) => (
-                            <div key={report.id} style={{
-                              background: "#fff", border: "1px solid #e5e7eb",
-                              borderRadius: 10, padding: 14,
-                              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-                            }}>
-                              {/* Header */}
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10, flexWrap: "wrap", gap: 6 }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                                  <span style={{ fontWeight: 700, fontSize: 13, color: "#1d4ed8" }}>Tuần {report.week}/{report.year}</span>
-                                  {report.effort > 0 && (
-                                    <span style={{ fontSize: 12, fontWeight: 600, background: "#f3f4f6", border: "1px solid #e5e7eb", borderRadius: 999, padding: "1px 8px", color: "#374151" }}>
-                                      {formatEffortWithDayUnit(report.effort)}
-                                    </span>
-                                  )}
-                                </div>
-                                <span style={{ fontSize: 12, color: "#6b7280" }}>{report.employeeName}</span>
+
+                        {mobileReportWeekGroups.map((weekGroup: IReportWeekGroup) => {
+                          const isScrollTarget = weekGroup.weekKey === mobileReportScrollTargetWeekKey;
+                          return (
+                            <div
+                              key={weekGroup.weekKey}
+                              ref={(el) => { mobileReportWeekRefs.current[weekGroup.weekKey] = el; }}
+                              style={{ scrollMarginTop: 16, display: "flex", flexDirection: "column", gap: 10 }}
+                            >
+                              {/* Week header */}
+                              <div
+                                style={{
+                                  padding: "6px 12px",
+                                  borderRadius: 8,
+                                  border: "1px solid #e5e7eb",
+                                  fontSize: 13,
+                                  fontWeight: 700,
+                                  background: isScrollTarget ? "#eff6ff" : "#f9fafb",
+                                  borderColor: isScrollTarget ? "#93c5fd" : "#e5e7eb",
+                                  color: isScrollTarget ? "#1d4ed8" : "#374151",
+                                  transition: "all 0.3s ease",
+                                }}
+                              >
+                                {weekGroup.weekLabel}
                               </div>
-                              {/* Fields */}
-                              <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-                                {report.phaseTitle && (
-                                  <div><span style={{ color: "#6b7280", fontWeight: 600 }}>Giai đoạn: </span>{report.phaseTitle}</div>
-                                )}
-                                {report.statusTitle && (
-                                  <div><span style={{ color: "#6b7280", fontWeight: 600 }}>Kết quả: </span>{report.statusTitle}</div>
-                                )}
-                                {report.description && (
-                                  <div style={{ background: "#f0f9ff", color: "#0c4a6e", borderLeft: "3px solid #0ea5e9", padding: "8px 10px", borderRadius: 6, fontSize: 12, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                                    <strong style={{ display: "block", marginBottom: 3, fontSize: 11 }}>Công việc thực hiện:</strong>
-                                    {report.description}
+
+                              {/* Reports for this week */}
+                              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                                {weekGroup.reports.map((report: IWorklog) => (
+                                  <div
+                                    key={report.id}
+                                    style={{
+                                      background: "#fff", border: "1px solid #e5e7eb",
+                                      borderRadius: 10, padding: 14,
+                                      boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
+                                    }}
+                                  >
+                                    {/* Header */}
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, flexWrap: "wrap", gap: 6 }}>
+                                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                        {report.effort > 0 && (
+                                          <span style={{ fontSize: 12, fontWeight: 600, background: "#f3f4f6", border: "1px solid #e5e7eb", borderRadius: 999, padding: "1px 8px", color: "#374151" }}>
+                                            {formatEffortWithDayUnit(report.effort)}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span style={{ fontSize: 12, color: "#6b7280", fontWeight: 500 }}>{report.employeeName}</span>
+                                    </div>
+                                    {/* Phase and Status Tag Badges */}
+                                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+                                      {report.phaseTitle && (
+                                        <span style={{
+                                          fontSize: 11, fontWeight: 600, background: "#f3f4f6", border: "1px solid #e5e7eb",
+                                          borderRadius: 6, padding: "2px 8px", color: "#4b5563",
+                                          display: "inline-flex", alignItems: "center", gap: 4
+                                        }}>
+                                          <Icon iconName="ProgressRingDots" style={{ fontSize: 10 }} />
+                                          {report.phaseTitle}
+                                        </span>
+                                      )}
+                                      {report.statusTitle && (
+                                        <span style={{
+                                          fontSize: 11, fontWeight: 600, background: "#ecfdf5", border: "1px solid #a7f3d0",
+                                          borderRadius: 6, padding: "2px 8px", color: "#047857",
+                                          display: "inline-flex", alignItems: "center", gap: 4
+                                        }}>
+                                          <Icon iconName="CheckMark" style={{ fontSize: 10 }} />
+                                          {report.statusTitle}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {/* Fields */}
+                                    <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
+                                      {report.description && (
+                                        <div style={{ background: "#f0f9ff", color: "#0c4a6e", borderLeft: "3px solid #0ea5e9", padding: "8px 10px", borderRadius: 6, fontSize: 12, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                                          <strong style={{ display: "block", marginBottom: 3, fontSize: 11 }}>Công việc thực hiện:</strong>
+                                          {report.description}
+                                        </div>
+                                      )}
+                                      {report.risk && (
+                                        <div style={{ background: "#fef2f2", color: "#991b1b", borderLeft: "3px solid #ef4444", padding: "8px 10px", borderRadius: 6, fontSize: 12, whiteSpace: "pre-wrap" }}>
+                                          <strong style={{ display: "block", marginBottom: 3, fontSize: 11 }}>⚠️ Rủi ro:</strong>
+                                          {report.risk}
+                                        </div>
+                                      )}
+                                      {report.nextPlan && (
+                                        <div style={{ background: "#f9fafb", borderLeft: "3px solid #d1d5db", padding: "8px 10px", borderRadius: 6, fontSize: 12 }}>
+                                          <strong style={{ color: "#374151", display: "block", marginBottom: 3, fontSize: 11 }}>⏭ Kế hoạch tới:</strong>
+                                          {report.nextPlan}
+                                        </div>
+                                      )}
+                                    </div>
                                   </div>
-                                )}
-                                {report.risk && (
-                                  <div style={{ background: "#fef2f2", color: "#991b1b", borderLeft: "3px solid #ef4444", padding: "8px 10px", borderRadius: 6, fontSize: 12, whiteSpace: "pre-wrap" }}>
-                                    <strong style={{ display: "block", marginBottom: 3, fontSize: 11 }}>⚠️ Rủi ro:</strong>
-                                    {report.risk}
-                                  </div>
-                                )}
-                                {report.nextPlan && (
-                                  <div style={{ background: "#f9fafb", borderLeft: "3px solid #d1d5db", padding: "8px 10px", borderRadius: 6, fontSize: 12 }}>
-                                    <strong style={{ color: "#374151", display: "block", marginBottom: 3, fontSize: 11 }}>⏭ Kế hoạch tới:</strong>
-                                    {report.nextPlan}
-                                  </div>
-                                )}
+                                ))}
                               </div>
                             </div>
-                          ))
-                        }
+                          );
+                        })}
                       </div>
                     )}
                   </div>
