@@ -1,9 +1,9 @@
 
 require("./Projects.module.css");
 const styles = {
-  root: 'root_ddfbf030',
-  layout: 'layout_ddfbf030',
-  pageContainer: 'pageContainer_ddfbf030'
+  root: 'root_ddd3c069',
+  layout: 'layout_ddd3c069',
+  pageContainer: 'pageContainer_ddd3c069'
 };
 
 export default styles;
