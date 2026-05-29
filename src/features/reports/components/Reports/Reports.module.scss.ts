@@ -1,9 +1,10 @@
 
 require("./Reports.module.css");
 const styles = {
-  root: 'root_1e9d75a1',
-  layout: 'layout_1e9d75a1',
-  pageContainer: 'pageContainer_1e9d75a1'
+  root: 'root_77e573fc',
+  layout: 'layout_77e573fc',
+  pageContainer: 'pageContainer_77e573fc',
+  pageContainerFill: 'pageContainerFill_77e573fc'
 };
 
 export default styles;

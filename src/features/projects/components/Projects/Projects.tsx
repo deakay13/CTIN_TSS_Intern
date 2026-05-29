@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useMatch } from "react-router-dom";
 import { useProjectListVM } from "../../viewmodels/useProjectListVM";
 import { ProjectContext } from "../../context/ProjectContext";
 import ProjectListPage from "../../pages/listPage/ListPage";
@@ -17,14 +17,13 @@ interface IProjectsProps {
 
 const Projects: React.FC<IProjectsProps> = ({ context, currentUser }) => {
   const vm = useProjectListVM(context, currentUser.email ?? "");
-
-
+  const isListPage = useMatch("/projects");
 
   return (
     <ProjectContext.Provider value={{ ...vm, context, currentUser }}>
       <div className={styles.root}>
         <div className={styles.layout}>
-          <div className={styles.pageContainer}>
+          <div className={styles.pageContainer + (isListPage ? ` ${styles.pageContainerFill}` : "")}>
             <Routes>
               <Route index element={<ProjectListPage />} />
               <Route path="create" element={<ProjectCreatePage />} />

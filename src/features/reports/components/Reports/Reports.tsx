@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useMatch } from "react-router-dom";
 import { useWorklogListVM } from "../../viewmodels/useWorklogListVM";
 import { ReportContext } from "../../context/ReportContext";
 import WorklogListPage from "../../pages/listPage/ListPage";
@@ -18,12 +18,13 @@ interface IReportsProps {
 
 const Reports: React.FC<IReportsProps> = ({ context, currentUser }) => {
   const vm = useWorklogListVM(context, currentUser.email ?? "");
+  const isListPage = useMatch("/reports");
 
   return (
     <ReportContext.Provider value={{ ...vm, context, currentUser }}>
       <div className={styles.root}>
         <div className={styles.layout}>
-          <div className={styles.pageContainer}>
+          <div className={styles.pageContainer + (isListPage ? ` ${styles.pageContainerFill}` : "")}>
             <Routes>
               <Route index element={<WorklogListPage />} />
               <Route path="create" element={<CreatePage context={context} />} />

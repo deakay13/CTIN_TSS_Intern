@@ -6,6 +6,13 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
+
+  @media (max-width: 768px) {
+    flex: none;
+    height: auto;
+  }
 }
 
 
@@ -75,13 +82,14 @@
   flex-direction: column;
   overflow: hidden;
   position: relative;
-  max-height: calc(100vh - 330px); // co theo nội dung khi ít item, scroll nội bộ khi nhiều item
+  flex: 1;
+  min-height: 0;
 
   @media (max-width: 768px) {
-    max-height: none;
+    flex: none;
+    min-height: unset;
     height: auto;
     overflow: visible;
-    flex: none;
   }
 }
 

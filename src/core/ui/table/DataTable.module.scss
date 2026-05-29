@@ -8,40 +8,12 @@
   /* Context for sticky */
   overscroll-behavior: contain; // Prevent iOS rubber-band when table scroll hits edges
 
-  /* ── Custom scrollbar ──────────────────────────────── */
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
-
-  &:hover {
-    scrollbar-color: rgba(0, 0, 0, 0.25) transparent;
-  }
+  /* Ẩn scrollbar — cuộn dọc bằng chuột, cuộn ngang bằng drag */
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 
   &::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: #f9f9f9; /* Đồng màu (hoặc gần đồng) với header để lấp khoảng trắng */
-    border-radius: 3px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: rgba(0, 0, 0, 0.15);
-    border-radius: 3px;
-    transition: background 0.2s;
-  }
-
-  &:hover::-webkit-scrollbar-thumb {
-    background: rgba(0, 0, 0, 0.3);
-  }
-
-  &::-webkit-scrollbar-thumb:hover {
-    background: rgba(0, 0, 0, 0.45);
-  }
-
-  &::-webkit-scrollbar-corner {
-    background: transparent;
+    display: none;
   }
 
   &::before {
@@ -336,17 +308,7 @@
   }
 }
 
-@media (max-width: 1024px) {
-  .tableWrapper {
-    max-height: calc(100vh - 440px);
-    max-height: calc(100dvh - 440px);
-  }
 
-  .tableWrapperCompact {
-    max-height: calc(100vh - 400px);
-    max-height: calc(100dvh - 400px);
-  }
-}
 
 .skeletonRow td {
   padding: 10px 12px;

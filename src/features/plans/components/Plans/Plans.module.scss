@@ -1,8 +1,9 @@
 .root {
   width: 100%;
-  padding: 24px;
+  padding: 0;
   box-sizing: border-box;
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -10,6 +11,7 @@
 .layout {
   width: 100%;
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -20,7 +22,7 @@
   border-radius: 12px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-  flex: 1;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
 
@@ -38,9 +40,15 @@
   }
 }
 
+// Only applied to list page — makes card fill full viewport height
+.pageContainerFill {
+  flex: 1;
+  min-height: 0;
+}
+
 @media (max-width: 768px) {
   .root {
-    padding: 16px;
+    padding: 0;
     display: block;
     flex: none;
   }
@@ -50,7 +58,8 @@
     flex: none;
   }
 
-  .pageContainer {
+  .pageContainer,
+  .pageContainerFill {
     padding: 16px;
     display: block;
     flex: none;
