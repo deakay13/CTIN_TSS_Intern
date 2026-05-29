@@ -51,6 +51,30 @@ function matchEmployeeName(empCode: string, employees: { email: string; name: st
   return null;
 }
 
+function getScrollableAncestors(element: HTMLElement | null): HTMLElement[] {
+  if (!element || typeof window === "undefined") return [];
+
+  const ancestors: HTMLElement[] = [];
+  let current = element.parentElement;
+
+  while (current && current !== document.body) {
+    const style = window.getComputedStyle(current);
+    const overflow = `${style.overflow} ${style.overflowX} ${style.overflowY}`;
+    const canScroll = /(auto|scroll|overlay)/.test(overflow);
+    const hasScrollableContent =
+      current.scrollHeight > current.clientHeight ||
+      current.scrollWidth > current.clientWidth;
+
+    if (canScroll && hasScrollableContent) {
+      ancestors.push(current);
+    }
+
+    current = current.parentElement;
+  }
+
+  return ancestors;
+}
+
 // ── Styles ────────────────────────────────────────────────────────────────────
 const pageStyle: React.CSSProperties = {
   width: "100%",
@@ -870,10 +894,26 @@ const ProjectDetailPage: React.FC = () => {
     const timeoutId = window.setTimeout(() => {
       const el = mobileReportWeekRefs.current[mobileReportScrollTargetWeekKey];
       if (el) {
-        el.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
+        const scrollAncestors = getScrollableAncestors(el);
+        const container = scrollAncestors[0];
+        const stickyHeaderHeight = 90; // Mobile sticky header is ~85px
+
+        if (container) {
+          const containerRect = container.getBoundingClientRect();
+          const elRect = el.getBoundingClientRect();
+          const relativeTop = elRect.top - containerRect.top + container.scrollTop;
+          container.scrollTo({
+            top: relativeTop - stickyHeaderHeight,
+            behavior: "smooth",
+          });
+        } else {
+          const elRect = el.getBoundingClientRect();
+          const absoluteTop = elRect.top + window.pageYOffset;
+          window.scrollTo({
+            top: absoluteTop - stickyHeaderHeight,
+            behavior: "smooth",
+          });
+        }
 
         // Highlight header elements inside the week group
         const headerEl = el.firstElementChild as HTMLElement;
