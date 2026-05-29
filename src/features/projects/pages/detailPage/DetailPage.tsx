@@ -1043,7 +1043,7 @@ const ProjectDetailPage: React.FC = () => {
             <>
               {/* ── Mobile sticky header: Quay lại + tên dự án ── */}
               <div style={{
-                position: "sticky", top: 0, zIndex: 20,
+                position: "sticky", top: 56, zIndex: 20,
                 backgroundColor: "#fff",
                 borderBottom: "1px solid #e5e7eb",
               }}>

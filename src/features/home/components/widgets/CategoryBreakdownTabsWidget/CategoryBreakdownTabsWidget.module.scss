@@ -41,6 +41,22 @@
   padding: 0 12px;
 }
 
+@media (max-width: 768px) {
+  .container {
+    overflow: hidden;
+  }
+
+  .chartContainer {
+    overflow: hidden;
+    min-height: 200px;
+    padding: 0;
+  }
+
+  .kpiContainer {
+    flex-wrap: wrap;
+  }
+}
+
 .emptyState {
   display: flex;
   flex-direction: column;
@@ -70,8 +86,14 @@
     background: transparent !important;
     box-shadow: none !important;
   }
-  .apexcharts-svg {
-    overflow: visible !important;
+}
+
+/* Only allow SVG overflow on desktop — on mobile it causes horizontal layout shift/shaking */
+@media (min-width: 769px) {
+  :global {
+    .apexcharts-svg {
+      overflow: visible !important;
+    }
   }
 }
 

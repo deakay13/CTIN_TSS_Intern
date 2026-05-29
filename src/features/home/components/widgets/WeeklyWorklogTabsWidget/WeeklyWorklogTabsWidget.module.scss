@@ -36,6 +36,21 @@
   min-height: 250px;
 }
 
+@media (max-width: 768px) {
+  .container {
+    overflow: hidden;
+  }
+
+  .chartContainer {
+    overflow: hidden;
+    min-height: 200px;
+  }
+
+  .kpiContainer {
+    flex-wrap: wrap;
+  }
+}
+
 .emptyState {
   display: flex;
   flex-direction: column;

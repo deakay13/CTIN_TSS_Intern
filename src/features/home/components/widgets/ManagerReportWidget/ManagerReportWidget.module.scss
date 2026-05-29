@@ -86,6 +86,22 @@
   align-items: start;
 }
 
+@media (max-width: 768px) {
+  .reportBody {
+    /* Prevent charts from pushing content beyond viewport */
+    overflow: hidden;
+  }
+
+  .chartGrid {
+    grid-template-columns: 1fr;
+    overflow: hidden;
+  }
+
+  .narrativeGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .section {
   min-width: 0;
   border: 1px solid #e5e7eb;
@@ -123,6 +139,9 @@
 
 .tableScroller {
   overflow-x: auto;
+  /* Prevent scroll chaining — isolate horizontal scroll from parent */
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .dataTable {

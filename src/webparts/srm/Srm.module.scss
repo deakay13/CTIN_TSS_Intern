@@ -422,6 +422,8 @@
   .srm {
     /* Remove 100vh dependency on mobile — prevents shaking when address bar shows/hides */
     min-height: 0;
+    /* Prevent horizontal overflow from charts/tables pushing the viewport width */
+    overflow-x: hidden;
   }
 
   .contentArea {
@@ -429,9 +431,14 @@
     /* svh = Small Viewport Height — stable, doesn't change with address bar */
     min-height: calc(100svh - 56px);
     overflow: visible;
+    /* Prevent pull-to-refresh bounce that causes shaking */
+    overscroll-behavior: none;
   }
   .mainContent {
     overflow: visible;
+    /* Isolate layout recalculations from charts/tables so they don't shake the viewport */
+    contain: layout style;
+    overflow-x: hidden;
   }
 }
 
