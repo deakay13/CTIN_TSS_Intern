@@ -53,6 +53,8 @@ function matchEmployeeName(empCode: string, employees: { email: string; name: st
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const pageStyle: React.CSSProperties = {
+  width: "100%",
+  boxSizing: "border-box",
   padding: "24px",
   maxWidth: 980,
   margin: "0 auto",
@@ -657,16 +659,11 @@ const ReorderedDesktopSidebar: React.FC<{
       />
       <Field label="Mã nội bộ" value={project.internalCode || "—"} />
       <Field label="Mô tả" value={project.description || "—"} />
-      <Field label="Khách hàng" value={<CustomerHighlight value={project.customer} />} />
       <Field label="BU" value={project.businessUnitCode || "—"} />
       <Field label="AM" value={matchEmployeeName(project.am, employees) || formatProjectPerson(project.am) || "—"} />
       <Field
         label="Bắt đầu"
         value={project.startDate ? convertToVietnameseFormat(project.startDate) : "—"}
-      />
-      <Field
-        label="Ngân sách"
-        value={<BudgetHighlight value={project.budget} />}
       />
     </>
   );
@@ -689,6 +686,8 @@ const ReorderedDesktopDetailGrid: React.FC<{ project: IProject }> = ({ project }
     <DetailTile label="Kết quả dự án" value={<ProjectStatusBadge kind="result" label={project.statusTitle} />} />
     <DetailTile label="Giai đoạn" value={<ProjectStatusBadge kind="phase" label={project.milestoneTitle} />} />
     <DetailTile label="Phụ trách" value={project.leaderName || "—"} />
+    <DetailTile label="Khách hàng" value={<CustomerHighlight value={project.customer} />} />
+    <DetailTile label="Ngân sách" value={<BudgetHighlight value={project.budget} />} />
     {project.memberNames && project.memberNames.length > 0 && (
       <DetailTile label="Thành viên" value={project.memberNames.join(", ")} fullWidth />
     )}
