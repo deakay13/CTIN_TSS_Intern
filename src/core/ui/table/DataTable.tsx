@@ -243,7 +243,7 @@ function DataTable<T>({
     }
 
     wrapper.scrollLeft = dragState.current.scrollLeft - walkX;
-    wrapper.scrollTop = dragState.current.scrollTop - walkY;
+    // Only scroll horizontally. Vertical scroll should remain locked during drag to prevent jitter/shaking.
   }, []);
 
   const onMouseUp = React.useCallback(() => {
