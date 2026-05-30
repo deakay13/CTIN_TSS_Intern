@@ -373,6 +373,9 @@ export const useWorklogListVM = (
   }, [roleResolved, scopeInfo, currentUserEmail, toast]);
 
   // ── Sync myProjectStatuses khi worklogs thay đổi ─────────────────────────
+  // FIX: thêm myProjectStatuses.length vào deps để xử lý race condition
+  // khi worklogs tải xong trước danh sách dự án (effect return early vì length === 0
+  // rồi không bao giờ chạy lại). Dùng .length thay vì full array để tránh infinite loop.
   React.useEffect(() => {
     if (myProjectStatuses.length === 0) return;
     const reportedProjectIds = new Set(
@@ -386,9 +389,10 @@ export const useWorklogListVM = (
         hasWorklogThisWeek: reportedProjectIds.has(s.project.id),
       })),
     );
-  }, [worklogs]);
+  }, [worklogs, myProjectStatuses.length]);
 
   // ── Sync myPlanStatuses khi worklogs thay đổi ────────────────────────────
+  // FIX: tương tự race condition fix cho plans
   React.useEffect(() => {
     if (myPlanStatuses.length === 0) return;
     const reportedPlanIds = new Set(
@@ -402,7 +406,7 @@ export const useWorklogListVM = (
         hasWorklogThisWeek: reportedPlanIds.has(s.plan.id),
       })),
     );
-  }, [worklogs]);
+  }, [worklogs, myPlanStatuses.length]);
 
   // ── Filtered ───────────────────────────────────────────────────────────────
   const employeeOptions = React.useMemo(() => {
