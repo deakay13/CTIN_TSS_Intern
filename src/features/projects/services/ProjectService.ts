@@ -26,12 +26,16 @@ function stripAccents(str: string): string {
 
 function normalizeBusinessUnitCode(value: string): string {
   const clean = stripAccents(value || "BU");
-  return clean.trim().replace(/\s+/g, "").toUpperCase() || "BU";
+  const norm = clean.trim().replace(/\s+/g, "").toUpperCase();
+  if (norm === "VIETLOT") return "BU";
+  return norm || "BU";
 }
 
 function extractAmCode(value: string): string {
   const clean = stripAccents(value || "AM");
-  return (clean.trim().split("@")[0] || clean.trim()).replace(/\s+/g, "").toUpperCase() || "AM";
+  const norm = (clean.trim().split("@")[0] || clean.trim()).replace(/\s+/g, "").toUpperCase();
+  if (norm === "VIETLOT") return "VIETLOT";
+  return norm || "AM";
 }
 
 function getCreationYearCode(): string {

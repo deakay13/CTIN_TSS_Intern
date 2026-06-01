@@ -115,7 +115,11 @@ export default class SyncExecutionService extends ListRepository {
             matchedBuCode = matchedBu.Code;
             p.bu = matchedBu.Code; // Tự động chuẩn hóa
           } else {
-            summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): BU "${p.bu}" không hợp lệ hoặc không tồn tại trong hệ thống. Sẽ lưu dạng text thô.`);
+            if (normExcelBu.includes("vietlot")) {
+              p.bu = "Vietlot";
+            } else {
+              summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): BU "${p.bu}" không hợp lệ hoặc không tồn tại trong hệ thống. Sẽ lưu dạng text thô.`);
+            }
           }
         }
 
@@ -133,7 +137,11 @@ export default class SyncExecutionService extends ListRepository {
         }
 
         if (p.am && !resolvedAmEmail) {
-          summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): AM "${p.am}" không tìm thấy trong danh sách nhân sự. Sẽ lưu dạng text thô.`);
+          if (this.normalizeString(p.am).includes("vietlot")) {
+            p.am = "Vietlot";
+          } else {
+            summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): AM "${p.am}" không tìm thấy trong danh sách nhân sự. Sẽ lưu dạng text thô.`);
+          }
         } else if (resolvedAmEmail) {
           // Cập nhật email đã phân giải cho AM
           p.am = resolvedAmEmail;
@@ -599,8 +607,20 @@ export default class SyncExecutionService extends ListRepository {
   ): string {
     const cleanBu = this.stripAccents(bu || "BU");
     const cleanAm = this.stripAccents(am || "AM");
-    const normBu = cleanBu.trim().replace(/\s+/g, "").toUpperCase().slice(0, 5);
-    const amPrefix = cleanAm.trim().split("@")[0].replace(/\s+/g, "").toUpperCase().slice(0, 10);
+    
+    let normBu = cleanBu.trim().replace(/\s+/g, "").toUpperCase();
+    if (normBu === "VIETLOT") {
+      normBu = "BU";
+    } else {
+      normBu = normBu.slice(0, 5);
+    }
+    
+    let amPrefix = cleanAm.trim().split("@")[0].replace(/\s+/g, "").toUpperCase();
+    if (amPrefix === "VIETLOT") {
+      amPrefix = "VIETLOT";
+    } else {
+      amPrefix = amPrefix.slice(0, 10);
+    }
 
     let yearCode = "26";
     if (startDateStr) {

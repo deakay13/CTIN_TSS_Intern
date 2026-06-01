@@ -142,6 +142,9 @@ export const useProjectFormVM = (
   }, [form.businessUnitCode]);
 
   const amOptions = React.useMemo(() => {
+    if (form.businessUnitCode === "Vietlot") {
+      return [{ id: -99, title: "Vietlot", email: "Vietlot" }];
+    }
     // buEmailSet đã load → filter theo BU như bình thường
     if (buEmailSet.size > 0) {
       return allPersonOptions.filter((p) => buEmailSet.has(p.email));
@@ -155,7 +158,7 @@ export const useProjectFormVM = (
       if (existing) return [existing];
     }
     return [];
-  }, [allPersonOptions, buEmailSet, form.am]);
+  }, [allPersonOptions, buEmailSet, form.am, form.businessUnitCode]);
 
   // Load lookup data + existing project
   React.useEffect(() => {
@@ -171,7 +174,11 @@ export const useProjectFormVM = (
         // Load BU list from departments (depts without parent or code pattern)
         const depts = await deptRepoRef.current.getAllDepartments();
         const buDepts = depts.filter(d => d.Code && d.Code.startsWith("BU"));
-        setBuOptions(buDepts.map(d => ({ code: d.Code, name: d.Title })));
+        const options = buDepts.map(d => ({ code: d.Code, name: d.Title }));
+        if (!options.some(o => o.code === "Vietlot")) {
+          options.push({ code: "Vietlot", name: "Vietlot" });
+        }
+        setBuOptions(options);
 
         // Load employees for people picker (scoped by role)
         const employees = await deptRepoRef.current.getAllEmployees();
@@ -262,7 +269,13 @@ export const useProjectFormVM = (
 
   const setField = React.useCallback(
     <K extends keyof FormState>(key: K, value: FormState[K]) => {
-      setForm((prev) => ({ ...prev, [key]: value }));
+      setForm((prev) => {
+        const next = { ...prev, [key]: value };
+        if (key === "businessUnitCode" && value === "Vietlot") {
+          next.am = "Vietlot";
+        }
+        return next;
+      });
       setErrors((prev) => ({ ...prev, [key]: "" }));
     },
     [],
