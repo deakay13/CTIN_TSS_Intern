@@ -178,6 +178,7 @@ export const useProjectFormVM = (
         if (!options.some(o => o.code === "Vietlot")) {
           options.push({ code: "Vietlot", name: "Vietlot" });
         }
+        options.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' }));
         setBuOptions(options);
 
         // Load employees for people picker (scoped by role)
