@@ -98,63 +98,16 @@ export default class SyncExecutionService extends ListRepository {
       const buDepts = depts.filter(d => d.Code && d.Code.startsWith("BU"));
 
       for (const p of projects) {
-        // 2a. Validate BU
-        const normExcelBu = this.normalizeString(p.bu);
-        let matchedBuCode = "";
-        
-        if (!normExcelBu) {
+        // 2a. BU: Giữ nguyên text thô từ Excel
+        if (!p.bu || !p.bu.trim()) {
           summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): BU bị để trống.`);
+          p.bu = "";
         } else {
-          const matchedBu = buDepts.find(d => {
-            const normCode = this.normalizeString(d.Code);
-            const normTitle = this.normalizeString(d.Title);
-            return normCode === normExcelBu || normTitle.includes(normExcelBu) || normExcelBu.includes(normCode);
-          });
-
-          if (matchedBu) {
-            matchedBuCode = matchedBu.Code;
-            p.bu = matchedBu.Code; // Tự động chuẩn hóa
-          } else {
-            if (normExcelBu.includes("vietlot")) {
-              p.bu = "Vietlot";
-            } else {
-              summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): BU "${p.bu}" không hợp lệ hoặc không tồn tại trong hệ thống. Sẽ lưu dạng text thô.`);
-            }
-          }
+          p.bu = p.bu.trim();
         }
 
-        // 2b. Validate AM
-        let resolvedAmEmail = "";
-        if (p.am) {
-          if (p.am.includes("@")) {
-            resolvedAmEmail = p.am.toLowerCase();
-          } else {
-            const matchedEmail = this.matchEmployeeEmail(p.am, employees);
-            if (matchedEmail) {
-              resolvedAmEmail = matchedEmail.toLowerCase();
-            }
-          }
-        }
-
-        if (p.am && !resolvedAmEmail) {
-          if (this.normalizeString(p.am).includes("vietlot")) {
-            p.am = "Vietlot";
-          } else {
-            summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): AM "${p.am}" không tìm thấy trong danh sách nhân sự. Sẽ lưu dạng text thô.`);
-          }
-        } else if (resolvedAmEmail) {
-          // Cập nhật email đã phân giải cho AM
-          p.am = resolvedAmEmail;
-
-          // Kiểm tra xem AM có thuộc BU hay không (nếu BU chuẩn hóa thành công)
-          if (matchedBuCode) {
-            const buEmails = await this.deptRepo.getEmailsByDeptCode(matchedBuCode);
-            const buEmailSet = new Set(buEmails.map(e => e.toLowerCase()));
-            if (!buEmailSet.has(resolvedAmEmail)) {
-              summary.errors.push(`[Cảnh báo] Dự án "${p.name}" (Mã: ${p.code}): AM "${p.am}" không thuộc bộ phận BU "${matchedBuCode}".`);
-            }
-          }
-        }
+        // 2b. AM: Giữ nguyên text thô từ Excel
+        p.am = p.am ? p.am.trim() : "";
       }
 
       const projectMap = new Map<string, number>(); // Excel project code (lower) -> SharePoint ID
