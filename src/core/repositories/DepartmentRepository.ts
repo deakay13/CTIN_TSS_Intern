@@ -117,7 +117,16 @@ function getEmployeeName(item: any, fallbackEmail = ""): string {
 export default class DepartmentRepository extends ListRepository {
   protected readonly deptListTitle: string;
   protected readonly empListTitle: string;
-  protected deptCache: IDepartmentSPItem[] | null = null;
+
+  /**
+   * Global cache shared across ALL instances.
+   * Prevents redundant LST_Departments calls when multiple components
+   * create their own DepartmentRepository (currently 15 places).
+   */
+  private static globalDeptCache: IDepartmentSPItem[] | null = null;
+  private static globalDeptInflight: Promise<IDepartmentSPItem[]> | null = null;
+  private static globalEmpNamesCache: Record<string, string> | null = null;
+  private static globalEmpNamesInflight: Promise<Record<string, string>> | null = null;
 
   /**
    * Center dept code. Manager/DeputyManager of this dept → SRMRole.Manager.
@@ -135,7 +144,22 @@ export default class DepartmentRepository extends ListRepository {
   // ── Public API ─────────────────────────────────────────────────────────────
 
   public async getAllDepartments(): Promise<IDepartmentSPItem[]> {
-    if (this.deptCache) return this.deptCache;
+    // Return from global cache if available
+    if (DepartmentRepository.globalDeptCache) return DepartmentRepository.globalDeptCache;
+
+    // If another instance is already fetching, await the same promise (dedup)
+    if (DepartmentRepository.globalDeptInflight) return DepartmentRepository.globalDeptInflight;
+
+    DepartmentRepository.globalDeptInflight = this.fetchAllDepartments();
+    try {
+      const result = await DepartmentRepository.globalDeptInflight;
+      return result;
+    } finally {
+      DepartmentRepository.globalDeptInflight = null;
+    }
+  }
+
+  private async fetchAllDepartments(): Promise<IDepartmentSPItem[]> {
     try {
       const items = await this.getAllItems<any>(this.deptListTitle, {
         select: [
@@ -154,13 +178,13 @@ export default class DepartmentRepository extends ListRepository {
         ],
         expand: ["ParentDepartment", "Members", "Manager", "DeputyManager", "Collaborators"],
       });
-      this.deptCache = items as IDepartmentSPItem[];
+      DepartmentRepository.globalDeptCache = items as IDepartmentSPItem[];
       logger.table({
         label: "getAllDepartments",
-        total: this.deptCache.length,
-        codes: this.deptCache.map((d) => d.Code),
+        total: DepartmentRepository.globalDeptCache.length,
+        codes: DepartmentRepository.globalDeptCache.map((d) => d.Code),
       });
-      return this.deptCache;
+      return DepartmentRepository.globalDeptCache;
     } catch (err) {
       logger.error("getAllDepartments error:", err);
       throw new Error("Lỗi kết nối tới hệ thống HRM gốc (LST_Departments). Vui lòng kiểm tra lại đường truyền hoặc phân quyền.");
@@ -190,6 +214,18 @@ export default class DepartmentRepository extends ListRepository {
   }
 
   public async getAllEmployeeNames(): Promise<Record<string, string>> {
+    if (DepartmentRepository.globalEmpNamesCache) return DepartmentRepository.globalEmpNamesCache;
+    if (DepartmentRepository.globalEmpNamesInflight) return DepartmentRepository.globalEmpNamesInflight;
+
+    DepartmentRepository.globalEmpNamesInflight = this.fetchAllEmployeeNames();
+    try {
+      return await DepartmentRepository.globalEmpNamesInflight;
+    } finally {
+      DepartmentRepository.globalEmpNamesInflight = null;
+    }
+  }
+
+  private async fetchAllEmployeeNames(): Promise<Record<string, string>> {
     try {
       const items = await this.getAllItems<any>(this.empListTitle, {
         select: ["Title", "AccountEmail", "Account/EMail", "Account/Title"],
@@ -202,6 +238,7 @@ export default class DepartmentRepository extends ListRepository {
           map[email] = getEmployeeName(item, email);
         }
       }
+      DepartmentRepository.globalEmpNamesCache = map;
       return map;
     } catch (err) {
       logger.error("getAllEmployeeNames error:", err);

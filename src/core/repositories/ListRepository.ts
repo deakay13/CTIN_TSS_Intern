@@ -531,6 +531,9 @@ export default class ListRepository extends SharePointRepository {
 
     if (options.top && options.top > 0) {
       params["$top"] = String(options.top);
+    } else {
+      // Default: request max items per page to minimize pagination round-trips
+      params["$top"] = String(MAX_SHAREPOINT_PAGE_SIZE);
     }
 
     if (options.params) {

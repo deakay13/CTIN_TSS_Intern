@@ -262,57 +262,30 @@ export default class ProjectRepository extends ListRepository {
     email: string,
     deptEmails: string[],
   ): Promise<IProject[]> {
-    if (scope === "center") {
-      return this.getAll();
-    }
+    // Single-pass: fetch all projects once with full fields, then filter client-side.
+    // With ~225 projects this is much faster than the previous 2-pass approach
+    // (light ID query → chunked re-fetch) which required 5-6 round-trips.
+    const allProjects = await this.getAll();
 
-    const items = await this.getAllItems<any>(LIST_TITLE, {
-      select: ["Id", "Leader/Id", "Leader/EMail", "Members/Id", "Members/EMail"],
-      expand: ["Leader", "Members"],
-      filter: "IsDeleted ne 1",
-    });
+    if (scope === "center") {
+      return allProjects;
+    }
 
     const normalizedEmail = email.toLowerCase();
-    const isAssigned = (project: any, mail: string) => {
+    const isAssigned = (project: IProject, mail: string): boolean => {
       const targetEmail = mail.toLowerCase();
-      if (project.Leader?.EMail?.toLowerCase() === targetEmail) return true;
-
-      const members = project.Members?.results || project.Members || [];
-      return members.some((member: any) => member.EMail?.toLowerCase() === targetEmail);
+      if (project.leaderEmail?.toLowerCase() === targetEmail) return true;
+      return project.memberEmails.some((e) => e.toLowerCase() === targetEmail);
     };
 
-    let allowedIds: number[] = [];
     if (scope === "department" && deptEmails.length > 0) {
-      allowedIds = items
-        .filter((project) => deptEmails.some((mail) => isAssigned(project, mail)))
-        .map((project) => project.Id);
-    } else {
-      allowedIds = items
-        .filter((project) => isAssigned(project, normalizedEmail))
-        .map((project) => project.Id);
+      return allProjects.filter((project) =>
+        deptEmails.some((mail) => isAssigned(project, mail)),
+      );
     }
 
-    if (allowedIds.length === 0) return [];
-
-    const chunkSize = 50;
-    const allProjects: IProject[] = [];
-
-    for (let index = 0; index < allowedIds.length; index += chunkSize) {
-      const chunk = allowedIds.slice(index, index + chunkSize);
-      const chunkFilter = `(${chunk
-        .map((projectId) => `Id eq ${projectId}`)
-        .join(" or ")}) and IsDeleted ne 1`;
-
-      const chunkItems = await this.getAllItems<any>(LIST_TITLE, {
-        select: SELECT_FIELDS,
-        expand: EXPAND_FIELDS,
-        filter: chunkFilter,
-      });
-
-      allProjects.push(...chunkItems.map(mapProject));
-    }
-
-    return this.enrichProjects(allProjects);
+    // scope === "assigned"
+    return allProjects.filter((project) => isAssigned(project, normalizedEmail));
   }
 
   public async getById(id: number): Promise<IProject | undefined> {

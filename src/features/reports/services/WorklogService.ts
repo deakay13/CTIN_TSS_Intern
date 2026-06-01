@@ -30,8 +30,11 @@ export default class WorklogService {
   // ── Scope & Role ──────────────────────────────────────────────────────────
 
   public async getScopeInfo(email: string): Promise<IWorklogScopeInfo> {
-    const role = await this.deptRepo.getUserSRMRole(email);
-    const profile = await this.deptRepo.getEmployeeProfile(email);
+    // Parallel: both calls share the same global dept cache, no wasted work
+    const [role, profile] = await Promise.all([
+      this.deptRepo.getUserSRMRole(email),
+      this.deptRepo.getEmployeeProfile(email),
+    ]);
 
     if (role === SRMRole.Manager) {
       return { role, scope: "center", departmentCode: profile?.deptCode };

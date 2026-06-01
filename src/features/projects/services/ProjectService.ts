@@ -57,19 +57,23 @@ export default class ProjectService {
   // ── Phân quyền & scope ─────────────────────────────────────────────────────
 
   public async getScopeInfo(email: string): Promise<IProjectScopeInfo> {
-    const role = await this.deptRepo.getUserSRMRole(email);
+    // Parallel: both calls share the same global dept cache
+    const [role, profile] = await Promise.all([
+      this.deptRepo.getUserSRMRole(email),
+      this.deptRepo.getEmployeeProfile(email),
+    ]);
+
     if (role === SRMRole.Manager) {
-      return { role, scope: "center" };
+      return { role, scope: "center", departmentCode: profile?.deptCode };
     }
     if (role === SRMRole.UnitManager) {
-      const profile = await this.deptRepo.getEmployeeProfile(email);
       return {
         role,
         scope: "department",
         departmentCode: profile?.deptCode,
       };
     }
-    return { role, scope: "assigned" };
+    return { role, scope: "assigned", departmentCode: profile?.deptCode };
   }
 
   // ── Data access (scope-aware) ──────────────────────────────────────────────
