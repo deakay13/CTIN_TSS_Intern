@@ -1649,18 +1649,18 @@ const ProjectListPage: React.FC = () => {
               >
                 <DropdownField label="BU" options={buOptions} value={pendingFilters.bu}
                   onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} />
-                <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
-                <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} />
                 <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
                   onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
+                <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} />
+                <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} />
                 <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
                   onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
                 <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
                   onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
-                <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
-                  onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} />
+                <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
+                  onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
                 <div>
                   <label className={formControlStyles.fieldLabel}>Ngân sách</label>
                   <input
@@ -1736,18 +1736,18 @@ const ProjectListPage: React.FC = () => {
             <div style={{ overflowY: "auto", flex: 1, padding: "16px", display: "flex", flexDirection: "column", gap: 16 }}>
               <DropdownField label="BU" options={buOptions} value={pendingFilters.bu}
                 onChange={(v) => setPendingFilters(p => ({ ...p, bu: v }))} />
-              <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
-                onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
               <DropdownField label="AM" options={amOptions} value={pendingFilters.am}
                 onChange={(v) => setPendingFilters(p => ({ ...p, am: v }))} />
               <DropdownField label="Phụ trách" options={leaderOptions} value={pendingFilters.leader}
                 onChange={(v) => setPendingFilters(p => ({ ...p, leader: v }))} />
+              <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
+                onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} />
               <DropdownField label="Kết quả dự án" options={statusOptions} value={pendingFilters.status}
                 onChange={(v) => setPendingFilters(p => ({ ...p, status: v }))} />
               <DropdownField label="Giai đoạn" options={milestoneOptions} value={pendingFilters.milestone}
                 onChange={(v) => setPendingFilters(p => ({ ...p, milestone: v }))} />
-              <DropdownField label="Thành viên" options={memberOptions} value={pendingFilters.member}
-                onChange={(v) => setPendingFilters(p => ({ ...p, member: v }))} />
+              <DropdownField label="Khách hàng / Đối tác" options={customerOptions} value={pendingFilters.customer}
+                onChange={(v) => setPendingFilters(p => ({ ...p, customer: v }))} />
               <div>
                 <label className={formControlStyles.fieldLabel}>Ngân sách</label>
                 <input

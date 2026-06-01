@@ -140,7 +140,7 @@
 .tableScroller {
   overflow-x: auto;
   /* Prevent scroll chaining — isolate horizontal scroll from parent */
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
 

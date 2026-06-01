@@ -24,7 +24,6 @@ const CHART_COLORS = ["#2563eb", "#f97316", "#16a34a", "#7c3aed", "#dc2626", "#0
 const PERSONNEL_ROLE_SERIES = [
   { key: "owner", label: "Chủ trì", color: "#2563eb" },
   { key: "support", label: "Hỗ trợ", color: "#f97316" },
-  { key: "unknown", label: "Không xác định", color: "#64748b" },
 ] as const;
 
 function formatNumber(value: number): string {
@@ -129,38 +128,7 @@ const renderDistributionTable = (
   </div>
 );
 
-const renderAppendix02Preview = (report: IHomeMonthlyReport): React.ReactElement => (
-  <div className={styles.tableScroller}>
-    <table className={styles.dataTable}>
-      <thead>
-        <tr>
-          <th className={styles.firstHeaderCell}>Dự án</th>
-          <th className={styles.firstHeaderCell}>Nhân sự</th>
-          <th>Vai trò</th>
-          {WORK_PACKAGE_COLUMNS.map((key) => (
-            <th key={key}>{key}</th>
-          ))}
-          <th>Effort</th>
-        </tr>
-      </thead>
-      <tbody>
-        {report.appendix02Rows.slice(0, 12).map((row) => (
-          <tr key={`${row.projectId || row.projectTitle}-${row.employeeEmail}`}>
-            <td className={styles.firstCell}>{row.projectTitle}</td>
-            <td className={styles.textCell}>{row.employeeName}</td>
-            <td>{row.role}</td>
-            {WORK_PACKAGE_COLUMNS.map((key) => (
-              <td key={key} title={formatEffort(row.efforts[key])}>
-                {row.scopes[key]}
-              </td>
-            ))}
-            <td className={styles.strongCell}>{formatEffort(row.totalEffort)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-);
+
 
 const NarrativeList: React.FC<{
   title: string;
@@ -199,12 +167,102 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     monthlyReport,
   } = useHomeDashboard();
 
+  const [showAllAppendix02, setShowAllAppendix02] = React.useState(false);
+  const [onlyShowUnknownRole, setOnlyShowUnknownRole] = React.useState(false);
+
   const hasReportData =
     monthlyReport.totalProjects > 0 ||
     monthlyReport.appendix02Rows.length > 0 ||
     monthlyReport.riskItems.length > 0 ||
     monthlyReport.nextPlanItems.length > 0 ||
     monthlyReport.recommendationItems.length > 0;
+
+  const renderAppendix02Preview = (): React.ReactElement => {
+    const filteredRows = onlyShowUnknownRole
+      ? monthlyReport.appendix02Rows.filter((r) => r.role === "Không xác định")
+      : monthlyReport.appendix02Rows;
+
+    const displayedRows = showAllAppendix02 || onlyShowUnknownRole
+      ? filteredRows
+      : filteredRows.slice(0, 12);
+
+    const hasUnknownRole = monthlyReport.appendix02Rows.some((r) => r.role === "Không xác định");
+    const unknownCount = monthlyReport.appendix02Rows.filter((r) => r.role === "Không xác định").length;
+
+    return (
+      <div>
+        {hasUnknownRole && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, padding: "8px 12px", backgroundColor: "#fef2f2", borderRadius: 6, border: "1px solid #fee2e2" }}>
+            <input
+              type="checkbox"
+              id="chkOnlyShowUnknown"
+              checked={onlyShowUnknownRole}
+              onChange={(e) => setOnlyShowUnknownRole(e.target.checked)}
+              style={{ width: 16, height: 16, cursor: "pointer" }}
+            />
+            <label
+              htmlFor="chkOnlyShowUnknown"
+              style={{ fontSize: 13, fontWeight: 600, color: "#991b1b", cursor: "pointer" }}
+            >
+              Chỉ hiện nhân sự Chưa xác định vai trò (Phát hiện {unknownCount} trường hợp lệch danh sách thành viên dự án)
+            </label>
+          </div>
+        )}
+        <div className={styles.tableScroller}>
+          <table className={styles.dataTable}>
+            <thead>
+              <tr>
+                <th className={styles.firstHeaderCell}>Dự án</th>
+                <th className={styles.firstHeaderCell}>Nhân sự</th>
+                <th>Vai trò</th>
+                {WORK_PACKAGE_COLUMNS.map((key) => (
+                  <th key={key}>{key}</th>
+                ))}
+                <th>Effort</th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayedRows.map((row) => (
+                <tr key={`${row.projectId || row.projectTitle}-${row.employeeEmail}`}>
+                  <td className={styles.firstCell}>{row.projectTitle}</td>
+                  <td className={styles.textCell}>{row.employeeName}</td>
+                  <td style={{ color: row.role === "Không xác định" ? "#dc2626" : undefined, fontWeight: row.role === "Không xác định" ? 700 : undefined }}>{row.role}</td>
+                  {WORK_PACKAGE_COLUMNS.map((key) => (
+                    <td key={key} title={formatEffort(row.efforts[key])}>
+                      {row.scopes[key]}
+                    </td>
+                  ))}
+                  <td className={styles.strongCell}>{formatEffort(row.totalEffort)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {filteredRows.length > 12 && !onlyShowUnknownRole && (
+          <div style={{ display: "flex", justifyContent: "center", marginTop: 12 }}>
+            <button
+              type="button"
+              onClick={() => setShowAllAppendix02(!showAllAppendix02)}
+              style={{
+                padding: "6px 16px",
+                backgroundColor: "#fff",
+                border: "1px solid #d1d5db",
+                borderRadius: 4,
+                fontSize: 12,
+                fontWeight: 600,
+                color: "#374151",
+                cursor: "pointer",
+              }}
+            >
+              {showAllAppendix02
+                ? "Thu gọn bớt"
+                : `Xem tất cả ${filteredRows.length} dòng`}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const personnelRoleRows = React.useMemo(() => {
     const rowMap = new Map<string, {
@@ -339,12 +397,16 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
         <div className={styles.chartGrid}>
           <Section title="Phân bổ nhân sự" meta={monthlyReport.periodLabel}>
             {personnelRoleRows.length > 0 ? (
-              <ApexChart
-                options={personnelRoleChart.options as any}
-                series={personnelRoleChart.series}
-                type="bar"
-                height={340}
-              />
+              <div style={{ overflowX: "auto", width: "100%" }}>
+                <div style={{ minWidth: personnelRoleRows.length > 15 ? personnelRoleRows.length * 40 : "100%" }}>
+                  <ApexChart
+                    options={personnelRoleChart.options as any}
+                    series={personnelRoleChart.series}
+                    type="bar"
+                    height={340}
+                  />
+                </div>
+              </div>
             ) : <EmptyText>Không có dữ liệu nhân sự trong kỳ.</EmptyText>}
           </Section>
 
@@ -385,7 +447,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
 
         <Section title="Phụ lục 02 - nhân sự theo dự án">
           {monthlyReport.appendix02Rows.length > 0
-            ? renderAppendix02Preview(monthlyReport)
+            ? renderAppendix02Preview()
             : <EmptyText>Không có dữ liệu Phụ lục 02 trong kỳ.</EmptyText>}
         </Section>
 

@@ -141,12 +141,9 @@ function resolvePersonnelRole(
   project?: IProject,
 ): IHomeMonthlyAppendix02Row["role"] {
   const email = normalizeEmail(worklog.employeeEmail);
-  if (!email || !project) return "Không xác định";
+  if (!email || !project) return "Hỗ trợ";
   if (normalizeEmail(project.leaderEmail) === email) return "Chủ trì";
-  if ((project.memberEmails || []).some((memberEmail) => normalizeEmail(memberEmail) === email)) {
-    return "Hỗ trợ";
-  }
-  return "Không xác định";
+  return "Hỗ trợ";
 }
 
 function isWorklogInPeriod(worklog: IWorklog, selectedPeriod: IHomeWeekRange): boolean {
