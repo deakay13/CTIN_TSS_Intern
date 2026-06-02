@@ -8,8 +8,8 @@
   "main": "lib/index.js",
   "scripts": {
     "clean": "gulp clean",
-    "serve": "gulp serve",
-    "serve:staging": "gulp serve --env staging",
+    "serve": "gulp clean && gulp serve",
+    "serve:staging": "gulp clean && gulp serve --env staging",
     "build": "cross-env NODE_ENV=production gulp clean && gulp bundle --ship && gulp package-solution --ship",
     "build:staging": "gulp clean && gulp bundle --ship --env staging && gulp package-solution --ship --env staging",
     "test": "npx jest --config jest.config.js --verbose",
