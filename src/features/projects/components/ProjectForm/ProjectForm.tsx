@@ -394,7 +394,6 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
 
               <SearchableDropdown
                 label="Người phụ trách chính"
-                required
                 options={personOpts}
                 value={form.leaderEmail || null}
                 onChange={(v) => setField("leaderEmail", v || "")}

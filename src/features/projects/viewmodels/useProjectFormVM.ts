@@ -315,7 +315,6 @@ export const useProjectFormVM = (
       if (!payload.customer?.trim()) newErrors.customer = "Thông tin khách hàng là bắt buộc.";
       if (!payload.businessUnitCode?.trim()) newErrors.businessUnitCode = "Vui lòng chọn Business Unit.";
       if (!payload.am?.trim()) newErrors.am = "Vui lòng nhập email Account Manager.";
-      if (!payload.leaderEmail) newErrors.leaderEmail = "Vui lòng chọn người phụ trách chính.";
 
       if (Object.keys(newErrors).length > 0) {
         setErrors(newErrors);
