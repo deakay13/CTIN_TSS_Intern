@@ -43,6 +43,16 @@ export default class ExcelExportBackupService {
       // Map<year, Map<email-projCode, IWorklog[]>>
       const yearGroups = new Map<number, Map<string, IWorklog[]>>();
 
+      // Thu thập ID của các dự án đã có worklog
+      const projectsWithWorklogs = new Set<number>();
+      for (const wl of allWorklogs) {
+        if (wl.activityType === "Project" && wl.projectId) {
+          projectsWithWorklogs.add(wl.projectId);
+        }
+      }
+      // Lọc ra các dự án chưa có bất kỳ worklog nào
+      const projectsWithoutWorklogs = activeProjects.filter(p => !projectsWithWorklogs.has(p.id));
+
       for (const wl of allWorklogs) {
         const year = wl.year || new Date().getFullYear();
         if (!yearGroups.has(year)) {
@@ -202,11 +212,35 @@ export default class ExcelExportBackupService {
           entriesList.push({ key, logs });
         });
 
+        // Nếu là năm lớn nhất (hoặc duy nhất), chèn thêm các dự án hoạt động nhưng chưa có worklog
+        const maxYear = sortedYears[sortedYears.length - 1];
+        if (year === maxYear) {
+          projectsWithoutWorklogs.forEach(p => {
+            const mockLog: IWorklog = {
+              id: -p.id, // ID âm để tránh trùng lặp
+              employeeEmail: p.leaderEmail || "", // Để trống nếu không có người phụ trách
+              employeeName: p.leaderName || "",
+              week: 0,
+              year: year,
+              weekLabel: "",
+              activityType: "Project",
+              projectId: p.id,
+              projectTitle: p.title,
+              effort: 0,
+              scope: "",
+              description: "",
+              createdAt: new Date().toISOString(),
+              modifiedAt: new Date().toISOString()
+            };
+            entriesList.push({ key: `mock-${p.id}`, logs: [mockLog] });
+          });
+        }
+
         for (const entry of entriesList) {
           const logs = entry.logs;
           const firstLog = logs[0];
           const employeeEmail = firstLog.employeeEmail || "";
-          const empCode = employeeEmail.split("@")[0] || employeeEmail;
+          const empCode = employeeEmail;
 
           // Xác định thông tin dự án
           let isProject = firstLog.activityType === "Project";

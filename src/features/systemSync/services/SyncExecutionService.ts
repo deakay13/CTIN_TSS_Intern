@@ -91,7 +91,7 @@ export default class SyncExecutionService extends ListRepository {
       onProgress("Đang đồng bộ danh mục dự án...", 25);
       const categories = await this.categoryRepo.getAll();
       const existingProjects = await this.getAllItems<any>(this.projectListTitle, {
-        select: ["Id", "ProjectCode", "ProjectInternalCode", "ProjectName", "MembersId", "LeaderId", "TechnologiesId"]
+        select: ["Id", "ProjectCode", "ProjectInternalCode", "ProjectName", "MembersId", "LeaderId", "TechnologiesId", "AM"]
       });
 
       const depts = await this.deptRepo.getAllDepartments();
@@ -106,8 +106,8 @@ export default class SyncExecutionService extends ListRepository {
           p.bu = p.bu.trim();
         }
 
-        // 2b. AM: Giữ nguyên text thô từ Excel
-        p.am = p.am ? p.am.trim() : "";
+        // 2b. AM: Chuẩn hóa thành định dạng email
+        p.am = this.matchAMEmail(p.am);
       }
 
       const projectMap = new Map<string, number>(); // Excel project code (lower) -> SharePoint ID
@@ -173,8 +173,9 @@ export default class SyncExecutionService extends ListRepository {
           const needUpdateLeader = !matchedExisting.LeaderId && leaderId;
           // Nếu leader mới được gán và đang nằm trong members cũ → cần xóa khỏi members
           const leaderInOldMembers = needUpdateLeader && leaderId && currentMemberIds.includes(leaderId);
+          const needUpdateAm = p.am && (matchedExisting.AM || "").trim().toLowerCase() !== p.am.toLowerCase();
 
-          if (needUpdateMembers || needUpdateLeader || leaderInOldMembers) {
+          if (needUpdateMembers || needUpdateLeader || leaderInOldMembers || needUpdateAm) {
             const updateBody: Record<string, any> = {
               __metadata: { type: projectEntityTypeName }
             };
@@ -188,6 +189,10 @@ export default class SyncExecutionService extends ListRepository {
 
             if (needUpdateLeader) {
               updateBody.LeaderId = leaderId;
+            }
+
+            if (needUpdateAm) {
+              updateBody.AM = p.am;
             }
 
             projRequests.push({
@@ -522,6 +527,15 @@ export default class SyncExecutionService extends ListRepository {
   }
 
   private matchEmployeeEmail(empCode: string, employees: { email: string; name: string }[]): string | null {
+    if (!empCode) return null;
+    const trimmed = empCode.trim().toLowerCase();
+
+    // 0. Nếu đã là email đầy đủ, thử tìm trực tiếp trong danh sách nhân viên
+    if (trimmed.includes("@")) {
+      const directMatch = employees.find(e => e.email.toLowerCase() === trimmed);
+      if (directMatch) return directMatch.email;
+    }
+
     const cleanCode = this.stripAccents(empCode).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
     if (!cleanCode) return null;
 
@@ -790,5 +804,20 @@ export default class SyncExecutionService extends ListRepository {
       norm.includes("truong") ||
       norm.includes("phu trach")
     );
+  }
+
+  private matchAMEmail(amText: string): string {
+    if (!amText) return "";
+    const trimmed = amText.trim();
+    if (!trimmed) return "";
+
+    // Nếu đã là email thì chuẩn hóa về chữ thường
+    if (trimmed.includes("@")) {
+      return trimmed.toLowerCase();
+    }
+
+    // Nếu không chứa @, mặc định chuyển thành chữ thường, loại bỏ khoảng trắng và thêm đuôi @ctin.vn
+    const cleanPrefix = trimmed.toLowerCase().replace(/\s+/g, "");
+    return `${cleanPrefix}@ctin.vn`;
   }
 }
