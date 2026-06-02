@@ -1,6 +1,6 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import ListRepository from "@core/repositories/ListRepository";
-import { ENV_PROJECT_TARGET_SITE_URL } from "@config/EnvConfig";
+import { ENV_SRM_TARGET_SITE_URL } from "@config/EnvConfig";
 import { CATEGORY_LIST_TITLE } from "../config/constants";
 import type { ICategory } from "../models/ICategory";
 
@@ -14,7 +14,7 @@ export interface ICategoryInput {
 
 export default class CategoryRepository extends ListRepository {
   constructor(context: WebPartContext) {
-    super(context, ENV_PROJECT_TARGET_SITE_URL);
+    super(context, ENV_SRM_TARGET_SITE_URL);
   }
 
   public async getAll(): Promise<ICategory[]> {
