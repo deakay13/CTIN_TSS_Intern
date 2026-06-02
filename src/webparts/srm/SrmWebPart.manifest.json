@@ -18,7 +18,7 @@
         "default": "Advanced"
       },
       "title": {
-        "default": "SRM Staging"
+        "default": "SRM"
       },
       "description": {
         "default": "SRM tổng hợp các tính năng nghiệp vụ nội bộ."
