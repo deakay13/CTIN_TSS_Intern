@@ -16,6 +16,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context }) => {
     selectedFiles,
     parsing,
     syncing,
+    exporting,
     parseResults,
     syncSummary,
     progressPercent,
@@ -27,6 +28,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context }) => {
     handleFilesSelected,
     parseFiles,
     runSync,
+    exportBackup,
     clear,
   } = useImportHubVM(context);
 
@@ -146,7 +148,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context }) => {
           )}
 
           <div className={styles.actionContainer}>
-            {selectedFiles.length > 0 && !parsing && !syncing && (
+            {selectedFiles.length > 0 && !parsing && !syncing && !exporting && (
               <button className={styles.btnSecondary} onClick={clear}>
                 <Icon iconName="Clear" /> Xoá tất cả
               </button>
@@ -155,7 +157,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context }) => {
             <button
               className={styles.btnPrimary}
               onClick={parseFiles}
-              disabled={selectedFiles.length === 0 || parsing || syncing}
+              disabled={selectedFiles.length === 0 || parsing || syncing || exporting}
             >
               {parsing ? (
                 <>
@@ -171,7 +173,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context }) => {
             <button
               className={styles.btnSuccess}
               onClick={runSync}
-              disabled={parseResults.length === 0 || parsing || syncing || (hasParseErrors && !syncSummary)}
+              disabled={parseResults.length === 0 || parsing || syncing || exporting || (hasParseErrors && !syncSummary)}
             >
               {syncing ? (
                 <>
@@ -183,10 +185,27 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context }) => {
                 </>
               )}
             </button>
+
+            <button
+              className={styles.btnSecondary}
+              onClick={exportBackup}
+              disabled={parsing || syncing || exporting}
+              style={{ minWidth: "180px" }}
+            >
+              {exporting ? (
+                <>
+                  <Icon iconName="ProgressLoop" className="spin" /> Đang xuất...
+                </>
+              ) : (
+                <>
+                  <Icon iconName="Download" /> Xuất dữ liệu dự phòng
+                </>
+              )}
+            </button>
           </div>
 
           {/* HIỂN THỊ TIẾN TRÌNH */}
-          {(parsing || syncing || progressPercent > 0) && (
+          {(parsing || syncing || exporting || progressPercent > 0) && (
             <div className={styles.progressWrapper}>
               <div className={styles.progressLabel}>
                 <span>

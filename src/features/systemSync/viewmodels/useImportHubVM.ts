@@ -3,6 +3,7 @@ import { WebPartContext } from "@microsoft/sp-webpart-base";
 import { useToast } from "../../../core/ui";
 import ExcelParserService from "../services/ExcelParserService";
 import SyncExecutionService, { ISyncSummary } from "../services/SyncExecutionService";
+import ExcelExportBackupService from "../services/ExcelExportBackupService";
 import { IExcelParseResult, IRawProjectSync, IRawWorklogSync } from "../models/ISyncData";
 
 export const useImportHubVM = (context: WebPartContext) => {
@@ -10,11 +11,13 @@ export const useImportHubVM = (context: WebPartContext) => {
   
   const parserRef = React.useRef(new ExcelParserService());
   const syncExecRef = React.useRef(new SyncExecutionService(context));
+  const backupExporterRef = React.useRef(new ExcelExportBackupService(context));
 
   // ── States ────────────────────────────────────────────────────────────────
   const [selectedFiles, setSelectedFiles] = React.useState<File[]>([]);
   const [parsing, setParsing] = React.useState(false);
   const [syncing, setSyncing] = React.useState(false);
+  const [exporting, setExporting] = React.useState(false);
   const [parseResults, setParseResults] = React.useState<IExcelParseResult[]>([]);
   const [syncSummary, setSyncSummary] = React.useState<ISyncSummary | null>(null);
   
@@ -160,6 +163,26 @@ export const useImportHubVM = (context: WebPartContext) => {
     }
   };
 
+  const exportBackup = async (): Promise<void> => {
+    setExporting(true);
+    setProgressPercent(0);
+    setProgressMessage("Khởi động tiến trình xuất dữ liệu dự phòng...");
+    setLogs(["[Backup] Bắt đầu tiến trình sao lưu toàn bộ dữ liệu..."]);
+    try {
+      await backupExporterRef.current.exportBackup((msg, percent) => {
+        setProgressMessage(msg);
+        setProgressPercent(percent);
+        setLogs(prev => [...prev, `[Backup] ${msg}`]);
+      });
+    } catch (err: any) {
+      const errMsg = err.message || err;
+      setLogs(prev => [...prev, `[Backup] [Lỗi hệ thống] ${errMsg}`]);
+      toast.error("Xuất dữ liệu dự phòng thất bại.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const clear = (): void => {
     setSelectedFiles([]);
     setParseResults([]);
@@ -178,6 +201,7 @@ export const useImportHubVM = (context: WebPartContext) => {
     selectedFiles,
     parsing,
     syncing,
+    exporting,
     parseResults,
     syncSummary,
     progressPercent,
@@ -189,6 +213,7 @@ export const useImportHubVM = (context: WebPartContext) => {
     handleFilesSelected,
     parseFiles,
     runSync,
+    exportBackup,
     clear
   };
 };
