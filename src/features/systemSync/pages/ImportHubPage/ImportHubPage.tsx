@@ -4,13 +4,39 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import { useImportHubVM } from "../../viewmodels/useImportHubVM";
 import styles from "./ImportHubPage.module.scss";
 
+import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import { ICurrentUser } from "@core/models";
+
 interface IImportHubPageProps {
   context: WebPartContext;
+  currentUser: ICurrentUser;
 }
 
-export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context }) => {
+export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context, currentUser }) => {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const consoleEndRef = React.useRef<HTMLDivElement>(null);
+
+  const [role, setRole] = React.useState<SRMRole | null>(null);
+  const [loadingRole, setLoadingRole] = React.useState(true);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const deptRepo = new DepartmentRepository(context);
+    deptRepo.getUserSRMRole(currentUser.email)
+      .then((userRole) => {
+        if (isMounted) {
+          setRole(userRole);
+          setLoadingRole(false);
+        }
+      })
+      .catch((err) => {
+        console.error("Lỗi xác minh quyền Import Hub:", err);
+        if (isMounted) setLoadingRole(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [context, currentUser.email]);
 
   const {
     selectedFiles,
@@ -38,6 +64,28 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context }) => {
       consoleEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [logs]);
+
+  if (loadingRole) {
+    return (
+      <div className={styles.container} style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 300 }}>
+        <span>Đang kiểm tra quyền truy cập...</span>
+      </div>
+    );
+  }
+
+  if (role !== SRMRole.Manager) {
+    return (
+      <div className={styles.container} style={{ padding: 40, textAlign: "center" }}>
+        <div style={{ fontSize: 48, color: "#d9534f", marginBottom: 20 }}>
+          <Icon iconName="ShieldAlert" />
+        </div>
+        <h2 style={{ color: "#333", marginBottom: 10 }}>Truy cập bị từ chối</h2>
+        <p style={{ color: "#666", fontSize: 16 }}>
+          Bạn không có quyền truy cập chức năng Import Hub. Chức năng này chỉ dành riêng cho Ban giám đốc (Manager).
+        </p>
+      </div>
+    );
+  }
 
   const onDragOver = (e: React.DragEvent): void => {
     e.preventDefault();

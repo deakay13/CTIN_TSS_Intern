@@ -44,9 +44,9 @@ export const usePlanListVM = (
       }
 
       try {
-        const role = await deptRepoRef.current.getUserSRMRole(currentUserEmail.toLowerCase());
+        const memberOfCenter = await deptRepoRef.current.isMemberOfCenter(currentUserEmail.toLowerCase());
         if (!cancelled) {
-          setIsEmployee(role === SRMRole.Employee);
+          setIsEmployee(memberOfCenter);
           setRoleResolved(true);
         }
       } catch (err) {

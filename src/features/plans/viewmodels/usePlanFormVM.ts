@@ -104,11 +104,13 @@ export const usePlanFormVM = (
           const defaultPhaseId = phaseCats.find((c) => c.isStart)?.id ?? phaseCats[0]?.id;
           const defaultStatusId = statusCats.find((c) => c.isStart)?.id ?? statusCats[0]?.id;
 
-          setFormState((prev) => ({
-            ...prev,
-            phaseId: prev.phaseId ?? defaultPhaseId,
-            statusId: prev.statusId ?? defaultStatusId,
-          }));
+          const initialForm = {
+            ...INITIAL_FORM,
+            phaseId: defaultPhaseId,
+            statusId: defaultStatusId,
+          };
+          setFormState(initialForm);
+          originalFormRef.current = initialForm;
         }
       } catch (err) {
         logger.error("Init failed:", err);

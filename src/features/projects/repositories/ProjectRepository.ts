@@ -279,8 +279,9 @@ export default class ProjectRepository extends ListRepository {
     };
 
     if (scope === "department" && deptEmails.length > 0) {
+      const lowerDeptEmails = deptEmails.map((e) => e.toLowerCase());
       return allProjects.filter((project) =>
-        deptEmails.some((mail) => isAssigned(project, mail)),
+        project.leaderEmail && lowerDeptEmails.includes(project.leaderEmail.toLowerCase())
       );
     }
 

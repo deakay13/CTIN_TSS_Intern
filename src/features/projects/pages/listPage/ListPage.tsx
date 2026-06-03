@@ -679,7 +679,8 @@ const ProjectListPage: React.FC = () => {
         .then(logs => {
           let filtered = logs;
 
-          if (ctx.isUnitManager && !ctx.isManager && ctx.deptEmails && ctx.deptEmails.length > 0) {
+          const isLeaderOfProject = historyPanelProject.leaderEmail?.toLowerCase() === ctx.currentUser.email.toLowerCase();
+          if (ctx.isUnitManager && !ctx.isManager && !isLeaderOfProject && ctx.deptEmails && ctx.deptEmails.length > 0) {
             const lowerEmails = ctx.deptEmails.map(e => e.toLowerCase());
             filtered = filtered.filter(l => lowerEmails.includes(l.employeeEmail.toLowerCase()));
           }
@@ -1343,16 +1344,18 @@ const ProjectListPage: React.FC = () => {
                       navigate(`/projects/edit/${p.id}`);
                     }}
                   />
-                  <DeleteButton
-                    variant="icon"
-                    onClick={async () => {
-                      await ctx.handleDelete(p.id);
-                    }}
-                    confirmDialog={{
-                      title: "Xóa dự án",
-                      message: `Bạn có chắc muốn xóa dự án "${p.title}" không?\n\nToàn bộ lịch sử thay đổi sẽ bị xóa vĩnh viễn và không thể hoàn tác.`,
-                    }}
-                  />
+                  {(ctx.isManager || ctx.isUnitManager) && (
+                    <DeleteButton
+                      variant="icon"
+                      onClick={async () => {
+                        await ctx.handleDelete(p.id);
+                      }}
+                      confirmDialog={{
+                        title: "Xóa dự án",
+                        message: `Bạn có chắc muốn xóa dự án "${p.title}" không?\n\nToàn bộ lịch sử thay đổi sẽ bị xóa vĩnh viễn và không thể hoàn tác.`,
+                      }}
+                    />
+                  )}
                 </>
               )}
             </div>

@@ -39,8 +39,8 @@ export const usePageFactory = (
   );
 
   const systemSyncPage = React.useMemo(
-    () => <ImportHubPage context={context} />,
-    [context],
+    () => <ImportHubPage context={context} currentUser={currentUser} />,
+    [context, currentUser],
   );
 
   return {

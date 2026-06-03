@@ -59,13 +59,13 @@ const QUARTER_OPTIONS = [
 
 type WorklogFormPanelState =
   | {
-      mode: "create";
-      preselectedProjectId?: number;
-      preselectedPlanId?: number;
-      preselectedActivityType?: ActivityType;
-      preselectedWeek?: number;
-      preselectedYear?: number;
-    }
+    mode: "create";
+    preselectedProjectId?: number;
+    preselectedPlanId?: number;
+    preselectedActivityType?: ActivityType;
+    preselectedWeek?: number;
+    preselectedYear?: number;
+  }
   | { mode: "edit"; worklogId: number };
 
 type WorklogFormPanelTabId = "project" | "form" | "history";
@@ -133,6 +133,114 @@ const ProjectPanelBadge: React.FC<{
     <span className={`${styles.projectPanelBadge} ${map[tone] || map.gray}`}>
       {children}
     </span>
+  );
+};
+
+interface IProjectTeamCellProps {
+  project: {
+    leaderName?: string;
+    leaderEmail?: string;
+    memberNames?: string[];
+    memberEmails?: string[];
+  };
+}
+
+const ProjectTeamCell: React.FC<IProjectTeamCellProps> = ({ project }) => {
+  const [isOpen, setIsOpen] = React.useState(false);
+  const triggerRef = React.useRef<HTMLDivElement>(null);
+
+  const leader = project.leaderName || project.leaderEmail || "Chưa có";
+  const memberCount = project.memberNames ? project.memberNames.length : 0;
+  const memberText = memberCount > 0 ? `${memberCount} Thành viên` : "Chưa có thành viên";
+
+  return (
+    <>
+      <div
+        ref={triggerRef}
+        onClick={(e) => {
+          e.stopPropagation();
+          setIsOpen(!isOpen);
+        }}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 2,
+          cursor: "pointer",
+          userSelect: "none",
+          padding: "4px 8px",
+          borderRadius: "4px",
+          backgroundColor: isOpen ? "#f3f2f1" : "transparent",
+          transition: "background-color 0.2s"
+        }}
+        title="Bấm để xem chi tiết đội dự án"
+      >
+        <div style={{ fontWeight: 600, color: "#111827", display: "flex", alignItems: "center", gap: 4 }}>
+          <Icon iconName="Contact" style={{ fontSize: 13, color: "#006aad" }} />
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {project.leaderName || "Phụ trách"}
+          </span>
+        </div>
+        <div style={{ fontSize: 11, color: "#475569", display: "flex", alignItems: "center", gap: 4 }}>
+          <Icon iconName="People" style={{ fontSize: 13, color: "#475569" }} />
+          <span>{memberText}</span>
+          <Icon iconName={isOpen ? "ChevronUp" : "ChevronDown"} style={{ fontSize: 9, marginLeft: 2, color: "#94a3b8" }} />
+        </div>
+      </div>
+
+      {isOpen && (
+        <Callout
+          target={triggerRef.current}
+          onDismiss={() => setIsOpen(false)}
+          directionalHint={DirectionalHint.bottomLeftEdge}
+          setInitialFocus
+          styles={{
+            calloutMain: { padding: 0, width: 260, borderRadius: 8, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" }
+          }}
+        >
+          {/* Header */}
+          <div style={{ padding: "8px 12px", borderBottom: "1px solid #e5e7eb", backgroundColor: "#f9fafb", borderTopLeftRadius: 8, borderTopRightRadius: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>Đội ngũ dự án</span>
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              style={{ background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", display: "flex", alignItems: "center", padding: 4 }}
+              aria-label="Đóng"
+            >
+              <Icon iconName="Cancel" style={{ fontSize: 12 }} />
+            </button>
+          </div>
+
+          {/* Body */}
+          <div style={{ padding: "12px", display: "flex", flexDirection: "column", gap: 10, maxHeight: 240, overflowY: "auto" }}>
+            {/* Phụ trách */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 11, color: "#64748b", fontWeight: 500 }}>PHỤ TRÁCH CHÍNH</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", borderRadius: 6, backgroundColor: "#eff6ff", border: "1px solid #bfdbfe" }}>
+                <Icon iconName="Contact" style={{ fontSize: 13, color: "#2563eb" }} />
+                <span style={{ fontSize: 12, color: "#1e3a8a", fontWeight: 600 }}>{leader}</span>
+              </div>
+            </div>
+
+            {/* Thành viên */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 11, color: "#64748b", fontWeight: 500 }}>THÀNH VIÊN ({memberCount})</span>
+              {memberCount === 0 ? (
+                <div style={{ fontSize: 12, color: "#94a3b8", fontStyle: "italic", padding: "4px 8px" }}>Chưa có thành viên nào.</div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {(project.memberNames || []).map((name, idx) => (
+                    <div key={idx} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 8px", borderRadius: 6, backgroundColor: "#f0fdf4", border: "1px solid #bbf7d0" }}>
+                      <Icon iconName="Contact" style={{ fontSize: 12, color: "#16a34a" }} />
+                      <span style={{ fontSize: 12, color: "#166534", fontWeight: 500 }}>{name}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </Callout>
+      )}
+    </>
   );
 };
 
@@ -256,8 +364,8 @@ const WorklogListPage: React.FC = () => {
     (prefill: Omit<Extract<WorklogFormPanelState, { mode: "create" }>, "mode" | "preselectedWeek" | "preselectedYear"> = {}) => {
       setDetailItem(null);
       setFormPanelActiveTab(prefill.preselectedProjectId ? "project" : "form");
-      setFormPanel({ 
-        mode: "create", 
+      setFormPanel({
+        mode: "create",
         ...prefill,
         preselectedWeek: ctx.currentWeek,
         preselectedYear: ctx.currentYear
@@ -377,10 +485,10 @@ const WorklogListPage: React.FC = () => {
     (item: IMyProjectStatus): React.CSSProperties | undefined =>
       highlightedProjectId === item.project.id
         ? {
-            backgroundColor: "#eff6ff",
-            boxShadow: "inset 3px 0 0 #006aad",
-            transition: "background-color 0.2s ease, box-shadow 0.2s ease",
-          }
+          backgroundColor: "#eff6ff",
+          boxShadow: "inset 3px 0 0 #006aad",
+          transition: "background-color 0.2s ease, box-shadow 0.2s ease",
+        }
         : undefined,
     [highlightedProjectId],
   );
@@ -389,10 +497,10 @@ const WorklogListPage: React.FC = () => {
     (item: IWorklog): React.CSSProperties | undefined =>
       highlightedWorklogId === item.id
         ? {
-            backgroundColor: "#eff6ff",
-            boxShadow: "inset 3px 0 0 #006aad",
-            transition: "background-color 0.2s ease, box-shadow 0.2s ease",
-          }
+          backgroundColor: "#eff6ff",
+          boxShadow: "inset 3px 0 0 #006aad",
+          transition: "background-color 0.2s ease, box-shadow 0.2s ease",
+        }
         : undefined,
     [highlightedWorklogId],
   );
@@ -607,7 +715,7 @@ const WorklogListPage: React.FC = () => {
   const projectColumns: Column<IMyProjectStatus>[] = [
     {
       title: "Mã dự án",
-      width: "170px",
+      width: "135px",
       sticky: "left",
       render: (s: IMyProjectStatus) => {
         const companyCode = s.project.projectCode?.trim();
@@ -634,7 +742,7 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Tên dự án",
-      width: "180px",
+      width: "210px",
       wrapText: true,
       render: (s: IMyProjectStatus) => (
         <div style={{
@@ -650,7 +758,7 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Mô tả dự án",
-      width: "220px",
+      width: "270px",
       wrapText: true,
       render: (s: IMyProjectStatus) => (
         <div style={{
@@ -666,40 +774,30 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Giai đoạn",
-      width: "108px",
+      width: "90px",
       render: (s: IMyProjectStatus) => s.project.milestoneTitle || "—",
     },
     {
       title: "Khách hàng",
-      width: "140px",
+      width: "100px",
       render: (s: IMyProjectStatus) => s.project.customer || "—",
     },
     {
       title: "Đội dự án",
-      width: "180px",
-      wrapText: true,
-      render: (s: IMyProjectStatus) => {
-        const leader = s.project.leaderName ? `Phụ trách: ${s.project.leaderName}` : "";
-        const members = s.project.memberNames && s.project.memberNames.length > 0
-          ? `Thành viên: ${s.project.memberNames.join(", ")}`
-          : "";
-        return (
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            {leader && <div>{leader}</div>}
-            {members && <div style={{ color: "#605e5c", fontSize: 12 }}>{members}</div>}
-          </div>
-        );
-      },
+      width: "150px",
+      render: (s: IMyProjectStatus) => (
+        <ProjectTeamCell project={s.project} />
+      ),
     },
     {
       title: "Kết quả dự án",
-      width: "124px",
+      width: "110px",
       wrapText: true,
       render: (s: IMyProjectStatus) => s.project.statusTitle || "—",
     },
     {
       title: "Trạng thái",
-      width: "110px",
+      width: "100px",
       render: (s: IMyProjectStatus) => (
         <span style={{
           fontSize: 12, fontWeight: 500, padding: "3px 10px", borderRadius: 12,
@@ -715,8 +813,8 @@ const WorklogListPage: React.FC = () => {
   // ══════════════════════════════════════════════════════════════════════════
   //  DESKTOP RENDER
   // ══════════════════════════════════════════════════════════════════════════
-  const showWorkTab = ctx.isEmployee;
-  const isLogsTab = ctx.activeMainTab === "logs" || !showWorkTab;
+  const showWorkTab = true;
+  const isLogsTab = ctx.activeMainTab === "logs";
 
   const renderDesktop = (): React.ReactElement => (
     <div className={styles.listPageWrap}>
@@ -1164,8 +1262,8 @@ const WorklogListPage: React.FC = () => {
             {(() => {
               const preselectedProjectId = formPanel.mode === "create" ? formPanel.preselectedProjectId : undefined;
               const hasProjectTab = formPanel.mode === "create" && !!preselectedProjectId;
-              const selectedProject = hasProjectTab 
-                ? ctx.myProjectStatuses.find((s) => s.project.id === preselectedProjectId)?.project 
+              const selectedProject = hasProjectTab
+                ? ctx.myProjectStatuses.find((s) => s.project.id === preselectedProjectId)?.project
                 : null;
 
               return (
@@ -1197,6 +1295,7 @@ const WorklogListPage: React.FC = () => {
                       onSaved={handleFormSaved}
                       onCancel={requestCloseFormPanel}
                       onDirtyStateChange={setIsWorklogFormDirty}
+                      isActive={formPanelActiveTab === "form" || !hasProjectTab}
                       embedded
                     />
                   </div>
@@ -1228,7 +1327,7 @@ const WorklogListPage: React.FC = () => {
                                   if (!acc.has(key)) {
                                     // Transform "Tuần 17 (20/04 - 24/04)" -> "Tuần 17/2026 (20/04 - 24/04)"
                                     const parts = w.weekLabel.split(' ');
-                                    const newLabel = parts.length >= 2 
+                                    const newLabel = parts.length >= 2
                                       ? `${parts[0]} ${parts[1]}/${w.year} ${parts.slice(2).join(' ')}`
                                       : w.weekLabel;
                                     acc.set(key, { label: newLabel, items: [] });
@@ -1245,12 +1344,12 @@ const WorklogListPage: React.FC = () => {
                                     const dateObj = new Date(w.createdAt);
                                     const timeStr = dateObj.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });
                                     const dateStr = dateObj.toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' });
-                                    
+
                                     return (
                                       <div key={w.id} className={styles.timelineItem}>
                                         <div className={styles.timelineDot} />
-                                        
-                                        <div 
+
+                                        <div
                                           className={styles.timelineCard}
                                           onClick={() => setDetailItem(w)}
                                           role="button"

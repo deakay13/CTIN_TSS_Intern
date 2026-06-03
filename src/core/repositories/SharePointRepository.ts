@@ -1,7 +1,7 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 export default abstract class SharePointRepository {
-  protected readonly context: WebPartContext;
+  public readonly context: WebPartContext;
   protected readonly targetSiteUrl?: string;
 
   protected constructor(context: WebPartContext, targetSiteUrl?: string) {

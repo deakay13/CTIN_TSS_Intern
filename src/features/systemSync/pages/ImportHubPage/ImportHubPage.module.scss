@@ -179,11 +179,12 @@
 // ── Action Buttons ──────────────────────────────────────────────────────────
 .actionContainer {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 10px;
 
   button {
-    flex: 1;
+    flex: 1 1 200px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -194,6 +195,7 @@
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    white-space: nowrap;
   }
 }
 

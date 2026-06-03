@@ -965,7 +965,8 @@ const ProjectDetailPage: React.FC = () => {
       .then((logs) => {
         if (cancelled) return;
         let filtered = logs;
-        if (ctx.isUnitManager && !ctx.isManager && ctx.deptEmails && ctx.deptEmails.length > 0) {
+        const isLeaderOfProject = project.leaderEmail?.toLowerCase() === ctx.currentUser.email.toLowerCase();
+        if (ctx.isUnitManager && !ctx.isManager && !isLeaderOfProject && ctx.deptEmails && ctx.deptEmails.length > 0) {
           const lower = ctx.deptEmails.map((e) => e.toLowerCase());
           filtered = filtered.filter((l) => lower.includes(l.employeeEmail.toLowerCase()));
         }

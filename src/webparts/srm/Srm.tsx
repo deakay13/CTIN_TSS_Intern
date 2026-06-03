@@ -102,8 +102,10 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
       .then((role) => {
         if (role === SRMRole.Employee) {
           setHiddenSidebarItems(["categories", "systemSync"]); // Employee: ẩn Danh mục & Import Hub, thấy Kế hoạch
+        } else if (role === SRMRole.UnitManager) {
+          setHiddenSidebarItems(["systemSync"]); // UnitManager: ẩn Import Hub, thấy Danh mục & Kế hoạch
         } else {
-          setHiddenSidebarItems(["plans"]); // Manager/UnitManager: ẩn Kế hoạch, thấy Import Hub
+          setHiddenSidebarItems([]); // Manager: thấy toàn bộ
         }
       })
       .catch(console.error);

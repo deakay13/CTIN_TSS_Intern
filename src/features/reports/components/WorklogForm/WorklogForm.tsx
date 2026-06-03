@@ -12,7 +12,7 @@ import {
   BackButton,
   ConfirmDialog,
 } from "@core/ui";
-import { useUnsavedChangesGuard } from "@core/hooks";
+import { useUnsavedChangesGuard, useBlocker } from "@core/hooks";
 import { useWorklogFormVM } from "../../viewmodels/useWorklogFormVM";
 import type { ActivityType } from "../../models/IWorklog";
 import {
@@ -39,6 +39,7 @@ interface IWorklogFormProps {
   onSaved: () => void;
   onCancel: () => void;
   onDirtyStateChange?: (isDirty: boolean) => void;
+  isActive?: boolean;
   embedded?: boolean;
 }
 
@@ -59,6 +60,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   onSaved,
   onCancel,
   onDirtyStateChange,
+  isActive = true,
   embedded = false,
 }) => {
   const isMobile = useIsMobile();
@@ -76,7 +78,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     preselectedActivityType,
     preselectedWeek,
     preselectedYear,
-  });
+  }, isActive);
 
   const { week, year, activityType, projectId, planId, ...currentInput } = form;
   const originalInput = React.useMemo(() => {
@@ -86,6 +88,7 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
   }, [originalForm]);
 
   const isDirty = useUnsavedChangesGuard(currentInput, originalInput, !saving);
+  const blocker = useBlocker(isDirty);
   
   React.useEffect(() => {
     if (onDirtyStateChange) {
@@ -462,6 +465,15 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
         cancelLabel="Tiếp tục báo cáo"
         onConfirm={onConfirmDialogYes}
         onCancel={onConfirmDialogNo}
+      />
+      <ConfirmDialog
+        open={blocker.isBlocked}
+        title="Bạn có dữ liệu chưa lưu"
+        subText="Nếu rời trang bây giờ, toàn bộ thông tin đã nhập sẽ bị mất. Bạn có chắc muốn huỷ?"
+        confirmLabel="Rời trang"
+        cancelLabel="Tiếp tục chỉnh sửa"
+        onConfirm={blocker.confirm}
+        onCancel={blocker.cancel}
       />
     </div>
   );

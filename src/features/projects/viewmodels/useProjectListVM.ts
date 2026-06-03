@@ -280,7 +280,7 @@ export const useProjectListVM = (
   const handleDelete = React.useCallback(
     async (id: number) => {
       const result = await safeAction(
-        () => serviceRef.current.delete(id),
+        () => serviceRef.current.delete(id, currentUserEmail),
         "Xóa dự án",
       );
       if (!result.success) {
@@ -291,7 +291,7 @@ export const useProjectListVM = (
       await load();
       return true;
     },
-    [load, toast],
+    [load, toast, currentUserEmail],
   );
 
   const updateProjectInList = React.useCallback(

@@ -31,6 +31,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
 
   const count = project.memberEmails ? project.memberEmails.length : 0;
   const canEdit = ctx.canEditProject(project);
+  const canManageMembers = canEdit && (ctx.isManager || ctx.isUnitManager);
 
   // Track current user & leader role to enforce self-manage rules
   const [currentUserEmail, setCurrentUserEmail] = React.useState("");
@@ -112,7 +113,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
         emp.email.toLowerCase().includes(q)
       );
     }
-    // �ua th�nh vi�n d� tham gia l�n d?u danh s�ch
+    // �ua th�nh vi�n d� tham gia l�n d?u danh s�ch
     const memberSet = new Set(project.memberEmails || []);
     return [...list].sort((a, b) => {
       const aM = memberSet.has(a.email) ? 0 : 1;
@@ -123,8 +124,8 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
 
   // Handle Update Action
   const toggleMember = async (empEmail: string, isAdding: boolean) => {
-    if (!canEdit) {
-      toast.error("Bạn không có quyền sửa dự án này");
+    if (!canManageMembers) {
+      toast.error("Bạn không có quyền sửa thành viên dự án này");
       return;
     }
     
@@ -153,7 +154,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
     };
 
     const result = await safeAction(
-      () => ctx.service.update(project.id, payload),
+      () => ctx.service.update(project.id, payload, currentUserEmail, isAdding ? "Thêm thành viên" : "Xóa thành viên"),
       isAdding ? "Thêm thành viên" : "Xóa thành viên",
     );
 
@@ -179,15 +180,15 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
           display: "flex", 
           alignItems: "center", 
           gap: 6, 
-          color: canEdit ? "#006aad" : "#374151", 
+          color: canManageMembers ? "#006aad" : "#374151", 
           fontWeight: 600,
           cursor: "pointer",
           userSelect: "none"
         }}
-        title={canEdit ? "Quản lý thành viên tham gia" : "Xem thành viên dự án"}
+        title={canManageMembers ? "Quản lý thành viên tham gia" : "Xem thành viên dự án"}
       >
         {String(count).padStart(2, "0")} 
-        <Icon iconName={isOpen ? "ChevronUp" : "ChevronDown"} style={{ fontSize: 12, marginTop: 2, color: canEdit ? "#006aad" : "#9ca3af" }} />
+        <Icon iconName={isOpen ? "ChevronUp" : "ChevronDown"} style={{ fontSize: 12, marginTop: 2, color: canManageMembers ? "#006aad" : "#9ca3af" }} />
       </div>
 
       {/* ── Callout Content ── */}
@@ -205,7 +206,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
              <h4 style={{ margin: 0, fontSize: 13, color: "#111827" }}>Danh sách thành viên</h4>
           </div>
 
-          {canEdit ? (
+          {canManageMembers ? (
             /* ── Manager / UnitManager: full picker ── */
             <>
               <div style={{ padding: "6px 8px" }}>

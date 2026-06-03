@@ -47,6 +47,7 @@ export interface ICategoryOption {
   id: number;
   title: string;
   group: string;
+  isFinish?: boolean;
 }
 
 export interface IPersonOption {
@@ -91,6 +92,7 @@ const EMPTY_FORM: FormState = {
 
 export const useProjectFormVM = (
   context: WebPartContext,
+  currentUserEmail: string,
   projectId?: number,
 ) => {
   const repoRef = React.useRef(new ProjectRepository(context));
@@ -108,8 +110,11 @@ export const useProjectFormVM = (
   const [error, setError] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [isSyncedFromPMS, setIsSyncedFromPMS] = React.useState(false);
+  const [currentUserRole, setCurrentUserRole] = React.useState<SRMRole>(SRMRole.Employee);
+  const [pendingWarning, setPendingWarning] = React.useState<string | null>(null);
 
   const originalFormRef = React.useRef<FormState | null>(null);
+  const loadedModifiedAtRef = React.useRef<string | null>(null);
 
   // Lookup options from CAT
   const [milestoneOptions, setMilestoneOptions] = React.useState<ICategoryOption[]>([]);
@@ -167,8 +172,8 @@ export const useProjectFormVM = (
       try {
         // Load categories
         const allCats = await catRepoRef.current.getAll();
-        setMilestoneOptions(allCats.filter(c => isProjectGroup(c.group, "MILESTONE")).map(c => ({ id: c.id, title: c.title, group: c.group })));
-        setStatusOptions(allCats.filter(c => isProjectGroup(c.group, "STATUS")).map(c => ({ id: c.id, title: c.title, group: c.group })));
+        setMilestoneOptions(allCats.filter(c => isProjectGroup(c.group, "MILESTONE")).map(c => ({ id: c.id, title: c.title, group: c.group, isFinish: c.isFinish })));
+        setStatusOptions(allCats.filter(c => isProjectGroup(c.group, "STATUS")).map(c => ({ id: c.id, title: c.title, group: c.group, isFinish: c.isFinish })));
         setTechnologyOptions(allCats.filter(c => isProjectGroup(c.group, "TECHNOLOGY")).map(c => ({ id: c.id, title: c.title, group: c.group })));
 
         // Load BU list from departments (depts without parent or code pattern)
@@ -183,8 +188,9 @@ export const useProjectFormVM = (
 
         // Load employees for people picker (scoped by role)
         const employees = await deptRepoRef.current.getAllEmployees();
-        const userEmail = (context.pageContext.user?.email || "").toLowerCase();
+        const userEmail = currentUserEmail.toLowerCase();
         const role = await deptRepoRef.current.getUserSRMRole(userEmail);
+        setCurrentUserRole(role);
 
         const customerOptionsResult = await safeAction(
           () => serviceRef.current.getProjectsByScope(userEmail),
@@ -231,7 +237,7 @@ export const useProjectFormVM = (
 
         // Load existing project if editing
         if (projectId) {
-          const userEmail = (context.pageContext.user?.email || "").toLowerCase();
+          const userEmail = currentUserEmail.toLowerCase();
           const project = await serviceRef.current.getById(projectId, userEmail);
           if (project) {
             // Guard: nếu đã theo dõi APC thì lock 3 field matching criteria
@@ -254,9 +260,12 @@ export const useProjectFormVM = (
             };
             setForm(initialData);
             originalFormRef.current = initialData;
+            loadedModifiedAtRef.current = project.modifiedAt;
           } else {
             setError("Không tìm thấy dự án hoặc bạn không có quyền truy cập.");
           }
+        } else {
+          originalFormRef.current = EMPTY_FORM;
         }
       } catch (err) {
         logger.error("init error:", err);
@@ -283,7 +292,7 @@ export const useProjectFormVM = (
   );
 
   const handleSubmit = React.useCallback(
-    async (): Promise<IProject | null> => {
+    async (bypassWarning = false): Promise<IProject | null> => {
       const formatHistoryDate = (value?: string): string => {
         if (!value) return "Trống";
         if (value.includes("/")) return value;
@@ -323,6 +332,46 @@ export const useProjectFormVM = (
       }
 
       setSaving(true);
+
+      // Concurrency check
+      if (projectId) {
+        const currentDb = await repoRef.current.getById(projectId);
+        if (currentDb && currentDb.modifiedAt !== loadedModifiedAtRef.current) {
+          toast.error("Xung đột dữ liệu: Dự án này vừa được chỉnh sửa bởi người khác. Vui lòng sao lưu thay đổi và tải lại trang.");
+          setSaving(false);
+          return null;
+        }
+      }
+
+      // Check removed Manager/UnitManager
+      let specialHistoryMsg = "";
+      if (projectId && originalFormRef.current) {
+        const removedEmails = (originalFormRef.current.memberEmails || []).filter(
+          (email) => !form.memberEmails.map((e) => e.toLowerCase()).includes(email.toLowerCase()),
+        );
+        if (removedEmails.length > 0) {
+          const roles = await Promise.all(
+            removedEmails.map((email) => deptRepoRef.current.getUserSRMRole(email)),
+          );
+          const removedManagers = removedEmails.filter(
+            (_, idx) => roles[idx] === SRMRole.Manager || roles[idx] === SRMRole.UnitManager,
+          );
+          if (removedManagers.length > 0) {
+            if (!bypassWarning) {
+              const nameMap = await deptRepoRef.current.resolveNamesByEmail(new Set(removedManagers));
+              const names = removedManagers.map((email) => nameMap[email] || email).join(", ");
+              setPendingWarning(`Bạn đang gỡ người quản lý (Trưởng phòng / Lãnh đạo Trung tâm) "${names}" ra khỏi dự án. Bạn có chắc chắn muốn thực hiện thay đổi này?`);
+              setSaving(false);
+              return null;
+            } else {
+              const nameMap = await deptRepoRef.current.resolveNamesByEmail(new Set(removedManagers));
+              const names = removedManagers.map((email) => nameMap[email] || email).join(", ");
+              specialHistoryMsg = `\n• Cảnh báo gỡ quản trị viên: Đã gỡ người quản lý (${names}) ra khỏi dự án.`;
+            }
+          }
+        }
+      }
+
       let result;
       if (projectId) {
         let details = "";
@@ -358,13 +407,17 @@ export const useProjectFormVM = (
           }
         }
 
+        if (specialHistoryMsg) {
+          details = details ? `${details}${specialHistoryMsg}` : `Chi tiết cập nhật:${specialHistoryMsg}`;
+        }
+
         result = await safeAction(
-          () => serviceRef.current.update(projectId, payload, details),
+          () => serviceRef.current.update(projectId, payload, currentUserEmail, details),
           "Cập nhật dự án",
         );
       } else {
         result = await safeAction(
-          () => serviceRef.current.create(payload, context.pageContext.user?.email || ""),
+          () => serviceRef.current.create(payload, currentUserEmail),
           "Tạo dự án",
         );
       }
@@ -399,5 +452,8 @@ export const useProjectFormVM = (
     amOptions,
     handleSubmit,
     originalForm: originalFormRef.current,
+    currentUserRole,
+    pendingWarning,
+    setPendingWarning,
   };
 };

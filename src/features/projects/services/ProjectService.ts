@@ -3,6 +3,7 @@ import type { IProject, IProjectInput } from "../models/IProject";
 import type DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { createLogger } from "@core/helper";
+import { CategoryRepository, type ICategory } from "@features/categories";
 
 const logger = createLogger("ProjectService");
 const INTERNAL_CODE_SEQUENCE_MAX = 999;
@@ -53,10 +54,19 @@ function getRandomInternalCodeSequence(): number {
 // ── Service ───────────────────────────────────────────────────────────────────
 
 export default class ProjectService {
+  private categoriesCache: ICategory[] | null = null;
+
   constructor(
     private readonly repo: ProjectRepository,
     private readonly deptRepo: DepartmentRepository,
   ) { }
+
+  private async ensureCategoriesLoaded(): Promise<ICategory[]> {
+    if (this.categoriesCache) return this.categoriesCache;
+    const catRepo = new CategoryRepository(this.repo.context);
+    this.categoriesCache = await catRepo.getAll();
+    return this.categoriesCache;
+  }
 
   // ── Phân quyền & scope ─────────────────────────────────────────────────────
 
@@ -86,6 +96,7 @@ export default class ProjectService {
     email: string,
     scopeInfo?: IProjectScopeInfo,
   ): Promise<IProject[]> {
+    await this.ensureCategoriesLoaded();
     const info = scopeInfo ?? (await this.getScopeInfo(email));
 
     let deptEmails: string[] = [];
@@ -102,6 +113,7 @@ export default class ProjectService {
     email: string,
     scopeInfo?: IProjectScopeInfo,
   ): Promise<IProject | undefined> {
+    await this.ensureCategoriesLoaded();
     const project = await this.repo.getById(id);
     if (!project) return undefined;
 
@@ -175,29 +187,71 @@ export default class ProjectService {
     throw new Error("Không thể tạo dự án");
   }
 
-  public async update(id: number, payload: IProjectInput, details?: string): Promise<IProject> {
+  public async update(id: number, payload: IProjectInput, actorEmail: string, details?: string): Promise<IProject> {
     this.validate(payload);
+    await this.ensureCategoriesLoaded();
 
     const existingProject = await this.repo.getById(id);
+    if (!existingProject) throw new Error("Dự án không tồn tại.");
+
+    const [role, profile] = await Promise.all([
+      this.deptRepo.getUserSRMRole(actorEmail),
+      this.deptRepo.getEmployeeProfile(actorEmail),
+    ]);
+    let deptEmails: string[] = [];
+    if (profile?.deptCode) {
+      deptEmails = await this.deptRepo.getEmailsByDeptCode(profile.deptCode);
+    }
+
+    if (!this.canEdit(role, existingProject, actorEmail, deptEmails)) {
+      throw new Error("Bạn không có quyền chỉnh sửa dự án này hoặc dự án đã bị khóa (hoàn thành/hủy).");
+    }
+
+    if (role === SRMRole.Employee) {
+      const oldMembers = [...(existingProject.memberEmails || [])].map(e => e.toLowerCase()).sort();
+      const newMembers = [...(payload.memberEmails || [])].map(e => e.toLowerCase()).sort();
+      const membersChanged = oldMembers.length !== newMembers.length ||
+        oldMembers.some((val, index) => val !== newMembers[index]);
+
+      if (membersChanged) {
+        throw new Error("Bạn không có quyền thay đổi thành viên của dự án.");
+      }
+    }
+
     const finalPayload: IProjectInput & { internalCode?: string } = { ...payload };
 
-    if (existingProject) {
-      const buChanged = existingProject.businessUnitCode !== payload.businessUnitCode;
-      const amChanged = existingProject.am !== payload.am;
+    const buChanged = existingProject.businessUnitCode !== payload.businessUnitCode;
+    const amChanged = existingProject.am !== payload.am;
 
-      if (buChanged || amChanged) {
-        const newInternalCode = await this.generateInternalCode(payload);
-        finalPayload.internalCode = newInternalCode;
+    if (buChanged || amChanged) {
+      const newInternalCode = await this.generateInternalCode(payload);
+      finalPayload.internalCode = newInternalCode;
 
-        const codeChangeMsg = `• Mã nội bộ: "${existingProject.internalCode || ""}" ➔ "${newInternalCode}"`;
-        details = details ? `${details}\n${codeChangeMsg}` : `Chi tiết cập nhật:\n${codeChangeMsg}`;
-      }
+      const codeChangeMsg = `• Mã nội bộ: "${existingProject.internalCode || ""}" ➔ "${newInternalCode}"`;
+      details = details ? `${details}\n${codeChangeMsg}` : `Chi tiết cập nhật:\n${codeChangeMsg}`;
     }
 
     return this.repo.update(id, finalPayload, details);
   }
 
-  public async delete(id: number): Promise<void> {
+  public async delete(id: number, actorEmail: string): Promise<void> {
+    await this.ensureCategoriesLoaded();
+    const existingProject = await this.repo.getById(id);
+    if (!existingProject) throw new Error("Dự án không tồn tại.");
+
+    const [role, profile] = await Promise.all([
+      this.deptRepo.getUserSRMRole(actorEmail),
+      this.deptRepo.getEmployeeProfile(actorEmail),
+    ]);
+    let deptEmails: string[] = [];
+    if (profile?.deptCode) {
+      deptEmails = await this.deptRepo.getEmailsByDeptCode(profile.deptCode);
+    }
+
+    if (!this.canEdit(role, existingProject, actorEmail, deptEmails) || role === SRMRole.Employee) {
+      throw new Error("Bạn không có quyền xóa dự án này.");
+    }
+
     await this.repo.delete(id);
   }
 
@@ -225,6 +279,7 @@ export default class ProjectService {
     if (!payload.title?.trim()) throw new Error("Tên dự án là bắt buộc."); // PRJ-BR-01
     if (!payload.technologyIds || payload.technologyIds.length === 0)
       throw new Error("Vui lòng chọn ít nhất một công nghệ."); // PRJ-BR-02
+    if (!payload.leaderEmail?.trim()) throw new Error("Người phụ trách chính (Leader) là bắt buộc."); // PRJ-BR-03
     if (!payload.milestoneId) throw new Error("Vui lòng chọn giai đoạn dự án."); // PRJ-BR-06
     if (!payload.statusId) throw new Error("Vui lòng chọn kết quả dự án.");
     if (!payload.customer?.trim()) throw new Error("Thông tin khách hàng là bắt buộc."); // PRJ-BR-05
@@ -236,14 +291,28 @@ export default class ProjectService {
 
   public canEdit(role: SRMRole, project: IProject, userEmail?: string, deptEmails: string[] = []): boolean {
     if (role === SRMRole.Manager) return true;
-    if (role === SRMRole.UnitManager && userEmail) {
-      const projectEmails = [
-        ...(project.leaderEmail ? [project.leaderEmail.toLowerCase()] : []),
-        ...(project.memberEmails || []).map((e) => e.toLowerCase()),
-      ];
-      return projectEmails.some((e) => deptEmails.includes(e));
+
+    // Check project status lock (IsFinish = true)
+    if (this.categoriesCache) {
+      const milestone = this.categoriesCache.find((c) => c.id === project.milestoneId);
+      const status = this.categoriesCache.find((c) => c.id === project.statusId);
+      if (milestone?.isFinish || status?.isFinish) {
+        return false; // Only Manager can edit finished projects
+      }
     }
-    return false; // Employee: read-only
+
+    if (role === SRMRole.UnitManager && userEmail) {
+      if (project.leaderEmail) {
+        return deptEmails.map(e => e.toLowerCase()).includes(project.leaderEmail.toLowerCase());
+      }
+      return false;
+    }
+
+    if (role === SRMRole.Employee && userEmail) {
+      return !!(project.leaderEmail && project.leaderEmail.toLowerCase() === userEmail.toLowerCase());
+    }
+
+    return false; // read-only
   }
 
   private async assertCanCreate(email: string): Promise<void> {
@@ -271,7 +340,7 @@ export default class ProjectService {
     if (scopeInfo.role === SRMRole.UnitManager) {
       if (!scopeInfo.departmentCode) return false;
       const deptEmails = await this.deptRepo.getEmailsByDeptCode(scopeInfo.departmentCode);
-      return projectEmails.some((projectEmail) => deptEmails.includes(projectEmail));
+      return !!(project.leaderEmail && deptEmails.map(e => e.toLowerCase()).includes(project.leaderEmail.toLowerCase()));
     }
 
     return projectEmails.includes(normalizedEmail);

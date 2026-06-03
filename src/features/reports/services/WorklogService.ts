@@ -279,12 +279,9 @@ export default class WorklogService {
     }
 
     const normalizedEmail = employeeEmail.toLowerCase();
-    const [scopeInfo, isMember] = await Promise.all([
-      this.getScopeInfo(normalizedEmail),
-      this.deptRepo.isMemberOfCenter(normalizedEmail),
-    ]);
+    const isMember = await this.deptRepo.isMemberOfCenter(normalizedEmail);
 
-    if (scopeInfo.role !== SRMRole.Employee || !isMember) {
+    if (!isMember) {
       throw new Error("Bạn không có quyền tạo nhật ký công việc.");
     }
   }

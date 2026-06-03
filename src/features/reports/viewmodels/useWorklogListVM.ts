@@ -168,12 +168,8 @@ export const useWorklogListVM = (
       .then(([info, memberOfCenter]) => {
         setScopeInfo(info);
         setIsMember(memberOfCenter);
-        setViewScope(info.scope);
+        setViewScope("own");
         setRoleResolved(true);
-        // Manager/UnitManager mặc định vào tab Nhật ký
-        if (info.role !== SRMRole.Employee) {
-          setActiveMainTab("logs");
-        }
         logger.log("Scope resolved:", info, "isMember:", memberOfCenter);
       })
       .catch((err) => {
@@ -329,7 +325,6 @@ export const useWorklogListVM = (
   // ── My Projects (chỉ load khi là Employee) ─────────────────────────────────
   React.useEffect(() => {
     if (!roleResolved || !scopeInfo) return;
-    if (scopeInfo.role !== SRMRole.Employee) return;
     if (!currentUserEmail) return;
 
     const normalizedEmail = currentUserEmail.toLowerCase();
@@ -356,7 +351,6 @@ export const useWorklogListVM = (
   // ── My Plans (chỉ load khi là Employee) ─────────────────────────────────
   React.useEffect(() => {
     if (!roleResolved || !scopeInfo) return;
-    if (scopeInfo.role !== SRMRole.Employee) return;
     if (!currentUserEmail) return;
 
     void planRepoRef.current.getByCreator(currentUserEmail).then((plans) => {
@@ -470,9 +464,8 @@ export const useWorklogListVM = (
 
   const canEditWorklog = React.useCallback(
     (worklog: IWorklog) =>
-      isEmployee &&
       worklog.employeeEmail.toLowerCase() === currentUserEmail.toLowerCase(),
-    [currentUserEmail, isEmployee],
+    [currentUserEmail],
   );
 
   // ── CRUD handlers ──────────────────────────────────────────────────────────
@@ -633,7 +626,7 @@ export const useWorklogListVM = (
     isManager,
     isUnitManager,
     isEmployee,
-    canCreate: isEmployee && isMember,
+    canCreate: roleResolved && isMember,
     canView: roleResolved && (isManager || isUnitManager || isMember),
     canViewDepartment,
     canViewCenter,

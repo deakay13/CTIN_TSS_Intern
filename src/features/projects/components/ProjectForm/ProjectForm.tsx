@@ -2,6 +2,8 @@ import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { useProjectFormVM } from "../../viewmodels/useProjectFormVM";
+import { useProjectContext } from "../../context/ProjectContext";
+import { SRMRole } from "@core/repositories/DepartmentRepository";
 import {
   CustomTextField,
   DropdownField,
@@ -13,7 +15,7 @@ import {
   BackButton,
   ConfirmDialog,
 } from "@core/ui";
-import { useUnsavedChangesGuard } from "@core/hooks";
+import { useUnsavedChangesGuard, useBlocker } from "@core/hooks";
 import { BU_CODES } from "../../config/constants";
 import styles from "./ProjectForm.module.scss";
 
@@ -252,7 +254,8 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   onSaved,
   onCancel,
 }) => {
-  const vm = useProjectFormVM(context, projectId);
+  const ctx = useProjectContext();
+  const vm = useProjectFormVM(context, ctx.currentUser?.email || "", projectId);
   const {
     form, setField,
     loading, saving, error, errors,
@@ -260,11 +263,14 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
     milestoneOptions, statusOptions, technologyOptions, buOptions, customerOptions, personOptions, memberOptions, amOptions,
     handleSubmit,
     originalForm,
+    currentUserRole,
+    pendingWarning,
+    setPendingWarning,
   } = vm;
 
   const isEdit = !!projectId;
   const isDirty = useUnsavedChangesGuard(form, originalForm, !saving);
-  const [showCancelConfirm, setShowCancelConfirm] = React.useState(false);
+  const blocker = useBlocker(isDirty);
 
   const milestoneOpts = milestoneOptions.map(o => ({ value: String(o.id), label: o.title }));
   const statusOpts = statusOptions.map(o => ({ value: String(o.id), label: o.title }));
@@ -282,7 +288,14 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
     if (result) onSaved();
   };
 
-  const isFormReadOnly = !canEdit;
+  const isFinished = React.useMemo(() => {
+    const milestone = milestoneOptions.find(o => o.id === form.milestoneId);
+    const status = statusOptions.find(o => o.id === form.statusId);
+    return !!(milestone?.isFinish || status?.isFinish);
+  }, [form.milestoneId, form.statusId, milestoneOptions, statusOptions]);
+
+  const isFormReadOnly = !canEdit || (isFinished && currentUserRole !== SRMRole.Manager);
+  const isSensitiveFieldsDisabled = isFormReadOnly || (currentUserRole !== SRMRole.Manager && isEdit);
   const budgetDisplay = typeof form.budget === "number"
     ? form.budget.toLocaleString("en-US")
     : "";
@@ -357,7 +370,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   options={[{ value: "", label: "— Chọn BU —" }, ...buOpts]}
                   value={form.businessUnitCode}
                   onChange={(v) => setField("businessUnitCode", v)}
-                  disabled={isFormReadOnly}
+                  disabled={isFormReadOnly || isSensitiveFieldsDisabled}
                   error={errors.businessUnitCode}
                 />
                 <SearchableDropdown
@@ -367,7 +380,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   value={form.am || null}
                   onChange={(v) => setField("am", v || "")}
                   placeholder={!form.businessUnitCode ? "Vui lòng chọn BU trước..." : "Chọn AM (lọc theo BU)..."}
-                  disabled={isFormReadOnly || !form.businessUnitCode}
+                  disabled={isFormReadOnly || !form.businessUnitCode || isSensitiveFieldsDisabled}
                   error={errors.am}
                 />
               </div>
@@ -412,7 +425,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                     const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];
                     setField("memberEmails", arr.map(String));
                   }}
-                  disabled={isFormReadOnly}
+                  disabled={isFormReadOnly || currentUserRole === SRMRole.Employee}
                 />
               </div>
             </div>
@@ -510,13 +523,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
           <button
             type="button"
             className={formControlStyles.buttonGhost}
-            onClick={() => {
-              if (isDirty) {
-                setShowCancelConfirm(true);
-              } else {
-                onCancel();
-              }
-            }}
+            onClick={onCancel}
             disabled={saving}
           >
             {isFormReadOnly ? "Đóng" : "Huỷ"}
@@ -533,13 +540,26 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
             </button>
           )}
           <ConfirmDialog
-            open={showCancelConfirm}
+            open={blocker.isBlocked}
             title="Bạn có dữ liệu chưa lưu"
             subText="Nếu rời trang bây giờ, toàn bộ thông tin đã nhập sẽ bị mất. Bạn có chắc muốn huỷ?"
             confirmLabel="Rời trang"
             cancelLabel="Tiếp tục chỉnh sửa"
-            onConfirm={onCancel}
-            onCancel={() => setShowCancelConfirm(false)}
+            onConfirm={blocker.confirm}
+            onCancel={blocker.cancel}
+          />
+          <ConfirmDialog
+            open={!!pendingWarning}
+            title="Cảnh báo: Gỡ người quản lý"
+            subText={pendingWarning || ""}
+            confirmLabel="Xác nhận gỡ"
+            cancelLabel="Tiếp tục chỉnh sửa"
+            onConfirm={async () => {
+              setPendingWarning(null);
+              const result = await handleSubmit(true);
+              if (result) onSaved();
+            }}
+            onCancel={() => setPendingWarning(null)}
           />
         </div>
       </div>

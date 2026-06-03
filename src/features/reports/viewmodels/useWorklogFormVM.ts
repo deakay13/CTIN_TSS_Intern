@@ -69,6 +69,7 @@ export const useWorklogFormVM = (
   context: WebPartContext,
   worklogId?: number,
   prefill?: IWorklogFormPrefill,
+  isActiveParam: boolean = true,
 ) => {
   const { preselectedProjectId, preselectedPlanId, preselectedActivityType, preselectedWeek, preselectedYear } = prefill ?? {};
   const worklogRepo = React.useRef(new WorklogRepository(context));
@@ -569,6 +570,9 @@ export const useWorklogFormVM = (
 
   // Auto-load existing worklog when context changes
   React.useEffect(() => {
+    // If not active (e.g. looking at project details tab), do not auto-load
+    if (!isActiveParam) return;
+
     // If worklogId was explicitly passed as prop (edit mode from outside), don't auto-load
     if (worklogId) return; 
     
@@ -648,7 +652,7 @@ export const useWorklogFormVM = (
     return () => {
       isActive = false;
     };
-  }, [form.week, form.year, form.projectId, form.planId, form.activityType, worklogId, context.pageContext.user?.email, plans, projects]);
+  }, [form.week, form.year, form.projectId, form.planId, form.activityType, worklogId, context.pageContext.user?.email, plans, projects, isActiveParam]);
 
   return {
     form, setField,

@@ -125,6 +125,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   const ctx = useProjectContext();
   const navigate = useNavigate();
   const canEdit = ctx.canEditProject(p);
+  const canManageMembers = canEdit && (ctx.isManager || ctx.isUnitManager);
   const trackingToken = getProjectTrackingToken(p);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
 
@@ -218,9 +219,9 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
 
     try {
       const payload = buildPayload(p, newEmails);
-      const updated = await ctx.service.update(p.id, payload, isAdding
+      const updated = await ctx.service.update(p.id, payload, ctx.currentUser.email || "", isAdding
         ? `Thêm thành viên: ${name}`
-        : `Xoá thành viên: ${name}`
+        : `Xóa thành viên: ${name}`
       );
       ctx.updateProjectInList(updated.id, { memberEmails: updated.memberEmails, memberNames: updated.memberNames });
     } catch {
@@ -347,7 +348,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
         {/* ── Thành viên — clickable to open panel ── */}
         <div className={`${styles.cardField} ${styles.fieldFullWidth}`}>
           <span className={styles.fieldLabel}>Thành viên</span>
-          {canEdit ? (
+          {canManageMembers ? (
             <button
               type="button"
               className={styles.memberTrigger}
@@ -496,18 +497,22 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
               <Icon iconName="Edit" />
               <span>Sửa</span>
             </button>
-            <div className={styles.actionDivider} />
-            <button
-              type="button"
-              className={styles.actionBtnDelete}
-              onClick={(e) => {
-                e.stopPropagation();
-                setDeleteConfirmOpen(true);
-              }}
-            >
-              <Icon iconName="Delete" />
-              <span>Xoá</span>
-            </button>
+            {(ctx.isManager || ctx.isUnitManager) && (
+              <>
+                <div className={styles.actionDivider} />
+                <button
+                  type="button"
+                  className={styles.actionBtnDelete}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDeleteConfirmOpen(true);
+                  }}
+                >
+                  <Icon iconName="Delete" />
+                  <span>Xoá</span>
+                </button>
+              </>
+            )}
           </>
         )}
       </div>
