@@ -106,80 +106,64 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
 
   const chartData = React.useMemo(() => {
     if (selectedTab === "technology") {
-      const formattedLabels = technologyDataset.metrics.map((text) => {
-        if (!text) return "";
-        if (text === "SharePoint Framework") return ["SharePoint", "Framework"];
-        if (text === "React / TypeScript") return ["React /", "TypeScript"];
-        if (text.length > 14 && text.includes(" ")) {
-          const parts = text.split(" ");
-          const mid = Math.ceil(parts.length / 2);
-          return [parts.slice(0, mid).join(" "), parts.slice(mid).join(" ")];
-        }
-        return text;
+      // Aggregate & rank technologies by total worklog count across all series
+      const metricTotals = technologyDataset.metrics.map((metric, idx) => ({
+        label: metric,
+        total: technologyDataset.series.reduce((sum, s) => sum + (s.data[idx] || 0), 0),
+        index: idx,
+      }));
+
+      // Sort descending, take top 10, reverse so highest appears at top of horizontal bar
+      const topItems = metricTotals
+        .filter((item) => item.total > 0)
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 10)
+        .reverse();
+
+      const categories = topItems.map((item) => {
+        const text = item.label;
+        return text.length > 30 ? `${text.substring(0, 30)}...` : text;
       });
 
-      return {
-        type: "radar" as const,
-        height: 400,
-        options: {
-          chart: {
-            type: "radar",
-            toolbar: { show: false },
-            parentHeightOffset: 0,
-            offsetY: -20,
-          },
-          grid: {
-            padding: {
-              top: -20,
-              bottom: -20,
-              left: 30,
-              right: 30,
-            },
-          },
-          labels: formattedLabels,
-          stroke: { width: 2 },
-          fill: { opacity: 0.2 },
-          markers: { size: 4 },
-          yaxis: {
-            show: false,
-            min: 0,
-          },
-          legend: {
-            offsetY: -30,
-            fontSize: "13px",
-            markers: {
-              width: 16,
-              height: 16,
-              offsetX: -2,
-            },
-            itemMargin: {
-              horizontal: 10,
-              vertical: 5,
-            },
-          },
-          xaxis: {
-            categories: formattedLabels,
-            labels: {
-              style: {
-                colors: technologyDataset.metrics.map(() => "#000000"),
-                fontSize: "13px",
-                fontWeight: 600,
-              },
-              formatter: (_value: string, index: number) => {
-                if (!technologyDataset.metrics[index]) {
-                  return _value;
-                }
+      const filteredSeries = technologyDataset.series.map((s) => ({
+        name: s.name,
+        data: topItems.map((item) => s.data[item.index] || 0),
+      }));
 
-                const text = technologyDataset.metrics[index];
-                return text.length > 15 ? `${text.substring(0, 15)}...` : text;
-              },
+      const chartHeight = Math.max(280, topItems.length * 42);
+
+      return {
+        type: "bar" as const,
+        height: chartHeight,
+        options: {
+          chart: { type: "bar", stacked: true, toolbar: { show: false } },
+          plotOptions: {
+            bar: { horizontal: true, borderRadius: 4, barHeight: "62%" },
+          },
+          colors: ["#2563eb", "#f97316", "#16a34a", "#7c3aed", "#dc2626", "#0891b2"],
+          xaxis: {
+            categories,
+            labels: {
+              formatter: (value: number) => `${Math.round(value)}`,
             },
+          },
+          yaxis: {
+            labels: {
+              style: { fontSize: "12px", fontWeight: 600 },
+              maxWidth: 200,
+            },
+          },
+          dataLabels: { enabled: false },
+          legend: {
+            position: "bottom" as const,
+            fontSize: "12px",
+            markers: { width: 12, height: 12, radius: 2 },
+            itemMargin: { horizontal: 10, vertical: 5 },
           },
           tooltip: {
             custom: (props: any): string => {
               const { series, seriesIndex, dataPointIndex, w } = props;
-              const rawCategoryName = w.globals.labels[dataPointIndex];
-              const categoryName = Array.isArray(rawCategoryName) ? rawCategoryName.join(" ") : rawCategoryName;
+              const categoryName = w.globals.labels[dataPointIndex];
               const value = series[seriesIndex][dataPointIndex];
               const seriesName = w.config.series[seriesIndex].name;
 
@@ -207,50 +191,17 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
             {
               breakpoint: 768,
               options: {
-                chart: {
-                  height: 380,
-                  offsetY: -15,
-                },
-                grid: {
-                  padding: {
-                    left: 20,
-                    right: 20,
-                  },
-                },
-                xaxis: {
+                yaxis: {
                   labels: {
-                    style: {
-                      fontSize: "11px",
-                      fontWeight: 600,
-                    },
-                    formatter: (_value: string, index: number) => {
-                      if (!technologyDataset.metrics[index]) {
-                        return _value;
-                      }
-
-                      const text = technologyDataset.metrics[index];
-                      return text.length > 12 ? `${text.substring(0, 12)}...` : text;
-                    },
-                  },
-                },
-                legend: {
-                  fontSize: "12px",
-                  offsetY: -10,
-                  markers: {
-                    width: 12,
-                    height: 12,
-                    offsetX: -2,
-                  },
-                  itemMargin: {
-                    horizontal: 5,
-                    vertical: 2,
+                    style: { fontSize: "11px" },
+                    maxWidth: 140,
                   },
                 },
               },
             },
           ],
         },
-        series: technologyDataset.series,
+        series: filteredSeries,
       };
     }
 

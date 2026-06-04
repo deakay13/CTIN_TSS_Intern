@@ -110,7 +110,7 @@ export const WeeklyWorklogTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
 
   return (
     <HomeCell
-      title="Năng suất làm việc kỳ báo cáo"
+      title="Top nhân sự theo tổng effort"
       iconName="BarChartHorizontal"
       size={size}
       isLoading={loading}

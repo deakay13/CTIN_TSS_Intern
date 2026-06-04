@@ -1,4 +1,4 @@
-﻿import * as React from "react";
+import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
 import { WorklogRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService } from "@features/reports";
@@ -438,6 +438,16 @@ export const useHomePageVM = (
         }
       }
 
+      const categoryMap = new Map<number, string>();
+      if (categoriesResult && categoriesResult.status === "fulfilled" && categoriesResult.value.success) {
+        const categories = categoriesResult.value.data as ICategory[];
+        categories.forEach((cat) => {
+          if (cat.id && cat.title) {
+            categoryMap.set(cat.id, cat.title);
+          }
+        });
+      }
+
       const statusMaps = new Map<
         HomeBreakdownActivityType,
         Map<string | number, IHomeCategoryBreakdownItem>
@@ -490,21 +500,35 @@ export const useHomePageVM = (
       };
 
       breakdownLogs.forEach((worklog) => {
-        const hasCategories = !!worklog.categoryIds && worklog.categoryIds.length > 0;
-        const techId = hasCategories ? worklog.categoryIds.join(",") : "unassigned";
-        const techLabel = hasCategories ? (worklog.categoryTitle || "Không rõ") : "Chưa gán";
         const activityType = normalizeBreakdownActivityType(worklog.activityType);
 
-        let techEntry = techRadarMap.get(techId);
-        if (!techEntry) {
-          techEntry = {
-            label: techLabel,
-            counts: { Project: 0, Seminar: 0, Learning: 0, Other: 0 },
-          };
-          techRadarMap.set(techId, techEntry);
+        // Lấy danh sách các công nghệ (tách riêng biệt) của worklog
+        let techs: { id: string | number; label: string }[] = [];
+        if (worklog.categoryIds && worklog.categoryIds.length > 0) {
+          const titles = worklog.categoryTitle ? worklog.categoryTitle.split(", ") : [];
+          techs = worklog.categoryIds.map((id, idx) => {
+            let label = categoryMap.get(id);
+            if (!label && titles[idx]) {
+              label = titles[idx];
+            }
+            return { id, label: label || `Công nghệ ${id}` };
+          });
+        } else {
+          techs = [{ id: "unassigned", label: "Chưa gán" }];
         }
 
-        techEntry.counts[activityType] += 1;
+        // Với mỗi công nghệ, cộng dồn vào techRadarMap
+        techs.forEach((tech) => {
+          let techEntry = techRadarMap.get(tech.id);
+          if (!techEntry) {
+            techEntry = {
+              label: tech.label,
+              counts: { Project: 0, Seminar: 0, Learning: 0, Other: 0 },
+            };
+            techRadarMap.set(tech.id, techEntry);
+          }
+          techEntry.counts[activityType] += 1;
+        });
 
         const phaseMap = phaseMaps.get(activityType);
         if (phaseMap) {

@@ -101,26 +101,40 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
     { id: "project-history", size: "2-cell-horizontal" },
   ],
   unitManager: [
+    // ── Tầng 0: Điều khiển ──
     { id: "week-range-selector", size: "3-cell" },
+
+    // ── Tầng 1: Nhân sự & Effort (LST_Reports) ──
     { id: "manager-summary", size: "4-cell" },
+    { id: "weekly-worklog-tabs", size: "4-cell" },
+
+    // ── Tầng 2: Dự án & Phân loại (LST_Projects + LST_CategoryProject) ──
     { id: "manager-report", size: "4-cell" },
+    { id: "category-breakdown-tabs", size: "4-cell" },
+
+    // ── Tầng 3: Cá nhân ──
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
     { id: "project-list", size: "2-cell-horizontal" },
     { id: "project-history", size: "2-cell-horizontal" },
-    { id: "weekly-worklog-tabs", size: "4-cell" },
-    { id: "category-breakdown-tabs", size: "4-cell" },
   ],
   manager: [
+    // ── Tầng 0: Điều khiển ──
     { id: "week-range-selector", size: "3-cell" },
+
+    // ── Tầng 1: Nhân sự & Effort (LST_Reports) ──
     { id: "manager-summary", size: "4-cell" },
+    { id: "weekly-worklog-tabs", size: "4-cell" },
+
+    // ── Tầng 2: Dự án & Phân loại (LST_Projects + LST_CategoryProject) ──
     { id: "manager-report", size: "4-cell" },
+    { id: "category-breakdown-tabs", size: "4-cell" },
+
+    // ── Tầng 3: Cá nhân ──
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
     { id: "project-list", size: "2-cell-horizontal" },
     { id: "project-history", size: "2-cell-horizontal" },
-    { id: "weekly-worklog-tabs", size: "4-cell" },
-    { id: "category-breakdown-tabs", size: "4-cell" },
   ],
 };
 
