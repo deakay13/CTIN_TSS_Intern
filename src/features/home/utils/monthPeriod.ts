@@ -125,3 +125,35 @@ export function getMonthPeriodLabel(period: Pick<IHomeWeekRange, "year" | "month
 
   return `Tháng ${period.month}/${period.year}`;
 }
+
+export function getPreviousPeriod(period: IHomeWeekRange): IHomeWeekRange {
+  const { year, periodType, month, quarter } = period;
+  if (periodType === "quarter" && quarter) {
+    const prevQuarter = quarter === 1 ? 4 : (quarter - 1) as 1 | 2 | 3 | 4;
+    const prevYear = quarter === 1 ? year - 1 : year;
+    return getQuarterWeekRange(prevYear, prevQuarter);
+  }
+  if (periodType === "year") {
+    return getYearWeekRange(year - 1);
+  }
+  if (periodType === "month" && month) {
+    const prevMonth = month === 1 ? 12 : month - 1;
+    const prevYear = month === 1 ? year - 1 : year;
+    return getMonthWeekRange(prevYear, prevMonth);
+  }
+
+  const weekCount = period.weeks.length;
+  const prevEndWeek = period.startWeek - 1;
+  const prevStartWeek = Math.max(1, prevEndWeek - weekCount + 1);
+  const weeks = [];
+  for (let w = prevStartWeek; w <= prevEndWeek; w++) {
+    weeks.push(w);
+  }
+  return {
+    year: prevEndWeek < 1 ? year - 1 : year,
+    periodType: "range",
+    startWeek: prevStartWeek,
+    endWeek: prevEndWeek,
+    weeks: weeks.length > 0 ? weeks : [1],
+  };
+}

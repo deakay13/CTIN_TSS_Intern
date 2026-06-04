@@ -137,6 +137,7 @@ export interface IHomeMonthlyWorkPackageRow {
 
 export interface IHomeMonthlyReport {
   periodLabel: string;
+  prevPeriodLabel?: string;
   scopeLabel: string;
   totalProjects: number;
   projectsWithWorklogs: number;
@@ -147,6 +148,7 @@ export interface IHomeMonthlyReport {
   statusLabels: string[];
   appendix01Rows: IHomeMonthlyAppendix01Row[];
   appendix02Rows: IHomeMonthlyAppendix02Row[];
+  prevAppendix02Rows?: IHomeMonthlyAppendix02Row[];
   statusMatrix: IHomeMonthlyStatusRow[];
   statusTotals: Record<string, number> & { total: number };
   buDistribution: IHomeMonthlyDistributionRow[];

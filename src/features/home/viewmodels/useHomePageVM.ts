@@ -25,7 +25,7 @@ import {
   EFFORT_LIMIT,
 } from "../constants/homeDashboard.constants";
 import { buildMonthlyReport, WORK_PACKAGE_DEFINITIONS, type IMonthlyReportCategoryConfig } from "../utils/monthlyReportDashboard";
-import { getMonthPeriodLabel, getMonthWeekRange } from "../utils/monthPeriod";
+import { getMonthPeriodLabel, getMonthWeekRange, getPreviousPeriod } from "../utils/monthPeriod";
 
 const logger = createLogger("HomePageVM");
 
@@ -161,7 +161,11 @@ export const useHomePageVM = (
   const [managerSummary, setManagerSummary] = React.useState<IHomeManagerSummary>(
     EMPTY_MANAGER_SUMMARY,
   );
-  const [monthlyReport, setMonthlyReport] = React.useState(EMPTY_MONTHLY_REPORT);
+  const [managerWorklogs, setManagerWorklogs] = React.useState<IWorklog[]>([]);
+  const [prevManagerWorklogs, setPrevManagerWorklogs] = React.useState<IWorklog[]>([]);
+  const [comparisonLoading, setComparisonLoading] = React.useState(false);
+  const [monthlyCategoryConfig, setMonthlyCategoryConfig] = React.useState<IMonthlyReportCategoryConfig | undefined>(undefined);
+
   const [selectedProjectId, setSelectedProjectId] = React.useState<number | null>(null);
 
   const [weeklyReports, setWeeklyReports] = React.useState<IWeeklyReport[]>([]);
@@ -175,6 +179,39 @@ export const useHomePageVM = (
 
   const [selectedPeriod, setSelectedPeriod] = React.useState<IHomeWeekRange>(defaultPeriod);
   const selectedPeriodLabel = getMonthPeriodLabel(selectedPeriod);
+
+  const [customComparisonPeriod, setCustomComparisonPeriod] = React.useState<IHomeWeekRange | null>(null);
+
+  const comparisonPeriod = React.useMemo(() => {
+    if (customComparisonPeriod) return customComparisonPeriod;
+    return getPreviousPeriod(selectedPeriod);
+  }, [selectedPeriod, customComparisonPeriod]);
+
+  const handleSetSelectedPeriod = React.useCallback((period: IHomeWeekRange) => {
+    setSelectedPeriod(period);
+    setCustomComparisonPeriod(null);
+  }, []);
+
+  const monthlyReport = React.useMemo(() => {
+    if (loading || !selectedPeriod) return EMPTY_MONTHLY_REPORT;
+    const isManager = role === SRMRole.Manager;
+    const isUnitManager = role === SRMRole.UnitManager;
+    if (!isManager && !isUnitManager) return EMPTY_MONTHLY_REPORT;
+
+    let scopeLabel = "cá nhân";
+    if (role === SRMRole.UnitManager) scopeLabel = "Phòng ban";
+    if (role === SRMRole.Manager) scopeLabel = "Toàn trung tâm";
+
+    return buildMonthlyReport({
+      projects: trackedProjects,
+      worklogs: managerWorklogs,
+      selectedPeriod,
+      scopeLabel,
+      categoryConfig: monthlyCategoryConfig,
+      prevWorklogs: prevManagerWorklogs,
+      prevPeriod: comparisonPeriod || undefined,
+    });
+  }, [loading, selectedPeriod, trackedProjects, managerWorklogs, monthlyCategoryConfig, prevManagerWorklogs, comparisonPeriod, role]);
 
   const loadDashboard = React.useCallback(async () => {
     if (!currentUser?.email) return;
@@ -191,7 +228,9 @@ export const useHomePageVM = (
     setCategoryBreakdown(EMPTY_CATEGORY_BREAKDOWN);
     setTrackedProjects([]);
     setManagerSummary(EMPTY_MANAGER_SUMMARY);
-    setMonthlyReport(EMPTY_MONTHLY_REPORT);
+    setManagerWorklogs([]);
+    setPrevManagerWorklogs([]);
+    setMonthlyCategoryConfig(undefined);
     setSelectedProjectId(null);
     setWeeklyReports([]);
     setWeeklyReportsError(null);
@@ -199,6 +238,7 @@ export const useHomePageVM = (
 
     const email = currentUser.email.toLowerCase();
     const { startWeek, endWeek, year } = selectedPeriod;
+    const prevPeriod = getPreviousPeriod(selectedPeriod);
     const periodLabel = getMonthPeriodLabel(selectedPeriod);
 
     try {
@@ -258,6 +298,7 @@ export const useHomePageVM = (
       ];
 
       let teamResultIndex: number | null = null;
+      let prevTeamResultIndex: number | null = null;
       let scopeMembersResultIndex: number | null = null;
 
       if (isManager || isUnitManager) {
@@ -271,6 +312,24 @@ export const useHomePageVM = (
                 scope: managerScope,
               }),
             "Tải dữ liệu team summary",
+          ),
+        );
+
+        prevTeamResultIndex = promises.length;
+        promises.push(
+          safeAction(
+            () =>
+              worklogServiceRef.current.getWorklogsByWeekRange(
+                prevPeriod.startWeek,
+                prevPeriod.endWeek,
+                prevPeriod.year,
+                email,
+                {
+                  ...scopeInfo,
+                  scope: managerScope,
+                }
+              ),
+            "Tải dữ liệu team summary kỳ trước",
           ),
         );
 
@@ -296,6 +355,7 @@ export const useHomePageVM = (
       const results = await Promise.allSettled(promises);
       let scopedProjects: IProject[] = [];
       let managerWorklogs: IWorklog[] = [];
+      let prevManagerWorklogs: IWorklog[] = [];
       const categoriesResult = results[3];
       const monthlyCategoryConfig =
         categoriesResult.status === "fulfilled" && categoriesResult.value.success
@@ -398,15 +458,15 @@ export const useHomePageVM = (
           }
         }
 
-        setMonthlyReport(
-          buildMonthlyReport({
-            projects: scopedProjects,
-            worklogs: managerWorklogs,
-            selectedPeriod,
-            scopeLabel,
-            categoryConfig: monthlyCategoryConfig,
-          }),
-        );
+        const prevTeamResult =
+          prevTeamResultIndex !== null ? results[prevTeamResultIndex] : null;
+        if (prevTeamResult && prevTeamResult.status === "fulfilled" && prevTeamResult.value.success) {
+          prevManagerWorklogs = prevTeamResult.value.data || [];
+        }
+
+        setManagerWorklogs(managerWorklogs);
+        setPrevManagerWorklogs(prevManagerWorklogs);
+        setMonthlyCategoryConfig(monthlyCategoryConfig);
       }
 
       const weeklyResult = results[2];
@@ -600,6 +660,54 @@ export const useHomePageVM = (
     void loadDashboard();
   }, [loadDashboard]);
 
+  React.useEffect(() => {
+    if (loading || !currentUser?.email || !comparisonPeriod) return;
+
+    const email = currentUser.email.toLowerCase();
+    const isManager = role === SRMRole.Manager;
+    const isUnitManager = role === SRMRole.UnitManager;
+
+    if (!isManager && !isUnitManager) return;
+
+    const managerScope = isManager ? "center" : "department";
+    let active = true;
+
+    setComparisonLoading(true);
+
+    worklogServiceRef.current.getScopeInfo(email)
+      .then((scopeInfo) => {
+        if (!active) return null;
+        return worklogServiceRef.current.getWorklogsByWeekRange(
+          comparisonPeriod.startWeek,
+          comparisonPeriod.endWeek,
+          comparisonPeriod.year,
+          email,
+          {
+            ...scopeInfo,
+            scope: managerScope,
+          }
+        );
+      })
+      .then((result) => {
+        if (!active) return;
+        if (result) {
+          setPrevManagerWorklogs(result);
+        }
+      })
+      .catch((err) => {
+        logger.error("Error loading comparison worklogs:", err);
+      })
+      .finally(() => {
+        if (active) {
+          setComparisonLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser, comparisonPeriod, role, loading]);
+
   const roleMeta = HOME_ROLE_META[role];
 
   return {
@@ -626,7 +734,10 @@ export const useHomePageVM = (
     weeklyReportsScopeLabel,
     selectedPeriod,
     selectedPeriodLabel,
-    setSelectedPeriod,
+    setSelectedPeriod: handleSetSelectedPeriod,
+    comparisonPeriod,
+    setComparisonPeriod: setCustomComparisonPeriod,
+    comparisonLoading,
     effortLimit: EFFORT_LIMIT * selectedPeriod.weeks.length,
     reload: loadDashboard,
   };

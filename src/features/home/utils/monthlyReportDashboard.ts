@@ -55,6 +55,8 @@ interface IBuildMonthlyReportOptions {
   selectedPeriod: IHomeWeekRange;
   scopeLabel: string;
   categoryConfig?: IMonthlyReportCategoryConfig;
+  prevWorklogs?: IWorklog[];
+  prevPeriod?: IHomeWeekRange;
 }
 
 function normalizeEmail(value?: string | null): string {
@@ -343,6 +345,8 @@ export function buildMonthlyReport({
   selectedPeriod,
   scopeLabel,
   categoryConfig,
+  prevWorklogs,
+  prevPeriod,
 }: IBuildMonthlyReportOptions): IHomeMonthlyReport {
   const configuredMilestoneLabels = categoryConfig?.milestoneLabels?.filter(Boolean);
   const configuredStatusLabels = categoryConfig?.statusLabels?.filter(Boolean);
@@ -445,8 +449,15 @@ export function buildMonthlyReport({
       .filter(Boolean),
   ).size;
 
+  let prevAppendix02Rows: IHomeMonthlyAppendix02Row[] = [];
+  if (prevWorklogs && prevPeriod) {
+    const prevPeriodWorklogs = prevWorklogs.filter((worklog) => isWorklogInPeriod(worklog, prevPeriod));
+    prevAppendix02Rows = buildAppendix02Rows(prevPeriodWorklogs, projectById);
+  }
+
   return {
     periodLabel: getMonthPeriodLabel(selectedPeriod),
+    prevPeriodLabel: prevPeriod ? getMonthPeriodLabel(prevPeriod) : undefined,
     scopeLabel,
     totalProjects: reportProjects.length,
     projectsWithWorklogs: Array.from(projectWorklogs.keys()).filter((projectId) =>
@@ -459,6 +470,7 @@ export function buildMonthlyReport({
     statusLabels,
     appendix01Rows: buildAppendix01Rows(reportProjects, projectWorklogs),
     appendix02Rows,
+    prevAppendix02Rows: prevAppendix02Rows.length > 0 ? prevAppendix02Rows : undefined,
     statusMatrix: statusRows,
     statusTotals,
     buDistribution: buildDistribution(

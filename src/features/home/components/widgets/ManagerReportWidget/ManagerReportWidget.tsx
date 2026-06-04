@@ -8,8 +8,15 @@ import type {
   IHomeMonthlyDistributionRow,
   IHomeMonthlyReport,
   IHomeNarrativeItem,
+  IHomeMonthlyAppendix02Row,
+  IHomeWeekRange,
 } from "../../../models/IHomeDashboard";
 import { useHomeDashboard } from "../../../context/HomeDashboardContext";
+import {
+  getMonthWeekRange,
+  getQuarterWeekRange,
+  getYearWeekRange,
+} from "../../../utils/monthPeriod";
 import styles from "./ManagerReportWidget.module.scss";
 
 const ApexChart = ReactApexChart as unknown as React.ComponentType<{
@@ -331,6 +338,10 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     projectsError,
     monthlyReport,
     managerSummary,
+    selectedPeriod,
+    comparisonPeriod,
+    setComparisonPeriod,
+    comparisonLoading,
   } = useHomeDashboard();
 
   const [showAllAppendix02, setShowAllAppendix02] = React.useState(false);
@@ -560,6 +571,225 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     })),
   }), [chartBase, personnelRoleRows]);
 
+  const comparisonPersonnelData = React.useMemo(() => {
+    const currentMap = new Map<string, {
+      name: string;
+      owner: number;
+      support: number;
+      unknown: number;
+      total: number;
+    }>();
+    monthlyReport.appendix02Rows.forEach((row) => {
+      const key = row.employeeEmail || row.employeeName;
+      if (!currentMap.has(key)) {
+        currentMap.set(key, {
+          name: row.employeeName || row.employeeEmail || "Không rõ",
+          owner: 0,
+          support: 0,
+          unknown: 0,
+          total: 0,
+        });
+      }
+      const item = currentMap.get(key)!;
+      if (row.role === "Chủ trì") item.owner += 1;
+      else if (row.role === "Hỗ trợ") item.support += 1;
+      else item.unknown += 1;
+      item.total += 1;
+    });
+
+    const prevMap = new Map<string, {
+      name: string;
+      owner: number;
+      support: number;
+      unknown: number;
+      total: number;
+    }>();
+    if (monthlyReport.prevAppendix02Rows) {
+      monthlyReport.prevAppendix02Rows.forEach((row) => {
+        const key = row.employeeEmail || row.employeeName;
+        if (!prevMap.has(key)) {
+          prevMap.set(key, {
+            name: row.employeeName || row.employeeEmail || "Không rõ",
+            owner: 0,
+            support: 0,
+            unknown: 0,
+            total: 0,
+          });
+        }
+        const item = prevMap.get(key)!;
+        if (row.role === "Chủ trì") item.owner += 1;
+        else if (row.role === "Hỗ trợ") item.support += 1;
+        else item.unknown += 1;
+        item.total += 1;
+      });
+    }
+
+    const allKeys = Array.from(new Set([...Array.from(currentMap.keys()), ...Array.from(prevMap.keys())]));
+    const scoredKeys = allKeys.map((key) => {
+      const currTotal = currentMap.get(key)?.total || 0;
+      const prevTotal = prevMap.get(key)?.total || 0;
+      const name = currentMap.get(key)?.name || prevMap.get(key)?.name || "Không rõ";
+      return {
+        key,
+        name,
+        score: Math.max(currTotal, prevTotal),
+        totalSum: currTotal + prevTotal
+      };
+    });
+
+    scoredKeys.sort((a, b) => b.score - a.score || b.totalSum - a.totalSum || a.name.localeCompare(b.name));
+    const topKeys = scoredKeys.slice(0, 15);
+
+    const currentRows = topKeys.map((item) => {
+      return currentMap.get(item.key) || {
+        name: item.name,
+        owner: 0,
+        support: 0,
+        unknown: 0,
+        total: 0,
+      };
+    });
+
+    const prevRows = topKeys.map((item) => {
+      return prevMap.get(item.key) || {
+        name: item.name,
+        owner: 0,
+        support: 0,
+        unknown: 0,
+        total: 0,
+      };
+    });
+
+    return {
+      categories: topKeys.map((item) => item.name),
+      currentRows,
+      prevRows
+    };
+  }, [monthlyReport.appendix02Rows, monthlyReport.prevAppendix02Rows]);
+
+  const comparisonCurrentChart = React.useMemo(() => {
+    const categories = comparisonPersonnelData.categories;
+    const rows = comparisonPersonnelData.currentRows;
+    return {
+      options: {
+        ...chartBase,
+        chart: { type: "bar", stacked: true, toolbar: { show: false } },
+        colors: PERSONNEL_ROLE_SERIES.map((series) => series.color),
+        plotOptions: { bar: { borderRadius: 3, columnWidth: "55%" } },
+        xaxis: {
+          categories,
+          labels: {
+            rotate: -45,
+            rotateAlways: true,
+            style: { fontSize: "11px", colors: "#334155" },
+            trim: true,
+          },
+        },
+        yaxis: {
+          min: 0,
+          labels: { formatter: (value: number) => `${Math.round(value)}` },
+          title: { text: "Số dự án", style: { fontSize: "11px", fontWeight: 600 } }
+        },
+        tooltip: { y: { formatter: (value: number) => `${formatNumber(value)} dự án` } },
+      },
+      series: PERSONNEL_ROLE_SERIES.map((series) => ({
+        name: series.label,
+        data: rows.map((row) => row[series.key]),
+      })),
+    };
+  }, [chartBase, comparisonPersonnelData]);
+
+  const comparisonPrevChart = React.useMemo(() => {
+    const categories = comparisonPersonnelData.categories;
+    const rows = comparisonPersonnelData.prevRows;
+    return {
+      options: {
+        ...chartBase,
+        chart: { type: "bar", stacked: true, toolbar: { show: false } },
+        colors: PERSONNEL_ROLE_SERIES.map((series) => series.color),
+        plotOptions: { bar: { borderRadius: 3, columnWidth: "55%" } },
+        xaxis: {
+          categories,
+          labels: {
+            rotate: -45,
+            rotateAlways: true,
+            style: { fontSize: "11px", colors: "#334155" },
+            trim: true,
+          },
+        },
+        yaxis: {
+          min: 0,
+          labels: { formatter: (value: number) => `${Math.round(value)}` },
+          title: { text: "Số dự án", style: { fontSize: "11px", fontWeight: 600 } }
+        },
+        tooltip: { y: { formatter: (value: number) => `${formatNumber(value)} dự án` } },
+      },
+      series: PERSONNEL_ROLE_SERIES.map((series) => ({
+        name: series.label,
+        data: rows.map((row) => row[series.key]),
+      })),
+    };
+  }, [chartBase, comparisonPersonnelData]);
+
+  const comparisonOptions = React.useMemo(() => {
+    if (!selectedPeriod) return [];
+    const { periodType, year } = selectedPeriod;
+
+    if (periodType === "quarter") {
+      return [
+        { key: "q1", text: `Quý 1/${year}`, value: { type: "quarter", val: 1 } },
+        { key: "q2", text: `Quý 2/${year}`, value: { type: "quarter", val: 2 } },
+        { key: "q3", text: `Quý 3/${year}`, value: { type: "quarter", val: 3 } },
+        { key: "q4", text: `Quý 4/${year}`, value: { type: "quarter", val: 4 } },
+      ];
+    }
+
+    if (periodType === "year") {
+      const currentYear = new Date().getFullYear();
+      return Array.from({ length: 5 }, (_, i) => currentYear - i).map((y) => ({
+        key: `y-${y}`,
+        text: `Năm ${y}`,
+        value: { type: "year", val: y }
+      }));
+    }
+
+    // Default to month options (for "month" and "range")
+    return Array.from({ length: 12 }, (_, i) => i + 1).map((m) => ({
+      key: `m-${m}`,
+      text: `Tháng ${m}/${year}`,
+      value: { type: "month", val: m }
+    }));
+  }, [selectedPeriod]);
+
+  const activeComparisonKey = React.useMemo(() => {
+    if (!comparisonPeriod) return "";
+    const { periodType, month, quarter, year } = comparisonPeriod;
+    if (periodType === "quarter" && quarter) return `q${quarter}`;
+    if (periodType === "year") return `y-${year}`;
+    if (month) return `m-${month}`;
+    return "";
+  }, [comparisonPeriod]);
+
+  const handleComparePeriodChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const selectedKey = e.target.value;
+    const option = comparisonOptions.find((opt) => opt.key === selectedKey);
+    if (!option || !selectedPeriod) return;
+
+    let nextPeriod: IHomeWeekRange;
+    const { type, val } = option.value;
+    const { year } = selectedPeriod;
+
+    if (type === "quarter") {
+      nextPeriod = getQuarterWeekRange(year, val as 1 | 2 | 3 | 4);
+    } else if (type === "year") {
+      nextPeriod = getYearWeekRange(val);
+    } else {
+      nextPeriod = getMonthWeekRange(year, val);
+    }
+
+    setComparisonPeriod(nextPeriod);
+  };
+
   const statusChart = React.useMemo(() => ({
     options: {
       ...chartBase,
@@ -648,61 +878,18 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
           />
         </div>
 
-        {/* ══════ Vùng 2: Management Actions ══════ */}
+        {/* ══════ Vùng 2: Tổng quan dự án ══════ */}
         <div
           className={styles.zoneHeader}
           onClick={() => toggleZone("zone2")}
           style={{ cursor: "pointer", userSelect: "none" }}
         >
-          <Icon iconName="AlertSolid" className={styles.zoneIcon} />
-          <span style={{ flex: 1 }}>Nhận định quản trị</span>
+          <Icon iconName="ProjectCollection" className={styles.zoneIcon} />
+          <span style={{ flex: 1 }}>Tổng quan dự án</span>
           <Icon iconName={collapsedZones.zone2 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
         </div>
 
         {!collapsedZones.zone2 && (
-          <div className={styles.narrativeGrid}>
-            <NarrativeList title="Hiện trạng và rủi ro" iconName="Warning" items={monthlyReport.riskItems} variant="risk" />
-            <NarrativeList title="Kế hoạch tiếp theo" iconName="Forward" items={monthlyReport.nextPlanItems} variant="plan" />
-            <NarrativeList title="Kiến nghị" iconName="Feedback" items={monthlyReport.recommendationItems} variant="recommendation" />
-          </div>
-        )}
-
-        {/* ══════ Vùng 3: Workload & Productivity ══════ */}
-        <div
-          className={styles.zoneHeader}
-          onClick={() => toggleZone("zone3")}
-          style={{ cursor: "pointer", userSelect: "none" }}
-        >
-          <Icon iconName="BarChartHorizontal" className={styles.zoneIcon} />
-          <span style={{ flex: 1 }}>Phân bổ nhân sự theo vai trò</span>
-          <Icon iconName={collapsedZones.zone3 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
-        </div>
-
-        {!collapsedZones.zone3 && (
-          <Section title="Nhân sự chủ trì / hỗ trợ" meta={monthlyReport.periodLabel}>
-            {personnelRoleRows.length > 0 ? (
-              <ApexChart
-                options={personnelRoleChart.options as any}
-                series={personnelRoleChart.series}
-                type="bar"
-                height={Math.max(280, personnelRoleRows.length * 36)}
-              />
-            ) : <EmptyText>Không có dữ liệu nhân sự trong kỳ.</EmptyText>}
-          </Section>
-        )}
-
-        {/* ══════ Vùng 4: Project Portfolio ══════ */}
-        <div
-          className={styles.zoneHeader}
-          onClick={() => toggleZone("zone4")}
-          style={{ cursor: "pointer", userSelect: "none" }}
-        >
-          <Icon iconName="ProjectCollection" className={styles.zoneIcon} />
-          <span style={{ flex: 1 }}>Tổng quan dự án</span>
-          <Icon iconName={collapsedZones.zone4 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
-        </div>
-
-        {!collapsedZones.zone4 && (
           <>
             <div className={styles.pairGrid}>
               <Section title="Trạng thái theo giai đoạn">
@@ -750,18 +937,108 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
           </>
         )}
 
-        {/* ══════ Vùng 5: Appendix ══════ */}
+        {/* ══════ Vùng 3: Phân bổ nhân sự theo vai trò ══════ */}
         <div
           className={styles.zoneHeader}
-          onClick={() => toggleZone("zone5")}
+          onClick={() => toggleZone("zone3")}
+          style={{ cursor: "pointer", userSelect: "none" }}
+        >
+          <Icon iconName="BarChartHorizontal" className={styles.zoneIcon} />
+          <span style={{ flex: 1 }}>Phân bổ nhân sự theo vai trò</span>
+          <Icon iconName={collapsedZones.zone3 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
+        </div>
+
+        {!collapsedZones.zone3 && (
+          <>
+            {comparisonPeriod && (
+              <Section
+                title="So sánh phân bổ nhân sự qua 2 kỳ"
+                actions={
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    {comparisonLoading && (
+                      <span style={{ fontSize: 11, fontWeight: 600, color: "#2563eb", fontStyle: "italic", marginRight: 4 }}>
+                        Đang tải...
+                      </span>
+                    )}
+                    <span style={{ fontSize: 12, fontWeight: 600, color: "#64748b" }}>So sánh với:</span>
+                    <select
+                      value={activeComparisonKey}
+                      onChange={handleComparePeriodChange}
+                      className={styles.compareSelect}
+                    >
+                      {comparisonOptions.map((opt) => (
+                        <option key={opt.key} value={opt.key}>
+                          {opt.text}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                }
+              >
+                <div className={styles.pairGrid}>
+                  <div>
+                    <h4 style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: "#475569" }}>
+                      Kỳ so sánh: {monthlyReport.prevPeriodLabel || "Kỳ trước"}
+                    </h4>
+                    {monthlyReport.prevAppendix02Rows && monthlyReport.prevAppendix02Rows.length > 0 ? (
+                      <ApexChart
+                        options={comparisonPrevChart.options as any}
+                        series={comparisonPrevChart.series}
+                        type="bar"
+                        height={320}
+                      />
+                    ) : (
+                      <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed #cbd5e1", borderRadius: 6, backgroundColor: "#f8fafc" }}>
+                        <EmptyText>Không có dữ liệu nhân sự kỳ này.</EmptyText>
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <h4 style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: "#475569" }}>
+                      Kỳ báo cáo: {monthlyReport.periodLabel || "Kỳ này"}
+                    </h4>
+                    {personnelRoleRows.length > 0 ? (
+                      <ApexChart
+                        options={comparisonCurrentChart.options as any}
+                        series={comparisonCurrentChart.series}
+                        type="bar"
+                        height={320}
+                      />
+                    ) : (
+                      <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed #cbd5e1", borderRadius: 6, backgroundColor: "#f8fafc" }}>
+                        <EmptyText>Không có dữ liệu nhân sự kỳ này.</EmptyText>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </Section>
+            )}
+
+            <Section title="Chi tiết kỳ báo cáo hiện tại" meta={monthlyReport.periodLabel}>
+              {personnelRoleRows.length > 0 ? (
+                <ApexChart
+                  options={personnelRoleChart.options as any}
+                  series={personnelRoleChart.series}
+                  type="bar"
+                  height={Math.max(280, personnelRoleRows.length * 36)}
+                />
+              ) : <EmptyText>Không có dữ liệu nhân sự trong kỳ.</EmptyText>}
+            </Section>
+          </>
+        )}
+
+        {/* ══════ Vùng 4: Phụ lục dữ liệu ══════ */}
+        <div
+          className={styles.zoneHeader}
+          onClick={() => toggleZone("zone4")}
           style={{ cursor: "pointer", userSelect: "none" }}
         >
           <Icon iconName="TableComputed" className={styles.zoneIcon} />
           <span style={{ flex: 1 }}>Phụ lục dữ liệu</span>
-          <Icon iconName={collapsedZones.zone5 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
+          <Icon iconName={collapsedZones.zone4 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
         </div>
 
-        {!collapsedZones.zone5 && (
+        {!collapsedZones.zone4 && (
           <Section
             title="Phụ lục 02 - nhân sự theo dự án"
             actions={<CopyButton onClick={() => copyAppendixTable(monthlyReport.appendix02Rows)} />}
@@ -770,6 +1047,25 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
               ? renderAppendix02Preview()
               : <EmptyText>Không có dữ liệu Phụ lục 02 trong kỳ.</EmptyText>}
           </Section>
+        )}
+
+        {/* ══════ Vùng 5: Nhận định quản trị ══════ */}
+        <div
+          className={styles.zoneHeader}
+          onClick={() => toggleZone("zone5")}
+          style={{ cursor: "pointer", userSelect: "none" }}
+        >
+          <Icon iconName="AlertSolid" className={styles.zoneIcon} />
+          <span style={{ flex: 1 }}>Nhận định quản trị</span>
+          <Icon iconName={collapsedZones.zone5 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
+        </div>
+
+        {!collapsedZones.zone5 && (
+          <div className={styles.narrativeGrid}>
+            <NarrativeList title="Hiện trạng và rủi ro" iconName="Warning" items={monthlyReport.riskItems} variant="risk" />
+            <NarrativeList title="Kế hoạch tiếp theo" iconName="Forward" items={monthlyReport.nextPlanItems} variant="plan" />
+            <NarrativeList title="Kiến nghị" iconName="Feedback" items={monthlyReport.recommendationItems} variant="recommendation" />
+          </div>
         )}
       </div>
     </HomeCell>

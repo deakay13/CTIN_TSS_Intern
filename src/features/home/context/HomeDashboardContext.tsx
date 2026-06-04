@@ -44,6 +44,9 @@ export interface IHomeDashboardContext {
   selectedPeriodLabel: string;
   setSelectedPeriod: (period: IHomeWeekRange) => void;
   setSelectedProjectId: (id: number | null) => void;
+  comparisonPeriod: IHomeWeekRange | null;
+  setComparisonPeriod: (period: IHomeWeekRange | null) => void;
+  comparisonLoading: boolean;
   reload: () => void;
 }
 
@@ -73,6 +76,9 @@ const defaultContext: IHomeDashboardContext = {
   selectedPeriodLabel: "",
   setSelectedPeriod: () => {},
   setSelectedProjectId: () => {},
+  comparisonPeriod: null,
+  setComparisonPeriod: () => {},
+  comparisonLoading: false,
   reload: () => {},
 };
 
