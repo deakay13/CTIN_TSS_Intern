@@ -37,17 +37,33 @@
 }
 
 .kpiGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  padding: 16px 20px;
 }
 
 .kpiCard {
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 12px 14px;
-  background: #fff;
-  min-width: 0;
+  flex: 1;
+  min-width: 160px;
+  position: relative;
+  
+  &:not(:last-child) {
+    padding-right: 16px;
+  }
+  
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 10%;
+    height: 80%;
+    width: 1px;
+    background-color: #e2e8f0;
+  }
 }
 
 .kpiLabel {

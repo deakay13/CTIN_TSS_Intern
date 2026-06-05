@@ -14,10 +14,12 @@ interface IHomeCellProps {
   onClick?: () => void;
   isAutoHeight?: boolean;
   children?: React.ReactNode;
+  actions?: React.ReactNode;
+  className?: string;
 }
 
 const renderSkeleton = (size: HomeWidgetSize): React.ReactElement => (
-  <div className={styles.homeCellBody}>
+  <div className={`${styles.homeCellBody} home-cell-body`}>
     <div className={styles.skeletonMetric} />
     <div className={styles.skeletonLineShort} />
     {size === "2-cell-horizontal" ? (
@@ -38,7 +40,7 @@ const renderBody = (props: IHomeCellProps): React.ReactElement => {
   }
   if (props.errorMessage) {
     return (
-      <div className={styles.homeCellBody}>
+      <div className={`${styles.homeCellBody} home-cell-body`}>
         <InlineAlert
           type="error"
           message={props.errorMessage}
@@ -49,7 +51,7 @@ const renderBody = (props: IHomeCellProps): React.ReactElement => {
   }
   if (props.emptyMessage) {
     return (
-      <div className={styles.homeCellBody}>
+      <div className={`${styles.homeCellBody} home-cell-body`}>
         <div className={styles.homeCellEmptyState}>
           <Icon iconName="Inbox" className={styles.homeCellEmptyIcon} />
           <p className={styles.homeCellEmptyText}>{props.emptyMessage}</p>
@@ -57,13 +59,13 @@ const renderBody = (props: IHomeCellProps): React.ReactElement => {
       </div>
     );
   }
-  return <div className={styles.homeCellBody}>{props.children}</div>;
+  return <div className={`${styles.homeCellBody} home-cell-body`}>{props.children}</div>;
 };
 
 const renderHeader = (props: IHomeCellProps): React.ReactNode => {
   if (props.isLoading) {
     return (
-      <div className={styles.homeCellHeader}>
+      <div className={`${styles.homeCellHeader} home-cell-header`}>
         <div className={styles.homeCellTitleGroup}>
           <div className={styles.skeletonIcon} />
           <div className={styles.skeletonTitle} />
@@ -73,14 +75,18 @@ const renderHeader = (props: IHomeCellProps): React.ReactNode => {
   }
 
   return (
-    <div className={styles.homeCellHeader}>
-      <div className={styles.homeCellTitleGroup}>
-        <span className={styles.homeCellIcon} aria-hidden="true">
+    <div className={`${styles.homeCellHeader} home-cell-header`}>
+      <div className={`${styles.homeCellTitleGroup} home-cell-title-group`}>
+        <span className={`${styles.homeCellIcon} home-cell-icon`} aria-hidden="true">
           <Icon iconName={props.iconName} />
         </span>
-        <h2 className={styles.homeCellHeading}>{props.title}</h2>
+        <h2 className={`${styles.homeCellHeading} home-cell-heading`}>{props.title}</h2>
       </div>
-      {props.onClick ? (
+      {props.actions ? (
+        <div className={`${styles.homeCellActions} home-cell-actions`} onClick={(e) => e.stopPropagation()}>
+          {props.actions}
+        </div>
+      ) : props.onClick ? (
         <span className={styles.homeCellChevron} aria-hidden="true">
           <Icon iconName="ChevronRight" />
         </span>
@@ -99,9 +105,8 @@ const renderContent = (props: IHomeCellProps): React.ReactElement => (
 export const HomeCell: React.FC<IHomeCellProps> = (props) => {
   const sizeClass =
     props.size === "2-cell-horizontal" ? styles.homeCellSize2 : styles.homeCellSize1;
-  const className = `${styles.homeCell} ${sizeClass} ${props.onClick ? styles.homeCellInteractive : ""
-    } ${props.isLoading ? styles.homeCellLoading : ""} ${props.isAutoHeight ? styles.homeCellAutoHeight : ""
-    }`;
+  const className = `${styles.homeCell} home-cell ${sizeClass} ${props.onClick ? styles.homeCellInteractive : ""
+    } ${props.isLoading ? styles.homeCellLoading : ""} ${props.isAutoHeight ? styles.homeCellAutoHeight : ""} ${props.className || ""}`;
 
   if (props.onClick) {
     return (

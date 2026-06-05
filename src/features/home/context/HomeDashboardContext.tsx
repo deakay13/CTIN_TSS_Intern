@@ -50,6 +50,12 @@ export interface IHomeDashboardContext {
   setComparisonPeriod: (period: IHomeWeekRange | null) => void;
   comparisonLoading: boolean;
   departments: { code: string; title: string; memberEmails: string[] }[];
+  missingReporters: { departmentName: string; employees: { email: string; name: string }[] }[];
+  operationalNarratives: {
+    risks: { employeeName: string; text: string; projectTitle?: string }[];
+    nextPlans: { employeeName: string; text: string; projectTitle?: string }[];
+    recommendations: { employeeName: string; text: string; projectTitle?: string }[];
+  };
   reload: () => void;
 }
 
@@ -84,6 +90,8 @@ const defaultContext: IHomeDashboardContext = {
   setComparisonPeriod: () => {},
   comparisonLoading: false,
   departments: [],
+  missingReporters: [],
+  operationalNarratives: { risks: [], nextPlans: [], recommendations: [] },
   reload: () => {},
 };
 

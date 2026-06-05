@@ -1,10 +1,175 @@
 import * as React from "react";
-import { Icon } from "@fluentui/react";
+import { Icon, Callout, DirectionalHint } from "@fluentui/react";
 import { formatEffortDays } from "@core/helper";
 import styles from "./ManagerSummaryWidget.module.scss";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
 import { useHomeDashboard } from "../../../context/HomeDashboardContext";
+import type { IHomeWeekRange } from "../../../models/IHomeDashboard";
+import {
+  getMonthPeriodLabel,
+  getMonthRangeWeekRange,
+  getMonthWeekRange,
+  getQuarterWeekRange,
+  getYearWeekRange,
+  MONTH_OPTIONS,
+  QUARTER_OPTIONS,
+} from "../../../utils/monthPeriod";
+
+type PeriodType = "month" | "range" | "quarter" | "year";
+
+interface ISelectOption {
+  key: number | string;
+  text: string;
+}
+
+const PERIOD_OPTIONS: ISelectOption[] = [
+  { key: "month", text: "Tháng" },
+  { key: "range", text: "Khoảng" },
+  { key: "quarter", text: "Quý" },
+  { key: "year", text: "Năm" },
+];
+
+interface ISelectFieldProps {
+  label: string;
+  value: number | string;
+  options: ISelectOption[];
+  isOpen: boolean;
+  onOpen: () => void;
+  onDismiss: () => void;
+  onSelect: (value: number | string) => void;
+}
+
+const SelectField: React.FC<ISelectFieldProps> = ({
+  label,
+  value,
+  options,
+  isOpen,
+  onOpen,
+  onDismiss,
+  onSelect,
+}) => {
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const listboxIdRef = React.useRef(`period-select-${label.toLowerCase().replace(/\s+/g, "-")}`);
+  const [menuWidth, setMenuWidth] = React.useState<number | undefined>(undefined);
+
+  const selectedOption = React.useMemo(
+    () => options.find((option) => option.key === value) ?? null,
+    [options, value],
+  );
+
+  React.useEffect(() => {
+    if (!isOpen) return undefined;
+    const syncMenuWidth = () => {
+      if (containerRef.current) {
+        setMenuWidth(containerRef.current.getBoundingClientRect().width);
+      }
+    };
+    syncMenuWidth();
+    window.addEventListener("resize", syncMenuWidth);
+    return () => window.removeEventListener("resize", syncMenuWidth);
+  }, [isOpen]);
+
+  return (
+    <div className={styles.fieldGroup} ref={containerRef}>
+      <span className={styles.fieldLabel}>{label}</span>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`${styles.fieldTrigger} ${isOpen ? styles.fieldTriggerOpen : ""}`}
+        onClick={() => (isOpen ? onDismiss() : onOpen())}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && isOpen) {
+            event.preventDefault();
+            onDismiss();
+          }
+        }}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? listboxIdRef.current : undefined}
+        title={selectedOption?.text}
+      >
+        <span className={styles.fieldValue}>{selectedOption?.text ?? ""}</span>
+        <Icon
+          iconName="ChevronDown"
+          className={`${styles.fieldChevron} ${isOpen ? styles.fieldChevronOpen : ""}`}
+        />
+      </button>
+
+      {isOpen && containerRef.current && (
+        <Callout
+          className={styles.callout}
+          target={containerRef.current}
+          onDismiss={onDismiss}
+          setInitialFocus={false}
+          directionalHint={DirectionalHint.bottomLeftEdge}
+          isBeakVisible={false}
+          gapSpace={4}
+        >
+          <div
+            className={styles.optionsSurface}
+            style={menuWidth ? { width: `${menuWidth}px` } : undefined}
+          >
+            <div
+              id={listboxIdRef.current}
+              className={styles.optionsList}
+              role="listbox"
+              aria-label={label}
+            >
+              {options.map((option) => {
+                const isSelected = option.key === value;
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    className={`${styles.optionButton} ${isSelected ? styles.optionButtonSelected : ""}`}
+                    onClick={() => {
+                      onSelect(option.key);
+                      onDismiss();
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        onDismiss();
+                        triggerRef.current?.focus();
+                      }
+                    }}
+                    title={option.text}
+                  >
+                    <span className={styles.optionText}>{option.text}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </Callout>
+      )}
+    </div>
+  );
+};
+
+function normalizePeriodType(period?: IHomeWeekRange | null): PeriodType {
+  if (period?.periodType === "quarter" || period?.periodType === "year" || period?.periodType === "range") {
+    return period.periodType;
+  }
+  return "month";
+}
+
+function buildPeriod(
+  year: number,
+  periodType: PeriodType,
+  startMonth: number,
+  endMonth: number,
+  quarter: 1 | 2 | 3 | 4,
+): IHomeWeekRange {
+  if (periodType === "year") return getYearWeekRange(year);
+  if (periodType === "quarter") return getQuarterWeekRange(year, quarter);
+  if (periodType === "range") return getMonthRangeWeekRange(year, startMonth, endMonth);
+  return getMonthWeekRange(year, startMonth);
+}
 
 export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const { 
@@ -13,8 +178,30 @@ export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     managerSummary, 
     managerCardTitle,
     weeklyReports,
-    weeklyReportsScopeLabel
+    weeklyReportsScopeLabel,
+    selectedPeriod,
+    setSelectedPeriod
   } = useHomeDashboard();
+
+  const [openField, setOpenField] = React.useState<"type" | "from" | "to" | "quarter" | "year" | null>(null);
+
+  const monthOptions = React.useMemo(
+    () => MONTH_OPTIONS.map((month) => ({ key: month.value, text: month.label })),
+    [],
+  );
+
+  const quarterOptions = React.useMemo(
+    () => QUARTER_OPTIONS.map((quarter) => ({ key: quarter.value, text: quarter.label })),
+    [],
+  );
+
+  const yearOptions = React.useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    return Array.from({ length: 9 }, (_, index) => currentYear - 4 + index).map((year) => ({
+      key: year,
+      text: String(year),
+    }));
+  }, []);
 
   const totalWorklog = weeklyReports.reduce((sum, r) => sum + (r.totalWorklog || 0), 0);
   const projectEffort = weeklyReports.reduce((sum, r) => sum + (r.projectEffort || 0), 0);
@@ -26,23 +213,120 @@ export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const totalEffort = managerSummary.totalEffort;
   const avgEffort = headcount > 0 ? totalEffort / headcount : 0.0;
 
+  if (!selectedPeriod) return null;
+
+  const selectedType = normalizePeriodType(selectedPeriod);
+  const selectedStartMonth = selectedPeriod.startMonth || selectedPeriod.month || new Date().getMonth() + 1;
+  const selectedEndMonth = Math.max(selectedPeriod.endMonth || selectedStartMonth, selectedStartMonth);
+  const selectedQuarter = (selectedPeriod.quarter || Math.ceil(selectedStartMonth / 3)) as 1 | 2 | 3 | 4;
+
+  const applyPeriod = (
+    nextType: PeriodType,
+    nextStartMonth = selectedStartMonth,
+    nextEndMonth = selectedEndMonth,
+    nextQuarter = selectedQuarter,
+    nextYear = selectedPeriod.year,
+  ) => {
+    setSelectedPeriod(buildPeriod(nextYear, nextType, nextStartMonth, nextEndMonth, nextQuarter));
+  };
+
+  const renderActions = () => {
+    return (
+      <div className={styles.rangeSelectorWrapper}>
+        <SelectField
+          label="Kỳ"
+          value={selectedType}
+          options={PERIOD_OPTIONS}
+          isOpen={openField === "type"}
+          onOpen={() => setOpenField("type")}
+          onDismiss={() => setOpenField((current) => (current === "type" ? null : current))}
+          onSelect={(type) => applyPeriod(type as PeriodType)}
+        />
+
+        {selectedType === "month" ? (
+          <SelectField
+            label="Tháng"
+            value={selectedStartMonth}
+            options={monthOptions}
+            isOpen={openField === "from"}
+            onOpen={() => setOpenField("from")}
+            onDismiss={() => setOpenField((current) => (current === "from" ? null : current))}
+            onSelect={(month) => applyPeriod("month", Number(month), Number(month))}
+          />
+        ) : null}
+
+        {selectedType === "range" ? (
+          <>
+            <SelectField
+              label="Từ"
+              value={selectedStartMonth}
+              options={monthOptions}
+              isOpen={openField === "from"}
+              onOpen={() => setOpenField("from")}
+              onDismiss={() => setOpenField((current) => (current === "from" ? null : current))}
+              onSelect={(month) =>
+                applyPeriod("range", Number(month), Math.max(Number(month), selectedEndMonth))
+              }
+            />
+            <SelectField
+              label="Đến"
+              value={selectedEndMonth}
+              options={monthOptions.filter((month) => Number(month.key) >= selectedStartMonth)}
+              isOpen={openField === "to"}
+              onOpen={() => setOpenField("to")}
+              onDismiss={() => setOpenField((current) => (current === "to" ? null : current))}
+              onSelect={(month) => applyPeriod("range", selectedStartMonth, Number(month))}
+            />
+          </>
+        ) : null}
+
+        {selectedType === "quarter" ? (
+          <SelectField
+            label="Quý"
+            value={selectedQuarter}
+            options={quarterOptions}
+            isOpen={openField === "quarter"}
+            onOpen={() => setOpenField("quarter")}
+            onDismiss={() => setOpenField((current) => (current === "quarter" ? null : current))}
+            onSelect={(quarter) => applyPeriod("quarter", selectedStartMonth, selectedEndMonth, Number(quarter) as 1 | 2 | 3 | 4)}
+          />
+        ) : null}
+
+        <SelectField
+          label="Năm"
+          value={selectedPeriod.year}
+          options={yearOptions}
+          isOpen={openField === "year"}
+          onOpen={() => setOpenField("year")}
+          onDismiss={() => setOpenField((current) => (current === "year" ? null : current))}
+          onSelect={(year) => applyPeriod(selectedType, selectedStartMonth, selectedEndMonth, selectedQuarter, Number(year))}
+        />
+      </div>
+    );
+  };
+
   const renderContent = () => {
     if (headcount === 0 || totalEffort === 0) {
       return (
-        <div className={styles.emptyState}>
-          <Icon iconName="Inbox" className={styles.emptyIcon} />
-          <span>{`Không có hoạt động nào được ghi nhận cho ${weeklyReportsScopeLabel} trong kỳ.`}</span>
+        <div className={styles.widgetContainer}>
+          <div className={styles.metaText}>
+            {weeklyReportsScopeLabel && `Tổng quan ${weeklyReportsScopeLabel.toLowerCase()} • `}
+            {getMonthPeriodLabel(selectedPeriod)}: tuần {selectedPeriod.startWeek} - {selectedPeriod.endWeek}
+          </div>
+          <div className={styles.emptyState}>
+            <Icon iconName="Inbox" className={styles.emptyIcon} />
+            <span>{`Không có hoạt động nào được ghi nhận cho ${weeklyReportsScopeLabel} trong kỳ.`}</span>
+          </div>
         </div>
       );
     }
 
     return (
       <div className={styles.widgetContainer}>
-        {weeklyReportsScopeLabel && (
-          <div className={styles.metaText}>
-            Tổng quan {weeklyReportsScopeLabel} trong kỳ hiện tại
-          </div>
-        )}
+        <div className={styles.metaText}>
+          {weeklyReportsScopeLabel && `Tổng quan ${weeklyReportsScopeLabel.toLowerCase()} • `}
+          {getMonthPeriodLabel(selectedPeriod)}: tuần {selectedPeriod.startWeek} - {selectedPeriod.endWeek}
+        </div>
 
         <div className={styles.summaryStats}>
           <div className={styles.summaryStat}>
@@ -104,6 +388,8 @@ export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       size={size}
       isLoading={loading}
       errorMessage={managerError}
+      actions={renderActions()}
+      className={styles.compactHomeCell}
     >
       {renderContent()}
     </HomeCell>

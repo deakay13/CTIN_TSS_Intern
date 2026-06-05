@@ -178,6 +178,8 @@ export const useHomePageVM = (
   const [comparisonLoading, setComparisonLoading] = React.useState(false);
   const [monthlyCategoryConfig, setMonthlyCategoryConfig] = React.useState<IMonthlyReportCategoryConfig | undefined>(undefined);
   const [departments, setDepartments] = React.useState<{ code: string; title: string; memberEmails: string[] }[]>([]);
+  const [scopeMemberEmails, setScopeMemberEmails] = React.useState<string[]>([]);
+  const [allEmployeeNames, setAllEmployeeNames] = React.useState<Record<string, string>>({});
 
   const [selectedProjectId, setSelectedProjectId] = React.useState<number | null>(null);
 
@@ -245,6 +247,8 @@ export const useHomePageVM = (
     setPrevManagerWorklogs([]);
     setMonthlyCategoryConfig(undefined);
     setDepartments([]);
+    setScopeMemberEmails([]);
+    setAllEmployeeNames({});
     setSelectedProjectId(null);
     setWeeklyReports([]);
     setWeeklyReportsError(null);
@@ -312,6 +316,10 @@ export const useHomePageVM = (
         safeAction(
           () => deptRepoRef.current.getAllDepartments(),
           "Tải danh sách phòng ban",
+        ),
+        safeAction(
+          () => deptRepoRef.current.getAllEmployeeNames(),
+          "Tải ánh xạ tên nhân viên",
         ),
       ];
 
@@ -436,16 +444,26 @@ export const useHomePageVM = (
           scopeMembersResultIndex !== null ? results[scopeMembersResultIndex] : null;
 
         let totalHeadcount = 0;
+        let memberEmails: string[] = [];
         if (
           scopeMembersResult &&
           scopeMembersResult.status === "fulfilled" &&
           scopeMembersResult.value.success
         ) {
-          totalHeadcount = new Set(
-            (scopeMembersResult.value.data as string[]).map((memberEmail) =>
-              memberEmail.toLowerCase(),
-            ),
-          ).size;
+          memberEmails = (scopeMembersResult.value.data as string[]).map((memberEmail) =>
+            memberEmail.toLowerCase()
+          );
+          totalHeadcount = new Set(memberEmails).size;
+        }
+        setScopeMemberEmails(memberEmails);
+
+        const employeeNamesResult = results[5];
+        if (
+          employeeNamesResult &&
+          employeeNamesResult.status === "fulfilled" &&
+          employeeNamesResult.value.success
+        ) {
+          setAllEmployeeNames(employeeNamesResult.value.data);
         }
 
         if (teamResult) {
@@ -751,6 +769,92 @@ export const useHomePageVM = (
     };
   }, [currentUser, comparisonPeriod, role, loading]);
 
+  const missingReporters = React.useMemo(() => {
+    if (loading || (role !== SRMRole.Manager && role !== SRMRole.UnitManager)) {
+      return [];
+    }
+
+    const submittedEmails = new Set(
+      managerWorklogs
+        .filter((log) => log.effort > 0)
+        .map((log) => log.employeeEmail.toLowerCase())
+    );
+
+    const unreportedEmails = scopeMemberEmails.filter(
+      (email) => !submittedEmails.has(email)
+    );
+
+    const groupedMap = new Map<string, { email: string; name: string }[]>();
+    const otherGroup: { email: string; name: string }[] = [];
+
+    unreportedEmails.forEach((email) => {
+      const name = allEmployeeNames[email] || email.split("@")[0];
+      const dept = departments.find((d) =>
+        d.memberEmails.map((e) => e.toLowerCase()).includes(email)
+      );
+
+      if (dept) {
+        if (!groupedMap.has(dept.title)) {
+          groupedMap.set(dept.title, []);
+        }
+        groupedMap.get(dept.title)?.push({ email, name });
+      } else {
+        otherGroup.push({ email, name });
+      }
+    });
+
+    const result: { departmentName: string; employees: { email: string; name: string }[] }[] = [];
+    groupedMap.forEach((employees, departmentName) => {
+      employees.sort((a, b) => a.name.localeCompare(b.name));
+      result.push({ departmentName, employees });
+    });
+
+    result.sort((a, b) => a.departmentName.localeCompare(b.departmentName));
+
+    if (otherGroup.length > 0) {
+      otherGroup.sort((a, b) => a.name.localeCompare(b.name));
+      result.push({ departmentName: "Khác / Ban giám đốc", employees: otherGroup });
+    }
+
+    return result;
+  }, [loading, role, managerWorklogs, scopeMemberEmails, allEmployeeNames, departments]);
+
+  const operationalNarratives = React.useMemo(() => {
+    if (loading || (role !== SRMRole.Manager && role !== SRMRole.UnitManager)) {
+      return { risks: [], nextPlans: [], recommendations: [] };
+    }
+
+    const risks: { employeeName: string; text: string; projectTitle?: string }[] = [];
+    const nextPlans: { employeeName: string; text: string; projectTitle?: string }[] = [];
+    const recommendations: { employeeName: string; text: string; projectTitle?: string }[] = [];
+
+    managerWorklogs.forEach((log) => {
+      if (log.risk && log.risk.trim()) {
+        risks.push({
+          employeeName: log.employeeName,
+          text: log.risk.trim(),
+          projectTitle: log.projectTitle,
+        });
+      }
+      if (log.nextPlan && log.nextPlan.trim()) {
+        nextPlans.push({
+          employeeName: log.employeeName,
+          text: log.nextPlan.trim(),
+          projectTitle: log.projectTitle,
+        });
+      }
+      if (log.recommendation && log.recommendation.trim()) {
+        recommendations.push({
+          employeeName: log.employeeName,
+          text: log.recommendation.trim(),
+          projectTitle: log.projectTitle,
+        });
+      }
+    });
+
+    return { risks, nextPlans, recommendations };
+  }, [loading, role, managerWorklogs]);
+
   const roleMeta = HOME_ROLE_META[role];
 
   const managerCardTitle = React.useMemo(() => {
@@ -759,6 +863,7 @@ export const useHomePageVM = (
       const { periodType } = selectedPeriod;
       if (periodType === "quarter") suffix = "quý này";
       else if (periodType === "year") suffix = "năm này";
+      else if (periodType === "range") suffix = "trong kỳ";
     }
     if (role === SRMRole.Manager) return `Tổng quan trung tâm ${suffix}`;
     if (role === SRMRole.UnitManager) return `Tổng quan phòng ${suffix}`;
@@ -796,6 +901,8 @@ export const useHomePageVM = (
     comparisonLoading,
     effortLimit: EFFORT_LIMIT * selectedPeriod.weeks.length,
     departments,
+    missingReporters,
+    operationalNarratives,
     reload: loadDashboard,
   };
 };

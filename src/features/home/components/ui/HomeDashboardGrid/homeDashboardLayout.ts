@@ -8,6 +8,7 @@ import {
   CategoryBreakdownTabsWidget,
   WeekRangeSelectorWidget,
   ManagerReportWidget,
+  OperationalAlertsWidget,
 } from "../../widgets";
 import type {
   HomeWidgetId,
@@ -23,6 +24,13 @@ export const HOME_WIDGET_REGISTRY: IHomeWidgetDefinition[] = [
     supportedSizes: ["2-cell-horizontal", "3-cell", "4-cell"],
     defaultSize: "3-cell",
     component: WeekRangeSelectorWidget,
+  },
+  {
+    id: "operational-alerts",
+    label: "Giám sát vận hành",
+    supportedSizes: ["1-cell", "2-cell-horizontal", "3-cell"],
+    defaultSize: "1-cell",
+    component: OperationalAlertsWidget,
   },
   {
     id: "personal-effort",
@@ -55,7 +63,7 @@ export const HOME_WIDGET_REGISTRY: IHomeWidgetDefinition[] = [
   {
     id: "manager-summary",
     label: "Tổng quan quản lý",
-    supportedSizes: ["4-cell"],
+    supportedSizes: ["1-cell", "4-cell"],
     defaultSize: "4-cell",
     component: ManagerSummaryWidget,
   },
@@ -84,8 +92,8 @@ export const HOME_WIDGET_REGISTRY: IHomeWidgetDefinition[] = [
 
 const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
   loading: [
-    { id: "week-range-selector", size: "3-cell" },
-    { id: "manager-summary", size: "4-cell" },
+    { id: "manager-summary", size: "1-cell" },
+    { id: "operational-alerts", size: "3-cell" },
     { id: "manager-report", size: "4-cell" },
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
@@ -101,21 +109,17 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
     { id: "project-history", size: "2-cell-horizontal" },
   ],
   unitManager: [
-    // ── Tầng 0: Điều khiển ──
-    { id: "week-range-selector", size: "3-cell" },
-
     // ── Tầng 1: Báo cáo & Nhân sự ──
-    { id: "manager-summary", size: "4-cell" },
+    { id: "manager-summary", size: "1-cell" },
+    { id: "operational-alerts", size: "3-cell" },
     { id: "manager-report", size: "4-cell" },
     { id: "weekly-worklog-tabs", size: "4-cell" },
     { id: "category-breakdown-tabs", size: "4-cell" },
   ],
   manager: [
-    // ── Tầng 0: Điều khiển ──
-    { id: "week-range-selector", size: "3-cell" },
-
     // ── Tầng 1: Báo cáo & Nhân sự ──
-    { id: "manager-summary", size: "4-cell" },
+    { id: "manager-summary", size: "1-cell" },
+    { id: "operational-alerts", size: "3-cell" },
     { id: "manager-report", size: "4-cell" },
     { id: "weekly-worklog-tabs", size: "4-cell" },
     { id: "category-breakdown-tabs", size: "4-cell" },

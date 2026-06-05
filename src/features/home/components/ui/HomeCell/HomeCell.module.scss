@@ -1,5 +1,8 @@
 .homeCell {
   width: 100%;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
   min-height: 230px;
   padding: 22px;
   border: 1px solid var(--home-border);
@@ -26,6 +29,7 @@
 
 .homeCellAutoHeight {
   min-height: unset;
+  flex: none;
 }
 
 .homeCellInteractive {
@@ -57,6 +61,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
+}
+
+.homeCellActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 1;
+  min-width: 0;
 }
 
 .homeCellTitleGroup {
