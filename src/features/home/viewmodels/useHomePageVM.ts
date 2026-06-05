@@ -46,6 +46,18 @@ function normalizeForSearch(value?: string | null): string {
   return normalized.replace(/đ/g, "d").replace(/\s+/g, " ").trim();
 }
 
+function extractEmails(field: any): string[] {
+  if (!field) return [];
+  if (Array.isArray(field.results)) {
+    return field.results.map((u: any) => u.EMail?.trim().toLowerCase()).filter(Boolean);
+  }
+  if (Array.isArray(field)) {
+    return field.map((u: any) => u.EMail?.trim().toLowerCase()).filter(Boolean);
+  }
+  if (field.EMail) return [field.EMail.trim().toLowerCase()];
+  return [];
+}
+
 function isCategoryGroup(category: ICategory, groupKey: "milestone" | "status" | "scope"): boolean {
   const group = normalizeForSearch(category.group);
   if (groupKey === "milestone") return group.includes("giai doan") || group.includes("cot moc");
@@ -165,6 +177,7 @@ export const useHomePageVM = (
   const [prevManagerWorklogs, setPrevManagerWorklogs] = React.useState<IWorklog[]>([]);
   const [comparisonLoading, setComparisonLoading] = React.useState(false);
   const [monthlyCategoryConfig, setMonthlyCategoryConfig] = React.useState<IMonthlyReportCategoryConfig | undefined>(undefined);
+  const [departments, setDepartments] = React.useState<{ code: string; title: string; memberEmails: string[] }[]>([]);
 
   const [selectedProjectId, setSelectedProjectId] = React.useState<number | null>(null);
 
@@ -231,6 +244,7 @@ export const useHomePageVM = (
     setManagerWorklogs([]);
     setPrevManagerWorklogs([]);
     setMonthlyCategoryConfig(undefined);
+    setDepartments([]);
     setSelectedProjectId(null);
     setWeeklyReports([]);
     setWeeklyReportsError(null);
@@ -294,6 +308,10 @@ export const useHomePageVM = (
         safeAction(
           () => categoryRepoRef.current.getAll(),
           "Tải danh mục báo cáo tháng",
+        ),
+        safeAction(
+          () => deptRepoRef.current.getAllDepartments(),
+          "Tải danh sách phòng ban",
         ),
       ];
 
@@ -467,6 +485,31 @@ export const useHomePageVM = (
         setManagerWorklogs(managerWorklogs);
         setPrevManagerWorklogs(prevManagerWorklogs);
         setMonthlyCategoryConfig(monthlyCategoryConfig);
+
+        const departmentsResult = results[4];
+        if (departmentsResult.status === "fulfilled" && departmentsResult.value.success) {
+          const allDepts = departmentsResult.value.data as any[];
+          const centerDept = allDepts.find((d) => d.Code?.toUpperCase() === "TVGP");
+          if (centerDept) {
+            const childDepts = allDepts.filter((d) => d.ParentDepartment?.Id === centerDept.Id);
+            const mappedDepts = childDepts.map((d) => {
+              const emails = new Set<string>();
+              const addEmails = (field: any) => {
+                extractEmails(field).forEach((e) => emails.add(e));
+              };
+              addEmails(d.Manager);
+              addEmails(d.DeputyManager);
+              addEmails(d.Members);
+              addEmails(d.Collaborators);
+              return {
+                code: d.Code || "",
+                title: d.Title || "",
+                memberEmails: Array.from(emails),
+              };
+            });
+            setDepartments(mappedDepts);
+          }
+        }
       }
 
       const weeklyResult = results[2];
@@ -710,6 +753,18 @@ export const useHomePageVM = (
 
   const roleMeta = HOME_ROLE_META[role];
 
+  const managerCardTitle = React.useMemo(() => {
+    let suffix = "tháng này";
+    if (selectedPeriod) {
+      const { periodType } = selectedPeriod;
+      if (periodType === "quarter") suffix = "quý này";
+      else if (periodType === "year") suffix = "năm này";
+    }
+    if (role === SRMRole.Manager) return `Tổng quan trung tâm ${suffix}`;
+    if (role === SRMRole.UnitManager) return `Tổng quan phòng ${suffix}`;
+    return `Tổng quan đơn vị ${suffix}`;
+  }, [role, selectedPeriod]);
+
   return {
     loading,
     error,
@@ -719,7 +774,7 @@ export const useHomePageVM = (
     role,
     homeVariant: roleMeta.homeVariant,
     projectCardTitle: roleMeta.projectCardTitle,
-    managerCardTitle: roleMeta.managerCardTitle,
+    managerCardTitle,
     personalEffort,
     effortBreakdown,
     categoryBreakdown,
@@ -739,6 +794,7 @@ export const useHomePageVM = (
     setComparisonPeriod: setCustomComparisonPeriod,
     comparisonLoading,
     effortLimit: EFFORT_LIMIT * selectedPeriod.weeks.length,
+    departments,
     reload: loadDashboard,
   };
 };

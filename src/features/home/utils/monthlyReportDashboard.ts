@@ -175,13 +175,35 @@ function buildDistribution(
   projects: IProject[],
   milestoneLabels: string[],
   getLabel: (project: IProject) => string,
+  allProjects?: IProject[],
 ): IHomeMonthlyDistributionRow[] {
   const rowMap = new Map<string, IHomeMonthlyDistributionRow>();
 
+  // 1. Pre-populate map with standard BUs
+  const standardBUs = ["BU1", "BU2", "BU3", "BU4", "BU5", "Khác (Vietlott)"];
+  standardBUs.forEach((bu) => {
+    if (!rowMap.has(bu)) {
+      rowMap.set(bu, createDistributionRow(bu, milestoneLabels));
+    }
+  });
+
+  // 2. Pre-populate map with any BUs from all active projects
+  if (allProjects) {
+    allProjects.forEach((project) => {
+      const bu = getLabel(project);
+      if (bu && !rowMap.has(bu)) {
+        rowMap.set(bu, createDistributionRow(bu, milestoneLabels));
+      }
+    });
+  }
+
+  // 3. Count projects in the selected period (with worklogs)
   projects.forEach((project) => {
-    const label = getLabel(project) || "Chưa gán";
+    const label = getLabel(project);
     const milestone = resolveMilestoneLabel(project.milestoneTitle);
-    if (!rowMap.has(label)) rowMap.set(label, createDistributionRow(label, milestoneLabels));
+    if (!rowMap.has(label)) {
+      rowMap.set(label, createDistributionRow(label, milestoneLabels));
+    }
     const row = rowMap.get(label)!;
     row.byMilestone[milestone] = (row.byMilestone[milestone] || 0) + 1;
     row.total += 1;
@@ -193,7 +215,12 @@ function buildDistribution(
       ...row,
       sharePercent: Math.round((row.total / totalProjects) * 1000) / 10,
     }))
-    .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
+    .sort((a, b) => {
+      if (a.label === b.label) return 0;
+      if (a.label.startsWith("Khác")) return 1;
+      if (b.label.startsWith("Khác")) return -1;
+      return a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" });
+    });
 }
 
 function collectNarrativeItems(
@@ -373,7 +400,7 @@ export function buildMonthlyReport({
   const activeProjects = projects.filter((project) => !project.isDeleted);
   const projectById = new Map(activeProjects.map((project) => [project.id, project]));
   const reportProjectMap = new Map<number, IProject>();
-  
+
   projectWorklogs.forEach((_logs, projectId) => {
     const project = projectById.get(projectId);
     if (project) reportProjectMap.set(projectId, project);
@@ -476,7 +503,19 @@ export function buildMonthlyReport({
     buDistribution: buildDistribution(
       reportProjects,
       milestoneLabels,
-      (project) => project.businessUnitCode || "Chưa gán",
+      (project) => {
+        const bu = project.businessUnitCode?.trim();
+        if (!bu) return "Khác (Vietlott)";
+        const upper = bu.toUpperCase();
+        if (upper === "VIETLOT" || upper === "VIETLOTT" || upper === "KHAC" || upper === "KHÁC") {
+          return "Khác (Vietlott)";
+        }
+        if (upper.startsWith("BU")) {
+          return bu;
+        }
+        return "Khác (Vietlott)";
+      },
+      projects,
     ),
     workPackageMatrix,
     riskItems: collectNarrativeItems(periodWorklogs, "risk", 8),

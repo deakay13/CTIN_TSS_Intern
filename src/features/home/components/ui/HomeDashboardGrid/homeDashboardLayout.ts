@@ -109,12 +109,6 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
     { id: "manager-report", size: "4-cell" },
     { id: "weekly-worklog-tabs", size: "4-cell" },
     { id: "category-breakdown-tabs", size: "4-cell" },
-
-    // ── Tầng 2: Cá nhân ──
-    { id: "personal-effort", size: "2-cell-horizontal" },
-    { id: "effort-breakdown", size: "2-cell-horizontal" },
-    { id: "project-list", size: "2-cell-horizontal" },
-    { id: "project-history", size: "2-cell-horizontal" },
   ],
   manager: [
     // ── Tầng 0: Điều khiển ──
@@ -125,12 +119,6 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
     { id: "manager-report", size: "4-cell" },
     { id: "weekly-worklog-tabs", size: "4-cell" },
     { id: "category-breakdown-tabs", size: "4-cell" },
-
-    // ── Tầng 2: Cá nhân ──
-    { id: "personal-effort", size: "2-cell-horizontal" },
-    { id: "effort-breakdown", size: "2-cell-horizontal" },
-    { id: "project-list", size: "2-cell-horizontal" },
-    { id: "project-history", size: "2-cell-horizontal" },
   ],
 };
 

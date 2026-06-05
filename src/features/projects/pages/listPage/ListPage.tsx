@@ -858,7 +858,9 @@ const ProjectListPage: React.FC = () => {
     const codes = new Set(ctx.filteredProjects.map((p) => p.businessUnitCode).filter(Boolean));
     return [
       { value: "", label: "Tất cả BU" },
-      ...Array.from(codes).sort().map((c) => ({ value: c, label: c })),
+      ...Array.from(codes)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
+        .map((c) => ({ value: c, label: c })),
     ];
   }, [ctx.filteredProjects]);
 

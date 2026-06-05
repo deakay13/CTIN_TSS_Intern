@@ -342,7 +342,33 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     comparisonPeriod,
     setComparisonPeriod,
     comparisonLoading,
+    departments,
+    role,
   } = useHomeDashboard();
+
+  const [selectedDeptCode, setSelectedDeptCode] = React.useState<string>("");
+  const [selectedEmails, setSelectedEmails] = React.useState<string[]>([]);
+  const [empSearch, setEmpSearch] = React.useState<string>("");
+  const [empDropdownOpen, setEmpDropdownOpen] = React.useState<boolean>(false);
+  const [chartType, setChartType] = React.useState<"bar" | "line">("bar");
+
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setEmpDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    setSelectedEmails([]);
+    setEmpSearch("");
+  }, [selectedDeptCode]);
 
   const [showAllAppendix02, setShowAllAppendix02] = React.useState(false);
   const [onlyShowUnknownRole, setOnlyShowUnknownRole] = React.useState(false);
@@ -361,6 +387,57 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     zone4: false,
     zone5: false,
   });
+
+  const getFilteredAppendixRows = React.useCallback((rows: any[]) => {
+    if (!rows) return [];
+    let result = rows;
+
+    if (role === "Manager" && selectedDeptCode) {
+      const dept = departments.find((d) => d.code === selectedDeptCode);
+      if (dept) {
+        const memberEmailsSet = new Set(dept.memberEmails.map((e) => e.toLowerCase().trim()));
+        result = result.filter((row) => {
+          const email = (row.employeeEmail || "").toLowerCase().trim();
+          return memberEmailsSet.has(email);
+        });
+      }
+    }
+
+    if (selectedEmails.length > 0) {
+      const selectedSet = new Set(selectedEmails.map((e) => e.toLowerCase().trim()));
+      result = result.filter((row) => {
+        const email = (row.employeeEmail || "").toLowerCase().trim();
+        return selectedSet.has(email);
+      });
+    }
+
+    return result;
+  }, [role, selectedDeptCode, selectedEmails, departments]);
+
+  const allEmployeesInDataset = React.useMemo(() => {
+    const map = new Map<string, string>();
+    monthlyReport.appendix02Rows.forEach((row) => {
+      const email = (row.employeeEmail || "").toLowerCase().trim();
+      const name = row.employeeName || row.employeeEmail || "Không rõ";
+      if (email) map.set(email, name);
+    });
+    if (monthlyReport.prevAppendix02Rows) {
+      monthlyReport.prevAppendix02Rows.forEach((row) => {
+        const email = (row.employeeEmail || "").toLowerCase().trim();
+        const name = row.employeeName || row.employeeEmail || "Không rõ";
+        if (email) map.set(email, name);
+      });
+    }
+    return Array.from(map.entries()).map(([email, name]) => ({ email, name }));
+  }, [monthlyReport.appendix02Rows, monthlyReport.prevAppendix02Rows]);
+
+  const filteredEmployeesForDropdown = React.useMemo(() => {
+    if (!selectedDeptCode) return allEmployeesInDataset;
+    const dept = departments.find((d) => d.code === selectedDeptCode);
+    if (!dept) return allEmployeesInDataset;
+    const memberEmailsSet = new Set(dept.memberEmails.map((e) => e.toLowerCase().trim()));
+    return allEmployeesInDataset.filter((emp) => memberEmailsSet.has(emp.email));
+  }, [allEmployeesInDataset, selectedDeptCode, departments]);
 
   const toggleZone = (zoneKey: string) => {
     setCollapsedZones((prev) => ({
@@ -506,38 +583,6 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     );
   };
 
-  const personnelRoleRows = React.useMemo(() => {
-    const rowMap = new Map<string, {
-      name: string;
-      owner: number;
-      support: number;
-      unknown: number;
-      total: number;
-    }>();
-
-    monthlyReport.appendix02Rows.forEach((row) => {
-      const key = row.employeeEmail || row.employeeName;
-      if (!rowMap.has(key)) {
-        rowMap.set(key, {
-          name: row.employeeName || row.employeeEmail || "Không rõ",
-          owner: 0,
-          support: 0,
-          unknown: 0,
-          total: 0,
-        });
-      }
-
-      const item = rowMap.get(key)!;
-      if (row.role === "Chủ trì") item.owner += 1;
-      else if (row.role === "Hỗ trợ") item.support += 1;
-      else item.unknown += 1;
-      item.total += 1;
-    });
-
-    return Array.from(rowMap.values())
-      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
-      .slice(0, 15);
-  }, [monthlyReport.appendix02Rows]);
 
   const chartBase = React.useMemo(() => ({
     grid: { borderColor: "#e5e7eb" },
@@ -545,33 +590,10 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     legend: { position: "bottom", horizontalAlign: "center", fontSize: "12px" },
   }), []);
 
-  const personnelRoleChart = React.useMemo(() => ({
-    options: {
-      ...chartBase,
-      chart: { type: "bar", stacked: true, toolbar: { show: false } },
-      colors: PERSONNEL_ROLE_SERIES.map((series) => series.color),
-      plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "65%" } },
-      xaxis: {
-        categories: personnelRoleRows.map((row) => row.name),
-        labels: {
-          style: { fontSize: "12px" },
-        },
-      },
-      yaxis: {
-        labels: {
-          style: { fontSize: "12px", fontWeight: 600 },
-          maxWidth: 160,
-        },
-      },
-      tooltip: { y: { formatter: (value: number) => `${formatNumber(value)} dự án` } },
-    },
-    series: PERSONNEL_ROLE_SERIES.map((series) => ({
-      name: series.label,
-      data: personnelRoleRows.map((row) => row[series.key]),
-    })),
-  }), [chartBase, personnelRoleRows]);
-
   const comparisonPersonnelData = React.useMemo(() => {
+    const filteredCurrentRows = getFilteredAppendixRows(monthlyReport.appendix02Rows);
+    const filteredPrevRows = getFilteredAppendixRows(monthlyReport.prevAppendix02Rows || []);
+
     const currentMap = new Map<string, {
       name: string;
       owner: number;
@@ -579,7 +601,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       unknown: number;
       total: number;
     }>();
-    monthlyReport.appendix02Rows.forEach((row) => {
+    filteredCurrentRows.forEach((row) => {
       const key = row.employeeEmail || row.employeeName;
       if (!currentMap.has(key)) {
         currentMap.set(key, {
@@ -604,25 +626,23 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       unknown: number;
       total: number;
     }>();
-    if (monthlyReport.prevAppendix02Rows) {
-      monthlyReport.prevAppendix02Rows.forEach((row) => {
-        const key = row.employeeEmail || row.employeeName;
-        if (!prevMap.has(key)) {
-          prevMap.set(key, {
-            name: row.employeeName || row.employeeEmail || "Không rõ",
-            owner: 0,
-            support: 0,
-            unknown: 0,
-            total: 0,
-          });
-        }
-        const item = prevMap.get(key)!;
-        if (row.role === "Chủ trì") item.owner += 1;
-        else if (row.role === "Hỗ trợ") item.support += 1;
-        else item.unknown += 1;
-        item.total += 1;
-      });
-    }
+    filteredPrevRows.forEach((row) => {
+      const key = row.employeeEmail || row.employeeName;
+      if (!prevMap.has(key)) {
+        prevMap.set(key, {
+          name: row.employeeName || row.employeeEmail || "Không rõ",
+          owner: 0,
+          support: 0,
+          unknown: 0,
+          total: 0,
+        });
+      }
+      const item = prevMap.get(key)!;
+      if (row.role === "Chủ trì") item.owner += 1;
+      else if (row.role === "Hỗ trợ") item.support += 1;
+      else item.unknown += 1;
+      item.total += 1;
+    });
 
     const allKeys = Array.from(new Set([...Array.from(currentMap.keys()), ...Array.from(prevMap.keys())]));
     const scoredKeys = allKeys.map((key) => {
@@ -638,7 +658,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     });
 
     scoredKeys.sort((a, b) => b.score - a.score || b.totalSum - a.totalSum || a.name.localeCompare(b.name));
-    const topKeys = scoredKeys.slice(0, 15);
+    const topKeys = scoredKeys;
 
     const currentRows = topKeys.map((item) => {
       return currentMap.get(item.key) || {
@@ -665,17 +685,80 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       currentRows,
       prevRows
     };
-  }, [monthlyReport.appendix02Rows, monthlyReport.prevAppendix02Rows]);
+  }, [getFilteredAppendixRows, monthlyReport.appendix02Rows, monthlyReport.prevAppendix02Rows, selectedEmails]);
 
-  const comparisonCurrentChart = React.useMemo(() => {
+  const comparisonGroupedStackedChart = React.useMemo(() => {
     const categories = comparisonPersonnelData.categories;
-    const rows = comparisonPersonnelData.currentRows;
+    const currentRows = comparisonPersonnelData.currentRows;
+    const prevRows = comparisonPersonnelData.prevRows;
+
+    const prevPeriodLabel = monthlyReport.prevPeriodLabel || "Kỳ trước";
+    const periodLabel = monthlyReport.periodLabel || "Kỳ này";
+
     return {
       options: {
         ...chartBase,
         chart: { type: "bar", stacked: true, toolbar: { show: false } },
-        colors: PERSONNEL_ROLE_SERIES.map((series) => series.color),
-        plotOptions: { bar: { borderRadius: 3, columnWidth: "55%" } },
+        colors: ["#93c5fd", "#fdba74", "#2563eb", "#f97316"],
+        plotOptions: { bar: { horizontal: false, borderRadius: 3, columnWidth: "65%" } },
+        xaxis: {
+          categories,
+          labels: {
+            rotate: -45,
+            rotateAlways: true,
+            style: { fontSize: "11px", colors: "#334155" },
+            trim: true,
+          },
+        },
+        yaxis: {
+          min: 0,
+          labels: { formatter: (value: number) => `${Math.round(value)}` },
+          title: { text: "Số dự án", style: { fontSize: "11px", fontWeight: 600 } }
+        },
+        tooltip: {
+          shared: true,
+          intersect: false,
+          y: { formatter: (value: number) => `${formatNumber(value)} dự án` }
+        },
+      },
+      series: [
+        {
+          name: `${prevPeriodLabel} - Chủ trì`,
+          group: "prev",
+          data: prevRows.map((row) => row.owner),
+        },
+        {
+          name: `${prevPeriodLabel} - Hỗ trợ`,
+          group: "prev",
+          data: prevRows.map((row) => row.support),
+        },
+        {
+          name: `${periodLabel} - Chủ trì`,
+          group: "curr",
+          data: currentRows.map((row) => row.owner),
+        },
+        {
+          name: `${periodLabel} - Hỗ trợ`,
+          group: "curr",
+          data: currentRows.map((row) => row.support),
+        },
+      ],
+    };
+  }, [chartBase, comparisonPersonnelData, monthlyReport.prevPeriodLabel, monthlyReport.periodLabel]);
+
+
+  const comparisonLineChart = React.useMemo(() => {
+    const categories = comparisonPersonnelData.categories;
+    const currentRows = comparisonPersonnelData.currentRows;
+    const prevRows = comparisonPersonnelData.prevRows;
+
+    return {
+      options: {
+        ...chartBase,
+        chart: { type: "line", toolbar: { show: false } },
+        stroke: { curve: "smooth", width: 3 },
+        markers: { size: 5, hover: { size: 7 } },
+        colors: ["#94a3b8", "#2563eb"],
         xaxis: {
           categories,
           labels: {
@@ -692,44 +775,18 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
         },
         tooltip: { y: { formatter: (value: number) => `${formatNumber(value)} dự án` } },
       },
-      series: PERSONNEL_ROLE_SERIES.map((series) => ({
-        name: series.label,
-        data: rows.map((row) => row[series.key]),
-      })),
-    };
-  }, [chartBase, comparisonPersonnelData]);
-
-  const comparisonPrevChart = React.useMemo(() => {
-    const categories = comparisonPersonnelData.categories;
-    const rows = comparisonPersonnelData.prevRows;
-    return {
-      options: {
-        ...chartBase,
-        chart: { type: "bar", stacked: true, toolbar: { show: false } },
-        colors: PERSONNEL_ROLE_SERIES.map((series) => series.color),
-        plotOptions: { bar: { borderRadius: 3, columnWidth: "55%" } },
-        xaxis: {
-          categories,
-          labels: {
-            rotate: -45,
-            rotateAlways: true,
-            style: { fontSize: "11px", colors: "#334155" },
-            trim: true,
-          },
+      series: [
+        {
+          name: `Kỳ so sánh: ${monthlyReport.prevPeriodLabel || "Kỳ trước"}`,
+          data: prevRows.map((row) => row.total),
         },
-        yaxis: {
-          min: 0,
-          labels: { formatter: (value: number) => `${Math.round(value)}` },
-          title: { text: "Số dự án", style: { fontSize: "11px", fontWeight: 600 } }
+        {
+          name: `Kỳ báo cáo: ${monthlyReport.periodLabel || "Kỳ này"}`,
+          data: currentRows.map((row) => row.total),
         },
-        tooltip: { y: { formatter: (value: number) => `${formatNumber(value)} dự án` } },
-      },
-      series: PERSONNEL_ROLE_SERIES.map((series) => ({
-        name: series.label,
-        data: rows.map((row) => row[series.key]),
-      })),
+      ],
     };
-  }, [chartBase, comparisonPersonnelData]);
+  }, [chartBase, comparisonPersonnelData, monthlyReport.prevPeriodLabel, monthlyReport.periodLabel]);
 
   const comparisonOptions = React.useMemo(() => {
     if (!selectedPeriod) return [];
@@ -809,21 +866,32 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     })),
   }), [chartBase, monthlyReport.statusLabels, monthlyReport.statusMatrix]);
 
-  const buChart = React.useMemo(() => ({
-    options: {
-      chart: { type: "donut", toolbar: { show: false } },
-      labels: monthlyReport.buDistribution.map((row) => row.label),
-      colors: CHART_COLORS,
-      legend: { position: "bottom", fontSize: "12px" },
-      dataLabels: { enabled: true, formatter: (value: number) => `${value.toFixed(0)}%` },
-      tooltip: { y: { formatter: (value: number) => `${formatNumber(value)} dự án` } },
-    },
-    series: monthlyReport.buDistribution.map((row) => row.total),
-  }), [monthlyReport.buDistribution]);
+  const buChart = React.useMemo(() => {
+    const activeBUs = monthlyReport.buDistribution.filter((row) => row.total > 0);
+    return {
+      options: {
+        chart: { type: "donut", toolbar: { show: false } },
+        labels: activeBUs.map((row) => row.label),
+        colors: CHART_COLORS,
+        legend: { position: "bottom", fontSize: "12px" },
+        dataLabels: { enabled: true, formatter: (value: number) => `${value.toFixed(0)}%` },
+        tooltip: { y: { formatter: (value: number) => `${formatNumber(value)} dự án` } },
+      },
+      series: activeBUs.map((row) => row.total),
+    };
+  }, [monthlyReport.buDistribution]);
+
+  const widgetTitle = React.useMemo(() => {
+    if (!selectedPeriod) return "Báo cáo tháng";
+    const { periodType } = selectedPeriod;
+    if (periodType === "quarter") return "Báo cáo quý";
+    if (periodType === "year") return "Báo cáo năm";
+    return "Báo cáo tháng";
+  }, [selectedPeriod]);
 
   return (
     <HomeCell
-      title="Báo cáo tháng"
+      title={widgetTitle}
       iconName="ReportDocument"
       size={size}
       isLoading={loading}
@@ -891,14 +959,14 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
 
         {!collapsedZones.zone2 && (
           <>
-            <div className={styles.pairGrid}>
+            <div className={styles.tablePairGrid}>
               <Section title="Trạng thái theo giai đoạn">
                 {monthlyReport.statusMatrix.length > 0 ? (
                   <ApexChart
                     options={statusChart.options as any}
                     series={statusChart.series}
                     type="bar"
-                    height={340}
+                    height={280}
                   />
                 ) : <EmptyText>Không có dữ liệu dự án trong kỳ.</EmptyText>}
               </Section>
@@ -913,14 +981,14 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
               </Section>
             </div>
 
-            <div className={styles.pairGrid}>
+            <div className={styles.tablePairGrid}>
               <Section title="Phân bổ theo BU">
-                {monthlyReport.buDistribution.length > 0 ? (
+                {buChart.series.length > 0 ? (
                   <ApexChart
                     options={buChart.options as any}
                     series={buChart.series}
                     type="donut"
-                    height={320}
+                    height={260}
                   />
                 ) : <EmptyText>Không có dữ liệu BU trong kỳ.</EmptyText>}
               </Section>
@@ -975,55 +1043,175 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
                   </div>
                 }
               >
-                <div className={styles.pairGrid}>
-                  <div>
-                    <h4 style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: "#475569" }}>
-                      Kỳ so sánh: {monthlyReport.prevPeriodLabel || "Kỳ trước"}
-                    </h4>
-                    {monthlyReport.prevAppendix02Rows && monthlyReport.prevAppendix02Rows.length > 0 ? (
-                      <ApexChart
-                        options={comparisonPrevChart.options as any}
-                        series={comparisonPrevChart.series}
-                        type="bar"
-                        height={320}
-                      />
-                    ) : (
-                      <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed #cbd5e1", borderRadius: 6, backgroundColor: "#f8fafc" }}>
-                        <EmptyText>Không có dữ liệu nhân sự kỳ này.</EmptyText>
-                      </div>
-                    )}
+                {/* ── Bộ lọc phòng ban & nhân sự động ── */}
+                <div className={styles.filterBar}>
+                  {/* Lọc theo Phòng ban (chỉ hiện với Manager) */}
+                  {role === "Manager" && (
+                    <div className={styles.filterGroup}>
+                      <span className={styles.filterLabel}>Phòng ban:</span>
+                      <select
+                        value={selectedDeptCode}
+                        onChange={(e) => setSelectedDeptCode(e.target.value)}
+                        className={styles.compareSelect}
+                      >
+                        <option value="">Toàn trung tâm</option>
+                        {departments.map((d) => (
+                          <option key={d.code} value={d.code}>
+                            {d.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Lọc theo Nhân sự */}
+                  <div className={styles.filterGroup}>
+                    <span className={styles.filterLabel}>Nhân sự:</span>
+                    <div className={styles.multiSelectContainer} ref={dropdownRef}>
+                      <button
+                        type="button"
+                        className={styles.multiSelectTrigger}
+                        onClick={() => setEmpDropdownOpen(!empDropdownOpen)}
+                      >
+                        <span>
+                          {selectedEmails.length > 0
+                            ? `Đang chọn ${selectedEmails.length} người`
+                            : "Chọn nhân sự..."}
+                        </span>
+                        <Icon iconName={empDropdownOpen ? "ChevronUp" : "ChevronDown"} style={{ fontSize: 10 }} />
+                      </button>
+
+                      {empDropdownOpen && (
+                        <div className={styles.multiSelectDropdown}>
+                          <input
+                            type="text"
+                            placeholder="Tìm nhanh..."
+                            className={styles.searchBox}
+                            value={empSearch}
+                            onChange={(e) => setEmpSearch(e.target.value)}
+                          />
+                          <div className={styles.checkboxList}>
+                            {filteredEmployeesForDropdown
+                              .filter((emp) =>
+                                emp.name.toLowerCase().includes(empSearch.toLowerCase()) ||
+                                emp.email.toLowerCase().includes(empSearch.toLowerCase())
+                              )
+                              .map((emp) => {
+                                const isChecked = selectedEmails.includes(emp.email);
+                                return (
+                                  <label key={emp.email} className={styles.checkboxItem}>
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => {
+                                        if (isChecked) {
+                                          setSelectedEmails(selectedEmails.filter((e) => e !== emp.email));
+                                        } else {
+                                          setSelectedEmails([...selectedEmails, emp.email]);
+                                        }
+                                      }}
+                                    />
+                                    <span>{emp.name}</span>
+                                  </label>
+                                );
+                              })}
+                            {filteredEmployeesForDropdown.length === 0 && (
+                              <span style={{ fontSize: 11, color: "#94a3b8", padding: "4px 8px" }}>
+                                Không có dữ liệu nhân sự.
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <h4 style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: "#475569" }}>
-                      Kỳ báo cáo: {monthlyReport.periodLabel || "Kỳ này"}
-                    </h4>
-                    {personnelRoleRows.length > 0 ? (
-                      <ApexChart
-                        options={comparisonCurrentChart.options as any}
-                        series={comparisonCurrentChart.series}
-                        type="bar"
-                        height={320}
-                      />
-                    ) : (
-                      <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed #cbd5e1", borderRadius: 6, backgroundColor: "#f8fafc" }}>
-                        <EmptyText>Không có dữ liệu nhân sự kỳ này.</EmptyText>
-                      </div>
-                    )}
+
+                  {/* Toggle loại biểu đồ (Cột ⇄ Dây) */}
+                  <div className={styles.filterGroup} style={{ marginLeft: "auto" }}>
+                    <div className={styles.chartToggleContainer}>
+                      <button
+                        type="button"
+                        title="Biểu đồ cột"
+                        className={`${styles.chartToggleButton} ${chartType === "bar" ? styles.active : ""}`}
+                        onClick={() => setChartType("bar")}
+                      >
+                        <Icon iconName="BarChartVertical" style={{ fontSize: 14 }} />
+                      </button>
+                      <button
+                        type="button"
+                        title="Biểu đồ dây"
+                        className={`${styles.chartToggleButton} ${chartType === "line" ? styles.active : ""}`}
+                        onClick={() => setChartType("line")}
+                      >
+                        <Icon iconName="Timeline" style={{ fontSize: 14 }} />
+                      </button>
+                    </div>
                   </div>
                 </div>
+
+                {/* Danh sách nhãn nhân sự đã chọn */}
+                {selectedEmails.length > 0 && (
+                  <div className={styles.tagsContainer}>
+                    {selectedEmails.map((email) => {
+                      const emp = allEmployeesInDataset.find((e) => e.email === email);
+                      const label = emp ? emp.name : email;
+                      return (
+                        <span key={email} className={styles.tagChip}>
+                          <span>{label}</span>
+                          <span
+                            className={styles.tagClose}
+                            onClick={() => setSelectedEmails(selectedEmails.filter((e) => e !== email))}
+                          >
+                            ×
+                          </span>
+                        </span>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      style={{ border: "none", background: "none", fontSize: 11, color: "#dc2626", fontWeight: 600, cursor: "pointer", padding: "4px 6px" }}
+                      onClick={() => setSelectedEmails([])}
+                    >
+                      Xoá tất cả chọn
+                    </button>
+                  </div>
+                )}
+
+                {/* ── Phần vẽ biểu đồ ── */}
+                {chartType === "line" ? (
+                  <div>
+                    {comparisonPersonnelData.categories.length > 0 ? (
+                      <ApexChart
+                        options={comparisonLineChart.options as any}
+                        series={comparisonLineChart.series}
+                        type="line"
+                        height={320}
+                      />
+                    ) : (
+                      <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed #cbd5e1", borderRadius: 6, backgroundColor: "#f8fafc" }}>
+                        <EmptyText>Không có dữ liệu nhân sự kỳ này.</EmptyText>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    {comparisonPersonnelData.categories.length > 0 ? (
+                      <ApexChart
+                        options={comparisonGroupedStackedChart.options as any}
+                        series={comparisonGroupedStackedChart.series}
+                        type="bar"
+                        height={320}
+                      />
+                    ) : (
+                      <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed #cbd5e1", borderRadius: 6, backgroundColor: "#f8fafc" }}>
+                        <EmptyText>Không có dữ liệu nhân sự kỳ này.</EmptyText>
+                      </div>
+                    )}
+                  </div>
+                )}
               </Section>
             )}
 
-            <Section title="Chi tiết kỳ báo cáo hiện tại" meta={monthlyReport.periodLabel}>
-              {personnelRoleRows.length > 0 ? (
-                <ApexChart
-                  options={personnelRoleChart.options as any}
-                  series={personnelRoleChart.series}
-                  type="bar"
-                  height={Math.max(280, personnelRoleRows.length * 36)}
-                />
-              ) : <EmptyText>Không có dữ liệu nhân sự trong kỳ.</EmptyText>}
-            </Section>
           </>
         )}
 
