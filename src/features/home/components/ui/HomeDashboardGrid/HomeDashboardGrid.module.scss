@@ -1,0 +1,89 @@
+.splitLayout {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 20px;
+  margin-bottom: 24px;
+  align-items: stretch;
+}
+
+.leftColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rightColumn {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tabsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.tabBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 2px solid var(--home-border, #dbe5f0);
+  padding-bottom: 0px;
+}
+
+.tabButton {
+  background: none;
+  border: none;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--home-muted, #64748b);
+  cursor: pointer;
+  position: relative;
+  transition: color 0.2s ease;
+  outline: none;
+
+  &:hover {
+    color: var(--home-text, #1f2937);
+  }
+
+  &.activeTab {
+    color: var(--home-accent, #0f6cbd);
+    font-weight: 700;
+
+    &::after {
+      content: "";
+      position: absolute;
+      bottom: -2px;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--home-accent, #0f6cbd);
+      border-radius: 999px;
+    }
+  }
+}
+
+.tabContent {
+  animation: fadeIn 0.25s ease-out;
+  min-height: 300px;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .splitLayout {
+    grid-template-columns: 1fr;
+  }
+}

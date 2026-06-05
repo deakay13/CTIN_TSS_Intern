@@ -158,6 +158,31 @@
   line-height: 1.5;
 }
 
+.recBox {
+  margin-top: 8px;
+  background-color: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  padding: 16px;
+  border-radius: 8px;
+}
+
+.recHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #6d28d9;
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.recText {
+  color: #5b21b6;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 /* Badge for Type */
 .typeBadge {
   display: inline-flex;
@@ -200,4 +225,27 @@
   color: #64748b;
   gap: 10px;
   font-size: 14px;
+}
+
+.linkButton {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  background-color: #f0f6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  outline: none;
+
+  &:hover {
+    background-color: #dbeafe;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+  }
 }

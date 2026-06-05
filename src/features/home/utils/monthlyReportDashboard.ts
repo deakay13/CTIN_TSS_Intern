@@ -266,9 +266,13 @@ function collectNarrativeItems(
 
     items.push({
       id: `${field}-${worklog.id}`,
+      worklogId: worklog.id,
       title: worklog.projectTitle || worklog.planTitle || "Công việc khác",
       content,
       employeeName: worklog.employeeName || worklog.employeeEmail,
+      employeeEmail: worklog.employeeEmail,
+      week: worklog.week,
+      year: worklog.year,
       weekLabel: worklog.weekLabel || `Tuần ${worklog.week}/${worklog.year}`,
     });
     if (items.length >= limit) break;

@@ -1,24 +1,24 @@
 
 require("./WeekRangeSelectorWidget.module.css");
 const styles = {
-  widgetBody: 'widgetBody_992cf840',
-  rangeSelectorWrapper: 'rangeSelectorWrapper_992cf840',
-  fieldGroup: 'fieldGroup_992cf840',
-  fieldLabel: 'fieldLabel_992cf840',
-  fieldTrigger: 'fieldTrigger_992cf840',
-  fieldTriggerOpen: 'fieldTriggerOpen_992cf840',
-  fieldValue: 'fieldValue_992cf840',
-  fieldChevron: 'fieldChevron_992cf840',
-  fieldChevronOpen: 'fieldChevronOpen_992cf840',
-  callout: 'callout_992cf840',
-  optionsSurface: 'optionsSurface_992cf840',
-  optionsList: 'optionsList_992cf840',
-  optionButton: 'optionButton_992cf840',
-  optionButtonSelected: 'optionButtonSelected_992cf840',
-  optionText: 'optionText_992cf840',
-  errorBanner: 'errorBanner_992cf840',
-  errorIcon: 'errorIcon_992cf840',
-  errorText: 'errorText_992cf840'
+  widgetBody: 'widgetBody_33f9c4c8',
+  rangeSelectorWrapper: 'rangeSelectorWrapper_33f9c4c8',
+  fieldGroup: 'fieldGroup_33f9c4c8',
+  fieldLabel: 'fieldLabel_33f9c4c8',
+  fieldTrigger: 'fieldTrigger_33f9c4c8',
+  fieldTriggerOpen: 'fieldTriggerOpen_33f9c4c8',
+  fieldValue: 'fieldValue_33f9c4c8',
+  fieldChevron: 'fieldChevron_33f9c4c8',
+  fieldChevronOpen: 'fieldChevronOpen_33f9c4c8',
+  callout: 'callout_33f9c4c8',
+  optionsSurface: 'optionsSurface_33f9c4c8',
+  optionsList: 'optionsList_33f9c4c8',
+  optionButton: 'optionButton_33f9c4c8',
+  optionButtonSelected: 'optionButtonSelected_33f9c4c8',
+  optionText: 'optionText_33f9c4c8',
+  errorBanner: 'errorBanner_33f9c4c8',
+  errorIcon: 'errorIcon_33f9c4c8',
+  errorText: 'errorText_33f9c4c8'
 };
 
 export default styles;

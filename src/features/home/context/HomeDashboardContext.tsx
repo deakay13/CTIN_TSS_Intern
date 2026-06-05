@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { IProject } from "@features/projects";
 import type { IWeeklyReport } from "@features/reports";
 import type {
@@ -19,6 +20,7 @@ import {
 } from "../constants/homeDashboard.constants";
 
 export interface IHomeDashboardContext {
+  spContext?: WebPartContext;
   loading: boolean;
   error: string | null;
   effortError: string | null;
@@ -52,6 +54,7 @@ export interface IHomeDashboardContext {
 }
 
 const defaultContext: IHomeDashboardContext = {
+  spContext: undefined,
   loading: true,
   error: null,
   effortError: null,

@@ -766,6 +766,7 @@ export const useHomePageVM = (
   }, [role, selectedPeriod]);
 
   return {
+    spContext: context,
     loading,
     error,
     effortError,

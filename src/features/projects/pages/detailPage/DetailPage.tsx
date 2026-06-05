@@ -852,6 +852,8 @@ const ProjectDetailPage: React.FC = () => {
 
   // ── Mobile Báo cáo tab state ──────────────────────────────────────────────
   const canViewReport = ctx.isManager || ctx.isUnitManager;
+
+  // ── Báo cáo tab state ──────────────────────────────────────────────
   const [mobileReports, setMobileReports] = React.useState<IWorklog[]>([]);
   const [mobileReportsLoading, setMobileReportsLoading] = React.useState(false);
   const mobileReportWeekRefs = React.useRef<Record<string, HTMLDivElement | null>>({});
@@ -1209,6 +1211,12 @@ const ProjectDetailPage: React.FC = () => {
                                         <div style={{ background: "#f9fafb", borderLeft: "3px solid #d1d5db", padding: "8px 10px", borderRadius: 6, fontSize: 12 }}>
                                           <strong style={{ color: "#374151", display: "block", marginBottom: 3, fontSize: 11 }}>⏭ Kế hoạch tới:</strong>
                                           {report.nextPlan}
+                                        </div>
+                                      )}
+                                      {report.recommendation && (
+                                        <div style={{ background: "#faf5ff", color: "#6b21a8", borderLeft: "3px solid #a855f7", padding: "8px 10px", borderRadius: 6, fontSize: 12 }}>
+                                          <strong style={{ display: "block", marginBottom: 3, fontSize: 11 }}>💡 Đề xuất / kiến nghị:</strong>
+                                          {report.recommendation}
                                         </div>
                                       )}
                                     </div>

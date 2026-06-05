@@ -18,6 +18,8 @@ import {
   getYearWeekRange,
 } from "../../../utils/monthPeriod";
 import styles from "./ManagerReportWidget.module.scss";
+import EmployeeWorklogPanel from "@features/reports/components/EmployeeWorklogPanel/EmployeeWorklogPanel";
+import type { IWeeklyReport } from "@features/reports";
 
 const ApexChart = ReactApexChart as unknown as React.ComponentType<{
   options: any;
@@ -80,23 +82,15 @@ const KpiCard: React.FC<{
 );
 
 const renderStatusTable = (report: IHomeMonthlyReport): React.ReactElement => {
-  const activeLabels = report.statusLabels.filter((label) =>
-    report.statusMatrix.some((row) => (row.byStatus[label] || 0) > 0)
-  );
-  const hiddenCount = report.statusLabels.length - activeLabels.length;
+  const statusLabels = report.statusLabels;
 
   return (
     <div className={styles.tableScroller}>
-      {hiddenCount > 0 && (
-        <p style={{ margin: "0 0 8px", fontSize: 12, color: "#64748b", fontStyle: "italic" }}>
-          Đã ẩn {hiddenCount} cột không có dữ liệu.
-        </p>
-      )}
       <table className={styles.dataTable}>
         <thead>
           <tr>
             <th className={styles.firstHeaderCell}>Giai đoạn</th>
-            {activeLabels.map((label) => (
+            {statusLabels.map((label) => (
               <th key={label}>{label}</th>
             ))}
             <th>Tổng</th>
@@ -106,7 +100,7 @@ const renderStatusTable = (report: IHomeMonthlyReport): React.ReactElement => {
           {report.statusMatrix.map((row) => (
             <tr key={row.label}>
               <td className={styles.firstCell}>{row.label}</td>
-              {activeLabels.map((label) => {
+              {statusLabels.map((label) => {
                 const val = row.byStatus[label] || 0;
                 // Lọc dự án thuộc ô này
                 const cellProjects = report.appendix01Rows.filter(
@@ -228,8 +222,9 @@ const NarrativeList: React.FC<{
   iconName: string;
   items: IHomeNarrativeItem[];
   variant?: "risk" | "plan" | "recommendation";
-}> = ({ title, iconName, items, variant }) => {
-  const itemClassName = `${styles.narrativeItem} ${
+  onItemClick: (item: IHomeNarrativeItem) => void;
+}> = ({ title, iconName, items, variant, onItemClick }) => {
+  const itemClassName = `${styles.narrativeItem} ${styles.narrativeItemInteractive} ${
     variant === "risk"
       ? styles.narrativeRisk
       : variant === "plan"
@@ -250,7 +245,7 @@ const NarrativeList: React.FC<{
       ) : (
         <div className={styles.narrativeList}>
           {items.map((item) => (
-            <div key={item.id} className={itemClassName}>
+            <div key={item.id} className={itemClassName} onClick={() => onItemClick(item)}>
               <div className={styles.narrativeHeader}>
                 <strong>{item.title}</strong>
                 <span>{item.weekLabel}</span>
@@ -333,6 +328,7 @@ const CopyButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
 
 export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const {
+    spContext,
     loading,
     managerError,
     projectsError,
@@ -351,6 +347,32 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const [empSearch, setEmpSearch] = React.useState<string>("");
   const [empDropdownOpen, setEmpDropdownOpen] = React.useState<boolean>(false);
   const [chartType, setChartType] = React.useState<"bar" | "line">("bar");
+
+  // State for side panel to view full worklog details on narrative click
+  const [selectedReport, setSelectedReport] = React.useState<IWeeklyReport | null>(null);
+  const [isPanelOpen, setIsPanelOpen] = React.useState<boolean>(false);
+
+  const handleNarrativeClick = React.useCallback((item: IHomeNarrativeItem) => {
+    setSelectedReport({
+      id: 0,
+      week: item.week,
+      year: item.year,
+      employeeEmail: item.employeeEmail,
+      employeeName: item.employeeName,
+      projectCount: 0,
+      learningCount: 0,
+      seminarCount: 0,
+      otherCount: 0,
+      totalWorklog: 0,
+      projectEffort: 0,
+      learningEffort: 0,
+      seminarEffort: 0,
+      otherEffort: 0,
+      totalEffort: 0,
+      updatedAt: "",
+    });
+    setIsPanelOpen(true);
+  }, []);
 
   const dropdownRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -1250,12 +1272,40 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
 
         {!collapsedZones.zone5 && (
           <div className={styles.narrativeGrid}>
-            <NarrativeList title="Hiện trạng và rủi ro" iconName="Warning" items={monthlyReport.riskItems} variant="risk" />
-            <NarrativeList title="Kế hoạch tiếp theo" iconName="Forward" items={monthlyReport.nextPlanItems} variant="plan" />
-            <NarrativeList title="Kiến nghị" iconName="Feedback" items={monthlyReport.recommendationItems} variant="recommendation" />
+            <NarrativeList
+              title="Hiện trạng và rủi ro"
+              iconName="Warning"
+              items={monthlyReport.riskItems}
+              variant="risk"
+              onItemClick={handleNarrativeClick}
+            />
+            <NarrativeList
+              title="Kế hoạch tiếp theo"
+              iconName="Forward"
+              items={monthlyReport.nextPlanItems}
+              variant="plan"
+              onItemClick={handleNarrativeClick}
+            />
+            <NarrativeList
+              title="Kiến nghị"
+              iconName="Feedback"
+              items={monthlyReport.recommendationItems}
+              variant="recommendation"
+              onItemClick={handleNarrativeClick}
+            />
           </div>
         )}
       </div>
+
+      {spContext && (
+        <EmployeeWorklogPanel
+          isOpen={isPanelOpen}
+          onClose={() => setIsPanelOpen(false)}
+          report={selectedReport}
+          context={spContext}
+          worklogId={selectedReport ? selectedReport.id : null}
+        />
+      )}
     </HomeCell>
   );
 };

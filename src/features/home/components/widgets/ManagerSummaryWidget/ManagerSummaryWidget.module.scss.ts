@@ -1,20 +1,20 @@
 
 require("./ManagerSummaryWidget.module.css");
 const styles = {
-  widgetContainer: 'widgetContainer_5ee748cd',
-  metaText: 'metaText_5ee748cd',
-  emptyState: 'emptyState_5ee748cd',
-  emptyIcon: 'emptyIcon_5ee748cd',
-  summaryStats: 'summaryStats_5ee748cd',
-  summaryStat: 'summaryStat_5ee748cd',
-  summaryValue: 'summaryValue_5ee748cd',
-  summaryLabel: 'summaryLabel_5ee748cd',
-  activityChips: 'activityChips_5ee748cd',
-  activityChip: 'activityChip_5ee748cd',
-  chipLabel: 'chipLabel_5ee748cd',
-  chipStat: 'chipStat_5ee748cd',
-  chipValue: 'chipValue_5ee748cd',
-  chipPercent: 'chipPercent_5ee748cd'
+  widgetContainer: 'widgetContainer_d0c9acbb',
+  metaText: 'metaText_d0c9acbb',
+  emptyState: 'emptyState_d0c9acbb',
+  emptyIcon: 'emptyIcon_d0c9acbb',
+  summaryStats: 'summaryStats_d0c9acbb',
+  summaryStat: 'summaryStat_d0c9acbb',
+  summaryValue: 'summaryValue_d0c9acbb',
+  summaryLabel: 'summaryLabel_d0c9acbb',
+  activityChips: 'activityChips_d0c9acbb',
+  activityChip: 'activityChip_d0c9acbb',
+  chipLabel: 'chipLabel_d0c9acbb',
+  chipStat: 'chipStat_d0c9acbb',
+  chipValue: 'chipValue_d0c9acbb',
+  chipPercent: 'chipPercent_d0c9acbb'
 };
 
 export default styles;

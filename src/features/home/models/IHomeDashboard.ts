@@ -65,9 +65,13 @@ export interface IHomeCategoryBreakdown {
 
 export interface IHomeNarrativeItem {
   id: string;
+  worklogId: number;
   title: string;
   content: string;
   employeeName: string;
+  employeeEmail: string;
+  week: number;
+  year: number;
   weekLabel: string;
 }
 

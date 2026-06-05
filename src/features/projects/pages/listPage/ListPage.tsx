@@ -1106,6 +1106,18 @@ const ProjectListPage: React.FC = () => {
   }, [location.state, navigate]);
 
   React.useEffect(() => {
+    const state = location.state as { openProjectId?: number; activeTab?: string } | null;
+    if (state?.openProjectId && ctx.projects.length > 0) {
+      const p = ctx.projects.find(item => item.id === state.openProjectId);
+      if (p) {
+        setHistoryPanelProject(p);
+        setProjectPanelActiveTab((state.activeTab as any) || "detail");
+        navigate(location.pathname, { replace: true, state: { ...location.state, openProjectId: undefined, activeTab: undefined } });
+      }
+    }
+  }, [location.state, ctx.projects, navigate]);
+
+  React.useEffect(() => {
     if (highlightedProjectId === null) return;
 
     const timeoutId = window.setTimeout(() => {

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { SidePanel } from "@core/ui/SidePanel";
 import type { IWorklog, IWeeklyReport } from "../../models/IWorklog";
@@ -20,6 +21,7 @@ interface IEmployeeWorklogPanelProps {
   onClose: () => void;
   report: IWeeklyReport | null;
   context: WebPartContext;
+  worklogId?: number | null;
 }
 
 const BADGE_CLASS: Record<string, string> = {
@@ -34,10 +36,12 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
   onClose,
   report,
   context,
+  worklogId,
 }) => {
   const [worklogs, setWorklogs] = React.useState<IWorklog[]>([]);
   const [loading, setLoading] = React.useState(false);
   const repoRef = React.useRef(new WorklogRepository(context));
+  const navigate = useNavigate();
 
   React.useEffect(() => {
     if (!isOpen || !report) {
@@ -57,7 +61,11 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
         "Tải chi tiết worklog",
       );
       if (result.success) {
-        setWorklogs(result.data);
+        let data = result.data || [];
+        if (worklogId) {
+          data = data.filter((w) => Number(w.id) === Number(worklogId));
+        }
+        setWorklogs(data);
       } else {
         logger.error("Failed to load worklogs:", result.error);
       }
@@ -65,7 +73,7 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
     };
 
     void fetch();
-  }, [isOpen, report?.employeeEmail, report?.week, report?.year]);
+  }, [isOpen, report?.employeeEmail, report?.week, report?.year, worklogId]);
 
   if (!report) return null;
 
@@ -73,20 +81,13 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
     <SidePanel
       isOpen={isOpen}
       onClose={onClose}
-      title={report.employeeName}
+      title={worklogId ? `${report.employeeName} - Chi tiết ghi nhận` : report.employeeName}
       headerIcon="ContactCard"
       width="wide"
     >
       {/* ── Summary ── */}
-      <div className={styles.summaryBar}>
-        <div className={`${styles.summaryItem} ${styles.summaryAccent}`}>
-          <span className={styles.summaryNumber}>{report.totalWorklog}</span>
-          <span className={styles.summaryLabel}>Tổng</span>
-        </div>
-        <div className={styles.summaryItem}>
-          <span className={styles.summaryNumber}>{formatEffortDays(report.totalEffort)}</span>
-          <span className={styles.summaryLabel}>Effort</span>
-        </div>
+      {!worklogId && (
+        <div className={styles.summaryBar}>
         {report.projectCount > 0 && (
           <div className={styles.summaryItem}>
             <span className={styles.summaryNumber}>{report.projectCount}</span>
@@ -112,6 +113,7 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
           </div>
         )}
       </div>
+      )}
 
       {/* ── Loading ── */}
       {loading && (
@@ -193,6 +195,31 @@ const EmployeeWorklogPanel: React.FC<IEmployeeWorklogPanelProps> = ({
                     </div>
                     <p className={styles.planText}>{w.nextPlan}</p>
                   </div>
+                )}
+
+                {w.recommendation && (
+                  <div className={styles.recBox}>
+                    <div className={styles.recHeader}>
+                      <Icon iconName="Feedback" /> Đề xuất / kiến nghị
+                    </div>
+                    <p className={styles.recText}>{w.recommendation}</p>
+                  </div>
+                )}
+
+                {w.projectId && (
+                  <button
+                    type="button"
+                    className={styles.linkButton}
+                    onClick={() => {
+                      onClose();
+                      navigate(`/projects`, {
+                        state: { openProjectId: w.projectId, activeTab: "report", fromReports: true },
+                      });
+                    }}
+                  >
+                    <Icon iconName="ProjectCollection" style={{ marginRight: 6 }} />
+                    Xem báo cáo dự án
+                  </button>
                 )}
               </div>
           ))}

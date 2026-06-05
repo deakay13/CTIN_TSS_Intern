@@ -172,21 +172,24 @@
 .dataTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12px;
 
   th {
-    padding: 8px 6px;
+    padding: 6px 4px;
     border-bottom: 1px solid #d1d5db;
     background: #f8fafc;
     color: #334155;
     font-weight: 700;
     text-align: center;
-    white-space: nowrap;
+    white-space: normal;
+    word-break: break-word;
     vertical-align: middle;
+    line-height: 1.25;
+    min-width: 65px;
   }
 
   td {
-    padding: 8px 6px;
+    padding: 6px 4px;
     border-bottom: 1px solid #eef2f7;
     text-align: center;
     vertical-align: middle;
@@ -305,6 +308,17 @@
   font-size: 11px;
   text-align: right;
   font-style: italic;
+}
+
+.narrativeItemInteractive {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 4px 12px rgba(15, 35, 95, 0.08) !important;
+    border-color: rgba(37, 99, 235, 0.45) !important;
+  }
 }
 
 .zeroCell {
