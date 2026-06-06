@@ -180,8 +180,20 @@ export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     weeklyReports,
     weeklyReportsScopeLabel,
     selectedPeriod,
-    setSelectedPeriod
+    setSelectedPeriod,
+    missingReporters,
+    operationalNarratives
   } = useHomeDashboard();
+
+  const [activeTab, setActiveTab] = React.useState<"missing" | "narratives">("missing");
+  const [hoveredNarrative, setHoveredNarrative] = React.useState<"risks" | "plans" | "recommendations" | null>(null);
+  const [calloutTarget, setCalloutTarget] = React.useState<HTMLElement | null>(null);
+
+  const totalMissing = missingReporters.reduce((sum, dept) => sum + dept.employees.length, 0);
+  const totalRisks = operationalNarratives.risks.length;
+  const totalPlans = operationalNarratives.nextPlans.length;
+  const totalRecs = operationalNarratives.recommendations.length;
+  const totalNarratives = totalRisks + totalPlans + totalRecs;
 
   const [openField, setOpenField] = React.useState<"type" | "from" | "to" | "quarter" | "year" | null>(null);
 
@@ -308,74 +320,264 @@ export const ManagerSummaryWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const renderContent = () => {
     if (headcount === 0 || totalEffort === 0) {
       return (
-        <div className={styles.widgetContainer}>
-          <div className={styles.metaText}>
-            {weeklyReportsScopeLabel && `Tổng quan ${weeklyReportsScopeLabel.toLowerCase()} • `}
-            {getMonthPeriodLabel(selectedPeriod)}: tuần {selectedPeriod.startWeek} - {selectedPeriod.endWeek}
+        <div className={styles.combinedGrid}>
+          <div className={styles.leftColumn}>
+            <div className={styles.widgetContainer}>
+              <div className={styles.metaText}>
+                {weeklyReportsScopeLabel && `Tổng quan ${weeklyReportsScopeLabel.toLowerCase()} • `}
+                {getMonthPeriodLabel(selectedPeriod)}: tuần {selectedPeriod.startWeek} - {selectedPeriod.endWeek}
+              </div>
+              <div className={styles.emptyState}>
+                <Icon iconName="Inbox" className={styles.emptyIcon} />
+                <span>{`Không có hoạt động nào được ghi nhận cho ${weeklyReportsScopeLabel} trong kỳ.`}</span>
+              </div>
+            </div>
           </div>
-          <div className={styles.emptyState}>
-            <Icon iconName="Inbox" className={styles.emptyIcon} />
-            <span>{`Không có hoạt động nào được ghi nhận cho ${weeklyReportsScopeLabel} trong kỳ.`}</span>
+          <div className={styles.rightColumn}>
+            {renderMissingReporters()}
           </div>
         </div>
       );
     }
 
     return (
-      <div className={styles.widgetContainer}>
-        <div className={styles.metaText}>
-          {weeklyReportsScopeLabel && `Tổng quan ${weeklyReportsScopeLabel.toLowerCase()} • `}
-          {getMonthPeriodLabel(selectedPeriod)}: tuần {selectedPeriod.startWeek} - {selectedPeriod.endWeek}
+      <div className={styles.combinedGrid}>
+        <div className={styles.leftColumn}>
+          <div className={styles.widgetContainer}>
+            <div className={styles.metaText}>
+              {weeklyReportsScopeLabel && `Tổng quan ${weeklyReportsScopeLabel.toLowerCase()} • `}
+              {getMonthPeriodLabel(selectedPeriod)}: tuần {selectedPeriod.startWeek} - {selectedPeriod.endWeek}
+            </div>
+
+            <div className={styles.summaryStats}>
+              <div className={styles.summaryStat}>
+                <span className={styles.summaryValue}>{managerSummary.totalHeadcount}</span>
+                <span className={styles.summaryLabel}>Tổng nhân sự</span>
+              </div>
+              <div className={styles.summaryStat}>
+                <span className={styles.summaryValue}>{formatEffortDays(totalEffort)} ngày</span>
+                <span className={styles.summaryLabel}>Tổng effort</span>
+              </div>
+              <div className={styles.summaryStat}>
+                <span className={styles.summaryValue}>{formatEffortDays(avgEffort)} ngày</span>
+                <span className={styles.summaryLabel}>Effort bình quân / nhân sự</span>
+              </div>
+              <div className={styles.summaryStat}>
+                <span className={styles.summaryValue}>{totalWorklog}</span>
+                <span className={styles.summaryLabel}>Tổng worklog</span>
+              </div>
+            </div>
+
+            <div className={styles.activityChips}>
+              <div className={styles.activityChip}>
+                <span className={styles.chipLabel}>Dự án</span>
+                <div className={styles.chipStat}>
+                  <span className={styles.chipValue}>{formatEffortDays(projectEffort)} ngày</span>
+                  <span className={styles.chipPercent}>({((projectEffort / totalEffort) * 100).toFixed(0)}%)</span>
+                </div>
+              </div>
+              <div className={styles.activityChip}>
+                <span className={styles.chipLabel}>Học tập</span>
+                <div className={styles.chipStat}>
+                  <span className={styles.chipValue}>{formatEffortDays(learningEffort)} ngày</span>
+                  <span className={styles.chipPercent}>({((learningEffort / totalEffort) * 100).toFixed(0)}%)</span>
+                </div>
+              </div>
+              <div className={styles.activityChip}>
+                <span className={styles.chipLabel}>Hội thảo</span>
+                <div className={styles.chipStat}>
+                  <span className={styles.chipValue}>{formatEffortDays(seminarEffort)} ngày</span>
+                  <span className={styles.chipPercent}>({((seminarEffort / totalEffort) * 100).toFixed(0)}%)</span>
+                </div>
+              </div>
+              <div className={styles.activityChip}>
+                <span className={styles.chipLabel}>Khác</span>
+                <div className={styles.chipStat}>
+                  <span className={styles.chipValue}>{formatEffortDays(otherEffort)} ngày</span>
+                  <span className={styles.chipPercent}>({((otherEffort / totalEffort) * 100).toFixed(0)}%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className={styles.rightColumn}>
+          {renderMissingReporters()}
         </div>
 
-        <div className={styles.summaryStats}>
-          <div className={styles.summaryStat}>
-            <span className={styles.summaryValue}>{managerSummary.totalHeadcount}</span>
-            <span className={styles.summaryLabel}>Tổng nhân sự</span>
-          </div>
-          <div className={styles.summaryStat}>
-            <span className={styles.summaryValue}>{formatEffortDays(totalEffort)} ngày</span>
-            <span className={styles.summaryLabel}>Tổng effort</span>
-          </div>
-          <div className={styles.summaryStat}>
-            <span className={styles.summaryValue}>{formatEffortDays(avgEffort)} ngày</span>
-            <span className={styles.summaryLabel}>Effort bình quân / nhân sự</span>
-          </div>
-          <div className={styles.summaryStat}>
-            <span className={styles.summaryValue}>{totalWorklog}</span>
-            <span className={styles.summaryLabel}>Tổng worklog</span>
-          </div>
-        </div>
+        {calloutTarget && hoveredNarrative && (
+          <Callout
+            className={styles.callout}
+            target={calloutTarget}
+            isBeakVisible={false}
+            directionalHint={DirectionalHint.bottomLeftEdge}
+            gapSpace={4}
+            onDismiss={() => {
+              setCalloutTarget(null);
+              setHoveredNarrative(null);
+            }}
+          >
+            <div className={styles.popupExpandedDetails}>
+              <div className={styles.detailsHeader}>
+                <h4>
+                  {hoveredNarrative === "risks" && "Chi tiết Rủi ro / Vấn đề phát sinh"}
+                  {hoveredNarrative === "plans" && "Chi tiết Kế hoạch tuần tiếp theo"}
+                  {hoveredNarrative === "recommendations" && "Chi tiết Kiến nghị / Đề xuất"}
+                </h4>
+              </div>
+              <div className={styles.popupDetailsList}>
+                {hoveredNarrative === "risks" &&
+                  operationalNarratives.risks.map((item, idx) => (
+                    <div 
+                      key={idx} 
+                      className={styles.detailItem} 
+                      style={{ cursor: "pointer" }}
+                      onClick={() => {
+                        window.dispatchEvent(new CustomEvent('SCROLL_TO_NARRATIVE', { detail: { id: `risk-${item.worklogId}` } }));
+                        setCalloutTarget(null);
+                        setHoveredNarrative(null);
+                      }}
+                    >
+                      <div className={styles.detailMeta}>
+                        <strong className={styles.detailEmpName}>{item.employeeName}</strong>
+                        {item.projectTitle && <span className={styles.projectTag}>{item.projectTitle}</span>}
+                      </div>
+                      <div className={styles.detailText}>{item.text}</div>
+                    </div>
+                  ))}
+                {hoveredNarrative === "plans" &&
+                  operationalNarratives.nextPlans.map((item, idx) => (
+                    <div 
+                      key={idx} 
+                      className={styles.detailItem}
+                      style={{ cursor: "pointer" }}
+                      onClick={() => {
+                        window.dispatchEvent(new CustomEvent('SCROLL_TO_NARRATIVE', { detail: { id: `nextPlan-${item.worklogId}` } }));
+                        setCalloutTarget(null);
+                        setHoveredNarrative(null);
+                      }}
+                    >
+                      <div className={styles.detailMeta}>
+                        <strong className={styles.detailEmpName}>{item.employeeName}</strong>
+                        {item.projectTitle && <span className={styles.projectTag}>{item.projectTitle}</span>}
+                      </div>
+                      <div className={styles.detailText}>{item.text}</div>
+                    </div>
+                  ))}
+                {hoveredNarrative === "recommendations" &&
+                  operationalNarratives.recommendations.map((item, idx) => (
+                    <div 
+                      key={idx} 
+                      className={styles.detailItem}
+                      style={{ cursor: "pointer" }}
+                      onClick={() => {
+                        window.dispatchEvent(new CustomEvent('SCROLL_TO_NARRATIVE', { detail: { id: `recommendation-${item.worklogId}` } }));
+                        setCalloutTarget(null);
+                        setHoveredNarrative(null);
+                      }}
+                    >
+                      <div className={styles.detailMeta}>
+                        <strong className={styles.detailEmpName}>{item.employeeName}</strong>
+                        {item.projectTitle && <span className={styles.projectTag}>{item.projectTitle}</span>}
+                      </div>
+                      <div className={styles.detailText}>{item.text}</div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </Callout>
+        )}
+      </div>
+    );
+  };
 
-        <div className={styles.activityChips}>
-          <div className={styles.activityChip}>
-            <span className={styles.chipLabel}>Dự án</span>
-            <div className={styles.chipStat}>
-              <span className={styles.chipValue}>{formatEffortDays(projectEffort)} ngày</span>
-              <span className={styles.chipPercent}>({((projectEffort / totalEffort) * 100).toFixed(0)}%)</span>
-            </div>
+  const renderMissingReporters = () => {
+    return (
+      <div className={styles.alertsContainer}>
+        <div className={styles.missingHeader}>
+          <div className={styles.missingHeaderLeft}>
+            <span className={styles.missingTitle}>Danh sách Chưa báo cáo</span>
+            {totalMissing > 0 && <span className={styles.tabBadgeRed}>{totalMissing}</span>}
           </div>
-          <div className={styles.activityChip}>
-            <span className={styles.chipLabel}>Học tập</span>
-            <div className={styles.chipStat}>
-              <span className={styles.chipValue}>{formatEffortDays(learningEffort)} ngày</span>
-              <span className={styles.chipPercent}>({((learningEffort / totalEffort) * 100).toFixed(0)}%)</span>
+          {totalNarratives > 0 && (
+            <div className={styles.narrativeBadgesRow}>
+              {totalRisks > 0 && (
+                <div
+                  className={`${styles.narrativeBadge} ${styles.riskBadge}`}
+                  onClick={(e) => {
+                    if (hoveredNarrative === "risks") {
+                      setCalloutTarget(null);
+                      setHoveredNarrative(null);
+                    } else {
+                      setCalloutTarget(e.currentTarget);
+                      setHoveredNarrative("risks");
+                    }
+                  }}
+                >
+                  <Icon iconName="Warning" /> {totalRisks}
+                </div>
+              )}
+              {totalPlans > 0 && (
+                <div
+                  className={`${styles.narrativeBadge} ${styles.planBadge}`}
+                  onClick={(e) => {
+                    if (hoveredNarrative === "plans") {
+                      setCalloutTarget(null);
+                      setHoveredNarrative(null);
+                    } else {
+                      setCalloutTarget(e.currentTarget);
+                      setHoveredNarrative("plans");
+                    }
+                  }}
+                >
+                  <Icon iconName="CalendarWorkWeek" /> {totalPlans}
+                </div>
+              )}
+              {totalRecs > 0 && (
+                <div
+                  className={`${styles.narrativeBadge} ${styles.recBadge}`}
+                  onClick={(e) => {
+                    if (hoveredNarrative === "recommendations") {
+                      setCalloutTarget(null);
+                      setHoveredNarrative(null);
+                    } else {
+                      setCalloutTarget(e.currentTarget);
+                      setHoveredNarrative("recommendations");
+                    }
+                  }}
+                >
+                  <Icon iconName="Lightbulb" /> {totalRecs}
+                </div>
+              )}
             </div>
-          </div>
-          <div className={styles.activityChip}>
-            <span className={styles.chipLabel}>Hội thảo</span>
-            <div className={styles.chipStat}>
-              <span className={styles.chipValue}>{formatEffortDays(seminarEffort)} ngày</span>
-              <span className={styles.chipPercent}>({((seminarEffort / totalEffort) * 100).toFixed(0)}%)</span>
+          )}
+        </div>
+        <div className={styles.tabContent}>
+          {totalMissing === 0 ? (
+            <div className={styles.emptyState}>
+              <Icon iconName="Completed" className={styles.emptyIconSuccess} />
+              <span>100% nhân sự đã nộp báo cáo tuần!</span>
             </div>
-          </div>
-          <div className={styles.activityChip}>
-            <span className={styles.chipLabel}>Khác</span>
-            <div className={styles.chipStat}>
-              <span className={styles.chipValue}>{formatEffortDays(otherEffort)} ngày</span>
-              <span className={styles.chipPercent}>({((otherEffort / totalEffort) * 100).toFixed(0)}%)</span>
+          ) : (
+            <div className={styles.scrollableArea}>
+              {missingReporters.map((dept) => (
+                <div key={dept.departmentName} className={styles.deptGroup}>
+                  <div className={styles.deptHeader}>
+                    <Icon iconName="FabricFolder" className={styles.deptIcon} />
+                    <span className={styles.deptTitle}>{dept.departmentName}</span>
+                    <span className={styles.deptCount}>({dept.employees.length})</span>
+                  </div>
+                  <div className={styles.deptChips}>
+                    {dept.employees.map((emp) => (
+                      <div key={emp.email} className={styles.empChip} title={emp.email}>
+                        <span className={styles.empDot} />
+                        <span className={styles.empName}>{emp.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
+          )}
         </div>
       </div>
     );

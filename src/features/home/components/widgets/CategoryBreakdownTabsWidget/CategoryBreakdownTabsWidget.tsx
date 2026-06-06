@@ -28,7 +28,7 @@ const PHASE_COLORS = [
   "#005a9e",
 ];
 
-export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
+export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps & { isEmbedded?: boolean }> = ({ size, isEmbedded }) => {
   const { loading, categoryBreakdownError, categoryBreakdown, weeklyReportsScopeLabel } = useHomeDashboard();
   const [selectedTab, setSelectedTab] = React.useState<TabKey>("technology");
   const [selectedPhaseCategory, setSelectedPhaseCategory] =
@@ -130,7 +130,7 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
         data: topItems.map((item) => s.data[item.index] || 0),
       }));
 
-      const chartHeight = Math.max(280, topItems.length * 42);
+      const chartHeight = Math.max(120, topItems.length * 45 + 60);
 
       return {
         type: "bar" as const,
@@ -138,13 +138,13 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
         options: {
           chart: { type: "bar", stacked: true, toolbar: { show: false } },
           plotOptions: {
-            bar: { horizontal: true, borderRadius: 4, barHeight: "62%" },
+            bar: { horizontal: true, borderRadius: 4, barHeight: "55%" },
           },
           colors: ["#2563eb", "#f97316", "#16a34a", "#7c3aed", "#dc2626", "#0891b2"],
           xaxis: {
             categories,
             labels: {
-              formatter: (value: number) => `${Math.round(value)}`,
+              formatter: (value: number): string => `${Math.round(value)}`,
             },
           },
           yaxis: {
@@ -206,47 +206,44 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
     }
 
     if (selectedTab === "phase") {
+      const categories = phaseDataset.map((item) => {
+        const text = item.title;
+        return text.length > 30 ? `${text.substring(0, 30)}...` : text;
+      });
+      const chartHeight = Math.max(120, phaseDataset.length * 45 + 60);
+
       return {
-        type: "pie" as const,
-        height: 500,
+        type: "bar" as const,
+        height: chartHeight,
         options: {
-          chart: {
-            type: "pie",
-            toolbar: { show: false },
+          chart: { type: "bar", toolbar: { show: false } },
+          plotOptions: {
+            bar: { horizontal: true, borderRadius: 4, barHeight: "55%", dataLabels: { position: "top" } },
           },
-          labels: phaseDataset.map((item) => item.title),
-          colors: PHASE_COLORS,
-          stroke: {
-            colors: ["#ffffff"],
-            width: 2,
-          },
-          legend: {
-            position: "bottom" as const,
-            fontSize: "12px",
-            markers: {
-              width: 12,
-              height: 12,
-              radius: 2,
-            },
-            itemMargin: {
-              horizontal: 10,
-              vertical: 5,
-            },
-          },
+          colors: ["#106ebe"],
           dataLabels: {
             enabled: true,
-            formatter: (_value: number, opts: any) =>
-              `${phaseDataset[opts.seriesIndex]?.worklogCount ?? 0}`,
+            textAnchor: "end",
+            offsetX: -5,
+            style: { fontSize: "12px", colors: ["#fff"] },
+            formatter: (value: number): string => `${Math.round(value)}`,
+          },
+          xaxis: {
+            categories,
+            labels: { formatter: (value: number): string => `${Math.round(value)}` },
+          },
+          yaxis: {
+            labels: {
+              style: { fontSize: "12px", fontWeight: 600 },
+              maxWidth: 200,
+            },
           },
           tooltip: {
             custom: (props: any): string => {
-              const { seriesIndex } = props;
-              const item = phaseDataset[seriesIndex];
-              if (!item) {
-                return "";
-              }
-
-              const color = PHASE_COLORS[seriesIndex % PHASE_COLORS.length];
+              const { dataPointIndex } = props;
+              const item = phaseDataset[dataPointIndex];
+              if (!item) return "";
+              
               const totalCount = selectedPhaseGroup?.totalCount ?? 0;
               const percentage = totalCount
                 ? ((item.worklogCount / totalCount) * 100).toFixed(1)
@@ -259,7 +256,7 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
                   </div>
                   <div class="${styles.tooltipBody}">
                     <div class="${styles.tooltipRow}">
-                      <span class="${styles.dot}" style="background-color: ${color};"></span>
+                      <span class="${styles.dot}"></span>
                       <span class="${styles.label}">Số worklog</span>
                       <span class="${styles.value}"><b>${item.worklogCount}</b> (${percentage}%)</span>
                     </div>
@@ -268,38 +265,32 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
               `;
             },
           },
-          states: {
-            hover: {
-              filter: {
-                type: "darken",
-                value: 0.08,
-              },
-            },
-          },
         },
-        series: phaseDataset.map((item) => item.worklogCount),
+        series: [{ name: "Số worklog", data: phaseDataset.map((item) => item.worklogCount) }],
       };
     }
 
+    const chartHeight = Math.max(120, statusDataset.length * 45 + 60);
+
     return {
       type: "bar" as const,
-      height: 250,
+      height: chartHeight,
       options: {
         chart: { type: "bar", toolbar: { show: false } },
         plotOptions: {
-          bar: { horizontal: true, borderRadius: 4, dataLabels: { position: "top" } },
+          bar: { horizontal: true, borderRadius: 4, barHeight: "55%", dataLabels: { position: "top" } },
         },
         dataLabels: {
           enabled: true,
           textAnchor: "end",
           offsetX: -5,
           style: { fontSize: "12px", colors: ["#fff"] },
-          formatter: (value: number) => `${Math.round(value)}`,
+          formatter: (value: number): string => `${Math.round(value)}`,
         },
         xaxis: {
           categories: statusDataset.map((item) => item.title),
           labels: {
-            formatter: (value: string) => `${value}`,
+            formatter: (value: string): string => `${value}`,
           },
         },
         yaxis: {
@@ -359,82 +350,42 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
         ? `Không có dữ liệu kết quả dự án cho nhóm ${selectedStatusGroup.label.toLowerCase()} trong kỳ (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`
         : `Không có dữ liệu phát sinh trong kỳ (phạm vi: ${weeklyReportsScopeLabel || "cá nhân"}).`;
 
-  return (
-    <HomeCell
-      title="Phân loại Effort kỳ báo cáo"
-      iconName="DonutChart"
-      size={size}
-      isLoading={loading}
-      errorMessage={categoryBreakdownError}
-    >
-      <div className={styles.container}>
-        <Pivot
-          selectedKey={selectedTab}
-          onLinkClick={(item) => item?.props.itemKey && setSelectedTab(item.props.itemKey as TabKey)}
-          linkSize="large"
-          styles={{
-            root: {
-              marginBottom: 16,
-              borderBottom: "1px solid #edebe9",
+  const content = (
+    <div className={styles.container}>
+      <Pivot
+        selectedKey={selectedTab}
+        onLinkClick={(item) => item?.props.itemKey && setSelectedTab(item.props.itemKey as TabKey)}
+        linkSize="large"
+        styles={{
+          root: {
+            marginBottom: 16,
+            borderBottom: "1px solid #edebe9",
+          },
+          link: {
+            color: "#605e5c",
+            selectors: { "&:hover": { color: "#106ebe", backgroundColor: "#eff6fc" } },
+          },
+          linkIsSelected: {
+            color: "#106ebe",
+            selectors: {
+              "&:hover": { color: "#005a9e", backgroundColor: "#eff6fc" },
+              "&::before": { backgroundColor: "#106ebe", height: 2, bottom: -1 },
             },
-            link: {
-              color: "#605e5c",
-              selectors: { "&:hover": { color: "#106ebe", backgroundColor: "#eff6fc" } },
-            },
-            linkIsSelected: {
-              color: "#106ebe",
-              selectors: {
-                "&:hover": { color: "#005a9e", backgroundColor: "#eff6fc" },
-                "&::before": { backgroundColor: "#106ebe", height: 2, bottom: -1 },
-              },
-            },
-          }}
-        >
-          <PivotItem headerText="Công nghệ" itemKey="technology" />
-          <PivotItem headerText="Giai đoạn" itemKey="phase" />
-          <PivotItem headerText="Kết quả dự án" itemKey="status" />
-        </Pivot>
+          },
+        }}
+      >
+        <PivotItem headerText="Công nghệ" itemKey="technology" />
+        <PivotItem headerText="Giai đoạn" itemKey="phase" />
+        <PivotItem headerText="Kết quả dự án" itemKey="status" />
+      </Pivot>
 
-        {selectedTab === "phase" && phaseGroups.length > 0 ? (
-          <>
-            <Pivot
-              selectedKey={selectedPhaseCategory}
-              onLinkClick={(item) =>
-                item?.props.itemKey &&
-                setSelectedPhaseCategory(item.props.itemKey as HomeBreakdownActivityType)
-              }
-              linkSize="normal"
-              styles={{
-                root: {
-                  marginBottom: 16,
-                },
-                link: {
-                  color: "#605e5c",
-                  selectors: { "&:hover": { color: "#106ebe", backgroundColor: "#eff6fc" } },
-                },
-                linkIsSelected: {
-                  color: "#106ebe",
-                  selectors: {
-                    "&:hover": { color: "#005a9e", backgroundColor: "#eff6fc" },
-                    "&::before": { backgroundColor: "#106ebe", height: 2, bottom: -1 },
-                  },
-                },
-              }}
-            >
-              {phaseGroups.map((group) => (
-                <PivotItem key={group.key} headerText={group.label} itemKey={group.key} />
-              ))}
-            </Pivot>
-
-          </>
-        ) : null}
-
-        {selectedTab === "status" && statusGroups.length > 0 ? (
+      {selectedTab === "phase" && phaseGroups.length > 0 ? (
+        <>
           <Pivot
-            selectedKey={selectedStatusCategory}
+            selectedKey={selectedPhaseCategory}
             onLinkClick={(item) =>
               item?.props.itemKey &&
-              setSelectedStatusCategory(item.props.itemKey as HomeBreakdownActivityType)
+              setSelectedPhaseCategory(item.props.itemKey as HomeBreakdownActivityType)
             }
             linkSize="normal"
             styles={{
@@ -454,30 +405,77 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps> = ({ size }
               },
             }}
           >
-            {statusGroups.map((group) => (
+            {phaseGroups.map((group) => (
               <PivotItem key={group.key} headerText={group.label} itemKey={group.key} />
             ))}
           </Pivot>
-        ) : null}
+        </>
+      ) : null}
 
-        {hasData ? (
-          <div className={styles.chartContainer}>
-            {/* @ts-ignore */}
-            <ReactApexChart
-              key={chartKey}
-              options={chartData.options as any}
-              series={chartData.series}
-              type={chartData.type}
-              height={chartData.height}
-            />
-          </div>
-        ) : (
-          <div className={styles.emptyState}>
-            <Icon iconName="Inbox" className={styles.emptyStateIcon} />
-            <p className={styles.emptyStateText}>{emptyStateText}</p>
-          </div>
-        )}
-      </div>
+      {selectedTab === "status" && statusGroups.length > 0 ? (
+        <Pivot
+          selectedKey={selectedStatusCategory}
+          onLinkClick={(item) =>
+            item?.props.itemKey &&
+            setSelectedStatusCategory(item.props.itemKey as HomeBreakdownActivityType)
+          }
+          linkSize="normal"
+          styles={{
+            root: {
+              marginBottom: 16,
+            },
+            link: {
+              color: "#605e5c",
+              selectors: { "&:hover": { color: "#106ebe", backgroundColor: "#eff6fc" } },
+            },
+            linkIsSelected: {
+              color: "#106ebe",
+              selectors: {
+                "&:hover": { color: "#005a9e", backgroundColor: "#eff6fc" },
+                "&::before": { backgroundColor: "#106ebe", height: 2, bottom: -1 },
+              },
+            },
+          }}
+        >
+          {statusGroups.map((group) => (
+            <PivotItem key={group.key} headerText={group.label} itemKey={group.key} />
+          ))}
+        </Pivot>
+      ) : null}
+
+      {hasData ? (
+        <div className={styles.chartContainer}>
+          {/* @ts-ignore */}
+          <ReactApexChart
+            key={chartKey}
+            options={chartData.options as any}
+            series={chartData.series}
+            type={chartData.type}
+            height={chartData.height}
+          />
+        </div>
+      ) : (
+        <div className={styles.emptyState}>
+          <Icon iconName="Inbox" className={styles.emptyStateIcon} />
+          <p className={styles.emptyStateText}>{emptyStateText}</p>
+        </div>
+      )}
+    </div>
+  );
+
+  if (isEmbedded) {
+    return content;
+  }
+
+  return (
+    <HomeCell
+      title="Phân loại Effort kỳ báo cáo"
+      iconName="DonutChart"
+      size={size}
+      isLoading={loading}
+      errorMessage={categoryBreakdownError}
+    >
+      {content}
     </HomeCell>
   );
 };

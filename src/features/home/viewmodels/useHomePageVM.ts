@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
-import { WorklogRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService } from "@features/reports";
+import { WorklogRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService, getCurrentWeek } from "@features/reports";
 import { PlanRepository } from "@features/plans";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { ProjectRepository, ProjectService, type IProject } from "@features/projects";
@@ -180,12 +180,15 @@ export const useHomePageVM = (
   const [departments, setDepartments] = React.useState<{ code: string; title: string; memberEmails: string[] }[]>([]);
   const [scopeMemberEmails, setScopeMemberEmails] = React.useState<string[]>([]);
   const [allEmployeeNames, setAllEmployeeNames] = React.useState<Record<string, string>>({});
-
   const [selectedProjectId, setSelectedProjectId] = React.useState<number | null>(null);
+  const [managerEmails, setManagerEmails] = React.useState<Set<string>>(new Set());
 
   const [weeklyReports, setWeeklyReports] = React.useState<IWeeklyReport[]>([]);
   const [weeklyReportsError, setWeeklyReportsError] = React.useState<string | null>(null);
   const [weeklyReportsScopeLabel, setWeeklyReportsScopeLabel] = React.useState<string>("");
+
+  const [currentWeekWorklogs, setCurrentWeekWorklogs] = React.useState<IWorklog[]>([]);
+  const [currentWeekReports, setCurrentWeekReports] = React.useState<IWeeklyReport[]>([]);
 
   const defaultPeriod: IHomeWeekRange = React.useMemo(() => {
     const now = new Date();
@@ -248,11 +251,14 @@ export const useHomePageVM = (
     setMonthlyCategoryConfig(undefined);
     setDepartments([]);
     setScopeMemberEmails([]);
+    setManagerEmails(new Set());
     setAllEmployeeNames({});
     setSelectedProjectId(null);
     setWeeklyReports([]);
     setWeeklyReportsError(null);
     setWeeklyReportsScopeLabel("");
+    setCurrentWeekWorklogs([]);
+    setCurrentWeekReports([]);
 
     const email = currentUser.email.toLowerCase();
     const { startWeek, endWeek, year } = selectedPeriod;
@@ -326,6 +332,8 @@ export const useHomePageVM = (
       let teamResultIndex: number | null = null;
       let prevTeamResultIndex: number | null = null;
       let scopeMembersResultIndex: number | null = null;
+      let currentWeekWorklogsIndex: number | null = null;
+      let currentWeekReportsIndex: number | null = null;
 
       if (isManager || isUnitManager) {
         const managerScope = isManager ? "center" : "department";
@@ -376,6 +384,34 @@ export const useHomePageVM = (
             "Tải danh sách nhân sự phạm vi quản lý",
           ),
         );
+
+        const currentWeekInfo = getCurrentWeek();
+        promises.push(
+          safeAction(
+            () =>
+              worklogServiceRef.current.getWorklogsByWeekRange(
+                currentWeekInfo.week, currentWeekInfo.week, currentWeekInfo.year, email, {
+                  ...scopeInfo,
+                  scope: managerScope,
+                }
+              ),
+            "Tải dữ liệu worklog tuần hiện tại",
+          ),
+        );
+        currentWeekWorklogsIndex = promises.length - 1;
+
+        promises.push(
+          safeAction(
+            () =>
+              worklogServiceRef.current.getWeeklyReportsByRange(
+                currentWeekInfo.week, currentWeekInfo.week, currentWeekInfo.year,
+                email,
+                scopeInfo
+              ),
+            "Tải dữ liệu báo cáo tuần hiện tại"
+          )
+        );
+        currentWeekReportsIndex = promises.length - 1;
       }
 
       const results = await Promise.allSettled(promises);
@@ -510,13 +546,18 @@ export const useHomePageVM = (
           const centerDept = allDepts.find((d) => d.Code?.toUpperCase() === "TVGP");
           if (centerDept) {
             const childDepts = allDepts.filter((d) => d.ParentDepartment?.Id === centerDept.Id);
+            const allManagerEmails = new Set<string>();
+
             const mappedDepts = childDepts.map((d) => {
               const emails = new Set<string>();
-              const addEmails = (field: any) => {
-                extractEmails(field).forEach((e) => emails.add(e));
+              const addEmails = (field: any, isManager = false) => {
+                extractEmails(field).forEach((e) => {
+                  emails.add(e);
+                  if (isManager) allManagerEmails.add(e.toLowerCase());
+                });
               };
-              addEmails(d.Manager);
-              addEmails(d.DeputyManager);
+              addEmails(d.Manager, true);
+              addEmails(d.DeputyManager, true);
               addEmails(d.Members);
               addEmails(d.Collaborators);
               return {
@@ -525,8 +566,23 @@ export const useHomePageVM = (
                 memberEmails: Array.from(emails),
               };
             });
+
+            // LĐTT
+            extractEmails(centerDept.Manager).forEach((e) => allManagerEmails.add(e.toLowerCase()));
+
             setDepartments(mappedDepts);
+            setManagerEmails(allManagerEmails);
           }
+        }
+
+        const currentWeekWorklogsResult = currentWeekWorklogsIndex !== null ? results[currentWeekWorklogsIndex] : null;
+        if (currentWeekWorklogsResult && currentWeekWorklogsResult.status === "fulfilled" && currentWeekWorklogsResult.value.success) {
+          setCurrentWeekWorklogs(currentWeekWorklogsResult.value.data);
+        }
+
+        const currentWeekReportsResult = currentWeekReportsIndex !== null ? results[currentWeekReportsIndex] : null;
+        if (currentWeekReportsResult && currentWeekReportsResult.status === "fulfilled" && currentWeekReportsResult.value.success) {
+          setCurrentWeekReports(currentWeekReportsResult.value.data);
         }
       }
 
@@ -775,13 +831,13 @@ export const useHomePageVM = (
     }
 
     const submittedEmails = new Set(
-      managerWorklogs
+      currentWeekWorklogs
         .filter((log) => log.effort > 0)
         .map((log) => log.employeeEmail.toLowerCase())
     );
 
     const unreportedEmails = scopeMemberEmails.filter(
-      (email) => !submittedEmails.has(email)
+      (email) => !submittedEmails.has(email) && !managerEmails.has(email.toLowerCase())
     );
 
     const groupedMap = new Map<string, { email: string; name: string }[]>();
@@ -811,26 +867,27 @@ export const useHomePageVM = (
 
     result.sort((a, b) => a.departmentName.localeCompare(b.departmentName));
 
-    if (otherGroup.length > 0) {
-      otherGroup.sort((a, b) => a.name.localeCompare(b.name));
-      result.push({ departmentName: "Khác / Ban giám đốc", employees: otherGroup });
-    }
-
     return result;
-  }, [loading, role, managerWorklogs, scopeMemberEmails, allEmployeeNames, departments]);
+  }, [loading, role, currentWeekWorklogs, scopeMemberEmails, managerEmails, allEmployeeNames, departments]);
 
   const operationalNarratives = React.useMemo(() => {
-    if (loading || (role !== SRMRole.Manager && role !== SRMRole.UnitManager)) {
-      return { risks: [], nextPlans: [], recommendations: [] };
-    }
+    const risks: Array<{ worklogId: number; employeeEmail: string; employeeName: string; text: string; projectTitle?: string }> = [];
+    const nextPlans: Array<{ worklogId: number; employeeEmail: string; employeeName: string; text: string; projectTitle?: string }> = [];
+    const recommendations: Array<{ worklogId: number; employeeEmail: string; employeeName: string; text: string; projectTitle?: string }> = [];
 
-    const risks: { employeeName: string; text: string; projectTitle?: string }[] = [];
-    const nextPlans: { employeeName: string; text: string; projectTitle?: string }[] = [];
-    const recommendations: { employeeName: string; text: string; projectTitle?: string }[] = [];
+    // 1. Lấy từ báo cáo tuần (Weekly Reports) - Của tuần hiện tại
+    currentWeekReports.forEach((report) => {
+      const { employeeEmail, employeeName } = report;
+      // Note: Weekly report model doesn't have direct text fields in current type, 
+      // they might be in related worklogs. We assume worklogs cover them.
+    });
 
-    managerWorklogs.forEach((log) => {
+    // 2. Lấy từ Worklog chi tiết - Của tuần hiện tại
+    currentWeekWorklogs.forEach((log) => {
       if (log.risk && log.risk.trim()) {
         risks.push({
+          worklogId: log.id,
+          employeeEmail: log.employeeEmail,
           employeeName: log.employeeName,
           text: log.risk.trim(),
           projectTitle: log.projectTitle,
@@ -838,6 +895,8 @@ export const useHomePageVM = (
       }
       if (log.nextPlan && log.nextPlan.trim()) {
         nextPlans.push({
+          worklogId: log.id,
+          employeeEmail: log.employeeEmail,
           employeeName: log.employeeName,
           text: log.nextPlan.trim(),
           projectTitle: log.projectTitle,
@@ -845,6 +904,8 @@ export const useHomePageVM = (
       }
       if (log.recommendation && log.recommendation.trim()) {
         recommendations.push({
+          worklogId: log.id,
+          employeeEmail: log.employeeEmail,
           employeeName: log.employeeName,
           text: log.recommendation.trim(),
           projectTitle: log.projectTitle,
@@ -853,7 +914,7 @@ export const useHomePageVM = (
     });
 
     return { risks, nextPlans, recommendations };
-  }, [loading, role, managerWorklogs]);
+  }, [loading, role, currentWeekWorklogs, currentWeekReports]);
 
   const roleMeta = HOME_ROLE_META[role];
 
@@ -865,9 +926,7 @@ export const useHomePageVM = (
       else if (periodType === "year") suffix = "năm này";
       else if (periodType === "range") suffix = "trong kỳ";
     }
-    if (role === SRMRole.Manager) return `Tổng quan trung tâm ${suffix}`;
-    if (role === SRMRole.UnitManager) return `Tổng quan phòng ${suffix}`;
-    return `Tổng quan đơn vị ${suffix}`;
+    return `Tổng quan`;
   }, [role, selectedPeriod]);
 
   return {

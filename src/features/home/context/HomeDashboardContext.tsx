@@ -52,9 +52,9 @@ export interface IHomeDashboardContext {
   departments: { code: string; title: string; memberEmails: string[] }[];
   missingReporters: { departmentName: string; employees: { email: string; name: string }[] }[];
   operationalNarratives: {
-    risks: { employeeName: string; text: string; projectTitle?: string }[];
-    nextPlans: { employeeName: string; text: string; projectTitle?: string }[];
-    recommendations: { employeeName: string; text: string; projectTitle?: string }[];
+    risks: { worklogId: number; employeeName: string; text: string; projectTitle?: string }[];
+    nextPlans: { worklogId: number; employeeName: string; text: string; projectTitle?: string }[];
+    recommendations: { worklogId: number; employeeName: string; text: string; projectTitle?: string }[];
   };
   reload: () => void;
 }

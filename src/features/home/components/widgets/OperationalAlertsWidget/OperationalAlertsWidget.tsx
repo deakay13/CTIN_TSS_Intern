@@ -144,7 +144,14 @@ export const OperationalAlertsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
                         <div className={styles.noDetails}>Không ghi nhận rủi ro nào.</div>
                       ) : (
                         operationalNarratives.risks.map((item, idx) => (
-                          <div key={idx} className={styles.detailItem}>
+                          <div 
+                            key={idx} 
+                            className={styles.detailItem}
+                            style={{ cursor: "pointer" }}
+                            onClick={() => {
+                              window.dispatchEvent(new CustomEvent('SCROLL_TO_NARRATIVE', { detail: { id: `risk-${item.worklogId}` } }));
+                            }}
+                          >
                             <div className={styles.detailMeta}>
                               <strong className={styles.detailEmpName}>{item.employeeName}</strong>
                               {item.projectTitle && <span className={styles.projectTag}>{item.projectTitle}</span>}
@@ -158,7 +165,14 @@ export const OperationalAlertsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
                         <div className={styles.noDetails}>Không ghi nhận kế hoạch nào.</div>
                       ) : (
                         operationalNarratives.nextPlans.map((item, idx) => (
-                          <div key={idx} className={styles.detailItem}>
+                          <div 
+                            key={idx} 
+                            className={styles.detailItem}
+                            style={{ cursor: "pointer" }}
+                            onClick={() => {
+                              window.dispatchEvent(new CustomEvent('SCROLL_TO_NARRATIVE', { detail: { id: `nextPlan-${item.worklogId}` } }));
+                            }}
+                          >
                             <div className={styles.detailMeta}>
                               <strong className={styles.detailEmpName}>{item.employeeName}</strong>
                               {item.projectTitle && <span className={styles.projectTag}>{item.projectTitle}</span>}
@@ -172,7 +186,14 @@ export const OperationalAlertsWidget: React.FC<IHomeWidgetProps> = ({ size }) =>
                         <div className={styles.noDetails}>Không ghi nhận kiến nghị nào.</div>
                       ) : (
                         operationalNarratives.recommendations.map((item, idx) => (
-                          <div key={idx} className={styles.detailItem}>
+                          <div 
+                            key={idx} 
+                            className={styles.detailItem}
+                            style={{ cursor: "pointer" }}
+                            onClick={() => {
+                              window.dispatchEvent(new CustomEvent('SCROLL_TO_NARRATIVE', { detail: { id: `recommendation-${item.worklogId}` } }));
+                            }}
+                          >
                             <div className={styles.detailMeta}>
                               <strong className={styles.detailEmpName}>{item.employeeName}</strong>
                               {item.projectTitle && <span className={styles.projectTag}>{item.projectTitle}</span>}

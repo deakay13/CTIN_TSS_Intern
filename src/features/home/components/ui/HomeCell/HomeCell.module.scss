@@ -17,6 +17,7 @@
   text-align: left;
   appearance: none;
   font: inherit;
+  overflow: hidden;
 }
 
 .homeCellSize1 {
@@ -113,6 +114,7 @@
   flex: 1;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
 }
 
 .skeletonMetric,
