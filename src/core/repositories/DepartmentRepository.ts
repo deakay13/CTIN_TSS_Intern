@@ -143,6 +143,13 @@ export default class DepartmentRepository extends ListRepository {
 
   // ── Public API ─────────────────────────────────────────────────────────────
 
+  public static clearCache(): void {
+    DepartmentRepository.globalDeptCache = null;
+    DepartmentRepository.globalDeptInflight = null;
+    DepartmentRepository.globalEmpNamesCache = null;
+    DepartmentRepository.globalEmpNamesInflight = null;
+  }
+
   public async getAllDepartments(): Promise<IDepartmentSPItem[]> {
     // Return from global cache if available
     if (DepartmentRepository.globalDeptCache) return DepartmentRepository.globalDeptCache;

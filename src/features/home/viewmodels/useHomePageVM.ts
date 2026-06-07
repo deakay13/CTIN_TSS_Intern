@@ -3,10 +3,12 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
 import { WorklogRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService, getCurrentWeek } from "@features/reports";
 import { PlanRepository } from "@features/plans";
-import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { SRMRole, type IDepartmentSPItem } from "@core/repositories/DepartmentRepository";
 import { ProjectRepository, ProjectService, type IProject } from "@features/projects";
 import { CategoryRepository, type ICategory } from "@features/categories";
 import { safeAction, createLogger } from "@core/helper";
+import type { IWorklogScopeInfo } from "@features/reports/services/WorklogService";
+import type { IProjectScopeInfo } from "@features/projects/services/ProjectService";
 
 import type {
   IHomeEffortBreakdown,
@@ -154,6 +156,13 @@ export const useHomePageVM = (
     new ProjectService(projectRepoRef.current, deptRepoRef.current),
   );
 
+  const staticLoadedRef = React.useRef(false);
+  const scopeInfoRef = React.useRef<IWorklogScopeInfo | null>(null);
+  const projectScopeRef = React.useRef<IProjectScopeInfo | null>(null);
+  const lastLoadedComparisonPeriodRef = React.useRef<string>("");
+  const lastLoadedEmailRef = React.useRef<string>("");
+  const scopeMemberEmailsRef = React.useRef<string[]>([]);
+
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [effortError, setEffortError] = React.useState<string | null>(null);
@@ -231,51 +240,138 @@ export const useHomePageVM = (
     });
   }, [loading, selectedPeriod, trackedProjects, managerWorklogs, monthlyCategoryConfig, prevManagerWorklogs, comparisonPeriod, role]);
 
-  const loadDashboard = React.useCallback(async () => {
+  const loadDashboard = React.useCallback(async (force = false) => {
     if (!currentUser?.email) return;
 
-    setLoading(true);
-    setError(null);
-    setEffortError(null);
-    setProjectsError(null);
-    setManagerError(null);
-    setCategoryBreakdownError(null);
-    setRole(SRMRole.Employee);
-    setPersonalEffort(0);
-    setEffortBreakdown(EMPTY_EFFORT_BREAKDOWN);
-    setCategoryBreakdown(EMPTY_CATEGORY_BREAKDOWN);
-    setTrackedProjects([]);
-    setManagerSummary(EMPTY_MANAGER_SUMMARY);
-    setManagerWorklogs([]);
-    setPrevManagerWorklogs([]);
-    setMonthlyCategoryConfig(undefined);
-    setDepartments([]);
-    setScopeMemberEmails([]);
-    setManagerEmails(new Set());
-    setAllEmployeeNames({});
-    setSelectedProjectId(null);
-    setWeeklyReports([]);
-    setWeeklyReportsError(null);
-    setWeeklyReportsScopeLabel("");
-    setCurrentWeekWorklogs([]);
-    setCurrentWeekReports([]);
-
     const email = currentUser.email.toLowerCase();
+    const isUserChanged = lastLoadedEmailRef.current !== email;
+    if (isUserChanged) {
+      staticLoadedRef.current = false;
+      lastLoadedEmailRef.current = email;
+    }
+
+    const isInitialOrForce = !staticLoadedRef.current || force;
+
+    setLoading(true);
+
+    if (isInitialOrForce) {
+      DepartmentRepository.clearCache();
+      CategoryRepository.clearCache();
+
+      setError(null);
+      setEffortError(null);
+      setProjectsError(null);
+      setManagerError(null);
+      setCategoryBreakdownError(null);
+      setRole(SRMRole.Employee);
+      setPersonalEffort(0);
+      setEffortBreakdown(EMPTY_EFFORT_BREAKDOWN);
+      setCategoryBreakdown(EMPTY_CATEGORY_BREAKDOWN);
+      setTrackedProjects([]);
+      setManagerSummary(EMPTY_MANAGER_SUMMARY);
+      setManagerWorklogs([]);
+      setPrevManagerWorklogs([]);
+      setMonthlyCategoryConfig(undefined);
+      setDepartments([]);
+      setScopeMemberEmails([]);
+      scopeMemberEmailsRef.current = [];
+      setManagerEmails(new Set());
+      setAllEmployeeNames({});
+      setSelectedProjectId(null);
+      setWeeklyReports([]);
+      setWeeklyReportsError(null);
+      setCurrentWeekWorklogs([]);
+      setCurrentWeekReports([]);
+      lastLoadedComparisonPeriodRef.current = "";
+    } else {
+      setError(null);
+      setEffortError(null);
+      setManagerError(null);
+      setCategoryBreakdownError(null);
+      setPersonalEffort(0);
+      setEffortBreakdown(EMPTY_EFFORT_BREAKDOWN);
+      setCategoryBreakdown(EMPTY_CATEGORY_BREAKDOWN);
+      setManagerSummary(EMPTY_MANAGER_SUMMARY);
+      setManagerWorklogs([]);
+      setPrevManagerWorklogs([]);
+      setWeeklyReports([]);
+      setWeeklyReportsError(null);
+    }
+
     const { startWeek, endWeek, year } = selectedPeriod;
     const prevPeriod = getPreviousPeriod(selectedPeriod);
-    const periodLabel = getMonthPeriodLabel(selectedPeriod);
 
     try {
-      const [worklogScopeResult, projectScopeResult] = await Promise.allSettled([
-        worklogServiceRef.current.getScopeInfo(email),
-        projectServiceRef.current.getScopeInfo(email),
-      ]);
+      let scopeInfo: IWorklogScopeInfo;
+      let projectScopeInfo: IProjectScopeInfo | undefined;
+      let categoriesData: ICategory[] | undefined;
+      let departmentsData: IDepartmentSPItem[] | undefined;
+      let employeeNamesData: Record<string, string> | undefined;
 
-      if (worklogScopeResult.status === "rejected") {
-        throw new Error("Không thể tải thông tin phân quyền người dùng.");
+      if (isInitialOrForce) {
+        const [
+          worklogScopeResult,
+          projectScopeResult,
+          categoriesResult,
+          departmentsResult,
+          employeeNamesResult,
+        ] = await Promise.all([
+          worklogServiceRef.current.getScopeInfo(email),
+          projectServiceRef.current.getScopeInfo(email),
+          categoryRepoRef.current.getAll(),
+          deptRepoRef.current.getAllDepartments(),
+          deptRepoRef.current.getAllEmployeeNames(),
+        ]);
+
+        scopeInfo = worklogScopeResult;
+        scopeInfoRef.current = worklogScopeResult;
+
+        projectScopeInfo = projectScopeResult;
+        projectScopeRef.current = projectScopeResult;
+
+        categoriesData = categoriesResult;
+        departmentsData = departmentsResult;
+        employeeNamesData = employeeNamesResult;
+
+        const categoryConfig = buildMonthlyCategoryConfig(categoriesData);
+        setMonthlyCategoryConfig(categoryConfig);
+
+        const centerDept = departmentsData.find((d) => d.Code?.toUpperCase() === "TVGP");
+        if (centerDept) {
+          const childDepts = departmentsData.filter((d) => d.ParentDepartment?.Id === centerDept.Id);
+          const allManagerEmails = new Set<string>();
+
+          const mappedDepts = childDepts.map((d) => {
+            const emails = new Set<string>();
+            const addEmails = (field: any, isManager = false) => {
+              extractEmails(field).forEach((e) => {
+                emails.add(e);
+                if (isManager) allManagerEmails.add(e.toLowerCase());
+              });
+            };
+            addEmails(d.Manager, true);
+            addEmails(d.DeputyManager, true);
+            addEmails(d.Members);
+            addEmails(d.Collaborators);
+            return {
+              code: d.Code || "",
+              title: d.Title || "",
+              memberEmails: Array.from(emails),
+            };
+          });
+
+          extractEmails(centerDept.Manager).forEach((e) => allManagerEmails.add(e.toLowerCase()));
+
+          setDepartments(mappedDepts);
+          setManagerEmails(allManagerEmails);
+        }
+
+        setAllEmployeeNames(employeeNamesData);
+      } else {
+        scopeInfo = scopeInfoRef.current!;
+        projectScopeInfo = projectScopeRef.current || undefined;
       }
 
-      const scopeInfo = worklogScopeResult.value;
       const nextRole = scopeInfo.role;
       const isManager = nextRole === SRMRole.Manager;
       const isUnitManager = nextRole === SRMRole.UnitManager;
@@ -298,16 +394,6 @@ export const useHomePageVM = (
         ),
         safeAction(
           () =>
-            projectServiceRef.current.getProjectsByScope(
-              email,
-              projectScopeResult.status === "fulfilled"
-                ? projectScopeResult.value
-                : undefined,
-            ),
-          "Tải danh sách dự án",
-        ),
-        safeAction(
-          () =>
             worklogServiceRef.current.getWeeklyReportsByRange(
               startWeek, endWeek, year,
               email,
@@ -315,28 +401,81 @@ export const useHomePageVM = (
             ),
           "Tải dữ liệu báo cáo tuần"
         ),
-        safeAction(
-          () => categoryRepoRef.current.getAll(),
-          "Tải danh mục báo cáo tháng",
-        ),
-        safeAction(
-          () => deptRepoRef.current.getAllDepartments(),
-          "Tải danh sách phòng ban",
-        ),
-        safeAction(
-          () => deptRepoRef.current.getAllEmployeeNames(),
-          "Tải ánh xạ tên nhân viên",
-        ),
       ];
 
-      let teamResultIndex: number | null = null;
-      let prevTeamResultIndex: number | null = null;
+      let projectsResultIndex: number | null = null;
       let scopeMembersResultIndex: number | null = null;
       let currentWeekWorklogsIndex: number | null = null;
       let currentWeekReportsIndex: number | null = null;
 
+      if (isInitialOrForce) {
+        projectsResultIndex = promises.length;
+        promises.push(
+          safeAction(
+            () =>
+              projectServiceRef.current.getProjectsByScope(
+                email,
+                projectScopeInfo,
+              ),
+            "Tải danh sách dự án",
+          )
+        );
+
+        if (isManager || isUnitManager) {
+          scopeMembersResultIndex = promises.length;
+          promises.push(
+            safeAction(
+              async () => {
+                if (isManager) {
+                  return deptRepoRef.current.getCenterEmails();
+                }
+                if (!scopeInfo.departmentCode) {
+                  return [];
+                }
+                return deptRepoRef.current.getEmailsByDeptCode(scopeInfo.departmentCode);
+              },
+              "Tải danh sách nhân sự phạm vi quản lý",
+            )
+          );
+
+          const currentWeekInfo = getCurrentWeek();
+          const managerScope = isManager ? "center" : "department";
+          
+          currentWeekWorklogsIndex = promises.length;
+          promises.push(
+            safeAction(
+              () =>
+                worklogServiceRef.current.getWorklogsByWeekRange(
+                  currentWeekInfo.week, currentWeekInfo.week, currentWeekInfo.year, email, {
+                    ...scopeInfo,
+                    scope: managerScope,
+                  }
+                ),
+              "Tải dữ liệu worklog tuần hiện tại",
+            )
+          );
+
+          currentWeekReportsIndex = promises.length;
+          promises.push(
+            safeAction(
+              () =>
+                worklogServiceRef.current.getWeeklyReportsByRange(
+                  currentWeekInfo.week, currentWeekInfo.week, currentWeekInfo.year,
+                  email,
+                  scopeInfo
+                ),
+              "Tải dữ liệu báo cáo tuần hiện tại"
+            )
+          );
+        }
+      }
+
+      let teamResultIndex: number | null = null;
+      let prevTeamResultIndex: number | null = null;
+
       if (isManager || isUnitManager) {
         const managerScope = isManager ? "center" : "department";
+        
         teamResultIndex = promises.length;
         promises.push(
           safeAction(
@@ -346,7 +485,7 @@ export const useHomePageVM = (
                 scope: managerScope,
               }),
             "Tải dữ liệu team summary",
-          ),
+          )
         );
 
         prevTeamResultIndex = promises.length;
@@ -364,65 +503,13 @@ export const useHomePageVM = (
                 }
               ),
             "Tải dữ liệu team summary kỳ trước",
-          ),
-        );
-
-        scopeMembersResultIndex = promises.length;
-        promises.push(
-          safeAction(
-            async () => {
-              if (isManager) {
-                return deptRepoRef.current.getCenterEmails();
-              }
-
-              if (!scopeInfo.departmentCode) {
-                return [];
-              }
-
-              return deptRepoRef.current.getEmailsByDeptCode(scopeInfo.departmentCode);
-            },
-            "Tải danh sách nhân sự phạm vi quản lý",
-          ),
-        );
-
-        const currentWeekInfo = getCurrentWeek();
-        promises.push(
-          safeAction(
-            () =>
-              worklogServiceRef.current.getWorklogsByWeekRange(
-                currentWeekInfo.week, currentWeekInfo.week, currentWeekInfo.year, email, {
-                  ...scopeInfo,
-                  scope: managerScope,
-                }
-              ),
-            "Tải dữ liệu worklog tuần hiện tại",
-          ),
-        );
-        currentWeekWorklogsIndex = promises.length - 1;
-
-        promises.push(
-          safeAction(
-            () =>
-              worklogServiceRef.current.getWeeklyReportsByRange(
-                currentWeekInfo.week, currentWeekInfo.week, currentWeekInfo.year,
-                email,
-                scopeInfo
-              ),
-            "Tải dữ liệu báo cáo tuần hiện tại"
           )
         );
-        currentWeekReportsIndex = promises.length - 1;
       }
 
       const results = await Promise.allSettled(promises);
-      let scopedProjects: IProject[] = [];
-      let managerWorklogs: IWorklog[] = [];
-      let prevManagerWorklogs: IWorklog[] = [];
-      const categoriesResult = results[3];
-      const monthlyCategoryConfig =
-        categoriesResult.status === "fulfilled" && categoriesResult.value.success
-          ? buildMonthlyCategoryConfig(categoriesResult.value.data)
-          : undefined;
+      let managerWorklogsData: IWorklog[] = [];
+      let prevManagerWorklogsData: IWorklog[] = [];
 
       const ownWorklogResult = results[0];
       if (ownWorklogResult.status === "fulfilled") {
@@ -459,54 +546,61 @@ export const useHomePageVM = (
         setEffortError(ownWorklogResult.reason?.message || "Lỗi hệ thống khi tải effort");
       }
 
-      const projectsResult = results[1];
-      if (projectsResult.status === "fulfilled") {
-        if (projectsResult.value.success) {
-          const allProjects = projectsResult.value.data;
-          scopedProjects = allProjects;
-          const sortedProjects = sortProjectsForRole(allProjects, nextRole, email);
-          setTrackedProjects(sortedProjects);
+      const weeklyResult = results[1];
+      if (weeklyResult.status === "fulfilled") {
+        if (weeklyResult.value.success) {
+          setWeeklyReports(weeklyResult.value.data);
         } else {
-          setProjectsError(projectsResult.value.error);
+          setWeeklyReportsError(weeklyResult.value.error);
         }
       } else {
-        setProjectsError(projectsResult.reason?.message || "Lỗi hệ thống khi tải projects");
+        setWeeklyReportsError(weeklyResult.reason?.message || "Lỗi hệ thống khi tải báo cáo tuần");
+      }
+
+      if (isInitialOrForce && projectsResultIndex !== null) {
+        const projectsResult = results[projectsResultIndex];
+        if (projectsResult.status === "fulfilled") {
+          if (projectsResult.value.success) {
+            const allProjects = projectsResult.value.data;
+            const sortedProjects = sortProjectsForRole(allProjects, nextRole, email);
+            setTrackedProjects(sortedProjects);
+          } else {
+            setProjectsError(projectsResult.value.error);
+          }
+        } else {
+          setProjectsError(projectsResult.reason?.message || "Lỗi hệ thống khi tải projects");
+        }
       }
 
       if (isManager || isUnitManager) {
-        const teamResult =
-          teamResultIndex !== null ? results[teamResultIndex] : null;
-        const scopeMembersResult =
-          scopeMembersResultIndex !== null ? results[scopeMembersResultIndex] : null;
-
         let totalHeadcount = 0;
         let memberEmails: string[] = [];
-        if (
-          scopeMembersResult &&
-          scopeMembersResult.status === "fulfilled" &&
-          scopeMembersResult.value.success
-        ) {
-          memberEmails = (scopeMembersResult.value.data as string[]).map((memberEmail) =>
-            memberEmail.toLowerCase()
-          );
+
+        if (isInitialOrForce && scopeMembersResultIndex !== null) {
+          const scopeMembersResult = results[scopeMembersResultIndex];
+          if (
+            scopeMembersResult &&
+            scopeMembersResult.status === "fulfilled" &&
+            scopeMembersResult.value.success
+          ) {
+            memberEmails = (scopeMembersResult.value.data as string[]).map((memberEmail) =>
+              memberEmail.toLowerCase()
+            );
+            totalHeadcount = new Set(memberEmails).size;
+          }
+          scopeMemberEmailsRef.current = memberEmails;
+          setScopeMemberEmails(memberEmails);
+        } else {
+          memberEmails = scopeMemberEmailsRef.current;
           totalHeadcount = new Set(memberEmails).size;
         }
-        setScopeMemberEmails(memberEmails);
 
-        const employeeNamesResult = results[5];
-        if (
-          employeeNamesResult &&
-          employeeNamesResult.status === "fulfilled" &&
-          employeeNamesResult.value.success
-        ) {
-          setAllEmployeeNames(employeeNamesResult.value.data);
-        }
-
-        if (teamResult) {
+        if (teamResultIndex !== null) {
+          const teamResult = results[teamResultIndex];
           if (teamResult.status === "fulfilled") {
             if (teamResult.value.success) {
               const teamLogs = teamResult.value.data;
-              managerWorklogs = teamLogs;
+              managerWorklogsData = teamLogs;
               let teamTotalEffort = 0;
               const userSet = new Set<string>();
 
@@ -530,83 +624,46 @@ export const useHomePageVM = (
           }
         }
 
-        const prevTeamResult =
-          prevTeamResultIndex !== null ? results[prevTeamResultIndex] : null;
-        if (prevTeamResult && prevTeamResult.status === "fulfilled" && prevTeamResult.value.success) {
-          prevManagerWorklogs = prevTeamResult.value.data || [];
-        }
-
-        setManagerWorklogs(managerWorklogs);
-        setPrevManagerWorklogs(prevManagerWorklogs);
-        setMonthlyCategoryConfig(monthlyCategoryConfig);
-
-        const departmentsResult = results[4];
-        if (departmentsResult.status === "fulfilled" && departmentsResult.value.success) {
-          const allDepts = departmentsResult.value.data as any[];
-          const centerDept = allDepts.find((d) => d.Code?.toUpperCase() === "TVGP");
-          if (centerDept) {
-            const childDepts = allDepts.filter((d) => d.ParentDepartment?.Id === centerDept.Id);
-            const allManagerEmails = new Set<string>();
-
-            const mappedDepts = childDepts.map((d) => {
-              const emails = new Set<string>();
-              const addEmails = (field: any, isManager = false) => {
-                extractEmails(field).forEach((e) => {
-                  emails.add(e);
-                  if (isManager) allManagerEmails.add(e.toLowerCase());
-                });
-              };
-              addEmails(d.Manager, true);
-              addEmails(d.DeputyManager, true);
-              addEmails(d.Members);
-              addEmails(d.Collaborators);
-              return {
-                code: d.Code || "",
-                title: d.Title || "",
-                memberEmails: Array.from(emails),
-              };
-            });
-
-            // LĐTT
-            extractEmails(centerDept.Manager).forEach((e) => allManagerEmails.add(e.toLowerCase()));
-
-            setDepartments(mappedDepts);
-            setManagerEmails(allManagerEmails);
+        if (prevTeamResultIndex !== null) {
+          const prevTeamResult = results[prevTeamResultIndex];
+          if (prevTeamResult && prevTeamResult.status === "fulfilled" && prevTeamResult.value.success) {
+            prevManagerWorklogsData = prevTeamResult.value.data || [];
+            const compPeriodKey = `${prevPeriod.startWeek}-${prevPeriod.endWeek}-${prevPeriod.year}`;
+            lastLoadedComparisonPeriodRef.current = compPeriodKey;
           }
         }
 
-        const currentWeekWorklogsResult = currentWeekWorklogsIndex !== null ? results[currentWeekWorklogsIndex] : null;
-        if (currentWeekWorklogsResult && currentWeekWorklogsResult.status === "fulfilled" && currentWeekWorklogsResult.value.success) {
-          setCurrentWeekWorklogs(currentWeekWorklogsResult.value.data);
-        }
+        setManagerWorklogs(managerWorklogsData);
+        setPrevManagerWorklogs(prevManagerWorklogsData);
 
-        const currentWeekReportsResult = currentWeekReportsIndex !== null ? results[currentWeekReportsIndex] : null;
-        if (currentWeekReportsResult && currentWeekReportsResult.status === "fulfilled" && currentWeekReportsResult.value.success) {
-          setCurrentWeekReports(currentWeekReportsResult.value.data);
+        if (isInitialOrForce) {
+          if (currentWeekWorklogsIndex !== null) {
+            const currentWeekWorklogsResult = results[currentWeekWorklogsIndex];
+            if (
+              currentWeekWorklogsResult &&
+              currentWeekWorklogsResult.status === "fulfilled" &&
+              currentWeekWorklogsResult.value.success
+            ) {
+              setCurrentWeekWorklogs(currentWeekWorklogsResult.value.data);
+            }
+          }
+
+          if (currentWeekReportsIndex !== null) {
+            const currentWeekReportsResult = results[currentWeekReportsIndex];
+            if (
+              currentWeekReportsResult &&
+              currentWeekReportsResult.status === "fulfilled" &&
+              currentWeekReportsResult.value.success
+            ) {
+              setCurrentWeekReports(currentWeekReportsResult.value.data);
+            }
+          }
         }
       }
 
-      const weeklyResult = results[2];
-      if (weeklyResult.status === "fulfilled") {
-        if (weeklyResult.value.success) {
-          setWeeklyReports(weeklyResult.value.data);
-        } else {
-          setWeeklyReportsError(weeklyResult.value.error);
-        }
-      } else {
-        setWeeklyReportsError(weeklyResult.reason?.message || "Lỗi hệ thống khi tải báo cáo tuần");
-      }
-
-      // Xử lý logic Category Breakdown
       let breakdownLogs: IWorklog[] = [];
       if (isManager || isUnitManager) {
-        const teamResult =
-          teamResultIndex !== null ? results[teamResultIndex] : null;
-        if (teamResult && teamResult.status === "fulfilled" && teamResult.value.success) {
-          breakdownLogs = teamResult.value.data;
-        } else {
-          setCategoryBreakdownError("Không thể tải dữ liệu team để xây dựng phân nhóm");
-        }
+        breakdownLogs = managerWorklogsData;
       } else {
         if (ownWorklogResult.status === "fulfilled" && ownWorklogResult.value.success) {
           breakdownLogs = ownWorklogResult.value.data;
@@ -616,14 +673,12 @@ export const useHomePageVM = (
       }
 
       const categoryMap = new Map<number, string>();
-      if (categoriesResult && categoriesResult.status === "fulfilled" && categoriesResult.value.success) {
-        const categories = categoriesResult.value.data as ICategory[];
-        categories.forEach((cat) => {
-          if (cat.id && cat.title) {
-            categoryMap.set(cat.id, cat.title);
-          }
-        });
-      }
+      const allCategories = await categoryRepoRef.current.getAll();
+      allCategories.forEach((cat) => {
+        if (cat.id && cat.title) {
+          categoryMap.set(cat.id, cat.title);
+        }
+      });
 
       const statusMaps = new Map<
         HomeBreakdownActivityType,
@@ -649,7 +704,6 @@ export const useHomePageVM = (
         if (BREAKDOWN_ACTIVITY_TYPES.includes(activityType as HomeBreakdownActivityType)) {
           return activityType as HomeBreakdownActivityType;
         }
-
         return "Other";
       };
 
@@ -679,7 +733,6 @@ export const useHomePageVM = (
       breakdownLogs.forEach((worklog) => {
         const activityType = normalizeBreakdownActivityType(worklog.activityType);
 
-        // Lấy danh sách các công nghệ (tách riêng biệt) của worklog
         let techs: { id: string | number; label: string }[] = [];
         if (worklog.categoryIds && worklog.categoryIds.length > 0) {
           const titles = worklog.categoryTitle ? worklog.categoryTitle.split(", ") : [];
@@ -694,7 +747,6 @@ export const useHomePageVM = (
           techs = [{ id: "unassigned", label: "Chưa gán" }];
         }
 
-        // Với mỗi công nghệ, cộng dồn vào techRadarMap
         techs.forEach((tech) => {
           let techEntry = techRadarMap.get(tech.id);
           if (!techEntry) {
@@ -730,8 +782,7 @@ export const useHomePageVM = (
         "Other": "Khác",
       };
 
-      const seriesNames = BREAKDOWN_ACTIVITY_TYPES;
-      const series = seriesNames.map((name) => ({
+      const series = BREAKDOWN_ACTIVITY_TYPES.map((name) => ({
         name: activityLabels[name],
         data: Array.from(techRadarMap.values()).map((entry) => entry.counts[name]),
       }));
@@ -765,6 +816,9 @@ export const useHomePageVM = (
         status,
       });
 
+      if (isInitialOrForce) {
+        staticLoadedRef.current = true;
+      }
     } catch (err: any) {
       logger.error("loadDashboard error:", err);
       setError(err?.message || "Có lỗi xảy ra khi tải dữ liệu trang chủ.");
@@ -785,6 +839,11 @@ export const useHomePageVM = (
     const isUnitManager = role === SRMRole.UnitManager;
 
     if (!isManager && !isUnitManager) return;
+
+    const compPeriodKey = `${comparisonPeriod.startWeek}-${comparisonPeriod.endWeek}-${comparisonPeriod.year}`;
+    if (lastLoadedComparisonPeriodRef.current === compPeriodKey) {
+      return;
+    }
 
     const managerScope = isManager ? "center" : "department";
     let active = true;
@@ -809,6 +868,7 @@ export const useHomePageVM = (
         if (!active) return;
         if (result) {
           setPrevManagerWorklogs(result);
+          lastLoadedComparisonPeriodRef.current = compPeriodKey;
         }
       })
       .catch((err) => {
@@ -962,7 +1022,7 @@ export const useHomePageVM = (
     departments,
     missingReporters,
     operationalNarratives,
-    reload: loadDashboard,
+    reload: React.useCallback(() => loadDashboard(true), [loadDashboard]),
   };
 };
 

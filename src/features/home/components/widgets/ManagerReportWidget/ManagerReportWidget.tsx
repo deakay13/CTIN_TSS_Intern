@@ -1022,7 +1022,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
         </div>
 
         {!collapsedZones.zone2 && (
-          <div className={styles.reportBody}>
+          <>
             <div className={styles.tablePairGrid}>
               <Section title="Trạng thái theo giai đoạn">
                 {monthlyReport.statusMatrix.length > 0 ? (
@@ -1066,7 +1066,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
                   : <EmptyText>Không có dữ liệu BU trong kỳ.</EmptyText>}
               </Section>
             </div>
-          </div>
+          </>
         )}
 
         {/* ══════ Vùng 3: Phân bổ nhân sự theo vai trò ══════ */}

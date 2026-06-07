@@ -13,16 +13,38 @@ export interface ICategoryInput {
 }
 
 export default class CategoryRepository extends ListRepository {
+  private static globalCategoryCache: ICategory[] | null = null;
+  private static globalCategoryInflight: Promise<ICategory[]> | null = null;
+
   constructor(context: WebPartContext) {
     super(context, ENV_SRM_TARGET_SITE_URL);
   }
 
+  public static clearCache(): void {
+    CategoryRepository.globalCategoryCache = null;
+    CategoryRepository.globalCategoryInflight = null;
+  }
+
   public async getAll(): Promise<ICategory[]> {
+    if (CategoryRepository.globalCategoryCache) return CategoryRepository.globalCategoryCache;
+    if (CategoryRepository.globalCategoryInflight) return CategoryRepository.globalCategoryInflight;
+
+    CategoryRepository.globalCategoryInflight = this.fetchAll();
+    try {
+      return await CategoryRepository.globalCategoryInflight;
+    } finally {
+      CategoryRepository.globalCategoryInflight = null;
+    }
+  }
+
+  private async fetchAll(): Promise<ICategory[]> {
     const items = await this.getAllItems<any>(CATEGORY_LIST_TITLE, {
       select: ["Id", "Title", "Description", "Group", "IsStart", "IsFinish", "Created", "Modified"],
       orderBy: [{ field: "Title", ascending: true }],
     });
-    return items.map(this.mapCategory);
+    const result = items.map(this.mapCategory);
+    CategoryRepository.globalCategoryCache = result;
+    return result;
   }
 
   public async getById(id: number): Promise<ICategory | undefined> {
@@ -46,6 +68,7 @@ export default class CategoryRepository extends ListRepository {
   }
 
   public async create(payload: ICategoryInput): Promise<ICategory> {
+    CategoryRepository.clearCache();
     const created = await this.addItem<any>(CATEGORY_LIST_TITLE, {
       Title: payload.title,
       Description: payload.description,
@@ -60,6 +83,7 @@ export default class CategoryRepository extends ListRepository {
     id: number,
     payload: Partial<ICategoryInput>,
   ): Promise<ICategory> {
+    CategoryRepository.clearCache();
     const data: Record<string, any> = {};
     if (payload.title !== undefined) data.Title = payload.title;
     if (payload.description !== undefined) data.Description = payload.description;
@@ -76,6 +100,7 @@ export default class CategoryRepository extends ListRepository {
   }
 
   public async delete(id: number): Promise<void> {
+    CategoryRepository.clearCache();
     await this.deleteItem(CATEGORY_LIST_TITLE, id);
   }
 
