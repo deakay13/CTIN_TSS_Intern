@@ -241,22 +241,26 @@ const NarrativeList: React.FC<{
         <Icon iconName={iconName} className={styles.narrativeIcon} />
         <span>{items.length} mục</span>
       </div>
-      {items.length === 0 ? (
-        <EmptyText>Không có dữ liệu trong kỳ.</EmptyText>
-      ) : (
-        <div className={styles.narrativeList}>
-          {items.map((item) => (
-            <div id={item.id} key={item.id} className={itemClassName} onClick={() => onItemClick(item)}>
-              <div className={styles.narrativeHeader}>
-                <strong>{item.title}</strong>
-                <span>{item.weekLabel}</span>
+      <div className={styles.narrativeListContainer}>
+        {items.length === 0 ? (
+          <div className={styles.narrativeEmptyState}>
+            <EmptyText>Không có dữ liệu trong kỳ.</EmptyText>
+          </div>
+        ) : (
+          <div className={styles.narrativeList}>
+            {items.map((item) => (
+              <div id={item.id} key={item.id} className={itemClassName} onClick={() => onItemClick(item)}>
+                <div className={styles.narrativeHeader}>
+                  <strong>{item.title}</strong>
+                  <span>{item.weekLabel}</span>
+                </div>
+                <p>{item.content}</p>
+                <span className={styles.narrativeOwner}>{item.employeeName}</span>
               </div>
-              <p>{item.content}</p>
-              <span className={styles.narrativeOwner}>{item.employeeName}</span>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
     </Section>
   );
 };
