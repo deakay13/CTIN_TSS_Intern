@@ -1,15 +1,12 @@
 
 require("./HomeDashboardGrid.module.css");
 const styles = {
-  splitLayout: 'splitLayout_00bec953',
-  leftColumn: 'leftColumn_00bec953',
-  rightColumn: 'rightColumn_00bec953',
-  tabsContainer: 'tabsContainer_00bec953',
-  tabBar: 'tabBar_00bec953',
-  tabButton: 'tabButton_00bec953',
-  activeTab: 'activeTab_00bec953',
-  tabContent: 'tabContent_00bec953',
-  fadeIn: 'fadeIn_00bec953'
+  dashboardGrid: 'dashboardGrid_5d311cf1',
+  gridItem: 'gridItem_5d311cf1',
+  gridItemSpan1: 'gridItemSpan1_5d311cf1',
+  gridItemSpan2: 'gridItemSpan2_5d311cf1',
+  gridItemSpan3: 'gridItemSpan3_5d311cf1',
+  gridItemSpan4: 'gridItemSpan4_5d311cf1'
 };
 
 export default styles;

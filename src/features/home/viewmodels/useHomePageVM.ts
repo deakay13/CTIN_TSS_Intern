@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
-import { WorklogRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService, getCurrentWeek } from "@features/reports";
+import { WorklogRepository, WeeklyReportRepository, type IWeeklyReport, type IWorklog, WorklogService, getCurrentWeek, type IWeekInfo } from "@features/reports";
 import { PlanRepository } from "@features/plans";
 import DepartmentRepository, { SRMRole, type IDepartmentSPItem } from "@core/repositories/DepartmentRepository";
 import { ProjectRepository, ProjectService, type IProject } from "@features/projects";
@@ -198,6 +198,10 @@ export const useHomePageVM = (
 
   const [currentWeekWorklogs, setCurrentWeekWorklogs] = React.useState<IWorklog[]>([]);
   const [currentWeekReports, setCurrentWeekReports] = React.useState<IWeeklyReport[]>([]);
+
+  const [unreportedWeek, setUnreportedWeek] = React.useState<IWeekInfo>(getCurrentWeek());
+  const [unreportedWeekLoading, setUnreportedWeekLoading] = React.useState(false);
+  const [unreportedWeekError, setUnreportedWeekError] = React.useState<string | null>(null);
 
   const defaultPeriod: IHomeWeekRange = React.useMemo(() => {
     const now = new Date();
@@ -405,9 +409,6 @@ export const useHomePageVM = (
 
       let projectsResultIndex: number | null = null;
       let scopeMembersResultIndex: number | null = null;
-      let currentWeekWorklogsIndex: number | null = null;
-      let currentWeekReportsIndex: number | null = null;
-
       if (isInitialOrForce) {
         projectsResultIndex = promises.length;
         promises.push(
@@ -435,36 +436,6 @@ export const useHomePageVM = (
                 return deptRepoRef.current.getEmailsByDeptCode(scopeInfo.departmentCode);
               },
               "Tải danh sách nhân sự phạm vi quản lý",
-            )
-          );
-
-          const currentWeekInfo = getCurrentWeek();
-          const managerScope = isManager ? "center" : "department";
-          
-          currentWeekWorklogsIndex = promises.length;
-          promises.push(
-            safeAction(
-              () =>
-                worklogServiceRef.current.getWorklogsByWeekRange(
-                  currentWeekInfo.week, currentWeekInfo.week, currentWeekInfo.year, email, {
-                    ...scopeInfo,
-                    scope: managerScope,
-                  }
-                ),
-              "Tải dữ liệu worklog tuần hiện tại",
-            )
-          );
-
-          currentWeekReportsIndex = promises.length;
-          promises.push(
-            safeAction(
-              () =>
-                worklogServiceRef.current.getWeeklyReportsByRange(
-                  currentWeekInfo.week, currentWeekInfo.week, currentWeekInfo.year,
-                  email,
-                  scopeInfo
-                ),
-              "Tải dữ liệu báo cáo tuần hiện tại"
             )
           );
         }
@@ -636,29 +607,6 @@ export const useHomePageVM = (
         setManagerWorklogs(managerWorklogsData);
         setPrevManagerWorklogs(prevManagerWorklogsData);
 
-        if (isInitialOrForce) {
-          if (currentWeekWorklogsIndex !== null) {
-            const currentWeekWorklogsResult = results[currentWeekWorklogsIndex];
-            if (
-              currentWeekWorklogsResult &&
-              currentWeekWorklogsResult.status === "fulfilled" &&
-              currentWeekWorklogsResult.value.success
-            ) {
-              setCurrentWeekWorklogs(currentWeekWorklogsResult.value.data);
-            }
-          }
-
-          if (currentWeekReportsIndex !== null) {
-            const currentWeekReportsResult = results[currentWeekReportsIndex];
-            if (
-              currentWeekReportsResult &&
-              currentWeekReportsResult.status === "fulfilled" &&
-              currentWeekReportsResult.value.success
-            ) {
-              setCurrentWeekReports(currentWeekReportsResult.value.data);
-            }
-          }
-        }
       }
 
       let breakdownLogs: IWorklog[] = [];
@@ -693,9 +641,42 @@ export const useHomePageVM = (
         { label: string; counts: Record<HomeBreakdownActivityType, number> }
       >();
 
+      allCategories.forEach((cat) => {
+        const isPhase = isCategoryGroup(cat, "milestone");
+        const isStatus = isCategoryGroup(cat, "status");
+        const isScope = isCategoryGroup(cat, "scope");
+        
+        if (!isPhase && !isStatus && !isScope && cat.id && cat.title) {
+          techRadarMap.set(cat.id, {
+            label: cat.title,
+            counts: { Project: 0, Seminar: 0, Learning: 0, Other: 0 },
+          });
+        }
+      });
+      techRadarMap.set("unassigned", {
+        label: "Chưa gán",
+        counts: { Project: 0, Seminar: 0, Learning: 0, Other: 0 },
+      });
+
       BREAKDOWN_ACTIVITY_TYPES.forEach((activityType) => {
-        phaseMaps.set(activityType, new Map<string | number, IHomeCategoryBreakdownItem>());
-        statusMaps.set(activityType, new Map<string | number, IHomeCategoryBreakdownItem>());
+        const pMap = new Map<string | number, IHomeCategoryBreakdownItem>();
+        const sMap = new Map<string | number, IHomeCategoryBreakdownItem>();
+
+        allCategories.forEach((cat) => {
+          if (cat.id && cat.title) {
+            if (isCategoryGroup(cat, "milestone")) {
+              pMap.set(cat.id, { id: cat.id, title: cat.title, effort: 0, worklogCount: 0 });
+            } else if (isCategoryGroup(cat, "status")) {
+              sMap.set(cat.id, { id: cat.id, title: cat.title, effort: 0, worklogCount: 0 });
+            }
+          }
+        });
+
+        pMap.set("unassigned", { id: "unassigned", title: "Chưa gán", effort: 0, worklogCount: 0 });
+        sMap.set("unassigned", { id: "unassigned", title: "Chưa gán", effort: 0, worklogCount: 0 });
+
+        phaseMaps.set(activityType, pMap);
+        statusMaps.set(activityType, sMap);
       });
 
       const normalizeBreakdownActivityType = (
@@ -830,6 +811,79 @@ export const useHomePageVM = (
   React.useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
+
+  React.useEffect(() => {
+    if (!currentUser?.email || !unreportedWeek) return;
+
+    const email = currentUser.email.toLowerCase();
+    const isManager = role === SRMRole.Manager;
+    const isUnitManager = role === SRMRole.UnitManager;
+
+    if (!isManager && !isUnitManager) return;
+
+    let active = true;
+    setUnreportedWeekLoading(true);
+    setUnreportedWeekError(null);
+
+    const managerScope = isManager ? "center" : "department";
+
+    worklogServiceRef.current.getScopeInfo(email)
+      .then(async (scopeInfo) => {
+        if (!active) return null;
+        return Promise.all([
+          safeAction(
+            () =>
+              worklogServiceRef.current.getWorklogsByWeekRange(
+                unreportedWeek.week,
+                unreportedWeek.week,
+                unreportedWeek.year,
+                email,
+                {
+                  ...scopeInfo,
+                  scope: managerScope,
+                }
+              ),
+            "Tải dữ liệu worklog tuần chưa báo cáo"
+          ),
+          safeAction(
+            () =>
+              worklogServiceRef.current.getWeeklyReportsByRange(
+                unreportedWeek.week,
+                unreportedWeek.week,
+                unreportedWeek.year,
+                email,
+                scopeInfo
+              ),
+            "Tải dữ liệu báo cáo tuần chưa báo cáo"
+          )
+        ]);
+      })
+      .then((results) => {
+        if (!active || !results) return;
+        const [worklogsRes, reportsRes] = results;
+        if (worklogsRes.success && reportsRes.success) {
+          setCurrentWeekWorklogs(worklogsRes.data || []);
+          setCurrentWeekReports(reportsRes.data || []);
+        } else {
+          setUnreportedWeekError(worklogsRes.error || reportsRes.error || "Lỗi tải dữ liệu tuần");
+        }
+      })
+      .catch((err) => {
+        logger.error("Error loading unreported week worklogs/reports:", err);
+        if (active) {
+          setUnreportedWeekError(err?.message || "Lỗi hệ thống khi tải dữ liệu tuần");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setUnreportedWeekLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser, unreportedWeek, role]);
 
   React.useEffect(() => {
     if (loading || !currentUser?.email || !comparisonPeriod) return;
@@ -1022,6 +1076,10 @@ export const useHomePageVM = (
     departments,
     missingReporters,
     operationalNarratives,
+    unreportedWeek,
+    setUnreportedWeek,
+    unreportedWeekLoading,
+    unreportedWeekError,
     reload: React.useCallback(() => loadDashboard(true), [loadDashboard]),
   };
 };

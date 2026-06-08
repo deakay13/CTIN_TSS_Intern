@@ -16,7 +16,9 @@ export type HomeWidgetId =
   | "weekly-worklog-tabs"
   | "category-breakdown-tabs"
   | "week-range-selector"
-  | "operational-alerts";
+  | "operational-alerts"
+  | "manager-missing-reporters";
+
 
 export type HomeWidgetSize = "1-cell" | "2-cell-horizontal" | "3-cell" | "4-cell";
 

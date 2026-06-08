@@ -269,6 +269,24 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 6px;
+
+  /* Custom thin scrollbar */
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
 }
 
 .narrativeItem {
@@ -579,3 +597,29 @@
     color: #2563eb;
   }
 }
+
+.splitGrid {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.splitColumn {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tabbedNarrativeList {
+  padding: 4px;
+  background: #ffffff;
+  border-radius: 8px;
+}
+
+@media (max-width: 1024px) {
+  .splitGrid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}

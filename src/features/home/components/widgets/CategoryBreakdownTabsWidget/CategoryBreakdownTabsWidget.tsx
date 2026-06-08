@@ -19,13 +19,17 @@ const EMPTY_TECHNOLOGY_DATA: IHomeTechnologyRadarData = {
   series: [],
 };
 
-const PHASE_COLORS = [
-  "#106ebe",
-  "#038387",
-  "#ca5010",
-  "#498205",
-  "#d13438",
-  "#005a9e",
+const CHART_COLORS = [
+  "#2563eb",
+  "#f97316",
+  "#16a34a",
+  "#7c3aed",
+  "#dc2626",
+  "#0891b2",
+  "#ca8a04",
+  "#4f46e5",
+  "#ec4899",
+  "#10b981",
 ];
 
 export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps & { isEmbedded?: boolean }> = ({ size, isEmbedded }) => {
@@ -87,8 +91,8 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps & { isEmbedd
 
   const statusDataset = React.useMemo(() => {
     const list = [...(selectedStatusGroup?.items ?? [])];
-    list.sort((a, b) => b.worklogCount - a.worklogCount);
-    return list.slice(0, 5);
+    list.sort((a, b) => b.worklogCount - a.worklogCount || a.title.localeCompare(b.title));
+    return list;
   }, [selectedStatusGroup]);
 
 
@@ -98,243 +102,113 @@ export const CategoryBreakdownTabsWidget: React.FC<IHomeWidgetProps & { isEmbedd
     }
 
     if (selectedTab === "phase") {
-      return (selectedPhaseGroup?.totalCount ?? 0) > 0;
+      return (selectedPhaseGroup?.items.length ?? 0) > 0;
     }
 
-    return (selectedStatusGroup?.totalCount ?? 0) > 0;
+    return (selectedStatusGroup?.items.length ?? 0) > 0;
   }, [selectedPhaseGroup, selectedTab, selectedStatusGroup, technologyDataset]);
 
   const chartData = React.useMemo(() => {
     if (selectedTab === "technology") {
-      // Aggregate & rank technologies by total worklog count across all series
       const metricTotals = technologyDataset.metrics.map((metric, idx) => ({
         label: metric,
         total: technologyDataset.series.reduce((sum, s) => sum + (s.data[idx] || 0), 0),
         index: idx,
       }));
 
-      // Sort descending, take top 10, reverse so highest appears at top of horizontal bar
       const topItems = metricTotals
-        .filter((item) => item.total > 0)
-        .sort((a, b) => b.total - a.total)
-        .slice(0, 10)
-        .reverse();
+        .sort((a, b) => b.total - a.total);
 
-      const categories = topItems.map((item) => {
+      const labels = topItems.map((item) => {
         const text = item.label;
         return text.length > 30 ? `${text.substring(0, 30)}...` : text;
       });
 
-      const filteredSeries = technologyDataset.series.map((s) => ({
-        name: s.name,
-        data: topItems.map((item) => s.data[item.index] || 0),
-      }));
-
-      const chartHeight = Math.max(120, topItems.length * 45 + 60);
+      const series = topItems.map((item) => item.total);
 
       return {
-        type: "bar" as const,
-        height: chartHeight,
+        type: "donut" as const,
+        height: 320,
         options: {
-          chart: { type: "bar", stacked: true, toolbar: { show: false } },
-          plotOptions: {
-            bar: { horizontal: true, borderRadius: 4, barHeight: "55%" },
-          },
-          colors: ["#2563eb", "#f97316", "#16a34a", "#7c3aed", "#dc2626", "#0891b2"],
-          xaxis: {
-            categories,
-            labels: {
-              formatter: (value: number): string => `${Math.round(value)}`,
-            },
-          },
-          yaxis: {
-            labels: {
-              style: { fontSize: "12px", fontWeight: 600 },
-              maxWidth: 200,
-            },
-          },
-          dataLabels: { enabled: false },
+          chart: { type: "donut", toolbar: { show: false } },
+          colors: CHART_COLORS,
+          labels,
           legend: {
             position: "bottom" as const,
             fontSize: "12px",
             markers: { width: 12, height: 12, radius: 2 },
-            itemMargin: { horizontal: 10, vertical: 5 },
           },
+          dataLabels: { enabled: true, formatter: (value: number) => `${value.toFixed(0)}%` },
           tooltip: {
-            custom: (props: any): string => {
-              const { series, seriesIndex, dataPointIndex, w } = props;
-              const categoryName = w.globals.labels[dataPointIndex];
-              const value = series[seriesIndex][dataPointIndex];
-              const seriesName = w.config.series[seriesIndex].name;
-
-              if (!value) {
-                return "";
-              }
-
-              return `
-                <div class="${styles.customTooltip}">
-                  <div class="${styles.tooltipHeader}">
-                    ${categoryName}
-                  </div>
-                  <div class="${styles.tooltipBody}">
-                    <div class="${styles.tooltipRow}">
-                      <span class="${styles.dot}"></span>
-                      <span class="${styles.label}">${seriesName}</span>
-                      <span class="${styles.value}"><b>${value}</b> worklog</span>
-                    </div>
-                  </div>
-                </div>
-              `;
+            y: {
+              formatter: (value: number): string => `${Math.round(value)} worklog`,
             },
           },
-          responsive: [
-            {
-              breakpoint: 768,
-              options: {
-                yaxis: {
-                  labels: {
-                    style: { fontSize: "11px" },
-                    maxWidth: 140,
-                  },
-                },
-              },
-            },
-          ],
         },
-        series: filteredSeries,
+        series,
       };
     }
 
     if (selectedTab === "phase") {
-      const categories = phaseDataset.map((item) => {
+      const labels = phaseDataset.map((item) => {
         const text = item.title;
         return text.length > 30 ? `${text.substring(0, 30)}...` : text;
       });
-      const chartHeight = Math.max(120, phaseDataset.length * 45 + 60);
+
+      const series = phaseDataset.map((item) => item.worklogCount);
 
       return {
-        type: "bar" as const,
-        height: chartHeight,
+        type: "donut" as const,
+        height: 320,
         options: {
-          chart: { type: "bar", toolbar: { show: false } },
-          plotOptions: {
-            bar: { horizontal: true, borderRadius: 4, barHeight: "55%", dataLabels: { position: "top" } },
+          chart: { type: "donut", toolbar: { show: false } },
+          colors: CHART_COLORS,
+          labels,
+          legend: {
+            position: "bottom" as const,
+            fontSize: "12px",
+            markers: { width: 12, height: 12, radius: 2 },
           },
-          colors: ["#106ebe"],
-          dataLabels: {
-            enabled: true,
-            textAnchor: "end",
-            offsetX: -5,
-            style: { fontSize: "12px", colors: ["#fff"] },
-            formatter: (value: number): string => `${Math.round(value)}`,
-          },
-          xaxis: {
-            categories,
-            labels: { formatter: (value: number): string => `${Math.round(value)}` },
-          },
-          yaxis: {
-            labels: {
-              style: { fontSize: "12px", fontWeight: 600 },
-              maxWidth: 200,
-            },
-          },
+          dataLabels: { enabled: true, formatter: (value: number) => `${value.toFixed(0)}%` },
           tooltip: {
-            custom: (props: any): string => {
-              const { dataPointIndex } = props;
-              const item = phaseDataset[dataPointIndex];
-              if (!item) return "";
-              
-              const totalCount = selectedPhaseGroup?.totalCount ?? 0;
-              const percentage = totalCount
-                ? ((item.worklogCount / totalCount) * 100).toFixed(1)
-                : "0.0";
-
-              return `
-                <div class="${styles.customTooltip}">
-                  <div class="${styles.tooltipHeader}">
-                    ${item.title}
-                  </div>
-                  <div class="${styles.tooltipBody}">
-                    <div class="${styles.tooltipRow}">
-                      <span class="${styles.dot}"></span>
-                      <span class="${styles.label}">Số worklog</span>
-                      <span class="${styles.value}"><b>${item.worklogCount}</b> (${percentage}%)</span>
-                    </div>
-                  </div>
-                </div>
-              `;
+            y: {
+              formatter: (value: number): string => `${Math.round(value)} worklog`,
             },
           },
         },
-        series: [{ name: "Số worklog", data: phaseDataset.map((item) => item.worklogCount) }],
+        series,
       };
     }
 
-    const chartHeight = Math.max(120, statusDataset.length * 45 + 60);
+    const labels = statusDataset.map((item) => {
+      const text = item.title;
+      return text.length > 30 ? `${text.substring(0, 30)}...` : text;
+    });
+
+    const series = statusDataset.map((item) => item.worklogCount);
 
     return {
-      type: "bar" as const,
-      height: chartHeight,
+      type: "donut" as const,
+      height: 320,
       options: {
-        chart: { type: "bar", toolbar: { show: false } },
-        plotOptions: {
-          bar: { horizontal: true, borderRadius: 4, barHeight: "55%", dataLabels: { position: "top" } },
+        chart: { type: "donut", toolbar: { show: false } },
+        colors: CHART_COLORS,
+        labels,
+        legend: {
+          position: "bottom" as const,
+          fontSize: "12px",
+          markers: { width: 12, height: 12, radius: 2 },
         },
-        dataLabels: {
-          enabled: true,
-          textAnchor: "end",
-          offsetX: -5,
-          style: { fontSize: "12px", colors: ["#fff"] },
-          formatter: (value: number): string => `${Math.round(value)}`,
-        },
-        xaxis: {
-          categories: statusDataset.map((item) => item.title),
-          labels: {
-            formatter: (value: string): string => `${value}`,
-          },
-        },
-        yaxis: {
-          labels: {
-            style: {
-              fontSize: "14px",
-              fontWeight: 600,
-            },
-          },
-        },
+        dataLabels: { enabled: true, formatter: (value: number) => `${value.toFixed(0)}%` },
         tooltip: {
-          custom: (props: any): string => {
-            const { dataPointIndex } = props;
-            const item = statusDataset[dataPointIndex];
-            if (!item) {
-              return "";
-            }
-
-            return `
-              <div class="${styles.customTooltip}">
-                <div class="${styles.tooltipHeader}">
-                  ${item.title}
-                </div>
-                <div class="${styles.tooltipBody}">
-                  <div class="${styles.tooltipRow}">
-                    <span class="${styles.dot}"></span>
-                    <span class="${styles.label}">Số lượng</span>
-                    <span class="${styles.value}"><b>${item.worklogCount}</b> mục</span>
-                  </div>
-                </div>
-              </div>
-            `;
+          y: {
+            formatter: (value: number): string => `${Math.round(value)} mục`,
           },
         },
-        states: {
-          hover: {
-            filter: { type: "darken", value: 0.2 },
-          },
-        },
-        colors: ["#106ebe"],
       },
-      series: [{ name: "Số lượng", data: statusDataset.map((item) => item.worklogCount) }],
+      series,
     };
-  }, [phaseDataset, selectedPhaseGroup, selectedTab, statusDataset, technologyDataset]);
+  }, [phaseDataset, selectedTab, statusDataset, technologyDataset]);
 
   const chartKey =
     selectedTab === "phase"

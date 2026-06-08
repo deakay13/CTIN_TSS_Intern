@@ -8,3 +8,5 @@ export { CategoryBreakdownTabsWidget } from "./CategoryBreakdownTabsWidget/Categ
 export { WeekRangeSelectorWidget } from "./WeekRangeSelectorWidget/WeekRangeSelectorWidget";
 export { ManagerReportWidget } from "./ManagerReportWidget/ManagerReportWidget";
 export { OperationalAlertsWidget } from "./OperationalAlertsWidget/OperationalAlertsWidget";
+export { ManagerMissingReportersWidget } from "./ManagerMissingReportersWidget/ManagerMissingReportersWidget";
+
