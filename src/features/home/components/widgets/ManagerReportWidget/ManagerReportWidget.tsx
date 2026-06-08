@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Icon, Modal, IconButton } from "@fluentui/react";
+import { Icon, Modal, IconButton, Pivot, PivotItem } from "@fluentui/react";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import ReactApexChart from "react-apexcharts";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
@@ -241,22 +241,26 @@ const NarrativeList: React.FC<{
         <Icon iconName={iconName} className={styles.narrativeIcon} />
         <span>{items.length} mục</span>
       </div>
-      {items.length === 0 ? (
-        <EmptyText>Không có dữ liệu trong kỳ.</EmptyText>
-      ) : (
-        <div className={styles.narrativeList}>
-          {items.map((item) => (
-            <div id={item.id} key={item.id} className={itemClassName} onClick={() => onItemClick(item)}>
-              <div className={styles.narrativeHeader}>
-                <strong>{item.title}</strong>
-                <span>{item.weekLabel}</span>
+      <div className={styles.narrativeListContainer}>
+        {items.length === 0 ? (
+          <div className={styles.narrativeEmptyState}>
+            <EmptyText>Không có dữ liệu trong kỳ.</EmptyText>
+          </div>
+        ) : (
+          <div className={styles.narrativeList}>
+            {items.map((item) => (
+              <div id={item.id} key={item.id} className={itemClassName} onClick={() => onItemClick(item)}>
+                <div className={styles.narrativeHeader}>
+                  <strong>{item.title}</strong>
+                  <span>{item.weekLabel}</span>
+                </div>
+                <p>{item.content}</p>
+                <span className={styles.narrativeOwner}>{item.employeeName}</span>
               </div>
-              <p>{item.content}</p>
-              <span className={styles.narrativeOwner}>{item.employeeName}</span>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
     </Section>
   );
 };
@@ -323,7 +327,7 @@ const CopyButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
     title="Copy bảng này sang Excel"
   >
     <Icon iconName="Copy" style={{ marginRight: 4 }} />
-    Excel
+    Copy
   </button>
 );
 
@@ -354,6 +358,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   // State for side panel to view full worklog details on narrative click
   const [selectedReport, setSelectedReport] = React.useState<IWeeklyReport | null>(null);
   const [isPanelOpen, setIsPanelOpen] = React.useState<boolean>(false);
+  const [activeNarrativeTab, setActiveNarrativeTab] = React.useState<"risk" | "plan" | "recommendation">("risk");
 
   const handleNarrativeClick = React.useCallback((item: IHomeNarrativeItem) => {
     setSelectedReport({
@@ -403,6 +408,16 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       const { id } = e.detail;
       setCollapsedZones(prev => ({ ...prev, zone5: false }));
       
+      if (id) {
+        if (id.startsWith("risk-")) {
+          setActiveNarrativeTab("risk");
+        } else if (id.startsWith("nextPlan-")) {
+          setActiveNarrativeTab("plan");
+        } else if (id.startsWith("recommendation-")) {
+          setActiveNarrativeTab("recommendation");
+        }
+      }
+      
       // Delay to allow React to render zone 5 if it was collapsed
       setTimeout(() => {
         const el = document.getElementById(id);
@@ -427,7 +442,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
 
     window.addEventListener("SCROLL_TO_NARRATIVE", handleScrollToNarrative);
     return () => window.removeEventListener("SCROLL_TO_NARRATIVE", handleScrollToNarrative);
-  }, []);
+  }, [setActiveNarrativeTab]);
 
   React.useEffect(() => {
     setSelectedEmails([]);
@@ -931,17 +946,17 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   }), [chartBase, monthlyReport.statusLabels, monthlyReport.statusMatrix]);
 
   const buChart = React.useMemo(() => {
-    const activeBUs = monthlyReport.buDistribution.filter((row) => row.total > 0);
+    const allBUs = monthlyReport.buDistribution;
     return {
       options: {
         chart: { type: "donut", toolbar: { show: false } },
-        labels: activeBUs.map((row) => row.label),
+        labels: allBUs.map((row) => row.label),
         colors: CHART_COLORS,
         legend: { position: "bottom", fontSize: "12px" },
         dataLabels: { enabled: true, formatter: (value: number) => `${value.toFixed(0)}%` },
         tooltip: { y: { formatter: (value: number) => `${formatNumber(value)} dự án` } },
       },
-      series: activeBUs.map((row) => row.total),
+      series: allBUs.map((row) => row.total),
     };
   }, [monthlyReport.buDistribution]);
 
@@ -1047,7 +1062,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
 
             <div className={styles.tablePairGrid}>
               <Section title="Phân bổ theo BU">
-                {buChart.series.length > 0 ? (
+                {monthlyReport.buDistribution.length > 0 ? (
                   <ApexChart
                     options={buChart.options as any}
                     series={buChart.series}
@@ -1344,60 +1359,114 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
           </div>
         </Modal>
 
-        {/* ══════ Vùng 4: Phân loại Effort kỳ báo cáo ══════ */}
-        <div
-          className={styles.zoneHeader}
-          onClick={() => toggleZone("zone4")}
-          style={{ cursor: "pointer", userSelect: "none" }}
-        >
-          <Icon iconName="DonutChart" className={styles.zoneIcon} />
-          <span style={{ flex: 1 }}>Phân loại Effort</span>
-          <Icon iconName={collapsedZones.zone4 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
-        </div>
+        {/* ══════ Vùng 4 & 5: Phân loại Effort & Nhận định quản trị (Song song) ══════ */}
+        <div className={styles.splitGrid}>
+          {/* Cột trái: Phân loại Effort */}
+          <div className={styles.splitColumn}>
+            <div
+              className={styles.zoneHeader}
+              onClick={() => toggleZone("zone4")}
+              style={{ cursor: "pointer", userSelect: "none" }}
+            >
+              <Icon iconName="DonutChart" className={styles.zoneIcon} />
+              <span style={{ flex: 1 }}>Phân loại Effort</span>
+              <Icon iconName={collapsedZones.zone4 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
+            </div>
 
-        {!collapsedZones.zone4 && (
-          <Section title="Phân loại Effort kỳ báo cáo">
-            <CategoryBreakdownTabsWidget size="4-cell" isEmbedded={true} />
-          </Section>
-        )}
-
-        {/* ══════ Vùng 5: Nhận định quản trị ══════ */}
-        <div
-          id="zone5-header"
-          className={styles.zoneHeader}
-          onClick={() => toggleZone("zone5")}
-          style={{ cursor: "pointer", userSelect: "none" }}
-        >
-          <Icon iconName="AlertSolid" className={styles.zoneIcon} />
-          <span style={{ flex: 1 }}>Nhận định quản trị</span>
-          <Icon iconName={collapsedZones.zone5 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
-        </div>
-
-        {!collapsedZones.zone5 && (
-          <div className={styles.narrativeGrid}>
-            <NarrativeList
-              title="Hiện trạng và rủi ro"
-              iconName="Warning"
-              items={monthlyReport.riskItems}
-              variant="risk"
-              onItemClick={handleNarrativeClick}
-            />
-            <NarrativeList
-              title="Kế hoạch tiếp theo"
-              iconName="Forward"
-              items={monthlyReport.nextPlanItems}
-              variant="plan"
-              onItemClick={handleNarrativeClick}
-            />
-            <NarrativeList
-              title="Kiến nghị"
-              iconName="Feedback"
-              items={monthlyReport.recommendationItems}
-              variant="recommendation"
-              onItemClick={handleNarrativeClick}
-            />
+            {!collapsedZones.zone4 && (
+              <div className={styles.tabbedNarrativeList} style={{ marginTop: 8 }}>
+                <CategoryBreakdownTabsWidget size="4-cell" isEmbedded={true} />
+              </div>
+            )}
           </div>
-        )}
+
+          {/* Cột phải: Nhận định quản trị */}
+          <div className={styles.splitColumn}>
+            <div
+              id="zone5-header"
+              className={styles.zoneHeader}
+              onClick={() => toggleZone("zone5")}
+              style={{ cursor: "pointer", userSelect: "none" }}
+            >
+              <Icon iconName="AlertSolid" className={styles.zoneIcon} />
+              <span style={{ flex: 1 }}>Nhận định quản trị</span>
+              <Icon iconName={collapsedZones.zone5 ? "ChevronDown" : "ChevronUp"} style={{ fontSize: 12, color: "#64748b" }} />
+            </div>
+
+            {!collapsedZones.zone5 && (
+              <div className={styles.tabbedNarrativeList} style={{ marginTop: 8 }}>
+                 <Pivot
+                  selectedKey={activeNarrativeTab}
+                  onLinkClick={(item) => item?.props.itemKey && setActiveNarrativeTab(item.props.itemKey as any)}
+                  linkSize="normal"
+                  styles={{
+                    root: {
+                      borderBottom: "1px solid #edebe9",
+                      marginBottom: 12,
+                    },
+                    link: {
+                      color: "#605e5c",
+                      selectors: { "&:hover": { color: "#106ebe", backgroundColor: "#eff6fc" } },
+                    },
+                    linkIsSelected: {
+                      color: "#106ebe",
+                      selectors: {
+                        "&:hover": { color: "#005a9e", backgroundColor: "#eff6fc" },
+                        "&::before": { backgroundColor: "#106ebe", height: 2, bottom: -1 },
+                      },
+                    },
+                  }}
+                >
+                  <PivotItem
+                    itemKey="risk"
+                    headerText={`Rủi ro (${monthlyReport.riskItems.length})`}
+                    itemIcon="Warning"
+                  >
+                    <div style={{ marginTop: 12 }}>
+                      <NarrativeList
+                        title="Hiện trạng và rủi ro"
+                        iconName="Warning"
+                        items={monthlyReport.riskItems}
+                        variant="risk"
+                        onItemClick={handleNarrativeClick}
+                      />
+                    </div>
+                  </PivotItem>
+                  <PivotItem
+                    itemKey="plan"
+                    headerText={`Kế hoạch (${monthlyReport.nextPlanItems.length})`}
+                    itemIcon="Forward"
+                  >
+                    <div style={{ marginTop: 12 }}>
+                      <NarrativeList
+                        title="Kế hoạch tiếp theo"
+                        iconName="Forward"
+                        items={monthlyReport.nextPlanItems}
+                        variant="plan"
+                        onItemClick={handleNarrativeClick}
+                      />
+                    </div>
+                  </PivotItem>
+                  <PivotItem
+                    itemKey="recommendation"
+                    headerText={`Kiến nghị (${monthlyReport.recommendationItems.length})`}
+                    itemIcon="Feedback"
+                  >
+                    <div style={{ marginTop: 12 }}>
+                      <NarrativeList
+                        title="Kiến nghị"
+                        iconName="Feedback"
+                        items={monthlyReport.recommendationItems}
+                        variant="recommendation"
+                        onItemClick={handleNarrativeClick}
+                      />
+                    </div>
+                  </PivotItem>
+                </Pivot>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {spContext && (

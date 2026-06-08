@@ -5,7 +5,7 @@ import styles from "./HomeCell.module.scss";
 import type { HomeWidgetSize } from "../../../models/IHomeWidget";
 
 interface IHomeCellProps {
-  title: string;
+  title: React.ReactNode;
   iconName: string;
   size: HomeWidgetSize;
   isLoading?: boolean;

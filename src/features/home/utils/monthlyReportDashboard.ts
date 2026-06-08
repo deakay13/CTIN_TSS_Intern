@@ -226,17 +226,11 @@ function buildDistribution(
 function collectNarrativeItems(
   worklogs: IWorklog[],
   field: "risk" | "nextPlan" | "recommendation",
-  limit: number,
+  limit?: number,
 ): IHomeNarrativeItem[] {
   const seen = new Set<string>();
-  const seenProjectKeys = new Set<string>();
-
-  // Xác định tuần lớn nhất trong các worklog của kỳ báo cáo để lấy giới hạn 4 tuần gần nhất
-  const maxWeek = worklogs.reduce((max, w) => (w.week > max ? w.week : max), 0);
-  const minWeekThreshold = maxWeek > 0 ? maxWeek - 3 : 0;
 
   const sorted = [...worklogs]
-    .filter((w) => w.week >= minWeekThreshold)
     .sort((a, b) => {
       if (a.year !== b.year) return b.year - a.year;
       if (a.week !== b.week) return b.week - a.week;
@@ -247,18 +241,6 @@ function collectNarrativeItems(
   for (const worklog of sorted) {
     const content = normalizeText(worklog[field]);
     if (!content) continue;
-
-    // Định danh theo dự án/kế hoạch để chỉ lấy cập nhật mới nhất cho mỗi dự án/kế hoạch
-    const projectKey = worklog.projectId
-      ? `project-${worklog.projectId}`
-      : worklog.planId
-        ? `plan-${worklog.planId}`
-        : null;
-
-    if (projectKey) {
-      if (seenProjectKeys.has(projectKey)) continue;
-      seenProjectKeys.add(projectKey);
-    }
 
     const normalizedContent = normalizeForSearch(content);
     if (seen.has(normalizedContent)) continue;
@@ -275,7 +257,7 @@ function collectNarrativeItems(
       year: worklog.year,
       weekLabel: worklog.weekLabel || `Tuần ${worklog.week}/${worklog.year}`,
     });
-    if (items.length >= limit) break;
+    if (limit && items.length >= limit) break;
   }
 
   return items;
@@ -522,8 +504,8 @@ export function buildMonthlyReport({
       projects,
     ),
     workPackageMatrix,
-    riskItems: collectNarrativeItems(periodWorklogs, "risk", 8),
-    nextPlanItems: collectNarrativeItems(periodWorklogs, "nextPlan", 8),
-    recommendationItems: collectNarrativeItems(periodWorklogs, "recommendation", 8),
+    riskItems: collectNarrativeItems(periodWorklogs, "risk"),
+    nextPlanItems: collectNarrativeItems(periodWorklogs, "nextPlan"),
+    recommendationItems: collectNarrativeItems(periodWorklogs, "recommendation"),
   };
 }

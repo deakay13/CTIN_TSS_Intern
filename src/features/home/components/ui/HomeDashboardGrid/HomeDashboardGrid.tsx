@@ -1,5 +1,5 @@
 import * as React from "react";
-import styles from "../../../pages/HomePage.module.scss";
+import styles from "./HomeDashboardGrid.module.scss";
 import type { HomeVariant } from "../../../models/IHomeDashboard";
 import { getHomeDashboardLayout, getHomeWidgetDefinition } from "./homeDashboardLayout";
 import { useHomeDashboard } from "../../../context/HomeDashboardContext";
@@ -17,7 +17,15 @@ export const HomeDashboardGrid: React.FC<IHomeDashboardGridProps> = ({
   );
 
   return (
-    <section className={styles.dashboardGrid} aria-label="Tổng quan dashboard">
+    <section
+      className={styles.dashboardGrid}
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
+        gap: "24px",
+      }}
+      aria-label="Tổng quan dashboard"
+    >
       {layout.map((item, index) => {
         const widgetDefinition = getHomeWidgetDefinition(item.id);
 
@@ -39,6 +47,10 @@ export const HomeDashboardGrid: React.FC<IHomeDashboardGridProps> = ({
           <div
             key={`${item.id}-${index}`}
             className={`${styles.gridItem} ${itemClassName}`}
+            style={{
+              padding: "0 12px",
+              boxSizing: "border-box"
+            }}
           >
             <WidgetComponent size={item.size} />
           </div>

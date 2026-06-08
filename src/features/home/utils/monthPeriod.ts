@@ -103,6 +103,16 @@ export function getYearWeekRange(year: number): IHomeWeekRange {
   };
 }
 
+export function getWeekSpanRange(year: number, week: number): IHomeWeekRange {
+  return {
+    year,
+    periodType: "week",
+    startWeek: week,
+    endWeek: week,
+    weeks: [week],
+  };
+}
+
 export function getMonthPeriodLabel(period: Pick<IHomeWeekRange, "year" | "month" | "startWeek" | "endWeek">): string {
   const typedPeriod = period as IHomeWeekRange;
   if (typedPeriod.periodType === "year") {
@@ -140,6 +150,11 @@ export function getPreviousPeriod(period: IHomeWeekRange): IHomeWeekRange {
     const prevMonth = month === 1 ? 12 : month - 1;
     const prevYear = month === 1 ? year - 1 : year;
     return getMonthWeekRange(prevYear, prevMonth);
+  }
+  if (periodType === "week") {
+    const prevWeek = period.startWeek === 1 ? 52 : period.startWeek - 1;
+    const prevYear = period.startWeek === 1 ? year - 1 : year;
+    return getWeekSpanRange(prevYear, prevWeek);
   }
 
   const weekCount = period.weeks.length;

@@ -9,6 +9,7 @@ import {
   WeekRangeSelectorWidget,
   ManagerReportWidget,
   OperationalAlertsWidget,
+  ManagerMissingReportersWidget,
 } from "../../widgets";
 import type {
   HomeWidgetId,
@@ -64,8 +65,15 @@ export const HOME_WIDGET_REGISTRY: IHomeWidgetDefinition[] = [
     id: "manager-summary",
     label: "Tổng quan quản lý",
     supportedSizes: ["1-cell", "4-cell"],
-    defaultSize: "4-cell",
+    defaultSize: "1-cell",
     component: ManagerSummaryWidget,
+  },
+  {
+    id: "manager-missing-reporters",
+    label: "Danh sách Chưa báo cáo",
+    supportedSizes: ["1-cell", "3-cell", "4-cell"],
+    defaultSize: "3-cell",
+    component: ManagerMissingReportersWidget,
   },
   {
     id: "manager-report",
@@ -92,7 +100,8 @@ export const HOME_WIDGET_REGISTRY: IHomeWidgetDefinition[] = [
 
 const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
   loading: [
-    { id: "manager-summary", size: "4-cell" },
+    { id: "manager-summary", size: "1-cell" },
+    { id: "manager-missing-reporters", size: "3-cell" },
     { id: "manager-report", size: "4-cell" },
     { id: "personal-effort", size: "2-cell-horizontal" },
     { id: "effort-breakdown", size: "2-cell-horizontal" },
@@ -107,12 +116,14 @@ const HOME_LAYOUTS: Record<HomeLayoutVariant, IHomeLayoutItem[]> = {
   ],
   unitManager: [
     // ── Tầng 1: Báo cáo & Nhân sự ──
-    { id: "manager-summary", size: "4-cell" },
+    { id: "manager-summary", size: "1-cell" },
+    { id: "manager-missing-reporters", size: "3-cell" },
     { id: "manager-report", size: "4-cell" },
   ],
   manager: [
     // ── Tầng 1: Báo cáo & Nhân sự ──
-    { id: "manager-summary", size: "4-cell" },
+    { id: "manager-summary", size: "1-cell" },
+    { id: "manager-missing-reporters", size: "3-cell" },
     { id: "manager-report", size: "4-cell" },
   ],
 };
@@ -126,3 +137,4 @@ export function getHomeWidgetDefinition(
 ): IHomeWidgetDefinition | undefined {
   return HOME_WIDGET_REGISTRY.find((widget) => widget.id === id);
 }
+

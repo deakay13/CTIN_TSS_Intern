@@ -56,6 +56,8 @@ export interface IHomeDashboardContext {
     nextPlans: { worklogId: number; employeeName: string; text: string; projectTitle?: string }[];
     recommendations: { worklogId: number; employeeName: string; text: string; projectTitle?: string }[];
   };
+  unreportedWeek: { week: number; year: number } | null;
+  setUnreportedWeek: (week: { week: number; year: number }) => void;
   reload: () => void;
 }
 
@@ -92,6 +94,8 @@ const defaultContext: IHomeDashboardContext = {
   departments: [],
   missingReporters: [],
   operationalNarratives: { risks: [], nextPlans: [], recommendations: [] },
+  unreportedWeek: null,
+  setUnreportedWeek: () => {},
   reload: () => {},
 };
 
