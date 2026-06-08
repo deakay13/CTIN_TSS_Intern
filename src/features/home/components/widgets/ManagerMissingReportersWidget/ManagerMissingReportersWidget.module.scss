@@ -48,13 +48,16 @@
   &::-webkit-scrollbar {
     width: 6px;
   }
+
   &::-webkit-scrollbar-track {
     background: transparent;
   }
+
   &::-webkit-scrollbar-thumb {
     background: #cbd5e1;
     border-radius: 999px;
   }
+
   &::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
   }
@@ -69,7 +72,7 @@
   border-radius: 8px;
   padding: 10px 12px;
   transition: all 0.15s ease;
-  
+
   &:hover {
     background: #f1f5f9;
     border-color: #cbd5e1;
@@ -165,10 +168,10 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
-  
+
   &:hover {
     transform: translateY(-1px);
-    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
   }
 }
 
@@ -213,6 +216,7 @@
   &::-webkit-scrollbar {
     width: 4px;
   }
+
   &::-webkit-scrollbar-thumb {
     background: #cbd5e1;
     border-radius: 999px;
@@ -223,6 +227,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+
   h4 {
     margin: 0;
     font-size: 11px;
@@ -447,4 +452,3 @@
   width: 100%;
   margin-bottom: 8px;
 }
-

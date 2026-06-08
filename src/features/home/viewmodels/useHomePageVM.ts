@@ -446,7 +446,7 @@ export const useHomePageVM = (
 
       if (isManager || isUnitManager) {
         const managerScope = isManager ? "center" : "department";
-        
+
         teamResultIndex = promises.length;
         promises.push(
           safeAction(
@@ -645,7 +645,7 @@ export const useHomePageVM = (
         const isPhase = isCategoryGroup(cat, "milestone");
         const isStatus = isCategoryGroup(cat, "status");
         const isScope = isCategoryGroup(cat, "scope");
-        
+
         if (!isPhase && !isStatus && !isScope && cat.id && cat.title) {
           techRadarMap.set(cat.id, {
             label: cat.title,

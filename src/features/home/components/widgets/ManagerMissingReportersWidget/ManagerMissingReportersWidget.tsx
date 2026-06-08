@@ -1,136 +1,12 @@
 import * as React from "react";
 import { Icon, Callout, DirectionalHint } from "@fluentui/react";
-import { getWeeksInYear } from "@features/reports";
+import { WeekSelector } from "@features/reports";
 import styles from "./ManagerMissingReportersWidget.module.scss";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
 import { useHomeDashboard } from "../../../context/HomeDashboardContext";
 
-interface ISelectOption {
-  key: number | string;
-  text: string;
-}
 
-interface ISelectFieldProps {
-  label: string;
-  value: number | string;
-  options: ISelectOption[];
-  isOpen: boolean;
-  onOpen: () => void;
-  onDismiss: () => void;
-  onSelect: (value: number | string) => void;
-}
-
-const SelectField: React.FC<ISelectFieldProps> = ({
-  label,
-  value,
-  options,
-  isOpen,
-  onOpen,
-  onDismiss,
-  onSelect,
-}) => {
-  const containerRef = React.useRef<HTMLDivElement | null>(null);
-  const triggerRef = React.useRef<HTMLButtonElement | null>(null);
-  const listboxIdRef = React.useRef(`week-select-${label.toLowerCase().replace(/\s+/g, "-")}`);
-  const [menuWidth, setMenuWidth] = React.useState<number | undefined>(undefined);
-
-  const selectedOption = React.useMemo(
-    () => options.find((option) => option.key === value) ?? null,
-    [options, value],
-  );
-
-  React.useEffect(() => {
-    if (!isOpen) return undefined;
-    const syncMenuWidth = () => {
-      if (containerRef.current) {
-        setMenuWidth(containerRef.current.getBoundingClientRect().width);
-      }
-    };
-    syncMenuWidth();
-    window.addEventListener("resize", syncMenuWidth);
-    return () => window.removeEventListener("resize", syncMenuWidth);
-  }, [isOpen]);
-
-  return (
-    <div className={styles.fieldGroup} ref={containerRef}>
-      <span className={styles.fieldLabel}>{label}</span>
-      <button
-        ref={triggerRef}
-        type="button"
-        className={`${styles.fieldTrigger} ${isOpen ? styles.fieldTriggerOpen : ""}`}
-        onClick={() => (isOpen ? onDismiss() : onOpen())}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && isOpen) {
-            event.preventDefault();
-            onDismiss();
-          }
-        }}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? listboxIdRef.current : undefined}
-        title={selectedOption?.text}
-      >
-        <span className={styles.fieldValue}>{selectedOption?.text ?? ""}</span>
-        <Icon
-          iconName="ChevronDown"
-          className={`${styles.fieldChevron} ${isOpen ? styles.fieldChevronOpen : ""}`}
-        />
-      </button>
-
-      {isOpen && containerRef.current && (
-        <Callout
-          className={styles.callout}
-          target={containerRef.current}
-          onDismiss={onDismiss}
-          setInitialFocus={false}
-          directionalHint={DirectionalHint.bottomLeftEdge}
-          isBeakVisible={false}
-          gapSpace={4}
-        >
-          <div
-            className={styles.optionsSurface}
-            style={menuWidth ? { width: `${menuWidth}px` } : undefined}
-          >
-            <div
-              id={listboxIdRef.current}
-              className={styles.optionsList}
-              role="listbox"
-              aria-label={label}
-            >
-              {options.map((option) => {
-                const isSelected = option.key === value;
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    className={`${styles.optionButton} ${isSelected ? styles.optionButtonSelected : ""}`}
-                    onClick={() => {
-                      onSelect(option.key);
-                      onDismiss();
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        event.preventDefault();
-                        onDismiss();
-                        triggerRef.current?.focus();
-                      }
-                    }}
-                    title={option.text}
-                  >
-                    <span className={styles.optionText}>{option.text}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </Callout>
-      )}
-    </div>
-  );
-};
 
 export const ManagerMissingReportersWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
   const {
@@ -144,7 +20,6 @@ export const ManagerMissingReportersWidget: React.FC<IHomeWidgetProps> = ({ size
 
   const [hoveredNarrative, setHoveredNarrative] = React.useState<"risks" | "plans" | "recommendations" | null>(null);
   const [calloutTarget, setCalloutTarget] = React.useState<HTMLElement | null>(null);
-  const [isWeekDropdownOpen, setIsWeekDropdownOpen] = React.useState<boolean>(false);
 
   const totalMissing = missingReporters.reduce((sum, dept) => sum + dept.employees.length, 0);
   const totalRisks = operationalNarratives.risks.length;
@@ -152,16 +27,7 @@ export const ManagerMissingReportersWidget: React.FC<IHomeWidgetProps> = ({ size
   const totalRecs = operationalNarratives.recommendations.length;
   const totalNarratives = totalRisks + totalPlans + totalRecs;
 
-  const currentYear = unreportedWeek?.year || new Date().getFullYear();
 
-  const weekOptions = React.useMemo(() => {
-    const isCurrentYear = currentYear === new Date().getFullYear();
-    // Lấy toàn bộ tuần trong năm hiện tại, giới hạn tới tuần hiện tại để không chọn tương lai
-    return getWeeksInYear(currentYear, isCurrentYear).map((w) => ({
-      key: w.value,
-      text: `Tuần ${w.value}`,
-    }));
-  }, [currentYear]);
 
   const renderActions = () => {
     if (!unreportedWeek) return null;
@@ -169,17 +35,13 @@ export const ManagerMissingReportersWidget: React.FC<IHomeWidgetProps> = ({ size
     return (
       <div className={styles.missingHeaderRight}>
         <div className={styles.rangeSelectorWrapper}>
-          <SelectField
-            label="Tuần"
-            value={unreportedWeek.week}
-            options={weekOptions}
-            isOpen={isWeekDropdownOpen}
-            onOpen={() => setIsWeekDropdownOpen(true)}
-            onDismiss={() => setIsWeekDropdownOpen(false)}
-            onSelect={(weekNum) => {
+          <WeekSelector
+            week={unreportedWeek.week}
+            year={unreportedWeek.year}
+            onChange={(weekNum, yearNum) => {
               setUnreportedWeek({
-                week: Number(weekNum),
-                year: currentYear,
+                week: weekNum,
+                year: yearNum,
               });
             }}
           />

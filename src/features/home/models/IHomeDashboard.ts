@@ -15,7 +15,7 @@ export interface IHomeManagerSummary {
 
 export interface IHomeWeekRange {
   year: number;
-  periodType?: "month" | "range" | "quarter" | "year";
+  periodType?: "month" | "range" | "quarter" | "year" | "week";
   month?: number;
   quarter?: 1 | 2 | 3 | 4;
   startMonth?: number;

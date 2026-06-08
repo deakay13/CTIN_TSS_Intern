@@ -73,7 +73,6 @@ const SelectField: React.FC<ISelectFieldProps> = ({
 
   return (
     <div className={styles.fieldGroup} ref={containerRef}>
-      <span className={styles.fieldLabel}>{label}</span>
       <button
         ref={triggerRef}
         type="button"
