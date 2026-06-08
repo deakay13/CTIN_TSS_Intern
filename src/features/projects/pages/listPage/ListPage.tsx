@@ -31,6 +31,7 @@ import type { ISyncTimelineStep } from "../../services/SyncService";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
 import { getProjectTrackingToken } from "../../utils/projectDisplay";
 import { formatProjectPerson } from "../../utils/projectPeople";
+import ProjectExportService from "../../services/ProjectExportService";
 import { ProjectSyncTab } from "./panels/ProjectSyncTab";
 import { ProjectReportTab } from "./panels/ProjectReportTab";
 import {
@@ -956,6 +957,27 @@ const ProjectListPage: React.FC = () => {
     return items;
   }, [ctx.filteredProjects, filters]);
 
+  const [isExporting, setIsExporting] = React.useState(false);
+  const handleExportExcel = React.useCallback(async () => {
+    setIsExporting(true);
+    try {
+      await ProjectExportService.exportProjects(localFiltered, employees, {
+        timeFilterMode: ctx.timeFilterMode,
+        currentYear: ctx.currentYear,
+        currentMonth: ctx.currentMonth,
+        currentQuarter: ctx.currentQuarter,
+        currentWeek: ctx.currentWeek,
+        activeFiltersCount: activeFilterCount,
+      });
+      toast.success("Xuất file Excel thành công!");
+    } catch (err) {
+      console.error("[ProjectListPage] Export Excel error:", err);
+      toast.error("Không thể xuất danh sách dự án.");
+    } finally {
+      setIsExporting(false);
+    }
+  }, [localFiltered, employees, ctx.timeFilterMode, ctx.currentYear, ctx.currentMonth, ctx.currentQuarter, ctx.currentWeek, activeFilterCount, toast]);
+
   // ── Pagination ────────────────────────────────────────────────────────────
   const { paginatedItems, currentPage, totalPages, pageSize, setCurrentPage, setPageSize } =
     usePagination(localFiltered, 50, [debouncedSearch, filters]);
@@ -1484,6 +1506,18 @@ const ProjectListPage: React.FC = () => {
               </button>
 
 
+
+              {ctx.isManager && !isMobile && (
+                <button
+                  type="button"
+                  className={formControlStyles.buttonGhost}
+                  onClick={handleExportExcel}
+                  disabled={isExporting}
+                >
+                  <Icon iconName="ExcelDocument" style={{ marginRight: 6 }} />
+                  {isExporting ? "Đang xuất..." : "Xuất Excel"}
+                </button>
+              )}
 
               {ctx.canCreate && !isMobile && (
                 <button
