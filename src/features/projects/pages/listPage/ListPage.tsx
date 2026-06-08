@@ -24,6 +24,7 @@ import { convertToVietnameseFormat, formatEffortWithDayUnit, removeVietnameseTon
 import { ProjectMembersCell } from "../../components/ProjectMembersCell/ProjectMembersCell";
 import { ProjectMobileCard } from "../../components/ProjectMobileCard/ProjectMobileCard";
 import SyncConfirmDialog from "../../components/SyncConfirmDialog/SyncConfirmDialog";
+import ExportOptionsModal from "../../components/ExportOptionsModal/ExportOptionsModal";
 import WeekSelector from "@features/reports/components/WeekSelector/WeekSelector";
 import { getWeekRange } from "@features/reports/services/WeekHelper";
 import type { IAPCProject, IAPCProjectCode } from "../../models/IApcProject";
@@ -441,12 +442,62 @@ const ProjectListPage: React.FC = () => {
   const toast = useToast();
   const initialReturnStateRef = React.useRef<IProjectListReturnState | null>(readProjectListReturnState());
   const [employees, setEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
+  const [exportEmployees, setExportEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
 
   React.useEffect(() => {
     const deptRepo = new DepartmentRepository(ctx.context);
-    deptRepo.getAllEmployees()
-      .then((data) => setEmployees(data))
-      .catch((err) => console.error("Failed to load employees for AM lookup", err));
+    
+    Promise.all([
+      deptRepo.getAllEmployees(),
+      deptRepo.getAllDepartments()
+    ])
+      .then(([allEmps, allDepts]) => {
+        setEmployees(allEmps);
+
+        const centerDept = allDepts.find(
+          (d) => d.Code?.toUpperCase() === "TVGP"
+        );
+        if (!centerDept) {
+          setExportEmployees([]);
+          return;
+        }
+
+        const centerTree = [
+          centerDept,
+          ...allDepts.filter((d) => d.ParentDepartment?.Id === centerDept.Id),
+        ];
+
+        const memberMap = new Map<string, { id: number; name: string; email: string }>();
+        centerTree.forEach((dept) => {
+          const rawMembers = dept.Members;
+          if (!rawMembers) return;
+
+          const usersList = Array.isArray(rawMembers.results)
+            ? rawMembers.results
+            : Array.isArray(rawMembers)
+              ? rawMembers
+              : [rawMembers];
+
+          usersList.forEach((user: any) => {
+            if (!user) return;
+            const email = (user.EMail || user.Email || "").toLowerCase().trim();
+            if (email && !memberMap.has(email)) {
+              const matchedGlobal = allEmps.find(e => e.email.toLowerCase() === email);
+              memberMap.set(email, {
+                id: user.Id || matchedGlobal?.id || 0,
+                name: matchedGlobal?.name || user.Title || email,
+                email: email,
+              });
+            }
+          });
+        });
+
+        const sortedMembers = Array.from(memberMap.values()).sort((a, b) =>
+          a.name.localeCompare(b.name, "vi")
+        );
+        setExportEmployees(sortedMembers);
+      })
+      .catch((err) => console.error("Failed to load employees or center members for export", err));
   }, [ctx.context]);
   const listPageRootRef = React.useRef<HTMLDivElement | null>(null);
   const projectTableScrollRef = React.useRef<HTMLDivElement | null>(null);
@@ -957,26 +1008,54 @@ const ProjectListPage: React.FC = () => {
     return items;
   }, [ctx.filteredProjects, filters]);
 
+  const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
   const [isExporting, setIsExporting] = React.useState(false);
-  const handleExportExcel = React.useCallback(async () => {
+
+  const handleExportExcelClick = React.useCallback(() => {
+    setIsExportModalOpen(true);
+  }, []);
+
+  const handleExportExcelSubmit = React.useCallback(async (type: "list" | "matrix" | "worklogs", selectedEmployeeEmail?: string) => {
     setIsExporting(true);
     try {
-      await ProjectExportService.exportProjects(localFiltered, employees, {
-        timeFilterMode: ctx.timeFilterMode,
-        currentYear: ctx.currentYear,
-        currentMonth: ctx.currentMonth,
-        currentQuarter: ctx.currentQuarter,
-        currentWeek: ctx.currentWeek,
-        activeFiltersCount: activeFilterCount,
-      });
+      if (type === "list") {
+        await ProjectExportService.exportProjects(localFiltered, employees, {
+          timeFilterMode: ctx.timeFilterMode,
+          currentYear: ctx.currentYear,
+          currentMonth: ctx.currentMonth,
+          currentQuarter: ctx.currentQuarter,
+          currentWeek: ctx.currentWeek,
+          activeFiltersCount: activeFilterCount,
+        }, selectedEmployeeEmail);
+      } else if (type === "matrix") {
+        await ProjectExportService.exportProjectEffortMatrix(localFiltered, employees, {
+          timeFilterMode: ctx.timeFilterMode,
+          currentYear: ctx.currentYear,
+          currentMonth: ctx.currentMonth,
+          currentQuarter: ctx.currentQuarter,
+          currentWeek: ctx.currentWeek,
+          activeFiltersCount: activeFilterCount,
+        }, ctx.context, selectedEmployeeEmail);
+      } else {
+        await ProjectExportService.exportDetailedWorklogs(localFiltered, employees, {
+          timeFilterMode: ctx.timeFilterMode,
+          currentYear: ctx.currentYear,
+          currentMonth: ctx.currentMonth,
+          currentQuarter: ctx.currentQuarter,
+          currentWeek: ctx.currentWeek,
+          activeFiltersCount: activeFilterCount,
+        }, ctx.context, selectedEmployeeEmail);
+      }
       toast.success("Xuất file Excel thành công!");
+      setIsExportModalOpen(false);
     } catch (err) {
       console.error("[ProjectListPage] Export Excel error:", err);
-      toast.error("Không thể xuất danh sách dự án.");
+      toast.error("Không thể xuất file Excel.");
     } finally {
       setIsExporting(false);
     }
-  }, [localFiltered, employees, ctx.timeFilterMode, ctx.currentYear, ctx.currentMonth, ctx.currentQuarter, ctx.currentWeek, activeFilterCount, toast]);
+  }, [localFiltered, employees, ctx.timeFilterMode, ctx.currentYear, ctx.currentMonth, ctx.currentQuarter, ctx.currentWeek, activeFilterCount, ctx.context, toast]);
+
 
   // ── Pagination ────────────────────────────────────────────────────────────
   const { paginatedItems, currentPage, totalPages, pageSize, setCurrentPage, setPageSize } =
@@ -1511,11 +1590,11 @@ const ProjectListPage: React.FC = () => {
                 <button
                   type="button"
                   className={formControlStyles.buttonGhost}
-                  onClick={handleExportExcel}
+                  onClick={handleExportExcelClick}
                   disabled={isExporting}
                 >
                   <Icon iconName="ExcelDocument" style={{ marginRight: 6 }} />
-                  {isExporting ? "Đang xuất..." : "Xuất Excel"}
+                  Xuất Excel
                 </button>
               )}
 
@@ -2025,6 +2104,21 @@ const ProjectListPage: React.FC = () => {
           </div>
         </SidePanel>
       )}
+
+      {/* ── Modal Tùy chọn Xuất Excel ── */}
+      <ExportOptionsModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        onSubmit={handleExportExcelSubmit}
+        isExporting={isExporting}
+        timeFilterMode={ctx.timeFilterMode}
+        currentYear={ctx.currentYear}
+        currentMonth={ctx.currentMonth}
+        currentQuarter={ctx.currentQuarter}
+        currentWeek={ctx.currentWeek}
+        activeFilterCount={activeFilterCount}
+        employees={exportEmployees}
+      />
 
     </DataLoader>
   );
