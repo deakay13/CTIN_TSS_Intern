@@ -742,16 +742,10 @@ const WorklogListPage: React.FC = () => {
     },
     {
       title: "Tên dự án",
-      width: "210px",
+      width: "280px",
       wrapText: true,
       render: (s: IMyProjectStatus) => (
-        <div style={{
-          display: "-webkit-box",
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: "vertical",
-          overflow: "hidden",
-          textOverflow: "ellipsis"
-        }} title={s.project.title}>
+        <div title={s.project.title}>
           {s.project.title || "—"}
         </div>
       ),
