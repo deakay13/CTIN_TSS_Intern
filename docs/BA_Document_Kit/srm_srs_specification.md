@@ -17,6 +17,7 @@
 5. [Feature PLN – Quản lý Kế hoạch](#5-feature-pln--quản-lý-kế-hoạch)
 6. [Feature SYNC – Đồng bộ hệ thống (Import Hub)](#6-feature-sync--đồng-bộ-hệ-thống-import-hub)
 7. [Từ điển dữ liệu (Data Dictionary)](#7-từ-điển-dữ-liệu-data-dictionary)
+8. [Feature HOME – Tổng quan & Báo cáo Dashboard](#8-feature-home--tổng-quan--báo-cáo-dashboard)
 
 ---
 
@@ -45,7 +46,7 @@ Hệ thống **CTIN-SRM (Status & Report Management)** là một ứng dụng SP
 | Vai trò | Phạm vi xem dự án | Phạm vi xem worklog/báo cáo |
 |---|---|---|
 | **Manager** | Toàn bộ dự án trong trung tâm (`center`) | Toàn bộ nhân viên trong trung tâm (`center`) |
-| **UnitManager** | Dự án có leader/member thuộc phòng quản lý (`department`) | Nhân viên trong phòng quản lý (`department`) |
+| **UnitManager** | Dự án có Leader thuộc phòng quản lý (`department`) | Nhân viên trong phòng quản lý (`department`) |
 | **Employee** | Dự án được phân công tham gia (`assigned`) | Chỉ của bản thân (`own`) |
 
 > **Lưu ý kỹ thuật:** Việc xác định vai trò được thực hiện động tại [`DepartmentRepository`](file:///d:/CTIN-SRM/ctin-srm/src/core/repositories/DepartmentRepository.ts) bằng cách kiểm tra vị trí trong danh sách `LST_Departments`.
@@ -68,27 +69,29 @@ Module quản lý các danh mục dùng chung (lookup data) cho toàn hệ thố
 | **Phạm vi công việc** | Mã nhóm công việc (VD: KS, GP, BC...) | REP |
 
 > **Danh sách SharePoint:** `LST_CategoryProject`  
-> **Quyền quản lý:** Chỉ `Manager` và `UnitManager` mới được CRUD danh mục.
+> **Quyền quản lý:** Chỉ `Manager` mới được quyền CRUD danh mục. `UnitManager` chỉ có quyền xem (Read-only) và tìm kiếm danh mục. `Employee` không có quyền truy cập CAT.
 
 ### 2.2. Yêu cầu chức năng (Functional Requirements)
 
 | FR ID | Mô tả | Actor |
 |---|---|---|
 | CAT-FR-01 | Xem danh sách danh mục, có thể lọc theo nhóm | Manager, UnitManager |
-| CAT-FR-02 | Tạo mới một mục danh mục trong một nhóm | Manager, UnitManager |
-| CAT-FR-03 | Chỉnh sửa thông tin danh mục | Manager, UnitManager |
-| CAT-FR-04 | Xoá danh mục và tự động dọn dẹp liên kết | Manager, UnitManager |
+| CAT-FR-02 | Tạo mới một mục danh mục trong một nhóm | Manager |
+| CAT-FR-03 | Chỉnh sửa thông tin danh mục | Manager |
+| CAT-FR-04 | Xoá danh mục và tự động dọn dẹp liên kết | Manager |
 | CAT-FR-05 | Hệ thống hiển thị xác nhận trước khi xoá | System |
-| CAT-FR-06 | Hệ thống tự động gỡ liên kết danh mục khỏi Dự án và Worklog khi xoá | System |
+| CAT-FR-06 | Hệ thống tự động gỡ liên kết danh mục khỏi Dự án, Kế hoạch và Worklog khi xoá | System |
 
 ### 2.3. Quy tắc nghiệp vụ (Business Rules)
 
 | BR ID | Quy tắc |
 |---|---|
-| CAT-BR-01 | Tên danh mục (`Title`) là bắt buộc và không được trùng trong cùng một nhóm |
+| CAT-BR-01 | Tên danh mục (`Title`) là bắt buộc, miêu tả (`Description`) và nhóm (`Group`) là bắt buộc, tên không được trùng trong cùng một nhóm |
 | CAT-BR-02 | Mỗi nhóm danh mục có thể đánh dấu mục nào là `IsStart` (điểm bắt đầu) và `IsFinish` (điểm kết thúc) |
 | CAT-BR-03 | Khi xoá danh mục: Hệ thống tự động cập nhật tất cả Dự án có liên kết đến danh mục đó (gỡ trường `MilestoneId`, `ProgressId`, `StatusId`, `TechnologiesId`), đồng thời ghi nhận sự kiện lịch sử "Cập nhật tự động do thay đổi danh mục" vào lịch sử dự án |
 | CAT-BR-04 | Khi xoá danh mục: Hệ thống tự động cập nhật tất cả Worklog có liên kết đến danh mục đó, chuyển các trường tương ứng về `null` |
+| CAT-BR-05 | Khi xoá danh mục: Hệ thống tự động cập nhật tất cả Kế hoạch (`LST_Plan`) có liên kết đến danh mục đó, chuyển các trường tương ứng về `null` |
+| CAT-BR-06 | Quyền CRUD danh mục chỉ dành cho Trưởng/Phó trung tâm (`Manager`). Trưởng/Phó phòng (`UnitManager`) chỉ có quyền xem và tìm kiếm danh mục thô. Nhân viên (`Employee`) bị ẩn menu này |
 
 ### 2.4. Luồng nghiệp vụ
 
@@ -135,7 +138,7 @@ Module quản lý thông tin dự án nội bộ. Bao gồm:
 | PRJ-FR-02 | Tìm kiếm dự án theo từ khoá | Manager, UnitManager, Employee |
 | PRJ-FR-03 | Xem chi tiết dự án và lịch sử thay đổi | Manager, UnitManager, Employee |
 | PRJ-FR-04 | Tạo mới dự án (kèm sinh mã nội bộ tự động) | Manager, UnitManager |
-| PRJ-FR-05 | Chỉnh sửa thông tin dự án | Manager, UnitManager |
+| PRJ-FR-05 | Chỉnh sửa thông tin dự án | Manager, UnitManager, Employee (Leader) |
 | PRJ-FR-06 | Xoá dự án (soft delete – đánh dấu `IsDeleted = true`) | Manager, UnitManager |
 | PRJ-FR-07 | Quản lý thành viên dự án (Leader & Members) | Manager, UnitManager |
 | PRJ-FR-08 | Bật theo dõi đồng bộ với dự án APC | Manager |
@@ -143,6 +146,10 @@ Module quản lý thông tin dự án nội bộ. Bao gồm:
 | PRJ-FR-10 | Hệ thống tự động chuẩn hóa mã dự án khi APC cấp mã chính thức | System |
 | PRJ-FR-11 | Hệ thống kiểm tra hợp lệ trước khi lưu | System |
 | PRJ-FR-12 | Hệ thống hiển thị lỗi chi tiết khi dữ liệu không hợp lệ | System |
+| PRJ-FR-13 | Xem Tab Báo cáo trong Side Panel chi tiết dự án theo phân quyền truy cập | Manager, UnitManager |
+| PRJ-FR-14 | Xuất danh sách dự án hiện tại ra file Excel tiêu chuẩn | Manager, UnitManager, Employee |
+| PRJ-FR-15 | Xuất Ma trận Phân bổ Nỗ lực Dự án (Project-Effort Matrix) ra file Excel | Manager, UnitManager, Employee |
+| PRJ-FR-16 | Xuất Nhật ký Công việc Chi tiết của dự án ra file Excel | Manager, UnitManager, Employee |
 
 ### 3.3. Quy tắc nghiệp vụ (Business Rules)
 
@@ -156,11 +163,15 @@ Module quản lý thông tin dự án nội bộ. Bao gồm:
 | PRJ-BR-06 | **Giai đoạn** (`Milestone`) là bắt buộc |
 | PRJ-BR-07 | **Kết quả dự án** (`Status`) là bắt buộc |
 | PRJ-BR-08 | **Phân quyền tạo:** Chỉ `Manager` và `UnitManager` được tạo dự án; `Employee` chỉ đọc |
-| PRJ-BR-09 | **Phân quyền sửa:** `Manager` được sửa mọi dự án; `UnitManager` chỉ sửa dự án có ít nhất 1 thành viên thuộc phòng quản lý |
-| PRJ-BR-10 | **Xoá mềm (Soft Delete):** Dự án bị xoá chỉ bị đánh dấu `IsDeleted = true`, dữ liệu worklog liên quan KHÔNG bị xoá |
+| PRJ-BR-09 | **Phân quyền sửa:** <br>• `Manager` được sửa mọi dự án.<br>• `UnitManager` chỉ được sửa dự án có **Leader** thuộc phòng quản lý của mình.<br>• `Employee` chỉ được sửa dự án do chính mình làm **Leader** và không được sửa đổi danh sách thành viên dự án. |
+| PRJ-BR-10 | **Xoá mềm (Soft Delete):** Dự án bị xoá chỉ bị đánh dấu `IsDeleted = true`, dữ liệu worklog liên quan KHÔNG bị xoá để bảo đảm tính nhất quán của dữ liệu báo cáo lịch sử. |
 | PRJ-BR-11 | **Mã nội bộ tự động:** Khi tạo hoặc khi thay đổi BU/AM, hệ thống tự sinh mã mới theo công thức `[BU][AM][YY][NNN]` (VD: `GPAM26954`) |
 | PRJ-BR-12 | **Chống trùng mã nội bộ:** Thuật toán thử ngẫu nhiên 30 lần; nếu không tìm được mã mới, quét tuần tự từ 001–999 |
 | PRJ-BR-13 | **Mã nội bộ được cập nhật** khi BU hoặc AM của dự án thay đổi |
+| PRJ-BR-14 | **Khóa chỉnh sửa dự án đã hoàn thành:** Khi dự án có Giai đoạn (`Milestone`) hoặc Trạng thái (`Status`) được đánh dấu là `isFinish = true` trong danh mục, dự án sẽ bị khóa chỉnh sửa đối với tất cả người dùng, ngoại trừ `Manager`. |
+| PRJ-BR-15 | **Cơ chế retry sinh mã và chống tranh chấp:** Quá trình tạo mới dự án có cơ chế retry tối đa 3 lần với delay ngẫu nhiên (jitter) từ 500ms - 1500ms để giải quyết các tranh chấp mã nội bộ khi xảy ra ghi nhận đồng thời. |
+| PRJ-BR-16 | **Phân quyền dữ liệu Tab Báo cáo dự án:** <br>• `Manager` hoặc Leader của dự án xem được toàn bộ worklogs của dự án.<br>• `UnitManager` không phải Leader chỉ được xem worklogs của nhân sự thuộc phòng mình quản lý. |
+| PRJ-BR-17 | **Quy tắc xuất Ma trận Nỗ lực (Project-Effort Matrix):** Bảng Excel xuất ra được gộp ô dọc cho từng nhân viên đóng góp, các cột tuần là động (cột Tuần 1 - 52), tính tổng công đóng góp và lấy các ý kiến rủi ro, đề xuất, kế hoạch tiếp theo từ tuần báo cáo mới nhất của nhân sự đó. |
 
 ### 3.4. Thuật toán sinh mã dự án nội bộ
 
@@ -223,6 +234,27 @@ Mỗi lần dự án được tạo/sửa/xoá/bật theo dõi, hệ thống ghi
 - `Bật theo dõi mã Công Ty` / `Chọn lại dự án APC theo dõi`
 - `Cập nhật tự động do thay đổi danh mục`
 
+### 3.8. Đặc tả Tab Báo cáo trong Side Panel chi tiết dự án
+Chức năng này giúp Lãnh đạo xem chi tiết quá trình ghi nhận nhật ký của nhân sự trong dự án hiện hành:
+* **Phân quyền truy cập dữ liệu:**
+  * `Manager` và **Leader** dự án xem được toàn bộ worklog.
+  * `UnitManager` không làm Leader chỉ xem được worklog của nhân sự thuộc phòng mình quản lý.
+* **Giao diện & Logic:**
+  * Gộp nhóm worklog theo tuần (`WeekGroup`).
+  * Tự động cuộn đến tuần báo cáo hiện tại và highlight.
+  * Hiển thị số lượng rủi ro/khó khăn ghi nhận (`riskCount`) và số lượng nhân sự đã báo cáo (`reporterCount`).
+  * Mỗi thẻ worklog (`WorklogCard`) chứa: Ngày giờ cập nhật, effort, giai đoạn, kết quả, phạm vi, mô tả chi tiết, phần rủi ro/khó khăn (highlight đỏ), đề xuất (highlight xanh) và kế hoạch tuần tiếp theo.
+
+### 3.9. Chức năng Xuất Excel dự án (ProjectExportService)
+Cung cấp 3 định dạng xuất Excel trong modal tùy chọn (`ExportOptionsModal`), hỗ trợ lọc theo một nhân sự cụ thể và tự động áp dụng bộ lọc kỳ báo cáo hiện tại:
+1. **Danh sách Dự án Tiêu chuẩn (`exportProjects`):** Xuất bảng danh sách dự án kèm thông tin chung (STT, Mã dự án, Tên dự án, Mô tả, Bắt đầu, Giai đoạn, Kết quả, Ngân sách, Khách hàng, BU, AM, Phụ trách, Thành viên).
+2. **Ma trận Phân bổ Nỗ lực Dự án (`exportProjectEffortMatrix`):**
+   * Định dạng gộp ô dọc (Vertical Merged Layout) cho các cột metadata từ 1 - 14.
+   * Các cột động biểu thị nỗ lực (effort) và phạm vi của nhân sự theo từng tuần trong kỳ báo cáo (từ Tuần 1 đến Tuần 52).
+   * Cột Tổng cộng nỗ lực trong kỳ.
+   * Các cột ghi chú cuối bảng (Kế hoạch tiếp theo, Rủi ro, Kiến nghị) lấy từ worklog tuần mới nhất của nhân sự đó.
+3. **Nhật ký Công việc Chi tiết (`exportDetailedWorklogs`):** Xuất toàn bộ các bản ghi worklog chi tiết của các dự án đang được lọc, sắp xếp theo thời gian sửa đổi giảm dần.
+
 ---
 
 ## 4. FEATURE REP – NHẬT KÝ CÔNG VIỆC & BÁO CÁO TUẦN
@@ -267,22 +299,19 @@ Module cho phép nhân viên ghi nhận nhật ký công việc hàng tuần (Wo
 | BR ID | Quy tắc |
 |---|---|
 | REP-BR-01 | **Tuần** (`Week`) và **Năm** (`Year`) là bắt buộc |
-| REP-BR-02 | **Loại hoạt động** (`ActivityType`) là bắt buộc |
-| REP-BR-03 | Nếu loại hoạt động là `Project`, trường **Dự án** (`Project`) là bắt buộc |
-| REP-BR-04 | **Công nghệ** (`Category`) là bắt buộc với mọi loại worklog |
-| REP-BR-05 | **Giai đoạn** (`Progress`) là bắt buộc với mọi loại worklog |
-| REP-BR-06 | **Kết quả dự án** (`Status`) là bắt buộc với mọi loại worklog |
-| REP-BR-07 | Nếu loại hoạt động là `Project`, **Phạm vi công việc** (`WorklogScope`) là bắt buộc |
-| REP-BR-08 | Nếu loại hoạt động **không phải** `Project`, **Kế hoạch** (`Plan`) là bắt buộc |
-| REP-BR-09 | Nếu loại hoạt động **không phải** `Project`, **Ngày kết thúc kế hoạch** (`EndDate`) là bắt buộc |
-| REP-BR-10 | **Thời lượng** (`Effort`) là bắt buộc, **tối thiểu** và **tối đa** được giới hạn theo cấu hình hệ thống (VD: 0.5 – 7 ngày) |
-| REP-BR-11 | **Thời lượng** phải là bội số của **0.5 ngày** (VD: 0.5, 1.0, 1.5, 2.0...) |
-| REP-BR-12 | **Mô tả công việc** (`Description`) là bắt buộc |
-| REP-BR-13 | Nếu loại hoạt động là `Project`, **Tiến độ hiện tại** (`CurrentProgress`) là bắt buộc |
-| REP-BR-14 | **Chỉ Employee** mới được tạo worklog (Manager/UnitManager không tạo worklog) |
-| REP-BR-15 | **Chỉ owner** của worklog mới được sửa/xoá worklog của mình |
-| REP-BR-16 | **Không thể thay đổi tuần** khi cập nhật worklog |
-| REP-BR-17 | **Cơ chế chống trùng lặp (Concurrency Lock):** Mỗi cặp `[Week]-[Year]-[Email]` được khoá trong hàng đợi Promise. Nếu có nhiều tác vụ tổng hợp cùng lúc, chúng được xếp hàng chờ thực hiện tuần tự để tránh race condition trên `LST_Reports` |
+| REP-BR-02 | **Loại hoạt động** (`ActivityType`) là bắt buộc, chỉ gồm: `Project`, `Learning`, `Seminar`, `Other`. |
+| REP-BR-03 | Nếu loại hoạt động là `Project`, trường **Dự án** (`ProjectId`) là bắt buộc. Hệ thống tự động điền Công nghệ, Giai đoạn, Kết quả từ Dự án. |
+| REP-BR-04 | Nếu loại hoạt động **không phải** `Project`, trường **Kế hoạch** (`PlanId`) và **Ngày kết thúc kế hoạch** (`EndDate`) là bắt buộc. |
+| REP-BR-05 | **Công nghệ** (`CategoryIds`), **Giai đoạn** (`PhaseId`) và **Kết quả** (`StatusId`) là bắt buộc với mọi loại worklog. |
+| REP-BR-06 | Nếu loại hoạt động là `Project`, **Phạm vi công việc** (`WorklogScopeId`) và **Tiến độ hiện tại** (`CurrentProgress` - dạng text mô tả) là bắt buộc. |
+| REP-BR-07 | **Thời lượng** (`Effort`) là bắt buộc, phải nằm trong khoảng **0.5 đến 7.0 ngày** và phải là bội số của **0.5 ngày** (Ví dụ: 0.5, 1.0, 1.5, 2.0...). |
+| REP-BR-08 | **Mô tả công việc** (`Description` - chi tiết công việc trong tuần) là bắt buộc. |
+| REP-BR-09 | **Phân quyền tạo:** Chỉ nhân sự thuộc Trung tâm `TVGP` (kiểm tra qua `isMemberOfCenter` trong HRM) mới được quyền tạo worklog. |
+| REP-BR-10 | **Phân quyền sửa/xoá:** Chỉ chủ sở hữu (owner) của worklog mới được sửa hoặc xoá worklog của mình. Không thể thay đổi tuần báo cáo khi cập nhật worklog. |
+| REP-BR-11 | **Tự động tổng hợp tuần:** Khi thêm, sửa hoặc xoá worklog, hệ thống tự động chạy tác vụ ngầm tính toán lại và cập nhật (Upsert) bản ghi tuần tương ứng trên `LST_Reports`. Bản ghi này được làm giàu thông tin breakdown effort cho từng loại hoạt động (`projectEffort`, `learningEffort`, `seminarEffort`, `otherEffort`). |
+| REP-BR-12 | **Cơ chế hàng đợi Concurrency Lock:** Để tránh Race Condition trên `LST_Reports` khi có nhiều yêu cầu cập nhật đồng thời, hệ thống sử dụng hàng đợi `aggregateLocks` (Map của Promise) để tuần tự hoá tiến trình tổng hợp cho từng cặp `[Week]-[Year]-[Email]`. |
+| REP-BR-13 | **Quy tắc xuất báo cáo tháng Excel:** <br>• Tạo file Excel 3 tab: `BÁO CÁO`, `Nhân sự TX-Năm` (tháng so sánh 1), `Nhân sự TY-Năm` (tháng so sánh 2).<br>• Chèn 4 biểu đồ vẽ động dạng base64: Trạng thái dự án, phân bổ BU, phân bổ nhân sự tháng 1, phân bổ nhân sự tháng 2.<br>• Tính chỉ tiêu ngày công tiêu chuẩn bằng cách loại bỏ các ngày Thứ Bảy và Chủ Nhật trong tháng. |
+
 
 ### 4.5. Luồng tạo nhật ký công việc
 
@@ -352,12 +381,11 @@ Module cho phép nhân viên quản lý các kế hoạch công tác cho các ho
 
 | BR ID | Quy tắc |
 |---|---|
-| PLN-BR-01 | **Tiêu đề** (`Title`) là bắt buộc |
-| PLN-BR-02 | **Loại hoạt động** chỉ bao gồm: `Learning`, `Seminar`, `Other` (không có `Project`) |
-| PLN-BR-03 | Chỉ được tạo kế hoạch với các loại hoạt động **không phải** `Project` |
-| PLN-BR-04 | Lịch sử thay đổi kế hoạch được lưu dưới dạng JSON trong trường `Histories`, ghi nhận khi tạo mới và khi cập nhật |
-| PLN-BR-05 | Mỗi kế hoạch chỉ thuộc về người đã tạo ra nó (`Author`) |
-| PLN-BR-06 | Khi danh mục liên kết bị xoá: Hệ thống tự động gỡ trường `CategoryId`, `ProgressId`, `StatusId` khỏi kế hoạch |
+| PLN-BR-01 | **Trường bắt buộc khi Tạo/Sửa Kế hoạch:** Tiêu đề (`Title`), loại hoạt động (`ActivityType`), nội dung (`Content`), công nghệ (`CategoryId`), giai đoạn (`ProgressId`), kết quả (`StatusId`) và ngày kết thúc (`EndDate`) là các trường bắt buộc. |
+| PLN-BR-02 | **Loại hoạt động** chỉ bao gồm: `Learning`, `Seminar`, `Other` (không được chọn loại `Project`). |
+| PLN-BR-03 | **Phân quyền truy cập và chỉnh sửa:** Chỉ chủ sở hữu kế hoạch (người tạo ra kế hoạch - `createdByEmail`) mới được quyền xem chi tiết, chỉnh sửa hoặc xoá kế hoạch đó. |
+| PLN-BR-04 | Lịch sử thay đổi kế hoạch được hệ thống tự động theo dõi, phát hiện thay đổi và ghi nhận dưới dạng JSON trong trường `Histories` bao gồm các trường: Tiêu đề, Nội dung, Loại hoạt động, Công nghệ, Giai đoạn, Kết quả, Ngày kết thúc. |
+| PLN-BR-05 | Khi danh mục liên kết bị xoá: Hệ thống tự động gỡ trường `CategoryId`, `ProgressId`, `StatusId` khỏi kế hoạch, chuyển các trường này về `null`. |
 
 ### 5.4. Các trường thay đổi được ghi nhận vào lịch sử
 
@@ -395,54 +423,45 @@ Module cho phép Admin import dữ liệu hàng loạt từ file Excel (bao gồ
 | SYNC-FR-09 | Hiển thị tiến độ import theo từng bước (phần trăm hoàn thành) | System |
 | SYNC-FR-10 | Hiển thị kết quả tổng hợp sau khi import (thành công/thất bại) | System |
 | SYNC-FR-11 | Cho phép xuất file báo cáo lỗi (chứa các dòng thất bại kèm lý do) | System |
+| SYNC-FR-12 | Cho phép sao lưu toàn bộ dữ liệu dự án và worklog từ SharePoint ra file Excel dự phòng khớp mẫu Import Hub | Manager, UnitManager |
 
 ### 6.3. Cấu trúc file Excel đầu vào
 
-File Excel cần có ít nhất **2 sheet**:
+Hệ thống tự động tìm sheet có tên là số năm 4 chữ số (ví dụ: `2026`, `2025`) trong file Excel tải lên. Trong sheet này, dữ liệu được tổ chức theo khối (block) gồm **3 dòng liên tiếp** cho mỗi nhân sự thuộc một dự án (hoặc hoạt động).
 
-**Sheet 1 – Danh sách Dự án:**
+*   **Dòng 1 trong block (Dòng Scope):** Chứa thông tin dự án, vai trò nhân sự và mã phạm vi công việc cho từng tuần.
+*   **Dòng 2 trong block (Dòng Effort):** Chứa số ngày công nỗ lực (effort) cho từng tuần.
+*   **Dòng 3 trong block (Dòng Description):** Chứa mô tả công việc chi tiết thực hiện cho từng tuần.
 
-| Cột | Mô tả |
-|---|---|
-| Mã dự án | Mã nội bộ dự án trong file Excel (dùng để khớp với worklog) |
-| Tên dự án | Tên chính thức của dự án |
-| Mô tả | Mô tả dự án |
-| Ngày bắt đầu | Định dạng ngày |
-| Khách hàng | Tên khách hàng |
-| BU | Mã Business Unit |
-| AM | Email hoặc tên AM |
-| Công nghệ | Danh sách công nghệ (phân cách bởi dấu phẩy/chấm phẩy/+) |
-| Giai đoạn | Tên giai đoạn (khớp với danh mục `LST_CategoryProject`) |
-| Kết quả | Tên kết quả (khớp với danh mục `LST_CategoryProject`) |
-| Tiến độ hiện tại | Mô tả tiến độ |
+#### Chi tiết các cột dữ liệu (Ánh xạ từ Dòng 1 - Dòng Scope):
 
-**Sheet 2 – Nhật ký công việc:**
-
-| Cột | Mô tả |
-|---|---|
-| Mã nhân sự | Mã nhân sự hoặc tiền tố email (VD: `khoith`) |
-| Vai trò | Vai trò trong dự án (PM/Leader xác định người phụ trách) |
-| Mã dự án | Khớp với Mã dự án ở Sheet 1 |
-| Tên dự án | Tên dự án |
-| Loại hoạt động | `PROJECT`, `LEARNING`, `SEMINAR`, `OTHER` |
-| Tuần | Số tuần |
-| Năm | Năm |
-| Thời lượng | Số ngày nỗ lực |
-| Phạm vi | Mã phạm vi công việc |
-| Mô tả | Mô tả công việc |
-| Giai đoạn | Tên giai đoạn |
-| Kết quả | Tên kết quả |
-| Kế hoạch tiếp theo | (Tuỳ chọn) |
-| Rủi ro | (Tuỳ chọn) |
-| Đề xuất | (Tuỳ chọn) |
+| Cột | Tên trường trong Code | Mô tả nghiệp vụ |
+|---|---|---|
+| **Cột 2 (B)** | `projCode` | Mã dự án nội bộ. Nếu là `HOCTAP`, `HOITHAO`, `KHAC` -> xác định là hoạt động phi dự án. |
+| **Cột 3 (C)** | `projName` | Tên chính thức của dự án. |
+| **Cột 4 (D)** | `description` | Mô tả chung về dự án. |
+| **Cột 5 (E)** | `startDate` | Ngày bắt đầu dự án. |
+| **Cột 6 (F)** | `empCode` | Mã nhân sự hoặc tiền tố email viết báo cáo (ví dụ: `khoith`). |
+| **Cột 7 (G)** | `role` | Vai trò trong dự án (nếu là `PM` hoặc `Leader` -> xác định người phụ trách chính). |
+| **Cột 8 (H)** | `customer` | Tên khách hàng của dự án. |
+| **Cột 9 (I)** | `bu` | Mã Business Unit quản lý dự án (ví dụ: `GP`). |
+| **Cột 10 (J)** | `am` | Email Account Manager phụ trách. |
+| **Cột 11 (K)** | `technologies` | Danh sách công nghệ dự án (phân cách bởi dấu phẩy, chấm phẩy, hoặc dấu cộng). |
+| **Cột 12 (L)** | `stage` | Tên giai đoạn hiện tại (khớp với danh mục `LST_CategoryProject`). |
+| **Cột 13 (M)** | `result` | Tên kết quả dự án (khớp với danh mục `LST_CategoryProject`). |
+| **Cột 14 (N)** | `currentProgress` | Mô tả tiến độ hiện tại (text tự do). |
+| **Cột 23 (W) -> Cột 74 (BV)** | *Cột tuần động (Tuần 1 - 52)* | Dữ liệu từng tuần tương ứng với 3 dòng trong block:<br>• Dòng 1: Mã phạm vi công việc (`scope`).<br>• Dòng 2: Số ngày công nỗ lực (`effort`).<br>• Dòng 3: Mô tả chi tiết công việc trong tuần (`description`). |
+| **Cột 76 (BX)** | `nextPlan` | Kế hoạch dự kiến cho tuần tiếp theo. |
+| **Cột 77 (BY)** | `risk` | Khó khăn/Rủi ro gặp phải trong tuần. |
+| **Cột 78 (BZ)** | `recommendation` | Kiến nghị/Đề xuất với ban lãnh đạo. |
 
 ### 6.4. Quy trình Import theo cấp độ (Cascading Import Stages)
 
 ```mermaid
 flowchart TD
-    A[Upload file Excel] --> B[Parse: Đọc tất cả sheet thành JSON]
+    A[Upload file Excel] --> B[Parse: Tìm sheet năm & Đọc block 3 dòng thành JSON]
     B --> C[Validation Level 1: Kiểm tra định dạng & trường bắt buộc]
-    C --> D[Validation Level 2: Cross-Sheet - kiểm tra mã nhân sự, BU, AM]
+    C --> D[Validation Level 2: Cross-reference - kiểm tra mã nhân sự, BU, AM]
     D --> E{Có lỗi nghiêm trọng?}
     E -->|Có| F[Hiển thị lỗi, yêu cầu sửa file]
     E -->|Không| G[Người dùng xem Preview & xác nhận]
@@ -473,6 +492,8 @@ flowchart TD
 | SYNC-BR-08 | **Kiểm tra AM thuộc BU:** Nếu AM được phân giải thành công và BU hợp lệ → kiểm tra AM có thuộc danh sách nhân viên BU không; nếu không → ghi cảnh báo |
 | SYNC-BR-09 | **Throttling Protection:** Các request lên SharePoint được chia thành nhóm nhỏ (5 request/lần) với delay giữa các nhóm; tự động retry 1 lần khi gặp lỗi `429 Too Many Requests` hoặc `503 Service Unavailable` |
 | SYNC-BR-10 | **Phân giải Lookup IDs:** Sau khi import Dự án, hệ thống cache lại `ProjectId` trong bộ nhớ để dùng cho import Worklog (đảm bảo thứ tự Level 1 → Level 2) |
+| SYNC-BR-11 | **Sao lưu Dự phòng (ExcelExportBackupService):** Cho phép xuất toàn bộ dữ liệu dự án và worklog từ SharePoint, gom nhóm theo năm, gộp ô và định dạng block 3 dòng khớp chính xác mẫu Excel của Import Hub để tải về dự phòng. |
+| SYNC-BR-12 | **Lưu trữ Lịch sử Dự án:** Mỗi lần cập nhật thông tin thành viên (Leader & Members) hoặc AM khi match dự án có sẵn, hệ thống tự động ghi nhận sự kiện lịch sử thay đổi dự án. |
 
 ---
 
@@ -588,13 +609,113 @@ flowchart TD
 | `Members` | Multi-Person | Danh sách nhân viên |
 
 ### 7.7. LST_Employees – Danh sách nhân viên (tham chiếu từ HRM)
-
+ 
 | Tên trường | Kiểu dữ liệu | Mô tả |
 |---|---|---|
 | `Id` | Number | Khóa chính |
 | `Title` | Text | Họ tên nhân viên |
 | `EMail` | Text | Email nhân viên |
 | `Department` | Text | Mã phòng ban |
+
+### 7.8. LST_Feedbacks – Ý kiến phản hồi & ghi vết lỗi
+
+| Tên trường | Kiểu dữ liệu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `Id` | Number | ✓ | Khóa chính SharePoint |
+| `Title` | Text | ✓ | Tiêu đề phản hồi (UI trích 50 ký tự đầu) |
+| `AppName` | Text | ✓ | Tên ứng dụng (Mặc định: `"SRM"`) |
+| `Description` | Text | | Nội dung phản hồi chi tiết của người dùng |
+| `Star` | Number | | Điểm đánh giá (từ 1 đến 5 sao) |
+| `Logs` | Text (JSON) | | Ghi vết hoạt động người dùng trong phiên (activities, userAgent, url...) |
+
+---
+
+## 8. FEATURE HOME – TỔNG QUAN & BÁO CÁO DASHBOARD
+
+**Nguồn tham chiếu code:** [`src/features/home/`](file:///d:/CTIN-SRM/ctin-srm/src/features/home/)
+
+### 8.1. Mô tả chức năng
+
+Màn hình Dashboard (Trang chủ) là giao diện đầu tiên người dùng nhìn thấy sau khi truy cập hệ thống. Dashboard được thiết kế theo dạng lưới kéo thả (Grid Layout) và tự động thay đổi cấu trúc hiển thị (Layout Variant) tương ứng với vai trò (Actor) của người dùng hiện tại (Employee, UnitManager, hoặc Manager).
+
+### 8.2. Danh sách các Widget trên Dashboard
+
+| ID Widget | Nhãn hiển thị | Hỗ trợ kích thước | Mô tả tính năng |
+|---|---|---|---|
+| `week-range-selector` | Khoảng thời gian | 2-cell, 3-cell, 4-cell | Cho phép chọn Năm và số Tuần, hoặc chọn Kỳ báo cáo (Tháng/Quý/Năm) để lọc dữ liệu cho các widget báo cáo. |
+| `operational-alerts` | Giám sát vận hành | 1-cell, 2-cell, 3-cell | Cảnh báo dữ liệu bất thường (Nhân viên ghi nhận worklog vượt hạn mức tuần, Dự án chưa được gán leader...). |
+| `personal-effort` | Effort tuần này | 2-cell-horizontal | Hiển thị số ngày công Employee đã viết báo cáo trong tuần hiện tại kèm cảnh báo nếu thiếu effort chuẩn. |
+| `effort-breakdown` | Phân bổ effort | 2-cell-horizontal | Biểu đồ tròn hiển thị tỉ lệ phần trăm phân bổ thời gian của nhân viên theo 4 loại hoạt động (Dự án, Học tập, Hội thảo, Khác). |
+| `project-list` | Danh sách dự án | 2-cell, 4-cell | Danh sách các dự án nhân viên tham gia (PM/Leader/Member) kèm tìm kiếm và lọc. |
+| `project-history` | Lịch sử dự án | 2-cell, 4-cell | Dòng thời gian lịch sử thay đổi của các dự án nhân viên tham gia. |
+| `manager-summary` | Tổng quan quản lý | 1-cell, 4-cell | KPI tổng hợp: Tổng dự án đang chạy, tổng nhân sự, tỉ lệ hoàn thành báo cáo tuần. |
+| `manager-missing-reporters` | Danh sách Chưa báo cáo | 1-cell, 3-cell, 4-cell | Liệt kê các nhân sự thuộc phòng/trung tâm chưa hoàn thành viết nhật ký công việc trong tuần hiện tại. |
+| `manager-report` | Báo cáo quản lý | 4-cell | Phân khu báo cáo tổng hợp bao gồm biểu đồ trạng thái dự án, phân bổ theo BU, phân bổ nhân sự (kèm zoom kéo cuộn), và tổng hợp ý kiến tuần (Narrative tabs: Khó khăn, Đề xuất, Kế hoạch tiếp theo). |
+| `weekly-worklog-tabs` | Thống kê tuần | 4-cell | Thống kê số lượng bản ghi worklog chi tiết theo từng tuần. |
+| `category-breakdown-tabs` | Phân bổ danh mục | 4-cell | Thống kê chi tiết số giờ công và số lượng dự án theo từng danh mục công nghệ. |
+
+### 8.3. Yêu cầu chức năng (Functional Requirements)
+
+| FR ID | Mô tả | Actor |
+|---|---|---|
+| HOME-FR-01 | Hệ thống tự động kiểm tra vai trò người dùng và hiển thị layout Dashboard tương ứng | System |
+| HOME-FR-02 | Xem tổng số ngày công đã báo cáo trong tuần hiện tại và hiển thị thanh đo tiến độ | Employee |
+| HOME-FR-03 | Lọc dữ liệu báo cáo Dashboard theo khoảng thời gian (Tuần, Tháng, Quý, Năm) | Manager, UnitManager |
+| HOME-FR-04 | Lọc dữ liệu báo cáo Dashboard theo Phòng ban (BU) | Manager |
+| HOME-FR-05 | Lọc dữ liệu báo cáo Dashboard theo Phòng ban trực thuộc quản lý (tự động khóa) | UnitManager |
+| HOME-FR-06 | Xem danh sách nhân viên chưa báo cáo tuần hiện tại | Manager, UnitManager |
+| HOME-FR-07 | Xem biểu đồ phân bổ nhân sự (effort hoặc vai trò), hỗ trợ co giãn kích thước bằng các nút bấm và kéo rê chuột để cuộn | Manager, UnitManager |
+| HOME-FR-08 | Hiển thị Modal Phụ lục 02 (Bảng kê chi tiết) để xem chi tiết các gói công việc của nhân sự | Manager, UnitManager |
+| HOME-FR-09 | Mở Side Panel để xem chi tiết các worklog của một nhân sự được chọn | Manager, UnitManager |
+| HOME-FR-10 | Sao chép nhanh dữ liệu bảng kê phụ lục (TSV format) để dán trực tiếp vào Excel | Manager, UnitManager |
+| HOME-FR-11 | Co giãn biểu đồ phân bổ nhân sự (ApexChart) trên Dashboard thông qua các nút zoom (zoomin, zoomout, reset) | Manager, UnitManager |
+| HOME-FR-12 | Kéo rê chuột để cuộn ngang (drag-to-scroll) trên biểu đồ phân bổ nhân sự | Manager, UnitManager |
+| HOME-FR-13 | Cuộn mượt (scroll to) và highlight các thẻ khó khăn/kiến nghị tuần khi click điều hướng từ các widget khác | Manager, UnitManager |
+| HOME-FR-14 | Kích hoạt ô tìm kiếm nhanh (Spotlight Search) bằng phím tắt `Ctrl + K` hoặc `Cmd + K` để tìm kiếm và chuyển hướng trang nhanh | Employee, UnitManager, Manager |
+
+### 8.4. Quy tắc nghiệp vụ (Business Rules)
+
+| BR ID | Quy tắc |
+|---|---|
+| HOME-BR-01 | **Phân chia giao diện Dashboard (Layout Variants):** <br>- `Employee`: Chỉ hiển thị `personal-effort`, `effort-breakdown`, `project-list`, `project-history`. <br>- `UnitManager` / `Manager`: Chỉ hiển thị `manager-summary`, `manager-missing-reporters`, `manager-report`. |
+| HOME-BR-02 | **Phạm vi hiển thị dữ liệu quản lý (Scope Filtering):** <br>- `UnitManager` chỉ được xem dữ liệu của dự án và nhân sự thuộc phòng ban của mình (Ví dụ: phòng `GP`). <br>- `Manager` được phép xem toàn bộ dữ liệu của Trung tâm và lựa chọn lọc chi tiết theo từng phòng ban. |
+| HOME-BR-03 | **Cảnh báo công chuẩn:** <br>- Nếu tổng effort trong tuần của Employee nhỏ hơn 5 ngày công, hệ thống hiển thị cảnh báo màu vàng: *"Effort tuần này chưa đạt mức tiêu chuẩn (5.0 ngày)"*. |
+| HOME-BR-04 | **Nguyên tắc tổng hợp dữ liệu Dashboard:** <br>- Dữ liệu trên Dashboard quản lý được hệ thống tổng hợp theo thời gian thực từ bảng `LST_WorkLog` và `LST_Projects` dựa trên khoảng thời gian được chọn ở `WeekRangeSelector`. |
+| HOME-BR-05 | **Quy tắc Copy Phụ lục dạng TSV:** Bản sao chép dữ liệu TSV của bảng kê phụ lục 02 tuân thủ cấu trúc cột phân cách bằng tab, đảm bảo khi dán (Ctrl+V) vào Microsoft Excel sẽ tự phân cột chính xác. |
+| HOME-BR-06 | **Lọc nhân sự chưa xác định vai trò:** Widget Phụ lục 02 cung cấp checkbox để lọc nhanh các bản ghi nhân sự có vai trò được ghi nhận là "Không xác định", giúp Lãnh đạo phát hiện các worklog bị thiếu thông tin vai trò. |
+| HOME-BR-07 | **Spotlight Search (Tìm kiếm nhanh):** Tìm kiếm nhanh hoạt động toàn hệ thống, tự động phân tích từ khóa nhập vào để đề xuất chuyển hướng nhanh đến các trang (Trang chủ, Danh mục, Kế hoạch, Tổng hợp Dự án, Dự án của tôi, Import Hub) hoặc các thao tác hệ thống liên kết khác. |
+
+---
+ 
+## 9. FEATURE FB – PHẢN HỒI HỆ THỐNG & GHI VẾT HOẠT ĐỘNG (SYSTEM FEEDBACK & LOGGING)
+
+**Nguồn tham chiếu code:** [`src/core/services/ActivityLogger.ts`](file:///d:/CTIN-SRM/ctin-srm/src/core/services/ActivityLogger.ts), [`src/core/ui/FeedbackButton/`](file:///d:/CTIN-SRM/ctin-srm/src/core/ui/FeedbackButton/)
+
+### 9.1. Mô tả chức năng
+
+Đây là phân hệ toàn hệ thống (system-wide) hỗ trợ ghi nhận và chẩn đoán lỗi vận hành. Hệ thống tự động thu thập các tương tác và sự kiện lỗi trong phiên duyệt web của người dùng. Khi người dùng gặp lỗi hoặc muốn góp ý, họ có thể gửi ý kiến phản hồi (Feedback) kèm đánh giá sao, tệp đính kèm và logs hoạt động này sẽ tự động được gửi lên để phục vụ công tác xử lý sự cố.
+
+### 9.2. Yêu cầu chức năng (Functional Requirements)
+
+| FR ID | Mô tả | Actor |
+|---|---|---|
+| FB-FR-01 | Hệ thống tự động ghi vết (log) các hành động nhấp chuột của người dùng trên các thẻ điều hướng, nút bấm | System |
+| FB-FR-02 | Hệ thống tự động ghi vết lịch sử chuyển hướng trang (Navigation Logs) | System |
+| FB-FR-03 | Hệ thống tự động bắt lỗi Runtime Javascript xảy ra trên trình duyệt và ghi nhận | System |
+| FB-FR-04 | Hệ thống tự động chặn bắt các lỗi in ra Console (`console.error`) và lưu giữ | System |
+| FB-FR-05 | Hiển thị nút nổi gửi Phản hồi (Floating FAB) ở góc dưới màn hình | Employee, UnitManager, Manager |
+| FB-FR-06 | Nhập nội dung phản hồi, đánh giá thang điểm sao (1 - 5) | Employee, UnitManager, Manager |
+| FB-FR-07 | Tải lên các tệp tin đính kèm (ảnh chụp màn hình lỗi) | Employee, UnitManager, Manager |
+| FB-FR-08 | Hệ thống tự động đóng gói logs hoạt động dạng JSON đính kèm vào dữ liệu gửi đi | System |
+
+### 9.3. Quy tắc nghiệp vụ (Business Rules)
+
+| BR ID | Quy tắc |
+|---|---|
+| FB-BR-01 | **Giới hạn bộ nhớ logs:** Bộ nhớ cache logs hoạt động chỉ lưu giữ tối đa **30 sự kiện gần nhất** để tránh quá tải bộ nhớ và đảm bảo hiệu năng trình duyệt. |
+| FB-BR-02 | **Lọc sự kiện click rác:** Hệ thống bỏ qua việc ghi vết click đối với các tương tác xảy ra bên trong FAB phản hồi và Panel phản hồi (`#srm-feedback-fab` và `#srm-feedback-portal`). |
+| FB-BR-03 | **Tự sinh tiêu đề:** Tiêu đề bản ghi phản hồi (`Title`) tự động cắt lấy tối đa 50 ký tự đầu tiên của nội dung nhập liệu. |
+| FB-BR-04 | **Nơi lưu trữ tập trung:** Toàn bộ dữ liệu phản hồi, tệp đính kèm và logs kỹ thuật được lưu trữ tại danh sách `LST_Feedbacks` thuộc SharePoint Site Cổng thông tin (`https://ctinhn.sharepoint.com/sites/cong-thong-tin-doanh-nghiep`). |
 
 ---
 
