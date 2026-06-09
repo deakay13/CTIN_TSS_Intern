@@ -1291,7 +1291,7 @@ const ProjectListPage: React.FC = () => {
       },
       {
         title: "Tên dự án",
-        width: "200px",
+        width: "280px",
         align: "left",
         wrapText: true,
         sortAccessor: (p) => p.title,
@@ -1299,12 +1299,6 @@ const ProjectListPage: React.FC = () => {
           <div
             className={`${styles.projectNameCell} ${styles.cellLeft}`}
             title={p.title}
-            style={{
-              display: "-webkit-box",
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
-            }}
           >
             {p.title}
           </div>
