@@ -135,21 +135,37 @@ export const useWorklogFormVM = (
         const next = { ...prev, [key]: value };
         
         // Auto-fill logic (FR-11)
-        if (key === "projectId" && value) {
-          const project = projects.find(p => p.id === value);
-          if (project) {
-            next.phaseId = project.milestoneId;
-            next.currentProgress = project.currentProgress || "";
-            next.statusId = project.statusId;
-            next.categoryIds = project.technologyIds || [];
+        if (key === "projectId") {
+          if (value) {
+            const project = projects.find(p => p.id === value);
+            if (project) {
+              next.phaseId = project.milestoneId;
+              next.currentProgress = project.currentProgress || "";
+              next.statusId = project.statusId;
+              next.categoryIds = project.technologyIds || [];
+              next.scopeIds = []; // reset scope when project changes
+            }
+          } else {
+            next.phaseId = undefined;
+            next.currentProgress = "";
+            next.statusId = undefined;
+            next.categoryIds = [];
+            next.scopeIds = [];
           }
-        } else if (key === "planId" && value) {
-          const plan = plans.find(p => p.id === value);
-          if (plan) {
-            next.categoryIds = plan.categoryId ? [plan.categoryId] : [];
-            next.phaseId = plan.phaseId;
-            next.statusId = plan.statusId;
-            next.endDate = plan.endDate;
+        } else if (key === "planId") {
+          if (value) {
+            const plan = plans.find(p => p.id === value);
+            if (plan) {
+              next.categoryIds = plan.categoryId ? [plan.categoryId] : [];
+              next.phaseId = plan.phaseId;
+              next.statusId = plan.statusId;
+              next.endDate = plan.endDate;
+            }
+          } else {
+            next.categoryIds = [];
+            next.phaseId = undefined;
+            next.statusId = undefined;
+            next.endDate = undefined;
           }
         } else if (key === "activityType") {
           // Reset project/plan and dependent fields when changing activity type
@@ -635,16 +651,43 @@ export const useWorklogFormVM = (
         existingWorklogRef.current = null;
         originalFormRef.current = null; // Forces recapture of baseline
 
-        setForm(prev => ({
-           ...prev,
-           effort: 1,
-           description: "",
-           nextPlan: "",
-           risk: "",
-           recommendation: "",
-           currentProgress: prev.activityType === "Project" && prev.projectId ? 
-              (projects.find(p => p.id === prev.projectId)?.currentProgress || "") : ""
-        }));
+        setForm(prev => {
+          const next = {
+            ...prev,
+            effort: 1,
+            description: "",
+            nextPlan: "",
+            risk: "",
+            recommendation: "",
+          };
+
+          if (prev.activityType === "Project" && prev.projectId) {
+            const project = projects.find(p => p.id === prev.projectId);
+            next.phaseId = project?.milestoneId;
+            next.currentProgress = project?.currentProgress || "";
+            next.statusId = project?.statusId;
+            next.categoryIds = project?.technologyIds || [];
+            next.scopeIds = [];
+            next.endDate = undefined;
+          } else if (prev.activityType && prev.activityType !== "Project" && prev.planId) {
+            const plan = plans.find(p => p.id === prev.planId);
+            next.categoryIds = plan?.categoryId ? [plan.categoryId] : [];
+            next.phaseId = plan?.phaseId;
+            next.statusId = plan?.statusId;
+            next.endDate = plan?.endDate;
+            next.scopeIds = [];
+            next.currentProgress = "";
+          } else {
+            next.categoryIds = [];
+            next.phaseId = undefined;
+            next.statusId = undefined;
+            next.scopeIds = [];
+            next.endDate = undefined;
+            next.currentProgress = "";
+          }
+
+          return next;
+        });
       }
     };
     void checkExisting();

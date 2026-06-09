@@ -1074,6 +1074,8 @@ export const useHomePageVM = (
     comparisonLoading,
     effortLimit: EFFORT_LIMIT * selectedPeriod.weeks.length,
     departments,
+    allEmployeeNames,
+    departmentCode: scopeInfoRef.current?.departmentCode || undefined,
     missingReporters,
     operationalNarratives,
     unreportedWeek,

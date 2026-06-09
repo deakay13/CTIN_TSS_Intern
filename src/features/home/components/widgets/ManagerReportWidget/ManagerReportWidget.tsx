@@ -22,12 +22,7 @@ import EmployeeWorklogPanel from "@features/reports/components/EmployeeWorklogPa
 import type { IWeeklyReport } from "@features/reports";
 import { CategoryBreakdownTabsWidget } from "../CategoryBreakdownTabsWidget/CategoryBreakdownTabsWidget";
 
-const ApexChart = ReactApexChart as unknown as React.ComponentType<{
-  options: any;
-  series: any;
-  type: string;
-  height: number;
-}>;
+const ApexChart = ReactApexChart as any;
 
 const WORK_PACKAGE_COLUMNS = ["KS", "GP", "BC", "HT", "TS", "DT", "HS", "TK"] as const;
 const CHART_COLORS = ["#2563eb", "#f97316", "#16a34a", "#7c3aed", "#dc2626", "#0891b2", "#ca8a04", "#4f46e5"];
@@ -344,12 +339,58 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     setComparisonPeriod,
     comparisonLoading,
     departments,
+    allEmployeeNames,
+    departmentCode,
     role,
   } = useHomeDashboard();
 
   const [selectedDeptCode, setSelectedDeptCode] = React.useState<string>("");
   const [selectedEmails, setSelectedEmails] = React.useState<string[]>([]);
   const [empSearch, setEmpSearch] = React.useState<string>("");
+  const [onlyShowActive, setOnlyShowActive] = React.useState<boolean>(false);
+  const [zoomFactor, setZoomFactor] = React.useState<number>(1.0);
+
+  const handleToolbarAction = (tool: "zoomin" | "zoomout" | "reset") => {
+    if (tool === "zoomin") {
+      setZoomFactor((prev) => Math.min(2.0, prev + 0.2));
+    } else if (tool === "zoomout") {
+      setZoomFactor((prev) => Math.max(0.6, prev - 0.2));
+    } else if (tool === "reset") {
+      setZoomFactor(1.0);
+    }
+  };
+
+  // Drag to scroll logic for personnel chart
+  const scrollContainerRef = React.useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = React.useState<boolean>(false);
+  const [startX, setStartX] = React.useState<number>(0);
+  const [scrollLeftState, setScrollLeftState] = React.useState<number>(0);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    setIsDragging(true);
+    setStartX(e.pageX - container.offsetLeft);
+    setScrollLeftState(container.scrollLeft);
+  };
+
+  const handleMouseLeave = () => {
+    setIsDragging(false);
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    e.preventDefault();
+    const x = e.pageX - container.offsetLeft;
+    const walk = (x - startX) * 1.5; // scroll speed multiplier
+    container.scrollLeft = scrollLeftState - walk;
+  };
   const [empDropdownOpen, setEmpDropdownOpen] = React.useState<boolean>(false);
   const [chartType, setChartType] = React.useState<"bar" | "line">("bar");
   const [compareWithPrev, setCompareWithPrev] = React.useState<boolean>(false);
@@ -511,13 +552,37 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     return Array.from(map.entries()).map(([email, name]) => ({ email, name }));
   }, [monthlyReport.appendix02Rows, monthlyReport.prevAppendix02Rows]);
 
+  const activeDeptEmails = React.useMemo(() => {
+    const activeDeptCode = role === "UnitManager" ? departmentCode : selectedDeptCode;
+    if (activeDeptCode) {
+      const dept = departments.find((d) => d.code === activeDeptCode);
+      return dept ? dept.memberEmails.map((e) => e.toLowerCase().trim()) : [];
+    } else {
+      const emails = new Set<string>();
+      departments.forEach((d) => {
+        d.memberEmails.forEach((e) => emails.add(e.toLowerCase().trim()));
+      });
+      return Array.from(emails);
+    }
+  }, [role, departmentCode, selectedDeptCode, departments]);
+
   const filteredEmployeesForDropdown = React.useMemo(() => {
-    if (!selectedDeptCode) return allEmployeesInDataset;
-    const dept = departments.find((d) => d.code === selectedDeptCode);
-    if (!dept) return allEmployeesInDataset;
-    const memberEmailsSet = new Set(dept.memberEmails.map((e) => e.toLowerCase().trim()));
-    return allEmployeesInDataset.filter((emp) => memberEmailsSet.has(emp.email));
-  }, [allEmployeesInDataset, selectedDeptCode, departments]);
+    if (onlyShowActive) {
+      if (selectedDeptCode === "" && role !== "UnitManager") {
+        return allEmployeesInDataset;
+      }
+      const memberEmailsSet = new Set(activeDeptEmails);
+      return allEmployeesInDataset.filter((emp) => memberEmailsSet.has(emp.email));
+    } else {
+      if (selectedDeptCode === "" && role !== "UnitManager" && activeDeptEmails.length === 0) {
+        return allEmployeesInDataset;
+      }
+      return activeDeptEmails.map((email) => {
+        const name = allEmployeeNames?.[email] || email.split("@")[0];
+        return { email, name };
+      });
+    }
+  }, [allEmployeesInDataset, activeDeptEmails, allEmployeeNames, onlyShowActive, selectedDeptCode, role]);
 
   const toggleZone = (zoneKey: string) => {
     setCollapsedZones((prev) => ({
@@ -674,6 +739,8 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     const filteredCurrentRows = getFilteredAppendixRows(monthlyReport.appendix02Rows);
     const filteredPrevRows = getFilteredAppendixRows(monthlyReport.prevAppendix02Rows || []);
 
+    const activeDeptCode = role === "UnitManager" ? departmentCode : selectedDeptCode;
+
     const currentMap = new Map<string, {
       name: string;
       owner: number;
@@ -682,7 +749,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       effort: number;
     }>();
     filteredCurrentRows.forEach((row) => {
-      const key = row.employeeEmail || row.employeeName;
+      const key = (row.employeeEmail || "").toLowerCase().trim() || row.employeeName;
       if (!currentMap.has(key)) {
         currentMap.set(key, {
           name: row.employeeName || row.employeeEmail || "Không rõ",
@@ -707,7 +774,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       effort: number;
     }>();
     filteredPrevRows.forEach((row) => {
-      const key = row.employeeEmail || row.employeeName;
+      const key = (row.employeeEmail || "").toLowerCase().trim() || row.employeeName;
       if (!prevMap.has(key)) {
         prevMap.set(key, {
           name: row.employeeName || row.employeeEmail || "Không rõ",
@@ -724,7 +791,38 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       item.effort += row.totalEffort || 0;
     });
 
-    const allKeys = Array.from(new Set([...Array.from(currentMap.keys()), ...Array.from(prevMap.keys())]));
+    // Inject all department/center members with 0 effort if onlyShowActive is false
+    if (!onlyShowActive && activeDeptEmails.length > 0) {
+      activeDeptEmails.forEach((cleanEmail) => {
+        // Filter by selectedEmails if any are selected
+        if (selectedEmails.length > 0 && !selectedEmails.map(e => e.toLowerCase().trim()).includes(cleanEmail)) {
+          return;
+        }
+        const displayName = allEmployeeNames?.[cleanEmail] || cleanEmail.split("@")[0];
+        if (!currentMap.has(cleanEmail)) {
+          currentMap.set(cleanEmail, {
+            name: displayName,
+            owner: 0,
+            support: 0,
+            total: 0,
+            effort: 0,
+          });
+        }
+        if (!prevMap.has(cleanEmail)) {
+          prevMap.set(cleanEmail, {
+            name: displayName,
+            owner: 0,
+            support: 0,
+            total: 0,
+            effort: 0,
+          });
+        }
+      });
+    }
+
+    const allKeys = compareWithPrev
+      ? Array.from(new Set([...Array.from(currentMap.keys()), ...Array.from(prevMap.keys())]))
+      : Array.from(currentMap.keys());
     const scoredKeys = allKeys.map((key) => {
       const currTotal = currentMap.get(key)?.total || 0;
       const prevTotal = prevMap.get(key)?.total || 0;
@@ -767,7 +865,7 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       currentRows,
       prevRows
     };
-  }, [getFilteredAppendixRows, monthlyReport.appendix02Rows, monthlyReport.prevAppendix02Rows, selectedEmails, chartCriteria]);
+  }, [getFilteredAppendixRows, monthlyReport.appendix02Rows, monthlyReport.prevAppendix02Rows, selectedEmails, chartCriteria, activeDeptEmails, allEmployeeNames, onlyShowActive, compareWithPrev]);
 
   const personnelChartConfig = React.useMemo(() => {
     const categories = comparisonPersonnelData.categories;
@@ -778,6 +876,21 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     const periodLabel = monthlyReport.periodLabel || "Kỳ này";
 
     const isEffort = chartCriteria === "effort";
+    
+    const categoriesCount = categories.length;
+    let dynamicColumnWidth = "65%";
+    if (categoriesCount > 0) {
+      const estimatedChartWidth = typeof window !== 'undefined' 
+        ? Math.max(320, Math.min(1100, window.innerWidth - 360)) 
+        : 800;
+      const chartContainerWidth = Math.max(360, categoriesCount * (compareWithPrev ? 140 : 90));
+      const actualChartWidth = Math.min(estimatedChartWidth, chartContainerWidth);
+      const slotWidth = actualChartWidth / categoriesCount;
+      const desiredGroupWidth = compareWithPrev ? 55 : 28;
+      
+      const percentage = Math.min(85, Math.max(15, (desiredGroupWidth / slotWidth) * 100));
+      dynamicColumnWidth = `${percentage}%`;
+    }
     
     const yaxisTitle = isEffort ? "Tổng effort (ngày)" : "Số dự án";
     const tooltipFormatter = (value: number) => isEffort ? `${Math.round(value * 10) / 10} ngày` : `${Math.round(value)} dự án`;
@@ -835,16 +948,22 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
       chart: { 
         type: chartType, 
         stacked: chartType === "bar" && !isEffort,
-        toolbar: { show: false } 
+        toolbar: {
+          show: false
+        },
+        zoom: {
+          enabled: false
+        }
       },
       colors: colors,
-      plotOptions: { bar: { horizontal: false, borderRadius: 3, columnWidth: isEffort && !compareWithPrev ? "30%" : "65%" } },
+      plotOptions: { bar: { horizontal: false, borderRadius: 3, columnWidth: dynamicColumnWidth } },
       ...(chartType === "line" ? {
         stroke: { curve: "smooth", width: 3 },
         markers: { size: 5, hover: { size: 7 } },
       } : {}),
       xaxis: {
         categories,
+        tickPlacement: "on",
         labels: {
           rotate: -45,
           rotateAlways: true,
@@ -1203,6 +1322,19 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
                     </div>
                   </div>
 
+                  {/* Toggle chỉ hiển thị nhân sự có dữ liệu */}
+                  <div className={styles.filterGroup}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#334155", fontWeight: 600, cursor: "pointer", userSelect: "none" }}>
+                      <input
+                        type="checkbox"
+                        checked={onlyShowActive}
+                        onChange={(e) => setOnlyShowActive(e.target.checked)}
+                        style={{ width: 15, height: 15, margin: 0, cursor: "pointer" }}
+                      />
+                      <span>Chỉ hiển thị nhân sự có dữ liệu</span>
+                    </label>
+                  </div>
+
                   {/* Toggle loại biểu đồ (Cột ⇄ Dây) */}
                   <div className={styles.filterGroup} style={{ marginLeft: "auto" }}>
                       {/* Bộ nút chọn Tiêu chí, So sánh, Dạng biểu đồ đưa vào chung nhóm bên phải */}
@@ -1266,6 +1398,34 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
                             <Icon iconName="Timeline" style={{ fontSize: 14 }} />
                           </button>
                         </div>
+
+                        {/* Custom Chart Navigation Toolbar */}
+                        <div className={styles.chartToggleContainer} style={{ marginLeft: 8 }}>
+                          <button
+                            type="button"
+                            title="Phóng to"
+                            className={styles.chartToggleButton}
+                            onClick={() => handleToolbarAction("zoomin")}
+                          >
+                            <Icon iconName="ZoomIn" style={{ fontSize: 13 }} />
+                          </button>
+                          <button
+                            type="button"
+                            title="Thu nhỏ"
+                            className={styles.chartToggleButton}
+                            onClick={() => handleToolbarAction("zoomout")}
+                          >
+                            <Icon iconName="ZoomOut" style={{ fontSize: 13 }} />
+                          </button>
+                          <button
+                            type="button"
+                            title="Đặt lại"
+                            className={styles.chartToggleButton}
+                            onClick={() => handleToolbarAction("reset")}
+                          >
+                            <Icon iconName="Refresh" style={{ fontSize: 13 }} />
+                          </button>
+                        </div>
                       </div>
                   </div>
                 </div>
@@ -1298,20 +1458,39 @@ export const ManagerReportWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
                   </div>
                 )}
 
-                {/* ── Phần vẽ biểu đồ ── */}
-                <div>
-                  {comparisonPersonnelData.categories.length > 0 ? (
-                    <ApexChart
-                      options={personnelChartConfig.options as any}
-                      series={personnelChartConfig.series}
-                      type={chartType}
-                      height={320}
-                    />
-                  ) : (
-                    <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed #cbd5e1", borderRadius: 6, backgroundColor: "#f8fafc" }}>
-                      <EmptyText>Không có dữ liệu nhân sự kỳ này.</EmptyText>
-                    </div>
-                  )}
+                <div
+                  ref={scrollContainerRef}
+                  className={styles.chartScrollContainer}
+                  onMouseDown={handleMouseDown}
+                  onMouseLeave={handleMouseLeave}
+                  onMouseUp={handleMouseUp}
+                  onMouseMove={handleMouseMove}
+                  style={{ cursor: isDragging ? "grabbing" : "grab" }}
+                >
+                  <div
+                    className={styles.chartWrapper}
+                    style={{
+                      width: "100%",
+                      maxWidth: comparisonPersonnelData.categories.length > 0
+                        ? `${Math.max(360, comparisonPersonnelData.categories.length * (compareWithPrev ? 140 : 90) * zoomFactor)}px`
+                        : "100%",
+                      margin: "0 auto",
+                      pointerEvents: isDragging ? "none" : "auto"
+                    }}
+                  >
+                    {comparisonPersonnelData.categories.length > 0 ? (
+                      <ApexChart
+                        options={personnelChartConfig.options as any}
+                        series={personnelChartConfig.series}
+                        type={chartType}
+                        height={320}
+                      />
+                    ) : (
+                      <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed #cbd5e1", borderRadius: 6, backgroundColor: "#f8fafc" }}>
+                        <EmptyText>Không có dữ liệu nhân sự kỳ này.</EmptyText>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </Section>
 

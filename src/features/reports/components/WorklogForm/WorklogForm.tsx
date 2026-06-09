@@ -80,6 +80,9 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     preselectedYear,
   }, isActive);
 
+  const isExplicitEdit = !!worklogId;
+  const isProject = form.activityType === "Project";
+
   const { week, year, activityType, projectId, planId, ...currentInput } = form;
   const originalInput = React.useMemo(() => {
     if (!originalForm) return null;
@@ -87,17 +90,70 @@ const WorklogForm: React.FC<IWorklogFormProps> = ({
     return rest;
   }, [originalForm]);
 
-  const isDirty = useUnsavedChangesGuard(currentInput, originalInput, !saving);
+  const computedIsDirty = React.useMemo(() => {
+    if (saving) return false;
+    if (isEdit) {
+      if (!originalInput) return false;
+      return JSON.stringify(currentInput) !== JSON.stringify(originalInput);
+    }
+    
+    // Create mode: dirty only if there are actual manual edits/typing or changes from project/plan defaults
+    if (form.description.trim() !== "") return true;
+    if (form.nextPlan.trim() !== "") return true;
+    if (form.risk.trim() !== "") return true;
+    if (form.recommendation.trim() !== "") return true;
+    if (form.effort !== 1) return true;
+
+    if (form.activityType === "Project" && form.projectId) {
+      const project = projects.find((p) => p.id === form.projectId);
+      if (project) {
+        const defaultTechs = [...(project.technologyIds || [])].sort().join(",");
+        const currentTechs = [...(form.categoryIds || [])].sort().join(",");
+        if (defaultTechs !== currentTechs) return true;
+        if (form.phaseId !== project.milestoneId) return true;
+        if (form.statusId !== project.statusId) return true;
+        if (form.scopeIds && form.scopeIds.length > 0) return true;
+        if (form.currentProgress.trim() !== (project.currentProgress || "").trim()) return true;
+      }
+    } else if (form.activityType && form.activityType !== "Project" && form.planId) {
+      const plan = plans.find((p) => p.id === form.planId);
+      if (plan) {
+        const defaultTechs = plan.categoryId ? String(plan.categoryId) : "";
+        const currentTechs = [...(form.categoryIds || [])].sort().join(",");
+        if (defaultTechs !== currentTechs) return true;
+        if (form.phaseId !== plan.phaseId) return true;
+        if (form.statusId !== plan.statusId) return true;
+        if (form.endDate !== plan.endDate) return true;
+      }
+    } else {
+      if (form.categoryIds && form.categoryIds.length > 0) return true;
+      if (form.phaseId !== undefined) return true;
+      if (form.statusId !== undefined) return true;
+    }
+
+    return false;
+  }, [form, projects, plans, isEdit, saving, originalInput, currentInput]);
+
+  const isDirty = computedIsDirty;
   const blocker = useBlocker(isDirty);
+
+  React.useEffect(() => {
+    if (!isDirty) return;
+
+    const handler = (e: BeforeUnloadEvent): void => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isDirty]);
   
   React.useEffect(() => {
     if (onDirtyStateChange) {
       onDirtyStateChange(isDirty);
     }
   }, [isDirty, onDirtyStateChange]);
-
-  const isExplicitEdit = !!worklogId;
-  const isProject = form.activityType === "Project";
 
   const [confirmDialog, setConfirmDialog] = React.useState<{
     isOpen: boolean;
