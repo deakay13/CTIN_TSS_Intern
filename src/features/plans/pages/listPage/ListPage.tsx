@@ -8,7 +8,6 @@ import {
   InlineAlert,
   DataLoader,
   usePagination,
-  PaginationControls,
 } from "@core/ui";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { DeleteButton, EditButton, ViewButton } from "@core/ui/buttons";
@@ -18,8 +17,9 @@ import type { IPlan } from "../../models/IPlan";
 import { getCurrentWeek } from "@features/reports/services/WeekHelper";
 import { ACTIVITY_TYPE_LABELS } from "../../models/IPlan";
 import { PAGE_SIZE } from "../../config/constants";
-import PlanMobileCard from "../../components/PlanMobileCard/PlanMobileCard";
 import styles from "./ListPage.module.scss";
+import PlanListDesktop from "./desktop/PlanListDesktop";
+import PlanListMobile from "./mobile/PlanListMobile";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 function getISOWeekInfo(d: Date): { week: number; year: number } {
@@ -263,70 +263,34 @@ const PlanListPage: React.FC = () => {
 
         {/* ── Desktop table / Mobile cards ── */}
         {isMobile ? (
-          <div className={styles.mobileCardList}>
-            {isFirstLoad ? (
-              <div className={styles.mobileLoading}>
-                <Icon iconName="ProgressRingDots" style={{ fontSize: 24, color: "#006aad" }} />
-                <span>Đang tải kế hoạch...</span>
-              </div>
-            ) : paginatedItems.length === 0 ? (
-              <div className={styles.mobileEmpty}>
-                <Icon iconName="TaskManager" style={{ fontSize: 40, color: "#d1d5db", display: "block", marginBottom: 12 }} />
-                <p style={{ margin: 0, fontWeight: 600, color: "#6b7280" }}>Chưa có kế hoạch nào</p>
-                <p style={{ margin: "4px 0 0", fontSize: 13, color: "#9ca3af" }}>
-                  {localSearch ? "Không tìm thấy kế hoạch phù hợp." : "Thêm kế hoạch mới để bắt đầu."}
-                </p>
-              </div>
-            ) : (
-              (paginatedItems as IPlan[]).map((plan) => (
-                <PlanMobileCard
-                  key={plan.id}
-                  plan={plan}
-                  onClick={(p) => navigate(`/plans/${p.id}`)}
-                  onEdit={(p) => navigate(`/plans/edit/${p.id}`)}
-                  onDelete={(p) => setDeleteTarget(p)}
-                />
-              ))
-            )}
-          </div>
+          <PlanListMobile
+            paginatedItems={paginatedItems as IPlan[]}
+            isFirstLoad={isFirstLoad}
+            localSearch={localSearch}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={ctx.filteredPlans.length}
+            setCurrentPage={setCurrentPage}
+            setPageSize={setPageSize}
+            onRowClick={(p) => navigate(`/plans/${p.id}`)}
+            onEdit={(p) => navigate(`/plans/edit/${p.id}`)}
+            onDelete={(p) => setDeleteTarget(p)}
+            onAddClick={() => navigate("create")}
+          />
         ) : (
-          <div className={styles.tableWrap}>
-            <DataTable
-              items={paginatedItems as IPlan[]}
-              columns={columns}
-              loading={isFirstLoad}
-              compact
-              wrapperStyle={{ maxHeight: "none" }}
-              onRowClick={(p: IPlan) => navigate(`/plans/${p.id}`)}
-              emptyTitle="Chưa có kế hoạch nào"
-              emptyDescription={
-                localSearch
-                  ? "Không tìm thấy kế hoạch phù hợp với từ khóa tìm kiếm."
-                  : "Thêm kế hoạch mới để bắt đầu quản lý."
-              }
-            />
-          </div>
-        )}
-
-        <PaginationControls
-          currentPage={currentPage}
-          totalPages={totalPages}
-          pageSize={pageSize}
-          totalItems={ctx.filteredPlans.length}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={setPageSize}
-        />
-
-        {/* ── FAB (Mobile) ── */}
-        {isMobile && (
-          <button
-            type="button"
-            className={styles.fab}
-            onClick={() => navigate("create")}
-            title="Thêm kế hoạch mới"
-          >
-            <Icon iconName="Add" style={{ fontSize: 24, color: "#fff" }} />
-          </button>
+          <PlanListDesktop
+            paginatedItems={paginatedItems as IPlan[]}
+            columns={columns}
+            isFirstLoad={isFirstLoad}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={ctx.filteredPlans.length}
+            setCurrentPage={setCurrentPage}
+            setPageSize={setPageSize}
+            onRowClick={(p) => navigate(`/plans/${p.id}`)}
+          />
         )}
 
         {/* ── Delete confirm dialog ── */}

@@ -129,34 +129,38 @@ export default class SyncRepository extends ListRepository {
 
     try {
       for (const chunk of chunkValues(normalizedIdentifiers, LOOKUP_CHUNK_SIZE)) {
-        const filter = chunk
-          .map((identifier) => {
-            const escaped = escapeODataValue(identifier);
-            return `(ProjectId eq '${escaped}' or Code eq '${escaped}')`;
-          })
-          .join(" or ");
+        try {
+          const filter = chunk
+            .map((identifier) => {
+              const escaped = escapeODataValue(identifier);
+              return `(ProjectId eq '${escaped}' or Code eq '${escaped}')`;
+            })
+            .join(" or ");
 
-        const items = await this.getAllItems<any>(listTitle, {
-          filter,
-          select: ["Id", "ProjectId", "Status", "Code", "Created", "Modified"],
-          orderBy: [{ field: "Created", ascending: false }],
-        });
+          const items = await this.getAllItems<any>(listTitle, {
+            filter,
+            select: ["Id", "ProjectId", "Status", "Code", "Created", "Modified"],
+            orderBy: [{ field: "Created", ascending: false }],
+          });
 
-        for (const item of items) {
-          const mappedItem = this.mapProjectCode(item);
-          const candidateKeys = [mappedItem.projectId, mappedItem.code].filter(
-            (value): value is string => !!value && requested.has(value),
-          );
+          for (const item of items) {
+            const mappedItem = this.mapProjectCode(item);
+            const candidateKeys = [mappedItem.projectId, mappedItem.code].filter(
+              (value): value is string => !!value && requested.has(value),
+            );
 
-          for (const key of candidateKeys) {
-            const current = statusByIdentifier.get(key);
-            const currentTime = current?.created ? new Date(current.created).getTime() : -1;
-            const nextTime = mappedItem.created ? new Date(mappedItem.created).getTime() : -1;
+            for (const key of candidateKeys) {
+              const current = statusByIdentifier.get(key);
+              const currentTime = current?.created ? new Date(current.created).getTime() : -1;
+              const nextTime = mappedItem.created ? new Date(mappedItem.created).getTime() : -1;
 
-            if (!current || nextTime >= currentTime) {
-              statusByIdentifier.set(key, mappedItem);
+              if (!current || nextTime >= currentTime) {
+                statusByIdentifier.set(key, mappedItem);
+              }
             }
           }
+        } catch (chunkErr) {
+          logger.error(`getProjectCodeStatusMap chunk error (year=${year}):`, chunkErr);
         }
       }
     } catch (err) {

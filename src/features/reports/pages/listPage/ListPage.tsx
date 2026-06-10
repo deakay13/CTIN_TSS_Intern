@@ -33,17 +33,8 @@ import { useIsMobile } from "@core/hooks";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
 import { removeVietnameseTones } from "@core/helper";
 import styles from "./ListPage.module.scss";
-
-
-
-// Desktop type tabs — giữ nguyên như cũ
-const DESKTOP_TABS: { key: ActivityType | "All"; label: string }[] = [
-  { key: "All", label: "Tất cả" },
-  { key: "Project", label: "Dự án" },
-  { key: "Learning", label: "Học tập" },
-  { key: "Seminar", label: "Hội thảo" },
-  { key: "Other", label: "Khác" },
-];
+import WorklogListDesktop from "./desktop/WorklogListDesktop";
+import WorklogListMobile from "./mobile/WorklogListMobile";
 
 const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => ({
   value: index + 1,
@@ -808,377 +799,6 @@ const WorklogListPage: React.FC = () => {
   //  DESKTOP RENDER
   // ══════════════════════════════════════════════════════════════════════════
   const showWorkTab = true;
-  const isLogsTab = ctx.activeMainTab === "logs";
-
-  const renderDesktop = (): React.ReactElement => (
-    <div className={styles.listPageWrap}>
-      {/* Header */}
-      <div className={styles.headerContainer}>
-        <div className={styles.headerLayout}>
-          <h2 style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <Icon iconName="WorkItem" style={{ fontSize: 22, color: "#006aad" }} />
-            Dự án của tôi
-          </h2>
-        </div>
-
-        {/* Main tabs — Employee only */}
-        {showWorkTab && (
-          <div className={styles.mainTabs}>
-            <button
-              type="button"
-              className={`${styles.mainTab} ${ctx.activeMainTab === "work" ? styles.mainTabActive : ""}`}
-              onClick={() => ctx.setActiveMainTab("work")}
-            >
-              <Icon iconName="ProjectDocument" />
-              Dự án của tôi
-            </button>
-            <button
-              type="button"
-              className={`${styles.mainTab} ${ctx.activeMainTab === "logs" ? styles.mainTabActive : ""}`}
-              onClick={() => ctx.setActiveMainTab("logs")}
-            >
-              <Icon iconName="BulletedList" />
-              Nhật ký
-            </button>
-          </div>
-        )}
-
-        <div className={styles.actions}>
-          {renderTimeControls()}
-          <div className={styles.rightActions}>
-            <SearchBox
-              value={desktopSearch}
-              onChange={setDesktopSearch}
-              placeholder="Tìm kiếm..."
-              className={styles.searchWrap}
-            />
-            {ctx.canCreate && isLogsTab && (
-              <button
-                type="button"
-                className={formControlStyles.buttonPrimary}
-                onClick={() => openCreateWorklog()}
-              >
-                <Icon iconName="Add" style={{ marginRight: 6 }} />
-                Tạo mới
-              </button>
-            )}
-            {(ctx.canViewDepartment || ctx.canViewCenter) && (
-              <button
-                type="button"
-                className={formControlStyles.buttonSecondary}
-                onClick={() => navigate("/reports/weekly")}
-              >
-                <Icon iconName="ReportDocument" style={{ marginRight: 6 }} />
-                Báo cáo tuần
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Scope bar + type tabs — logs tab only */}
-        {isLogsTab && (
-          <>
-            <div className={styles.typeTabs}>
-              {DESKTOP_TABS.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  className={`${styles.typeTab} ${desktopTypeTab === tab.key ? styles.typeTabActive : ""}`}
-                  onClick={() => { setDesktopTypeTab(tab.key); setCurrentPage(1); }}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* ── Project Tab (Employee only) ── */}
-      {ctx.activeMainTab === "work" && showWorkTab && (
-        <>
-          <div className={styles.tableWrap}>
-            <DataTable
-              items={paginatedProjects}
-              columns={projectColumns}
-              loading={ctx.loading && ctx.myProjectStatuses.length === 0}
-              compact
-              onRowClick={(item: IMyProjectStatus) => openCreateWorklog({ preselectedProjectId: item.project.id })}
-              getRowStyle={getProjectRowStyle}
-              emptyTitle="Chưa có dự án nào"
-              emptyDescription="Bạn chưa được gán vào dự án nào. Liên hệ quản lý để được phân công."
-            />
-
-            <PaginationControls
-              currentPage={projectCurrentPage}
-              totalPages={projectTotalPages}
-              pageSize={projectPageSize}
-              totalItems={ctx.myProjectStatuses.length}
-              onPageChange={setProjectCurrentPage}
-              onPageSizeChange={setProjectPageSize}
-            />
-          </div>
-        </>
-      )}
-
-      {/* ── Logs Tab ── */}
-      {isLogsTab && (
-        <>
-          <InlineAlert type="error" message={ctx.error} />
-
-          <div className={styles.tableWrap}>
-            <DataTable
-              items={paginatedItems}
-              columns={columns}
-              loading={isFirstLoad}
-              compact
-              onRowClick={(item: IWorklog) => setDetailItem(item)}
-              getRowStyle={getWorklogRowStyle}
-              emptyTitle="Chưa có nhật ký nào"
-              emptyDescription={
-                desktopSearch || desktopTypeTab !== "All"
-                  ? "Không tìm thấy nhật ký phù hợp."
-                  : "Thêm nhật ký mới để bắt đầu ghi nhận công việc."
-              }
-            />
-
-            <PaginationControls
-              currentPage={currentPage}
-              totalPages={totalPages}
-              pageSize={pageSize}
-              totalItems={items.length}
-              onPageChange={setCurrentPage}
-              onPageSizeChange={setPageSize}
-            />
-          </div>
-        </>
-      )}
-    </div>
-  );
-
-  // ══════════════════════════════════════════════════════════════════════════
-  //  MOBILE TAB: Công việc
-  // ══════════════════════════════════════════════════════════════════════════
-  const renderMobileWorkTab = (): React.ReactElement => (
-    <div className={styles.workTabWrap}>
-      <MyWorkPanel
-        projectStatuses={ctx.myProjectStatuses}
-        planStatuses={ctx.myPlanStatuses}
-        currentWeek={ctx.currentWeek}
-        currentYear={ctx.currentYear}
-        periodLabel={timeFilterLabel}
-        pinnedProjectIds={ctx.pinnedProjectIds}
-        pinnedPlanIds={ctx.pinnedPlanIds}
-        onAddWorklog={(id, type, activityType) => {
-          if (type === "project") {
-            openCreateWorklog({ preselectedProjectId: id });
-          } else {
-            openCreateWorklog({
-              preselectedPlanId: id,
-              preselectedActivityType: activityType,
-            });
-          }
-        }}
-        onTogglePin={(type, id) => ctx.togglePin(type, id)}
-      />
-      {ctx.myProjectStatuses.length === 0 && ctx.myPlanStatuses.length === 0 && !ctx.loading && (
-        <div className={styles.emptyState}>
-          <Icon iconName="ProjectDocument" className={styles.emptyIcon} />
-          <p className={styles.emptyTitle}>Chưa có dự án nào</p>
-          <p className={styles.emptyDesc}>
-            Bạn chưa được gán vào dự án nào. Liên hệ quản lý để được phân công.
-          </p>
-        </div>
-      )}
-    </div>
-  );
-
-  // ══════════════════════════════════════════════════════════════════════════
-  //  MOBILE TAB: Nhật ký
-  // ══════════════════════════════════════════════════════════════════════════
-  const renderMobileLogsTab = (): React.ReactElement => (
-    <>
-      <InlineAlert type="error" message={ctx.error} />
-
-      <div className={styles.mobileList}>
-        {paginatedItems.length === 0 && !isFirstLoad ? (
-          <div className={styles.emptyState}>
-            <Icon iconName="WorkItem" className={styles.emptyIcon} />
-            <p className={styles.emptyTitle}>
-              {mobileSearch || ctx.activeFilterCount > 0 ? "Không tìm thấy nhật ký phù hợp" : "Chưa có nhật ký nào"}
-            </p>
-            <p className={styles.emptyDesc}>
-              {mobileSearch || ctx.activeFilterCount > 0
-                ? "Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm."
-                : "Chuyển sang tab \"Công việc\" để thêm báo cáo."}
-            </p>
-          </div>
-        ) : (
-          paginatedItems.map((w) => (
-            <WorklogMobileCard
-              key={w.id}
-              item={w}
-              canEdit={ctx.canEditWorklog(w)}
-              showEmployee={!ctx.isEmployee}
-              onEdit={(item) => openEditWorklog(item.id)}
-              onDelete={(item) => setDeleteTarget(item)}
-              onClick={(item) => setDetailItem(item)}
-            />
-          ))
-        )}
-      </div>
-
-      <PaginationControls
-        currentPage={currentPage}
-        totalPages={totalPages}
-        pageSize={pageSize}
-        totalItems={items.length}
-        onPageChange={setCurrentPage}
-        onPageSizeChange={setPageSize}
-      />
-    </>
-  );
-
-  // ══════════════════════════════════════════════════════════════════════════
-  //  MOBILE RENDER
-  // ══════════════════════════════════════════════════════════════════════════
-  const renderMobile = (): React.ReactElement => (
-    <div className={styles.mobilePageWrap}>
-      {/* Page Header */}
-      <div className={styles.mobilePageHeader}>
-        <h2 className={styles.mobilePageTitle}>
-          <Icon iconName="WorkItem" className={styles.pageTitleIcon} />
-          Dự án của tôi
-        </h2>
-      </div>
-
-      {/* Main Tabs — chỉ Employee mới thấy tab Công việc */}
-      {showWorkTab && (
-        <div className={styles.mainTabs}>
-          <button
-            type="button"
-            className={`${styles.mainTab} ${ctx.activeMainTab === "work" ? styles.mainTabActive : ""}`}
-            onClick={() => ctx.setActiveMainTab("work")}
-          >
-            <Icon iconName="ProjectDocument" />
-            Công việc
-          </button>
-          <button
-            type="button"
-            className={`${styles.mainTab} ${ctx.activeMainTab === "logs" ? styles.mainTabActive : ""}`}
-            onClick={() => ctx.setActiveMainTab("logs")}
-          >
-            <Icon iconName="BulletedList" />
-            Nhật ký
-          </button>
-        </div>
-      )}
-
-      {/* Global Mobile Controls (Week + Actions) */}
-      <div className={styles.mobileLogsControls}>
-        {renderTimeControls()}
-        <div className={styles.mobileLogsActions}>
-          {(ctx.canViewDepartment || ctx.canViewCenter) && (
-            <button
-              type="button"
-              className={styles.iconBtn}
-              onClick={() => navigate("/reports/weekly")}
-              title="Báo cáo tuần"
-            >
-              <Icon iconName="ReportDocument" />
-            </button>
-          )}
-          {/* Hiển thị nút Search ở cả 2 tab, nút Lọc nâng cao chỉ ở tab Nhật ký */}
-          <button
-            type="button"
-            className={`${styles.iconBtn} ${isSearchOpen ? styles.iconBtnActive : ""}`}
-            onClick={() => setIsSearchOpen((v) => !v)}
-            title="Tìm kiếm"
-          >
-            <Icon iconName="Search" />
-          </button>
-          {ctx.activeMainTab === "logs" && (
-            <button
-              type="button"
-              className={`${styles.iconBtn} ${ctx.activeFilterCount > 0 ? styles.iconBtnActive : ""}`}
-              onClick={() => setIsFilterOpen(true)}
-              title="Lọc nâng cao"
-            >
-              <Icon iconName="Filter" />
-              {ctx.activeFilterCount > 0 && (
-                <span className={styles.filterDot}>{ctx.activeFilterCount}</span>
-              )}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Search bar expandable hiển thị khi click icon Search */}
-      {isSearchOpen && (
-        <div className={styles.searchBar}>
-          <Icon iconName="Search" className={styles.searchIcon} />
-          <input
-            ref={searchInputRef}
-            type="text"
-            className={styles.searchInput}
-            placeholder="Tìm kiếm..."
-            value={mobileSearch}
-            onChange={(e) => setMobileSearch(e.target.value)}
-          />
-          {mobileSearch && (
-            <button type="button" className={styles.searchClear} onClick={() => setMobileSearch("")}>
-              <Icon iconName="Cancel" />
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Active filter chips (chỉ ở tab logs) */}
-      {ctx.activeMainTab === "logs" && (ctx.filterTypes.length > 0 || ctx.filterRiskOnly) && (
-        <div className={styles.activeFilters}>
-          {ctx.filterTypes.map((type) => (
-            <span key={type} className={styles.filterChip}>
-              {ACTIVITY_TYPE_LABELS[type]}
-              <button
-                type="button"
-                onClick={() => ctx.setFilterTypes(ctx.filterTypes.filter((t) => t !== type))}
-              >
-                <Icon iconName="Cancel" />
-              </button>
-            </span>
-          ))}
-          {ctx.filterRiskOnly && (
-            <span className={styles.filterChip}>
-              <Icon iconName="Warning" />
-              Có rủi ro
-              <button type="button" onClick={() => ctx.setFilterRiskOnly(false)}>
-                <Icon iconName="Cancel" />
-              </button>
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Tab Content */}
-      <div className={styles.mobileTabContent}>
-        {ctx.activeMainTab === "work" && showWorkTab && renderMobileWorkTab()}
-        {(ctx.activeMainTab === "logs" || !showWorkTab) && renderMobileLogsTab()}
-      </div>
-
-      {/* FAB */}
-      {ctx.canCreate && (
-        <button
-          type="button"
-          className={styles.fab}
-          onClick={() => openCreateWorklog()}
-          title="Thêm nhật ký mới"
-          aria-label="Thêm nhật ký mới"
-        >
-          <Icon iconName="Add" />
-        </button>
-      )}
-    </div>
-  );
 
   // ── Main ──────────────────────────────────────────────────────────────────
   return (
@@ -1190,8 +810,89 @@ const WorklogListPage: React.FC = () => {
       showBackButton={false}
     >
       <>
-        {!isMobile && renderDesktop()}
-        {isMobile && renderMobile()}
+        {!isMobile ? (
+          <WorklogListDesktop
+            activeMainTab={ctx.activeMainTab}
+            setActiveMainTab={ctx.setActiveMainTab}
+            showWorkTab={showWorkTab}
+            renderTimeControls={renderTimeControls}
+            desktopSearch={desktopSearch}
+            setDesktopSearch={setDesktopSearch}
+            canCreate={ctx.canCreate}
+            openCreateWorklog={openCreateWorklog}
+            canViewDepartment={ctx.canViewDepartment}
+            canViewCenter={ctx.canViewCenter}
+            navigate={navigate}
+            desktopTypeTab={desktopTypeTab}
+            setDesktopTypeTab={setDesktopTypeTab}
+            setCurrentPage={setCurrentPage}
+            paginatedProjects={paginatedProjects}
+            projectColumns={projectColumns}
+            projectsLoading={ctx.loading && ctx.myProjectStatuses.length === 0}
+            getProjectRowStyle={getProjectRowStyle}
+            projectCurrentPage={projectCurrentPage}
+            projectTotalPages={projectTotalPages}
+            projectPageSize={projectPageSize}
+            projectTotalItems={ctx.myProjectStatuses.length}
+            setProjectCurrentPage={setProjectCurrentPage}
+            setProjectPageSize={setProjectPageSize}
+            error={ctx.error}
+            paginatedItems={paginatedItems}
+            columns={columns}
+            isFirstLoad={isFirstLoad}
+            getWorklogRowStyle={getWorklogRowStyle}
+            setDetailItem={setDetailItem}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={items.length}
+            setPageSize={setPageSize}
+          />
+        ) : (
+          <WorklogListMobile
+            activeMainTab={ctx.activeMainTab}
+            setActiveMainTab={ctx.setActiveMainTab}
+            showWorkTab={showWorkTab}
+            renderTimeControls={renderTimeControls}
+            canViewDepartment={ctx.canViewDepartment}
+            canViewCenter={ctx.canViewCenter}
+            navigate={navigate}
+            isSearchOpen={isSearchOpen}
+            setIsSearchOpen={setIsSearchOpen}
+            mobileSearch={mobileSearch}
+            setMobileSearch={setMobileSearch}
+            activeFilterCount={ctx.activeFilterCount}
+            setIsFilterOpen={setIsFilterOpen}
+            filterTypes={ctx.filterTypes}
+            setFilterTypes={ctx.setFilterTypes}
+            filterRiskOnly={ctx.filterRiskOnly}
+            setFilterRiskOnly={ctx.setFilterRiskOnly}
+            canCreate={ctx.canCreate}
+            openCreateWorklog={openCreateWorklog}
+            myProjectStatuses={ctx.myProjectStatuses}
+            myPlanStatuses={ctx.myPlanStatuses}
+            currentWeek={ctx.currentWeek}
+            currentYear={ctx.currentYear}
+            timeFilterLabel={timeFilterLabel}
+            pinnedProjectIds={ctx.pinnedProjectIds}
+            pinnedPlanIds={ctx.pinnedPlanIds}
+            togglePin={ctx.togglePin}
+            loading={ctx.loading}
+            error={ctx.error}
+            paginatedItems={paginatedItems}
+            isFirstLoad={isFirstLoad}
+            isEmployee={ctx.isEmployee}
+            openEditWorklog={openEditWorklog}
+            setDeleteTarget={setDeleteTarget}
+            setDetailItem={setDetailItem}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={items.length}
+            setCurrentPage={setCurrentPage}
+            setPageSize={setPageSize}
+          />
+        )}
 
         <ConfirmDialog
           open={!!deleteTarget}

@@ -448,13 +448,61 @@ export default class SyncExecutionService extends ListRepository {
       onProgress("Đang tính toán tổng hợp báo cáo tuần (LST_Reports)...", 90);
       const reportEntityTypeName = await this.ensureListItemEntityType(this.reportsListTitle);
 
+      // Tải gộp các báo cáo tuần (LST_Reports) và worklogs hiện có để tránh N+1 queries
+      const existingReportsMap = new Map<string, number>(); // Key: email-week-year -> ReportId
+      const worklogsByComboMap = new Map<string, { ActivityType: string; Effort: number }[]>(); // Key: email-week-year -> Worklogs
+
+      if (uniqueCombos.length > 0) {
+        const queryChunks = this.chunkArray(uniqueCombos, 15);
+        for (const chunk of queryChunks) {
+          const filterParts = chunk.map(c =>
+            `(Employee/EMail eq '${c.email}' and Week eq ${c.week} and Year eq ${c.year})`
+          );
+          const filter = filterParts.join(" or ");
+
+          // 5a. Query reports in bulk
+          try {
+            const reports = await this.getAllItems<any>(this.reportsListTitle, {
+              select: ["Id", "Week", "Year", "Employee/EMail"],
+              expand: ["Employee"],
+              filter
+            });
+            reports.forEach(r => {
+              const email = (r.Employee?.EMail || r.Employee?.Email || "").toLowerCase();
+              const key = `${email}-${r.Week}-${r.Year}`;
+              existingReportsMap.set(key, r.Id);
+            });
+          } catch (err) {
+            console.error("[SyncExecutionService] Bulk fetch reports chunk failed:", err);
+          }
+
+          // 5b. Query worklogs in bulk
+          try {
+            const items = await this.getAllItems<any>(this.worklogListTitle, {
+              select: ["ActivityType", "Effort", "Employee/EMail", "Week", "Year"],
+              expand: ["Employee"],
+              filter
+            });
+            items.forEach(item => {
+              const email = (item.Employee?.EMail || item.Employee?.Email || "").toLowerCase();
+              const key = `${email}-${item.Week}-${item.Year}`;
+              const list = worklogsByComboMap.get(key) || [];
+              list.push({
+                ActivityType: item.ActivityType,
+                Effort: item.Effort || 0
+              });
+              worklogsByComboMap.set(key, list);
+            });
+          } catch (err) {
+            console.error("[SyncExecutionService] Bulk fetch worklogs chunk failed:", err);
+          }
+        }
+      }
+
       for (const combo of uniqueCombos) {
         try {
-          // Lấy tất cả worklogs của nhân sự này trong tuần đó
-          const mine = await this.getAllItems<any>(this.worklogListTitle, {
-            select: ["Id", "ActivityType", "Effort"],
-            filter: `Employee/EMail eq '${combo.email}' and Week eq ${combo.week} and Year eq ${combo.year}`
-          });
+          const key = `${combo.email.toLowerCase()}-${combo.week}-${combo.year}`;
+          const mine = worklogsByComboMap.get(key) || [];
 
           if (mine.length === 0) continue;
 
@@ -478,14 +526,10 @@ export default class SyncExecutionService extends ListRepository {
             TotalEffort: totalEffort
           };
 
-          // Tìm xem đã có dòng tổng hợp tuần này chưa
-          const existingReports = await this.getAllItems<any>(this.reportsListTitle, {
-            select: ["Id"],
-            filter: `Week eq ${combo.week} and Year eq ${combo.year} and Employee/EMail eq '${combo.email}'`
-          });
+          const existingId = existingReportsMap.get(key);
 
-          if (existingReports.length > 0) {
-            await this.updateItem(this.reportsListTitle, existingReports[0].Id, reportPayload);
+          if (existingId !== undefined) {
+            await this.updateItem(this.reportsListTitle, existingId, reportPayload);
           } else {
             const body = {
               __metadata: { type: reportEntityTypeName },

@@ -6,7 +6,8 @@ import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { createLogger } from "@core/helper";
 
 import type { ProjectRepository } from "@features/projects";
-import type { WorklogRepository, PlanRepository } from "@features/reports";
+import type { WorklogRepository } from "@features/reports";
+import type { PlanRepository } from "@features/plans";
 
 const logger = createLogger("CategoryService");
 

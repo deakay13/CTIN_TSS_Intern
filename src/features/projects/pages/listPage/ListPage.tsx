@@ -47,6 +47,8 @@ import {
 } from "./panels/ProjectPanelShared";
 import type { IReportWeekGroup } from "./panels/ProjectPanelShared";
 import styles from "./ListPage.module.scss";
+import ProjectListDesktop from "./desktop/ProjectListDesktop";
+import ProjectListMobile from "./mobile/ProjectListMobile";
 
 
 
@@ -1614,77 +1616,44 @@ const ProjectListPage: React.FC = () => {
 
         {/* ── DataTable (Desktop) / Card list (Mobile) ── */}
         {isMobile ? (
-          <div className={styles.mobileCardList}>
-            {isFirstLoad ? (
-              <div className={styles.mobileLoading}>
-                <Icon iconName="ProgressRingDots" style={{ fontSize: 24, color: "#006aad" }} />
-                <span>Đang tải dự án...</span>
-              </div>
-            ) : paginatedItems.length === 0 ? (
-              <div className={styles.mobileEmpty}>
-                <Icon iconName="ProjectDocument" style={{ fontSize: 40, color: "#d1d5db", display: "block", marginBottom: 12 }} />
-                <p style={{ margin: 0, fontWeight: 600, color: "#6b7280" }}>Chưa có dự án nào</p>
-                <p style={{ margin: "4px 0 0", fontSize: 13, color: "#9ca3af" }}>
-                  {localSearch || hasAnyFilter
-                    ? "Không tìm thấy dự án phù hợp với bộ lọc hiện tại."
-                    : "Thêm dự án mới để bắt đầu quản lý."}
-                </p>
-              </div>
-            ) : (
-              (paginatedItems as IProject[]).map((p) => (
-                <ProjectMobileCard
-                  key={p.id}
-                  project={p}
-                  isHighlighted={highlightedProjectId === p.id}
-                  onOpenProject={openProjectDetail}
-                  onEditClick={(project) => {
-                    saveReturnState(project.id);
-                    navigate(`/projects/edit/${project.id}`);
-                  }}
-                  onSyncClick={isManager && !p.isSyncedFromPMS ? handleSyncClick : undefined}
-                  employees={employees}
-                />
-              ))
-            )}
-
-            {paginatedItems.length > 0 && totalPages > 1 && (
-              <PaginationControls
-                currentPage={currentPage}
-                totalPages={totalPages}
-                pageSize={pageSize}
-                totalItems={localFiltered.length}
-                onPageChange={setCurrentPage}
-                onPageSizeChange={setPageSize}
-              />
-            )}
-          </div>
+          <ProjectListMobile
+            paginatedItems={paginatedItems as IProject[]}
+            isFirstLoad={isFirstLoad}
+            localSearch={localSearch}
+            hasAnyFilter={hasAnyFilter}
+            highlightedProjectId={highlightedProjectId}
+            openProjectDetail={openProjectDetail}
+            onEditClick={(project) => {
+              saveReturnState(project.id);
+              navigate(`/projects/edit/${project.id}`);
+            }}
+            isManager={isManager}
+            handleSyncClick={handleSyncClick}
+            employees={employees}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={localFiltered.length}
+            setCurrentPage={setCurrentPage}
+            setPageSize={setPageSize}
+          />
         ) : (
-          <div className={styles.tableWrap}>
-            <DataTable
-              items={paginatedItems as IProject[]}
-              columns={columns}
-              loading={isFirstLoad}
-              compact
-              scrollContainerRef={projectTableScrollRef}
-              onRowClick={openProjectPanel}
-              getRowStyle={getProjectRowStyle}
-              emptyTitle="Chưa có dự án nào"
-              emptyDescription={
-                localSearch || hasAnyFilter
-                  ? "Không tìm thấy dự án phù hợp với bộ lọc hiện tại."
-                  : "Thêm dự án mới để bắt đầu quản lý."
-              }
-            />
-
-            <PaginationControls
-              currentPage={currentPage}
-              totalPages={totalPages}
-              pageSize={pageSize}
-              totalItems={localFiltered.length}
-              onPageChange={setCurrentPage}
-              onPageSizeChange={setPageSize}
-            />
-          </div>
+          <ProjectListDesktop
+            paginatedItems={paginatedItems as IProject[]}
+            columns={columns}
+            isFirstLoad={isFirstLoad}
+            projectTableScrollRef={projectTableScrollRef}
+            getProjectRowStyle={getProjectRowStyle}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={localFiltered.length}
+            setCurrentPage={setCurrentPage}
+            setPageSize={setPageSize}
+            localSearch={localSearch}
+            hasAnyFilter={hasAnyFilter}
+            openProjectPanel={openProjectPanel}
+          />
         )}
 
         {/* ── FAB: Thêm mới (Mobile only) ── */}

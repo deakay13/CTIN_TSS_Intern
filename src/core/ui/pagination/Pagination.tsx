@@ -33,11 +33,17 @@ export function usePagination<T>(
     return Math.max(1, Math.ceil(items.length / pageSize));
   }, [items.length, pageSize]);
 
+  // Synchronously adjust currentPage if it exceeds totalPages to avoid intermediate blank renders
+  if (currentPage > totalPages) {
+    setCurrentPage(totalPages);
+  }
+
   const paginatedItems = React.useMemo(() => {
-    const startIndex = (currentPage - 1) * pageSize;
+    const activePage = Math.min(currentPage, totalPages);
+    const startIndex = (activePage - 1) * pageSize;
     const endIndex = startIndex + pageSize;
     return items.slice(startIndex, endIndex);
-  }, [items, currentPage, pageSize]);
+  }, [items, currentPage, totalPages, pageSize]);
 
   React.useEffect(() => {
     setCurrentPage(1);

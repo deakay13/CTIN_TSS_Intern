@@ -371,10 +371,11 @@ export const useWorklogListVM = (
   // khi worklogs tải xong trước danh sách dự án (effect return early vì length === 0
   // rồi không bao giờ chạy lại). Dùng .length thay vì full array để tránh infinite loop.
   React.useEffect(() => {
-    if (myProjectStatuses.length === 0) return;
+    if (myProjectStatuses.length === 0 || !currentUserEmail) return;
+    const normalizedEmail = currentUserEmail.toLowerCase();
     const reportedProjectIds = new Set(
       worklogs
-        .filter((w) => w.activityType === "Project" && w.projectId)
+        .filter((w) => w.activityType === "Project" && w.projectId && w.employeeEmail.toLowerCase() === normalizedEmail)
         .map((w) => w.projectId as number),
     );
     setMyProjectStatuses((prev) =>
@@ -383,15 +384,16 @@ export const useWorklogListVM = (
         hasWorklogThisWeek: reportedProjectIds.has(s.project.id),
       })),
     );
-  }, [worklogs, myProjectStatuses.length]);
+  }, [worklogs, myProjectStatuses.length, currentUserEmail]);
 
   // ── Sync myPlanStatuses khi worklogs thay đổi ────────────────────────────
   // FIX: tương tự race condition fix cho plans
   React.useEffect(() => {
-    if (myPlanStatuses.length === 0) return;
+    if (myPlanStatuses.length === 0 || !currentUserEmail) return;
+    const normalizedEmail = currentUserEmail.toLowerCase();
     const reportedPlanIds = new Set(
       worklogs
-        .filter((w) => w.planId)
+        .filter((w) => w.planId && w.employeeEmail.toLowerCase() === normalizedEmail)
         .map((w) => w.planId as number),
     );
     setMyPlanStatuses((prev) =>
@@ -400,7 +402,7 @@ export const useWorklogListVM = (
         hasWorklogThisWeek: reportedPlanIds.has(s.plan.id),
       })),
     );
-  }, [worklogs, myPlanStatuses.length]);
+  }, [worklogs, myPlanStatuses.length, currentUserEmail]);
 
   // ── Filtered ───────────────────────────────────────────────────────────────
   const employeeOptions = React.useMemo(() => {

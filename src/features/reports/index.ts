@@ -4,7 +4,6 @@ export type { ActivityType } from "./models/IWorklog";
 
 // Repositories
 export { default as WorklogRepository } from "./repositories/WorklogRepository";
-export { PlanRepository } from "@features/plans";
 export { default as WeeklyReportRepository } from "./repositories/WeeklyReportRepository";
 
 // Services

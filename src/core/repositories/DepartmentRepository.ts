@@ -127,6 +127,8 @@ export default class DepartmentRepository extends ListRepository {
   private static globalDeptInflight: Promise<IDepartmentSPItem[]> | null = null;
   private static globalEmpNamesCache: Record<string, string> | null = null;
   private static globalEmpNamesInflight: Promise<Record<string, string>> | null = null;
+  private static globalAllEmployeesCache: { id: number; name: string; email: string }[] | null = null;
+  private static globalAllEmployeesInflight: Promise<{ id: number; name: string; email: string }[]> | null = null;
 
   /**
    * Center dept code. Manager/DeputyManager of this dept → SRMRole.Manager.
@@ -148,6 +150,8 @@ export default class DepartmentRepository extends ListRepository {
     DepartmentRepository.globalDeptInflight = null;
     DepartmentRepository.globalEmpNamesCache = null;
     DepartmentRepository.globalEmpNamesInflight = null;
+    DepartmentRepository.globalAllEmployeesCache = null;
+    DepartmentRepository.globalAllEmployeesInflight = null;
   }
 
   public async getAllDepartments(): Promise<IDepartmentSPItem[]> {
@@ -254,13 +258,25 @@ export default class DepartmentRepository extends ListRepository {
   }
 
   public async getAllEmployees(): Promise<{ id: number; name: string; email: string }[]> {
+    if (DepartmentRepository.globalAllEmployeesCache) return DepartmentRepository.globalAllEmployeesCache;
+    if (DepartmentRepository.globalAllEmployeesInflight) return DepartmentRepository.globalAllEmployeesInflight;
+
+    DepartmentRepository.globalAllEmployeesInflight = this.fetchAllEmployees();
+    try {
+      return await DepartmentRepository.globalAllEmployeesInflight;
+    } finally {
+      DepartmentRepository.globalAllEmployeesInflight = null;
+    }
+  }
+
+  private async fetchAllEmployees(): Promise<{ id: number; name: string; email: string }[]> {
     try {
       const items = await this.getAllItems<any>(this.empListTitle, {
         select: ["Id", "Title", "AccountEmail", "Account/EMail", "Account/Title"],
         expand: ["Account"],
         orderBy: [{ field: "Title", ascending: true }],
       });
-      return items
+      const result = items
         .filter((i: any) => !!getEmployeeEmail(i))
         .map((i: any) => {
           const email = getEmployeeEmail(i);
@@ -270,6 +286,8 @@ export default class DepartmentRepository extends ListRepository {
             email,
           };
         });
+      DepartmentRepository.globalAllEmployeesCache = result;
+      return result;
     } catch (err) {
       logger.error("getAllEmployees error:", err);
       throw new Error("Không thể tải danh sách nhân viên từ HRM. Vui lòng thử lại sau.");

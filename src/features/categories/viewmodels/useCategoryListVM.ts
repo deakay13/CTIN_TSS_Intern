@@ -10,7 +10,8 @@ import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
 
 import { ProjectRepository } from "@features/projects";
-import { WorklogRepository, PlanRepository } from "@features/reports";
+import { WorklogRepository } from "@features/reports";
+import { PlanRepository } from "@features/plans";
 
 const logger = createLogger("CategoryListVM");
 

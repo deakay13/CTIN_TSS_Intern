@@ -8,6 +8,7 @@ import Srm from "./Srm";
 import type { ISrmProps } from "./Srm";
 import type { ICurrentUser } from "@core/models";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
+import { activityLogger } from "@core/services/ActivityLogger";
 
 export interface ISrmWebPartProps {
   description?: string;
@@ -55,6 +56,7 @@ export default class SrmWebPart extends BaseClientSideWebPart<ISrmWebPartProps> 
   }
 
   protected onDispose(): void {
+    activityLogger.uninstall();
     ReactDom.unmountComponentAtNode(this.domElement);
   }
 

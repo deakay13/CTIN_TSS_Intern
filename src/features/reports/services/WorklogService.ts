@@ -208,7 +208,7 @@ export default class WorklogService {
     const lockKey = `${week}-${year}-${employeeEmail.toLowerCase()}`;
     const previousTask = aggregateLocks.get(lockKey) || Promise.resolve();
 
-    const currentTask = previousTask.then(async () => {
+    const currentTask = previousTask.catch(() => {}).then(async () => {
       try {
         // Lookup employee's department for LST_Reports (Required field)
         const profile = await this.deptRepo.getEmployeeProfile(employeeEmail);
