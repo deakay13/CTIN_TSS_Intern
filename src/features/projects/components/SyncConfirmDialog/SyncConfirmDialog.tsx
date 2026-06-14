@@ -25,6 +25,14 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
     candidates.length === 1 ? candidates[0].id : null,
   );
 
+  const [isMobile, setIsMobile] = React.useState(false);
+  React.useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth <= 768);
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
   React.useEffect(() => {
     setSelectedId(candidates.length === 1 ? candidates[0].id : null);
   }, [candidates]);
@@ -133,7 +141,14 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
                       name="sync-candidate"
                       checked={isSelected}
                       onChange={() => setSelectedId(candidate.id)}
-                      style={{ marginTop: 4, accentColor: "#0f6cbd", flexShrink: 0 }}
+                      style={{
+                        marginTop: isMobile ? 6 : 4,
+                        accentColor: "#0f6cbd",
+                        flexShrink: 0,
+                        width: isMobile ? 20 : 13,
+                        height: isMobile ? 20 : 13,
+                        cursor: "pointer",
+                      }}
                     />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 14, fontWeight: 700, color: "#111827" }}>
@@ -167,8 +182,9 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
 
         <div
           style={{
-            padding: "14px 24px 20px",
+            padding: isMobile ? "16px" : "14px 24px 20px",
             display: "flex",
+            flexDirection: isMobile ? "column-reverse" : "row",
             justifyContent: "center",
             gap: 12,
             borderTop: "1px solid #f3f4f6",
@@ -178,6 +194,7 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
             type="button"
             className={formControlStyles.buttonSecondary}
             onClick={onCancel}
+            style={isMobile ? { width: "100%", padding: "12px" } : undefined}
           >
             Để sau
           </button>
@@ -185,7 +202,11 @@ const SyncConfirmDialog: React.FC<ISyncConfirmDialogProps> = ({
             type="button"
             className={formControlStyles.buttonPrimary}
             disabled={!selected}
-            style={{ opacity: selected ? 1 : 0.45 }}
+            style={{
+              opacity: selected ? 1 : 0.45,
+              width: isMobile ? "100%" : "auto",
+              padding: isMobile ? "12px" : "10px 15px",
+            }}
             onClick={() => {
               if (selected) {
                 onConfirm(selected);

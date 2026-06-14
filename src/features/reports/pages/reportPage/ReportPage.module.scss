@@ -227,6 +227,14 @@
     .summaryValue {
       font-size: 20px;
     }
+
+    .summaryCard:last-child {
+      grid-column: 1 / -1;
+      padding: 16px 24px;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+    }
   }
 
   .tableWrap {

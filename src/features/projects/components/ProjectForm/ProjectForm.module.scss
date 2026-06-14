@@ -465,8 +465,7 @@
     background: transparent;
     box-shadow: none;
     border-radius: 0;
-    /* Đẩy nội dung lên trên footer sticky */
-    padding-bottom: 80px;
+    padding-bottom: 16px;
   }
 
   .formSection {
@@ -507,23 +506,19 @@
     gap: 14px;
   }
 
-  /* Footer sticky ở đáy màn hình */
+  /* Footer trôi ở đáy trang */
   .footerActions {
-    position: fixed;
-    bottom: 0;
-    bottom: env(safe-area-inset-bottom, 0);
-    left: 0;
-    right: 0;
+    position: static;
     display: flex;
     justify-content: flex-start;
     align-items: center;
     gap: 10px;
-    padding: 12px 16px;
-    margin: 0;
+    padding: 16px 0;
+    margin: 16px 0 0 0;
     border-top: 1px solid var(--color-border-base);
-    background: var(--color-surface-base);
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
-    z-index: 20;
+    background: transparent;
+    box-shadow: none;
+    z-index: 1;
 
     button {
       flex: 1;

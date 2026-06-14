@@ -431,3 +431,17 @@
     padding-left: 12px;
   }
 }
+
+@media (max-width: 767px) {
+  .consoleWrapper {
+    height: 240px;
+  }
+  .consoleBody {
+    overscroll-behavior: contain;
+  }
+  .actionContainer {
+    button {
+      flex: 1 1 100%;
+    }
+  }
+}

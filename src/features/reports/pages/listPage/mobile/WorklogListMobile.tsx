@@ -49,6 +49,7 @@ interface IWorklogListMobileProps {
   paginatedItems: IWorklog[];
   isFirstLoad: boolean;
   isEmployee: boolean;
+  canEditWorklog: (item: IWorklog) => boolean;
   openEditWorklog: (worklogId: number) => void;
   setDeleteTarget: (item: IWorklog) => void;
   setDetailItem: (item: IWorklog) => void;
@@ -95,6 +96,7 @@ export const WorklogListMobile: React.FC<IWorklogListMobileProps> = ({
   paginatedItems,
   isFirstLoad,
   isEmployee,
+  canEditWorklog,
   openEditWorklog,
   setDeleteTarget,
   setDetailItem,
@@ -169,7 +171,7 @@ export const WorklogListMobile: React.FC<IWorklogListMobileProps> = ({
             <WorklogMobileCard
               key={w.id}
               item={w}
-              canEdit={isEmployee && w.activityType === "Project" ? true : true} /* keeping canEdit check similar to context check */
+              canEdit={canEditWorklog(w)}
               showEmployee={!isEmployee}
               onEdit={(item) => openEditWorklog(item.id)}
               onDelete={(item) => setDeleteTarget(item)}

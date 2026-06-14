@@ -882,6 +882,7 @@ const WorklogListPage: React.FC = () => {
             paginatedItems={paginatedItems}
             isFirstLoad={isFirstLoad}
             isEmployee={ctx.isEmployee}
+            canEditWorklog={ctx.canEditWorklog}
             openEditWorklog={openEditWorklog}
             setDeleteTarget={setDeleteTarget}
             setDetailItem={setDetailItem}
