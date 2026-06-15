@@ -135,7 +135,7 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
           <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <DeepLinkNavigator context={context}>
               <div
-                className={`${styles.srm} ${!!context.sdks.microsoftTeams ? (styles as any).inTeams : ""}`}
+                className={`${styles.srm} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
               >
                 <Routes>
                   {routeElements.map(({ route, element }) => (

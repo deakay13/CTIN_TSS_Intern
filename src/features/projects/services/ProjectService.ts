@@ -337,12 +337,16 @@ export default class ProjectService {
       ...(project.memberEmails || []).map((memberEmail) => memberEmail.toLowerCase()),
     ];
 
+    if (projectEmails.includes(normalizedEmail)) {
+      return true;
+    }
+
     if (scopeInfo.role === SRMRole.UnitManager) {
       if (!scopeInfo.departmentCode) return false;
       const deptEmails = await this.deptRepo.getEmailsByDeptCode(scopeInfo.departmentCode);
       return !!(project.leaderEmail && deptEmails.map(e => e.toLowerCase()).includes(project.leaderEmail.toLowerCase()));
     }
 
-    return projectEmails.includes(normalizedEmail);
+    return false;
   }
 }

@@ -320,3 +320,120 @@ function getWorkingDays(year: number, month: number): number {
 
 *   **Tại [ProjectRepository](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/repositories/ProjectRepository.ts#L557-L605):** Quét qua toàn bộ dự án, nếu dự án nào có trường `MilestoneId`, `ProgressId`, `StatusId` hoặc mảng `TechnologiesId` chứa ID của danh mục vừa xóa, hệ thống sẽ gỡ bỏ liên kết, đồng thời ghi nhận nhật ký hoạt động thay đổi tự động vào lịch sử dự án (`Histories`).
 *   **Tại [WorklogRepository](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/repositories/WorklogRepository.ts#L347-L367):** Tìm tất cả các dòng nhật ký công việc của nhân viên liên kết tới ID danh mục vừa xóa để chuyển giá trị các cột tương ứng về `null`.
+
+---
+
+## 9. PHÂN HỆ GHIM CÔNG VIỆC YÊU THÍCH (PINNED ITEMS)
+
+Để nâng cao trải nghiệm người dùng (UX) khi nhập nhật ký công việc (Worklog) hàng tuần, hệ thống cung cấp tính năng "Ghim công việc yêu thích" (Pinned Items) tại lớp [PinnedItemsRepository](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/repositories/PinnedItemsRepository.ts).
+
+### 9.1. Luồng hoạt động & Lưu trữ
+1. **Đọc dữ liệu ghim:** Khi người dùng mở bảng nhập nhật ký, [useWorklogListVM](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/viewmodels/useWorklogListVM.ts) sẽ gọi hàm `getByUser(email)` để lấy danh sách các Project IDs và Plan IDs đã ghim từ danh sách `LST_REP_PinnedItems`.
+2. **Hiển thị ưu tiên:** Các dự án và kế hoạch nằm trong danh sách ghim sẽ được hiển thị ở đầu danh sách lựa chọn (dropdown) kèm theo biểu tượng ngôi sao màu vàng để người dùng chọn nhanh.
+3. **Thao tác Ghim/Bỏ ghim (Upsert):** Khi người dùng click vào ngôi sao bên cạnh tên công việc:
+   * Hệ thống cập nhật mảng ID tương ứng.
+   * Gọi hàm `upsert()` để lưu vào SharePoint. Nếu là lần đầu tiên ghim, hệ thống sẽ tạo mới bản ghi (POST) và lưu `Title` là email người dùng dạng chữ thường. Nếu đã có bản ghi từ trước, hệ thống tiến hành cập nhật (MERGE/PATCH) bản ghi hiện tại dựa trên `Id`.
+
+### 9.2. Kỹ thuật Tuần tự hóa JSON (JSON Serialization)
+Do SharePoint Online không hỗ trợ kiểu dữ liệu mảng số nguyên (`number[]`), các ID dự án và kế hoạch được mã hóa thành chuỗi JSON stringify trước khi ghi:
+```typescript
+const body = {
+  Title: data.userEmail.toLowerCase(),
+  PinnedProjectIds: JSON.stringify(data.projectIds),
+  PinnedPlanIds: JSON.stringify(data.planIds),
+};
+```
+Khi đọc lên, hệ thống thực hiện giải mã (JSON parse) và lọc các phần tử không hợp lệ để tránh lỗi runtime:
+```typescript
+function parseIds(raw: string | null): number[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((n) => typeof n === "number") : [];
+  } catch {
+    return [];
+  }
+}
+```
+
+---
+
+## 10. TÍCH HỢP MICROSOFT TEAMS & CƠ CHẾ DEEP LINKING
+
+SRM được tích hợp sâu vào Microsoft Teams dưới dạng một Personal Tab hoặc Channel Tab. Để cho phép người dùng nhấp vào các liên kết thông báo từ bên ngoài (như email, chat bot) và điều hướng thẳng đến đúng tính năng hoặc bản ghi cụ thể trong Teams, hệ thống sử dụng cơ chế Deep Linking tại [teamsDeepLinkHelper](file:///d:/CTIN-SRM/ctin-srm/src/core/helper/teamsDeepLinkHelper.ts) và hook [useTeamsDeepLink](file:///d:/CTIN-SRM/ctin-srm/src/core/helper/useTeamsDeepLink.ts).
+
+### 10.1. Cấu trúc Deep Link và Đóng gói Context
+Microsoft Teams yêu cầu cấu trúc Deep Link đặc thù cho các Tab:
+`https://teams.microsoft.com/l/entity/{appId}/{entityId}?context={contextEncoded}`
+
+*   `appId`: ID ứng dụng Teams (GUID cấu hình theo từng môi trường).
+*   `entityId`: ID thực thể Tab (cấu hình trong manifest).
+*   `contextEncoded`: Chuỗi JSON mã hóa URL chứa tham số `subEntityId`.
+
+Hàm `generateDeepLinkWithParams` thực hiện đóng gói các tham số này:
+```typescript
+let subEntityId: string = routeKey;
+if (itemId !== undefined) {
+    subEntityId = `${routeKey}:${itemId}`;
+    if (year !== undefined) {
+        subEntityId = `${subEntityId}:${year}`;
+    }
+}
+const context = { subEntityId };
+const contextEncoded = encodeURIComponent(JSON.stringify(context));
+```
+
+### 10.2. Cơ chế Giải mã Context của Microsoft Teams
+Khi ứng dụng được mở qua Deep Link, hook [useTeamsDeepLink](file:///d:/CTIN-SRM/ctin-srm/src/core/helper/useTeamsDeepLink.ts) sẽ chạy đầu tiên trong vòng đời component để phân giải địa chỉ:
+1. **Lấy context từ Teams SDK:** Nếu ứng dụng chạy trong Teams, gọi `context.sdks.microsoftTeams.teamsJs.app.getContext()` để lấy thông tin `subPageId` (tương đương `subEntityId`).
+2. **Fallback giải mã base64 URL:** Nếu Teams SDK chưa tải kịp hoặc chạy trên môi trường Web, hệ thống tự động quét URL tìm query string `context`, giải mã base64 và parse JSON:
+```typescript
+export function parseTeamsContextFromUrl(url?: string): ITeamsPageContext | undefined {
+  const urlObj = new URL(url || window.location.href);
+  const contextParam = urlObj.searchParams.get('context');
+  if (!contextParam) return undefined;
+  const decoded = atob(contextParam); // Giải mã base64
+  return JSON.parse(decoded) as ITeamsPageContext;
+}
+```
+
+### 10.3. Cơ chế điều hướng tự động (DeepLinkNavigator)
+Tại Component [Srm.tsx](file:///d:/CTIN-SRM/ctin-srm/src/webparts/srm/Srm.tsx), lớp bao bọc `<DeepLinkNavigator>` giám sát trạng thái phân giải:
+```typescript
+const { routePath, isLoading, updateCount, deepLinkParams } = useTeamsDeepLink(context);
+
+React.useEffect(() => {
+  if (!isLoading && routePath && updateCount > processedUpdateCount) {
+    navigate(routePath, {
+      replace: true,
+      state: {
+        fromDeepLink: true,
+        deepLinkTimestamp: Date.now(),
+        deepLinkParams: {
+          itemId: deepLinkParams.itemId,
+          year: deepLinkParams.year,
+        },
+      },
+    });
+    setProcessedUpdateCount(updateCount);
+  }
+}, [isLoading, routePath, updateCount, deepLinkParams]);
+```
+Khi phát hiện có `routePath` từ Deep Link, Navigator sẽ kích hoạt lệnh `navigate` của React Router DOM để chuyển trang ngay lập tức kèm theo tham số truyền trong `state` (như `itemId`, `year`), giúp UI hiển thị đúng dữ liệu chi tiết của bản ghi tương ứng.
+
+---
+
+## 11. CÁC DỊCH VỤ NỀN CHỜ KÍCH HOẠT (PHASE 2/3)
+
+> [!IMPORTANT]
+> **Trạng thái tích hợp:** Các dịch vụ dưới đây đã được lập trình sẵn phần khung hạ tầng (infrastructure core) trong thư mục `src/core/services/` nhưng **chưa được kích hoạt hay gọi sử dụng** tại bất kỳ giao diện/tác vụ nào ở Phase 1. Các nhà phát triển sẽ cấu hình và tích hợp chúng vào các tính năng nghiệp vụ trong Phase 2 & Phase 3.
+
+### 11.1. Dịch vụ gửi Email tự động qua Power Automate Flow
+*   **Mã nguồn:** [PowerAutomateEmailService.ts](file:///d:/CTIN-SRM/ctin-srm/src/core/services/PowerAutomateEmailService.ts)
+*   **Mô tả:** Hỗ trợ gửi thông báo email đến nhân sự, quản lý, AM bằng cách gọi API Power Automate Flow qua định danh xác thực AAD Token.
+*   **Kế hoạch kích hoạt ở Phase 2/3:** Dùng để gửi email tự động khi có dự án mới được tạo, nhắc nhở báo cáo tuần muộn hoặc cảnh báo dự án bị bỏ quên.
+
+### 11.2. Dịch vụ truyền tín hiệu thời gian thực qua Firebase RTDB
+*   **Mã nguồn:** Thư mục [src/core/services/firebase](file:///d:/CTIN-SRM/ctin-srm/src/core/services/firebase)
+*   **Mô tả:** Lắng nghe và đồng bộ trạng thái thay đổi dữ liệu thời gian thực giữa SRM và cổng thông tin `ctin-workhub` qua Firebase Realtime Database.
+*   **Kế hoạch kích hoạt ở Phase 2/3:** Dùng để đẩy thông báo đẩy (push notification) thời gian thực và đồng bộ dữ liệu tức thời khi có cập nhật mới.

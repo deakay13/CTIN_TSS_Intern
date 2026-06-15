@@ -1,6 +1,7 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import ListRepository from "./ListRepository";
 import { activityLogger } from "@core/services/ActivityLogger";
+import type { ISPListItem } from "@core/models";
 
 const FEEDBACK_SITE_URL =
   "https://ctinhn.sharepoint.com/sites/cong-thong-tin-doanh-nghiep";
@@ -25,7 +26,7 @@ export default class FeedbackRepository extends ListRepository {
 
     const logs = activityLogger.buildLogsPayload();
 
-    const itemData: Record<string, any> = {
+    const itemData: Record<string, unknown> = {
       Title: title,
       AppName: "SRM",
       Description: payload.content,
@@ -33,8 +34,8 @@ export default class FeedbackRepository extends ListRepository {
       Logs: logs,
     };
 
-    const result = await this.addItem(FEEDBACK_LIST_TITLE, itemData);
-    const itemId = result?.Id ?? result?.id ?? 0;
+    const result = await this.addItem<ISPListItem>(FEEDBACK_LIST_TITLE, itemData);
+    const itemId = result?.Id ?? 0;
 
     if (itemId > 0 && payload.files.length > 0) {
       for (const file of payload.files) {

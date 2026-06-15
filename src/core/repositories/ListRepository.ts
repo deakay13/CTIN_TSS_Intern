@@ -80,7 +80,7 @@ export default class ListRepository extends SharePointRepository {
 
   public async addItem<T = any>(
     listTitle: string,
-    itemData: Record<string, any>,
+    itemData: Record<string, unknown>,
   ): Promise<T> {
     const entityTypeName = await this.ensureListItemEntityType(listTitle);
     const body = this.buildRequestBody(entityTypeName, itemData);
@@ -93,7 +93,7 @@ export default class ListRepository extends SharePointRepository {
   public async updateItem<T = any>(
     listTitle: string,
     itemId: number,
-    itemData: Record<string, any>,
+    itemData: Record<string, unknown>,
   ): Promise<T> {
     const entityTypeName = await this.ensureListItemEntityType(listTitle);
     const body = this.buildRequestBody(entityTypeName, itemData);
@@ -504,7 +504,7 @@ export default class ListRepository extends SharePointRepository {
 
   private buildRequestBody(
     entityTypeName: string,
-    itemData: Record<string, any>,
+    itemData: Record<string, unknown>,
   ): any {
     return {
       __metadata: { type: entityTypeName },

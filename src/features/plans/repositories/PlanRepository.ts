@@ -115,7 +115,7 @@ export default class PlanRepository extends ListRepository {
     action: string,
     details?: string,
   ): Promise<void> {
-    const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
+    const oldItem = await this.getItemById<IPlanSPItem>(LIST_TITLE, id, {
       select: ["Histories"],
     });
 
@@ -137,7 +137,7 @@ export default class PlanRepository extends ListRepository {
   }
 
   public async create(payload: IPlanInput): Promise<IPlan> {
-    const body: Record<string, any> = {
+    const body: Record<string, unknown> = {
       Title: payload.title,
       Content: payload.content || "",
       ActivityType: payload.activityType,
@@ -156,11 +156,11 @@ export default class PlanRepository extends ListRepository {
   }
 
   public async update(id: number, payload: IPlanInput): Promise<IPlan> {
-    const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
+    const oldItem = await this.getItemById<IPlanSPItem>(LIST_TITLE, id, {
       select: ["Title", "Content", "ActivityType", "CategoryId", "ProgressId", "StatusId", "EndDate", "Histories"],
     });
 
-    const body: Record<string, any> = {
+    const body: Record<string, unknown> = {
       Title: payload.title,
       Content: payload.content || "",
       ActivityType: payload.activityType,
@@ -175,9 +175,9 @@ export default class PlanRepository extends ListRepository {
     if (oldItem?.Title && oldItem.Title !== payload.title) diffs.push(`Tiêu đề`);
     if ((oldItem?.Content || "") !== (payload.content || "")) diffs.push(`Nội dung`);
     if (oldItem?.ActivityType !== payload.activityType) diffs.push(`Loại hoạt động`);
-    if (oldItem?.CategoryId !== payload.categoryId) diffs.push(`Công nghệ`);
-    if (oldItem?.ProgressId !== payload.phaseId) diffs.push(`Giai đoạn`);
-    if (oldItem?.StatusId !== payload.statusId) diffs.push(`Kết quả dự án`);
+    if (oldItem?.Category?.Id !== payload.categoryId) diffs.push(`Công nghệ`);
+    if (oldItem?.Progress?.Id !== payload.phaseId) diffs.push(`Giai đoạn`);
+    if (oldItem?.Status?.Id !== payload.statusId) diffs.push(`Kết quả dự án`);
     
     // compare dates roughly 
     const oldDate = oldItem?.EndDate ? oldItem.EndDate.split("T")[0] : null;
@@ -202,7 +202,7 @@ export default class PlanRepository extends ListRepository {
   }
 
   public async removeCategoryReference(categoryId: number): Promise<void> {
-    const items = await this.getAllItems<any>(LIST_TITLE, {
+    const items = await this.getAllItems<IPlanSPItem>(LIST_TITLE, {
       select: ["Id", "Category/Id", "Progress/Id", "Status/Id"],
       expand: ["Category", "Progress", "Status"],
     });
@@ -215,7 +215,7 @@ export default class PlanRepository extends ListRepository {
     );
 
     for (const w of affected) {
-      const changes: Record<string, any> = {};
+      const changes: Record<string, unknown> = {};
       if (w.Category?.Id === categoryId) changes.CategoryId = null;
       if (w.Progress?.Id === categoryId) changes.ProgressId = null;
       if (w.Status?.Id === categoryId) changes.StatusId = null;

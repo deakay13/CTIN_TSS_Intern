@@ -3,6 +3,7 @@ import ListRepository from "@core/repositories/ListRepository";
 import { ENV_SRM_TARGET_SITE_URL } from "@config/EnvConfig";
 import { CATEGORY_LIST_TITLE } from "../config/constants";
 import type { ICategory } from "../models/ICategory";
+import type { ISPCategoryItem } from "@core/models";
 
 export interface ICategoryInput {
   title: string;
@@ -38,7 +39,7 @@ export default class CategoryRepository extends ListRepository {
   }
 
   private async fetchAll(): Promise<ICategory[]> {
-    const items = await this.getAllItems<any>(CATEGORY_LIST_TITLE, {
+    const items = await this.getAllItems<ISPCategoryItem>(CATEGORY_LIST_TITLE, {
       select: ["Id", "Title", "Description", "Group", "IsStart", "IsFinish", "Created", "Modified"],
       orderBy: [{ field: "Title", ascending: true }],
     });
@@ -48,7 +49,7 @@ export default class CategoryRepository extends ListRepository {
   }
 
   public async getById(id: number): Promise<ICategory | undefined> {
-    const item = await this.getItemById<any>(CATEGORY_LIST_TITLE, id, {
+    const item = await this.getItemById<ISPCategoryItem>(CATEGORY_LIST_TITLE, id, {
       select: ["Id", "Title", "Description", "Group", "IsStart", "IsFinish", "Created", "Modified"],
     });
     return item ? this.mapCategory(item) : undefined;
@@ -59,7 +60,7 @@ export default class CategoryRepository extends ListRepository {
     if (excludeId !== undefined) {
       filter += ` and Id ne ${excludeId}`;
     }
-    const items = await this.getAllItems<any>(CATEGORY_LIST_TITLE, {
+    const items = await this.getAllItems<ISPCategoryItem>(CATEGORY_LIST_TITLE, {
       select: ["Id"],
       filter,
       top: 1,
@@ -69,7 +70,7 @@ export default class CategoryRepository extends ListRepository {
 
   public async create(payload: ICategoryInput): Promise<ICategory> {
     CategoryRepository.clearCache();
-    const created = await this.addItem<any>(CATEGORY_LIST_TITLE, {
+    const created = await this.addItem<ISPCategoryItem>(CATEGORY_LIST_TITLE, {
       Title: payload.title,
       Description: payload.description,
       Group: payload.group,
@@ -84,14 +85,14 @@ export default class CategoryRepository extends ListRepository {
     payload: Partial<ICategoryInput>,
   ): Promise<ICategory> {
     CategoryRepository.clearCache();
-    const data: Record<string, any> = {};
+    const data: Record<string, unknown> = {};
     if (payload.title !== undefined) data.Title = payload.title;
     if (payload.description !== undefined) data.Description = payload.description;
     if (payload.group !== undefined) data.Group = payload.group;
     if (payload.isStart !== undefined) data.IsStart = payload.isStart === true;
     if (payload.isFinish !== undefined) data.IsFinish = payload.isFinish === true;
 
-    await this.updateItem<any>(CATEGORY_LIST_TITLE, id, data);
+    await this.updateItem<ISPCategoryItem>(CATEGORY_LIST_TITLE, id, data);
 
     // Fetch lại item để đảm bảo data đầy đủ và chính xác
     const refreshed = await this.getById(id);
@@ -104,8 +105,8 @@ export default class CategoryRepository extends ListRepository {
     await this.deleteItem(CATEGORY_LIST_TITLE, id);
   }
 
-  private mapCategory = (item: any): ICategory => ({
-    id: item.Id || item.ID || 0,
+  private mapCategory = (item: ISPCategoryItem): ICategory => ({
+    id: item.Id || 0,
     title: item.Title || "",
     description: item.Description || "",
     group: item.Group || "",

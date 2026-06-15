@@ -192,7 +192,7 @@ export default class WeeklyReportRepository extends ListRepository {
         (i) => (i.Employee?.EMail || i.Employee?.Email)?.toLowerCase() === employeeEmail.toLowerCase(),
       );
 
-      const body: Record<string, any> = {
+      const body: Record<string, unknown> = {
         Week: week,
         Year: year,
         Title: `W${week}-${year}-${employeeEmail}`,

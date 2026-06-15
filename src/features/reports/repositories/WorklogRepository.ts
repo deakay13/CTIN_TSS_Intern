@@ -346,7 +346,7 @@ export default class WorklogRepository extends ListRepository {
    * Xử lý khi Danh mục (Category) bị xoá: gỡ category khỏi tất cả worklog liên quan
    */
   public async removeCategoryReference(categoryId: number): Promise<void> {
-    const items = await this.getAllItems<any>(LIST_TITLE, {
+    const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
       select: ["Id", "Category/Id", "Progress/Id", "Status/Id"],
       expand: ["Category", "Progress", "Status"],
     });
@@ -358,7 +358,7 @@ export default class WorklogRepository extends ListRepository {
     );
 
     for (const w of affected) {
-      const changes: Record<string, any> = {};
+      const changes: Record<string, unknown> = {};
       if (w.Category?.Id === categoryId) changes.CategoryId = null;
       if (w.Progress?.Id === categoryId) changes.ProgressId = null;
       if (w.Status?.Id === categoryId) changes.StatusId = null;
@@ -372,8 +372,8 @@ export default class WorklogRepository extends ListRepository {
   private async buildSPPayload(
     payload: IWorklogInput,
     employeeEmail: string,
-  ): Promise<Record<string, any>> {
-    const body: Record<string, any> = {
+  ): Promise<Record<string, unknown>> {
+    const body: Record<string, unknown> = {
       Week: payload.week,
       Year: payload.year,
       ActivityType: payload.activityType,
@@ -411,8 +411,8 @@ export default class WorklogRepository extends ListRepository {
     return body;
   }
 
-  private buildUpdatePayload(payload: IWorklogInput): Record<string, any> {
-    const body: Record<string, any> = {
+  private buildUpdatePayload(payload: IWorklogInput): Record<string, unknown> {
+    const body: Record<string, unknown> = {
       Week: payload.week,
       Year: payload.year,
       ActivityType: payload.activityType,

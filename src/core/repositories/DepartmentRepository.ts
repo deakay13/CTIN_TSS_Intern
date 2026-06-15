@@ -34,6 +34,19 @@ export interface IDepartmentSPItem {
   Collaborators?: { results?: { EMail: string; Title?: string }[] };
 }
 
+export interface IEmployeeSPItem {
+  Id: number;
+  Title?: string | null;
+  AccountEmail?: string | null;
+  Email?: string | null;
+  Account?: {
+    Id?: number;
+    EMail?: string | null;
+    Email?: string | null;
+    Title?: string | null;
+  } | null;
+}
+
 export interface IEmployeeProfile {
   name: string;
   email: string;
@@ -103,11 +116,11 @@ function extractPersonTitle(field: any): string {
   return field.Title || "";
 }
 
-function getEmployeeEmail(item: any): string {
+function getEmployeeEmail(item: IEmployeeSPItem): string {
   return extractPersonEmail(item.Account) || normalizeEmail(item.AccountEmail || item.Email);
 }
 
-function getEmployeeName(item: any, fallbackEmail = ""): string {
+function getEmployeeName(item: IEmployeeSPItem, fallbackEmail = ""): string {
   return extractPersonTitle(item.Account) || item.Title || fallbackEmail;
 }
 
@@ -172,7 +185,7 @@ export default class DepartmentRepository extends ListRepository {
 
   private async fetchAllDepartments(): Promise<IDepartmentSPItem[]> {
     try {
-      const items = await this.getAllItems<any>(this.deptListTitle, {
+      const items = await this.getAllItems<IDepartmentSPItem>(this.deptListTitle, {
         select: [
           "Id",
           "Title",
@@ -238,7 +251,7 @@ export default class DepartmentRepository extends ListRepository {
 
   private async fetchAllEmployeeNames(): Promise<Record<string, string>> {
     try {
-      const items = await this.getAllItems<any>(this.empListTitle, {
+      const items = await this.getAllItems<IEmployeeSPItem>(this.empListTitle, {
         select: ["Title", "AccountEmail", "Account/EMail", "Account/Title"],
         expand: ["Account"],
       });
@@ -271,7 +284,7 @@ export default class DepartmentRepository extends ListRepository {
 
   private async fetchAllEmployees(): Promise<{ id: number; name: string; email: string }[]> {
     try {
-      const items = await this.getAllItems<any>(this.empListTitle, {
+      const items = await this.getAllItems<IEmployeeSPItem>(this.empListTitle, {
         select: ["Id", "Title", "AccountEmail", "Account/EMail", "Account/Title"],
         expand: ["Account"],
         orderBy: [{ field: "Title", ascending: true }],
@@ -300,7 +313,7 @@ export default class DepartmentRepository extends ListRepository {
     if (!email) return null;
     try {
       const allDepts = await this.getAllDepartments();
-      const employees = await this.getAllItems<any>(this.empListTitle, {
+      const employees = await this.getAllItems<IEmployeeSPItem>(this.empListTitle, {
         select: ["Title", "AccountEmail", "Account/EMail", "Account/Title"],
         expand: ["Account"],
       });
@@ -357,7 +370,7 @@ export default class DepartmentRepository extends ListRepository {
     try {
       const emailList = Array.from(emails);
       const requestedEmails = new Set(emailList.map((email) => normalizeEmail(email)));
-      const items = await this.getAllItems<any>(this.empListTitle, {
+      const items = await this.getAllItems<IEmployeeSPItem>(this.empListTitle, {
         select: ["AccountEmail", "Title", "Account/EMail", "Account/Title"],
         expand: ["Account"],
       });

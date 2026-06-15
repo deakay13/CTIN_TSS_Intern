@@ -67,7 +67,7 @@ Vai trò của người dùng được xác định động thông qua danh sác
 ### 3.2. Feature PRJ (Quản lý Dự án)
 *   **Quyền Xem Danh sách Dự án:**
     *   **Manager:** Xem toàn bộ dự án trong hệ thống.
-    *   **UnitManager:** Chỉ xem được các dự án mà **Leader của dự án đó** có email thuộc phòng ban mà UnitManager đang quản lý (`lowerDeptEmails.includes(project.leaderEmail)`).
+    *   **UnitManager:** Xem được các dự án mà **Leader của dự án đó** có email thuộc phòng ban mà UnitManager đang quản lý (`lowerDeptEmails.includes(project.leaderEmail)`) HOẶC các dự án mà bản thân UnitManager đó được gán trực tiếp làm Leader hoặc thành viên (`isAssigned`).
     *   **Employee:** Chỉ xem được các dự án mà mình được chỉ định là Leader (`leaderEmail`) hoặc thành viên dự án (`memberEmails`).
 *   **Quyền Chỉnh sửa Dự án:**
     *   **Manager:** Được phép chỉnh sửa tất cả các dự án vào bất cứ lúc nào.

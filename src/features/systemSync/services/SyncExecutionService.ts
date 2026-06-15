@@ -1,16 +1,28 @@
 import ListRepository from "../../../core/repositories/ListRepository";
 import { WebPartContext } from "@microsoft/sp-webpart-base";
-import { SPHttpClient, SPHttpClientResponse } from "@microsoft/sp-http";
+import { SPHttpClient } from "@microsoft/sp-http";
 import {
   ENV_SRM_TARGET_SITE_URL,
   ENV_PROJECT_DETAIL_LIST_PREFIX,
-  ENV_EMPLOYEES_LIST_TITLE,
-  ENV_CATEGORY_PROJECT_LIST_TITLE,
 } from "../../../config/EnvConfig";
 import DepartmentRepository from "../../../core/repositories/DepartmentRepository";
 import CategoryRepository from "../../categories/repositories/CategoryRepository";
 import { IRawProjectSync, IRawWorklogSync } from "../models/ISyncData";
 import { ICategory } from "../../categories/models/ICategory";
+import type { ISPProjectItem, ISPWorklogItem, ISPReportItem } from "../../../core/models";
+
+export interface IBatchRequest {
+  url: string;
+  method: "POST" | "DELETE" | "GET";
+  body?: Record<string, unknown>;
+  headers?: Record<string, string>;
+}
+
+export interface IBatchResult {
+  success: boolean;
+  data?: any;
+  error?: string;
+}
 
 export interface ISyncSummary {
   projectsMatched: number;
@@ -90,7 +102,7 @@ export default class SyncExecutionService extends ListRepository {
       // 2. Phân giải dự án
       onProgress("Đang đồng bộ danh mục dự án...", 25);
       const categories = await this.categoryRepo.getAll();
-      const existingProjects = await this.getAllItems<any>(this.projectListTitle, {
+      const existingProjects = await this.getAllItems<ISPProjectItem>(this.projectListTitle, {
         select: ["Id", "ProjectCode", "ProjectInternalCode", "ProjectName", "MembersId", "LeaderId", "TechnologiesId", "AM"]
       });
 
@@ -120,7 +132,7 @@ export default class SyncExecutionService extends ListRepository {
         }
       });
 
-      const projRequests = [];
+      const projRequests: IBatchRequest[] = [];
       const projectEntityTypeName = await this.ensureListItemEntityType(this.projectListTitle);
       const projectsToCreate: typeof projects = [];
       const projRequestMeta: { type: "CREATE" | "UPDATE"; projectCode: string; name: string; existingId?: number }[] = [];
@@ -155,7 +167,7 @@ export default class SyncExecutionService extends ListRepository {
           projectTechnologiesMap.set(p.code.toLowerCase(), techIds);
 
           // Xác định leader hiện tại hoặc leader mới
-          const effectiveLeaderId = matchedExisting.LeaderId || leaderId;
+          const effectiveLeaderId = (typeof matchedExisting.LeaderId === "number" ? matchedExisting.LeaderId : matchedExisting.LeaderId?.Id) || leaderId;
 
           // Lấy danh sách thành viên hiện tại của dự án trên SharePoint
           const currentMemberIds: number[] = Array.isArray(matchedExisting.MembersId)
@@ -170,13 +182,13 @@ export default class SyncExecutionService extends ListRepository {
 
           // Kiểm tra xem cần cập nhật không
           const needUpdateMembers = newMemberIds.length > 0;
-          const needUpdateLeader = !matchedExisting.LeaderId && leaderId;
+          const needUpdateLeader = !(typeof matchedExisting.LeaderId === "number" ? matchedExisting.LeaderId : matchedExisting.LeaderId?.Id) && leaderId;
           // Nếu leader mới được gán và đang nằm trong members cũ → cần xóa khỏi members
           const leaderInOldMembers = needUpdateLeader && leaderId && currentMemberIds.includes(leaderId);
           const needUpdateAm = p.am && (matchedExisting.AM || "").trim().toLowerCase() !== p.am.toLowerCase();
 
           if (needUpdateMembers || needUpdateLeader || leaderInOldMembers || needUpdateAm) {
-            const updateBody: Record<string, any> = {
+            const updateBody: Record<string, unknown> = {
               __metadata: { type: projectEntityTypeName }
             };
 
@@ -221,7 +233,7 @@ export default class SyncExecutionService extends ListRepository {
 
           projectTechnologiesMap.set(p.code.toLowerCase(), techIds);
 
-          const body: Record<string, any> = {
+          const body: Record<string, unknown> = {
             __metadata: { type: projectEntityTypeName },
             ProjectName: p.name,
             // Không lấy cột mã dự án bất kỳ nào ở file excel sang ProjectCode của SharePoint
@@ -306,7 +318,7 @@ export default class SyncExecutionService extends ListRepository {
             `(Employee/EMail eq '${c.email}' and Week eq ${c.week} and Year eq ${c.year})`
           );
           const filter = filterParts.join(" or ");
-          const oldItems = await this.getAllItems<any>(this.worklogListTitle, {
+          const oldItems = await this.getAllItems<ISPWorklogItem>(this.worklogListTitle, {
             select: ["Id"],
             filter
           });
@@ -314,7 +326,7 @@ export default class SyncExecutionService extends ListRepository {
         }
 
         if (oldWorklogIds.length > 0) {
-          const deleteRequests = oldWorklogIds.map(id => ({
+          const deleteRequests: IBatchRequest[] = oldWorklogIds.map(id => ({
             url: this.buildListItemEndpoint(this.worklogListTitle, id),
             method: "DELETE" as const,
             headers: {
@@ -336,7 +348,7 @@ export default class SyncExecutionService extends ListRepository {
       // 4. Ghi mới (Batch Insert Worklogs)
       onProgress(`Đang import ${worklogs.length} worklog mới vào hệ thống...`, 75);
       const worklogEntityTypeName = await this.ensureListItemEntityType(this.worklogListTitle);
-      const worklogRequests = [];
+      const worklogRequests: IBatchRequest[] = [];
       const validWorklogsToInsert: IRawWorklogSync[] = [];
 
       // Tìm tuần lớn nhất (gần nhất) cho từng cặp nhân sự - dự án/hoạt động để chỉ ghi NextPlan/Risk/Recommendation vào dòng đó
@@ -382,7 +394,7 @@ export default class SyncExecutionService extends ListRepository {
         const timeVal = w.year * 100 + w.week;
         const isLatest = timeVal === latestWorklogTimeMap.get(key);
 
-        const body: Record<string, any> = {
+        const body: Record<string, unknown> = {
           __metadata: { type: worklogEntityTypeName },
           Week: w.week,
           Year: w.year,
@@ -462,13 +474,13 @@ export default class SyncExecutionService extends ListRepository {
 
           // 5a. Query reports in bulk
           try {
-            const reports = await this.getAllItems<any>(this.reportsListTitle, {
+            const reports = await this.getAllItems<ISPReportItem>(this.reportsListTitle, {
               select: ["Id", "Week", "Year", "Employee/EMail"],
               expand: ["Employee"],
               filter
             });
             reports.forEach(r => {
-              const email = (r.Employee?.EMail || r.Employee?.Email || "").toLowerCase();
+              const email = (r.Employee?.EMail || "").toLowerCase();
               const key = `${email}-${r.Week}-${r.Year}`;
               existingReportsMap.set(key, r.Id);
             });
@@ -478,17 +490,17 @@ export default class SyncExecutionService extends ListRepository {
 
           // 5b. Query worklogs in bulk
           try {
-            const items = await this.getAllItems<any>(this.worklogListTitle, {
+            const items = await this.getAllItems<ISPWorklogItem>(this.worklogListTitle, {
               select: ["ActivityType", "Effort", "Employee/EMail", "Week", "Year"],
               expand: ["Employee"],
               filter
             });
             items.forEach(item => {
-              const email = (item.Employee?.EMail || item.Employee?.Email || "").toLowerCase();
+              const email = (item.Employee?.EMail || "").toLowerCase();
               const key = `${email}-${item.Week}-${item.Year}`;
               const list = worklogsByComboMap.get(key) || [];
               list.push({
-                ActivityType: item.ActivityType,
+                ActivityType: item.ActivityType || "Project",
                 Effort: item.Effort || 0
               });
               worklogsByComboMap.set(key, list);
@@ -513,7 +525,7 @@ export default class SyncExecutionService extends ListRepository {
           const totalWorklog = mine.length;
           const totalEffort = mine.reduce((sum, w) => sum + (w.Effort || 0), 0);
 
-          const reportPayload = {
+          const reportPayload: Record<string, unknown> = {
             Week: combo.week,
             Year: combo.year,
             Title: `W${combo.week}-${combo.year}-${combo.email}`,
@@ -531,7 +543,7 @@ export default class SyncExecutionService extends ListRepository {
           if (existingId !== undefined) {
             await this.updateItem(this.reportsListTitle, existingId, reportPayload);
           } else {
-            const body = {
+            const body: Record<string, unknown> = {
               __metadata: { type: reportEntityTypeName },
               ...reportPayload,
               EmployeeId: combo.spUserId
@@ -723,11 +735,11 @@ export default class SyncExecutionService extends ListRepository {
   }
 
   private async executeBatchChunk(
-    requests: { url: string; method: "POST" | "DELETE" | "GET"; body?: any; headers?: any }[]
-  ): Promise<any[]> {
+    requests: IBatchRequest[]
+  ): Promise<IBatchResult[]> {
     if (requests.length === 0) return [];
 
-    const results: any[] = [];
+    const results: IBatchResult[] = [];
     // Xử lý tuần tự từng nhóm nhỏ (5 request) để tránh SharePoint throttle (429/503)
     const microChunks = this.chunkArray(requests, 5);
 

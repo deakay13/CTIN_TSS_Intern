@@ -14,6 +14,7 @@ import type {
 import type { IAPCProjectCode } from "../models/IApcProject";
 import SyncRepository from "./SyncRepository";
 import { resolveProjectCodeSyncState } from "../utils/projectCodeSync";
+import type { ISPProjectItem } from "@core/models";
 
 const logger = createLogger("ProjectRepository");
 
@@ -188,7 +189,7 @@ function formatBudget(value?: number): string {
   return `${value.toLocaleString("vi-VN")} VND`;
 }
 
-function mapProject(item: any): IProject {
+function mapProject(item: ISPProjectItem): IProject {
   const milestone = extractLookup(item.Milestone, item.MilestoneId);
   const progress = extractLookup(item.Progress, item.ProgressId);
   const status = extractLookup(item.Status, item.StatusId);
@@ -244,7 +245,7 @@ export default class ProjectRepository extends ListRepository {
 
   public async getAll(): Promise<IProject[]> {
     try {
-      const items = await this.getAllItems<any>(LIST_TITLE, {
+      const items = await this.getAllItems<ISPProjectItem>(LIST_TITLE, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,
         filter: "IsDeleted ne 1",
@@ -281,7 +282,8 @@ export default class ProjectRepository extends ListRepository {
     if (scope === "department" && deptEmails.length > 0) {
       const lowerDeptEmails = deptEmails.map((e) => e.toLowerCase());
       return allProjects.filter((project) =>
-        project.leaderEmail && lowerDeptEmails.includes(project.leaderEmail.toLowerCase())
+        (project.leaderEmail && lowerDeptEmails.includes(project.leaderEmail.toLowerCase())) ||
+        isAssigned(project, normalizedEmail)
       );
     }
 
@@ -291,7 +293,7 @@ export default class ProjectRepository extends ListRepository {
 
   public async getById(id: number): Promise<IProject | undefined> {
     try {
-      const item = await this.getItemById<any>(LIST_TITLE, id, {
+      const item = await this.getItemById<ISPProjectItem>(LIST_TITLE, id, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,
       });
@@ -319,7 +321,7 @@ export default class ProjectRepository extends ListRepository {
     payload: IProjectInput & { internalCode?: string },
     details?: string,
   ): Promise<IProject> {
-    const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
+    const oldItem = await this.getItemById<ISPProjectItem>(LIST_TITLE, id, {
       select: SELECT_FIELDS,
       expand: EXPAND_FIELDS,
     });
@@ -410,7 +412,7 @@ export default class ProjectRepository extends ListRepository {
   }
 
   public async delete(id: number): Promise<void> {
-    const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
+    const oldItem = await this.getItemById<ISPProjectItem>(LIST_TITLE, id, {
       select: ["Histories"],
     });
 
@@ -427,7 +429,7 @@ export default class ProjectRepository extends ListRepository {
     details?: string,
     apcProjectName?: string,
   ): Promise<IProject> {
-    const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
+    const oldItem = await this.getItemById<ISPProjectItem>(LIST_TITLE, id, {
       select: ["Histories", "ProjectCode", "ProjectName", "StartDate", "BusinessUnit"],
     });
     const year = resolveYearFromStartDate(oldItem?.StartDate);
@@ -464,7 +466,7 @@ export default class ProjectRepository extends ListRepository {
       detailWithProjectName,
     );
 
-    const updateBody: Record<string, any> = {
+    const updateBody: Record<string, unknown> = {
       ProjectCode: nextStoredValue,
       Histories: histories,
     };
@@ -490,7 +492,7 @@ export default class ProjectRepository extends ListRepository {
 
   public async getLastInternalCode(): Promise<string | null> {
     try {
-      const items = await this.getItems<any>(LIST_TITLE, {
+      const items = await this.getItems<ISPProjectItem>(LIST_TITLE, {
         select: ["ProjectInternalCode"],
         filter: "IsDeleted ne 1",
         orderBy: [{ field: "Id", ascending: false }],
@@ -505,7 +507,7 @@ export default class ProjectRepository extends ListRepository {
 
   public async getActiveInternalCodes(): Promise<string[]> {
     try {
-      const items = await this.getAllItems<any>(LIST_TITLE, {
+      const items = await this.getAllItems<ISPProjectItem>(LIST_TITLE, {
         select: ["ProjectInternalCode"],
         filter: "IsDeleted ne 1",
       });
@@ -524,7 +526,7 @@ export default class ProjectRepository extends ListRepository {
     action: string,
     details?: string,
   ): Promise<void> {
-    const oldItem = await this.getItemById<any>(LIST_TITLE, id, {
+    const oldItem = await this.getItemById<ISPProjectItem>(LIST_TITLE, id, {
       select: ["Histories"],
     });
 
@@ -536,16 +538,16 @@ export default class ProjectRepository extends ListRepository {
     categoryId: number,
     categoryTitle: string,
   ): Promise<void> {
-    const items = await this.getAllItems<any>(LIST_TITLE, {
+    const items = await this.getAllItems<ISPProjectItem>(LIST_TITLE, {
       select: ["Id", "Milestone/Id", "Progress/Id", "Status/Id", "Technologies/Id", "Histories"],
       expand: ["Milestone", "Progress", "Status", "Technologies"],
     });
 
     const details = `Đã gỡ danh mục "${categoryTitle}" khỏi dự án do danh mục này bị xoá.`;
 
-    const tasks = items.map(async (p: any) => {
+    const tasks = items.map(async (p: ISPProjectItem) => {
       let isChanged = false;
-      const changes: Record<string, any> = {};
+      const changes: Record<string, unknown> = {};
 
       if (p.Milestone?.Id === categoryId) {
         changes.MilestoneId = null;
@@ -748,7 +750,7 @@ export default class ProjectRepository extends ListRepository {
         lookupProjectId: params.lookupProjectId,
       });
 
-      const body: Record<string, any> = {
+      const body: Record<string, unknown> = {
         ProjectCode: params.nextValue,
       };
       if (nextProjectName && nextProjectName !== currentProjectName) {
@@ -784,8 +786,8 @@ export default class ProjectRepository extends ListRepository {
 
   private async buildSPPayload(
     payload: IProjectInput & { internalCode?: string },
-  ): Promise<Record<string, any>> {
-    const body: Record<string, any> = {
+  ): Promise<Record<string, unknown>> {
+    const body: Record<string, unknown> = {
       ProjectName: payload.title,
       Description: payload.description,
       Customer: payload.customer,

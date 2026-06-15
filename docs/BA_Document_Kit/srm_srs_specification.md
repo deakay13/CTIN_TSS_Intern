@@ -628,6 +628,15 @@ flowchart TD
 | `Star` | Number | | Điểm đánh giá (từ 1 đến 5 sao) |
 | `Logs` | Text (JSON) | | Ghi vết hoạt động người dùng trong phiên (activities, userAgent, url...) |
 
+### 7.9. LST_REP_PinnedItems – Ghim công việc yêu thích
+
+| Tên trường | Kiểu dữ liệu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `Id` | Number | ✓ | Khóa chính SharePoint |
+| `Title` | Text | ✓ | Email của nhân sự viết báo cáo (định dạng chữ thường) |
+| `PinnedProjectIds` | Text (JSON) | | Chuỗi JSON stringify danh sách ID dự án được ghim (ví dụ: `[26,36]`) |
+| `PinnedPlanIds` | Text (JSON) | | Chuỗi JSON stringify danh sách ID kế hoạch được ghim (ví dụ: `[13,14]`) |
+
 ---
 
 ## 8. FEATURE HOME – TỔNG QUAN & BÁO CÁO DASHBOARD
