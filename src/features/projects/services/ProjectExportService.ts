@@ -7,6 +7,10 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import WorklogRepository from "@features/reports/repositories/WorklogRepository";
 import { getWeekRange } from "@features/reports/services/WeekHelper";
 import { IWorklog } from "@features/reports/models/IWorklog";
+import DepartmentRepository from "@core/repositories/DepartmentRepository";
+import { SRMRole } from "@core/repositories/DepartmentRepository";
+import ProjectRepository from "../repositories/ProjectRepository";
+import ProjectService from "./ProjectService";
 
 // Helper function to resolve employee full name based on employee list
 function matchEmployeeName(empCode: string, employees: { email: string; name: string }[]): string | null {
@@ -258,6 +262,9 @@ export default class ProjectExportService {
 
     // Filter worklogs in-memory by selected period
     allWorklogs = this.filterWorklogsByPeriod(allWorklogs, filterInfo);
+
+    // Filter by role scope permissions
+    allWorklogs = await this.filterWorklogsByPermission(allWorklogs, projects, context);
 
     if (selectedEmployeeEmail) {
       const emailLower = selectedEmployeeEmail.toLowerCase();
@@ -643,6 +650,9 @@ export default class ProjectExportService {
     // Filter in memory
     allWorklogs = this.filterWorklogsByPeriod(allWorklogs, filterInfo);
 
+    // Filter by role scope permissions
+    allWorklogs = await this.filterWorklogsByPermission(allWorklogs, projects, context);
+
     if (selectedEmployeeEmail) {
       const emailLower = selectedEmployeeEmail.toLowerCase();
       allWorklogs = allWorklogs.filter(w => w.employeeEmail.toLowerCase() === emailLower);
@@ -868,6 +878,50 @@ export default class ProjectExportService {
     }
 
     return worklogs;
+  }
+
+  private static async filterWorklogsByPermission(
+    allWorklogs: IWorklog[],
+    projects: IProject[],
+    context: WebPartContext
+  ): Promise<IWorklog[]> {
+    const currentUserEmail = context.pageContext.user.email;
+    if (!currentUserEmail) return allWorklogs;
+
+    const deptRepo = new DepartmentRepository(context);
+    const projRepo = new ProjectRepository(context);
+    const projService = new ProjectService(projRepo, deptRepo);
+
+    const scopeInfo = await projService.getScopeInfo(currentUserEmail);
+    const isManager = scopeInfo.role === SRMRole.Manager;
+    const isUnitManager = scopeInfo.role === SRMRole.UnitManager;
+
+    if (isManager) {
+      return allWorklogs;
+    }
+
+    const lowerCurrentUserEmail = currentUserEmail.toLowerCase();
+
+    if (isUnitManager) {
+      let deptEmails: string[] = [];
+      if (scopeInfo.departmentCode) {
+        deptEmails = await deptRepo.getEmailsByDeptCode(scopeInfo.departmentCode);
+      }
+      const lowerDeptEmails = deptEmails.map(e => e.toLowerCase());
+
+      return allWorklogs.filter(wl => {
+        const project = projects.find(p => p.id === wl.projectId);
+        const isLeaderOfProject = project?.leaderEmail?.toLowerCase() === lowerCurrentUserEmail;
+        return isLeaderOfProject || lowerDeptEmails.includes(wl.employeeEmail.toLowerCase());
+      });
+    }
+
+    // Default for Employee / Support role
+    return allWorklogs.filter(wl => {
+      const project = projects.find(p => p.id === wl.projectId);
+      const isLeaderOfProject = project?.leaderEmail?.toLowerCase() === lowerCurrentUserEmail;
+      return isLeaderOfProject || wl.employeeEmail.toLowerCase() === lowerCurrentUserEmail;
+    });
   }
 
   private static getMatrixTimeColumns(filterInfo: {

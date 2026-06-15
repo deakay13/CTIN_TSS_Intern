@@ -1013,6 +1013,19 @@ const ProjectListPage: React.FC = () => {
   const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
   const [isExporting, setIsExporting] = React.useState(false);
 
+  const filteredExportEmployees = React.useMemo(() => {
+    if (ctx.isUnitManager && !ctx.isManager) {
+      const lowerDeptEmails = new Set((ctx.deptEmails || []).map((e) => e.toLowerCase()));
+      const currentEmail = ctx.currentUser?.email?.toLowerCase();
+      return exportEmployees.filter(
+        (emp) =>
+          lowerDeptEmails.has(emp.email.toLowerCase()) ||
+          emp.email.toLowerCase() === currentEmail,
+      );
+    }
+    return exportEmployees;
+  }, [ctx.isUnitManager, ctx.isManager, ctx.deptEmails, exportEmployees, ctx.currentUser?.email]);
+
   const handleExportExcelClick = React.useCallback(() => {
     setIsExportModalOpen(true);
   }, []);
@@ -1582,7 +1595,7 @@ const ProjectListPage: React.FC = () => {
 
 
 
-              {ctx.isManager && !isMobile && (
+              {(ctx.isManager || ctx.isUnitManager) && !isMobile && (
                 <button
                   type="button"
                   className={formControlStyles.buttonGhost}
@@ -2080,7 +2093,7 @@ const ProjectListPage: React.FC = () => {
         currentQuarter={ctx.currentQuarter}
         currentWeek={ctx.currentWeek}
         activeFilterCount={activeFilterCount}
-        employees={exportEmployees}
+        employees={filteredExportEmployees}
       />
 
     </DataLoader>
