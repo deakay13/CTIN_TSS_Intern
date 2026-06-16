@@ -10,6 +10,7 @@ export interface ISPListItem {
   Modified?: string;
   AuthorId?: number;
   EditorId?: number;
+  Author?: { Id: number; Title?: string; EMail?: string } | null;
 }
 
 export interface ISPCategoryItem extends ISPListItem {

@@ -252,6 +252,14 @@ export default class ProjectService {
       throw new Error("Bạn không có quyền xóa dự án này.");
     }
 
+    if (role === SRMRole.UnitManager && existingProject.memberEmails && existingProject.memberEmails.length > 0) {
+      const allowedEmailsSet = new Set(deptEmails.map(e => e.toLowerCase()));
+      const hasCross = existingProject.memberEmails.some(email => !allowedEmailsSet.has(email.toLowerCase()));
+      if (hasCross) {
+        throw new Error("Bạn không thể xóa dự án có chứa nhân sự chéo phòng ban.");
+      }
+    }
+
     await this.repo.delete(id);
   }
 

@@ -734,7 +734,8 @@ const ProjectListPage: React.FC = () => {
           let filtered = logs;
 
           const isLeaderOfProject = historyPanelProject.leaderEmail?.toLowerCase() === ctx.currentUser.email.toLowerCase();
-          if (ctx.isUnitManager && !ctx.isManager && !isLeaderOfProject && ctx.deptEmails && ctx.deptEmails.length > 0) {
+          const isCreatorOfProject = historyPanelProject.authorEmail?.toLowerCase() === ctx.currentUser.email.toLowerCase();
+          if (ctx.isUnitManager && !ctx.isManager && !isLeaderOfProject && !isCreatorOfProject && ctx.deptEmails && ctx.deptEmails.length > 0) {
             const lowerEmails = ctx.deptEmails.map(e => e.toLowerCase());
             filtered = filtered.filter(l => lowerEmails.includes(l.employeeEmail.toLowerCase()));
           }
@@ -1450,6 +1451,10 @@ const ProjectListPage: React.FC = () => {
         align: "center",
         render: (p: IProject) => {
           const canEdit = ctx.canEditProject(p);
+          const isCrossDept = p.memberEmails && p.memberEmails.length > 0 && ctx.isUnitManager && (() => {
+            const allowedSet = new Set(ctx.deptEmails.map(e => e.toLowerCase()));
+            return p.memberEmails.some(email => !allowedSet.has(email.toLowerCase()));
+          })();
           return (
             <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
               <ViewButton
@@ -1468,7 +1473,7 @@ const ProjectListPage: React.FC = () => {
                       navigate(`/projects/edit/${p.id}`);
                     }}
                   />
-                  {(ctx.isManager || ctx.isUnitManager) && (
+                  {(ctx.isManager || (ctx.isUnitManager && !isCrossDept)) && (
                     <DeleteButton
                       variant="icon"
                       onClick={async () => {

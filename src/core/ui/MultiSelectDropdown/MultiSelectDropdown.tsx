@@ -252,24 +252,39 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
   };
 
   const visibleOptions = useMemo(() => {
-    if (!isTreeMode || search.trim()) return filteredOptions;
+    if (isTreeMode) {
+      if (search.trim()) return filteredOptions;
 
-    const visible: SearchableOption[] = [];
-    let skipLevel = -1;
+      const visible: SearchableOption[] = [];
+      let skipLevel = -1;
 
-    for (let i = 0; i < filteredOptions.length; i++) {
-      const opt = filteredOptions[i];
-      if (skipLevel !== -1) {
-        if ((opt.level || 0) > skipLevel) continue;
-        skipLevel = -1;
+      for (let i = 0; i < filteredOptions.length; i++) {
+        const opt = filteredOptions[i];
+        if (skipLevel !== -1) {
+          if ((opt.level || 0) > skipLevel) continue;
+          skipLevel = -1;
+        }
+        visible.push(opt);
+        if (opt.hasChildren && !expandedKeys.has(opt.value)) {
+          skipLevel = opt.level || 0;
+        }
       }
-      visible.push(opt);
-      if (opt.hasChildren && !expandedKeys.has(opt.value)) {
-        skipLevel = opt.level || 0;
-      }
+      return visible;
     }
-    return visible;
-  }, [filteredOptions, isTreeMode, search, expandedKeys]);
+
+    // Flat list: Sort selected options to the top
+    if (selectedValues.length > 0) {
+      return [...filteredOptions].sort((a, b) => {
+        const aSelected = selectedValues.includes(a.value);
+        const bSelected = selectedValues.includes(b.value);
+        if (aSelected && !bSelected) return -1;
+        if (!aSelected && bSelected) return 1;
+        return 0;
+      });
+    }
+
+    return filteredOptions;
+  }, [filteredOptions, isTreeMode, search, expandedKeys, multiple, selectedValues]);
 
   const displayText = useMemo(() => {
     if (selectedOptions.length === 0) return null;
@@ -347,31 +362,7 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
         <div className={styles.valueContainer}>
           {multiple && selectedOptions.length > 0 ? (
             <div className={styles.tags}>
-              {selectedOptions.length > 5 && (
-                <div
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    color: '#605e5c',
-                    width: '100%',
-                    marginBottom: '4px',
-                    display: 'flex',
-                    justifyContent: 'space-between'
-                  }}
-                >
-                  <span>Đã chọn {selectedOptions.length} mục:</span>
-                  <span
-                    style={{ color: '#006aad', cursor: 'pointer' }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleClear();
-                    }}
-                  >
-                    Xóa tất cả
-                  </span>
-                </div>
-              )}
-              {selectedOptions.map((opt) => (
+              {selectedOptions.slice(0, 3).map((opt) => (
                 <span key={opt.value} className={styles.tag}>
                   {opt.label}
                   <button
@@ -389,6 +380,11 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
                   </button>
                 </span>
               ))}
+              {selectedOptions.length > 3 && (
+                <span className={styles.tag} style={{ background: '#e2e8f0', color: '#475569', borderColor: '#cbd5e1' }}>
+                  +{selectedOptions.length - 3} mục khác
+                </span>
+              )}
             </div>
           ) : (
             <div className={styles.value}>

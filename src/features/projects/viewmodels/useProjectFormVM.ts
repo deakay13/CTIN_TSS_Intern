@@ -210,17 +210,10 @@ export const useProjectFormVM = (
         }
 
         let allowedEmails: Set<string> | null = null;
-        if (role === SRMRole.Manager) {
-          // Manager: toàn bộ nhân viên TVGP + phòng con
+        if (role === SRMRole.Manager || role === SRMRole.UnitManager) {
+          // Manager / UnitManager: toàn bộ nhân viên TVGP + phòng con
           const centerEmails = await deptRepoRef.current.getCenterEmails();
           allowedEmails = new Set(centerEmails);
-        } else if (role === SRMRole.UnitManager) {
-          // UnitManager: chỉ nhân viên trong phòng mình
-          const profile = await deptRepoRef.current.getEmployeeProfile(userEmail);
-          if (profile?.deptCode) {
-            const deptEmails = await deptRepoRef.current.getEmailsByDeptCode(profile.deptCode);
-            allowedEmails = new Set(deptEmails);
-          }
         }
 
         const filteredEmployees = allowedEmails

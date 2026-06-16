@@ -129,6 +129,14 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   const trackingToken = getProjectTrackingToken(p);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
 
+  const isCrossDept = React.useMemo(() => {
+    if (!ctx.isUnitManager) return false;
+    const emails = p.memberEmails || [];
+    if (emails.length === 0) return false;
+    const allowedSet = new Set((ctx.deptEmails || []).map(e => e.toLowerCase()));
+    return emails.some(email => !allowedSet.has(email.toLowerCase()));
+  }, [ctx.isUnitManager, ctx.deptEmails, p.memberEmails]);
+
   // ── Member panel state ────────────────────────────────────────────────────
   const [showMemberPanel, setShowMemberPanel] = React.useState(false);
   const [allPeople, setAllPeople] = React.useState<{ name: string; email: string }[]>([]);
@@ -497,7 +505,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
               <Icon iconName="Edit" />
               <span>Sửa</span>
             </button>
-            {(ctx.isManager || ctx.isUnitManager) && (
+            {(ctx.isManager || (ctx.isUnitManager && !isCrossDept)) && (
               <>
                 <div className={styles.actionDivider} />
                 <button

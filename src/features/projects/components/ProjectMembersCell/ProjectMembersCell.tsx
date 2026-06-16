@@ -55,22 +55,16 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
       (async () => {
         try {
           const repo = deptRepoRef.current;
-          const userEmail = (ctx.context.pageContext.user?.email || "").toLowerCase();
+          const userEmail = (ctx.currentUser?.email || ctx.context.pageContext.user?.email || "").toLowerCase();
           const [employees, role] = await Promise.all([
             repo.getAllEmployees(),
             repo.getUserSRMRole(userEmail),
           ]);
 
           let allowedEmails: Set<string> | null = null;
-          if (role === SRMRole.Manager) {
+          if (role === SRMRole.Manager || role === SRMRole.UnitManager) {
             const centerEmails = await repo.getCenterEmails();
             allowedEmails = new Set(centerEmails);
-          } else if (role === SRMRole.UnitManager) {
-            const profile = await repo.getEmployeeProfile(userEmail);
-            if (profile?.deptCode) {
-              const deptEmails = await repo.getEmailsByDeptCode(profile.deptCode);
-              allowedEmails = new Set(deptEmails);
-            }
           }
 
           let filtered = allowedEmails
@@ -121,6 +115,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
       return aM - bM;
     });
   }, [allEmployees, searchQuery, project.memberEmails]);
+
 
   // Handle Update Action
   const toggleMember = async (empEmail: string, isAdding: boolean) => {

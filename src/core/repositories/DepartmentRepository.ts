@@ -289,16 +289,24 @@ export default class DepartmentRepository extends ListRepository {
         expand: ["Account"],
         orderBy: [{ field: "Title", ascending: true }],
       });
-      const result = items
-        .filter((i: any) => !!getEmployeeEmail(i))
-        .map((i: any) => {
-          const email = getEmployeeEmail(i);
-          return {
+      
+      const seen = new Set<string>();
+      const result: { id: number; name: string; email: string }[] = [];
+      
+      for (const i of items) {
+        const rawEmail = getEmployeeEmail(i);
+        if (!rawEmail) continue;
+        const normalized = rawEmail.trim().toLowerCase();
+        if (!seen.has(normalized)) {
+          seen.add(normalized);
+          result.push({
             id: i.Id,
-            name: getEmployeeName(i, email),
-            email,
-          };
-        });
+            name: getEmployeeName(i, rawEmail),
+            email: rawEmail,
+          });
+        }
+      }
+      
       DepartmentRepository.globalAllEmployeesCache = result;
       return result;
     } catch (err) {

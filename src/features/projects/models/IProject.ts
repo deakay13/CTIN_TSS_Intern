@@ -46,6 +46,7 @@ export interface IProject {
   histories: IProjectHistoryEvent[];
   createdAt: string;
   modifiedAt: string;
+  authorEmail?: string;
 }
 
 export interface IProjectSPItem {
@@ -72,6 +73,7 @@ export interface IProjectSPItem {
   Members?:
     | { results?: { Id: number; Title?: string; EMail?: string }[] }
     | { Id: number; Title?: string; EMail?: string };
+  Author?: { Id: number; Title?: string; EMail?: string };
   IsDeleted?: boolean;
   Histories?: string;
   Created: string;

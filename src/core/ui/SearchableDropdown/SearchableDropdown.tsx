@@ -101,34 +101,46 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
 
   const filteredOptions = useMemo(() => {
     const searchLower = search.trim().toLowerCase();
+    let result = options;
 
     if (searchLower) {
-      return options.filter(
+      result = options.filter(
         (o) =>
           o.label.toLowerCase().includes(searchLower) ||
           (o.subtitle && o.subtitle.toLowerCase().includes(searchLower)) ||
           o.value.toLowerCase().includes(searchLower)
       );
+    } else if (isTreeMode) {
+      const visible: SearchableOption[] = [];
+      let skipLevel = -1;
+
+      for (let i = 0; i < options.length; i++) {
+        const opt = options[i];
+        if (skipLevel !== -1) {
+          if ((opt.level || 0) > skipLevel) continue;
+          skipLevel = -1;
+        }
+        visible.push(opt);
+        if (opt.hasChildren && !expandedKeys.has(opt.value)) {
+          skipLevel = opt.level || 0;
+        }
+      }
+      result = visible;
     }
 
-    if (!isTreeMode) return options; // Simplified: if searchLower is false, this means if (!isTreeMode)
-
-    const visible: SearchableOption[] = [];
-    let skipLevel = -1;
-
-    for (let i = 0; i < options.length; i++) {
-      const opt = options[i];
-      if (skipLevel !== -1) {
-        if ((opt.level || 0) > skipLevel) continue;
-        skipLevel = -1;
-      }
-      visible.push(opt);
-      if (opt.hasChildren && !expandedKeys.has(opt.value)) {
-        skipLevel = opt.level || 0;
-      }
+    // Sort selected option to the top for flat list dropdown
+    if (!isTreeMode && value) {
+      result = [...result].sort((a, b) => {
+        const aSelected = a.value === value;
+        const bSelected = b.value === value;
+        if (aSelected && !bSelected) return -1;
+        if (!aSelected && bSelected) return 1;
+        return 0;
+      });
     }
-    return visible;
-  }, [options, search, isTreeMode, expandedKeys]);
+
+    return result;
+  }, [options, search, isTreeMode, expandedKeys, value]);
 
   const handleSelect = (option: SearchableOption) => {
     onChange(option.value);

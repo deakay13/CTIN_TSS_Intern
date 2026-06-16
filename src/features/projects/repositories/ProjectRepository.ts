@@ -60,6 +60,9 @@ const SELECT_FIELDS = [
   "Modified",
   "IsDeleted",
   "Histories",
+  "Author/Id",
+  "Author/Title",
+  "Author/EMail",
 ];
 
 const EXPAND_FIELDS = [
@@ -69,6 +72,7 @@ const EXPAND_FIELDS = [
   "Technologies",
   "Leader",
   "Members",
+  "Author",
 ];
 
 function parseLookupId(value: any): number | undefined {
@@ -230,6 +234,7 @@ function mapProject(item: ISPProjectItem): IProject {
     histories: parseHistories(item.Histories),
     createdAt: item.Created || "",
     modifiedAt: item.Modified || "",
+    authorEmail: item.Author?.EMail || undefined,
   };
 }
 
@@ -283,7 +288,8 @@ export default class ProjectRepository extends ListRepository {
       const lowerDeptEmails = deptEmails.map((e) => e.toLowerCase());
       return allProjects.filter((project) =>
         (project.leaderEmail && lowerDeptEmails.includes(project.leaderEmail.toLowerCase())) ||
-        isAssigned(project, normalizedEmail)
+        isAssigned(project, normalizedEmail) ||
+        (project.memberEmails && project.memberEmails.some((email) => lowerDeptEmails.includes(email.toLowerCase())))
       );
     }
 
