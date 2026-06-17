@@ -19,11 +19,6 @@ export const HomeDashboardGrid: React.FC<IHomeDashboardGridProps> = ({
   return (
     <section
       className={styles.dashboardGrid}
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
-        gap: "24px",
-      }}
       aria-label="Tổng quan dashboard"
     >
       {layout.map((item, index) => {
