@@ -46,7 +46,7 @@ Hệ thống **CTIN-SRM (Status & Report Management)** là một ứng dụng SP
 | Vai trò | Phạm vi xem dự án | Phạm vi xem worklog/báo cáo |
 |---|---|---|
 | **Manager** | Toàn bộ dự án trong trung tâm (`center`) | Toàn bộ nhân viên trong trung tâm (`center`) |
-| **UnitManager** | Dự án có Leader thuộc phòng quản lý (`department`) | Nhân viên trong phòng quản lý (`department`) |
+| **UnitManager** | Dự án có Leader hoặc bất kỳ thành viên (Member) nào thuộc phòng quản lý (`department`) | Nhân viên trong phòng quản lý (`department`) |
 | **Employee** | Dự án được phân công tham gia (`assigned`) | Chỉ của bản thân (`own`) |
 
 > **Lưu ý kỹ thuật:** Việc xác định vai trò được thực hiện động tại [`DepartmentRepository`](file:///d:/CTIN-SRM/ctin-srm/src/core/repositories/DepartmentRepository.ts) bằng cách kiểm tra vị trí trong danh sách `LST_Departments`.
@@ -164,13 +164,13 @@ Module quản lý thông tin dự án nội bộ. Bao gồm:
 | PRJ-BR-07 | **Kết quả dự án** (`Status`) là bắt buộc |
 | PRJ-BR-08 | **Phân quyền tạo:** Chỉ `Manager` và `UnitManager` được tạo dự án; `Employee` chỉ đọc |
 | PRJ-BR-09 | **Phân quyền sửa:** <br>• `Manager` được sửa mọi dự án.<br>• `UnitManager` chỉ được sửa dự án có **Leader** thuộc phòng quản lý của mình.<br>• `Employee` chỉ được sửa dự án do chính mình làm **Leader** và không được sửa đổi danh sách thành viên dự án. |
-| PRJ-BR-10 | **Xoá mềm (Soft Delete):** Dự án bị xoá chỉ bị đánh dấu `IsDeleted = true`, dữ liệu worklog liên quan KHÔNG bị xoá để bảo đảm tính nhất quán của dữ liệu báo cáo lịch sử. |
+| PRJ-BR-10 | **Xoá mềm (Soft Delete):** Dự án bị xoá chỉ bị đánh dấu `IsDeleted = true`. Đối với **UnitManager**, chỉ được xóa mềm dự án có **Leader thuộc phòng mình** và dự án **không chứa thành viên chéo phòng ban** (tất cả thành viên trong dự án đều thuộc phòng ban quản lý của họ). Nếu dự án có bất kỳ thành viên nào ngoài phòng ban quản lý (chéo phòng ban), UnitManager sẽ bị chặn xóa hoàn toàn (bất kể ai là người khởi tạo dự án). Dữ liệu worklog liên quan KHÔNG bị xoá để bảo đảm tính nhất quán của dữ liệu báo cáo lịch sử. |
 | PRJ-BR-11 | **Mã nội bộ tự động:** Khi tạo hoặc khi thay đổi BU/AM, hệ thống tự sinh mã mới theo công thức `[BU][AM][YY][NNN]` (VD: `GPAM26954`) |
 | PRJ-BR-12 | **Chống trùng mã nội bộ:** Thuật toán thử ngẫu nhiên 30 lần; nếu không tìm được mã mới, quét tuần tự từ 001–999 |
 | PRJ-BR-13 | **Mã nội bộ được cập nhật** khi BU hoặc AM của dự án thay đổi |
 | PRJ-BR-14 | **Khóa chỉnh sửa dự án đã hoàn thành:** Khi dự án có Giai đoạn (`Milestone`) hoặc Trạng thái (`Status`) được đánh dấu là `isFinish = true` trong danh mục, dự án sẽ bị khóa chỉnh sửa đối với tất cả người dùng, ngoại trừ `Manager`. |
 | PRJ-BR-15 | **Cơ chế retry sinh mã và chống tranh chấp:** Quá trình tạo mới dự án có cơ chế retry tối đa 3 lần với delay ngẫu nhiên (jitter) từ 500ms - 1500ms để giải quyết các tranh chấp mã nội bộ khi xảy ra ghi nhận đồng thời. |
-| PRJ-BR-16 | **Phân quyền dữ liệu Tab Báo cáo dự án:** <br>• `Manager` hoặc Leader của dự án xem được toàn bộ worklogs của dự án.<br>• `UnitManager` không phải Leader chỉ được xem worklogs của nhân sự thuộc phòng mình quản lý. |
+| PRJ-BR-16 | **Phân quyền dữ liệu Tab Báo cáo dự án:** <br>• `Manager`, **Leader** hoặc **người tạo (Author)** của dự án xem được toàn bộ worklogs của dự án.<br>• `UnitManager` không phải Leader/người tạo của dự án đó chỉ xem được worklogs của những nhân sự thuộc phòng ban mình quản lý. |
 | PRJ-BR-17 | **Quy tắc xuất Ma trận Nỗ lực (Project-Effort Matrix):** Bảng Excel xuất ra được gộp ô dọc cho từng nhân viên đóng góp, các cột tuần là động (cột Tuần 1 - 52), tính tổng công đóng góp và lấy các ý kiến rủi ro, đề xuất, kế hoạch tiếp theo từ tuần báo cáo mới nhất của nhân sự đó. |
 
 ### 3.4. Thuật toán sinh mã dự án nội bộ
@@ -237,8 +237,8 @@ Mỗi lần dự án được tạo/sửa/xoá/bật theo dõi, hệ thống ghi
 ### 3.8. Đặc tả Tab Báo cáo trong Side Panel chi tiết dự án
 Chức năng này giúp Lãnh đạo xem chi tiết quá trình ghi nhận nhật ký của nhân sự trong dự án hiện hành:
 * **Phân quyền truy cập dữ liệu:**
-  * `Manager` và **Leader** dự án xem được toàn bộ worklog.
-  * `UnitManager` không làm Leader chỉ xem được worklog của nhân sự thuộc phòng mình quản lý.
+  * `Manager`, **Leader** dự án hoặc **người tạo (Author)** dự án xem được toàn bộ worklog.
+  * `UnitManager` không phải Leader/người tạo của dự án đó chỉ xem được worklog của những nhân sự thuộc phòng ban mình quản lý.
 * **Giao diện & Logic:**
   * Gộp nhóm worklog theo tuần (`WeekGroup`).
   * Tự động cuộn đến tuần báo cáo hiện tại và highlight.
@@ -725,6 +725,20 @@ Màn hình Dashboard (Trang chủ) là giao diện đầu tiên người dùng n
 | FB-BR-02 | **Lọc sự kiện click rác:** Hệ thống bỏ qua việc ghi vết click đối với các tương tác xảy ra bên trong FAB phản hồi và Panel phản hồi (`#srm-feedback-fab` và `#srm-feedback-portal`). |
 | FB-BR-03 | **Tự sinh tiêu đề:** Tiêu đề bản ghi phản hồi (`Title`) tự động cắt lấy tối đa 50 ký tự đầu tiên của nội dung nhập liệu. |
 | FB-BR-04 | **Nơi lưu trữ tập trung:** Toàn bộ dữ liệu phản hồi, tệp đính kèm và logs kỹ thuật được lưu trữ tại danh sách `LST_Feedbacks` thuộc SharePoint Site Cổng thông tin (`https://ctinhn.sharepoint.com/sites/cong-thong-tin-doanh-nghiep`). |
+
+---
+
+## 10. TIÊU CHUẨN THIẾT KẾ GIAO DIỆN & TRẢI NGHIỆM NGƯỜI DÙNG (UI/UX STANDARDS)
+
+### 10.1. Các thành phần Dropdown Selection
+
+Để tối ưu hóa trải nghiệm người dùng khi điền biểu mẫu (như biểu mẫu dự án, worklog):
+* **Sắp xếp mục đã chọn lên đầu (Gom cụm):** Đối với cả ô chọn nhiều mục (`MultiSelectDropdown` - như chọn Thành viên, Công nghệ) và ô chọn một mục (`SearchableDropdown` - như chọn AM, Người phụ trách chính), các giá trị đã được chọn (selected) sẽ được tự động đưa lên đầu danh sách hiển thị trong menu thả xuống.
+* **Giới hạn hiển thị thẻ đã chọn (Tag Collapse):** Trong ô chọn nhiều mục (`MultiSelectDropdown`), giao diện các tag đã chọn bị giới hạn tối đa **3 tag** để hiển thị trực tiếp. Khi người dùng chọn từ tag thứ 4 trở đi, các tag dư ra sẽ được thu gọn lại thành chuỗi `+X mục khác` (ví dụ: `+2 mục khác`) nhằm ngăn ngừa vỡ bố cục dòng và tránh làm lệch nút hành động của form.
+
+### 10.2. Chuẩn hóa dữ liệu HRM (Employee Deduplication)
+
+* **Loại bỏ trùng lặp nhân sự:** Khi tải danh sách nhân viên từ danh bạ HRM gốc thông qua `DepartmentRepository.ts`, hệ thống tự động lọc bỏ các bản ghi nhân viên bị trùng lặp (dựa trên email nhân viên) do dữ liệu đồng bộ thô từ HRM bị trùng, đảm bảo danh sách hiển thị trên các dropdown chọn người luôn duy nhất và chính xác.
 
 ---
 

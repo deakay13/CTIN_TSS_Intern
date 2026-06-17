@@ -34,17 +34,17 @@ Vai trò của người dùng được xác định động thông qua danh sác
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | **CAT – Danh mục** | Xem danh sách | **✓** | **✓** | **✗** | [CategoryService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/categories/services/CategoryService.ts) |
 | | Tạo mới / Sửa / Xóa | **✓** | **✗** | **✗** | |
-| **PRJ – Dự án** | Xem danh sách dự án | Toàn bộ | **Dept** | **Own / Assigned** | [ProjectRepository.ts:L260-L290](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/repositories/ProjectRepository.ts#L260-L290) |
-| | Thêm mới dự án | **✓** | **✓** | **✗** | [ProjectService.ts:L318-L323](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L318-L323) |
-| | Chỉnh sửa dự án | **✓** | **Dept** | **Lead (Hạn chế)** | [ProjectService.ts:L292-L316](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L292-L316) |
-| | Xóa dự án (Soft Delete) | **✓** | **Dept** | **✗** | [ProjectService.ts:L237-L256](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L237-L256) |
+| **PRJ – Dự án** | Xem danh sách dự án | Toàn bộ | **Dept** (Gồm dự án chéo có thành viên thuộc phòng) | **Own / Assigned** | [ProjectRepository.ts:L266-L298](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/repositories/ProjectRepository.ts#L266-L298) |
+| | Thêm mới dự án | **✓** | **✓** | **✗** | [ProjectService.ts:L326-L331](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L326-L331) |
+| | Chỉnh sửa dự án | **✓** | **Dept** | **Lead (Hạn chế)** | [ProjectService.ts:L300-L324](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L300-L324) |
+| | Xóa dự án (Soft Delete) | **✓** | **Dept** (Chặn nếu có thành viên chéo phòng ban) | **✗** | [ProjectService.ts:L237-L264](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L237-L264) |
 | | Đồng bộ / Liên kết APC | **✓** | **Dept (Chỉ xem)** | **Assigned (Chỉ xem)** | [ProjectService.ts:L258-L274](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L258-L274) |
 | | Xuất Excel dự án | Toàn bộ | **Dept** | **Assigned** | [ProjectExportService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectExportService.ts) |
 | **REP – Nhật ký** | Ghi nhận nhật ký (Create)| **✓** | **✓** | **✓** | [WorklogService.ts:L123-L133](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/WorklogService.ts#L123-L133) |
 | | Xem nhật ký tuần | Toàn bộ | **Dept** | **Own** | [WorklogService.ts:L50-L73](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/WorklogService.ts#L50-L73) |
 | | Xem nhật ký năm | Toàn bộ | **Dept** | **Own** | [WorklogService.ts:L98-L117](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/WorklogService.ts#L98-L117) |
 | | Sửa / Xóa Nhật ký | **Own** | **Own** | **Own** | [WorklogService.ts:L135-L170](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/WorklogService.ts#L135-L170) |
-| | Xem Tab Báo cáo dự án | **✓** | **Dept** | **✗** | [ProjectService.ts:L325-L347](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L325-L347) |
+| | Xem Tab Báo cáo dự án | **✓** | **Dept** (Chỉ xem Worklog thành viên phòng mình nếu dự án chéo và không phải người tạo/Leader) | **✗** | [ListPage.tsx:L732-L746](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/pages/listPage/ListPage.tsx#L732-L746), [DetailPage.tsx:L966-L979](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/pages/detailPage/DetailPage.tsx#L966-L979) |
 | | Xuất báo cáo tháng Excel| Toàn bộ | **Dept** | **✗** | [ExcelExportService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/ExcelExportService.ts) |
 | **PLN – Kế hoạch** | Xem / Thêm / Sửa / Xóa | **Own** | **Own** | **Own** | [PlanService.ts:L14-L42](file:///d:/CTIN-SRM/ctin-srm/src/features/plans/services/PlanService.ts#L14-L42) |
 | **SYNC – Import Hub** | Upload file Excel | **✓** | **✓** | **✗** | [SyncExecutionService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/systemSync/services/SyncExecutionService.ts) |
@@ -67,7 +67,7 @@ Vai trò của người dùng được xác định động thông qua danh sác
 ### 3.2. Feature PRJ (Quản lý Dự án)
 *   **Quyền Xem Danh sách Dự án:**
     *   **Manager:** Xem toàn bộ dự án trong hệ thống.
-    *   **UnitManager:** Xem được các dự án mà **Leader của dự án đó** có email thuộc phòng ban mà UnitManager đang quản lý (`lowerDeptEmails.includes(project.leaderEmail)`) HOẶC các dự án mà bản thân UnitManager đó được gán trực tiếp làm Leader hoặc thành viên (`isAssigned`).
+    *   **UnitManager:** Xem được các dự án mà **Leader** hoặc **bất kỳ thành viên (Member)** nào thuộc phòng ban mà UnitManager đang quản lý (email có trong `lowerDeptEmails`), HOẶC các dự án mà bản thân UnitManager đó được gán trực tiếp làm Leader hoặc thành viên (`isAssigned`).
     *   **Employee:** Chỉ xem được các dự án mà mình được chỉ định là Leader (`leaderEmail`) hoặc thành viên dự án (`memberEmails`).
 *   **Quyền Chỉnh sửa Dự án:**
     *   **Manager:** Được phép chỉnh sửa tất cả các dự án vào bất cứ lúc nào.
@@ -75,7 +75,7 @@ Vai trò của người dùng được xác định động thông qua danh sác
     *   **Employee:** Chỉ được chỉnh sửa dự án khi là **Leader chính** của dự án đó, dự án **chưa bị khóa** (`isFinish = false`), và tuyệt đối **không được phép thêm/bớt danh sách thành viên dự án** (`memberEmails`) khi lưu dữ liệu.
 *   **Quyền Xóa Dự án (Soft Delete):**
     *   **Manager:** Được phép xóa mềm bất kỳ dự án nào.
-    *   **UnitManager:** Chỉ được xóa mềm dự án có **Leader thuộc phòng mình**.
+    *   **UnitManager:** Chỉ được xóa mềm dự án có **Leader thuộc phòng mình** và dự án **không chứa thành viên chéo phòng ban** (tất cả các thành viên trong dự án đều thuộc phòng ban quản lý của UnitManager). Nếu dự án chứa bất kỳ thành viên nào ngoài phòng ban quản lý (chéo phòng ban), UnitManager sẽ bị chặn xóa hoàn toàn (bất kể ai là người khởi tạo dự án).
     *   **Employee:** Bị chặn hoàn toàn quyền xóa.
 *   **Quyền Khóa chỉnh sửa:**
     *   Khi dự án có Giai đoạn (`Milestone`) hoặc Trạng thái (`Status`) được đánh dấu là `isFinish = true` trong danh mục CAT, hệ thống tự động khóa quyền chỉnh sửa và xóa đối với **UnitManager** và **Employee**. Chỉ có **Manager** mới có quyền chỉnh sửa dự án đã hoàn thành/hủy bỏ.
@@ -85,7 +85,9 @@ Vai trò của người dùng được xác định động thông qua danh sác
     *   Về mặt mã nguồn, tất cả nhân sự thuộc Trung tâm TVGP đều có thể tự tạo Worklog cho mình. Về mặt nghiệp vụ, Trưởng trung tâm (Manager) không cần viết báo cáo tuần.
 *   **Quyền Xem Nhật ký của nhân sự khác:**
     *   **Manager:** Được phép xem chi tiết worklog tuần và năm của toàn bộ nhân sự trong trung tâm để phục vụ mục đích kiểm soát hiệu suất.
-    *   **UnitManager:** Chỉ xem được chi tiết worklog của các nhân sự thuộc phòng mình quản lý (`deptEmails`).
+    *   **UnitManager:** Chỉ xem được chi tiết worklog của các nhân sự thuộc phòng mình quản lý (`deptEmails`). Đối với Tab Báo cáo trong chi tiết dự án:
+        * Nếu là **Leader** hoặc **người tạo (Author)** của dự án đó, UnitManager xem được toàn bộ worklog của dự án (gồm cả thành viên ngoài phòng).
+        * Nếu **không phải Leader/người tạo**, UnitManager chỉ xem được worklog của các thành viên thuộc phòng ban quản lý của mình.
     *   **Employee:** Bị chặn hoàn toàn quyền xem worklog của đồng nghiệp khác, chỉ có thể xem báo cáo cá nhân của chính mình.
 *   **Quyền Sửa / Xóa Nhật ký:**
     *   Áp dụng quy tắc bảo vệ dữ liệu cá nhân chặt chẽ: **Chỉ có chính chủ sở hữu của worklog mới được phép sửa hoặc xóa dòng nhật ký đó**. Kể cả **Manager** hay **UnitManager** cũng không thể can thiệp sửa/xóa trực tiếp worklog của nhân viên dưới quyền.
