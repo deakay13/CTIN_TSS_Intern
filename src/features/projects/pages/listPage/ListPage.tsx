@@ -1001,11 +1001,21 @@ const ProjectListPage: React.FC = () => {
     if (filters.leader) items = items.filter((p) => p.leaderName === filters.leader);
     if (filters.member) items = items.filter((p) => p.memberNames?.includes(filters.member));
 
-    // Mặc định sort theo ngày cập nhật mới nhất trước
+    // Mặc định sort theo ngày cập nhật mới nhất trước (bao gồm cả cập nhật từ nhật ký công việc)
     items = [...items].sort((a, b) => {
-      const dateA = a.modifiedAt ? new Date(a.modifiedAt).getTime() : 0;
-      const dateB = b.modifiedAt ? new Date(b.modifiedAt).getTime() : 0;
-      return dateB - dateA;
+      let timeA = a.modifiedAt ? new Date(a.modifiedAt).getTime() : 0;
+      const wA = ctx.projectLatestWorklogMap?.[a.id];
+      if (wA) {
+        timeA = Math.max(timeA, new Date(wA).getTime());
+      }
+
+      let timeB = b.modifiedAt ? new Date(b.modifiedAt).getTime() : 0;
+      const wB = ctx.projectLatestWorklogMap?.[b.id];
+      if (wB) {
+        timeB = Math.max(timeB, new Date(wB).getTime());
+      }
+
+      return timeB - timeA;
     });
 
     return items;
@@ -1255,18 +1265,38 @@ const ProjectListPage: React.FC = () => {
         title: "Cập nhật",
         width: "104px",
         align: "center",
-        sortAccessor: (p) => (p.modifiedAt ? new Date(p.modifiedAt) : null),
+        sortAccessor: (p) => {
+          let d = p.modifiedAt ? new Date(p.modifiedAt) : null;
+          const w = ctx.projectLatestWorklogMap?.[p.id];
+          if (w) {
+            const wDate = new Date(w);
+            if (!d || wDate > d) {
+              d = wDate;
+            }
+          }
+          return d;
+        },
         render: (p) => {
-          if (!p.modifiedAt) return <span className={styles.cellCenter}>—</span>;
-          const d = new Date(p.modifiedAt);
+          let d = p.modifiedAt ? new Date(p.modifiedAt) : null;
+          const w = ctx.projectLatestWorklogMap?.[p.id];
+          if (w) {
+            const wDate = new Date(w);
+            if (!d || wDate > d) {
+              d = wDate;
+            }
+          }
+
+          if (!d) return <span className={styles.cellCenter}>—</span>;
           const weekNum = getISOWeekNumber(d);
           // Năm mode: highlight tuần hiện tại thực tế; các mode khác: highlight theo filter
           const now = new Date();
           const realWeek = getISOWeekNumber(now);
           const realYear = now.getFullYear();
-          const isCurrent = ctx.timeFilterMode === "year"
+          const hasMetadataUpdate = ctx.timeFilterMode === "year"
             ? (weekNum === realWeek && d.getFullYear() === realYear)
             : (weekNum === ctx.currentWeek && d.getFullYear() === ctx.currentYear);
+          const hasWorklogUpdate = ctx.worklogProjectIds?.has(p.id) ?? false;
+          const isCurrent = hasMetadataUpdate || hasWorklogUpdate;
 
           const dateStr = d.toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' });
           const timeStr = d.toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' });

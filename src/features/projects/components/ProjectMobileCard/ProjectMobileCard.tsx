@@ -152,11 +152,20 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   }, [p.memberEmails, p.memberNames]);
 
   const currentWeekNumber = getISOWeekNumber(new Date());
-  const modifiedDate = p.modifiedAt ? new Date(p.modifiedAt) : null;
+  let modifiedDate = p.modifiedAt ? new Date(p.modifiedAt) : null;
+  const latestWorklogDateStr = ctx.projectLatestWorklogMap?.[p.id];
+  if (latestWorklogDateStr) {
+    const wDate = new Date(latestWorklogDateStr);
+    if (!modifiedDate || wDate > modifiedDate) {
+      modifiedDate = wDate;
+    }
+  }
   const modifiedWeek = modifiedDate ? getISOWeekNumber(modifiedDate) : null;
-  const isCurrentWeek =
-    modifiedWeek === currentWeekNumber &&
-    modifiedDate?.getFullYear() === new Date().getFullYear();
+  const hasMetadataUpdate = ctx.timeFilterMode === "year"
+    ? (modifiedWeek === currentWeekNumber && modifiedDate?.getFullYear() === new Date().getFullYear())
+    : (modifiedWeek === ctx.currentWeek && modifiedDate?.getFullYear() === ctx.currentYear);
+  const hasWorklogUpdate = ctx.worklogProjectIds?.has(p.id) ?? false;
+  const isCurrentWeek = hasMetadataUpdate || hasWorklogUpdate;
 
   const handleOpenProject = React.useCallback(() => {
     if (onOpenProject) {

@@ -60,6 +60,7 @@ export const useProjectListVM = (
   const [currentQuarter, setCurrentQuarter] = React.useState(() => Math.floor(new Date().getMonth() / 3) + 1);
   // null = not yet loaded, Set = loaded (may be empty)
   const [worklogProjectIds, setWorklogProjectIds] = React.useState<Set<number> | null>(null);
+  const [projectLatestWorklogMap, setProjectLatestWorklogMap] = React.useState<Record<number, string>>({});
   const [worklogLoading, setWorklogLoading] = React.useState(false);
 
   // ── Scope / role detection ─────────────────────────────────────────────────
@@ -141,8 +142,11 @@ export const useProjectListVM = (
       if (timeFilterMode === "week") {
         worklogs = await loadByWeek(currentWeek, currentYear);
       } else if (timeFilterMode === "year") {
-        // "Năm" không dùng filter worklog, nên không cần tải để tránh nghẽn mạng!
-        worklogs = [];
+        // Trong chế độ "Năm", ta tải worklog của tuần thực tế hiện tại để biết dự án nào có cập nhật tuần này
+        const now = new Date();
+        const realWeek = getISOWeekNumber(now);
+        const realYear = now.getFullYear();
+        worklogs = await loadByWeek(realWeek, realYear);
       } else {
         // timeFilterMode === "month" or "quarter"
         // Dùng getByWeekRange thay vì getByYear để giảm tải tối đa số lượng Worklog tải về
@@ -208,11 +212,22 @@ export const useProjectListVM = (
       }
 
       const ids = new Set<number>();
-      worklogs.forEach((w) => { if (w.projectId) ids.add(w.projectId); });
+      const latestMap: Record<number, string> = {};
+      worklogs.forEach((w) => {
+        if (w.projectId) {
+          ids.add(w.projectId);
+          const currentLatest = latestMap[w.projectId];
+          if (!currentLatest || new Date(w.modifiedAt) > new Date(currentLatest)) {
+            latestMap[w.projectId] = w.modifiedAt;
+          }
+        }
+      });
       setWorklogProjectIds(ids);
+      setProjectLatestWorklogMap(latestMap);
     } catch (err) {
       logger.error("loadWorklogProjectIds failed:", err);
       setWorklogProjectIds(new Set());
+      setProjectLatestWorklogMap({});
     }
     setWorklogLoading(false);
   }, [scopeInfo, roleResolved, currentUserEmail, deptEmails, timeFilterMode, currentWeek, currentYear, currentMonth, currentQuarter]);
@@ -327,6 +342,7 @@ export const useProjectListVM = (
 
     // Worklog-based filtering
     worklogProjectIds,
+    projectLatestWorklogMap,
     worklogLoading,
 
     scopeInfo,
