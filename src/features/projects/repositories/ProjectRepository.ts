@@ -248,16 +248,22 @@ export default class ProjectRepository extends ListRepository {
     this.categoryRepo = new CategoryRepository(context);
   }
 
-  public async getAll(): Promise<IProject[]> {
+  public async getAll(signal?: AbortSignal): Promise<IProject[]> {
     try {
-      const items = await this.getAllItems<ISPProjectItem>(LIST_TITLE, {
-        select: SELECT_FIELDS,
-        expand: EXPAND_FIELDS,
-        filter: "IsDeleted ne 1",
-      });
+      // Load categories in parallel with projects to warm the cache.
+      // enrichProjects needs category titles — this ensures they're ready when needed.
+      const [items] = await Promise.all([
+        this.getAllItems<ISPProjectItem>(LIST_TITLE, {
+          select: SELECT_FIELDS,
+          expand: EXPAND_FIELDS,
+          filter: "IsDeleted ne 1",
+        }, signal),
+        this.categoryRepo.getAll().catch(() => {}),
+      ]);
 
       return this.enrichProjects(items.map(mapProject));
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError") throw err;
       logger.error("getAll error:", err);
       throw err;
     }
@@ -267,11 +273,12 @@ export default class ProjectRepository extends ListRepository {
     scope: "center" | "department" | "assigned",
     email: string,
     deptEmails: string[],
+    signal?: AbortSignal,
   ): Promise<IProject[]> {
     // Single-pass: fetch all projects once with full fields, then filter client-side.
     // With ~225 projects this is much faster than the previous 2-pass approach
     // (light ID query → chunked re-fetch) which required 5-6 round-trips.
-    const allProjects = await this.getAll();
+    const allProjects = await this.getAll(signal);
 
     if (scope === "center") {
       return allProjects;

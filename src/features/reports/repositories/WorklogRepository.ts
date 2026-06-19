@@ -144,39 +144,41 @@ export default class WorklogRepository extends ListRepository {
     }
   }
 
-  public async getByWeek(week: number, year: number): Promise<IWorklog[]> {
+  public async getByWeek(week: number, year: number, signal?: AbortSignal): Promise<IWorklog[]> {
     try {
       const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,
         filter: `Week eq ${week} and Year eq ${year}`,
         orderBy: [{ field: "Modified", ascending: false }],
-      });
+      }, signal);
       return items.map(mapWorklog);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError") throw err;
       logger.error("getByWeek failed:", err);
       throw err;
     }
   }
 
   /** Server-side filter: lấy worklog của 1 nhân viên theo tuần (scope=own) */
-  public async getByWeekForEmployee(week: number, year: number, email: string): Promise<IWorklog[]> {
+  public async getByWeekForEmployee(week: number, year: number, email: string, signal?: AbortSignal): Promise<IWorklog[]> {
     try {
       const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,
         filter: `Week eq ${week} and Year eq ${year} and Employee/EMail eq '${email}'`,
         orderBy: [{ field: "Modified", ascending: false }],
-      });
+      }, signal);
       return items.map(mapWorklog);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError") throw err;
       logger.error("getByWeekForEmployee failed:", err);
       throw err;
     }
   }
 
   /** Server-side filter: lấy worklog của nhiều nhân viên theo tuần (scope=department) */
-  public async getByWeekForEmails(week: number, year: number, emails: string[]): Promise<IWorklog[]> {
+  public async getByWeekForEmails(week: number, year: number, emails: string[], signal?: AbortSignal): Promise<IWorklog[]> {
     if (emails.length === 0) return [];
     try {
       // OData filter: Employee/EMail eq 'a@x' or Employee/EMail eq 'b@x'
@@ -194,48 +196,51 @@ export default class WorklogRepository extends ListRepository {
           expand: EXPAND_FIELDS,
           filter,
           orderBy: [{ field: "Modified", ascending: false }],
-        });
+        }, signal);
         allWorklogs.push(...items.map(mapWorklog));
       }
 
       return allWorklogs;
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError") throw err;
       logger.error("getByWeekForEmails failed:", err);
       throw err;
     }
   }
 
-  public async getByWeekRange(startWeek: number, endWeek: number, year: number): Promise<IWorklog[]> {
+  public async getByWeekRange(startWeek: number, endWeek: number, year: number, signal?: AbortSignal): Promise<IWorklog[]> {
     try {
       const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,
         filter: `Week ge ${startWeek} and Week le ${endWeek} and Year eq ${year}`,
         orderBy: [{ field: "Modified", ascending: false }],
-      });
+      }, signal);
       return items.map(mapWorklog);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError") throw err;
       logger.error("getByWeekRange failed:", err);
       throw err;
     }
   }
 
-  public async getByWeekRangeForEmployee(startWeek: number, endWeek: number, year: number, email: string): Promise<IWorklog[]> {
+  public async getByWeekRangeForEmployee(startWeek: number, endWeek: number, year: number, email: string, signal?: AbortSignal): Promise<IWorklog[]> {
     try {
       const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,
         filter: `Week ge ${startWeek} and Week le ${endWeek} and Year eq ${year} and Employee/EMail eq '${email}'`,
         orderBy: [{ field: "Modified", ascending: false }],
-      });
+      }, signal);
       return items.map(mapWorklog);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError") throw err;
       logger.error("getByWeekRangeForEmployee failed:", err);
       throw err;
     }
   }
 
-  public async getByWeekRangeForEmails(startWeek: number, endWeek: number, year: number, emails: string[]): Promise<IWorklog[]> {
+  public async getByWeekRangeForEmails(startWeek: number, endWeek: number, year: number, emails: string[], signal?: AbortSignal): Promise<IWorklog[]> {
     if (emails.length === 0) return [];
     try {
       const chunkSize = 30;
@@ -251,33 +256,35 @@ export default class WorklogRepository extends ListRepository {
           expand: EXPAND_FIELDS,
           filter,
           orderBy: [{ field: "Modified", ascending: false }],
-        });
+        }, signal);
         allWorklogs.push(...items.map(mapWorklog));
       }
 
       return allWorklogs;
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError") throw err;
       logger.error("getByWeekRangeForEmails failed:", err);
       throw err;
     }
   }
 
-  public async getByYear(year: number): Promise<IWorklog[]> {
+  public async getByYear(year: number, signal?: AbortSignal): Promise<IWorklog[]> {
     try {
       const items = await this.getAllItems<IWorklogSPItem>(LIST_TITLE, {
         select: SELECT_FIELDS,
         expand: EXPAND_FIELDS,
         filter: `Year eq ${year}`,
         orderBy: [{ field: "Week", ascending: true }],
-      });
+      }, signal);
       return items.map(mapWorklog);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError") throw err;
       logger.error("getByYear failed:", err);
       throw err;
     }
   }
 
-  public async getByYearForEmails(year: number, emails: string[]): Promise<IWorklog[]> {
+  public async getByYearForEmails(year: number, emails: string[], signal?: AbortSignal): Promise<IWorklog[]> {
     if (emails.length === 0) return [];
 
     try {
@@ -294,12 +301,13 @@ export default class WorklogRepository extends ListRepository {
           expand: EXPAND_FIELDS,
           filter,
           orderBy: [{ field: "Week", ascending: true }],
-        });
+        }, signal);
         allWorklogs.push(...items.map(mapWorklog));
       }
 
       return allWorklogs;
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError") throw err;
       logger.error("getByYearForEmails failed:", err);
       throw err;
     }

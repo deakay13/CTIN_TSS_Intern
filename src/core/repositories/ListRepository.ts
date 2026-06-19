@@ -32,21 +32,23 @@ export default class ListRepository extends SharePointRepository {
   public async getItems<T = any>(
     listTitle: string,
     options: IListQueryOptions = {},
+    signal?: AbortSignal,
   ): Promise<IListQueryResult<T>> {
     const params = this.buildQueryParams(options);
     const endpoint = this.buildListItemsEndpoint(listTitle, params);
-    return this.fetchCollection<T>(endpoint);
+    return this.fetchCollection<T>(endpoint, signal);
   }
 
   public async getAllItems<T = any>(
     listTitle: string,
     options: IListQueryOptions = {},
+    signal?: AbortSignal,
   ): Promise<T[]> {
-    let result = await this.getItems<T>(listTitle, options);
+    let result = await this.getItems<T>(listTitle, options, signal);
     const allItems: T[] = [...result.items];
 
     while (result.nextLink) {
-      result = await this.getItemsByUrl<T>(result.nextLink);
+      result = await this.getItemsByUrl<T>(result.nextLink, signal);
       allItems.push(...result.items);
     }
 
@@ -55,15 +57,17 @@ export default class ListRepository extends SharePointRepository {
 
   public async getItemsByUrl<T = any>(
     nextLink: string,
+    signal?: AbortSignal,
   ): Promise<IListQueryResult<T>> {
     const endpoint = this.ensureAbsoluteUrl(nextLink);
-    return this.fetchCollection<T>(endpoint);
+    return this.fetchCollection<T>(endpoint, signal);
   }
 
   public async getItemById<T = any>(
     listTitle: string,
     itemId: number,
     options: IListGetItemOptions = {},
+    signal?: AbortSignal,
   ): Promise<T | undefined> {
     const params = this.buildGetItemParams(options);
     const query = Object.keys(params).length
@@ -72,7 +76,7 @@ export default class ListRepository extends SharePointRepository {
     const endpoint = `${this.buildListItemEndpoint(listTitle, itemId)}${query}`;
     const errorMsg = `Không thể tải mục ${itemId} trong danh sách ${listTitle}`;
 
-    const payload = await this.fetchData(endpoint, errorMsg);
+    const payload = await this.fetchData(endpoint, errorMsg, signal);
     return this.extractItem<T>(payload);
   }
 
@@ -222,11 +226,8 @@ export default class ListRepository extends SharePointRepository {
   ): Promise<string[]> {
     const cacheKey = `choices::${listTitle}::${fieldName}`;
     if (this.cache.has(cacheKey)) {
-      console.log(`[getFieldChoices] CACHE HIT: ${cacheKey}`, this.cache.get(cacheKey));
       return this.cache.get(cacheKey);
     }
-
-    console.log(`[getFieldChoices] START: list="${listTitle}", field="${fieldName}"`);
 
     const sanitizedTitle = this.sanitizeListTitle(listTitle);
     const sanitizedField = fieldName.replace(/'/g, "''");
@@ -235,11 +236,9 @@ export default class ListRepository extends SharePointRepository {
 
     const payload = await this.fetchData(endpoint, errorMsg);
     const fields = this.extractCollection<any>(payload);
-    console.log(`[getFieldChoices] Field metadata:`, JSON.stringify(fields, null, 2));
 
     const choices: string[] =
       fields[0]?.Choices?.results ?? fields[0]?.Choices ?? [];
-    console.log(`[getFieldChoices] Choices from metadata:`, choices);
 
     if (choices.length > 0) {
       this.cache.set(cacheKey, choices);
@@ -247,12 +246,10 @@ export default class ListRepository extends SharePointRepository {
     }
 
     // Fallback: field is not Choice type — scan existing items for unique values
-    console.log(`[getFieldChoices] No choices in metadata, scanning items...`);
     const items = await this.getAllItems<any>(listTitle, {
       select: [fieldName],
       filter: "IsDeleted ne 1",
     });
-    console.log(`[getFieldChoices] Scanned ${items.length} items, sample:`, items.slice(0, 3));
 
     const uniqueValues = Array.from(
       new Set(
@@ -261,7 +258,6 @@ export default class ListRepository extends SharePointRepository {
           .filter((v: any): v is string => typeof v === "string" && v.length > 0),
       ),
     ).sort();
-    console.log(`[getFieldChoices] Unique values:`, uniqueValues);
 
     this.cache.set(cacheKey, uniqueValues);
     return uniqueValues;
@@ -428,20 +424,24 @@ export default class ListRepository extends SharePointRepository {
 
   private async fetchCollection<T>(
     endpoint: string,
+    signal?: AbortSignal,
   ): Promise<IListQueryResult<T>> {
     const errorMsg = "Không thể tải dữ liệu danh sách";
-    const payload = await this.fetchData(endpoint, errorMsg);
+    const payload = await this.fetchData(endpoint, errorMsg, signal);
     const items = this.extractCollection<T>(payload);
     const nextLink = this.resolveNextLink(payload);
 
     return { items, nextLink };
   }
 
-  private async fetchData(endpoint: string, errorMsg: string): Promise<any> {
+  private async fetchData(endpoint: string, errorMsg: string, signal?: AbortSignal): Promise<any> {
     const response = await fetchWithRetryAndTimeout(
       this.context.spHttpClient,
       endpoint,
-      "GET"
+      "GET",
+      undefined,
+      undefined,
+      signal,
     );
     if (!response.ok) {
       const errorText = await response.text();

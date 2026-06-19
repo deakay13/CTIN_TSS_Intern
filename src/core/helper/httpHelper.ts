@@ -19,6 +19,7 @@ async function delay(ms: number): Promise<void> {
 /**
  * Wraps an `spHttpClient` call with a forced timeout and an automatic retry mechanism.
  * Retry occurs for 5xx server errors, 429 Too Many Requests, and Timeouts.
+ * Pass an AbortSignal to cancel the request (e.g., when a component unmounts).
  */
 export async function fetchWithRetryAndTimeout(
   spHttpClient: SPHttpClient,
@@ -26,11 +27,16 @@ export async function fetchWithRetryAndTimeout(
   method: "GET" | "POST",
   options?: ISPHttpClientOptions,
   retryOpts?: IRetryOptions,
+  signal?: AbortSignal,
 ): Promise<SPHttpClientResponse> {
   const config = { ...DEFAULT_OPTIONS, ...retryOpts };
   let attempt = 0;
 
   while (attempt <= config.maxRetries!) {
+    if (signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+
     const isLastAttempt = attempt === config.maxRetries;
 
     const timeoutPromise = new Promise<never>((_, reject) => {
@@ -40,10 +46,14 @@ export async function fetchWithRetryAndTimeout(
       );
     });
 
+    const fetchOptions: ISPHttpClientOptions = signal
+      ? { ...options, signal } as ISPHttpClientOptions
+      : (options ?? {});
+
     const fetchPromise =
       method === "GET"
-        ? spHttpClient.get(url, SPHttpClient.configurations.v1, options)
-        : spHttpClient.post(url, SPHttpClient.configurations.v1, options);
+        ? spHttpClient.get(url, SPHttpClient.configurations.v1, fetchOptions)
+        : spHttpClient.post(url, SPHttpClient.configurations.v1, fetchOptions);
 
     try {
       const response = await Promise.race([fetchPromise, timeoutPromise]) as SPHttpClientResponse;
@@ -69,7 +79,9 @@ export async function fetchWithRetryAndTimeout(
         `[httpHelper] Request ${method} ${url} trả về ${response.status}. Đang thử lại (Retry ${attempt + 1}/${config.maxRetries})...`,
       );
     } catch (err: any) {
-      const isTimeout = err.message === "Timeout" || err.name === "AbortError";
+      if (err.name === "AbortError") throw err; // Không retry khi bị abort
+
+      const isTimeout = err.message === "Timeout";
 
       if (isLastAttempt) {
         if (isTimeout) {

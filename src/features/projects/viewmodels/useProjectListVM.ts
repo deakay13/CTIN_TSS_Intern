@@ -18,6 +18,28 @@ export type ProjectTimeFilterMode = "week" | "month" | "quarter" | "year";
 
 const logger = createLogger("ProjectListVM");
 
+// ── Worklog cache helpers (defined outside hook to avoid recreation on each render) ──
+interface IWorklogCacheEntry {
+  ids: Set<number>;
+  latestMap: Record<number, string>;
+  ts: number;
+}
+const WORKLOG_CACHE_TTL_MS = 60_000; // 60 seconds
+const WORKLOG_CACHE_MAX_SIZE = 20;
+
+function buildWorklogCacheKey(
+  mode: ProjectTimeFilterMode,
+  week: number,
+  year: number,
+  month: number,
+  quarter: number,
+  role: string,
+  email: string,
+  deptCode: string,
+): string {
+  return [mode, year, week, month, quarter, role, email, deptCode].join("|");
+}
+
 function getISOWeekNumber(d: Date): number {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const dayNum = date.getUTCDay() || 7;
@@ -62,6 +84,7 @@ export const useProjectListVM = (
   const [worklogProjectIds, setWorklogProjectIds] = React.useState<Set<number> | null>(null);
   const [projectLatestWorklogMap, setProjectLatestWorklogMap] = React.useState<Record<number, string>>({});
   const [worklogLoading, setWorklogLoading] = React.useState(false);
+  const worklogCacheRef = React.useRef<Map<string, IWorklogCacheEntry>>(new Map());
 
   // ── Scope / role detection ─────────────────────────────────────────────────
   React.useEffect(() => {
@@ -87,30 +110,47 @@ export const useProjectListVM = (
       });
   }, [currentUserEmail]);
 
-  // ── Data loading ───────────────────────────────────────────────────────────
-  const load = React.useCallback(async () => {
+  // ── Data loading ────────────────────────────────────────────────────────────────────
+  const load = React.useCallback(async (signal?: AbortSignal) => {
     if (!scopeInfo) return;
     setLoading(true);
     setError(null);
-    const result = await safeAction(
-      () => serviceRef.current.getProjectsByScope(currentUserEmail, scopeInfo),
-      "Tải danh sách dự án",
-    );
-    if (!result.success) {
-      setError(result.error);
-    } else {
-      setProjects(result.data);
+    try {
+      const data = await serviceRef.current.getProjectsByScope(currentUserEmail, scopeInfo, signal);
+      if (signal?.aborted) return;
+      setProjects(data);
+    } catch (err: any) {
+      if (err?.name === "AbortError") return;
+      logger.error("Load projects error:", err);
+      setError(err?.message ?? "Tải danh sách dự án thất bại.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
-    setLoading(false);
   }, [scopeInfo, currentUserEmail]);
 
   React.useEffect(() => {
-    if (roleResolved && scopeInfo) load();
+    if (!roleResolved || !scopeInfo) return;
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [roleResolved, scopeInfo, load]);
 
   // ── Load worklog project IDs ──────────────────────────────────────────────
-  const loadWorklogProjectIds = React.useCallback(async () => {
+  const loadWorklogProjectIds = React.useCallback(async (signal?: AbortSignal) => {
     if (!scopeInfo || !roleResolved) return;
+    
+    const cacheKey = buildWorklogCacheKey(
+      timeFilterMode, currentWeek, currentYear, currentMonth, currentQuarter, 
+      scopeInfo.role, currentUserEmail, scopeInfo.departmentCode || ""
+    );
+    
+    const cached = worklogCacheRef.current.get(cacheKey);
+    if (cached && (Date.now() - cached.ts < WORKLOG_CACHE_TTL_MS)) {
+      setWorklogProjectIds(cached.ids);
+      setProjectLatestWorklogMap(cached.latestMap);
+      return;
+    }
+
     setWorklogLoading(true);
     setWorklogProjectIds(null);
     try {
@@ -120,23 +160,12 @@ export const useProjectListVM = (
       // Helper: load worklogs for a single week with scope
       const loadByWeek = async (w: number, y: number): Promise<IWorklog[]> => {
         if (scopeInfo.role === SRMRole.Manager) {
-          return repo.getByWeek(w, y);
+          return repo.getByWeek(w, y, signal);
         }
         if (scopeInfo.role === SRMRole.UnitManager && deptEmails.length > 0) {
-          return repo.getByWeekForEmails(w, y, deptEmails);
+          return repo.getByWeekForEmails(w, y, deptEmails, signal);
         }
-        return repo.getByWeekForEmployee(w, y, currentUserEmail);
-      };
-
-      // Helper: load worklogs for a year with scope
-      const loadByYear = async (y: number): Promise<IWorklog[]> => {
-        if (scopeInfo.role === SRMRole.Manager) {
-          return repo.getByYear(y);
-        }
-        if (scopeInfo.role === SRMRole.UnitManager && deptEmails.length > 0) {
-          return repo.getByYearForEmails(y, deptEmails);
-        }
-        return repo.getByYearForEmails(y, [currentUserEmail]);
+        return repo.getByWeekForEmployee(w, y, currentUserEmail, signal);
       };
 
       if (timeFilterMode === "week") {
@@ -173,12 +202,12 @@ export const useProjectListVM = (
 
         const loadByWeekRange = async (sW: number, eW: number, y: number): Promise<IWorklog[]> => {
           if (scopeInfo.role === SRMRole.Manager) {
-            return repo.getByWeekRange(sW, eW, y);
+            return repo.getByWeekRange(sW, eW, y, signal);
           }
           if (scopeInfo.role === SRMRole.UnitManager && deptEmails.length > 0) {
-            return repo.getByWeekRangeForEmails(sW, eW, y, deptEmails);
+            return repo.getByWeekRangeForEmails(sW, eW, y, deptEmails, signal);
           }
-          return repo.getByWeekRangeForEmployee(sW, eW, y, currentUserEmail);
+          return repo.getByWeekRangeForEmployee(sW, eW, y, currentUserEmail, signal);
         };
 
         const allWorklogs = await loadByWeekRange(startWeek, endWeek, currentYear);
@@ -222,18 +251,33 @@ export const useProjectListVM = (
           }
         }
       });
+
+      if (signal?.aborted) return;
+
+      // Store in cache (evict oldest entry when full)
+      if (worklogCacheRef.current.size >= WORKLOG_CACHE_MAX_SIZE) {
+        const oldestKey = worklogCacheRef.current.keys().next().value;
+        if (oldestKey !== undefined) worklogCacheRef.current.delete(oldestKey);
+      }
+      worklogCacheRef.current.set(cacheKey, { ids, latestMap, ts: Date.now() });
+
       setWorklogProjectIds(ids);
       setProjectLatestWorklogMap(latestMap);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === "AbortError") return;
       logger.error("loadWorklogProjectIds failed:", err);
       setWorklogProjectIds(new Set());
       setProjectLatestWorklogMap({});
+    } finally {
+      if (!signal?.aborted) setWorklogLoading(false);
     }
-    setWorklogLoading(false);
   }, [scopeInfo, roleResolved, currentUserEmail, deptEmails, timeFilterMode, currentWeek, currentYear, currentMonth, currentQuarter]);
 
   React.useEffect(() => {
-    if (roleResolved && scopeInfo) void loadWorklogProjectIds();
+    if (!roleResolved || !scopeInfo) return;
+    const controller = new AbortController();
+    void loadWorklogProjectIds(controller.signal);
+    return () => controller.abort();
   }, [roleResolved, scopeInfo, loadWorklogProjectIds]);
 
   // ── Filtered ───────────────────────────────────────────────────────────────

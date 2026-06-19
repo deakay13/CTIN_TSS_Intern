@@ -95,6 +95,7 @@ export default class ProjectService {
   public async getProjectsByScope(
     email: string,
     scopeInfo?: IProjectScopeInfo,
+    signal?: AbortSignal,
   ): Promise<IProject[]> {
     await this.ensureCategoriesLoaded();
     const info = scopeInfo ?? (await this.getScopeInfo(email));
@@ -104,8 +105,7 @@ export default class ProjectService {
       deptEmails = await this.deptRepo.getEmailsByDeptCode(info.departmentCode);
     }
 
-    // Two-pass fetch: Server-side identity filter -> Allowed Data Only
-    return this.repo.getProjectsByScope(info.scope, email, deptEmails);
+    return this.repo.getProjectsByScope(info.scope, email, deptEmails, signal);
   }
 
   public async getById(
