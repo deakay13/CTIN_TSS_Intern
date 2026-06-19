@@ -184,7 +184,216 @@ if (role === SRMRole.Employee) {
 
 ---
 
-## 7. CÁC DỊCH VỤ NỀN CHỜ KÍCH HOẠT (PHASE 2/3)
+## 7. HỦY REQUEST KHI UNMOUNT — ABORTCONTROLLER PATTERN
+
+Đây là pattern **bắt buộc** áp dụng trong mọi `useEffect` có gọi API. Nếu thiếu, component bị unmount giữa chừng sẽ cố gắng `setState` trên component đã bị hủy, gây cảnh báo React và tiêu tốn băng thông không cần thiết.
+
+### 7.1. Pattern chuẩn trong ViewModel
+
+```typescript
+// 1. Callback nhận signal (KHÔNG tạo AbortController trong callback)
+const load = React.useCallback(async (signal?: AbortSignal) => {
+  setLoading(true);
+  setError(null);
+  try {
+    const data = await service.getData(signal);        // truyền signal xuống
+    if (signal?.aborted) return;                        // bảo vệ sau await dài
+    setData(data);
+  } catch (err: any) {
+    if (err?.name === "AbortError") return;             // im lặng — không phải lỗi
+    logger.error("load error:", err);
+    setError(err?.message ?? "Tải dữ liệu thất bại.");
+  } finally {
+    if (!signal?.aborted) setLoading(false);           // không gọi setState nếu đã hủy
+  }
+}, [/* dependencies */]);
+
+// 2. useEffect tạo AbortController và cleanup
+React.useEffect(() => {
+  const controller = new AbortController();
+  void load(controller.signal);
+  return () => controller.abort();                      // cleanup = hủy request
+}, [load]);
+```
+
+### 7.2. Thread signal xuyên suốt các tầng
+
+Signal phải được truyền từ ViewModel → Service → Repository → `fetchWithRetryAndTimeout`:
+
+```
+useEffect  →  load(signal)
+               → service.getProjectsByScope(email, scope, signal)
+                 → repo.getProjectsByScope(scope, email, depts, signal)
+                   → repo.getAll(signal)
+                     → getAllItems(listTitle, options, signal)
+                       → fetchCollection(endpoint, signal)
+                         → fetchData(endpoint, errorMsg, signal)
+                           → fetchWithRetryAndTimeout(..., signal)
+```
+
+> [!IMPORTANT]
+> Tất cả tham số `signal` đều khai báo là **optional** (`signal?: AbortSignal`).
+> Các caller không dùng AbortController vẫn gọi bình thường mà không cần thay đổi.
+
+### 7.3. Không log AbortError — cấm kị
+
+```typescript
+// ❌ SAI — log ra console mỗi lần user rời trang, gây nhiễu
+} catch (err) {
+  logger.error("getByWeek failed:", err);  // in cả AbortError
+  throw err;
+}
+
+// ✅ ĐÚNG — bỏ qua AbortError, chỉ log lỗi thực sự
+} catch (err: any) {
+  if (err?.name === "AbortError") throw err;  // im lặng, re-throw để caller xử lý
+  logger.error("getByWeek failed:", err);
+  throw err;
+}
+```
+
+---
+
+## 8. CACHE TRONG RAM (IN-MEMORY CACHE) — TTL + LRU EVICTION
+
+Áp dụng khi: dữ liệu thay đổi không thường xuyên và user thường quay lại cùng một bộ lọc (ví dụ: Worklog filter theo tuần/tháng/quý).
+
+### 8.1. Cấu trúc cache chuẩn
+
+```typescript
+// ── Định nghĩa ngoài hook (không tạo lại mỗi render) ──────────────────────
+interface ICacheEntry<T> {
+  data: T;
+  ts: number;               // timestamp khi lưu
+}
+const CACHE_TTL_MS = 60_000;       // hết hạn sau 60 giây
+const CACHE_MAX_SIZE = 20;         // tối đa 20 entries
+
+// ── Bên trong hook (useRef — tồn tại suốt vòng đời component) ─────────────
+const cacheRef = React.useRef<Map<string, ICacheEntry<T>>>(new Map());
+```
+
+### 8.2. Eviction chiến lược FIFO (First-In First-Out)
+
+```typescript
+function setCache<T>(cache: Map<string, ICacheEntry<T>>, key: string, data: T): void {
+  // Evict entry cũ nhất nếu đầy
+  if (cache.size >= CACHE_MAX_SIZE) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  cache.set(key, { data, ts: Date.now() });
+}
+
+function getCache<T>(cache: Map<string, ICacheEntry<T>>, key: string): T | undefined {
+  const entry = cache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() - entry.ts > CACHE_TTL_MS) {
+    cache.delete(key);   // xóa nếu hết hạn
+    return undefined;
+  }
+  return entry.data;
+}
+```
+
+### 8.3. Cache key bao gồm toàn bộ context xác định dữ liệu
+
+```typescript
+// Phải bao gồm TẤT CẢ biến ảnh hưởng đến dữ liệu trả về
+function buildCacheKey(
+  mode: "week" | "month" | "quarter" | "year",
+  week: number, year: number, month: number, quarter: number,
+  role: string, email: string, deptCode: string,
+): string {
+  return [mode, year, week, month, quarter, role, email, deptCode].join("|");
+}
+```
+
+> [!NOTE]
+> Cache với `useRef` lưu trong **RAM của tab trình duyệt hiện tại**.
+> Khi F5 hoặc đóng tab, cache bị xóa — đây là hành vi mong muốn.
+> Không dùng `localStorage`/`sessionStorage` vì dữ liệu SharePoint cần quyền truy cập và có thể thay đổi liên tục.
+
+### 8.4. Ví dụ ứng dụng trong Worklog filter
+
+```typescript
+const loadWorklogProjectIds = React.useCallback(async (signal?: AbortSignal) => {
+  const cacheKey = buildCacheKey(timeFilterMode, currentWeek, currentYear, ...);
+
+  // Trả kết quả từ cache ngay nếu còn hạn
+  const cached = cacheRef.current.get(cacheKey);
+  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+    setWorklogProjectIds(cached.data.ids);
+    return;
+  }
+
+  // Fetch mới → lưu cache → cập nhật state
+  setWorklogLoading(true);
+  try {
+    const worklogs = await repo.getByWeek(week, year, signal);
+    if (signal?.aborted) return;
+    const ids = new Set(worklogs.map(w => w.projectId));
+    setCache(cacheRef.current, cacheKey, { ids });
+    setWorklogProjectIds(ids);
+  } catch (err: any) {
+    if (err?.name === "AbortError") return;
+    logger.error("load worklog ids failed:", err);
+  } finally {
+    if (!signal?.aborted) setWorklogLoading(false);
+  }
+}, [/* filter deps */]);
+```
+
+---
+
+## 9. TẢI DỮ LIỆU SONG SONG — PROMISE.ALL ĐỂ WARM CACHE
+
+Khi một tác vụ (`getProjects`) cần dữ liệu phụ thuộc (`getCategories`) ở bước sau, nên tải song song để tận dụng thời gian chờ mạng. Dữ liệu phụ không cần đợi — chỉ cần "warm cache" trước.
+
+### 9.1. Pattern song song (thay vì tuần tự)
+
+```typescript
+// ❌ TUẦN TỰ — tổng thời gian = T_projects + T_categories
+const items = await getAllItems(LIST_TITLE, options);
+const categories = await categoryRepo.getAll();  // chờ sau khi projects xong
+
+// ✅ SONG SONG — tổng thời gian = max(T_projects, T_categories)
+const [items] = await Promise.all([
+  getAllItems(LIST_TITLE, options, signal),
+  categoryRepo.getAll().catch(() => {}),   // .catch() để không làm hỏng Promise.all
+]);
+```
+
+> [!TIP]
+> `.catch(() => {})` trên tác vụ phụ là cố ý: nếu category fetch thất bại, dự án vẫn load được. Không truyền signal vào category (category có cache riêng, không cần hủy).
+
+### 9.2. Hai pattern bảo vệ Race Condition
+
+Dự án SRM dùng **2 pattern khác nhau** tùy từng ngữ cảnh:
+
+| Pattern | Khi dùng | Ưu điểm |
+|---|---|---|
+| **AbortController + signal** | `useEffect` tự động re-run theo deps | Cancel được network request thực sự |
+| **requestId (generation counter)** | Hàm `load(force)` gọi thủ công nhiều lần | Xử lý nhiều call đồng thời, không cần ref cleanup |
+
+```typescript
+// Pattern A — AbortController (useProjectListVM)
+React.useEffect(() => {
+  const controller = new AbortController();
+  void load(controller.signal);
+  return () => controller.abort();
+}, [load]);
+
+// Pattern B — requestId (useHomePageVM)
+const requestId = ++currentRequestIdRef.current;
+// ... sau mỗi await:
+if (currentRequestIdRef.current !== requestId) return;
+```
+
+---
+
+## 10. CÁC DỊCH VỤ NỀN CHỜ KÍCH HOẠT (PHASE 2/3)
 
 > [!NOTE]
 > **Trạng thái tích hợp:** Các dịch vụ `PowerAutomateEmailService.ts` (gửi email tự động) và `FirebaseSignalService.ts` (truyền tín hiệu thời gian thực) đã được xây dựng sẵn phần khung lõi nhưng **chưa được gọi sử dụng** tại bất kỳ component nào trong Phase 1. Trạng thái hoạt động của chúng được ghi nhận là "Chờ kích hoạt ở Phase 2/3". Các developer cần tham chiếu tài liệu kiến trúc [srm_architecture_guide.md](file:///d:/CTIN-SRM/ctin-srm/docs/architecture/srm_architecture_guide.md#L424) để biết kế hoạch tích hợp cụ thể.
+
