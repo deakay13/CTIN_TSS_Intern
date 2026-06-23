@@ -73,6 +73,10 @@ Vai trò của người dùng được xác định động thông qua danh sác
     *   **Manager:** Được phép chỉnh sửa tất cả các dự án vào bất cứ lúc nào.
     *   **UnitManager:** Chỉ được phép chỉnh sửa dự án có **Leader thuộc phòng mình**, và dự án đó **chưa bị khóa** (Giai đoạn hoặc Kết quả hiện tại không có thuộc tính `isFinish = true`).
     *   **Employee:** Chỉ được chỉnh sửa dự án khi là **Leader chính** của dự án đó, dự án **chưa bị khóa** (`isFinish = false`), và tuyệt đối **không được phép thêm/bớt danh sách thành viên dự án** (`memberEmails`) khi lưu dữ liệu.
+*   **Quyền Gán Thành viên & Người phụ trách (Leader/Members Picker):**
+    *   **Manager:** Được phép gán bất kỳ nhân sự nào thuộc Trung tâm và các phòng ban con làm Leader hoặc Member. *Lưu ý:* Email của Manager bị lọc bỏ khỏi danh sách gán Thành viên (`memberOptions`) để tránh việc Manager tự gán mình thực hiện công việc dự án.
+    *   **UnitManager:** Được phép gán bất kỳ nhân sự nào thuộc Trung tâm và các phòng ban con làm Leader hoặc Member. *Lưu ý:* Nếu UnitManager thay đổi Người phụ trách chính (Leader) sang phòng ban khác, dự án đó sẽ tự động mất quyền chỉnh sửa/xóa đối với UnitManager đó sau khi lưu.
+    *   **Employee:** Bị khóa hoàn toàn chức năng gán Thành viên (dropdown bị disabled và service kiểm tra ngăn chặn thay đổi). Chỉ được quyền thay đổi Người phụ trách chính (ví dụ khi muốn bàn giao lại dự án cho Leader mới).
 *   **Quyền Xóa Dự án (Soft Delete):**
     *   **Manager:** Được phép xóa mềm bất kỳ dự án nào.
     *   **UnitManager:** Chỉ được xóa mềm dự án có **Leader thuộc phòng mình** và dự án **không chứa thành viên chéo phòng ban** (tất cả các thành viên trong dự án đều thuộc phòng ban quản lý của UnitManager). Nếu dự án chứa bất kỳ thành viên nào ngoài phòng ban quản lý (chéo phòng ban), UnitManager sẽ bị chặn xóa hoàn toàn (bất kể ai là người khởi tạo dự án).
@@ -80,9 +84,14 @@ Vai trò của người dùng được xác định động thông qua danh sác
 *   **Quyền Khóa chỉnh sửa:**
     *   Khi dự án có Giai đoạn (`Milestone`) hoặc Trạng thái (`Status`) được đánh dấu là `isFinish = true` trong danh mục CAT, hệ thống tự động khóa quyền chỉnh sửa và xóa đối với **UnitManager** và **Employee**. Chỉ có **Manager** mới có quyền chỉnh sửa dự án đã hoàn thành/hủy bỏ.
 
+
 ### 3.3. Feature REP (Nhật ký & Báo cáo công việc)
 *   **Quyền Tạo mới Nhật ký (Worklog):**
-    *   Về mặt mã nguồn, tất cả nhân sự thuộc Trung tâm TVGP đều có thể tự tạo Worklog cho mình. Về mặt nghiệp vụ, Trưởng trung tâm (Manager) không cần viết báo cáo tuần.
+    *   **Tất cả các vai trò** (Manager, UnitManager, Employee) đều có quyền tự tạo Worklog cho bản thân.
+    *   **Ràng buộc bộ lọc dữ liệu đầu vào (Áp dụng chung cho mọi Role):**
+        *   **Dự án (Projects):** Người dùng chỉ được phép chọn và khai báo worklog cho những dự án mà bản thân trực tiếp tham gia với tư cách là **Leader** hoặc **Member** (được gán tại trường `Leader/EMail` hoặc `Members/EMail` của dự án). Kể cả Manager hay UnitManager cũng không thể ghi nhận worklog cho dự án mà họ không có tên trong danh sách nhân sự tham gia.
+        *   **Kế hoạch (Plans):** Người dùng chỉ được phép chọn và khai báo worklog cho những kế hoạch do **chính mình tạo ra** (dựa trên email người tạo).
+
 *   **Quyền Xem Nhật ký của nhân sự khác:**
     *   **Manager:** Được phép xem chi tiết worklog tuần và năm của toàn bộ nhân sự trong trung tâm để phục vụ mục đích kiểm soát hiệu suất.
     *   **UnitManager:** Chỉ xem được chi tiết worklog của các nhân sự thuộc phòng mình quản lý (`deptEmails`). Đối với Tab Báo cáo trong chi tiết dự án:

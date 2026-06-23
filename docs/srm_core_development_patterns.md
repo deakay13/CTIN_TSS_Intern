@@ -182,7 +182,13 @@ if (role === SRMRole.Employee) {
 }
 ```
 
+### 6.3. Ràng buộc Tạo mới Nhật ký (Worklog Creation Rules)
+Mọi vai trò (Manager, UnitManager, Employee) đều có quyền tạo nhật ký công việc cho bản thân, nhưng danh sách lựa chọn trong Form được lọc cố định ở Client-side (không phụ thuộc vai trò người dùng):
+*   **Dự án (Projects):** Chỉ hiển thị các dự án người dùng trực tiếp làm Leader hoặc Member (được lọc tại [useWorklogFormVM.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/viewmodels/useWorklogFormVM.ts)).
+*   **Kế hoạch (Plans):** Chỉ hiển thị các kế hoạch phi dự án do chính người đó tạo ra (`planRepo.current.getByCreator(email)`).
+
 ---
+
 
 ## 7. HỦY REQUEST KHI UNMOUNT — ABORTCONTROLLER PATTERN
 
@@ -396,4 +402,15 @@ if (currentRequestIdRef.current !== requestId) return;
 
 > [!NOTE]
 > **Trạng thái tích hợp:** Các dịch vụ `PowerAutomateEmailService.ts` (gửi email tự động) và `FirebaseSignalService.ts` (truyền tín hiệu thời gian thực) đã được xây dựng sẵn phần khung lõi nhưng **chưa được gọi sử dụng** tại bất kỳ component nào trong Phase 1. Trạng thái hoạt động của chúng được ghi nhận là "Chờ kích hoạt ở Phase 2/3". Các developer cần tham chiếu tài liệu kiến trúc [srm_architecture_guide.md](file:///d:/CTIN-SRM/ctin-srm/docs/architecture/srm_architecture_guide.md#L424) để biết kế hoạch tích hợp cụ thể.
+
+---
+
+## 11. TRẠNG THÁI CÁC PHÂN HỆ XUẤT BÁO CÁO EXCEL (EXCEL EXPORTS STATUS)
+
+> [!WARNING]
+> **Trạng thái hoạt động của các file xuất báo cáo Excel:**
+> *   [ExcelExportService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/ExcelExportService.ts) (phân hệ xuất báo cáo tháng/dashboard tổng hợp) hiện đang **tạm hoãn (pending) và đã được khóa/không sử dụng** trong giao diện hiện tại.
+> *   Chức năng xuất báo cáo Excel hoạt động chính thức và quan trọng nằm toàn bộ tại phân hệ quản lý dự án: [ProjectExportService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectExportService.ts) (bao gồm xuất danh sách dự án [exportProjects](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectExportService.ts#L69-L240), ma trận nỗ lực [exportProjectEffortMatrix](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectExportService.ts#L242-L624), và nhật ký chi tiết [exportDetailedWorklogs](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectExportService.ts#L628-L812)).
+> *   Dịch vụ này được gọi từ trang danh sách dự án [ProjectListPage](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/pages/listPage/ListPage.tsx). Khi đọc và chỉnh sửa code liên quan đến xuất báo cáo Excel, tuyệt đối chỉ tập trung vào phân hệ dự án này.
+
 
