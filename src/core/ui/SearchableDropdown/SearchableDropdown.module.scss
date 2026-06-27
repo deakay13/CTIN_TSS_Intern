@@ -113,7 +113,7 @@ $primary-color: #006aad;
   left: 0;
   width: min(100%, calc(100vw - 24px));
   max-width: calc(100vw - 24px);
-  z-index: 10;
+  z-index: 9999;
   background: #ffffff;
   border-radius: 14px;
   border: 1px solid rgba(148, 163, 184, 0.28);

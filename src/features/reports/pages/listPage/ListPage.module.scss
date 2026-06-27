@@ -29,6 +29,7 @@
   flex-direction: column;
   overflow: hidden;
   position: relative;
+  z-index: 1;
   flex: 1;
   min-height: 0;
 
@@ -46,6 +47,8 @@
   flex-direction: column;
   gap: 10px;
   margin-bottom: 10px;
+  position: relative;
+  z-index: 2;
 
   .mainTabs {
     margin-bottom: 0;
@@ -410,7 +413,7 @@
 .scopeFilterDropdown {
   width: 220px;
   position: relative;
-  z-index: 10;
+  z-index: 100;
 }
 
 .scopeFilterSearchable {
