@@ -1,9 +1,10 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
-import { SearchBox, InlineAlert, formControlStyles, PaginationControls } from "@core/ui";
+import { SearchBox, InlineAlert, formControlStyles, PaginationControls, SearchableDropdown } from "@core/ui";
 import type { IWorklog, ActivityType } from "../../../models/IWorklog";
 import type { IMyProjectStatus } from "../../../viewmodels/useWorklogListVM";
+import type { WorklogScope } from "../../../services/WorklogService";
 import styles from "../ListPage.module.scss";
 
 const DESKTOP_TABS: { key: ActivityType | "All"; label: string }[] = [
@@ -54,6 +55,19 @@ interface IWorklogListDesktopProps {
   pageSize: number;
   totalItems: number;
   setPageSize: (size: number) => void;
+
+  // Scope sub-tabs (Manager/UnitManager)
+  isManager: boolean;
+  isUnitManager: boolean;
+  viewScope: WorklogScope;
+  setViewScope: (scope: WorklogScope) => void;
+
+  // Scope filters (desktop inline)
+  filterEmployeeEmail: string | null;
+  setFilterEmployeeEmail: (email: string | null) => void;
+  employeeOptions: { value: string; label: string }[];
+  filterRiskOnly: boolean;
+  setFilterRiskOnly: (val: boolean) => void;
 }
 
 export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
@@ -92,8 +106,19 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
   pageSize,
   totalItems,
   setPageSize,
+  isManager,
+  isUnitManager,
+  viewScope,
+  setViewScope,
+  filterEmployeeEmail,
+  setFilterEmployeeEmail,
+  employeeOptions,
+  filterRiskOnly,
+  setFilterRiskOnly,
 }) => {
   const isLogsTab = activeMainTab === "logs";
+  const showScopeTabs = isLogsTab && (isManager || isUnitManager);
+  const showScopeFilters = showScopeTabs && viewScope !== "own";
 
   return (
     <div className={styles.listPageWrap}>
@@ -176,6 +201,70 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
                 {tab.label}
               </button>
             ))}
+          </div>
+        )}
+
+        {/* Scope row — tabs + filters on same line */}
+        {showScopeTabs && (
+          <div className={styles.scopeRow}>
+            <div className={styles.scopeTabs}>
+              <button
+                type="button"
+                className={`${styles.scopeTab} ${viewScope === "own" ? styles.scopeTabActive : ""}`}
+                onClick={() => setViewScope("own")}
+              >
+                <Icon iconName="Contact" />
+                Của tôi
+              </button>
+              {isUnitManager && !isManager && (
+                <button
+                  type="button"
+                  className={`${styles.scopeTab} ${viewScope === "department" ? styles.scopeTabActive : ""}`}
+                  onClick={() => setViewScope("department")}
+                >
+                  <Icon iconName="People" />
+                  Theo phòng
+                </button>
+              )}
+              {isManager && (
+                <button
+                  type="button"
+                  className={`${styles.scopeTab} ${viewScope === "center" ? styles.scopeTabActive : ""}`}
+                  onClick={() => setViewScope("center")}
+                >
+                  <Icon iconName="Org" />
+                  Theo trung tâm
+                </button>
+              )}
+            </div>
+
+            {showScopeFilters && (
+              <div className={styles.scopeFilters}>
+                <div className={styles.scopeFilterDropdown}>
+                  <SearchableDropdown
+                    placeholder="Tất cả nhân viên"
+                    value={filterEmployeeEmail}
+                    options={employeeOptions.map((opt) => ({ label: opt.label, value: opt.value }))}
+                    onChange={(val) => {
+                      setFilterEmployeeEmail(val || null);
+                      setCurrentPage(1);
+                    }}
+                    className={styles.scopeFilterSearchable}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className={`${styles.scopeFilterToggle} ${filterRiskOnly ? styles.scopeFilterToggleActive : ""}`}
+                  onClick={() => {
+                    setFilterRiskOnly(!filterRiskOnly);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <Icon iconName="Warning" />
+                  Có rủi ro
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

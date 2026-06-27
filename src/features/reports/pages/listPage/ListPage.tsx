@@ -847,6 +847,15 @@ const WorklogListPage: React.FC = () => {
             pageSize={pageSize}
             totalItems={items.length}
             setPageSize={setPageSize}
+            isManager={!!ctx.isManager}
+            isUnitManager={!!ctx.isUnitManager}
+            viewScope={ctx.viewScope}
+            setViewScope={ctx.setViewScope}
+            filterEmployeeEmail={ctx.filterEmployeeEmail}
+            setFilterEmployeeEmail={ctx.setFilterEmployeeEmail}
+            employeeOptions={ctx.employeeOptions}
+            filterRiskOnly={ctx.filterRiskOnly}
+            setFilterRiskOnly={ctx.setFilterRiskOnly}
           />
         ) : (
           <WorklogListMobile
@@ -892,6 +901,10 @@ const WorklogListPage: React.FC = () => {
             totalItems={items.length}
             setCurrentPage={setCurrentPage}
             setPageSize={setPageSize}
+            isManager={!!ctx.isManager}
+            isUnitManager={!!ctx.isUnitManager}
+            viewScope={ctx.viewScope}
+            setViewScope={ctx.setViewScope}
           />
         )}
 

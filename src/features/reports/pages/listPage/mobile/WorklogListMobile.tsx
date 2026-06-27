@@ -6,6 +6,7 @@ import { InlineAlert, PaginationControls } from "@core/ui";
 import { ACTIVITY_TYPE_LABELS } from "../../../models/IWorklog";
 import type { IWorklog, ActivityType } from "../../../models/IWorklog";
 import type { IMyProjectStatus } from "../../../viewmodels/useWorklogListVM";
+import type { WorklogScope } from "../../../services/WorklogService";
 import styles from "../ListPage.module.scss";
 
 interface IWorklogListMobileProps {
@@ -61,6 +62,12 @@ interface IWorklogListMobileProps {
   totalItems: number;
   setCurrentPage: (page: number) => void;
   setPageSize: (size: number) => void;
+
+  // Scope sub-tabs (Manager/UnitManager)
+  isManager: boolean;
+  isUnitManager: boolean;
+  viewScope: WorklogScope;
+  setViewScope: (scope: WorklogScope) => void;
 }
 
 export const WorklogListMobile: React.FC<IWorklogListMobileProps> = ({
@@ -106,6 +113,10 @@ export const WorklogListMobile: React.FC<IWorklogListMobileProps> = ({
   totalItems,
   setCurrentPage,
   setPageSize,
+  isManager,
+  isUnitManager,
+  viewScope,
+  setViewScope,
 }) => {
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -309,7 +320,44 @@ export const WorklogListMobile: React.FC<IWorklogListMobileProps> = ({
       {/* Tab Content */}
       <div className={styles.mobileTabContent}>
         {activeMainTab === "work" && showWorkTab && renderMobileWorkTab()}
-        {(activeMainTab === "logs" || !showWorkTab) && renderMobileLogsTab()}
+        {(activeMainTab === "logs" || !showWorkTab) && (
+          <>
+            {/* Scope sub-tabs — Manager/UnitManager only */}
+            {(isManager || isUnitManager) && (
+              <div className={styles.scopeTabs}>
+                <button
+                  type="button"
+                  className={`${styles.scopeTab} ${viewScope === "own" ? styles.scopeTabActive : ""}`}
+                  onClick={() => setViewScope("own")}
+                >
+                  <Icon iconName="Contact" />
+                  Của tôi
+                </button>
+                {isUnitManager && !isManager && (
+                  <button
+                    type="button"
+                    className={`${styles.scopeTab} ${viewScope === "department" ? styles.scopeTabActive : ""}`}
+                    onClick={() => setViewScope("department")}
+                  >
+                    <Icon iconName="People" />
+                    Theo phòng
+                  </button>
+                )}
+                {isManager && (
+                  <button
+                    type="button"
+                    className={`${styles.scopeTab} ${viewScope === "center" ? styles.scopeTabActive : ""}`}
+                    onClick={() => setViewScope("center")}
+                  >
+                    <Icon iconName="Org" />
+                    Theo trung tâm
+                  </button>
+                )}
+              </div>
+            )}
+            {renderMobileLogsTab()}
+          </>
+        )}
       </div>
 
       {/* FAB */}
