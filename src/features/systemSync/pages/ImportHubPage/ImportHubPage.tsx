@@ -3,9 +3,11 @@ import { WebPartContext } from "@microsoft/sp-webpart-base";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { useImportHubVM } from "../../viewmodels/useImportHubVM";
 import styles from "./ImportHubPage.module.scss";
+import { TerminalConsole } from "../../components/TerminalConsole/TerminalConsole";
 
-import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import { SRMRole } from "@core/repositories/DepartmentRepository";
 import { ICurrentUser } from "@core/models";
+import { AccessDenied } from "@core/ui";
 
 interface IImportHubPageProps {
   context: WebPartContext;
@@ -14,31 +16,10 @@ interface IImportHubPageProps {
 
 export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context, currentUser }) => {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const consoleEndRef = React.useRef<HTMLDivElement>(null);
-
-  const [role, setRole] = React.useState<SRMRole | null>(null);
-  const [loadingRole, setLoadingRole] = React.useState(true);
-
-  React.useEffect(() => {
-    let isMounted = true;
-    const deptRepo = new DepartmentRepository(context);
-    deptRepo.getUserSRMRole(currentUser.email)
-      .then((userRole) => {
-        if (isMounted) {
-          setRole(userRole);
-          setLoadingRole(false);
-        }
-      })
-      .catch((err) => {
-        console.error("Lỗi xác minh quyền Import Hub:", err);
-        if (isMounted) setLoadingRole(false);
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, [context, currentUser.email]);
 
   const {
+    role,
+    loadingRole,
     selectedFiles,
     parsing,
     syncing,
@@ -55,19 +36,13 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context, currentU
     parseFiles,
     runSync,
     exportBackup,
+    removeFile,
     clear,
-  } = useImportHubVM(context);
-
-  // Tự động cuộn terminal logs xuống cuối
-  React.useEffect(() => {
-    if (consoleEndRef.current) {
-      consoleEndRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [logs]);
+  } = useImportHubVM(context, currentUser.email);
 
   if (loadingRole) {
     return (
-      <div className={styles.container} style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 300 }}>
+      <div className={styles.loadingWrapper}>
         <span>Đang kiểm tra quyền truy cập...</span>
       </div>
     );
@@ -75,15 +50,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context, currentU
 
   if (role !== SRMRole.Manager) {
     return (
-      <div className={styles.container} style={{ padding: 40, textAlign: "center" }}>
-        <div style={{ fontSize: 48, color: "#d9534f", marginBottom: 20 }}>
-          <Icon iconName="ShieldAlert" />
-        </div>
-        <h2 style={{ color: "#333", marginBottom: 10 }}>Truy cập bị từ chối</h2>
-        <p style={{ color: "#666", fontSize: 16 }}>
-          Bạn không có quyền truy cập chức năng Import Hub. Chức năng này chỉ dành riêng cho Ban giám đốc (Manager).
-        </p>
-      </div>
+      <AccessDenied message="Bạn không có quyền truy cập chức năng Import Hub. Chức năng này chỉ dành riêng cho Ban giám đốc (Manager)." />
     );
   }
 
@@ -111,15 +78,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context, currentU
     }
   };
 
-  const getLogLineClass = (line: string): string => {
-    if (line.includes("[Lỗi]")) return `${styles.logLine} ${styles.error}`;
-    if (line.includes("[Sync] Lỗi")) return `${styles.logLine} ${styles.error}`;
-    if (line.includes("[Lỗi hệ thống]")) return `${styles.logLine} ${styles.error}`;
-    if (line.includes("hoàn thành") || line.includes("thành công")) return `${styles.logLine} ${styles.success}`;
-    if (line.startsWith("  -")) return `${styles.logLine} ${styles.detail}`;
-    if (line.includes("[Parser]") || line.includes("[Sync]")) return `${styles.logLine} ${styles.info}`;
-    return styles.logLine;
-  };
+
 
   const formatSize = (bytes: number): string => {
     if (bytes === 0) return "0 Bytes";
@@ -180,11 +139,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context, currentU
                       className={styles.removeBtn}
                       onClick={(e) => {
                         e.stopPropagation();
-                        // Reset list và loại bỏ file
-                        const updated = selectedFiles.filter((_, i) => i !== idx);
-                        // Cập nhật state (để VM xử lý hoặc xử lý cục bộ)
-                        // Trong trường hợp đơn giản ta clear và chọn lại
-                        clear();
+                        removeFile(idx);
                       }}
                     >
                       <Icon iconName="Delete" />
@@ -235,10 +190,9 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context, currentU
             </button>
 
             <button
-              className={styles.btnSecondary}
+              className={`${styles.btnSecondary} ${styles.btnBackup}`}
               onClick={exportBackup}
               disabled={parsing || syncing || exporting}
-              style={{ minWidth: "180px" }}
             >
               {exporting ? (
                 <>
@@ -317,30 +271,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context, currentU
           )}
 
           {/* TERMINAL CONSOLE */}
-          <div className={styles.consoleWrapper}>
-            <div className={styles.consoleHeader}>
-              <span>TERMINAL MONITOR</span>
-              <div className={styles.dotContainer}>
-                <div className={`${styles.dot} ${styles.red}`}></div>
-                <div className={`${styles.dot} ${styles.yellow}`}></div>
-                <div className={`${styles.dot} ${styles.green}`}></div>
-              </div>
-            </div>
-            <div className={styles.consoleBody}>
-              {logs.length === 0 ? (
-                <div style={{ color: "#64748b", fontStyle: "italic", textAlign: "center", marginTop: "100px" }}>
-                  Chưa có tiến trình hoạt động. Hãy chọn file Excel và click "Phân tích file" để bắt đầu.
-                </div>
-              ) : (
-                logs.map((line, idx) => (
-                  <div key={idx} className={getLogLineClass(line)}>
-                    {line}
-                  </div>
-                ))
-              )}
-              <div ref={consoleEndRef} />
-            </div>
-          </div>
+          <TerminalConsole logs={logs} />
         </div>
       </div>
     </div>

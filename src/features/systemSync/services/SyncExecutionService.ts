@@ -33,15 +33,18 @@ export interface ISyncSummary {
   errors: string[];
 }
 
-export default class SyncExecutionService extends ListRepository {
-  private deptRepo: DepartmentRepository;
-  private categoryRepo: CategoryRepository;
-  private projectListTitle: string;
-  private worklogListTitle: string;
-  private reportsListTitle: string;
+export default class SyncExecutionService {
+  private readonly context: WebPartContext;
+  private readonly listRepo: ListRepository;
+  private readonly deptRepo: DepartmentRepository;
+  private readonly categoryRepo: CategoryRepository;
+  private readonly projectListTitle: string;
+  private readonly worklogListTitle: string;
+  private readonly reportsListTitle: string;
 
   constructor(context: WebPartContext) {
-    super(context, ENV_SRM_TARGET_SITE_URL);
+    this.context = context;
+    this.listRepo = new ListRepository(context, ENV_SRM_TARGET_SITE_URL);
     this.deptRepo = new DepartmentRepository(context);
     this.categoryRepo = new CategoryRepository(context);
     this.projectListTitle = ENV_PROJECT_DETAIL_LIST_PREFIX || "LST_Projects";
@@ -82,7 +85,7 @@ export default class SyncExecutionService extends ListRepository {
         }
 
         try {
-          const spUserId = await this.ensureUser(email);
+          const spUserId = await this.listRepo.ensureUser(email);
           if (!spUserId) {
             summary.errors.push(`Không thể resolve SharePoint User ID cho email: ${email}`);
             continue;
@@ -102,7 +105,7 @@ export default class SyncExecutionService extends ListRepository {
       // 2. Phân giải dự án
       onProgress("Đang đồng bộ danh mục dự án...", 25);
       const categories = await this.categoryRepo.getAll();
-      const existingProjects = await this.getAllItems<ISPProjectItem>(this.projectListTitle, {
+      const existingProjects = await this.listRepo.getAllItems<ISPProjectItem>(this.projectListTitle, {
         select: ["Id", "ProjectCode", "ProjectInternalCode", "ProjectName", "MembersId", "LeaderId", "TechnologiesId", "AM"]
       });
 
@@ -133,7 +136,7 @@ export default class SyncExecutionService extends ListRepository {
       });
 
       const projRequests: IBatchRequest[] = [];
-      const projectEntityTypeName = await this.ensureListItemEntityType(this.projectListTitle);
+      const projectEntityTypeName = await this.listRepo.ensureListItemEntityType(this.projectListTitle);
       const projectsToCreate: typeof projects = [];
       const projRequestMeta: { type: "CREATE" | "UPDATE"; projectCode: string; name: string; existingId?: number }[] = [];
 
@@ -208,7 +211,7 @@ export default class SyncExecutionService extends ListRepository {
             }
 
             projRequests.push({
-              url: this.buildListItemEndpoint(this.projectListTitle, matchedExisting.Id),
+              url: this.listRepo.buildListItemEndpoint(this.projectListTitle, matchedExisting.Id),
               method: "POST" as const,
               body: updateBody,
               headers: {
@@ -262,7 +265,7 @@ export default class SyncExecutionService extends ListRepository {
           }
 
           projRequests.push({
-            url: this.buildListItemsEndpoint(this.projectListTitle),
+            url: this.listRepo.buildListItemsEndpoint(this.projectListTitle),
             method: "POST" as const,
             body,
             headers: {
@@ -318,7 +321,7 @@ export default class SyncExecutionService extends ListRepository {
             `(Employee/EMail eq '${c.email}' and Week eq ${c.week} and Year eq ${c.year})`
           );
           const filter = filterParts.join(" or ");
-          const oldItems = await this.getAllItems<ISPWorklogItem>(this.worklogListTitle, {
+          const oldItems = await this.listRepo.getAllItems<ISPWorklogItem>(this.worklogListTitle, {
             select: ["Id"],
             filter
           });
@@ -327,7 +330,7 @@ export default class SyncExecutionService extends ListRepository {
 
         if (oldWorklogIds.length > 0) {
           const deleteRequests: IBatchRequest[] = oldWorklogIds.map(id => ({
-            url: this.buildListItemEndpoint(this.worklogListTitle, id),
+            url: this.listRepo.buildListItemEndpoint(this.worklogListTitle, id),
             method: "DELETE" as const,
             headers: {
               "IF-MATCH": "*",
@@ -347,7 +350,7 @@ export default class SyncExecutionService extends ListRepository {
 
       // 4. Ghi mới (Batch Insert Worklogs)
       onProgress(`Đang import ${worklogs.length} worklog mới vào hệ thống...`, 75);
-      const worklogEntityTypeName = await this.ensureListItemEntityType(this.worklogListTitle);
+      const worklogEntityTypeName = await this.listRepo.ensureListItemEntityType(this.worklogListTitle);
       const worklogRequests: IBatchRequest[] = [];
       const validWorklogsToInsert: IRawWorklogSync[] = [];
 
@@ -428,7 +431,7 @@ export default class SyncExecutionService extends ListRepository {
         }
 
         worklogRequests.push({
-          url: this.buildListItemsEndpoint(this.worklogListTitle),
+          url: this.listRepo.buildListItemsEndpoint(this.worklogListTitle),
           method: "POST" as const,
           body,
           headers: {
@@ -458,7 +461,7 @@ export default class SyncExecutionService extends ListRepository {
 
       // 5. Tính toán & tổng hợp báo cáo tuần (Aggregations)
       onProgress("Đang tính toán tổng hợp báo cáo tuần (LST_Reports)...", 90);
-      const reportEntityTypeName = await this.ensureListItemEntityType(this.reportsListTitle);
+      const reportEntityTypeName = await this.listRepo.ensureListItemEntityType(this.reportsListTitle);
 
       // Tải gộp các báo cáo tuần (LST_Reports) và worklogs hiện có để tránh N+1 queries
       const existingReportsMap = new Map<string, number>(); // Key: email-week-year -> ReportId
@@ -474,7 +477,7 @@ export default class SyncExecutionService extends ListRepository {
 
           // 5a. Query reports in bulk
           try {
-            const reports = await this.getAllItems<ISPReportItem>(this.reportsListTitle, {
+            const reports = await this.listRepo.getAllItems<ISPReportItem>(this.reportsListTitle, {
               select: ["Id", "Week", "Year", "Employee/EMail"],
               expand: ["Employee"],
               filter
@@ -490,7 +493,7 @@ export default class SyncExecutionService extends ListRepository {
 
           // 5b. Query worklogs in bulk
           try {
-            const items = await this.getAllItems<ISPWorklogItem>(this.worklogListTitle, {
+            const items = await this.listRepo.getAllItems<ISPWorklogItem>(this.worklogListTitle, {
               select: ["ActivityType", "Effort", "Employee/EMail", "Week", "Year"],
               expand: ["Employee"],
               filter
@@ -541,14 +544,14 @@ export default class SyncExecutionService extends ListRepository {
           const existingId = existingReportsMap.get(key);
 
           if (existingId !== undefined) {
-            await this.updateItem(this.reportsListTitle, existingId, reportPayload);
+            await this.listRepo.updateItem(this.reportsListTitle, existingId, reportPayload);
           } else {
             const body: Record<string, unknown> = {
               __metadata: { type: reportEntityTypeName },
               ...reportPayload,
               EmployeeId: combo.spUserId
             };
-            await this.addItem(this.reportsListTitle, body);
+            await this.listRepo.addItem(this.reportsListTitle, body);
           }
           summary.reportsAggregated++;
         } catch (err) {

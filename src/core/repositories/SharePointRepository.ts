@@ -17,7 +17,7 @@ export default abstract class SharePointRepository {
     return base.replace(/\/$/, "");
   }
 
-  protected buildListItemsEndpoint(
+  public buildListItemsEndpoint(
     listTitle: string,
     params?: Record<string, string>,
   ): string {
@@ -26,7 +26,7 @@ export default abstract class SharePointRepository {
     return `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${sanitizedTitle}')/items${query}`;
   }
 
-  protected buildListItemEndpoint(listTitle: string, itemId: number): string {
+  public buildListItemEndpoint(listTitle: string, itemId: number): string {
     const sanitizedTitle = this.sanitizeListTitle(listTitle);
     return `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${sanitizedTitle}')/items(${itemId})`;
   }

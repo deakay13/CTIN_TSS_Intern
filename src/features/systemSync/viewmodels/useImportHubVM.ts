@@ -5,8 +5,9 @@ import ExcelParserService from "../services/ExcelParserService";
 import SyncExecutionService, { ISyncSummary } from "../services/SyncExecutionService";
 import ExcelExportBackupService from "../services/ExcelExportBackupService";
 import { IExcelParseResult, IRawProjectSync, IRawWorklogSync } from "../models/ISyncData";
+import DepartmentRepository, { SRMRole } from "../../../core/repositories/DepartmentRepository";
 
-export const useImportHubVM = (context: WebPartContext) => {
+export const useImportHubVM = (context: WebPartContext, currentUserEmail: string) => {
   const toast = useToast();
   
   const parserRef = React.useRef(new ExcelParserService());
@@ -14,6 +15,8 @@ export const useImportHubVM = (context: WebPartContext) => {
   const backupExporterRef = React.useRef(new ExcelExportBackupService(context));
 
   // ── States ────────────────────────────────────────────────────────────────
+  const [role, setRole] = React.useState<SRMRole | null>(null);
+  const [loadingRole, setLoadingRole] = React.useState(true);
   const [selectedFiles, setSelectedFiles] = React.useState<File[]>([]);
   const [parsing, setParsing] = React.useState(false);
   const [syncing, setSyncing] = React.useState(false);
@@ -24,6 +27,25 @@ export const useImportHubVM = (context: WebPartContext) => {
   const [progressPercent, setProgressPercent] = React.useState(0);
   const [progressMessage, setProgressMessage] = React.useState("");
   const [logs, setLogs] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const deptRepo = new DepartmentRepository(context);
+    deptRepo.getUserSRMRole(currentUserEmail)
+      .then((userRole) => {
+        if (isMounted) {
+          setRole(userRole);
+          setLoadingRole(false);
+        }
+      })
+      .catch((err) => {
+        console.error("Lỗi xác minh quyền Import Hub:", err);
+        if (isMounted) setLoadingRole(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [context, currentUserEmail]);
 
   // ── Handlers ──────────────────────────────────────────────────────────────
   
@@ -183,6 +205,20 @@ export const useImportHubVM = (context: WebPartContext) => {
     }
   };
 
+  const removeFile = (idx: number): void => {
+    const updated = selectedFiles.filter((_, i) => i !== idx);
+    setSelectedFiles(updated);
+    if (updated.length === 0) {
+      clear();
+    } else {
+      setParseResults([]);
+      setSyncSummary(null);
+      setLogs([]);
+      setProgressPercent(0);
+      setProgressMessage("");
+    }
+  };
+
   const clear = (): void => {
     setSelectedFiles([]);
     setParseResults([]);
@@ -198,6 +234,8 @@ export const useImportHubVM = (context: WebPartContext) => {
   const hasParseErrors = parseResults.some(r => r.errors.length > 0);
 
   return {
+    role,
+    loadingRole,
     selectedFiles,
     parsing,
     syncing,
@@ -214,6 +252,7 @@ export const useImportHubVM = (context: WebPartContext) => {
     parseFiles,
     runSync,
     exportBackup,
+    removeFile,
     clear
   };
 };

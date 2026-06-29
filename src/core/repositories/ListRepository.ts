@@ -376,7 +376,7 @@ export default class ListRepository extends SharePointRepository {
 
   // ========= PRIVATE HELPERS =========
 
-  protected async ensureListItemEntityType(listTitle: string): Promise<string> {
+  public async ensureListItemEntityType(listTitle: string): Promise<string> {
     if (this.listEntityTypeCache && this.listEntityTypeCache.has(listTitle)) {
       return this.listEntityTypeCache.get(listTitle) as string;
     }
