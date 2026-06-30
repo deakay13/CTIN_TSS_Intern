@@ -73,7 +73,6 @@ const sidebarItems: SidebarItem[] = [
 
 
 export interface SidebarProps {
-  activeItem?: string;
   open?: boolean;
   onClose?: () => void;
   hiddenItemIds?: string[];
@@ -246,7 +245,6 @@ const SidebarExpandableMenuItem: React.FC<{
 };
 
 export const Sidebar: React.FC<SidebarProps> = ({
-  activeItem,
   open,
   onClose,
   hiddenItemIds = [],

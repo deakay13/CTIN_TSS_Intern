@@ -3,9 +3,6 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import type { IRouteMeta } from "@webparts/srm/routing/routes";
 import { useIsMobile } from "@core/hooks";
 import styles from "./Header.module.scss";
-import { TimekeepingButton, ApprovalDropdown } from "../components";
-
-const SHOW_HEADER_NAV = false;
 
 interface HeaderProps {
   route: IRouteMeta;
@@ -22,7 +19,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const isMobile = useIsMobile();
 
-  if (!isMobile && !SHOW_HEADER_NAV && !onSearchClick) {
+  if (!isMobile && !onSearchClick) {
     return null;
   }
 
@@ -53,23 +50,9 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className={styles.mobileRouteTitle}>{route.label}</div>
               </div>
             </div>
-
-            {SHOW_HEADER_NAV && (
-              <div className={styles.mobileNavScrollable}>
-                <TimekeepingButton variant="mobile" />
-                <ApprovalDropdown variant="mobile" />
-              </div>
-            )}
           </div>
         ) : (
           <>
-            {SHOW_HEADER_NAV && (
-              <>
-                <TimekeepingButton variant="desktop" />
-                <ApprovalDropdown variant="desktop" />
-              </>
-            )}
-
             {onSearchClick && (
               <button
                 type="button"

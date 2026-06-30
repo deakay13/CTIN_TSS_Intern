@@ -92,24 +92,6 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
   }, [isMobile]);
 
 
-  const getActiveSidebarItem = (path: string): string => {
-    const segments = path.split("/");
-
-    if (segments.includes("policies")) return "policies";
-    if (segments.includes("attendance")) return "attendance";
-    if (segments.includes("leaveApprovalRules")) return "leaveApprovalRules";
-    if (segments.includes("attendanceRule")) return "leaveApprovalRules";
-    if (segments.includes("leave")) return "leave";
-    if (segments.includes("certificates")) return "certificates";
-    if (segments.includes("employees")) return "employees";
-    if (segments.includes("departments")) return "departments";
-    if (segments.includes("job-titles")) return "jobTitles";
-
-    return "";
-  };
-
-  const activeItem = getActiveSidebarItem(route.path);
-
   return (
     <>
       <div className={styles.layoutWithSidebar}>
@@ -120,7 +102,6 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
         />
 
         <Sidebar
-          activeItem={activeItem}
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           hiddenItemIds={hiddenSidebarItems}
