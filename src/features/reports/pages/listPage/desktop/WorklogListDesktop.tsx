@@ -222,10 +222,13 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
     const currentYear = ctx.currentYear;
 
     if (timeFilterMode === "week") {
-      // 6 consecutive weeks ending at selectedWeek/Year
+      // Show 3 past weeks, the selected week, and 3 future weeks (Total: 7 weeks)
       const list: { week: number; year: number; label: string }[] = [];
       let curr = { week: selectedWeek, year: selectedYear };
-      for (let i = 0; i < 6; i++) {
+      for (let k = 0; k < 3; k++) {
+        curr = navigateWeek(curr.week, curr.year, "next");
+      }
+      for (let i = 0; i < 7; i++) {
         const range = getWeekRange(curr.week, curr.year);
         const fmt = (d: Date): string =>
           `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -288,7 +291,7 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
       return list;
     }
 
-    // "year": Show only weeks containing worklogs in ctx.filteredWorklogs to prevent excessive column width
+    // "year": Show only weeks containing worklogs in ctx.filteredWorklogs to prevent excessive column width, plus current week and next week
     const weeksMap = new Map<string, { week: number; year: number }>();
     ctx.filteredWorklogs.forEach((w) => {
       const key = `${w.year}-W${w.week}`;
@@ -296,6 +299,30 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
         weeksMap.set(key, { week: w.week, year: w.year });
       }
     });
+
+    const today = new Date();
+    const d = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const currentWeekNum = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+    const currentWeekYear = d.getUTCFullYear();
+
+    if (currentYear === currentWeekYear) {
+      const keyCur = `${currentWeekYear}-W${currentWeekNum}`;
+      if (!weeksMap.has(keyCur)) {
+        weeksMap.set(keyCur, { week: currentWeekNum, year: currentWeekYear });
+      }
+      
+      let temp = { week: currentWeekNum, year: currentWeekYear };
+      for (let f = 0; f < 3; f++) {
+        temp = navigateWeek(temp.week, temp.year, "next");
+        const keyF = `${temp.year}-W${temp.week}`;
+        if (!weeksMap.has(keyF)) {
+          weeksMap.set(keyF, { week: temp.week, year: temp.year });
+        }
+      }
+    }
 
     return Array.from(weeksMap.values())
       .sort((a, b) => (a.year !== b.year ? a.year - b.year : a.week - b.week))
@@ -349,11 +376,25 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
     });
 
     return Array.from(rowsMap.values()).sort((a, b) => {
-      const cmp = a.employeeName.localeCompare(b.employeeName);
+      let effortA = 0;
+      let effortB = 0;
+      weeksRange.forEach((w) => {
+        const weekKey = `${w.year}-W${w.week}`;
+        effortA += a.weeks[weekKey]?.totalEffort || 0;
+        effortB += b.weeks[weekKey]?.totalEffort || 0;
+      });
+
+      const hasEffortA = effortA > 0;
+      const hasEffortB = effortB > 0;
+
+      if (hasEffortA && !hasEffortB) return -1;
+      if (!hasEffortA && hasEffortB) return 1;
+
+      const cmp = a.employeeName.localeCompare(b.employeeName, "vi");
       if (cmp !== 0) return cmp;
-      return a.title.localeCompare(b.title);
+      return a.title.localeCompare(b.title, "vi");
     });
-  }, [ctx.filteredWorklogs, ctx.allProjects]);
+  }, [ctx.filteredWorklogs, ctx.allProjects, weeksRange]);
 
   // Pagination for Matrix View
   const matrixTotalPages = Math.ceil(matrixRows.length / matrixPageSize) || 1;
@@ -377,6 +418,17 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
       year: d.getUTCFullYear()
     };
   }, []);
+
+  React.useEffect(() => {
+    if (matrixScrollContainerRef.current) {
+      // Use requestAnimationFrame to ensure the browser has rendered the columns and scrollWidth is populated
+      requestAnimationFrame(() => {
+        if (matrixScrollContainerRef.current) {
+          matrixScrollContainerRef.current.scrollLeft = matrixScrollContainerRef.current.scrollWidth;
+        }
+      });
+    }
+  }, [paginatedMatrixRows, weeksRange, viewMode]);
 
   // Prevent blank pages when filters change the row count
   React.useEffect(() => {
@@ -494,8 +546,8 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
 
         {/* Row 3: Activity Type Tabs + Manager Scope Filters + View Mode Toggle (Logs Tab only) */}
         {isLogsTab && (
-          <div className={styles.typeTabs} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px 16px", marginTop: 4 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", flex: 1 }}>
+          <div className={styles.typeTabs} style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "10px 16px", marginTop: 4 }}>
+            <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap", flex: 1 }}>
               {/* Activity Type Tabs */}
               <div style={{ display: "flex", gap: 8 }}>
                 {DESKTOP_TABS.map((tab) => (
@@ -516,8 +568,8 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
               {/* Manager Scope Filters (Employee selection + Risk toggle button) inline next to type tabs */}
               {showScopeFilters && (
                 <>
-                  <div style={{ width: 1, height: 18, background: "#cbd5e1", margin: "0 4px" }} />
-                  <div className={styles.scopeFilters} style={{ margin: 0, padding: 0, gap: 8 }}>
+                  <div style={{ width: 1, height: 18, background: "#cbd5e1", margin: "0 4px 6px 4px" }} />
+                  <div className={styles.scopeFilters} style={{ margin: "0 0 6px 0", padding: 0, gap: 8, display: "flex", alignItems: "center" }}>
                     <div className={styles.scopeFilterDropdown} style={{ width: 180 }}>
                       <SearchableDropdown
                         placeholder="Tất cả nhân viên"
@@ -549,7 +601,7 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
 
             {/* View Mode Segmented Controls */}
             {viewScope !== "own" && (
-              <div className={styles.viewModeToggle} style={{ marginBottom: 0 }}>
+              <div className={styles.viewModeToggle} style={{ marginBottom: 6 }}>
                 <button
                   type="button"
                   className={`${styles.viewModeBtn} ${viewMode === "matrix" ? styles.viewModeBtnActive : ""}`}
