@@ -445,6 +445,8 @@ const ProjectListPage: React.FC = () => {
   const initialReturnStateRef = React.useRef<IProjectListReturnState | null>(readProjectListReturnState());
   const [employees, setEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
   const [exportEmployees, setExportEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
+  const [departments, setDepartments] = React.useState<{ id: number; name: string; code: string }[]>([]);
+  const [deptMembersMap, setDeptMembersMap] = React.useState<Record<string, string[]>>({});
 
   React.useEffect(() => {
     const deptRepo = new DepartmentRepository(ctx.context);
@@ -461,6 +463,8 @@ const ProjectListPage: React.FC = () => {
         );
         if (!centerDept) {
           setExportEmployees([]);
+          setDepartments([]);
+          setDeptMembersMap({});
           return;
         }
 
@@ -468,6 +472,27 @@ const ProjectListPage: React.FC = () => {
           centerDept,
           ...allDepts.filter((d) => d.ParentDepartment?.Id === centerDept.Id),
         ];
+
+        const childDepts = allDepts.filter((d) => d.ParentDepartment?.Id === centerDept.Id);
+        setDepartments(
+          childDepts.map((d) => ({
+            id: d.Id,
+            name: d.Title,
+            code: d.Code || "",
+          }))
+        );
+
+        // Fetch emails for each department
+        const membersMap: Record<string, string[]> = {};
+        const fetchEmailsPromises = allDepts.map(async (d) => {
+          if (d.Code) {
+            const emails = await deptRepo.getEmailsByDeptCode(d.Code);
+            membersMap[d.Code] = emails.map(e => e.toLowerCase());
+          }
+        });
+        Promise.all(fetchEmailsPromises)
+          .then(() => setDeptMembersMap(membersMap))
+          .catch((err) => console.error("Failed to build deptMembersMap for export", err));
 
         const memberMap = new Map<string, { id: number; name: string; email: string }>();
         centerTree.forEach((dept) => {
@@ -1041,7 +1066,11 @@ const ProjectListPage: React.FC = () => {
     setIsExportModalOpen(true);
   }, []);
 
-  const handleExportExcelSubmit = React.useCallback(async (type: "list" | "matrix" | "worklogs", selectedEmployeeEmail?: string) => {
+  const handleExportExcelSubmit = React.useCallback(async (
+    type: "list" | "matrix" | "worklogs",
+    selectedEmployeeEmails?: string[],
+    selectedDepartmentCodes?: string[]
+  ) => {
     setIsExporting(true);
     try {
       if (type === "list") {
@@ -1052,7 +1081,7 @@ const ProjectListPage: React.FC = () => {
           currentQuarter: ctx.currentQuarter,
           currentWeek: ctx.currentWeek,
           activeFiltersCount: activeFilterCount,
-        }, selectedEmployeeEmail);
+        }, ctx.context, selectedEmployeeEmails, selectedDepartmentCodes);
       } else if (type === "matrix") {
         await ProjectExportService.exportProjectEffortMatrix(localFiltered, employees, {
           timeFilterMode: ctx.timeFilterMode,
@@ -1061,7 +1090,7 @@ const ProjectListPage: React.FC = () => {
           currentQuarter: ctx.currentQuarter,
           currentWeek: ctx.currentWeek,
           activeFiltersCount: activeFilterCount,
-        }, ctx.context, selectedEmployeeEmail);
+        }, ctx.context, selectedEmployeeEmails, selectedDepartmentCodes);
       } else {
         await ProjectExportService.exportDetailedWorklogs(localFiltered, employees, {
           timeFilterMode: ctx.timeFilterMode,
@@ -1070,7 +1099,7 @@ const ProjectListPage: React.FC = () => {
           currentQuarter: ctx.currentQuarter,
           currentWeek: ctx.currentWeek,
           activeFiltersCount: activeFilterCount,
-        }, ctx.context, selectedEmployeeEmail);
+        }, ctx.context, selectedEmployeeEmails, selectedDepartmentCodes);
       }
       toast.success("Xuất file Excel thành công!");
       setIsExportModalOpen(false);
@@ -2129,6 +2158,9 @@ const ProjectListPage: React.FC = () => {
         currentWeek={ctx.currentWeek}
         activeFilterCount={activeFilterCount}
         employees={filteredExportEmployees}
+        departments={departments}
+        deptMembersMap={deptMembersMap}
+        isManager={ctx.isManager}
       />
 
     </DataLoader>

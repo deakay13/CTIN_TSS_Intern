@@ -77,14 +77,31 @@ export default class ProjectExportService {
       currentWeek?: number;
       activeFiltersCount: number;
     },
-    selectedEmployeeEmail?: string
+    context: WebPartContext,
+    selectedEmployeeEmails?: string[],
+    selectedDepartmentCodes?: string[]
   ): Promise<void> {
-    if (selectedEmployeeEmail) {
-      const emailLower = selectedEmployeeEmail.toLowerCase();
+    if (selectedDepartmentCodes && selectedDepartmentCodes.length > 0) {
+      const deptRepo = new DepartmentRepository(context);
+      const allDeptEmails = new Set<string>();
+      for (const code of selectedDepartmentCodes) {
+        const emails = await deptRepo.getEmailsByDeptCode(code);
+        emails.forEach(e => allDeptEmails.add(e.toLowerCase()));
+      }
       projects = projects.filter(p => {
-        const isLeader = p.leaderEmail?.toLowerCase() === emailLower;
-        const isMember = (p.memberEmails || []).some(m => m.toLowerCase() === emailLower);
-        const isAm = p.am?.toLowerCase() === emailLower || (matchEmployeeName(p.am, employees)?.toLowerCase() === emailLower);
+        const isLeader = p.leaderEmail && allDeptEmails.has(p.leaderEmail.toLowerCase());
+        const isMember = (p.memberEmails || []).some(m => allDeptEmails.has(m.toLowerCase()));
+        const isAm = p.am && (allDeptEmails.has(p.am.toLowerCase()) || allDeptEmails.has(matchEmployeeName(p.am, employees)?.toLowerCase() || ""));
+        return isLeader || isMember || isAm;
+      });
+    }
+
+    if (selectedEmployeeEmails && selectedEmployeeEmails.length > 0) {
+      const emailLowers = new Set(selectedEmployeeEmails.map(e => e.toLowerCase()));
+      projects = projects.filter(p => {
+        const isLeader = p.leaderEmail && emailLowers.has(p.leaderEmail.toLowerCase());
+        const isMember = (p.memberEmails || []).some(m => emailLowers.has(m.toLowerCase()));
+        const isAm = p.am && (emailLowers.has(p.am.toLowerCase()) || emailLowers.has(matchEmployeeName(p.am, employees)?.toLowerCase() || ""));
         return isLeader || isMember || isAm;
       });
     }
@@ -232,10 +249,14 @@ export default class ProjectExportService {
       ? `Nam${filterInfo.currentYear}`
       : `${filterInfo.timeFilterMode}_${timeLabel.replace(/[\/\s]/g, "")}`;
       
-    const selectedEmpObj = selectedEmployeeEmail ? employees.find(e => e.email.toLowerCase() === selectedEmployeeEmail.toLowerCase()) : null;
-    const empSuffix = selectedEmpObj ? `_${removeVietnameseTones(selectedEmpObj.name).replace(/\s+/g, "")}` : "";
+    const empSuffix = selectedEmployeeEmails && selectedEmployeeEmails.length > 0
+      ? `_${selectedEmployeeEmails.length}NS`
+      : "";
+    const deptSuffix = selectedDepartmentCodes && selectedDepartmentCodes.length > 0
+      ? `_Phong${selectedDepartmentCodes.join("-")}`
+      : "";
 
-    saveAs(blob, `DanhSachDuAn_${timeFileSuffix}${empSuffix}_${now.toISOString().slice(0, 10)}.xlsx`);
+    saveAs(blob, `DanhSachDuAn_${timeFileSuffix}${deptSuffix}${empSuffix}_${now.toISOString().slice(0, 10)}.xlsx`);
   }
 
   // ── 2. Export Project-Effort Matrix (Vertical Merged Layout) ──
@@ -251,7 +272,8 @@ export default class ProjectExportService {
       activeFiltersCount: number;
     },
     context: WebPartContext,
-    selectedEmployeeEmail?: string
+    selectedEmployeeEmails?: string[],
+    selectedDepartmentCodes?: string[]
   ): Promise<void> {
     const worklogRepo = new WorklogRepository(context);
     
@@ -266,9 +288,22 @@ export default class ProjectExportService {
     // Filter by role scope permissions
     allWorklogs = await this.filterWorklogsByPermission(allWorklogs, projects, context);
 
-    if (selectedEmployeeEmail) {
-      const emailLower = selectedEmployeeEmail.toLowerCase();
-      allWorklogs = allWorklogs.filter(w => w.employeeEmail.toLowerCase() === emailLower);
+    if (selectedDepartmentCodes && selectedDepartmentCodes.length > 0) {
+      const deptRepo = new DepartmentRepository(context);
+      const allDeptEmails = new Set<string>();
+      for (const code of selectedDepartmentCodes) {
+        const emails = await deptRepo.getEmailsByDeptCode(code);
+        emails.forEach(e => allDeptEmails.add(e.toLowerCase()));
+      }
+      allWorklogs = allWorklogs.filter(w => allDeptEmails.has(w.employeeEmail.toLowerCase()));
+      
+      const activeProjectIds = new Set(allWorklogs.map(w => w.projectId));
+      projects = projects.filter(p => activeProjectIds.has(p.id));
+    }
+
+    if (selectedEmployeeEmails && selectedEmployeeEmails.length > 0) {
+      const emailLowers = new Set(selectedEmployeeEmails.map(e => e.toLowerCase()));
+      allWorklogs = allWorklogs.filter(w => emailLowers.has(w.employeeEmail.toLowerCase()));
       
       const activeProjectIds = new Set(allWorklogs.map(w => w.projectId));
       projects = projects.filter(p => activeProjectIds.has(p.id));
@@ -617,10 +652,14 @@ export default class ProjectExportService {
       ? `MaTran_Nam${filterInfo.currentYear}`
       : `MaTran_${filterInfo.timeFilterMode}_${timeLabel.replace(/[\/\s]/g, "")}`;
 
-    const selectedEmpObj = selectedEmployeeEmail ? employees.find(e => e.email.toLowerCase() === selectedEmployeeEmail.toLowerCase()) : null;
-    const empSuffix = selectedEmpObj ? `_${removeVietnameseTones(selectedEmpObj.name).replace(/\s+/g, "")}` : "";
+    const empSuffix = selectedEmployeeEmails && selectedEmployeeEmails.length > 0
+      ? `_${selectedEmployeeEmails.length}NS`
+      : "";
+    const deptSuffix = selectedDepartmentCodes && selectedDepartmentCodes.length > 0
+      ? `_Phong${selectedDepartmentCodes.join("-")}`
+      : "";
 
-    saveAs(blob, `BaoCaoMaTranNoLuc_${timeFileSuffix}${empSuffix}_${now.toISOString().slice(0, 10)}.xlsx`);
+    saveAs(blob, `BaoCaoMaTranNoLuc_${timeFileSuffix}${deptSuffix}${empSuffix}_${now.toISOString().slice(0, 10)}.xlsx`);
   }
 
 
@@ -637,7 +676,8 @@ export default class ProjectExportService {
       activeFiltersCount: number;
     },
     context: WebPartContext,
-    selectedEmployeeEmail?: string
+    selectedEmployeeEmails?: string[],
+    selectedDepartmentCodes?: string[]
   ): Promise<void> {
     const now = new Date();
     const worklogRepo = new WorklogRepository(context);
@@ -653,9 +693,22 @@ export default class ProjectExportService {
     // Filter by role scope permissions
     allWorklogs = await this.filterWorklogsByPermission(allWorklogs, projects, context);
 
-    if (selectedEmployeeEmail) {
-      const emailLower = selectedEmployeeEmail.toLowerCase();
-      allWorklogs = allWorklogs.filter(w => w.employeeEmail.toLowerCase() === emailLower);
+    if (selectedDepartmentCodes && selectedDepartmentCodes.length > 0) {
+      const deptRepo = new DepartmentRepository(context);
+      const allDeptEmails = new Set<string>();
+      for (const code of selectedDepartmentCodes) {
+        const emails = await deptRepo.getEmailsByDeptCode(code);
+        emails.forEach(e => allDeptEmails.add(e.toLowerCase()));
+      }
+      allWorklogs = allWorklogs.filter(w => allDeptEmails.has(w.employeeEmail.toLowerCase()));
+      
+      const activeProjectIds = new Set(allWorklogs.map(w => w.projectId));
+      projects = projects.filter(p => activeProjectIds.has(p.id));
+    }
+
+    if (selectedEmployeeEmails && selectedEmployeeEmails.length > 0) {
+      const emailLowers = new Set(selectedEmployeeEmails.map(e => e.toLowerCase()));
+      allWorklogs = allWorklogs.filter(w => emailLowers.has(w.employeeEmail.toLowerCase()));
       
       const activeProjectIds = new Set(allWorklogs.map(w => w.projectId));
       projects = projects.filter(p => activeProjectIds.has(p.id));
@@ -805,9 +858,13 @@ export default class ProjectExportService {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
 
-    const selectedEmpObj = selectedEmployeeEmail ? employees.find(e => e.email.toLowerCase() === selectedEmployeeEmail.toLowerCase()) : null;
-    const empSuffix = selectedEmpObj ? `_${removeVietnameseTones(selectedEmpObj.name).replace(/\s+/g, "")}` : "";
-    const filename = `NhatKyChiTiet_${timeLabel.replace(/[\/\s]/g, "")}${empSuffix}_${now.toISOString().slice(0, 10)}.xlsx`;
+    const empSuffix = selectedEmployeeEmails && selectedEmployeeEmails.length > 0
+      ? `_${selectedEmployeeEmails.length}NS`
+      : "";
+    const deptSuffix = selectedDepartmentCodes && selectedDepartmentCodes.length > 0
+      ? `_Phong${selectedDepartmentCodes.join("-")}`
+      : "";
+    const filename = `NhatKyChiTiet_${timeLabel.replace(/[\/\s]/g, "")}${deptSuffix}${empSuffix}_${now.toISOString().slice(0, 10)}.xlsx`;
     saveAs(blob, filename);
   }
 

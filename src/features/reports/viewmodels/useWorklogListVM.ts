@@ -151,6 +151,7 @@ export const useWorklogListVM = (
   const [isMember, setIsMember] = React.useState(false);
   const [myProjectStatuses, setMyProjectStatuses] = React.useState<IMyProjectStatus[]>([]);
   const [myPlanStatuses, setMyPlanStatuses] = React.useState<IMyPlanStatus[]>([]);
+  const [allProjects, setAllProjects] = React.useState<IProject[]>([]);
 
   // ── Pinned state (persisted to LST_REP_PinnedItems) ───────────────────────
   const pinnedDataRef = React.useRef<IPinnedItems | null>(null);
@@ -329,6 +330,7 @@ export const useWorklogListVM = (
 
     const normalizedEmail = currentUserEmail.toLowerCase();
     void projectRepoRef.current.getAll().then((allProjects) => {
+      setAllProjects(allProjects);
       const mine = allProjects.filter(
         (p) =>
           !p.isDeleted &&
@@ -637,6 +639,7 @@ export const useWorklogListVM = (
     service: serviceRef.current,
     myProjectStatuses: filteredProjects,
     myPlanStatuses: filteredPlans,
+    allProjects,
 
     pinnedProjectIds,
     pinnedPlanIds,

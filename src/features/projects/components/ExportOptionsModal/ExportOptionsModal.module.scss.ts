@@ -1,16 +1,19 @@
 
 require("./ExportOptionsModal.module.css");
 const styles = {
-  modalContent: 'modalContent_18c3fc03',
-  title: 'title_18c3fc03',
-  optionsList: 'optionsList_18c3fc03',
-  optionLabel: 'optionLabel_18c3fc03',
-  optionText: 'optionText_18c3fc03',
-  infoBlock: 'infoBlock_18c3fc03',
-  infoIcon: 'infoIcon_18c3fc03',
-  filterWarning: 'filterWarning_18c3fc03',
-  footerActions: 'footerActions_18c3fc03',
-  employeeFilterSection: 'employeeFilterSection_18c3fc03'
+  modalContent: 'modalContent_4b92d583',
+  title: 'title_4b92d583',
+  optionsList: 'optionsList_4b92d583',
+  optionLabel: 'optionLabel_4b92d583',
+  optionText: 'optionText_4b92d583',
+  infoBlock: 'infoBlock_4b92d583',
+  infoIcon: 'infoIcon_4b92d583',
+  filterWarning: 'filterWarning_4b92d583',
+  footerActions: 'footerActions_4b92d583',
+  employeeFilterSection: 'employeeFilterSection_4b92d583',
+  multiselectContainer: 'multiselectContainer_4b92d583',
+  checkboxLabel: 'checkboxLabel_4b92d583',
+  searchField: 'searchField_4b92d583'
 };
 
 export default styles;

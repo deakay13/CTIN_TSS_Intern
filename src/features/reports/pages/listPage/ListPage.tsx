@@ -261,6 +261,17 @@ const WorklogListPage: React.FC = () => {
   // Desktop state
   const [desktopSearch, setDesktopSearch] = React.useState("");
   const [desktopTypeTab, setDesktopTypeTab] = React.useState<ActivityType | "All">("All");
+  const [viewMode, setViewMode] = React.useState<"list" | "matrix">("matrix");
+  const [matrixPage, setMatrixPage] = React.useState(1);
+  const [matrixPageSize, setMatrixPageSize] = React.useState(10);
+
+  React.useEffect(() => {
+    if (ctx.viewScope === "own") {
+      setViewMode("list");
+    } else if (ctx.viewScope === "center" || ctx.viewScope === "department") {
+      setViewMode("matrix");
+    }
+  }, [ctx.viewScope]);
 
 
   // Mobile state
@@ -856,6 +867,12 @@ const WorklogListPage: React.FC = () => {
             employeeOptions={ctx.employeeOptions}
             filterRiskOnly={ctx.filterRiskOnly}
             setFilterRiskOnly={ctx.setFilterRiskOnly}
+            viewMode={viewMode}
+            setViewMode={setViewMode}
+            matrixPage={matrixPage}
+            setMatrixPage={setMatrixPage}
+            matrixPageSize={matrixPageSize}
+            setMatrixPageSize={setMatrixPageSize}
           />
         ) : (
           <WorklogListMobile

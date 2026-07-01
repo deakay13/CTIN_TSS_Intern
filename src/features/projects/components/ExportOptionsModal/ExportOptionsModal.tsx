@@ -1,13 +1,18 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
-import { Modal, formControlStyles, DropdownField } from "@core/ui";
+import { Modal, formControlStyles } from "@core/ui";
 import type { ProjectTimeFilterMode } from "../../viewmodels/useProjectListVM";
+import { removeVietnameseTones } from "@core/helper";
 import styles from "./ExportOptionsModal.module.scss"; // Styles for export options modal
 
 export interface IExportOptionsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (exportType: "list" | "matrix" | "worklogs", selectedEmployeeEmail?: string) => void;
+  onSubmit: (
+    exportType: "list" | "matrix" | "worklogs",
+    selectedEmployeeEmails?: string[],
+    selectedDepartmentCodes?: string[]
+  ) => void;
   isExporting: boolean;
   timeFilterMode: ProjectTimeFilterMode;
   currentYear: number;
@@ -16,6 +21,9 @@ export interface IExportOptionsModalProps {
   currentWeek: number;
   activeFilterCount: number;
   employees: { id: number; name: string; email: string }[];
+  departments?: { id: number; name: string; code: string }[];
+  deptMembersMap?: Record<string, string[]>;
+  isManager?: boolean;
 }
 
 export const ExportOptionsModal: React.FC<IExportOptionsModalProps> = ({
@@ -30,33 +38,75 @@ export const ExportOptionsModal: React.FC<IExportOptionsModalProps> = ({
   currentWeek,
   activeFilterCount,
   employees,
+  departments = [],
+  deptMembersMap = {},
+  isManager = false,
 }) => {
-  const [exportType, setExportType] = React.useState<"list" | "matrix" | "worklogs">("list");
-  const [selectedEmployeeEmail, setSelectedEmployeeEmail] = React.useState<string>("");
+  const [exportType, setExportType] = React.useState<"list" | "matrix" | "worklogs">("matrix");
+  const [selectedEmployeeEmails, setSelectedEmployeeEmails] = React.useState<string[]>([]);
+  const [selectedDepartmentCodes, setSelectedDepartmentCodes] = React.useState<string[]>([]);
+  const [employeeSearch, setEmployeeSearch] = React.useState<string>("");
 
-  // Reset export type and employee to default when the modal is opened
+  // Reset fields when the modal is opened
   React.useEffect(() => {
     if (isOpen) {
-      setExportType("list");
-      setSelectedEmployeeEmail("");
+      setExportType("matrix");
+      setSelectedEmployeeEmails([]);
+      setSelectedDepartmentCodes([]);
+      setEmployeeSearch("");
     }
   }, [isOpen]);
 
-  const handleSubmit = React.useCallback(() => {
-    onSubmit(exportType, selectedEmployeeEmail || undefined);
-  }, [onSubmit, exportType, selectedEmployeeEmail]);
+  const toggleDepartment = (code: string) => {
+    setSelectedDepartmentCodes(prev =>
+      prev.includes(code) ? prev.filter(c => c !== code) : [...prev, code]
+    );
+    // Reset selected employee emails to avoid inconsistent multi-filters
+    setSelectedEmployeeEmails([]);
+  };
 
-  // Construct options for dropdown
-  const employeeOptions = React.useMemo(() => {
-    const sorted = [...employees].sort((a, b) => a.name.localeCompare(b.name, "vi"));
-    return [
-      { value: "", label: "Tất cả nhân sự" },
-      ...sorted.map(e => ({
-        value: e.email,
-        label: e.name
-      }))
-    ];
-  }, [employees]);
+  const toggleEmployee = (email: string) => {
+    const lowerEmail = email.toLowerCase();
+    setSelectedEmployeeEmails(prev =>
+      prev.map(e => e.toLowerCase()).includes(lowerEmail)
+        ? prev.filter(e => e.toLowerCase() !== lowerEmail)
+        : [...prev, email]
+    );
+  };
+
+  const handleSubmit = React.useCallback(() => {
+    onSubmit(
+      exportType,
+      selectedEmployeeEmails.length > 0 ? selectedEmployeeEmails : undefined,
+      selectedDepartmentCodes.length > 0 ? selectedDepartmentCodes : undefined
+    );
+  }, [onSubmit, exportType, selectedEmployeeEmails, selectedDepartmentCodes]);
+
+  // Filter employees based on selected departments (only for Manager)
+  const filteredEmployeesByDept = React.useMemo(() => {
+    if (!isManager || selectedDepartmentCodes.length === 0) return employees;
+    const allowedEmails = new Set<string>();
+    selectedDepartmentCodes.forEach((code) => {
+      const emails = deptMembersMap[code] || [];
+      emails.forEach((email) => allowedEmails.add(email.toLowerCase()));
+    });
+    return employees.filter((emp) => allowedEmails.has(emp.email.toLowerCase()));
+  }, [employees, selectedDepartmentCodes, deptMembersMap, isManager]);
+
+  // Apply search on visible employees list
+  const visibleEmployees = React.useMemo(() => {
+    if (!employeeSearch.trim()) return filteredEmployeesByDept;
+    const q = removeVietnameseTones(employeeSearch.trim().toLowerCase());
+    return filteredEmployeesByDept.filter(
+      (emp) =>
+        removeVietnameseTones(emp.name.toLowerCase()).includes(q) ||
+        emp.email.toLowerCase().includes(q)
+    );
+  }, [filteredEmployeesByDept, employeeSearch]);
+
+  const sortedDepartments = React.useMemo(() => {
+    return [...departments].sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  }, [departments]);
 
   return (
     <Modal
@@ -94,14 +144,14 @@ export const ExportOptionsModal: React.FC<IExportOptionsModalProps> = ({
               <input
                 type="radio"
                 name="exportType"
-                value="list"
-                checked={exportType === "list"}
-                onChange={() => setExportType("list")}
+                value="matrix"
+                checked={exportType === "matrix"}
+                onChange={() => setExportType("matrix")}
               />
               <div className={styles.optionText}>
-                <strong>Danh sách thông tin dự án</strong>
+                <strong>Báo cáo tuần dạng bảng Ma trận (Excel)</strong>
                 <span>
-                  Xuất các dự án kèm thông tin chung (BU, AM, Ngân sách, Leader, Thành viên...) tương tự giao diện hiện tại.
+                  Báo cáo tổng hợp số ngày công đóng góp của từng nhân sự vào các dự án theo tuần hoặc tháng (phù hợp gửi báo cáo nhanh).
                 </span>
               </div>
             </label>
@@ -110,14 +160,14 @@ export const ExportOptionsModal: React.FC<IExportOptionsModalProps> = ({
               <input
                 type="radio"
                 name="exportType"
-                value="matrix"
-                checked={exportType === "matrix"}
-                onChange={() => setExportType("matrix")}
+                value="list"
+                checked={exportType === "list"}
+                onChange={() => setExportType("list")}
               />
               <div className={styles.optionText}>
-                <strong>Ma trận phân bổ nỗ lực dự án</strong>
+                <strong>Danh mục thông tin dự án</strong>
                 <span>
-                  Báo cáo tổng hợp số ngày công đóng góp của từng nhân sự vào các dự án theo tuần hoặc tháng.
+                  Xuất danh mục các dự án đang quản lý kèm thông tin chung (BU, AM, Ngân sách, Leader, Thành viên...).
                 </span>
               </div>
             </label>
@@ -131,25 +181,64 @@ export const ExportOptionsModal: React.FC<IExportOptionsModalProps> = ({
                 onChange={() => setExportType("worklogs")}
               />
               <div className={styles.optionText}>
-                <strong>Nhật ký công việc chi tiết</strong>
+                <strong>Cơ sở dữ liệu (Database) nhật ký chi tiết</strong>
                 <span>
-                  Xuất toàn bộ các dòng nhật ký chi tiết (nội dung công việc, khó khăn, kế hoạch) đã báo cáo của dự án.
+                  Xuất bảng dữ liệu nhật ký thô chi tiết (tên nhân sự, email, dự án, ngày công, nội dung, rủi ro, kế hoạch) của toàn bộ trung tâm hoặc nhân sự được chọn.
                 </span>
               </div>
             </label>
           </div>
         </div>
 
-        {/* Lựa chọn nhân viên lọc dữ liệu xuất */}
+        {/* Lọc theo phòng ban (Chỉ dành cho Manager) */}
+        {isManager && sortedDepartments.length > 0 && (
+          <div className={styles.employeeFilterSection}>
+            <span className={styles.title}>
+              Lọc theo phòng ban {selectedDepartmentCodes.length > 0 ? `(Đang chọn: ${selectedDepartmentCodes.length})` : "(Mặc định chọn tất cả)"}:
+            </span>
+            <div className={styles.multiselectContainer}>
+              {sortedDepartments.map((d) => (
+                <label key={d.code} className={styles.checkboxLabel}>
+                  <input
+                    type="checkbox"
+                    checked={selectedDepartmentCodes.includes(d.code)}
+                    onChange={() => toggleDepartment(d.code)}
+                  />
+                  <span>{d.name} ({d.code})</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Lọc theo nhân sự */}
         <div className={styles.employeeFilterSection}>
-          <DropdownField
-            label="Lọc theo nhân sự (Mặc định xuất tất cả):"
-            options={employeeOptions}
-            value={selectedEmployeeEmail}
-            onChange={setSelectedEmployeeEmail}
-            searchable
-            searchPlaceholder="Tìm tên hoặc email nhân sự..."
+          <span className={styles.title}>
+            Lọc theo nhân sự {selectedEmployeeEmails.length > 0 ? `(Đang chọn: ${selectedEmployeeEmails.length})` : "(Mặc định chọn tất cả)"}:
+          </span>
+          <input
+            type="text"
+            className={styles.searchField}
+            placeholder="Tìm tên hoặc email nhân sự..."
+            value={employeeSearch}
+            onChange={(e) => setEmployeeSearch(e.target.value)}
           />
+          <div className={styles.multiselectContainer}>
+            {visibleEmployees.length === 0 ? (
+              <span style={{ fontSize: 12, color: "#94a3b8", padding: 4 }}>Không tìm thấy nhân sự phù hợp</span>
+            ) : (
+              visibleEmployees.map((e) => (
+                <label key={e.email} className={styles.checkboxLabel}>
+                  <input
+                    type="checkbox"
+                    checked={selectedEmployeeEmails.map(email => email.toLowerCase()).includes(e.email.toLowerCase())}
+                    onChange={() => toggleEmployee(e.email)}
+                  />
+                  <span>{e.name} ({e.email})</span>
+                </label>
+              ))
+            )}
+          </div>
         </div>
 
         <div className={styles.infoBlock}>

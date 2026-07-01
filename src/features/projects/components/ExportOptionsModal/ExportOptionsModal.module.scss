@@ -79,3 +79,50 @@
   margin-bottom: 4px;
 }
 
+.multiselectContainer {
+  max-height: 120px;
+  overflow-y: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.checkboxLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #334155;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: background 0.15s;
+
+  &:hover {
+    background: #f1f5f9;
+  }
+
+  input[type="checkbox"] {
+    cursor: pointer;
+  }
+}
+
+.searchField {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  outline: none;
+
+  &:focus {
+    border-color: #006aad;
+    box-shadow: 0 0 0 1px rgba(0, 106, 173, 0.25);
+  }
+}
+
