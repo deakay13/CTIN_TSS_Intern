@@ -313,7 +313,8 @@ export default class ProjectService {
       if (project.leaderEmail) {
         return deptEmails.map(e => e.toLowerCase()).includes(project.leaderEmail.toLowerCase());
       }
-      return false;
+      // Nếu dự án chưa có Phụ trách chính (leaderEmail), người tạo dự án vẫn được quyền sửa
+      return !!(project.authorEmail && project.authorEmail.toLowerCase() === userEmail.toLowerCase());
     }
 
     if (role === SRMRole.Employee && userEmail) {
