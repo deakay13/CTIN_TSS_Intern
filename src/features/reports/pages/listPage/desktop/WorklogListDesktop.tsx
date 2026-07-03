@@ -9,6 +9,7 @@ import type { WorklogScope } from "../../../services/WorklogService";
 import { useReportContext } from "../../../context/ReportContext";
 import { navigateWeek, getWeekRange, getWeeksInYear } from "../../../services/WeekHelper";
 import styles from "../ListPage.module.scss";
+import { useResetScroll } from "@core/hooks";
 
 const DESKTOP_TABS: { key: ActivityType | "All"; label: string }[] = [
   { key: "All", label: "Tất cả" },
@@ -149,6 +150,8 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
 
   const [detailRow, setDetailRow] = React.useState<IMatrixRow | null>(null);
 
+
+
   // Scroll and Drag states for Matrix Table
   const matrixScrollContainerRef = React.useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = React.useState(false);
@@ -158,6 +161,9 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
   const isDragActiveRef = React.useRef(false);
   const hasMovedRef = React.useRef(false);
   const dragStartPosRef = React.useRef({ x: 0, y: 0 });
+
+  // Tự động cuộn nội bộ Bảng tuần (Matrix Table) về đầu dòng khi chuyển trang
+  useResetScroll(matrixScrollContainerRef, matrixPage);
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!matrixScrollContainerRef.current) return;
@@ -678,6 +684,7 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
                 totalItems={totalItems}
                 onPageChange={setCurrentPage}
                 onPageSizeChange={setPageSize}
+                unit="bản ghi nhật ký"
               />
             </div>
           ) : (
@@ -833,6 +840,7 @@ export const WorklogListDesktop: React.FC<IWorklogListDesktopProps> = ({
                 totalItems={matrixRows.length}
                 onPageChange={setMatrixPage}
                 onPageSizeChange={setMatrixPageSize}
+                unit={`dòng (tổng ${totalItems} nhật ký)`}
               />
             </div>
           )}

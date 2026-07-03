@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
 import { ListEmptyState } from "@core";
-import { useIsMobile } from "@core/hooks";
+import { useIsMobile, useResetScroll } from "@core/hooks";
 import styles from "./DataTable.module.scss";
 
 export type Column<T> = {
@@ -194,6 +194,9 @@ function DataTable<T>({
     const scrollLeft = e.currentTarget.scrollLeft;
     setIsScrolled(scrollLeft > 0);
   }, []);
+
+  // Tự động cuộn thân bảng về đầu trang khi dữ liệu thay đổi (chuyển trang, tìm kiếm, lọc)
+  useResetScroll(wrapperRef, items);
 
   /* ── Drag-to-scroll ──────────────────────────────────── */
   const dragState = React.useRef<{

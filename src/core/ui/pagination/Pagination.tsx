@@ -68,6 +68,7 @@ export interface IPaginationControlsProps {
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   className?: string;
+  unit?: string;
 }
 
 export const PaginationControls: React.FC<IPaginationControlsProps> = (props) => {
@@ -86,6 +87,7 @@ export const PaginationControls: React.FC<IPaginationControlsProps> = (props) =>
     onPageChange,
     onPageSizeChange,
     className,
+    unit = "bản ghi",
   } = props;
 
   if (totalItems === 0) return null;
@@ -96,7 +98,7 @@ export const PaginationControls: React.FC<IPaginationControlsProps> = (props) =>
   return (
     <div className={`${styles.paginationContainer} ${className || ""}`}>
       <div className={styles.paginationInfo}>
-        Hiển thị {startItem} - {endItem} / {totalItems} bản ghi
+        Hiển thị {startItem} - {endItem} / {totalItems} {unit}
       </div>
 
       <div className={styles.paginationControls}>
