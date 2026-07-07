@@ -3,6 +3,7 @@ import styles from "./HomeDashboardGrid.module.scss";
 import type { HomeVariant } from "../../../models/IHomeDashboard";
 import { getHomeDashboardLayout, getHomeWidgetDefinition } from "./homeDashboardLayout";
 import { useHomeDashboard } from "../../../context/HomeDashboardContext";
+import { useIsMobile } from "@core/hooks";
 
 interface IHomeDashboardGridProps {
   homeVariant: HomeVariant;
@@ -11,6 +12,7 @@ interface IHomeDashboardGridProps {
 export const HomeDashboardGrid: React.FC<IHomeDashboardGridProps> = ({
   homeVariant,
 }) => {
+  const isMobile = useIsMobile();
   const { loading } = useHomeDashboard();
   const layout = getHomeDashboardLayout(
     loading ? "loading" : homeVariant,
@@ -43,7 +45,7 @@ export const HomeDashboardGrid: React.FC<IHomeDashboardGridProps> = ({
             key={`${item.id}-${index}`}
             className={`${styles.gridItem} ${itemClassName}`}
             style={{
-              padding: "0 12px",
+              padding: isMobile ? "0" : "0 12px",
               boxSizing: "border-box"
             }}
           >

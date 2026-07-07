@@ -104,6 +104,10 @@
 }
 
 @media (max-width: 768px) {
+  .widgetContainer {
+    height: auto;
+  }
+
   .summaryStats {
     grid-template-columns: 1fr;
   }

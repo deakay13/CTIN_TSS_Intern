@@ -104,7 +104,7 @@
 
 @media (max-width: 768px) {
   .homeShell {
-    padding: 16px;
+    padding: 16px 0;
     /* Prevent charts/tables from pushing content beyond viewport width → horizontal shake */
     overflow-x: hidden;
     overscroll-behavior: none;

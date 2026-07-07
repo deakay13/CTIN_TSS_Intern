@@ -1435,6 +1435,8 @@
   position: sticky;
   bottom: 24px;
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  right: 24px;
+  margin-left: auto;
   align-self: flex-end;
   margin-top: -56px;
   margin-right: 24px;
