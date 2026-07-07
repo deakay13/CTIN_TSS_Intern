@@ -2,6 +2,7 @@ import * as React from "react";
 import { useState, useMemo } from "react";
 import styles from "./MultiSelectDropdown.module.scss";
 import { Icon, Callout, DirectionalHint } from "@fluentui/react";
+import { useIsMobile } from "@core/hooks";
 
 export interface SearchableOption {
   label: string;
@@ -59,6 +60,7 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
   error,
   required,
 }) => {
+  const isMobile = useIsMobile();
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
 
@@ -447,11 +449,11 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
         <Callout
           target={controlRef.current}
           onDismiss={handleDismiss}
-          setInitialFocus={true}
+          setInitialFocus={!isMobile}
           directionalHint={DirectionalHint.bottomLeftEdge}
           isBeakVisible={false}
           gapSpace={2}
-          preventDismissOnScroll={false}
+          preventDismissOnScroll={true}
           layerProps={{ hostId: undefined, styles: { root: { zIndex: 1000000 } } }}
           styles={{
             root: {
