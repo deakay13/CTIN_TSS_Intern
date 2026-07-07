@@ -682,10 +682,12 @@
 
 /* ── FAB ── */
 .fab {
-  position: fixed;
-  bottom: 100px; // Fallback
-  bottom: calc(100px + env(safe-area-inset-bottom, 0px)); // iPhone home indicator
-  right: 24px;
+  position: sticky;
+  bottom: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  align-self: flex-end;
+  margin-top: -56px;
+  margin-right: 8px;
   width: 56px;
   height: 56px;
   border-radius: 28px;

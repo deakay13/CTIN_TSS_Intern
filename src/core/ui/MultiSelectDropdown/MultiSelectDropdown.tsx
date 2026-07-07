@@ -65,6 +65,31 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
   const dropdownRef = React.useRef<HTMLDivElement>(null);
   const controlRef = React.useRef<HTMLDivElement>(null);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+
+  const handleDismiss = (ev?: any) => {
+    if (ev && (ev.type === "click" || ev.type === "touchstart")) {
+      const target = ev.target as HTMLElement;
+      
+      // If the target is no longer in the DOM, it was likely unmounted during the re-render.
+      // Do not dismiss the callout.
+      if (target && !document.body.contains(target)) {
+        return;
+      }
+
+      // If clicked inside the menu container, do not dismiss
+      if (menuRef.current && menuRef.current.contains(target)) {
+        return;
+      }
+
+      // If clicked inside the dropdown control wrapper, do not dismiss here
+      // (the control's onClick will handle toggling)
+      if (controlRef.current && controlRef.current.contains(target)) {
+        return;
+      }
+    }
+    setIsOpen(false);
+  };
 
 
 
@@ -421,7 +446,7 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
       {isOpen && (
         <Callout
           target={controlRef.current}
-          onDismiss={() => setIsOpen(false)}
+          onDismiss={handleDismiss}
           setInitialFocus={true}
           directionalHint={DirectionalHint.bottomLeftEdge}
           isBeakVisible={false}
@@ -443,6 +468,7 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
           }}
         >
           <div
+            ref={menuRef}
             className={styles.menu}
             onClick={(e) => e.stopPropagation()}
             style={{
