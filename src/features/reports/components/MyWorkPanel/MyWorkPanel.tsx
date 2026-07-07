@@ -89,6 +89,8 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
       data-plan-id={item.type === "plan" ? item.id : undefined}
       data-item-uid={item.uid}
       className={`${styles.projectRow} ${item.hasWorklogThisWeek ? styles.row_reported : styles.row_unreported} ${item.isPinned ? styles.row_pinned_accent : ""}`}
+      onClick={() => onAddWorklog(item.id, item.type, item.activityType)}
+      style={{ cursor: "pointer" }}
     >
       <div className={styles.projectInfo}>
         <div className={styles.projectMeta}>
@@ -98,13 +100,13 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
               className={styles.projectCodeLink}
               onClick={(e) => {
                 e.stopPropagation();
-                navigate(`/projects/${item.id}`, { state: { fromReports: true } });
+                onAddWorklog(item.id, item.type, item.activityType);
               }}
-              title="Xem chi tiết dự án"
-              aria-label={`Xem chi tiết dự án ${item.code}`}
+              title="Xem thông tin chi tiết dự án"
+              aria-label={`Xem thông tin chi tiết dự án ${item.code}`}
             >
               {item.code}
-              <Icon iconName="OpenInNewWindow" className={styles.projectCodeLinkIcon} aria-hidden="true" />
+              <Icon iconName="Info" className={styles.projectCodeLinkIcon} aria-hidden="true" />
             </button>
           ) : (
             <span className={`${styles.typeBadge} ${item.activityType ? (styles as any)[`type${item.activityType}`] ?? "" : ""}`}>
@@ -156,6 +158,8 @@ const MyWorkPanel: React.FC<IMyWorkPanelProps> = ({
       data-plan-id={item.type === "plan" ? item.id : undefined}
       data-item-uid={`pin_${item.uid}`}
       className={`${styles.pinnedCard} ${item.hasWorklogThisWeek ? styles.pinnedCard_reported : ""}`}
+      onClick={() => onAddWorklog(item.id, item.type, item.activityType)}
+      style={{ cursor: "pointer" }}
     >
       <div className={styles.pinnedCardMeta}>
         {item.type === "project" ? (

@@ -51,7 +51,7 @@
 
 @media (max-width: 768px) {
   .dashboardGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
 

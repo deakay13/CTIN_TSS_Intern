@@ -208,6 +208,16 @@
     border-radius: 20px;
   }
 
+  .homeCellHeader {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .homeCellActions {
+    width: 100%;
+  }
+
   .homeCellIcon {
     width: 40px;
     height: 40px;
