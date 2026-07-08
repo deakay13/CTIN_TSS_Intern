@@ -1486,7 +1486,7 @@ const ProjectDetailPage: React.FC = () => {
                   )}
 
                   {activeTab === "history" && (
-                    <div style={{ padding: 24 }}>
+                    <div style={{ padding: 24, maxHeight: 500, overflowY: "auto" }}>
                       <HistoryTimeline histories={project.histories || []} />
                     </div>
                   )}
