@@ -63,7 +63,14 @@ export function useBlocker(shouldBlock: boolean): IBlocker {
   React.useEffect(() => {
     if (!shouldBlock) return;
 
+    const isReverting = { current: false };
+
     const handleHashChange = (e: HashChangeEvent) => {
+      if (isReverting.current) {
+        isReverting.current = false;
+        return;
+      }
+
       const oldUrl = new URL(e.oldURL);
       const newUrl = new URL(e.newURL);
       
@@ -72,10 +79,9 @@ export function useBlocker(shouldBlock: boolean): IBlocker {
       const oldHash = oldUrl.hash;
       const newHash = newUrl.hash;
 
-      // Temporarily disable listener, restore the hash to prevent routing, then re-enable
-      window.removeEventListener("hashchange", handleHashChange);
+      // Set reverting flag before changing hash to avoid infinite recursion
+      isReverting.current = true;
       window.location.hash = oldHash;
-      window.addEventListener("hashchange", handleHashChange);
 
       // Store the blocked destination path
       const destinationPath = newHash.startsWith("#") ? newHash.substring(1) : newHash;

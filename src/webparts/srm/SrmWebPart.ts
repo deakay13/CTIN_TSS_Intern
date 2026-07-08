@@ -15,6 +15,8 @@ export interface ISrmWebPartProps {
 }
 
 export default class SrmWebPart extends BaseClientSideWebPart<ISrmWebPartProps> {
+  private _currentUser: ICurrentUser | undefined;
+
   public async onInit(): Promise<void> {
     initializeIcons(undefined, { disableWarnings: true });
 
@@ -45,11 +47,13 @@ export default class SrmWebPart extends BaseClientSideWebPart<ISrmWebPartProps> 
 
 
   public render(): void {
-    const currentUser = this.resolveCurrentUser();
+    if (!this._currentUser) {
+      this._currentUser = this.resolveCurrentUser();
+    }
 
     const element: React.ReactElement<ISrmProps> = React.createElement(Srm, {
       context: this.context,
-      currentUser,
+      currentUser: this._currentUser,
     });
 
     ReactDom.render(element, this.domElement);
