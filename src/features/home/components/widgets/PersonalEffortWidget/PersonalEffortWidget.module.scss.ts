@@ -1,13 +1,13 @@
 
 require("./PersonalEffortWidget.module.css");
 const styles = {
-  widgetStat: 'widgetStat_81e3e301',
-  widgetStatValue: 'widgetStatValue_81e3e301',
-  widgetStatSuffix: 'widgetStatSuffix_81e3e301',
-  widgetStatMeta: 'widgetStatMeta_81e3e301',
-  progressStrip: 'progressStrip_81e3e301',
-  progressFill: 'progressFill_81e3e301',
-  feedbackAlert: 'feedbackAlert_81e3e301'
+  widgetStat: 'widgetStat_99a457b2',
+  widgetStatValue: 'widgetStatValue_99a457b2',
+  widgetStatSuffix: 'widgetStatSuffix_99a457b2',
+  widgetStatMeta: 'widgetStatMeta_99a457b2',
+  progressStrip: 'progressStrip_99a457b2',
+  progressFill: 'progressFill_99a457b2',
+  feedbackAlert: 'feedbackAlert_99a457b2'
 };
 
 export default styles;

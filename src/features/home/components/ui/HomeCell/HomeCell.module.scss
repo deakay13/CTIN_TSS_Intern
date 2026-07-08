@@ -4,15 +4,16 @@
   min-width: 0;
   max-width: 100%;
   min-height: 230px;
-  padding: 22px;
+  padding: 20px;
   border: 1px solid var(--home-border);
-  border-radius: 24px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 250, 255, 0.98) 100%);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   box-shadow: var(--home-shadow);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   color: var(--home-text);
   text-align: left;
   appearance: none;
@@ -43,12 +44,12 @@
   &:hover,
   &:focus-visible {
     transform: translateY(-2px);
-    border-color: #b7cbe6;
-    box-shadow: 0 20px 48px rgba(15, 35, 95, 0.12);
+    border-color: rgba(79, 70, 229, 0.25);
+    box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.1), 0 8px 10px -6px rgba(79, 70, 229, 0.1);
   }
 
   &:focus-visible {
-    outline: 3px solid rgba(15, 108, 189, 0.18);
+    outline: 3px solid rgba(79, 70, 229, 0.18);
     outline-offset: 2px;
   }
 }
@@ -81,9 +82,9 @@
 }
 
 .homeCellIcon {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   background: var(--home-accent-soft);
   color: var(--home-accent);
   display: inline-flex;
@@ -92,7 +93,7 @@
   flex-shrink: 0;
 
   i {
-    font-size: 20px;
+    font-size: 18px;
   }
 }
 
