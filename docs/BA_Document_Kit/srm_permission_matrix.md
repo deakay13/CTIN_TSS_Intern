@@ -47,8 +47,8 @@ Vai trò của người dùng được xác định động thông qua danh sác
 | | Xem Tab Báo cáo dự án | **✓** | **Dept** (Chỉ xem Worklog thành viên phòng mình nếu dự án chéo và không phải người tạo/Leader) | **✗** | [ListPage.tsx:L732-L746](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/pages/listPage/ListPage.tsx#L732-L746), [DetailPage.tsx:L966-L979](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/pages/detailPage/DetailPage.tsx#L966-L979) |
 | | Xuất báo cáo tháng Excel| Toàn bộ | **Dept** | **✗** | [ExcelExportService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/ExcelExportService.ts) |
 | **PLN – Kế hoạch** | Xem / Thêm / Sửa / Xóa | **Own** | **Own** | **Own** | [PlanService.ts:L14-L42](file:///d:/CTIN-SRM/ctin-srm/src/features/plans/services/PlanService.ts#L14-L42) |
-| **SYNC – Import Hub** | Upload file Excel | **✓** | **✓** | **✗** | [SyncExecutionService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/systemSync/services/SyncExecutionService.ts) |
-| | Xuất sao lưu backup | **✓** | **✓** | **✗** | |
+| **SYNC – Import Hub** | Upload file Excel | **✓** | **✗** | **✗** | [SyncExecutionService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/systemSync/services/SyncExecutionService.ts) — `Srm.tsx` ẩn menu cho UnitManager |
+| | Xuất sao lưu backup | **✓** | **✗** | **✗** | |
 | **HOME – Dashboard** | Xem Dashboard tổng hợp| Toàn bộ | **Dept** | **✗** | [useHomePageVM.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/home/viewmodels/useHomePageVM.ts) |
 | | Xem Dashboard cá nhân | **✓** | **✓** | **✓** | |
 | **FB – Phản hồi & Logs** | Gửi ý kiến phản hồi | **✓** | **✓** | **✓** | [FeedbackButton.tsx](file:///d:/CTIN-SRM/ctin-srm/src/core/ui/FeedbackButton/FeedbackButton.tsx) |
@@ -76,7 +76,7 @@ Vai trò của người dùng được xác định động thông qua danh sác
 *   **Quyền Gán Thành viên & Người phụ trách (Leader/Members Picker):**
     *   **Manager:** Được phép gán bất kỳ nhân sự nào thuộc Trung tâm và các phòng ban con làm Leader hoặc Member. *Lưu ý:* Email của Manager bị lọc bỏ khỏi danh sách gán Thành viên (`memberOptions`) để tránh việc Manager tự gán mình thực hiện công việc dự án.
     *   **UnitManager:** Được phép gán bất kỳ nhân sự nào thuộc Trung tâm và các phòng ban con làm Leader hoặc Member. *Lưu ý:* Nếu UnitManager thay đổi Người phụ trách chính (Leader) sang phòng ban khác, dự án đó sẽ tự động mất quyền chỉnh sửa/xóa đối với UnitManager đó sau khi lưu.
-    *   **Employee:** Bị khóa hoàn toàn chức năng gán Thành viên (dropdown bị disabled và service kiểm tra ngăn chặn thay đổi). Chỉ được quyền thay đổi Người phụ trách chính (ví dụ khi muốn bàn giao lại dự án cho Leader mới).
+    *   **Employee:** Bị khóa hoàn toàn chức năng gán Thành viên — `ProjectService.update()` phát hiện thay đổi `memberEmails` và throw error. Employee chỉ được thay đổi các trường thông tin cơ bản của dự án (khi đang là Leader), **không thể** thay đổi `memberEmails`.
 *   **Quyền Xóa Dự án (Soft Delete):**
     *   **Manager:** Được phép xóa mềm bất kỳ dự án nào.
     *   **UnitManager:** Chỉ được xóa mềm dự án có **Leader thuộc phòng mình** và dự án **không chứa thành viên chéo phòng ban** (tất cả các thành viên trong dự án đều thuộc phòng ban quản lý của UnitManager). Nếu dự án chứa bất kỳ thành viên nào ngoài phòng ban quản lý (chéo phòng ban), UnitManager sẽ bị chặn xóa hoàn toàn (bất kể ai là người khởi tạo dự án).
@@ -110,8 +110,9 @@ Vai trò của người dùng được xác định động thông qua danh sác
 
 ### 3.5. Feature SYNC (Import Hub)
 *   **Quy tắc phân quyền:**
-    *   Chỉ **Manager** và **UnitManager** mới được phép truy cập vào giao diện Import Hub, thực thi tính năng tải lên tệp Excel để ghi đè/tạo mới hàng loạt dự án và worklog, hoặc sử dụng tính năng Export backup dữ liệu SharePoint.
-    *   **Employee** bị ẩn hoàn toàn menu Import Hub, và nếu cố tình truy cập qua đường dẫn URL trực tiếp, hệ thống sẽ ném lỗi chặn phân quyền ở cấp viewmodel.
+    *   Chỉ **Manager** mới được phép truy cập vào giao diện Import Hub, thực thi tính năng tải lên tệp Excel để ghi đè/tạo mới hàng loạt dự án và worklog, hoặc sử dụng tính năng Export backup dữ liệu SharePoint.
+    *   **UnitManager** bị ẩn menu Import Hub (`Srm.tsx` gọi `setHiddenSidebarItems(["systemSync"])` cho UnitManager).
+    *   **Employee** bị ẩn hoàn toàn cả menu Danh mục lẫn Import Hub (`setHiddenSidebarItems(["categories", "systemSync"])`).
 
 ### 3.6. Feature HOME (Dashboard)
 *   **Xem Dashboard tổng hợp (ManagerReportWidget):**

@@ -42,7 +42,7 @@ stateDiagram-v2
             [*] --> MonthlyReportTab: Tab "Báo cáo tháng" (Manager)
         }
 
-        WorklogTab --> CreateWorklogModal: Click "Tạo nhật ký" (Chỉ Employee)
+        WorklogTab --> CreateWorklogModal: Click "Tạo nhật ký" (Mọi thành viên TVGP)
         CreateWorklogModal --> WorklogTab: Hủy / Lưu thành công
         WorklogTab --> EditWorklogModal: Click "Chỉnh sửa worklog"
         EditWorklogModal --> WorklogTab: Hủy / Lưu thành công

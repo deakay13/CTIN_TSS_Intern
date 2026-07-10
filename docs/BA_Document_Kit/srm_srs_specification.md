@@ -370,10 +370,10 @@ Module cho phép nhân viên quản lý các kế hoạch công tác cho các ho
 
 | FR ID | Mô tả | Actor |
 |---|---|---|
-| PLN-FR-01 | Xem danh sách kế hoạch của bản thân | Employee |
-| PLN-FR-02 | Tạo mới kế hoạch | Employee |
-| PLN-FR-03 | Chỉnh sửa kế hoạch của bản thân | Employee |
-| PLN-FR-04 | Xoá kế hoạch | Employee |
+| PLN-FR-01 | Xem danh sách kế hoạch của bản thân | Employee, UnitManager, Manager |
+| PLN-FR-02 | Tạo mới kế hoạch | Employee, UnitManager, Manager |
+| PLN-FR-03 | Chỉnh sửa kế hoạch của bản thân | Employee, UnitManager, Manager |
+| PLN-FR-04 | Xoá kế hoạch | Employee, UnitManager, Manager |
 | PLN-FR-05 | Hệ thống ghi lịch sử thay đổi kế hoạch | System |
 | PLN-FR-06 | Hệ thống tự động dọn dẹp liên kết kế hoạch khi danh mục bị xoá | System |
 
@@ -412,18 +412,18 @@ Module cho phép Admin import dữ liệu hàng loạt từ file Excel (bao gồ
 
 | FR ID | Mô tả | Actor |
 |---|---|---|
-| SYNC-FR-01 | Upload file Excel chứa dữ liệu Dự án và Worklog | Manager, UnitManager |
+| SYNC-FR-01 | Upload file Excel chứa dữ liệu Dự án và Worklog | Manager |
 | SYNC-FR-02 | Hệ thống đọc và phân tích (parse) file Excel đa sheet | System |
 | SYNC-FR-03 | Hệ thống validate dữ liệu cấp độ 1: Kiểm tra định dạng, trường bắt buộc | System |
 | SYNC-FR-04 | Hệ thống validate dữ liệu cấp độ 2: Cross-sheet – Kiểm tra mã nhân sự trong worklog có tồn tại trong hệ thống không | System |
 | SYNC-FR-05 | Hệ thống validate BU của dự án so với danh mục BU trong hệ thống | System |
 | SYNC-FR-06 | Hệ thống validate AM của dự án, phân giải thành email chính thức | System |
-| SYNC-FR-07 | Người dùng xem trước (Preview) kết quả phân tích trước khi thực thi | Manager, UnitManager |
+| SYNC-FR-07 | Người dùng xem trước (Preview) kết quả phân tích trước khi thực thi | Manager |
 | SYNC-FR-08 | Thực thi import theo thứ tự: Dự án → Worklog → Báo cáo tuần | System |
 | SYNC-FR-09 | Hiển thị tiến độ import theo từng bước (phần trăm hoàn thành) | System |
 | SYNC-FR-10 | Hiển thị kết quả tổng hợp sau khi import (thành công/thất bại) | System |
 | SYNC-FR-11 | Cho phép xuất file báo cáo lỗi (chứa các dòng thất bại kèm lý do) | System |
-| SYNC-FR-12 | Cho phép sao lưu toàn bộ dữ liệu dự án và worklog từ SharePoint ra file Excel dự phòng khớp mẫu Import Hub | Manager, UnitManager |
+| SYNC-FR-12 | Cho phép sao lưu toàn bộ dữ liệu dự án và worklog từ SharePoint ra file Excel dự phòng khớp mẫu Import Hub | Manager |
 
 ### 6.3. Cấu trúc file Excel đầu vào
 
