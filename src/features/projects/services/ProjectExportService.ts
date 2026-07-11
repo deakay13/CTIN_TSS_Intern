@@ -1027,7 +1027,10 @@ export default class ProjectExportService {
         });
       }
     } else if (timeFilterMode === "year") {
-      for (let w = 1; w <= 52; w++) {
+      // ISO 8601: Dec 28 is always in the last ISO week of the year,
+      // so this correctly handles years with 53 weeks (e.g. 2026).
+      const lastISOWeek = getISOWeekNumber(new Date(currentYear, 11, 28));
+      for (let w = 1; w <= lastISOWeek; w++) {
         columns.push({
           key: `W${w}`,
           label: `Tuần ${w}`,
