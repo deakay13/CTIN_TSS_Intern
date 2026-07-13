@@ -18,6 +18,34 @@ import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
 import { SpotlightSearch, ToastProvider, ErrorBoundary } from "@core/ui";
 import { useActivityLogger } from "@core/hooks/useActivityLogger";
 import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import { ThemeProvider, createTheme } from "@fluentui/react";
+
+const lightTheme = createTheme({
+  palette: {
+    themePrimary: '#006aad',
+    themeLighterAlt: '#f3f8fc',
+    themeLighter: '#d3e6f5',
+    themeLight: '#b0d1ed',
+    themeTertiary: '#6da7db',
+    themeSecondary: '#1d7cc2',
+    themeDarkAlt: '#00609d',
+    themeDark: '#005185',
+    themeDarker: '#003c62',
+    neutralLighterAlt: '#faf9f8',
+    neutralLighter: '#f3f2f1',
+    neutralLight: '#edebe9',
+    neutralQuaternaryAlt: '#e1dfdd',
+    neutralQuaternary: '#d2d0ce',
+    neutralTertiaryAlt: '#c8c6c4',
+    neutralTertiary: '#a19f9d',
+    neutralSecondary: '#605e5c',
+    neutralPrimaryAlt: '#3b3a39',
+    neutralPrimary: '#323130',
+    neutralDark: '#201f1e',
+    black: '#000000',
+    white: '#ffffff',
+  }
+});
 
 export interface ISrmProps {
   context: WebPartContext;
@@ -129,38 +157,40 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
   }, []);
 
   return (
-    <ToastProvider position="top-right" maxToasts={5}>
-      <ListPreferenceProvider>
-        <ErrorBoundary>
-          <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <DeepLinkNavigator context={context}>
-              <div
-                className={`${styles.srm} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
-              >
-                <Routes>
-                  {routeElements.map(({ route, element }) => (
-                    <Route
-                      key={route.key}
-                      path={buildRoutePath(route)}
-                      element={
-                        <Layout route={route} hiddenSidebarItems={hiddenSidebarItems}>
-                          {element}
-                        </Layout>
-                      }
-                    />
-                  ))}
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </div>
-            </DeepLinkNavigator>
-            <SpotlightSearch
-              isOpen={spotlightOpen}
-              onClose={() => setSpotlightOpen(false)}
-            />
-          </HashRouter>
-        </ErrorBoundary>
-      </ListPreferenceProvider>
-    </ToastProvider>
+    <ThemeProvider theme={lightTheme}>
+      <ToastProvider position="top-right" maxToasts={5}>
+        <ListPreferenceProvider>
+          <ErrorBoundary>
+            <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <DeepLinkNavigator context={context}>
+                <div
+                  className={`${styles.srm} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
+                >
+                  <Routes>
+                    {routeElements.map(({ route, element }) => (
+                      <Route
+                        key={route.key}
+                        path={buildRoutePath(route)}
+                        element={
+                          <Layout route={route} hiddenSidebarItems={hiddenSidebarItems}>
+                            {element}
+                          </Layout>
+                        }
+                      />
+                    ))}
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </div>
+              </DeepLinkNavigator>
+              <SpotlightSearch
+                isOpen={spotlightOpen}
+                onClose={() => setSpotlightOpen(false)}
+              />
+            </HashRouter>
+          </ErrorBoundary>
+        </ListPreferenceProvider>
+      </ToastProvider>
+    </ThemeProvider>
   );
 };
 

@@ -185,7 +185,14 @@ const ProjectTeamCell: React.FC<IProjectTeamCellProps> = ({ project }) => {
           directionalHint={DirectionalHint.bottomLeftEdge}
           setInitialFocus
           styles={{
-            calloutMain: { padding: 0, width: 260, borderRadius: 8, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" }
+            calloutMain: {
+              padding: 0,
+              width: 260,
+              borderRadius: 8,
+              boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
+              backgroundColor: "#ffffff",
+              color: "#1f2937",
+            }
           }}
         >
           {/* Header */}
