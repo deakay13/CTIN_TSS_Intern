@@ -240,6 +240,23 @@
   }
 }
 
+.departmentQuickFilter {
+  width: 190px;
+
+  > label {
+    display: none;
+  }
+
+  button {
+    height: 36px;
+    padding: 0 12px;
+    background: var(--color-surface-base);
+    color: var(--color-neutral-700);
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
 .filterBtnWrap {
   position: relative;
   display: inline-block;
@@ -614,6 +631,10 @@
     width: 100%;
     flex-wrap: wrap;
     justify-content: flex-start;
+  }
+
+  .departmentQuickFilter {
+    width: min(220px, 100%);
   }
 }
 

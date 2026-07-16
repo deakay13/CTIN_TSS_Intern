@@ -119,6 +119,7 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
         <button
           type="button"
           className={controlClassName}
+          aria-label={label}
           onClick={handleToggle}
           onKeyDown={handleKeyDown}
           disabled={disabled}

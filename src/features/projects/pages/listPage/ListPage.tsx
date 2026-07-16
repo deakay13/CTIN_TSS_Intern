@@ -91,6 +91,7 @@ interface IProjectFilters {
   leader: string;
   member: string;
   customer: string;
+  department: string;
 }
 
 interface IHistoryEventGroup {
@@ -122,6 +123,7 @@ const EMPTY_FILTERS: IProjectFilters = {
   leader: "",
   member: "",
   customer: "",
+  department: "",
 };
 
 const PROJECT_LIST_RETURN_STATE_KEY = "srm.projects.listReturnState";
@@ -570,7 +572,14 @@ const ProjectListPage: React.FC = () => {
     setSheetDragY(0);
   }, [sheetDragY]);
 
-  const activeFilterCount = React.useMemo(() => { let count = 0; const fieldKeys: (keyof IProjectFilters)[] = ['milestone', 'status', 'budget', 'bu', 'am', 'leader', 'member', 'customer']; for (const key of fieldKeys) { if (filters[key]) count++; } return count; }, [filters]); const hasAnyFilter = activeFilterCount > 0;
+  const popupFilterCount = React.useMemo(() => {
+    const fieldKeys: (keyof IProjectFilters)[] = [
+      "milestone", "status", "budget", "bu", "am", "leader", "member", "customer",
+    ];
+    return fieldKeys.filter((key) => Boolean(filters[key])).length;
+  }, [filters]);
+  const activeFilterCount = popupFilterCount + (filters.department ? 1 : 0);
+  const hasAnyFilter = activeFilterCount > 0;
 
   React.useEffect(() => {
     if (projectSearchOpen) {
@@ -1008,6 +1017,15 @@ const ProjectListPage: React.FC = () => {
     return [{ value: "", label: "Tất cả thành viên" }, ...Array.from(titles).sort().map((t) => ({ value: t, label: t }))];
   }, [ctx.filteredProjects]);
 
+  const departmentOptions = React.useMemo(() => {
+    return [
+      { value: "", label: "Tất cả phòng ban" },
+      ...[...departments]
+        .sort((a, b) => a.name.localeCompare(b.name, "vi"))
+        .map((department) => ({ value: department.code, label: department.name })),
+    ];
+  }, [departments]);
+
   // ── Local filter after VM search ──────────────────────────────────────────
   const localFiltered = React.useMemo(() => {
     let items = ctx.filteredProjects;
@@ -1025,6 +1043,18 @@ const ProjectListPage: React.FC = () => {
     }
     if (filters.leader) items = items.filter((p) => p.leaderName === filters.leader);
     if (filters.member) items = items.filter((p) => p.memberNames?.includes(filters.member));
+    if (filters.department) {
+      const departmentEmails = new Set(deptMembersMap[filters.department] || []);
+      items = items.filter((p) => {
+        const leaderMatch = p.leaderEmail
+          ? departmentEmails.has(p.leaderEmail.toLowerCase())
+          : false;
+        const memberMatch = p.memberEmails?.some((email) =>
+          departmentEmails.has(email.toLowerCase()),
+        ) ?? false;
+        return leaderMatch || memberMatch;
+      });
+    }
 
     // Mặc định sort theo ngày cập nhật mới nhất trước (bao gồm cả cập nhật từ nhật ký công việc)
     items = [...items].sort((a, b) => {
@@ -1044,7 +1074,7 @@ const ProjectListPage: React.FC = () => {
     });
 
     return items;
-  }, [ctx.filteredProjects, filters]);
+  }, [ctx.filteredProjects, filters, employees, deptMembersMap, ctx.projectLatestWorklogMap]);
 
   const [isExportModalOpen, setIsExportModalOpen] = React.useState(false);
   const [isExporting, setIsExporting] = React.useState(false);
@@ -1645,10 +1675,22 @@ const ProjectListPage: React.FC = () => {
             </div>
 
             <div className={styles.actionGroup}>
+              {ctx.isManager && (
+                <DropdownField
+                  label="Phòng ban"
+                  options={departmentOptions}
+                  value={filters.department}
+                  className={styles.departmentQuickFilter}
+                  onChange={(department) => {
+                    setFilters((previous) => ({ ...previous, department }));
+                    setPendingFilters((previous) => ({ ...previous, department }));
+                  }}
+                />
+              )}
               <button
                 type="button"
                 ref={filterBtnRef}
-                className={`${styles.filterBtn} ${activeFilterCount > 0 || filterCalloutOpen ? styles.activeFilter : ""}`}
+                className={`${styles.filterBtn} ${popupFilterCount > 0 || filterCalloutOpen ? styles.activeFilter : ""}`}
                 onClick={() => {
                   setPendingFilters(filters);
                   setFilterCalloutOpen(true);
@@ -1888,9 +1930,9 @@ const ProjectListPage: React.FC = () => {
             {/* Header */}
             <div style={{ display: "flex", alignItems: "center", padding: "4px 16px 12px", borderBottom: "1px solid #e5e7eb", flexShrink: 0, gap: 8 }}>
               <span style={{ fontWeight: 700, fontSize: 16, color: "#111827", flex: 1 }}>Bộ lọc</span>
-              {activeFilterCount > 0 && (
+              {popupFilterCount > 0 && (
                 <span style={{ fontSize: 12, fontWeight: 600, backgroundColor: "#006aad", color: "#fff", borderRadius: 10, padding: "2px 8px" }}>
-                  {activeFilterCount}
+                  {popupFilterCount}
                 </span>
               )}
               <button
