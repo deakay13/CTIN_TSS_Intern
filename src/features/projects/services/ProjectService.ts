@@ -310,11 +310,18 @@ export default class ProjectService {
     }
 
     if (role === SRMRole.UnitManager && userEmail) {
-      if (project.leaderEmail) {
-        return deptEmails.map(e => e.toLowerCase()).includes(project.leaderEmail.toLowerCase());
-      }
-      // Nếu dự án chưa có Phụ trách chính (leaderEmail), người tạo dự án vẫn được quyền sửa
-      return !!(project.authorEmail && project.authorEmail.toLowerCase() === userEmail.toLowerCase());
+      const normalizedUserEmail = userEmail.toLowerCase();
+      const isCreator = project.authorEmail?.toLowerCase() === normalizedUserEmail;
+      const leaderBelongsToDepartment = !!(
+        project.leaderEmail &&
+        deptEmails.some(
+          (email) => email.toLowerCase() === project.leaderEmail?.toLowerCase(),
+        )
+      );
+
+      // UnitManager keeps edit/delete rights for projects they created, even
+      // when the assigned Leader belongs to another department.
+      return isCreator || leaderBelongsToDepartment;
     }
 
     if (role === SRMRole.Employee && userEmail) {
@@ -351,6 +358,9 @@ export default class ProjectService {
     }
 
     if (scopeInfo.role === SRMRole.UnitManager) {
+      if (project.authorEmail?.toLowerCase() === normalizedEmail) {
+        return true;
+      }
       if (!scopeInfo.departmentCode) return false;
       const deptEmails = await this.deptRepo.getEmailsByDeptCode(scopeInfo.departmentCode);
       return !!(project.leaderEmail && deptEmails.map(e => e.toLowerCase()).includes(project.leaderEmail.toLowerCase()));

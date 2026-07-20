@@ -295,7 +295,6 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   }, [form.milestoneId, form.statusId, milestoneOptions, statusOptions]);
 
   const isFormReadOnly = !canEdit || (isFinished && currentUserRole !== SRMRole.Manager);
-  const isSensitiveFieldsDisabled = isFormReadOnly || (currentUserRole !== SRMRole.Manager && isEdit);
   const budgetDisplay = typeof form.budget === "number"
     ? form.budget.toLocaleString("en-US")
     : "";
@@ -370,7 +369,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   options={[{ value: "", label: "— Chọn BU —" }, ...buOpts]}
                   value={form.businessUnitCode}
                   onChange={(v) => setField("businessUnitCode", v)}
-                  disabled={isFormReadOnly || isSensitiveFieldsDisabled}
+                  disabled={isFormReadOnly}
                   error={errors.businessUnitCode}
                 />
                 <SearchableDropdown
@@ -380,7 +379,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                   value={form.am || null}
                   onChange={(v) => setField("am", v || "")}
                   placeholder={!form.businessUnitCode ? "Vui lòng chọn BU trước..." : "Chọn AM (lọc theo BU)..."}
-                  disabled={isFormReadOnly || !form.businessUnitCode || isSensitiveFieldsDisabled}
+                  disabled={isFormReadOnly || !form.businessUnitCode}
                   error={errors.am}
                 />
               </div>
