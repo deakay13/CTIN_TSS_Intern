@@ -125,17 +125,10 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
   const ctx = useProjectContext();
   const navigate = useNavigate();
   const canEdit = ctx.canEditProject(p);
+  const canDelete = ctx.canDeleteProject(p);
   const canManageMembers = canEdit && (ctx.isManager || ctx.isUnitManager);
   const trackingToken = getProjectTrackingToken(p);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
-
-  const isCrossDept = React.useMemo(() => {
-    if (!ctx.isUnitManager) return false;
-    const emails = p.memberEmails || [];
-    if (emails.length === 0) return false;
-    const allowedSet = new Set((ctx.deptEmails || []).map(e => e.toLowerCase()));
-    return emails.some(email => !allowedSet.has(email.toLowerCase()));
-  }, [ctx.isUnitManager, ctx.deptEmails, p.memberEmails]);
 
   // ── Member panel state ────────────────────────────────────────────────────
   const [showMemberPanel, setShowMemberPanel] = React.useState(false);
@@ -514,7 +507,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
               <Icon iconName="Edit" />
               <span>Sửa</span>
             </button>
-            {(ctx.isManager || (ctx.isUnitManager && !isCrossDept)) && (
+            {canDelete && (
               <>
                 <div className={styles.actionDivider} />
                 <button

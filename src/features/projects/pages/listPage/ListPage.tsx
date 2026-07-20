@@ -1587,10 +1587,7 @@ const ProjectListPage: React.FC = () => {
         align: "center",
         render: (p: IProject) => {
           const canEdit = ctx.canEditProject(p);
-          const isCrossDept = p.memberEmails && p.memberEmails.length > 0 && ctx.isUnitManager && (() => {
-            const allowedSet = new Set(ctx.deptEmails.map(e => e.toLowerCase()));
-            return p.memberEmails.some(email => !allowedSet.has(email.toLowerCase()));
-          })();
+          const canDelete = ctx.canDeleteProject(p);
           return (
             <div className={styles.actionBtns} onClick={(e) => e.stopPropagation()}>
               <ViewButton
@@ -1609,7 +1606,7 @@ const ProjectListPage: React.FC = () => {
                       navigate(`/projects/edit/${p.id}`);
                     }}
                   />
-                  {(ctx.isManager || (ctx.isUnitManager && !isCrossDept)) && (
+                  {canDelete && (
                     <DeleteButton
                       variant="icon"
                       onClick={async () => {

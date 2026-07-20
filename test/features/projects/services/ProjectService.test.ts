@@ -44,24 +44,35 @@ function createProject(overrides: Partial<IProject> = {}): IProject {
   };
 }
 
-function createService(project: IProject) {
+interface ICreateServiceOptions {
+  role?: SRMRole;
+  departmentEmails?: string[];
+  categories?: Array<{ id: number; isFinish: boolean }>;
+}
+
+function createService(
+  project: IProject,
+  options: ICreateServiceOptions = {},
+) {
+  const role = options.role ?? SRMRole.UnitManager;
+  const departmentEmails = options.departmentEmails ?? OWN_DEPARTMENT_EMAILS;
   const projectRepository = {
     context: {},
     getById: jest.fn().mockResolvedValue(project),
     delete: jest.fn().mockResolvedValue(undefined),
   };
   const departmentRepository = {
-    getUserSRMRole: jest.fn().mockResolvedValue(SRMRole.UnitManager),
+    getUserSRMRole: jest.fn().mockResolvedValue(role),
     getEmployeeProfile: jest.fn().mockResolvedValue({ deptCode: "BU1" }),
-    getEmailsByDeptCode: jest.fn().mockResolvedValue(OWN_DEPARTMENT_EMAILS),
+    getEmailsByDeptCode: jest.fn().mockResolvedValue(departmentEmails),
   };
   const service = new ProjectService(
     projectRepository as never,
     departmentRepository as never,
   );
 
-  // Avoid loading category data; these tests use active projects.
-  (service as unknown as { categoriesCache: unknown[] }).categoriesCache = [];
+  (service as unknown as { categoriesCache: unknown[] }).categoriesCache =
+    options.categories ?? [];
 
   return { service, projectRepository, departmentRepository };
 }
@@ -148,13 +159,65 @@ describe("ProjectService UnitManager creator permissions", () => {
     expect(projectRepository.delete).toHaveBeenCalledWith(project.id);
   });
 
-  it("still blocks deletion when the project has a cross-department member", async () => {
+  it("allows the creator to delete with a cross-department member", async () => {
     const project = createProject({ memberEmails: ["outside.member@ctin.vn"] });
     const { service, projectRepository } = createService(project);
 
+    await service.delete(project.id, CREATOR_EMAIL);
+
+    expect(projectRepository.delete).toHaveBeenCalledWith(project.id);
+  });
+
+  it("blocks a non-creator UnitManager when a member is cross-department", async () => {
+    const project = createProject({
+      authorEmail: "another.creator@ctin.vn",
+      leaderEmail: "own.leader@ctin.vn",
+      memberEmails: ["outside.member@ctin.vn"],
+    });
+    const { service, projectRepository } = createService(project);
+
     await expect(service.delete(project.id, CREATOR_EMAIL)).rejects.toThrow(
-      "nhân sự chéo phòng ban",
+      "Bạn không có quyền xóa dự án này.",
     );
     expect(projectRepository.delete).not.toHaveBeenCalled();
+  });
+
+  it("blocks the UnitManager creator when the project is finished", async () => {
+    const project = createProject({ milestoneId: 99 });
+    const { service, projectRepository } = createService(project, {
+      categories: [{ id: 99, isFinish: true }],
+    });
+
+    await expect(service.delete(project.id, CREATOR_EMAIL)).rejects.toThrow(
+      "Bạn không có quyền xóa dự án này.",
+    );
+    expect(projectRepository.delete).not.toHaveBeenCalled();
+  });
+
+  it("does not allow an Employee leader to delete", async () => {
+    const project = createProject({ leaderEmail: CREATOR_EMAIL });
+    const { service, projectRepository } = createService(project, {
+      role: SRMRole.Employee,
+    });
+
+    await expect(service.delete(project.id, CREATOR_EMAIL)).rejects.toThrow(
+      "Bạn không có quyền xóa dự án này.",
+    );
+    expect(projectRepository.delete).not.toHaveBeenCalled();
+  });
+
+  it("keeps Manager delete permission for finished cross-department projects", async () => {
+    const project = createProject({
+      milestoneId: 99,
+      memberEmails: ["outside.member@ctin.vn"],
+    });
+    const { service, projectRepository } = createService(project, {
+      role: SRMRole.Manager,
+      categories: [{ id: 99, isFinish: true }],
+    });
+
+    await service.delete(project.id, CREATOR_EMAIL);
+
+    expect(projectRepository.delete).toHaveBeenCalledWith(project.id);
   });
 });

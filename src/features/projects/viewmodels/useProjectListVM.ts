@@ -311,19 +311,35 @@ export const useProjectListVM = (
   const isUnitManager = scopeInfo?.role === SRMRole.UnitManager;
   const canCreate = isManager || isUnitManager;
 
-  // Pre-compute edit permissions for all loaded projects
+  // Pre-compute edit/delete permissions for all loaded projects
   const [editableMap, setEditableMap] = React.useState<Record<number, boolean>>({});
+  const [deletableMap, setDeletableMap] = React.useState<Record<number, boolean>>({});
 
   React.useEffect(() => {
     if (!scopeInfo || projects.length === 0) return;
     let cancelled = false;
 
     const resolveAll = () => {
-      const map: Record<number, boolean> = {};
-      projects.forEach((p) => {
-         map[p.id] = serviceRef.current.canEdit(scopeInfo.role, p, currentUserEmail, deptEmails);
+      const editMap: Record<number, boolean> = {};
+      const deleteMap: Record<number, boolean> = {};
+      projects.forEach((project) => {
+        editMap[project.id] = serviceRef.current.canEdit(
+          scopeInfo.role,
+          project,
+          currentUserEmail,
+          deptEmails,
+        );
+        deleteMap[project.id] = serviceRef.current.canDelete(
+          scopeInfo.role,
+          project,
+          currentUserEmail,
+          deptEmails,
+        );
       });
-      if (!cancelled) setEditableMap(map);
+      if (!cancelled) {
+        setEditableMap(editMap);
+        setDeletableMap(deleteMap);
+      }
     };
 
     resolveAll();
@@ -333,6 +349,11 @@ export const useProjectListVM = (
   const canEditProject = React.useCallback(
     (project: IProject) => editableMap[project.id] ?? false,
     [editableMap],
+  );
+
+  const canDeleteProject = React.useCallback(
+    (project: IProject) => deletableMap[project.id] ?? false,
+    [deletableMap],
   );
 
   // ── CRUD handlers ──────────────────────────────────────────────────────────
@@ -400,6 +421,7 @@ export const useProjectListVM = (
     syncService: syncServiceRef.current,
 
     canEditProject,
+    canDeleteProject,
     handleDelete,
     updateProjectInList,
     worklogRepo: worklogRepoRef.current,

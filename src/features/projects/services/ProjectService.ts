@@ -248,16 +248,8 @@ export default class ProjectService {
       deptEmails = await this.deptRepo.getEmailsByDeptCode(profile.deptCode);
     }
 
-    if (!this.canEdit(role, existingProject, actorEmail, deptEmails) || role === SRMRole.Employee) {
+    if (!this.canDelete(role, existingProject, actorEmail, deptEmails)) {
       throw new Error("Bạn không có quyền xóa dự án này.");
-    }
-
-    if (role === SRMRole.UnitManager && existingProject.memberEmails && existingProject.memberEmails.length > 0) {
-      const allowedEmailsSet = new Set(deptEmails.map(e => e.toLowerCase()));
-      const hasCross = existingProject.memberEmails.some(email => !allowedEmailsSet.has(email.toLowerCase()));
-      if (hasCross) {
-        throw new Error("Bạn không thể xóa dự án có chứa nhân sự chéo phòng ban.");
-      }
     }
 
     await this.repo.delete(id);
@@ -329,6 +321,27 @@ export default class ProjectService {
     }
 
     return false; // read-only
+  }
+
+  public canDelete(
+    role: SRMRole,
+    project: IProject,
+    userEmail?: string,
+    deptEmails: string[] = [],
+  ): boolean {
+    if (role === SRMRole.Employee) return false;
+    if (!this.canEdit(role, project, userEmail, deptEmails)) return false;
+    if (role === SRMRole.Manager) return true;
+    if (role !== SRMRole.UnitManager || !userEmail) return false;
+
+    const normalizedUserEmail = userEmail.toLowerCase();
+    const isCreator = project.authorEmail?.toLowerCase() === normalizedUserEmail;
+    if (isCreator) return true;
+
+    const allowedEmails = new Set(deptEmails.map((email) => email.toLowerCase()));
+    return !(project.memberEmails || []).some(
+      (email) => !allowedEmails.has(email.toLowerCase()),
+    );
   }
 
   private async assertCanCreate(email: string): Promise<void> {
