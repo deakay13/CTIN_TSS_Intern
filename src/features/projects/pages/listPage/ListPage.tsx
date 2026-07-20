@@ -49,10 +49,36 @@ import type { IReportWeekGroup } from "./panels/ProjectPanelShared";
 import styles from "./ListPage.module.scss";
 import ProjectListDesktop from "./desktop/ProjectListDesktop";
 import ProjectListMobile from "./mobile/ProjectListMobile";
+import {
+  ColumnCustomizerPanel,
+  useTablePreferenceVM,
+  type IColumnPreferenceOption,
+} from "@core/preferences";
 
 
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+const PROJECT_TABLE_SCREEN_KEY = "srm.project-list";
+const PROJECT_COLUMN_OPTIONS: IColumnPreferenceOption[] = [
+  { id: "updatedAt", label: "Cập nhật" },
+  { id: "projectCode", label: "Mã dự án" },
+  { id: "projectName", label: "Tên dự án" },
+  { id: "description", label: "Mô tả dự án" },
+  { id: "startDate", label: "Bắt đầu" },
+  { id: "milestone", label: "Giai đoạn" },
+  { id: "status", label: "Kết quả dự án" },
+  { id: "budget", label: "Ngân sách" },
+  { id: "customer", label: "Khách hàng" },
+  { id: "businessUnit", label: "BU" },
+  { id: "am", label: "AM" },
+  { id: "leader", label: "Phụ trách" },
+  { id: "members", label: "Thành viên" },
+  { id: "actions", label: "Hành động" },
+];
+const DEFAULT_PROJECT_COLUMN_ORDER = PROJECT_COLUMN_OPTIONS.map(
+  (column) => column.id,
+);
 
 function matchEmployeeName(empCode: string, employees: { email: string; name: string }[]): string | null {
   const cleanCode = removeVietnameseTones(empCode || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -444,6 +470,13 @@ const ProjectListPage: React.FC = () => {
   const location = useLocation();
   const isMobile = useIsMobile();
   const toast = useToast();
+  const [columnCustomizerOpen, setColumnCustomizerOpen] = React.useState(false);
+  const tablePreference = useTablePreferenceVM({
+    context: ctx.context,
+    userEmail: ctx.currentUser?.email || "",
+    screenKey: PROJECT_TABLE_SCREEN_KEY,
+    defaultColumnOrder: DEFAULT_PROJECT_COLUMN_ORDER,
+  });
   const initialReturnStateRef = React.useRef<IProjectListReturnState | null>(readProjectListReturnState());
   const [employees, setEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
   const [exportEmployees, setExportEmployees] = React.useState<{ id: number; name: string; email: string }[]>([]);
@@ -1321,6 +1354,7 @@ const ProjectListPage: React.FC = () => {
   const columns: Column<IProject>[] = React.useMemo(
     () => [
       {
+        id: "updatedAt",
         title: "Cập nhật",
         width: "104px",
         align: "center",
@@ -1383,6 +1417,7 @@ const ProjectListPage: React.FC = () => {
       },
 
       {
+        id: "projectCode",
         title: "Mã dự án",
         width: "150px",
         align: "left",
@@ -1395,6 +1430,7 @@ const ProjectListPage: React.FC = () => {
         ),
       },
       {
+        id: "projectName",
         title: "Tên dự án",
         width: "280px",
         align: "left",
@@ -1410,6 +1446,7 @@ const ProjectListPage: React.FC = () => {
         ),
       },
       {
+        id: "description",
         title: "Mô tả dự án",
         width: "220px",
         align: "left",
@@ -1431,6 +1468,7 @@ const ProjectListPage: React.FC = () => {
         ),
       },
       {
+        id: "startDate",
         title: "Bắt đầu",
         width: "96px",
         align: "center",
@@ -1443,6 +1481,7 @@ const ProjectListPage: React.FC = () => {
           </span>,
       },
       {
+        id: "milestone",
         title: "Giai đoạn",
         width: "110px",
         align: "center",
@@ -1451,6 +1490,7 @@ const ProjectListPage: React.FC = () => {
         render: (p) => <span className={`${styles.compactTextCell} ${styles.cellCenter}`}>{p.milestoneTitle || "—"}</span>,
       },
       {
+        id: "status",
         title: "Kết quả dự án",
         width: "132px",
         align: "center",
@@ -1459,6 +1499,7 @@ const ProjectListPage: React.FC = () => {
         render: (p) => <span className={`${styles.compactTextCell} ${styles.cellCenter}`}>{p.statusTitle || "—"}</span>,
       },
       {
+        id: "budget",
         title: "Ngân sách",
         width: "106px",
         align: "right",
@@ -1470,6 +1511,7 @@ const ProjectListPage: React.FC = () => {
         ),
       },
       {
+        id: "customer",
         title: "Khách hàng",
         width: "128px",
         align: "left",
@@ -1491,6 +1533,7 @@ const ProjectListPage: React.FC = () => {
         ),
       },
       {
+        id: "businessUnit",
         title: "BU",
         width: "58px",
         align: "center",
@@ -1498,6 +1541,7 @@ const ProjectListPage: React.FC = () => {
         render: (p) => <span className={styles.cellCenter}>{p.businessUnitCode || "—"}</span>,
       },
       {
+        id: "am",
         title: "AM",
         width: "84px",
         align: "left",
@@ -1517,6 +1561,7 @@ const ProjectListPage: React.FC = () => {
         },
       },
       {
+        id: "leader",
         title: "Phụ trách",
         width: "96px",
         align: "left",
@@ -1525,6 +1570,7 @@ const ProjectListPage: React.FC = () => {
         render: (p) => <span className={`${styles.compactTextCell} ${styles.cellLeft}`}>{formatProjectPerson(p.leaderEmail) || "—"}</span>,
       },
       {
+        id: "members",
         title: "Thành viên",
         width: "96px",
         align: "center",
@@ -1535,6 +1581,7 @@ const ProjectListPage: React.FC = () => {
         ),
       },
       {
+        id: "actions",
         title: "Hành động",
         width: "96px",
         align: "center",
@@ -1583,6 +1630,40 @@ const ProjectListPage: React.FC = () => {
     ],
     [ctx, navigate, openProjectDetail, openProjectPanel],
   );
+
+  const orderedColumns = React.useMemo(() => {
+    const byId = new Map(
+      columns.map((column, index) => [column.id || `column-${index}`, column]),
+    );
+    const ordered = tablePreference.columnOrder
+      .map((columnId) => byId.get(columnId))
+      .filter((column): column is Column<IProject> => Boolean(column));
+    const orderedIds = new Set(ordered.map((column) => column.id));
+    columns.forEach((column) => {
+      if (!orderedIds.has(column.id)) ordered.push(column);
+    });
+    return ordered;
+  }, [columns, tablePreference.columnOrder]);
+
+  const visibleColumns = React.useMemo(() => {
+    const hiddenColumnIds = new Set(tablePreference.hiddenColumnIds);
+    return orderedColumns.filter(
+      (column) => !column.id || !hiddenColumnIds.has(column.id),
+    );
+  }, [orderedColumns, tablePreference.hiddenColumnIds]);
+
+  const handleApplyColumnPreferences = React.useCallback(async (
+    columnOrder: string[],
+    hiddenColumnIds: string[],
+  ) => {
+    await tablePreference.savePreferences(columnOrder, hiddenColumnIds);
+    toast.success("Đã lưu cách hiển thị cột của bạn.");
+  }, [tablePreference.savePreferences, toast]);
+
+  const handleResetColumnOrder = React.useCallback(async () => {
+    await tablePreference.resetToDefault();
+    toast.success("Đã khôi phục thứ tự cột mặc định.");
+  }, [tablePreference.resetToDefault, toast]);
 
   return (
     <DataLoader
@@ -1699,7 +1780,18 @@ const ProjectListPage: React.FC = () => {
                 Bộ lọc
               </button>
 
-
+              {!isMobile && (
+                <button
+                  type="button"
+                  className={formControlStyles.buttonGhost}
+                  onClick={() => setColumnCustomizerOpen(true)}
+                  disabled={tablePreference.loading}
+                  title={tablePreference.error || "Thay đổi thứ tự các cột"}
+                >
+                  <Icon iconName="ColumnOptions" style={{ marginRight: 6 }} />
+                  Sắp xếp cột
+                </button>
+              )}
 
               {(ctx.isManager || ctx.isUnitManager) && !isMobile && (
                 <button
@@ -1759,7 +1851,7 @@ const ProjectListPage: React.FC = () => {
         ) : (
           <ProjectListDesktop
             paginatedItems={paginatedItems as IProject[]}
-            columns={columns}
+            columns={visibleColumns}
             isFirstLoad={isFirstLoad}
             projectTableScrollRef={projectTableScrollRef}
             getProjectRowStyle={getProjectRowStyle}
@@ -1774,6 +1866,18 @@ const ProjectListPage: React.FC = () => {
             openProjectPanel={openProjectPanel}
           />
         )}
+
+        <ColumnCustomizerPanel
+          isOpen={columnCustomizerOpen}
+          columns={PROJECT_COLUMN_OPTIONS}
+          columnOrder={tablePreference.columnOrder}
+          hiddenColumnIds={tablePreference.hiddenColumnIds}
+          loading={tablePreference.loading}
+          saving={tablePreference.saving}
+          onClose={() => setColumnCustomizerOpen(false)}
+          onApply={handleApplyColumnPreferences}
+          onReset={handleResetColumnOrder}
+        />
 
         {/* ── FAB: Thêm mới (Mobile only) ── */}
         {isMobile && ctx.canCreate && (

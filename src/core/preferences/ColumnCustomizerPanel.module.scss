@@ -1,0 +1,187 @@
+.description {
+  margin: 0 0 12px;
+  color: #4b5563;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.visibilityToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  margin-bottom: 8px;
+  padding: 0 4px;
+  color: #64748b;
+  font-size: 12px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: #006aad;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: #eaf3fc;
+    }
+
+    &:disabled {
+      color: #94a3b8;
+      cursor: default;
+    }
+  }
+}
+
+.columnList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.columnItem {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid transparent;
+  border-bottom-color: #e5e7eb;
+  border-radius: 4px;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+
+  &:hover {
+    border-color: #dbeafe;
+    background: #f8fbff;
+  }
+}
+
+.dragging {
+  opacity: 0.55;
+  border-color: #006aad;
+}
+
+.hiddenColumn {
+  background: #f8fafc;
+
+  .columnLabel {
+    color: #94a3b8;
+    font-weight: 500;
+  }
+}
+
+.dragHandle {
+  flex: 0 0 auto;
+  color: #64748b;
+  font-size: 16px;
+  cursor: grab;
+  margin-right: 10px;
+}
+
+.visibilityCheckbox {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-right: 10px;
+}
+
+.columnLabel {
+  flex: 1;
+  min-width: 0;
+  color: #1f2937;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moreButton {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  color: #475569;
+
+  &:hover {
+    background: #eaf3fc;
+    color: #006aad;
+  }
+}
+
+.loadingMessage,
+.errorMessage {
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.loadingMessage {
+  background: #f8fafc;
+  color: #64748b;
+}
+
+.errorMessage {
+  margin-bottom: 12px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+
+.footerSpacer {
+  flex: 1;
+}
+
+.resetButton,
+.cancelButton,
+.applyButton {
+  white-space: nowrap;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+}
+
+.resetButton {
+  background: transparent;
+  color: #475569;
+}
+
+.cancelButton {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.applyButton {
+  background: #006aad;
+  color: #ffffff;
+}
+
+@media (max-width: 480px) {
+  .footer {
+    flex-wrap: wrap;
+  }
+
+  .resetButton {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .footerSpacer {
+    display: none;
+  }
+}

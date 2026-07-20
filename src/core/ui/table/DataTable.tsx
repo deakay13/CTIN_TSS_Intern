@@ -5,6 +5,8 @@ import { useIsMobile, useResetScroll } from "@core/hooks";
 import styles from "./DataTable.module.scss";
 
 export type Column<T> = {
+  /** Stable identifier used by sorting, pinning, and user-defined column order. */
+  id?: string;
   title: React.ReactNode;
   render: (item: T) => React.ReactNode;
   width?: string;
@@ -15,6 +17,10 @@ export type Column<T> = {
   right?: string | number;
   sortAccessor?: (item: T) => string | number | Date | null | undefined;
 };
+
+function getColumnId<T>(column: Column<T>, index: number): string {
+  return column.id || `column-${index}`;
+}
 
 type DataTableProps<T> = {
   items: T[];
@@ -174,7 +180,7 @@ function DataTable<T>({
 }: DataTableProps<T>) {
   const hasItems = items && items.length > 0;
   const [sortState, setSortState] = React.useState<{
-    index: number;
+    columnId: string;
     direction: "asc" | "desc";
   } | null>(null);
 
@@ -273,13 +279,13 @@ function DataTable<T>({
   // Check for mobile view (adjust breakpoint as needed, e.g., 768px)
   const isMobile = useIsMobile(768);
 
-  const [pinnedIndices, setPinnedIndices] = React.useState<number[]>(() => {
+  const [pinnedColumnIds, setPinnedColumnIds] = React.useState<string[]>(() => {
     // If mobile, start with no columns pinned
     if (isMobile) return [];
 
     return columns
-      .map((col, index) => (col.sticky === "left" ? index : -1))
-      .filter((index) => index !== -1);
+      .map((col, index) => (col.sticky === "left" ? getColumnId(col, index) : ""))
+      .filter(Boolean);
   });
 
   // Reactively reset/restore pinned columns when viewport transitions desktop ↔ mobile
@@ -287,23 +293,23 @@ function DataTable<T>({
   // persist incorrectly when the window is resized.
   React.useEffect(() => {
     if (isMobile) {
-      setPinnedIndices([]);
+      setPinnedColumnIds([]);
     } else {
-      setPinnedIndices(
+      setPinnedColumnIds(
         columns
-          .map((col, index) => (col.sticky === "left" ? index : -1))
-          .filter((index) => index !== -1)
+          .map((col, index) => (col.sticky === "left" ? getColumnId(col, index) : ""))
+          .filter(Boolean)
       );
     }
   }, [isMobile]); // eslint-disable-line react-hooks/exhaustive-deps
   // Note: columns intentionally omitted — only viewport change should trigger reset
 
-  const togglePin = React.useCallback((index: number) => {
-    setPinnedIndices((prev) => {
-      if (prev.includes(index)) {
-        return prev.filter((i) => i !== index);
+  const togglePin = React.useCallback((columnId: string) => {
+    setPinnedColumnIds((prev) => {
+      if (prev.includes(columnId)) {
+        return prev.filter((id) => id !== columnId);
       }
-      return [...prev, index].sort((a, b) => a - b);
+      return [...prev, columnId];
     });
   }, []);
 
@@ -311,14 +317,15 @@ function DataTable<T>({
     (
       colIndex: number,
     ): { isSticky: boolean; left: number | string; zIndex?: number } => {
-      if (!pinnedIndices.includes(colIndex)) {
+      const columnId = getColumnId(columns[colIndex], colIndex);
+      if (!pinnedColumnIds.includes(columnId)) {
         return { isSticky: false, left: "auto" };
       }
 
       // Calculate left offset based on previous pinned columns
       let leftOffset = 0;
       for (let i = 0; i < colIndex; i++) {
-        if (pinnedIndices.includes(i)) {
+        if (pinnedColumnIds.includes(getColumnId(columns[i], i))) {
           const widthVal = parseInt(columns[i].width || "0", 10);
           leftOffset += isNaN(widthVal) ? 0 : widthVal;
         }
@@ -326,17 +333,24 @@ function DataTable<T>({
 
       return { isSticky: true, left: leftOffset };
     },
-    [pinnedIndices, columns],
+    [pinnedColumnIds, columns],
   );
 
   const lastStickyIndex = React.useMemo(() => {
-    if (pinnedIndices.length === 0) return -1;
-    return Math.max(...pinnedIndices);
-  }, [pinnedIndices]);
+    let lastIndex = -1;
+    columns.forEach((column, index) => {
+      if (pinnedColumnIds.includes(getColumnId(column, index))) {
+        lastIndex = index;
+      }
+    });
+    return lastIndex;
+  }, [columns, pinnedColumnIds]);
 
   const sortedItems = React.useMemo(() => {
     if (!sortState) return items;
-    const col = columns[sortState.index];
+    const col = columns.find(
+      (column, index) => getColumnId(column, index) === sortState.columnId,
+    );
     if (!col?.sortAccessor) return items;
 
     const normalize = (value: string | number | Date | null | undefined) => {
@@ -414,9 +428,10 @@ function DataTable<T>({
             <tr>
               {columns.map((col, i) => {
                 const { isSticky, left } = getStickyState(i);
+                const columnId = getColumnId(col, i);
                 const isSortable = Boolean(col.sortAccessor);
                 const canPin = col.sticky !== "right";
-                const isActiveSort = sortState?.index === i;
+                const isActiveSort = sortState?.columnId === columnId;
                 const sortIconName = isActiveSort
                   ? sortState?.direction === "asc"
                     ? "SortUp"
@@ -438,11 +453,11 @@ function DataTable<T>({
                     onClick={() => {
                       if (!isSortable) return;
                       setSortState((prev) => {
-                        if (!prev || prev.index !== i) {
-                          return { index: i, direction: "asc" };
+                        if (!prev || prev.columnId !== columnId) {
+                          return { columnId, direction: "asc" };
                         }
                         return {
-                          index: i,
+                          columnId,
                           direction: prev.direction === "asc" ? "desc" : "asc",
                         };
                       });
@@ -467,13 +482,13 @@ function DataTable<T>({
                         {canPin && (
                           <Icon
                             iconName="Pinned"
-                            className={`${styles.pinIcon} ${pinnedIndices.includes(i) ? styles.pinIconActive : ""
+                            className={`${styles.pinIcon} ${pinnedColumnIds.includes(columnId) ? styles.pinIconActive : ""
                               }`}
                             onClick={(e) => {
                               e.stopPropagation();
-                              togglePin(i);
+                              togglePin(columnId);
                             }}
-                            title={pinnedIndices.includes(i) ? "Bỏ ghim cột" : "Ghim cột"}
+                            title={pinnedColumnIds.includes(columnId) ? "Bỏ ghim cột" : "Ghim cột"}
                           />
                         )}
                       </span>
@@ -525,9 +540,10 @@ function DataTable<T>({
           <tr>
             {columns.map((col, i) => {
               const { isSticky, left } = getStickyState(i);
+              const columnId = getColumnId(col, i);
               const isSortable = Boolean(col.sortAccessor);
               const canPin = col.sticky !== "right";
-              const isActiveSort = sortState?.index === i;
+              const isActiveSort = sortState?.columnId === columnId;
               const sortIconName = isActiveSort
                 ? sortState?.direction === "asc"
                   ? "SortUp"
@@ -549,11 +565,11 @@ function DataTable<T>({
                   onClick={() => {
                     if (!isSortable) return;
                     setSortState((prev) => {
-                      if (!prev || prev.index !== i) {
-                        return { index: i, direction: "asc" };
+                      if (!prev || prev.columnId !== columnId) {
+                        return { columnId, direction: "asc" };
                       }
                       return {
-                        index: i,
+                        columnId,
                         direction: prev.direction === "asc" ? "desc" : "asc",
                       };
                     });
@@ -578,13 +594,13 @@ function DataTable<T>({
                       {canPin && (
                         <Icon
                           iconName="Pinned"
-                          className={`${styles.pinIcon} ${pinnedIndices.includes(i) ? styles.pinIconActive : ""
+                          className={`${styles.pinIcon} ${pinnedColumnIds.includes(columnId) ? styles.pinIconActive : ""
                             }`}
                           onClick={(e) => {
                             e.stopPropagation();
-                            togglePin(i);
+                            togglePin(columnId);
                           }}
-                          title={pinnedIndices.includes(i) ? "Bỏ ghim cột" : "Ghim cột"}
+                          title={pinnedColumnIds.includes(columnId) ? "Bỏ ghim cột" : "Ghim cột"}
                         />
                       )}
                     </span>
