@@ -24,6 +24,7 @@ export interface ICustomTextFieldProps {
   rows?: number;
   autoResize?: boolean;
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  trailingAction?: React.ReactNode;
   onChange?: (value: string) => void;
   className?: string;
 }
@@ -44,6 +45,7 @@ const CustomTextField: React.FC<ICustomTextFieldProps> = ({
   rows = 4,
   autoResize = false,
   inputMode,
+  trailingAction,
   onChange,
   className
 }) => {
@@ -115,6 +117,26 @@ const CustomTextField: React.FC<ICustomTextFieldProps> = ({
           readOnly={readOnly}
           rows={rows}
         />
+      ) : trailingAction ? (
+        <div
+          className={[
+            styles.inputWithTrailingAction,
+            error ? styles.inputWithTrailingActionError : '',
+          ].filter(Boolean).join(' ')}
+          data-input-with-trailing-action
+        >
+          <input
+            className={`${controlClassName} ${styles.inputControlEmbedded}`}
+            value={value}
+            placeholder={placeholder}
+            onChange={handleChange}
+            disabled={disabled}
+            readOnly={readOnly}
+            type={type}
+            inputMode={inputMode}
+          />
+          <div className={styles.inputTrailingAction}>{trailingAction}</div>
+        </div>
       ) : (
         <input
           className={controlClassName}

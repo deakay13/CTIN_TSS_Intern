@@ -1,4 +1,4 @@
-import * as React from "react";
+﻿import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { IProject, IProjectInput } from "../models/IProject";
 import { CategoryRepository, type ICategory } from "@features/categories";
@@ -53,6 +53,52 @@ function isFormerEmploymentStatus(value?: string | null): boolean {
   return normalized === "nghi viec" || normalized === "nghiviec";
 }
 
+function buildDepartmentScopeMap(
+  departments: { Id: number; Code?: string; ParentDepartment?: { Id?: number } }[],
+): Record<string, number[]> {
+  const childrenByParent = new Map<number, number[]>();
+
+  departments.forEach((dept) => {
+    const parentId = dept.ParentDepartment?.Id;
+    if (!parentId || !dept.Id) return;
+    const list = childrenByParent.get(parentId) ?? [];
+    list.push(dept.Id);
+    childrenByParent.set(parentId, list);
+  });
+
+  const collect = (rootId: number): number[] => {
+    const stack = [rootId];
+    const visited = new Set<number>();
+    const result: number[] = [];
+
+    while (stack.length > 0) {
+      const current = stack.pop();
+      if (!current || visited.has(current)) continue;
+      visited.add(current);
+      result.push(current);
+      (childrenByParent.get(current) || []).forEach((childId) => stack.push(childId));
+    }
+
+    return result;
+  };
+
+  const map: Record<string, number[]> = {};
+  departments.forEach((dept) => {
+    if (!dept.Code) return;
+    const code = dept.Code.trim().toUpperCase();
+    map[code] = collect(dept.Id);
+  });
+
+  return map;
+}
+
+function compareAmByStatusThenName(a: IPersonOption, b: IPersonOption): number {
+  const aFormer = isFormerEmploymentStatus(a.employmentStatus);
+  const bFormer = isFormerEmploymentStatus(b.employmentStatus);
+  if (aFormer !== bFormer) return aFormer ? 1 : -1;
+  return a.title.localeCompare(b.title, "vi");
+}
+
 
 export interface ICategoryOption {
   id: number;
@@ -73,6 +119,7 @@ export interface IPersonOption {
 
 interface FormState {
   internalCode: string;
+  regenerateInternalCode: boolean;
   title: string;
   description: string;
   startDate: string;
@@ -90,6 +137,7 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   internalCode: "",
+  regenerateInternalCode: false,
   title: "",
   description: "",
   startDate: "",
@@ -142,25 +190,10 @@ export const useProjectFormVM = (
 
   // Employee options (for Leader / Members picker)
   const [personOptions, setPersonOptions] = React.useState<IPersonOption[]>([]);
-  // memberOptions: same as personOptions but Manager bị loại khỏi danh sách thành viên
+  // memberOptions: giống personOptions nhưng Manager bị loại khỏi danh sách thành viên
   const [memberOptions, setMemberOptions] = React.useState<IPersonOption[]>([]);
   const [allPersonOptions, setAllPersonOptions] = React.useState<IPersonOption[]>([]); // To resolve AM cross-BU
-  const [buEmailSet, setBuEmailSet] = React.useState<Set<string>>(new Set());
   const [buCodeToDeptIds, setBuCodeToDeptIds] = React.useState<Record<string, number[]>>({});
-
-  React.useEffect(() => {
-    if (!form.businessUnitCode) {
-      setBuEmailSet(new Set());
-      return;
-    }
-    let isMounted = true;
-    deptRepoRef.current.getEmailsByDeptCode(form.businessUnitCode).then((emails) => {
-      if (isMounted) setBuEmailSet(new Set(emails));
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, [form.businessUnitCode]);
 
   const amOptions = React.useMemo(() => {
     if (form.businessUnitCode === "Vietlot") {
@@ -170,61 +203,58 @@ export const useProjectFormVM = (
       const normalizedBuCode = form.businessUnitCode.trim().toUpperCase();
       const departmentIds = buCodeToDeptIds[normalizedBuCode] || [];
 
-      const optionsByDepartment = allPersonOptions.filter((person) => {
-        const hasMatchingDeptL2 = person.departmentL2Ids?.some((id) =>
-          departmentIds.includes(id),
-        );
-        const hasMatchingDeptL3 = person.departmentL3Ids?.some((id) =>
-          departmentIds.includes(id),
-        );
-        return buEmailSet.has(person.email) || hasMatchingDeptL2 || hasMatchingDeptL3;
+      const filteredByDepartment = allPersonOptions.filter((person) => {
+        const hasMatchingDeptL2 = person.departmentL2Ids?.some((id) => departmentIds.includes(id));
+        const hasMatchingDeptL3 = person.departmentL3Ids?.some((id) => departmentIds.includes(id));
+        return hasMatchingDeptL2 || hasMatchingDeptL3;
       });
 
       const deduped = new Map<string, IPersonOption>();
 
-      optionsByDepartment.forEach((person) => {
-        if (!deduped.has(person.email)) {
-          deduped.set(person.email, {
-            ...person,
-            statusTag: isFormerEmploymentStatus(person.employmentStatus)
-              ? "\u00B7 Đã nghỉ việc"
-              : undefined,
-          });
-        }
+      filteredByDepartment.forEach((person) => {
+        deduped.set(person.email.toLowerCase(), {
+          ...person,
+          statusTag: isFormerEmploymentStatus(person.employmentStatus) ? "\u00B7 \u0110\u00E3 ngh\u1ec9 vi\u1ec7c" : undefined,
+        });
       });
 
-      if (deduped.size === 0 && form.am) {
-        const existing = allPersonOptions.find(
-          (p) => p.email.toLowerCase() === form.am.toLowerCase(),
-        );
-        if (existing) {
-          deduped.set(existing.email, {
-            ...existing,
-            statusTag: isFormerEmploymentStatus(existing.employmentStatus)
-              ? "\u00B7 Đã nghỉ việc"
-              : undefined,
-          });
+      if (form.am) {
+        const existingAmKey = form.am.toLowerCase();
+        const existingAm = deduped.get(existingAmKey);
+        if (!existingAm) {
+          const existingFromAll = allPersonOptions.find(
+            (person) => person.email.toLowerCase() === form.am.toLowerCase(),
+          );
+          if (existingFromAll) {
+            deduped.set(existingAmKey, {
+              ...existingFromAll,
+              statusTag: isFormerEmploymentStatus(existingFromAll.employmentStatus)
+                ? "\u00B7 \u0110\u00E3 ngh\u1ec9 vi\u1ec7c"
+                : undefined,
+            });
+          }
         }
       }
 
-      return Array.from(deduped.values()).sort((a, b) =>
-        a.title.localeCompare(b.title, "vi"),
-      );
+      return Array.from(deduped.values()).sort(compareAmByStatusThenName);
     }
-    // buEmailSet đã load → filter theo BU như bình thường
-    if (buEmailSet.size > 0) {
-      return allPersonOptions.filter((p) => buEmailSet.has(p.email));
-    }
-    // buEmailSet chưa load xong nhưng form đã có am value (đang edit dự án cũ)
-    // → giữ lại option của AM hiện tại để tránh field bị trống và lỗi validate
+
     if (form.am) {
       const existing = allPersonOptions.find(
-        (p) => p.email.toLowerCase() === form.am.toLowerCase(),
+        (person) => person.email.toLowerCase() === form.am.toLowerCase(),
       );
-      if (existing) return [existing];
+      if (existing) {
+        return [{
+          ...existing,
+          statusTag: isFormerEmploymentStatus(existing.employmentStatus)
+            ? "\u00B7 \u0110\u00E3 ngh\u1ec9 vi\u1ec7c"
+            : undefined,
+        }];
+      }
     }
     return [];
-  }, [allPersonOptions, buEmailSet, form.am, form.businessUnitCode, buCodeToDeptIds]);
+  }, [allPersonOptions, form.am, form.businessUnitCode, buCodeToDeptIds]);
+
 
   // Load lookup data + existing project
   React.useEffect(() => {
@@ -239,12 +269,7 @@ export const useProjectFormVM = (
 
         // Load BU list from departments (depts without parent or code pattern)
         const depts = await deptRepoRef.current.getAllDepartments();
-        const buCodeMap: Record<string, number[]> = {};
-        depts.forEach((dept) => {
-          if (!dept.Code) return;
-          const code = dept.Code.trim().toUpperCase();
-          buCodeMap[code] = [dept.Id];
-        });
+        const buCodeMap = buildDepartmentScopeMap(depts);
         setBuCodeToDeptIds(buCodeMap);
         const buDepts = depts.filter(d => d.Code && d.Code.startsWith("BU"));
         const options = buDepts.map(d => ({ code: d.Code, name: d.Title }));
@@ -320,6 +345,7 @@ export const useProjectFormVM = (
             setIsSyncedFromPMS(project.isSyncedFromPMS);
             const initialData = {
               internalCode: project.internalCode || "",
+              regenerateInternalCode: false,
               title: project.title,
               description: project.description,
               startDate: project.startDate ? convertToVietnameseFormat(project.startDate) : "",
@@ -357,6 +383,9 @@ export const useProjectFormVM = (
     <K extends keyof FormState>(key: K, value: FormState[K]) => {
       setForm((prev) => {
         const next = { ...prev, [key]: value };
+        if (key === "internalCode") {
+          next.regenerateInternalCode = false;
+        }
         if (key === "businessUnitCode" && value === "Vietlot") {
           next.am = "Vietlot";
         }
@@ -367,6 +396,23 @@ export const useProjectFormVM = (
     [],
   );
 
+  const requestInternalCodeRegeneration = React.useCallback(() => {
+    if (!form.businessUnitCode || !form.am) {
+      setErrors((prev) => ({
+        ...prev,
+        internalCode: "Vui lòng chọn BU và AM trước khi sinh lại mã.",
+      }));
+      return;
+    }
+
+    setForm((prev) => ({ ...prev, regenerateInternalCode: true }));
+    setErrors((prev) => ({ ...prev, internalCode: "" }));
+  }, [form.am, form.businessUnitCode]);
+
+  const cancelInternalCodeRegeneration = React.useCallback(() => {
+    setForm((prev) => ({ ...prev, regenerateInternalCode: false }));
+  }, []);
+
   const handleSubmit = React.useCallback(
     async (bypassWarning = false): Promise<IProject | null> => {
       const formatHistoryDate = (value?: string): string => {
@@ -375,7 +421,9 @@ export const useProjectFormVM = (
         return convertToVietnameseFormat(value) || value;
       };
 
-      const payload: IProjectInput = {
+      const payload: IProjectInput & { internalCode?: string } = {
+        internalCode: form.internalCode?.trim() || "",
+        regenerateInternalCode: form.regenerateInternalCode,
         title: form.title,
         description: form.description,
         startDate: form.startDate,
@@ -393,6 +441,7 @@ export const useProjectFormVM = (
 
       // Client-side validate (Inline)
       const newErrors: Record<string, string> = {};
+      if (projectId && !payload.regenerateInternalCode && !payload.internalCode?.trim()) newErrors.internalCode = "Mã nội bộ không được để trống khi chỉnh sửa.";
       if (!payload.title?.trim()) newErrors.title = "Tên dự án là bắt buộc.";
       if (!payload.technologyIds || payload.technologyIds.length === 0) newErrors.technologyIds = "Vui lòng chọn ít nhất một công nghệ.";
       if (!payload.milestoneId) newErrors.milestoneId = "Vui lòng chọn giai đoạn dự án.";
@@ -527,9 +576,16 @@ export const useProjectFormVM = (
     memberOptions,
     amOptions,
     handleSubmit,
+    requestInternalCodeRegeneration,
+    cancelInternalCodeRegeneration,
     originalForm: originalFormRef.current,
     currentUserRole,
     pendingWarning,
     setPendingWarning,
   };
 };
+
+
+
+
+

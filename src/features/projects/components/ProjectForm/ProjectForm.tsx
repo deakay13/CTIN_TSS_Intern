@@ -262,6 +262,8 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
     isSyncedFromPMS,
     milestoneOptions, statusOptions, technologyOptions, buOptions, customerOptions, personOptions, memberOptions, amOptions,
     handleSubmit,
+    requestInternalCodeRegeneration,
+    cancelInternalCodeRegeneration,
     originalForm,
     currentUserRole,
     pendingWarning,
@@ -299,6 +301,10 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   }, [form.milestoneId, form.statusId, milestoneOptions, statusOptions]);
 
   const isFormReadOnly = !canEdit || (isFinished && currentUserRole !== SRMRole.Manager);
+  const canEditInternalCode =
+    !isEdit ||
+    (!isFormReadOnly &&
+      (currentUserRole === SRMRole.Manager || currentUserRole === SRMRole.UnitManager));
   const budgetDisplay = typeof form.budget === "number"
     ? form.budget.toLocaleString("en-US")
     : "";
@@ -442,10 +448,42 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
             </h3>
             <div className={`${styles.formGrid} ${styles.trackingGrid}`}>
               <div className={`${styles.readonlyField} ${styles.trackingCode}`}>
-                <span className={styles.readonlyLabel}>Mã nội bộ</span>
-                <div className={styles.readonlyValue}>
-                  {isEdit ? (form.internalCode || "—") : "Tự động sinh"}
-                </div>
+                {canEditInternalCode ? (
+                  <CustomTextField
+                    label={isEdit ? "Mã nội bộ" : "Mã nội bộ (không bắt buộc)"}
+                    value={form.internalCode}
+                    onChange={(value) => setField("internalCode", value)}
+                    placeholder={isEdit ? "Nhập mã nội bộ" : "Nhập mã nội bộ (nếu có). Để trống để tự động sinh"}
+                    readOnly={isFormReadOnly || form.regenerateInternalCode}
+                    error={errors.internalCode}
+                    trailingAction={isEdit && canEditInternalCode ? (
+                      <button
+                        type="button"
+                        className={styles.internalCodeAction}
+                        onClick={form.regenerateInternalCode
+                          ? cancelInternalCodeRegeneration
+                          : requestInternalCodeRegeneration}
+                        disabled={form.regenerateInternalCode
+                          ? isFormReadOnly || saving
+                          : !form.businessUnitCode || !form.am || isFormReadOnly || saving}
+                      >
+                        {form.regenerateInternalCode ? "Hủy" : "Sinh lại tự động"}
+                      </button>
+                    ) : undefined}
+                  />
+                ) : (
+                  <>
+                    <span className={styles.readonlyLabel}>Mã nội bộ</span>
+                    <div className={styles.readonlyValue}>
+                      {form.internalCode || "—"}
+                    </div>
+                  </>
+                )}
+                {isEdit && canEditInternalCode && form.regenerateInternalCode && (
+                  <span className={styles.internalCodeRegenerationHint}>
+                    Mã mới sẽ được tự động sinh khi cập nhật.
+                  </span>
+                )}
               </div>
 
               <div className={styles.trackingStartDate}>

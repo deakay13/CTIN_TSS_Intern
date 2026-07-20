@@ -92,6 +92,8 @@ export interface IProjectInput {
   customer: string;
   businessUnitCode: string;
   am: string;
+  internalCode?: string;
+  regenerateInternalCode?: boolean;
   technologyIds: number[];
   leaderEmail?: string;
   memberEmails: string[];

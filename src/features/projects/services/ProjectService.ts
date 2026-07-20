@@ -51,6 +51,10 @@ function getRandomInternalCodeSequence(): number {
   return Math.floor(Math.random() * INTERNAL_CODE_SEQUENCE_MAX) + 1;
 }
 
+function normalizeInternalCode(value: string | undefined): string {
+  return (value || "").trim();
+}
+
 // ── Service ───────────────────────────────────────────────────────────────────
 
 export default class ProjectService {
@@ -157,6 +161,31 @@ export default class ProjectService {
     }
   }
 
+  private async assertInternalCodeAvailable(
+    requestedCode: string,
+    excludeProjectId?: number,
+  ): Promise<void> {
+    const activeCodes = await this.repo.getActiveInternalCodes(excludeProjectId);
+    const normalizedRequestedCode = requestedCode.toUpperCase();
+    const isDuplicate = activeCodes.some(
+      (code) => normalizeInternalCode(code).toUpperCase() === normalizedRequestedCode,
+    );
+
+    if (isDuplicate) {
+      throw new Error(`Mã nội bộ \"${requestedCode}\" đã tồn tại, vui lòng nhập mã khác.`);
+    }
+  }
+
+  private async resolveInternalCodeForCreate(payload: IProjectInput): Promise<string> {
+    const requestedCode = normalizeInternalCode(payload.internalCode);
+    if (!requestedCode) {
+      return this.generateInternalCode(payload);
+    }
+
+    await this.assertInternalCodeAvailable(requestedCode);
+    return requestedCode;
+  }
+
   // ── CRUD ───────────────────────────────────────────────────────────────────
 
   public async create(
@@ -169,12 +198,15 @@ export default class ProjectService {
     let attempts = 0;
     while (attempts < 3) {
       try {
-        const internalCode = await this.generateInternalCode(payload);
+        const internalCode = await this.resolveInternalCodeForCreate(payload);
         return await this.repo.create({
           ...payload,
           internalCode,
         });
       } catch (err: any) {
+        if (err instanceof Error && /đã tồn tại|da ton tai|already exists/i.test(err.message)) {
+          throw err;
+        }
         attempts++;
         if (attempts >= 3) {
           logger.error("Failed to create project after 3 attempts due to concurrency:", err);
@@ -222,12 +254,45 @@ export default class ProjectService {
 
     const buChanged = existingProject.businessUnitCode !== payload.businessUnitCode;
     const amChanged = existingProject.am !== payload.am;
+    const requestedCode = normalizeInternalCode(payload.internalCode);
+    const existingCode = normalizeInternalCode(existingProject.internalCode);
+    const regenerationRequested = payload.regenerateInternalCode === true;
 
-    if (buChanged || amChanged) {
-      const newInternalCode = await this.generateInternalCode(payload);
-      finalPayload.internalCode = newInternalCode;
+    if (
+      regenerationRequested &&
+      role !== SRMRole.Manager &&
+      role !== SRMRole.UnitManager
+    ) {
+      throw new Error("Bạn không có quyền sinh lại mã nội bộ của dự án.");
+    }
 
-      const codeChangeMsg = `• Mã nội bộ: "${existingProject.internalCode || ""}" ➔ "${newInternalCode}"`;
+    if (!regenerationRequested && !requestedCode) {
+      throw new Error("Mã nội bộ không được để trống khi chỉnh sửa.");
+    }
+
+    const internalCodeChanged = requestedCode !== existingCode;
+    if (
+      !regenerationRequested &&
+      internalCodeChanged &&
+      role !== SRMRole.Manager &&
+      role !== SRMRole.UnitManager
+    ) {
+      throw new Error("Bạn không có quyền thay đổi mã nội bộ của dự án.");
+    }
+
+    let nextInternalCode = existingCode;
+    if (regenerationRequested) {
+      nextInternalCode = await this.generateInternalCode(payload);
+    } else if (internalCodeChanged) {
+      await this.assertInternalCodeAvailable(requestedCode, id);
+      nextInternalCode = requestedCode;
+    } else if (buChanged || amChanged) {
+      nextInternalCode = await this.generateInternalCode(payload);
+    }
+    finalPayload.internalCode = nextInternalCode;
+
+    if (nextInternalCode !== existingCode) {
+      const codeChangeMsg = `• Mã nội bộ: "${existingProject.internalCode || ""}" ➔ "${nextInternalCode}"`;
       details = details ? `${details}\n${codeChangeMsg}` : `Chi tiết cập nhật:\n${codeChangeMsg}`;
     }
 

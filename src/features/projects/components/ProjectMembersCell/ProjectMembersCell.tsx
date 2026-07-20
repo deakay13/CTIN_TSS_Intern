@@ -107,7 +107,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
         emp.email.toLowerCase().includes(q)
       );
     }
-    // �ua th�nh vi�n d� tham gia l�n d?u danh s�ch
+    // Đưa thành viên đã tham gia lên đầu danh sách
     const memberSet = new Set(project.memberEmails || []);
     return [...list].sort((a, b) => {
       const aM = memberSet.has(a.email) ? 0 : 1;

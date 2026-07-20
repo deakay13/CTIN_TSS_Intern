@@ -519,14 +519,15 @@ export default class ProjectRepository extends ListRepository {
     }
   }
 
-  public async getActiveInternalCodes(): Promise<string[]> {
+  public async getActiveInternalCodes(excludeProjectId?: number): Promise<string[]> {
     try {
       const items = await this.getAllItems<ISPProjectItem>(LIST_TITLE, {
-        select: ["ProjectInternalCode"],
+        select: ["Id", "ProjectInternalCode"],
         filter: "IsDeleted ne 1",
       });
 
       return items
+        .filter((item) => item.Id !== excludeProjectId)
         .map((item) => item.ProjectInternalCode)
         .filter((code): code is string => typeof code === "string" && code.trim().length > 0);
     } catch (err) {
