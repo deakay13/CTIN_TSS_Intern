@@ -42,6 +42,17 @@ function matchEmployeeEmail(empCode: string, employees: { email: string; name: s
   return null;
 }
 
+function normalizeEmploymentStatus(value?: string | null): string {
+  return (value || "").trim().toLowerCase();
+}
+
+function isFormerEmploymentStatus(value?: string | null): boolean {
+  const normalized = normalizeEmploymentStatus(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return normalized === "nghi viec" || normalized === "nghiviec";
+}
+
 
 export interface ICategoryOption {
   id: number;
@@ -54,6 +65,10 @@ export interface IPersonOption {
   id: number;
   title: string;
   email: string;
+  departmentL2Ids?: number[];
+  departmentL3Ids?: number[];
+  employmentStatus?: string;
+  statusTag?: string;
 }
 
 interface FormState {
@@ -131,6 +146,7 @@ export const useProjectFormVM = (
   const [memberOptions, setMemberOptions] = React.useState<IPersonOption[]>([]);
   const [allPersonOptions, setAllPersonOptions] = React.useState<IPersonOption[]>([]); // To resolve AM cross-BU
   const [buEmailSet, setBuEmailSet] = React.useState<Set<string>>(new Set());
+  const [buCodeToDeptIds, setBuCodeToDeptIds] = React.useState<Record<string, number[]>>({});
 
   React.useEffect(() => {
     if (!form.businessUnitCode) {
@@ -150,6 +166,51 @@ export const useProjectFormVM = (
     if (form.businessUnitCode === "Vietlot") {
       return [{ id: -99, title: "Vietlot", email: "Vietlot" }];
     }
+    if (form.businessUnitCode) {
+      const normalizedBuCode = form.businessUnitCode.trim().toUpperCase();
+      const departmentIds = buCodeToDeptIds[normalizedBuCode] || [];
+
+      const optionsByDepartment = allPersonOptions.filter((person) => {
+        const hasMatchingDeptL2 = person.departmentL2Ids?.some((id) =>
+          departmentIds.includes(id),
+        );
+        const hasMatchingDeptL3 = person.departmentL3Ids?.some((id) =>
+          departmentIds.includes(id),
+        );
+        return buEmailSet.has(person.email) || hasMatchingDeptL2 || hasMatchingDeptL3;
+      });
+
+      const deduped = new Map<string, IPersonOption>();
+
+      optionsByDepartment.forEach((person) => {
+        if (!deduped.has(person.email)) {
+          deduped.set(person.email, {
+            ...person,
+            statusTag: isFormerEmploymentStatus(person.employmentStatus)
+              ? "\u00B7 Đã nghỉ việc"
+              : undefined,
+          });
+        }
+      });
+
+      if (deduped.size === 0 && form.am) {
+        const existing = allPersonOptions.find(
+          (p) => p.email.toLowerCase() === form.am.toLowerCase(),
+        );
+        if (existing) {
+          deduped.set(existing.email, {
+            ...existing,
+            statusTag: isFormerEmploymentStatus(existing.employmentStatus)
+              ? "\u00B7 Đã nghỉ việc"
+              : undefined,
+          });
+        }
+      }
+
+      return Array.from(deduped.values()).sort((a, b) =>
+        a.title.localeCompare(b.title, "vi"),
+      );
+    }
     // buEmailSet đã load → filter theo BU như bình thường
     if (buEmailSet.size > 0) {
       return allPersonOptions.filter((p) => buEmailSet.has(p.email));
@@ -163,7 +224,7 @@ export const useProjectFormVM = (
       if (existing) return [existing];
     }
     return [];
-  }, [allPersonOptions, buEmailSet, form.am, form.businessUnitCode]);
+  }, [allPersonOptions, buEmailSet, form.am, form.businessUnitCode, buCodeToDeptIds]);
 
   // Load lookup data + existing project
   React.useEffect(() => {
@@ -178,6 +239,13 @@ export const useProjectFormVM = (
 
         // Load BU list from departments (depts without parent or code pattern)
         const depts = await deptRepoRef.current.getAllDepartments();
+        const buCodeMap: Record<string, number[]> = {};
+        depts.forEach((dept) => {
+          if (!dept.Code) return;
+          const code = dept.Code.trim().toUpperCase();
+          buCodeMap[code] = [dept.Id];
+        });
+        setBuCodeToDeptIds(buCodeMap);
         const buDepts = depts.filter(d => d.Code && d.Code.startsWith("BU"));
         const options = buDepts.map(d => ({ code: d.Code, name: d.Title }));
         if (!options.some(o => o.code === "Vietlot")) {
@@ -219,8 +287,23 @@ export const useProjectFormVM = (
         const filteredEmployees = allowedEmails
           ? employees.filter((e) => allowedEmails!.has(e.email))
           : employees;
-        setPersonOptions(filteredEmployees.map(e => ({ id: e.id, title: e.name, email: e.email })));
-        setAllPersonOptions(employees.map(e => ({ id: e.id, title: e.name, email: e.email })));
+        const toPersonOption = (employee: {
+          id: number;
+          name: string;
+          email: string;
+          departmentL2Ids?: number[];
+          departmentL3Ids?: number[];
+          employmentStatus?: string;
+        }) => ({
+          id: employee.id,
+          title: employee.name,
+          email: employee.email,
+          departmentL2Ids: employee.departmentL2Ids,
+          departmentL3Ids: employee.departmentL3Ids,
+          employmentStatus: employee.employmentStatus,
+        });
+        setPersonOptions(filteredEmployees.map(toPersonOption));
+        setAllPersonOptions(employees.map(toPersonOption));
 
         // Manager không được tự add mình vào Members — loại email của họ ra khỏi memberOptions
         const memberList = role === SRMRole.Manager

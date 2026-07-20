@@ -277,7 +277,11 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
   const techOpts = technologyOptions.map(o => ({ value: String(o.id), label: o.title }));
   const personOpts = personOptions.map(p => ({ value: p.email, label: p.title, subtitle: p.email }));
   const memberOpts = memberOptions.map(p => ({ value: p.email, label: p.title, subtitle: p.email }));
-  const amOpts = amOptions.map(p => ({ value: p.email, label: p.title, subtitle: p.email }));
+  const amOpts = amOptions.map((p) => ({
+    value: p.email,
+    label: p.title,
+    subtitle: p.statusTag ? `${p.email} ${p.statusTag}` : p.email,
+  }));
   const buOpts = buOptions.length > 0
     ? buOptions.map(b => ({ value: b.code, label: `${b.code} — ${b.name}` }))
     : BU_CODES.map(b => ({ value: b, label: b }));

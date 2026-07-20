@@ -45,6 +45,18 @@ export interface IEmployeeSPItem {
     Email?: string | null;
     Title?: string | null;
   } | null;
+  DepartmentL2?: { Id?: number; Title?: string; } | { results?: { Id?: number; Title?: string }[] };
+  DepartmentL3?: { Id?: number; Title?: string; } | { results?: { Id?: number; Title?: string }[] };
+  EmploymentStatus?: string;
+}
+
+interface IEmployeeOptionItem {
+  id: number;
+  name: string;
+  email: string;
+  departmentL2Ids: number[];
+  departmentL3Ids: number[];
+  employmentStatus?: string;
 }
 
 export interface IEmployeeProfile {
@@ -124,6 +136,22 @@ function getEmployeeName(item: IEmployeeSPItem, fallbackEmail = ""): string {
   return extractPersonTitle(item.Account) || item.Title || fallbackEmail;
 }
 
+function extractLookupIds(field: any): number[] {
+  if (!field) return [];
+  if (Array.isArray(field.results)) {
+    return field.results
+      .map((item: any) => Number(item?.Id))
+      .filter((id: number) => Number.isFinite(id) && id > 0);
+  }
+  if (Array.isArray(field)) {
+    return field
+      .map((item: any) => Number(item?.Id))
+      .filter((id: number) => Number.isFinite(id) && id > 0);
+  }
+  const id = Number(field.Id ?? field.id);
+  return Number.isFinite(id) && id > 0 ? [id] : [];
+}
+
 
 // ── Repository ────────────────────────────────────────────────────────────────
 
@@ -140,8 +168,8 @@ export default class DepartmentRepository extends ListRepository {
   private static globalDeptInflight: Promise<IDepartmentSPItem[]> | null = null;
   private static globalEmpNamesCache: Record<string, string> | null = null;
   private static globalEmpNamesInflight: Promise<Record<string, string>> | null = null;
-  private static globalAllEmployeesCache: { id: number; name: string; email: string }[] | null = null;
-  private static globalAllEmployeesInflight: Promise<{ id: number; name: string; email: string }[]> | null = null;
+  private static globalAllEmployeesCache: IEmployeeOptionItem[] | null = null;
+  private static globalAllEmployeesInflight: Promise<IEmployeeOptionItem[]> | null = null;
 
   /**
    * Center dept code. Manager/DeputyManager of this dept → SRMRole.Manager.
@@ -270,7 +298,7 @@ export default class DepartmentRepository extends ListRepository {
     }
   }
 
-  public async getAllEmployees(): Promise<{ id: number; name: string; email: string }[]> {
+  public async getAllEmployees(): Promise<IEmployeeOptionItem[]> {
     if (DepartmentRepository.globalAllEmployeesCache) return DepartmentRepository.globalAllEmployeesCache;
     if (DepartmentRepository.globalAllEmployeesInflight) return DepartmentRepository.globalAllEmployeesInflight;
 
@@ -282,27 +310,41 @@ export default class DepartmentRepository extends ListRepository {
     }
   }
 
-  private async fetchAllEmployees(): Promise<{ id: number; name: string; email: string }[]> {
+  private async fetchAllEmployees(): Promise<IEmployeeOptionItem[]> {
     try {
       const items = await this.getAllItems<IEmployeeSPItem>(this.empListTitle, {
-        select: ["Id", "Title", "AccountEmail", "Account/EMail", "Account/Title"],
-        expand: ["Account"],
+        select: [
+          "Id",
+          "Title",
+          "AccountEmail",
+          "Account/EMail",
+          "Account/Title",
+          "DepartmentL2/Id",
+          "DepartmentL3/Id",
+          "EmploymentStatus",
+        ],
+        expand: ["Account", "DepartmentL2", "DepartmentL3"],
         orderBy: [{ field: "Title", ascending: true }],
       });
       
       const seen = new Set<string>();
-      const result: { id: number; name: string; email: string }[] = [];
+      const result: IEmployeeOptionItem[] = [];
       
       for (const i of items) {
         const rawEmail = getEmployeeEmail(i);
         if (!rawEmail) continue;
         const normalized = rawEmail.trim().toLowerCase();
         if (!seen.has(normalized)) {
+          const departmentL2Ids = Array.from(new Set(extractLookupIds(i.DepartmentL2)));
+          const departmentL3Ids = Array.from(new Set(extractLookupIds(i.DepartmentL3)));
           seen.add(normalized);
           result.push({
             id: i.Id,
             name: getEmployeeName(i, rawEmail),
             email: rawEmail,
+            departmentL2Ids,
+            departmentL3Ids,
+            employmentStatus: i.EmploymentStatus,
           });
         }
       }
