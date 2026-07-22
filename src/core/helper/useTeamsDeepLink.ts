@@ -109,7 +109,7 @@ export function useTeamsDeepLink(context: WebPartContext): {
         };
     }, [context]);
 
-    const routePath = routeKey ? getRoutePathFromKey(routeKey) : undefined;
+    const routePath = routeKey ? getRoutePathFromKey(routeKey, deepLinkParams) : undefined;
 
     return {
         routeKey,

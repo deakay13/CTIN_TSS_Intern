@@ -74,12 +74,7 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
         state: {
           fromDeepLink: true,
           deepLinkTimestamp: Date.now(),
-          deepLinkParams: {
-            itemId: deepLinkParams.itemId,
-            year: deepLinkParams.year,
-            month: deepLinkParams.month,
-            departmentCode: deepLinkParams.departmentCode,
-          },
+          deepLinkParams: { itemId: deepLinkParams.itemId },
         },
       });
       setProcessedUpdateCount(updateCount);

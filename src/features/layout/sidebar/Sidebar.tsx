@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { SidebarTooltip } from "@core/ui";
 import styles from "./Sidebar.module.scss";
-import { ROUTES } from "@webparts/tss/routing/routes";
+import { getNavigableTssRoutes } from "@core/config/tssRoutes";
 
 export interface SidebarSubItem {
   id: string;
@@ -21,7 +21,7 @@ export interface SidebarItem {
   children?: SidebarSubItem[];
 }
 
-const sidebarItems: readonly SidebarItem[] = ROUTES.filter((route) => !route.comingSoon).map((route) => ({
+const sidebarItems: readonly SidebarItem[] = getNavigableTssRoutes().map((route) => ({
   id: route.key,
   title: route.label,
   icon: route.icon,

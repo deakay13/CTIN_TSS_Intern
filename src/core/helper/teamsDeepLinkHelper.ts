@@ -1,3 +1,5 @@
+import { TSS_ROUTES, type TssRouteKey } from "@core/config/tssRoutes";
+
 /**
  * Teams Deep Link Helper
  * Utility functions for Microsoft Teams deep linking functionality
@@ -7,23 +9,11 @@
  * Supported route keys that can be used in deep links.
  * Maps to the `key` property in ROUTES.
  */
-export const SUPPORTED_DEEP_LINK_ROUTE_KEYS = [
-    'home',
-    'meeting-registration',
-    'policies',
-    'attendance',
-    'attendanceRule',
-    'leave',
-    'leaveApprovalRules',
-    'leaveRequest',
-    'employees',
-    'certificates',
-    'timekeeping',
-    'attendanceTracking',
-    'timekeepingApproval',
-] as const;
+export const SUPPORTED_DEEP_LINK_ROUTE_KEYS: readonly TssRouteKey[] = TSS_ROUTES.map(
+    (route) => route.key,
+);
 
-export type DeepLinkRouteKey = typeof SUPPORTED_DEEP_LINK_ROUTE_KEYS[number];
+export type DeepLinkRouteKey = TssRouteKey;
 
 /**
  * Validates if a given key is a supported deep link route key.
@@ -32,29 +22,20 @@ export type DeepLinkRouteKey = typeof SUPPORTED_DEEP_LINK_ROUTE_KEYS[number];
  */
 export function isValidDeepLinkRouteKey(key: string | undefined | null): key is DeepLinkRouteKey {
     if (!key) return false;
-    return SUPPORTED_DEEP_LINK_ROUTE_KEYS.includes(key as DeepLinkRouteKey);
+    return SUPPORTED_DEEP_LINK_ROUTE_KEYS.indexOf(key as DeepLinkRouteKey) >= 0;
 }
 
 /**
  * Maps route key to actual route path (as defined in routes.tsx)
  */
-export function getRoutePathFromKey(key: DeepLinkRouteKey): string {
-    const routeMap: Record<DeepLinkRouteKey, string> = {
-        'home': '/',
-        'meeting-registration': '/meeting-registration',
-        'policies': '/policies',
-        'attendance': '/attendance',
-        'attendanceRule': '/attendanceRule',
-        'leave': '/leave',
-        'leaveApprovalRules': '/leaveApprovalRules',
-        'leaveRequest': '/leaveRequest',
-        'employees': '/employees',
-        'certificates': '/certificates',
-        'timekeeping': '/timekeeping',
-        'attendanceTracking': '/attendance-tracking',
-        'timekeepingApproval': '/timekeeping-approval',
-    };
-    return routeMap[key];
+export function getRoutePathFromKey(
+    key: DeepLinkRouteKey,
+    params: Pick<IDeepLinkParams, "itemId"> = {},
+): string {
+    if (key === "ticketDetail") {
+        return params.itemId ? `/tickets/${params.itemId}` : "/tickets";
+    }
+    return TSS_ROUTES.find((route) => route.key === key)?.path || "/";
 }
 
 /**
@@ -190,13 +171,6 @@ export function generateTeamsDeepLink(
 export interface IDeepLinkParams {
     routeKey: DeepLinkRouteKey | undefined;
     itemId?: number;
-    year?: number;
-    /** Month (1-12), used for attendanceTracking */
-    month?: number;
-    /** Department code, used for attendanceTracking */
-    departmentCode?: string;
-    /** Explanation code, used for attendanceTracking to show multiple records with same code */
-    explanationCode?: string;
 }
 
 /**
@@ -222,47 +196,13 @@ export function parseDeepLinkSubEntityId(subEntityId: string | undefined): IDeep
     // Validate route key
     const routeKey = isValidDeepLinkRouteKey(routeKeyCandidate) ? routeKeyCandidate : undefined;
 
-    // Check if this is a "code:" format deep link for attendanceTracking
-    // Format: attendanceTracking:code:explanationCode:year:month:departmentCode
-    if (routeKey === "attendanceTracking" && parts[1] === "code") {
-        const explanationCode = parts[2] || undefined;
-        const yearParsed = parts[3] ? parseInt(parts[3], 10) : undefined;
-        const validYear = yearParsed && !isNaN(yearParsed) && yearParsed >= 2000 && yearParsed <= 2100 ? yearParsed : undefined;
-        const monthParsed = parts[4] ? parseInt(parts[4], 10) : undefined;
-        const validMonth = monthParsed && !isNaN(monthParsed) && monthParsed >= 1 && monthParsed <= 12 ? monthParsed : undefined;
-        const departmentCode = parts[5] || undefined;
-
-        return {
-            routeKey,
-            explanationCode,
-            year: validYear,
-            month: validMonth,
-            departmentCode,
-        };
-    }
-
-    // Standard format: routeKey:itemId:year:month:departmentCode
-    // Parse optional itemId (second part)
+    // Standard format: routeKey:itemId
     const itemId = parts[1] ? parseInt(parts[1], 10) : undefined;
     const validItemId = itemId && !isNaN(itemId) ? itemId : undefined;
-
-    // Parse optional year (third part)
-    const yearParsed = parts[2] ? parseInt(parts[2], 10) : undefined;
-    const validYear = yearParsed && !isNaN(yearParsed) && yearParsed >= 2000 && yearParsed <= 2100 ? yearParsed : undefined;
-
-    // Parse optional month (fourth part) - for attendanceTracking
-    const monthParsed = parts[3] ? parseInt(parts[3], 10) : undefined;
-    const validMonth = monthParsed && !isNaN(monthParsed) && monthParsed >= 1 && monthParsed <= 12 ? monthParsed : undefined;
-
-    // Parse optional departmentCode (fifth part) - for attendanceTracking
-    const departmentCode = parts[4] || undefined;
 
     return {
         routeKey,
         itemId: validItemId,
-        year: validYear,
-        month: validMonth,
-        departmentCode,
     };
 }
 

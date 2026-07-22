@@ -2,7 +2,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react";
 import styles from "./SpotlightSearch.module.scss";
-import { ROUTES, IRouteMeta } from "@webparts/tss/routing/routes";
+import { getNavigableTssRoutes } from "@core/config/tssRoutes";
 
 interface ISearchResult {
     id: string;
@@ -43,18 +43,15 @@ export const SpotlightSearch: React.FC<ISpotlightSearchProps> = ({
     const searchableItems = React.useMemo((): ISearchResult[] => {
         const items: ISearchResult[] = [];
 
-        // Add navigable pages (exclude coming soon)
-        ROUTES.forEach((route: IRouteMeta) => {
-            if (!route.comingSoon) {
-                items.push({
-                    id: `page-${route.key}`,
-                    type: "page",
-                    title: route.label,
-                    description: route.description || `Đi đến ${route.label}`,
-                    icon: route.icon || "Page",
-                    path: route.path,
-                });
-            }
+        getNavigableTssRoutes().forEach((route) => {
+            items.push({
+                id: `page-${route.key}`,
+                type: "page",
+                title: route.label,
+                description: route.description || `Đi đến ${route.label}`,
+                icon: route.icon || "Page",
+                path: route.path,
+            });
         });
 
         // Add quick actions
