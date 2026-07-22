@@ -1,7 +1,7 @@
-require("./TicketWorkflowActions.module.css");
 
+require("./TicketWorkflowActions.module.css");
 const styles = {
-  actions: "actions_eb4e1c10",
+  actions: 'actions_231ff6df'
 };
 
 export default styles;

@@ -2,6 +2,7 @@ import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { ICurrentUser } from "@core/models";
+import { ENV_TSS_TICKET_NUMBER_PREFIX } from "@config/EnvConfig";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { OnCallPage } from "@features/onCall/pages/OnCallPage";
 import {
@@ -18,11 +19,13 @@ import {
   getMockSupportProjects,
   MockTicketDataSource,
   MockTicketCommands,
+  MockTicketIntakeDataSource,
 } from "@features/supportMock";
 import { SlaManagementPage } from "@features/supportSla";
 import { TICKET_STATUSES } from "@features/supportCore";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
+import { TicketIntakePage } from "@features/tickets/pages/intakePage/TicketIntakePage";
 import type { IRouteElements } from "./routes_helper";
 
 const mockTicketDataSource = new MockTicketDataSource();
@@ -39,12 +42,17 @@ export const usePageFactory = (
     () => new MockTicketCommands(mockTicketDataSource, slaPolicyCatalog),
     [slaPolicyCatalog],
   );
+  const ticketIntakeDataSource = React.useMemo(() => new MockTicketIntakeDataSource(
+    mockTicketDataSource,
+    { numberPrefix: ENV_TSS_TICKET_NUMBER_PREFIX, region: supportProjects[0].owningRegion, supportProjectId: supportProjects[0].id },
+  ), [supportProjects]);
   const categories = React.useMemo(getMockSupportCategories, []);
   const onCallRotations = React.useMemo(getMockOnCallRotations, []);
 
   return React.useMemo(() => ({
     dashboard: <PageLayout title="Điều hành HTKT" description="Đang sử dụng bộ dữ liệu JSON mô phỏng; có thể thay bằng nguồn SharePoint qua cấu hình."><div /></PageLayout>,
     tickets: <ListPage access={access} dataSource={mockTicketDataSource} />,
+    ticketIntake: <TicketIntakePage dataSource={ticketIntakeDataSource} initialValues={{ summary: "", requesterEmail: currentUser.email, source: "Portal", severity: "Medium" }} onCreated={() => undefined} />,
     ticketDetail: <TicketDetailRoutePage
       dataSource={mockTicketDataSource.forAccess(access)}
       workflowActionFactory={(ticketId) => ({
@@ -62,5 +70,5 @@ export const usePageFactory = (
     supportCategories: <SupportCategoriesPage categories={categories} />,
     staffSkills: <PageLayout title="Nhân sự và kỹ năng" description="Dữ liệu năng lực sẽ được tải theo phạm vi truy cập."><div /></PageLayout>,
     importReconciliation: <PageLayout title="Nhập và đối soát" description="Dữ liệu nhập sẽ được kiểm tra trước khi lưu."><div /></PageLayout>,
-  }), [access, assets, categories, onCallRotations, slaPolicyCatalog, supportProjects, ticketCommands]);
+  }), [access, assets, categories, currentUser.email, onCallRotations, slaPolicyCatalog, supportProjects, ticketCommands, ticketIntakeDataSource]);
 };

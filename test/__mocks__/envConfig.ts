@@ -30,3 +30,4 @@ export const ENV_TSS_OPERATIONS_MAILBOX = "operations@mock.example";
 export const ENV_TSS_TIME_ZONE = "Asia/Ho_Chi_Minh";
 export const ENV_TSS_ENABLE_HTKT = true;
 export const ENV_TSS_DATA_SOURCE = "mock";
+export const ENV_TSS_TICKET_NUMBER_PREFIX = "TSS";
