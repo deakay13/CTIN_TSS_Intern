@@ -1,67 +1,31 @@
+export type TssRouteKey =
+  | "dashboard"
+  | "tickets"
+  | "onCall"
+  | "supportProjects"
+  | "assets"
+  | "slaPolicies"
+  | "staffSkills"
+  | "importReconciliation";
+
 export interface IRouteMeta {
-  key: string;
+  key: TssRouteKey;
   path: string;
   label: string;
   icon: string;
-  description?: string;
+  description: string;
   comingSoon?: boolean;
-  resourceCode?: string;
 }
 
-export const SHOW_IMPORT_HUB = true; // Thay đổi thành true khi muốn hiển thị chức năng Import Hub (Import Data)
-
-export const ROUTES: IRouteMeta[] = [
-  {
-    key: "home",
-    path: "/",
-    label: "Trang chủ",
-    icon: "Home",
-    description: "Trang chủ hệ thống TSS",
-  },
-  {
-    key: "categories",
-    path: "/categories",
-    label: "Danh mục",
-    icon: "Tag",
-    description: "Quản lý danh mục phân loại dự án.",
-    resourceCode: "categories",
-  },
-  {
-    key: "plans",
-    path: "/plans",
-    label: "Kế hoạch",
-    icon: "TaskManager",
-    description: "Quản lý kế hoạch cá nhân.",
-    resourceCode: "plans",
-  },
-  {
-    key: "projects",
-    path: "/projects",
-    label: "Tổng hợp Dự án",
-    icon: "ProjectCollection",
-    description: "Quản lý dự án nội bộ của trung tâm.",
-    resourceCode: "projects",
-  },
-  {
-    key: "reports",
-    path: "/reports",
-    label: "Dự án của tôi",
-    icon: "ReportDocument",
-    description: "Ghi nhận nhật ký và xem báo cáo tuần.",
-    resourceCode: "reports",
-  },
-  ...(SHOW_IMPORT_HUB
-    ? [
-      {
-        key: "systemSync",
-        path: "/import-hub",
-        label: "Import Hub",
-        icon: "DatabaseSync",
-        description: "Đồng bộ dữ liệu lịch sử từ Excel.",
-        resourceCode: "systemSync",
-      },
-    ]
-    : []),
+export const ROUTES: readonly IRouteMeta[] = [
+  { key: "dashboard", path: "/", label: "Điều hành", icon: "ViewDashboard", description: "Tổng quan vận hành HTKT." },
+  { key: "tickets", path: "/tickets", label: "Yêu cầu hỗ trợ", icon: "IncidentTriangle", description: "Tiếp nhận và xử lý ticket." },
+  { key: "onCall", path: "/on-call", label: "Trực vận hành", icon: "DateTime", description: "Phân công trực và dự phòng." },
+  { key: "supportProjects", path: "/support-projects", label: "Hợp đồng hỗ trợ", icon: "BusinessCenterLogo", description: "Phạm vi dịch vụ khách hàng." },
+  { key: "assets", path: "/assets", label: "Tài sản", icon: "Processing", description: "Thiết bị, serial và RMA." },
+  { key: "slaPolicies", path: "/sla-policies", label: "Chính sách SLA", icon: "Timer", description: "Mục tiêu và lịch phục vụ." },
+  { key: "staffSkills", path: "/staff-skills", label: "Nhân sự và kỹ năng", icon: "People", description: "Năng lực và phạm vi hỗ trợ." },
+  { key: "importReconciliation", path: "/import-reconciliation", label: "Nhập và đối soát", icon: "BulkUpload", description: "Nhập master data có kiểm soát." },
 ];
 
 export const DEFAULT_ROUTE_PATH = "/";

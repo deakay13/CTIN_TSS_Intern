@@ -17,7 +17,6 @@ import { buildRoutePath } from "@core/helper/routePathHelper";
 import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
 import { SpotlightSearch, ToastProvider, ErrorBoundary } from "@core/ui";
 import { useActivityLogger } from "@core/hooks/useActivityLogger";
-import DepartmentRepository, { TSSRole } from "@core/repositories/DepartmentRepository";
 import { ThemeProvider, createTheme } from "@fluentui/react";
 
 const lightTheme = createTheme({
@@ -116,28 +115,9 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
 };
 
 const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
-  const { homePage, categoriesPage, plansPage, projectsPage, reportsPage, systemSyncPage } = usePageFactory(context, currentUser);
-
-  const routeElements = routes(currentUser, homePage, categoriesPage, plansPage, projectsPage, reportsPage, systemSyncPage);
+  const routeElements = routes(usePageFactory(context, currentUser));
 
   const [spotlightOpen, setSpotlightOpen] = React.useState(false);
-  const [hiddenSidebarItems, setHiddenSidebarItems] = React.useState<string[]>([]);
-
-  React.useEffect(() => {
-    // Check role to hide specific sidebar items dynamically
-    const deptRepo = new DepartmentRepository(context);
-    deptRepo.getUserTSSRole(currentUser.email)
-      .then((role) => {
-        if (role === TSSRole.Employee) {
-          setHiddenSidebarItems(["categories", "systemSync"]); // Employee: ẩn Danh mục & Import Hub, thấy Kế hoạch
-        } else if (role === TSSRole.UnitManager) {
-          setHiddenSidebarItems(["systemSync"]); // UnitManager: ẩn Import Hub, thấy Danh mục & Kế hoạch
-        } else {
-          setHiddenSidebarItems([]); // Manager: thấy toàn bộ
-        }
-      })
-      .catch(console.error);
-  }, [context, currentUser.email]);
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -172,7 +152,7 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
                         key={route.key}
                         path={buildRoutePath(route)}
                         element={
-                          <Layout route={route} hiddenSidebarItems={hiddenSidebarItems}>
+                          <Layout route={route}>
                             {element}
                           </Layout>
                         }

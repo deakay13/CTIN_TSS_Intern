@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { SidebarTooltip } from "@core/ui";
 import styles from "./Sidebar.module.scss";
-import { SHOW_IMPORT_HUB } from "@webparts/tss/routing/routes";
+import { ROUTES } from "@webparts/tss/routing/routes";
 
 export interface SidebarSubItem {
   id: string;
@@ -21,55 +21,13 @@ export interface SidebarItem {
   children?: SidebarSubItem[];
 }
 
-const sidebarItems: SidebarItem[] = [
-  {
-    id: "home",
-    title: "Trang chủ",
-    icon: "Home",
-    iconFilled: "HomeSolid",
-    path: "/",
-  },
-  {
-    id: "categories",
-    title: "Danh mục",
-    icon: "Tag",
-    iconFilled: "Tag",
-    path: "/categories",
-    resourceCode: "categories",
-  },
-  {
-    id: "plans",
-    title: "Kế hoạch",
-    icon: "TaskManager",
-    iconFilled: "TaskManager",
-    path: "/plans",
-    resourceCode: "plans",
-  },
-  {
-    id: "projects",
-    title: "Tổng hợp Dự án",
-    icon: "ProjectCollection",
-    iconFilled: "ProjectCollection",
-    path: "/projects",
-    resourceCode: "projects",
-  },
-  {
-    id: "reports",
-    title: "Dự án của tôi",
-    icon: "ReportDocument",
-    iconFilled: "ReportDocument",
-    path: "/reports",
-    resourceCode: "reports",
-  },
-  {
-    id: "systemSync",
-    title: "Import Hub",
-    icon: "DatabaseSync",
-    iconFilled: "DatabaseSync",
-    path: "/import-hub",
-    resourceCode: "systemSync",
-  },
-];
+const sidebarItems: readonly SidebarItem[] = ROUTES.map((route) => ({
+  id: route.key,
+  title: route.label,
+  icon: route.icon,
+  iconFilled: route.icon,
+  path: route.path,
+}));
 
 
 export interface SidebarProps {
@@ -256,8 +214,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Filter ra những item không có quyền xem hoặc bị vô hiệu hóa
   const visibleItems = sidebarItems.filter(
     (item) =>
-      !hiddenItemIds.includes(item.id) &&
-      (item.id !== "systemSync" || SHOW_IMPORT_HUB),
+      !hiddenItemIds.includes(item.id),
   );
 
   const handleItemClick = (item: SidebarItem) => {

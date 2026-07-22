@@ -14,3 +14,6 @@ export { ASSET_STATUSES, type AssetStatus, type IAsset } from "./models/IAsset";
 export { SLA_CALENDAR_TYPES, type ISlaPolicy, type SlaCalendarType } from "./models/ISlaPolicy";
 export type { ISupportCatalogRepository } from "./models/ISupportCatalogRepository";
 export type { ISupportProject } from "./models/ISupportProject";
+export { SupportProjectsPage } from "./pages/SupportProjectsPage";
+export { AssetsPage } from "./pages/AssetsPage";
+export { SlaPoliciesPage } from "./pages/SlaPoliciesPage";

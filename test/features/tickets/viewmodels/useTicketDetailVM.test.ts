@@ -1,0 +1,53 @@
+import type { ITicket, ITicketEvent } from "@features/tickets";
+import {
+  useTicketDetailVM,
+  type ITicketDetailDataSource,
+} from "@features/tickets/viewmodels/useTicketDetailVM";
+import { act } from "react-test-renderer";
+import { renderHook } from "../../../helpers/renderHook";
+
+const createTicket = (overrides: Partial<ITicket> = {}): ITicket => ({
+  id: 11,
+  ticketNumber: "TSS-0011",
+  source: "Portal",
+  status: "InProgress",
+  region: "North",
+  summary: "Mất kết nối",
+  requesterEmail: "requester@ctin.vn",
+  ...overrides,
+});
+
+const createEvent = (): ITicketEvent => ({
+  ticketId: 11,
+  type: "Created",
+  actor: { email: "dispatcher@ctin.vn", displayName: "Dispatcher" },
+  occurredAt: new Date("2026-07-22T08:00:00.000Z"),
+  changes: {},
+});
+
+describe("useTicketDetailVM", () => {
+  it("refreshes the ticket and timeline after an executed command", async () => {
+    let currentTicket = createTicket();
+    const dataSource: ITicketDetailDataSource = {
+      loadTicket: jest.fn().mockImplementation(async () => currentTicket),
+      loadEvents: jest.fn().mockResolvedValue([createEvent()]),
+    };
+    const command = jest.fn().mockImplementation(async () => {
+      currentTicket = createTicket({ status: "Resolved", resolutionSummary: "Đã khôi phục kết nối" });
+    });
+
+    const hook = await renderHook(
+      () => useTicketDetailVM({ ticketId: 11, dataSource }),
+      {},
+    );
+
+    await act(async () => {
+      await hook.getResult().runCommand(command);
+    });
+
+    expect(hook.getResult().ticket?.status).toBe("Resolved");
+    expect(hook.getResult().ticket?.resolutionSummary).toBe("Đã khôi phục kết nối");
+    expect(dataSource.loadTicket).toHaveBeenCalledTimes(2);
+    expect(dataSource.loadEvents).toHaveBeenCalledTimes(2);
+  });
+});

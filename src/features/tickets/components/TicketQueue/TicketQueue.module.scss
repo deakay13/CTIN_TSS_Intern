@@ -1,0 +1,5 @@
+.queue { display: grid; gap: 12px; }
+.ticket { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 16px; background: #fff; border: 1px solid #edebe9; border-radius: 8px; }
+.metadata { display: flex; gap: 8px; color: #605e5c; font-size: 12px; }
+.message { color: #605e5c; }
+.error { color: #a4262c; }

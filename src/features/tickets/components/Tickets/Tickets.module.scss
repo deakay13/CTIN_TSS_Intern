@@ -1,0 +1,5 @@
+.page { display: grid; gap: 20px; }
+.heading { display: flex; justify-content: space-between; gap: 16px; align-items: end; }
+.heading h1, .heading p { margin: 0; }
+.heading p { color: #605e5c; margin-top: 4px; }
+.heading label { display: grid; gap: 4px; }
