@@ -79,6 +79,7 @@
       "supportProjectId": 103,
       "severity": "Medium",
       "calendarType": "BusinessHours",
+      "businessCalendarId": 1,
       "responseMinutes": 120,
       "resolutionMinutes": 1440,
       "warningPercent": 60,

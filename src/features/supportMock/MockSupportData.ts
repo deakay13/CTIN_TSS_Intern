@@ -1,10 +1,12 @@
 import type { IOnCallRotation } from "@features/onCall/models/IOnCallRotation";
+import type { IBusinessCalendar } from "@features/supportSla";
 import type { IActorRef } from "@features/supportCore";
 import { SUPPORT_REGIONS } from "@features/supportCore";
 import type { ISupportAccess } from "@features/supportAccess";
 import type { IAsset, ISlaPolicy, ISupportCategory, ISupportProject } from "@features/supportCatalog";
 
 import MockSlaPolicyCatalog from "./MockSlaPolicyCatalog";
+import MockSupportCatalog from "./MockSupportCatalog";
 import type { IKeyValueStore } from "./MockJsonStore";
 
 interface IRawSupportProject extends Omit<ISupportProject, "customerServiceStartAt" | "customerServiceEndAt" | "vendorServiceStartAt" | "vendorServiceEndAt"> {
@@ -28,6 +30,7 @@ interface IRawCatalog {
 
 const catalog = require("./data/catalog.json") as IRawCatalog;
 const onCallRotations = require("./data/onCallRotations.json") as readonly IRawOnCallRotation[];
+const businessCalendars = require("./data/businessCalendars.json") as readonly IBusinessCalendar[];
 const memoryStorage = new Map<string, string>();
 
 const getMockStorage = (): IKeyValueStore => {
@@ -60,7 +63,17 @@ export const getMockSlaPolicies = (): readonly ISlaPolicy[] => catalog.slaPolici
 export const createMockSlaPolicyCatalog = (): MockSlaPolicyCatalog =>
   new MockSlaPolicyCatalog(getMockStorage(), getMockSlaPolicies());
 export const getMockSupportCategories = (): readonly ISupportCategory[] => catalog.categories.map((category) => ({ ...category }));
+export const createMockSupportCatalog = (): MockSupportCatalog => new MockSupportCatalog(getMockStorage(), {
+  projects: getMockSupportProjects(),
+  assets: getMockAssets(),
+  categories: getMockSupportCategories(),
+});
 export const getMockOnCallRotations = (): readonly IOnCallRotation[] => onCallRotations.map(toOnCallRotation);
+export const getMockBusinessCalendars = (): readonly IBusinessCalendar[] => businessCalendars.map((calendar) => ({
+  ...calendar,
+  workingPeriods: calendar.workingPeriods.map((period) => ({ ...period })),
+  holidays: calendar.holidays.map((holiday) => ({ ...holiday })),
+}));
 
 export const createMockSupportAccess = (actor: IActorRef): ISupportAccess => ({
   ...actor,

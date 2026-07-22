@@ -1,0 +1,17 @@
+[
+  {
+    "id": 1,
+    "code": "VN-OFFICE",
+    "name": "Giờ hành chính Việt Nam",
+    "timeZone": "Asia/Ho_Chi_Minh",
+    "workingPeriods": [
+      { "weekday": "Monday", "startMinuteOfDay": 480, "endMinuteOfDay": 1020 },
+      { "weekday": "Tuesday", "startMinuteOfDay": 480, "endMinuteOfDay": 1020 },
+      { "weekday": "Wednesday", "startMinuteOfDay": 480, "endMinuteOfDay": 1020 },
+      { "weekday": "Thursday", "startMinuteOfDay": 480, "endMinuteOfDay": 1020 },
+      { "weekday": "Friday", "startMinuteOfDay": 480, "endMinuteOfDay": 1020 }
+    ],
+    "holidays": [],
+    "isActive": true
+  }
+]

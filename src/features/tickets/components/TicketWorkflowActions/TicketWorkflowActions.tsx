@@ -3,13 +3,20 @@ import * as React from "react";
 import type { TicketStatus } from "@features/supportCore";
 
 import type { ITicket } from "../../models/ITicket";
+import type {
+  ITicketAssetOption,
+  ITicketTriageOption,
+  ITicketTriageSelection,
+} from "../../models/ITicketTriage";
 import styles from "./TicketWorkflowActions.module.scss";
 
 export interface ITicketWorkflowActionsProps {
   ticket: ITicket;
   availableStatuses: readonly TicketStatus[];
+  triageOptions?: readonly ITicketTriageOption[];
+  assetOptions?: readonly ITicketAssetOption[];
   isExecuting?: boolean;
-  onTriage?(): Promise<void> | void;
+  onTriage?(selection: ITicketTriageSelection): Promise<void> | void;
   onAssign?(assigneeEmail: string): Promise<void> | void;
   onChangeStatus?(status: TicketStatus): Promise<void> | void;
   onResolve?(resolutionSummary: string): Promise<void> | void;
@@ -21,6 +28,8 @@ const hasText = (value: string): boolean => value.trim().length > 0;
 export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   ticket,
   availableStatuses,
+  triageOptions = [],
+  assetOptions = [],
   isExecuting,
   onTriage,
   onAssign,
@@ -30,12 +39,29 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
 }) => {
   const [assigneeEmail, setAssigneeEmail] = React.useState(ticket.assigneeEmail || "");
   const [nextStatus, setNextStatus] = React.useState<TicketStatus | undefined>(availableStatuses[0]);
+  const [triageOptionKey, setTriageOptionKey] = React.useState(triageOptions[0]?.key || "");
+  const [assetId, setAssetId] = React.useState<number | undefined>();
   const [resolutionSummary, setResolutionSummary] = React.useState(ticket.resolutionSummary || "");
   const [closureEvidence, setClosureEvidence] = React.useState(ticket.closureEvidence || "");
 
   React.useEffect(() => {
     setNextStatus(availableStatuses[0]);
   }, [availableStatuses]);
+
+  React.useEffect(() => {
+    if (!triageOptions.some((option) => option.key === triageOptionKey)) {
+      setTriageOptionKey(triageOptions[0]?.key || "");
+    }
+  }, [triageOptionKey, triageOptions]);
+
+  const selectedTriageOption = triageOptions.find((option) => option.key === triageOptionKey);
+  const availableAssets = assetOptions.filter(
+    (asset) => asset.supportProjectId === selectedTriageOption?.supportProjectId,
+  );
+
+  React.useEffect(() => {
+    if (!availableAssets.some((asset) => asset.id === assetId)) setAssetId(undefined);
+  }, [assetId, availableAssets]);
 
   const execute = (callback: () => Promise<void> | void): void => {
     void callback();
@@ -45,9 +71,46 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     <section className={styles.actions} aria-label="Thao tác yêu cầu hỗ trợ">
       <h2>Thao tác</h2>
       {onTriage && (
-        <button type="button" disabled={isExecuting} aria-label="Phân loại yêu cầu" onClick={() => execute(onTriage)}>
-          Phân loại
-        </button>
+        <fieldset>
+          <legend>Phân loại</legend>
+          <label>
+            Dự án và mức độ xử lý
+            <select
+              aria-label="Dự án và mức độ xử lý"
+              value={triageOptionKey}
+              onChange={(event) => setTriageOptionKey(event.target.value)}
+              disabled={isExecuting || triageOptions.length === 0}
+            >
+              {triageOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+            </select>
+          </label>
+          {availableAssets.length > 0 && (
+            <label>
+              Tài sản liên quan
+              <select
+                aria-label="Tài sản liên quan"
+                value={assetId === undefined ? "" : String(assetId)}
+                onChange={(event) => setAssetId(event.target.value ? Number(event.target.value) : undefined)}
+                disabled={isExecuting}
+              >
+                <option value="">Không gắn tài sản</option>
+                {availableAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.label}</option>)}
+              </select>
+            </label>
+          )}
+          <button
+            type="button"
+            disabled={isExecuting || !selectedTriageOption}
+            aria-label="Phân loại yêu cầu"
+            onClick={() => selectedTriageOption && execute(() => onTriage({
+              severity: selectedTriageOption.severity,
+              supportProjectId: selectedTriageOption.supportProjectId,
+              assetId,
+            }))}
+          >
+            Phân loại
+          </button>
+        </fieldset>
       )}
       {onAssign && (
         <fieldset>

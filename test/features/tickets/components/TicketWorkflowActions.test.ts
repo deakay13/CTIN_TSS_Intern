@@ -15,6 +15,38 @@ const ticket: ITicket = {
 };
 
 describe("TicketWorkflowActions", () => {
+  it("submits the selected supported project, severity, and optional asset for triage", async () => {
+    const onTriage = jest.fn().mockResolvedValue(undefined);
+    const renderer = create(
+      React.createElement(TicketWorkflowActions, {
+        ticket,
+        availableStatuses: [],
+        triageOptions: [
+          { key: "101:High", label: "DV-01 · High", supportProjectId: 101, severity: "High" },
+          { key: "102:Major", label: "DV-02 · Major", supportProjectId: 102, severity: "Major" },
+        ],
+        assetOptions: [
+          { id: 1001, label: "ASSET-N-001", supportProjectId: 101 },
+          { id: 1002, label: "ASSET-C-001", supportProjectId: 102 },
+        ],
+        onTriage,
+      }),
+    );
+
+    const root = renderer.root;
+    await act(async () => {
+      root.findByProps({ "aria-label": "Dự án và mức độ xử lý" }).props.onChange({ target: { value: "102:Major" } });
+    });
+    await act(async () => {
+      root.findByProps({ "aria-label": "Tài sản liên quan" }).props.onChange({ target: { value: "1002" } });
+    });
+    await act(async () => {
+      root.findByProps({ "aria-label": "Phân loại yêu cầu" }).props.onClick();
+    });
+
+    expect(onTriage).toHaveBeenCalledWith({ severity: "Major", supportProjectId: 102, assetId: 1002 });
+  });
+
   it("delegates workflow inputs to injected handlers without owning ticket mutations", async () => {
     const onAssign = jest.fn().mockResolvedValue(undefined);
     const onChangeStatus = jest.fn().mockResolvedValue(undefined);

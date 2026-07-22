@@ -1,0 +1,26 @@
+import type { ISupportAccess } from "@features/supportAccess";
+import type { TicketSeverity } from "@features/supportCore";
+
+export interface ITicketTriageSelection {
+  severity: TicketSeverity;
+  supportProjectId: number;
+  assetId?: number;
+}
+
+export interface ITicketTriageCommand extends ITicketTriageSelection {
+  ticketId: number;
+  actor: ISupportAccess;
+}
+
+export interface ITicketTriageOption {
+  key: string;
+  label: string;
+  severity: TicketSeverity;
+  supportProjectId: number;
+}
+
+export interface ITicketAssetOption {
+  id: number;
+  label: string;
+  supportProjectId: number;
+}
