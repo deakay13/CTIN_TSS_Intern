@@ -26,3 +26,14 @@ export { SupportProjectsPage } from "./pages/SupportProjectsPage";
 export { AssetsPage } from "./pages/AssetsPage";
 export { SlaPoliciesPage } from "./pages/SlaPoliciesPage";
 export { SupportCategoriesPage } from "./pages/SupportCategoriesPage";
+export { default as SupportProjectService } from "./services/SupportProjectService";
+export { default as AssetService } from "./services/AssetService";
+export { default as SupportCategoryManagementService } from "./services/SupportCategoryManagementService";
+export { useCatalogEditorVM, type ICatalogEditor, type ICatalogEditorVM } from "./viewmodels/useCatalogEditorVM";
+export { AssetCatalogManager } from "./components/AssetCatalogManager";
+export type {
+  IAssetDraft,
+  ISupportCatalogManagement,
+  ISupportCategoryDraft,
+  ISupportProjectDraft,
+} from "./models/ISupportCatalogManagement";

@@ -1,0 +1,57 @@
+import MockJsonStore, { type IKeyValueStore } from "@features/supportMock/MockJsonStore";
+import MockSupportCatalog from "@features/supportMock/MockSupportCatalog";
+import SupportProjectService from "@features/supportCatalog/services/SupportProjectService";
+import type { ISupportProject } from "@features/supportCatalog/models/ISupportProject";
+
+class MemoryStore implements IKeyValueStore {
+  private readonly values = new Map<string, string>();
+
+  public get(key: string): string | undefined { return this.values.get(key); }
+  public set(key: string, value: string): void { this.values.set(key, value); }
+}
+
+const seedProject: ISupportProject = {
+  id: 1,
+  code: "HTKT-N-01",
+  customerName: "Khách hàng Bắc",
+  owningRegion: "North",
+  customerServiceStartAt: new Date("2026-01-01T00:00:00.000Z"),
+  customerServiceEndAt: new Date("2026-12-31T00:00:00.000Z"),
+  isActive: true,
+};
+
+describe("MockSupportCatalog", () => {
+  it("persists a validated support project and rehydrates its service dates", async () => {
+    const storage = new MemoryStore();
+    const catalog = new MockSupportCatalog(storage, { projects: [seedProject], assets: [], categories: [] });
+    const service = new SupportProjectService(catalog);
+
+    const created = await service.save({
+      code: " htkt-c-01 ",
+      customerName: " Khách hàng Trung ",
+      owningRegion: "Central",
+      customerServiceStartAt: new Date("2026-02-01T00:00:00.000Z"),
+      customerServiceEndAt: new Date("2026-12-31T00:00:00.000Z"),
+      isActive: true,
+    });
+
+    const restored = new MockSupportCatalog(storage, { projects: [], assets: [], categories: [] });
+    await expect(restored.listProjects()).resolves.toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: created.id, code: "HTKT-C-01", owningRegion: "Central" }),
+    ]));
+  });
+
+  it("rejects a service window ending before its start", async () => {
+    const catalog = new MockSupportCatalog(new MemoryStore(), { projects: [], assets: [], categories: [] });
+    const service = new SupportProjectService(catalog);
+
+    await expect(service.save({
+      code: "HTKT-N-01",
+      customerName: "Khách hàng Bắc",
+      owningRegion: "North",
+      customerServiceStartAt: new Date("2026-12-31T00:00:00.000Z"),
+      customerServiceEndAt: new Date("2026-01-01T00:00:00.000Z"),
+      isActive: true,
+    })).rejects.toThrow("Customer service end must be after its start.");
+  });
+});

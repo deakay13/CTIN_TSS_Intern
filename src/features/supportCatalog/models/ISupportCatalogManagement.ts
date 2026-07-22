@@ -1,0 +1,16 @@
+import type { IAsset } from "./IAsset";
+import type { ISupportCategory } from "./ISupportCategory";
+import type { ISupportProject } from "./ISupportProject";
+
+export type ISupportProjectDraft = Omit<ISupportProject, "id">;
+export type IAssetDraft = Omit<IAsset, "id">;
+export type ISupportCategoryDraft = Omit<ISupportCategory, "id">;
+
+export interface ISupportCatalogManagement {
+  listProjects(): Promise<readonly ISupportProject[]>;
+  saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject>;
+  listAssets(): Promise<readonly IAsset[]>;
+  saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset>;
+  listCategories(): Promise<readonly ISupportCategory[]>;
+  saveCategory(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory>;
+}
