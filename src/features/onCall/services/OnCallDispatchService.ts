@@ -1,10 +1,15 @@
 import {
-  canAccessSupportRegion,
+  canAccessTicketScope,
   canPerformSupportAction,
   type ISupportAccess,
 } from "@features/supportAccess";
 import type { IActorRef } from "@features/supportCore";
-import type { ITicket, ITicketEventRepository, ITicketRepository } from "@features/tickets";
+import {
+  canTransitionTicketStatus,
+  type ITicket,
+  type ITicketEventRepository,
+  type ITicketRepository,
+} from "@features/tickets";
 
 import type { IOnCallRotation, OnCallAssignmentRole } from "../models/IOnCallRotation";
 
@@ -35,6 +40,9 @@ export default class OnCallDispatchService {
 
   public async dispatch(command: IOnCallDispatchCommand): Promise<IOnCallDispatchResult> {
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor);
+    if (!canTransitionTicketStatus(ticket.status, "Assigned")) {
+      throw new Error(`Ticket transition from ${ticket.status} to Assigned is not allowed.`);
+    }
     const rotations = await this.coverage.findCoverage(ticket.region, command.occurredAt);
     const selection = this.selectAssignee(rotations, command.occurredAt, command.unavailableEmails || []);
     if (!selection) throw new Error("No on-call coverage is available for this ticket.");
@@ -69,8 +77,8 @@ export default class OnCallDispatchService {
     }
     const ticket = await this.tickets.getById(ticketId);
     if (!ticket) throw new Error(`Ticket #${ticketId} was not found.`);
-    if (!canAccessSupportRegion(actor, ticket.region)) {
-      throw new Error("Actor cannot access this ticket region.");
+    if (!canAccessTicketScope(actor, ticket.region, ticket.supportProjectId)) {
+      throw new Error("Actor cannot access this ticket support project.");
     }
     return ticket;
   }

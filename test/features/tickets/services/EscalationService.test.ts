@@ -52,6 +52,13 @@ class FakeEscalations implements IEscalationRepository {
     return this.activeLevels;
   }
 
+  public async resolveRoute(level: "L2" | "L3" | "Leadership") {
+    return {
+      level,
+      recipient: { email: `${level.toLowerCase()}@ctin.vn`, displayName: level },
+    };
+  }
+
   public async create(escalation: Parameters<IEscalationRepository["create"]>[0]) {
     return escalation;
   }
@@ -79,11 +86,6 @@ describe("EscalationService", () => {
       ticketId: ticket.id,
       actor: regionalLead,
       reason: "SLA risk",
-      routes: [
-        { level: "L2", recipient: { email: "l2@ctin.vn", displayName: "L2 engineer" } },
-        { level: "L3", recipient: { email: "l3@ctin.vn", displayName: "L3 engineer" } },
-        { level: "Leadership", recipient: { email: "ops@ctin.vn", displayName: "Operations" } },
-      ],
     });
 
     expect(result.level).toBe("L2");
@@ -101,11 +103,6 @@ describe("EscalationService", () => {
       ticketId: ticket.id,
       actor: regionalLead,
       reason: "SLA breached",
-      routes: [
-        { level: "L2", recipient: { email: "l2@ctin.vn", displayName: "L2 engineer" } },
-        { level: "L3", recipient: { email: "l3@ctin.vn", displayName: "L3 engineer" } },
-        { level: "Leadership", recipient: { email: "ops@ctin.vn", displayName: "Operations" } },
-      ],
     });
 
     expect(result.level).toBe("Leadership");

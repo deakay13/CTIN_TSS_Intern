@@ -1,5 +1,5 @@
 import {
-  canAccessSupportRegion,
+  canAccessTicketScope,
   canPerformSupportAction,
   type ISupportAccess,
 } from "@features/supportAccess";
@@ -85,8 +85,8 @@ export default class RmaWorkflowService {
     }
     const ticket = await this.tickets.getById(ticketId);
     if (!ticket) throw new Error(`Ticket #${ticketId} was not found.`);
-    if (!canAccessSupportRegion(actor, ticket.region)) {
-      throw new Error("Actor cannot access this ticket region.");
+    if (!canAccessTicketScope(actor, ticket.region, ticket.supportProjectId)) {
+      throw new Error("Actor cannot access this ticket support project.");
     }
     return ticket;
   }

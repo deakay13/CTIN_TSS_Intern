@@ -1,6 +1,8 @@
 export { default as SupportAccessRepository } from "./repositories/SupportAccessRepository";
 export {
   canAccessSupportRegion,
+  canAccessSupportProject,
+  canAccessTicketScope,
   canPerformSupportAction,
   default as SupportAccessService,
 } from "./services/SupportAccessService";

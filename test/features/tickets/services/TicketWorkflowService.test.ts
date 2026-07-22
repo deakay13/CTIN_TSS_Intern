@@ -124,6 +124,22 @@ describe("TicketWorkflowService", () => {
     expect(tickets.updates).toEqual([]);
   });
 
+  it("denies a ticket outside the actor's permitted support-project scope", async () => {
+    const tickets = new FakeTicketRepository(
+      createTicket({ status: "Triaged", supportProjectId: 12 }),
+    );
+    const service = new TicketWorkflowService(tickets, new FakeTicketEventRepository());
+    const actor: ISupportAccess = {
+      ...regionalLeadAccess,
+      permittedSupportProjectIds: [99],
+    };
+
+    await expect(
+      service.assign({ ticketId: 5, actor, assigneeEmail: "l1@ctin.vn" }),
+    ).rejects.toThrow("support project");
+    expect(tickets.updates).toEqual([]);
+  });
+
   it("requires resolution evidence and closure evidence", async () => {
     const service = new TicketWorkflowService(
       new FakeTicketRepository(createTicket({ status: "InProgress" })),

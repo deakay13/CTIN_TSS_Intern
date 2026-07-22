@@ -1,5 +1,5 @@
 import {
-  canAccessSupportRegion,
+  canAccessTicketScope,
   canPerformSupportAction,
   type ISupportAccess,
 } from "@features/supportAccess";
@@ -30,6 +30,7 @@ export interface ITicketEscalation {
 
 export interface IEscalationRepository {
   getActiveLevels(ticketId: number): Promise<readonly string[]>;
+  resolveRoute(level: EscalationLevel): Promise<IEscalationRoute | undefined>;
   create(escalation: ITicketEscalation): Promise<ITicketEscalation>;
 }
 
@@ -37,7 +38,6 @@ export interface IEscalateTicketCommand {
   ticketId: number;
   actor: ISupportAccess;
   reason: string;
-  routes: readonly IEscalationRoute[];
 }
 
 export interface IEscalationResult extends ITicketEscalation {
@@ -57,7 +57,7 @@ export default class EscalationService {
     }
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor);
     const level = this.getNextLevel(await this.escalations.getActiveLevels(ticket.id));
-    const route = command.routes.find((candidate) => candidate.level === level);
+    const route = await this.escalations.resolveRoute(level);
     if (!route) {
       throw new Error(`Escalation route for ${level} is not configured.`);
     }
@@ -98,8 +98,8 @@ export default class EscalationService {
     }
     const ticket = await this.tickets.getById(ticketId);
     if (!ticket) throw new Error(`Ticket #${ticketId} was not found.`);
-    if (!canAccessSupportRegion(actor, ticket.region)) {
-      throw new Error("Actor cannot access this ticket region.");
+    if (!canAccessTicketScope(actor, ticket.region, ticket.supportProjectId)) {
+      throw new Error("Actor cannot access this ticket support project.");
     }
     return ticket;
   }

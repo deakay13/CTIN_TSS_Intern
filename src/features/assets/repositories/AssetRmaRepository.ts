@@ -49,12 +49,14 @@ export default class AssetRmaRepository extends ListRepository {
     id: number,
     changes: Partial<IAssetRmaCase>,
   ): Promise<IAssetRmaCase> {
-    const item = await this.updateItem<IAssetRmaListItem>(
+    await this.updateItem<IAssetRmaListItem>(
       this.getConfiguredListTitle(),
       id,
       this.toListItem(changes),
     );
-    return this.mapCase(item);
+    const updatedCase = await this.getById(id);
+    if (!updatedCase) throw new Error(`Asset RMA case #${id} was not found after update.`);
+    return updatedCase;
   }
 
   private getConfiguredListTitle(): string {

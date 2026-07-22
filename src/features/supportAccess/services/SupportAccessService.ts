@@ -46,6 +46,23 @@ export const canPerformSupportAction = (
   access.isActive &&
   access.roles.some((role) => ROLE_ACTIONS[role].indexOf(action) >= 0);
 
+export const canAccessSupportProject = (
+  access: ISupportAccess,
+  supportProjectId: number | undefined,
+): boolean => {
+  if (!access.isActive || supportProjectId === undefined) return access.isActive;
+  if (access.roles.indexOf("OperationsManager") >= 0) return true;
+  return access.permittedSupportProjectIds.indexOf(supportProjectId) >= 0;
+};
+
+export const canAccessTicketScope = (
+  access: ISupportAccess,
+  region: SupportRegion,
+  supportProjectId: number | undefined,
+): boolean =>
+  canAccessSupportRegion(access, region) &&
+  canAccessSupportProject(access, supportProjectId);
+
 export default class SupportAccessService {
   public constructor(private readonly repository: ISupportAccessRepository) {}
 

@@ -1,5 +1,5 @@
 import {
-  canAccessSupportRegion,
+  canAccessTicketScope,
   canPerformSupportAction,
   type ISupportAccess,
   type SupportAction,
@@ -33,6 +33,11 @@ const ALLOWED_STATUS_TRANSITIONS: Record<TicketStatus, readonly TicketStatus[]> 
   Closed: [],
   Cancelled: [],
 };
+
+export const canTransitionTicketStatus = (
+  current: TicketStatus,
+  target: TicketStatus,
+): boolean => ALLOWED_STATUS_TRANSITIONS[current].indexOf(target) >= 0;
 
 export interface ITriageTicketCommand {
   ticketId: number;
@@ -143,14 +148,14 @@ export default class TicketWorkflowService {
     }
     const ticket = await this.tickets.getById(ticketId);
     if (!ticket) throw new Error(`Ticket #${ticketId} was not found.`);
-    if (!canAccessSupportRegion(actor, ticket.region)) {
-      throw new Error("Actor cannot access this ticket region.");
+    if (!canAccessTicketScope(actor, ticket.region, ticket.supportProjectId)) {
+      throw new Error("Actor cannot access this ticket support project.");
     }
     return ticket;
   }
 
   private ensureTransition(current: TicketStatus, target: TicketStatus): void {
-    if (ALLOWED_STATUS_TRANSITIONS[current].indexOf(target) < 0) {
+    if (!canTransitionTicketStatus(current, target)) {
       throw new Error(`Ticket transition from ${current} to ${target} is not allowed.`);
     }
   }

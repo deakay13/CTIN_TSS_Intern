@@ -1,4 +1,7 @@
-export { default as TicketWorkflowService } from "./services/TicketWorkflowService";
+export {
+  canTransitionTicketStatus,
+  default as TicketWorkflowService,
+} from "./services/TicketWorkflowService";
 export { default as SlaClockService } from "./services/SlaClockService";
 export { default as TicketNumberService } from "./services/TicketNumberService";
 export { default as TicketEventRepository } from "./repositories/TicketEventRepository";
