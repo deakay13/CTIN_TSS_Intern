@@ -43,7 +43,7 @@ export const FeedbackButton: React.FC<IFeedbackButtonProps> = ({
 
   React.useEffect(() => {
     const div = document.createElement("div");
-    div.id = "srm-feedback-portal";
+    div.id = "tss-feedback-portal";
     document.body.appendChild(div);
     setPortalContainer(div);
     return () => {
@@ -234,7 +234,7 @@ export const FeedbackButton: React.FC<IFeedbackButtonProps> = ({
   return (
     <>
       <button
-        id="srm-feedback-fab"
+        id="tss-feedback-fab"
         type="button"
         className={`${styles.fab} ${isOpen ? styles.fabOpen : ""}`}
         onClick={isOpen ? closePanel : openPanel}

@@ -9,7 +9,7 @@ import {
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
 import { ListPreferenceProvider } from "@core/context";
-import styles from "./Srm.module.scss";
+import styles from "./Tss.module.scss";
 import { Layout } from "@features/layout/layout";
 import { routes } from "@core/helper/routes_helper";
 import { usePageFactory } from "@core/helper/pageFactory";
@@ -17,7 +17,7 @@ import { buildRoutePath } from "@core/helper/routePathHelper";
 import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
 import { SpotlightSearch, ToastProvider, ErrorBoundary } from "@core/ui";
 import { useActivityLogger } from "@core/hooks/useActivityLogger";
-import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { TSSRole } from "@core/repositories/DepartmentRepository";
 import { ThemeProvider, createTheme } from "@fluentui/react";
 
 const lightTheme = createTheme({
@@ -47,7 +47,7 @@ const lightTheme = createTheme({
   }
 });
 
-export interface ISrmProps {
+export interface ITssProps {
   context: WebPartContext;
   currentUser: ICurrentUser;
 }
@@ -115,7 +115,7 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
   return <>{children}</>;
 };
 
-const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
+const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
   const { homePage, categoriesPage, plansPage, projectsPage, reportsPage, systemSyncPage } = usePageFactory(context, currentUser);
 
   const routeElements = routes(currentUser, homePage, categoriesPage, plansPage, projectsPage, reportsPage, systemSyncPage);
@@ -126,11 +126,11 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
   React.useEffect(() => {
     // Check role to hide specific sidebar items dynamically
     const deptRepo = new DepartmentRepository(context);
-    deptRepo.getUserSRMRole(currentUser.email)
+    deptRepo.getUserTSSRole(currentUser.email)
       .then((role) => {
-        if (role === SRMRole.Employee) {
+        if (role === TSSRole.Employee) {
           setHiddenSidebarItems(["categories", "systemSync"]); // Employee: ẩn Danh mục & Import Hub, thấy Kế hoạch
-        } else if (role === SRMRole.UnitManager) {
+        } else if (role === TSSRole.UnitManager) {
           setHiddenSidebarItems(["systemSync"]); // UnitManager: ẩn Import Hub, thấy Danh mục & Kế hoạch
         } else {
           setHiddenSidebarItems([]); // Manager: thấy toàn bộ
@@ -164,7 +164,7 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
             <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <DeepLinkNavigator context={context}>
                 <div
-                  className={`${styles.srm} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
+                  className={`${styles.tss} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
                 >
                   <Routes>
                     {routeElements.map(({ route, element }) => (
@@ -194,4 +194,4 @@ const Srm: React.FC<ISrmProps> = ({ context, currentUser }) => {
   );
 };
 
-export default Srm;
+export default Tss;

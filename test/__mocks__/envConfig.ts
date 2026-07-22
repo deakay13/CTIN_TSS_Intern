@@ -15,5 +15,5 @@ export const ENV_WEBPART_ID = "mock-webpart-id";
 export const ENV_WEBPART_NAME = "PMS";
 export const ENV_FEATURE_ID = "mock-feature-id";
 export const ENV_TEAMS_APP_ID_PMS = "mock-teams-app-id";
-export const ENV_SRM_TARGET_SITE_URL = "https://mock.sharepoint.com/sites/srm";
-export const ENV_SRM_USER_PREFERENCES_LIST_TITLE = "LST_SRM_UserPreferences";
+export const ENV_TSS_TARGET_SITE_URL = "https://mock.sharepoint.com/sites/tss";
+export const ENV_TSS_USER_PREFERENCES_LIST_TITLE = "LST_SRM_UserPreferences";

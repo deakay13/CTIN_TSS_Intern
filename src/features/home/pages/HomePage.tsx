@@ -2,7 +2,7 @@ import * as React from "react";
 import type { ICurrentUser } from "@core/models";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import type { IRouteMeta } from "@webparts/srm/routing/routes";
+import type { IRouteMeta } from "@webparts/tss/routing/routes";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react";
 import { HomeDashboardGrid } from "../components/ui/HomeDashboardGrid/HomeDashboardGrid";

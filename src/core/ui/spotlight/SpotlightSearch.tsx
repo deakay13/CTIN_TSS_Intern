@@ -2,7 +2,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react";
 import styles from "./SpotlightSearch.module.scss";
-import { ROUTES, IRouteMeta } from "@webparts/srm/routing/routes";
+import { ROUTES, IRouteMeta } from "@webparts/tss/routing/routes";
 
 interface ISearchResult {
     id: string;

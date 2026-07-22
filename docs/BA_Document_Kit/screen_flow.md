@@ -1,6 +1,6 @@
 # Sơ đồ dòng màn hình (Screen Flow / User Journey)
 
-Sơ đồ dưới đây thể hiện toàn bộ luồng di chuyển giữa các màn hình, các hộp thoại (Modal), và bảng điều khiển (Panel) của hệ thống **CTIN-SRM** dựa trên cấu trúc source code thực tế.
+Sơ đồ dưới đây thể hiện toàn bộ luồng di chuyển giữa các màn hình, các hộp thoại (Modal), và bảng điều khiển (Panel) của hệ thống **CTIN-TSS** dựa trên cấu trúc source code thực tế.
 
 ---
 

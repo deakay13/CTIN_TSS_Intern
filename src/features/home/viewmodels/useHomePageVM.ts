@@ -10,7 +10,7 @@ import {
   type IWeekInfo,
 } from "@features/reports";
 import { PlanRepository } from "@features/plans";
-import DepartmentRepository, { SRMRole, type IDepartmentSPItem } from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { TSSRole, type IDepartmentSPItem } from "@core/repositories/DepartmentRepository";
 import { ProjectRepository, ProjectService } from "@features/projects";
 import { CategoryRepository, type ICategory } from "@features/categories";
 import { safeAction, createLogger } from "@core/helper";
@@ -71,7 +71,7 @@ export const useHomePageVM = (
   const [error, setError] = React.useState<string | null>(null);
   const [categoryBreakdownError, setCategoryBreakdownError] = React.useState<string | null>(null);
 
-  const [role, setRole] = React.useState<SRMRole>(SRMRole.Employee);
+  const [role, setRole] = React.useState<TSSRole>(TSSRole.Employee);
   const [categoryBreakdown, setCategoryBreakdown] = React.useState<IHomeCategoryBreakdown>(
     EMPTY_CATEGORY_BREAKDOWN
   );
@@ -202,7 +202,7 @@ export const useHomePageVM = (
         DepartmentRepository.clearCache();
         CategoryRepository.clearCache();
 
-        setRole(SRMRole.Employee);
+        setRole(TSSRole.Employee);
         setPersonalEffort(0);
         setEffortBreakdown(EMPTY_EFFORT_BREAKDOWN);
         setCategoryBreakdown(EMPTY_CATEGORY_BREAKDOWN);
@@ -287,7 +287,7 @@ export const useHomePageVM = (
           nextRole
         );
 
-        const isManagerOrUnitManager = nextRole === SRMRole.Manager || nextRole === SRMRole.UnitManager;
+        const isManagerOrUnitManager = nextRole === TSSRole.Manager || nextRole === TSSRole.UnitManager;
         const teamPromise = isManagerOrUnitManager
           ? loadTeamData(requestId, currentRequestIdRef, isInitialOrForce, scopeMemberEmailsRef, scopeInfo, nextRole)
           : Promise.resolve({ managerWorklogs: [], prevManagerWorklogs: [] });

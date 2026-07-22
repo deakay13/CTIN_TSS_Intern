@@ -1,12 +1,12 @@
-# HƯỚNG DẪN PHÁT TRIỂN SRM CỐT LÕI (SRM CORE DEVELOPMENT PATTERNS)
+# HƯỚNG DẪN PHÁT TRIỂN TSS CỐT LÕI (TSS CORE DEVELOPMENT PATTERNS)
 
-Tài liệu này tổng hợp 6 nhóm kỹ năng lập trình cốt lõi và các pattern code chuẩn của dự án SRM. Đây là cẩm nang kỹ thuật giúp tăng tốc độ phát triển cho các Phase tiếp theo (Phase 2 & Phase 3) và làm cơ sở cho AI Agent nắm bắt nhanh codebase.
+Tài liệu này tổng hợp 6 nhóm kỹ năng lập trình cốt lõi và các pattern code chuẩn của dự án TSS. Đây là cẩm nang kỹ thuật giúp tăng tốc độ phát triển cho các Phase tiếp theo (Phase 2 & Phase 3) và làm cơ sở cho AI Agent nắm bắt nhanh codebase.
 
 ---
 
 ## 1. GIAO TIẾP SHAREPOINT REST API (ODATA BATCH & LIMITS)
 
-Dự án sử dụng cơ chế kết nối qua lớp cơ sở [ListRepository](file:///d:/CTIN-SRM/ctin-srm/src/core/repositories/ListRepository.ts) kế thừa `spHttpClient` của SPFx (Không sử dụng thư viện PnP JS).
+Dự án sử dụng cơ chế kết nối qua lớp cơ sở [ListRepository](file:///d:/CTIN-TSS/ctin-tss/src/core/repositories/ListRepository.ts) kế thừa `spHttpClient` của SPFx (Không sử dụng thư viện PnP JS).
 
 ### 1.1. Phân giải User ID từ Email (Ensure User ID)
 Kiểu dữ liệu cột Người dùng (*Person or Group*) trong SharePoint lưu trữ bằng ID số nguyên. Trước khi lưu, phải gọi `ensureUser` để phân giải email thành ID tương ứng:
@@ -32,7 +32,7 @@ for (let i = 0; i < emails.length; i += EMAIL_CHUNK_SIZE) {
 ```
 
 ### 1.3. Ghi dữ liệu hàng loạt (OData $batch)
-Khi import dữ liệu lớn (Import Hub), hệ thống sử dụng `SPHttpClientBatch` (OData batch) thông qua phương thức `addItemsInBatch` tại [ListRepository](file:///d:/CTIN-SRM/ctin-srm/src/core/repositories/ListRepository.ts) để gom tối đa 100 requests thành một cuộc gọi API duy nhất, tránh lỗi `429 Too Many Requests`.
+Khi import dữ liệu lớn (Import Hub), hệ thống sử dụng `SPHttpClientBatch` (OData batch) thông qua phương thức `addItemsInBatch` tại [ListRepository](file:///d:/CTIN-TSS/ctin-tss/src/core/repositories/ListRepository.ts) để gom tối đa 100 requests thành một cuộc gọi API duy nhất, tránh lỗi `429 Too Many Requests`.
 
 ---
 
@@ -57,7 +57,7 @@ src/features/{feature-name}/
 *   **Repository Layer:** Chỉ làm nhiệm vụ gọi API SharePoint để lấy dữ liệu thô và map thành Model định kiểu chuẩn.
 
 ### 2.2. Khai báo Path Aliases bắt buộc
-Luôn sử dụng bí danh đường dẫn đã cấu hình tại [tsconfig.json](file:///d:/CTIN-SRM/ctin-srm/tsconfig.json):
+Luôn sử dụng bí danh đường dẫn đã cấu hình tại [tsconfig.json](file:///d:/CTIN-TSS/ctin-tss/tsconfig.json):
 *   `@core/*` -> Hướng đến `src/core/*` (Base Repositories, Helpers, UI chung).
 *   `@features/*` -> Hướng đến `src/features/*` (Các phân hệ chức năng).
 *   `@config/*` -> Hướng đến `src/config/*` (File cấu hình môi trường).
@@ -69,7 +69,7 @@ Luôn sử dụng bí danh đường dẫn đã cấu hình tại [tsconfig.json
 SharePoint REST API không hỗ trợ cơ chế giao dịch (Database Transactions), do đó khi người dùng thực hiện lưu liên tiếp các Worklog trong một tuần, hệ thống sẽ tính toán trùng lặp trên dòng tuần `LST_Reports` (Race Condition).
 
 ### Pattern xử lý tuần tự (Promise Queue):
-Sử dụng một hàng đợi bằng Promise Map dạng `aggregateLocks` định danh duy nhất theo `[Week]-[Year]-[Email]` tại [WorklogService](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/WorklogService.ts) để tuần tự hóa các yêu cầu cập nhật:
+Sử dụng một hàng đợi bằng Promise Map dạng `aggregateLocks` định danh duy nhất theo `[Week]-[Year]-[Email]` tại [WorklogService](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/services/WorklogService.ts) để tuần tự hóa các yêu cầu cập nhật:
 ```typescript
 const aggregateLocks: Map<string, Promise<void>> = new Map();
 
@@ -165,9 +165,9 @@ if (contextParam) {
 
 ## 6. PHÂN QUYỀN ĐỘNG DỰA TRÊN CƠ CẤU TỔ CHỨC (RBAC)
 
-Hệ thống phân quyền SRM được xác định động dựa trên dữ liệu phòng ban từ danh sách `LST_Departments` của SharePoint thông qua [DepartmentRepository](file:///d:/CTIN-SRM/ctin-srm/src/core/repositories/DepartmentRepository.ts).
+Hệ thống phân quyền TSS được xác định động dựa trên dữ liệu phòng ban từ danh sách `LST_Departments` của SharePoint thông qua [DepartmentRepository](file:///d:/CTIN-TSS/ctin-tss/src/core/repositories/DepartmentRepository.ts).
 
-### 6.1. Quy tắc Ánh xạ Vai trò (`SRMRole`)
+### 6.1. Quy tắc Ánh xạ Vai trò (`TSSRole`)
 *   **Manager:** Email người dùng trùng khớp với trường `Manager` hoặc `DeputyManager` của phòng ban cấp Trung tâm (mặc định: `TVGP`). Có quyền xem toàn bộ dữ liệu (Phạm vi `center`).
 *   **UnitManager:** Email người dùng là Trưởng/Phó phòng của phòng ban con (như `GP`, `AM`, `R&D`) trực thuộc Trung tâm. Chỉ được xem dữ liệu của phòng mình quản lý (Phạm vi `department`).
 *   **Employee:** Mọi nhân viên khác thuộc trung tâm hoặc phòng ban con. Chỉ được thao tác và xem dữ liệu cá nhân của mình hoặc dự án được gán (Phạm vi `own` / `assigned`).
@@ -175,16 +175,16 @@ Hệ thống phân quyền SRM được xác định động dựa trên dữ li
 ### 6.2. Kiểm tra vai trò trong code
 ```typescript
 const deptRepo = new DepartmentRepository(context);
-const role = await deptRepo.getUserSRMRole(currentUserEmail);
+const role = await deptRepo.getUserTSSRole(currentUserEmail);
 
-if (role === SRMRole.Employee) {
+if (role === TSSRole.Employee) {
   // Thiết lập các bộ lọc giới hạn hoặc ẩn menu
 }
 ```
 
 ### 6.3. Ràng buộc Tạo mới Nhật ký (Worklog Creation Rules)
 Mọi vai trò (Manager, UnitManager, Employee) đều có quyền tạo nhật ký công việc cho bản thân, nhưng danh sách lựa chọn trong Form được lọc cố định ở Client-side (không phụ thuộc vai trò người dùng):
-*   **Dự án (Projects):** Chỉ hiển thị các dự án người dùng trực tiếp làm Leader hoặc Member (được lọc tại [useWorklogFormVM.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/viewmodels/useWorklogFormVM.ts)).
+*   **Dự án (Projects):** Chỉ hiển thị các dự án người dùng trực tiếp làm Leader hoặc Member (được lọc tại [useWorklogFormVM.ts](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/viewmodels/useWorklogFormVM.ts)).
 *   **Kế hoạch (Plans):** Chỉ hiển thị các kế hoạch phi dự án do chính người đó tạo ra (`planRepo.current.getByCreator(email)`).
 
 ---
@@ -375,7 +375,7 @@ const [items] = await Promise.all([
 
 ### 9.2. Hai pattern bảo vệ Race Condition
 
-Dự án SRM dùng **2 pattern khác nhau** tùy từng ngữ cảnh:
+Dự án TSS dùng **2 pattern khác nhau** tùy từng ngữ cảnh:
 
 | Pattern | Khi dùng | Ưu điểm |
 |---|---|---|
@@ -401,7 +401,7 @@ if (currentRequestIdRef.current !== requestId) return;
 ## 10. CÁC DỊCH VỤ NỀN CHỜ KÍCH HOẠT (PHASE 2/3)
 
 > [!NOTE]
-> **Trạng thái tích hợp:** Các dịch vụ `PowerAutomateEmailService.ts` (gửi email tự động) và `FirebaseSignalService.ts` (truyền tín hiệu thời gian thực) đã được xây dựng sẵn phần khung lõi nhưng **chưa được gọi sử dụng** tại bất kỳ component nào trong Phase 1. Trạng thái hoạt động của chúng được ghi nhận là "Chờ kích hoạt ở Phase 2/3". Các developer cần tham chiếu tài liệu kiến trúc [srm_architecture_guide.md](file:///d:/CTIN-SRM/ctin-srm/docs/architecture/srm_architecture_guide.md#L424) để biết kế hoạch tích hợp cụ thể.
+> **Trạng thái tích hợp:** Các dịch vụ `PowerAutomateEmailService.ts` (gửi email tự động) và `FirebaseSignalService.ts` (truyền tín hiệu thời gian thực) đã được xây dựng sẵn phần khung lõi nhưng **chưa được gọi sử dụng** tại bất kỳ component nào trong Phase 1. Trạng thái hoạt động của chúng được ghi nhận là "Chờ kích hoạt ở Phase 2/3". Các developer cần tham chiếu tài liệu kiến trúc [tss_architecture_guide.md](file:///d:/CTIN-TSS/ctin-tss/docs/architecture/tss_architecture_guide.md#L424) để biết kế hoạch tích hợp cụ thể.
 
 ---
 
@@ -409,8 +409,8 @@ if (currentRequestIdRef.current !== requestId) return;
 
 > [!WARNING]
 > **Trạng thái hoạt động của các file xuất báo cáo Excel:**
-> *   [ExcelExportService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/ExcelExportService.ts) (phân hệ xuất báo cáo tháng/dashboard tổng hợp) hiện đang **tạm hoãn (pending) và đã được khóa/không sử dụng** trong giao diện hiện tại.
-> *   Chức năng xuất báo cáo Excel hoạt động chính thức và quan trọng nằm toàn bộ tại phân hệ quản lý dự án: [ProjectExportService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectExportService.ts) (bao gồm xuất danh sách dự án [exportProjects](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectExportService.ts#L69-L240), ma trận nỗ lực [exportProjectEffortMatrix](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectExportService.ts#L242-L624), và nhật ký chi tiết [exportDetailedWorklogs](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectExportService.ts#L628-L812)).
-> *   Dịch vụ này được gọi từ trang danh sách dự án [ProjectListPage](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/pages/listPage/ListPage.tsx). Khi đọc và chỉnh sửa code liên quan đến xuất báo cáo Excel, tuyệt đối chỉ tập trung vào phân hệ dự án này.
+> *   [ExcelExportService.ts](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/services/ExcelExportService.ts) (phân hệ xuất báo cáo tháng/dashboard tổng hợp) hiện đang **tạm hoãn (pending) và đã được khóa/không sử dụng** trong giao diện hiện tại.
+> *   Chức năng xuất báo cáo Excel hoạt động chính thức và quan trọng nằm toàn bộ tại phân hệ quản lý dự án: [ProjectExportService.ts](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/services/ProjectExportService.ts) (bao gồm xuất danh sách dự án [exportProjects](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/services/ProjectExportService.ts#L69-L240), ma trận nỗ lực [exportProjectEffortMatrix](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/services/ProjectExportService.ts#L242-L624), và nhật ký chi tiết [exportDetailedWorklogs](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/services/ProjectExportService.ts#L628-L812)).
+> *   Dịch vụ này được gọi từ trang danh sách dự án [ProjectListPage](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/pages/listPage/ListPage.tsx). Khi đọc và chỉnh sửa code liên quan đến xuất báo cáo Excel, tuyệt đối chỉ tập trung vào phân hệ dự án này.
 
 

@@ -12,10 +12,10 @@ const logger = createLogger("DepartmentRepository[core]");
 // ── Enums ─────────────────────────────────────────────────────────────────────
 
 /**
- * SRM system-wide roles.
+ * TSS system-wide roles.
  * Viewer is intentionally excluded — features detect it via their own config list.
  */
-export enum SRMRole {
+export enum TSSRole {
   Manager = "Manager",
   UnitManager = "UnitManager",
   Employee = "Employee",
@@ -172,8 +172,8 @@ export default class DepartmentRepository extends ListRepository {
   private static globalAllEmployeesInflight: Promise<IEmployeeOptionItem[]> | null = null;
 
   /**
-   * Center dept code. Manager/DeputyManager of this dept → SRMRole.Manager.
-   * Child depts (ParentDepartment.Id === center.Id) → SRMRole.UnitManager.
+   * Center dept code. Manager/DeputyManager of this dept → TSSRole.Manager.
+   * Child depts (ParentDepartment.Id === center.Id) → TSSRole.UnitManager.
    */
   protected readonly centerDeptCode: string;
 
@@ -503,7 +503,7 @@ export default class DepartmentRepository extends ListRepository {
   }
 
   /**
-   * Resolve SRM system role for a given user email.
+   * Resolve TSS system role for a given user email.
    *
    * - Manager    = Manager/DeputyManager of center dept (TVGP)
    * - UnitManager = Manager/DeputyManager of any direct child dept of center
@@ -511,8 +511,8 @@ export default class DepartmentRepository extends ListRepository {
    *
    * Viewer is NOT resolved here — features must handle it via their own config.
    */
-  public async getUserSRMRole(email: string): Promise<SRMRole> {
-    if (!email) return SRMRole.Employee;
+  public async getUserTSSRole(email: string): Promise<TSSRole> {
+    if (!email) return TSSRole.Employee;
     const normalizedEmail = email.toLowerCase();
 
     try {
@@ -525,20 +525,20 @@ export default class DepartmentRepository extends ListRepository {
 
       if (!centerDept) {
         logger.warn(
-          `[getUserSRMRole] Center dept "${this.centerDeptCode}" not found.`,
+          `[getUserTSSRole] Center dept "${this.centerDeptCode}" not found.`,
         );
         throw new Error(`Không tìm thấy trung tâm gốc "${this.centerDeptCode}" trên HRM để phân quyền.`);
       }
 
       // ── Manager: CHỈ cột Manager của TVGP ─────────────────────────────────
       if (hasEmail(centerDept.Manager, normalizedEmail)) {
-        return SRMRole.Manager;
+        return TSSRole.Manager;
       }
 
       // ── Manager: DeputyManager của TVGP ─────────────────────────────────
       // DeputyManager TVGP có quyền ngang Manager TVGP
       if (hasEmail(centerDept.DeputyManager, normalizedEmail)) {
-        return SRMRole.Manager;
+        return TSSRole.Manager;
       }
 
       // ── UnitManager: Manager/DeputyManager của dept con của TVGP ───────────
@@ -550,12 +550,12 @@ export default class DepartmentRepository extends ListRepository {
           hasEmail(d.Manager, normalizedEmail) ||
           hasEmail(d.DeputyManager, normalizedEmail),
       );
-      if (isUnitManager) return SRMRole.UnitManager;
+      if (isUnitManager) return TSSRole.UnitManager;
 
-      return SRMRole.Employee;
+      return TSSRole.Employee;
     } catch (err) {
-      logger.error("getUserSRMRole error:", err);
-      throw new Error("Không thể xác thực quyền hạn SRMRole do mất kết nối với hệ thống HRM.");
+      logger.error("getUserTSSRole error:", err);
+      throw new Error("Không thể xác thực quyền hạn TSSRole do mất kết nối với hệ thống HRM.");
     }
   }
 }

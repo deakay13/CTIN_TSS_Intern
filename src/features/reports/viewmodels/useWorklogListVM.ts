@@ -9,7 +9,7 @@ import PinnedItemsRepository from "../repositories/PinnedItemsRepository";
 import WorklogService from "../services/WorklogService";
 import type { IWorklogScopeInfo, WorklogScope } from "../services/WorklogService";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import { ProjectRepository, type IProject } from "@features/projects";
 import type { IPinnedItems } from "../models/IPinnedItems";
 import { getCurrentWeek, getWeekRange } from "../services/WeekHelper";
@@ -454,9 +454,9 @@ export const useWorklogListVM = (
     filterTypes.length + (filterRiskOnly ? 1 : 0) + (filterEmployeeEmail ? 1 : 0);
 
   // ── Permissions ────────────────────────────────────────────────────────────
-  const isManager = scopeInfo?.role === SRMRole.Manager;
-  const isUnitManager = scopeInfo?.role === SRMRole.UnitManager;
-  const isEmployee = scopeInfo?.role === SRMRole.Employee;
+  const isManager = scopeInfo?.role === TSSRole.Manager;
+  const isUnitManager = scopeInfo?.role === TSSRole.UnitManager;
+  const isEmployee = scopeInfo?.role === TSSRole.Employee;
 
   const canViewDepartment =
     isUnitManager ||

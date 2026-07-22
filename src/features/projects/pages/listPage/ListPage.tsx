@@ -29,7 +29,7 @@ import WeekSelector from "@features/reports/components/WeekSelector/WeekSelector
 import { getWeekRange } from "@features/reports/services/WeekHelper";
 import type { IAPCProject, IAPCProjectCode } from "../../models/IApcProject";
 import type { ISyncTimelineStep } from "../../services/SyncService";
-import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { TSSRole } from "@core/repositories/DepartmentRepository";
 import { getProjectTrackingToken } from "../../utils/projectDisplay";
 import { formatProjectPerson } from "../../utils/projectPeople";
 import ProjectExportService from "../../services/ProjectExportService";
@@ -59,7 +59,7 @@ import {
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-const PROJECT_TABLE_SCREEN_KEY = "srm.project-list";
+const PROJECT_TABLE_SCREEN_KEY = "tss.project-list";
 const PROJECT_COLUMN_OPTIONS: IColumnPreferenceOption[] = [
   { id: "updatedAt", label: "Cập nhật" },
   { id: "projectCode", label: "Mã dự án" },
@@ -152,7 +152,7 @@ const EMPTY_FILTERS: IProjectFilters = {
   department: "",
 };
 
-const PROJECT_LIST_RETURN_STATE_KEY = "srm.projects.listReturnState";
+const PROJECT_LIST_RETURN_STATE_KEY = "tss.projects.listReturnState";
 const PROJECT_LIST_HIGHLIGHT_DURATION_MS = 3200;
 
 interface IProjectListReturnState {
@@ -734,7 +734,7 @@ const ProjectListPage: React.FC = () => {
   const [isSyncSearching, setIsSyncSearching] = React.useState(false);
   const [isSyncConfirming, setIsSyncConfirming] = React.useState(false);
 
-  const isManager = ctx.scopeInfo?.role === SRMRole.Manager;
+  const isManager = ctx.scopeInfo?.role === TSSRole.Manager;
   const canUseProjectSync = isManager;
   const canViewReport = ctx.isManager || ctx.isUnitManager;
   const projectPanelTabs = React.useMemo(() => {

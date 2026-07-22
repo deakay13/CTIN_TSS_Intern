@@ -1,4 +1,4 @@
-declare interface ISrmWebPartStrings {
+declare interface ITssWebPartStrings {
   PropertyPaneDescription: string;
   ListConfigurationGroupName: string;
   MeetingRoomListTitleFieldLabel: string;
@@ -7,7 +7,7 @@ declare interface ISrmWebPartStrings {
   TargetSiteUrlFieldDescription: string;
 }
 
-declare module 'SrmWebPartStrings' {
-  const strings: ISrmWebPartStrings;
+declare module 'TssWebPartStrings' {
+  const strings: ITssWebPartStrings;
   export = strings;
 }

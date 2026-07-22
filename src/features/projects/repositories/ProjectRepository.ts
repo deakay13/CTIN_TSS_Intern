@@ -2,7 +2,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import ListRepository from "@core/repositories/ListRepository";
 import {
   ENV_PROJECT_DETAIL_LIST_PREFIX,
-  ENV_SRM_TARGET_SITE_URL,
+  ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import { createLogger, convertFromVietnameseFormat } from "@core/helper";
 import { CategoryRepository } from "@features/categories";
@@ -243,7 +243,7 @@ export default class ProjectRepository extends ListRepository {
   private readonly categoryRepo: CategoryRepository;
 
   constructor(context: WebPartContext) {
-    super(context, ENV_SRM_TARGET_SITE_URL);
+    super(context, ENV_TSS_TARGET_SITE_URL);
     this.syncRepo = new SyncRepository(context);
     this.categoryRepo = new CategoryRepository(context);
   }
@@ -466,7 +466,7 @@ export default class ProjectRepository extends ListRepository {
 
     const historyLines = [
       details || `Liên kết theo dõi với dự án APC: ${syncReference}`,
-      nextStoredValue !== syncReference ? `Mã Công Ty lưu tại SRM: ${nextStoredValue}` : "",
+      nextStoredValue !== syncReference ? `Mã Công Ty lưu tại TSS: ${nextStoredValue}` : "",
       nextProjectName && nextProjectName !== previousProjectName
         ? `Tên dự án đồng bộ: ${previousProjectName ? `"${previousProjectName}" -> "${nextProjectName}"` : `"${nextProjectName}"`}`
         : "",

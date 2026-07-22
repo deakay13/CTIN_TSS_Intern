@@ -1,5 +1,5 @@
 /**
- * SharePoint DTO Models for CTIN-SRM
+ * SharePoint DTO Models for CTIN-TSS
  * Represents the raw shapes of items returned from SharePoint REST APIs.
  */
 

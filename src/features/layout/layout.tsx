@@ -1,10 +1,10 @@
 import * as React from "react";
 import { useIsMobile } from "@core/hooks";
 import { AppFooter } from "@core/ui";
-import { IRouteMeta } from "@webparts/srm/routing/routes";
+import { IRouteMeta } from "@webparts/tss/routing/routes";
 import { Header } from "./header/Header";
 import { Sidebar } from "./sidebar";
-import styles from "@webparts/srm/Srm.module.scss";
+import styles from "@webparts/tss/Tss.module.scss";
 import { Breadcrumbs } from "./breadcrumbs/Breadcrumbs";
 
 export interface LayoutProps {

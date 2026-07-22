@@ -4,7 +4,7 @@ import type { IProject, IProjectInput } from "../models/IProject";
 import { CategoryRepository, type ICategory } from "@features/categories";
 import ProjectRepository from "../repositories/ProjectRepository";
 import ProjectService from "../services/ProjectService";
-import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { TSSRole } from "@core/repositories/DepartmentRepository";
 import { isProjectGroup } from "../config/constants";
 import { safeAction, createLogger, convertToVietnameseFormat, scrollToFirstError, removeVietnameseTones } from "@core/helper";
 import { useToast } from "@core/ui";
@@ -173,7 +173,7 @@ export const useProjectFormVM = (
   const [error, setError] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [isSyncedFromPMS, setIsSyncedFromPMS] = React.useState(false);
-  const [currentUserRole, setCurrentUserRole] = React.useState<SRMRole>(SRMRole.Employee);
+  const [currentUserRole, setCurrentUserRole] = React.useState<TSSRole>(TSSRole.Employee);
   const [pendingWarning, setPendingWarning] = React.useState<string | null>(null);
 
   const originalFormRef = React.useRef<FormState | null>(null);
@@ -282,7 +282,7 @@ export const useProjectFormVM = (
         // Load employees for people picker (scoped by role)
         const employees = await deptRepoRef.current.getAllEmployees();
         const userEmail = currentUserEmail.toLowerCase();
-        const role = await deptRepoRef.current.getUserSRMRole(userEmail);
+        const role = await deptRepoRef.current.getUserTSSRole(userEmail);
         setCurrentUserRole(role);
 
         const customerOptionsResult = await safeAction(
@@ -303,7 +303,7 @@ export const useProjectFormVM = (
         }
 
         let allowedEmails: Set<string> | null = null;
-        if (role === SRMRole.Manager || role === SRMRole.UnitManager) {
+        if (role === TSSRole.Manager || role === TSSRole.UnitManager) {
           // Manager / UnitManager: toàn bộ nhân viên TVGP + phòng con
           const centerEmails = await deptRepoRef.current.getCenterEmails();
           allowedEmails = new Set(centerEmails);
@@ -331,7 +331,7 @@ export const useProjectFormVM = (
         setAllPersonOptions(employees.map(toPersonOption));
 
         // Manager không được tự add mình vào Members — loại email của họ ra khỏi memberOptions
-        const memberList = role === SRMRole.Manager
+        const memberList = role === TSSRole.Manager
           ? filteredEmployees.filter(e => e.email.toLowerCase() !== userEmail)
           : filteredEmployees;
         setMemberOptions(memberList.map(e => ({ id: e.id, title: e.name, email: e.email })));
@@ -476,10 +476,10 @@ export const useProjectFormVM = (
         );
         if (removedEmails.length > 0) {
           const roles = await Promise.all(
-            removedEmails.map((email) => deptRepoRef.current.getUserSRMRole(email)),
+            removedEmails.map((email) => deptRepoRef.current.getUserTSSRole(email)),
           );
           const removedManagers = removedEmails.filter(
-            (_, idx) => roles[idx] === SRMRole.Manager || roles[idx] === SRMRole.UnitManager,
+            (_, idx) => roles[idx] === TSSRole.Manager || roles[idx] === TSSRole.UnitManager,
           );
           if (removedManagers.length > 0) {
             if (!bypassWarning) {

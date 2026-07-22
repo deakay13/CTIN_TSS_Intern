@@ -1,4 +1,4 @@
-# Rà soát Codebase và Roadmap Tổng thể CTIN-SRM
+# Rà soát Codebase và Roadmap Tổng thể CTIN-TSS
 
 > Ngày rà soát: 16/07/2026  
 > Phạm vi: `src/core`, `src/features`, `src/webparts`, test, build và cấu hình môi trường.
@@ -7,7 +7,7 @@
 
 Tài liệu này cung cấp:
 
-- Bức tranh tổng thể về cách codebase SRM đang được tổ chức.
+- Bức tranh tổng thể về cách codebase TSS đang được tổ chức.
 - Những điểm đang làm tốt và nên giữ lại.
 - Các vấn đề kỹ thuật, bảo mật và vận hành cần xử lý.
 - Roadmap triển khai theo mức độ ưu tiên.
@@ -19,7 +19,7 @@ Tài liệu không đề xuất viết lại toàn bộ hệ thống. Hướng p
 
 ## 2. Tóm tắt điều hành
 
-SRM có nền kiến trúc khá tốt:
+TSS có nền kiến trúc khá tốt:
 
 - Tổ chức theo feature.
 - Sử dụng React Context và ViewModel hook.
@@ -232,7 +232,7 @@ Power Automate trigger URL nên được coi là thông tin nhạy cảm. Nếu 
 Build task còn tự cập nhật:
 
 - `config/package-solution.json`.
-- `src/webparts/srm/SrmWebPart.manifest.json`.
+- `src/webparts/tss/TssWebPart.manifest.json`.
 
 Điều này làm tăng khả năng đóng gói staging bằng ID production hoặc ngược lại.
 
@@ -714,7 +714,7 @@ Roadmap được xem là hoàn thành khi:
 
 ## 11. Kết luận
 
-SRM không cần viết lại. Codebase đã có nền feature-based và Repository/Service/ViewModel đủ tốt để tiếp tục phát triển.
+TSS không cần viết lại. Codebase đã có nền feature-based và Repository/Service/ViewModel đủ tốt để tiếp tục phát triển.
 
 Chiến lược phù hợp là:
 

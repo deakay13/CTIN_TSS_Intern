@@ -5,7 +5,7 @@ import type { IWorklogScopeInfo } from "@features/reports/services/WorklogServic
 import type { IProject, IProjectScopeInfo } from "@features/projects";
 import ProjectService from "@features/projects/services/ProjectService";
 import type { ICategory } from "@features/categories";
-import DepartmentRepository, { SRMRole, type IDepartmentSPItem } from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { TSSRole, type IDepartmentSPItem } from "@core/repositories/DepartmentRepository";
 import type { IHomeWeekRange, IHomeManagerSummary } from "../models/IHomeDashboard";
 import { EMPTY_MANAGER_SUMMARY, EMPTY_MONTHLY_REPORT } from "../constants/homeDashboard.constants";
 import { buildMonthlyReport, WORK_PACKAGE_DEFINITIONS, type IMonthlyReportCategoryConfig } from "../utils/monthlyReportDashboard";
@@ -86,10 +86,10 @@ function buildMonthlyCategoryConfig(categories: ICategory[]): IMonthlyReportCate
 
 const sortProjectsForRole = (
   projects: IProject[],
-  role: SRMRole,
+  role: TSSRole,
   email: string
 ): IProject[] => {
-  if (role !== SRMRole.Employee) {
+  if (role !== TSSRole.Employee) {
     return [...projects].sort((a, b) => (b.id || 0) - (a.id || 0));
   }
 
@@ -116,7 +116,7 @@ export const useTeamDashboardVM = (
   deptRepo: DepartmentRepository,
   email: string,
   selectedPeriod: IHomeWeekRange,
-  role: SRMRole
+  role: TSSRole
 ) => {
   const [projectsError, setProjectsError] = React.useState<string | null>(null);
   const [managerError, setManagerError] = React.useState<string | null>(null);
@@ -188,7 +188,7 @@ export const useTeamDashboardVM = (
       requestId: number,
       currentRequestIdRef: React.RefObject<number>,
       projectScopeInfo: IProjectScopeInfo | null,
-      activeRole?: SRMRole
+      activeRole?: TSSRole
     ) => {
       if (!email) return;
       setProjectsError(null);
@@ -219,14 +219,14 @@ export const useTeamDashboardVM = (
       isInitialOrForce: boolean,
       scopeMemberEmailsRef: React.MutableRefObject<string[]>,
       scopeInfo: IWorklogScopeInfo,
-      activeRole?: SRMRole
+      activeRole?: TSSRole
     ) => {
       if (!email || !scopeInfo) return { managerWorklogs: [], prevManagerWorklogs: [] };
 
       cachedScopeInfoRef.current = scopeInfo;
       const currentRole = activeRole || scopeInfo.role || role;
-      const isManager = currentRole === SRMRole.Manager;
-      const isUnitManager = currentRole === SRMRole.UnitManager;
+      const isManager = currentRole === TSSRole.Manager;
+      const isUnitManager = currentRole === TSSRole.UnitManager;
 
       if (!isManager && !isUnitManager) return { managerWorklogs: [], prevManagerWorklogs: [] };
 
@@ -325,13 +325,13 @@ export const useTeamDashboardVM = (
   );
 
   const loadComparisonOnly = React.useCallback(
-    async (comparePeriod: IHomeWeekRange, activeRole?: SRMRole) => {
+    async (comparePeriod: IHomeWeekRange, activeRole?: TSSRole) => {
       const scopeInfo = cachedScopeInfoRef.current;
       if (!email || !scopeInfo) return;
 
       const currentRole = activeRole || scopeInfo.role || role;
-      const isManager = currentRole === SRMRole.Manager;
-      const isUnitManager = currentRole === SRMRole.UnitManager;
+      const isManager = currentRole === TSSRole.Manager;
+      const isUnitManager = currentRole === TSSRole.UnitManager;
 
       if (!isManager && !isUnitManager) return;
 
@@ -366,13 +366,13 @@ export const useTeamDashboardVM = (
   );
 
   const monthlyReport = React.useMemo(() => {
-    const isManager = role === SRMRole.Manager;
-    const isUnitManager = role === SRMRole.UnitManager;
+    const isManager = role === TSSRole.Manager;
+    const isUnitManager = role === TSSRole.UnitManager;
     if (!isManager && !isUnitManager) return EMPTY_MONTHLY_REPORT;
 
     let scopeLabel = "cá nhân";
-    if (role === SRMRole.UnitManager) scopeLabel = "Phòng ban";
-    if (role === SRMRole.Manager) scopeLabel = "Toàn trung tâm";
+    if (role === TSSRole.UnitManager) scopeLabel = "Phòng ban";
+    if (role === TSSRole.Manager) scopeLabel = "Toàn trung tâm";
 
     return buildMonthlyReport({
       projects: trackedProjects,

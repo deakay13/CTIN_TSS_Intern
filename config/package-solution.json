@@ -1,8 +1,8 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
   "solution": {
-    "name": "srm-client-side-solution-staging",
-    "id": "d1e2f3a4-b5c6-4d7e-8f90-abcdef123456",
+    "name": "tss-client-side-solution",
+    "id": "7fa5628b-bf55-4fd2-b1b8-db6d215ae517",
     "version": "1.0.0.0",
     "includeClientSideAssets": true,
     "skipFeatureDeployment": true,
@@ -16,10 +16,10 @@
     },
     "metadata": {
       "shortDescription": {
-        "default": "Srm cho SharePoint"
+        "default": "TSS cho SharePoint"
       },
       "longDescription": {
-        "default": "Nền tảng Srm tích hợp nhiều tính năng quản trị"
+        "default": "Nền tảng TSS tích hợp nhiều tính năng quản trị"
       },
       "screenshotPaths": [],
       "videoUrl": "",
@@ -27,14 +27,14 @@
     },
     "features": [
       {
-        "title": "Srm Feature",
-        "description": "Kích hoạt webpart Srm tổng hợp.",
-        "id": "f5e4d3c2-b1a0-4987-a6b5-c4d3e2f1a0b9",
+        "title": "TSS Feature",
+        "description": "Kích hoạt webpart TSS tổng hợp.",
+        "id": "857c91f8-a65a-4f07-aaa4-8af38a1bb30b",
         "version": "1.0.0.0"
       }
     ]
   },
   "paths": {
-    "zippedPackage": "solution/srm-staging.sppkg"
+    "zippedPackage": "solution/tss.sppkg"
   }
 }

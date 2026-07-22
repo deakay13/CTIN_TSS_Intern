@@ -2,7 +2,7 @@ import type CategoryRepository from "../repositories/CategoryRepository";
 import type { ICategoryInput } from "../repositories/CategoryRepository";
 import type { ICategory } from "../models/ICategory";
 import type DepartmentRepository from "@core/repositories/DepartmentRepository";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import { createLogger } from "@core/helper";
 
 import type { ProjectRepository } from "@features/projects";
@@ -21,30 +21,30 @@ export default class CategoryService {
   ) {}
 
   /**
-   * Lấy SRM role của user cho module CAT.
+   * Lấy TSS role của user cho module CAT.
    * Manager -> CRUD toàn bộ
    * UnitManager -> View + Search only
    * Employee -> không có quyền vào CAT
    */
-  public async getUserRole(email: string): Promise<SRMRole> {
-    if (!email) return SRMRole.Employee;
+  public async getUserRole(email: string): Promise<TSSRole> {
+    if (!email) return TSSRole.Employee;
     try {
-      return await this.deptRepo.getUserSRMRole(email);
+      return await this.deptRepo.getUserTSSRole(email);
     } catch (err) {
       logger.error("getUserRole error:", err);
-      return SRMRole.Employee;
+      return TSSRole.Employee;
     }
   }
 
   /** Shorthand: user có quyền Manager không */
   public async isManager(email: string): Promise<boolean> {
-    return (await this.getUserRole(email)) === SRMRole.Manager;
+    return (await this.getUserRole(email)) === TSSRole.Manager;
   }
 
   /** Shorthand: user có quyền tối thiểu để xem CAT (Manager hoặc UnitManager) */
   public async canView(email: string): Promise<boolean> {
     const role = await this.getUserRole(email);
-    return role === SRMRole.Manager || role === SRMRole.UnitManager;
+    return role === TSSRole.Manager || role === TSSRole.UnitManager;
   }
 
   public async getAll(): Promise<ICategory[]> {

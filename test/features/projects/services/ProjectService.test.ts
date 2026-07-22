@@ -1,6 +1,6 @@
 jest.mock("@core/repositories/DepartmentRepository", () => ({
   __esModule: true,
-  SRMRole: {
+  TSSRole: {
     Manager: "Manager",
     UnitManager: "UnitManager",
     Employee: "Employee",
@@ -13,7 +13,7 @@ jest.mock("@features/categories", () => ({
   CategoryRepository: jest.fn(),
 }));
 
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import type {
   IProject,
   IProjectInput,
@@ -71,7 +71,7 @@ function createInput(
 }
 
 interface ICreateServiceOptions {
-  role?: SRMRole;
+  role?: TSSRole;
   departmentEmails?: string[];
   categories?: Array<{ id: number; isFinish: boolean }>;
 }
@@ -80,7 +80,7 @@ function createService(
   project: IProject,
   options: ICreateServiceOptions = {},
 ) {
-  const role = options.role ?? SRMRole.UnitManager;
+  const role = options.role ?? TSSRole.UnitManager;
   const departmentEmails = options.departmentEmails ?? OWN_DEPARTMENT_EMAILS;
   const projectRepository = {
     context: {},
@@ -90,7 +90,7 @@ function createService(
     delete: jest.fn().mockResolvedValue(undefined),
   };
   const departmentRepository = {
-    getUserSRMRole: jest.fn().mockResolvedValue(role),
+    getUserTSSRole: jest.fn().mockResolvedValue(role),
     getEmployeeProfile: jest.fn().mockResolvedValue({ deptCode: "BU1" }),
     getEmailsByDeptCode: jest.fn().mockResolvedValue(departmentEmails),
   };
@@ -112,7 +112,7 @@ describe("ProjectService UnitManager creator permissions", () => {
 
     expect(
       service.canEdit(
-        SRMRole.UnitManager,
+        TSSRole.UnitManager,
         project,
         CREATOR_EMAIL,
         OWN_DEPARTMENT_EMAILS,
@@ -126,7 +126,7 @@ describe("ProjectService UnitManager creator permissions", () => {
 
     expect(
       service.canEdit(
-        SRMRole.UnitManager,
+        TSSRole.UnitManager,
         project,
         CREATOR_EMAIL,
         OWN_DEPARTMENT_EMAILS,
@@ -153,7 +153,7 @@ describe("ProjectService UnitManager creator permissions", () => {
     const { service } = createService(project);
 
     const result = await service.getById(project.id, CREATOR_EMAIL, {
-      role: SRMRole.UnitManager,
+      role: TSSRole.UnitManager,
       scope: "department",
       departmentCode: "BU1",
     });
@@ -170,7 +170,7 @@ describe("ProjectService UnitManager creator permissions", () => {
 
     expect(
       service.canEdit(
-        SRMRole.UnitManager,
+        TSSRole.UnitManager,
         project,
         CREATOR_EMAIL,
         OWN_DEPARTMENT_EMAILS,
@@ -225,7 +225,7 @@ describe("ProjectService UnitManager creator permissions", () => {
   it("does not allow an Employee leader to delete", async () => {
     const project = createProject({ leaderEmail: CREATOR_EMAIL });
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.Employee,
+      role: TSSRole.Employee,
     });
 
     await expect(service.delete(project.id, CREATOR_EMAIL)).rejects.toThrow(
@@ -240,7 +240,7 @@ describe("ProjectService UnitManager creator permissions", () => {
       memberEmails: ["outside.member@ctin.vn"],
     });
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.Manager,
+      role: TSSRole.Manager,
       categories: [{ id: 99, isFinish: true }],
     });
 
@@ -254,7 +254,7 @@ describe("ProjectService internal code updates", () => {
   it("allows Manager to replace an existing internal code", async () => {
     const project = createProject();
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.Manager,
+      role: TSSRole.Manager,
     });
 
     await service.update(
@@ -291,7 +291,7 @@ describe("ProjectService internal code updates", () => {
   it("blocks Employee from changing the internal code", async () => {
     const project = createProject({ leaderEmail: CREATOR_EMAIL });
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.Employee,
+      role: TSSRole.Employee,
     });
 
     await expect(
@@ -307,7 +307,7 @@ describe("ProjectService internal code updates", () => {
   it("rejects a duplicate internal code case-insensitively", async () => {
     const project = createProject();
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.Manager,
+      role: TSSRole.Manager,
     });
     projectRepository.getActiveInternalCodes.mockResolvedValue(["manual-003"]);
 
@@ -324,7 +324,7 @@ describe("ProjectService internal code updates", () => {
   it("prefers a manually changed code when BU and AM also change", async () => {
     const project = createProject();
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.Manager,
+      role: TSSRole.Manager,
     });
     const generateSpy = jest
       .spyOn(service, "generateInternalCode")
@@ -351,7 +351,7 @@ describe("ProjectService internal code updates", () => {
   it("keeps auto-generation when BU changes without a manual code change", async () => {
     const project = createProject();
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.Manager,
+      role: TSSRole.Manager,
     });
     const generateSpy = jest
       .spyOn(service, "generateInternalCode")
@@ -371,7 +371,7 @@ describe("ProjectService internal code updates", () => {
   it("rejects a blank internal code on update", async () => {
     const project = createProject();
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.Manager,
+      role: TSSRole.Manager,
     });
 
     await expect(
@@ -389,7 +389,7 @@ describe("ProjectService explicit internal code regeneration", () => {
   it("regenerates the internal code for Manager when explicitly requested", async () => {
     const project = createProject({ internalCode: "MANUAL-OLD" });
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.Manager,
+      role: TSSRole.Manager,
     });
     const generateSpy = jest
       .spyOn(service, "generateInternalCode")
@@ -411,7 +411,7 @@ describe("ProjectService explicit internal code regeneration", () => {
 
   it("uses the final BU and AM when regeneration is requested", async () => {
     const project = createProject({ internalCode: "MANUAL-OLD" });
-    const { service } = createService(project, { role: SRMRole.Manager });
+    const { service } = createService(project, { role: TSSRole.Manager });
     const generateSpy = jest
       .spyOn(service, "generateInternalCode")
       .mockResolvedValue("BU2NEW26001");
@@ -436,7 +436,7 @@ describe("ProjectService explicit internal code regeneration", () => {
   it("prefers explicit regeneration over a typed internal code", async () => {
     const project = createProject({ internalCode: "MANUAL-OLD" });
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.UnitManager,
+      role: TSSRole.UnitManager,
     });
     jest.spyOn(service, "generateInternalCode").mockResolvedValue("BU1AM26003");
     const payload = {
@@ -459,7 +459,7 @@ describe("ProjectService explicit internal code regeneration", () => {
       leaderEmail: CREATOR_EMAIL,
     });
     const { service, projectRepository } = createService(project, {
-      role: SRMRole.Employee,
+      role: TSSRole.Employee,
     });
     const payload = {
       ...createInput(project),

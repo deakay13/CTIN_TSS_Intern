@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { SidebarTooltip } from "@core/ui";
 import styles from "./Sidebar.module.scss";
-import { SHOW_IMPORT_HUB } from "@webparts/srm/routing/routes";
+import { SHOW_IMPORT_HUB } from "@webparts/tss/routing/routes";
 
 export interface SidebarSubItem {
   id: string;
@@ -310,7 +310,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className={styles.hamburgerIcon}
           />
         </button>
-        {!collapsed && <h3 className={styles.sidebarTitle}>SRM</h3>}
+        {!collapsed && <h3 className={styles.sidebarTitle}>TSS</h3>}
       </div>
 
       <nav className={styles.sidebarNav} aria-label="Menu chính">

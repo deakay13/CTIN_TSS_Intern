@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/config.2.0.schema.json",
   "version": "2.0",
   "bundles": {
-    "srm-web-part": {
+    "tss-web-part": {
       "components": [
         {
-          "entrypoint": "./lib/webparts/srm/SrmWebPart.js",
-          "manifest": "./src/webparts/srm/SrmWebPart.manifest.json"
+          "entrypoint": "./lib/webparts/tss/TssWebPart.js",
+          "manifest": "./src/webparts/tss/TssWebPart.manifest.json"
         }
       ]
     }
@@ -15,6 +15,6 @@
     "xlsx-populate": "node_modules/xlsx-populate/browser/xlsx-populate.js"
   },
   "localizedResources": {
-    "SrmWebPartStrings": "lib/webparts/srm/loc/{locale}.js"
+    "TssWebPartStrings": "lib/webparts/tss/loc/{locale}.js"
   }
 }

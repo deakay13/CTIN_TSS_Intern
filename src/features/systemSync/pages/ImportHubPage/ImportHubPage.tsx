@@ -5,7 +5,7 @@ import { useImportHubVM } from "../../viewmodels/useImportHubVM";
 import styles from "./ImportHubPage.module.scss";
 import { TerminalConsole } from "../../components/TerminalConsole/TerminalConsole";
 
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import { ICurrentUser } from "@core/models";
 import { AccessDenied } from "@core/ui";
 
@@ -48,7 +48,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context, currentU
     );
   }
 
-  if (role !== SRMRole.Manager) {
+  if (role !== TSSRole.Manager) {
     return (
       <AccessDenied message="Bạn không có quyền truy cập chức năng Import Hub. Chức năng này chỉ dành riêng cho Ban giám đốc (Manager)." />
     );
@@ -92,7 +92,7 @@ export const ImportHubPage: React.FC<IImportHubPageProps> = ({ context, currentU
     <div className={styles.container}>
       <div className={styles.header}>
         <h1>
-          <Icon iconName="ExcelDocument" /> SRM Centralized Import Hub
+          <Icon iconName="ExcelDocument" /> TSS Centralized Import Hub
         </h1>
         <p>Đồng bộ dữ liệu lịch sử của team từ báo cáo tuần dạng Excel (3 dòng/dự án) lên SharePoint</p>
       </div>

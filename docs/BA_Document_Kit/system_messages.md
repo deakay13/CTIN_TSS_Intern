@@ -1,6 +1,6 @@
 # Đặc tả thông điệp hệ thống (System Message Catalog)
 
-Tài liệu này quản lý tập trung toàn bộ các thông điệp hiển thị trên giao diện (UI Messages), thông báo lỗi (Error Messages), và hộp thoại xác nhận (Confirm Dialogs) của hệ thống **CTIN-SRM**. Việc chuẩn hóa danh mục này giúp BA, Lập trình viên và QA kiểm thử giao diện nhất quán, chuyên nghiệp.
+Tài liệu này quản lý tập trung toàn bộ các thông điệp hiển thị trên giao diện (UI Messages), thông báo lỗi (Error Messages), và hộp thoại xác nhận (Confirm Dialogs) của hệ thống **CTIN-TSS**. Việc chuẩn hóa danh mục này giúp BA, Lập trình viên và QA kiểm thử giao diện nhất quán, chuyên nghiệp.
 
 ---
 

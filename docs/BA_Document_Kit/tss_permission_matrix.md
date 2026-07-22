@@ -1,8 +1,8 @@
 # MA TRẬN PHÂN QUYỀN CHI TIẾT (PERMISSION MATRIX)
-## Hệ thống CTIN-SRM – Status & Report Management
+## Hệ thống CTIN-TSS – Status & Report Management
 ### Phiên bản: Reverse-Engineered từ Source Code v1.0
 
-Tài liệu này đặc tả chi tiết cơ chế phân quyền, phạm vi truy cập dữ liệu và hành động của các tác nhân (Actors) đối với từng chức năng (Features) trong hệ thống CTIN-SRM, đảm bảo khớp chính xác 1:1 với logic thực tế trong mã nguồn.
+Tài liệu này đặc tả chi tiết cơ chế phân quyền, phạm vi truy cập dữ liệu và hành động của các tác nhân (Actors) đối với từng chức năng (Features) trong hệ thống CTIN-TSS, đảm bảo khớp chính xác 1:1 với logic thực tế trong mã nguồn.
 
 ---
 
@@ -14,7 +14,7 @@ Vai trò của người dùng được xác định động thông qua danh sác
 *   **UnitManager (Trưởng/Phó Phòng ban con):** Email người dùng được cấu hình tại cột `Manager` hoặc `DeputyManager` của các phòng ban con trực thuộc bộ phận `TVGP` (ví dụ: các tổ/phòng chuyên môn).
 *   **Employee (Nhân viên):** Toàn bộ nhân sự thuộc trung tâm hoặc phòng ban con không giữ vị trí Trưởng/Phó.
 
-> **Lưu ý kỹ thuật:** Khi người dùng truy cập, hệ thống sẽ tự động đối chiếu email hiện tại với cache danh sách `LST_Departments` để xác định vai trò (`SRMRole.Manager`, `SRMRole.UnitManager`, hoặc `SRMRole.Employee`) và mã phòng ban quản lý (`deptCode`).
+> **Lưu ý kỹ thuật:** Khi người dùng truy cập, hệ thống sẽ tự động đối chiếu email hiện tại với cache danh sách `LST_Departments` để xác định vai trò (`TSSRole.Manager`, `TSSRole.UnitManager`, hoặc `TSSRole.Employee`) và mã phòng ban quản lý (`deptCode`).
 
 ---
 
@@ -32,27 +32,27 @@ Vai trò của người dùng được xác định động thông qua danh sác
 
 | Phân hệ / Feature | Hành động | Manager | UnitManager | Employee | Nguồn Tham Chiếu Code |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **CAT – Danh mục** | Xem danh sách | **✓** | **✓** | **✗** | [CategoryService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/categories/services/CategoryService.ts) |
+| **CAT – Danh mục** | Xem danh sách | **✓** | **✓** | **✗** | [CategoryService.ts](file:///d:/CTIN-TSS/ctin-tss/src/features/categories/services/CategoryService.ts) |
 | | Tạo mới / Sửa / Xóa | **✓** | **✗** | **✗** | |
-| **PRJ – Dự án** | Xem danh sách dự án | Toàn bộ | **Dept** (Gồm dự án chéo có thành viên thuộc phòng) | **Own / Assigned** | [ProjectRepository.ts:L266-L298](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/repositories/ProjectRepository.ts#L266-L298) |
-| | Thêm mới dự án | **✓** | **✓** | **✗** | [ProjectService.ts:L326-L331](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L326-L331) |
-| | Chỉnh sửa dự án | **✓** | **Dept** | **Lead (Hạn chế)** | [ProjectService.ts:L300-L324](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L300-L324) |
-| | Xóa dự án (Soft Delete) | **✓** | **Dept** (Chặn nếu có thành viên chéo phòng ban) | **✗** | [ProjectService.ts:L237-L264](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L237-L264) |
-| | Đồng bộ / Liên kết APC | **✓** | **Dept (Chỉ xem)** | **Assigned (Chỉ xem)** | [ProjectService.ts:L258-L274](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L258-L274) |
-| | Xuất Excel dự án | Toàn bộ | **Dept** | **Assigned** | [ProjectExportService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectExportService.ts) |
-| **REP – Nhật ký** | Ghi nhận nhật ký (Create)| **✓** | **✓** | **✓** | [WorklogService.ts:L123-L133](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/WorklogService.ts#L123-L133) |
-| | Xem nhật ký tuần | Toàn bộ | **Dept** | **Own** | [WorklogService.ts:L50-L73](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/WorklogService.ts#L50-L73) |
-| | Xem nhật ký năm | Toàn bộ | **Dept** | **Own** | [WorklogService.ts:L98-L117](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/WorklogService.ts#L98-L117) |
-| | Sửa / Xóa Nhật ký | **Own** | **Own** | **Own** | [WorklogService.ts:L135-L170](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/WorklogService.ts#L135-L170) |
-| | Xem Tab Báo cáo dự án | **✓** | **Dept** (Chỉ xem Worklog thành viên phòng mình nếu dự án chéo và không phải người tạo/Leader) | **✗** | [ListPage.tsx:L732-L746](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/pages/listPage/ListPage.tsx#L732-L746), [DetailPage.tsx:L966-L979](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/pages/detailPage/DetailPage.tsx#L966-L979) |
-| | Xuất báo cáo tháng Excel| Toàn bộ | **Dept** | **✗** | [ExcelExportService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/ExcelExportService.ts) |
-| **PLN – Kế hoạch** | Xem / Thêm / Sửa / Xóa | **Own** | **Own** | **Own** | [PlanService.ts:L14-L42](file:///d:/CTIN-SRM/ctin-srm/src/features/plans/services/PlanService.ts#L14-L42) |
-| **SYNC – Import Hub** | Upload file Excel | **✓** | **✗** | **✗** | [SyncExecutionService.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/systemSync/services/SyncExecutionService.ts) — `Srm.tsx` ẩn menu cho UnitManager |
+| **PRJ – Dự án** | Xem danh sách dự án | Toàn bộ | **Dept** (Gồm dự án chéo có thành viên thuộc phòng) | **Own / Assigned** | [ProjectRepository.ts:L266-L298](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/repositories/ProjectRepository.ts#L266-L298) |
+| | Thêm mới dự án | **✓** | **✓** | **✗** | [ProjectService.ts:L326-L331](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/services/ProjectService.ts#L326-L331) |
+| | Chỉnh sửa dự án | **✓** | **Dept** | **Lead (Hạn chế)** | [ProjectService.ts:L300-L324](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/services/ProjectService.ts#L300-L324) |
+| | Xóa dự án (Soft Delete) | **✓** | **Dept** (Chặn nếu có thành viên chéo phòng ban) | **✗** | [ProjectService.ts:L237-L264](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/services/ProjectService.ts#L237-L264) |
+| | Đồng bộ / Liên kết APC | **✓** | **Dept (Chỉ xem)** | **Assigned (Chỉ xem)** | [ProjectService.ts:L258-L274](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/services/ProjectService.ts#L258-L274) |
+| | Xuất Excel dự án | Toàn bộ | **Dept** | **Assigned** | [ProjectExportService.ts](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/services/ProjectExportService.ts) |
+| **REP – Nhật ký** | Ghi nhận nhật ký (Create)| **✓** | **✓** | **✓** | [WorklogService.ts:L123-L133](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/services/WorklogService.ts#L123-L133) |
+| | Xem nhật ký tuần | Toàn bộ | **Dept** | **Own** | [WorklogService.ts:L50-L73](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/services/WorklogService.ts#L50-L73) |
+| | Xem nhật ký năm | Toàn bộ | **Dept** | **Own** | [WorklogService.ts:L98-L117](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/services/WorklogService.ts#L98-L117) |
+| | Sửa / Xóa Nhật ký | **Own** | **Own** | **Own** | [WorklogService.ts:L135-L170](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/services/WorklogService.ts#L135-L170) |
+| | Xem Tab Báo cáo dự án | **✓** | **Dept** (Chỉ xem Worklog thành viên phòng mình nếu dự án chéo và không phải người tạo/Leader) | **✗** | [ListPage.tsx:L732-L746](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/pages/listPage/ListPage.tsx#L732-L746), [DetailPage.tsx:L966-L979](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/pages/detailPage/DetailPage.tsx#L966-L979) |
+| | Xuất báo cáo tháng Excel| Toàn bộ | **Dept** | **✗** | [ExcelExportService.ts](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/services/ExcelExportService.ts) |
+| **PLN – Kế hoạch** | Xem / Thêm / Sửa / Xóa | **Own** | **Own** | **Own** | [PlanService.ts:L14-L42](file:///d:/CTIN-TSS/ctin-tss/src/features/plans/services/PlanService.ts#L14-L42) |
+| **SYNC – Import Hub** | Upload file Excel | **✓** | **✗** | **✗** | [SyncExecutionService.ts](file:///d:/CTIN-TSS/ctin-tss/src/features/systemSync/services/SyncExecutionService.ts) — `Tss.tsx` ẩn menu cho UnitManager |
 | | Xuất sao lưu backup | **✓** | **✗** | **✗** | |
-| **HOME – Dashboard** | Xem Dashboard tổng hợp| Toàn bộ | **Dept** | **✗** | [useHomePageVM.ts](file:///d:/CTIN-SRM/ctin-srm/src/features/home/viewmodels/useHomePageVM.ts) |
+| **HOME – Dashboard** | Xem Dashboard tổng hợp| Toàn bộ | **Dept** | **✗** | [useHomePageVM.ts](file:///d:/CTIN-TSS/ctin-tss/src/features/home/viewmodels/useHomePageVM.ts) |
 | | Xem Dashboard cá nhân | **✓** | **✓** | **✓** | |
-| **FB – Phản hồi & Logs** | Gửi ý kiến phản hồi | **✓** | **✓** | **✓** | [FeedbackButton.tsx](file:///d:/CTIN-SRM/ctin-srm/src/core/ui/FeedbackButton/FeedbackButton.tsx) |
-| | Xem / Trích xuất logs | **✓** | **✓** | **✓** | [ActivityLogger.ts](file:///d:/CTIN-SRM/ctin-srm/src/core/services/ActivityLogger.ts) |
+| **FB – Phản hồi & Logs** | Gửi ý kiến phản hồi | **✓** | **✓** | **✓** | [FeedbackButton.tsx](file:///d:/CTIN-TSS/ctin-tss/src/core/ui/FeedbackButton/FeedbackButton.tsx) |
+| | Xem / Trích xuất logs | **✓** | **✓** | **✓** | [ActivityLogger.ts](file:///d:/CTIN-TSS/ctin-tss/src/core/services/ActivityLogger.ts) |
 
 ---
 
@@ -111,7 +111,7 @@ Vai trò của người dùng được xác định động thông qua danh sác
 ### 3.5. Feature SYNC (Import Hub)
 *   **Quy tắc phân quyền:**
     *   Chỉ **Manager** mới được phép truy cập vào giao diện Import Hub, thực thi tính năng tải lên tệp Excel để ghi đè/tạo mới hàng loạt dự án và worklog, hoặc sử dụng tính năng Export backup dữ liệu SharePoint.
-    *   **UnitManager** bị ẩn menu Import Hub (`Srm.tsx` gọi `setHiddenSidebarItems(["systemSync"])` cho UnitManager).
+    *   **UnitManager** bị ẩn menu Import Hub (`Tss.tsx` gọi `setHiddenSidebarItems(["systemSync"])` cho UnitManager).
     *   **Employee** bị ẩn hoàn toàn cả menu Danh mục lẫn Import Hub (`setHiddenSidebarItems(["categories", "systemSync"])`).
 
 ### 3.6. Feature HOME (Dashboard)
@@ -143,4 +143,4 @@ Vai trò của người dùng được xác định động thông qua danh sác
     *   *Kết quả mong đợi:* Hệ thống chặn hành động sửa/xóa với thông báo "Bạn không có quyền cập nhật worklog này".
 4.  **Kiểm thử gửi Phản hồi & Logs:**
     *   Click vào FAB Phản hồi ở góc dưới màn hình, chọn 5 sao, nhập nội dung thử nghiệm và đính kèm 1 file ảnh. Click gửi thành công.
-    *   *Kết quả mong đợi:* Kiểm tra danh sách `LST_Feedbacks` trên SharePoint site Cổng thông tin doanh nghiệp, xác nhận có 1 bản ghi mới tạo với: `Title` chứa nội dung cắt ngắn, `AppName` là "SRM", đính kèm file ảnh, và trường `Logs` chứa cấu trúc JSON lưu vết 30 hoạt động gần nhất (clicks, error logs, navigation).
+    *   *Kết quả mong đợi:* Kiểm tra danh sách `LST_Feedbacks` trên SharePoint site Cổng thông tin doanh nghiệp, xác nhận có 1 bản ghi mới tạo với: `Title` chứa nội dung cắt ngắn, `AppName` là "TSS", đính kèm file ảnh, và trường `Logs` chứa cấu trúc JSON lưu vết 30 hoạt động gần nhất (clicks, error logs, navigation).

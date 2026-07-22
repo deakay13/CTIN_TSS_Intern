@@ -24,7 +24,7 @@ describe("CustomTextField trailingAction", () => {
 
   it("keeps the existing direct input structure without a trailing action", () => {
     const renderer = create(
-      React.createElement(CustomTextField, { label: "Tên", value: "SRM" }),
+      React.createElement(CustomTextField, { label: "Tên", value: "TSS" }),
     );
 
     const input = renderer.root.findByType("input");

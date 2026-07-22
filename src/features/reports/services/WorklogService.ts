@@ -2,7 +2,7 @@ import type WorklogRepository from "../repositories/WorklogRepository";
 import type { default as PlanRepository } from "@features/plans/repositories/PlanRepository";
 import type WeeklyReportRepository from "../repositories/WeeklyReportRepository";
 import type DepartmentRepository from "@core/repositories/DepartmentRepository";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import type { IWorklog, IWorklogInput, IWeeklyReport } from "../models/IWorklog";
 import { EFFORT_MIN, EFFORT_MAX } from "../config/constants";
 import { createLogger, EFFORT_DAY_MAX, EFFORT_DAY_MIN } from "@core/helper";
@@ -12,7 +12,7 @@ const logger = createLogger("WorklogService");
 export type WorklogScope = "own" | "department" | "center";
 
 export interface IWorklogScopeInfo {
-  role: SRMRole;
+  role: TSSRole;
   scope: WorklogScope;
   departmentCode?: string;
 }
@@ -32,14 +32,14 @@ export default class WorklogService {
   public async getScopeInfo(email: string): Promise<IWorklogScopeInfo> {
     // Parallel: both calls share the same global dept cache, no wasted work
     const [role, profile] = await Promise.all([
-      this.deptRepo.getUserSRMRole(email),
+      this.deptRepo.getUserTSSRole(email),
       this.deptRepo.getEmployeeProfile(email),
     ]);
 
-    if (role === SRMRole.Manager) {
+    if (role === TSSRole.Manager) {
       return { role, scope: "center", departmentCode: profile?.deptCode };
     }
-    if (role === SRMRole.UnitManager) {
+    if (role === TSSRole.UnitManager) {
       return { role, scope: "department", departmentCode: profile?.deptCode };
     }
     return { role, scope: "own", departmentCode: profile?.deptCode };

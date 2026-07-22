@@ -28,7 +28,7 @@ export default class FeedbackRepository extends ListRepository {
 
     const itemData: Record<string, unknown> = {
       Title: title,
-      AppName: "SRM",
+      AppName: "TSS",
       Description: payload.content,
       Star: payload.star,
       Logs: logs,

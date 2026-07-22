@@ -1,6 +1,6 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import ListRepository from "@core/repositories/ListRepository";
-import { ENV_SRM_TARGET_SITE_URL, ENV_REP_PINNED_ITEMS_LIST_TITLE } from "@config/EnvConfig";
+import { ENV_TSS_TARGET_SITE_URL, ENV_REP_PINNED_ITEMS_LIST_TITLE } from "@config/EnvConfig";
 import { createLogger } from "@core/helper";
 import type { IPinnedItems } from "../models/IPinnedItems";
 
@@ -34,7 +34,7 @@ function mapItem(item: IPinnedItemsSPItem): IPinnedItems {
 
 export default class PinnedItemsRepository extends ListRepository {
   constructor(context: WebPartContext) {
-    super(context, ENV_SRM_TARGET_SITE_URL);
+    super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
   public async getByUser(email: string): Promise<IPinnedItems | null> {

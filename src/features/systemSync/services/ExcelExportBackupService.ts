@@ -86,7 +86,7 @@ export default class ExcelExportBackupService {
 
       onProgress("Đang tạo file Excel sao lưu...", 70);
       const wb = new ExcelJS.Workbook();
-      wb.creator = "CTIN SRM";
+      wb.creator = "CTIN TSS";
       wb.created = new Date();
 
       // Nếu không có năm nào có dữ liệu, tạo ít nhất sheet năm hiện tại
@@ -132,7 +132,7 @@ export default class ExcelExportBackupService {
         // Viết header dòng 1 và 2
         sheet.mergeCells("A1:N1");
         const titleCell = sheet.getCell("A1");
-        titleCell.value = `DỮ LIỆU SAO LƯU SRM NĂM ${year}`;
+        titleCell.value = `DỮ LIỆU SAO LƯU TSS NĂM ${year}`;
         titleCell.font = { bold: true, size: 14, color: { argb: "FF1F4E79" } };
         titleCell.alignment = { vertical: "middle", horizontal: "left" };
         sheet.getRow(1).height = 30;
@@ -426,7 +426,7 @@ export default class ExcelExportBackupService {
 
       const today = new Date();
       const dateStr = `${today.getDate().toString().padStart(2, '0')}${(today.getMonth() + 1).toString().padStart(2, '0')}${today.getFullYear()}`;
-      saveAs(blob, `SRM_Backup_DauRa_${dateStr}.xlsx`);
+      saveAs(blob, `TSS_Backup_DauRa_${dateStr}.xlsx`);
       onProgress("Xuất dữ liệu dự phòng thành công!", 100);
       
     } catch (err) {

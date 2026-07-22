@@ -1,7 +1,7 @@
 # HƯỚNG DẪN TỐI ƯU HÓA HÌNH ẢNH & TRẢI NGHIỆM MOBILE (MOBILE OPTIMIZATION & RESPONSIVENESS GUIDE)
-## Hệ thống CTIN-SRM – Status & Report Management
+## Hệ thống CTIN-TSS – Status & Report Management
 
-Tài liệu này tổng hợp toàn bộ các kỹ thuật tối ưu giao diện, chống rung lắc, xử lý tương tác chạm (touch) và tối ưu hóa hiệu năng render trên các thiết bị di động (Mobile/Tablet) cũng như ứng dụng Microsoft Teams Mobile trong dự án CTIN-SRM.
+Tài liệu này tổng hợp toàn bộ các kỹ thuật tối ưu giao diện, chống rung lắc, xử lý tương tác chạm (touch) và tối ưu hóa hiệu năng render trên các thiết bị di động (Mobile/Tablet) cũng như ứng dụng Microsoft Teams Mobile trong dự án CTIN-TSS.
 
 ---
 
@@ -10,12 +10,12 @@ Tài liệu này tổng hợp toàn bộ các kỹ thuật tối ưu giao diện
 ### 🔍 Vấn đề trên trình duyệt di động:
 *   Đơn vị `100vh` (Viewport Height) truyền thống trên trình duyệt Safari (iOS) hay Chrome (Android) sẽ bị thay đổi liên tục khi thanh địa chỉ (Address Bar) ẩn hoặc hiện trong quá trình cuộn trang. Điều này gây ra hiện tượng giao diện bị giật, rung lắc hoặc lệch vị trí các nút cố định.
 
-### 🛠️ Giải pháp triển khai tại [Srm.module.scss](file:///d:/CTIN-SRM/ctin-srm/src/webparts/srm/Srm.module.scss#L421-L436):
+### 🛠️ Giải pháp triển khai tại [Tss.module.scss](file:///d:/CTIN-TSS/ctin-tss/src/webparts/tss/Tss.module.scss#L421-L436):
 *   **Sử dụng đơn vị `svh` (Small Viewport Height):** Đơn vị chiều cao tĩnh, không đổi khi thanh địa chỉ di chuyển.
 *   **Hạn chế `100vh` trên Mobile:** Thiết lập lại chiều cao tự động `height: auto` và vô hiệu hóa cuộn ngoài ý muốn:
 ```scss
 @media (max-width: 768px) {
-  .srm {
+  .tss {
     min-height: 0;
     overflow-x: hidden;
   }
@@ -35,7 +35,7 @@ Tài liệu này tổng hợp toàn bộ các kỹ thuật tối ưu giao diện
 ### 🔍 Vấn đề với sự kiện Hover:
 *   Thiết bị di động không có con trỏ chuột. Khi người dùng chạm (tap) vào một phần tử có thuộc tính `:hover`, trình duyệt di động sẽ giả lập trạng thái hover đó và giữ nguyên (bị kẹt trạng thái hover) cho đến khi người dùng chạm vào một nơi khác. Điều này làm giao diện trông rất thiếu tự nhiên.
 
-### 🛠️ Giải pháp tách biệt Hover bằng Media Query tại [Srm.module.scss](file:///d:/CTIN-SRM/ctin-srm/src/webparts/srm/Srm.module.scss#L195-L207):
+### 🛠️ Giải pháp tách biệt Hover bằng Media Query tại [Tss.module.scss](file:///d:/CTIN-TSS/ctin-tss/src/webparts/tss/Tss.module.scss#L195-L207):
 *   Sử dụng `@media (hover: none)` để nhận diện thiết bị màn hình cảm ứng không hỗ trợ hover.
 *   Tắt hoàn toàn hiệu ứng chuyển màu hoặc phóng to khi hover trên mobile.
 *   Sử dụng sự kiện trạng thái `:active` để tạo hiệu ứng đàn hồi (Tactile Feedback) tức thì khi ngón tay chạm xuống:
@@ -60,7 +60,7 @@ Tài liệu này tổng hợp toàn bộ các kỹ thuật tối ưu giao diện
 ### 🔍 Vấn đề hiệu năng:
 *   Màn hình Mobile thường có tài nguyên phần cứng hạn chế. Các biểu đồ lớn (ApexCharts) và bảng dữ liệu cuộn ngang khi hiển thị lại (re-render) hoặc thay đổi kích thước sẽ bắt trình duyệt tính toán lại toàn bộ Layout của trang (Reflow/Repaint), gây đơ giật khi cuộn trang.
 
-### 🛠️ Giải pháp cô lập bằng thuộc tính `contain` tại [Srm.module.scss](file:///d:/CTIN-SRM/ctin-srm/src/webparts/srm/Srm.module.scss#L437-L442):
+### 🛠️ Giải pháp cô lập bằng thuộc tính `contain` tại [Tss.module.scss](file:///d:/CTIN-TSS/ctin-tss/src/webparts/tss/Tss.module.scss#L437-L442):
 *   Sử dụng thuộc tính CSS CSS Containment để thông báo cho trình duyệt biết khu vực nội dung chính độc lập hoàn toàn với phần còn lại của ứng dụng:
 ```scss
 .mainContent {
@@ -74,7 +74,7 @@ Tài liệu này tổng hợp toàn bộ các kỹ thuật tối ưu giao diện
 
 ## 4. DESIGN SYSTEM THÍCH ỨNG TRÊN MOBILE (RESPONSIVE COMPONENTS)
 
-Hệ thống SRM áp dụng các quy chuẩn thiết kế Responsive đồng bộ trên tất cả các trang:
+Hệ thống TSS áp dụng các quy chuẩn thiết kế Responsive đồng bộ trên tất cả các trang:
 
 ### A. Sidebar dạng Off-Canvas
 *   Trên màn hình Desktop, Sidebar hiển thị cố định bên trái màn hình.

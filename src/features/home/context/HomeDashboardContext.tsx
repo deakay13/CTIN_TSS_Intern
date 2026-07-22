@@ -10,7 +10,7 @@ import type {
   IHomeWeekRange,
   IHomeMonthlyReport,
 } from "../models/IHomeDashboard";
-import type { SRMRole } from "@core/repositories/DepartmentRepository";
+import type { TSSRole } from "@core/repositories/DepartmentRepository";
 import {
   EMPTY_EFFORT_BREAKDOWN,
   EMPTY_MANAGER_SUMMARY,
@@ -27,7 +27,7 @@ export interface IHomeDashboardContext {
   projectsError: string | null;
   managerError: string | null;
   categoryBreakdownError: string | null;
-  role: SRMRole;
+  role: TSSRole;
   homeVariant: HomeVariant;
   projectCardTitle: string;
   managerCardTitle: string;
@@ -71,7 +71,7 @@ const defaultContext: IHomeDashboardContext = {
   projectsError: null,
   managerError: null,
   categoryBreakdownError: null,
-  role: 0 as unknown as SRMRole,
+  role: 0 as unknown as TSSRole,
   homeVariant: "employee",
   projectCardTitle: "Dự án",
   managerCardTitle: "Đội nhóm",

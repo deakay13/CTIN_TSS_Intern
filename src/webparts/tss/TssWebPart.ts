@@ -4,17 +4,17 @@ import { Version } from "@microsoft/sp-core-library";
 import { BaseClientSideWebPart } from "@microsoft/sp-webpart-base";
 import { type IPropertyPaneConfiguration } from "@microsoft/sp-property-pane";
 
-import Srm from "./Srm";
-import type { ISrmProps } from "./Srm";
+import Tss from "./Tss";
+import type { ITssProps } from "./Tss";
 import type { ICurrentUser } from "@core/models";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
 import { activityLogger } from "@core/services/ActivityLogger";
 
-export interface ISrmWebPartProps {
+export interface ITssWebPartProps {
   description?: string;
 }
 
-export default class SrmWebPart extends BaseClientSideWebPart<ISrmWebPartProps> {
+export default class TssWebPart extends BaseClientSideWebPart<ITssWebPartProps> {
   private _currentUser: ICurrentUser | undefined;
 
   public async onInit(): Promise<void> {
@@ -51,7 +51,7 @@ export default class SrmWebPart extends BaseClientSideWebPart<ISrmWebPartProps> 
       this._currentUser = this.resolveCurrentUser();
     }
 
-    const element: React.ReactElement<ISrmProps> = React.createElement(Srm, {
+    const element: React.ReactElement<ITssProps> = React.createElement(Tss, {
       context: this.context,
       currentUser: this._currentUser,
     });
@@ -75,7 +75,7 @@ export default class SrmWebPart extends BaseClientSideWebPart<ISrmWebPartProps> 
   private resolveCurrentUser(): ICurrentUser {
     const mockEmail = this.getMockUserEmail();
     if (mockEmail) {
-      console.log(`[SRM] Mock mode active. Impersonating: ${mockEmail}`);
+      console.log(`[TSS] Mock mode active. Impersonating: ${mockEmail}`);
       return {
         id: undefined,
         displayName: `Mock User (${mockEmail})`,

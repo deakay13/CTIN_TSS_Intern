@@ -1,7 +1,7 @@
 import * as React from "react";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { formatEffortDays } from "@core/helper";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import styles from "./PersonalEffortWidget.module.scss";
 import { HomeCell } from "../../ui/HomeCell/HomeCell";
 import type { IHomeWidgetProps } from "../../../models/IHomeWidget";
@@ -17,11 +17,11 @@ export const PersonalEffortWidget: React.FC<IHomeWidgetProps> = ({ size }) => {
     managerSummary,
   } = useHomeDashboard();
   const isManagedScope =
-    role === SRMRole.Manager || role === SRMRole.UnitManager;
+    role === TSSRole.Manager || role === TSSRole.UnitManager;
   const scopeLabel =
-    role === SRMRole.Manager
+    role === TSSRole.Manager
       ? "Toàn trung tâm"
-      : role === SRMRole.UnitManager
+      : role === TSSRole.UnitManager
         ? "toàn phòng"
         : "cá nhân";
   const displayedEffort = isManagedScope

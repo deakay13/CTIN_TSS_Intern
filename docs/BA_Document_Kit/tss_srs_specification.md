@@ -1,10 +1,10 @@
 # ĐẶC TẢ YÊU CẦU PHẦN MỀM (SRS)
-## Hệ thống CTIN-SRM – Status & Report Management
+## Hệ thống CTIN-TSS – Status & Report Management
 ### Phiên bản: Reverse-Engineered từ Source Code v1.0
 
 ---
 
-> **Mục đích tài liệu:** Tài liệu này được dịch ngược từ mã nguồn thực tế tại [`src/`](file:///d:/CTIN-SRM/ctin-srm/src), mô tả đầy đủ các yêu cầu chức năng, quy tắc nghiệp vụ, luồng xử lý và từ điển dữ liệu của hệ thống SRM theo chuẩn tài liệu BA.
+> **Mục đích tài liệu:** Tài liệu này được dịch ngược từ mã nguồn thực tế tại [`src/`](file:///d:/CTIN-TSS/ctin-tss/src), mô tả đầy đủ các yêu cầu chức năng, quy tắc nghiệp vụ, luồng xử lý và từ điển dữ liệu của hệ thống TSS theo chuẩn tài liệu BA.
 
 ---
 
@@ -25,7 +25,7 @@
 
 ### 1.1. Mô tả hệ thống
 
-Hệ thống **CTIN-SRM (Status & Report Management)** là một ứng dụng SPFx WebPart chạy trên nền tảng SharePoint Online, được xây dựng để:
+Hệ thống **CTIN-TSS (Status & Report Management)** là một ứng dụng SPFx WebPart chạy trên nền tảng SharePoint Online, được xây dựng để:
 - Quản lý thông tin dự án nội bộ của Trung tâm Tư vấn Giải pháp (Dept: `TVGP`).
 - Cho phép nhân viên ghi nhận nhật ký công việc hàng tuần (Worklog).
 - Tổng hợp dữ liệu thành báo cáo tuần, báo cáo tháng, hỗ trợ xuất file Excel.
@@ -49,13 +49,13 @@ Hệ thống **CTIN-SRM (Status & Report Management)** là một ứng dụng SP
 | **UnitManager** | Dự án có Leader hoặc bất kỳ thành viên (Member) nào thuộc phòng quản lý (`department`) | Nhân viên trong phòng quản lý (`department`) |
 | **Employee** | Dự án được phân công tham gia (`assigned`) | Chỉ của bản thân (`own`) |
 
-> **Lưu ý kỹ thuật:** Việc xác định vai trò được thực hiện động tại [`DepartmentRepository`](file:///d:/CTIN-SRM/ctin-srm/src/core/repositories/DepartmentRepository.ts) bằng cách kiểm tra vị trí trong danh sách `LST_Departments`.
+> **Lưu ý kỹ thuật:** Việc xác định vai trò được thực hiện động tại [`DepartmentRepository`](file:///d:/CTIN-TSS/ctin-tss/src/core/repositories/DepartmentRepository.ts) bằng cách kiểm tra vị trí trong danh sách `LST_Departments`.
 
 ---
 
 ## 2. FEATURE CAT – QUẢN LÝ DANH MỤC
 
-**Nguồn tham chiếu code:** [`src/features/categories/`](file:///d:/CTIN-SRM/ctin-srm/src/features/categories/)
+**Nguồn tham chiếu code:** [`src/features/categories/`](file:///d:/CTIN-TSS/ctin-tss/src/features/categories/)
 
 ### 2.1. Mô tả chức năng
 
@@ -118,7 +118,7 @@ flowchart TD
 
 ## 3. FEATURE PRJ – QUẢN LÝ DỰ ÁN
 
-**Nguồn tham chiếu code:** [`src/features/projects/`](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/)
+**Nguồn tham chiếu code:** [`src/features/projects/`](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/)
 
 ### 3.1. Mô tả chức năng
 
@@ -184,7 +184,7 @@ Module quản lý thông tin dự án nội bộ. Bao gồm:
 | `[YY]` | 2 chữ số cuối của năm hiện tại | `26` |
 | `[NNN]` | 3 chữ số thứ tự, bắt đầu từ `001` | `954` |
 
-**Thuật toán (tham chiếu: [`ProjectService.ts`](file:///d:/CTIN-SRM/ctin-srm/src/features/projects/services/ProjectService.ts#L107-L138)):**
+**Thuật toán (tham chiếu: [`ProjectService.ts`](file:///d:/CTIN-TSS/ctin-tss/src/features/projects/services/ProjectService.ts#L107-L138)):**
 1. Tải danh sách tất cả mã đang hoạt động từ `LST_Projects` (filter `IsDeleted ne 1`).
 2. Thử sinh ngẫu nhiên `NNN` tối đa **30 lần**.
 3. Nếu sau 30 lần đều trùng, quét **tuần tự từ 001 → 999** để tìm số trống đầu tiên.
@@ -200,7 +200,7 @@ stateDiagram-v2
     Submitted --> PendingBUApproval: AM khởi tạo trên APC, chờ BU duyệt
     PendingBUApproval --> PendingBODApproval: BU duyệt, chờ Ban Giám Đốc
     PendingBODApproval --> Approved: Ban Giám Đốc phê duyệt, cấp mã chính thức
-    Approved --> Normalized: Hệ thống tự động cập nhật mã chính thức vào SRM
+    Approved --> Normalized: Hệ thống tự động cập nhật mã chính thức vào TSS
     Normalized --> [*]
 ```
 
@@ -259,7 +259,7 @@ Cung cấp 3 định dạng xuất Excel trong modal tùy chọn (`ExportOptions
 
 ## 4. FEATURE REP – NHẬT KÝ CÔNG VIỆC & BÁO CÁO TUẦN
 
-**Nguồn tham chiếu code:** [`src/features/reports/`](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/)
+**Nguồn tham chiếu code:** [`src/features/reports/`](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/)
 
 ### 4.1. Mô tả chức năng
 
@@ -344,7 +344,7 @@ Sau mỗi lần **tạo / sửa / xoá** worklog, hệ thống chạy tổng h�
 
 ### 4.7. Báo cáo tháng & Xuất Excel
 
-Tính năng xuất báo cáo tháng được thực hiện bởi [`ExcelExportService`](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/services/ExcelExportService.ts), tạo file Excel với **3 tab**:
+Tính năng xuất báo cáo tháng được thực hiện bởi [`ExcelExportService`](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/services/ExcelExportService.ts), tạo file Excel với **3 tab**:
 
 | Tab | Nội dung |
 |---|---|
@@ -358,7 +358,7 @@ Tính năng xuất báo cáo tháng được thực hiện bởi [`ExcelExportSe
 
 ## 5. FEATURE PLN – QUẢN LÝ KẾ HOẠCH
 
-**Nguồn tham chiếu code:** [`src/features/plans/`](file:///d:/CTIN-SRM/ctin-srm/src/features/plans/)
+**Nguồn tham chiếu code:** [`src/features/plans/`](file:///d:/CTIN-TSS/ctin-tss/src/features/plans/)
 
 ### 5.1. Mô tả chức năng
 
@@ -402,7 +402,7 @@ Khi cập nhật kế hoạch, các thay đổi sau được tự động detect
 
 ## 6. FEATURE SYNC – ĐỒNG BỘ HỆ THỐNG (IMPORT HUB)
 
-**Nguồn tham chiếu code:** [`src/features/systemSync/`](file:///d:/CTIN-SRM/ctin-srm/src/features/systemSync/)
+**Nguồn tham chiếu code:** [`src/features/systemSync/`](file:///d:/CTIN-TSS/ctin-tss/src/features/systemSync/)
 
 ### 6.1. Mô tả chức năng
 
@@ -623,7 +623,7 @@ flowchart TD
 |---|---|---|---|
 | `Id` | Number | ✓ | Khóa chính SharePoint |
 | `Title` | Text | ✓ | Tiêu đề phản hồi (UI trích 50 ký tự đầu) |
-| `AppName` | Text | ✓ | Tên ứng dụng (Mặc định: `"SRM"`) |
+| `AppName` | Text | ✓ | Tên ứng dụng (Mặc định: `"TSS"`) |
 | `Description` | Text | | Nội dung phản hồi chi tiết của người dùng |
 | `Star` | Number | | Điểm đánh giá (từ 1 đến 5 sao) |
 | `Logs` | Text (JSON) | | Ghi vết hoạt động người dùng trong phiên (activities, userAgent, url...) |
@@ -641,7 +641,7 @@ flowchart TD
 
 ## 8. FEATURE HOME – TỔNG QUAN & BÁO CÁO DASHBOARD
 
-**Nguồn tham chiếu code:** [`src/features/home/`](file:///d:/CTIN-SRM/ctin-srm/src/features/home/)
+**Nguồn tham chiếu code:** [`src/features/home/`](file:///d:/CTIN-TSS/ctin-tss/src/features/home/)
 
 ### 8.1. Mô tả chức năng
 
@@ -698,7 +698,7 @@ Màn hình Dashboard (Trang chủ) là giao diện đầu tiên người dùng n
  
 ## 9. FEATURE FB – PHẢN HỒI HỆ THỐNG & GHI VẾT HOẠT ĐỘNG (SYSTEM FEEDBACK & LOGGING)
 
-**Nguồn tham chiếu code:** [`src/core/services/ActivityLogger.ts`](file:///d:/CTIN-SRM/ctin-srm/src/core/services/ActivityLogger.ts), [`src/core/ui/FeedbackButton/`](file:///d:/CTIN-SRM/ctin-srm/src/core/ui/FeedbackButton/)
+**Nguồn tham chiếu code:** [`src/core/services/ActivityLogger.ts`](file:///d:/CTIN-TSS/ctin-tss/src/core/services/ActivityLogger.ts), [`src/core/ui/FeedbackButton/`](file:///d:/CTIN-TSS/ctin-tss/src/core/ui/FeedbackButton/)
 
 ### 9.1. Mô tả chức năng
 
@@ -722,7 +722,7 @@ Màn hình Dashboard (Trang chủ) là giao diện đầu tiên người dùng n
 | BR ID | Quy tắc |
 |---|---|
 | FB-BR-01 | **Giới hạn bộ nhớ logs:** Bộ nhớ cache logs hoạt động chỉ lưu giữ tối đa **30 sự kiện gần nhất** để tránh quá tải bộ nhớ và đảm bảo hiệu năng trình duyệt. |
-| FB-BR-02 | **Lọc sự kiện click rác:** Hệ thống bỏ qua việc ghi vết click đối với các tương tác xảy ra bên trong FAB phản hồi và Panel phản hồi (`#srm-feedback-fab` và `#srm-feedback-portal`). |
+| FB-BR-02 | **Lọc sự kiện click rác:** Hệ thống bỏ qua việc ghi vết click đối với các tương tác xảy ra bên trong FAB phản hồi và Panel phản hồi (`#tss-feedback-fab` và `#tss-feedback-portal`). |
 | FB-BR-03 | **Tự sinh tiêu đề:** Tiêu đề bản ghi phản hồi (`Title`) tự động cắt lấy tối đa 50 ký tự đầu tiên của nội dung nhập liệu. |
 | FB-BR-04 | **Nơi lưu trữ tập trung:** Toàn bộ dữ liệu phản hồi, tệp đính kèm và logs kỹ thuật được lưu trữ tại danh sách `LST_Feedbacks` thuộc SharePoint Site Cổng thông tin (`https://ctinhn.sharepoint.com/sites/cong-thong-tin-doanh-nghiep`). |
 
@@ -748,8 +748,8 @@ Khi một worklog thuộc về nhiều phạm vi công việc (`scopeTitles`), t
 
 $$\text{Effort per Scope} = \frac{\text{Total Effort}}{\text{Số phạm vi được chọn}}$$
 
-**Ứng dụng tại:** [`monthlyReportDashboard.ts`](file:///d:/CTIN-SRM/ctin-srm/src/features/home/utils/monthlyReportDashboard.ts)
+**Ứng dụng tại:** [`monthlyReportDashboard.ts`](file:///d:/CTIN-TSS/ctin-tss/src/features/home/utils/monthlyReportDashboard.ts)
 
 ---
 
-*Tài liệu được tạo tự động từ mã nguồn tại [`src/`](file:///d:/CTIN-SRM/ctin-srm/src). Mọi thay đổi về nghiệp vụ cần được cập nhật đồng thời vào tài liệu này.*
+*Tài liệu được tạo tự động từ mã nguồn tại [`src/`](file:///d:/CTIN-TSS/ctin-tss/src). Mọi thay đổi về nghiệp vụ cần được cập nhật đồng thời vào tài liệu này.*

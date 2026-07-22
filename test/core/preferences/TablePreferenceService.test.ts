@@ -13,8 +13,8 @@ const DEFAULT_COLUMNS = ["updatedAt", "projectCode", "projectName", "actions"];
 describe("TablePreferenceService helpers", () => {
   it("normalizes email and builds a cross-site preference key", () => {
     expect(normalizeUserEmail("  User.Name@CTIN.VN ")).toBe("user.name@ctin.vn");
-    expect(buildTablePreferenceKey(" User.Name@CTIN.VN ", "SRM.PROJECT-LIST")).toBe(
-      "user.name@ctin.vn|srm.project-list",
+    expect(buildTablePreferenceKey(" User.Name@CTIN.VN ", "TSS.PROJECT-LIST")).toBe(
+      "user.name@ctin.vn|tss.project-list",
     );
   });
 
@@ -76,9 +76,9 @@ describe("TablePreferenceService helpers", () => {
     const repository = {
       getByKey: jest.fn().mockResolvedValue({
         id: 12,
-        preferenceKey: "user@ctin.vn|srm.project-list",
+        preferenceKey: "user@ctin.vn|tss.project-list",
         userEmail: "user@ctin.vn",
-        screenKey: "srm.project-list",
+        screenKey: "tss.project-list",
         settingsJson: JSON.stringify({ columnOrder: ["projectName"] }),
         schemaVersion: 1,
       }),
@@ -87,12 +87,12 @@ describe("TablePreferenceService helpers", () => {
 
     const result = await service.load(
       " User@CTIN.VN ",
-      "srm.project-list",
+      "tss.project-list",
       DEFAULT_COLUMNS,
     );
 
     expect(repository.getByKey).toHaveBeenCalledWith(
-      "user@ctin.vn|srm.project-list",
+      "user@ctin.vn|tss.project-list",
       undefined,
     );
     expect(result.settings.columnOrder).toEqual([
@@ -113,15 +113,15 @@ describe("TablePreferenceService helpers", () => {
     await service.save(
       undefined,
       " User@CTIN.VN ",
-      "SRM.PROJECT-LIST",
+      "TSS.PROJECT-LIST",
       settings,
     );
 
     expect(repository.upsert).toHaveBeenCalledWith({
       id: undefined,
-      preferenceKey: "user@ctin.vn|srm.project-list",
+      preferenceKey: "user@ctin.vn|tss.project-list",
       userEmail: "user@ctin.vn",
-      screenKey: "srm.project-list",
+      screenKey: "tss.project-list",
       settingsJson: JSON.stringify(settings),
       schemaVersion: 1,
     });

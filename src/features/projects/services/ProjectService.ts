@@ -1,7 +1,7 @@
 import type ProjectRepository from "../repositories/ProjectRepository";
 import type { IProject, IProjectInput } from "../models/IProject";
 import type DepartmentRepository from "@core/repositories/DepartmentRepository";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import { createLogger } from "@core/helper";
 import { CategoryRepository, type ICategory } from "@features/categories";
 
@@ -11,7 +11,7 @@ const INTERNAL_CODE_SEQUENCE_MAX = 999;
 export type ProjectScope = "center" | "department" | "assigned";
 
 export interface IProjectScopeInfo {
-  role: SRMRole;
+  role: TSSRole;
   scope: ProjectScope;
   departmentCode?: string;
 }
@@ -77,14 +77,14 @@ export default class ProjectService {
   public async getScopeInfo(email: string): Promise<IProjectScopeInfo> {
     // Parallel: both calls share the same global dept cache
     const [role, profile] = await Promise.all([
-      this.deptRepo.getUserSRMRole(email),
+      this.deptRepo.getUserTSSRole(email),
       this.deptRepo.getEmployeeProfile(email),
     ]);
 
-    if (role === SRMRole.Manager) {
+    if (role === TSSRole.Manager) {
       return { role, scope: "center", departmentCode: profile?.deptCode };
     }
-    if (role === SRMRole.UnitManager) {
+    if (role === TSSRole.UnitManager) {
       return {
         role,
         scope: "department",
@@ -227,7 +227,7 @@ export default class ProjectService {
     if (!existingProject) throw new Error("Dự án không tồn tại.");
 
     const [role, profile] = await Promise.all([
-      this.deptRepo.getUserSRMRole(actorEmail),
+      this.deptRepo.getUserTSSRole(actorEmail),
       this.deptRepo.getEmployeeProfile(actorEmail),
     ]);
     let deptEmails: string[] = [];
@@ -239,7 +239,7 @@ export default class ProjectService {
       throw new Error("Bạn không có quyền chỉnh sửa dự án này hoặc dự án đã bị khóa (hoàn thành/hủy).");
     }
 
-    if (role === SRMRole.Employee) {
+    if (role === TSSRole.Employee) {
       const oldMembers = [...(existingProject.memberEmails || [])].map(e => e.toLowerCase()).sort();
       const newMembers = [...(payload.memberEmails || [])].map(e => e.toLowerCase()).sort();
       const membersChanged = oldMembers.length !== newMembers.length ||
@@ -260,8 +260,8 @@ export default class ProjectService {
 
     if (
       regenerationRequested &&
-      role !== SRMRole.Manager &&
-      role !== SRMRole.UnitManager
+      role !== TSSRole.Manager &&
+      role !== TSSRole.UnitManager
     ) {
       throw new Error("Bạn không có quyền sinh lại mã nội bộ của dự án.");
     }
@@ -274,8 +274,8 @@ export default class ProjectService {
     if (
       !regenerationRequested &&
       internalCodeChanged &&
-      role !== SRMRole.Manager &&
-      role !== SRMRole.UnitManager
+      role !== TSSRole.Manager &&
+      role !== TSSRole.UnitManager
     ) {
       throw new Error("Bạn không có quyền thay đổi mã nội bộ của dự án.");
     }
@@ -305,7 +305,7 @@ export default class ProjectService {
     if (!existingProject) throw new Error("Dự án không tồn tại.");
 
     const [role, profile] = await Promise.all([
-      this.deptRepo.getUserSRMRole(actorEmail),
+      this.deptRepo.getUserTSSRole(actorEmail),
       this.deptRepo.getEmployeeProfile(actorEmail),
     ]);
     let deptEmails: string[] = [];
@@ -354,8 +354,8 @@ export default class ProjectService {
 
   // ── Scope edit check ───────────────────────────────────────────────────────
 
-  public canEdit(role: SRMRole, project: IProject, userEmail?: string, deptEmails: string[] = []): boolean {
-    if (role === SRMRole.Manager) return true;
+  public canEdit(role: TSSRole, project: IProject, userEmail?: string, deptEmails: string[] = []): boolean {
+    if (role === TSSRole.Manager) return true;
 
     // Check project status lock (IsFinish = true)
     if (this.categoriesCache) {
@@ -366,7 +366,7 @@ export default class ProjectService {
       }
     }
 
-    if (role === SRMRole.UnitManager && userEmail) {
+    if (role === TSSRole.UnitManager && userEmail) {
       const normalizedUserEmail = userEmail.toLowerCase();
       const isCreator = project.authorEmail?.toLowerCase() === normalizedUserEmail;
       const leaderBelongsToDepartment = !!(
@@ -381,7 +381,7 @@ export default class ProjectService {
       return isCreator || leaderBelongsToDepartment;
     }
 
-    if (role === SRMRole.Employee && userEmail) {
+    if (role === TSSRole.Employee && userEmail) {
       return !!(project.leaderEmail && project.leaderEmail.toLowerCase() === userEmail.toLowerCase());
     }
 
@@ -389,15 +389,15 @@ export default class ProjectService {
   }
 
   public canDelete(
-    role: SRMRole,
+    role: TSSRole,
     project: IProject,
     userEmail?: string,
     deptEmails: string[] = [],
   ): boolean {
-    if (role === SRMRole.Employee) return false;
+    if (role === TSSRole.Employee) return false;
     if (!this.canEdit(role, project, userEmail, deptEmails)) return false;
-    if (role === SRMRole.Manager) return true;
-    if (role !== SRMRole.UnitManager || !userEmail) return false;
+    if (role === TSSRole.Manager) return true;
+    if (role !== TSSRole.UnitManager || !userEmail) return false;
 
     const normalizedUserEmail = userEmail.toLowerCase();
     const isCreator = project.authorEmail?.toLowerCase() === normalizedUserEmail;
@@ -411,7 +411,7 @@ export default class ProjectService {
 
   private async assertCanCreate(email: string): Promise<void> {
     const info = await this.getScopeInfo(email);
-    if (info.role !== SRMRole.Manager && info.role !== SRMRole.UnitManager) {
+    if (info.role !== TSSRole.Manager && info.role !== TSSRole.UnitManager) {
       throw new Error("Bạn không có quyền tạo dự án.");
     }
   }
@@ -421,7 +421,7 @@ export default class ProjectService {
     project: IProject,
     email: string,
   ): Promise<boolean> {
-    if (scopeInfo.role === SRMRole.Manager) {
+    if (scopeInfo.role === TSSRole.Manager) {
       return true;
     }
 
@@ -435,7 +435,7 @@ export default class ProjectService {
       return true;
     }
 
-    if (scopeInfo.role === SRMRole.UnitManager) {
+    if (scopeInfo.role === TSSRole.UnitManager) {
       if (project.authorEmail?.toLowerCase() === normalizedEmail) {
         return true;
       }

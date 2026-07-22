@@ -5,7 +5,7 @@ import { Spinner, SpinnerSize } from "@fluentui/react/lib/Spinner";
 import { SearchBox, useToast } from "@core/ui";
 import { useProjectContext } from "../../context/ProjectContext";
 import type { IProject, IProjectInput } from "../../models/IProject";
-import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { TSSRole } from "@core/repositories/DepartmentRepository";
 import { safeAction, removeVietnameseTones } from "@core/helper";
 
 interface IProjectMembersCellProps {
@@ -35,8 +35,8 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
 
   // Track current user & leader role to enforce self-manage rules
   const [currentUserEmail, setCurrentUserEmail] = React.useState("");
-  const [currentUserRole, setCurrentUserRole] = React.useState<SRMRole | null>(null);
-  const [leaderRole, setLeaderRole] = React.useState<SRMRole | null>(null);
+  const [currentUserRole, setCurrentUserRole] = React.useState<TSSRole | null>(null);
+  const [leaderRole, setLeaderRole] = React.useState<TSSRole | null>(null);
 
   const toggleCallout = React.useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -58,11 +58,11 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
           const userEmail = (ctx.currentUser?.email || ctx.context.pageContext.user?.email || "").toLowerCase();
           const [employees, role] = await Promise.all([
             repo.getAllEmployees(),
-            repo.getUserSRMRole(userEmail),
+            repo.getUserTSSRole(userEmail),
           ]);
 
           let allowedEmails: Set<string> | null = null;
-          if (role === SRMRole.Manager || role === SRMRole.UnitManager) {
+          if (role === TSSRole.Manager || role === TSSRole.UnitManager) {
             const centerEmails = await repo.getCenterEmails();
             allowedEmails = new Set(centerEmails);
           }
@@ -72,7 +72,7 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
             : employees;
 
           // Manager không được tự add mình vào Members
-          if (role === SRMRole.Manager) {
+          if (role === TSSRole.Manager) {
             filtered = filtered.filter(e => e.email.toLowerCase() !== userEmail);
           }
 
@@ -80,8 +80,8 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
           setCurrentUserRole(role);
 
           // Nếu là UnitManager thì check role của Leader để biết có được tự add/gỡ mình không
-          if (role === SRMRole.UnitManager && project.leaderEmail) {
-            const lRole = await repo.getUserSRMRole(project.leaderEmail.toLowerCase());
+          if (role === TSSRole.UnitManager && project.leaderEmail) {
+            const lRole = await repo.getUserTSSRole(project.leaderEmail.toLowerCase());
             setLeaderRole(lRole);
           } else {
             setLeaderRole(null);
@@ -260,8 +260,8 @@ export const ProjectMembersCell: React.FC<IProjectMembersCellProps> = ({ project
                             // UnitManager không được tự add/gỡ mình khi Leader là Manager
                             const selfBlocked =
                               isSelf &&
-                              currentUserRole === SRMRole.UnitManager &&
-                              leaderRole === SRMRole.Manager;
+                              currentUserRole === TSSRole.UnitManager &&
+                              leaderRole === TSSRole.Manager;
                             if (selfBlocked) return null;
                             return (
                               <button

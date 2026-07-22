@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { WorklogService, IWorklog, IWeeklyReport, IWeekInfo } from "@features/reports";
 import { getCurrentWeek } from "@features/reports";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import { safeAction } from "@core/helper";
 
 export interface IOperationalNarrativeItem {
@@ -15,7 +15,7 @@ export interface IOperationalNarrativeItem {
 export const useOperationalAlertsVM = (
   worklogService: WorklogService,
   email: string,
-  role: SRMRole,
+  role: TSSRole,
   scopeMemberEmails: string[],
   managerEmails: Set<string>,
   allEmployeeNames: Record<string, string>,
@@ -40,15 +40,15 @@ export const useOperationalAlertsVM = (
       endWeek: number,
       year: number,
       scopeInfo: any,
-      activeRole?: SRMRole
+      activeRole?: TSSRole
     ) => {
       if (!email || !scopeInfo) return;
 
       setWeeklyReportsError(null);
       const currentRole = activeRole || scopeInfo.role || role;
       let scopeLabel = "cá nhân";
-      if (currentRole === SRMRole.UnitManager) scopeLabel = "Phòng ban";
-      if (currentRole === SRMRole.Manager) scopeLabel = "Toàn trung tâm";
+      if (currentRole === TSSRole.UnitManager) scopeLabel = "Phòng ban";
+      if (currentRole === TSSRole.Manager) scopeLabel = "Toàn trung tâm";
       setWeeklyReportsScopeLabel(scopeLabel);
 
       const weeklyResult = await safeAction(
@@ -68,12 +68,12 @@ export const useOperationalAlertsVM = (
   );
 
   const loadUnreportedWeekData = React.useCallback(
-    async (targetWeek: IWeekInfo, activeRole?: SRMRole) => {
+    async (targetWeek: IWeekInfo, activeRole?: TSSRole) => {
       if (!email || !targetWeek) return;
 
       const currentRole = activeRole || role;
-      const isManager = currentRole === SRMRole.Manager;
-      const isUnitManager = currentRole === SRMRole.UnitManager;
+      const isManager = currentRole === TSSRole.Manager;
+      const isUnitManager = currentRole === TSSRole.UnitManager;
 
       if (!isManager && !isUnitManager) return;
 
@@ -116,7 +116,7 @@ export const useOperationalAlertsVM = (
   );
 
   const missingReporters = React.useMemo(() => {
-    if (role !== SRMRole.Manager && role !== SRMRole.UnitManager) {
+    if (role !== TSSRole.Manager && role !== TSSRole.UnitManager) {
       return [];
     }
 

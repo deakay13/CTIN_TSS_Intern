@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import type { IProject, IProjectInput } from "../../models/IProject";
 import { useProjectContext } from "../../context/ProjectContext";
 import { ConfirmDialog } from "@core/ui";
-import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { TSSRole } from "@core/repositories/DepartmentRepository";
 import { getProjectTrackingToken } from "../../utils/projectDisplay";
 import { formatProjectPerson } from "../../utils/projectPeople";
 import styles from "./ProjectMobileCard.module.scss";
@@ -183,11 +183,11 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
 
       let allowedEmails: Set<string> | null = null;
 
-      if (role === SRMRole.Manager) {
+      if (role === TSSRole.Manager) {
         // Manager: toàn bộ nhân viên TVGP + phòng con
         const centerEmails = await deptRepo.getCenterEmails();
         allowedEmails = new Set(centerEmails);
-      } else if (role === SRMRole.UnitManager) {
+      } else if (role === TSSRole.UnitManager) {
         // UnitManager: chỉ nhân viên trong phòng mình
         const profile = await deptRepo.getEmployeeProfile(userEmail);
         if (profile?.deptCode) {
@@ -201,7 +201,7 @@ export const ProjectMobileCard: React.FC<IProjectMobileCardProps> = ({
         : employees;
 
       // Manager không được tự add mình vào Members
-      if (role === SRMRole.Manager) {
+      if (role === TSSRole.Manager) {
         filtered = filtered.filter(e => e.email.toLowerCase() !== userEmail);
       }
 

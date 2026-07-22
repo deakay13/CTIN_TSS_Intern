@@ -1,4 +1,4 @@
-# Báo cáo Tổng quan Hệ thống SRM — CTIN TVGP
+# Báo cáo Tổng quan Hệ thống TSS — CTIN TVGP
 
 > Dữ liệu được xác minh trực tiếp từ toàn bộ codebase (services, viewmodels, repositories).
 > Phiên bản cập nhật: 2026-07-10.
@@ -44,12 +44,12 @@ TVGP  (Trung tâm Tư vấn Giải pháp)  ID: 63   ← center dept
                 Nguyen Van Minh, Nguyen Ba Duc
 ```
 
-### Các cột nhân sự trong `LST_Departments` và mức độ sử dụng trong SRM
+### Các cột nhân sự trong `LST_Departments` và mức độ sử dụng trong TSS
 
-| Cột | Ý nghĩa | Cách SRM sử dụng |
+| Cột | Ý nghĩa | Cách TSS sử dụng |
 |---|---|---|
-| `Manager` | Trưởng phòng / Trưởng trung tâm | Resolve `SRMRole.Manager` (TVGP) hoặc `SRMRole.UnitManager` (phòng con) |
-| `DeputyManager` | Phó phòng / Phó trung tâm | Ngang quyền với `Manager` trong mọi nghiệp vụ SRM |
+| `Manager` | Trưởng phòng / Trưởng trung tâm | Resolve `TSSRole.Manager` (TVGP) hoặc `TSSRole.UnitManager` (phòng con) |
+| `DeputyManager` | Phó phòng / Phó trung tâm | Ngang quyền với `Manager` trong mọi nghiệp vụ TSS |
 | `Members` | Thành viên chính thức | Tính là thành viên hợp lệ của trung tâm / phòng |
 | `Collaborators` | Cộng tác viên | **Được đọc trong code** — tính ngang với `Members`: hợp lệ trong `isMemberOfCenter()`, `getCenterEmails()`, `getEmailsByDeptCode()` và people picker. Hiện tại **dữ liệu trống** trong TVGP |
 | `SkipLevelManager` | Quản lý vượt cấp | **Không được sử dụng** — code không đọc cột này ở bất kỳ đâu |
@@ -58,16 +58,16 @@ TVGP  (Trung tâm Tư vấn Giải pháp)  ID: 63   ← center dept
 
 ---
 
-## 2. Phân quyền hệ thống (SRMRole)
+## 2. Phân quyền hệ thống (TSSRole)
 
-### Logic resolve role — `DepartmentRepository.getUserSRMRole()`
+### Logic resolve role — `DepartmentRepository.getUserTSSRole()`
 
 ```
-1. Kiểm tra Manager của TVGP          → SRMRole.Manager
-2. Kiểm tra DeputyManager của TVGP    → SRMRole.Manager
+1. Kiểm tra Manager của TVGP          → TSSRole.Manager
+2. Kiểm tra DeputyManager của TVGP    → TSSRole.Manager
 3. Kiểm tra Manager/DeputyManager
-   của bất kỳ phòng con nào của TVGP  → SRMRole.UnitManager
-4. Còn lại                            → SRMRole.Employee
+   của bất kỳ phòng con nào của TVGP  → TSSRole.UnitManager
+4. Còn lại                            → TSSRole.Employee
 ```
 
 > Ai match bước nào thì dừng tại đó. `Collaborators` và `Members` **không** được dùng để xác định role.
@@ -124,7 +124,7 @@ TVGP  (Trung tâm Tư vấn Giải pháp)  ID: 63   ← center dept
 
 ## 3. Menu & Quyền truy cập theo Role
 
-### Sidebar (`Srm.tsx`)
+### Sidebar (`Tss.tsx`)
 
 | Menu | Manager | UnitManager | Employee |
 |---|---|---|---|
@@ -135,7 +135,7 @@ TVGP  (Trung tâm Tư vấn Giải pháp)  ID: 63   ← center dept
 | Danh mục | ✅ | ✅ | ❌ ẩn |
 | Import Hub | ✅ | ❌ ẩn | ❌ ẩn |
 
-> **Cơ chế:** `Srm.tsx` gọi `getUserSRMRole()` sau khi render rồi gọi `setHiddenSidebarItems(["categories", "systemSync"])` cho Employee và `setHiddenSidebarItems(["systemSync"])` cho UnitManager. Đây là ẩn UI — các route vẫn tồn tại nhưng logic trong từng page/service bảo vệ thêm.
+> **Cơ chế:** `Tss.tsx` gọi `getUserTSSRole()` sau khi render rồi gọi `setHiddenSidebarItems(["categories", "systemSync"])` cho Employee và `setHiddenSidebarItems(["systemSync"])` cho UnitManager. Đây là ẩn UI — các route vẫn tồn tại nhưng logic trong từng page/service bảo vệ thêm.
 
 ---
 
@@ -203,7 +203,7 @@ TVGP  (Trung tâm Tư vấn Giải pháp)  ID: 63   ← center dept
 
 ### 4.7 Cảnh báo gỡ quản lý khỏi Members
 
-Khi form sửa phát hiện gỡ người có `SRMRole.Manager` hoặc `SRMRole.UnitManager` khỏi `memberEmails`:
+Khi form sửa phát hiện gỡ người có `TSSRole.Manager` hoặc `TSSRole.UnitManager` khỏi `memberEmails`:
 1. Popup confirm xuất hiện trước khi lưu.
 2. Nếu xác nhận → ghi thêm cảnh báo vào audit log.
 
@@ -217,7 +217,7 @@ Khi form sửa phát hiện gỡ người có `SRMRole.Manager` hoặc `SRMRole.
 
 ## 5. Module Kế hoạch (PLN)
 
-`PlanService` không inject `DepartmentRepository` — hoàn toàn không dùng `SRMRole`.
+`PlanService` không inject `DepartmentRepository` — hoàn toàn không dùng `TSSRole`.
 
 | Thao tác | Điều kiện |
 |---|---|
@@ -245,7 +245,7 @@ Khi form sửa phát hiện gỡ người có `SRMRole.Manager` hoặc `SRMRole.
 ### 6.2 Tạo worklog — `WorklogService.create()`
 
 **Điều kiện tạo:**
-1. `isMemberOfCenter(email)` = `true` — kiểm tra trong cả `Manager + DeputyManager + Members + Collaborators` của TVGP và phòng con. Không kiểm tra `SRMRole`.
+1. `isMemberOfCenter(email)` = `true` — kiểm tra trong cả `Manager + DeputyManager + Members + Collaborators` của TVGP và phòng con. Không kiểm tra `TSSRole`.
 2. **Dự án chọn trong form**: chỉ dự án mà bản thân là `leaderEmail` hoặc trong `memberEmails` (filter client-side, không theo role).
 3. **Kế hoạch chọn trong form**: chỉ kế hoạch do `createdByEmail === currentUserEmail`.
 
@@ -360,7 +360,7 @@ Worklog cá nhân theo `selectedPeriod` → `personalEffort`, `effortBreakdown`.
 ## 11. Đồng bộ mã APC
 
 ```
-SRM Project ──[syncReference]──► APC Project Code (LST_ProjectCodeSync)
+TSS Project ──[syncReference]──► APC Project Code (LST_ProjectCodeSync)
 ```
 
 `syncCodeStatus`: `active` / `pending` / `expired`.
@@ -419,7 +419,7 @@ SharePoint Lists — HRM site
 ├── LST_Departments    → phân quyền role & scope
 └── LST_Employees      → thông tin nhân viên
 
-SharePoint Lists — SRM site
+SharePoint Lists — TSS site
 ├── LST_Projects           → dữ liệu dự án
 ├── LST_WorkLog            → nhật ký công việc
 ├── LST_Plans              → kế hoạch (phi dự án)

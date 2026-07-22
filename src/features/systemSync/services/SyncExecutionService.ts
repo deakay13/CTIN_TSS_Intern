@@ -2,7 +2,7 @@ import ListRepository from "../../../core/repositories/ListRepository";
 import { WebPartContext } from "@microsoft/sp-webpart-base";
 import { SPHttpClient } from "@microsoft/sp-http";
 import {
-  ENV_SRM_TARGET_SITE_URL,
+  ENV_TSS_TARGET_SITE_URL,
   ENV_PROJECT_DETAIL_LIST_PREFIX,
 } from "../../../config/EnvConfig";
 import DepartmentRepository from "../../../core/repositories/DepartmentRepository";
@@ -44,7 +44,7 @@ export default class SyncExecutionService {
 
   constructor(context: WebPartContext) {
     this.context = context;
-    this.listRepo = new ListRepository(context, ENV_SRM_TARGET_SITE_URL);
+    this.listRepo = new ListRepository(context, ENV_TSS_TARGET_SITE_URL);
     this.deptRepo = new DepartmentRepository(context);
     this.categoryRepo = new CategoryRepository(context);
     this.projectListTitle = ENV_PROJECT_DETAIL_LIST_PREFIX || "LST_Projects";

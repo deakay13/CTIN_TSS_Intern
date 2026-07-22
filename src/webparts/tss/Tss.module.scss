@@ -1,6 +1,6 @@
 @import "../../core/ui/styles/variables.scss";
 
-.srm {
+.tss {
   position: relative;
   min-height: calc(100vh - 5rem);
   background: var(--color-surface-base);
@@ -419,7 +419,7 @@
 }
 
 @media (max-width: 768px) {
-  .srm {
+  .tss {
     /* Remove 100vh dependency on mobile — prevents shaking when address bar shows/hides */
     min-height: 0;
     /* Prevent horizontal overflow from charts/tables pushing the viewport width */

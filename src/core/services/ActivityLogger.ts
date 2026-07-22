@@ -41,7 +41,7 @@ class ActivityLogger {
     const target = event.target as HTMLElement | null;
     if (!target) return;
 
-    if (target.closest("#srm-feedback-fab, #srm-feedback-portal")) return;
+    if (target.closest("#tss-feedback-fab, #tss-feedback-portal")) return;
 
     const clickable = target.closest(
       'button, a, [role="button"], [role="tab"], [role="menuitem"], input[type="submit"]',

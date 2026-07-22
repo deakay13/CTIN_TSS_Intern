@@ -5,7 +5,7 @@ import ExcelParserService from "../services/ExcelParserService";
 import SyncExecutionService, { ISyncSummary } from "../services/SyncExecutionService";
 import ExcelExportBackupService from "../services/ExcelExportBackupService";
 import { IExcelParseResult, IRawProjectSync, IRawWorklogSync } from "../models/ISyncData";
-import DepartmentRepository, { SRMRole } from "../../../core/repositories/DepartmentRepository";
+import DepartmentRepository, { TSSRole } from "../../../core/repositories/DepartmentRepository";
 
 export const useImportHubVM = (context: WebPartContext, currentUserEmail: string) => {
   const toast = useToast();
@@ -15,7 +15,7 @@ export const useImportHubVM = (context: WebPartContext, currentUserEmail: string
   const backupExporterRef = React.useRef(new ExcelExportBackupService(context));
 
   // ── States ────────────────────────────────────────────────────────────────
-  const [role, setRole] = React.useState<SRMRole | null>(null);
+  const [role, setRole] = React.useState<TSSRole | null>(null);
   const [loadingRole, setLoadingRole] = React.useState(true);
   const [selectedFiles, setSelectedFiles] = React.useState<File[]>([]);
   const [parsing, setParsing] = React.useState(false);
@@ -31,7 +31,7 @@ export const useImportHubVM = (context: WebPartContext, currentUserEmail: string
   React.useEffect(() => {
     let isMounted = true;
     const deptRepo = new DepartmentRepository(context);
-    deptRepo.getUserSRMRole(currentUserEmail)
+    deptRepo.getUserTSSRole(currentUserEmail)
       .then((userRole) => {
         if (isMounted) {
           setRole(userRole);

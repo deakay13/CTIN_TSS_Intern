@@ -1,8 +1,8 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import ListRepository from "@core/repositories/ListRepository";
 import {
-  ENV_SRM_TARGET_SITE_URL,
-  ENV_SRM_USER_PREFERENCES_LIST_TITLE,
+  ENV_TSS_TARGET_SITE_URL,
+  ENV_TSS_USER_PREFERENCES_LIST_TITLE,
 } from "@config/EnvConfig";
 import type { IUserTablePreferenceRecord } from "./models";
 
@@ -34,7 +34,7 @@ function mapItem(item: IUserTablePreferenceSPItem): IUserTablePreferenceRecord {
 
 export default class UserPreferenceRepository extends ListRepository {
   public constructor(context: WebPartContext) {
-    super(context, ENV_SRM_TARGET_SITE_URL);
+    super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
   public async getByKey(
@@ -43,7 +43,7 @@ export default class UserPreferenceRepository extends ListRepository {
   ): Promise<IUserTablePreferenceRecord | null> {
     const escapedKey = escapeODataString(preferenceKey);
     const items = await this.getAllItems<IUserTablePreferenceSPItem>(
-      ENV_SRM_USER_PREFERENCES_LIST_TITLE,
+      ENV_TSS_USER_PREFERENCES_LIST_TITLE,
       {
         select: [
           "Id",
@@ -78,7 +78,7 @@ export default class UserPreferenceRepository extends ListRepository {
 
     if (record.id) {
       await this.updateItem(
-        ENV_SRM_USER_PREFERENCES_LIST_TITLE,
+        ENV_TSS_USER_PREFERENCES_LIST_TITLE,
         record.id,
         body,
       );
@@ -87,7 +87,7 @@ export default class UserPreferenceRepository extends ListRepository {
 
     try {
       const created = await this.addItem<IUserTablePreferenceSPItem>(
-        ENV_SRM_USER_PREFERENCES_LIST_TITLE,
+        ENV_TSS_USER_PREFERENCES_LIST_TITLE,
         body,
       );
       return { ...record, id: created.Id };
@@ -97,7 +97,7 @@ export default class UserPreferenceRepository extends ListRepository {
       if (!existing?.id) throw error;
 
       await this.updateItem(
-        ENV_SRM_USER_PREFERENCES_LIST_TITLE,
+        ENV_TSS_USER_PREFERENCES_LIST_TITLE,
         existing.id,
         body,
       );

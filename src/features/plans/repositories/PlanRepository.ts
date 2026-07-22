@@ -1,6 +1,6 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import ListRepository from "@core/repositories/ListRepository";
-import { ENV_SRM_TARGET_SITE_URL } from "@config/EnvConfig";
+import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import { createLogger } from "@core/helper";
 import type { IPlan, IPlanSPItem, IPlanInput, IPlanHistoryEvent } from "../models/IPlan";
 
@@ -52,7 +52,7 @@ function mapPlan(item: IPlanSPItem): IPlan {
 
 export default class PlanRepository extends ListRepository {
   constructor(context: WebPartContext) {
-    super(context, ENV_SRM_TARGET_SITE_URL);
+    super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
   private toISODateString(dateStr: string): string {

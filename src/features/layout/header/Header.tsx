@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
-import type { IRouteMeta } from "@webparts/srm/routing/routes";
+import type { IRouteMeta } from "@webparts/tss/routing/routes";
 import { useIsMobile } from "@core/hooks";
 import styles from "./Header.module.scss";
 
@@ -46,7 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
 
               <div style={{ minWidth: 0 }}>
-                <div className={styles.mobileRouteLabel}>SRM</div>
+                <div className={styles.mobileRouteLabel}>TSS</div>
                 <div className={styles.mobileRouteTitle}>{route.label}</div>
               </div>
             </div>

@@ -11,13 +11,13 @@ let mockDepartmentRepoInstance: any;
 let mockProjectRepoInstance: any;
 let mockCategoryRepoInstance: any;
 
-const SRMRole = {
+const TSSRole = {
   Manager: "Manager",
   UnitManager: "UnitManager",
   Employee: "Employee",
 } as const;
 
-type TSRMRole = (typeof SRMRole)[keyof typeof SRMRole];
+type TTSSRole = (typeof TSSRole)[keyof typeof TSSRole];
 
 jest.mock("../../../../src/features/reports/repositories/WorklogRepository", () => ({
   __esModule: true,
@@ -36,7 +36,7 @@ jest.mock("../../../../src/features/reports/repositories/WeeklyReportRepository"
 
 jest.mock("../../../../src/core/repositories/DepartmentRepository", () => ({
   __esModule: true,
-  SRMRole: {
+  TSSRole: {
     Manager: "Manager",
     UnitManager: "UnitManager",
     Employee: "Employee",
@@ -133,16 +133,16 @@ type WorklogStub = {
 };
 
 const createWorklogServiceMock = (
-  role: TSRMRole,
+  role: TTSSRole,
   ownLogs: WorklogStub[],
   teamLogs: WorklogStub[] = [],
 ) => ({
   getScopeInfo: jest.fn().mockResolvedValue({
     role,
     scope:
-      role === SRMRole.Manager
+      role === TSSRole.Manager
         ? "center"
-        : role === SRMRole.UnitManager
+        : role === TSSRole.UnitManager
           ? "department"
           : "own",
     departmentCode: "TVGP-01",
@@ -173,13 +173,13 @@ const createWorklogServiceMock = (
   getWeeklyReportsByRange: jest.fn().mockResolvedValue([]),
 });
 
-const createProjectServiceMock = (role: TSRMRole, projects: any[]) => ({
+const createProjectServiceMock = (role: TTSSRole, projects: any[]) => ({
   getScopeInfo: jest.fn().mockResolvedValue({
     role,
     scope:
-      role === SRMRole.Manager
+      role === TSSRole.Manager
         ? "center"
-        : role === SRMRole.UnitManager
+        : role === TSSRole.UnitManager
           ? "department"
           : "assigned",
     departmentCode: "TVGP-01",
@@ -205,13 +205,13 @@ describe("useHomePageVM", () => {
 
   it("trả dashboard employee với title cá nhân và ưu tiên project user tham gia", async () => {
     mockWorklogServiceInstance = createWorklogServiceMock(
-      SRMRole.Employee,
+      TSSRole.Employee,
       [
         { effort: 2, activityType: "Project" },
         { effort: 1.5, activityType: "Learning" },
       ],
     );
-    mockProjectServiceInstance = createProjectServiceMock(SRMRole.Employee, [
+    mockProjectServiceInstance = createProjectServiceMock(TSSRole.Employee, [
       createProject(2),
       createProject(9, { memberEmails: ["employee@ctin.vn"] }),
       createProject(5),
@@ -229,7 +229,7 @@ describe("useHomePageVM", () => {
 
     const result = hook.getResult();
 
-    expect(result.role).toBe(SRMRole.Employee);
+    expect(result.role).toBe(TSSRole.Employee);
     expect(result.homeVariant).toBe("employee");
     expect(result.projectCardTitle).toBe("Dự án đang tham gia");
     expect(result.managerCardTitle).toBe("Tổng quan đơn vị tuần này");
@@ -240,7 +240,7 @@ describe("useHomePageVM", () => {
   });
 
   it("builds phase breakdown by worklog count within each activity type", async () => {
-    mockWorklogServiceInstance = createWorklogServiceMock(SRMRole.Employee, [
+    mockWorklogServiceInstance = createWorklogServiceMock(TSSRole.Employee, [
       {
         effort: 0.5,
         activityType: "Project",
@@ -282,7 +282,7 @@ describe("useHomePageVM", () => {
         statusTitle: "Open",
       },
     ]);
-    mockProjectServiceInstance = createProjectServiceMock(SRMRole.Employee, []);
+    mockProjectServiceInstance = createProjectServiceMock(TSSRole.Employee, []);
 
     const context = createContext();
     const currentUser = createCurrentUser("employee@ctin.vn");
@@ -329,7 +329,7 @@ describe("useHomePageVM", () => {
 
   it("trả dashboard unit manager với title phòng và summary theo phòng", async () => {
     mockWorklogServiceInstance = createWorklogServiceMock(
-      SRMRole.UnitManager,
+      TSSRole.UnitManager,
       [{ effort: 4, activityType: "Project" }],
       [
         { effort: 1, employeeEmail: "a@ctin.vn" },
@@ -337,7 +337,7 @@ describe("useHomePageVM", () => {
         { effort: 3, employeeEmail: "a@ctin.vn" },
       ],
     );
-    mockProjectServiceInstance = createProjectServiceMock(SRMRole.UnitManager, [
+    mockProjectServiceInstance = createProjectServiceMock(TSSRole.UnitManager, [
       createProject(2),
       createProject(7),
       createProject(4),
@@ -361,7 +361,7 @@ describe("useHomePageVM", () => {
 
     const result = hook.getResult();
 
-    expect(result.role).toBe(SRMRole.UnitManager);
+    expect(result.role).toBe(TSSRole.UnitManager);
     expect(result.homeVariant).toBe("unitManager");
     expect(result.projectCardTitle).toBe("Dự án trong phòng");
     expect(result.managerCardTitle).toBe("Tổng quan phòng tuần này");
@@ -375,7 +375,7 @@ describe("useHomePageVM", () => {
 
   it("trả dashboard manager với title trung tâm và project scope Toàn trung tâm", async () => {
     mockWorklogServiceInstance = createWorklogServiceMock(
-      SRMRole.Manager,
+      TSSRole.Manager,
       [{ effort: 5, activityType: "Project" }],
       [
         { effort: 4, employeeEmail: "a@ctin.vn" },
@@ -383,7 +383,7 @@ describe("useHomePageVM", () => {
         { effort: 1, employeeEmail: "c@ctin.vn" },
       ],
     );
-    mockProjectServiceInstance = createProjectServiceMock(SRMRole.Manager, [
+    mockProjectServiceInstance = createProjectServiceMock(TSSRole.Manager, [
       createProject(1),
       createProject(11),
       createProject(8),
@@ -408,7 +408,7 @@ describe("useHomePageVM", () => {
 
     const result = hook.getResult();
 
-    expect(result.role).toBe(SRMRole.Manager);
+    expect(result.role).toBe(TSSRole.Manager);
     expect(result.homeVariant).toBe("manager");
     expect(result.projectCardTitle).toBe("Dự án Toàn trung tâm");
     expect(result.managerCardTitle).toBe("Tổng quan trung tâm tuần này");

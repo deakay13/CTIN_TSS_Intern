@@ -7,7 +7,7 @@ import type { IProjectScopeInfo } from "../services/ProjectService";
 import SyncRepository from "../repositories/SyncRepository";
 import SyncService from "../services/SyncService";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
 import WorklogRepository from "@features/reports/repositories/WorklogRepository";
@@ -97,7 +97,7 @@ export const useProjectListVM = (
       .then(async ([info, memberOfCenter]) => {
         setScopeInfo(info);
         setIsMember(memberOfCenter);
-        if (info.role === SRMRole.UnitManager && info.departmentCode) {
+        if (info.role === TSSRole.UnitManager && info.departmentCode) {
            const emails = await deptRepoRef.current.getEmailsByDeptCode(info.departmentCode);
            setDeptEmails(emails);
         }
@@ -159,10 +159,10 @@ export const useProjectListVM = (
 
       // Helper: load worklogs for a single week with scope
       const loadByWeek = async (w: number, y: number): Promise<IWorklog[]> => {
-        if (scopeInfo.role === SRMRole.Manager) {
+        if (scopeInfo.role === TSSRole.Manager) {
           return repo.getByWeek(w, y, signal);
         }
-        if (scopeInfo.role === SRMRole.UnitManager && deptEmails.length > 0) {
+        if (scopeInfo.role === TSSRole.UnitManager && deptEmails.length > 0) {
           return repo.getByWeekForEmails(w, y, deptEmails, signal);
         }
         return repo.getByWeekForEmployee(w, y, currentUserEmail, signal);
@@ -201,10 +201,10 @@ export const useProjectListVM = (
         }
 
         const loadByWeekRange = async (sW: number, eW: number, y: number): Promise<IWorklog[]> => {
-          if (scopeInfo.role === SRMRole.Manager) {
+          if (scopeInfo.role === TSSRole.Manager) {
             return repo.getByWeekRange(sW, eW, y, signal);
           }
-          if (scopeInfo.role === SRMRole.UnitManager && deptEmails.length > 0) {
+          if (scopeInfo.role === TSSRole.UnitManager && deptEmails.length > 0) {
             return repo.getByWeekRangeForEmails(sW, eW, y, deptEmails, signal);
           }
           return repo.getByWeekRangeForEmployee(sW, eW, y, currentUserEmail, signal);
@@ -307,8 +307,8 @@ export const useProjectListVM = (
   }, [projects, searchTerm, worklogProjectIds, timeFilterMode]);
 
   // ── Computed permissions ───────────────────────────────────────────────────
-  const isManager = scopeInfo?.role === SRMRole.Manager;
-  const isUnitManager = scopeInfo?.role === SRMRole.UnitManager;
+  const isManager = scopeInfo?.role === TSSRole.Manager;
+  const isUnitManager = scopeInfo?.role === TSSRole.UnitManager;
   const canCreate = isManager || isUnitManager;
 
   // Pre-compute edit/delete permissions for all loaded projects

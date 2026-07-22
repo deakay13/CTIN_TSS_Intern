@@ -4,7 +4,7 @@ import type { ICategory } from "../models/ICategory";
 import CategoryRepository, { type ICategoryInput } from "../repositories/CategoryRepository";
 import CategoryService from "../services/CategoryService";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import { DEFAULT_GROUP, isCategoryGroup } from "../config/constants";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
@@ -55,8 +55,8 @@ export const useCategoryListVM = (
     void serviceRef.current
       .getUserRole(currentUserEmail.toLowerCase())
       .then((role) => {
-        setIsManager(role === SRMRole.Manager);
-        setIsUnitManager(role === SRMRole.UnitManager);
+        setIsManager(role === TSSRole.Manager);
+        setIsUnitManager(role === TSSRole.UnitManager);
         setRoleResolved(true);
         logger.table({ email: currentUserEmail, role });
       })

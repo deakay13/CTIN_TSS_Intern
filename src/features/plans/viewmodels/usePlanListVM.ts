@@ -4,7 +4,7 @@ import type { IPlan } from "../models/IPlan";
 import PlanRepository from "../repositories/PlanRepository";
 import PlanService from "../services/PlanService";
 import { CategoryRepository, type ICategory } from "@features/categories";
-import DepartmentRepository, { SRMRole } from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { TSSRole } from "@core/repositories/DepartmentRepository";
 import { safeAction, removeVietnameseTones, createLogger } from "@core/helper";
 import { useToast } from "@core/ui";
 

@@ -240,7 +240,7 @@ const updateManifestsTask = build.subTask(
       return;
     }
 
-    const manifestPath = path.join(__dirname, "src", "webparts", "srm", "SrmWebPart.manifest.json");
+    const manifestPath = path.join(__dirname, "src", "webparts", "tss", "TssWebPart.manifest.json");
     if (fs.existsSync(manifestPath)) {
       const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
 

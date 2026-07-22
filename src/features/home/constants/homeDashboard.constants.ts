@@ -1,4 +1,4 @@
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import {
   IHomeEffortBreakdown,
   IHomeManagerSummary,
@@ -50,18 +50,18 @@ export const EMPTY_MONTHLY_REPORT: IHomeMonthlyReport = {
   recommendationItems: [],
 };
 
-export const HOME_ROLE_META: Record<SRMRole, IHomeRoleMeta> = {
-  [SRMRole.Employee]: {
+export const HOME_ROLE_META: Record<TSSRole, IHomeRoleMeta> = {
+  [TSSRole.Employee]: {
     homeVariant: "employee",
     projectCardTitle: "Dự án đang tham gia",
     managerCardTitle: "Tổng quan đơn vị tuần này",
   },
-  [SRMRole.UnitManager]: {
+  [TSSRole.UnitManager]: {
     homeVariant: "unitManager",
     projectCardTitle: "Dự án trong phòng",
     managerCardTitle: "Tổng quan phòng tuần này",
   },
-  [SRMRole.Manager]: {
+  [TSSRole.Manager]: {
     homeVariant: "manager",
     projectCardTitle: "Dự án Toàn trung tâm",
     managerCardTitle: "Tổng quan trung tâm tuần này",

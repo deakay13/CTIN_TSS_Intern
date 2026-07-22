@@ -7,7 +7,7 @@ import Projects from "@features/projects/components/Projects/Projects";
 import Reports from "@features/reports/components/Reports/Reports";
 import Plans from "@features/plans/components/Plans/Plans";
 import { ImportHubPage } from "@features/systemSync";
-import { ROUTES } from "@webparts/srm/routing/routes";
+import { ROUTES } from "@webparts/tss/routing/routes";
 
 export const usePageFactory = (
   context: WebPartContext,

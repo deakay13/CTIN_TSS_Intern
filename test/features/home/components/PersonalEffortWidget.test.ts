@@ -4,14 +4,14 @@ import { PersonalEffortWidget } from "../../../../src/features/home/components/w
 
 const mockUseHomeDashboard = jest.fn();
 const mockInlineAlert = jest.fn((_: unknown) => null);
-const SRMRole = {
+const TSSRole = {
   Manager: "Manager",
   UnitManager: "UnitManager",
   Employee: "Employee",
 } as const;
 
 jest.mock("@core/repositories/DepartmentRepository", () => ({
-  SRMRole: {
+  TSSRole: {
     Manager: "Manager",
     UnitManager: "UnitManager",
     Employee: "Employee",
@@ -39,7 +39,7 @@ const createDashboardState = (overrides: Record<string, unknown> = {}): any => (
   effortError: null,
   personalEffort: 3.5,
   effortLimit: 5,
-  role: SRMRole.Employee,
+  role: TSSRole.Employee,
   managerSummary: {
     headcount: 0,
     totalEffort: 0,
@@ -86,7 +86,7 @@ describe("PersonalEffortWidget", () => {
     mockUseHomeDashboard.mockReturnValue(
       createDashboardState({
         personalEffort: 1.5,
-        role: SRMRole.UnitManager,
+        role: TSSRole.UnitManager,
         managerSummary: {
           headcount: 2,
           totalEffort: 6.5,

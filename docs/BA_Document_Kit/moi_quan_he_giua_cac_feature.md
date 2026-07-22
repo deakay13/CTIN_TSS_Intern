@@ -1,6 +1,6 @@
 # Phân tích mối liên hệ và ràng buộc giữa các Feature
 
-Tài liệu này đi sâu vào **mối quan hệ chức năng, ràng buộc dữ liệu, và tác động chéo (side-effects)** giữa các module trong hệ thống **CTIN-SRM**. Đây là phần tối quan trọng đối với tài liệu BA nhằm đảm bảo lập trình viên và QA hiểu được cách các thực thể tương tác với nhau trong thực tế.
+Tài liệu này đi sâu vào **mối quan hệ chức năng, ràng buộc dữ liệu, và tác động chéo (side-effects)** giữa các module trong hệ thống **CTIN-TSS**. Đây là phần tối quan trọng đối với tài liệu BA nhằm đảm bảo lập trình viên và QA hiểu được cách các thực thể tương tác với nhau trong thực tế.
 
 ---
 
@@ -68,7 +68,7 @@ flowchart TD
 ## 2. CHI TIẾT CÁC MỐI LIÊN HỆ GIAO THOÀ TRONG HỆ THỐNG
 
 ### 2.1. Feature CAT ➔ Các Feature Khác: Cơ chế cascade nghiệp vụ (Business Cascade)
-Danh mục (CAT) là nguồn định nghĩa cho 4 nhóm dữ liệu dùng chung: **Giai đoạn, Kết quả dự án, Công nghệ, Phạm vi công việc**. Khi một danh mục bị thay đổi, hệ thống xử lý các tác động chéo tại [`CategoryService.ts`](file:///d:/CTIN-SRM/ctin-srm/src/features/categories/services/CategoryService.ts):
+Danh mục (CAT) là nguồn định nghĩa cho 4 nhóm dữ liệu dùng chung: **Giai đoạn, Kết quả dự án, Công nghệ, Phạm vi công việc**. Khi một danh mục bị thay đổi, hệ thống xử lý các tác động chéo tại [`CategoryService.ts`](file:///d:/CTIN-TSS/ctin-tss/src/features/categories/services/CategoryService.ts):
 * **Tác động lên Dự án (PRJ):** 
   * Khi danh mục bị xoá, hệ thống tự động quét qua tất cả dự án trong `LST_Projects`. Trường nào liên kết với ID danh mục bị xoá (`MilestoneId`, `ProgressId`, `StatusId`, hoặc mảng `TechnologiesId`) sẽ bị gỡ liên kết (set về `null` hoặc loại bỏ khỏi mảng).
   * **Ghi lịch sử tự động:** Hệ thống tự động ghi nhận một sự kiện vào lịch sử thay đổi của dự án (`Histories`) dạng: `"[Hành động]: Cập nhật tự động do thay đổi danh mục. [Chi tiết]: Gỡ liên kết danh mục X"`.
@@ -76,7 +76,7 @@ Danh mục (CAT) là nguồn định nghĩa cho 4 nhóm dữ liệu dùng chung:
   * Tự động quét và đặt giá trị `null` cho các trường tương ứng trên `LST_Plan` và `LST_WorkLog` để tránh lỗi dữ liệu tham chiếu mồ côi (foreign key constraints).
 
 ### 2.2. Feature PRJ (Dự án) & PLN (Kế hoạch) ➔ Feature REP (Nhật ký)
-Khi viết nhật ký công việc (Worklog), người dùng phải tuân theo cấu trúc phụ thuộc logic tại [`WorklogForm.tsx`](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/components/WorklogForm/WorklogForm.tsx):
+Khi viết nhật ký công việc (Worklog), người dùng phải tuân theo cấu trúc phụ thuộc logic tại [`WorklogForm.tsx`](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/components/WorklogForm/WorklogForm.tsx):
 * **Loại hoạt động = Dự án (`Project`):**
   * Bắt buộc chọn dự án từ `LST_Projects`.
   * **Cơ chế điền tự động (Auto-fill mapping):** Hệ thống tự động lấy `TechnologiesId` (Công nghệ), `MilestoneId` (Giai đoạn), `StatusId` (Kết quả) của dự án để gán trực tiếp vào các trường tương ứng của Worklog. Điều này đảm bảo công việc của nhân sự đồng bộ hoàn toàn với trạng thái dự án thực tế.
@@ -89,7 +89,7 @@ Khi viết nhật ký công việc (Worklog), người dùng phải tuân theo c
   * **Lý do nghiệp vụ:** Để đảm bảo các chỉ số ngày công (effort), phân bổ công việc của các tháng cũ vẫn được bảo toàn nguyên vẹn trên biểu đồ Dashboard và các file báo cáo xuất Excel đã phát hành.
 
 ### 2.3. Feature REP (Nhật ký) ➔ Feature HOME (Dashboard): Cơ chế xếp hàng tổng hợp tuần (Concurrency Locking)
-Mỗi khi nhân viên thực hiện thao tác **Tạo mới, Chỉnh sửa, hoặc Xóa** một dòng nhật ký, hệ thống sẽ tự động kích hoạt tiến trình cập nhật dữ liệu tổng hợp tại [`WeeklyReportRepository.ts`](file:///d:/CTIN-SRM/ctin-srm/src/features/reports/repositories/WeeklyReportRepository.ts):
+Mỗi khi nhân viên thực hiện thao tác **Tạo mới, Chỉnh sửa, hoặc Xóa** một dòng nhật ký, hệ thống sẽ tự động kích hoạt tiến trình cập nhật dữ liệu tổng hợp tại [`WeeklyReportRepository.ts`](file:///d:/CTIN-TSS/ctin-tss/src/features/reports/repositories/WeeklyReportRepository.ts):
 * **Cơ chế Concurrency Lock:** 
   * Để ngăn ngừa tình trạng hai hay nhiều luồng cập nhật đồng thời vào cùng một dòng tuần của nhân viên (`W[Week]-[Year]-[Email]`) trên bảng `LST_Reports` dẫn đến sai lệch số liệu (Race Condition), hệ thống sử dụng một cơ chế hàng đợi Promise (`Promise Queue`) để tuần tự hóa các yêu cầu cập nhật.
 * **Quy trình tổng hợp:**

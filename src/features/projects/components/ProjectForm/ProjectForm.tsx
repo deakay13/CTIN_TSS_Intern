@@ -3,7 +3,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { useProjectFormVM } from "../../viewmodels/useProjectFormVM";
 import { useProjectContext } from "../../context/ProjectContext";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import {
   CustomTextField,
   DropdownField,
@@ -300,11 +300,11 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
     return !!(milestone?.isFinish || status?.isFinish);
   }, [form.milestoneId, form.statusId, milestoneOptions, statusOptions]);
 
-  const isFormReadOnly = !canEdit || (isFinished && currentUserRole !== SRMRole.Manager);
+  const isFormReadOnly = !canEdit || (isFinished && currentUserRole !== TSSRole.Manager);
   const canEditInternalCode =
     !isEdit ||
     (!isFormReadOnly &&
-      (currentUserRole === SRMRole.Manager || currentUserRole === SRMRole.UnitManager));
+      (currentUserRole === TSSRole.Manager || currentUserRole === TSSRole.UnitManager));
   const budgetDisplay = typeof form.budget === "number"
     ? form.budget.toLocaleString("en-US")
     : "";
@@ -434,7 +434,7 @@ const ProjectForm: React.FC<IProjectFormProps> = ({
                     const arr = Array.isArray(vals) ? vals : vals ? [vals] : [];
                     setField("memberEmails", arr.map(String));
                   }}
-                  disabled={isFormReadOnly || currentUserRole === SRMRole.Employee}
+                  disabled={isFormReadOnly || currentUserRole === TSSRole.Employee}
                 />
               </div>
             </div>

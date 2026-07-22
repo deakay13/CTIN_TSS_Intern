@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ROUTES } from "@webparts/srm/routing/routes";
+import { ROUTES } from "@webparts/tss/routing/routes";
 
 export const routes = (
   currentUser: any,

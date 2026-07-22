@@ -8,7 +8,7 @@ import WorklogRepository from "@features/reports/repositories/WorklogRepository"
 import { getWeekRange } from "@features/reports/services/WeekHelper";
 import { IWorklog } from "@features/reports/models/IWorklog";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
-import { SRMRole } from "@core/repositories/DepartmentRepository";
+import { TSSRole } from "@core/repositories/DepartmentRepository";
 import ProjectRepository from "../repositories/ProjectRepository";
 import ProjectService from "./ProjectService";
 
@@ -107,7 +107,7 @@ export default class ProjectExportService {
     }
 
     const wb = new ExcelJS.Workbook();
-    wb.creator = "CTIN SRM";
+    wb.creator = "CTIN TSS";
     wb.created = new Date();
 
     const sheet = wb.addWorksheet("Danh sách dự án");
@@ -313,7 +313,7 @@ export default class ProjectExportService {
     const columnsList = this.getMatrixTimeColumns(filterInfo);
 
     const wb = new ExcelJS.Workbook();
-    wb.creator = "CTIN SRM";
+    wb.creator = "CTIN TSS";
     wb.created = new Date();
 
     const sheet = wb.addWorksheet("Ma trận nỗ lực");
@@ -722,7 +722,7 @@ export default class ProjectExportService {
     });
 
     const wb = new ExcelJS.Workbook();
-    wb.creator = "CTIN SRM";
+    wb.creator = "CTIN TSS";
     wb.created = new Date();
 
     const sheet = wb.addWorksheet("Nhật ký chi tiết");
@@ -950,8 +950,8 @@ export default class ProjectExportService {
     const projService = new ProjectService(projRepo, deptRepo);
 
     const scopeInfo = await projService.getScopeInfo(currentUserEmail);
-    const isManager = scopeInfo.role === SRMRole.Manager;
-    const isUnitManager = scopeInfo.role === SRMRole.UnitManager;
+    const isManager = scopeInfo.role === TSSRole.Manager;
+    const isUnitManager = scopeInfo.role === TSSRole.UnitManager;
 
     if (isManager) {
       return allWorklogs;

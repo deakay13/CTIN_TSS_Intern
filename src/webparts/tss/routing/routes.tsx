@@ -16,7 +16,7 @@ export const ROUTES: IRouteMeta[] = [
     path: "/",
     label: "Trang chủ",
     icon: "Home",
-    description: "Trang chủ hệ thống SRM",
+    description: "Trang chủ hệ thống TSS",
   },
   {
     key: "categories",
