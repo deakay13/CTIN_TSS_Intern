@@ -1,6 +1,7 @@
 export type TssRouteKey =
   | "dashboard"
   | "tickets"
+  | "ticketDetail"
   | "onCall"
   | "supportProjects"
   | "assets"
@@ -21,6 +22,7 @@ export interface IRouteMeta {
 export const ROUTES: readonly IRouteMeta[] = [
   { key: "dashboard", path: "/", label: "Điều hành", icon: "ViewDashboard", description: "Tổng quan vận hành HTKT." },
   { key: "tickets", path: "/tickets", label: "Yêu cầu hỗ trợ", icon: "IncidentTriangle", description: "Tiếp nhận và xử lý ticket." },
+  { key: "ticketDetail", path: "/tickets/:ticketId", label: "Chi tiết yêu cầu", icon: "IncidentTriangle", description: "Chi tiết và lịch sử xử lý ticket.", comingSoon: true },
   { key: "onCall", path: "/on-call", label: "Trực vận hành", icon: "DateTime", description: "Phân công trực và dự phòng." },
   { key: "supportProjects", path: "/support-projects", label: "Hợp đồng hỗ trợ", icon: "BusinessCenterLogo", description: "Phạm vi dịch vụ khách hàng." },
   { key: "assets", path: "/assets", label: "Tài sản", icon: "Processing", description: "Thiết bị, serial và RMA." },

@@ -21,7 +21,7 @@ export interface SidebarItem {
   children?: SidebarSubItem[];
 }
 
-const sidebarItems: readonly SidebarItem[] = ROUTES.map((route) => ({
+const sidebarItems: readonly SidebarItem[] = ROUTES.filter((route) => !route.comingSoon).map((route) => ({
   id: route.key,
   title: route.label,
   icon: route.icon,

@@ -20,6 +20,7 @@ import {
 } from "@features/supportMock";
 import { SlaManagementPage } from "@features/supportSla";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
+import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import type { IRouteElements } from "./routes_helper";
 
 const mockTicketDataSource = new MockTicketDataSource();
@@ -38,6 +39,7 @@ export const usePageFactory = (
   return React.useMemo(() => ({
     dashboard: <PageLayout title="Điều hành HTKT" description="Đang sử dụng bộ dữ liệu JSON mô phỏng; có thể thay bằng nguồn SharePoint qua cấu hình."><div /></PageLayout>,
     tickets: <ListPage access={access} dataSource={mockTicketDataSource} />,
+    ticketDetail: <TicketDetailRoutePage dataSource={mockTicketDataSource} />,
     onCall: <OnCallPage rotations={onCallRotations} />,
     supportProjects: <SupportProjectsPage projects={supportProjects} />,
     assets: <AssetsPage assets={assets} />,
