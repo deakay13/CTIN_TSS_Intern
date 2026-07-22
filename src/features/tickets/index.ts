@@ -1,5 +1,6 @@
 export { default as TicketWorkflowService } from "./services/TicketWorkflowService";
 export { default as SlaClockService } from "./services/SlaClockService";
+export { default as TicketNumberService } from "./services/TicketNumberService";
 export { default as TicketEventRepository } from "./repositories/TicketEventRepository";
 export { default as TicketRepository } from "./repositories/TicketRepository";
 export type {
@@ -12,6 +13,8 @@ export type {
 export type { ITicket } from "./models/ITicket";
 export type { ITicketEvent } from "./models/ITicketEvent";
 export type { ITicketEventRepository, ITicketRepository } from "./models/ITicketRepository";
+export type { ITicketNumberRepository } from "./models/ITicketNumberRepository";
+export type { IAllocateTicketNumberInput } from "./services/TicketNumberService";
 export type {
   IBusinessHoursSlaCalendar,
   ISlaCalendar,
