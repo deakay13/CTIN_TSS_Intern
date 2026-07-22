@@ -20,6 +20,7 @@ src/config/EnvConfig.ts
 .agents/
 .agent/
 .codex/
+.worktrees/
 .gitnexus
 .claude/
 AGENTS.md
