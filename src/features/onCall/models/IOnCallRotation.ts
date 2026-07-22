@@ -10,3 +10,12 @@ export interface IOnCallRotation {
 }
 
 export type OnCallAssignmentRole = "Primary" | "Backup";
+
+export interface IOnCallRotationDraft {
+  id?: number;
+  region: SupportRegion;
+  startsAt: Date;
+  endsAt: Date;
+  primary: IActorRef;
+  backup?: IActorRef;
+}

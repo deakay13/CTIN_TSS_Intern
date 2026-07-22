@@ -2,8 +2,10 @@ import type { ISupportAccess } from "@features/supportAccess";
 import type { ITicket, ITicketEvent, ITicketEventRepository, ITicketRepository } from "@features/tickets";
 import RmaWorkflowService, {
   type IAssetRmaRepository,
+  type IAssetRmaTimelineRepository,
   type IAssetRmaCase,
 } from "@features/assets/services/RmaWorkflowService";
+import type { IAssetRmaEvent } from "@features/assets/models/IAssetRmaCase";
 
 const lead: ISupportAccess = {
   email: "lead@ctin.vn",
@@ -73,9 +75,19 @@ class FakeEvents implements ITicketEventRepository {
   }
 }
 
+class FakeTimeline implements IAssetRmaTimelineRepository {
+  public readonly items: IAssetRmaEvent[] = [];
+
+  public async getEvents(): Promise<readonly IAssetRmaEvent[]> { return this.items; }
+
+  public async append(event: Omit<IAssetRmaEvent, "id">): Promise<void> {
+    this.items.push({ ...event, id: this.items.length + 1 });
+  }
+}
+
 describe("RmaWorkflowService", () => {
   it("rejects an invalid RMA status transition", async () => {
-    const service = new RmaWorkflowService(new FakeRmaCases(), new FakeTickets(), new FakeEvents());
+    const service = new RmaWorkflowService(new FakeRmaCases(), new FakeTickets(), new FakeEvents(), new FakeTimeline());
 
     await expect(
       service.transition({
@@ -89,7 +101,7 @@ describe("RmaWorkflowService", () => {
   it("records a replacement serial as immutable lineage", async () => {
     const cases = new FakeRmaCases({ ...openedCase, status: "VendorAuthorized" });
     const events = new FakeEvents();
-    const service = new RmaWorkflowService(cases, new FakeTickets(), events);
+    const service = new RmaWorkflowService(cases, new FakeTickets(), events, new FakeTimeline());
 
     const result = await service.transition({
       rmaCaseId: openedCase.id,

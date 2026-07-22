@@ -5,7 +5,7 @@ import {
 } from "@features/supportAccess";
 import type { ITicket, ITicketEventRepository, ITicketRepository } from "@features/tickets";
 
-import type { AssetRmaStatus, IAssetRmaCase } from "../models/IAssetRmaCase";
+import type { AssetRmaStatus, IAssetRmaCase, IAssetRmaEvent } from "../models/IAssetRmaCase";
 
 const RMA_TRANSITIONS: Record<AssetRmaStatus, readonly AssetRmaStatus[]> = {
   Opened: ["VendorAuthorized", "Cancelled"],
@@ -15,10 +15,18 @@ const RMA_TRANSITIONS: Record<AssetRmaStatus, readonly AssetRmaStatus[]> = {
   Cancelled: [],
 };
 
+export const getAvailableRmaTransitions = (status: AssetRmaStatus): readonly AssetRmaStatus[] =>
+  RMA_TRANSITIONS[status];
+
 export interface IAssetRmaRepository {
   getById(id: number): Promise<IAssetRmaCase | undefined>;
   create(input: Omit<IAssetRmaCase, "id">): Promise<IAssetRmaCase>;
   update(id: number, changes: Partial<IAssetRmaCase>): Promise<IAssetRmaCase>;
+}
+
+export interface IAssetRmaTimelineRepository {
+  getEvents(rmaCaseId: number): Promise<readonly IAssetRmaEvent[]>;
+  append(event: Omit<IAssetRmaEvent, "id">): Promise<void>;
 }
 
 export interface IOpenRmaCaseCommand {
@@ -35,6 +43,7 @@ export interface ITransitionRmaCaseCommand {
   actor: ISupportAccess;
   status: AssetRmaStatus;
   replacementSerialNumber?: string;
+  occurredAt?: Date;
 }
 
 export { type AssetRmaStatus, type IAssetRmaCase } from "../models/IAssetRmaCase";
@@ -44,6 +53,7 @@ export default class RmaWorkflowService {
     private readonly rmaCases: IAssetRmaRepository,
     private readonly tickets: ITicketRepository,
     private readonly events: ITicketEventRepository,
+    private readonly timeline: IAssetRmaTimelineRepository,
   ) {}
 
   public async open(command: IOpenRmaCaseCommand): Promise<IAssetRmaCase> {
@@ -59,7 +69,9 @@ export default class RmaWorkflowService {
       status: "Opened",
       openedAt: command.openedAt,
     });
-    await this.appendEvent(ticket, command.actor, rmaCase, { status: rmaCase.status });
+    const occurredAt = command.openedAt;
+    await this.appendTimelineEvent(rmaCase, command.actor, undefined, rmaCase.status, {}, occurredAt);
+    await this.appendEvent(ticket, command.actor, rmaCase, { status: rmaCase.status }, occurredAt);
     return rmaCase;
   }
 
@@ -75,7 +87,9 @@ export default class RmaWorkflowService {
       changes.replacementSerialNumber = command.replacementSerialNumber;
     }
     const updated = await this.rmaCases.update(current.id, changes);
-    await this.appendEvent(ticket, command.actor, updated, changes);
+    const occurredAt = command.occurredAt || new Date();
+    await this.appendTimelineEvent(updated, command.actor, current.status, command.status, changes, occurredAt);
+    await this.appendEvent(ticket, command.actor, updated, changes, occurredAt);
     return updated;
   }
 
@@ -108,13 +122,33 @@ export default class RmaWorkflowService {
     actor: ISupportAccess,
     rmaCase: IAssetRmaCase,
     changes: Partial<IAssetRmaCase>,
+    occurredAt: Date,
   ): Promise<void> {
     await this.events.append({
       ticketId: ticket.id,
       type: "RmaUpdated",
       actor,
-      occurredAt: new Date(),
+      occurredAt,
       changes: { rmaCaseId: rmaCase.id, ...changes },
+    });
+  }
+
+  private async appendTimelineEvent(
+    rmaCase: IAssetRmaCase,
+    actor: ISupportAccess,
+    fromStatus: AssetRmaStatus | undefined,
+    toStatus: AssetRmaStatus,
+    changes: Partial<IAssetRmaCase>,
+    occurredAt: Date,
+  ): Promise<void> {
+    await this.timeline.append({
+      rmaCaseId: rmaCase.id,
+      ticketId: rmaCase.ticketId,
+      fromStatus,
+      toStatus,
+      actor: { email: actor.email, displayName: actor.displayName },
+      occurredAt,
+      changes,
     });
   }
 }

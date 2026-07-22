@@ -1,0 +1,34 @@
+{
+  "cases": [
+    {
+      "id": 1,
+      "ticketId": 1,
+      "assetId": 1001,
+      "originalSerialNumber": "SN-NORTH-001",
+      "vendorCaseReference": "RMA-N-0001",
+      "status": "VendorAuthorized",
+      "openedAt": "2026-07-21T08:00:00.000Z"
+    }
+  ],
+  "events": [
+    {
+      "id": 1,
+      "rmaCaseId": 1,
+      "ticketId": 1,
+      "toStatus": "Opened",
+      "actor": { "email": "ops@example.test", "displayName": "Điều phối HTKT" },
+      "occurredAt": "2026-07-21T08:00:00.000Z",
+      "changes": {}
+    },
+    {
+      "id": 2,
+      "rmaCaseId": 1,
+      "ticketId": 1,
+      "fromStatus": "Opened",
+      "toStatus": "VendorAuthorized",
+      "actor": { "email": "ops@example.test", "displayName": "Điều phối HTKT" },
+      "occurredAt": "2026-07-21T12:00:00.000Z",
+      "changes": { "vendorCaseReference": "RMA-N-0001" }
+    }
+  ]
+}

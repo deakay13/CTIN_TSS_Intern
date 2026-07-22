@@ -18,3 +18,17 @@ export interface IAssetRmaCase {
   status: AssetRmaStatus;
   openedAt: Date;
 }
+
+export interface IAssetRmaEvent {
+  id: number;
+  rmaCaseId: number;
+  ticketId: number;
+  fromStatus?: AssetRmaStatus;
+  toStatus: AssetRmaStatus;
+  actor: {
+    email: string;
+    displayName: string;
+  };
+  occurredAt: Date;
+  changes: Readonly<Record<string, unknown>>;
+}
