@@ -30,3 +30,5 @@ export * from "./SearchBox";
 export * from "./EmptyState/EmptyState";
 export * from "./ErrorState/ErrorState";
 export * from "./ErrorBoundary/ErrorBoundary";
+export * from "./page/PageLayout";
+export * from "./page/PageState";

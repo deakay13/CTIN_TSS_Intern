@@ -1,5 +1,8 @@
 import * as React from "react";
 
+import { PageLayout } from "@core/ui/page/PageLayout";
+import { PageState } from "@core/ui/page/PageState";
+
 import type { IImportPreview } from "../models/IImportValidation";
 
 export interface ISupportImportPageProps {
@@ -14,12 +17,12 @@ const SupportImportPage: React.FC<ISupportImportPageProps> = ({
   onConfirm,
 }) => {
   if (!preview) {
-    return <section aria-label="Support catalog import" />;
+    return <PageLayout title="Nhập và đối soát"><PageState kind="empty" message="Chưa có dữ liệu nhập để xem trước." /></PageLayout>;
   }
 
   const canConfirm = preview.invalidRecordCount === 0 && !isConfirming && !!onConfirm;
   return (
-    <section aria-label="Support catalog import">
+    <PageLayout title="Nhập và đối soát">
       <p>{preview.totalRecordCount} staged records</p>
       <p>{preview.invalidRecordCount} records require correction</p>
       <button
@@ -29,7 +32,7 @@ const SupportImportPage: React.FC<ISupportImportPageProps> = ({
       >
         Confirm import
       </button>
-    </section>
+    </PageLayout>
   );
 };
 

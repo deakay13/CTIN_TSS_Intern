@@ -1,5 +1,8 @@
 import * as React from "react";
 
+import { PageLayout } from "@core/ui/page/PageLayout";
+import { PageState } from "@core/ui/page/PageState";
+
 import type { IOnCallRotation } from "../models/IOnCallRotation";
 
 export interface IOnCallPageProps {
@@ -7,9 +10,8 @@ export interface IOnCallPageProps {
 }
 
 export const OnCallPage: React.FC<IOnCallPageProps> = ({ rotations = [] }) => (
-  <section aria-labelledby="on-call-page-title">
-    <h1 id="on-call-page-title">Trực vận hành</h1>
-    {rotations.length === 0 ? <p>Chưa có lịch trực trong phạm vi của bạn.</p> : (
+  <PageLayout title="Trực vận hành">
+    {rotations.length === 0 ? <PageState kind="empty" message="Chưa có lịch trực trong phạm vi của bạn." /> : (
       <ul>
         {rotations.map((rotation) => (
           <li key={rotation.id}>
@@ -19,5 +21,5 @@ export const OnCallPage: React.FC<IOnCallPageProps> = ({ rotations = [] }) => (
         ))}
       </ul>
     )}
-  </section>
+  </PageLayout>
 );

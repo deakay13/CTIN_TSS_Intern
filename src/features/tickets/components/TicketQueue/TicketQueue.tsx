@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { PageState } from "@core/ui/page/PageState";
+
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
 import styles from "./TicketQueue.module.scss";
 
@@ -16,9 +18,9 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   items,
   onOpenTicket,
 }) => {
-  if (isLoading) return <p className={styles.message}>Đang tải yêu cầu hỗ trợ...</p>;
-  if (error) return <p className={styles.error}>{error}</p>;
-  if (items.length === 0) return <p className={styles.message}>Không có yêu cầu phù hợp.</p>;
+  if (isLoading) return <PageState kind="loading" message="Đang tải yêu cầu hỗ trợ..." />;
+  if (error) return <PageState kind="error" message={error} />;
+  if (items.length === 0) return <PageState kind="empty" message="Không có yêu cầu phù hợp." />;
 
   return (
     <div className={styles.queue} role="list">

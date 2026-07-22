@@ -31,4 +31,14 @@ describe("TicketQueue", () => {
     renderer.root.findByProps({ "aria-label": "Mở yêu cầu TSS-0001" }).props.onClick();
     expect(onOpenTicket).toHaveBeenCalledWith(ticket);
   });
+
+  it("uses shared semantic states for loading, error, and empty queues", () => {
+    const loading = create(React.createElement(TicketQueue, { isLoading: true, items: [], onOpenTicket: jest.fn() }));
+    const error = create(React.createElement(TicketQueue, { isLoading: false, error: "Không thể tải", items: [], onOpenTicket: jest.fn() }));
+    const empty = create(React.createElement(TicketQueue, { isLoading: false, items: [], onOpenTicket: jest.fn() }));
+
+    expect(loading.root.findByProps({ role: "status" }).findByType("p").children).toContain("Đang tải yêu cầu hỗ trợ...");
+    expect(error.root.findByProps({ role: "alert" }).findByType("p").children).toContain("Không thể tải");
+    expect(empty.root.findByProps({ role: "status" }).findByType("p").children).toContain("Không có yêu cầu phù hợp.");
+  });
 });

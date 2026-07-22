@@ -1,0 +1,4 @@
+.state { display: grid; gap: 8px; padding: 16px; border-radius: 8px; }
+.state p { margin: 0; }
+.loading, .empty { color: #605e5c; background: #f8f9fa; }
+.error { color: #a4262c; background: #fde7e9; }
