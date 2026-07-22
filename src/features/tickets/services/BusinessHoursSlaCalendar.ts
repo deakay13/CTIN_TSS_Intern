@@ -52,6 +52,26 @@ export default class BusinessHoursSlaCalendar implements IBusinessHoursSlaCalend
     return cursor;
   }
 
+  public getWorkingMinutesBetween(startAt: Date, endAt: Date): number {
+    if (endAt <= startAt) return 0;
+
+    let totalMinutes = 0;
+    let dayCursor = withMinuteOfDay(startAt, 0);
+    while (dayCursor <= endAt) {
+      if (this.isWorkingDay(dayCursor)) {
+        const dayStart = withMinuteOfDay(dayCursor, this.options.workdayStartsAtMinute);
+        const dayEnd = withMinuteOfDay(dayCursor, this.options.workdayEndsAtMinute);
+        const intervalStart = startAt > dayStart ? startAt : dayStart;
+        const intervalEnd = endAt < dayEnd ? endAt : dayEnd;
+        if (intervalEnd > intervalStart) {
+          totalMinutes += Math.floor((intervalEnd.getTime() - intervalStart.getTime()) / 60000);
+        }
+      }
+      dayCursor = this.nextDay(dayCursor);
+    }
+    return totalMinutes;
+  }
+
   private moveToWorkingTime(value: Date): Date {
     let cursor = new Date(value);
     while (true) {

@@ -6,19 +6,19 @@ import { PageLayout } from "@core/ui/page/PageLayout";
 import { OnCallPage } from "@features/onCall/pages/OnCallPage";
 import {
   AssetsPage,
-  SlaPoliciesPage,
   SupportCategoriesPage,
   SupportProjectsPage,
 } from "@features/supportCatalog";
 import {
   createMockSupportAccess,
+  createMockSlaPolicyCatalog,
   getMockAssets,
   getMockOnCallRotations,
-  getMockSlaPolicies,
   getMockSupportCategories,
   getMockSupportProjects,
   MockTicketDataSource,
 } from "@features/supportMock";
+import { SlaManagementPage } from "@features/supportSla";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import type { IRouteElements } from "./routes_helper";
 
@@ -31,7 +31,7 @@ export const usePageFactory = (
   const access = React.useMemo(() => createMockSupportAccess(currentUser), [currentUser]);
   const supportProjects = React.useMemo(getMockSupportProjects, []);
   const assets = React.useMemo(getMockAssets, []);
-  const slaPolicies = React.useMemo(getMockSlaPolicies, []);
+  const slaPolicyCatalog = React.useMemo(createMockSlaPolicyCatalog, []);
   const categories = React.useMemo(getMockSupportCategories, []);
   const onCallRotations = React.useMemo(getMockOnCallRotations, []);
 
@@ -41,9 +41,9 @@ export const usePageFactory = (
     onCall: <OnCallPage rotations={onCallRotations} />,
     supportProjects: <SupportProjectsPage projects={supportProjects} />,
     assets: <AssetsPage assets={assets} />,
-    slaPolicies: <SlaPoliciesPage policies={slaPolicies} />,
+    slaPolicies: <SlaManagementPage actor={access} catalog={slaPolicyCatalog} projects={supportProjects} />,
     supportCategories: <SupportCategoriesPage categories={categories} />,
     staffSkills: <PageLayout title="Nhân sự và kỹ năng" description="Dữ liệu năng lực sẽ được tải theo phạm vi truy cập."><div /></PageLayout>,
     importReconciliation: <PageLayout title="Nhập và đối soát" description="Dữ liệu nhập sẽ được kiểm tra trước khi lưu."><div /></PageLayout>,
-  }), [access, assets, categories, onCallRotations, slaPolicies, supportProjects]);
+  }), [access, assets, categories, onCallRotations, slaPolicyCatalog, supportProjects]);
 };

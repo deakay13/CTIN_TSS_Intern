@@ -10,6 +10,8 @@ export interface ISlaPolicyPin {
   id: number;
   code: string;
   version: number;
+  warningPercent: number;
+  riskPercent: number;
 }
 
 export interface ISlaClockSnapshot {
@@ -48,6 +50,7 @@ export interface IAlwaysOnSlaProjectionCalendar {
 export interface IBusinessHoursSlaProjectionCalendar {
   kind: "BusinessHours";
   addWorkingMinutes(startAt: Date, minutes: number): Date;
+  getWorkingMinutesBetween(startAt: Date, endAt: Date): number;
 }
 
 export type ISlaProjectionCalendar =

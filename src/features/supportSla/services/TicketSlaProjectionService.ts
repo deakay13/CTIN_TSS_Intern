@@ -32,7 +32,13 @@ export default class TicketSlaProjectionService {
     if (policy.calendarType !== calendar.kind) throw new Error("SLA policy and calendar types must match.");
 
     return {
-      policy: { id: policy.id, code: policy.code, version: policy.version },
+      policy: {
+        id: policy.id,
+        code: policy.code,
+        version: policy.version,
+        warningPercent: policy.warningPercent,
+        riskPercent: policy.riskPercent,
+      },
       calendarType: policy.calendarType,
       startedAt: openedAt,
       clocks: this.createClocks(policy, openedAt, calendar),
@@ -53,7 +59,11 @@ export default class TicketSlaProjectionService {
     };
   }
 
-  public resume(projection: ITicketSla, resumedAt: Date): ITicketSla {
+  public resume(
+    projection: ITicketSla,
+    resumedAt: Date,
+    calendar?: ISlaProjectionCalendar,
+  ): ITicketSla {
     if (!projection.pauseReason) throw new Error("Ticket SLA is not paused.");
 
     return {
@@ -62,7 +72,7 @@ export default class TicketSlaProjectionService {
       clocks: this.mapClocks(projection.clocks, (target) => {
         const pausedAt = target.clock.pausedAt;
         if (!pausedAt) throw new Error("Ticket SLA target is not paused.");
-        const pausedMinutes = this.getMinutesBetween(pausedAt, resumedAt);
+        const pausedMinutes = this.getPausedMinutes(projection.calendarType, pausedAt, resumedAt, calendar);
         if (pausedMinutes < 0) throw new Error("Ticket SLA cannot resume before it pauses.");
         return {
           ...target,
@@ -130,7 +140,18 @@ export default class TicketSlaProjectionService {
     }, {});
   }
 
-  private getMinutesBetween(startAt: Date, endAt: Date): number {
+  private getPausedMinutes(
+    calendarType: ITicketSla["calendarType"],
+    startAt: Date,
+    endAt: Date,
+    calendar?: ISlaProjectionCalendar,
+  ): number {
+    if (calendarType === "BusinessHours") {
+      if (!calendar || calendar.kind !== "BusinessHours") {
+        throw new Error("Business-hours SLA resume requires its business calendar.");
+      }
+      return calendar.getWorkingMinutesBetween(startAt, endAt);
+    }
     return Math.floor((endAt.getTime() - startAt.getTime()) / MINUTE_IN_MILLISECONDS);
   }
 }

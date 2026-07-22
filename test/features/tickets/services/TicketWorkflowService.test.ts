@@ -144,7 +144,13 @@ describe("TicketWorkflowService", () => {
       occurredAt: new Date("2026-07-22T00:40:00.000Z"),
     });
 
-    expect(triaged.sla?.policy).toEqual({ id: 3, code: "SLA-N-HIGH", version: 2 });
+    expect(triaged.sla?.policy).toEqual({
+      id: 3,
+      code: "SLA-N-HIGH",
+      version: 2,
+      warningPercent: 50,
+      riskPercent: 80,
+    });
     expect(assigned.status).toBe("Assigned");
     expect(pending.sla?.pauseReason).toBe("PendingVendor");
     expect(resumed.sla?.clocks.response?.dueAt).toEqual(new Date("2026-07-22T01:00:00.000Z"));

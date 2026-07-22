@@ -1,5 +1,7 @@
 export { default as SlaPolicyService } from "./services/SlaPolicyService";
 export { default as TicketSlaProjectionService } from "./services/TicketSlaProjectionService";
+export { default as SlaMonitoringService } from "./services/SlaMonitoringService";
+export { SlaManagementPage } from "./pages/SlaManagementPage";
 export {
   BUSINESS_WEEKDAYS,
   type BusinessWeekday,
@@ -23,3 +25,5 @@ export {
   type SlaPauseReason,
   type TicketSlaTarget,
 } from "./models/ITicketSla";
+export type { ISlaAlert, ISlaAlertRepository } from "./models/ISlaAlert";
+export type { ISlaMonitoringResult, ISlaTargetMonitoringResult } from "./services/SlaMonitoringService";

@@ -69,6 +69,7 @@ export interface IChangeTicketStatusCommand {
   actor: ISupportAccess;
   status: TicketStatus;
   occurredAt?: Date;
+  slaCalendar?: ISlaProjectionCalendar;
 }
 
 export interface IResolveTicketCommand {
@@ -122,7 +123,7 @@ export default class TicketWorkflowService {
     const action = this.getRequiredAction(command.status);
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, action);
     this.ensureTransition(ticket.status, command.status);
-    const sla = this.projectSlaForStatus(ticket, command.status, command.occurredAt || new Date());
+    const sla = this.projectSlaForStatus(ticket, command.status, command.occurredAt || new Date(), command.slaCalendar);
     const changes: Partial<ITicket> = { status: command.status };
     if (sla) changes.sla = sla;
 
@@ -214,13 +215,14 @@ export default class TicketWorkflowService {
     ticket: ITicket,
     status: TicketStatus,
     occurredAt: Date,
+    calendar?: ISlaProjectionCalendar,
   ): ITicketSla | undefined {
     if (!ticket.sla || !this.slaProjection) return undefined;
     if (SLA_PAUSE_REASONS.indexOf(status as typeof SLA_PAUSE_REASONS[number]) >= 0) {
       return this.slaProjection.pause(ticket.sla, status as typeof SLA_PAUSE_REASONS[number], occurredAt);
     }
     if (ticket.sla.pauseReason && status === "InProgress") {
-      return this.slaProjection.resume(ticket.sla, occurredAt);
+      return this.slaProjection.resume(ticket.sla, occurredAt, calendar);
     }
     return undefined;
   }

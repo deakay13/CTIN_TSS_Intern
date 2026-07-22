@@ -22,7 +22,13 @@ describe("TicketSlaProjectionService", () => {
 
     const projection = service.start(policy, openedAt, { kind: "AlwaysOn" });
 
-    expect(projection.policy).toEqual({ id: 91, code: "SLA-N-HIGH", version: 3 });
+    expect(projection.policy).toEqual({
+      id: 91,
+      code: "SLA-N-HIGH",
+      version: 3,
+      warningPercent: 50,
+      riskPercent: 80,
+    });
     expect(projection.clocks.response?.dueAt).toEqual(new Date("2026-07-22T00:30:00.000Z"));
     expect(projection.clocks.resolution?.dueAt).toEqual(new Date("2026-07-22T02:00:00.000Z"));
   });
@@ -40,5 +46,21 @@ describe("TicketSlaProjectionService", () => {
     expect(resumed.pauseReason).toBeUndefined();
     expect(resumed.clocks.response?.clock.pausedAt).toBeUndefined();
     expect(resumed.clocks.response?.dueAt).toEqual(new Date("2026-07-22T01:00:00.000Z"));
+  });
+
+  it("uses business minutes rather than wall time when resuming a business-hours clock", () => {
+    const service = new TicketSlaProjectionService();
+    const businessPolicy: ISlaPolicy = { ...policy, calendarType: "BusinessHours" };
+    const calendar = {
+      kind: "BusinessHours" as const,
+      addWorkingMinutes: (startAt: Date, minutes: number) => new Date(startAt.getTime() + minutes * 60000),
+      getWorkingMinutesBetween: () => 15,
+    };
+    const projection = service.start(businessPolicy, new Date("2026-07-22T00:00:00.000Z"), calendar);
+    const paused = service.pause(projection, "PendingVendor", new Date("2026-07-22T00:10:00.000Z"));
+
+    const resumed = service.resume(paused, new Date("2026-07-22T01:10:00.000Z"), calendar);
+
+    expect(resumed.clocks.response?.dueAt).toEqual(new Date("2026-07-22T00:45:00.000Z"));
   });
 });
