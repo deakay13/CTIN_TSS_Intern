@@ -16,6 +16,10 @@ export default class ListRepository {
     return { items: [] };
   }
 
+  public async getAllItems<T = any>(): Promise<T[]> {
+    return [];
+  }
+
   public async getItemById<T = any>(): Promise<T | undefined> {
     return undefined;
   }

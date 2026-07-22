@@ -53,10 +53,10 @@
 
 **Produces:** `SupportAccessService.getAccess(email): Promise<ISupportAccess>`, `canAccessRegion(access, region)`, `canPerform(access, action)`.
 
-- [ ] Write failing tests for inactive staff, L1 restricted to home region, RegionalLead with approved cross-region access, OperationsManager global access, and an action denied to ExecutiveReader.
-- [ ] Implement the repository with a single staff-profile lookup and explicit region/skill mappings; reuse `DepartmentRepository` only to resolve display names/email.
-- [ ] Implement pure authorization helpers and expose no mutable access object.
-- [ ] Run focused tests, then verify the service returns a deny-by-default result on repository failure.
+- [x] Write failing tests for inactive staff, L1 restricted to home region, RegionalLead with approved cross-region access, OperationsManager global access, and an action denied to ExecutiveReader.
+- [x] Implement the repository with a single staff-profile lookup and explicit region/skill mappings; reuse `DepartmentRepository` only to resolve display names/email.
+- [x] Implement pure authorization helpers and expose no mutable access object.
+- [x] Run focused tests, then verify the service returns a deny-by-default result on repository failure.
 - [ ] Commit: `feat: add HTKT access and staff profile domain`.
 
 ### Task 3: Implement support-project, SLA, and asset master-data domain
