@@ -39,7 +39,7 @@ export const usePageFactory = (
   return React.useMemo(() => ({
     dashboard: <PageLayout title="Điều hành HTKT" description="Đang sử dụng bộ dữ liệu JSON mô phỏng; có thể thay bằng nguồn SharePoint qua cấu hình."><div /></PageLayout>,
     tickets: <ListPage access={access} dataSource={mockTicketDataSource} />,
-    ticketDetail: <TicketDetailRoutePage dataSource={mockTicketDataSource} />,
+    ticketDetail: <TicketDetailRoutePage dataSource={mockTicketDataSource.forAccess(access)} />,
     onCall: <OnCallPage rotations={onCallRotations} />,
     supportProjects: <SupportProjectsPage projects={supportProjects} />,
     assets: <AssetsPage assets={assets} />,
