@@ -6,6 +6,8 @@ import {
   TicketWorkflowService,
 } from "@features/tickets";
 import type { ISupportAccess } from "@features/supportAccess";
+import type { ISlaPolicy } from "@features/supportCatalog";
+import TicketSlaProjectionService from "@features/supportSla/services/TicketSlaProjectionService";
 
 const dispatcherAccess: ISupportAccess = {
   email: "dispatcher@ctin.vn",
@@ -57,6 +59,19 @@ class FakeTicketEventRepository implements ITicketEventRepository {
   }
 }
 
+const slaPolicy: ISlaPolicy = {
+  id: 3,
+  code: "SLA-N-HIGH",
+  supportProjectId: 12,
+  severity: "Major",
+  calendarType: "AlwaysOn",
+  responseMinutes: 30,
+  warningPercent: 50,
+  riskPercent: 80,
+  version: 2,
+  isActive: true,
+};
+
 describe("TicketWorkflowService", () => {
   it("requires severity, support project, and policy before triage", async () => {
     const tickets = new FakeTicketRepository();
@@ -92,6 +107,48 @@ describe("TicketWorkflowService", () => {
     expect(ticket.slaPolicyId).toBe(3);
     expect(events.events).toHaveLength(1);
     expect(events.events[0]).toMatchObject({ type: "Triaged", ticketId: 5 });
+  });
+
+  it("pins SLA during triage and audits clock pause and resume with pending states", async () => {
+    const tickets = new FakeTicketRepository();
+    const events = new FakeTicketEventRepository();
+    const service = new TicketWorkflowService(tickets, events, new TicketSlaProjectionService());
+    const scopedLeadAccess: ISupportAccess = {
+      ...regionalLeadAccess,
+      permittedSupportProjectIds: [12],
+    };
+
+    const triaged = await service.triage({
+      ticketId: 5,
+      actor: dispatcherAccess,
+      severity: "Major",
+      supportProjectId: 12,
+      slaPolicyId: 3,
+      slaPolicy,
+      slaCalendar: { kind: "AlwaysOn" },
+      occurredAt: new Date("2026-07-22T00:00:00.000Z"),
+    });
+
+    const assigned = await service.assign({ ticketId: 5, actor: scopedLeadAccess, assigneeEmail: "l1@ctin.vn" });
+    await service.changeStatus({ ticketId: 5, actor: scopedLeadAccess, status: "InProgress" });
+    const pending = await service.changeStatus({
+      ticketId: 5,
+      actor: scopedLeadAccess,
+      status: "PendingVendor",
+      occurredAt: new Date("2026-07-22T00:10:00.000Z"),
+    });
+    const resumed = await service.changeStatus({
+      ticketId: 5,
+      actor: scopedLeadAccess,
+      status: "InProgress",
+      occurredAt: new Date("2026-07-22T00:40:00.000Z"),
+    });
+
+    expect(triaged.sla?.policy).toEqual({ id: 3, code: "SLA-N-HIGH", version: 2 });
+    expect(assigned.status).toBe("Assigned");
+    expect(pending.sla?.pauseReason).toBe("PendingVendor");
+    expect(resumed.sla?.clocks.response?.dueAt).toEqual(new Date("2026-07-22T01:00:00.000Z"));
+    expect(events.events.filter((event) => event.type === "SlaUpdated")).toHaveLength(2);
   });
 
   it("rejects an illegal lifecycle transition without changing the ticket", async () => {

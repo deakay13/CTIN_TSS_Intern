@@ -15,6 +15,7 @@ import {
 
 import { TICKET_FIELDS } from "../config/ticketSharePointSchema";
 import type { ITicket } from "../models/ITicket";
+import type { ITicketSla } from "@features/supportSla/models/ITicketSla";
 import type { ITicketRepository } from "../models/ITicketRepository";
 
 type ITicketListItem = Record<string, string | number | undefined>;
@@ -56,6 +57,7 @@ export default class TicketRepository extends ListRepository implements ITicketR
       supportProjectId: this.getOptionalNumber(item, TICKET_FIELDS.supportProjectId),
       assetId: this.getOptionalNumber(item, TICKET_FIELDS.assetId),
       slaPolicyId: this.getOptionalNumber(item, TICKET_FIELDS.slaPolicyId),
+      sla: this.getOptionalSla(item, TICKET_FIELDS.slaJson),
       assigneeEmail: this.getOptionalString(item, TICKET_FIELDS.assigneeEmail),
       resolutionSummary: this.getOptionalString(item, TICKET_FIELDS.resolutionSummary),
       closureEvidence: this.getOptionalString(item, TICKET_FIELDS.closureEvidence),
@@ -69,6 +71,7 @@ export default class TicketRepository extends ListRepository implements ITicketR
       ["supportProjectId", TICKET_FIELDS.supportProjectId],
       ["assetId", TICKET_FIELDS.assetId],
       ["slaPolicyId", TICKET_FIELDS.slaPolicyId],
+      ["sla", TICKET_FIELDS.slaJson],
       ["assigneeEmail", TICKET_FIELDS.assigneeEmail],
       ["resolutionSummary", TICKET_FIELDS.resolutionSummary],
       ["closureEvidence", TICKET_FIELDS.closureEvidence],
@@ -76,7 +79,7 @@ export default class TicketRepository extends ListRepository implements ITicketR
 
     return fields.reduce<Record<string, unknown>>((update, [property, field]) => {
       const value = changes[property];
-      if (value !== undefined) update[field] = value;
+      if (value !== undefined) update[field] = property === "sla" ? JSON.stringify(value) : value;
       return update;
     }, {});
   }
@@ -122,5 +125,38 @@ export default class TicketRepository extends ListRepository implements ITicketR
   private getOptionalNumber(item: ITicketListItem, field: string): number | undefined {
     const value = item[field];
     return typeof value === "number" ? value : undefined;
+  }
+
+  private getOptionalSla(item: ITicketListItem, field: string): ITicketSla | undefined {
+    const serialized = this.getOptionalString(item, field);
+    if (!serialized) return undefined;
+    const parsed: unknown = JSON.parse(serialized);
+    if (!parsed || typeof parsed !== "object") throw new Error(`Ticket field '${field}' is invalid.`);
+    const serializedSla = parsed as ITicketSla;
+    const clocks = Object.keys(serializedSla.clocks).reduce<ITicketSla["clocks"]>((result, key) => {
+      const target = serializedSla.clocks[key as keyof ITicketSla["clocks"]];
+      if (!target) return result;
+      result[key as keyof ITicketSla["clocks"]] = {
+        ...target,
+        dueAt: this.toDate(target.dueAt, field),
+        clock: {
+          ...target.clock,
+          startedAt: this.toDate(target.clock.startedAt, field),
+          pausedAt: target.clock.pausedAt ? this.toDate(target.clock.pausedAt, field) : undefined,
+        },
+      };
+      return result;
+    }, {});
+    return {
+      ...serializedSla,
+      startedAt: this.toDate(serializedSla.startedAt, field),
+      clocks,
+    };
+  }
+
+  private toDate(value: Date, field: string): Date {
+    const date = new Date(value as unknown as string);
+    if (Number.isNaN(date.getTime())) throw new Error(`Ticket field '${field}' contains an invalid date.`);
+    return date;
   }
 }

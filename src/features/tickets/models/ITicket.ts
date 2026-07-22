@@ -4,6 +4,7 @@ import type {
   TicketSource,
   TicketStatus,
 } from "@features/supportCore";
+import type { ITicketSla } from "@features/supportSla/models/ITicketSla";
 
 export interface ITicket {
   id: number;
@@ -17,6 +18,7 @@ export interface ITicket {
   supportProjectId?: number;
   assetId?: number;
   slaPolicyId?: number;
+  sla?: ITicketSla;
   assigneeEmail?: string;
   resolutionSummary?: string;
   closureEvidence?: string;

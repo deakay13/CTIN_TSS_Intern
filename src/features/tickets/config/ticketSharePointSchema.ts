@@ -10,6 +10,7 @@ export const TICKET_FIELDS = {
   supportProjectId: "SupportProjectId",
   assetId: "AssetId",
   slaPolicyId: "SlaPolicyId",
+  slaJson: "SlaJson",
   assigneeEmail: "AssigneeEmail",
   resolutionSummary: "ResolutionSummary",
   closureEvidence: "ClosureEvidence",

@@ -15,6 +15,19 @@ describe("TicketRepository", () => {
       SupportProjectId: 12,
       AssetId: 21,
       SlaPolicyId: 3,
+      SlaJson: JSON.stringify({
+        policy: { id: 3, code: "SLA-N-HIGH", version: 2 },
+        calendarType: "AlwaysOn",
+        startedAt: "2026-07-22T00:00:00.000Z",
+        clocks: {
+          response: {
+            target: "response",
+            targetMinutes: 30,
+            dueAt: "2026-07-22T00:30:00.000Z",
+            clock: { startedAt: "2026-07-22T00:00:00.000Z", pausedMinutes: 0 },
+          },
+        },
+      }),
       AssigneeEmail: "l1@ctin.vn",
     });
 
@@ -32,7 +45,22 @@ describe("TicketRepository", () => {
       supportProjectId: 12,
       assetId: 21,
       slaPolicyId: 3,
+      sla: {
+        policy: { id: 3, code: "SLA-N-HIGH", version: 2 },
+        calendarType: "AlwaysOn",
+        startedAt: new Date("2026-07-22T00:00:00.000Z"),
+        clocks: {
+          response: {
+            target: "response",
+            targetMinutes: 30,
+            dueAt: new Date("2026-07-22T00:30:00.000Z"),
+            clock: { startedAt: new Date("2026-07-22T00:00:00.000Z"), pausedMinutes: 0 },
+          },
+        },
+      },
       assigneeEmail: "l1@ctin.vn",
+      resolutionSummary: undefined,
+      closureEvidence: undefined,
     });
   });
 });

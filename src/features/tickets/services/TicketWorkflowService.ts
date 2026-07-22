@@ -10,6 +10,13 @@ import type {
   TicketSeverity,
   TicketStatus,
 } from "@features/supportCore";
+import type { ISlaPolicy } from "@features/supportCatalog";
+import {
+  SLA_PAUSE_REASONS,
+  type ISlaProjectionCalendar,
+  type ITicketSla,
+} from "@features/supportSla/models/ITicketSla";
+import TicketSlaProjectionService from "@features/supportSla/services/TicketSlaProjectionService";
 
 import type { ITicket } from "../models/ITicket";
 import type { ITicketEvent } from "../models/ITicketEvent";
@@ -45,7 +52,10 @@ export interface ITriageTicketCommand {
   severity: TicketSeverity;
   supportProjectId: number;
   slaPolicyId?: number;
+  slaPolicy?: ISlaPolicy;
+  slaCalendar?: ISlaProjectionCalendar;
   assetId?: number;
+  occurredAt?: Date;
 }
 
 export interface IAssignTicketCommand {
@@ -58,6 +68,7 @@ export interface IChangeTicketStatusCommand {
   ticketId: number;
   actor: ISupportAccess;
   status: TicketStatus;
+  occurredAt?: Date;
 }
 
 export interface IResolveTicketCommand {
@@ -76,6 +87,7 @@ export default class TicketWorkflowService {
   public constructor(
     private readonly tickets: ITicketRepository,
     private readonly events: ITicketEventRepository,
+    private readonly slaProjection?: TicketSlaProjectionService,
   ) {}
 
   public async triage(command: ITriageTicketCommand): Promise<ITicket> {
@@ -84,6 +96,7 @@ export default class TicketWorkflowService {
     }
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, "TriageTicket");
     this.ensureTransition(ticket.status, "Triaged");
+    const sla = this.projectSlaAtTriage(command);
 
     return this.mutate(ticket, command.actor, "Triaged", {
       status: "Triaged",
@@ -91,7 +104,8 @@ export default class TicketWorkflowService {
       supportProjectId: command.supportProjectId,
       slaPolicyId: command.slaPolicyId,
       assetId: command.assetId,
-    });
+      sla,
+    }, command.occurredAt);
   }
 
   public async assign(command: IAssignTicketCommand): Promise<ITicket> {
@@ -108,8 +122,15 @@ export default class TicketWorkflowService {
     const action = this.getRequiredAction(command.status);
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, action);
     this.ensureTransition(ticket.status, command.status);
+    const sla = this.projectSlaForStatus(ticket, command.status, command.occurredAt || new Date());
+    const changes: Partial<ITicket> = { status: command.status };
+    if (sla) changes.sla = sla;
 
-    return this.mutate(ticket, command.actor, "StatusChanged", { status: command.status });
+    const updated = await this.mutate(ticket, command.actor, "StatusChanged", changes, command.occurredAt);
+    if (sla) {
+      await this.appendEvent(ticket.id, command.actor, "SlaUpdated", { sla }, command.occurredAt);
+    }
+    return updated;
   }
 
   public async resolve(command: IResolveTicketCommand): Promise<ITicket> {
@@ -171,16 +192,46 @@ export default class TicketWorkflowService {
     actor: IActorRef,
     type: TicketEventType,
     changes: Partial<ITicket>,
+    occurredAt?: Date,
   ): Promise<ITicket> {
     const updatedTicket = await this.tickets.update(currentTicket.id, changes);
-    const event: ITicketEvent = {
-      ticketId: currentTicket.id,
-      type,
-      actor,
-      occurredAt: new Date(),
-      changes,
-    };
-    await this.events.append(event);
+    await this.appendEvent(currentTicket.id, actor, type, changes, occurredAt);
     return updatedTicket;
+  }
+
+  private projectSlaAtTriage(command: ITriageTicketCommand): ITicketSla | undefined {
+    if (!command.slaPolicy) return undefined;
+    if (!command.slaCalendar || !this.slaProjection) {
+      throw new Error("SLA projection service and calendar are required for the selected policy.");
+    }
+    if (command.slaPolicy.id !== command.slaPolicyId) {
+      throw new Error("Selected SLA policy does not match the ticket policy identifier.");
+    }
+    return this.slaProjection.start(command.slaPolicy, command.occurredAt || new Date(), command.slaCalendar);
+  }
+
+  private projectSlaForStatus(
+    ticket: ITicket,
+    status: TicketStatus,
+    occurredAt: Date,
+  ): ITicketSla | undefined {
+    if (!ticket.sla || !this.slaProjection) return undefined;
+    if (SLA_PAUSE_REASONS.indexOf(status as typeof SLA_PAUSE_REASONS[number]) >= 0) {
+      return this.slaProjection.pause(ticket.sla, status as typeof SLA_PAUSE_REASONS[number], occurredAt);
+    }
+    if (ticket.sla.pauseReason && status === "InProgress") {
+      return this.slaProjection.resume(ticket.sla, occurredAt);
+    }
+    return undefined;
+  }
+
+  private async appendEvent(
+    ticketId: number,
+    actor: IActorRef,
+    type: TicketEventType,
+    changes: Readonly<Record<string, unknown>>,
+    occurredAt?: Date,
+  ): Promise<void> {
+    await this.events.append({ ticketId, type, actor, occurredAt: occurredAt || new Date(), changes });
   }
 }
