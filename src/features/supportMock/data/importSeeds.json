@@ -1,0 +1,36 @@
+{
+  "schemas": [
+    {
+      "entityType": "SupportProject",
+      "columns": [
+        { "sourceColumn": "Mã hợp đồng", "targetField": "code", "required": true },
+        { "sourceColumn": "Khách hàng", "targetField": "customerName", "required": true },
+        { "sourceColumn": "Vùng", "targetField": "region", "required": true }
+      ],
+      "businessKeyFields": ["code"],
+      "foreignReferences": [{ "field": "region", "referenceType": "supportRegion", "required": true }]
+    },
+    {
+      "entityType": "SlaPolicy",
+      "columns": [
+        { "sourceColumn": "Mã SLA", "targetField": "code", "required": true },
+        { "sourceColumn": "Hợp đồng", "targetField": "supportProject", "required": true },
+        { "sourceColumn": "Mức độ", "targetField": "severity", "required": true }
+      ],
+      "businessKeyFields": ["code"],
+      "foreignReferences": [{ "field": "supportProject", "referenceType": "supportProject", "required": true }]
+    }
+  ],
+  "sources": [
+    {
+      "sourceName": "mock-support-projects.json",
+      "columns": ["Mã hợp đồng", "Khách hàng", "Vùng"],
+      "rows": [["HTKT-NORTH-02", "Khách hàng Miền Bắc 02", "North"]]
+    },
+    {
+      "sourceName": "mock-sla-policies.json",
+      "columns": ["Mã SLA", "Hợp đồng", "Mức độ"],
+      "rows": [["SLA-NORTH-02-HIGH", "HTKT-NORTH-01", "High"]]
+    }
+  ]
+}
