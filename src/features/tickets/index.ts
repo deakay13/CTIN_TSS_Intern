@@ -19,6 +19,7 @@ export type { ITicketEvent } from "./models/ITicketEvent";
 export type { ITicketEventRepository, ITicketRepository } from "./models/ITicketRepository";
 export type { ITicketNumberRepository } from "./models/ITicketNumberRepository";
 export type { IAllocateTicketNumberInput } from "./services/TicketNumberService";
+export type { ITicketCommands } from "./models/ITicketCommands";
 export type {
   IBusinessHoursSlaCalendar,
   ISlaCalendar,

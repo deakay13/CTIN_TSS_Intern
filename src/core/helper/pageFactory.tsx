@@ -17,8 +17,10 @@ import {
   getMockSupportCategories,
   getMockSupportProjects,
   MockTicketDataSource,
+  MockTicketCommands,
 } from "@features/supportMock";
 import { SlaManagementPage } from "@features/supportSla";
+import { TICKET_STATUSES } from "@features/supportCore";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import type { IRouteElements } from "./routes_helper";
@@ -33,13 +35,26 @@ export const usePageFactory = (
   const supportProjects = React.useMemo(getMockSupportProjects, []);
   const assets = React.useMemo(getMockAssets, []);
   const slaPolicyCatalog = React.useMemo(createMockSlaPolicyCatalog, []);
+  const ticketCommands = React.useMemo(
+    () => new MockTicketCommands(mockTicketDataSource, slaPolicyCatalog),
+    [slaPolicyCatalog],
+  );
   const categories = React.useMemo(getMockSupportCategories, []);
   const onCallRotations = React.useMemo(getMockOnCallRotations, []);
 
   return React.useMemo(() => ({
     dashboard: <PageLayout title="Điều hành HTKT" description="Đang sử dụng bộ dữ liệu JSON mô phỏng; có thể thay bằng nguồn SharePoint qua cấu hình."><div /></PageLayout>,
     tickets: <ListPage access={access} dataSource={mockTicketDataSource} />,
-    ticketDetail: <TicketDetailRoutePage dataSource={mockTicketDataSource.forAccess(access)} />,
+    ticketDetail: <TicketDetailRoutePage
+      dataSource={mockTicketDataSource.forAccess(access)}
+      workflowActionFactory={(ticketId) => ({
+        availableStatuses: TICKET_STATUSES,
+        onAssign: (assigneeEmail) => ticketCommands.assign({ ticketId, actor: access, assigneeEmail }),
+        onChangeStatus: (status) => ticketCommands.changeStatus({ ticketId, actor: access, status }),
+        onResolve: (resolutionSummary) => ticketCommands.resolve({ ticketId, actor: access, resolutionSummary }),
+        onClose: (closureEvidence) => ticketCommands.close({ ticketId, actor: access, closureEvidence }),
+      })}
+    />,
     onCall: <OnCallPage rotations={onCallRotations} />,
     supportProjects: <SupportProjectsPage projects={supportProjects} />,
     assets: <AssetsPage assets={assets} />,
@@ -47,5 +62,5 @@ export const usePageFactory = (
     supportCategories: <SupportCategoriesPage categories={categories} />,
     staffSkills: <PageLayout title="Nhân sự và kỹ năng" description="Dữ liệu năng lực sẽ được tải theo phạm vi truy cập."><div /></PageLayout>,
     importReconciliation: <PageLayout title="Nhập và đối soát" description="Dữ liệu nhập sẽ được kiểm tra trước khi lưu."><div /></PageLayout>,
-  }), [access, assets, categories, onCallRotations, slaPolicyCatalog, supportProjects]);
+  }), [access, assets, categories, onCallRotations, slaPolicyCatalog, supportProjects, ticketCommands]);
 };

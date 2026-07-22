@@ -31,6 +31,11 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
           {...workflowActions}
           ticket={vm.ticket}
           isExecuting={vm.isRunningCommand}
+          onTriage={workflowActions.onTriage && (() => vm.runCommand(async () => { await workflowActions.onTriage!(); }))}
+          onAssign={workflowActions.onAssign && ((assigneeEmail) => vm.runCommand(async () => { await workflowActions.onAssign!(assigneeEmail); }))}
+          onChangeStatus={workflowActions.onChangeStatus && ((status) => vm.runCommand(async () => { await workflowActions.onChangeStatus!(status); }))}
+          onResolve={workflowActions.onResolve && ((resolutionSummary) => vm.runCommand(async () => { await workflowActions.onResolve!(resolutionSummary); }))}
+          onClose={workflowActions.onClose && ((closureEvidence) => vm.runCommand(async () => { await workflowActions.onClose!(closureEvidence); }))}
         />
       )}
       <TicketTimeline events={vm.events} />
