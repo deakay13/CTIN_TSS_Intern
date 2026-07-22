@@ -1,6 +1,8 @@
 import type { ISlaPolicyCatalog } from "@features/supportSla";
+import type { ISupportCatalogManagement } from "@features/supportCatalog";
 import TicketSlaProjectionService from "@features/supportSla/services/TicketSlaProjectionService";
 import type { ITicketCommands } from "@features/tickets/models/ITicketCommands";
+import TicketCatalogValidationService from "@features/tickets/services/TicketCatalogValidationService";
 import TicketWorkflowService from "@features/tickets/services/TicketWorkflowService";
 
 import MockTicketDataSource from "./MockTicketDataSource";
@@ -8,16 +10,20 @@ import MockSlaCalendarProvider from "./MockSlaCalendarProvider";
 
 export default class MockTicketCommands implements ITicketCommands {
   private readonly workflow: TicketWorkflowService;
+  private readonly catalogValidation: TicketCatalogValidationService;
 
   public constructor(
     private readonly tickets: MockTicketDataSource,
     private readonly policies: ISlaPolicyCatalog,
     private readonly calendars: MockSlaCalendarProvider,
+    catalog: ISupportCatalogManagement,
   ) {
     this.workflow = new TicketWorkflowService(tickets, tickets, new TicketSlaProjectionService());
+    this.catalogValidation = new TicketCatalogValidationService(catalog);
   }
 
   public async triage(input: Parameters<ITicketCommands["triage"]>[0]): Promise<void> {
+    await this.catalogValidation.validateTriageContext(input);
     const policy = await this.policies.getById((await this.getPolicyId(input.ticketId)) || 0);
     const selectedPolicy = policy || await this.policies.findActiveByProjectAndSeverity(input.supportProjectId, input.severity);
     if (!selectedPolicy) throw new Error("No active SLA policy matches the ticket classification.");

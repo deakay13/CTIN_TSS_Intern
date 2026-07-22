@@ -1,30 +1,32 @@
 import type { ITicketCreationDataSource } from "@features/tickets/pages/intakePage/TicketIntakePage";
 import type { ITicketFormValues } from "@features/tickets/components/TicketForm/TicketForm";
 import TicketNumberService from "@features/tickets/services/TicketNumberService";
-import type { ISupportProject } from "@features/supportCatalog";
+import TicketCatalogValidationService from "@features/tickets/services/TicketCatalogValidationService";
+import type { ISupportCatalogManagement } from "@features/supportCatalog";
 
 import MockTicketDataSource from "./MockTicketDataSource";
 
 export interface IMockTicketIntakeOptions {
   numberPrefix: string;
-  supportProjects: readonly ISupportProject[];
 }
 
 export default class MockTicketIntakeDataSource implements ITicketCreationDataSource {
   public constructor(
     private readonly tickets: MockTicketDataSource,
+    catalog: ISupportCatalogManagement,
     private readonly options: IMockTicketIntakeOptions,
-  ) {}
+  ) {
+    this.catalogValidation = new TicketCatalogValidationService(catalog);
+  }
+
+  private readonly catalogValidation: TicketCatalogValidationService;
 
   public async createTicket(values: ITicketFormValues) {
     if (values.supportProjectId === undefined) {
       throw new Error("Support project is required.");
     }
 
-    const supportProject = this.options.supportProjects.find(
-      (project) => project.id === values.supportProjectId && project.isActive,
-    );
-    if (!supportProject) throw new Error("Selected support project is unavailable.");
+    const supportProject = await this.catalogValidation.getActiveProject(values.supportProjectId);
 
     const createdAt = new Date();
     const ticketNumber = await new TicketNumberService(this.tickets).allocate({

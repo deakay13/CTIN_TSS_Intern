@@ -15,7 +15,7 @@ const ticket: ITicket = {
 };
 
 describe("TicketWorkflowActions", () => {
-  it("submits the selected supported project, severity, and optional asset for triage", async () => {
+  it("submits the selected project, category, severity, and optional asset for triage", async () => {
     const onTriage = jest.fn().mockResolvedValue(undefined);
     const renderer = create(
       React.createElement(TicketWorkflowActions, {
@@ -24,6 +24,10 @@ describe("TicketWorkflowActions", () => {
         triageOptions: [
           { key: "101:High", label: "DV-01 · High", supportProjectId: 101, severity: "High" },
           { key: "102:Major", label: "DV-02 · Major", supportProjectId: 102, severity: "Major" },
+        ],
+        categoryOptions: [
+          { id: 501, label: "Network" },
+          { id: 502, label: "Hardware" },
         ],
         assetOptions: [
           { id: 1001, label: "ASSET-N-001", supportProjectId: 101 },
@@ -38,13 +42,16 @@ describe("TicketWorkflowActions", () => {
       root.findByProps({ "aria-label": "Dự án và mức độ xử lý" }).props.onChange({ target: { value: "102:Major" } });
     });
     await act(async () => {
+      root.findByProps({ "aria-label": "Danh mục hỗ trợ" }).props.onChange({ target: { value: "502" } });
+    });
+    await act(async () => {
       root.findByProps({ "aria-label": "Tài sản liên quan" }).props.onChange({ target: { value: "1002" } });
     });
     await act(async () => {
       root.findByProps({ "aria-label": "Phân loại yêu cầu" }).props.onClick();
     });
 
-    expect(onTriage).toHaveBeenCalledWith({ severity: "Major", supportProjectId: 102, assetId: 1002 });
+    expect(onTriage).toHaveBeenCalledWith({ severity: "Major", supportProjectId: 102, categoryId: 502, assetId: 1002 });
   });
 
   it("delegates workflow inputs to injected handlers without owning ticket mutations", async () => {

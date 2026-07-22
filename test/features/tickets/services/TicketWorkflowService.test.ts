@@ -95,6 +95,7 @@ describe("TicketWorkflowService", () => {
         actor: dispatcherAccess,
         severity: "Major",
         supportProjectId: 12,
+        categoryId: 1,
       }),
     ).rejects.toThrow("SLA policy");
     expect(tickets.updates).toEqual([]);
@@ -111,6 +112,7 @@ describe("TicketWorkflowService", () => {
       actor: dispatcherAccess,
       severity: "Major",
       supportProjectId: 12,
+      categoryId: 1,
       slaPolicyId: 3,
     });
 
@@ -134,6 +136,7 @@ describe("TicketWorkflowService", () => {
       actor: dispatcherAccess,
       severity: "Major",
       supportProjectId: 12,
+      categoryId: 1,
       slaPolicyId: 3,
       slaPolicy,
       slaCalendar: { kind: "AlwaysOn" },

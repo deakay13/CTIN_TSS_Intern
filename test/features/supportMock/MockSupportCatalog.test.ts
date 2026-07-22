@@ -21,6 +21,20 @@ const seedProject: ISupportProject = {
 };
 
 describe("MockSupportCatalog", () => {
+  it("notifies runtime consumers after catalog data changes", async () => {
+    const catalog = new MockSupportCatalog(new Map<string, string>(), {
+      projects: [seedProject],
+      assets: [],
+      categories: [],
+    });
+    const listener = jest.fn();
+    catalog.subscribe(listener);
+
+    await catalog.saveCategory({ code: "NETWORK", name: "Network", isActive: true });
+
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it("persists a validated support project and rehydrates its service dates", async () => {
     const storage = new MemoryStore();
     const catalog = new MockSupportCatalog(storage, { projects: [seedProject], assets: [], categories: [] });

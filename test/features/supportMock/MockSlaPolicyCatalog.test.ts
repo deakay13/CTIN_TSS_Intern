@@ -16,6 +16,17 @@ const seedPolicy: ISlaPolicy = {
 };
 
 describe("MockSlaPolicyCatalog", () => {
+  it("notifies runtime consumers when a policy version is published", async () => {
+    const catalog = new MockSlaPolicyCatalog(new Map<string, string>(), [seedPolicy]);
+    const listener = jest.fn();
+    catalog.subscribe(listener);
+    const { id: _id, ...newVersion } = seedPolicy;
+
+    await catalog.publish({ ...newVersion, code: "SLA-N-HIGH-V2", version: 2 }, seedPolicy.id);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it("publishes a persistent new version while retiring the active predecessor", async () => {
     const storage = new Map<string, string>();
     const firstCatalog = new MockSlaPolicyCatalog(storage, [seedPolicy]);

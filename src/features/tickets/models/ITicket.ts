@@ -16,6 +16,7 @@ export interface ITicket {
   requesterEmail: string;
   severity?: TicketSeverity;
   supportProjectId?: number;
+  categoryId?: number;
   assetId?: number;
   slaPolicyId?: number;
   sla?: ITicketSla;

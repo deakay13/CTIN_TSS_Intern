@@ -15,7 +15,7 @@ import { SupportImportPage } from "@features/supportImport";
 import { useTssRuntime } from "@features/supportRuntime";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
-import { TicketIntakePage } from "@features/tickets/pages/intakePage/TicketIntakePage";
+import { TicketIntakeRoutePage } from "@features/tickets/pages/intakePage/TicketIntakeRoutePage";
 import type { IRouteElements } from "./routes_helper";
 
 export const usePageFactory = (
@@ -34,6 +34,7 @@ export const usePageFactory = (
     slaPolicyCatalog,
     staffSkillDataSource,
     supportCatalog,
+    supportCategories,
     supportImportDataSource,
     supportProjects,
     ticketCommands,
@@ -60,7 +61,7 @@ export const usePageFactory = (
   return React.useMemo(() => ({
     dashboard: <OperationsDashboardPage access={access} dataSource={operationsDashboardDataSource} />,
     tickets: <ListPage access={access} dataSource={ticketDataSource} />,
-    ticketIntake: <TicketIntakePage
+    ticketIntake: <TicketIntakeRoutePage
       dataSource={ticketIntakeDataSource}
       initialValues={{
         summary: "",
@@ -72,12 +73,14 @@ export const usePageFactory = (
       supportProjects={supportProjects
         .filter((project) => project.isActive)
         .map((project) => ({ id: project.id, label: `${project.code} · ${project.customerName}` }))}
-      onCreated={() => undefined}
     />,
     ticketDetail: <TicketDetailRoutePage
       dataSource={ticketDataSource.forAccess(access)}
       workflowActionFactory={(ticketId) => ({
         triageOptions,
+        categoryOptions: supportCategories
+          .filter((category) => category.isActive)
+          .map((category) => ({ id: category.id, label: `${category.code} · ${category.name}` })),
         assetOptions,
         onTriage: (selection) => ticketCommands.triage({ ticketId, actor: access, ...selection }),
         onAssign: (assigneeEmail) => ticketCommands.assign({ ticketId, actor: access, assigneeEmail }),
@@ -122,6 +125,7 @@ export const usePageFactory = (
     operationsDashboardDataSource,
     slaPolicyCatalog,
     supportCatalog,
+    supportCategories,
     supportImportDataSource,
     staffSkillDataSource,
     supportProjects,

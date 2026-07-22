@@ -5,12 +5,9 @@ import {
   createMockSlaPolicyCatalog,
   createMockSupportAccess,
   createMockSupportCatalog,
-  getMockAssets,
   getMockBusinessCalendars,
-  getMockSlaPolicies,
   getMockSupportImportSchemas,
   getMockSupportImportSources,
-  getMockSupportProjects,
   MockOperationsDashboardDataSource,
   MockSlaCalendarProvider,
   MockStaffSkillDataSource,
@@ -20,6 +17,8 @@ import {
   MockTicketIntakeDataSource,
 } from "@features/supportMock";
 import { useMockOperationsRuntime } from "@features/supportMock/viewmodels/useMockOperationsRuntime";
+import { useMockCatalogSnapshot } from "./useMockCatalogSnapshot";
+import { useMockSlaPolicySnapshot } from "./useMockSlaPolicySnapshot";
 
 const mockTicketDataSource = new MockTicketDataSource();
 
@@ -36,26 +35,27 @@ export const useMockTssRuntime = (
   options: IMockTssRuntimeOptions,
 ) => {
   const access = React.useMemo(() => createMockSupportAccess(currentUser), [currentUser]);
-  const supportProjects = React.useMemo(getMockSupportProjects, []);
-  const assets = React.useMemo(getMockAssets, []);
-  const slaPolicies = React.useMemo(getMockSlaPolicies, []);
+  const supportCatalog = React.useMemo(createMockSupportCatalog, []);
+  const catalogSnapshot = useMockCatalogSnapshot(supportCatalog);
+  const { projects: supportProjects, assets, categories: supportCategories } = catalogSnapshot;
   const slaPolicyCatalog = React.useMemo(createMockSlaPolicyCatalog, []);
+  const slaPolicies = useMockSlaPolicySnapshot(slaPolicyCatalog);
   const slaCalendarProvider = React.useMemo(
     () => new MockSlaCalendarProvider(getMockBusinessCalendars()),
     [],
   );
   const ticketCommands = React.useMemo(
-    () => new MockTicketCommands(mockTicketDataSource, slaPolicyCatalog, slaCalendarProvider),
-    [slaCalendarProvider, slaPolicyCatalog],
+    () => new MockTicketCommands(mockTicketDataSource, slaPolicyCatalog, slaCalendarProvider, supportCatalog),
+    [slaCalendarProvider, slaPolicyCatalog, supportCatalog],
   );
   const ticketIntakeDataSource = React.useMemo(
     () => new MockTicketIntakeDataSource(
       mockTicketDataSource,
-      { numberPrefix: options.ticketNumberPrefix, supportProjects },
+      supportCatalog,
+      { numberPrefix: options.ticketNumberPrefix },
     ),
-    [options.ticketNumberPrefix, supportProjects],
+    [options.ticketNumberPrefix, supportCatalog],
   );
-  const supportCatalog = React.useMemo(createMockSupportCatalog, []);
   const operationsDashboardDataSource = React.useMemo(
     () => new MockOperationsDashboardDataSource(mockTicketDataSource),
     [],
@@ -77,6 +77,7 @@ export const useMockTssRuntime = (
     slaPolicyCatalog,
     staffSkillDataSource,
     supportCatalog,
+    supportCategories,
     supportImportDataSource,
     supportProjects,
     ticketCommands,

@@ -55,6 +55,7 @@ export interface ITriageTicketCommand {
   actor: ISupportAccess;
   severity: TicketSeverity;
   supportProjectId: number;
+  categoryId: number;
   slaPolicyId?: number;
   slaPolicy?: ISlaPolicy;
   slaCalendar?: ISlaProjectionCalendar;
@@ -107,6 +108,7 @@ export default class TicketWorkflowService {
       status: "Triaged",
       severity: command.severity,
       supportProjectId: command.supportProjectId,
+      categoryId: command.categoryId,
       slaPolicyId: command.slaPolicyId,
       assetId: command.assetId,
       sla,

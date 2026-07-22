@@ -58,6 +58,7 @@ const toAsset = (asset: ISerializedAsset): IAsset => ({ ...asset, warrantyEndAt:
 
 export default class MockSupportCatalog implements ISupportCatalogManagement {
   private readonly store: MockJsonStore<IMockSupportCatalogState>;
+  private readonly listeners = new Set<() => void>();
 
   public constructor(storage: IKeyValueStore, seed: IMockSupportCatalogSeed) {
     this.store = new MockJsonStore(storage, STORAGE_KEY, () => ({
@@ -106,8 +107,16 @@ export default class MockSupportCatalog implements ISupportCatalogManagement {
     return { ...category };
   }
 
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
   private read(): IMockSupportCatalogState { return this.store.read(); }
-  private write(state: IMockSupportCatalogState): void { this.store.write(state); }
+  private write(state: IMockSupportCatalogState): void {
+    this.store.write(state);
+    this.listeners.forEach((listener) => listener());
+  }
 
   private upsert<T extends { id: number }>(items: T[], item: T, existingId: number | undefined): void {
     if (existingId === undefined) { items.push(item); return; }

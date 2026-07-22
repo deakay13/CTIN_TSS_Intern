@@ -4,6 +4,7 @@ import type { TicketSeverity } from "@features/supportCore";
 export interface ITicketTriageSelection {
   severity: TicketSeverity;
   supportProjectId: number;
+  categoryId: number;
   assetId?: number;
 }
 
@@ -23,4 +24,9 @@ export interface ITicketAssetOption {
   id: number;
   label: string;
   supportProjectId: number;
+}
+
+export interface ITicketCategoryOption {
+  id: number;
+  label: string;
 }

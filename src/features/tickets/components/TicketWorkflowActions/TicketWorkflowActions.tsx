@@ -5,6 +5,7 @@ import type { TicketStatus } from "@features/supportCore";
 import type { ITicket } from "../../models/ITicket";
 import type {
   ITicketAssetOption,
+  ITicketCategoryOption,
   ITicketTriageOption,
   ITicketTriageSelection,
 } from "../../models/ITicketTriage";
@@ -14,6 +15,7 @@ export interface ITicketWorkflowActionsProps {
   ticket: ITicket;
   availableStatuses: readonly TicketStatus[];
   triageOptions?: readonly ITicketTriageOption[];
+  categoryOptions?: readonly ITicketCategoryOption[];
   assetOptions?: readonly ITicketAssetOption[];
   isExecuting?: boolean;
   onTriage?(selection: ITicketTriageSelection): Promise<void> | void;
@@ -29,6 +31,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   ticket,
   availableStatuses,
   triageOptions = [],
+  categoryOptions = [],
   assetOptions = [],
   isExecuting,
   onTriage,
@@ -40,6 +43,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   const [assigneeEmail, setAssigneeEmail] = React.useState(ticket.assigneeEmail || "");
   const [nextStatus, setNextStatus] = React.useState<TicketStatus | undefined>(availableStatuses[0]);
   const [triageOptionKey, setTriageOptionKey] = React.useState(triageOptions[0]?.key || "");
+  const [categoryId, setCategoryId] = React.useState<number | undefined>();
   const [assetId, setAssetId] = React.useState<number | undefined>();
   const [resolutionSummary, setResolutionSummary] = React.useState(ticket.resolutionSummary || "");
   const [closureEvidence, setClosureEvidence] = React.useState(ticket.closureEvidence || "");
@@ -53,6 +57,10 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       setTriageOptionKey(triageOptions[0]?.key || "");
     }
   }, [triageOptionKey, triageOptions]);
+
+  React.useEffect(() => {
+    if (!categoryOptions.some((category) => category.id === categoryId)) setCategoryId(undefined);
+  }, [categoryId, categoryOptions]);
 
   const selectedTriageOption = triageOptions.find((option) => option.key === triageOptionKey);
   const availableAssets = assetOptions.filter(
@@ -84,6 +92,18 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
               {triageOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
             </select>
           </label>
+          <label>
+            Danh mục hỗ trợ
+            <select
+              aria-label="Danh mục hỗ trợ"
+              value={categoryId === undefined ? "" : String(categoryId)}
+              onChange={(event) => setCategoryId(event.target.value ? Number(event.target.value) : undefined)}
+              disabled={isExecuting || categoryOptions.length === 0}
+            >
+              <option value="" disabled>Chọn danh mục hỗ trợ</option>
+              {categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
+            </select>
+          </label>
           {availableAssets.length > 0 && (
             <label>
               Tài sản liên quan
@@ -100,11 +120,12 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
           )}
           <button
             type="button"
-            disabled={isExecuting || !selectedTriageOption}
+            disabled={isExecuting || !selectedTriageOption || categoryId === undefined}
             aria-label="Phân loại yêu cầu"
-            onClick={() => selectedTriageOption && execute(() => onTriage({
+            onClick={() => selectedTriageOption && categoryId !== undefined && execute(() => onTriage({
               severity: selectedTriageOption.severity,
               supportProjectId: selectedTriageOption.supportProjectId,
+              categoryId,
               assetId,
             }))}
           >

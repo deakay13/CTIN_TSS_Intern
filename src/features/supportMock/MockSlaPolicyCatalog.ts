@@ -18,6 +18,7 @@ const clonePolicy = (policy: ISlaPolicy): ISlaPolicy => ({ ...policy });
 
 export default class MockSlaPolicyCatalog implements ISlaPolicyCatalog {
   private readonly store: MockJsonStore<IMockSlaPolicyState>;
+  private readonly listeners = new Set<() => void>();
 
   public constructor(
     storage: IKeyValueStore,
@@ -77,6 +78,11 @@ export default class MockSlaPolicyCatalog implements ISlaPolicyCatalog {
     return clonePolicy(policy);
   }
 
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
   private readState(): IMockSlaPolicyState {
     const state = this.store.read();
     if (!Array.isArray(state.policies) || !Number.isInteger(state.nextPolicyId)) {
@@ -87,6 +93,7 @@ export default class MockSlaPolicyCatalog implements ISlaPolicyCatalog {
 
   private writeState(state: IMockSlaPolicyState): void {
     this.store.write(state);
+    this.listeners.forEach((listener) => listener());
   }
 
 }

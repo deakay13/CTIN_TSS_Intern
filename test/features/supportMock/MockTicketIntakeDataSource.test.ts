@@ -1,4 +1,4 @@
-import type { ISupportProject } from "@features/supportCatalog";
+import type { ISupportCatalogManagement, ISupportProject } from "@features/supportCatalog";
 import { MockTicketDataSource, MockTicketIntakeDataSource } from "@features/supportMock";
 
 const project: ISupportProject = {
@@ -11,11 +11,21 @@ const project: ISupportProject = {
   isActive: true,
 };
 
+const createCatalog = (): jest.Mocked<ISupportCatalogManagement> => ({
+  listProjects: jest.fn().mockResolvedValue([project]),
+  saveProject: jest.fn(),
+  listAssets: jest.fn().mockResolvedValue([]),
+  saveAsset: jest.fn(),
+  listCategories: jest.fn().mockResolvedValue([]),
+  saveCategory: jest.fn(),
+});
+
 describe("MockTicketIntakeDataSource", () => {
   it("derives the ticket region from the selected active support project", async () => {
     const dataSource = new MockTicketIntakeDataSource(
       new MockTicketDataSource(new Map<string, string>(), { tickets: [], events: [] }),
-      { numberPrefix: "TSS", supportProjects: [project] },
+      createCatalog(),
+      { numberPrefix: "TSS" },
     );
 
     const ticket = await dataSource.createTicket({
@@ -36,7 +46,8 @@ describe("MockTicketIntakeDataSource", () => {
   it("rejects an intake request without an active support project", async () => {
     const dataSource = new MockTicketIntakeDataSource(
       new MockTicketDataSource(new Map<string, string>(), { tickets: [], events: [] }),
-      { numberPrefix: "TSS", supportProjects: [project] },
+      createCatalog(),
+      { numberPrefix: "TSS" },
     );
 
     await expect(dataSource.createTicket({

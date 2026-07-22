@@ -23,6 +23,7 @@ export type { IAllocateTicketNumberInput } from "./services/TicketNumberService"
 export type { ITicketCommands } from "./models/ITicketCommands";
 export type {
   ITicketAssetOption,
+  ITicketCategoryOption,
   ITicketTriageCommand,
   ITicketTriageOption,
   ITicketTriageSelection,
