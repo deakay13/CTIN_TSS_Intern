@@ -7,7 +7,7 @@ import { DetailPage } from "./DetailPage";
 
 export interface ITicketDetailRoutePageProps {
   dataSource: ITicketDetailDataSource;
-  workflowActionFactory?: (ticketId: number) => Omit<ITicketWorkflowActionsProps, "ticket" | "isExecuting">;
+  workflowActionFactory?: (ticketId: number) => Omit<ITicketWorkflowActionsProps, "ticket" | "isExecuting" | "availableStatuses">;
 }
 
 export const TicketDetailRoutePage: React.FC<ITicketDetailRoutePageProps> = ({ dataSource, workflowActionFactory }) => {

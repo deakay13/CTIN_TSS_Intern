@@ -46,6 +46,10 @@ export const canTransitionTicketStatus = (
   target: TicketStatus,
 ): boolean => ALLOWED_STATUS_TRANSITIONS[current].indexOf(target) >= 0;
 
+export const getAllowedTicketTransitions = (
+  status: TicketStatus,
+): readonly TicketStatus[] => ALLOWED_STATUS_TRANSITIONS[status].slice();
+
 export interface ITriageTicketCommand {
   ticketId: number;
   actor: ISupportAccess;

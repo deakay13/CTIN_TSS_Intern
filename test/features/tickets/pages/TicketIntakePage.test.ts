@@ -27,10 +27,19 @@ describe("TicketIntakePage", () => {
           requesterEmail: "requester@ctin.vn",
           source: "Portal",
           severity: "Medium",
+          supportProjectId: undefined,
         },
+        supportProjects: [
+          { id: 10, label: "DV-01 · Khách hàng A" },
+          { id: 11, label: "DV-02 · Khách hàng B" },
+        ],
         onCreated,
       }),
     );
+
+    await act(async () => {
+      renderer.root.findByProps({ "aria-label": "Dự án hỗ trợ" }).props.onChange({ target: { value: "11" } });
+    });
 
     await act(async () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
@@ -41,6 +50,7 @@ describe("TicketIntakePage", () => {
       requesterEmail: "requester@ctin.vn",
       source: "Portal",
       severity: "Medium",
+      supportProjectId: 11,
     });
     expect(onCreated).toHaveBeenCalledWith(createdTicket);
   });
@@ -54,7 +64,9 @@ describe("TicketIntakePage", () => {
           requesterEmail: "requester@ctin.vn",
           source: "Portal",
           severity: "High",
+          supportProjectId: undefined,
         },
+        supportProjects: [],
         onCreated: jest.fn(),
       }),
     );

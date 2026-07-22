@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
+import { getAllowedTicketTransitions } from "@features/tickets";
 
 import { TicketTimeline } from "../../components/TicketTimeline/TicketTimeline";
 import {
@@ -13,7 +14,7 @@ import { useTicketDetailVM, type ITicketDetailDataSource } from "../../viewmodel
 export interface ITicketDetailPageProps {
   ticketId: number;
   dataSource: ITicketDetailDataSource;
-  workflowActions?: Omit<ITicketWorkflowActionsProps, "ticket" | "isExecuting">;
+  workflowActions?: Omit<ITicketWorkflowActionsProps, "ticket" | "isExecuting" | "availableStatuses">;
 }
 
 export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSource, workflowActions }) => {
@@ -30,6 +31,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
         <TicketWorkflowActions
           {...workflowActions}
           ticket={vm.ticket}
+          availableStatuses={getAllowedTicketTransitions(vm.ticket.status)}
           isExecuting={vm.isRunningCommand}
           onTriage={workflowActions.onTriage && (() => vm.runCommand(async () => { await workflowActions.onTriage!(); }))}
           onAssign={workflowActions.onAssign && ((assigneeEmail) => vm.runCommand(async () => { await workflowActions.onAssign!(assigneeEmail); }))}

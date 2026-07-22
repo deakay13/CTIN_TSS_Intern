@@ -6,6 +6,7 @@ import type {
   ITicket,
   ITicketEvent,
   ITicketEventRepository,
+  ITicketNumberRepository,
   ITicketRepository,
 } from "@features/tickets";
 import type { ITicketDetailDataSource } from "@features/tickets/viewmodels/useTicketDetailVM";
@@ -55,7 +56,8 @@ export default class MockTicketDataSource
     ITicketQueueDataSource,
     ITicketDetailDataSource,
     ITicketRepository,
-    ITicketEventRepository
+    ITicketEventRepository,
+    ITicketNumberRepository
 {
   private readonly store: MockJsonStore<IMockTicketState>;
 
@@ -110,6 +112,10 @@ export default class MockTicketDataSource
   public async getById(id: number): Promise<ITicketQueueItem | undefined> {
     const ticket = this.readState().tickets.find((item) => item.id === id);
     return ticket ? fromStoredTicket(ticket) : undefined;
+  }
+
+  public async exists(ticketNumber: string): Promise<boolean> {
+    return this.readState().tickets.some((ticket) => ticket.ticketNumber === ticketNumber);
   }
 
   public async create(input: ICreateMockTicketInput): Promise<ITicketQueueItem> {

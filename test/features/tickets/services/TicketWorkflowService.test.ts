@@ -1,4 +1,5 @@
 import {
+  getAllowedTicketTransitions,
   type ITicket,
   type ITicketEvent,
   type ITicketEventRepository,
@@ -73,6 +74,16 @@ const slaPolicy: ISlaPolicy = {
 };
 
 describe("TicketWorkflowService", () => {
+  it("exposes only valid next statuses for the current ticket state", () => {
+    expect(getAllowedTicketTransitions("InProgress")).toEqual([
+      "PendingCustomer",
+      "PendingVendor",
+      "PendingChange",
+      "Resolved",
+      "Cancelled",
+    ]);
+    expect(getAllowedTicketTransitions("Closed")).toEqual([]);
+  });
   it("requires severity, support project, and policy before triage", async () => {
     const tickets = new FakeTicketRepository();
     const events = new FakeTicketEventRepository();

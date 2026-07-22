@@ -86,6 +86,13 @@ describe("MockTicketDataSource", () => {
     });
   });
 
+  it("provides ticket-number collision checks for number allocation", async () => {
+    const source = new MockTicketDataSource(new Map<string, string>(), seed);
+
+    await expect(source.exists("TSS-000001")).resolves.toBe(true);
+    await expect(source.exists("TSS-009999")).resolves.toBe(false);
+  });
+
   it("persists updates without exposing mutable stored records", async () => {
     const storage = new Map<string, string>();
     const source = new MockTicketDataSource(storage, seed);

@@ -1,13 +1,13 @@
 import type { ITicketCreationDataSource } from "@features/tickets/pages/intakePage/TicketIntakePage";
 import type { ITicketFormValues } from "@features/tickets/components/TicketForm/TicketForm";
-import type { SupportRegion } from "@features/supportCore";
+import TicketNumberService from "@features/tickets/services/TicketNumberService";
+import type { ISupportProject } from "@features/supportCatalog";
 
 import MockTicketDataSource from "./MockTicketDataSource";
 
 export interface IMockTicketIntakeOptions {
   numberPrefix: string;
-  region: SupportRegion;
-  supportProjectId: number;
+  supportProjects: readonly ISupportProject[];
 }
 
 export default class MockTicketIntakeDataSource implements ITicketCreationDataSource {
@@ -17,22 +17,30 @@ export default class MockTicketIntakeDataSource implements ITicketCreationDataSo
   ) {}
 
   public async createTicket(values: ITicketFormValues) {
+    if (values.supportProjectId === undefined) {
+      throw new Error("Support project is required.");
+    }
+
+    const supportProject = this.options.supportProjects.find(
+      (project) => project.id === values.supportProjectId && project.isActive,
+    );
+    if (!supportProject) throw new Error("Selected support project is unavailable.");
+
     const createdAt = new Date();
-    const ticketNumber = [
-      this.options.numberPrefix,
-      createdAt.getUTCFullYear(),
-      String(createdAt.getUTCMonth() + 1).padStart(2, "0"),
-      String(createdAt.getTime()).slice(-6),
-    ].join("-");
+    const ticketNumber = await new TicketNumberService(this.tickets).allocate({
+      prefix: this.options.numberPrefix,
+      occurredAt: createdAt,
+      initialSequence: 1,
+    });
     return this.tickets.create({
       ticketNumber,
       source: values.source,
       status: "New",
-      region: this.options.region,
+      region: supportProject.owningRegion,
       summary: values.summary.trim(),
       requesterEmail: values.requesterEmail.trim().toLowerCase(),
       severity: values.severity,
-      supportProjectId: this.options.supportProjectId,
+      supportProjectId: supportProject.id,
       slaState: "OnTrack",
       slaElapsedPercent: 0,
     });

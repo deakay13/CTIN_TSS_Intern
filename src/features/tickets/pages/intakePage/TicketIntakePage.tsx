@@ -2,7 +2,11 @@ import * as React from "react";
 
 import { PageLayout } from "@core/ui/page/PageLayout";
 
-import { TicketForm, type ITicketFormValues } from "../../components/TicketForm/TicketForm";
+import {
+  TicketForm,
+  type ITicketFormValues,
+  type ITicketSupportProjectOption,
+} from "../../components/TicketForm/TicketForm";
 import type { ITicket } from "../../models/ITicket";
 
 export interface ITicketCreationDataSource {
@@ -12,12 +16,14 @@ export interface ITicketCreationDataSource {
 export interface ITicketIntakePageProps {
   dataSource: ITicketCreationDataSource;
   initialValues: ITicketFormValues;
+  supportProjects: readonly ITicketSupportProjectOption[];
   onCreated(ticket: ITicket): void;
 }
 
 export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
   dataSource,
   initialValues,
+  supportProjects,
   onCreated,
 }) => {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -39,7 +45,12 @@ export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
   return (
     <PageLayout title="Tạo yêu cầu hỗ trợ" description="Ghi nhận yêu cầu HTKT mới để đội vận hành phân loại.">
       {error && <p role="alert">{error}</p>}
-      <TicketForm initialValues={initialValues} isSubmitting={isSubmitting} onSubmit={submit} />
+      <TicketForm
+        initialValues={initialValues}
+        supportProjects={supportProjects}
+        isSubmitting={isSubmitting}
+        onSubmit={submit}
+      />
     </PageLayout>
   );
 };

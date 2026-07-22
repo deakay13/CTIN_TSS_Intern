@@ -8,15 +8,27 @@ export interface ITicketFormValues {
   requesterEmail: string;
   source: TicketSource;
   severity: TicketSeverity;
+  supportProjectId: number | undefined;
+}
+
+export interface ITicketSupportProjectOption {
+  id: number;
+  label: string;
 }
 
 export interface ITicketFormProps {
   initialValues: ITicketFormValues;
+  supportProjects: readonly ITicketSupportProjectOption[];
   isSubmitting?: boolean;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
 }
 
-export const TicketForm: React.FC<ITicketFormProps> = ({ initialValues, isSubmitting, onSubmit }) => {
+export const TicketForm: React.FC<ITicketFormProps> = ({
+  initialValues,
+  supportProjects,
+  isSubmitting,
+  onSubmit,
+}) => {
   const [values, setValues] = React.useState<ITicketFormValues>(initialValues);
 
   const update = <TKey extends keyof ITicketFormValues>(key: TKey, value: ITicketFormValues[TKey]): void => {
@@ -51,7 +63,19 @@ export const TicketForm: React.FC<ITicketFormProps> = ({ initialValues, isSubmit
           {TICKET_SEVERITIES.map((severity) => <option key={severity} value={severity}>{severity}</option>)}
         </select>
       </label>
-      <button type="submit" disabled={isSubmitting}>{isSubmitting ? "Đang lưu..." : "Lưu yêu cầu"}</button>
+      <label>
+        Dự án hỗ trợ
+        <select
+          aria-label="Dự án hỗ trợ"
+          value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
+          onChange={(event) => update("supportProjectId", event.target.value ? Number(event.target.value) : undefined)}
+          required
+        >
+          <option value="" disabled>Chọn dự án hỗ trợ</option>
+          {supportProjects.map((project) => <option key={project.id} value={project.id}>{project.label}</option>)}
+        </select>
+      </label>
+      <button type="submit" disabled={isSubmitting || values.supportProjectId === undefined}>{isSubmitting ? "Đang lưu..." : "Lưu yêu cầu"}</button>
     </form>
   );
 };

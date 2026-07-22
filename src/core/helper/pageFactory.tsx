@@ -22,7 +22,6 @@ import {
   MockTicketIntakeDataSource,
 } from "@features/supportMock";
 import { SlaManagementPage } from "@features/supportSla";
-import { TICKET_STATUSES } from "@features/supportCore";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import { TicketIntakePage } from "@features/tickets/pages/intakePage/TicketIntakePage";
@@ -44,7 +43,7 @@ export const usePageFactory = (
   );
   const ticketIntakeDataSource = React.useMemo(() => new MockTicketIntakeDataSource(
     mockTicketDataSource,
-    { numberPrefix: ENV_TSS_TICKET_NUMBER_PREFIX, region: supportProjects[0].owningRegion, supportProjectId: supportProjects[0].id },
+    { numberPrefix: ENV_TSS_TICKET_NUMBER_PREFIX, supportProjects },
   ), [supportProjects]);
   const categories = React.useMemo(getMockSupportCategories, []);
   const onCallRotations = React.useMemo(getMockOnCallRotations, []);
@@ -52,11 +51,23 @@ export const usePageFactory = (
   return React.useMemo(() => ({
     dashboard: <PageLayout title="Điều hành HTKT" description="Đang sử dụng bộ dữ liệu JSON mô phỏng; có thể thay bằng nguồn SharePoint qua cấu hình."><div /></PageLayout>,
     tickets: <ListPage access={access} dataSource={mockTicketDataSource} />,
-    ticketIntake: <TicketIntakePage dataSource={ticketIntakeDataSource} initialValues={{ summary: "", requesterEmail: currentUser.email, source: "Portal", severity: "Medium" }} onCreated={() => undefined} />,
+    ticketIntake: <TicketIntakePage
+      dataSource={ticketIntakeDataSource}
+      initialValues={{
+        summary: "",
+        requesterEmail: currentUser.email,
+        source: "Portal",
+        severity: "Medium",
+        supportProjectId: undefined,
+      }}
+      supportProjects={supportProjects
+        .filter((project) => project.isActive)
+        .map((project) => ({ id: project.id, label: `${project.code} · ${project.customerName}` }))}
+      onCreated={() => undefined}
+    />,
     ticketDetail: <TicketDetailRoutePage
       dataSource={mockTicketDataSource.forAccess(access)}
       workflowActionFactory={(ticketId) => ({
-        availableStatuses: TICKET_STATUSES,
         onAssign: (assigneeEmail) => ticketCommands.assign({ ticketId, actor: access, assigneeEmail }),
         onChangeStatus: (status) => ticketCommands.changeStatus({ ticketId, actor: access, status }),
         onResolve: (resolutionSummary) => ticketCommands.resolve({ ticketId, actor: access, resolutionSummary }),

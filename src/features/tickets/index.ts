@@ -1,5 +1,6 @@
 export {
   canTransitionTicketStatus,
+  getAllowedTicketTransitions,
   default as TicketWorkflowService,
 } from "./services/TicketWorkflowService";
 export { default as SlaClockService } from "./services/SlaClockService";
