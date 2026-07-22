@@ -99,12 +99,15 @@ This contract defines the immutable internal names expected by CTIN-TSS. The TSS
 | `OwningRegion` | Choice | yes | yes |
 | `SlaPolicy` | Lookup SlaPolicies | yes after triage | yes |
 | `SlaPolicyVersion` | Number | yes after triage | no |
+| `SlaJson` | Multiple lines text | yes after triage | no |
 | `ResponseDueAt` | Date/time | no | yes |
 | `ResolutionDueAt` | Date/time | no | yes |
 | `SlaState` | Choice | yes | yes |
 | `Summary` | Multiple lines text | yes | no |
 | `ResolutionSummary` | Multiple lines text | required for Resolved/Closed | no |
 | `ClosedAt` | Date/time | required for Closed | yes |
+
+`SlaJson` stores the pinned policy code/version/thresholds, every target clock, pause reason and due date. It is a ticket projection, never a replacement for the append-only `TicketEvents` audit trail.
 
 | TicketEvents internal name | Type | Required | Indexed |
 | --- | --- | --- | --- |
