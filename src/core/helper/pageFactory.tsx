@@ -2,7 +2,6 @@ import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { ICurrentUser } from "@core/models";
-import { ENV_TSS_TICKET_NUMBER_PREFIX } from "@config/EnvConfig";
 import { OnCallPage } from "@features/onCall";
 import { OperationsDashboardPage } from "@features/operationsDashboard";
 import {
@@ -10,68 +9,37 @@ import {
   SupportCategoriesPage,
   SupportProjectsPage,
 } from "@features/supportCatalog";
-import {
-  createMockSupportAccess,
-  createMockSlaPolicyCatalog,
-  getMockAssets,
-  getMockBusinessCalendars,
-  getMockSlaPolicies,
-  getMockSupportProjects,
-  MockTicketDataSource,
-  MockTicketCommands,
-  MockTicketIntakeDataSource,
-  MockSlaCalendarProvider,
-} from "@features/supportMock";
 import { SlaManagementPage } from "@features/supportSla";
 import { StaffSkillsPage } from "@features/staffSkills";
 import { SupportImportPage } from "@features/supportImport";
+import { useTssRuntime } from "@features/supportRuntime";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import { TicketIntakePage } from "@features/tickets/pages/intakePage/TicketIntakePage";
-import { useMockOperationsRuntime } from "@features/supportMock/viewmodels/useMockOperationsRuntime";
-import {
-  MockOperationsDashboardDataSource,
-  MockSupportImportDataSource,
-  MockStaffSkillDataSource,
-  createMockSupportCatalog,
-  getMockSupportImportSchemas,
-  getMockSupportImportSources,
-} from "@features/supportMock";
 import type { IRouteElements } from "./routes_helper";
-
-const mockTicketDataSource = new MockTicketDataSource();
 
 export const usePageFactory = (
   _context: WebPartContext,
   currentUser: ICurrentUser,
 ): IRouteElements => {
-  const access = React.useMemo(() => createMockSupportAccess(currentUser), [currentUser]);
-  const supportProjects = React.useMemo(getMockSupportProjects, []);
-  const assets = React.useMemo(getMockAssets, []);
-  const slaPolicies = React.useMemo(getMockSlaPolicies, []);
-  const slaPolicyCatalog = React.useMemo(createMockSlaPolicyCatalog, []);
-  const slaCalendarProvider = React.useMemo(
-    () => new MockSlaCalendarProvider(getMockBusinessCalendars()),
-    [],
-  );
-  const ticketCommands = React.useMemo(
-    () => new MockTicketCommands(mockTicketDataSource, slaPolicyCatalog, slaCalendarProvider),
-    [slaCalendarProvider, slaPolicyCatalog],
-  );
-  const ticketIntakeDataSource = React.useMemo(() => new MockTicketIntakeDataSource(
-    mockTicketDataSource,
-    { numberPrefix: ENV_TSS_TICKET_NUMBER_PREFIX, supportProjects },
-  ), [supportProjects]);
-  const supportCatalog = React.useMemo(createMockSupportCatalog, []);
-  const operationsDashboardDataSource = React.useMemo(
-    () => new MockOperationsDashboardDataSource(mockTicketDataSource),
-    [],
-  );
-  const supportImportDataSource = React.useMemo(() => new MockSupportImportDataSource(), []);
-  const staffSkillDataSource = React.useMemo(() => new MockStaffSkillDataSource(), []);
-  const importSchemas = React.useMemo(getMockSupportImportSchemas, []);
-  const importSources = React.useMemo(getMockSupportImportSources, []);
-  const operationsRuntime = useMockOperationsRuntime(mockTicketDataSource, access);
+  const runtime = useTssRuntime(currentUser);
+  const {
+    access,
+    assets,
+    importSchemas,
+    importSources,
+    operationsDashboardDataSource,
+    operationsRuntime,
+    slaPolicies,
+    slaPolicyCatalog,
+    staffSkillDataSource,
+    supportCatalog,
+    supportImportDataSource,
+    supportProjects,
+    ticketCommands,
+    ticketDataSource,
+    ticketIntakeDataSource,
+  } = runtime;
   const triageOptions = React.useMemo(() => slaPolicies
     .filter((policy) => policy.isActive)
     .map((policy) => {
@@ -91,7 +59,7 @@ export const usePageFactory = (
 
   return React.useMemo(() => ({
     dashboard: <OperationsDashboardPage access={access} dataSource={operationsDashboardDataSource} />,
-    tickets: <ListPage access={access} dataSource={mockTicketDataSource} />,
+    tickets: <ListPage access={access} dataSource={ticketDataSource} />,
     ticketIntake: <TicketIntakePage
       dataSource={ticketIntakeDataSource}
       initialValues={{
@@ -107,7 +75,7 @@ export const usePageFactory = (
       onCreated={() => undefined}
     />,
     ticketDetail: <TicketDetailRoutePage
-      dataSource={mockTicketDataSource.forAccess(access)}
+      dataSource={ticketDataSource.forAccess(access)}
       workflowActionFactory={(ticketId) => ({
         triageOptions,
         assetOptions,
