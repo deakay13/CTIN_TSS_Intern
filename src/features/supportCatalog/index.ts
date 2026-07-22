@@ -13,7 +13,12 @@ export {
   type TicketContextIssue,
 } from "./services/SupportCatalogService";
 export { ASSET_STATUSES, type AssetStatus, type IAsset } from "./models/IAsset";
-export { SLA_CALENDAR_TYPES, type ISlaPolicy, type SlaCalendarType } from "./models/ISlaPolicy";
+export {
+  SLA_CALENDAR_TYPES,
+  type ISlaPolicy,
+  type ISlaPolicyDefinition,
+  type SlaCalendarType,
+} from "./models/ISlaPolicy";
 export type { ISupportCatalogRepository } from "./models/ISupportCatalogRepository";
 export type { ISupportProject } from "./models/ISupportProject";
 export type { ISupportCategory, ISupportCategoryRepository } from "./models/ISupportCategory";

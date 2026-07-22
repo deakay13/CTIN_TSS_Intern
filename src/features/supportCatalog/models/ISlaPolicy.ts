@@ -9,6 +9,7 @@ export interface ISlaPolicy {
   supportProjectId: number;
   severity: TicketSeverity;
   calendarType: SlaCalendarType;
+  businessCalendarId?: number;
   responseMinutes: number;
   onsiteMinutes?: number;
   workaroundMinutes?: number;
@@ -19,3 +20,5 @@ export interface ISlaPolicy {
   version: number;
   isActive: boolean;
 }
+
+export type ISlaPolicyDefinition = Omit<ISlaPolicy, "id" | "version" | "isActive">;
