@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "email": "network.engineer@ctin.vn",
+    "displayName": "Kỹ sư Mạng",
+    "skillName": "Network Operations",
+    "level": "Advanced",
+    "regions": ["North"],
+    "isActive": true
+  },
+  {
+    "id": 2,
+    "email": "systems.engineer@ctin.vn",
+    "displayName": "Kỹ sư Hệ thống",
+    "skillName": "Server Operations",
+    "level": "Expert",
+    "regions": ["Central", "South"],
+    "isActive": true
+  }
+]

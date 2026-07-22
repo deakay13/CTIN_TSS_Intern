@@ -3,7 +3,6 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { ICurrentUser } from "@core/models";
 import { ENV_TSS_TICKET_NUMBER_PREFIX } from "@config/EnvConfig";
-import { PageLayout } from "@core/ui/page/PageLayout";
 import { OnCallPage } from "@features/onCall";
 import { OperationsDashboardPage } from "@features/operationsDashboard";
 import {
@@ -24,6 +23,7 @@ import {
   MockSlaCalendarProvider,
 } from "@features/supportMock";
 import { SlaManagementPage } from "@features/supportSla";
+import { StaffSkillsPage } from "@features/staffSkills";
 import { SupportImportPage } from "@features/supportImport";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
@@ -32,6 +32,7 @@ import { useMockOperationsRuntime } from "@features/supportMock/viewmodels/useMo
 import {
   MockOperationsDashboardDataSource,
   MockSupportImportDataSource,
+  MockStaffSkillDataSource,
   createMockSupportCatalog,
   getMockSupportImportSchemas,
   getMockSupportImportSources,
@@ -67,6 +68,7 @@ export const usePageFactory = (
     [],
   );
   const supportImportDataSource = React.useMemo(() => new MockSupportImportDataSource(), []);
+  const staffSkillDataSource = React.useMemo(() => new MockStaffSkillDataSource(), []);
   const importSchemas = React.useMemo(getMockSupportImportSchemas, []);
   const importSources = React.useMemo(getMockSupportImportSources, []);
   const operationsRuntime = useMockOperationsRuntime(mockTicketDataSource, access);
@@ -139,7 +141,7 @@ export const usePageFactory = (
     />,
     slaPolicies: <SlaManagementPage actor={access} catalog={slaPolicyCatalog} projects={supportProjects} />,
     supportCategories: <SupportCategoriesPage catalog={supportCatalog} />,
-    staffSkills: <PageLayout title="Nhân sự và kỹ năng" description="Dữ liệu năng lực sẽ được tải theo phạm vi truy cập."><div /></PageLayout>,
+    staffSkills: <StaffSkillsPage dataSource={staffSkillDataSource} />,
     importReconciliation: <SupportImportPage schemas={importSchemas} sources={importSources} dataSource={supportImportDataSource} />,
   }), [
     access,
@@ -153,6 +155,7 @@ export const usePageFactory = (
     slaPolicyCatalog,
     supportCatalog,
     supportImportDataSource,
+    staffSkillDataSource,
     supportProjects,
     ticketCommands,
     ticketIntakeDataSource,
