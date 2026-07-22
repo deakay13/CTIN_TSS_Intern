@@ -74,9 +74,9 @@
 
 **Produces:** `SupportCatalogService.resolveTicketContext({ supportProjectId, assetId, severity, occurredAt })` returning the resolved service windows, matching SLA policy and explicit validation warnings.
 
-- [ ] Write failing tests for an active matching policy, expired customer service, expired vendor service, absent policy, and asset/project mismatch.
-- [ ] Map SharePoint lookups and list fields in repositories; query by indexed business keys/IDs and page collections rather than fetch all rows for a queue request.
-- [ ] Implement context resolution with no automatic fallback to a different project or policy.
+- [x] Write failing tests for an active matching policy, expired customer service, expired vendor service, absent policy, and asset/project mismatch.
+- [x] Map SharePoint lookups and list fields in repositories; query by indexed business keys/IDs and page collections rather than fetch all rows for a queue request.
+- [x] Implement context resolution with no automatic fallback to a different project or policy.
 - [ ] Run focused tests and commit: `feat: add HTKT support catalog`.
 
 ### Task 4: Implement ticket lifecycle, numbering, audit, and SLA clock services
