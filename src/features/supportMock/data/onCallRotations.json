@@ -1,0 +1,17 @@
+[
+  {
+    "id": 1,
+    "region": "North",
+    "startsAt": "2026-07-20T00:00:00.000Z",
+    "endsAt": "2026-07-26T23:59:59.000Z",
+    "primary": { "email": "l1.north@example.test", "displayName": "Kỹ sư L1 Miền Bắc" },
+    "backup": { "email": "l2.north@example.test", "displayName": "Kỹ sư L2 Miền Bắc" }
+  },
+  {
+    "id": 2,
+    "region": "Central",
+    "startsAt": "2026-07-20T00:00:00.000Z",
+    "endsAt": "2026-07-26T23:59:59.000Z",
+    "primary": { "email": "l1.central@example.test", "displayName": "Kỹ sư L1 Miền Trung" }
+  }
+]

@@ -4,6 +4,7 @@ export type TssRouteKey =
   | "onCall"
   | "supportProjects"
   | "assets"
+  | "supportCategories"
   | "slaPolicies"
   | "staffSkills"
   | "importReconciliation";
@@ -23,6 +24,7 @@ export const ROUTES: readonly IRouteMeta[] = [
   { key: "onCall", path: "/on-call", label: "Trực vận hành", icon: "DateTime", description: "Phân công trực và dự phòng." },
   { key: "supportProjects", path: "/support-projects", label: "Hợp đồng hỗ trợ", icon: "BusinessCenterLogo", description: "Phạm vi dịch vụ khách hàng." },
   { key: "assets", path: "/assets", label: "Tài sản", icon: "Processing", description: "Thiết bị, serial và RMA." },
+  { key: "supportCategories", path: "/support-categories", label: "Danh mục hỗ trợ", icon: "BulletedList", description: "Phân loại dịch vụ và yêu cầu hỗ trợ." },
   { key: "slaPolicies", path: "/sla-policies", label: "Chính sách SLA", icon: "Timer", description: "Mục tiêu và lịch phục vụ." },
   { key: "staffSkills", path: "/staff-skills", label: "Nhân sự và kỹ năng", icon: "People", description: "Năng lực và phạm vi hỗ trợ." },
   { key: "importReconciliation", path: "/import-reconciliation", label: "Nhập và đối soát", icon: "BulkUpload", description: "Nhập master data có kiểm soát." },

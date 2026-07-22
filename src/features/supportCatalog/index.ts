@@ -2,6 +2,8 @@ export { default as SupportCatalogService } from "./services/SupportCatalogServi
 export { default as AssetRepository } from "./repositories/AssetRepository";
 export { default as SlaPolicyRepository } from "./repositories/SlaPolicyRepository";
 export { default as SupportProjectRepository } from "./repositories/SupportProjectRepository";
+export { default as SupportCategoryRepository } from "./repositories/SupportCategoryRepository";
+export { default as SupportCategoryService } from "./services/SupportCategoryService";
 export {
   SERVICE_WINDOW_STATUSES,
   TICKET_CONTEXT_ISSUES,
@@ -14,6 +16,8 @@ export { ASSET_STATUSES, type AssetStatus, type IAsset } from "./models/IAsset";
 export { SLA_CALENDAR_TYPES, type ISlaPolicy, type SlaCalendarType } from "./models/ISlaPolicy";
 export type { ISupportCatalogRepository } from "./models/ISupportCatalogRepository";
 export type { ISupportProject } from "./models/ISupportProject";
+export type { ISupportCategory, ISupportCategoryRepository } from "./models/ISupportCategory";
 export { SupportProjectsPage } from "./pages/SupportProjectsPage";
 export { AssetsPage } from "./pages/AssetsPage";
 export { SlaPoliciesPage } from "./pages/SlaPoliciesPage";
+export { SupportCategoriesPage } from "./pages/SupportCategoriesPage";

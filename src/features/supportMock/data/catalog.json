@@ -1,0 +1,95 @@
+{
+  "projects": [
+    {
+      "id": 101,
+      "code": "HTKT-NORTH-01",
+      "customerName": "Khách hàng Miền Bắc",
+      "owningRegion": "North",
+      "customerServiceStartAt": "2026-01-01T00:00:00.000Z",
+      "customerServiceEndAt": "2026-12-31T23:59:59.000Z",
+      "isActive": true
+    },
+    {
+      "id": 102,
+      "code": "HTKT-CENTRAL-01",
+      "customerName": "Khách hàng Miền Trung",
+      "owningRegion": "Central",
+      "customerServiceStartAt": "2026-01-01T00:00:00.000Z",
+      "customerServiceEndAt": "2026-12-31T23:59:59.000Z",
+      "isActive": true
+    },
+    {
+      "id": 103,
+      "code": "HTKT-SOUTH-01",
+      "customerName": "Khách hàng Miền Nam",
+      "owningRegion": "South",
+      "customerServiceStartAt": "2026-01-01T00:00:00.000Z",
+      "customerServiceEndAt": "2026-12-31T23:59:59.000Z",
+      "isActive": true
+    }
+  ],
+  "assets": [
+    {
+      "id": 1001,
+      "assetCode": "ASSET-N-001",
+      "supportProjectId": 101,
+      "serialNumber": "SN-NORTH-001",
+      "vendorName": "Vendor A",
+      "status": "Operating"
+    },
+    {
+      "id": 1002,
+      "assetCode": "ASSET-C-001",
+      "supportProjectId": 102,
+      "serialNumber": "SN-CENTRAL-001",
+      "vendorName": "Vendor B",
+      "status": "Operating"
+    }
+  ],
+  "slaPolicies": [
+    {
+      "id": 501,
+      "code": "SLA-N-HIGH-V1",
+      "supportProjectId": 101,
+      "severity": "High",
+      "calendarType": "AlwaysOn",
+      "responseMinutes": 30,
+      "resolutionMinutes": 240,
+      "warningPercent": 60,
+      "riskPercent": 80,
+      "version": 1,
+      "isActive": true
+    },
+    {
+      "id": 502,
+      "code": "SLA-C-MAJOR-V1",
+      "supportProjectId": 102,
+      "severity": "Major",
+      "calendarType": "AlwaysOn",
+      "responseMinutes": 15,
+      "resolutionMinutes": 120,
+      "warningPercent": 60,
+      "riskPercent": 80,
+      "version": 1,
+      "isActive": true
+    },
+    {
+      "id": 503,
+      "code": "SLA-S-MEDIUM-V1",
+      "supportProjectId": 103,
+      "severity": "Medium",
+      "calendarType": "BusinessHours",
+      "responseMinutes": 120,
+      "resolutionMinutes": 1440,
+      "warningPercent": 60,
+      "riskPercent": 80,
+      "version": 1,
+      "isActive": true
+    }
+  ],
+  "categories": [
+    { "id": 1, "code": "NETWORK", "name": "Hạ tầng mạng", "isActive": true },
+    { "id": 2, "code": "SERVER", "name": "Máy chủ và lưu trữ", "isActive": true },
+    { "id": 3, "code": "SECURITY", "name": "An toàn thông tin", "isActive": true }
+  ]
+}

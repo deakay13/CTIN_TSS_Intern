@@ -3,6 +3,7 @@ export {
   default as TicketWorkflowService,
 } from "./services/TicketWorkflowService";
 export { default as SlaClockService } from "./services/SlaClockService";
+export { default as BusinessHoursSlaCalendar } from "./services/BusinessHoursSlaCalendar";
 export { default as TicketNumberService } from "./services/TicketNumberService";
 export { default as TicketEventRepository } from "./repositories/TicketEventRepository";
 export { default as TicketRepository } from "./repositories/TicketRepository";
@@ -25,3 +26,4 @@ export type {
   ISlaDeadlineInput,
   ISlaStateInput,
 } from "./models/ISlaClock";
+export type { IBusinessHoursSlaCalendarOptions } from "./services/BusinessHoursSlaCalendar";

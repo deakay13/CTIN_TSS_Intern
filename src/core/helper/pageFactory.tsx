@@ -4,40 +4,46 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { OnCallPage } from "@features/onCall/pages/OnCallPage";
-import { AssetsPage, SlaPoliciesPage, SupportProjectsPage } from "@features/supportCatalog";
+import {
+  AssetsPage,
+  SlaPoliciesPage,
+  SupportCategoriesPage,
+  SupportProjectsPage,
+} from "@features/supportCatalog";
+import {
+  createMockSupportAccess,
+  getMockAssets,
+  getMockOnCallRotations,
+  getMockSlaPolicies,
+  getMockSupportCategories,
+  getMockSupportProjects,
+  MockTicketDataSource,
+} from "@features/supportMock";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
-import type { ITicketQueueDataSource } from "@features/tickets/viewmodels/useTicketListVM";
-import type { ISupportAccess } from "@features/supportAccess";
 import type { IRouteElements } from "./routes_helper";
 
-const createDenyByDefaultAccess = (currentUser: ICurrentUser): ISupportAccess => ({
-  email: currentUser.email,
-  displayName: currentUser.displayName,
-  isActive: false,
-  roles: [],
-  permittedRegions: [],
-  permittedSupportProjectIds: [],
-  skillIds: [],
-});
-
-const ticketQueueShellDataSource: ITicketQueueDataSource = {
-  loadQueue: async () => [],
-};
+const mockTicketDataSource = new MockTicketDataSource();
 
 export const usePageFactory = (
-  context: WebPartContext,
+  _context: WebPartContext,
   currentUser: ICurrentUser,
 ): IRouteElements => {
-  const access = React.useMemo(() => createDenyByDefaultAccess(currentUser), [currentUser]);
+  const access = React.useMemo(() => createMockSupportAccess(currentUser), [currentUser]);
+  const supportProjects = React.useMemo(getMockSupportProjects, []);
+  const assets = React.useMemo(getMockAssets, []);
+  const slaPolicies = React.useMemo(getMockSlaPolicies, []);
+  const categories = React.useMemo(getMockSupportCategories, []);
+  const onCallRotations = React.useMemo(getMockOnCallRotations, []);
 
   return React.useMemo(() => ({
-    dashboard: <PageLayout title="Điều hành HTKT" description="Dữ liệu điều hành sẽ được tải theo phạm vi truy cập."><div /></PageLayout>,
-    tickets: <ListPage access={access} dataSource={ticketQueueShellDataSource} />,
-    onCall: <OnCallPage />,
-    supportProjects: <SupportProjectsPage />,
-    assets: <AssetsPage />,
-    slaPolicies: <SlaPoliciesPage />,
+    dashboard: <PageLayout title="Điều hành HTKT" description="Đang sử dụng bộ dữ liệu JSON mô phỏng; có thể thay bằng nguồn SharePoint qua cấu hình."><div /></PageLayout>,
+    tickets: <ListPage access={access} dataSource={mockTicketDataSource} />,
+    onCall: <OnCallPage rotations={onCallRotations} />,
+    supportProjects: <SupportProjectsPage projects={supportProjects} />,
+    assets: <AssetsPage assets={assets} />,
+    slaPolicies: <SlaPoliciesPage policies={slaPolicies} />,
+    supportCategories: <SupportCategoriesPage categories={categories} />,
     staffSkills: <PageLayout title="Nhân sự và kỹ năng" description="Dữ liệu năng lực sẽ được tải theo phạm vi truy cập."><div /></PageLayout>,
     importReconciliation: <PageLayout title="Nhập và đối soát" description="Dữ liệu nhập sẽ được kiểm tra trước khi lưu."><div /></PageLayout>,
-  }), [access, context]);
+  }), [access, assets, categories, onCallRotations, slaPolicies, supportProjects]);
 };
