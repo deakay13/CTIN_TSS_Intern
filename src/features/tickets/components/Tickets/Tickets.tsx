@@ -12,6 +12,7 @@ export interface ITicketsProps {
   items: readonly ITicketQueueItem[];
   onQueueChange(queue: TicketQueueKind): void;
   onOpenTicket(ticket: ITicketQueueItem): void;
+  onCreateTicket(): void;
 }
 
 export const Tickets: React.FC<ITicketsProps> = ({
@@ -21,17 +22,18 @@ export const Tickets: React.FC<ITicketsProps> = ({
   items,
   onQueueChange,
   onOpenTicket,
+  onCreateTicket,
 }) => (
   <PageLayout
     title="Yêu cầu hỗ trợ"
     description="Theo dõi và xử lý yêu cầu HTKT theo phạm vi được cấp."
-    actions={<label>
+    actions={<><button type="button" onClick={onCreateTicket}>Tạo yêu cầu</button><label>
         Hàng đợi
         <select value={queue} onChange={(event) => onQueueChange(event.target.value as TicketQueueKind)}>
           <option value="active">Đang xử lý</option>
           <option value="all">Tất cả</option>
         </select>
-      </label>}
+      </label></>}
   >
     <TicketQueue isLoading={isLoading} error={error} items={items} onOpenTicket={onOpenTicket} />
   </PageLayout>

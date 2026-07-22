@@ -22,6 +22,7 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource })
       items={vm.items}
       onQueueChange={vm.setQueue}
       onOpenTicket={(ticket) => navigate(`/tickets/${ticket.id}`)}
+      onCreateTicket={() => navigate("/tickets/new")}
     />
   );
 };
