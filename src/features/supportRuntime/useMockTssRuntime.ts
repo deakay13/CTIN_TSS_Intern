@@ -11,6 +11,7 @@ import {
   MockOperationsDashboardDataSource,
   MockSlaCalendarProvider,
   MockStaffSkillDataSource,
+  MockSupportOrganizationDataSource,
   MockSupportImportDataSource,
   MockTicketCommands,
   MockTicketDataSource,
@@ -62,6 +63,7 @@ export const useMockTssRuntime = (
   );
   const supportImportDataSource = React.useMemo(() => new MockSupportImportDataSource(), []);
   const staffSkillDataSource = React.useMemo(() => new MockStaffSkillDataSource(), []);
+  const supportOrganizationRepository = React.useMemo(() => new MockSupportOrganizationDataSource(), []);
   const importSchemas = React.useMemo(getMockSupportImportSchemas, []);
   const importSources = React.useMemo(getMockSupportImportSources, []);
   const operationsRuntime = useMockOperationsRuntime(mockTicketDataSource, access);
@@ -79,6 +81,7 @@ export const useMockTssRuntime = (
     supportCatalog,
     supportCategories,
     supportImportDataSource,
+    supportOrganizationRepository,
     supportProjects,
     ticketCommands,
     ticketDataSource: mockTicketDataSource,

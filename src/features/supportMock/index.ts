@@ -10,6 +10,7 @@ export { default as MockSlaAlertRepository } from "./MockSlaAlertRepository";
 export { default as MockTicketCommands } from "./MockTicketCommands";
 export { default as MockTicketIntakeDataSource } from "./MockTicketIntakeDataSource";
 export { default as MockStaffSkillDataSource } from "./MockStaffSkillDataSource";
+export { default as MockSupportOrganizationDataSource } from "./MockSupportOrganizationDataSource";
 export { default as MockOperationsDashboardDataSource } from "./MockOperationsDashboardDataSource";
 export { default as MockSupportImportDataSource } from "./MockSupportImportDataSource";
 export { getMockSupportImportSchemas, getMockSupportImportSources } from "./MockImportDefinitions";

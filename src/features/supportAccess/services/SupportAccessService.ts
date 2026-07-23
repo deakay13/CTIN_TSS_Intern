@@ -30,6 +30,7 @@ const ROLE_ACTIONS: Record<SupportRole, readonly SupportAction[]> = {
     "CloseTicket",
     "ManageOnCall",
     "ManageCatalog",
+    "ManageSupportOrganization",
   ],
   ExecutiveReader: ["ViewTicket"],
 };

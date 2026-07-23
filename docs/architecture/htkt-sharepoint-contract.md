@@ -16,6 +16,9 @@ This contract defines the immutable internal names expected by CTIN-TSS. The TSS
 | --- | --- |
 | `TSS_SUPPORT_ACCESS_LIST_TITLE` | Staff profiles, roles and region scope |
 | `TSS_SUPPORT_STAFF_SKILLS_LIST_TITLE` | Staff-to-skill bindings |
+| `TSS_HRM_SUPPORT_CENTER_DEPARTMENT_CODE` | HRM department code used as the root of the TTTK organisation tree |
+| `TSS_HRM_EMPLOYEE_DIRECTORY_LIST_TITLE` | TSS projection of the recursively synchronized TTTK HRM directory |
+| `TSS_SUPPORT_STAFF_LIST_TITLE` | TSS-owned HTKT participation, roles and coverage allocation |
 | `TSS_SUPPORT_PROJECTS_LIST_TITLE` | Customer support projects/contracts |
 | `TSS_SLA_POLICIES_LIST_TITLE` | Versioned SLA policies |
 | `TSS_ASSETS_LIST_TITLE` | Asset and service inventory |
@@ -38,6 +41,36 @@ This contract defines the immutable internal names expected by CTIN-TSS. The TSS
 | `PermittedRegions` | Choice multi | yes | no | Authorized operating regions |
 | `SupportLevel` | Choice | no | no | L1, L2, L3 |
 | `IsActive` | Yes/No | yes | yes | Deny access when false |
+
+### HrmEmployeeDirectory and SupportStaff
+
+`HrmEmployeeDirectory` is a TSS projection of `LST_Departments`, not an HRM source of truth. Synchronization reads the configured centre department and all descendants, then derives people from `Manager`, `DeputyManager`, `Members`, and `Collaborators`. It never writes to HRM or reads `LST_Employees`.
+
+| HrmEmployeeDirectory internal name | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `EmployeeKey` | Single line text | yes | Stable normalized email identity; unique |
+| `Email` | Single line text | yes | Employee email snapshot |
+| `DisplayName` | Single line text | yes | Employee display name snapshot |
+| `DepartmentsJson` | Multiple lines text | yes | Department id/code/name memberships from HRM |
+| `MembershipTypesJson` | Multiple lines text | yes | Manager, DeputyManager, Member and/or Collaborator memberships |
+| `IsInTttk` | Yes/No | yes | False when the person no longer appears under the HRM root |
+| `LastSyncedAt` | Date/time | yes | Most recent HRM synchronization timestamp |
+| `SyncState` | Choice | yes | Synced, RemovedFromHrm, MissingEmail or Error |
+
+| SupportStaff internal name | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `EmployeeKey` | Single line text | yes | Reference to the TSS directory business key; unique |
+| `EmailSnapshot` | Single line text | yes | Immutable employee email at allocation time |
+| `DisplayNameSnapshot` | Single line text | yes | Immutable employee name at allocation time |
+| `OrganizationRole` | Choice | yes | CenterLeader, RegionalLeader, Coordinator or SupportEngineer |
+| `SupportLevel` | Choice | no | L1, L2 or L3 when applicable |
+| `SupportedRegions` | Choice multi | yes | North, Central and/or South coverage |
+| `IsActive` | Yes/No | yes | Whether the allocation is currently in force |
+| `EffectiveFrom` | Date/time | yes | Allocation effective start |
+| `EffectiveTo` | Date/time | no | Allocation effective end |
+| `Note` | Multiple lines text | no | Operational note |
+| `ConfiguredByEmail` | Single line text | yes | Actor who made the allocation decision |
+| `ConfiguredAt` | Date/time | yes | Allocation decision timestamp |
 
 ### SupportProjects
 

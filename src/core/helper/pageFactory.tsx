@@ -11,6 +11,7 @@ import {
 } from "@features/supportCatalog";
 import { SlaManagementPage } from "@features/supportSla";
 import { StaffSkillsPage } from "@features/staffSkills";
+import { SupportOrganizationPage } from "@features/supportOrganization";
 import { SupportImportPage } from "@features/supportImport";
 import { useTssRuntime } from "@features/supportRuntime";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
@@ -36,6 +37,7 @@ export const usePageFactory = (
     supportCatalog,
     supportCategories,
     supportImportDataSource,
+    supportOrganizationRepository,
     supportProjects,
     ticketCommands,
     ticketDataSource,
@@ -113,6 +115,7 @@ export const usePageFactory = (
     slaPolicies: <SlaManagementPage actor={access} catalog={slaPolicyCatalog} projects={supportProjects} />,
     supportCategories: <SupportCategoriesPage catalog={supportCatalog} />,
     staffSkills: <StaffSkillsPage dataSource={staffSkillDataSource} />,
+    supportOrganization: <SupportOrganizationPage actor={access} repository={supportOrganizationRepository} />,
     importReconciliation: <SupportImportPage schemas={importSchemas} sources={importSources} dataSource={supportImportDataSource} />,
   }), [
     access,
@@ -127,6 +130,7 @@ export const usePageFactory = (
     supportCatalog,
     supportCategories,
     supportImportDataSource,
+    supportOrganizationRepository,
     staffSkillDataSource,
     supportProjects,
     ticketCommands,

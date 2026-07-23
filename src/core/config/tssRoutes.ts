@@ -9,6 +9,7 @@ export type TssRouteKey =
   | "supportCategories"
   | "slaPolicies"
   | "staffSkills"
+  | "supportOrganization"
   | "importReconciliation";
 
 export interface ITssRouteMeta {
@@ -31,6 +32,7 @@ export const TSS_ROUTES: readonly ITssRouteMeta[] = [
   { key: "supportCategories", path: "/support-categories", label: "Danh mục hỗ trợ", icon: "BulletedList", description: "Phân loại dịch vụ và yêu cầu hỗ trợ." },
   { key: "slaPolicies", path: "/sla-policies", label: "Chính sách SLA", icon: "Timer", description: "Mục tiêu và lịch phục vụ." },
   { key: "staffSkills", path: "/staff-skills", label: "Nhân sự và kỹ năng", icon: "People", description: "Năng lực và phạm vi hỗ trợ." },
+  { key: "supportOrganization", path: "/support-organization", label: "Tổ chức HTKT", icon: "Org", description: "Đồng bộ nhân sự TTTK và phân bổ tổ chức hỗ trợ." },
   { key: "importReconciliation", path: "/import-reconciliation", label: "Nhập và đối soát", icon: "BulkUpload", description: "Nhập master data có kiểm soát." },
 ];
 

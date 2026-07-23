@@ -15,6 +15,7 @@ export const SUPPORT_ACTIONS = [
   "CloseTicket",
   "ManageOnCall",
   "ManageCatalog",
+  "ManageSupportOrganization",
 ] as const;
 
 export type SupportAction = (typeof SUPPORT_ACTIONS)[number];

@@ -1,0 +1,25 @@
+{
+  "directory": [
+    {
+      "employeeKey": "lead.north@ctin.vn",
+      "email": "lead.north@ctin.vn",
+      "displayName": "Trưởng nhóm HTKT Miền Bắc",
+      "departments": [{ "id": 101, "code": "TTTK-N", "name": "TTTK Miền Bắc" }],
+      "membershipTypes": ["Manager"],
+      "isInTttk": true,
+      "lastSyncedAt": "2026-07-23T00:00:00.000Z",
+      "syncState": "Synced"
+    },
+    {
+      "employeeKey": "engineer.north@ctin.vn",
+      "email": "engineer.north@ctin.vn",
+      "displayName": "Kỹ sư HTKT Miền Bắc",
+      "departments": [{ "id": 101, "code": "TTTK-N", "name": "TTTK Miền Bắc" }],
+      "membershipTypes": ["Member"],
+      "isInTttk": true,
+      "lastSyncedAt": "2026-07-23T00:00:00.000Z",
+      "syncState": "Synced"
+    }
+  ],
+  "staff": []
+}

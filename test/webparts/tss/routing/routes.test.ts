@@ -5,6 +5,7 @@ describe("TSS routes", () => {
     const routeKeys = getNavigableTssRoutes().map((route) => route.key);
 
     expect(routeKeys).toContain("ticketIntake");
+    expect(routeKeys).toContain("supportOrganization");
     expect(routeKeys).not.toContain("ticketDetail");
   });
 });
