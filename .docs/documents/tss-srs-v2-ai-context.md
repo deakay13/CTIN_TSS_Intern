@@ -688,9 +688,362 @@ Ticket nên lưu cả Lookup ID và snapshot CustomerCode/ProjectCode/SerialNumb
 
 ## 8. SLA — Quản lý cam kết dịch vụ
 
+### 8.1. Mục tiêu và phụ thuộc
+
+SLA quản lý definition, version, Business Calendar, Project-Severity mapping, deadline snapshot, trạng thái, pause/resume, warning và escalation. SLA dùng Project từ MDM, permission từ ADM và cung cấp deadline/event cho TKT/REP.
+
+**Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+### 8.2. Functional Requirements
+
+#### SLA-FR-01 — Quản lý SLA Definition
+
+- **Yêu cầu:** Tạo/cập nhật SLA theo code, name, Severity, calendar và thời lượng Response/Onsite/Workaround/Resolution.
+- **Actor:** System Admin, Điều phối HTKT.
+- **Validation:** Thời lượng dương; Calendar active; code/version hợp lệ.
+- **Liên quan:** SLA-BR-02, SLA-BR-04, SLA-FL-01; `TSS_SLADefinitions`.
+- **Nghiệm thu — Suy ra:** Draft hợp lệ có thể publish; dữ liệu lỗi bị chặn tại field.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-FR-02 — Cấu hình warning và escalation
+
+- **Yêu cầu:** Cấu hình threshold theo phần trăm/thời lượng và action Warn/Escalate L1/L2/L3/Lãnh đạo.
+- **Actor:** System Admin, Điều phối HTKT.
+- **Validation:** Threshold có thứ tự hợp lệ; recipient và action tồn tại.
+- **Liên quan:** SLA-BR-08, SLA-FL-01, SLA-FL-05; `TSS_SLAWarnings`.
+- **Nghiệm thu — Suy ra:** Một event key chỉ tạo một notification intent tại mỗi ngưỡng.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-FR-03 — Quản lý Business Calendar
+
+- **Yêu cầu:** Quản lý ngày làm việc, cuối tuần, ngày nghỉ/lễ và timezone.
+- **Actor:** System Admin.
+- **Validation:** TimeZoneId bắt buộc; ngày ngoại lệ duy nhất; calendar active trước khi dùng.
+- **Liên quan:** SLA-BR-04, SLA-FL-01; `TSS_BusinessCalendars`, `TSS_BusinessCalendarDays`.
+- **Nghiệm thu — Suy ra:** Deadline tính đúng qua cuối tuần, ngày lễ, timezone và DST khi áp dụng.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-FR-04 — Publish và version SLA
+
+- **Yêu cầu:** Publish/version SLA; version mới không tự đổi deadline snapshot của Ticket hiện hữu.
+- **Actor:** System.
+- **Validation:** Published version immutable; không có version active xung đột cùng hiệu lực/priority.
+- **Liên quan:** SLA-BR-02, SLA-BR-03, SLA-BR-09, SLA-FL-01.
+- **Nghiệm thu — Suy ra:** Ticket cũ giữ SlaCode/Version/deadline; Ticket mới dùng version hiệu lực.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-FR-05 — Resolve SLA theo Project và Severity
+
+- **Yêu cầu:** Chọn SLA theo Project + Severity, có default priority thấp hơn.
+- **Actor:** System.
+- **Validation:** Chỉ Published/effective; priority nhỏ nhất, sau đó ngày hiệu lực mới nhất.
+- **Liên quan:** SLA-BR-01, SLA-BR-02, SLA-FL-02; `TSS_ProjectSLAMappings`.
+- **Nghiệm thu — Suy ra:** Test mapping hiển thị rule được chọn cho từng Severity; mapping trùng bị chặn.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-FR-06 — Tính deadline Ticket
+
+- **Yêu cầu:** Khi Ticket hợp lệ được tạo, tính ResponseDue, OnsiteDue, WorkaroundDue và ResolutionDue.
+- **Actor:** System.
+- **Validation:** Ticket có Project/Severity; SLA mapping/default và Calendar hợp lệ.
+- **Liên quan:** SLA-BR-03, SLA-BR-04, SLA-BR-07, SLA-FL-03; `TSS_TicketSLA`.
+- **Nghiệm thu — Suy ra:** Lưu snapshot và `SLA_STARTED`; thiếu SLA/Calendar được cảnh báo/log, không tạo deadline giả.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-FR-07 — Cập nhật SLA status và actual event
+
+- **Yêu cầu:** Cập nhật Not Started/On Track/At Risk/Breached/Met và ghi actual milestone.
+- **Actor:** System.
+- **Validation:** FirstResponseAt/ResolvedAt chỉ ghi lần đầu; sửa cần permission và audit; remaining time không âm.
+- **Liên quan:** SLA-BR-05, SLA-BR-07; `TSS_TicketSLAEvents`.
+- **Nghiệm thu — Suy ra:** Quá deadline chuyển Breached; đạt milestone trong hạn tạo trạng thái/event Met phù hợp.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-FR-08 — Pause và Resume SLA
+
+- **Yêu cầu:** Pause/resume có kiểm soát cho Waiting Customer hoặc Approved Hold và cộng bù thời gian.
+- **Actor:** Team Lead, Support Engineer.
+- **Validation:** Bắt buộc reason, approver khi cấu hình; Ticket chưa Closed; chỉ resume khi có pause active.
+- **Liên quan:** SLA-BR-06, SLA-FL-04.
+- **Nghiệm thu — Suy ra:** Deadline được cộng đúng approved paused duration; mọi pause/resume có event và audit.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-FR-09 — Scheduled warning và escalation
+
+- **Yêu cầu:** Scheduled flow gửi cảnh báo/escalation cho assignee, Team Lead và lãnh đạo.
+- **Actor:** System.
+- **Validation:** Query `NextSlaActionAt` theo batch; notification idempotent; retry có kiểm soát.
+- **Liên quan:** SLA-BR-08, SLA-FL-05; Notification/Integration Log.
+- **Nghiệm thu — Suy ra:** Gửi thành công hoặc Failed log có retry count; không tạo duplicate khi chạy lại.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-FR-10 — Hiển thị và recalculation SLA
+
+- **Yêu cầu:** Hiển thị SLA clock/timeline và cho phép recalculation có lý do/audit.
+- **Actor:** Team Lead, Support Engineer.
+- **Validation:** Recalculate cần permission, reason và lưu before/after.
+- **Liên quan:** SLA-BR-09; Ticket Detail, `TSS_TicketSLAEvents`.
+- **Nghiệm thu — Suy ra:** Confirm dialog nêu Ticket/version mới; cancel không thay dữ liệu; confirm tạo audit.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+### 8.3. Business Rules
+
+| ID | Tên | Quy tắc |
+| --- | --- | --- |
+| SLA-BR-01 | Project Severity Match | Chọn SLA theo Project + Severity; nếu nhiều rule thì Priority nhỏ nhất và ngày hiệu lực mới nhất. |
+| SLA-BR-02 | Published Only | Chỉ SLA Published và đang hiệu lực được áp dụng. |
+| SLA-BR-03 | Snapshot Deadline | Ticket lưu SLA ID, Version, duration và deadline snapshot khi áp dụng. |
+| SLA-BR-04 | Calendar Consistency | Mọi phép tính dùng cùng timezone và Business Calendar đã snapshot. |
+| SLA-BR-05 | Actual Event Once | FirstResponseAt/ResolvedAt chỉ ghi lần đầu; sửa cần permission và audit. |
+| SLA-BR-06 | Pause Requires Reason | Pause bắt buộc reason, approver và status thuộc danh sách cho phép. |
+| SLA-BR-07 | No Negative Time | Remaining time không âm; quá deadline chuyển Breached. |
+| SLA-BR-08 | Warning Idempotent | Mỗi warning/escalation threshold chỉ gửi một lần cho mỗi SLA event key. |
+| SLA-BR-09 | Recalculation Controlled | Recalculate cần permission, reason và lưu before/after. |
+
+**Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+### 8.4. Business Flows
+
+| ID | Actor | Trigger và luồng chính | Ngoại lệ/Kết quả |
+| --- | --- | --- | --- |
+| SLA-FL-01 | System Admin/SLA Manager | Nhập definition/duration/threshold/calendar → Draft → Publish | Duration/threshold lỗi hoặc version xung đột: chặn; Published sẵn sàng cho Ticket mới |
+| SLA-FL-02 | Điều phối HTKT, PM | Chọn SLA theo Severity → priority/effective period → lưu mapping → test rule | SLA hết hiệu lực/mapping trùng: chặn; Ticket mới resolve được SLA |
+| SLA-FL-03 | System | Đọc Ticket → resolve SLA → tính qua calendar → lưu snapshot → `SLA_STARTED` | Thiếu SLA: Not Configured/cảnh báo; Calendar lỗi: integration error, không tạo deadline |
+| SLA-FL-04 | Support Engineer, Team Lead | Chọn waiting/reason → approve pause → resume → cộng bù deadline | Status không cho pause hoặc không có pause active: chặn |
+| SLA-FL-05 | System, Team Lead | Scheduled query → evaluate rule → tạo idempotent log → gửi → cập nhật next action | Query/send lỗi: retry/log; không tạo duplicate |
+
+**Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+### 8.5. Data Contract
+
+| List.Field | Type | Required | Unique | Indexed | Ý nghĩa |
+| --- | --- | --- | --- | --- | --- |
+| `TSS_SLADefinitions.SlaCode` | Text | Yes | Yes | Yes | Mã SLA logic |
+| `TSS_SLADefinitions.Version` | Number | Yes | No | Yes | Version immutable khi Published |
+| `TSS_SLADefinitions.Severity` | Choice | Yes | No | Yes | Critical/High/Medium/Low |
+| `TSS_SLADefinitions.CalendarId` | Lookup | Yes | No | Yes | Business Calendar |
+| `TSS_SLADefinitions.ResponseMinutes` | Number | Yes | No | No | Response target |
+| `TSS_SLADefinitions.OnsiteMinutes` | Number | No | No | No | Onsite target |
+| `TSS_SLADefinitions.WorkaroundMinutes` | Number | No | No | No | Workaround target |
+| `TSS_SLADefinitions.ResolutionMinutes` | Number | No | No | No | Resolution target |
+| `TSS_SLAWarnings.ThresholdPercent` | Number | Yes | No | Yes | Ví dụ 50/80/100 |
+| `TSS_SLAWarnings.ActionType` | Choice | Yes | No | Yes | Warn/EscalateL1/L2/L3/Leadership |
+| `TSS_BusinessCalendars.TimeZoneId` | Text | Yes | No | Yes | Timezone chuẩn |
+| `TSS_BusinessCalendarDays.Date` | Date | Yes | Yes | Yes | Ngày làm việc/nghỉ ngoại lệ |
+| `TSS_ProjectSLAMappings.ProjectId` | Lookup | Yes | No | Yes | Project |
+| `TSS_ProjectSLAMappings.Severity` | Choice | Yes | No | Yes | Severity |
+| `TSS_ProjectSLAMappings.SlaDefinitionId` | Lookup | Yes | No | Yes | SLA Published |
+| `TSS_TicketSLA.TicketId` | Lookup | Yes | Yes | Yes | Một SLA snapshot/Ticket |
+| `TSS_TicketSLA.ResponseDueAt` | DateTime | No | No | Yes | Response deadline |
+| `TSS_TicketSLA.ResolutionDueAt` | DateTime | No | No | Yes | Resolution deadline |
+| `TSS_TicketSLA.SlaStatus` | Choice | Yes | No | Yes | On Track/At Risk/Breached/Met |
+| `TSS_TicketSLAEvents.EventType` | Choice | Yes | No | Yes | START/WARN/PAUSE/RESUME/BREACH/MET |
+
+**Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+### 8.6. Screen Contracts
+
+#### SLA-SC-01 — Danh sách SLA và cảnh báo
+
+- **Route:** `TSS > Admin > SLA`.
+- **Actor:** System Admin, Điều phối HTKT theo permission.
+- **UI:** Search; SLA code, Severity, Response/Resolution, Status; tab SLA Definitions, Project Mapping, Business Calendar, Warning Policy, SLA Events.
+- **Responsive:** Desktop sidebar/bảng; mobile danh sách thu gọn và action Thêm SLA.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-SC-02 — Tạo/chỉnh sửa SLA
+
+- **Input:** Code, Severity, effective dates, duration, Calendar, warning threshold và recipient.
+- **Action:** Lưu Draft, Publish hoặc Hủy; Publish validate duration/threshold/reference/version.
+- **UI:** Preview duration, Calendar và warning policy trước publish; lỗi giữ dữ liệu form.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
+#### SLA-SC-03 — Xác nhận recalculation
+
+- **Actor:** Actor có permission recalculation.
+- **UI:** Confirm dialog desktop/mobile nêu rõ Ticket, version mới và hành động được audit.
+- **Action:** Hủy hoặc Tính lại; confirm bắt buộc reason và lưu before/after.
+- **Nguồn:** `3.20260728-FL_SRS-SLA-v2.0.md`
+
 <a id="module-frm"></a>
 
 ## 9. FRM — Dynamic Form và Template
+
+### 9.1. Mục tiêu và phụ thuộc
+
+FRM cho phép cấu hình Form Template và Email Template theo version mà không sửa mã SPFx. Runtime resolver chọn template theo Action + Scope + Priority; TKT dùng form khi Resolve/Close/Escalate/Approve, còn INT/TKT/SLA dùng Email Template cho notification.
+
+**Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+### 9.2. Functional Requirements
+
+#### FRM-FR-01 — Quản lý Form Template
+
+- **Yêu cầu:** Tạo/cập nhật template với code, name, Action, Scope, Version và Draft/Published/Archived.
+- **Actor:** System Admin.
+- **Validation:** TemplateCode logic duy nhất; ScopeValue tồn tại; effective period hợp lệ.
+- **Liên quan:** FRM-BR-02, FRM-BR-09, FRM-FL-01; `TSS_FormTemplates`.
+- **Nghiệm thu — Suy ra:** Template mới bắt đầu Draft version 1 và mở được Field Designer.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-FR-02 — Cấu hình field động
+
+- **Yêu cầu:** Field có FieldCode, label, type, required, order, default, choices, help text và validation.
+- **Actor:** System Admin.
+- **Validation:** FieldCode duy nhất trong version; choice/regex/config phù hợp type.
+- **Liên quan:** FRM-BR-04, FRM-BR-05, FRM-FL-02; `TSS_FormFields`.
+- **Nghiệm thu — Suy ra:** Lưu field cập nhật preview theo DisplayOrder và ghi audit.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-FR-03 — Hỗ trợ các field type chuẩn
+
+- **Yêu cầu:** Single line, multiple lines, choice, multi choice, number, date/time, yes/no, user, URL và attachment link.
+- **Actor:** System Admin.
+- **Validation:** Renderer và validator dùng cùng FieldType/OptionsJson; không thực thi custom code.
+- **Liên quan:** FRM-BR-01, FRM-BR-04, FRM-FL-02.
+- **Nghiệm thu — Suy ra:** Mỗi type render đúng control và serialize dữ liệu nhất quán.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-FR-04 — Resolve template runtime
+
+- **Yêu cầu:** Chọn template theo Action + Project/Customer/TicketType/Severity/Status với priority và Default fallback.
+- **Actor:** System.
+- **Validation:** Chỉ Published/effective; resolver deterministic; action bắt buộc phải có Default.
+- **Liên quan:** FRM-BR-02, FRM-BR-03, FRM-FL-03, FRM-FL-04.
+- **Nghiệm thu — Suy ra:** Cùng context/version cho cùng kết quả; publish bị chặn nếu thiếu Default bắt buộc.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-FR-05 — Render và validate form
+
+- **Yêu cầu:** Render form trong Ticket Detail/Resolve/Close/Escalate và validate required trước khi lưu.
+- **Actor:** Support Engineer, Team Lead.
+- **Validation:** Field theo DisplayOrder; required/validation phải đạt trước transition.
+- **Liên quan:** FRM-BR-05, FRM-FL-04; TKT-FR-08.
+- **Nghiệm thu — Suy ra:** Lưu response lỗi không đổi Ticket status và giữ dữ liệu form để retry.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-FR-06 — Lưu Form Response theo version
+
+- **Yêu cầu:** Lưu Ticket, TemplateCode/Version, ResponseJson và ResponseSummary.
+- **Actor:** System.
+- **Validation:** Response tham chiếu version đã render; summary chỉ denormalize trường cần tìm kiếm/báo cáo.
+- **Liên quan:** FRM-BR-06, FRM-FL-04; `TSS_FormResponses`.
+- **Nghiệm thu — Suy ra:** Xem lịch sử dùng đúng version cũ, không render lại theo version mới.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-FR-07 — Khóa lịch sử và archive
+
+- **Yêu cầu:** Version mới không đổi response lịch sử; template đã dùng chỉ được archive.
+- **Actor:** System Admin, System.
+- **Validation:** Published version immutable; không physical delete template đã dùng.
+- **Liên quan:** FRM-BR-06, FRM-BR-09, FRM-FL-03.
+- **Nghiệm thu — Suy ra:** Publish version mới chỉ ảnh hưởng Ticket/action mới; lịch sử giữ TemplateCode/Version.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-FR-08 — Quản lý Email Template
+
+- **Yêu cầu:** Template cho acknowledgement, progress, resolution, closure và escalation với biến whitelist.
+- **Actor:** System Admin.
+- **Validation:** Subject/body sanitize; chỉ biến whitelist; không script/HTML nguy hiểm.
+- **Liên quan:** FRM-BR-01, FRM-BR-07, FRM-BR-08, FRM-FL-05; `TSS_EmailTemplates`.
+- **Nghiệm thu — Suy ra:** Preview hiển thị biến thiếu và policy quyết định cảnh báo/chặn publish.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-FR-09 — Preview Form/Email Template
+
+- **Yêu cầu:** Preview bằng Ticket mẫu và cảnh báo field/variable không hợp lệ trước publish.
+- **Actor:** System Admin, Team Lead.
+- **Validation:** Không resolve được context vẫn cho preview cấu trúc kèm cảnh báo.
+- **Liên quan:** FRM-BR-03, FRM-BR-07, FRM-FL-03, FRM-FL-05.
+- **Nghiệm thu — Suy ra:** Preview không tạo response/notification thật và phản ánh đúng runtime resolver.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-FR-10 — Audit và an toàn template
+
+- **Yêu cầu:** Audit create/edit/publish/archive; không cho script hoặc HTML nguy hiểm.
+- **Actor:** System.
+- **Validation:** Sanitize trước hiển thị/gửi; mọi lifecycle change có audit.
+- **Liên quan:** FRM-BR-01, FRM-BR-08, FRM-BR-09.
+- **Nghiệm thu — Suy ra:** Payload nguy hiểm bị chặn/loại bỏ có thông báo; audit truy được actor/before/after.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+### 9.3. Business Rules
+
+| ID | Tên | Quy tắc |
+| --- | --- | --- |
+| FRM-BR-01 | No Custom Script | Không lưu hoặc thực thi JavaScript/custom code trong template. |
+| FRM-BR-02 | Published Only | Runtime chỉ dùng template Published trong thời gian hiệu lực. |
+| FRM-BR-03 | Deterministic Resolution | Chọn theo priority và scope cụ thể nhất; action bắt buộc có Default fallback. |
+| FRM-BR-04 | Field Code Unique | FieldCode duy nhất trong một Template Version. |
+| FRM-BR-05 | Required Validation | Required/validation phải đạt trước khi đổi trạng thái nghiệp vụ. |
+| FRM-BR-06 | Version Lock | Response lưu TemplateCode + Version và không render lịch sử bằng version mới. |
+| FRM-BR-07 | Safe Variables | Email chỉ dùng biến whitelist; biến không resolve được xử lý theo policy. |
+| FRM-BR-08 | Sanitize Output | HTML/rich text được sanitize trước hiển thị hoặc gửi. |
+| FRM-BR-09 | Soft Delete | Template Published/đã dùng chỉ được Archive. |
+
+**Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+### 9.4. Business Flows
+
+| ID | Actor | Trigger và luồng chính | Ngoại lệ/Kết quả |
+| --- | --- | --- | --- |
+| FRM-FL-01 | System Admin | Nhập code/name/action/scope/priority/effective → lưu Draft → mở Field Designer | Code trùng/scope không tồn tại: chặn; tạo Draft version 1 |
+| FRM-FL-02 | System Admin | Thêm field → cấu hình required/options/validation → sắp order → lưu | Choice/regex lỗi hoặc FieldCode trùng: chặn; Draft có field hợp lệ |
+| FRM-FL-03 | System Admin, Team Lead | Chọn Ticket mẫu → preview/validate → publish → khóa version | Context không resolve: cảnh báo; thiếu Default: chặn publish |
+| FRM-FL-04 | Support Engineer, Team Lead | Chọn action → resolve version → nhập → validate → lưu response → tiếp tục transition | Thiếu template: fallback/chặn; lưu response lỗi: giữ form, không đổi status |
+| FRM-FL-05 | System Admin | Chọn type/scope → nhập subject/body → sanitize/validate → preview | Script/HTML nguy hiểm: chặn; biến thiếu: cảnh báo hoặc chặn theo policy |
+
+**Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+### 9.5. Data Contract
+
+| List.Field | Type | Required | Unique | Indexed | Ý nghĩa |
+| --- | --- | --- | --- | --- | --- |
+| `TSS_FormTemplates.TemplateCode` | Text | Yes | Yes | Yes | Mã logic |
+| `TSS_FormTemplates.Version` | Number | Yes | No | Yes | Version |
+| `TSS_FormTemplates.Action` | Choice | Yes | No | Yes | Create/Update/Resolve/Close/Escalate/Approve |
+| `TSS_FormTemplates.ScopeType` | Choice | Yes | No | Yes | Default/Customer/Project/TicketType/Severity/Status |
+| `TSS_FormTemplates.ScopeValueKey` | Text | No | No | Yes | Giá trị scope |
+| `TSS_FormTemplates.Priority` | Number | Yes | No | Yes | Resolver priority |
+| `TSS_FormTemplates.Status` | Choice | Yes | No | Yes | Draft/Published/Archived |
+| `TSS_FormFields.TemplateId` | Lookup | Yes | No | Yes | Template version |
+| `TSS_FormFields.FieldCode` | Text | Yes | No | Yes | Mã field |
+| `TSS_FormFields.FieldLabel` | Text | Yes | No | No | Nhãn |
+| `TSS_FormFields.FieldType` | Choice | Yes | No | Yes | Text/Choice/Date/User/... |
+| `TSS_FormFields.IsRequired` | Yes/No | Yes | No | Yes | Bắt buộc |
+| `TSS_FormFields.DisplayOrder` | Number | Yes | No | Yes | Thứ tự |
+| `TSS_FormFields.OptionsJson` | Multiple lines | No | No | No | Choices/default/validation |
+| `TSS_FormResponses.TicketId` | Lookup | Yes | No | Yes | Ticket |
+| `TSS_FormResponses.TemplateCodeVersion` | Text | Yes | No | Yes | Khóa version |
+| `TSS_FormResponses.ResponseJson` | Multiple lines | Yes | No | No | Dữ liệu động |
+| `TSS_FormResponses.ResponseSummary` | Multiple lines | No | No | No | Tóm tắt cho search/report |
+| `TSS_EmailTemplates.TemplateType` | Choice | Yes | No | Yes | Ack/Progress/Resolution/Closure/Escalation |
+| `TSS_EmailTemplates.SubjectBody` | Text/Multiple lines | Yes | No | No | Nội dung đã sanitize |
+
+**Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+### 9.6. Screen Contracts
+
+#### FRM-SC-01 — Danh sách Form và Email Template
+
+- **Route:** `TSS > Admin > Form Templates`.
+- **Actor:** System Admin; Team Lead xem/preview theo permission.
+- **UI:** Search; Code/Action, Scope/Version, Status; tab Form Templates, Field Designer, Email Templates, Variables, Preview.
+- **Responsive:** Desktop sidebar/bảng; mobile danh sách thu gọn và action Thêm Form Template.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-SC-02 — Field Designer
+
+- **Input:** FieldCode, Label, Type, Required, Default, Choices, Validation, HelpText, DisplayOrder.
+- **Action:** Add/Edit/Reorder field, Preview, Publish hoặc Hủy.
+- **Validation:** Chỉ Draft được sửa; field config phải hợp lệ và code không trùng trong version.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
+
+#### FRM-SC-03 — Xác nhận publish
+
+- **UI:** Confirm dialog desktop/mobile nêu rõ template/version và việc Ticket mới dùng version này trong khi lịch sử giữ version cũ.
+- **Action:** Hủy hoặc Publish; publish khóa version và ghi audit.
+- **Nguồn:** `6.20260728-FL_SRS-FRM-v2.0.md`
 
 <a id="module-tkt"></a>
 
