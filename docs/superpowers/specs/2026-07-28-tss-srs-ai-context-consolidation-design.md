@@ -1,275 +1,277 @@
-# TSS SRS v2.0 AI Context Consolidation Design
+# Thiết kế hợp nhất SRS TSS v2.0 thành tài liệu ngữ cảnh cho AI
 
-**Date:** 2026-07-28  
-**Status:** Approved for implementation planning  
-**Target artifact:** `.docs/documents/tss-srs-v2-ai-context.md`
+**Ngày:** 2026-07-28
 
-## 1. Purpose
+**Trạng thái:** Đã duyệt, chờ lập kế hoạch triển khai
 
-Create one canonical, AI-readable Markdown document from the eight TSS/TMS SRS v2.0 source documents. The document will be optimized for AI-assisted development and code review while remaining readable and auditable by developers, business analysts, and testers.
+**Tài liệu đầu ra:** `.docs/documents/tss-srs-v2-ai-context.md`
 
-The consolidated document will describe the target TSS/TMS requirements. It will not mix in the current repository implementation, reverse-engineered legacy documentation, or inferred implementation status.
+## 1. Mục đích
 
-## 2. Source of Truth
+Tạo một tài liệu Markdown chuẩn duy nhất từ tám tài liệu SRS v2.0 của TSS/TMS. Tài liệu được tối ưu để AI hỗ trợ phát triển và review code, đồng thời vẫn dễ đọc và kiểm toán đối với Developer, Business Analyst và Tester.
 
-The only normative inputs are:
+Tài liệu hợp nhất chỉ mô tả yêu cầu mục tiêu của TSS/TMS. Tài liệu không trộn lẫn hiện trạng triển khai trong repository, tài liệu reverse-engineered cũ hoặc các nhận định chưa được SRS xác nhận.
 
-1. `0.20260728-SL_SRS-TSS-v2.0.md` — System-level SRS
-2. `1.20260728-FL_SRS-ADM-v2.0.md` — Administration and RBAC
-3. `2.20260728-FL_SRS-MDM-v2.0.md` — Customer, Project, and Device
-4. `3.20260728-FL_SRS-SLA-v2.0.md` — SLA Management
-5. `4.20260728-FL_SRS-TKT-v2.0.md` — Ticket Lifecycle
-6. `5.20260728-FL_SRS-INT-v2.0.md` — Email and Chat Intake
-7. `6.20260728-FL_SRS-FRM-v2.0.md` — Dynamic Forms and Templates
-8. `7.20260728-FL_SRS-REP-v2.0.md` — Dashboard and Reports
+## 2. Nguồn chuẩn
 
-The source directory is:
+Chỉ tám tài liệu sau được xem là nguồn yêu cầu chuẩn:
+
+1. `0.20260728-SL_SRS-TSS-v2.0.md` — SRS cấp hệ thống
+2. `1.20260728-FL_SRS-ADM-v2.0.md` — Quản trị và RBAC
+3. `2.20260728-FL_SRS-MDM-v2.0.md` — Khách hàng, Dự án và Thiết bị
+4. `3.20260728-FL_SRS-SLA-v2.0.md` — Quản lý SLA
+5. `4.20260728-FL_SRS-TKT-v2.0.md` — Vòng đời Ticket
+6. `5.20260728-FL_SRS-INT-v2.0.md` — Tiếp nhận Email và Chat
+7. `6.20260728-FL_SRS-FRM-v2.0.md` — Dynamic Form và Template
+8. `7.20260728-FL_SRS-REP-v2.0.md` — Dashboard và Báo cáo
+
+Thư mục chứa tài liệu nguồn:
 
 `C:\Users\ASUS\Documents\company-project\check-xlsx\markdown\TSS`
 
-Excel conversion metadata, merged-cell descriptions, cell coordinates, empty rows, and other conversion artifacts are non-normative and will be excluded.
+Metadata của Excel, mô tả merged cell, tọa độ ô, dòng trống và các thành phần phát sinh trong quá trình chuyển đổi sang Markdown không phải là yêu cầu chuẩn và sẽ bị loại bỏ.
 
-## 3. Selected Approach
+## 3. Phương án được chọn
 
-Use a top-down hybrid structure:
+Sử dụng cấu trúc kết hợp theo hướng từ tổng quan đến chi tiết:
 
-- Begin with a compact system context so an AI can quickly understand the project.
-- Present global architecture, actors, access control, terminology, and the end-to-end lifecycle before module details.
-- Organize detailed requirements by module and preserve stable requirement identifiers.
-- Use structured records inside each module so an AI can retrieve individual requirements accurately.
-- End with a unified data model, cross-cutting requirements, and traceability indexes.
+- Mở đầu bằng ngữ cảnh hệ thống cô đọng để AI nhanh chóng hiểu dự án.
+- Trình bày kiến trúc chung, actor, kiểm soát truy cập, thuật ngữ và vòng đời nghiệp vụ xuyên suốt trước phần chi tiết module.
+- Tổ chức yêu cầu chi tiết theo module và giữ nguyên mã định danh ổn định.
+- Dùng các record có cấu trúc trong từng module để AI truy xuất chính xác từng yêu cầu.
+- Kết thúc bằng mô hình dữ liệu hợp nhất, yêu cầu xuyên suốt và các chỉ mục truy vết.
 
-This approach combines narrative context with machine-friendly requirement records. It avoids both a noisy verbatim merge and a flat catalog that loses business flow.
+Phương án này kết hợp ngữ cảnh diễn giải với cấu trúc yêu cầu thân thiện cho máy. Nó tránh được nhược điểm của việc ghép nguyên văn nhiều nhiễu và của catalog phẳng làm mất mạch nghiệp vụ.
 
-## 4. Document Architecture
+## 4. Kiến trúc tài liệu
 
-The target document will use the following top-level structure:
+Tài liệu đầu ra sử dụng các phần cấp cao sau.
 
-### 4.1. AI Reading Guide
+### 4.1. Hướng dẫn đọc dành cho AI
 
-- Document purpose and scope
-- Normative sources
-- Interpretation rules for `MUST`, `SHOULD`, and `MAY`
-- Requirement ID conventions
-- Guidance for lookup by requirement, rule, flow, entity, and screen
-- Authority and conflict-handling rules
+- Mục đích và phạm vi tài liệu
+- Danh sách nguồn chuẩn
+- Quy tắc diễn giải `MUST`, `SHOULD` và `MAY`
+- Quy ước mã định danh yêu cầu
+- Cách tra cứu theo requirement, rule, flow, entity và screen
+- Quy tắc ưu tiên nguồn và xử lý xung đột
 
-### 4.2. Business Overview
+### 4.2. Tổng quan nghiệp vụ
 
-- Current problem
-- TSS/TMS solution
-- Objectives and business value
-- Success criteria
-- In-scope and out-of-scope boundaries
-- Stakeholders
-- Core glossary
+- Bài toán hiện tại
+- Giải pháp TSS/TMS
+- Mục tiêu và giá trị nghiệp vụ
+- Tiêu chí thành công
+- Phạm vi và ngoài phạm vi
+- Các bên liên quan
+- Thuật ngữ cốt lõi
 
-### 4.3. System Architecture and Boundaries
+### 4.3. Kiến trúc và ranh giới hệ thống
 
-- SPFx React/TypeScript application
-- SharePoint Lists and Document Libraries
-- SharePoint and Teams application surfaces
-- HRM read-only integration
-- Exchange/Graph and Shared Mailbox integration
-- Power Automate and optional Azure Function background processing
-- Data ownership and system interface boundaries
-- MVP constraints and non-goals
+- Ứng dụng SPFx React/TypeScript
+- SharePoint Lists và Document Libraries
+- Giao diện ứng dụng trên SharePoint và Teams
+- Tích hợp HRM theo nguyên tắc chỉ đọc
+- Tích hợp Exchange/Graph và Shared Mailbox
+- Xử lý nền bằng Power Automate và Azure Function khi phù hợp
+- Quyền sở hữu dữ liệu và ranh giới giao tiếp hệ thống
+- Ràng buộc MVP và các nội dung ngoài phạm vi
 
-### 4.4. Actors, RBAC, and Data Scope
+### 4.4. Actor, RBAC và Data Scope
 
-- Human and system actors
-- Actor responsibilities
+- Actor con người và actor hệ thống
+- Trách nhiệm của từng actor
 - Permission Action → Permission Set → Assignment → Data Scope
-- Data scopes: All, Region, Support Team, Project, Customer, Own, Assigned, and Participating
-- Role-permission matrix
-- Deny-by-default and SharePoint site-access prerequisites
+- Các Data Scope: All, Region, Support Team, Project, Customer, Own, Assigned và Participating
+- Ma trận role và permission
+- Nguyên tắc deny-by-default và điều kiện phải có quyền truy cập SharePoint Site
 
-### 4.5. End-to-End Business Lifecycle
+### 4.5. Vòng đời nghiệp vụ xuyên suốt
 
-Describe the full lifecycle:
+Mô tả toàn bộ vòng đời:
 
-Intake → confirmation → Ticket creation → triage → assignment → processing and Worklog → SLA tracking → resolution → approval → close, reopen, cancel, or escalation.
+Intake → xác nhận → tạo Ticket → triage → phân công → xử lý và ghi Worklog → theo dõi SLA → resolve → phê duyệt → close, reopen, cancel hoặc escalation.
 
-The lifecycle will identify where snapshots, audit events, notifications, SLA events, dynamic forms, and permissions apply.
+Vòng đời phải chỉ rõ thời điểm tạo snapshot, audit event, notification, SLA event, Dynamic Form và thời điểm kiểm tra permission.
 
-### 4.6. Module Requirements
+### 4.6. Yêu cầu theo module
 
-Modules will appear in dependency-oriented order:
+Các module xuất hiện theo thứ tự phụ thuộc:
 
-1. ADM — Administration and RBAC
-2. MDM — Customer, Project, and Device
-3. SLA — SLA Management
-4. FRM — Dynamic Forms and Templates
-5. TKT — Ticket Lifecycle
-6. INT — Email and Chat Intake
-7. REP — Dashboard and Reports
+1. ADM — Quản trị và RBAC
+2. MDM — Khách hàng, Dự án và Thiết bị
+3. SLA — Quản lý SLA
+4. FRM — Dynamic Form và Template
+5. TKT — Vòng đời Ticket
+6. INT — Tiếp nhận Email và Chat
+7. REP — Dashboard và Báo cáo
 
-Each module will contain:
+Mỗi module có cùng một cấu trúc:
 
-- Purpose and scope
-- Dependencies and consumers
-- Actors
-- Functional requirements
-- Business rules
-- Business flows
-- Data contract
-- Screen contracts derived from wireframes
-- Acceptance conditions
-- Source references
+- Mục đích và phạm vi
+- Module phụ thuộc và module sử dụng
+- Actor
+- Functional Requirements
+- Business Rules
+- Business Flows
+- Data Contract
+- Screen Contracts chuyển đổi từ wireframe
+- Điều kiện nghiệm thu
+- Tham chiếu nguồn
 
-### 4.7. Unified Data Model
+### 4.7. Mô hình dữ liệu hợp nhất
 
-- Entity catalog and relationships
-- SharePoint lists and document libraries
-- Required, unique, and indexed fields
-- Snapshot fields and historical data
-- Append-only event/log data
-- Soft-delete and deactivation rules
-- Cross-module data ownership
+- Danh mục entity và quan hệ
+- SharePoint Lists và Document Libraries
+- Field bắt buộc, duy nhất và cần index
+- Snapshot field và dữ liệu lịch sử
+- Dữ liệu event/log theo nguyên tắc append-only
+- Quy tắc soft delete và deactivate
+- Quyền sở hữu dữ liệu giữa các module
 
-### 4.8. Cross-Cutting Requirements
+### 4.8. Yêu cầu xuyên suốt
 
-- Performance
-- Security
-- Data integrity and consistency
-- Usability and Teams behavior
-- Reliability and availability
-- Integration behavior
-- Logging, monitoring, and audit
-- Maintainability and extensibility
+- Hiệu năng
+- Bảo mật
+- Tính toàn vẹn và nhất quán dữ liệu
+- Khả năng sử dụng và hành vi trên Teams
+- Độ tin cậy và tính sẵn sàng
+- Hành vi tích hợp
+- Logging, monitoring và audit
+- Khả năng bảo trì và mở rộng
 
-### 4.9. Traceability and Source Map
+### 4.9. Truy vết và bản đồ nguồn
 
 - FR → BR → Flow → Entity → Screen → Task Type
-- Cross-module dependency map
-- Source-document map
-- Source conflicts
-- Unresolved references
-- Derived acceptance conditions
+- Bản đồ phụ thuộc giữa các module
+- Bản đồ tài liệu nguồn
+- Xung đột nguồn
+- Tham chiếu chưa phân giải
+- Điều kiện nghiệm thu được suy ra
 
-## 5. Content Normalization Rules
+## 5. Quy tắc chuẩn hóa nội dung
 
-### 5.1. Requirement Record
+### 5.1. Cấu trúc một yêu cầu
 
-Each functional requirement will follow this shape:
+Mỗi Functional Requirement sử dụng cấu trúc sau:
 
 ```md
-#### TKT-FR-08 — Resolve and Close Ticket
+#### TKT-FR-08 — Resolve và Close Ticket
 
-- Requirement: ...
-- Actors: ...
-- Preconditions: ...
-- Business rules: ...
-- Related flows: ...
-- Data entities: ...
-- UI behavior: ...
-- Validation and failure cases: ...
-- Acceptance conditions: ...
-- Source: ...
+- Yêu cầu: ...
+- Actor: ...
+- Điều kiện trước: ...
+- Business Rules: ...
+- Business Flows liên quan: ...
+- Data Entities: ...
+- Hành vi UI: ...
+- Validation và trường hợp lỗi: ...
+- Điều kiện nghiệm thu: ...
+- Nguồn: ...
 ```
 
-Fields without source evidence will be omitted rather than guessed.
+Trường nào không có bằng chứng trong tài liệu nguồn sẽ bị lược bỏ thay vì tự suy đoán.
 
-### 5.2. Language and Terminology
+### 5.2. Ngôn ngữ và thuật ngữ
 
-- Use clear Vietnamese for explanatory text.
-- Preserve established English terms such as Ticket, SLA, Intake, Worklog, Data Scope, Permission Set, and Dynamic Form.
-- Preserve all identifiers, list names, field names, status values, and integration names exactly when they are normative.
-- Define each core term once in the glossary and use it consistently afterward.
+- Sử dụng tiếng Việt rõ ràng cho nội dung diễn giải.
+- Giữ các thuật ngữ tiếng Anh đã được sử dụng nhất quán như Ticket, SLA, Intake, Worklog, Data Scope, Permission Set và Dynamic Form.
+- Giữ nguyên mã định danh, tên list, tên field, giá trị trạng thái và tên tích hợp khi chúng là thành phần chuẩn.
+- Mỗi thuật ngữ cốt lõi chỉ được định nghĩa một lần trong glossary và được dùng nhất quán trong toàn tài liệu.
 
-### 5.3. Deduplication
+### 5.3. Loại bỏ nội dung trùng
 
-- A normative statement will have one canonical location.
-- Repeated content will use internal references instead of copied paragraphs.
-- Global rules belong in the cross-cutting or architecture section.
-- Module-specific refinements remain in the relevant module.
+- Mỗi phát biểu mang tính yêu cầu chỉ có một vị trí chuẩn.
+- Nội dung lặp sử dụng liên kết nội bộ thay vì sao chép đoạn văn.
+- Quy tắc toàn hệ thống nằm trong phần kiến trúc hoặc yêu cầu xuyên suốt.
+- Nội dung chi tiết riêng của module vẫn nằm trong module tương ứng.
 
-### 5.4. Source Authority and Conflicts
+### 5.4. Thứ tự ưu tiên nguồn và xử lý xung đột
 
-- The system-level SRS governs global scope, architecture, interfaces, actors, and non-functional constraints.
-- A feature-level SRS governs detailed behavior inside its module.
-- A feature-level requirement may refine a system-level statement but may not silently contradict it.
-- A real contradiction will be recorded under `Source Conflict` with both sources.
-- Missing or invalid cross-references will be recorded under `Unresolved Reference`.
+- SRS cấp hệ thống chi phối phạm vi chung, kiến trúc, interface, actor và ràng buộc phi chức năng.
+- SRS cấp feature chi phối hành vi chi tiết trong phạm vi module.
+- Yêu cầu cấp feature có thể làm rõ yêu cầu cấp hệ thống nhưng không được âm thầm mâu thuẫn với nó.
+- Mâu thuẫn thực sự được ghi vào mục `Xung đột nguồn` cùng với cả hai nguồn liên quan.
+- Tham chiếu chéo bị thiếu hoặc không hợp lệ được ghi vào mục `Tham chiếu chưa phân giải`.
 
-### 5.5. Derived Content
+### 5.5. Nội dung được suy ra
 
-- No new business requirement may be invented.
-- Acceptance conditions assembled from an existing requirement, rule, or flow will be labeled `Derived`.
-- Explanatory summaries may rephrase source material but must not change its meaning.
+- Không tự bổ sung yêu cầu nghiệp vụ mới.
+- Điều kiện nghiệm thu được tổng hợp từ requirement, rule hoặc flow hiện có phải được gắn nhãn `Suy ra`.
+- Phần tóm tắt có thể diễn đạt lại nguồn nhưng không được thay đổi ý nghĩa.
 
-## 6. Wireframe-to-Screen Contract Conversion
+## 6. Chuyển wireframe thành Screen Contract
 
-Raw wireframe tables will not be copied. Each usable wireframe will become a structured Screen Contract:
+Không sao chép nguyên bảng wireframe. Mỗi wireframe có đủ thông tin sẽ được chuyển thành một Screen Contract có cấu trúc:
 
-- Screen name and purpose
-- Route or menu location when specified
-- Authorized actors and permissions
-- Input and display fields
-- Primary and secondary actions
-- Validation rules
-- Loading, empty, success, and failure states supported by the sources
-- Navigation and resulting business state
-- Related requirements, rules, flows, and entities
-- Source reference
+- Tên và mục đích màn hình
+- Route hoặc vị trí menu nếu nguồn có chỉ định
+- Actor và permission được phép truy cập
+- Field nhập liệu và field hiển thị
+- Action chính và phụ
+- Validation
+- Trạng thái loading, empty, success và failure có căn cứ từ nguồn
+- Điều hướng và trạng thái nghiệp vụ tạo ra sau thao tác
+- Requirement, rule, flow và entity liên quan
+- Tham chiếu nguồn
 
-If a wireframe lacks evidence for a field or behavior, that item will be omitted. No visual or interaction behavior will be invented.
+Nếu wireframe không cung cấp bằng chứng cho một field hoặc hành vi, nội dung đó sẽ bị lược bỏ. Không tự sáng tác hành vi giao diện.
 
-## 7. Consolidation Data Flow
+## 7. Luồng tổng hợp dữ liệu
 
-1. Inventory every source document by module.
-2. Extract FR, BR, Flow, actor, entity/field, NFR, and wireframe identifiers.
-3. Remove Excel-to-Markdown conversion artifacts.
-4. Normalize terminology and requirement record shapes.
-5. Build cross-module relationships:
-   - ADM supplies authorization and routing.
-   - MDM supplies Customer, Project, Device, and Serial Number data.
-   - SLA supplies policies, calendars, deadlines, and events.
-   - FRM supplies versioned forms and notification templates.
-   - TKT owns the central Ticket lifecycle.
-   - INT creates and converts Intake records into Tickets.
-   - REP consumes Ticket, SLA, Worklog, and scope-controlled reporting data.
-6. Render a compact Quick Context followed by the complete specification.
-7. Build internal links and traceability indexes.
-8. Run coverage and consistency checks.
+1. Lập inventory cho từng tài liệu nguồn theo module.
+2. Trích xuất mã FR, BR, Flow, actor, entity/field, NFR và wireframe.
+3. Loại bỏ thành phần nhiễu do chuyển đổi từ Excel sang Markdown.
+4. Chuẩn hóa thuật ngữ và cấu trúc record yêu cầu.
+5. Xây dựng quan hệ giữa các module:
+   - ADM cung cấp authorization và routing.
+   - MDM cung cấp Customer, Project, Device và Serial Number.
+   - SLA cung cấp policy, calendar, deadline và event.
+   - FRM cung cấp form và notification template theo version.
+   - TKT sở hữu vòng đời Ticket trung tâm.
+   - INT tạo Intake và chuyển đổi Intake thành Ticket.
+   - REP sử dụng Ticket, SLA, Worklog và dữ liệu báo cáo đã giới hạn theo scope.
+6. Tạo phần Ngữ cảnh nhanh trước đặc tả đầy đủ.
+7. Tạo liên kết nội bộ và chỉ mục truy vết.
+8. Chạy kiểm tra độ bao phủ và tính nhất quán.
 
-## 8. Error and Ambiguity Handling
+## 8. Xử lý lỗi và nội dung mơ hồ
 
-- Duplicate identifier with different content: record as `Source Conflict`.
-- Reference to a missing identifier: record as `Unresolved Reference`.
-- Insufficient wireframe evidence: include only supported Screen Contract fields.
-- Derived acceptance condition: mark as `Derived`.
-- Content outside the SRS v2.0 source set: exclude it.
-- Ambiguous source wording: preserve the narrowest supported interpretation and call out the ambiguity.
-- No placeholders such as `TODO` or `TBD` are allowed in the completed artifact.
+- Mã định danh trùng nhưng nội dung khác nhau: ghi vào `Xung đột nguồn`.
+- Tham chiếu đến mã không tồn tại: ghi vào `Tham chiếu chưa phân giải`.
+- Wireframe không đủ thông tin: chỉ đưa vào các thuộc tính Screen Contract có căn cứ.
+- Điều kiện nghiệm thu được suy ra: gắn nhãn `Suy ra`.
+- Nội dung nằm ngoài bộ SRS v2.0: loại khỏi tài liệu.
+- Câu chữ nguồn có nhiều cách hiểu: giữ cách hiểu hẹp nhất có căn cứ và ghi rõ điểm mơ hồ.
+- Tài liệu hoàn chỉnh không được chứa placeholder chưa xử lý.
 
-## 9. Quality Assurance
+## 9. Kiểm tra chất lượng
 
-Before delivery, verify:
+Trước khi bàn giao cần xác minh:
 
-1. The number of FR, BR, and Flow identifiers per module matches the source inventory.
-2. Every preserved identifier has a stable heading or anchor.
-3. Every requirement record includes a source reference.
-4. Internal links and cross-references resolve.
-5. No identifier has conflicting duplicate definitions without a `Source Conflict` entry.
-6. No missing references are hidden; they appear under `Unresolved Reference`.
-7. All Screen Contracts are traceable to source wireframes or requirements.
-8. No Excel conversion metadata remains in normative sections.
-9. No current-code or legacy reverse-engineered behavior has entered the target SRS.
-10. The document works in two reading modes:
-    - Sequential reading from Quick Context to detailed requirements
-    - Direct lookup by requirement, rule, flow, entity, or screen
+1. Số lượng mã FR, BR và Flow của từng module khớp với inventory nguồn.
+2. Mỗi mã được giữ lại đều có heading hoặc anchor ổn định.
+3. Mỗi requirement record đều có tham chiếu nguồn.
+4. Liên kết nội bộ và tham chiếu chéo hoạt động.
+5. Không có định nghĩa trùng mâu thuẫn bị che giấu; mọi trường hợp đều xuất hiện trong `Xung đột nguồn`.
+6. Mọi tham chiếu thiếu đều xuất hiện trong `Tham chiếu chưa phân giải`.
+7. Mỗi Screen Contract đều truy vết được về wireframe hoặc requirement nguồn.
+8. Phần yêu cầu chuẩn không còn metadata phát sinh từ Excel.
+9. Hiện trạng source code hoặc tài liệu reverse-engineered cũ không bị đưa vào SRS mục tiêu.
+10. Tài liệu hỗ trợ hai cách đọc:
+    - Đọc tuần tự từ Ngữ cảnh nhanh đến yêu cầu chi tiết
+    - Tra cứu trực tiếp theo requirement, rule, flow, entity hoặc screen
 
-## 10. Deliverable and Repository Safety
+## 10. Tài liệu bàn giao và an toàn repository
 
-The implementation will create:
+Quá trình triển khai sẽ tạo file:
 
 `C:\Users\ASUS\Documents\company-project\ctin-tss\.docs\documents\tss-srs-v2-ai-context.md`
 
-The consolidation work must not alter unrelated repository files or incorporate the existing uncommitted changes in:
+Quá trình tổng hợp không được thay đổi các file không liên quan hoặc đưa ba thay đổi chưa commit hiện có sau đây vào commit:
 
 - `.gitignore`
 - `config/package-solution.json`
 - `src/webparts/tss/TssWebPart.manifest.json`
 
-The final artifact will be validated as a standalone Markdown context document suitable for AI-assisted implementation and review.
+Tài liệu cuối cùng phải được kiểm tra như một file Markdown độc lập, phù hợp để AI hỗ trợ triển khai và review code.
