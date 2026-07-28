@@ -25,3 +25,4 @@ src/config/EnvConfig.ts
 .claude/
 AGENTS.md
 CLAUDE.md
+.docs/
