@@ -1451,13 +1451,329 @@ Sau khi Ticket service trả thành công, INT ghi `ConfirmedTicketId`, chuyển
 
 ## 12. REP — Dashboard và Báo cáo
 
+### 12.1. Mục tiêu và phụ thuộc
+
+REP cung cấp KPI, SLA Risk, workload, Customer/Project report, drill-down, export và Saved View. REP chỉ đọc dữ liệu sau khi áp ADM Data Scope; KPI SLA lấy từ snapshot/event của SLA và Ticket/Worklog từ TKT.
+
+**Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+### 12.2. Functional Requirements
+
+#### REP-FR-01 — KPI vận hành
+
+- **Yêu cầu:** Hiển thị Ticket New/Open/In Progress/Waiting/Resolved/Closed, Critical, Unassigned, At Risk và Breached.
+- **Actor:** Team Lead, Leadership Viewer.
+- **Validation:** Default 30 ngày, Data Scope và indexed filters; widget lỗi không chặn toàn dashboard.
+- **Liên quan:** REP-BR-01, REP-BR-02, REP-BR-03, REP-FL-01.
+- **Nghiệm thu — Suy ra:** Không có dữ liệu hiển thị KPI 0/empty state; refresh giữ filter hiện tại.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-FR-02 — Bộ lọc báo cáo
+
+- **Yêu cầu:** Lọc theo time, Region, Customer, Project, Team, Assignee, TicketType, Severity, Status và SLA Status.
+- **Actor:** Mọi người dùng được cấp quyền.
+- **Validation:** Khoảng thời gian hợp lệ; dimension/value nằm trong Data Scope.
+- **Liên quan:** REP-BR-01, REP-BR-02, REP-BR-07, REP-FL-02.
+- **Nghiệm thu — Suy ra:** Apply reload toàn bộ KPI/list bằng cùng filter/timezone.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-FR-03 — Drill-down
+
+- **Yêu cầu:** Mở danh sách Ticket từ KPI/chart với cùng filter và Data Scope.
+- **Actor:** Team Lead, Điều phối HTKT, PM.
+- **Validation:** Giữ filter/timezone; policy có thể chặn Ticket detail ngoài quyền.
+- **Liên quan:** REP-BR-01, REP-BR-05, REP-FL-02.
+- **Nghiệm thu — Suy ra:** Tổng tập Ticket drill-down giải thích được KPI nguồn trong cùng filter.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-FR-04 — SLA Risk và Overdue
+
+- **Yêu cầu:** Danh sách ưu tiên theo remaining time, Severity và Project.
+- **Actor:** Team Lead, Support Engineer.
+- **Validation:** Dùng Ticket SLA snapshot/status; không tính lại từ SLA Definition hiện tại.
+- **Liên quan:** REP-BR-04; SLA-FR-07.
+- **Nghiệm thu — Suy ra:** At Risk/Breached/Critical hiển thị nổi bật và sắp xếp nhất quán.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-FR-05 — Workload report
+
+- **Yêu cầu:** Báo cáo assigned, in progress, waiting, overdue, closed và Worklog duration theo team/engineer.
+- **Actor:** Team Lead, Điều phối HTKT.
+- **Validation:** Query Ticket/Activity theo index; duration thiếu hiển thị N/A; dữ liệu lớn dùng summary/background.
+- **Liên quan:** REP-BR-08, REP-FL-03.
+- **Nghiệm thu — Suy ra:** Drill-down engineer chỉ trả Ticket trong scope và hỗ trợ cân bằng phân công.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-FR-06 — Customer/Project report
+
+- **Yêu cầu:** Ticket volume, SLA met/breached, response/resolution time và top TicketType/RootCause.
+- **Actor:** PM, Leadership Viewer.
+- **Validation:** Customer/Project selector áp Data Scope; SLA thiếu hiển thị Not Configured riêng.
+- **Liên quan:** REP-BR-01, REP-BR-04, REP-FL-04.
+- **Nghiệm thu — Suy ra:** KPI và drill-down cùng kỳ/filter; Project ngoài scope bị ẩn/từ chối.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-FR-07 — SLA timeline report
+
+- **Yêu cầu:** Báo cáo warning, breach, pause/resume, escalation và tỷ lệ theo Severity/SLA Definition.
+- **Actor:** Team Lead, Leadership Viewer.
+- **Validation:** Nguồn là Ticket SLA snapshot/events.
+- **Liên quan:** REP-BR-04; `TSS_TicketSLAEvents`.
+- **Nghiệm thu — Suy ra:** Timeline giữ đúng event time/timezone và không thay đổi khi definition được publish version mới.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-FR-08 — Export
+
+- **Yêu cầu:** Xuất dữ liệu đã lọc ra CSV/Excel; PDF dùng print-friendly view hoặc Power Automate; áp row limit.
+- **Actor:** Team Lead, PM, Leadership Viewer.
+- **Validation:** Cần `report.export`; cùng Data Scope/filter; vượt ngưỡng phải thu hẹp hoặc background report.
+- **Liên quan:** REP-BR-01, REP-BR-06, REP-FL-05.
+- **Nghiệm thu — Suy ra:** Confirm hiển thị row count và scope; file không chứa dữ liệu ngoài quyền.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-FR-09 — Saved View
+
+- **Yêu cầu:** Lưu view cá nhân và chia sẻ theo Permission Set/Data Scope.
+- **Actor:** Mọi người dùng được cấp quyền.
+- **Validation:** Tên không trùng theo owner; chỉ owner sửa view cá nhân; share cần permission.
+- **Liên quan:** REP-BR-09, REP-FL-05; `TSS_ReportSavedViews`.
+- **Nghiệm thu — Suy ra:** Mở lại view phục hồi FilterJson đã sanitize và vẫn áp quyền hiện tại.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-FR-10 — Tối ưu query
+
+- **Yêu cầu:** Default 30 ngày, indexed filters, pagination; dữ liệu lớn dùng Summary List/Power BI.
+- **Actor:** System.
+- **Validation:** Không full client aggregation vượt ngưỡng; select tối thiểu, tránh lookup/user expansion sâu.
+- **Liên quan:** REP-BR-02, REP-BR-08; `TSS_ReportSummary`.
+- **Nghiệm thu — Suy ra:** Query plan sử dụng index/pagination và không tải toàn list lên client.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+### 12.3. Business Rules
+
+| ID | Tên | Quy tắc |
+| --- | --- | --- |
+| REP-BR-01 | Data Scope Enforcement | KPI, list và export chỉ dùng dữ liệu người dùng được phép xem. |
+| REP-BR-02 | Default Date Range | Mặc định 30 ngày gần nhất hoặc kỳ hiện tại; người dùng chủ động mở rộng. |
+| REP-BR-03 | Open Ticket Definition | Open là chưa Closed/Cancelled/Soft Deleted. |
+| REP-BR-04 | SLA Source | SLA KPI lấy từ Ticket SLA snapshot/events, không tính lại từ definition hiện tại. |
+| REP-BR-05 | Drilldown Consistency | Drill-down giữ cùng filter và timezone với KPI nguồn. |
+| REP-BR-06 | Export Limit | Vượt ngưỡng phải thu hẹp filter hoặc chạy background report. |
+| REP-BR-07 | Time Zone | Ngày giờ hiển thị theo timezone tenant/user đã thống nhất. |
+| REP-BR-08 | No Full Scan | Không tải toàn list lên client để tổng hợp khi vượt ngưỡng. |
+| REP-BR-09 | Saved View Ownership | View cá nhân chỉ owner sửa; view chia sẻ cần permission. |
+
+**Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+### 12.4. Business Flows
+
+| ID | Actor | Trigger và luồng chính | Ngoại lệ/Kết quả |
+| --- | --- | --- | --- |
+| REP-FL-01 | Team Lead, Leadership Viewer | Mở Dashboard → default 30 ngày/scope → KPI/SLA Risk/workload → refresh | Widget lỗi: local retry; no data: KPI 0/empty |
+| REP-FL-02 | Người dùng được cấp quyền | Chọn filter → Apply → chọn KPI → Ticket list/detail | Time quá lớn: thu hẹp/background; detail ngoài quyền: chặn theo policy |
+| REP-FL-03 | Team Lead, Điều phối HTKT | Chọn kỳ/team → query Ticket/Activity → tính/sort workload → drill-down engineer | Duration thiếu: N/A; data lớn: summary/background |
+| REP-FL-04 | PM, Leadership Viewer | Chọn Customer/Project/Severity → KPI → top type/root cause → drill-down/export | Project ngoài scope: ẩn/chặn; SLA thiếu: Not Configured |
+| REP-FL-05 | Người dùng được cấp quyền | Chọn Export/Save View → format/name/share → validate → tạo file/lưu FilterJson | Row limit/tên trùng: chặn và hướng dẫn xử lý |
+
+**Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+### 12.5. Data Contract
+
+| List.Field | Type | Required | Unique | Indexed | Ý nghĩa |
+| --- | --- | --- | --- | --- | --- |
+| `TSS_ReportSavedViews.ViewName` | Text | Yes | No | Yes | Tên view |
+| `TSS_ReportSavedViews.Owner` | User | Yes | No | Yes | Owner |
+| `TSS_ReportSavedViews.ReportType` | Choice | Yes | No | Yes | Dashboard/Workload/Customer/SLA |
+| `TSS_ReportSavedViews.FilterJson` | Multiple lines | Yes | No | No | Bộ lọc |
+| `TSS_ReportSavedViews.SharedScope` | Text | No | No | Yes | PermissionSet/DataScope |
+| `TSS_Tickets.Status` | Choice | Yes | No | Yes | KPI status |
+| `TSS_Tickets.Severity` | Choice | Yes | No | Yes | Severity |
+| `TSS_Tickets.ProjectCode` | Text | Yes | No | Yes | Project filter |
+| `TSS_Tickets.CustomerCode` | Text | Yes | No | Yes | Customer filter |
+| `TSS_Tickets.AssignedTeamId` | Lookup | No | No | Yes | Team workload |
+| `TSS_Tickets.PrimaryAssignee` | User | No | No | Yes | Engineer workload |
+| `TSS_Tickets.Created` | DateTime | Yes | No | Yes | Kỳ báo cáo |
+| `TSS_Tickets.ClosedAt` | DateTime | No | No | Yes | Closed trong kỳ |
+| `TSS_TicketSLA.SlaStatus` | Choice | No | No | Yes | On Track/At Risk/Breached/Met |
+| `TSS_TicketSLA.ResponseMinutesActual` | Number | No | No | No | Response KPI |
+| `TSS_TicketSLA.ResolutionMinutesActual` | Number | No | No | No | Resolution KPI |
+| `TSS_TicketActivities.ActivityType` | Choice | Yes | No | Yes | Worklog/Escalation |
+| `TSS_TicketActivities.DurationMinutes` | Number | No | No | No | Workload duration |
+| `TSS_ReportSummary.PeriodKey` | Text | Yes | No | Yes | Summary theo ngày/tháng |
+| `TSS_ReportSummary.MetricJson` | Multiple lines | Yes | No | No | KPI pre-aggregated |
+
+**Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+### 12.6. Screen Contracts
+
+#### REP-SC-01 — Operations Dashboard
+
+- **Route:** `TSS > Dashboard > Operations`.
+- **Actor:** Team Lead, Leadership Viewer theo Data Scope.
+- **UI:** KPI cards, SLA Risk, Workload summary, Customer/Project và Saved Views; mỗi widget có loading/empty/error/retry độc lập.
+- **Responsive:** Desktop sidebar/bảng; mobile card/list thu gọn và action Lưu bộ lọc.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-SC-02 — Filter và báo cáo chi tiết
+
+- **Input:** Time range, scope, Project, Team, Severity, Status, SLA Status và dimension.
+- **Action:** Apply, Drill-down, Save View hoặc Export.
+- **Validation:** Time range/row limit/permission; giữ filter/timezone khi điều hướng.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
+#### REP-SC-03 — Xác nhận export
+
+- **UI:** Confirm dialog desktop/mobile hiển thị row count và nhắc file chỉ chứa Data Scope hiện tại.
+- **Action:** Hủy hoặc Export; vượt ngưỡng chuyển sang thu hẹp filter/background report.
+- **Nguồn:** `7.20260728-FL_SRS-REP-v2.0.md`
+
 <a id="unified-data-model"></a>
 
 ## 13. Mô hình dữ liệu hợp nhất
 
+### 13.1. Entity catalog
+
+| Entity/List | Owner | Khóa/quan hệ chính | Hành vi lịch sử | Module sử dụng |
+| --- | --- | --- | --- | --- |
+| `TSS_Employees` | ADM | EmployeeKey/Email; nguồn HRM | Snapshot + deactivate, không cập nhật HRM | ADM, TKT, REP |
+| `TSS_SupportTeams` | ADM | TeamCode | Soft delete/deactivate | ADM, MDM, TKT, REP |
+| `TSS_TeamMembers` | ADM | TeamId + EmployeeId + MemberRole | Membership có hiệu lực/audit | ADM, TKT |
+| `TSS_TeamScopes` | ADM | TeamId + ScopeType/Value + Priority | Effective dates, audit | ADM, TKT |
+| `TSS_PermissionActions` | ADM | ActionCode | Catalog có kiểm soát | Tất cả module |
+| `TSS_PermissionSets` | ADM | PermissionSetCode + Version | Publish/version | Tất cả module |
+| `TSS_PermissionAssignments` | ADM | PrincipalKey + PermissionSet + Scope | Deactivate/audit | Tất cả module |
+| `TSS_Customers` | MDM | CustomerCode | Inactive, không tái sử dụng code | MDM, INT, TKT, REP |
+| `TSS_Projects` | MDM | ProjectCode → Customer/SLA/Team | Draft/Active/Expired/Inactive | MDM, SLA, INT, TKT, REP |
+| `TSS_Devices` | MDM | DeviceCode/SN → Project | Active/Replaced/Inactive | MDM, INT, TKT |
+| `TSS_DeviceReplacements` | MDM | OldDevice/NewSerial → Ticket/RMA | Append-only lineage | MDM, TKT |
+| `TSS_SLADefinitions` | SLA | SlaCode + Version → Calendar | Draft/Published/Archived; Published immutable | SLA, MDM, TKT, REP |
+| `TSS_SLAWarnings` | SLA | SLA/threshold/action | Versioned cùng policy | SLA |
+| `TSS_BusinessCalendars` | SLA | CalendarId/TimeZoneId | Version/snapshot khi áp dụng | SLA, TKT |
+| `TSS_BusinessCalendarDays` | SLA | CalendarId + Date | Lịch ngoại lệ | SLA |
+| `TSS_ProjectSLAMappings` | SLA | Project + Severity + Priority/effective | Không đổi snapshot Ticket cũ | SLA, TKT |
+| `TSS_TicketSLA` | SLA | Một record/Ticket | Snapshot deadline/status | SLA, TKT, REP |
+| `TSS_TicketSLAEvents` | SLA | Ticket + EventType + time/key | Append-only/idempotent | SLA, TKT, REP |
+| `TSS_FormTemplates` | FRM | TemplateCode + Version + Action/Scope | Draft/Published/Archived | FRM, TKT |
+| `TSS_FormFields` | FRM | TemplateVersion + FieldCode | Khóa theo version | FRM, TKT |
+| `TSS_FormResponses` | FRM | Ticket + TemplateCodeVersion | Immutable history | FRM, TKT, REP |
+| `TSS_EmailTemplates` | FRM | Type + Scope + Version | Published/Archived | FRM, INT, TKT, SLA |
+| `TSS_Tickets` | TKT | TicketCode | Snapshot, soft delete only | TKT, SLA, INT, REP |
+| `TSS_TicketActivities` | TKT | TicketId + event identity | Append-only | TKT, REP |
+| `TSS_TicketParticipants` | TKT | Ticket + principal + role | Lịch sử assignment/participation | TKT, ADM |
+| `TSS_IntakeRequests` | INT | IntakeCode, SourceMessageId, ContentHash | Source immutable; state conclusion | INT, TKT |
+| `TSS_IntakeAttachments` | INT | IntakeId + FileUrl | File ở Document Library | INT, TKT |
+| `TSS_NotificationLogs` | Integration | EntityKey + channel + idempotency key | Append/retry status | INT, SLA, TKT |
+| `TSS_IntegrationLogs` | Integration | CorrelationId | Append/retry status | INT, SLA |
+| `TSS_AuditLogs` | System | Entity + action + actor + time | Append-only | Tất cả module |
+| `TSS_ReportSavedViews` | REP | Owner + ViewName | Owner/share permission | REP |
+| `TSS_ReportSummary` | REP | PeriodKey + metric dimension | Pre-aggregated/rebuildable | REP |
+
+### 13.2. Quan hệ nghiệp vụ
+
+```text
+HRM Employee
+  -> TSS Employee
+    -> Support Team Membership
+      -> Routing Scope / Permission Assignment
+
+Customer
+  -> Project
+    -> SLA Mapping
+    -> Device
+      -> Device Replacement
+
+Intake
+  -> Confirmed Ticket
+    -> Ticket Participants
+    -> Ticket Activities / Worklogs
+    -> Ticket SLA Snapshot
+      -> SLA Events
+    -> Form Responses
+    -> Notifications / Audit
+
+Ticket + SLA + Activity
+  -> Dashboard / Reports / Export
+```
+
+### 13.3. Quy tắc dữ liệu chung
+
+- Business key active phải được validate unique ở service/repository: TicketCode, CustomerCode, ProjectCode, SlaCode/Version, TemplateCode/Version và SerialNumberNormalized.
+- Reference được validate lại tại thời điểm ghi, không chỉ khi mở UI.
+- Ticket lưu lookup ID và denormalized snapshot cần cho lịch sử/report.
+- Event, Activity, Audit, Notification và Integration Log theo append-only; correction tạo event mới.
+- Master data đã được tham chiếu dùng inactive/expired/archived/replaced thay vì physical delete.
+- File nằm trong Document Library; list item chỉ lưu URL/metadata.
+- Các field dùng filter/routing/dedupe/scheduled job phải được index trước production.
+- Schema SharePoint có version và migration/deployment documentation.
+
+**Nguồn:** Data Definition của bảy Feature Level SRS và `0.20260728-SL_SRS-TSS-v2.0.md`.
+
 <a id="non-functional-requirements"></a>
 
 ## 14. Yêu cầu phi chức năng
+
+### 14.1. Hiệu năng
+
+- Danh sách Ticket tải trong `≤ 5 giây` với filter mặc định và tối thiểu `50 người dùng đồng thời`.
+- List tăng nhanh MUST có indexed columns, select tối thiểu và pagination; không full scan.
+- Dashboard mặc định giới hạn `30 ngày` hoặc kỳ hiện tại; dữ liệu lớn dùng Summary List/Power BI.
+- Không expand lookup/user sâu trong query lớn; lưu snapshot/denormalized field cần cho report.
+- Một request/widget lỗi không làm treo toàn bộ WebPart.
+
+### 14.2. Bảo mật
+
+- Người dùng đăng nhập Microsoft 365 và có quyền truy cập TSS Site.
+- RBAC kiểm soát action và Data Scope; mọi action ghi check permission tại service layer.
+- Không lưu token/secret trong SharePoint Lists hoặc bundle SPFx.
+- Không ghi dữ liệu nhạy cảm vào console/notification log.
+- Không dùng item-level permission đại trà; direct access ngoài app bị giới hạn bằng SharePoint/site governance.
+
+### 14.3. Tính nhất quán và toàn vẹn
+
+- HRM là source of truth cho nhân sự; TSS chỉ lưu snapshot và phân bổ.
+- Business key active có uniqueness/validation.
+- Ticket lưu snapshot Customer/Project/SLA/Device.
+- Không Close khi thiếu Resolution Summary hoặc Dynamic Form required.
+- Thay đổi quan trọng ghi AuditLogs với actor, time, action, entity và before/after phù hợp.
+
+### 14.4. Khả năng sử dụng và Teams
+
+- WebPart ổn định trên SharePoint Page và Teams desktop; responsive cơ bản trên mobile/tablet.
+- My Tickets, Team Queue, Intake Queue và SLA Risk truy cập trong tối đa ba bước.
+- Critical, At Risk, Breached và Unassigned hiển thị nổi bật.
+- Action có loading/success/error rõ ràng và giữ form data khi lỗi tạm thời.
+- Thông báo lỗi ngắn gọn, không hiển thị stack trace.
+
+### 14.5. Độ tin cậy và tính sẵn sàng
+
+- Chức năng chính khả dụng khi SharePoint Online hoạt động bình thường.
+- Widget/query lỗi không làm hỏng toàn trang; có retry.
+- Flow nền idempotent, có retry/log; notification lỗi không rollback Ticket.
+- Ghi nhiều list có compensation/idempotency để tránh record một phần.
+
+### 14.6. Tích hợp
+
+- SPFx không chạy background; Email Intake, scheduled SLA và background report dùng Power Automate/Graph/Azure Function.
+- Mỗi integration có timeout, correlation ID và retry phù hợp.
+- Không tự đọc private Teams chat trong MVP; Chat Intake do người dùng submit hoặc có giải pháp được phê duyệt riêng.
+- HRM read-only và phải xử lý nguồn không khả dụng tạm thời.
+
+### 14.7. Logging và monitoring
+
+- Audit Ticket, assignment, status, SLA, approval, RBAC, template và master data.
+- Notification/Integration Log lưu correlation, channel, status, retry count và lỗi rút gọn.
+- Production không console log nội dung khách hàng hoặc token.
+- Scheduled Flow failure thông báo quản trị và hỗ trợ chạy lại theo batch.
+
+### 14.8. Khả năng bảo trì và mở rộng
+
+- Tách UI, data service, RBAC evaluator, SLA engine, form renderer, notification service và report query.
+- List name, endpoint, Permission Action, state transition, SLA và template không hard-code trong component.
+- Unit test SLA calculator, routing, RBAC, template resolver/validation và Intake-to-Ticket mapping.
+- Tuân thủ SPFx/React/TypeScript convention, ESLint, typed model và error boundary.
+- Thay đổi SharePoint schema có version, migration script và tài liệu triển khai.
+
+**Nguồn:** `0.20260728-SL_SRS-TSS-v2.0.md`
 
 <a id="traceability"></a>
 
