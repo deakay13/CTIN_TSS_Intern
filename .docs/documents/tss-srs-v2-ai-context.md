@@ -1778,3 +1778,151 @@ Ticket + SLA + Activity
 <a id="traceability"></a>
 
 ## 15. Truy vết và bản đồ nguồn
+
+### 15.1. Quy ước Task Type
+
+| Mã | Ý nghĩa |
+| --- | --- |
+| UI | User Interface |
+| BL | Business Logic/Service |
+| SP | SharePoint/Graph Data Service |
+| INT | Integration/Power Automate |
+| UT | Unit Test |
+
+### 15.2. Ma trận truy vết ADM
+
+| FR | BR | Flow | Entity | Screen | Task Type | Nguồn |
+| --- | --- | --- | --- | --- | --- | --- |
+| ADM-FR-01 | ADM-BR-01, ADM-BR-02 | ADM-FL-01 | `TSS_Employees` | ADM-SC-01 | UI, SP | ADM SRS |
+| ADM-FR-02 | ADM-BR-01, ADM-BR-02, ADM-BR-05 | ADM-FL-01 | `TSS_Employees` | ADM-SC-01 | UI, BL | ADM SRS |
+| ADM-FR-03 | ADM-BR-03, ADM-BR-05 | ADM-FL-02 | `TSS_SupportTeams` | ADM-SC-01, ADM-SC-02 | UI, SP | ADM SRS |
+| ADM-FR-04 | ADM-BR-03, ADM-BR-04 | ADM-FL-02 | `TSS_TeamMembers` | ADM-SC-02 | UI, BL | ADM SRS |
+| ADM-FR-05 | ADM-BR-06 | ADM-FL-03 | `TSS_TeamScopes` | ADM-SC-02 | UI, SP | ADM SRS |
+| ADM-FR-06 | ADM-BR-06 | ADM-FL-03 | `TSS_TeamScopes`, `TSS_Tickets` | TKT-SC-02 | BL, UT | ADM SRS |
+| ADM-FR-07 | ADM-BR-07, ADM-BR-08, ADM-BR-09 | ADM-FL-04 | Permission catalogs/assignments | ADM-SC-01 | UI, SP | ADM SRS |
+| ADM-FR-08 | ADM-BR-07, ADM-BR-08 | ADM-FL-05 | `TSS_PermissionAssignments` | ADM-SC-01 | BL, UT | ADM SRS |
+| ADM-FR-09 | ADM-BR-07, ADM-BR-08 | ADM-FL-05 | Permission catalogs/assignments | ADM-SC-01 | UI, BL | ADM SRS |
+| ADM-FR-10 | ADM-BR-09 | ADM-FL-01–ADM-FL-04 | `TSS_AuditLogs` | — | SP, BL | ADM SRS |
+
+### 15.3. Ma trận truy vết MDM
+
+| FR | BR | Flow | Entity | Screen | Task Type | Nguồn |
+| --- | --- | --- | --- | --- | --- | --- |
+| MDM-FR-01 | MDM-BR-01 | MDM-FL-01 | `TSS_Customers` | MDM-SC-01 | UI, SP | MDM SRS |
+| MDM-FR-02 | MDM-BR-01 | MDM-FL-01 | `TSS_Customers` | MDM-SC-01 | UI, BL | MDM SRS |
+| MDM-FR-03 | MDM-BR-02, MDM-BR-03, MDM-BR-04 | MDM-FL-02 | `TSS_Projects` | MDM-SC-02 | UI, SP | MDM SRS |
+| MDM-FR-04 | MDM-BR-04 | MDM-FL-02 | `TSS_Projects` | MDM-SC-02 | BL, UT | MDM SRS |
+| MDM-FR-05 | MDM-BR-05, MDM-BR-06 | MDM-FL-03 | `TSS_Devices` | MDM-SC-01 | UI, SP | MDM SRS |
+| MDM-FR-06 | MDM-BR-05, MDM-BR-06 | MDM-FL-04 | `TSS_Devices` | TKT-SC-02, INT-SC-02 | UI, BL | MDM SRS |
+| MDM-FR-07 | MDM-BR-05, MDM-BR-07 | MDM-FL-05 | `TSS_DeviceReplacements` | MDM-SC-03 | UI, SP | MDM SRS |
+| MDM-FR-08 | MDM-BR-09 | — | Customer/Project/Device | MDM-SC-01 | UI, BL | MDM SRS |
+| MDM-FR-09 | MDM-BR-08 | — | Customer/Project/Device | — | BL, SP | MDM SRS |
+| MDM-FR-10 | MDM-BR-07, MDM-BR-08 | MDM-FL-01–MDM-FL-05 | `TSS_AuditLogs` | — | SP, BL | MDM SRS |
+
+### 15.4. Ma trận truy vết SLA
+
+| FR | BR | Flow | Entity | Screen | Task Type | Nguồn |
+| --- | --- | --- | --- | --- | --- | --- |
+| SLA-FR-01 | SLA-BR-02, SLA-BR-04 | SLA-FL-01 | `TSS_SLADefinitions` | SLA-SC-02 | UI, SP | SLA SRS |
+| SLA-FR-02 | SLA-BR-08 | SLA-FL-01, SLA-FL-05 | `TSS_SLAWarnings` | SLA-SC-02 | UI, BL | SLA SRS |
+| SLA-FR-03 | SLA-BR-04 | SLA-FL-01 | Business Calendar lists | SLA-SC-01 | UI, SP | SLA SRS |
+| SLA-FR-04 | SLA-BR-02, SLA-BR-03, SLA-BR-09 | SLA-FL-01 | `TSS_SLADefinitions`, `TSS_TicketSLA` | SLA-SC-02 | BL, UT | SLA SRS |
+| SLA-FR-05 | SLA-BR-01, SLA-BR-02 | SLA-FL-02 | `TSS_ProjectSLAMappings` | SLA-SC-01 | BL, UT | SLA SRS |
+| SLA-FR-06 | SLA-BR-03, SLA-BR-04, SLA-BR-07 | SLA-FL-03 | `TSS_TicketSLA` | TKT-SC-02 | BL, UT | SLA SRS |
+| SLA-FR-07 | SLA-BR-05, SLA-BR-07 | SLA-FL-03 | `TSS_TicketSLAEvents` | TKT-SC-02 | BL, SP | SLA SRS |
+| SLA-FR-08 | SLA-BR-06 | SLA-FL-04 | Ticket SLA/Event | TKT-SC-02 | UI, BL | SLA SRS |
+| SLA-FR-09 | SLA-BR-08 | SLA-FL-05 | Notification/Integration Log | — | INT, SP | SLA SRS |
+| SLA-FR-10 | SLA-BR-09 | SLA-FL-03, SLA-FL-04 | Ticket SLA/Event | SLA-SC-03 | UI, BL | SLA SRS |
+
+### 15.5. Ma trận truy vết FRM
+
+| FR | BR | Flow | Entity | Screen | Task Type | Nguồn |
+| --- | --- | --- | --- | --- | --- | --- |
+| FRM-FR-01 | FRM-BR-02, FRM-BR-09 | FRM-FL-01 | `TSS_FormTemplates` | FRM-SC-01 | UI, SP | FRM SRS |
+| FRM-FR-02 | FRM-BR-04, FRM-BR-05 | FRM-FL-02 | `TSS_FormFields` | FRM-SC-02 | UI, BL | FRM SRS |
+| FRM-FR-03 | FRM-BR-01, FRM-BR-04 | FRM-FL-02 | `TSS_FormFields` | FRM-SC-02 | UI, UT | FRM SRS |
+| FRM-FR-04 | FRM-BR-02, FRM-BR-03 | FRM-FL-03, FRM-FL-04 | `TSS_FormTemplates` | FRM-SC-03 | BL, UT | FRM SRS |
+| FRM-FR-05 | FRM-BR-05 | FRM-FL-04 | Form Template/Fields | TKT-SC-02 | UI, BL | FRM SRS |
+| FRM-FR-06 | FRM-BR-06 | FRM-FL-04 | `TSS_FormResponses` | TKT-SC-02 | SP, BL | FRM SRS |
+| FRM-FR-07 | FRM-BR-06, FRM-BR-09 | FRM-FL-03 | Template/Response | FRM-SC-03 | BL, SP | FRM SRS |
+| FRM-FR-08 | FRM-BR-01, FRM-BR-07, FRM-BR-08 | FRM-FL-05 | `TSS_EmailTemplates` | FRM-SC-01 | UI, SP | FRM SRS |
+| FRM-FR-09 | FRM-BR-03, FRM-BR-07 | FRM-FL-03, FRM-FL-05 | Form/Email Templates | FRM-SC-01, FRM-SC-02 | UI, BL | FRM SRS |
+| FRM-FR-10 | FRM-BR-01, FRM-BR-08, FRM-BR-09 | FRM-FL-01–FRM-FL-05 | Templates, `TSS_AuditLogs` | FRM-SC-03 | BL, SP | FRM SRS |
+
+### 15.6. Ma trận truy vết TKT
+
+| FR | BR | Flow | Entity | Screen | Task Type | Nguồn |
+| --- | --- | --- | --- | --- | --- | --- |
+| TKT-FR-01 | TKT-BR-02 | TKT-FL-01 | `TSS_Tickets` | TKT-SC-02 | UI, SP | TKT SRS |
+| TKT-FR-02 | TKT-BR-01 | TKT-FL-01 | Ticket/Ticket SLA | TKT-SC-02 | BL, UT | TKT SRS |
+| TKT-FR-03 | TKT-BR-02 | TKT-FL-02 | Ticket + MDM/ADM/SLA | TKT-SC-02 | UI, BL | TKT SRS |
+| TKT-FR-04 | TKT-BR-04 | TKT-FL-02 | Participant/Activity | TKT-SC-02 | UI, SP | TKT SRS |
+| TKT-FR-05 | TKT-BR-03, TKT-BR-04, TKT-BR-06 | TKT-FL-01–TKT-FL-05 | Ticket/Activity | TKT-SC-02 | UI, BL | TKT SRS |
+| TKT-FR-06 | TKT-BR-07 | TKT-FL-03 | `TSS_TicketActivities` | TKT-SC-02 | UI, SP | TKT SRS |
+| TKT-FR-07 | TKT-BR-08 | TKT-FL-03 | Ticket SLA/Event | TKT-SC-02 | BL, SP | TKT SRS |
+| TKT-FR-08 | TKT-BR-05, TKT-BR-06 | TKT-FL-04 | Ticket/Form Response | TKT-SC-02, TKT-SC-03 | UI, BL | TKT SRS |
+| TKT-FR-09 | TKT-BR-03, TKT-BR-09 | TKT-FL-05 | Ticket/Activity | TKT-SC-02 | UI, BL | TKT SRS |
+| TKT-FR-10 | TKT-BR-09 | — | `TSS_Tickets` | TKT-SC-01 | UI, SP | TKT SRS |
+
+### 15.7. Ma trận truy vết INT
+
+| FR | BR | Flow | Entity | Screen | Task Type | Nguồn |
+| --- | --- | --- | --- | --- | --- | --- |
+| INT-FR-01 | INT-BR-02, INT-BR-06, INT-BR-08, INT-BR-09 | INT-FL-01 | Intake/Attachment/Integration Log | INT-SC-01 | INT, SP | INT SRS |
+| INT-FR-02 | INT-BR-01, INT-BR-06 | INT-FL-02 | `TSS_IntakeRequests` | INT-SC-01 | UI, SP | INT SRS |
+| INT-FR-03 | INT-BR-01 | INT-FL-03, INT-FL-04 | `TSS_IntakeRequests` | INT-SC-01 | UI, SP | INT SRS |
+| INT-FR-04 | INT-BR-04 | INT-FL-03 | Intake + MDM | INT-SC-02 | BL, UT | INT SRS |
+| INT-FR-05 | INT-BR-01, INT-BR-05, INT-BR-09 | INT-FL-03 | Intake/Ticket | INT-SC-02 | UI, BL | INT SRS |
+| INT-FR-06 | INT-BR-07 | INT-FL-04 | `TSS_IntakeRequests` | INT-SC-03 | UI, BL | INT SRS |
+| INT-FR-07 | INT-BR-02, INT-BR-09 | INT-FL-01 | Intake/Integration Log | — | BL, UT | INT SRS |
+| INT-FR-08 | INT-BR-03, INT-BR-09 | INT-FL-05 | Email Template/Notification Log | INT-SC-02 | INT, SP | INT SRS |
+| INT-FR-09 | INT-BR-08 | INT-FL-01, INT-FL-03 | `TSS_IntakeAttachments` | INT-SC-02 | SP, BL | INT SRS |
+| INT-FR-10 | INT-BR-09 | INT-FL-01, INT-FL-05 | Notification/Integration Log | INT-SC-02 | UI, SP | INT SRS |
+
+### 15.8. Ma trận truy vết REP
+
+| FR | BR | Flow | Entity | Screen | Task Type | Nguồn |
+| --- | --- | --- | --- | --- | --- | --- |
+| REP-FR-01 | REP-BR-01, REP-BR-02, REP-BR-03 | REP-FL-01 | Ticket/Ticket SLA | REP-SC-01 | UI, BL | REP SRS |
+| REP-FR-02 | REP-BR-01, REP-BR-02, REP-BR-07 | REP-FL-02 | Ticket dimensions | REP-SC-02 | UI, BL | REP SRS |
+| REP-FR-03 | REP-BR-01, REP-BR-05 | REP-FL-02 | `TSS_Tickets` | REP-SC-01, REP-SC-02 | UI, SP | REP SRS |
+| REP-FR-04 | REP-BR-04 | REP-FL-01, REP-FL-02 | Ticket SLA | REP-SC-01 | UI, SP | REP SRS |
+| REP-FR-05 | REP-BR-08 | REP-FL-03 | Ticket/Activity | REP-SC-02 | UI, BL | REP SRS |
+| REP-FR-06 | REP-BR-01, REP-BR-04 | REP-FL-04 | Ticket/SLA/Form Summary | REP-SC-02 | UI, BL | REP SRS |
+| REP-FR-07 | REP-BR-04, REP-BR-07 | REP-FL-04 | `TSS_TicketSLAEvents` | REP-SC-02 | UI, BL | REP SRS |
+| REP-FR-08 | REP-BR-01, REP-BR-06 | REP-FL-05 | Report query/export | REP-SC-03 | UI, SP | REP SRS |
+| REP-FR-09 | REP-BR-09 | REP-FL-05 | `TSS_ReportSavedViews` | REP-SC-01, REP-SC-02 | UI, SP | REP SRS |
+| REP-FR-10 | REP-BR-02, REP-BR-08 | REP-FL-01–REP-FL-05 | Indexed source/Summary | — | BL, UT | REP SRS |
+
+### 15.9. Bản đồ phụ thuộc module
+
+| Module cung cấp | Module sử dụng | Hợp đồng |
+| --- | --- | --- |
+| ADM | Tất cả | Permission Action, Data Scope, Support Team, routing |
+| MDM | SLA, INT, TKT, REP | Customer, Project, Device, Serial Number, service period |
+| SLA | TKT, REP | SLA mapping, deadline snapshot, status và event |
+| FRM | INT, TKT, SLA | Dynamic Form, Form Response và notification template |
+| INT | TKT | Intake đã xác nhận, source/attachment và mapping |
+| TKT | SLA, REP | Ticket lifecycle, assignment, Worklog, milestone |
+| REP | Người dùng/điều hành | KPI, drill-down, export và Saved View đã áp scope |
+
+### 15.10. Bản đồ tên nguồn
+
+| Tên rút gọn | File chuẩn |
+| --- | --- |
+| System SRS | `0.20260728-SL_SRS-TSS-v2.0.md` |
+| ADM SRS | `1.20260728-FL_SRS-ADM-v2.0.md` |
+| MDM SRS | `2.20260728-FL_SRS-MDM-v2.0.md` |
+| SLA SRS | `3.20260728-FL_SRS-SLA-v2.0.md` |
+| TKT SRS | `4.20260728-FL_SRS-TKT-v2.0.md` |
+| INT SRS | `5.20260728-FL_SRS-INT-v2.0.md` |
+| FRM SRS | `6.20260728-FL_SRS-FRM-v2.0.md` |
+| REP SRS | `7.20260728-FL_SRS-REP-v2.0.md` |
+
+### 15.11. Xung đột nguồn
+
+Không phát hiện xung đột nguồn trong phạm vi đối chiếu tám SRS v2.0. Feature Level SRS được dùng để làm rõ yêu cầu cấp hệ thống trong phạm vi module, không thay đổi ranh giới hệ thống.
+
+### 15.12. Tham chiếu chưa phân giải
+
+Không phát hiện tham chiếu FR/BR/Flow chưa phân giải trong phạm vi inventory 70 FR, 63 BR và 35 Flow.
