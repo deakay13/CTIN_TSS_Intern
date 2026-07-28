@@ -1049,9 +1049,403 @@ FRM cho phép cấu hình Form Template và Email Template theo version mà khô
 
 ## 10. TKT — Vòng đời Ticket
 
+### 10.1. Mục tiêu và phụ thuộc
+
+TKT là module trung tâm, sở hữu Ticket, assignment, participant, activity, Worklog và state transition. TKT dùng ADM cho RBAC/routing, MDM cho Customer/Project/Device, SLA cho deadline/event, FRM cho closure form và INT làm nguồn Intake.
+
+**Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+### 10.2. Functional Requirements
+
+#### TKT-FR-01 — Tạo Ticket thủ công
+
+- **Yêu cầu:** Tạo Ticket với Subject, Description, Channel, Customer, Project, Device/SN, Severity, Priority và Requester.
+- **Actor:** Support Engineer, Intake Processor.
+- **Validation:** Có `ticket.create`; trường bắt buộc/master data/service hợp lệ; override cần permission và reason.
+- **Liên quan:** TKT-BR-02, TKT-FL-01; `TSS_Tickets`.
+- **Nghiệm thu — Suy ra:** Lỗi ghi một thành phần không tạo Ticket một phần; form cho phép retry.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-FR-02 — Sinh TicketCode và snapshot
+
+- **Yêu cầu:** Sinh TicketCode duy nhất và lưu snapshot Customer/Project/SLA/Device tại thời điểm tạo.
+- **Actor:** System.
+- **Validation:** Code sinh tại service layer, không tái sử dụng; snapshot và Ticket tạo atomically/idempotently.
+- **Liên quan:** TKT-BR-01, TKT-FL-01; `TSS_Tickets`, `TSS_TicketSLA`.
+- **Nghiệm thu — Suy ra:** Ticket mới có code duy nhất, reference + snapshot và SLA snapshot nếu cấu hình.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-FR-03 — Triage Ticket
+
+- **Yêu cầu:** Xác nhận dữ liệu, phân loại Technology/TicketType/Severity, kiểm tra service và đề xuất team theo ADM routing.
+- **Actor:** Điều phối HTKT, Team Lead.
+- **Validation:** Customer/Project bắt buộc trừ ngoại lệ có quyền/reason; reference/service active.
+- **Liên quan:** TKT-BR-02, TKT-FL-02; ADM-FR-06, MDM-FR-06, SLA-FR-05.
+- **Nghiệm thu — Suy ra:** UI hiển thị service/SLA/routing suggestion và lý do khi không thể triage.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-FR-04 — Assign và reassign
+
+- **Yêu cầu:** Phân công/reassign Support Team, Primary Assignee và Collaborator; ghi lịch sử và notification.
+- **Actor:** Team Lead, Điều phối HTKT.
+- **Validation:** Assignee active, thuộc team/phạm vi; xử lý concurrent assignment bằng reload.
+- **Liên quan:** TKT-BR-04, TKT-FL-02; `TSS_TicketParticipants`, `TSS_TicketActivities`.
+- **Nghiệm thu — Suy ra:** Ticket Assigned có team/primary assignee; reassign tạo activity thay vì ghi đè lịch sử.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-FR-05 — Quản lý state transition
+
+- **Yêu cầu:** Workflow gồm New, Triage, Assigned, In Progress, Waiting, Resolved, Pending Approval, Closed và Cancelled.
+- **Actor:** Support Engineer, Team Lead.
+- **Validation:** Chỉ transition cấu hình và đúng permission; action đi qua workflow service.
+- **Liên quan:** TKT-BR-03, TKT-BR-04, TKT-BR-06; mọi TKT Flow.
+- **Nghiệm thu — Suy ra:** Action không hợp lệ bị ẩn/chặn; concurrent status change không ghi đè dữ liệu mới.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-FR-06 — Ghi Worklog và Activity
+
+- **Yêu cầu:** Activity có time, type, content, duration, attachment/link và actor.
+- **Actor:** Support Engineer, Team Lead.
+- **Validation:** Activity append-only; attachment hợp lệ/lưu library; lỗi file không nhất thiết chặn Worklog.
+- **Liên quan:** TKT-BR-07, TKT-FL-03; `TSS_TicketActivities`.
+- **Nghiệm thu — Suy ra:** Lịch sử giữ đúng thứ tự, actor và nội dung; correction tạo activity mới.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-FR-07 — Ghi SLA milestones
+
+- **Yêu cầu:** Ghi First Response, Onsite, Workaround, Resolved, Closed và SLA Event tương ứng.
+- **Actor:** Support Engineer, System.
+- **Validation:** Milestone lấy giá trị đầu tiên; sửa cần permission/audit.
+- **Liên quan:** TKT-BR-08, TKT-FL-03; SLA-FR-07.
+- **Nghiệm thu — Suy ra:** Mỗi milestone cập nhật SLA timeline/status một lần và không mất lịch sử.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-FR-08 — Resolve và Close
+
+- **Yêu cầu:** Resolve/Close bắt buộc Resolution Summary và Dynamic Form phù hợp; có thể cần Team Lead approval.
+- **Actor:** Support Engineer, Team Lead.
+- **Validation:** Ticket chưa Closed/Cancelled; form required hợp lệ; approval theo Project/TicketType policy.
+- **Liên quan:** TKT-BR-05, TKT-BR-06, TKT-FL-04; FRM-FR-05, FRM-FR-06.
+- **Nghiệm thu — Suy ra:** Closed Ticket có Summary, versioned response, approval khi áp dụng, SLA outcome và closure notification.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-FR-09 — Escalate, Reopen và Cancel
+
+- **Yêu cầu:** Hỗ trợ Escalate L1/L2/L3/Lãnh đạo, Reopen và Cancel theo permission, reason và transition rule.
+- **Actor:** Support Engineer, Team Lead.
+- **Validation:** Reason/content bắt buộc; status hiện tại chưa bị thay đổi bởi người khác.
+- **Liên quan:** TKT-BR-03, TKT-BR-09, TKT-FL-05.
+- **Nghiệm thu — Suy ra:** Action tạo activity/audit, cập nhật status/assignee/SLA phù hợp và gửi notification.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-FR-10 — Search, My Tickets và Team Queue
+
+- **Yêu cầu:** Search/filter theo code, status, SLA, Customer, Project, SN, Team, Assignee và time.
+- **Actor:** Mọi người dùng được cấp quyền.
+- **Validation:** Áp Data Scope, indexed filters và pagination; không full scan.
+- **Liên quan:** ADM-FR-08; `TSS_Tickets`.
+- **Nghiệm thu — Suy ra:** My Tickets chỉ trả Assigned/Participating phù hợp; Team Queue chỉ trả team/region/project được phép.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+### 10.3. Business Rules
+
+| ID | Tên | Quy tắc |
+| --- | --- | --- |
+| TKT-BR-01 | Ticket Code Unique | TicketCode sinh phía service, duy nhất và không tái sử dụng. |
+| TKT-BR-02 | Project Required | Ticket khách hàng phải có Customer/Project; ngoại lệ cần permission và reason. |
+| TKT-BR-03 | Valid Transition | Chỉ transition được cấu hình và đúng permission mới được thực hiện. |
+| TKT-BR-04 | Assignment Before Work | Ticket có Team và Primary Assignee trước In Progress, trừ tình huống khẩn cấp có audit. |
+| TKT-BR-05 | Close Content Required | Close bắt buộc Resolution Summary và Dynamic Form required. |
+| TKT-BR-06 | Approval Policy | Nếu policy yêu cầu, Support Engineer chỉ chuyển Pending Approval; Team Lead mới Close/Reject. |
+| TKT-BR-07 | Immutable Activity | Activity không sửa nội dung; sai sót tạo correction activity hoặc dùng quyền đặc biệt. |
+| TKT-BR-08 | SLA Milestone First Value | Milestone SLA lấy lần đầu; sửa cần permission và audit. |
+| TKT-BR-09 | Soft Delete Only | Ticket không xóa vật lý; Cancelled/deleted logic vẫn giữ lịch sử. |
+
+**Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+### 10.4. State machine
+
+Các trạng thái chuẩn: `New`, `Triage`, `Assigned`, `In Progress`, `Waiting`, `Resolved`, `Pending Approval`, `Closed`, `Cancelled`.
+
+| Từ trạng thái | Action | Đến trạng thái | Điều kiện/side effect |
+| --- | --- | --- | --- |
+| New | Bắt đầu triage | Triage | Có Customer/Project hoặc ngoại lệ được phép |
+| Triage | Assign | Assigned | Team và Primary Assignee hợp lệ; ghi activity/notification |
+| Assigned | Start Work | In Progress | Assignee đúng scope; ghi start activity |
+| In Progress | Wait | Waiting | Reason bắt buộc; có thể pause SLA theo policy |
+| Waiting | Resume | In Progress | Kết thúc pause active; cộng bù deadline |
+| In Progress/Waiting | Resolve | Resolved hoặc Pending Approval | Summary + form hợp lệ; tùy approval policy |
+| Resolved | Submit Approval | Pending Approval | Project/TicketType yêu cầu approval |
+| Pending Approval | Approve | Closed | Team Lead; ghi ClosedAt/SLA outcome/notification |
+| Pending Approval | Reject | In Progress | Reason bắt buộc; thông báo assignee |
+| Resolved | Close trực tiếp | Closed | Policy cho phép và đủ evidence |
+| Closed | Reopen | In Progress | Permission/reason; ghi event và xử lý SLA theo rule |
+| Trạng thái hợp lệ | Cancel | Cancelled | Permission/reason; không xóa lịch sử |
+| Trạng thái đang xử lý | Escalate | Giữ hoặc chuyển theo cấu hình | Cập nhật level/assignee/notification, không bỏ qua audit |
+
+Đây là bảng tổng hợp có nhãn **Suy ra** từ TKT-FR-05 và các TKT Flow; cấu hình transition chi tiết vẫn là nguồn quyết định runtime.
+
+### 10.5. Business Flows
+
+| ID | Actor | Trigger và luồng chính | Ngoại lệ/Kết quả |
+| --- | --- | --- | --- |
+| TKT-FL-01 | Support Engineer, Intake Processor | Nhập Ticket → chọn master data/SN → Severity/Type → create → acknowledgement nếu có | Service inactive: cần override; lỗi ghi: không tạo một phần; Ticket New/Triage có code/snapshot |
+| TKT-FL-02 | Team Lead, Điều phối HTKT | Xác nhận classification → chọn team/assignee/collaborator → Assign | Assignee inactive/outside team: chặn; concurrent assign: reload |
+| TKT-FL-03 | Support Engineer | Start Work → Worklog → milestone → Waiting khi cần | Reassign/concurrent change: reload; attachment lỗi có thể lưu Worklog không file |
+| TKT-FL-04 | Support Engineer, Team Lead | Resolve + Summary → Dynamic Form → Pending Approval/Closed → Approve/Reject | Thiếu field: chặn; Reject về In Progress với reason |
+| TKT-FL-05 | Support Engineer, Team Lead | Chọn Escalate/Reopen/Cancel → nhập reason → confirm | Thiếu quyền/transition hoặc stale status: chặn/reload |
+
+**Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+### 10.6. Data Contract
+
+| List.Field | Type | Required | Unique | Indexed | Ý nghĩa |
+| --- | --- | --- | --- | --- | --- |
+| `TSS_Tickets.TicketCode` | Text | Yes | Yes | Yes | Mã Ticket |
+| `TSS_Tickets.Subject` | Text | Yes | No | Yes | Tiêu đề |
+| `TSS_Tickets.Description` | Multiple lines | Yes | No | No | Mô tả yêu cầu |
+| `TSS_Tickets.Channel` | Choice | Yes | No | Yes | Manual/Email/Chat/Hotline/Portal |
+| `TSS_Tickets.CustomerId/Code` | Lookup/Text | Yes | No | Yes | Reference và snapshot Customer |
+| `TSS_Tickets.ProjectId/Code` | Lookup/Text | Yes | No | Yes | Reference và snapshot Project |
+| `TSS_Tickets.DeviceId/Serial` | Lookup/Text | No | No | Yes | Device/SN |
+| `TSS_Tickets.Severity` | Choice | Yes | No | Yes | Critical/High/Medium/Low |
+| `TSS_Tickets.Priority` | Choice | Yes | No | Yes | P1/P2/P3/P4 hoặc cấu hình |
+| `TSS_Tickets.Status` | Choice | Yes | No | Yes | Workflow status |
+| `TSS_Tickets.AssignedTeamId` | Lookup | No | No | Yes | Support Team |
+| `TSS_Tickets.PrimaryAssignee` | User | No | No | Yes | Assignee chính |
+| `TSS_Tickets.FirstResponseAt` | DateTime | No | No | Yes | First response đầu tiên |
+| `TSS_Tickets.ResolvedAt` | DateTime | No | No | Yes | Mốc resolve |
+| `TSS_Tickets.ClosedAt` | DateTime | No | No | Yes | Mốc close |
+| `TSS_Tickets.ResolutionSummary` | Multiple lines | No | No | No | Nội dung xử lý |
+| `TSS_TicketActivities.ActivityType` | Choice | Yes | No | Yes | Worklog/Assign/Status/Escalate/Approval/... |
+| `TSS_TicketActivities.TicketId` | Lookup | Yes | No | Yes | Ticket |
+| `TSS_TicketActivities.Content` | Multiple lines | Yes | No | No | Nội dung append-only |
+| `TSS_TicketParticipants.Role` | Choice | Yes | No | Yes | Assignee/Collaborator/Approver |
+
+Attachment lưu trong Document Library theo TicketCode và Ticket chỉ giữ URL.
+
+**Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+### 10.7. Screen Contracts
+
+#### TKT-SC-01 — My Tickets và Team Queue
+
+- **Route:** `TSS > Tickets > Team Queue`.
+- **Actor:** Người dùng được cấp quyền theo Data Scope.
+- **UI:** Search; TicketCode/Subject, Assignee, SLA, Status; tab My Tickets, Team Queue, All Tickets, SLA Risk, Pending Approval.
+- **Responsive:** Desktop sidebar/bảng; mobile danh sách thu gọn và action Tạo Ticket.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-SC-02 — Ticket Detail và Worklog
+
+- **UI:** Customer/Project, Severity/SLA clock, assignment, Worklog/Resolution, timeline và action hợp lệ theo state/permission.
+- **Action:** Triage, Assign, Start Work, Add Worklog, Wait/Resume, Resolve, Approve/Reject, Escalate/Reopen/Cancel.
+- **Failure:** Stale status/assignment yêu cầu reload; lỗi tạm thời giữ form.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
+#### TKT-SC-03 — Xác nhận Close
+
+- **UI:** Confirm dialog desktop/mobile nêu TicketCode và nhắc Resolution Summary + Dynamic Closure Form bắt buộc.
+- **Action:** Hủy hoặc Close; Close kiểm tra lại permission/state/evidence tại service layer.
+- **Nguồn:** `4.20260728-FL_SRS-TKT-v2.0.md`
+
 <a id="module-int"></a>
 
 ## 11. INT — Email, Chat và Hotline Intake
+
+### 11.1. Mục tiêu và phụ thuộc
+
+INT đưa Email/Chat/Hotline vào một Intake Queue, giữ nội dung nguồn, gợi ý master data và chỉ chuyển thành Ticket sau Confirm. INT dùng MDM cho suggestion, TKT cho Ticket creation service, FRM cho acknowledgement template và ADM cho queue scope.
+
+**Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+### 11.2. Functional Requirements
+
+#### INT-FR-01 — Ingest Email
+
+- **Yêu cầu:** Power Automate đọc Shared Mailbox và tạo Intake với MessageId, sender, subject, body preview, received time và attachment link.
+- **Actor:** System.
+- **Validation:** Upsert theo SourceMessageId/hash; attachment theo allowlist/size; Integration Log có correlation.
+- **Liên quan:** INT-BR-02, INT-BR-06, INT-BR-08, INT-BR-09, INT-FL-01.
+- **Nghiệm thu — Suy ra:** Một email hợp lệ xuất hiện đúng một lần; lỗi attachment vẫn tạo Intake kèm warning.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-FR-02 — Tạo Intake từ Chat/Hotline
+
+- **Yêu cầu:** Form Teams App cho phép nhập/paste content và reference link.
+- **Actor:** Intake Processor, Support Engineer.
+- **Validation:** Có `intake.create`; Subject/Body tối thiểu; SourceType/time metadata hợp lệ.
+- **Liên quan:** INT-BR-01, INT-BR-06, INT-FL-02.
+- **Nghiệm thu — Suy ra:** Intake New được tạo cùng audit; nội dung giống gần đây chỉ cảnh báo, không tự quyết định.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-FR-03 — Intake Queue
+
+- **Yêu cầu:** Hiển thị New/In Review/Confirmed/Rejected/Duplicate và filter theo source, sender, time.
+- **Actor:** Intake Processor.
+- **Validation:** Áp Authorized Queue/Data Scope, indexed filters và pagination.
+- **Liên quan:** `TSS_IntakeRequests`.
+- **Nghiệm thu — Suy ra:** Mỗi tab chỉ chứa status tương ứng và search không trả bản ghi ngoài scope.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-FR-04 — Gợi ý Customer/Project/Serial
+
+- **Yêu cầu:** Gợi ý từ sender domain, subject/body và master data; người dùng phải xác nhận.
+- **Actor:** System, Intake Processor.
+- **Validation:** Domain/email chỉ là suggestion; confidence phải giải thích được.
+- **Liên quan:** INT-BR-04, INT-FL-03; MDM-FR-06.
+- **Nghiệm thu — Suy ra:** Suggestion không tự ghi Confirmed reference và cho phép chỉnh trước convert.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-FR-05 — Convert Intake thành Ticket
+
+- **Yêu cầu:** Map dữ liệu, bổ sung field bắt buộc và dùng Ticket creation service chuẩn.
+- **Actor:** Intake Processor.
+- **Validation:** Có `intake.confirm` và `ticket.create`; TKT required data/service hợp lệ.
+- **Liên quan:** INT-BR-01, INT-BR-05, INT-BR-09, INT-FL-03; TKT-FR-01, TKT-FR-02.
+- **Nghiệm thu — Suy ra:** Một Ticket duy nhất được tạo/link; lỗi giữ Intake In Review và retry idempotent.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-FR-06 — Reject hoặc Duplicate
+
+- **Yêu cầu:** Reject có reason; Duplicate liên kết Intake/Ticket gốc.
+- **Actor:** Intake Processor.
+- **Validation:** Intake chưa Confirmed; reason/link bắt buộc; concurrent Confirm yêu cầu reload.
+- **Liên quan:** INT-BR-07, INT-FL-04.
+- **Nghiệm thu — Suy ra:** Intake có kết luận/audit rõ ràng và không tạo Ticket mới.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-FR-07 — Chống trùng
+
+- **Yêu cầu:** Dùng SourceMessageId/InternetMessageId và normalized content hash trong cửa sổ cấu hình.
+- **Actor:** System.
+- **Validation:** Message key ưu tiên khi có; retry không tạo Intake/Ticket/notification mới.
+- **Liên quan:** INT-BR-02, INT-BR-09, INT-FL-01.
+- **Nghiệm thu — Suy ra:** DuplicateDetected được log và message hiện hữu không bị upsert sai nội dung gốc.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-FR-08 — Gửi acknowledgement
+
+- **Yêu cầu:** Gửi sau khi Ticket được Confirm/convert thành công, không gửi trước.
+- **Actor:** System, Intake Processor.
+- **Validation:** Sender email và Published template; variable resolve/sanitize trước gửi.
+- **Liên quan:** INT-BR-03, INT-FL-05; FRM-FR-08.
+- **Nghiệm thu — Suy ra:** Send failure giữ Ticket, ghi Failed log và cho retry; không duplicate.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-FR-09 — Quản lý attachment
+
+- **Yêu cầu:** Lưu file trong library/thư mục Intake/Ticket và chuyển link khi convert.
+- **Actor:** System.
+- **Validation:** File type/size allowlist; không nhúng binary vào list item.
+- **Liên quan:** INT-BR-08, INT-FL-01; `TSS_IntakeAttachments`.
+- **Nghiệm thu — Suy ra:** Ticket truy được file hợp lệ; lỗi file được log mà không làm mất Intake metadata.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-FR-10 — Integration/Notification Log và retry
+
+- **Yêu cầu:** Ghi log, retry có kiểm soát và hiển thị lỗi không làm treo SPFx.
+- **Actor:** System, Intake Processor.
+- **Validation:** CorrelationId, channel, status, retry count và lỗi rút gọn; không log secret/nội dung nhạy cảm.
+- **Liên quan:** INT-BR-09; `TSS_NotificationLogs`, `TSS_IntegrationLogs`.
+- **Nghiệm thu — Suy ra:** Có thể chạy lại failed operation theo idempotency key và xem kết quả theo correlation.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+### 11.3. Business Rules
+
+| ID | Tên | Quy tắc |
+| --- | --- | --- |
+| INT-BR-01 | Confirmation Required | Intake không thành Ticket trước khi người có quyền Confirm. |
+| INT-BR-02 | Source Message Unique | InternetMessageId/SourceMessageId là khóa chống trùng khi có. |
+| INT-BR-03 | No Auto Reply Before Ticket | Chỉ acknowledgement sau convert thành công hoặc phản hồi thủ công được chọn. |
+| INT-BR-04 | Sender Domain Suggestion Only | Domain/email chỉ dùng gợi ý, không tự quyết định Customer/Project. |
+| INT-BR-05 | Required Ticket Data | Convert phải đủ TKT required data; thiếu thì giữ In Review. |
+| INT-BR-06 | Original Content Immutable | Subject/body gốc không sửa; bổ sung lưu riêng. |
+| INT-BR-07 | Duplicate Link Required | Duplicate phải liên kết Intake/Ticket gốc và reason. |
+| INT-BR-08 | Attachment Security | Chỉ file type/size cho phép; không nhúng binary vào list item. |
+| INT-BR-09 | Idempotent Retry | Retry không tạo Intake/Ticket/Notification trùng. |
+
+**Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+### 11.4. Business Flows
+
+| ID | Actor | Trigger và luồng chính | Ngoại lệ/Kết quả |
+| --- | --- | --- | --- |
+| INT-FL-01 | Power Automate | Email khớp rule → lấy metadata/hash → dedupe → tạo Intake New → lưu file/log | Message trùng: bỏ qua/log; file lỗi: Intake không file + warning |
+| INT-FL-02 | Support Engineer, Intake Processor | Chọn Chat/Hotline → nhập content/requester/link → confirm → Intake New | Thiếu content: chặn; giống Intake gần đây: cảnh báo |
+| INT-FL-03 | Intake Processor | Review source/suggestion → xác nhận master data/Severity/Type → gọi Ticket service → link/Confirmed → acknowledgement | Thiếu data: In Review; Ticket lỗi: không Confirm, retry idempotent |
+| INT-FL-04 | Intake Processor | Chọn Reject/Duplicate → reason/original link → confirm → audit | Thiếu reason/link hoặc đã Confirm: chặn/reload |
+| INT-FL-05 | System, Intake Processor | Sau Ticket create → resolve template → preview/enqueue → gửi → log | Thiếu template: default/cảnh báo; gửi lỗi: giữ Ticket, Failed/retry |
+
+**Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+### 11.5. Mapping Intake → Ticket
+
+| Intake | Ticket | Quy tắc |
+| --- | --- | --- |
+| `IntakeCode` | Source/linked intake reference | Giữ liên kết hai chiều |
+| `SourceType` | `Channel` | Email/Chat/Hotline/Manual |
+| `Subject` | `Subject` | Bắt buộc, có thể chuẩn hóa nhưng không sửa source |
+| `BodyOriginal` | `Description` | Ticket dùng bản sao phù hợp; Intake giữ source immutable |
+| `SenderName/Email` | Requester | Xác nhận identity/contact trước convert |
+| `SuggestedCustomerId` | `CustomerId/Code` | Suggestion, bắt buộc người dùng xác nhận |
+| `SuggestedProjectId` | `ProjectId/Code` | Suggestion, validate service/reference |
+| `SuggestedSerial` | `DeviceId/Serial` | Lookup MDM; Device có thể optional theo Project |
+| Intake review | `Severity`, `TicketType`, `Priority` | Người dùng bổ sung/xác nhận |
+| Intake attachment URL | Ticket attachment link | Chuyển link, không nhúng binary |
+| `SourceMessageId`/hash | Idempotency/reference | Ngăn retry tạo Ticket thứ hai |
+
+Sau khi Ticket service trả thành công, INT ghi `ConfirmedTicketId`, chuyển Status=`Confirmed`, rồi mới enqueue acknowledgement.
+
+### 11.6. Data Contract
+
+| List.Field | Type | Required | Unique | Indexed | Ý nghĩa |
+| --- | --- | --- | --- | --- | --- |
+| `TSS_IntakeRequests.IntakeCode` | Text | Yes | Yes | Yes | Mã Intake |
+| `TSS_IntakeRequests.SourceType` | Choice | Yes | No | Yes | Email/Chat/Hotline/Manual |
+| `TSS_IntakeRequests.SourceMessageId` | Text | No | Yes | Yes | InternetMessageId/Teams message ID |
+| `TSS_IntakeRequests.ContentHash` | Text | No | No | Yes | Hash chống trùng |
+| `TSS_IntakeRequests.SenderName` | Text | No | No | No | Tên người gửi |
+| `TSS_IntakeRequests.SenderEmail` | Text | No | No | Yes | Email người gửi |
+| `TSS_IntakeRequests.Subject` | Text | Yes | No | Yes | Tiêu đề |
+| `TSS_IntakeRequests.BodyOriginal` | Multiple lines | Yes | No | No | Source immutable |
+| `TSS_IntakeRequests.ReceivedAt` | DateTime | Yes | No | Yes | Thời điểm nguồn |
+| `TSS_IntakeRequests.Status` | Choice | Yes | No | Yes | New/InReview/Confirmed/Rejected/Duplicate |
+| `TSS_IntakeRequests.SuggestedCustomerId` | Lookup | No | No | Yes | Customer suggestion |
+| `TSS_IntakeRequests.SuggestedProjectId` | Lookup | No | No | Yes | Project suggestion |
+| `TSS_IntakeRequests.SuggestedSerial` | Text | No | No | Yes | SN suggestion |
+| `TSS_IntakeRequests.ConfirmedTicketId` | Lookup | No | Yes | Yes | Ticket đã tạo |
+| `TSS_IntakeRequests.RejectionReason` | Multiple lines | No | No | No | Reject/Duplicate reason |
+| `TSS_IntakeAttachments.IntakeId` | Lookup | Yes | No | Yes | Intake sở hữu file |
+| `TSS_IntakeAttachments.FileUrl` | URL | Yes | No | No | Document Library URL |
+| `TSS_NotificationLogs.EntityKey` | Text | Yes | No | Yes | Ticket/Intake key |
+| `TSS_NotificationLogs.Channel` | Choice | Yes | No | Yes | Email/Teams |
+| `TSS_IntegrationLogs.CorrelationId` | Text | Yes | No | Yes | Trace/retry key |
+
+**Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+### 11.7. Screen Contracts
+
+#### INT-SC-01 — Intake Queue
+
+- **Route:** `TSS > Intake > New`.
+- **Actor:** Intake Processor theo Authorized Queue.
+- **UI:** Search; Source/Subject, Sender/Received, action Review; tab New, In Review, Confirmed, Rejected, Duplicate.
+- **Responsive:** Desktop sidebar/bảng; mobile danh sách thu gọn và action Tạo Intake Chat/Hotline.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-SC-02 — Review và Convert Intake
+
+- **UI:** Source content/attachment immutable; suggestion Customer/Project/SN; Ticket fields Severity/Type/Team; confidence/explanation.
+- **Action:** Tạo Ticket, Reject, Duplicate hoặc Hủy; create phải confirm và gọi Ticket service chuẩn.
+- **Failure:** Thiếu field giữ In Review; create lỗi giữ form/source và cho retry idempotent.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
+
+#### INT-SC-03 — Kết luận Reject/Duplicate
+
+- **UI:** Confirm dialog desktop/mobile nêu IntakeCode, conclusion và original Intake/Ticket link.
+- **Action:** Hủy hoặc Xác nhận; reason/link bắt buộc theo loại kết luận.
+- **Nguồn:** `5.20260728-FL_SRS-INT-v2.0.md`
 
 <a id="module-rep"></a>
 
