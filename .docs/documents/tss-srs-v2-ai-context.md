@@ -10,7 +10,7 @@
 
 ## 0. Hướng dẫn đọc dành cho AI
 
-Tài liệu này là bản hợp nhất đã biên tập từ tám SRS v2.0. Khi phân tích hoặc sinh code:
+Tài liệu này là bản hợp nhất đã biên tập từ tám SRS v2.0. Nội dung nghiệp vụ gốc nằm trong các workbook Excel; các file Markdown cùng tên là bản trích xuất trung gian tối ưu cho việc đọc và truy vết bằng AI. Khi phân tích hoặc sinh code:
 
 1. Xem phần Ngữ cảnh nhanh, Kiến trúc, Actor/RBAC và Vòng đời là nền chung.
 2. Tra cứu hành vi chi tiết theo mã `FR`, ràng buộc theo mã `BR` và kịch bản theo mã `FL`.
@@ -18,24 +18,30 @@ Tài liệu này là bản hợp nhất đã biên tập từ tám SRS v2.0. Khi
 4. `MUST` là yêu cầu bắt buộc; `SHOULD` là khuyến nghị mạnh; `MAY` là tùy chọn được phép.
 5. Nội dung gắn nhãn `Suy ra` là điều kiện nghiệm thu được tổng hợp từ requirement/rule/flow, không phải yêu cầu mới.
 6. SRS cấp hệ thống chi phối phạm vi, kiến trúc, interface và NFR; SRS cấp feature chi phối hành vi chi tiết trong module.
-7. Khi hai nguồn mâu thuẫn, không tự chọn âm thầm; kiểm tra mục Xung đột nguồn.
+7. Khi workbook Excel và bản Markdown trích xuất mâu thuẫn, workbook Excel được ưu tiên; không tự chọn âm thầm nếu các SRS nghiệp vụ mâu thuẫn với nhau, hãy kiểm tra mục Xung đột nguồn.
 
 ### 0.1. Nguồn chuẩn
 
-Thư mục nguồn: `C:\Users\ASUS\Documents\company-project\check-xlsx\markdown\TSS`
+Nguồn nội dung chuẩn (canonical source):
+`C:\Users\ASUS\Documents\company-project\check-xlsx\data\raw\TSS`
 
-| Mức | Mã | Tài liệu nguồn | Phạm vi |
-| --- | --- | --- | --- |
-| System | TSS | `0.20260728-SL_SRS-TSS-v2.0.md` | Phạm vi, kiến trúc, actor, interface, NFR |
-| Feature | ADM | `1.20260728-FL_SRS-ADM-v2.0.md` | Quản trị, nhóm hỗ trợ, routing, RBAC |
-| Feature | MDM | `2.20260728-FL_SRS-MDM-v2.0.md` | Customer, Project, Device, Serial Number |
-| Feature | SLA | `3.20260728-FL_SRS-SLA-v2.0.md` | SLA Definition, calendar, deadline, event |
-| Feature | TKT | `4.20260728-FL_SRS-TKT-v2.0.md` | Vòng đời Ticket và Worklog |
-| Feature | INT | `5.20260728-FL_SRS-INT-v2.0.md` | Email/Chat/Hotline Intake |
-| Feature | FRM | `6.20260728-FL_SRS-FRM-v2.0.md` | Dynamic Form và notification template |
-| Feature | REP | `7.20260728-FL_SRS-REP-v2.0.md` | Dashboard, KPI, báo cáo và export |
+Bản trích xuất trung gian dành cho AI:
+`C:\Users\ASUS\Documents\company-project\check-xlsx\markdown\TSS`
 
-Metadata chuyển đổi Excel, merged-cell mapping, tọa độ ô và dòng trống không phải nội dung chuẩn.
+| Mức | Mã | Workbook Excel chuẩn | Bản Markdown dùng để truy vết | Phạm vi |
+| --- | --- | --- | --- | --- |
+| System | TSS | `0.20260728-SL_SRS-TSS-v2.0.xlsx` | `0.20260728-SL_SRS-TSS-v2.0.md` | Phạm vi, kiến trúc, actor, interface, NFR |
+| Feature | ADM | `1.20260728-FL_SRS-ADM-v2.0.xlsx` | `1.20260728-FL_SRS-ADM-v2.0.md` | Quản trị, nhóm hỗ trợ, routing, RBAC |
+| Feature | MDM | `2.20260728-FL_SRS-MDM-v2.0.xlsx` | `2.20260728-FL_SRS-MDM-v2.0.md` | Customer, Project, Device, Serial Number |
+| Feature | SLA | `3.20260728-FL_SRS-SLA-v2.0.xlsx` | `3.20260728-FL_SRS-SLA-v2.0.md` | SLA Definition, calendar, deadline, event |
+| Feature | TKT | `4.20260728-FL_SRS-TKT-v2.0.xlsx` | `4.20260728-FL_SRS-TKT-v2.0.md` | Vòng đời Ticket và Worklog |
+| Feature | INT | `5.20260728-FL_SRS-INT-v2.0.xlsx` | `5.20260728-FL_SRS-INT-v2.0.md` | Email/Chat/Hotline Intake |
+| Feature | FRM | `6.20260728-FL_SRS-FRM-v2.0.xlsx` | `6.20260728-FL_SRS-FRM-v2.0.md` | Dynamic Form và notification template |
+| Feature | REP | `7.20260728-FL_SRS-REP-v2.0.xlsx` | `7.20260728-FL_SRS-REP-v2.0.md` | Dashboard, KPI, báo cáo và export |
+
+Các nhãn `Nguồn` trong tài liệu này dùng tên file Markdown để định vị đoạn văn bản nhanh; mỗi file ánh xạ 1:1 tới workbook Excel cùng tên cơ sở trong bảng trên. Metadata chuyển đổi Excel, merged-cell mapping, tọa độ ô và dòng trống không phải nội dung nghiệp vụ chuẩn. Bỏ qua mọi file khóa tạm có tiền tố `~$`.
+
+Đối chiếu ngày 2026-07-28 đã đọc trực tiếp cả tám workbook: SRS hệ thống có 8 worksheet; mỗi SRS feature có 9 worksheet. Bảy module feature đều có đủ 10 mã `FR`, 9 mã `BR` và 5 mã `FL`; toàn bộ 70 `FR`, 63 `BR` và 35 `FL` khớp với inventory và ma trận truy vết của tài liệu hợp nhất.
 
 ### 0.2. Inventory yêu cầu
 
