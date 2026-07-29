@@ -17,12 +17,22 @@ File này áp dụng cho toàn bộ repository.
 - Tránh tạo phụ thuộc trực tiếp giữa các feature.
 - Chỉ đặt mã dùng chung thực sự trong `src/core`.
 - Ưu tiên tái sử dụng `src/core/ui`, hooks và helpers trước khi tạo thành phần tương đương.
+- Repository chỉ phụ trách truy vấn, mapping và lưu trữ dữ liệu; tách OData query builder, mapper hoặc serializer khi các trách nhiệm này phát triển độc lập.
+- Service điều phối một use case; business rule, RBAC và workflow rule thuần phải được tách thành policy khi có thể kiểm thử độc lập.
+- Khi service hoặc repository đạt khoảng 250 dòng hoặc chứa nhiều nhóm trách nhiệm, phải đánh giá tách file theo trách nhiệm; đây là ngưỡng review mềm, không phải hard cap.
+- Không chia file theo tên chung chung như `ServicePart1` hoặc `RepositoryPart2`, và không tạo thư mục kiến trúc rỗng khi chưa có nội dung.
+- Xem hướng dẫn chi tiết tại `.docs/knowledge/architecture/feature-code-architecture.md`.
 
 ## React và giao diện
 
 - Giữ tương thích React 17 và Fluent UI v8.
 - Không đưa pattern React 18/19 hoặc UI/state library mới vào khi chưa được yêu cầu.
 - Không khai báo React component bên trong một React component khác.
+- Thiết kế giao diện cho mọi tính năng mới hoặc thay đổi giao diện phải responsive theo ít nhất 3 breakpoint:
+  - mobile: `<= 768px`
+  - tablet: `769px - 1024px`
+  - desktop: `>= 1025px`
+  - bắt buộc có test layout/checkpoint cho cả 3 nhóm kích thước trên (ưu tiên stack layout trên mobile khi cần).
 
 ## Cấu hình môi trường
 
@@ -49,3 +59,10 @@ File này áp dụng cho toàn bộ repository.
 - Không thay build tool, package manager, phiên bản Node hoặc file đóng gói khi chưa có yêu cầu rõ ràng.
 - Không xóa file hoặc thêm tính năng, abstraction hay fallback mang tính phỏng đoán.
 - Khi bàn giao, nêu các file đã sửa và rủi ro còn lại nếu có.
+
+## Quy tắc Git
+
+- Không tự động chạy `git add`, `git commit`, `git push`, tạo tag, merge, rebase hoặc tạo Pull Request.
+- Chỉ thực hiện các thao tác Git làm thay đổi trạng thái repository khi người dùng yêu cầu rõ ràng trong yêu cầu hiện tại.
+- Các skill, bao gồm `superpowers`, chỉ được đề xuất bước commit hoặc bàn giao; không được tự thực hiện.
+- Sau khi hoàn thành công việc, giữ thay đổi trong worktree để người dùng kiểm tra.
