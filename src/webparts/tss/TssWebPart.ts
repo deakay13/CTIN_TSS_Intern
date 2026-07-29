@@ -9,6 +9,7 @@ import type { ITssProps } from "./Tss";
 import type { ICurrentUser } from "@core/models";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
 import { activityLogger } from "@core/services/ActivityLogger";
+import { ENV_TSS_ALLOW_MOCK_USER } from "../../config/EnvConfig";
 
 export interface ITssWebPartProps {
   description?: string;
@@ -96,15 +97,15 @@ export default class TssWebPart extends BaseClientSideWebPart<ITssWebPartProps> 
   }
 
   private getMockUserEmail(): string | null {
-    const { hostname, pathname, href, search, hash } = window.location;
-    const isDev =
+    if (String(ENV_TSS_ALLOW_MOCK_USER) !== "true") return null;
+
+    const { hostname, pathname, search, hash } = window.location;
+    const isAllowedHost =
       hostname === "localhost" ||
       hostname === "127.0.0.1" ||
-      hostname.indexOf("-staging") > -1 ||
-      href.indexOf("staging") > -1 ||
       pathname.indexOf("workbench.aspx") > -1;
 
-    if (!isDev) return null;
+    if (!isAllowedHost) return null;
 
     const email = new URLSearchParams(search).get("mockUser");
     if (email) return email;
@@ -118,3 +119,4 @@ export default class TssWebPart extends BaseClientSideWebPart<ITssWebPartProps> 
     return null;
   }
 }
+

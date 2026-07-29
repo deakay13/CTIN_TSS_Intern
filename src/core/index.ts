@@ -7,4 +7,6 @@ export * from './config';
 export * from './helper';
 export * from './hooks';
 export * from './preferences';
+export * from './security';
+
 

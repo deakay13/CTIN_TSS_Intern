@@ -78,6 +78,10 @@ const REPLACED_CONFIG_KEYS = [
   "TSS_ASSET_RMA_CASES_LIST_TITLE",
 ] as const;
 
+const expectedVars = [
+  "TSS_ALLOW_MOCK_USER",
+] as const;
+
 const LEGACY_CONFIG_CONSUMERS = [
   "src/core/preferences/UserPreferenceRepository.ts",
   "src/features/supportAccess/repositories/SupportAccessRepository.ts",
@@ -112,6 +116,15 @@ const CANONICAL_CONFIG_CONSUMERS = {
 describe("environment configuration contract", () => {
   const production = readEnv(".env");
   const staging = readEnv(".env.staging");
+
+  it("includes expected platform security variables in .env, .env.staging, and test/__mocks__/envConfig.ts", () => {
+    const mockEnvContent = readProjectFile("test/__mocks__/envConfig.ts");
+    expectedVars.forEach((key) => {
+      expect(production).toHaveProperty(key);
+      expect(staging).toHaveProperty(key);
+      expect(mockEnvContent).toContain(`ENV_${key}`);
+    });
+  });
 
   it("keeps production and staging variable names in parity", () => {
     expect(Object.keys(staging).sort()).toEqual(Object.keys(production).sort());
