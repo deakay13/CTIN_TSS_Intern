@@ -1,0 +1,64 @@
+import * as React from "react";
+import {
+  Dropdown,
+  type IDropdownOption,
+  TextField,
+  Toggle,
+} from "@fluentui/react";
+import type { IFormFieldDefinition } from "../../models/formField";
+import type { FormAnswerValue } from "../../models/formResponse";
+
+export interface IDynamicFieldRendererProps {
+  field: IFormFieldDefinition;
+  value: FormAnswerValue | undefined;
+  errorMessage?: string;
+  disabled?: boolean;
+  onChange(value: FormAnswerValue): void;
+}
+
+export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
+  field,
+  value,
+  errorMessage,
+  disabled,
+  onChange,
+}) => {
+  const choiceOptions: IDropdownOption[] =
+    (field.choices || []).map((choice) => ({ key: choice, text: choice }));
+  const common = {
+    label: field.label,
+    required: field.required,
+    description: field.helpText,
+    errorMessage,
+    disabled,
+  };
+
+  switch (field.type) {
+    case "MultipleLines":
+      return <TextField {...common} multiline rows={4} value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
+    case "Choice":
+      return <Dropdown {...common} options={choiceOptions} selectedKey={typeof value === "string" ? value : undefined} onChange={(_event, option) => onChange(String(option?.key || ""))} />;
+    case "MultiChoice":
+      return <Dropdown {...common} multiSelect options={choiceOptions} selectedKeys={Array.isArray(value) ? value.slice() : []} onChange={(_event, option) => {
+        if (!option) return;
+        const current = Array.isArray(value) ? value.slice() : [];
+        onChange(option.selected
+          ? [...current, String(option.key)]
+          : current.filter((item) => item !== String(option.key)));
+      }} />;
+    case "Number":
+      return <TextField {...common} type="number" value={typeof value === "number" ? String(value) : ""} onChange={(_event, next) => onChange(next === "" ? null : Number(next))} />;
+    case "DateTime":
+      return <TextField {...common} type="datetime-local" value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
+    case "YesNo":
+      return <Toggle label={field.label} checked={typeof value === "boolean" ? value : false} onText="Yes" offText="No" disabled={disabled} onChange={(_event, checked) => onChange(!!checked)} />;
+    case "User":
+      return <TextField {...common} type="email" value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
+    case "Url":
+    case "AttachmentLink":
+      return <TextField {...common} type="url" value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
+    case "SingleLine":
+    default:
+      return <TextField {...common} value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
+  }
+};

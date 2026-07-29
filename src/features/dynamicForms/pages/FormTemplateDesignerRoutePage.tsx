@@ -1,0 +1,65 @@
+import * as React from "react";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { MessageBar, MessageBarType } from "@fluentui/react";
+import { PageState } from "@core/ui/page/PageState";
+import { FormTemplateDesigner } from "../components/FormTemplateDesigner/FormTemplateDesigner";
+import { PublishConfirmationDialog } from "../components/PublishConfirmationDialog/PublishConfirmationDialog";
+import FieldDefinitionService from "../services/FieldDefinitionService";
+import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
+import { useFormTemplateDesignerVM } from "../viewmodels/useFormTemplateDesignerVM";
+
+export interface IFormTemplateDesignerRoutePageProps {
+  fieldService: FieldDefinitionService;
+  lifecycleService: FormTemplateLifecycleService;
+}
+
+export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRoutePageProps> = ({
+  fieldService,
+  lifecycleService,
+}) => {
+  const navigate = useNavigate();
+  const { templateCode = "", version: versionValue = "" } =
+    useParams<{ templateCode: string; version: string }>();
+  const version = Number(versionValue);
+  const decodedCode = decodeURIComponent(templateCode);
+  const validRoute = !!decodedCode && Number.isInteger(version) && version > 0;
+  const vm = useFormTemplateDesignerVM({
+    templateCode: decodedCode,
+    version,
+    fieldService,
+    lifecycleService,
+  });
+
+  if (!validRoute) return <Navigate to="/admin/form-templates" replace />;
+  if (vm.isLoading) return <PageState kind="loading" message="Loading Form Template..." />;
+  if (vm.error && !vm.template) return <PageState kind="error" message={vm.error} />;
+  if (!vm.template) return <PageState kind="empty" message="Form Template was not found." />;
+
+  return (
+    <>
+      {vm.error && <MessageBar messageBarType={MessageBarType.error}>{vm.error}</MessageBar>}
+      <FormTemplateDesigner
+        template={vm.template}
+        fields={vm.fields}
+        isSaving={vm.isSaving}
+        onFieldsChange={vm.setFields}
+        onSave={() => {
+          void vm.saveFields();
+        }}
+        onCancel={() => navigate("/admin/form-templates")}
+        onPreview={() =>
+          navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/${version}/preview`)}
+        onPublish={() => vm.setPublishOpen(true)}
+      />
+      <PublishConfirmationDialog
+        hidden={!vm.publishOpen}
+        templateLabel={`${vm.template.templateCode} v${vm.template.version}`}
+        isPublishing={vm.isSaving}
+        onCancel={() => vm.setPublishOpen(false)}
+        onPublish={() => {
+          void vm.publish();
+        }}
+      />
+    </>
+  );
+};

@@ -29,3 +29,11 @@ export {
   getMockSupportCategories,
   getMockSupportProjects,
 } from "./MockSupportData";
+export {
+  createMockFrmRuntime,
+  type IMockFrmRuntime,
+} from "./frm/createMockFrmRuntime";
+export type {
+  IMockFrmActor,
+  MockFrmRole,
+} from "./frm/MockFrmAccess";
