@@ -42,6 +42,14 @@ File này áp dụng cho toàn bộ repository.
 - Khi đổi tên biến môi trường, cập nhật toàn bộ nơi sử dụng tương ứng.
 - Không sửa trực tiếp `src/config/EnvConfig.ts`; chỉnh file môi trường rồi để Gulp sinh lại file này.
 
+## Excel và spreadsheet
+
+- Trước mọi tác vụ đọc, tạo hoặc chỉnh sửa Excel/CSV/TSV, đọc và tuân theo `.docs/spreadsheets/README.md`.
+- Đặt toàn bộ builder, workbook trung gian, log, preview và artifact kiểm tra dưới `.docs/spreadsheets/tasks/<task-id>/`; không tạo workspace Excel tại `outputs/` hoặc `.tmp/` ở repository root.
+- Nếu công cụ spreadsheet bắt buộc tạo `outputs/<thread-id>/`, chạy công cụ từ thư mục `work/` của task để đường dẫn đó vẫn nằm dưới `.docs/spreadsheets/`.
+- Workbook tại đường dẫn người dùng chỉ định là bản bàn giao chính; không tự ý đổi tên hoặc di chuyển workbook đó.
+- Chỉ dùng `node_modules` dạng junction tạm trong task khi cần và phải gỡ junction sau khi hoàn tất; không sao chép dependency vào `.docs/`.
+
 ## SharePoint
 
 - Xác minh internal field name thay vì suy ra từ display name.
