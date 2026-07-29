@@ -1,6 +1,9 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_ASSETS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import {
+  ENV_TSS_DEVICES_LIST_TITLE,
+  ENV_TSS_TARGET_SITE_URL,
+} from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 
 import { ASSET_FIELDS } from "../config/supportCatalogSharePointSchema";
@@ -21,10 +24,10 @@ export default class AssetRepository extends ListRepository {
   }
 
   private getConfiguredListTitle(): string {
-    if (!ENV_TSS_ASSETS_LIST_TITLE) {
-      throw new Error("TSS_ASSETS_LIST_TITLE is not configured.");
+    if (!ENV_TSS_DEVICES_LIST_TITLE) {
+      throw new Error("TSS_DEVICES_LIST_TITLE is not configured.");
     }
-    return ENV_TSS_ASSETS_LIST_TITLE;
+    return ENV_TSS_DEVICES_LIST_TITLE;
   }
 
   private mapAsset(item: IAssetListItem): IAsset {

@@ -1,4 +1,4 @@
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "@features/supportSla";
 import { MockSlaPolicyCatalog } from "@features/supportMock";
 
 const seedPolicy: ISlaPolicy = {

@@ -1,7 +1,15 @@
 export { default as SlaPolicyService } from "./services/SlaPolicyService";
+export { default as SlaPolicyRepository } from "./repositories/SlaPolicyRepository";
 export { default as TicketSlaProjectionService } from "./services/TicketSlaProjectionService";
 export { default as SlaMonitoringService } from "./services/SlaMonitoringService";
+export { SlaPoliciesPage } from "./pages/SlaPoliciesPage";
 export { SlaManagementPage } from "./pages/SlaManagementPage";
+export {
+  SLA_CALENDAR_TYPES,
+  type ISlaPolicy,
+  type ISlaPolicyDefinition,
+  type SlaCalendarType,
+} from "./models/ISlaPolicy";
 export {
   BUSINESS_WEEKDAYS,
   type BusinessWeekday,

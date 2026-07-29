@@ -1,35 +1,56 @@
 # HTKT SharePoint Data Contract
 
-This contract defines the immutable internal names expected by CTIN-TSS. The TSS environment owner supplies display names and configures each list title through the corresponding `TSS_*_LIST_TITLE` variable; the client must reject an empty required list title before making an API request.
+This contract records the SharePoint List configuration used by CTIN-TSS. The current-state source is [the verified SharePoint snapshot](../../.docs/knowledge/sharepoint/tss-sharepoint-current-state.md); the environment owner configures each current List through the corresponding `TSS_*_LIST_TITLE` variable.
 
 ## Common rules
 
 - Every list has SharePoint `Id`, `Created`, `Modified`, `Author`, and `Editor` enabled.
 - Lookup fields store ID-based relationships. Business keys (`Code`, `TicketNumber`, `SerialNumber`) are indexed and unique where stated.
 - Date/time fields store UTC ISO values. The UI renders values in `TSS_TIME_ZONE`.
-- Lists that retain operations are append-only for ordinary HTKT users: TicketEvents, TicketCommunications, TicketEscalations, and AssetRmaCases.
-- `SupportStaffProfiles` controls application access. Site/list permissions still enforce data boundaries.
+- `TSS_TicketActivities` is the current activity model; do not recreate `TicketEvents`.
+- Site/list permissions remain the enforcement boundary. Application RBAC uses the current permission, team and scope Lists rather than a `SupportStaffProfiles` List.
 
 ## List title configuration
 
 | Environment variable | Purpose |
 | --- | --- |
-| `TSS_SUPPORT_ACCESS_LIST_TITLE` | Staff profiles, roles and region scope |
-| `TSS_SUPPORT_STAFF_SKILLS_LIST_TITLE` | Staff-to-skill bindings |
 | `TSS_HRM_SUPPORT_CENTER_DEPARTMENT_CODE` | HRM department code used as the root of the TTTK organisation tree |
-| `TSS_HRM_EMPLOYEE_DIRECTORY_LIST_TITLE` | TSS projection of the recursively synchronized TTTK HRM directory |
-| `TSS_SUPPORT_STAFF_LIST_TITLE` | TSS-owned HTKT participation, roles and coverage allocation |
-| `TSS_SUPPORT_PROJECTS_LIST_TITLE` | Customer support projects/contracts |
-| `TSS_SLA_POLICIES_LIST_TITLE` | Versioned SLA policies |
-| `TSS_ASSETS_LIST_TITLE` | Asset and service inventory |
-| `TSS_TICKETS_LIST_TITLE` | Ticket current-state projection |
-| `TSS_TICKET_EVENTS_LIST_TITLE` | Immutable ticket audit events |
-| `TSS_TICKET_COMMUNICATIONS_LIST_TITLE` | Email/customer/vendor communications |
-| `TSS_TICKET_ESCALATIONS_LIST_TITLE` | L2/L3/leadership escalation records |
-| `TSS_ON_CALL_ROTATIONS_LIST_TITLE` | Primary/backup coverage rotations |
-| `TSS_ASSET_RMA_CASES_LIST_TITLE` | Vendor replacement/RMA cases |
+| `TSS_EMPLOYEES_LIST_TITLE` | `TSS_Employees` |
+| `TSS_SUPPORT_TEAMS_LIST_TITLE` | `TSS_SupportTeams` |
+| `TSS_TEAM_MEMBERS_LIST_TITLE` | `TSS_TeamMembers` |
+| `TSS_TEAM_SCOPES_LIST_TITLE` | `TSS_TeamScopes` |
+| `TSS_PERMISSION_ACTIONS_LIST_TITLE` | `TSS_PermissionActions` |
+| `TSS_PERMISSION_SETS_LIST_TITLE` | `TSS_PermissionSets` |
+| `TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE` | `TSS_PermissionAssignments` |
+| `TSS_CUSTOMERS_LIST_TITLE` | `TSS_Customers` |
+| `TSS_PROJECTS_LIST_TITLE` | `TSS_Projects` |
+| `TSS_DEVICES_LIST_TITLE` | `TSS_Devices` |
+| `TSS_DEVICE_REPLACEMENTS_LIST_TITLE` | `TSS_DeviceReplacements` |
+| `TSS_SEVERITY_LIST_TITLE` | `TSS_Severity` |
+| `TSS_SLA_DEFINITIONS_LIST_TITLE` | `TSS_SLADefinitions` |
+| `TSS_SLA_WARNINGS_LIST_TITLE` | `TSS_SLAWarnings` |
+| `TSS_BUSINESS_CALENDARS_LIST_TITLE` | `TSS_BusinessCalendars` |
+| `TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE` | `TSS_BusinessCalendarDays` |
+| `TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE` | `TSS_ProjectSLAMappings` |
+| `TSS_TICKET_SLA_LIST_TITLE` | `TSS_TicketSLA` |
+| `TSS_TICKET_SLA_EVENTS_LIST_TITLE` | `TSS_TicketSLAEvents` |
+| `TSS_FORM_TEMPLATES_LIST_TITLE` | `TSS_FormTemplates` |
+| `TSS_FORM_FIELDS_LIST_TITLE` | `TSS_FormFields` |
+| `TSS_FORM_RESPONSES_LIST_TITLE` | `TSS_FormResponses` |
+| `TSS_EMAIL_TEMPLATES_LIST_TITLE` | `TSS_EmailTemplates` |
+| `TSS_TICKETS_LIST_TITLE` | `TSS_Tickets` |
+| `TSS_TICKET_ACTIVITIES_LIST_TITLE` | `TSS_TicketActivities` |
+| `TSS_TICKET_PARTICIPANTS_LIST_TITLE` | `TSS_TicketParticipants` |
+| `TSS_INTAKE_REQUESTS_LIST_TITLE` | `TSS_IntakeRequests` |
+| `TSS_INTAKE_ATTACHMENTS_LIST_TITLE` | `TSS_IntakeAttachments` |
+| `TSS_INTEGRATION_LOGS_LIST_TITLE` | `TSS_IntegrationLogs` |
+| `TSS_NOTIFICATION_LOGS_LIST_TITLE` | `TSS_NotificationLogs` |
+| `TSS_REPORT_SAVED_VIEWS_LIST_TITLE` | `TSS_ReportSavedViews` |
+| `TSS_REPORT_SUMMARY_LIST_TITLE` | `TSS_ReportSummary` |
 
-## Required lists and internal fields
+## Legacy draft schemas
+
+> **Warning:** The sections below describe an earlier draft and are not the current SharePoint contract. Do not create or configure these legacy Lists. Use the verified snapshot and SRS-derived List documents for implementation.
 
 ### SupportStaffProfiles
 

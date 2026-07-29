@@ -1,6 +1,5 @@
 import type { ISupportAccess } from "@features/supportAccess";
-import type { ISlaPolicy } from "@features/supportCatalog";
-import { SlaPolicyService, type ISlaPolicyCatalog } from "@features/supportSla";
+import { SlaPolicyService, type ISlaPolicy, type ISlaPolicyCatalog } from "@features/supportSla";
 import { useSlaPolicyVM } from "@features/supportSla/viewmodels/useSlaPolicyVM";
 import { renderHook } from "../../../helpers/renderHook";
 import { act } from "react-test-renderer";

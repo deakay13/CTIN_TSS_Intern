@@ -1,6 +1,6 @@
 import type { ITicket } from "@features/tickets";
 import { SlaMonitoringService, TicketSlaProjectionService } from "@features/supportSla";
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "@features/supportSla";
 
 const policy: ISlaPolicy = {
   id: 501,

@@ -1,5 +1,5 @@
-import type { ISlaPolicy, ISupportCatalogManagement } from "@features/supportCatalog";
-import type { IBusinessCalendar } from "@features/supportSla";
+import type { ISupportCatalogManagement } from "@features/supportCatalog";
+import type { IBusinessCalendar, ISlaPolicy } from "@features/supportSla";
 import type { ITicketQueueItem } from "@features/tickets/viewmodels/useTicketListVM";
 
 import MockSlaCalendarProvider from "@features/supportMock/MockSlaCalendarProvider";
@@ -28,7 +28,9 @@ const policy: ISlaPolicy = {
   id: 503,
   code: "SLA-S-MEDIUM-V1",
   supportProjectId: 103,
+  severityId: 4,
   severity: "Medium",
+  severityLevel: "4",
   calendarType: "BusinessHours",
   businessCalendarId: businessCalendar.id,
   responseMinutes: 120,
@@ -88,6 +90,7 @@ describe("MockTicketCommands", () => {
       ticketId: ticket.id,
       actor: createMockSupportAccess({ email: "manager@ctin.vn", displayName: "Manager" }),
       supportProjectId: policy.supportProjectId,
+      severityId: 4,
       severity: policy.severity,
       categoryId: 801,
       assetId: 701,
@@ -136,6 +139,7 @@ describe("MockTicketCommands", () => {
       ticketId: ticket.id,
       actor: createMockSupportAccess({ email: "manager@ctin.vn", displayName: "Manager" }),
       supportProjectId: 104,
+      severityId: 4,
       severity: policy.severity,
       categoryId: 801,
       assetId: 701,

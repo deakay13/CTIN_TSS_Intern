@@ -1,10 +1,13 @@
 import {
   type IAsset,
-  type ISlaPolicy,
   type ISupportCatalogRepository,
   type ISupportProject,
-  SupportCatalogService,
 } from "@features/supportCatalog";
+import type { ISlaPolicy } from "@features/supportSla";
+import {
+  TicketContextResolutionService,
+  type ITicketSlaPolicyResolver,
+} from "@features/tickets";
 
 const occurredAt = new Date("2026-07-22T08:00:00.000Z");
 
@@ -45,7 +48,6 @@ const createAsset = (overrides: Partial<IAsset> = {}): IAsset => ({
 class FakeSupportCatalogRepository implements ISupportCatalogRepository {
   public constructor(
     private readonly project: ISupportProject | undefined = createProject(),
-    private readonly policy: ISlaPolicy | undefined = createPolicy(),
     private readonly asset?: IAsset,
   ) {}
 
@@ -56,15 +58,35 @@ class FakeSupportCatalogRepository implements ISupportCatalogRepository {
   public async getAssetById(): Promise<IAsset | undefined> {
     return this.asset;
   }
+}
 
-  public async findActiveSlaPolicy(): Promise<ISlaPolicy | undefined> {
-    return this.policy;
+class FakeTicketSlaPolicyResolver implements ITicketSlaPolicyResolver {
+  public constructor(
+    private readonly policy: ISlaPolicy | null = createPolicy(),
+  ) {}
+
+  public async findActiveByProjectAndSeverity(): Promise<ISlaPolicy | undefined> {
+    return this.policy ?? undefined;
   }
 }
 
-describe("SupportCatalogService", () => {
+const createService = (
+  repository: ISupportCatalogRepository = new FakeSupportCatalogRepository(),
+  policies: ITicketSlaPolicyResolver = new FakeTicketSlaPolicyResolver(),
+): TicketContextResolutionService =>
+  new TicketContextResolutionService(repository, policies);
+
+describe("TicketContextResolutionService", () => {
   it("resolves the exact active SLA policy for an eligible project", async () => {
-    const service = new SupportCatalogService(new FakeSupportCatalogRepository());
+    const policies = new FakeTicketSlaPolicyResolver();
+    const findPolicy = jest.spyOn(
+      policies,
+      "findActiveByProjectAndSeverity",
+    );
+    const service = createService(
+      new FakeSupportCatalogRepository(),
+      policies,
+    );
 
     const context = await service.resolveTicketContext({
       supportProjectId: 12,
@@ -75,10 +97,11 @@ describe("SupportCatalogService", () => {
     expect(context.isValid).toBe(true);
     expect(context.slaPolicy?.code).toBe("HTKT-NORTH-MAJOR-V1");
     expect(context.issues).toEqual([]);
+    expect(findPolicy).toHaveBeenCalledWith(12, "Major", occurredAt);
   });
 
   it("flags an expired customer service obligation", async () => {
-    const service = new SupportCatalogService(
+    const service = createService(
       new FakeSupportCatalogRepository(
         createProject({
           customerServiceEndAt: new Date("2026-07-21T23:59:59.000Z"),
@@ -97,7 +120,7 @@ describe("SupportCatalogService", () => {
   });
 
   it("flags an expired vendor entitlement independently of customer service", async () => {
-    const service = new SupportCatalogService(
+    const service = createService(
       new FakeSupportCatalogRepository(
         createProject({
           vendorServiceStartAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -117,9 +140,10 @@ describe("SupportCatalogService", () => {
   });
 
   it("does not substitute a different policy when no exact policy exists", async () => {
-    const repository = new FakeSupportCatalogRepository();
-    jest.spyOn(repository, "findActiveSlaPolicy").mockResolvedValue(undefined);
-    const service = new SupportCatalogService(repository);
+    const service = createService(
+      new FakeSupportCatalogRepository(),
+      new FakeTicketSlaPolicyResolver(null),
+    );
 
     const context = await service.resolveTicketContext({
       supportProjectId: 12,
@@ -132,10 +156,9 @@ describe("SupportCatalogService", () => {
   });
 
   it("rejects an asset that belongs to another support project", async () => {
-    const service = new SupportCatalogService(
+    const service = createService(
       new FakeSupportCatalogRepository(
         createProject(),
-        createPolicy(),
         createAsset({ supportProjectId: 99 }),
       ),
     );
@@ -152,7 +175,7 @@ describe("SupportCatalogService", () => {
   });
 
   it("flags a requested asset that does not exist", async () => {
-    const service = new SupportCatalogService(new FakeSupportCatalogRepository());
+    const service = createService();
 
     const context = await service.resolveTicketContext({
       supportProjectId: 12,

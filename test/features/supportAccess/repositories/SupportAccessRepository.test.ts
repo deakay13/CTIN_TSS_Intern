@@ -2,7 +2,10 @@ import SupportAccessRepository from "@features/supportAccess/repositories/Suppor
 
 describe("SupportAccessRepository", () => {
   it("maps a configured support staff profile from its SharePoint schema", async () => {
-    const repository = new SupportAccessRepository({} as never);
+    const repository = new SupportAccessRepository(
+      {} as never,
+      "SupportStaffProfiles",
+    );
     const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([
       {
         Id: 7,
@@ -40,7 +43,10 @@ describe("SupportAccessRepository", () => {
   });
 
   it("fails explicitly when a profile has no valid home region", async () => {
-    const repository = new SupportAccessRepository({} as never);
+    const repository = new SupportAccessRepository(
+      {} as never,
+      "SupportStaffProfiles",
+    );
     jest.spyOn(repository, "getAllItems").mockResolvedValue([
       {
         Id: 7,
@@ -51,6 +57,14 @@ describe("SupportAccessRepository", () => {
 
     await expect(repository.findByEmail("lead@ctin.vn")).rejects.toThrow(
       "invalid HomeRegion",
+    );
+  });
+
+  it("fails explicitly when no legacy List title is injected", async () => {
+    const repository = new SupportAccessRepository({} as never);
+
+    await expect(repository.findByEmail("lead@ctin.vn")).rejects.toThrow(
+      "Support access SharePoint List is unavailable.",
     );
   });
 });

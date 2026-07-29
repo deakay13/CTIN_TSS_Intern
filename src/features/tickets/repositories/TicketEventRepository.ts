@@ -1,6 +1,9 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_TARGET_SITE_URL, ENV_TSS_TICKET_EVENTS_LIST_TITLE } from "@config/EnvConfig";
+import {
+  ENV_TSS_TARGET_SITE_URL,
+  ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE,
+} from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 
 import { TICKET_EVENT_FIELDS } from "../config/ticketSharePointSchema";
@@ -26,9 +29,9 @@ export default class TicketEventRepository
   }
 
   private getConfiguredListTitle(): string {
-    if (!ENV_TSS_TICKET_EVENTS_LIST_TITLE) {
-      throw new Error("TSS_TICKET_EVENTS_LIST_TITLE is not configured.");
+    if (!ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE) {
+      throw new Error("TSS_TICKET_ACTIVITIES_LIST_TITLE is not configured.");
     }
-    return ENV_TSS_TICKET_EVENTS_LIST_TITLE;
+    return ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE;
   }
 }

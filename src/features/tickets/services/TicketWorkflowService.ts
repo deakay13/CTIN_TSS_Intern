@@ -10,7 +10,7 @@ import type {
   TicketSeverity,
   TicketStatus,
 } from "@features/supportCore";
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "@features/supportSla";
 import {
   SLA_PAUSE_REASONS,
   type ISlaProjectionCalendar,
@@ -53,6 +53,7 @@ export const getAllowedTicketTransitions = (
 export interface ITriageTicketCommand {
   ticketId: number;
   actor: ISupportAccess;
+  severityId: number;
   severity: TicketSeverity;
   supportProjectId: number;
   categoryId: number;
@@ -106,6 +107,7 @@ export default class TicketWorkflowService {
 
     return this.mutate(ticket, command.actor, "Triaged", {
       status: "Triaged",
+      severityId: command.severityId,
       severity: command.severity,
       supportProjectId: command.supportProjectId,
       categoryId: command.categoryId,

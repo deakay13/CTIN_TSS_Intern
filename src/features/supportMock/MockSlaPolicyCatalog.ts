@@ -1,6 +1,6 @@
-import type { ISlaPolicy } from "@features/supportCatalog";
 import type {
   INewSlaPolicyVersion,
+  ISlaPolicy,
   ISlaPolicyCatalog,
 } from "@features/supportSla";
 import type { TicketSeverity } from "@features/supportCore";

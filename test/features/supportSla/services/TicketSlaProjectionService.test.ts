@@ -1,4 +1,4 @@
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "@features/supportSla";
 import TicketSlaProjectionService from "@features/supportSla/services/TicketSlaProjectionService";
 
 const policy: ISlaPolicy = {

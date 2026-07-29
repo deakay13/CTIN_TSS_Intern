@@ -3,8 +3,9 @@ import * as React from "react";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import type { ISupportAccess } from "@features/supportAccess";
-import type { ISlaPolicy, ISupportProject } from "@features/supportCatalog";
+import type { ISupportProject } from "@features/supportCatalog";
 
+import type { ISlaPolicy } from "../models/ISlaPolicy";
 import type { ISlaPolicyCatalog } from "../models/ISlaPolicyCatalog";
 import SlaPolicyService from "../services/SlaPolicyService";
 import { useSlaPolicyVM } from "../viewmodels/useSlaPolicyVM";

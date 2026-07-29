@@ -18,7 +18,16 @@ import type { ITicket } from "../models/ITicket";
 import type { ITicketSla } from "@features/supportSla/models/ITicketSla";
 import type { ITicketRepository } from "../models/ITicketRepository";
 
-type ITicketListItem = Record<string, string | number | undefined>;
+interface ISeverityLookupValue {
+  Id: number;
+  SeverityCode: string;
+  Level: string;
+}
+
+type ITicketListItem = Record<
+  string,
+  string | number | ISeverityLookupValue | undefined
+>;
 
 export default class TicketRepository extends ListRepository implements ITicketRepository {
   public constructor(context: WebPartContext) {
@@ -27,7 +36,17 @@ export default class TicketRepository extends ListRepository implements ITicketR
 
   public async getById(id: number): Promise<ITicket | undefined> {
     const item = await this.getItemById<ITicketListItem>(this.getConfiguredListTitle(), id, {
-      select: Object.values(TICKET_FIELDS),
+      select: [
+        ...Object.values(TICKET_FIELDS).filter(
+          (field) =>
+            field !== TICKET_FIELDS.severityLookup &&
+            field !== TICKET_FIELDS.severityLookupId,
+        ),
+        `${TICKET_FIELDS.severityLookup}/Id`,
+        `${TICKET_FIELDS.severityLookup}/SeverityCode`,
+        `${TICKET_FIELDS.severityLookup}/Level`,
+      ],
+      expand: [TICKET_FIELDS.severityLookup],
     });
     return item ? this.mapTicket(item) : undefined;
   }
@@ -45,6 +64,7 @@ export default class TicketRepository extends ListRepository implements ITicketR
   }
 
   private mapTicket(item: ITicketListItem): ITicket {
+    const severity = this.getOptionalSeverity(item);
     return {
       id: this.getRequiredNumber(item, TICKET_FIELDS.id),
       ticketNumber: this.getRequiredString(item, TICKET_FIELDS.ticketNumber),
@@ -53,7 +73,9 @@ export default class TicketRepository extends ListRepository implements ITicketR
       region: this.getChoice(item, TICKET_FIELDS.region, SUPPORT_REGIONS),
       summary: this.getRequiredString(item, TICKET_FIELDS.summary),
       requesterEmail: this.getRequiredString(item, TICKET_FIELDS.requesterEmail),
-      severity: this.getOptionalChoice(item, TICKET_FIELDS.severity, TICKET_SEVERITIES),
+      severityId: severity?.id,
+      severity: severity?.code,
+      severityLevel: severity?.level,
       supportProjectId: this.getOptionalNumber(item, TICKET_FIELDS.supportProjectId),
       assetId: this.getOptionalNumber(item, TICKET_FIELDS.assetId),
       slaPolicyId: this.getOptionalNumber(item, TICKET_FIELDS.slaPolicyId),
@@ -67,7 +89,6 @@ export default class TicketRepository extends ListRepository implements ITicketR
   private toSharePointUpdate(changes: Partial<ITicket>): Record<string, unknown> {
     const fields: Array<[keyof ITicket, string]> = [
       ["status", TICKET_FIELDS.status],
-      ["severity", TICKET_FIELDS.severity],
       ["supportProjectId", TICKET_FIELDS.supportProjectId],
       ["assetId", TICKET_FIELDS.assetId],
       ["slaPolicyId", TICKET_FIELDS.slaPolicyId],
@@ -77,11 +98,38 @@ export default class TicketRepository extends ListRepository implements ITicketR
       ["closureEvidence", TICKET_FIELDS.closureEvidence],
     ];
 
-    return fields.reduce<Record<string, unknown>>((update, [property, field]) => {
+    const update = fields.reduce<Record<string, unknown>>((result, [property, field]) => {
       const value = changes[property];
-      if (value !== undefined) update[field] = property === "sla" ? JSON.stringify(value) : value;
-      return update;
+      if (value !== undefined) result[field] = property === "sla" ? JSON.stringify(value) : value;
+      return result;
     }, {});
+    if (changes.severityId !== undefined) {
+      update[TICKET_FIELDS.severityLookupId] = changes.severityId;
+    }
+    return update;
+  }
+
+  private getOptionalSeverity(
+    item: ITicketListItem,
+  ): { id: number; code: TicketSeverity; level: string } | undefined {
+    const value = item[TICKET_FIELDS.severityLookup];
+    if (value === undefined) return undefined;
+    if (!value || typeof value !== "object") {
+      throw new Error(`Ticket field '${TICKET_FIELDS.severityLookup}' is invalid.`);
+    }
+    if (
+      typeof value.Id !== "number" ||
+      typeof value.SeverityCode !== "string" ||
+      typeof value.Level !== "string" ||
+      TICKET_SEVERITIES.indexOf(value.SeverityCode as TicketSeverity) < 0
+    ) {
+      throw new Error(`Ticket field '${TICKET_FIELDS.severityLookup}' is invalid.`);
+    }
+    return {
+      id: value.Id,
+      code: value.SeverityCode as TicketSeverity,
+      level: value.Level,
+    };
   }
 
   private getChoice<T extends string>(

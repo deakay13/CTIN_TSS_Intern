@@ -1,4 +1,4 @@
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "../models/ISlaPolicy";
 
 import {
   SLA_PAUSE_REASONS,

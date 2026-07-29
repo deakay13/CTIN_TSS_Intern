@@ -1,7 +1,7 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
-  ENV_TSS_ASSET_RMA_CASES_LIST_TITLE,
+  ENV_TSS_DEVICE_REPLACEMENTS_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
@@ -60,10 +60,10 @@ export default class AssetRmaRepository extends ListRepository {
   }
 
   private getConfiguredListTitle(): string {
-    if (!ENV_TSS_ASSET_RMA_CASES_LIST_TITLE) {
-      throw new Error("TSS_ASSET_RMA_CASES_LIST_TITLE is not configured.");
+    if (!ENV_TSS_DEVICE_REPLACEMENTS_LIST_TITLE) {
+      throw new Error("TSS_DEVICE_REPLACEMENTS_LIST_TITLE is not configured.");
     }
-    return ENV_TSS_ASSET_RMA_CASES_LIST_TITLE;
+    return ENV_TSS_DEVICE_REPLACEMENTS_LIST_TITLE;
   }
 
   private toListItem(input: Partial<IAssetRmaCase>): Record<string, unknown> {

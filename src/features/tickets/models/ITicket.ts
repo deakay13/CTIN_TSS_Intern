@@ -14,7 +14,9 @@ export interface ITicket {
   region: SupportRegion;
   summary: string;
   requesterEmail: string;
+  severityId?: number;
   severity?: TicketSeverity;
+  severityLevel?: string;
   supportProjectId?: number;
   categoryId?: number;
   assetId?: number;

@@ -1,20 +1,32 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_SLA_POLICIES_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import {
+  ENV_TSS_SLA_DEFINITIONS_LIST_TITLE,
+  ENV_TSS_TARGET_SITE_URL,
+} from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import {
   TICKET_SEVERITIES,
   type TicketSeverity,
 } from "@features/supportCore";
 
-import { SLA_POLICY_FIELDS } from "../config/supportCatalogSharePointSchema";
+import { SLA_POLICY_FIELDS } from "../config/supportSlaSharePointSchema";
 import {
   SLA_CALENDAR_TYPES,
   type ISlaPolicy,
   type SlaCalendarType,
 } from "../models/ISlaPolicy";
 
-type ISlaPolicyListItem = Record<string, string | number | boolean | undefined>;
+interface ISeverityLookupValue {
+  Id: number;
+  SeverityCode: string;
+  Level: string;
+}
+
+type ISlaPolicyListItem = Record<
+  string,
+  string | number | boolean | ISeverityLookupValue | undefined
+>;
 
 export default class SlaPolicyRepository extends ListRepository {
   public constructor(context: WebPartContext) {
@@ -28,8 +40,16 @@ export default class SlaPolicyRepository extends ListRepository {
     const items = await this.getItems<ISlaPolicyListItem>(
       this.getConfiguredListTitle(),
       {
-        select: Object.values(SLA_POLICY_FIELDS),
-        filter: `${SLA_POLICY_FIELDS.supportProjectId} eq ${supportProjectId} and ${SLA_POLICY_FIELDS.severity} eq '${severity}' and ${SLA_POLICY_FIELDS.isActive} eq 1`,
+        select: [
+          ...Object.values(SLA_POLICY_FIELDS).filter(
+            (field) => field !== SLA_POLICY_FIELDS.severityLookup,
+          ),
+          `${SLA_POLICY_FIELDS.severityLookup}/Id`,
+          `${SLA_POLICY_FIELDS.severityLookup}/SeverityCode`,
+          `${SLA_POLICY_FIELDS.severityLookup}/Level`,
+        ],
+        expand: [SLA_POLICY_FIELDS.severityLookup],
+        filter: `${SLA_POLICY_FIELDS.supportProjectId} eq ${supportProjectId} and ${SLA_POLICY_FIELDS.severityLookup}/SeverityCode eq '${severity}' and ${SLA_POLICY_FIELDS.isActive} eq 1`,
         top: 2,
       },
     );
@@ -41,18 +61,21 @@ export default class SlaPolicyRepository extends ListRepository {
   }
 
   private getConfiguredListTitle(): string {
-    if (!ENV_TSS_SLA_POLICIES_LIST_TITLE) {
-      throw new Error("TSS_SLA_POLICIES_LIST_TITLE is not configured.");
+    if (!ENV_TSS_SLA_DEFINITIONS_LIST_TITLE) {
+      throw new Error("TSS_SLA_DEFINITIONS_LIST_TITLE is not configured.");
     }
-    return ENV_TSS_SLA_POLICIES_LIST_TITLE;
+    return ENV_TSS_SLA_DEFINITIONS_LIST_TITLE;
   }
 
   private mapPolicy(item: ISlaPolicyListItem): ISlaPolicy {
+    const severity = this.getSeverity(item[SLA_POLICY_FIELDS.severityLookup]);
     return {
       id: this.getRequiredNumber(item, SLA_POLICY_FIELDS.id),
       code: this.getRequiredString(item, SLA_POLICY_FIELDS.code),
       supportProjectId: this.getRequiredNumber(item, SLA_POLICY_FIELDS.supportProjectId),
-      severity: this.getSeverity(item[SLA_POLICY_FIELDS.severity]),
+      severityId: severity.id,
+      severity: severity.code,
+      severityLevel: severity.level,
       calendarType: this.getCalendarType(item[SLA_POLICY_FIELDS.calendarType]),
       responseMinutes: this.getRequiredNumber(item, SLA_POLICY_FIELDS.responseMinutes),
       onsiteMinutes: this.getOptionalNumber(item, SLA_POLICY_FIELDS.onsiteMinutes),
@@ -66,14 +89,27 @@ export default class SlaPolicyRepository extends ListRepository {
     };
   }
 
-  private getSeverity(value: string | number | boolean | undefined): TicketSeverity {
-    if (typeof value !== "string" || TICKET_SEVERITIES.indexOf(value as TicketSeverity) < 0) {
-      throw new Error("SLA policy has an invalid Severity value.");
+  private getSeverity(
+    value: string | number | boolean | ISeverityLookupValue | undefined,
+  ): { id: number; code: TicketSeverity; level: string } {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      typeof value.Id !== "number" ||
+      typeof value.SeverityCode !== "string" ||
+      typeof value.Level !== "string" ||
+      TICKET_SEVERITIES.indexOf(value.SeverityCode as TicketSeverity) < 0
+    ) {
+      throw new Error("SLA policy has an invalid SeverityId lookup value.");
     }
-    return value as TicketSeverity;
+    return {
+      id: value.Id,
+      code: value.SeverityCode as TicketSeverity,
+      level: value.Level,
+    };
   }
 
-  private getCalendarType(value: string | number | boolean | undefined): SlaCalendarType {
+  private getCalendarType(value: unknown): SlaCalendarType {
     if (typeof value !== "string" || SLA_CALENDAR_TYPES.indexOf(value as SlaCalendarType) < 0) {
       throw new Error("SLA policy has an invalid CalendarType value.");
     }

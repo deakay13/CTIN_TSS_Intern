@@ -1,4 +1,4 @@
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "@features/supportSla";
 import type { IBusinessCalendar } from "@features/supportSla";
 
 import MockSlaCalendarProvider from "@features/supportMock/MockSlaCalendarProvider";

@@ -1,9 +1,6 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import {
-  ENV_TSS_ON_CALL_ROTATIONS_LIST_TITLE,
-  ENV_TSS_TARGET_SITE_URL,
-} from "@config/EnvConfig";
+import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import { SUPPORT_REGIONS, type IActorRef, type SupportRegion } from "@features/supportCore";
 
@@ -27,7 +24,10 @@ interface IOnCallListPerson {
 type IOnCallListItem = Record<string, string | number | IOnCallListPerson | undefined>;
 
 export default class OnCallRepository extends ListRepository {
-  public constructor(context: WebPartContext) {
+  public constructor(
+    context: WebPartContext,
+    private readonly listTitle?: string,
+  ) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
@@ -55,10 +55,10 @@ export default class OnCallRepository extends ListRepository {
   }
 
   private getConfiguredListTitle(): string {
-    if (!ENV_TSS_ON_CALL_ROTATIONS_LIST_TITLE) {
-      throw new Error("TSS_ON_CALL_ROTATIONS_LIST_TITLE is not configured.");
+    if (!this.listTitle) {
+      throw new Error("On-call rotation SharePoint List is unavailable.");
     }
-    return ENV_TSS_ON_CALL_ROTATIONS_LIST_TITLE;
+    return this.listTitle;
   }
 
   private mapRotation(item: IOnCallListItem): IOnCallRotation {

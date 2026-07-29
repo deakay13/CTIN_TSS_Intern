@@ -1,6 +1,6 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_SUPPORT_ACCESS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import {
   SUPPORT_REGIONS,
@@ -35,7 +35,10 @@ export default class SupportAccessRepository
   extends ListRepository
   implements ISupportAccessRepository
 {
-  public constructor(context: WebPartContext) {
+  public constructor(
+    context: WebPartContext,
+    private readonly listTitle?: string,
+  ) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
@@ -53,11 +56,11 @@ export default class SupportAccessRepository
   }
 
   private getConfiguredListTitle(): string {
-    if (!ENV_TSS_SUPPORT_ACCESS_LIST_TITLE) {
-      throw new Error("TSS_SUPPORT_ACCESS_LIST_TITLE is not configured.");
+    if (!this.listTitle) {
+      throw new Error("Support access SharePoint List is unavailable.");
     }
 
-    return ENV_TSS_SUPPORT_ACCESS_LIST_TITLE;
+    return this.listTitle;
   }
 
   private mapProfile(item: ISupportAccessListItem): IStaffProfile {

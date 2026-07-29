@@ -2,7 +2,7 @@ import * as React from "react";
 
 import type { ISupportAccess } from "@features/supportAccess";
 
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "../models/ISlaPolicy";
 import type { IPublishSlaPolicyInput, ISlaPolicyCatalog } from "../models/ISlaPolicyCatalog";
 import SlaPolicyService from "../services/SlaPolicyService";
 

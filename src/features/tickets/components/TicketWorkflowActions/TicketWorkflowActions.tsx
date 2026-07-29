@@ -123,6 +123,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
             disabled={isExecuting || !selectedTriageOption || categoryId === undefined}
             aria-label="Phân loại yêu cầu"
             onClick={() => selectedTriageOption && categoryId !== undefined && execute(() => onTriage({
+              severityId: selectedTriageOption.severityId,
               severity: selectedTriageOption.severity,
               supportProjectId: selectedTriageOption.supportProjectId,
               categoryId,

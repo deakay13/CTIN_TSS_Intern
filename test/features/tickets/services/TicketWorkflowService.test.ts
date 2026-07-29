@@ -7,7 +7,7 @@ import {
   TicketWorkflowService,
 } from "@features/tickets";
 import type { ISupportAccess } from "@features/supportAccess";
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "@features/supportSla";
 import TicketSlaProjectionService from "@features/supportSla/services/TicketSlaProjectionService";
 
 const dispatcherAccess: ISupportAccess = {
@@ -93,6 +93,7 @@ describe("TicketWorkflowService", () => {
       service.triage({
         ticketId: 5,
         actor: dispatcherAccess,
+        severityId: 3,
         severity: "Major",
         supportProjectId: 12,
         categoryId: 1,
@@ -110,6 +111,7 @@ describe("TicketWorkflowService", () => {
     const ticket = await service.triage({
       ticketId: 5,
       actor: dispatcherAccess,
+      severityId: 3,
       severity: "Major",
       supportProjectId: 12,
       categoryId: 1,
@@ -117,7 +119,9 @@ describe("TicketWorkflowService", () => {
     });
 
     expect(ticket.status).toBe("Triaged");
+    expect(ticket.severityId).toBe(3);
     expect(ticket.slaPolicyId).toBe(3);
+    expect(tickets.updates[0]).toMatchObject({ severityId: 3, severity: "Major" });
     expect(events.events).toHaveLength(1);
     expect(events.events[0]).toMatchObject({ type: "Triaged", ticketId: 5 });
   });
@@ -134,6 +138,7 @@ describe("TicketWorkflowService", () => {
     const triaged = await service.triage({
       ticketId: 5,
       actor: dispatcherAccess,
+      severityId: 3,
       severity: "Major",
       supportProjectId: 12,
       categoryId: 1,

@@ -10,21 +10,10 @@ export const SUPPORT_PROJECT_FIELDS = {
   isActive: "IsActive",
 } as const;
 
-export const SLA_POLICY_FIELDS = {
+export const SEVERITY_FIELDS = {
   id: "Id",
-  code: "Code",
-  supportProjectId: "SupportProjectId",
-  severity: "Severity",
-  calendarType: "CalendarType",
-  responseMinutes: "ResponseMinutes",
-  onsiteMinutes: "OnsiteMinutes",
-  workaroundMinutes: "WorkaroundMinutes",
-  resolutionMinutes: "ResolutionMinutes",
-  updateMinutes: "UpdateMinutes",
-  warningPercent: "WarningPercent",
-  riskPercent: "RiskPercent",
-  version: "Version",
-  isActive: "IsActive",
+  code: "SeverityCode",
+  level: "Level",
 } as const;
 
 export const ASSET_FIELDS = {

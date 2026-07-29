@@ -2,7 +2,7 @@ import {
   canPerformSupportAction,
   type ISupportAccess,
 } from "@features/supportAccess";
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "../models/ISlaPolicy";
 
 import type {
   INewSlaPolicyVersion,

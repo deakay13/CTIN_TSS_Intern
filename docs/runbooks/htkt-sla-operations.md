@@ -13,4 +13,4 @@ With `TSS_DATA_SOURCE=mock`, policy versions and alert idempotency records are s
 
 ## SharePoint cutover
 
-Provide `TSS_SLA_POLICIES_LIST_TITLE`, ticket list fields including `SlaJson`, and a business-calendar list/field contract. Replace only the mock catalog/calendar/alert repositories; do not move persistence decisions into page components or ticket workflow services.
+Provide `TSS_SLA_DEFINITIONS_LIST_TITLE`, `TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE`, the ticket SLA Lists and the business-calendar List contract. Replace only the mock catalog/calendar/alert repositories; do not move persistence decisions into page components or ticket workflow services.

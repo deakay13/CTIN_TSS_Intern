@@ -1,6 +1,6 @@
 import type { ISupportAccess } from "@features/supportAccess";
-import type { ISlaPolicy } from "@features/supportCatalog";
 import {
+  type ISlaPolicy,
   SlaPolicyService,
   type INewSlaPolicyVersion,
   type IPublishSlaPolicyInput,

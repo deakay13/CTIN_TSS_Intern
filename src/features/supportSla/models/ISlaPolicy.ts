@@ -7,7 +7,9 @@ export interface ISlaPolicy {
   id: number;
   code: string;
   supportProjectId: number;
+  severityId?: number;
   severity: TicketSeverity;
+  severityLevel?: string;
   calendarType: SlaCalendarType;
   businessCalendarId?: number;
   responseMinutes: number;

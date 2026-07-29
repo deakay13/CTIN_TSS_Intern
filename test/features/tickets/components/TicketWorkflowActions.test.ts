@@ -22,8 +22,8 @@ describe("TicketWorkflowActions", () => {
         ticket,
         availableStatuses: [],
         triageOptions: [
-          { key: "101:High", label: "DV-01 · High", supportProjectId: 101, severity: "High" },
-          { key: "102:Major", label: "DV-02 · Major", supportProjectId: 102, severity: "Major" },
+          { key: "101:3", label: "DV-01 · High", supportProjectId: 101, severityId: 3, severity: "High" },
+          { key: "102:2", label: "DV-02 · Major", supportProjectId: 102, severityId: 2, severity: "Major" },
         ],
         categoryOptions: [
           { id: 501, label: "Network" },
@@ -39,7 +39,7 @@ describe("TicketWorkflowActions", () => {
 
     const root = renderer.root;
     await act(async () => {
-      root.findByProps({ "aria-label": "Dự án và mức độ xử lý" }).props.onChange({ target: { value: "102:Major" } });
+      root.findByProps({ "aria-label": "Dự án và mức độ xử lý" }).props.onChange({ target: { value: "102:2" } });
     });
     await act(async () => {
       root.findByProps({ "aria-label": "Danh mục hỗ trợ" }).props.onChange({ target: { value: "502" } });
@@ -51,7 +51,13 @@ describe("TicketWorkflowActions", () => {
       root.findByProps({ "aria-label": "Phân loại yêu cầu" }).props.onClick();
     });
 
-    expect(onTriage).toHaveBeenCalledWith({ severity: "Major", supportProjectId: 102, categoryId: 502, assetId: 1002 });
+    expect(onTriage).toHaveBeenCalledWith({
+      severityId: 2,
+      severity: "Major",
+      supportProjectId: 102,
+      categoryId: 502,
+      assetId: 1002,
+    });
   });
 
   it("delegates workflow inputs to injected handlers without owning ticket mutations", async () => {

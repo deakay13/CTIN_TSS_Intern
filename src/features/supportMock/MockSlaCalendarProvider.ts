@@ -1,4 +1,4 @@
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "@features/supportSla";
 import type { IBusinessCalendar, ISlaProjectionCalendar } from "@features/supportSla";
 import BusinessHoursSlaCalendar from "@features/tickets/services/BusinessHoursSlaCalendar";
 

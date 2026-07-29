@@ -16,3 +16,5 @@ export const useTssRuntime = (currentUser: ICurrentUser) => {
     ticketNumberPrefix: ENV_TSS_TICKET_NUMBER_PREFIX,
   });
 };
+
+export type TssRuntime = ReturnType<typeof useTssRuntime>;

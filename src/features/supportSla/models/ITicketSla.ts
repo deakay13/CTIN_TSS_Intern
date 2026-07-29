@@ -1,4 +1,4 @@
-import type { SlaCalendarType } from "@features/supportCatalog";
+import type { SlaCalendarType } from "./ISlaPolicy";
 
 export const TICKET_SLA_TARGETS = ["response", "onsite", "workaround", "resolution", "update"] as const;
 export type TicketSlaTarget = (typeof TICKET_SLA_TARGETS)[number];

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "@features/supportSla";
 import type MockSlaPolicyCatalog from "@features/supportMock/MockSlaPolicyCatalog";
 
 /** Keeps ticket triage choices synchronized with published mock SLA versions. */

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { ISlaPolicy } from "@features/supportCatalog";
+import type { ISlaPolicy } from "../models/ISlaPolicy";
 
 export interface ISlaPolicyTableProps {
   policies: readonly ISlaPolicy[];

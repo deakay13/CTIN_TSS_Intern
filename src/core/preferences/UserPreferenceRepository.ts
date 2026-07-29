@@ -1,9 +1,6 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import ListRepository from "@core/repositories/ListRepository";
-import {
-  ENV_TSS_TARGET_SITE_URL,
-  ENV_TSS_USER_PREFERENCES_LIST_TITLE,
-} from "@config/EnvConfig";
+import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import type { IUserTablePreferenceRecord } from "./models";
 
 interface IUserTablePreferenceSPItem {
@@ -33,7 +30,10 @@ function mapItem(item: IUserTablePreferenceSPItem): IUserTablePreferenceRecord {
 }
 
 export default class UserPreferenceRepository extends ListRepository {
-  public constructor(context: WebPartContext) {
+  public constructor(
+    context: WebPartContext,
+    private readonly listTitle?: string,
+  ) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
@@ -43,7 +43,7 @@ export default class UserPreferenceRepository extends ListRepository {
   ): Promise<IUserTablePreferenceRecord | null> {
     const escapedKey = escapeODataString(preferenceKey);
     const items = await this.getAllItems<IUserTablePreferenceSPItem>(
-      ENV_TSS_USER_PREFERENCES_LIST_TITLE,
+      this.getConfiguredListTitle(),
       {
         select: [
           "Id",
@@ -78,7 +78,7 @@ export default class UserPreferenceRepository extends ListRepository {
 
     if (record.id) {
       await this.updateItem(
-        ENV_TSS_USER_PREFERENCES_LIST_TITLE,
+        this.getConfiguredListTitle(),
         record.id,
         body,
       );
@@ -87,7 +87,7 @@ export default class UserPreferenceRepository extends ListRepository {
 
     try {
       const created = await this.addItem<IUserTablePreferenceSPItem>(
-        ENV_TSS_USER_PREFERENCES_LIST_TITLE,
+        this.getConfiguredListTitle(),
         body,
       );
       return { ...record, id: created.Id };
@@ -97,12 +97,19 @@ export default class UserPreferenceRepository extends ListRepository {
       if (!existing?.id) throw error;
 
       await this.updateItem(
-        ENV_TSS_USER_PREFERENCES_LIST_TITLE,
+        this.getConfiguredListTitle(),
         existing.id,
         body,
       );
       return { ...record, id: existing.id };
     }
+  }
+
+  private getConfiguredListTitle(): string {
+    if (!this.listTitle) {
+      throw new Error("User preference SharePoint List is unavailable.");
+    }
+    return this.listTitle;
   }
 }
 

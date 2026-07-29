@@ -1,7 +1,6 @@
 export { safeCall, safeAction, type SafeResult } from "./apiHelper";
 
 export { buildRoutePath } from "./routePathHelper";
-export { routes } from "./routes_helper";
 
 export {
   getDayOfWeek,

@@ -11,13 +11,12 @@ import type { ICurrentUser } from "@core/models";
 import { ListPreferenceProvider } from "@core/context";
 import styles from "./Tss.module.scss";
 import { Layout } from "@features/layout/layout";
-import { routes } from "@core/helper/routes_helper";
-import { usePageFactory } from "@core/helper/pageFactory";
 import { buildRoutePath } from "@core/helper/routePathHelper";
 import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
 import { SpotlightSearch, ToastProvider, ErrorBoundary } from "@core/ui";
 import { useActivityLogger } from "@core/hooks/useActivityLogger";
 import { ThemeProvider, createTheme } from "@fluentui/react";
+import { useTssPageModules } from "./composition/useTssPageModules";
 
 const lightTheme = createTheme({
   palette: {
@@ -110,7 +109,7 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
 };
 
 const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
-  const routeElements = routes(usePageFactory(context, currentUser));
+  const routeElements = useTssPageModules(context, currentUser);
 
   const [spotlightOpen, setSpotlightOpen] = React.useState(false);
 

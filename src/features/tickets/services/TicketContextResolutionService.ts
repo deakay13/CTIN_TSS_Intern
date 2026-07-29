@@ -1,9 +1,10 @@
 import type { TicketSeverity } from "@features/supportCore";
-
-import type { IAsset } from "../models/IAsset";
-import type { ISlaPolicy } from "../models/ISlaPolicy";
-import type { ISupportCatalogRepository } from "../models/ISupportCatalogRepository";
-import type { ISupportProject } from "../models/ISupportProject";
+import type { ISlaPolicy } from "@features/supportSla";
+import type {
+  IAsset,
+  ISupportCatalogRepository,
+  ISupportProject,
+} from "@features/supportCatalog";
 
 export const SERVICE_WINDOW_STATUSES = [
   "Active",
@@ -43,8 +44,19 @@ export interface IResolvedTicketContext {
   isValid: boolean;
 }
 
-export default class SupportCatalogService {
-  public constructor(private readonly repository: ISupportCatalogRepository) {}
+export interface ITicketSlaPolicyResolver {
+  findActiveByProjectAndSeverity(
+    supportProjectId: number,
+    severity: TicketSeverity,
+    occurredAt: Date,
+  ): Promise<ISlaPolicy | undefined>;
+}
+
+export default class TicketContextResolutionService {
+  public constructor(
+    private readonly repository: ISupportCatalogRepository,
+    private readonly slaPolicies: ITicketSlaPolicyResolver,
+  ) {}
 
   public async resolveTicketContext(
     input: IResolveTicketContextInput,
@@ -58,7 +70,7 @@ export default class SupportCatalogService {
 
     const [asset, slaPolicy] = await Promise.all([
       this.getAsset(input.assetId),
-      this.repository.findActiveSlaPolicy(
+      this.slaPolicies.findActiveByProjectAndSeverity(
         supportProject.id,
         input.severity,
         input.occurredAt,

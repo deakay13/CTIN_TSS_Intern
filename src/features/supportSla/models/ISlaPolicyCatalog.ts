@@ -1,8 +1,6 @@
-import type {
-  ISlaPolicy,
-  ISlaPolicyDefinition,
-} from "@features/supportCatalog";
 import type { TicketSeverity } from "@features/supportCore";
+
+import type { ISlaPolicy, ISlaPolicyDefinition } from "./ISlaPolicy";
 
 export type IPublishSlaPolicyInput = ISlaPolicyDefinition;
 export type INewSlaPolicyVersion = Omit<ISlaPolicy, "id">;

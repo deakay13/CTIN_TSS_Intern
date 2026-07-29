@@ -1,9 +1,7 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
-  ENV_TSS_HRM_EMPLOYEE_DIRECTORY_LIST_TITLE,
   ENV_TSS_HRM_SUPPORT_CENTER_DEPARTMENT_CODE,
-  ENV_TSS_SUPPORT_STAFF_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import DepartmentRepository from "@core/repositories/DepartmentRepository";
@@ -48,7 +46,11 @@ export default class SharePointSupportOrganizationRepository
 {
   private readonly departmentRepository: DepartmentRepository;
 
-  public constructor(context: WebPartContext) {
+  public constructor(
+    context: WebPartContext,
+    private readonly directoryListTitle?: string,
+    private readonly staffListTitle?: string,
+  ) {
     super(context, ENV_TSS_TARGET_SITE_URL);
     this.departmentRepository = new DepartmentRepository(context);
   }
@@ -133,17 +135,17 @@ export default class SharePointSupportOrganizationRepository
   }
 
   private getDirectoryListTitle(): string {
-    if (!ENV_TSS_HRM_EMPLOYEE_DIRECTORY_LIST_TITLE) {
-      throw new Error("TSS_HRM_EMPLOYEE_DIRECTORY_LIST_TITLE is not configured.");
+    if (!this.directoryListTitle) {
+      throw new Error("HRM directory projection SharePoint List is unavailable.");
     }
-    return ENV_TSS_HRM_EMPLOYEE_DIRECTORY_LIST_TITLE;
+    return this.directoryListTitle;
   }
 
   private getStaffListTitle(): string {
-    if (!ENV_TSS_SUPPORT_STAFF_LIST_TITLE) {
-      throw new Error("TSS_SUPPORT_STAFF_LIST_TITLE is not configured.");
+    if (!this.staffListTitle) {
+      throw new Error("Support staff allocation SharePoint List is unavailable.");
     }
-    return ENV_TSS_SUPPORT_STAFF_LIST_TITLE;
+    return this.staffListTitle;
   }
 
   private getCenterDepartmentCode(): string {

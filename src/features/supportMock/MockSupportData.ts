@@ -3,7 +3,8 @@ import type { IBusinessCalendar } from "@features/supportSla";
 import type { IActorRef } from "@features/supportCore";
 import { SUPPORT_REGIONS } from "@features/supportCore";
 import type { ISupportAccess } from "@features/supportAccess";
-import type { IAsset, ISlaPolicy, ISupportCategory, ISupportProject } from "@features/supportCatalog";
+import type { IAsset, ISupportCategory, ISupportProject } from "@features/supportCatalog";
+import type { ISlaPolicy } from "@features/supportSla";
 
 import MockSlaPolicyCatalog from "./MockSlaPolicyCatalog";
 import MockSupportCatalog from "./MockSupportCatalog";
