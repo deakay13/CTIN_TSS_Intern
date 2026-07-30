@@ -1,4 +1,5 @@
 import type { IFormTemplateVersion } from "../../models/formTemplate";
+import { normalizeTemplateCode } from "../../services/policies/templateVersionPolicy";
 import { FORM_TEMPLATE_FIELDS } from "../frmSharePointSchema";
 
 export const serializeFormTemplate = (
@@ -6,7 +7,7 @@ export const serializeFormTemplate = (
 ): Record<string, unknown> => ({
   [FORM_TEMPLATE_FIELDS.title]: template.name.trim(),
   [FORM_TEMPLATE_FIELDS.templateCode]:
-    template.templateCode.trim().toUpperCase(),
+    normalizeTemplateCode(template.templateCode),
   [FORM_TEMPLATE_FIELDS.version]: template.version,
   [FORM_TEMPLATE_FIELDS.action]: template.action,
   [FORM_TEMPLATE_FIELDS.scopeType]: template.scope.type,
@@ -19,4 +20,3 @@ export const serializeFormTemplate = (
   [FORM_TEMPLATE_FIELDS.effectiveFrom]: template.effectiveFrom || null,
   [FORM_TEMPLATE_FIELDS.effectiveTo]: template.effectiveTo || null,
 });
-

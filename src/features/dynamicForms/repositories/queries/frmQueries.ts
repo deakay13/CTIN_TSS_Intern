@@ -3,6 +3,7 @@ import type {
 } from "../../models/emailTemplate";
 import { getEmailTemplateVersionKey } from "../../models/emailTemplate";
 import type { IFormTemplateScope } from "../../models/formTemplate";
+import { normalizeTemplateCode } from "../../services/policies/templateVersionPolicy";
 
 export const escapeODataLiteral = (value: string): string =>
   value.replace(/'/g, "''");
@@ -14,7 +15,7 @@ export const formTemplateIdentityFilter = (
   templateCode: string,
   version: number,
 ): string => [
-  equalsText("TemplateCode", templateCode),
+  equalsText("TemplateCode", normalizeTemplateCode(templateCode)),
   `VersionForm eq ${version}`,
 ].join(" and ");
 
@@ -39,4 +40,3 @@ export const emailTemplateSeriesFilter = (
 export const toSharePointEmailTemplateType = (
   value: string,
 ): string => value === "Acknowledgement" ? "Ack" : value;
-

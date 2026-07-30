@@ -11,6 +11,23 @@ export const getTemplateCodeVersionKey = (
   version: number,
 ): string => `${normalizeTemplateCode(templateCode)}_${version}`;
 
+export const parseTemplateCodeVersionKey = (
+  value: string,
+): { templateCode: string; version: number } => {
+  const separator = value.lastIndexOf("_");
+  const templateCode = normalizeTemplateCode(value.slice(0, separator));
+  const version = Number(value.slice(separator + 1));
+  if (
+    separator <= 0 ||
+    !templateCode ||
+    !Number.isInteger(version) ||
+    version < 1
+  ) {
+    throw new Error("Khóa phiên bản mẫu không hợp lệ.");
+  }
+  return { templateCode, version };
+};
+
 const normalizeScopeValueKey = (
   type: IFormTemplateDraftInput["scope"]["type"],
   valueKey: string | undefined,

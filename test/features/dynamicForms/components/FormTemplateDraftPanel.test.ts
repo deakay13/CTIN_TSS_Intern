@@ -48,6 +48,8 @@ describe("FormTemplateDraftPanel", () => {
       .find((field) => field.props.label === "Mã mẫu")!;
     act(() => {
       codeField.props.onChange(undefined, " tmp01 ");
+    });
+    act(() => {
       renderer.root.findByType(PrimaryButton).props.onClick();
     });
 

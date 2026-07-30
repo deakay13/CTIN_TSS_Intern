@@ -4,6 +4,7 @@ import {
   createInitialFormTemplateDraft,
   getTemplateCodeVersionKey,
   normalizeTemplateCode,
+  parseTemplateCodeVersionKey,
   planNextFormTemplateDraft,
 } from "@features/dynamicForms/services/policies/templateVersionPolicy";
 
@@ -24,6 +25,10 @@ describe("templateVersionPolicy", () => {
   it("owns TemplateCode normalization and TemplateCodeVersionKey generation", () => {
     expect(normalizeTemplateCode(" tmp01 ")).toBe("TMP01");
     expect(getTemplateCodeVersionKey(" tmp01 ", 2)).toBe("TMP01_2");
+    expect(parseTemplateCodeVersionKey("TMP_01_2")).toEqual({
+      templateCode: "TMP_01",
+      version: 2,
+    });
   });
 
   it("creates a normalized version 1 Draft for a new family", () => {
