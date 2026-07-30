@@ -42,4 +42,10 @@ export default class FieldDefinitionService {
     if (findings.length) throw new Error(findings.join(" "));
     return this.templates.saveFields(templateCode, version, sorted);
   }
+
+  public validateFields(
+    fields: readonly IFormFieldDefinition[],
+  ): readonly string[] {
+    return validateFieldDefinitions(sortFieldDefinitions(fields));
+  }
 }

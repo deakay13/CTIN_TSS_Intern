@@ -2,93 +2,210 @@
   display: grid;
   gap: 20px;
   min-width: 0;
+  width: 100%;
+}
+
+.breadcrumb {
+  align-items: center;
+  color: #605e5c;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .header,
 .toolbar,
 .actions {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
+  display: flex;
   flex-wrap: wrap;
   gap: 12px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.header {
+  margin-bottom: 16px;
+}
+
+.header h1,
+.header p {
+  margin-bottom: 0;
+  margin-top: 0;
+}
+
+.toolbar {
+  justify-content: flex-start;
+  margin-bottom: 16px;
+}
+
+.toolbar > * {
+  max-width: 420px;
+  width: 100%;
 }
 
 .managementLayout {
   display: grid;
-  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
   gap: 20px;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  min-width: 0;
 }
 
 .managementNav {
+  align-content: start;
   border-right: 1px solid #edebe9;
   display: grid;
-  align-content: start;
-  gap: 8px;
+  gap: 6px;
   padding-right: 16px;
+}
+
+.managementNavButton {
+  background: #ffffff;
+  border: 1px solid transparent;
+  color: #323130;
+  cursor: pointer;
+  font: inherit;
+  min-height: 40px;
+  padding: 8px 12px;
+  text-align: left;
+  width: 100%;
+}
+
+.managementNavButton:hover:not(:disabled),
+.managementNavButton:focus-visible {
+  background: #f3f2f1;
+  border-color: #c8c6c4;
+}
+
+.managementNavButton:disabled {
+  color: #a19f9d;
+  cursor: default;
+}
+
+.managementNavButtonActive,
+.managementNavButtonActive:disabled {
+  background: #deecf9;
+  border-color: #c7e0f4;
+  color: #005a9e;
+  font-weight: 600;
 }
 
 .content {
   min-width: 0;
+  width: 100%;
 }
 
-.cardGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+.mobileSectionTitle,
+.mobileNavigation,
+.mobileOnly,
+.templateMobileList {
+  display: none;
 }
 
-.card,
-.fieldCard,
-.preview {
-  border: 1px solid #edebe9;
-  border-radius: 4px;
-  background: #fff;
-  padding: 16px;
+.activeManagementContent {
   min-width: 0;
 }
 
-.cardButton {
-  border: 0;
+.templateTableWrapper {
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.templateTable {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.templateTable th,
+.templateTable td {
+  border-bottom: 1px solid #edebe9;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.templateTable th:first-child,
+.templateTable td:first-child {
+  width: 38%;
+}
+
+.templateTable th:last-child,
+.templateTable td:last-child {
+  width: 22%;
+}
+
+.templateTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.templateRowButton {
   background: transparent;
+  border: 0;
   color: #005a9e;
   cursor: pointer;
   font: inherit;
   font-weight: 600;
+  overflow-wrap: anywhere;
   padding: 0;
   text-align: left;
 }
 
-.metadata {
-  color: #605e5c;
-  display: grid;
-  gap: 4px;
-  margin-top: 10px;
+.templateRowButton:hover,
+.templateRowButton:focus-visible {
+  text-decoration: underline;
 }
 
 .status {
   font-weight: 600;
 }
 
+.card,
+.fieldCard,
+.preview {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+  min-width: 0;
+  padding: 16px;
+}
+
 .fieldList {
   display: grid;
   gap: 12px;
+  margin-bottom: 12px;
+}
+
+.fieldSummary {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, auto) minmax(110px, auto);
+  margin-bottom: 12px;
+}
+
+.fieldSummary span {
+  color: #605e5c;
 }
 
 .fieldGrid {
-  display: grid;
-  grid-template-columns: 2fr 1.2fr 1fr 90px;
-  gap: 12px;
   align-items: end;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 2fr 1.2fr 1fr 90px;
 }
 
 .fieldConfiguration {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 12px;
 }
-
 
 .runtimeForm {
   display: grid;
@@ -103,8 +220,26 @@
 
 .emailGrid {
   display: grid;
-  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
   gap: 20px;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  min-width: 0;
+}
+
+.sectionHeading {
+  font-size: 16px;
+  margin-bottom: 8px;
+  margin-top: 20px;
+}
+
+.variableList {
+  display: grid;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 0;
 }
 
 .dialogContent {
@@ -113,47 +248,321 @@
 }
 
 @media (max-width: 768px) {
+  .shell {
+    gap: 12px;
+  }
+
+  .breadcrumb {
+    font-size: 12px;
+  }
+
   .managementLayout,
   .emailGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .managementNav {
-    border-right: 0;
-    border-bottom: 1px solid #edebe9;
-    padding: 0 0 12px;
+  .managementNav,
+  .desktopOnly,
+  .templateTableWrapper {
+    display: none;
   }
 
-  .cardGrid,
-  .fieldGrid {
-    grid-template-columns: 1fr;
+  .mobileSectionTitle {
+    align-items: center;
+    background: #deecf9;
+    border: 1px solid #c7e0f4;
+    color: #005a9e;
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    font-weight: 600;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    min-height: 40px;
+    padding: 8px 12px;
+    text-align: left;
+    width: 100%;
   }
 
-  .fieldConfiguration {
-    grid-template-columns: 1fr;
+  .mobileContentCollapsed {
+    display: none;
+  }
+
+  .mobileNavigation {
+    display: grid;
+    gap: 6px;
+    margin-top: 20px;
+  }
+
+  .mobileNavigationGroup,
+  .mobileNavigationUnavailable {
+    background: #ffffff;
+    border: 1px solid #c8c6c4;
+    min-width: 0;
+  }
+
+  .mobileNavigationGroup summary,
+  .mobileNavigationUnavailable {
+    align-items: center;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  .mobileNavigationGroup button {
+    background: #f3f2f1;
+    border: 0;
+    border-top: 1px solid #edebe9;
+    color: #005a9e;
+    cursor: pointer;
+    min-height: 40px;
+    padding: 8px 12px;
+    text-align: left;
+    width: 100%;
+  }
+
+  .mobileNavigationUnavailable {
+    color: #a19f9d;
+    cursor: default;
+  }
+
+  .templateMobileList {
+    display: grid;
+    gap: 10px;
+  }
+
+  .templateMobileCard {
+    border: 1px solid #edebe9;
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+  }
+
+  .templateMobileCard > div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .templateMobileLabel {
+    color: #605e5c;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .mobileOnly {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .mobileOnly > button {
+    width: 100%;
+  }
+
+  .header {
+    align-items: flex-start;
+  }
+
+  .header h1 {
+    font-size: 24px;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .fieldGrid,
+  .fieldConfiguration,
+  .fieldSummary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
   }
 
   .actions > button {
     width: 100%;
   }
+
+  .card,
+  .fieldCard,
+  .preview {
+    padding: 12px;
+  }
+}
+
+.compactShell {
+  button {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .header h1 {
+    overflow-wrap: anywhere;
+  }
+
+  .managementLayout,
+  .emailGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .managementNav,
+  .desktopOnly,
+  .templateTableWrapper {
+    display: none;
+  }
+
+  .mobileSectionTitle {
+    align-items: center;
+    background: #deecf9;
+    border: 1px solid #c7e0f4;
+    color: #005a9e;
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    font-weight: 600;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    min-height: 40px;
+    padding: 8px 12px;
+    text-align: left;
+    width: 100%;
+  }
+
+  .mobileContentCollapsed {
+    display: none;
+  }
+
+  .mobileNavigation {
+    display: grid;
+    gap: 6px;
+    margin-top: 20px;
+  }
+
+  .mobileNavigationGroup,
+  .mobileNavigationUnavailable {
+    background: #ffffff;
+    border: 1px solid #c8c6c4;
+    min-width: 0;
+  }
+
+  .mobileNavigationGroup summary,
+  .mobileNavigationUnavailable {
+    align-items: center;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  .mobileNavigationGroup button {
+    background: #f3f2f1;
+    border: 0;
+    border-top: 1px solid #edebe9;
+    color: #005a9e;
+    cursor: pointer;
+    min-height: 40px;
+    padding: 8px 12px;
+    text-align: left;
+    width: 100%;
+  }
+
+  .mobileNavigationUnavailable {
+    color: #a19f9d;
+    cursor: default;
+  }
+
+  .templateMobileList {
+    display: grid;
+    gap: 10px;
+  }
+
+  .templateMobileCard {
+    border: 1px solid #edebe9;
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+  }
+
+  .templateMobileCard > div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .templateMobileLabel {
+    color: #605e5c;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .mobileOnly {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .mobileOnly > button {
+    width: 100%;
+  }
+
+  .header {
+    align-items: flex-start;
+  }
+
+  .header h1 {
+    font-size: 24px;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .fieldGrid,
+  .fieldConfiguration,
+  .fieldSummary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .actions > button {
+    width: 100%;
+  }
+
+  .card,
+  .fieldCard,
+  .preview {
+    padding: 12px;
+  }
 }
 
 @media (min-width: 769px) and (max-width: 1024px) {
   .managementLayout {
+    gap: 16px;
     grid-template-columns: 180px minmax(0, 1fr);
   }
 
-  .cardGrid {
-    grid-template-columns: 1fr;
+  .fieldGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .fieldGrid {
-    grid-template-columns: 1.5fr 1fr;
-  }
   .fieldConfiguration {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .templateTable th,
+  .templateTable td {
+    padding: 10px;
+  }
 }
 
 @media (min-width: 1025px) {

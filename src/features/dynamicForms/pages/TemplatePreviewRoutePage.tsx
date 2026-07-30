@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { DefaultButton, MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { DynamicFieldRenderer } from "../components/DynamicFieldRenderer/DynamicFieldRenderer";
+import { FrmManagementLayout } from "../components/FrmManagementLayout/FrmManagementLayout";
 import styles from "../components/DynamicForms.module.scss";
 import type { IResolvedRuntimeForm } from "../models/runtimeForm";
 import FieldDefinitionService from "../services/FieldDefinitionService";
@@ -56,7 +57,14 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
   if (!form) return <PageState kind="empty" message="Không tìm thấy mẫu biểu mẫu." />;
 
   return (
-    <section className={styles.shell} aria-labelledby="frm-preview-title">
+    <FrmManagementLayout
+      activeArea="preview"
+      onTemplates={() => navigate("/admin/form-templates")}
+      onDesigner={() => navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/${version}`)}
+      onEmailTemplates={() => navigate("/admin/email-templates")}
+      onPreview={() => undefined}
+    >
+    <section aria-labelledby="frm-preview-title">
       <div className={styles.header}>
         <div>
           <h1 id="frm-preview-title">Xem trước {form.template.templateCode} v{form.template.version}</h1>
@@ -80,5 +88,6 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
         />
       ))}
     </section>
+    </FrmManagementLayout>
   );
 };

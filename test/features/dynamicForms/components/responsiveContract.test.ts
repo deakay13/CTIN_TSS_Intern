@@ -1,7 +1,10 @@
 import {
+  FRM_COMPACT_CONTAINER_MAX_WIDTH,
   FRM_RESPONSIVE_CHECKPOINTS,
   FRM_RESPONSIVE_QUERIES,
 } from "@features/dynamicForms/components/responsiveContract";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 describe("FRM responsive contract", () => {
   it("defines the approved mobile, tablet, and desktop boundaries", () => {
@@ -16,5 +19,23 @@ describe("FRM responsive contract", () => {
     expect(FRM_RESPONSIVE_CHECKPOINTS.mobile).toEqual([320, 768]);
     expect(FRM_RESPONSIVE_CHECKPOINTS.tablet).toEqual([769, 1024]);
     expect(FRM_RESPONSIVE_CHECKPOINTS.desktop).toEqual([1025, 1440]);
+    expect(FRM_COMPACT_CONTAINER_MAX_WIDTH).toBe(360);
+  });
+
+  it("implements all three ranges in the FRM stylesheet", () => {
+    const stylesheet = readFileSync(join(
+      process.cwd(),
+      "src/features/dynamicForms/components/DynamicForms.module.scss",
+    ), "utf8");
+
+    expect(stylesheet).toContain("@media (max-width: 768px)");
+    expect(stylesheet).toContain(
+      "@media (min-width: 769px) and (max-width: 1024px)",
+    );
+    expect(stylesheet).toContain("@media (min-width: 1025px)");
+    expect(stylesheet).toContain(".compactShell");
+    expect(stylesheet).toMatch(/\.mobileNavigation\s*\{[\s\S]*?display:\s*grid;/);
+    expect(stylesheet).toMatch(/\.templateTable\s*\{[\s\S]*?table-layout:\s*fixed;/);
+    expect(stylesheet).toContain("grid-template-columns: minmax(0, 1fr)");
   });
 });

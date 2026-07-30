@@ -1,11 +1,10 @@
 import * as React from "react";
-import {
-  DefaultButton,
-  PrimaryButton,
-  SearchBox,
-} from "@fluentui/react";
+import { PrimaryButton } from "@fluentui/react";
+import { SearchBox } from "@core/ui/SearchBox";
+import { PageState } from "@core/ui/page/PageState";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
 import styles from "../DynamicForms.module.scss";
+import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import {
   getFormActionLabel,
   getFormScopeLabel,
@@ -29,60 +28,99 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   onAdd,
   onEmailTemplates,
 }) => (
-  <section className={styles.shell} aria-labelledby="frm-template-catalog-title">
-    <div className={styles.header}>
-      <div>
+  <FrmManagementLayout
+    activeArea="templates"
+    onTemplates={() => undefined}
+    onEmailTemplates={onEmailTemplates}
+  >
+    <section aria-labelledby="frm-template-catalog-title">
+      <div className={styles.header}>
         <h1 id="frm-template-catalog-title">Mẫu biểu mẫu</h1>
-        <p>Quản lý các phiên bản biểu mẫu được sử dụng trong quá trình xử lý yêu cầu.</p>
-      </div>
-      <PrimaryButton text="Thêm mẫu biểu mẫu" onClick={onAdd} />
-    </div>
-    <div className={styles.managementLayout}>
-      <nav className={styles.managementNav} aria-label="Quản lý biểu mẫu động">
-        <DefaultButton text="Mẫu biểu mẫu" aria-current="page" />
-        <DefaultButton text="Thiết kế trường" disabled />
-        <DefaultButton text="Mẫu email" onClick={onEmailTemplates} />
-        <DefaultButton text="Biến email" onClick={onEmailTemplates} />
-        <DefaultButton text="Xem trước" disabled />
-      </nav>
-      <div className={styles.content}>
-        <div className={styles.toolbar}>
-          <SearchBox
-            ariaLabel="Tìm kiếm mẫu biểu mẫu"
-            placeholder="Tìm kiếm"
-            value={search}
-            onChange={(_event, value) => onSearch(value || "")}
-          />
-          <span>{templates.length} phiên bản</span>
+        <div className={styles.desktopOnly}>
+          <PrimaryButton text="Thêm mẫu biểu mẫu" onClick={onAdd} />
         </div>
-        <div className={styles.cardGrid}>
-          {templates.map((template) => (
-            <article
-              className={styles.card}
-              key={`${template.templateCode}-${template.version}`}
-            >
-              <button
-                type="button"
-                className={styles.cardButton}
-                onClick={() => onOpen(template)}
+      </div>
+      <div className={styles.toolbar} role="search" aria-label="Tìm kiếm mẫu biểu mẫu">
+        <SearchBox placeholder="Tìm kiếm" value={search} onChange={onSearch} />
+      </div>
+      {templates.length === 0 ? (
+        <PageState kind="empty" message="Không có mẫu biểu mẫu phù hợp." />
+      ) : (
+        <>
+          <div className={styles.templateTableWrapper}>
+            <table className={styles.templateTable}>
+              <thead>
+                <tr>
+                  <th scope="col">Mã / Thao tác</th>
+                  <th scope="col">Phạm vi · Phiên bản</th>
+                  <th scope="col">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {templates.map((template) => (
+                  <tr key={`${template.templateCode}-${template.version}`}>
+                    <td>
+                      <button
+                        type="button"
+                        className={styles.templateRowButton}
+                        onClick={() => onOpen(template)}
+                      >
+                        {template.templateCode} · {getFormActionLabel(template.action)}
+                      </button>
+                    </td>
+                    <td>
+                      {getFormScopeLabel(template.scope.type)}
+                      {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
+                      {" · "}v{template.version}
+                    </td>
+                    <td>
+                      <span className={styles.status}>
+                        {getTemplateStatusLabel(template.status)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className={styles.templateMobileList}>
+            {templates.map((template) => (
+              <article
+                className={styles.templateMobileCard}
+                key={`${template.templateCode}-${template.version}`}
               >
-                {template.templateCode} · {getFormActionLabel(template.action)}
-              </button>
-              <div className={styles.metadata}>
-                <span>{template.name}</span>
-                <span>
-                  {getFormScopeLabel(template.scope.type)}
-                  {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
-                  {" · "}v{template.version}
-                </span>
-                <span className={styles.status}>
-                  Trạng thái: {getTemplateStatusLabel(template.status)}
-                </span>
-              </div>
-            </article>
-          ))}
-        </div>
+                <div>
+                  <span className={styles.templateMobileLabel}>Mã / Thao tác</span>
+                  <button
+                    type="button"
+                    className={styles.templateRowButton}
+                    onClick={() => onOpen(template)}
+                  >
+                    {template.templateCode} · {getFormActionLabel(template.action)}
+                  </button>
+                </div>
+                <div>
+                  <span className={styles.templateMobileLabel}>Phạm vi · Phiên bản</span>
+                  <span>
+                    {getFormScopeLabel(template.scope.type)}
+                    {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
+                    {" · "}v{template.version}
+                  </span>
+                </div>
+                <div>
+                  <span className={styles.templateMobileLabel}>Trạng thái</span>
+                  <span className={styles.status}>
+                    {getTemplateStatusLabel(template.status)}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+      <div className={styles.mobileOnly}>
+        <PrimaryButton text="Thêm mẫu biểu mẫu" onClick={onAdd} />
       </div>
-    </div>
-  </section>
+    </section>
+  </FrmManagementLayout>
 );

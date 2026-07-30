@@ -6,8 +6,12 @@ import {
   PrimaryButton,
   TextField,
 } from "@fluentui/react";
-import type { IEmailTemplateVersion } from "../../models/emailTemplate";
+import {
+  EMAIL_VARIABLE_WHITELIST,
+  type IEmailTemplateVersion,
+} from "../../models/emailTemplate";
 import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
+import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import { TemplatePreview } from "../TemplatePreview/TemplatePreview";
 import styles from "../DynamicForms.module.scss";
 import {
@@ -20,9 +24,9 @@ export interface IEmailTemplateEditorProps {
   selected?: IEmailTemplateVersion;
   preview?: IEmailTemplatePreview;
   isSaving?: boolean;
+  onTemplates(): void;
   onSelect(template: IEmailTemplateVersion): void;
   onChange(changes: Partial<IEmailTemplateVersion>): void;
-  onCreateNextVersion(): void;
   onSave(): void;
   onPreview(): void;
   onPublish(): void;
@@ -33,16 +37,16 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   selected,
   preview,
   isSaving,
+  onTemplates,
   onSelect,
   onChange,
-  onCreateNextVersion,
   onSave,
   onPreview,
   onPublish,
 }) => {
   const options: IDropdownOption[] = templates.map((template) => ({
     key: `${template.templateType}::${template.version}`,
-    text: `${getEmailTemplateTypeLabel(template.templateType)} v${template.version} · ${getTemplateStatusLabel(template.status)}`,
+    text: `${getEmailTemplateTypeLabel(template.templateType)} · ${getTemplateStatusLabel(template.status)}`,
   }));
   const selectedKey = selected
     ? `${selected.templateType}::${selected.version}`
@@ -50,62 +54,64 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   const isDraft = selected?.status === "Draft";
 
   return (
-    <section className={styles.shell} aria-labelledby="email-template-title">
-      <h1 id="email-template-title">Mẫu email</h1>
-      <div className={styles.emailGrid}>
-        <div className={styles.card}>
-          <Dropdown
-            label="Mẫu email"
-            options={options}
-            selectedKey={selectedKey}
-            onChange={(_event, option) => {
-              const next = templates.find((template) =>
-                `${template.templateType}::${template.version}` === option?.key);
-              if (next) onSelect(next);
-            }}
-          />
-          <p>Các biến cho phép sẽ được kiểm tra trước khi phát hành.</p>
-          <DefaultButton
-            text="Tạo bản nháp phiên bản mới"
-            onClick={onCreateNextVersion}
-            disabled={!selected || isDraft || isSaving}
-          />
-        </div>
-        <div className={styles.shell}>
-          <TextField
-            label="Tiêu đề email"
-            value={selected?.subject || ""}
-            disabled={!isDraft}
-            onChange={(_event, value) => onChange({ subject: value || "" })}
-          />
-          <TextField
-            label="Nội dung email"
-            multiline
-            rows={8}
-            value={selected?.body || ""}
-            disabled={!isDraft}
-            onChange={(_event, value) => onChange({ body: value || "" })}
-          />
-          <div className={styles.actions}>
-            <DefaultButton
-              text="Xem trước"
-              onClick={onPreview}
-              disabled={!selected}
+    <FrmManagementLayout
+      activeArea="email"
+      onTemplates={onTemplates}
+      onEmailTemplates={() => undefined}
+    >
+      <section aria-labelledby="email-template-title">
+        <h1 id="email-template-title">Mẫu email</h1>
+        <div className={styles.emailGrid}>
+          <div className={styles.card}>
+            <Dropdown
+              label="Loại mẫu email"
+              options={options}
+              selectedKey={selectedKey}
+              onChange={(_event, option) => {
+                const next = templates.find((template) =>
+                  `${template.templateType}::${template.version}` === option?.key);
+                if (next) onSelect(next);
+              }}
             />
-            <DefaultButton
-              text="Lưu bản nháp"
-              onClick={onSave}
-              disabled={!isDraft || isSaving}
-            />
-            <PrimaryButton
-              text="Phát hành"
-              onClick={onPublish}
-              disabled={!isDraft || isSaving}
-            />
+            <h2 className={styles.sectionHeading}>Biến được phép</h2>
+            <ul className={styles.variableList}>
+              {EMAIL_VARIABLE_WHITELIST.map((variable) => (
+                <li key={variable}>{`{{${variable}}}`}</li>
+              ))}
+            </ul>
           </div>
-          <TemplatePreview title="Xem trước email" preview={preview} />
+          <div className={styles.shell}>
+            <TextField
+              label="Tiêu đề email"
+              value={selected?.subject || ""}
+              disabled={!isDraft}
+              onChange={(_event, value) => onChange({ subject: value || "" })}
+            />
+            <TextField
+              label="Nội dung email"
+              multiline
+              rows={8}
+              value={selected?.body || ""}
+              disabled={!isDraft}
+              onChange={(_event, value) => onChange({ body: value || "" })}
+            />
+            <div className={styles.actions}>
+              <DefaultButton text="Xem trước" onClick={onPreview} disabled={!selected} />
+              <DefaultButton
+                text="Lưu bản nháp"
+                onClick={onSave}
+                disabled={!isDraft || isSaving}
+              />
+              <PrimaryButton
+                text="Phát hành"
+                onClick={onPublish}
+                disabled={!isDraft || isSaving}
+              />
+            </div>
+            <TemplatePreview title="Xem trước email" preview={preview} />
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </FrmManagementLayout>
   );
 };

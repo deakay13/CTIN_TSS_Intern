@@ -24,7 +24,7 @@ export const RuntimeForm: React.FC<IRuntimeFormProps> = ({
   onChange,
   onSubmit,
 }) => {
-  if (isLoading) return <Spinner label="Đang tải biểu mẫu động..." />;
+  if (isLoading) return <Spinner label="Đang tải biểu mẫu ..." />;
   if (!form) return <MessageBar messageBarType={MessageBarType.warning}>Không có biểu mẫu động phù hợp.</MessageBar>;
 
   return (

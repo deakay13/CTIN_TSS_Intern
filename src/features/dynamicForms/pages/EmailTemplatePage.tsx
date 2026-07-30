@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { EmailTemplateEditor } from "../components/EmailTemplateEditor/EmailTemplateEditor";
@@ -29,12 +30,19 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   service,
   previewService,
 }) => {
+  const navigate = useNavigate();
   const vm = useEmailTemplateVM({
     service,
     previewService,
     sampleValues: SAMPLE_VALUES,
   });
   const [publishOpen, setPublishOpen] = React.useState(false);
+  const requestPublish = (): void => {
+    const preview = vm.previewSelected();
+    if (preview && preview.findings.length === 0) {
+      setPublishOpen(true);
+    }
+  };
   const confirmPublish = async (): Promise<void> => {
     await vm.publish();
     setPublishOpen(false);
@@ -52,16 +60,14 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         selected={vm.selected}
         preview={vm.preview}
         isSaving={vm.isSaving}
+        onTemplates={() => navigate("/admin/form-templates")}
         onSelect={vm.setSelected}
         onChange={vm.updateSelected}
-        onCreateNextVersion={() => {
-          void vm.createNextDraft();
-        }}
         onSave={() => {
           void vm.save();
         }}
         onPreview={vm.previewSelected}
-        onPublish={() => setPublishOpen(true)}
+        onPublish={requestPublish}
       />
       <PublishConfirmationDialog
         hidden={!publishOpen}

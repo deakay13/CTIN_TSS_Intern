@@ -72,6 +72,17 @@ export const useFormTemplateDesignerVM = ({
     }
   }, [fieldService, fields, lifecycleService, templateCode, version]);
 
+  const requestPublish = React.useCallback((): void => {
+    const findings = fieldService.validateFields(fields);
+    if (findings.length > 0) {
+      setError(findings.join(" "));
+      setPublishOpen(false);
+      return;
+    }
+    setError(undefined);
+    setPublishOpen(true);
+  }, [fieldService, fields]);
+
   return {
     error,
     fields,
@@ -79,6 +90,7 @@ export const useFormTemplateDesignerVM = ({
     isSaving,
     publish,
     publishOpen,
+    requestPublish,
     reload,
     saveFields,
     setFields,

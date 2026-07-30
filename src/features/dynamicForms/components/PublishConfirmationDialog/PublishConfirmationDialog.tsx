@@ -1,12 +1,5 @@
 import * as React from "react";
-import {
-  Dialog,
-  DialogFooter,
-  DialogType,
-  PrimaryButton,
-  DefaultButton,
-} from "@fluentui/react";
-import styles from "../DynamicForms.module.scss";
+import { ConfirmDialog } from "@core/ui/fields";
 
 export interface IPublishConfirmationDialogProps {
   hidden: boolean;
@@ -25,26 +18,15 @@ export const PublishConfirmationDialog: React.FC<IPublishConfirmationDialogProps
   onCancel,
   onPublish,
 }) => (
-  <Dialog
-    hidden={hidden}
-    onDismiss={onCancel}
-    dialogContentProps={{
-      type: DialogType.normal,
-      title: "Xác nhận phát hành",
-    }}
-    modalProps={{ isBlocking: true }}
-  >
-    <div className={styles.dialogContent}>
-      <p>{message || (
-        <>
-          Phát hành {templateLabel} sẽ áp dụng cho các yêu cầu mới. Các phản hồi lịch sử
-          vẫn được giữ theo đúng phiên bản mẫu ban đầu.
-        </>
-      )}</p>
-    </div>
-    <DialogFooter>
-      <PrimaryButton text="Phát hành" onClick={onPublish} disabled={isPublishing} />
-      <DefaultButton text="Hủy" onClick={onCancel} disabled={isPublishing} />
-    </DialogFooter>
-  </Dialog>
+  <ConfirmDialog
+    open={!hidden}
+    title="Xác nhận phát hành"
+    subText={message || `Phát hành ${templateLabel} sẽ áp dụng cho các yêu cầu mới. Các phản hồi lịch sử vẫn được giữ theo đúng phiên bản mẫu ban đầu.`}
+    confirmLabel="Phát hành"
+    cancelLabel="Hủy"
+    confirmDisabled={isPublishing}
+    cancelDisabled={isPublishing}
+    onConfirm={onPublish}
+    onCancel={onCancel}
+  />
 );

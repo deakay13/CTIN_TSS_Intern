@@ -47,9 +47,10 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
           void vm.saveFields();
         }}
         onCancel={() => navigate("/admin/form-templates")}
+        onEmailTemplates={() => navigate("/admin/email-templates")}
         onPreview={() =>
           navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/${version}/preview`)}
-        onPublish={() => vm.setPublishOpen(true)}
+        onPublish={vm.requestPublish}
       />
       <PublishConfirmationDialog
         hidden={!vm.publishOpen}

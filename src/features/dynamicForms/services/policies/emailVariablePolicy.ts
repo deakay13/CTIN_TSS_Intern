@@ -1,18 +1,8 @@
-import type { EmailVariableValues } from "../../models/emailTemplate";
+import {
+  EMAIL_VARIABLE_WHITELIST,
+  type EmailVariableValues,
+} from "../../models/emailTemplate";
 import { assertSafePlainText } from "./safeContentPolicy";
-
-export const EMAIL_VARIABLE_WHITELIST = [
-  "TicketNumber",
-  "Summary",
-  "Status",
-  "SeverityCode",
-  "RequesterEmail",
-  "AssigneeEmail",
-  "ResolutionSummary",
-  "ClosureEvidence",
-  "EscalationLevel",
-  "EscalationReason",
-] as const;
 
 const ALLOWED_VARIABLES: Readonly<Record<string, boolean>> =
   EMAIL_VARIABLE_WHITELIST.reduce<Record<string, boolean>>((result, variable) => {

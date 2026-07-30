@@ -56,12 +56,16 @@ export const useEmailTemplateVM = ({
     changes: Partial<IEmailTemplateVersion>,
   ): void => {
     setSelected((current) => current ? { ...current, ...changes } : current);
+    setPreview(undefined);
   }, []);
 
-  const previewSelected = React.useCallback((): void => {
+  const previewSelected = React.useCallback((): IEmailTemplatePreview | undefined => {
     if (selected) {
-      setPreview(previewService.previewEmail(selected, sampleValues));
+      const result = previewService.previewEmail(selected, sampleValues);
+      setPreview(result);
+      return result;
     }
+    return undefined;
   }, [previewService, sampleValues, selected]);
 
   const runMutation = React.useCallback(async (
