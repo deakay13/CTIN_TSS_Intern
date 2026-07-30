@@ -4,16 +4,24 @@ export * from './domain/policies';
 export * from './repositories/ITssEmployeeRepository';
 export * from './repositories/ISupportTeamRepository';
 export * from './repositories/IHrmReadRepository';
+export * from './repositories/ITeamScopeRepository';
+export * from './repositories/MockTeamScopeRepository';
 export * from './repositories/mocks/TssEmployeeRepositoryMock';
 export * from './repositories/mocks/SupportTeamRepositoryMock';
 export * from './repositories/mocks/HrmReadRepositoryMock';
 export * from './services/SupportOrganizationService';
 export { default as HrmCenterDirectoryService } from './services/HrmCenterDirectoryService';
+export * from './services/RoutingService';
 export * from './ui/viewModels/TssEmployeeViewModel';
 export * from './ui/viewModels/SupportTeamViewModel';
+export * from './ui/viewModels/SupportTeamMasterDetailViewModel';
+export * from './ui/viewModels/RoutingSimulatorViewModel';
 export * from './ui/components/TssEmployeeListPanel';
 export * from './ui/components/HrmSyncPanel';
 export * from './ui/components/SupportTeamMasterDetailPanel';
+export * from './ui/components/TeamScopeFormDialog';
+export * from './ui/components/TeamScopeListPanel';
+export * from './ui/components/RoutingSimulatorPanel';
 
 // Legacy Phase 1 re-exports for backwards compatibility
 export { SupportOrganizationPage } from './pages/SupportOrganizationPage';

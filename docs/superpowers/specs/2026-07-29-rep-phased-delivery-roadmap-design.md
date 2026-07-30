@@ -1,8 +1,9 @@
 # REP — Phased Delivery Roadmap Design Spec
 
 > **Date:** 2026-07-29<br>
-> **Design status:** Approved in conversation<br>
-> **Execution status:** Implementation plan prepared; awaiting execution choice
+> **Design status:** BA-locked audit draft; awaiting consolidated user review<br>
+> **Execution status:** BA-locked phase designs complete as drafts; implementation planning is blocked pending consolidated user approval<br>
+> **Authority:** BA-locked
 > **Module:** REP — Dashboard và Báo cáo
 
 ## 1. Executive Summary
@@ -29,6 +30,60 @@ REP-2 được tách thành ba nhánh vì drill-down/SLA Risk, workload và Cust
 
 SRS hợp nhất là nguồn yêu cầu chuẩn. Roadmap quyết định cách chia delivery nhưng không đổi nội dung FR, BR, Flow, Data Contract hoặc Screen Contract.
 
+## BA-Locked Authority And Open Questions
+
+### Nhãn nguồn bắt buộc
+
+Mọi behavior trong design spec và implementation plan phải mang ít nhất một
+nguồn:
+
+| Nhãn | Ý nghĩa | Có được tạo behavior sản phẩm không? |
+| --- | --- | --- |
+| `BA` | Nội dung viết trực tiếp trong `REP-FR`, `REP-BR`, `REP-FL`, `REP-SC`, Data Contract hoặc NFR hợp nhất | Có, đúng nguyên văn/ngữ nghĩa BA |
+| `BA-DERIVED` | Dòng `Nghiệm thu — Suy ra` đã nằm trong SRS hợp nhất | Có, vì đã được tài liệu BA hợp nhất chấp nhận |
+| `TECH-MIN` | Cấu trúc kỹ thuật tối thiểu để hiện thực BA: interface, mapper, policy, ViewModel generation, adapter, test seam | Không; không được thêm action, màn hình, field, format hoặc workflow mới |
+| `BA-OPEN` | BA chưa xác định đủ để có đúng một cách triển khai | Không; task liên quan phải dừng tại gate xác nhận |
+
+Một model triển khai không được biến `TECH-MIN` thành yêu cầu sản phẩm và
+không được chọn đáp án thay cho `BA-OPEN`.
+
+### BA-OPEN registry
+
+| ID | Nội dung BA chưa khóa | Phase bị ảnh hưởng | Gate |
+| --- | --- | --- | --- |
+| `BA-OPEN-01` | Action code chính xác để xem Dashboard/Report/Drill-down; SRS chỉ nêu RBAC tổng quát, không nêu code | REP-0, REP-1, REP-2A/B/C, REP-4 | Xác nhận với ADM/BA trước production adapter/cutover |
+| `BA-OPEN-02` | Action code chính xác cho create/update/share Saved View, cùng quy tắc so sánh tên trùng; SRS chỉ nói share cần permission và tên không trùng theo owner | REP-0, REP-3, REP-4 | Không hard-code action code hoặc normalization mới; production mapping chờ ADM/BA |
+| `BA-OPEN-03` | Time range áp vào `Created`, `ClosedAt` hay event time cho từng KPI/report; Data Contract liệt kê nhiều mốc nhưng không có bảng công thức | REP-0, REP-1, REP-2A/B/C, REP-4 | Không chốt query production trước khi có metric time-basis matrix |
+| `BA-OPEN-04` | KPI Critical, Unassigned, At Risk, Breached có phải tập con của Open hay đếm trên toàn effective filter | REP-0, REP-1, REP-2A, REP-4 | Không thêm điều kiện `Open` nếu BA chưa xác nhận |
+| `BA-OPEN-05` | Population SLA Risk/Overdue và thứ tự/direction/tie-break theo remaining time, Severity, Project | REP-2A, REP-4 | UI dùng fixture rows/order; production membership/sort chờ BA |
+| `BA-OPEN-06` | Định nghĩa `overdue`, phép aggregate Worklog duration và cách xử lý activity thiếu duration | REP-2B, REP-4 | Không tự chọn sum/average hoặc coi missing duration là `0`; công thức cuối chờ BA |
+| `BA-OPEN-07` | Phép aggregate cho response/resolution time và xử lý actual time thiếu; Top N/tie-break; xử lý TicketType/RootCause thiếu | REP-2C, REP-4 | Không tự chọn average/sum/median, không thay missing bằng `0`, không hard-code Top N/`Unknown` hoặc tự loại missing |
+| `BA-OPEN-08` | Ratio nào cần hiển thị, numerator/denominator và time bucket cho SLA timeline | REP-2C, REP-4 | Không tạo công thức/ratio key/timeline bucket ngoài SRS |
+| `BA-OPEN-09` | Nhánh PDF dùng print-friendly view hay Power Automate | REP-3, REP-4 | Không tự xây cả hai; CSV/Excel vẫn triển khai theo BA |
+| `BA-OPEN-10` | Synchronous row limit, background threshold và integration nhận background report | REP-3, REP-4 | Giá trị phải inject/configure; không hard-code production |
+| `BA-OPEN-11` | Cú pháp/semantics chính xác của `TSS_ReportSavedViews.SharedScope` | REP-3, REP-4 | Không tự định nghĩa JSON/text encoding; mock chỉ dùng opaque string |
+| `BA-OPEN-12` | Internal field names, lookup/person payload và source mapping thực tế của các list REP/TKT/SLA/ADM/MDM/FRM | REP-4 | Bắt buộc discovery/verification; không suy ra từ display name |
+| `BA-OPEN-13` | `Unassigned` nghĩa là thiếu Primary Assignee, thiếu Assigned Team hay thiếu cả hai | REP-0, REP-1, REP-2A, REP-4 | Mock giữ fact `Unassigned` riêng; không chốt predicate production |
+| `BA-OPEN-14` | Timezone hiệu lực lấy từ tenant hay user và quy tắc ưu tiên/DST | REP-0 đến REP-4 | Contract giữ timezone đã resolve; không tự chọn nguồn/config production |
+| `BA-OPEN-15` | Ngoài Operations Dashboard, default là 30 ngày hay “kỳ hiện tại” theo `REP-BR-02` | REP-0, REP-2A/B/C, REP-3, REP-4 | Dashboard dùng 30 ngày; report khác không tự chọn default |
+| `BA-OPEN-16` | Dataset/cột/thứ tự cột export cho từng ReportType và row count tính trên aggregate rows hay Ticket rows | REP-0, REP-3, REP-4 | Chỉ dựng projection seam; file production chờ BA schema |
+| `BA-OPEN-17` | Grain của Customer/Project report: Customer, Project hay cặp Customer–Project | REP-0, REP-2C, REP-3, REP-4 | Read model/mock không được biến một grain thành behavior production |
+
+### Audit REP-0 bắt buộc
+
+REP-0 design và plan cũ có một số quyết định kỹ thuật đã được duyệt trong
+hội thoại nhưng không có nguồn BA trực tiếp. Trước khi thực thi REP-0:
+
+- chỉ giữ `report.export` là action code BA đã nêu;
+- thay các action code xem/save/share chưa xác nhận bằng capability nội bộ
+  hoặc port method không gắn code production;
+- không coi Critical/Unassigned/At Risk/Breached là tập con của Open nếu
+  `BA-OPEN-04` chưa được chốt;
+- không tự định nghĩa `Unassigned` từ riêng Primary Assignee khi
+  `BA-OPEN-13` chưa được chốt;
+- dùng đúng status/severity từ SRS, không thêm alias nghiệp vụ;
+- cập nhật REP-0 implementation plan sau khi design BA-locked được duyệt.
+
 ## 3. Delivery Approach Decision
 
 | Phương án | Quyết định |
@@ -47,6 +102,12 @@ SRS hợp nhất là nguồn yêu cầu chuẩn. Roadmap quyết định cách c
 - Không import model/repository nội bộ giữa REP và ADM/TKT/SLA/MDM/FRM.
 - Mọi query dùng cùng immutable `ReportQuery`, Data Scope tại nguồn và default 30 ngày.
 - Mỗi phase có design spec, implementation plan, test evidence và review gate riêng.
+- Mỗi task trong plan phải có mục `BA Trace` chỉ ra FR/BR/FL/SC/Data Contract
+  tương ứng.
+- Nếu một task chạm `BA-OPEN`, task chỉ được dựng seam/mock/contract không
+  quyết định behavior; bước quyết định phải ghi rõ `STOP`.
+- Fixture tại BA-OPEN chỉ được chứa expected fact/output để test UI/port; không
+  được chứa algorithm rồi tái sử dụng algorithm đó làm production policy.
 - Không đăng ký hai dashboard/report route cạnh tranh trong cùng runtime.
 - Không tự stage, commit, push hoặc tạo PR.
 
@@ -120,9 +181,9 @@ Xây Operations Dashboard shell, global filters và independent widget state; mi
 - Mobile `<= 768px`, tablet `769–1024px`, desktop `>= 1025px` đạt layout checkpoint.
 - Runtime chỉ có một Operations Dashboard route.
 
-### Planned spec
+### Detailed spec
 
-`docs/superpowers/specs/2026-07-29-rep-phase-1-dashboard-filter-design.md`
+`docs/superpowers/specs/2026-07-30-rep-phase-1-dashboard-filter-design.md`
 
 ## 7. REP-2A — Drill-down And SLA Risk
 
@@ -156,9 +217,9 @@ Cho phép KPI/chart mở Ticket list tương ứng và cung cấp danh sách SLA
 - Trang kế tiếp không mở rộng Data Scope.
 - Independent loading/empty/error/retry và responsive checkpoints đạt.
 
-### Planned spec
+### Detailed spec
 
-`docs/superpowers/specs/2026-07-29-rep-phase-2a-drilldown-sla-risk-design.md`
+`docs/superpowers/specs/2026-07-30-rep-phase-2a-drilldown-sla-risk-design.md`
 
 ## 8. REP-2B — Workload Report
 
@@ -189,9 +250,9 @@ Cung cấp workload theo Team/Engineer và hỗ trợ drill-down để cân bằ
 - Không double-count Worklog khi Ticket có nhiều activity.
 - Query/report state độc lập, responsive checkpoints đạt.
 
-### Planned spec
+### Detailed spec
 
-`docs/superpowers/specs/2026-07-29-rep-phase-2b-workload-design.md`
+`docs/superpowers/specs/2026-07-30-rep-phase-2b-workload-design.md`
 
 ## 9. REP-2C — Customer/Project And SLA Timeline
 
@@ -210,7 +271,7 @@ Cung cấp báo cáo Customer/Project và SLA timeline dựa trên snapshot/even
 
 - Ticket volume.
 - SLA met/breached.
-- Average response/resolution time.
+- Response/resolution time using the BA-approved aggregate.
 - Top TicketType/RootCause.
 - Timeline warning, breach, pause, resume và escalation.
 - Ratio theo Severity/SLA Definition.
@@ -227,9 +288,9 @@ Cung cấp báo cáo Customer/Project và SLA timeline dựa trên snapshot/even
 - Missing SLA hiển thị `NotConfigured`.
 - Responsive checkpoints đạt.
 
-### Planned spec
+### Detailed spec
 
-`docs/superpowers/specs/2026-07-29-rep-phase-2c-customer-sla-design.md`
+`docs/superpowers/specs/2026-07-30-rep-phase-2c-customer-sla-design.md`
 
 ## 10. REP-3 — Saved View And Export
 
@@ -260,17 +321,18 @@ Lưu/khôi phục/chia sẻ filter intent và xuất dữ liệu theo current pe
 ### Completion gate
 
 - Effective scope không nằm trong `FilterJson`.
-- Owner-only update/delete được enforce tại service.
-- Share cần `report.view.share`.
+- Owner-only update được enforce tại service.
+- Share cần permission theo `REP-FR-09`/`REP-BR-09`; action code production là
+  `BA-OPEN-02`.
 - Export re-resolve `report.export`.
 - Saved View cũ/out-of-scope không làm mở rộng quyền.
 - File mock chỉ chứa dữ liệu của effective query.
 - Duplicate name, invalid schema và row-limit path có test.
 - Confirm dialog đạt responsive checkpoints.
 
-### Planned spec
+### Detailed spec
 
-`docs/superpowers/specs/2026-07-29-rep-phase-3-saved-view-export-design.md`
+`docs/superpowers/specs/2026-07-30-rep-phase-3-saved-view-export-design.md`
 
 ## 11. REP-4 — Real Integration, Performance And Cutover
 
@@ -328,7 +390,7 @@ Thay mock bằng adapter thật, xác minh query/performance/security và cut ov
 
 - Production composition không còn mock REP dependency.
 - Một dashboard route.
-- Telemetry/error evidence đủ cho vận hành.
+- Safe error/retry evidence đủ để xác minh các NFR hiện có.
 - Rollback path trở lại runtime trước cutover được xác định.
 
 ### Completion gate
@@ -340,9 +402,9 @@ Thay mock bằng adapter thật, xác minh query/performance/security và cut ov
 - Saved View và export dùng SharePoint contract đã xác minh.
 - Production-like tests và responsive regression pass.
 
-### Planned spec
+### Detailed spec
 
-`docs/superpowers/specs/2026-07-29-rep-phase-4-integration-cutover-design.md`
+`docs/superpowers/specs/2026-07-30-rep-phase-4-integration-cutover-design.md`
 
 Nếu REP-4 không thể giữ trong một implementation plan có review gate rõ ràng, 4A–4D phải trở thành các plan riêng; không gộp thành một task dài.
 
@@ -412,13 +474,16 @@ Roadmap này không thay thế design spec chi tiết và không phải implemen
 
 ## 16. Recommended Execution Order
 
-1. Hoàn tất review REP-0 spec.
-2. Viết và thực thi REP-0 implementation plan.
-3. Brainstorm/viết REP-1 design để khóa dashboard/filter shell.
-4. Sau khi REP-0 contract tồn tại, chuẩn bị song song design REP-2A, REP-2B, REP-2C và REP-3.
-5. Tích hợp UI theo một owner/task tuần tự để tránh conflict shared shell.
-6. Chuẩn bị adapter skeleton và contract tests REP-4 sớm.
-7. Chỉ cut over khi toàn bộ integration/security/performance gate đạt.
+1. Duyệt hợp nhất roadmap và design REP-0 đến REP-4.
+2. Regenerate REP-0 implementation plan từ bản audit đã duyệt rồi thực thi
+   contract foundation.
+3. Sau khi REP-0 contract tồn tại, có thể triển khai song song REP-1 và các
+   slice service/policy độc lập của REP-2A, REP-2B, REP-2C, REP-3.
+4. Tích hợp UI theo một owner/task tuần tự để tránh conflict shared shell.
+5. Chuẩn bị REP-4A adapter skeleton/contract tests khi source contract sẵn
+   sàng; không bind production route.
+6. Thực hiện REP-4B rồi REP-4C trên adapter đã xác minh.
+7. Chỉ thực hiện REP-4D khi toàn bộ integration/security/performance gate đạt.
 
 ## 17. Risks And Controls
 
@@ -434,4 +499,7 @@ Roadmap này không thay thế design spec chi tiết và không phải implemen
 
 ## 18. Handoff
 
-Roadmap đã xác định phạm vi và dependency cho toàn REP. Bước implementation planning đầu tiên vẫn là REP-0. Không viết plan REP-1/2/3/4 trước khi design spec tương ứng được người dùng duyệt.
+Roadmap và design REP-0 đến REP-4 đã sẵn sàng ở trạng thái draft hợp nhất.
+Không viết hoặc thực thi plan REP-0/1/2/3/4 trước khi người dùng duyệt bộ
+design BA-locked. Sau khi duyệt, invoke writing-plans, regenerate REP-0 plan và
+tạo các plan còn lại với BA Trace/STOP cho từng task.

@@ -1,5 +1,10 @@
 import { SupportOrganizationService } from '../../services/SupportOrganizationService';
 import { ISupportTeam, ITeamMember, ITssEmployee } from '../../domain/models';
+import { ITeamScope } from '../../domain/models/TeamScope';
+import { RoutingService } from '../../services/RoutingService';
+import { ITeamScopeRepository } from '../../repositories/ITeamScopeRepository';
+import { ISupportTeamRepository } from '../../repositories/ISupportTeamRepository';
+import { MockTeamScopeRepository } from '../../repositories/MockTeamScopeRepository';
 import { TEAM_MEMBER_ROLES, TEAM_REGIONS, TeamRegion } from '../../constants';
 
 export interface ISupportTeamFormData {
@@ -18,6 +23,7 @@ export class SupportTeamViewModel {
   public selectedTeamId: string | null = null;
   public selectedTeam: ISupportTeam | null = null;
   public teamMembers: ITeamMember[] = [];
+  public currentTeamScopes: ITeamScope[] = [];
   public availableEmployees: ITssEmployee[] = [];
   public searchQuery: string = '';
   public regionFilter: string = 'ALL';
@@ -26,6 +32,7 @@ export class SupportTeamViewModel {
   public isSaving: boolean = false;
   public isLoading: boolean = false;
   public errorMessage: string | undefined = undefined;
+  public scopeErrorMessage: string | undefined = undefined;
   public successMessage: string | undefined = undefined;
 
   public formData: ISupportTeamFormData = {
@@ -39,7 +46,30 @@ export class SupportTeamViewModel {
     backupIds: [],
   };
 
-  constructor(private service: SupportOrganizationService) {}
+  public routingService: RoutingService;
+
+  constructor(
+    private service: SupportOrganizationService,
+    routingService?: RoutingService,
+    scopeRepo?: ITeamScopeRepository
+  ) {
+    if (routingService) {
+      this.routingService = routingService;
+    } else {
+      const repo = scopeRepo || new MockTeamScopeRepository();
+      const mockTeamRepo: ISupportTeamRepository = {
+        getAllTeams: () => service.getAllTeams(),
+        getTeamById: async (id: string) => (await service.getAllTeams()).find((t) => t.id === id) || null,
+        getTeamByCode: async (code: string) => (await service.getAllTeams()).find((t) => t.teamCode === code) || null,
+        addTeam: async (t: any) => t,
+        updateTeam: async (id: string, u: any) => u,
+        getTeamMembers: (id: string) => service.getTeamMembers(id),
+        updateTeamMembers: async (teamId: string, members: ITeamMember[]): Promise<ITeamMember[]> => members,
+        getAllMembers: async (): Promise<ITeamMember[]> => []
+      };
+      this.routingService = new RoutingService(repo, mockTeamRepo);
+    }
+  }
 
   public async loadData(): Promise<void> {
     this.isLoading = true;
@@ -65,6 +95,7 @@ export class SupportTeamViewModel {
     if (!teamId) {
       this.selectedTeam = null;
       this.teamMembers = [];
+      this.currentTeamScopes = [];
       this.isEditing = false;
       this.resetFormData();
       return;
@@ -75,6 +106,7 @@ export class SupportTeamViewModel {
       if (team) {
         this.selectedTeam = team;
         this.teamMembers = await this.service.getTeamMembers(team.id);
+        await this.loadTeamScopes(team.id);
         this.isEditing = false;
 
         const primary = this.teamMembers.find((m) => m.roleInTeam === TEAM_MEMBER_ROLES.PRIMARY_LEADER);
@@ -291,4 +323,47 @@ export class SupportTeamViewModel {
       return true;
     });
   }
+
+  public async loadTeamScopes(teamId: string): Promise<void> {
+    if (!teamId) {
+      this.currentTeamScopes = [];
+      return;
+    }
+    try {
+      this.currentTeamScopes = await this.routingService.getTeamScopes(teamId);
+    } catch (error) {
+      this.scopeErrorMessage = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  public async addTeamScope(scope: Omit<ITeamScope, 'id'> | ITeamScope): Promise<ITeamScope> {
+    this.scopeErrorMessage = undefined;
+    try {
+      const newScope = await this.routingService.addTeamScope(scope);
+      if (this.selectedTeamId) {
+        await this.loadTeamScopes(this.selectedTeamId);
+      }
+      return newScope;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.scopeErrorMessage = msg;
+      throw error;
+    }
+  }
+
+  public async deleteTeamScope(scopeId: string): Promise<boolean> {
+    this.scopeErrorMessage = undefined;
+    try {
+      const result = await this.routingService.deleteTeamScope(scopeId);
+      if (this.selectedTeamId) {
+        await this.loadTeamScopes(this.selectedTeamId);
+      }
+      return result;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.scopeErrorMessage = msg;
+      throw error;
+    }
+  }
 }
+

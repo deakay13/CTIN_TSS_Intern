@@ -14,8 +14,15 @@ import {
   TagPicker,
   ITag,
   IBasePickerSuggestionsProps,
+  Pivot,
+  PivotItem,
+  CommandBar,
+  ICommandBarItemProps,
 } from '@fluentui/react';
 import { SupportTeamViewModel } from '../viewModels/SupportTeamViewModel';
+import { RoutingSimulatorViewModel } from '../viewModels/RoutingSimulatorViewModel';
+import { TeamScopeListPanel } from './TeamScopeListPanel';
+import { RoutingSimulatorPanel } from './RoutingSimulatorPanel';
 import { ISupportTeam } from '../../domain/models';
 import { TEAM_REGIONS, TeamRegion } from '../../constants';
 
@@ -58,6 +65,12 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   viewModel,
 }) => {
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
+  const [isSimulatorOpen, setIsSimulatorOpen] = React.useState<boolean>(false);
+
+  const simulatorViewModel = React.useMemo(
+    () => new RoutingSimulatorViewModel(viewModel.routingService),
+    [viewModel.routingService]
+  );
 
   React.useEffect(() => {
     void viewModel.loadData().then(() => forceUpdate());
@@ -192,12 +205,20 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
       >
         <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
           <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Nhóm Hỗ trợ</h3>
-          <PrimaryButton
-            text="Tạo nhóm mới"
-            iconProps={{ iconName: 'Add' }}
-            onClick={handleCreateNew}
-            styles={{ root: { height: '32px', fontSize: '12px' } }}
-          />
+          <Stack horizontal tokens={{ childrenGap: 8 }}>
+            <DefaultButton
+              text="⚡ Mô phỏng Gợi ý Team"
+              iconProps={{ iconName: 'LightningBolt' }}
+              onClick={() => setIsSimulatorOpen(true)}
+              styles={{ root: { height: '32px', fontSize: '12px' } }}
+            />
+            <PrimaryButton
+              text="Tạo nhóm mới"
+              iconProps={{ iconName: 'Add' }}
+              onClick={handleCreateNew}
+              styles={{ root: { height: '32px', fontSize: '12px' } }}
+            />
+          </Stack>
         </Stack>
 
         <SearchBox
@@ -331,158 +352,209 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               )}
             </Stack>
 
-            <Stack horizontal tokens={{ childrenGap: 12 }}>
-              <div style={{ flex: 1 }}>
-                <TextField
-                  label="Mã Nhóm (Team Code)"
-                  required
-                  disabled={!viewModel.isEditing || !!viewModel.selectedTeamId}
-                  value={viewModel.formData.teamCode}
-                  onChange={(_, val) => {
-                    viewModel.setFormData({ teamCode: val || '' });
-                    forceUpdate();
-                  }}
-                />
-              </div>
-              <div style={{ flex: 2 }}>
-                <TextField
-                  label="Tên Nhóm Hỗ trợ"
-                  required
-                  disabled={!viewModel.isEditing}
-                  value={viewModel.formData.teamName}
-                  onChange={(_, val) => {
-                    viewModel.setFormData({ teamName: val || '' });
-                    forceUpdate();
-                  }}
-                />
-              </div>
-            </Stack>
+            <Pivot aria-label="Support Team Details">
+              <PivotItem headerText="Thông tin chung">
+                <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
+                  <Stack horizontal tokens={{ childrenGap: 12 }}>
+                    <div style={{ flex: 1 }}>
+                      <TextField
+                        label="Mã Nhóm (Team Code)"
+                        required
+                        disabled={!viewModel.isEditing || !!viewModel.selectedTeamId}
+                        value={viewModel.formData.teamCode}
+                        onChange={(_, val) => {
+                          viewModel.setFormData({ teamCode: val || '' });
+                          forceUpdate();
+                        }}
+                      />
+                    </div>
+                    <div style={{ flex: 2 }}>
+                      <TextField
+                        label="Tên Nhóm Hỗ trợ"
+                        required
+                        disabled={!viewModel.isEditing}
+                        value={viewModel.formData.teamName}
+                        onChange={(_, val) => {
+                          viewModel.setFormData({ teamName: val || '' });
+                          forceUpdate();
+                        }}
+                      />
+                    </div>
+                  </Stack>
 
-            <Stack horizontal tokens={{ childrenGap: 12 }}>
-              <div style={{ flex: 1 }}>
-                <Dropdown
-                  label="Khu vực (Region)"
-                  required
-                  disabled={!viewModel.isEditing}
-                  selectedKey={viewModel.formData.region}
-                  options={FORM_REGION_OPTIONS}
-                  onChange={(_, opt) => {
-                    if (opt) {
-                      viewModel.setFormData({ region: opt.key as TeamRegion });
+                  <Stack horizontal tokens={{ childrenGap: 12 }}>
+                    <div style={{ flex: 1 }}>
+                      <Dropdown
+                        label="Khu vực (Region)"
+                        required
+                        disabled={!viewModel.isEditing}
+                        selectedKey={viewModel.formData.region}
+                        options={FORM_REGION_OPTIONS}
+                        onChange={(_, opt) => {
+                          if (opt) {
+                            viewModel.setFormData({ region: opt.key as TeamRegion });
+                            forceUpdate();
+                          }
+                        }}
+                      />
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <Dropdown
+                        label="Trạng thái"
+                        required
+                        disabled={!viewModel.isEditing}
+                        selectedKey={viewModel.formData.status}
+                        options={FORM_STATUS_OPTIONS}
+                        onChange={(_, opt) => {
+                          if (opt) {
+                            viewModel.setFormData({ status: opt.key as 'Active' | 'Inactive' });
+                            forceUpdate();
+                          }
+                        }}
+                      />
+                    </div>
+                  </Stack>
+
+                  <TextField
+                    label="Mô tả"
+                    multiline
+                    rows={2}
+                    disabled={!viewModel.isEditing}
+                    value={viewModel.formData.description || ''}
+                    onChange={(_, val) => {
+                      viewModel.setFormData({ description: val || '' });
                       forceUpdate();
-                    }
-                  }}
-                />
-              </div>
-              <div style={{ flex: 1 }}>
-                <Dropdown
-                  label="Trạng thái"
-                  required
-                  disabled={!viewModel.isEditing}
-                  selectedKey={viewModel.formData.status}
-                  options={FORM_STATUS_OPTIONS}
-                  onChange={(_, opt) => {
-                    if (opt) {
-                      viewModel.setFormData({ status: opt.key as 'Active' | 'Inactive' });
-                      forceUpdate();
-                    }
-                  }}
-                />
-              </div>
-            </Stack>
+                    }}
+                  />
 
-            <TextField
-              label="Mô tả"
-              multiline
-              rows={2}
-              disabled={!viewModel.isEditing}
-              value={viewModel.formData.description || ''}
-              onChange={(_, val) => {
-                viewModel.setFormData({ description: val || '' });
-                forceUpdate();
-              }}
-            />
+                  <Dropdown
+                    label="Trưởng nhóm chính (Primary Leader)"
+                    required
+                    disabled={!viewModel.isEditing}
+                    placeholder="Chọn nhân sự làm Trưởng nhóm..."
+                    selectedKey={viewModel.formData.primaryLeaderId}
+                    options={leaderOptions}
+                    onChange={(_, opt) => {
+                      if (opt) {
+                        viewModel.setFormData({ primaryLeaderId: String(opt.key) });
+                        forceUpdate();
+                      }
+                    }}
+                  />
 
-            <Dropdown
-              label="Trưởng nhóm chính (Primary Leader)"
-              required
-              disabled={!viewModel.isEditing}
-              placeholder="Chọn nhân sự làm Trưởng nhóm..."
-              selectedKey={viewModel.formData.primaryLeaderId}
-              options={leaderOptions}
-              onChange={(_, opt) => {
-                if (opt) {
-                  viewModel.setFormData({ primaryLeaderId: String(opt.key) });
-                  forceUpdate();
-                }
-              }}
-            />
+                  {viewModel.isEditing && (
+                    <Stack horizontal tokens={{ childrenGap: 12 }} style={{ paddingTop: '12px' }}>
+                      <PrimaryButton
+                        text="Lưu thay đổi"
+                        onClick={handleSave}
+                        disabled={viewModel.isSaving}
+                      />
+                      <DefaultButton
+                        text="Hủy bỏ"
+                        onClick={handleCancel}
+                        disabled={viewModel.isSaving}
+                      />
+                    </Stack>
+                  )}
+                </Stack>
+              </PivotItem>
 
-            <div>
-              <label style={{ fontSize: '14px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                Thành viên chính (Members)
-              </label>
-              {viewModel.isEditing ? (
-                <TagPicker
-                  onResolveSuggestions={onResolveEmployeeTags}
-                  selectedItems={selectedMemberTags}
-                  onChange={(items) => {
-                    const ids = (items || []).map((item) => String(item.key));
-                    viewModel.setFormData({ memberIds: ids });
-                    forceUpdate();
-                  }}
-                  pickerSuggestionsProps={pickerSuggestionsProps}
-                />
-              ) : (
-                <div style={{ fontSize: '14px', color: '#323130', padding: '6px 0' }}>
-                  {selectedMemberTags.length > 0
-                    ? selectedMemberTags.map((t) => t.name).join(', ')
-                    : 'Chưa có thành viên nào.'}
-                </div>
+              <PivotItem headerText="Thành viên Team">
+                <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
+                  <div>
+                    <label style={{ fontSize: '14px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                      Thành viên chính (Members)
+                    </label>
+                    {viewModel.isEditing ? (
+                      <TagPicker
+                        onResolveSuggestions={onResolveEmployeeTags}
+                        selectedItems={selectedMemberTags}
+                        onChange={(items) => {
+                          const ids = (items || []).map((item) => String(item.key));
+                          viewModel.setFormData({ memberIds: ids });
+                          forceUpdate();
+                        }}
+                        pickerSuggestionsProps={pickerSuggestionsProps}
+                      />
+                    ) : (
+                      <div style={{ fontSize: '14px', color: '#323130', padding: '6px 0' }}>
+                        {selectedMemberTags.length > 0
+                          ? selectedMemberTags.map((t) => t.name).join(', ')
+                          : 'Chưa có thành viên nào.'}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: '14px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                      Thành viên dự phòng (Backups)
+                    </label>
+                    {viewModel.isEditing ? (
+                      <TagPicker
+                        onResolveSuggestions={onResolveEmployeeTags}
+                        selectedItems={selectedBackupTags}
+                        onChange={(items) => {
+                          const ids = (items || []).map((item) => String(item.key));
+                          viewModel.setFormData({ backupIds: ids });
+                          forceUpdate();
+                        }}
+                        pickerSuggestionsProps={pickerSuggestionsProps}
+                      />
+                    ) : (
+                      <div style={{ fontSize: '14px', color: '#323130', padding: '6px 0' }}>
+                        {selectedBackupTags.length > 0
+                          ? selectedBackupTags.map((t) => t.name).join(', ')
+                          : 'Chưa có thành viên dự phòng nào.'}
+                      </div>
+                    )}
+                  </div>
+
+                  {viewModel.isEditing && (
+                    <Stack horizontal tokens={{ childrenGap: 12 }} style={{ paddingTop: '12px' }}>
+                      <PrimaryButton
+                        text="Lưu thay đổi"
+                        onClick={handleSave}
+                        disabled={viewModel.isSaving}
+                      />
+                      <DefaultButton
+                        text="Hủy bỏ"
+                        onClick={handleCancel}
+                        disabled={viewModel.isSaving}
+                      />
+                    </Stack>
+                  )}
+                </Stack>
+              </PivotItem>
+
+              {viewModel.selectedTeam && (
+                <PivotItem headerText="Routing Scopes">
+                  <div style={{ paddingTop: '12px' }}>
+                    <TeamScopeListPanel
+                      teamId={viewModel.selectedTeam.id}
+                      teamCode={viewModel.selectedTeam.teamCode}
+                      scopes={viewModel.currentTeamScopes}
+                      onAddScope={async (scope) => {
+                        await viewModel.addTeamScope(scope);
+                        forceUpdate();
+                      }}
+                      onDeleteScope={async (scopeId) => {
+                        await viewModel.deleteTeamScope(scopeId);
+                        forceUpdate();
+                      }}
+                    />
+                  </div>
+                </PivotItem>
               )}
-            </div>
-
-            <div>
-              <label style={{ fontSize: '14px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                Thành viên dự phòng (Backups)
-              </label>
-              {viewModel.isEditing ? (
-                <TagPicker
-                  onResolveSuggestions={onResolveEmployeeTags}
-                  selectedItems={selectedBackupTags}
-                  onChange={(items) => {
-                    const ids = (items || []).map((item) => String(item.key));
-                    viewModel.setFormData({ backupIds: ids });
-                    forceUpdate();
-                  }}
-                  pickerSuggestionsProps={pickerSuggestionsProps}
-                />
-              ) : (
-                <div style={{ fontSize: '14px', color: '#323130', padding: '6px 0' }}>
-                  {selectedBackupTags.length > 0
-                    ? selectedBackupTags.map((t) => t.name).join(', ')
-                    : 'Chưa có thành viên dự phòng nào.'}
-                </div>
-              )}
-            </div>
-
-            {viewModel.isEditing && (
-              <Stack horizontal tokens={{ childrenGap: 12 }} style={{ paddingTop: '12px' }}>
-                <PrimaryButton
-                  text="Lưu thay đổi"
-                  onClick={handleSave}
-                  disabled={viewModel.isSaving}
-                />
-                <DefaultButton
-                  text="Hủy bỏ"
-                  onClick={handleCancel}
-                  disabled={viewModel.isSaving}
-                />
-              </Stack>
-            )}
+            </Pivot>
           </Stack>
         )}
       </div>
+
+      <RoutingSimulatorPanel
+        isOpen={isSimulatorOpen}
+        onDismiss={() => setIsSimulatorOpen(false)}
+        viewModel={simulatorViewModel}
+      />
     </div>
   );
 };

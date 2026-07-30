@@ -1,8 +1,9 @@
 # REP Phase 0 — Contract Foundation Design Spec
 
 > **Date:** 2026-07-29<br>
-> **Design status:** Approved in conversation<br>
-> **Execution status:** Implementation plan prepared; awaiting execution choice
+> **Design status:** BA-locked audit draft; awaiting user review<br>
+> **Execution status:** Existing implementation plan is paused until this audit is approved and the plan is regenerated<br>
+> **Authority:** BA-locked
 > **Module:** REP — Dashboard và Báo cáo
 
 ## 1. Executive Summary
@@ -34,6 +35,23 @@ REP không import model, service hoặc repository nội bộ của feature ngu�
 - [`REP phased delivery roadmap`](./2026-07-29-rep-phased-delivery-roadmap-design.md).
 
 SRS hợp nhất là nguồn yêu cầu chuẩn. Design này định nghĩa ranh giới kỹ thuật và contract triển khai nhưng không được ghi đè FR, BR, Flow hoặc Data Contract của SRS.
+
+### BA-locked audit
+
+Design ban đầu đã chốt một số giả định để phát triển mock nhanh. Theo yêu cầu
+BA-locked mới, các giả định không có nguồn SRS trực tiếp được thay bằng gate:
+
+| Nội dung cũ | Kết quả audit | Quy tắc mới |
+| --- | --- | --- |
+| Action code xem Dashboard do design cũ tự đặt | Không có trong SRS | `BA-OPEN-01`; dùng capability nội bộ không gắn action code production |
+| Action code save/share do design cũ tự đặt | Không có trong SRS | `BA-OPEN-02`; chỉ `report.export` được hard-code |
+| Critical/Unassigned/At Risk/Breached là tập con của Open | Không có trong SRS | `BA-OPEN-04`; không tự thêm điều kiện Open |
+| Unassigned = Primary Assignee rỗng | SRS không khóa Team/Assignee predicate | `BA-OPEN-13`; mock giữ fact riêng, production predicate phải được BA xác nhận |
+| Waiting map từ nhiều trạng thái chờ | REP chỉ nêu status chuẩn `Waiting` | Phase 0 dùng đúng `Waiting`; source adapter mapping khác phải có bằng chứng TKT |
+| `Team` trong scope contract | SRS gọi scope là `Support Team` | Contract dùng `SupportTeam`; filter UI vẫn dùng dimension Team theo `REP-FR-02` |
+
+Các type/port/policy thuần kỹ thuật vẫn được phép với nhãn `TECH-MIN`, nhưng
+không được tạo behavior người dùng mới.
 
 ### Inspected implementation
 
@@ -158,41 +176,62 @@ Mock adapters được phép phụ thuộc public API của `reporting`; chiều
 
 ## 8. Permission Contract
 
-Action code dùng dot-separated lowercase. REP Phase 0 dùng các code sau:
+SRS chỉ khóa action code `report.export`. Các quyền xem Dashboard và quản lý/
+chia sẻ Saved View là yêu cầu thật nhưng code ADM chưa được BA cung cấp. REP
+dùng capability nội bộ để không hard-code action chưa tồn tại:
 
-| Action code | Mục đích | Trạng thái nguồn |
+| Capability nội bộ | Mục đích BA | Action mapping production |
 | --- | --- | --- |
-| `report.dashboard.view` | Xem dashboard, report và drill-down trong Data Scope | REP contract đã được duyệt; cần đồng bộ ADM catalog trước REP-4 |
-| `report.export` | Xuất dữ liệu đã lọc | Được nêu rõ trong `REP-FR-08` |
-| `report.view.save` | Tạo/sửa/xóa Saved View cá nhân | REP contract đã được duyệt; cần đồng bộ ADM catalog trước REP-4 |
-| `report.view.share` | Chia sẻ Saved View | REP contract đã được duyệt; cần đồng bộ ADM catalog trước REP-4 |
-
-Phase 0 có thể dùng các code này trong mock và test. REP-4 không được cut over nếu ADM catalog chưa có action tương ứng hoặc action mapping được owner chốt khác.
+| `DashboardRead` | KPI/Operations Dashboard | `BA-OPEN-01` |
+| `DrilldownRead` | Ticket drill-down | `BA-OPEN-01` |
+| `SlaRiskRead` | SLA Risk/Overdue | `BA-OPEN-01` |
+| `WorkloadRead` | Workload report | `BA-OPEN-01` |
+| `CustomerProjectRead` | Customer/Project report | `BA-OPEN-01` |
+| `SlaTimelineRead` | SLA timeline report | `BA-OPEN-01` |
+| `Export` | Xuất dữ liệu đã lọc | `report.export` |
+| `SavedViewManage` | Tạo/sửa Saved View theo ownership | `BA-OPEN-02` |
+| `SavedViewShare` | Chia sẻ Saved View khi có permission | `BA-OPEN-02` |
 
 ```typescript
-export type ReportActionCode =
-  | "report.dashboard.view"
-  | "report.export"
-  | "report.view.save"
-  | "report.view.share";
+export type ReportCapability =
+  | "DashboardRead"
+  | "DrilldownRead"
+  | "SlaRiskRead"
+  | "WorkloadRead"
+  | "CustomerProjectRead"
+  | "SlaTimelineRead"
+  | "Export"
+  | "SavedViewManage"
+  | "SavedViewShare";
 
 export interface IReportAuthorizationPort {
-  resolve(actionCode: ReportActionCode): Promise<IReportAccessContext>;
+  resolve(capability: ReportCapability): Promise<IReportAccessContext>;
 }
 ```
 
 Authorization adapter được bind với current principal ở composition root. REP không cần biết Permission Set, Assignment, M365 Group resolution hoặc System Admin bootstrap được triển khai thế nào.
 
-`resolve` chỉ trả `IReportAccessContext` khi principal có action. Khi action bị deny, adapter trả lỗi domain `FORBIDDEN`; service không được tiếp tục gọi repository.
+`resolve` chỉ trả `IReportAccessContext` khi principal có permission phù hợp.
+Khi permission bị deny, adapter trả lỗi domain `FORBIDDEN`; service không được
+tiếp tục gọi repository. REP-4 không được map bất kỳ read capability,
+`SavedViewManage` hoặc `SavedViewShare` sang action code production trước khi
+`BA-OPEN-01/02` được ADM/BA xác nhận.
+
+Mỗi service resolve capability đúng với use case của nó. Mock authorization
+phải phản ánh Actor nêu trong FR tương ứng. Drill-down giữ source filter,
+timezone và Data Scope; một capability resolution mới không được mở rộng scope
+của query nguồn. Nếu production mapping không chứng minh được điều này,
+integration dừng tại `BA-OPEN-01`.
 
 ## 9. Data Scope Contract
 
-SRS Data Scope cho phép `All`, `Region`, `Team`, `Project`, `Customer`, `Own`, `Assigned` và `Participating`.
+SRS Data Scope cho phép `All`, `Region`, `Support Team`, `Project`,
+`Customer`, `Own`, `Assigned` và `Participating`.
 
 ```typescript
 export type ReportKeyedScopeKind =
   | "Region"
-  | "Team"
+  | "SupportTeam"
   | "Project"
   | "Customer";
 
@@ -236,7 +275,9 @@ Effective query
     (Scope clause 1 OR Scope clause 2 OR ...)
 ```
 
-`Team` được đưa vào contract và fixtures dù chưa được liệt kê trong bản tóm tắt brainstorming ban đầu, vì đây là Data Scope chuẩn tại SRS mục 4.3 và là dimension của REP.
+`SupportTeam` là tên scope theo SRS mục 4.3. Dimension filter vẫn dùng
+`teamKeys` theo `REP-FR-02`; adapter chịu trách nhiệm map Support Team identity
+sang key ổn định.
 
 ## 10. Filter And Query Contract
 
@@ -280,11 +321,18 @@ Keys trong filter là REP read-model keys, không phải SharePoint display name
 
 ### Normalization rules
 
-- Không có date range thì dùng 30 ngày gần nhất theo timezone đã thống nhất.
+- Operations Dashboard không có date range thì dùng 30 ngày gần nhất theo
+  timezone đã resolve.
+- Detailed report trong thiết kế hiện tại dùng lại applied Dashboard query.
+  Nếu có direct-entry flow cần tự chọn default, dừng tại `BA-OPEN-15`.
 - Khoảng thời gian dùng half-open interval `[fromInclusive, toExclusive)`.
 - `fromInclusive` phải nhỏ hơn `toExclusive`.
-- Array được trim, normalize case theo dimension, loại duplicate và sắp xếp ổn định.
+- Array được trim, loại exact duplicate và sắp xếp ổn định.
+- REP không tự đổi case của dimension key; adapter cung cấp canonical key theo
+  source contract đã xác minh.
 - Email được trim và lowercase.
+- `timeZone` là giá trị đã được host/adapter resolve; REP-0 không tự chọn
+  tenant hay user timezone khi `BA-OPEN-14` chưa được chốt.
 - Giá trị dimension không tồn tại hoặc ngoài scope bị loại trước query.
 - Filter input rỗng sau sanitize vẫn hợp lệ và dùng default date range.
 - `ReportFilterPolicy` không thực hiện I/O; danh sách dimension hợp lệ được service truyền vào.
@@ -339,10 +387,20 @@ export type ReportMetricKey =
 KPI rules:
 
 - `Open` là Ticket chưa `Closed`, `Cancelled` hoặc Soft Deleted.
-- `Waiting` là aggregate group do adapter/policy map từ các trạng thái chờ nguồn.
+- `New`, `InProgress`, `Waiting`, `Resolved` và `Closed` dùng status chuẩn của
+  TKT SRS; Phase 0 không tự thêm alias như `PendingCustomer`.
+- `Critical` dùng Severity Critical; `AtRisk`/`Breached` dùng SLA status tương
+  ứng trên cùng effective filter.
+- `Unassigned` là fact/KPI bắt buộc nhưng predicate Primary Assignee/Assigned
+  Team là `BA-OPEN-13`; mock không được biến một lựa chọn thành production
+  rule.
+  Không tự intersect các KPI này với Open khi `BA-OPEN-04` chưa được xác nhận.
 - SLA KPI đọc snapshot/event, không tính lại từ SLA Definition hiện tại.
 - Ticket không có SLA được phân loại riêng là `NotConfigured`, không gộp vào On Track.
 - KPI không có dữ liệu trả số `0`, không trả lỗi.
+- Time-basis của từng KPI là `BA-OPEN-03`; mock fixture có thể cung cấp expected
+  facts nhưng production query không được chốt `Created`/`ClosedAt`/event time
+  thay BA.
 
 ### Supporting read models
 
@@ -382,8 +440,21 @@ export interface IReportSlaRiskRow {
   readonly deadlineAt?: string;
 }
 
+export type ReportWorkloadGroupKind =
+  | "SupportTeam"
+  | "Engineer";
+
+export type ReportDurationValue =
+  | {
+      readonly kind: "value";
+      readonly minutes: number;
+    }
+  | {
+      readonly kind: "not-available";
+    };
+
 export interface IReportWorkloadRow {
-  readonly groupKind: "Team" | "Assignee";
+  readonly groupKind: ReportWorkloadGroupKind;
   readonly groupKey: string;
   readonly groupLabel: string;
   readonly assignedCount: number;
@@ -391,7 +462,7 @@ export interface IReportWorkloadRow {
   readonly waitingCount: number;
   readonly overdueCount: number;
   readonly closedCount: number;
-  readonly worklogDurationMinutes?: number;
+  readonly worklogDuration: ReportDurationValue;
 }
 
 export interface IReportDimensionCount {
@@ -400,14 +471,21 @@ export interface IReportDimensionCount {
   readonly count: number;
 }
 
+export type ReportCustomerProjectGrain =
+  | "Customer"
+  | "Project"
+  | "CustomerProject";
+
 export interface IReportCustomerProjectMetrics {
-  readonly customerCode: string;
-  readonly projectCode: string;
+  readonly grain: ReportCustomerProjectGrain;
+  readonly customerCode?: string;
+  readonly projectCode?: string;
   readonly ticketVolume: number;
   readonly slaMetCount: number;
   readonly slaBreachedCount: number;
-  readonly averageResponseMinutes?: number;
-  readonly averageResolutionMinutes?: number;
+  readonly slaNotConfiguredCount: number;
+  readonly responseTimeMinutes?: number;
+  readonly resolutionTimeMinutes?: number;
   readonly topTicketTypes: readonly IReportDimensionCount[];
   readonly topRootCauses: readonly IReportDimensionCount[];
 }
@@ -415,14 +493,11 @@ export interface IReportCustomerProjectMetrics {
 export interface IReportSlaTimelineMetrics {
   readonly severityKey: string;
   readonly slaDefinitionKey: string;
-  readonly ticketCount: number;
   readonly warningCount: number;
   readonly breachCount: number;
   readonly pauseCount: number;
   readonly resumeCount: number;
   readonly escalationCount: number;
-  readonly warningRatio: number;
-  readonly breachRatio: number;
 }
 
 export interface IReportDrilldownRow {
@@ -439,9 +514,35 @@ export interface IReportDrilldownRow {
   readonly createdAt: string;
   readonly closedAt?: string;
 }
+
+export type ReportDrilldownPopulation =
+  | {
+      readonly kind: "DashboardMetric";
+      readonly metric: ReportMetricKey;
+    }
+  | {
+      readonly kind: "WorkloadEngineer";
+      readonly engineerKey: string;
+    }
+  | {
+      readonly kind: "CustomerProject";
+      readonly customerCode: string;
+      readonly projectCode?: string;
+      readonly severityKey?: string;
+    };
 ```
 
-`warningRatio` và `breachRatio` dùng miền `[0, 1]`; UI chịu trách nhiệm format phần trăm.
+Ratio fields chưa nằm trong Phase-0 contract vì `BA-OPEN-08` chưa chốt ratio
+key/numerator/denominator. Sau khi BA chốt, contract chỉ thêm đúng ratio được
+yêu cầu; giá trị ratio dùng miền `[0, 1]` và UI format phần trăm.
+
+`ReportDrilldownPopulation` là closed `TECH-MIN` descriptor cho ba drill-down
+đã được BA nêu: KPI, Engineer và Customer/Project. Nó không chấp nhận raw
+OData/filter expression và không tự tạo thêm drill-down khác.
+
+`NotConfigured` là display bucket bắt buộc của Customer/Project report khi
+thiếu SLA; design không tự thêm nó thành một SLA Status filter option vì BA
+chưa nêu Choice/filter value đó.
 
 Read model không chứa raw SharePoint item, PnP object, OData metadata hoặc model nội bộ của feature nguồn.
 
@@ -483,7 +584,7 @@ export interface IReportReadRepository {
   ): Promise<readonly IReportSlaTimelineMetrics[]>;
   loadDrilldown(
     query: IReportQuery,
-    metric: ReportMetricKey,
+    population: ReportDrilldownPopulation,
     page: IReportPageRequest
   ): Promise<IReportPage<IReportDrilldownRow>>;
 }
@@ -535,7 +636,6 @@ export interface ISavedViewRepository {
     draft: IReportSavedViewDraft
   ): Promise<IReportSavedView>;
   update(view: IReportSavedView): Promise<IReportSavedView>;
-  delete(id: string): Promise<void>;
 }
 ```
 
@@ -543,8 +643,9 @@ Rules:
 
 - `viewName` duy nhất theo owner.
 - Owner email được normalize lowercase.
-- Chỉ owner sửa/xóa view cá nhân.
-- Share cần `report.view.share`.
+- Chỉ owner sửa view cá nhân.
+- Share cần permission theo `REP-FR-09`/`REP-BR-09`; mock resolve
+  `SavedViewShare`, còn action code production chờ `BA-OPEN-02`.
 - `sharedScope` là metadata chia sẻ theo contract SRS; không phải effective scope snapshot.
 - Khi mở view, service parse schema version, sanitize filter, resolve quyền hiện tại rồi tạo query mới.
 - Giá trị dimension không còn hợp lệ bị loại và trả warning an toàn cho UI.
@@ -593,6 +694,10 @@ Không hard-code row limit production trong Phase 0 vì SRS chưa quy định co
 
 Phase 0 định nghĩa port và mock behavior cho CSV/Excel. PDF, print-friendly view và Power Automate thuộc phase sau. Export không được chấp nhận scope do UI hoặc Saved View truyền vào.
 
+Mock CSV/Excel chỉ dùng fixture projection để kiểm thử port. Dataset/cột/thứ
+tự cột production và cách hiểu row count theo ReportType là `BA-OPEN-16`;
+Phase 0 không biến toàn bộ read-model fields thành schema export BA.
+
 ## 15. Data Flow
 
 ### Dashboard/report load
@@ -600,7 +705,7 @@ Phase 0 định nghĩa port và mock behavior cho CSV/Excel. PDF, print-friendly
 ```text
 User applies filter
   → ViewModel creates request generation
-  → ReportQueryService resolves report.dashboard.view
+  → ReportQueryService resolves DashboardRead capability
   → Filter options and user filter are normalized
   → Immutable ReportQuery is created
   → Widget calls use the same ReportQuery
@@ -613,7 +718,7 @@ User applies filter
 ```text
 Selected KPI/chart
   → Reuse the exact ReportQuery snapshot
-  → Add only ReportMetricKey
+  → Add only a closed ReportDrilldownPopulation
   → Load paged Ticket rows
 ```
 
@@ -670,7 +775,8 @@ Bộ fixture Phase 0 phải có:
 
 - Ít nhất hai Region, Team, Customer và Project.
 - Nhiều Assignee và principal có scope khác nhau.
-- Scope `All`, `Region`, `Team`, `Project`, `Customer`, `Own`, `Assigned`, `Participating` và deny.
+- Scope `All`, `Region`, `SupportTeam`, `Project`, `Customer`, `Own`,
+  `Assigned`, `Participating` và deny.
 - Ticket thuộc nhiều TicketType, Severity, status và SLA status.
 - Các aggregate group New, Open, In Progress, Waiting, Resolved, Closed và Cancelled/Soft Deleted.
 - SLA On Track, At Risk, Breached, Met, Not Configured và timeline warning/pause/resume/escalation.
@@ -687,7 +793,8 @@ Fixture phải deterministic; không dùng current clock hoặc random value tro
 ### Phase 0 completion tests
 
 1. Domain unit tests cho filter normalization, date half-open interval, scope composition và Saved View policy.
-2. Metric unit tests cho Open, Waiting, SLA status và các KPI bắt buộc.
+2. Metric unit tests cho rule BA đã khóa như Open/Waiting; KPI chạm BA-OPEN chỉ
+   dùng fixture facts và có guard test không chứa production algorithm.
 3. Service tests chứng minh authorization chạy trước repository.
 4. Service tests chứng minh deny không gọi repository.
 5. Reusable contract suite cho `IReportReadRepository`.
@@ -739,8 +846,9 @@ REP Phase 0 hoàn tất khi:
 - `reporting` có public contracts đã mô tả trong design.
 - Không có direct feature dependency từ REP sang ADM/TKT/SLA/MDM/FRM.
 - Mock authorization/read/Saved View/export adapters chạy được.
-- Fixture bao phủ toàn bộ Data Scope chuẩn, gồm `Team`.
-- KPI, filter, timezone, scope và drill-down semantics có test.
+- Fixture bao phủ toàn bộ Data Scope chuẩn, gồm `SupportTeam`.
+- KPI/filter/scope/drill-down semantics đã khóa có test; timezone và các
+  BA-OPEN có fixture/guard test, không có production formula.
 - Mock repository vượt reusable contract suite.
 - Saved View không persist effective scope.
 - Export re-resolve quyền và dùng same-query semantics.
@@ -760,14 +868,20 @@ REP Phase 0 hoàn tất khi:
 | Export rò dữ liệu | Re-resolve `report.export`, count/export bằng current scope |
 | Widget lỗi làm hỏng dashboard | Independent widget state và retry |
 | Hai dashboard cùng tồn tại | Một composition route; migrate rồi retire sau parity |
-| Scope Team bị bỏ sót | Team nằm trong contract, fixtures và security tests |
+| Scope Support Team bị bỏ sót | `SupportTeam` nằm trong contract, fixtures và security tests |
 | Dữ liệu lớn làm full scan | Indexed query, pagination, summary/background gate |
 
 ## 23. Handoff To Planning
 
-Sau khi người dùng review và duyệt file này, bước tiếp theo là tạo implementation plan riêng cho REP Phase 0. Plan phải:
+Sau khi người dùng review và duyệt bản audit này, implementation plan REP-0
+hiện có phải được regenerate; không được vá rời rạc rồi thực thi. Plan mới
+phải:
 
 - dùng test-driven tasks;
+- có `BA Trace` cho từng task;
+- dùng `ReportCapability` và `SupportTeam` đúng design đã audit;
+- gắn `STOP` tại
+  `BA-OPEN-01/02/03/04/13/14/15/16/17` thay vì tự chọn behavior;
 - nêu exact file paths và symbols;
 - tạo contract trước mock adapters;
 - không triển khai UI hoặc SharePoint adapter;

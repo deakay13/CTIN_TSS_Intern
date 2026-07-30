@@ -1,0 +1,343 @@
+import * as React from 'react';
+import {
+  Panel,
+  PanelType,
+  TextField,
+  Dropdown,
+  IDropdownOption,
+  PrimaryButton,
+  DefaultButton,
+  MessageBar,
+  MessageBarType,
+  Spinner,
+  SpinnerSize,
+  Stack,
+  DetailsList,
+  DetailsListLayoutMode,
+  SelectionMode,
+  IColumn,
+} from '@fluentui/react';
+import { RoutingSimulatorViewModel } from '../viewModels/RoutingSimulatorViewModel';
+import { ITeamMatchScore } from '../../domain/models/RoutingContext';
+import { TEAM_REGIONS } from '../../constants';
+
+export interface IRoutingSimulatorPanelProps {
+  isOpen: boolean;
+  onDismiss: () => void;
+  viewModel: RoutingSimulatorViewModel;
+}
+
+const REGION_OPTIONS: IDropdownOption[] = [
+  { key: '', text: '-- Tất cả / Không chọn --' },
+  { key: TEAM_REGIONS.NORTH, text: 'Miền Bắc (North)' },
+  { key: TEAM_REGIONS.CENTRAL, text: 'Miền Trung (Central)' },
+  { key: TEAM_REGIONS.SOUTH, text: 'Miền Nam (South)' },
+  { key: TEAM_REGIONS.ALL, text: 'Toàn quốc (All)' },
+];
+
+export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
+  isOpen,
+  onDismiss,
+  viewModel,
+}) => {
+  const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
+
+  const handleRunSimulation = async () => {
+    await viewModel.runSimulation();
+    forceUpdate();
+  };
+
+  const handleReset = () => {
+    viewModel.resetContext();
+    forceUpdate();
+  };
+
+  const rankedColumns: IColumn[] = [
+    {
+      key: 'rank',
+      name: 'Thứ hạng',
+      fieldName: 'rank',
+      minWidth: 60,
+      maxWidth: 70,
+      onRender: (_item: ITeamMatchScore, index?: number) => (
+        <span style={{ fontWeight: 600 }}>#{(index ?? 0) + 1}</span>
+      ),
+    },
+    {
+      key: 'teamCode',
+      name: 'Mã Team',
+      fieldName: 'teamCode',
+      minWidth: 80,
+      maxWidth: 100,
+      onRender: (item: ITeamMatchScore) => (
+        <span style={{ fontWeight: 600, color: '#0078d4' }}>{item.teamCode}</span>
+      ),
+    },
+    {
+      key: 'teamName',
+      name: 'Tên Team',
+      fieldName: 'teamName',
+      minWidth: 100,
+      maxWidth: 160,
+    },
+    {
+      key: 'totalScore',
+      name: 'Tổng điểm',
+      fieldName: 'totalScore',
+      minWidth: 70,
+      maxWidth: 90,
+      onRender: (item: ITeamMatchScore) => (
+        <span style={{ fontWeight: 600, color: '#107c41' }}>{item.totalScore}</span>
+      ),
+    },
+    {
+      key: 'highestPriority',
+      name: 'Ưu tiên cao nhất',
+      fieldName: 'highestPriority',
+      minWidth: 100,
+      maxWidth: 120,
+    },
+    {
+      key: 'matchReasons',
+      name: 'Lý do khớp',
+      fieldName: 'matchReasons',
+      minWidth: 140,
+      onRender: (item: ITeamMatchScore) => (
+        <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px' }}>
+          {item.matchReasons.map((reason, idx) => (
+            <li key={idx}>{reason}</li>
+          ))}
+        </ul>
+      ),
+    },
+  ];
+
+  const suggestedTeam = viewModel.result?.suggestedTeam;
+  const isConflict = viewModel.result?.isConflict || false;
+  const requiresManualDispatch = viewModel.result?.requiresManualDispatch || false;
+
+  return (
+    <Panel
+      isOpen={isOpen}
+      onDismiss={onDismiss}
+      headerText="⚡ Mô phỏng Gợi ý Team"
+      type={PanelType.custom}
+      customWidth="480px"
+      className="routing-simulator-panel"
+      isBlocking={false}
+      closeButtonAriaLabel="Đóng"
+    >
+      <style>{`
+        .routing-simulator-panel .ms-Panel-main {
+          width: 480px !important;
+        }
+        @media (max-width: 768px) {
+          .routing-simulator-panel .ms-Panel-main {
+            width: 100% !important;
+          }
+        }
+        @media (min-width: 769px) and (max-width: 1024px) {
+          .routing-simulator-panel .ms-Panel-main {
+            width: 50% !important;
+          }
+        }
+        @media (min-width: 1025px) {
+          .routing-simulator-panel .ms-Panel-main {
+            width: 480px !important;
+          }
+        }
+      `}</style>
+
+      <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
+        <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#323130' }}>
+          Thiết lập ngữ cảnh Ticket (Ticket Routing Context)
+        </h4>
+
+        <Stack tokens={{ childrenGap: 10 }}>
+          <TextField
+            label="Mã dự án (Project Key)"
+            placeholder="Ví dụ: PROJ-CRM"
+            value={viewModel.context.projectKey || ''}
+            onChange={(_, val) => {
+              viewModel.setContext({ projectKey: val || undefined });
+              forceUpdate();
+            }}
+          />
+
+          <TextField
+            label="Mã khách hàng (Customer Key)"
+            placeholder="Ví dụ: CUST-EVN"
+            value={viewModel.context.customerKey || ''}
+            onChange={(_, val) => {
+              viewModel.setContext({ customerKey: val || undefined });
+              forceUpdate();
+            }}
+          />
+
+          <TextField
+            label="Công nghệ (Technology Key)"
+            placeholder="Ví dụ: TECH-ORACLE"
+            value={viewModel.context.technologyKey || ''}
+            onChange={(_, val) => {
+              viewModel.setContext({ technologyKey: val || undefined });
+              forceUpdate();
+            }}
+          />
+
+          <Dropdown
+            label="Khu vực (Region)"
+            selectedKey={viewModel.context.region || ''}
+            options={REGION_OPTIONS}
+            onChange={(_, opt) => {
+              const keyVal = opt?.key ? String(opt.key) : undefined;
+              viewModel.setContext({ region: keyVal });
+              forceUpdate();
+            }}
+          />
+
+          <TextField
+            label="Mức SLA (SLA Key)"
+            placeholder="Ví dụ: SLA-24H"
+            value={viewModel.context.slaKey || ''}
+            onChange={(_, val) => {
+              viewModel.setContext({ slaKey: val || undefined });
+              forceUpdate();
+            }}
+          />
+
+          <TextField
+            label="Mức độ sự cố (Severity)"
+            placeholder="Ví dụ: Critical / High / Medium / Low"
+            value={viewModel.context.severity || ''}
+            onChange={(_, val) => {
+              viewModel.setContext({ severity: val || undefined });
+              forceUpdate();
+            }}
+          />
+        </Stack>
+
+        <Stack horizontal tokens={{ childrenGap: 10 }} style={{ paddingTop: '8px' }}>
+          <PrimaryButton
+            text="Chạy mô phỏng Routing"
+            iconProps={{ iconName: 'Play' }}
+            onClick={handleRunSimulation}
+            disabled={viewModel.isLoading}
+          />
+          <DefaultButton
+            text="Làm mới"
+            iconProps={{ iconName: 'Refresh' }}
+            onClick={handleReset}
+            disabled={viewModel.isLoading}
+          />
+        </Stack>
+
+        {viewModel.isLoading && (
+          <Spinner label="Đang tính toán mô phỏng gợi ý team..." size={SpinnerSize.medium} />
+        )}
+
+        {viewModel.errorMessage && (
+          <MessageBar messageBarType={MessageBarType.error}>
+            {viewModel.errorMessage}
+          </MessageBar>
+        )}
+
+        {viewModel.result && (
+          <Stack tokens={{ childrenGap: 16 }} style={{ marginTop: '12px' }}>
+            {/* Warning MessageBar for Conflict / Manual Dispatch */}
+            {(isConflict || requiresManualDispatch) && (
+              <MessageBar messageBarType={MessageBarType.warning}>
+                {viewModel.result.conflictReason ||
+                  '⚠️ Phát hiện xung đột hoặc bằng điểm giữa các đội. Cần phân công thủ công (Manual Dispatch).'}
+              </MessageBar>
+            )}
+
+            {/* Suggested Team Card */}
+            {suggestedTeam ? (
+              <div
+                style={{
+                  padding: '16px',
+                  borderRadius: '6px',
+                  border: '2px solid #0078d4',
+                  backgroundColor: '#eff6fc',
+                }}
+              >
+                <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#0078d4', textTransform: 'uppercase' }}>
+                    🏆 Team được gợi ý chính
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      backgroundColor: '#107c41',
+                      color: '#ffffff',
+                      padding: '2px 8px',
+                      borderRadius: '12px',
+                    }}
+                  >
+                    Tổng điểm: {suggestedTeam.totalScore}
+                  </span>
+                </Stack>
+
+                <h3 style={{ margin: '8px 0 4px 0', fontSize: '16px', color: '#11100f' }}>
+                  {suggestedTeam.teamName}{' '}
+                  <span style={{ color: '#605e5c', fontSize: '14px', fontWeight: 400 }}>
+                    ({suggestedTeam.teamCode})
+                  </span>
+                </h3>
+
+                <div style={{ fontSize: '13px', color: '#323130', marginBottom: '8px' }}>
+                  <strong>Độ ưu tiên cao nhất:</strong> {suggestedTeam.highestPriority}
+                </div>
+
+                <div style={{ marginTop: '8px' }}>
+                  <strong style={{ fontSize: '13px', color: '#323130' }}>Lý do phù hợp (Match Reasons):</strong>
+                  <ul style={{ margin: '4px 0 0 0', paddingLeft: '20px', fontSize: '13px', color: '#201f1e' }}>
+                    {suggestedTeam.matchReasons.map((reason, idx) => (
+                      <li
+                        key={idx}
+                        style={{
+                          margin: '2px 0',
+                          backgroundColor: '#ffffff',
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                          border: '1px solid #c8e6c9',
+                          display: 'inline-block',
+                          marginRight: '4px',
+                        }}
+                      >
+                        ✅ {reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : (
+              <div style={{ padding: '12px', textAlign: 'center', color: '#605e5c', backgroundColor: '#f3f2f1', borderRadius: '4px' }}>
+                Không tìm thấy team phù hợp với cấu hình hiện tại.
+              </div>
+            )}
+
+            {/* Ranked Teams List */}
+            {viewModel.result.rankedTeams && viewModel.result.rankedTeams.length > 0 && (
+              <Stack tokens={{ childrenGap: 8 }}>
+                <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#323130' }}>
+                  Danh sách Team xếp hạng ({viewModel.result.rankedTeams.length})
+                </h4>
+                <DetailsList
+                  items={viewModel.result.rankedTeams}
+                  columns={rankedColumns}
+                  layoutMode={DetailsListLayoutMode.justified}
+                  selectionMode={SelectionMode.none}
+                  isHeaderVisible={true}
+                />
+              </Stack>
+            )}
+          </Stack>
+        )}
+      </Stack>
+    </Panel>
+  );
+};
+
+export default RoutingSimulatorPanel;
