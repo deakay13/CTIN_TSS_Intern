@@ -1,3 +1,2 @@
-export * from './viewmodels/PermissionPreviewViewModel';
-export * from './components/PermissionMatrixTable';
-export * from './components/PermissionPreviewPanel';
+export * from './viewmodels';
+export * from './components';
