@@ -3,6 +3,10 @@ import type { IFormTemplateVersion } from "../models/formTemplate";
 
 export interface IFormTemplateRepository {
   list(signal?: AbortSignal): Promise<readonly IFormTemplateVersion[]>;
+  listByTemplateCode(
+    templateCode: string,
+    signal?: AbortSignal,
+  ): Promise<readonly IFormTemplateVersion[]>;
   get(
     templateCode: string,
     version: number,

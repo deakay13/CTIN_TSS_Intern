@@ -21,40 +21,57 @@ extends ListRepository {
     listTitle: string,
     itemId: number,
     payload: Record<string, unknown>,
+    expectedEtag?: string,
   ): Promise<void> {
-    const current = await this.getItemById<EtagItem>(
-      listTitle,
-      itemId,
-      { select: ["Id"] },
-    );
-    const etag = current?.["@odata.etag"] || current?.__metadata?.etag;
+    let etag = expectedEtag;
+    if (!etag) {
+      const current = await this.getItemById<EtagItem>(
+        listTitle,
+        itemId,
+        { select: ["Id"] },
+      );
+      etag = current?.["@odata.etag"] || current?.__metadata?.etag;
+    }
     if (!etag) {
       throw new Error(
         "Không thể xác minh phiên bản dữ liệu hiện tại trên SharePoint.",
       );
     }
-    const response = await this.context.spHttpClient.post(
-      this.buildListItemEndpoint(listTitle, itemId),
-      SPHttpClient.configurations.v1,
-      {
-        headers: {
-          Accept: "application/json;odata=nometadata",
-          "Content-Type": "application/json;odata=nometadata",
-          "IF-MATCH": etag,
-          "X-HTTP-Method": "MERGE",
+    try {
+      const response = await this.context.spHttpClient.post(
+        this.buildListItemEndpoint(listTitle, itemId),
+        SPHttpClient.configurations.v1,
+        {
+          headers: {
+            Accept: "application/json;odata=nometadata",
+            "Content-Type": "application/json;odata=nometadata",
+            "IF-MATCH": etag,
+            "X-HTTP-Method": "MERGE",
+          },
+          body: JSON.stringify(payload),
         },
-        body: JSON.stringify(payload),
-      },
-    );
-    if (response.ok) return;
-    if (response.status === 412) {
-      throw new Error(
-        "Dữ liệu đã được người khác cập nhật. Hãy tải lại trước khi lưu.",
       );
+      if (response.ok) return;
+      if (response.status === 412) {
+        throw new Error(
+          "Dữ liệu đã được người khác cập nhật. Hãy tải lại trước khi lưu.",
+        );
+      }
+      throw new Error(
+        `Không thể cập nhật dữ liệu SharePoint. Mã lỗi ${response.status}.`,
+      );
+    } catch (error) {
+      if (error instanceof Error && (
+        error.message.includes("Dữ liệu đã được người khác cập nhật") ||
+        error.message.includes("Mã lỗi")
+      )) {
+        throw error;
+      }
+      const connectionError = new Error(
+        "Không thể kết nối SharePoint khi cập nhật dữ liệu. Vui lòng thử lại.",
+      );
+      (connectionError as Error & { cause?: unknown }).cause = error;
+      throw connectionError;
     }
-    throw new Error(
-      `Không thể cập nhật dữ liệu SharePoint. Mã lỗi ${response.status}.`,
-    );
   }
 }
-

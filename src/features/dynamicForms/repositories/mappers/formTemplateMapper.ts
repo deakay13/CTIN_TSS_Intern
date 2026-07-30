@@ -7,6 +7,10 @@ import {
   type IFormTemplateVersion,
   type TemplateStatus,
 } from "../../models/formTemplate";
+import {
+  getTemplateCodeVersionKey,
+  normalizeTemplateCode,
+} from "../../services/policies/templateVersionPolicy";
 import { FORM_TEMPLATE_FIELDS } from "../frmSharePointSchema";
 
 type SharePointItem = Record<string, unknown>;
@@ -53,6 +57,17 @@ const optionalDate = (
 export const mapFormTemplateItem = (
   item: SharePointItem,
 ): IFormTemplateVersion => {
+  const templateCode = normalizeTemplateCode(
+    requiredString(item, FORM_TEMPLATE_FIELDS.templateCode),
+  );
+  const version = requiredNumber(item, FORM_TEMPLATE_FIELDS.version);
+  const versionKey = requiredString(item, FORM_TEMPLATE_FIELDS.versionKey);
+  const expectedVersionKey = getTemplateCodeVersionKey(templateCode, version);
+  if (versionKey !== expectedVersionKey) {
+    throw new Error(
+      `Dữ liệu mẫu biểu mẫu có '${FORM_TEMPLATE_FIELDS.versionKey}' không khớp.`,
+    );
+  }
   const scopeType = enumValue<FormScopeType>(
     requiredString(item, FORM_TEMPLATE_FIELDS.scopeType),
     FORM_SCOPE_TYPES,
@@ -60,7 +75,7 @@ export const mapFormTemplateItem = (
   );
   const scopeValue = item[FORM_TEMPLATE_FIELDS.scopeValueKey];
   return {
-    templateCode: requiredString(item, FORM_TEMPLATE_FIELDS.templateCode),
+    templateCode,
     name: requiredString(item, FORM_TEMPLATE_FIELDS.title),
     action: enumValue<FormTemplateAction>(
       requiredString(item, FORM_TEMPLATE_FIELDS.action),
@@ -76,7 +91,7 @@ export const mapFormTemplateItem = (
           : undefined,
     },
     priority: requiredNumber(item, FORM_TEMPLATE_FIELDS.priority),
-    version: requiredNumber(item, FORM_TEMPLATE_FIELDS.version),
+    version,
     status: enumValue<TemplateStatus>(
       requiredString(item, FORM_TEMPLATE_FIELDS.status),
       TEMPLATE_STATUSES,
@@ -86,4 +101,3 @@ export const mapFormTemplateItem = (
     effectiveTo: optionalDate(item, FORM_TEMPLATE_FIELDS.effectiveTo),
   };
 };
-

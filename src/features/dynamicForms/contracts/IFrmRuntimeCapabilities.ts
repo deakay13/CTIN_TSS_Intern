@@ -5,8 +5,7 @@ export interface IFrmRuntimeCapabilities {
 }
 
 export const FRM_SHAREPOINT_CAPABILITIES: IFrmRuntimeCapabilities = {
-  canCreateIndependentFormVersions: false,
+  canCreateIndependentFormVersions: true,
   canCreateIndependentEmailVersions: true,
   canPersistAudit: false,
 };
-

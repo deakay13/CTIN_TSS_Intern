@@ -5,29 +5,39 @@ import type { IFormTemplateRepository } from "../contracts/IFormTemplateReposito
 import type { IFormFieldDefinition } from "../models/formField";
 import type { IFormTemplateVersion } from "../models/formTemplate";
 import {
-  FORM_FIELD_FIELDS,
-  FORM_FIELD_SELECT,
+  getTemplateCodeVersionKey,
+} from "../services/policies/templateVersionPolicy";
+import {
+  FORM_TEMPLATE_FIELDS,
   FORM_TEMPLATE_SELECT,
   FRM_LISTS,
   requireFrmListTitle,
 } from "./frmSharePointSchema";
-import { mapFormFieldItem } from "./mappers/formFieldMapper";
 import { mapFormTemplateItem } from "./mappers/formTemplateMapper";
 import {
   equalsText,
+  formTemplateFamilyFilter,
   formTemplateIdentityFilter,
 } from "./queries/frmQueries";
-import { serializeFormField } from "./serializers/formFieldSerializer";
 import { serializeFormTemplate } from "./serializers/formTemplateSerializer";
+import FormFieldSharePointStore from "./FormFieldSharePointStore";
 import FrmSharePointRepository from "./FrmSharePointRepository";
 
-type SharePointItem = Record<string, unknown> & { Id?: number };
+type SharePointItem = Record<string, unknown> & {
+  Id?: number;
+  "@odata.etag"?: string;
+  __metadata?: { etag?: string };
+};
 
 export default class SharePointFormTemplateRepository
 extends FrmSharePointRepository
 implements IFormTemplateRepository {
+  private readonly templateEtags: Record<string, string> = {};
+  private readonly fields: FormFieldSharePointStore;
+
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
+    this.fields = new FormFieldSharePointStore(context);
   }
 
   public async list(
@@ -41,6 +51,24 @@ implements IFormTemplateRepository {
       },
       signal,
     );
+    items.forEach((item) => this.rememberEtag(item));
+    return items.map(mapFormTemplateItem);
+  }
+
+  public async listByTemplateCode(
+    templateCode: string,
+    signal?: AbortSignal,
+  ): Promise<readonly IFormTemplateVersion[]> {
+    const items = await this.getAllItems<SharePointItem>(
+      this.templateListTitle,
+      {
+        select: FORM_TEMPLATE_SELECT,
+        filter: formTemplateFamilyFilter(templateCode),
+        top: 500,
+      },
+      signal,
+    );
+    items.forEach((item) => this.rememberEtag(item));
     return items.map(mapFormTemplateItem);
   }
 
@@ -66,10 +94,41 @@ implements IFormTemplateRepository {
         this.templateListTitle,
         existing.Id,
         payload,
+        this.getRememberedEtag(template.templateCode, template.version),
       );
     } else {
       await this.assertNoOtherDraft(template);
-      await this.addItem(this.templateListTitle, payload);
+      try {
+        const created = await this.addItem<SharePointItem>(
+          this.templateListTitle,
+          payload,
+        );
+        if (!created?.Id) {
+          const stored = await this.findTemplateItem(
+            template.templateCode,
+            template.version,
+          );
+          if (!stored?.Id) {
+            throw new Error(
+              "SharePoint không trả về ID của phiên bản mẫu vừa tạo.",
+            );
+          }
+        }
+      } catch (error) {
+        const concurrent = await this.findTemplateItem(
+          template.templateCode,
+          template.version,
+        ).catch(() => undefined);
+        if (concurrent?.Id) {
+          throw new Error(
+            `Phiên bản '${getTemplateCodeVersionKey(
+              template.templateCode,
+              template.version,
+            )}' đã được tạo bởi một thao tác khác. Hãy tải lại dữ liệu.`,
+          );
+        }
+        throw error;
+      }
     }
     return this.requireTemplate(template.templateCode, template.version);
   }
@@ -79,16 +138,54 @@ implements IFormTemplateRepository {
     version: number,
   ): Promise<IFormTemplateVersion> {
     const target = await this.requireTemplateItem(templateCode, version);
-    if (target.Status !== "Draft") {
+    if (target[FORM_TEMPLATE_FIELDS.status] !== "Draft") {
       throw new Error("Chỉ có thể phát hành mẫu đang ở trạng thái Bản nháp.");
     }
-    await this.updateItemWithEtag(
+    const family = await this.getAllItems<SharePointItem>(
       this.templateListTitle,
-      target.Id as number,
       {
-      Status: "Published",
+        select: FORM_TEMPLATE_SELECT,
+        filter: formTemplateFamilyFilter(templateCode),
+        top: 500,
       },
     );
+    family.forEach((item) => this.rememberEtag(item));
+    const previous = family.find((item) =>
+      item[FORM_TEMPLATE_FIELDS.status] === "Published" &&
+      item.Id !== target.Id);
+    if (previous?.Id) {
+      await this.updateItemWithEtag(
+        this.templateListTitle,
+        previous.Id,
+        { [FORM_TEMPLATE_FIELDS.status]: "Archived" },
+        this.getItemEtag(previous),
+      );
+    }
+    try {
+      await this.updateItemWithEtag(
+        this.templateListTitle,
+        target.Id as number,
+        { [FORM_TEMPLATE_FIELDS.status]: "Published" },
+        this.getRememberedEtag(templateCode, version) ||
+          this.getItemEtag(target),
+      );
+    } catch (error) {
+      if (previous?.Id) {
+        try {
+          await this.updateItemWithEtag(
+            this.templateListTitle,
+            previous.Id,
+            { [FORM_TEMPLATE_FIELDS.status]: "Published" },
+          );
+        } catch {
+          throw new Error(
+            "Phát hành thất bại và không thể phục hồi phiên bản Published trước. " +
+            "Cần đối soát trạng thái trên SharePoint.",
+          );
+        }
+      }
+      throw error;
+    }
     return this.requireTemplate(templateCode, version);
   }
 
@@ -100,9 +197,9 @@ implements IFormTemplateRepository {
     await this.updateItemWithEtag(
       this.templateListTitle,
       target.Id as number,
-      {
-      Status: "Archived",
-      },
+      { [FORM_TEMPLATE_FIELDS.status]: "Archived" },
+      this.getRememberedEtag(templateCode, version) ||
+        this.getItemEtag(target),
     );
     return this.requireTemplate(templateCode, version);
   }
@@ -117,16 +214,7 @@ implements IFormTemplateRepository {
       version,
       signal,
     );
-    const items = await this.getAllItems<SharePointItem>(
-      this.fieldListTitle,
-      {
-        select: FORM_FIELD_SELECT,
-        filter: `${FORM_FIELD_FIELDS.templateId}Id eq ${template.Id}`,
-        top: 500,
-      },
-      signal,
-    );
-    return items.map(mapFormFieldItem);
+    return this.fields.listByTemplateId(template.Id as number, signal);
   }
 
   public async saveFields(
@@ -135,43 +223,10 @@ implements IFormTemplateRepository {
     fields: readonly IFormFieldDefinition[],
   ): Promise<readonly IFormFieldDefinition[]> {
     const template = await this.requireTemplateItem(templateCode, version);
-    if (template.Status !== "Draft") {
+    if (template[FORM_TEMPLATE_FIELDS.status] !== "Draft") {
       throw new Error("Chỉ có thể cấu hình trường cho mẫu Bản nháp.");
     }
-    const stored = await this.getAllItems<SharePointItem>(
-      this.fieldListTitle,
-      {
-        select: FORM_FIELD_SELECT,
-        filter: `${FORM_FIELD_FIELDS.templateId}Id eq ${template.Id}`,
-        top: 500,
-      },
-    );
-    const desiredCodes: Record<string, boolean> = {};
-    for (const field of fields) {
-      const normalizedCode = field.fieldCode.trim().toUpperCase();
-      desiredCodes[normalizedCode] = true;
-      const existing = stored.find((item) =>
-        String(item[FORM_FIELD_FIELDS.fieldCode] || "")
-          .trim().toUpperCase() === normalizedCode);
-      const payload = serializeFormField(field, template.Id as number);
-      if (existing?.Id) {
-        await this.updateItemWithEtag(
-          this.fieldListTitle,
-          existing.Id,
-          payload,
-        );
-      } else {
-        await this.addItem(this.fieldListTitle, payload);
-      }
-    }
-    for (const item of stored) {
-      const code = String(item[FORM_FIELD_FIELDS.fieldCode] || "")
-        .trim().toUpperCase();
-      if (item.Id && !desiredCodes[code]) {
-        await this.deleteItem(this.fieldListTitle, item.Id);
-      }
-    }
-    return this.getFields(templateCode, version);
+    return this.fields.saveByTemplateId(template.Id as number, fields);
   }
 
   private async assertNoOtherDraft(
@@ -182,8 +237,8 @@ implements IFormTemplateRepository {
       {
         select: ["Id"],
         filter: [
-          equalsText("TemplateCode", template.templateCode),
-          equalsText("Status", "Draft"),
+          formTemplateFamilyFilter(template.templateCode),
+          equalsText(FORM_TEMPLATE_FIELDS.status, "Draft"),
         ].join(" and "),
         top: 1,
       },
@@ -212,7 +267,9 @@ implements IFormTemplateRepository {
     if (result.items.length > 1) {
       throw new Error("Dữ liệu mẫu biểu mẫu bị trùng định danh.");
     }
-    return result.items[0];
+    const item = result.items[0];
+    if (item) this.rememberEtag(item);
+    return item;
   }
 
   private async requireTemplateItem(
@@ -235,6 +292,34 @@ implements IFormTemplateRepository {
     return mapFormTemplateItem(item);
   }
 
+  private getItemEtag(item: SharePointItem): string | undefined {
+    return item["@odata.etag"] || item.__metadata?.etag;
+  }
+
+  private rememberEtag(item: SharePointItem): void {
+    const templateCode = item[FORM_TEMPLATE_FIELDS.templateCode];
+    const version = item[FORM_TEMPLATE_FIELDS.version];
+    const etag = this.getItemEtag(item);
+    if (
+      typeof templateCode === "string" &&
+      typeof version === "number" &&
+      etag
+    ) {
+      this.templateEtags[
+        getTemplateCodeVersionKey(templateCode, version)
+      ] = etag;
+    }
+  }
+
+  private getRememberedEtag(
+    templateCode: string,
+    version: number,
+  ): string | undefined {
+    return this.templateEtags[
+      getTemplateCodeVersionKey(templateCode, version)
+    ];
+  }
+
   private get templateListTitle(): string {
     return requireFrmListTitle(
       FRM_LISTS.formTemplates,
@@ -242,10 +327,4 @@ implements IFormTemplateRepository {
     );
   }
 
-  private get fieldListTitle(): string {
-    return requireFrmListTitle(
-      FRM_LISTS.formFields,
-      "TSS_FORM_FIELDS_LIST_TITLE",
-    );
-  }
 }

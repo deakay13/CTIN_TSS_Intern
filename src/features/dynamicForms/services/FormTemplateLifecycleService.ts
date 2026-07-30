@@ -80,7 +80,10 @@ export default class FormTemplateLifecycleService {
     this.require("ManageTemplates");
     const draft = createInitialFormTemplateDraft(input);
     this.assertValidDraft(draft);
-    if (getFormTemplateFamily(await this.templates.list(), draft.templateCode).length) {
+    if (getFormTemplateFamily(
+      await this.templates.listByTemplateCode(draft.templateCode),
+      draft.templateCode,
+    ).length) {
       throw new Error(
         `Mã mẫu '${draft.templateCode}' đã tồn tại. Hãy tạo phiên bản nháp tiếp theo từ mẫu hiện có.`,
       );
@@ -104,7 +107,7 @@ export default class FormTemplateLifecycleService {
     templateCode: string,
   ): Promise<IFormTemplateVersion> {
     this.require("ManageTemplates");
-    const versions = await this.templates.list();
+    const versions = await this.templates.listByTemplateCode(templateCode);
     const plan = planNextFormTemplateDraft(versions, templateCode);
     if (plan.reused) return plan.draft;
     if (!this.capabilities.canCreateIndependentFormVersions) {

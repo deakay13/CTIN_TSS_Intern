@@ -22,6 +22,14 @@ implements IFormTemplateRepository {
     return clone(this.templates);
   }
 
+  public async listByTemplateCode(
+    templateCode: string,
+  ): Promise<readonly IFormTemplateVersion[]> {
+    const normalizedCode = normalizeTemplateCode(templateCode);
+    return clone(this.templates.filter((item) =>
+      normalizeTemplateCode(item.templateCode) === normalizedCode));
+  }
+
   public async get(
     templateCode: string,
     version: number,

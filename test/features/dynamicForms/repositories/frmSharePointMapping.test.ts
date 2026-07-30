@@ -21,6 +21,7 @@ describe("FRM SharePoint mapping", () => {
       Title: "Đóng yêu cầu",
       TemplateCode: "CLOSE-DEFAULT",
       VersionForm: 1,
+      TemplateCodeVersionKey: "CLOSE-DEFAULT_1",
       Action: "Close",
       ScopeType: "Default",
       ScopeValueKey: null,
@@ -38,9 +39,26 @@ describe("FRM SharePoint mapping", () => {
     });
     expect(serializeFormTemplate(template)).toMatchObject({
       VersionForm: 1,
+      TemplateCodeVersionKey: "CLOSE-DEFAULT_1",
       EffectiveFrom: null,
       EffectiveTo: "2026-08-01T00:00:00.000Z",
     });
+  });
+
+  it("rejects a Form Template whose version key does not match its fields", () => {
+    expect(() => mapFormTemplateItem({
+      Title: "Đóng yêu cầu",
+      TemplateCode: "CLOSE-DEFAULT",
+      VersionForm: 2,
+      TemplateCodeVersionKey: "CLOSE-DEFAULT_1",
+      Action: "Close",
+      ScopeType: "Default",
+      ScopeValueKey: null,
+      Priority: 100,
+      Status: "Draft",
+      EffectiveFrom: null,
+      EffectiveTo: null,
+    })).toThrow("TemplateCodeVersionKey");
   });
 
   it("maps SharePoint Ack to the domain Acknowledgement type", () => {
@@ -117,4 +135,3 @@ describe("FRM SharePoint mapping", () => {
     })).toThrow("JSON hợp lệ");
   });
 });
-

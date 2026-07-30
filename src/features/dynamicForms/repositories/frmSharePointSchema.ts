@@ -17,6 +17,7 @@ export const FORM_TEMPLATE_FIELDS = {
   title: "Title",
   templateCode: "TemplateCode",
   version: "VersionForm",
+  versionKey: "TemplateCodeVersionKey",
   action: "Action",
   scopeType: "ScopeType",
   scopeValueKey: "ScopeValueKey",
@@ -79,4 +80,3 @@ export const requireFrmListTitle = (
   }
   return title.trim();
 };
-
