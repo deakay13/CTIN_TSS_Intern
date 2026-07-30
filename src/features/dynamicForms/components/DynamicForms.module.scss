@@ -68,7 +68,7 @@
   color: #323130;
   cursor: pointer;
   font: inherit;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 12px;
   text-align: left;
   width: 100%;
@@ -165,6 +165,16 @@
   text-decoration: underline;
 }
 
+.managementNavButton:focus-visible,
+.templateRowButton:focus-visible,
+.fieldSelectorButton:focus-visible,
+.mobileSectionTitle:focus-visible,
+.mobileNavigationGroup summary:focus-visible,
+.mobileNavigationGroup button:focus-visible {
+  outline: 2px solid #005a9e;
+  outline-offset: 2px;
+}
+
 .status {
   border-radius: 12px;
   display: inline-block;
@@ -258,6 +268,21 @@
 .fieldSelectorButtonActive {
   background: #deecf9;
   border-color: #0078d4;
+}
+
+.fieldHelpText,
+.fieldError {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.fieldHelpText {
+  color: #605e5c;
+}
+
+.fieldError {
+  color: #a4262c;
 }
 
 .fieldEditor {
@@ -425,7 +450,7 @@
     font-weight: 600;
     justify-content: space-between;
     margin-bottom: 16px;
-    min-height: 40px;
+    min-height: 44px;
     padding: 8px 12px;
     text-align: left;
     width: 100%;
@@ -461,7 +486,7 @@
     cursor: pointer;
     display: flex;
     justify-content: space-between;
-    min-height: 40px;
+    min-height: 44px;
     padding: 8px 12px;
   }
 
@@ -475,7 +500,7 @@
     border-top: 1px solid #edebe9;
     color: #005a9e;
     cursor: pointer;
-    min-height: 40px;
+    min-height: 44px;
     overflow-wrap: anywhere;
     padding: 8px 12px;
     text-align: left;
@@ -504,6 +529,12 @@
     display: grid;
     gap: 3px;
     min-width: 0;
+  }
+
+  .templateRowButton {
+    min-height: 44px;
+    padding: 8px 0;
+    width: 100%;
   }
 
   .templateMobileLabel {

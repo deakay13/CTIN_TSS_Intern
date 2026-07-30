@@ -39,5 +39,13 @@ describe("FRM responsive contract", () => {
     expect(stylesheet).toMatch(/\.templateTable\s*\{[\s\S]*?table-layout:\s*fixed;/);
     expect(stylesheet).toContain("grid-template-columns: minmax(0, 1fr)");
     expect(stylesheet).toMatch(/\.actions > button\s*\{[\s\S]*?min-width:\s*0;/);
+    expect(stylesheet.match(/min-height:\s*44px;/g)?.length)
+      .toBeGreaterThanOrEqual(4);
+    expect(stylesheet).toMatch(
+      /\.templateRowButton:focus-visible,[\s\S]*?outline:\s*2px solid #005a9e;/,
+    );
+    expect(stylesheet).toMatch(
+      /\.templateRowButton\s*\{[\s\S]*?min-height:\s*44px;[\s\S]*?width:\s*100%;/,
+    );
   });
 });

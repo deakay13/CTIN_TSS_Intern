@@ -7,6 +7,7 @@ import {
 } from "@fluentui/react";
 import type { IFormFieldDefinition } from "../../models/formField";
 import type { FormAnswerValue } from "../../models/formResponse";
+import styles from "../DynamicForms.module.scss";
 
 export interface IDynamicFieldRendererProps {
   field: IFormFieldDefinition;
@@ -32,6 +33,7 @@ export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
     errorMessage,
     disabled,
   };
+  const detailsId = `frm-field-${field.fieldCode}-details`;
 
   switch (field.type) {
     case "MultipleLines":
@@ -51,7 +53,32 @@ export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
     case "DateTime":
       return <TextField {...common} type="datetime-local" value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
     case "YesNo":
-      return <Toggle label={field.label} checked={typeof value === "boolean" ? value : false} onText="Có" offText="Không" disabled={disabled} onChange={(_event, checked) => onChange(!!checked)} />;
+      return (
+        <div>
+          <Toggle
+            label={field.label}
+            aria-required={field.required}
+            checked={typeof value === "boolean" ? value : false}
+            onText="Có"
+            offText="Không"
+            disabled={disabled}
+            aria-describedby={field.helpText || errorMessage ? detailsId : undefined}
+            onChange={(_event, checked) => onChange(!!checked)}
+          />
+          {(field.helpText || errorMessage) && (
+            <div id={detailsId}>
+              {field.helpText && (
+                <span className={styles.fieldHelpText}>{field.helpText}</span>
+              )}
+              {errorMessage && (
+                <span className={styles.fieldError} role="alert">
+                  {errorMessage}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      );
     case "User":
       return <TextField {...common} type="email" value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
     case "Url":

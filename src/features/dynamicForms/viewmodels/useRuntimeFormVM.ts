@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { FormAnswers } from "../models/formResponse";
 import type {
+  IFormValidationFinding,
   IResolvedRuntimeForm,
   IRuntimeFormContext,
 } from "../models/runtimeForm";
@@ -22,7 +23,8 @@ export const useRuntimeFormVM = ({
 }: IUseRuntimeFormVMOptions) => {
   const [form, setForm] = React.useState<IResolvedRuntimeForm>();
   const [answers, setAnswers] = React.useState<FormAnswers>({});
-  const [findings, setFindings] = React.useState<readonly string[]>([]);
+  const [findings, setFindings] =
+    React.useState<readonly IFormValidationFinding[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string>();
@@ -64,7 +66,7 @@ export const useRuntimeFormVM = ({
         version: form.template.version,
         answers,
       });
-      setFindings(result.findings.map((finding) => finding.message));
+      setFindings(result.findings);
       return !!result.response;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Không thể gửi biểu mẫu.");

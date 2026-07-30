@@ -114,4 +114,26 @@ describe("FrmManagementLayout", () => {
       global.ResizeObserver = originalResizeObserver;
     }
   });
+
+  it("announces the active area in the breadcrumb and exposes compact navigation state", () => {
+    const renderer = create(React.createElement(
+      FrmManagementLayout,
+      {
+        activeArea: "email",
+        onTemplates: jest.fn(),
+        onEmailTemplates: jest.fn(),
+        children: React.createElement("div", null, "Nội dung"),
+      },
+    ));
+
+    const currentLabels = renderer.root
+      .findAllByProps({ "aria-current": "page" })
+      .filter((node) => node.type === "span");
+    expect(currentLabels[0].children).toEqual(["Mẫu email"]);
+    const compactToggle = renderer.root.findByProps({
+      "aria-controls": "frm-active-management-content",
+    });
+    expect(compactToggle.props["aria-expanded"]).toBe(true);
+    renderer.unmount();
+  });
 });

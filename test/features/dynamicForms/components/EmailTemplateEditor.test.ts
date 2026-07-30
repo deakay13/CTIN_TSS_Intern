@@ -125,4 +125,33 @@ describe("EmailTemplateEditor", () => {
     expect(JSON.stringify(renderer.toJSON())).not.toContain("Lưu bản nháp");
     renderer.unmount();
   });
+
+  it("exposes the Add Email Template region state to assistive technology", () => {
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: TEMPLATE,
+      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
+      selectedPreviewSampleKey: "standard",
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onCreateNextDraft: jest.fn(),
+      onPreviewSampleChange: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const addButton = renderer.root.findAll((node) =>
+      node.props.text === "Thêm mẫu email")[0];
+    expect(addButton.props["aria-expanded"]).toBe(false);
+    act(() => addButton.props.onClick());
+    expect(renderer.root.findAll((node) =>
+      node.props.text === "Thêm mẫu email")[0].props["aria-expanded"]).toBe(true);
+    expect(renderer.root.findByProps({
+      id: "frm-email-start-draft",
+    }).props.role).toBe("region");
+    renderer.unmount();
+  });
 });

@@ -140,7 +140,7 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
         <span aria-hidden="true">›</span>
         <span>Quản trị</span>
         <span aria-hidden="true">›</span>
-        <span>Mẫu biểu mẫu</span>
+        <span aria-current="page">{getAreaLabel(activeArea)}</span>
       </nav>
       <div className={styles.managementLayout}>
         <FrmManagementNav activeArea={activeArea} items={items} />

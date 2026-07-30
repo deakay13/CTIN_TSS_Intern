@@ -8,7 +8,6 @@ import {
 } from "@fluentui/react";
 import {
   DEFAULT_EMAIL_TEMPLATE_PRIORITY,
-  EMAIL_TEMPLATE_TYPES,
   EMAIL_VARIABLE_WHITELIST,
   type EmailTemplateType,
   type IEmailTemplateVersion,
@@ -26,15 +25,11 @@ import {
   getFormScopeLabel,
   getTemplateStatusLabel,
 } from "../frmUiLabels";
+import { EmailTemplateStartDraft } from "./EmailTemplateStartDraft";
 
 const SCOPE_OPTIONS: IDropdownOption[] = FORM_SCOPE_TYPES.map((scope) => ({
   key: scope,
   text: getFormScopeLabel(scope),
-}));
-
-const EMAIL_TYPE_OPTIONS: IDropdownOption[] = EMAIL_TEMPLATE_TYPES.map((type) => ({
-  key: type,
-  text: getEmailTemplateTypeLabel(type),
 }));
 
 export interface IEmailPreviewSampleOption {
@@ -80,8 +75,6 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   onPublish,
 }) => {
   const [isStartingDraft, setIsStartingDraft] = React.useState(false);
-  const [newTemplateType, setNewTemplateType] =
-    React.useState<EmailTemplateType>("Acknowledgement");
   const selectableTemplates = selected && !templates.some((template) =>
     template.templateType === selected.templateType &&
     template.version === selected.version)
@@ -108,34 +101,20 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
           <h1 id="email-template-title">Mẫu email</h1>
           <PrimaryButton
             text="Thêm mẫu email"
+            aria-expanded={isStartingDraft}
+            aria-controls="frm-email-start-draft"
             onClick={() => setIsStartingDraft(true)}
             disabled={isSaving}
           />
         </div>
         {isStartingDraft && (
-          <div className={`${styles.card} ${styles.emailStartDraft}`}>
-            <Dropdown
-              label="Loại mẫu email"
-              required
-              options={EMAIL_TYPE_OPTIONS}
-              selectedKey={newTemplateType}
-              onChange={(_event, option) =>
-                option && setNewTemplateType(option.key as EmailTemplateType)}
-            />
-            <div className={styles.actions}>
-              <PrimaryButton
-                text="Tiếp tục"
-                onClick={() => {
-                  onStartDraft(newTemplateType);
-                  setIsStartingDraft(false);
-                }}
-              />
-              <DefaultButton
-                text="Hủy"
-                onClick={() => setIsStartingDraft(false)}
-              />
-            </div>
-          </div>
+          <EmailTemplateStartDraft
+            onStart={(templateType) => {
+              onStartDraft(templateType);
+              setIsStartingDraft(false);
+            }}
+            onCancel={() => setIsStartingDraft(false)}
+          />
         )}
         <div className={styles.emailGrid}>
           <div className={styles.card}>

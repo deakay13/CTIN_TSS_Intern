@@ -1,5 +1,5 @@
 import * as React from "react";
-import { create } from "react-test-renderer";
+import { act, create } from "react-test-renderer";
 import { TemplatePreview } from "@features/dynamicForms/components/TemplatePreview/TemplatePreview";
 
 describe("TemplatePreview", () => {
@@ -34,6 +34,33 @@ describe("TemplatePreview", () => {
       .toBe("Cảnh báo xem trước");
     expect(warning.findByType("li").children.join(""))
       .toBe("Dữ liệu xem trước còn thiếu.");
+    renderer.unmount();
+  });
+
+  it("moves focus to blocking findings when publish validation requests it", () => {
+    const focus = jest.fn();
+    let renderer: ReturnType<typeof create>;
+    act(() => {
+      renderer = create(React.createElement(TemplatePreview, {
+        title: "Xem trước email",
+        focusOnBlockingFindings: true,
+        preview: {
+          subject: "",
+          body: "",
+          findings: [{
+            code: "EMAIL_SUBJECT_REQUIRED",
+            severity: "blocking",
+            message: "Nhập tiêu đề email.",
+          }],
+        },
+      }), {
+        createNodeMock: (element) =>
+          element.type === "section" ? { focus } : null,
+      });
+    });
+
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByType("section").props.tabIndex).toBe(-1);
     renderer.unmount();
   });
 });
