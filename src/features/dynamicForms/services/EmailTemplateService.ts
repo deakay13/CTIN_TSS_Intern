@@ -105,7 +105,9 @@ export default class EmailTemplateService {
     if (!draft.subject.trim()) throw new Error("Tiêu đề email là bắt buộc.");
     if (!draft.body.trim()) throw new Error("Nội dung email là bắt buộc.");
     const findings = getEmailVariableFindings(draft.subject, draft.body);
-    if (findings.length) throw new Error(findings.join(" "));
+    if (findings.length) {
+      throw new Error(findings.map((finding) => finding.message).join(" "));
+    }
   }
 
   private require(

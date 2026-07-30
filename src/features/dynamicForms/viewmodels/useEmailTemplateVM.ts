@@ -1,7 +1,9 @@
 import * as React from "react";
-import type {
+import {
+  DEFAULT_EMAIL_TEMPLATE_PRIORITY,
+  type EmailTemplateType,
   EmailVariableValues,
-  IEmailTemplateVersion,
+  type IEmailTemplateVersion,
 } from "../models/emailTemplate";
 import EmailTemplateService from "../services/EmailTemplateService";
 import TemplatePreviewService, {
@@ -60,6 +62,10 @@ export const useEmailTemplateVM = ({
     void reload();
   }, [reload]);
 
+  React.useEffect(() => {
+    setPreview(undefined);
+  }, [sampleValues]);
+
   const updateSelected = React.useCallback((
     changes: Partial<IEmailTemplateVersion>,
   ): void => {
@@ -109,6 +115,33 @@ export const useEmailTemplateVM = ({
     }
   }, [runMutation, selected, service]);
 
+  const startDraft = React.useCallback(async (
+    templateType: EmailTemplateType,
+  ): Promise<void> => {
+    dismissMutationError();
+    setPreview(undefined);
+    const versions = templates.filter((template) =>
+      template.templateType === templateType);
+    const existingDraft = versions.find((template) => template.status === "Draft");
+    if (existingDraft) {
+      setSelected(existingDraft);
+      return;
+    }
+    if (versions.length > 0) {
+      await runMutation(() => service.createNextDraft(templateType));
+      return;
+    }
+    setSelected({
+      templateType,
+      version: 1,
+      status: "Draft",
+      scope: { type: "Default" },
+      priority: DEFAULT_EMAIL_TEMPLATE_PRIORITY,
+      subject: "",
+      body: "",
+    });
+  }, [dismissMutationError, runMutation, service, templates]);
+
   const publish = React.useCallback(async (): Promise<void> => {
     if (selected) {
       await runMutation(() =>
@@ -130,6 +163,7 @@ export const useEmailTemplateVM = ({
     save,
     selected,
     setSelected,
+    startDraft,
     templates,
     updateSelected,
   };
