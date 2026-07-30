@@ -5,27 +5,61 @@ import styles from "../DynamicForms.module.scss";
 export interface ITemplatePreviewProps {
   title: string;
   preview?: IEmailTemplatePreview;
+  focusOnBlockingFindings?: boolean;
 }
 
 export const TemplatePreview: React.FC<ITemplatePreviewProps> = ({
   title,
   preview,
-}) => (
-  <section className={styles.preview} aria-live="polite">
-    <h2>{title}</h2>
-    {!preview && <p>Chọn Xem trước để hiển thị dữ liệu yêu cầu mẫu.</p>}
-    {preview && (
-      <>
-        <h3>{preview.subject}</h3>
-        <p>{preview.body}</p>
-        {preview.findings.length > 0 && (
-          <ul className={styles.findings}>
-            {preview.findings.map((finding, index) => (
-              <li key={`${finding}-${index}`}>{finding}</li>
-            ))}
-          </ul>
-        )}
-      </>
-    )}
-  </section>
-);
+  focusOnBlockingFindings,
+}) => {
+  const previewRef = React.useRef<HTMLElement | null>(null);
+  const blockingFindings =
+    preview?.findings.filter((finding) => finding.severity === "blocking") || [];
+  const warningFindings =
+    preview?.findings.filter((finding) => finding.severity === "warning") || [];
+
+  React.useEffect(() => {
+    if (focusOnBlockingFindings && blockingFindings.length > 0) {
+      previewRef.current?.focus();
+    }
+  }, [blockingFindings.length, focusOnBlockingFindings, preview]);
+
+  return (
+    <section
+      ref={previewRef}
+      className={styles.preview}
+      aria-live="polite"
+      tabIndex={focusOnBlockingFindings && blockingFindings.length > 0 ? -1 : undefined}
+    >
+      <h2>{title}</h2>
+      {!preview && <p>Chọn Xem trước để hiển thị dữ liệu yêu cầu mẫu.</p>}
+      {preview && (
+        <>
+          <h3>{preview.subject}</h3>
+          <p>{preview.body}</p>
+          {blockingFindings.length > 0 && (
+            <div className={styles.blockingFindings} role="alert">
+              <h3>Cần xử lý trước khi phát hành</h3>
+              <ul>
+                {blockingFindings.map((finding, index) => (
+                  <li key={`${finding.code}-${index}`}>{finding.message}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {warningFindings.length > 0 && (
+            <div className={styles.warningFindings} role="status">
+              <h3>Cảnh báo xem trước</h3>
+              <ul>
+                {warningFindings.map((finding, index) => (
+                  <li key={`${finding.code}-${index}`}>{finding.message}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+};

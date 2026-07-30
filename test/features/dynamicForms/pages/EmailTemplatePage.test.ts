@@ -47,9 +47,11 @@ const TEMPLATE: IEmailTemplateVersion = {
 
 const createViewModel = (previewResult: IEmailTemplatePreview) => ({
   createNextDraft: jest.fn(async () => undefined),
-  error: undefined as string | undefined,
+  dismissMutationError: jest.fn(),
   isLoading: false,
   isSaving: false,
+  loadError: undefined as string | undefined,
+  mutationError: undefined as string | undefined,
   preview: undefined as IEmailTemplatePreview | undefined,
   previewSelected: jest.fn(() => previewResult),
   publish: jest.fn(async () => undefined),
@@ -87,7 +89,11 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     const { renderer, viewModel } = renderPage({
       subject: "Tiêu đề",
       body: "Nội dung",
-      findings: ["Biến 'UnknownVar' không được phép sử dụng."],
+      findings: [{
+        code: "EMAIL_VARIABLE_NOT_ALLOWED",
+        severity: "blocking",
+        message: "Biến 'UnknownVar' không được phép sử dụng.",
+      }],
     });
 
     expect(renderer.root.findByType(PublishConfirmationDialog).props.hidden)
@@ -115,6 +121,26 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     });
 
     expect(viewModel.previewSelected).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByType(PublishConfirmationDialog).props.hidden)
+      .toBe(false);
+    renderer.unmount();
+  });
+
+  it("allows confirmation when preview has warnings but no blocking finding", () => {
+    const { renderer } = renderPage({
+      subject: "Đóng vé TSS-001",
+      body: "Nội dung mẫu",
+      findings: [{
+        code: "EMAIL_SAMPLE_VALUE_MISSING",
+        severity: "warning",
+        message: "Biến 'ClosureEvidence' chưa có giá trị trong dữ liệu xem trước.",
+      }],
+    });
+
+    act(() => {
+      renderer.root.findByType(EmailTemplateEditor).props.onPublish();
+    });
+
     expect(renderer.root.findByType(PublishConfirmationDialog).props.hidden)
       .toBe(false);
     renderer.unmount();

@@ -9,8 +9,16 @@ describe("emailVariablePolicy", () => {
       "Ticket {{Unknown}}",
       "<script>alert(1)</script>",
     )).toEqual(expect.arrayContaining([
-      "Biến 'Unknown' không được phép sử dụng.",
-      "Không cho phép nội dung HTML hoặc mã lệnh không an toàn.",
+      expect.objectContaining({
+        code: "EMAIL_VARIABLE_NOT_ALLOWED",
+        severity: "blocking",
+        message: "Biến 'Unknown' không được phép sử dụng.",
+      }),
+      expect.objectContaining({
+        code: "EMAIL_UNSAFE_CONTENT",
+        severity: "blocking",
+        message: "Không cho phép nội dung HTML hoặc mã lệnh không an toàn.",
+      }),
     ]));
   });
 
@@ -21,7 +29,10 @@ describe("emailVariablePolicy", () => {
     );
 
     expect(preview.value).toBe("TSS-001 - ");
-    expect(preview.findings)
-      .toContain("Biến 'Summary' chưa có giá trị mẫu.");
+    expect(preview.findings).toContainEqual({
+      code: "EMAIL_SAMPLE_VALUE_MISSING",
+      severity: "warning",
+      message: "Biến 'Summary' chưa có giá trị trong dữ liệu xem trước.",
+    });
   });
 });

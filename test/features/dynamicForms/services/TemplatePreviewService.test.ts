@@ -30,7 +30,11 @@ describe("TemplatePreviewService", () => {
       TicketNumber: "TKT-1001",
     });
 
-    expect(preview.findings).toContain("Biến 'ClosureEvidence' chưa có giá trị mẫu.");
+    expect(preview.findings).toContainEqual({
+      code: "EMAIL_SAMPLE_VALUE_MISSING",
+      severity: "warning",
+      message: "Biến 'ClosureEvidence' chưa có giá trị trong dữ liệu xem trước.",
+    });
   });
 
   it("reports an invalid variable as a blocking finding", () => {
@@ -43,7 +47,10 @@ describe("TemplatePreviewService", () => {
       InvalidVar: "123",
     });
 
-    expect(preview.findings.some((f) => f.includes("InvalidVar"))).toBe(true);
+    expect(preview.findings).toContainEqual(expect.objectContaining({
+      severity: "blocking",
+      message: expect.stringContaining("InvalidVar"),
+    }));
   });
 
   it("reports unsafe script content as a blocking finding", () => {
@@ -54,6 +61,9 @@ describe("TemplatePreviewService", () => {
 
     const preview = service.previewEmail(unsafeTemplate, {});
 
-    expect(preview.findings.some((f) => f.includes("không an toàn"))).toBe(true);
+    expect(preview.findings).toContainEqual(expect.objectContaining({
+      severity: "blocking",
+      message: expect.stringContaining("không an toàn"),
+    }));
   });
 });

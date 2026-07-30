@@ -2,6 +2,7 @@ import {
   EMAIL_VARIABLE_WHITELIST,
   type EmailVariableValues,
 } from "../../models/emailTemplate";
+import type { IFrmFinding } from "../../models/frmFinding";
 import { assertSafePlainText } from "./safeContentPolicy";
 
 const ALLOWED_VARIABLES: Readonly<Record<string, boolean>> =
@@ -15,20 +16,30 @@ const VARIABLE_PATTERN = /\{\{\s*([A-Za-z][A-Za-z0-9]*)\s*\}\}/g;
 export const getEmailVariableFindings = (
   subject: string,
   body: string,
-): readonly string[] => {
-  const findings: string[] = [];
+): readonly IFrmFinding[] => {
+  const findings: IFrmFinding[] = [];
   const content = `${subject}\n${body}`;
   let match: RegExpExecArray | null = VARIABLE_PATTERN.exec(content);
   while (match) {
     if (!ALLOWED_VARIABLES[match[1]]) {
-      findings.push(`Biến '${match[1]}' không được phép sử dụng.`);
+      findings.push({
+        code: "EMAIL_VARIABLE_NOT_ALLOWED",
+        severity: "blocking",
+        message: `Biến '${match[1]}' không được phép sử dụng.`,
+      });
     }
     match = VARIABLE_PATTERN.exec(content);
   }
   try {
     assertSafePlainText(content);
   } catch (error) {
-    findings.push(error instanceof Error ? error.message : "Nội dung email không an toàn.");
+    findings.push({
+      code: "EMAIL_UNSAFE_CONTENT",
+      severity: "blocking",
+      message: error instanceof Error
+        ? error.message
+        : "Nội dung email không an toàn.",
+    });
   }
   return findings;
 };
@@ -36,18 +47,26 @@ export const getEmailVariableFindings = (
 export const renderEmailVariables = (
   content: string,
   values: EmailVariableValues,
-): { value: string; findings: readonly string[] } => {
-  const findings: string[] = [];
+): { value: string; findings: readonly IFrmFinding[] } => {
+  const findings: IFrmFinding[] = [];
   const value = content.replace(
     VARIABLE_PATTERN,
     (_placeholder, variable: string) => {
       if (!ALLOWED_VARIABLES[variable]) {
-        findings.push(`Biến '${variable}' không được phép sử dụng.`);
+        findings.push({
+          code: "EMAIL_VARIABLE_NOT_ALLOWED",
+          severity: "blocking",
+          message: `Biến '${variable}' không được phép sử dụng.`,
+        });
         return "";
       }
       const resolved = values[variable];
       if (resolved === undefined || resolved === "") {
-        findings.push(`Biến '${variable}' chưa có giá trị mẫu.`);
+        findings.push({
+          code: "EMAIL_SAMPLE_VALUE_MISSING",
+          severity: "warning",
+          message: `Biến '${variable}' chưa có giá trị trong dữ liệu xem trước.`,
+        });
         return "";
       }
       return resolved;

@@ -52,4 +52,66 @@ describe("FrmManagementLayout", () => {
     );
     renderer.unmount();
   });
+
+  it("switches to the compact hierarchy from the actual container width", () => {
+    const originalResizeObserver = global.ResizeObserver;
+    let observedCallback: ResizeObserverCallback | undefined;
+    let containerWidth = 640;
+    const disconnect = jest.fn();
+
+    global.ResizeObserver = class {
+      public constructor(callback: ResizeObserverCallback) {
+        observedCallback = callback;
+      }
+
+      public observe(): void {
+        // The component reads the current width before observing.
+      }
+
+      public unobserve(): void {
+        // Not used by the component.
+      }
+
+      public disconnect(): void {
+        disconnect();
+      }
+    };
+
+    try {
+      let renderer: ReturnType<typeof create>;
+      act(() => {
+        renderer = create(React.createElement(
+          FrmManagementLayout,
+          {
+            activeArea: "templates",
+            onTemplates: jest.fn(),
+            onEmailTemplates: jest.fn(),
+            children: React.createElement("div", null, "Nội dung"),
+          },
+        ), {
+          createNodeMock: () => ({
+            getBoundingClientRect: () => ({ width: containerWidth }),
+          }),
+        });
+      });
+
+      const getShellClassName = (): string =>
+        renderer.root.findAllByType("section")[0].props.className;
+
+      expect(getShellClassName()).toContain("compactShell");
+
+      containerWidth = 641;
+      act(() => {
+        observedCallback?.([], {} as ResizeObserver);
+      });
+      expect(getShellClassName()).not.toContain("compactShell");
+
+      act(() => {
+        renderer.unmount();
+      });
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      global.ResizeObserver = originalResizeObserver;
+    }
+  });
 });

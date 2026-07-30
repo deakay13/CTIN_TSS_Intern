@@ -10,4 +10,7 @@ export const FRM_RESPONSIVE_QUERIES = {
   desktop: "(min-width: 1025px)",
 } as const;
 
-export const FRM_COMPACT_CONTAINER_MAX_WIDTH = 360;
+// SharePoint can render a web part in a narrow column even when the browser
+// viewport is desktop-sized. Switch to the compact hierarchy before the
+// 180px navigation and a usable content column would start competing.
+export const FRM_COMPACT_CONTAINER_MAX_WIDTH = 640;

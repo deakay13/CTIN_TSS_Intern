@@ -34,6 +34,7 @@ export interface IEmailTemplateEditorProps {
   templates: readonly IEmailTemplateVersion[];
   selected?: IEmailTemplateVersion;
   preview?: IEmailTemplatePreview;
+  focusPreviewFindings?: boolean;
   isSaving?: boolean;
   onTemplates(): void;
   onSelect(template: IEmailTemplateVersion): void;
@@ -47,6 +48,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   templates,
   selected,
   preview,
+  focusPreviewFindings,
   isSaving,
   onTemplates,
   onSelect,
@@ -174,7 +176,11 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                 disabled={!isDraft || isSaving}
               />
             </div>
-            <TemplatePreview title="Xem trước email" preview={preview} />
+            <TemplatePreview
+              title="Xem trước email"
+              preview={preview}
+              focusOnBlockingFindings={focusPreviewFindings}
+            />
           </div>
         </div>
       </section>

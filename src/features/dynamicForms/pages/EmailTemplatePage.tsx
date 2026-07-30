@@ -4,6 +4,7 @@ import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { EmailTemplateEditor } from "../components/EmailTemplateEditor/EmailTemplateEditor";
 import { PublishConfirmationDialog } from "../components/PublishConfirmationDialog/PublishConfirmationDialog";
+import { hasBlockingFindings } from "../models/frmFinding";
 import EmailTemplateService from "../services/EmailTemplateService";
 import TemplatePreviewService from "../services/TemplatePreviewService";
 import { useEmailTemplateVM } from "../viewmodels/useEmailTemplateVM";
@@ -37,9 +38,12 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
     sampleValues: SAMPLE_VALUES,
   });
   const [publishOpen, setPublishOpen] = React.useState(false);
+  const [publishAttempted, setPublishAttempted] = React.useState(false);
   const requestPublish = (): void => {
+    setPublishAttempted(true);
     const preview = vm.previewSelected();
-    if (preview && preview.findings.length === 0) {
+    if (preview && !hasBlockingFindings(preview.findings)) {
+      setPublishAttempted(false);
       setPublishOpen(true);
     }
   };
@@ -50,19 +54,43 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
 
 
   if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách mẫu email..." />;
-  if (vm.error && !vm.selected) return <PageState kind="error" message={vm.error} />;
+  if (vm.loadError) {
+    return (
+      <PageState
+        kind="error"
+        message={vm.loadError}
+        action={{ label: "Thử lại", onClick: () => void vm.reload() }}
+      />
+    );
+  }
 
   return (
     <>
-      {vm.error && <MessageBar messageBarType={MessageBarType.error}>{vm.error}</MessageBar>}
+      {vm.mutationError && (
+        <MessageBar
+          messageBarType={MessageBarType.error}
+          onDismiss={vm.dismissMutationError}
+          dismissButtonAriaLabel="Đóng thông báo lỗi"
+        >
+          {vm.mutationError}
+        </MessageBar>
+      )}
       <EmailTemplateEditor
         templates={vm.templates}
         selected={vm.selected}
         preview={vm.preview}
+        focusPreviewFindings={publishAttempted}
         isSaving={vm.isSaving}
         onTemplates={() => navigate("/admin/form-templates")}
-        onSelect={vm.setSelected}
-        onChange={vm.updateSelected}
+        onSelect={(template) => {
+          setPublishAttempted(false);
+          vm.dismissMutationError();
+          vm.setSelected(template);
+        }}
+        onChange={(changes) => {
+          setPublishAttempted(false);
+          vm.updateSelected(changes);
+        }}
         onSave={() => {
           void vm.save();
         }}

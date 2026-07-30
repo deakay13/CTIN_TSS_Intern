@@ -58,6 +58,7 @@
   border-right: 1px solid #edebe9;
   display: grid;
   gap: 6px;
+  min-width: 0;
   padding-right: 16px;
 }
 
@@ -93,6 +94,7 @@
 }
 
 .content {
+  max-width: 100%;
   min-width: 0;
   width: 100%;
 }
@@ -105,7 +107,9 @@
 }
 
 .activeManagementContent {
+  max-width: 100%;
   min-width: 0;
+  width: 100%;
 }
 
 .templateTableWrapper {
@@ -218,6 +222,37 @@
   padding-left: 20px;
 }
 
+.blockingFindings,
+.warningFindings {
+  border-left: 4px solid;
+  margin-top: 12px;
+  padding: 8px 12px;
+}
+
+.blockingFindings {
+  background: #fde7e9;
+  border-color: #a4262c;
+  color: #a4262c;
+}
+
+.warningFindings {
+  background: #fff4ce;
+  border-color: #797775;
+  color: #323130;
+}
+
+.blockingFindings h3,
+.warningFindings h3 {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+
+.blockingFindings ul,
+.warningFindings ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
 .emailGrid {
   display: grid;
   gap: 20px;
@@ -247,15 +282,7 @@
   gap: 12px;
 }
 
-@media (max-width: 768px) {
-  .shell {
-    gap: 12px;
-  }
-
-  .breadcrumb {
-    font-size: 12px;
-  }
-
+@mixin compactManagementChildren {
   .managementLayout,
   .emailGrid {
     grid-template-columns: minmax(0, 1fr);
@@ -282,6 +309,13 @@
     padding: 8px 12px;
     text-align: left;
     width: 100%;
+  }
+
+  .mobileSectionTitle span:first-child,
+  .mobileNavigationGroup summary,
+  .mobileNavigationUnavailable span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .mobileContentCollapsed {
@@ -311,6 +345,10 @@
     padding: 8px 12px;
   }
 
+  .mobileNavigationGroup summary {
+    overflow-wrap: anywhere;
+  }
+
   .mobileNavigationGroup button {
     background: #f3f2f1;
     border: 0;
@@ -318,6 +356,7 @@
     color: #005a9e;
     cursor: pointer;
     min-height: 40px;
+    overflow-wrap: anywhere;
     padding: 8px 12px;
     text-align: left;
     width: 100%;
@@ -368,8 +407,7 @@
 
   .header h1 {
     font-size: 24px;
-    overflow-wrap: normal;
-    word-break: normal;
+    overflow-wrap: anywhere;
   }
 
   .fieldGrid,
@@ -385,6 +423,8 @@
   }
 
   .actions > button {
+    max-width: 100%;
+    min-width: 0;
     width: 100%;
   }
 
@@ -395,154 +435,28 @@
   }
 }
 
+@media (max-width: 768px) {
+  .shell {
+    gap: 12px;
+  }
+
+  .breadcrumb {
+    font-size: 12px;
+  }
+
+  @include compactManagementChildren;
+}
+
 .compactShell {
+  gap: 12px;
+
   button {
     max-width: 100%;
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
-  .header h1 {
-    overflow-wrap: anywhere;
-  }
-
-  .managementLayout,
-  .emailGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .managementNav,
-  .desktopOnly,
-  .templateTableWrapper {
-    display: none;
-  }
-
-  .mobileSectionTitle {
-    align-items: center;
-    background: #deecf9;
-    border: 1px solid #c7e0f4;
-    color: #005a9e;
-    cursor: pointer;
-    display: flex;
-    font: inherit;
-    font-weight: 600;
-    justify-content: space-between;
-    margin-bottom: 16px;
-    min-height: 40px;
-    padding: 8px 12px;
-    text-align: left;
-    width: 100%;
-  }
-
-  .mobileContentCollapsed {
-    display: none;
-  }
-
-  .mobileNavigation {
-    display: grid;
-    gap: 6px;
-    margin-top: 20px;
-  }
-
-  .mobileNavigationGroup,
-  .mobileNavigationUnavailable {
-    background: #ffffff;
-    border: 1px solid #c8c6c4;
-    min-width: 0;
-  }
-
-  .mobileNavigationGroup summary,
-  .mobileNavigationUnavailable {
-    align-items: center;
-    cursor: pointer;
-    display: flex;
-    justify-content: space-between;
-    min-height: 40px;
-    padding: 8px 12px;
-  }
-
-  .mobileNavigationGroup button {
-    background: #f3f2f1;
-    border: 0;
-    border-top: 1px solid #edebe9;
-    color: #005a9e;
-    cursor: pointer;
-    min-height: 40px;
-    padding: 8px 12px;
-    text-align: left;
-    width: 100%;
-  }
-
-  .mobileNavigationUnavailable {
-    color: #a19f9d;
-    cursor: default;
-  }
-
-  .templateMobileList {
-    display: grid;
-    gap: 10px;
-  }
-
-  .templateMobileCard {
-    border: 1px solid #edebe9;
-    display: grid;
-    gap: 10px;
-    min-width: 0;
-    padding: 12px;
-  }
-
-  .templateMobileCard > div {
-    display: grid;
-    gap: 3px;
-    min-width: 0;
-  }
-
-  .templateMobileLabel {
-    color: #605e5c;
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .mobileOnly {
-    display: block;
-    margin-top: 12px;
-  }
-
-  .mobileOnly > button {
-    width: 100%;
-  }
-
-  .header {
-    align-items: flex-start;
-  }
-
-  .header h1 {
-    font-size: 24px;
-    overflow-wrap: normal;
-    word-break: normal;
-  }
-
-  .fieldGrid,
-  .fieldConfiguration,
-  .fieldSummary {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .actions {
-    align-items: stretch;
-    flex-direction: column;
-    width: 100%;
-  }
-
-  .actions > button {
-    width: 100%;
-  }
-
-  .card,
-  .fieldCard,
-  .preview {
-    padding: 12px;
-  }
+  @include compactManagementChildren;
 }
 
 @media (min-width: 769px) and (max-width: 1024px) {

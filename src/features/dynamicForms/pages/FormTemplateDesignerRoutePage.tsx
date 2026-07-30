@@ -32,12 +32,28 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
 
   if (!validRoute) return <Navigate to="/admin/form-templates" replace />;
   if (vm.isLoading) return <PageState kind="loading" message="Đang tải mẫu biểu mẫu..." />;
-  if (vm.error && !vm.template) return <PageState kind="error" message={vm.error} />;
+  if (vm.loadError && !vm.template) {
+    return (
+      <PageState
+        kind="error"
+        message={vm.loadError}
+        action={{ label: "Thử lại", onClick: () => void vm.reload() }}
+      />
+    );
+  }
   if (!vm.template) return <PageState kind="empty" message="Không tìm thấy mẫu biểu mẫu." />;
 
   return (
     <>
-      {vm.error && <MessageBar messageBarType={MessageBarType.error}>{vm.error}</MessageBar>}
+      {vm.mutationError && (
+        <MessageBar
+          messageBarType={MessageBarType.error}
+          onDismiss={vm.dismissMutationError}
+          dismissButtonAriaLabel="Đóng thông báo lỗi"
+        >
+          {vm.mutationError}
+        </MessageBar>
+      )}
       <FormTemplateDesigner
         template={vm.template}
         fields={vm.fields}

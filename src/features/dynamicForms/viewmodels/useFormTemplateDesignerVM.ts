@@ -3,6 +3,8 @@ import type { IFormFieldDefinition } from "../models/formField";
 import type { IFormTemplateVersion } from "../models/formTemplate";
 import FieldDefinitionService from "../services/FieldDefinitionService";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
+import { presentFrmError } from "./frmErrorPresenter";
+import { useTransientFrmMessage } from "./useTransientFrmMessage";
 
 export interface IUseFormTemplateDesignerVMOptions {
   templateCode: string;
@@ -21,12 +23,17 @@ export const useFormTemplateDesignerVM = ({
   const [fields, setFields] = React.useState<readonly IFormFieldDefinition[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
-  const [error, setError] = React.useState<string>();
+  const [loadError, setLoadError] = React.useState<string>();
   const [publishOpen, setPublishOpen] = React.useState(false);
+  const {
+    dismissMessage: dismissMutationError,
+    message: mutationError,
+    showMessage: showMutationError,
+  } = useTransientFrmMessage();
 
   const reload = React.useCallback(async (): Promise<void> => {
     setIsLoading(true);
-    setError(undefined);
+    setLoadError(undefined);
     try {
       const [loadedTemplate, loadedFields] = await Promise.all([
         lifecycleService.get(templateCode, version),
@@ -35,7 +42,10 @@ export const useFormTemplateDesignerVM = ({
       setTemplate(loadedTemplate);
       setFields(loadedFields);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Không thể tải mẫu biểu mẫu.");
+      setLoadError(presentFrmError(
+        reason,
+        "Không thể tải mẫu biểu mẫu. Vui lòng thử lại.",
+      ));
     } finally {
       setIsLoading(false);
     }
@@ -47,53 +57,83 @@ export const useFormTemplateDesignerVM = ({
 
   const saveFields = React.useCallback(async (): Promise<void> => {
     setIsSaving(true);
-    setError(undefined);
+    dismissMutationError();
     try {
       setFields(await fieldService.saveFields(templateCode, version, fields));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Không thể lưu cấu hình trường.");
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể lưu cấu hình trường. Vui lòng thử lại.",
+      ));
       throw reason;
     } finally {
       setIsSaving(false);
     }
-  }, [fieldService, fields, templateCode, version]);
+  }, [
+    dismissMutationError,
+    fieldService,
+    fields,
+    showMutationError,
+    templateCode,
+    version,
+  ]);
 
   const publish = React.useCallback(async (): Promise<void> => {
     setIsSaving(true);
-    setError(undefined);
+    dismissMutationError();
     try {
       await fieldService.saveFields(templateCode, version, fields);
       setTemplate(await lifecycleService.publish(templateCode, version));
       setPublishOpen(false);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Không thể phát hành mẫu.");
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể phát hành mẫu. Bản nháp vẫn được giữ nguyên.",
+      ));
     } finally {
       setIsSaving(false);
     }
-  }, [fieldService, fields, lifecycleService, templateCode, version]);
+  }, [
+    dismissMutationError,
+    fieldService,
+    fields,
+    lifecycleService,
+    showMutationError,
+    templateCode,
+    version,
+  ]);
 
   const requestPublish = React.useCallback((): void => {
     const findings = fieldService.validateFields(fields);
     if (findings.length > 0) {
-      setError(findings.join(" "));
+      showMutationError(findings.join(" "));
       setPublishOpen(false);
       return;
     }
-    setError(undefined);
+    dismissMutationError();
     setPublishOpen(true);
-  }, [fieldService, fields]);
+  }, [dismissMutationError, fieldService, fields, showMutationError]);
+
+  const updateFields = React.useCallback((
+    nextFields: readonly IFormFieldDefinition[],
+  ): void => {
+    dismissMutationError();
+    setFields(nextFields);
+  }, [dismissMutationError]);
 
   return {
-    error,
+    dismissMutationError,
     fields,
     isLoading,
     isSaving,
+    loadError,
+    mutationError,
     publish,
     publishOpen,
     requestPublish,
     reload,
     saveFields,
-    setFields,
+    setFields: updateFields,
     setPublishOpen,
     template,
   };

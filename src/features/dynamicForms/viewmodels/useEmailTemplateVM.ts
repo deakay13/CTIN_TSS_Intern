@@ -7,6 +7,8 @@ import EmailTemplateService from "../services/EmailTemplateService";
 import TemplatePreviewService, {
   type IEmailTemplatePreview,
 } from "../services/TemplatePreviewService";
+import { presentFrmError } from "./frmErrorPresenter";
+import { useTransientFrmMessage } from "./useTransientFrmMessage";
 
 export interface IUseEmailTemplateVMOptions {
   service: EmailTemplateService;
@@ -25,11 +27,16 @@ export const useEmailTemplateVM = ({
   const [preview, setPreview] = React.useState<IEmailTemplatePreview>();
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
-  const [error, setError] = React.useState<string>();
+  const [loadError, setLoadError] = React.useState<string>();
+  const {
+    dismissMessage: dismissMutationError,
+    message: mutationError,
+    showMessage: showMutationError,
+  } = useTransientFrmMessage();
 
   const reload = React.useCallback(async (): Promise<void> => {
     setIsLoading(true);
-    setError(undefined);
+    setLoadError(undefined);
     try {
       const loaded = await service.list();
       setTemplates(loaded);
@@ -40,9 +47,10 @@ export const useEmailTemplateVM = ({
         ) || loaded[0],
       );
     } catch (reason) {
-      setError(reason instanceof Error
-        ? reason.message
-        : "Không thể tải danh sách mẫu email.");
+      setLoadError(presentFrmError(
+        reason,
+        "Không thể tải danh sách mẫu email. Vui lòng thử lại.",
+      ));
     } finally {
       setIsLoading(false);
     }
@@ -57,7 +65,8 @@ export const useEmailTemplateVM = ({
   ): void => {
     setSelected((current) => current ? { ...current, ...changes } : current);
     setPreview(undefined);
-  }, []);
+    dismissMutationError();
+  }, [dismissMutationError]);
 
   const previewSelected = React.useCallback((): IEmailTemplatePreview | undefined => {
     if (selected) {
@@ -72,20 +81,21 @@ export const useEmailTemplateVM = ({
     mutation: () => Promise<IEmailTemplateVersion>,
   ): Promise<void> => {
     setIsSaving(true);
-    setError(undefined);
+    dismissMutationError();
     try {
       const saved = await mutation();
       setTemplates(await service.list());
       setSelected(saved);
       setPreview(undefined);
     } catch (reason) {
-      setError(reason instanceof Error
-        ? reason.message
-        : "Không thể cập nhật mẫu email.");
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể cập nhật mẫu email. Vui lòng thử lại.",
+      ));
     } finally {
       setIsSaving(false);
     }
-  }, [service]);
+  }, [dismissMutationError, service, showMutationError]);
 
   const save = React.useCallback(async (): Promise<void> => {
     if (selected) {
@@ -108,9 +118,11 @@ export const useEmailTemplateVM = ({
 
   return {
     createNextDraft,
-    error,
+    dismissMutationError,
     isLoading,
     isSaving,
+    loadError,
+    mutationError,
     preview,
     previewSelected,
     publish,

@@ -9,6 +9,7 @@ import type { IResolvedRuntimeForm } from "../models/runtimeForm";
 import FieldDefinitionService from "../services/FieldDefinitionService";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
 import TemplatePreviewService from "../services/TemplatePreviewService";
+import { presentFrmError } from "../viewmodels/frmErrorPresenter";
 import { useTemplatePreviewVM } from "../viewmodels/useTemplatePreviewVM";
 
 export interface ITemplatePreviewRoutePageProps {
@@ -31,29 +32,55 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
   const [form, setForm] = React.useState<IResolvedRuntimeForm>();
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string>();
+  const [reloadVersion, setReloadVersion] = React.useState(0);
   const vm = useTemplatePreviewVM(previewService, form);
 
   React.useEffect(() => {
     if (!validRoute) return;
     let active = true;
+    setIsLoading(true);
+    setError(undefined);
     void Promise.all([
       lifecycleService.get(decodedCode, version),
       fieldService.getFields(decodedCode, version),
     ]).then(([template, fields]) => {
       if (active && template) setForm({ template, fields });
     }).catch((reason) => {
-      if (active) setError(reason instanceof Error ? reason.message : "Không thể tải bản xem trước.");
+      if (active) {
+        setError(presentFrmError(
+          reason,
+          "Không thể tải bản xem trước. Vui lòng thử lại.",
+        ));
+      }
     }).finally(() => {
       if (active) setIsLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [decodedCode, fieldService, lifecycleService, validRoute, version]);
+  }, [
+    decodedCode,
+    fieldService,
+    lifecycleService,
+    reloadVersion,
+    validRoute,
+    version,
+  ]);
 
   if (!validRoute) return <Navigate to="/admin/form-templates" replace />;
   if (isLoading) return <PageState kind="loading" message="Đang tải bản xem trước..." />;
-  if (error) return <PageState kind="error" message={error} />;
+  if (error) {
+    return (
+      <PageState
+        kind="error"
+        message={error}
+        action={{
+          label: "Thử lại",
+          onClick: () => setReloadVersion((current) => current + 1),
+        }}
+      />
+    );
+  }
   if (!form) return <PageState kind="empty" message="Không tìm thấy mẫu biểu mẫu." />;
 
   return (

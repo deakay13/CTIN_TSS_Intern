@@ -1,6 +1,8 @@
 import * as React from "react";
 import type { IFormTemplateVersion } from "../models/formTemplate";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
+import { presentFrmError } from "./frmErrorPresenter";
+import { useTransientFrmMessage } from "./useTransientFrmMessage";
 
 export interface IUseFormTemplateCatalogVMOptions {
   service: FormTemplateLifecycleService;
@@ -12,15 +14,24 @@ export const useFormTemplateCatalogVM = ({
   const [templates, setTemplates] = React.useState<readonly IFormTemplateVersion[]>([]);
   const [search, setSearch] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(true);
-  const [error, setError] = React.useState<string>();
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string>();
+  const {
+    dismissMessage: dismissMutationError,
+    message: mutationError,
+    showMessage: showMutationError,
+  } = useTransientFrmMessage();
 
   const reload = React.useCallback(async (): Promise<void> => {
     setIsLoading(true);
-    setError(undefined);
+    setLoadError(undefined);
     try {
       setTemplates(await service.list());
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Không thể tải danh sách mẫu biểu mẫu.");
+      setLoadError(presentFrmError(
+        reason,
+        "Không thể tải danh sách mẫu biểu mẫu. Vui lòng thử lại.",
+      ));
     } finally {
       setIsLoading(false);
     }
@@ -43,9 +54,33 @@ export const useFormTemplateCatalogVM = ({
       ].some((value) => value.toLowerCase().includes(normalizedSearch)))
     : templates;
 
+  const createDraft = React.useCallback(async (
+    draft: IFormTemplateVersion,
+  ): Promise<IFormTemplateVersion | undefined> => {
+    setIsSaving(true);
+    dismissMutationError();
+    try {
+      const saved = await service.saveDraft(draft);
+      await reload();
+      return saved;
+    } catch (reason) {
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể tạo bản nháp. Kiểm tra thông tin và thử lại.",
+      ));
+      return undefined;
+    } finally {
+      setIsSaving(false);
+    }
+  }, [dismissMutationError, reload, service, showMutationError]);
+
   return {
-    error,
+    createDraft,
+    dismissMutationError,
     isLoading,
+    isSaving,
+    loadError,
+    mutationError,
     reload,
     search,
     setSearch,

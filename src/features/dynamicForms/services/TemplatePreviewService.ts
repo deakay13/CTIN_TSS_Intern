@@ -2,6 +2,7 @@ import type {
   EmailVariableValues,
   IEmailTemplateVersion,
 } from "../models/emailTemplate";
+import type { IFrmFinding } from "../models/frmFinding";
 import type { FormAnswers } from "../models/formResponse";
 import type {
   IFormValidationFinding,
@@ -16,8 +17,20 @@ import { validateFormAnswers } from "./policies/dynamicValueValidationPolicy";
 export interface IEmailTemplatePreview {
   subject: string;
   body: string;
-  findings: readonly string[];
+  findings: readonly IFrmFinding[];
 }
+
+const uniqueFindings = (
+  findings: readonly IFrmFinding[],
+): readonly IFrmFinding[] => {
+  const seen: Record<string, boolean> = {};
+  return findings.filter((finding) => {
+    const key = `${finding.code}::${finding.message}`;
+    if (seen[key]) return false;
+    seen[key] = true;
+    return true;
+  });
+};
 
 export default class TemplatePreviewService {
   public previewForm(
@@ -37,7 +50,11 @@ export default class TemplatePreviewService {
     return {
       subject: subject.value,
       body: body.value,
-      findings: [...contentFindings, ...subject.findings, ...body.findings],
+      findings: uniqueFindings([
+        ...contentFindings,
+        ...subject.findings,
+        ...body.findings,
+      ]),
     };
   }
 }

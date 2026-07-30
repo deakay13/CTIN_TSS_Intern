@@ -17,6 +17,11 @@ export {
   type FormFieldType,
   type IFormFieldDefinition,
 } from "./models/formField";
+export {
+  hasBlockingFindings,
+  type FrmFindingSeverity,
+  type IFrmFinding,
+} from "./models/frmFinding";
 export type {
   FormAnswers,
   FormAnswerValue,
