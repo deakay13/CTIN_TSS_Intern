@@ -4,6 +4,7 @@ import type {
   EmailTemplateType,
   IEmailTemplateVersion,
 } from "../models/emailTemplate";
+import { normalizeEmailTemplateVersion } from "../models/emailTemplate";
 import { getEmailVariableFindings } from "./policies/emailVariablePolicy";
 
 export default class EmailTemplateService {
@@ -16,15 +17,18 @@ export default class EmailTemplateService {
     signal?: AbortSignal,
   ): Promise<readonly IEmailTemplateVersion[]> {
     this.require("ViewTemplates");
-    return this.templates.list(signal);
+    return (await this.templates.list(signal)).map(normalizeEmailTemplateVersion);
   }
 
   public async saveDraft(
     draft: IEmailTemplateVersion,
   ): Promise<IEmailTemplateVersion> {
     this.require("ManageTemplates");
-    this.assertValidDraft(draft);
-    return this.templates.saveDraft(draft);
+    const normalized = normalizeEmailTemplateVersion(draft);
+    this.assertValidDraft(normalized);
+    return normalizeEmailTemplateVersion(
+      await this.templates.saveDraft(normalized),
+    );
   }
 
   public async createNextDraft(
@@ -32,6 +36,7 @@ export default class EmailTemplateService {
   ): Promise<IEmailTemplateVersion> {
     this.require("ManageTemplates");
     const versions = (await this.templates.list())
+      .map(normalizeEmailTemplateVersion)
       .filter((template) => template.templateType === templateType);
     if (!versions.length) {
       throw new Error(`Không tìm thấy mẫu email ${templateType}.`);
@@ -42,11 +47,13 @@ export default class EmailTemplateService {
     const source = versions
       .slice()
       .sort((left, right) => right.version - left.version)[0];
-    return this.templates.saveDraft({
-      ...source,
-      version: source.version + 1,
-      status: "Draft",
-    });
+    return normalizeEmailTemplateVersion(
+      await this.templates.saveDraft({
+        ...source,
+        version: source.version + 1,
+        status: "Draft",
+      }),
+    );
   }
 
   public async publish(
@@ -54,22 +61,29 @@ export default class EmailTemplateService {
     version: number,
   ): Promise<IEmailTemplateVersion> {
     this.require("PublishTemplates");
-    const draft = await this.templates.get(templateType, version);
+    const storedDraft = await this.templates.get(templateType, version);
+    const draft = storedDraft
+      ? normalizeEmailTemplateVersion(storedDraft)
+      : undefined;
     if (!draft) {
       throw new Error(
         `Không tìm thấy mẫu email ${templateType} v${version}.`,
       );
     }
     this.assertValidDraft(draft);
-    return this.templates.publish(templateType, version);
+    return normalizeEmailTemplateVersion(
+      await this.templates.publish(templateType, version),
+    );
   }
 
-  public archive(
+  public async archive(
     templateType: EmailTemplateType,
     version: number,
   ): Promise<IEmailTemplateVersion> {
     this.require("ManageTemplates");
-    return this.templates.archive(templateType, version);
+    return normalizeEmailTemplateVersion(
+      await this.templates.archive(templateType, version),
+    );
   }
 
   private assertValidDraft(draft: IEmailTemplateVersion): void {
@@ -78,6 +92,15 @@ export default class EmailTemplateService {
     }
     if (!Number.isInteger(draft.version) || draft.version < 1) {
       throw new Error("Phiên bản mẫu email phải là một số nguyên dương.");
+    }
+    if (!Number.isInteger(draft.priority) || (draft.priority ?? -1) < 0) {
+      throw new Error("Độ ưu tiên mẫu email phải là số nguyên lớn hơn hoặc bằng 0.");
+    }
+    if (draft.scope?.type === "Default" && draft.scope.valueKey?.trim()) {
+      throw new Error("Phạm vi Mặc định không được có ScopeValueKey.");
+    }
+    if (draft.scope?.type !== "Default" && !draft.scope?.valueKey?.trim()) {
+      throw new Error(`Phạm vi ${draft.scope?.type} yêu cầu ScopeValueKey.`);
     }
     if (!draft.subject.trim()) throw new Error("Tiêu đề email là bắt buộc.");
     if (!draft.body.trim()) throw new Error("Nội dung email là bắt buộc.");

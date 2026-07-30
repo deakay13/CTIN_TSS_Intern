@@ -17,6 +17,8 @@ const TEMPLATE: IEmailTemplateVersion = {
   templateType: "Closure",
   version: 1,
   status: "Draft",
+  scope: { type: "Project", valueKey: "PRJ-001" },
+  priority: 10,
   subject: "Đóng {{TicketNumber}}",
   body: "{{ClosureEvidence}}",
 };
@@ -37,6 +39,11 @@ describe("EmailTemplateEditor", () => {
     const output = JSON.stringify(renderer.toJSON());
     expect(output).toContain("Tiêu đề email");
     expect(output).toContain("Nội dung email");
+    expect(output).toContain("Phạm vi áp dụng");
+    expect(output).toContain("Khóa giá trị phạm vi");
+    expect(output).toContain("Độ ưu tiên");
+    expect(output).toContain("Trạng thái");
+    expect(output).toContain("PRJ-001");
     EMAIL_VARIABLE_WHITELIST.forEach((variable) => {
       expect(output).toContain(`{{${variable}}}`);
     });

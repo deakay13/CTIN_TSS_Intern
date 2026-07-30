@@ -17,6 +17,8 @@ describe("Email Template lifecycle", () => {
       templateType: "Acknowledgement",
       version: 2,
       status: "Draft",
+      scope: { type: "Default" },
+      priority: 100,
     });
 
     const published = await emailService.publish("Acknowledgement", 2);
@@ -43,5 +45,22 @@ describe("Email Template lifecycle", () => {
 
     await expect(emailService.publish("Resolution", 1))
       .rejects.toThrow("Cần quyền 'PublishTemplates' để thực hiện thao tác này.");
+  });
+
+  it("rejects an invalid Email scope or priority before persistence", async () => {
+    const { emailService } = createMockFrmRuntime(manager);
+    const draft = await emailService.createNextDraft("Acknowledgement");
+
+    await expect(emailService.saveDraft({
+      ...draft,
+      scope: { type: "Project" },
+      priority: -1,
+    })).rejects.toThrow("Độ ưu tiên mẫu email");
+
+    await expect(emailService.saveDraft({
+      ...draft,
+      scope: { type: "Project" },
+      priority: 10,
+    })).rejects.toThrow("yêu cầu ScopeValueKey");
   });
 });
