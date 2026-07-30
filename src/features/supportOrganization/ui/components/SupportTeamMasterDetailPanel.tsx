@@ -22,9 +22,11 @@ import {
   Icon,
 } from '@fluentui/react';
 import { SupportTeamViewModel } from '../viewModels/SupportTeamViewModel';
+import { TssEmployeeViewModel } from '../viewModels/TssEmployeeViewModel';
 import { RoutingSimulatorViewModel } from '../viewModels/RoutingSimulatorViewModel';
 import { TeamScopeListPanel } from './TeamScopeListPanel';
 import { RoutingSimulatorPanel } from './RoutingSimulatorPanel';
+import { HrmSyncPanel } from './HrmSyncPanel';
 import { ISupportTeam } from '../../domain/models';
 import { TEAM_REGIONS, TeamRegion } from '../../constants';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
@@ -33,6 +35,7 @@ import { MockAuditRepository } from '../../../../core/audit/repositories/mock/Mo
 
 export interface ISupportTeamMasterDetailPanelProps {
   viewModel: SupportTeamViewModel;
+  employeeViewModel?: TssEmployeeViewModel;
 }
 
 const REGION_OPTIONS: IDropdownOption[] = [
@@ -294,9 +297,16 @@ const DANGER_BUTTON_STYLES = {
 
 export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPanelProps> = ({
   viewModel,
+  employeeViewModel,
 }) => {
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
   const [isSimulatorOpen, setIsSimulatorOpen] = React.useState<boolean>(false);
+  const [isHrmSyncPanelOpen, setIsHrmSyncPanelOpen] = React.useState<boolean>(false);
+
+  const tssEmployeeVM = React.useMemo(
+    () => employeeViewModel || new TssEmployeeViewModel(viewModel.service),
+    [employeeViewModel, viewModel.service]
+  );
 
   const simulatorViewModel = React.useMemo(
     () => new RoutingSimulatorViewModel(viewModel.routingService),
@@ -537,16 +547,33 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
         }}
       >
-        <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+        <Stack horizontal horizontalAlign="space-between" verticalAlign="center" wrap tokens={{ childrenGap: 8 }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#1f2937' }}>
             Nhóm Hỗ trợ ({viewModel.filteredTeams.length})
           </h3>
-          <PrimaryButton
-            text="Tạo nhóm mới"
-            iconProps={{ iconName: 'Add' }}
-            onClick={handleCreateNew}
-            styles={PRIMARY_BUTTON_STYLES}
-          />
+          <Stack horizontal tokens={{ childrenGap: 8 }}>
+            <PrimaryButton
+              text="Tạo nhóm mới"
+              iconProps={{ iconName: 'Add' }}
+              onClick={handleCreateNew}
+              styles={PRIMARY_BUTTON_STYLES}
+            />
+            <DefaultButton
+              text="Đồng bộ từ HRM"
+              iconProps={{ iconName: 'Refresh' }}
+              onClick={() => setIsHrmSyncPanelOpen(true)}
+              styles={{
+                root: {
+                  borderRadius: '6px',
+                  height: '34px',
+                  fontSize: '13px',
+                  whiteSpace: 'nowrap',
+                  borderColor: '#0078d4',
+                  color: '#0078d4',
+                },
+              }}
+            />
+          </Stack>
         </Stack>
 
         <SearchBox
@@ -996,6 +1023,15 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         isOpen={isSimulatorOpen}
         onDismiss={() => setIsSimulatorOpen(false)}
         viewModel={simulatorViewModel}
+      />
+
+      <HrmSyncPanel
+        viewModel={tssEmployeeVM}
+        isOpen={isHrmSyncPanelOpen}
+        onClose={() => {
+          setIsHrmSyncPanelOpen(false);
+          void viewModel.loadData().then(() => forceUpdate());
+        }}
       />
 
       <AuditHistoryPanel

@@ -16,6 +16,8 @@ import {
   DetailsListLayoutMode,
   SelectionMode,
   IColumn,
+  IconButton,
+  Icon,
 } from '@fluentui/react';
 import { RoutingSimulatorViewModel } from '../viewModels/RoutingSimulatorViewModel';
 import { ITeamMatchScore } from '../../domain/models/RoutingContext';
@@ -154,6 +156,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
   viewModel,
 }) => {
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
+  const [isMaximized, setIsMaximized] = React.useState<boolean>(false);
 
   const handleRunSimulation = async () => {
     await viewModel.runSimulation();
@@ -233,31 +236,100 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
     <Panel
       isOpen={isOpen}
       onDismiss={onDismiss}
-      headerText="Mô phỏng Gợi ý Team"
       type={PanelType.custom}
-      customWidth="480px"
+      customWidth={isMaximized ? '96vw' : '540px'}
       className="routing-simulator-panel"
       isBlocking={false}
-      closeButtonAriaLabel="Đóng"
+      hasCloseButton={false}
+      onRenderHeader={() => (
+        <Stack
+          horizontal
+          horizontalAlign="space-between"
+          verticalAlign="center"
+          style={{
+            padding: '18px 24px',
+            borderBottom: '1px solid #e2e8f0',
+            backgroundColor: '#ffffff',
+          }}
+        >
+          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 10 }}>
+            <div
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '8px',
+                backgroundColor: '#eff6fc',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#0078d4',
+              }}
+            >
+              <Icon iconName="BranchMerge" style={{ fontSize: '18px' }} />
+            </div>
+            <div>
+              <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
+                Mô phỏng Gợi ý Team
+              </h2>
+              <span style={{ fontSize: '12px', color: '#64748b' }}>
+                Thử nghiệm thuật toán định tuyến tự động dựa trên trọng số ngữ cảnh Ticket.
+              </span>
+            </div>
+          </Stack>
+          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+            <IconButton
+              iconProps={{ iconName: isMaximized ? 'BackToWindow' : 'FullWidth' }}
+              title={isMaximized ? 'Thu nhỏ Panel' : 'Phóng to Panel'}
+              ariaLabel={isMaximized ? 'Thu nhỏ Panel' : 'Phóng to Panel'}
+              onClick={() => setIsMaximized(!isMaximized)}
+              styles={{
+                root: { color: '#0078d4', borderRadius: '6px', backgroundColor: '#f1f5f9' },
+                rootHovered: { backgroundColor: '#e2e8f0', color: '#106ebe' },
+              }}
+            />
+            <IconButton
+              iconProps={{ iconName: 'Cancel' }}
+              title="Đóng Panel"
+              ariaLabel="Đóng"
+              onClick={onDismiss}
+              styles={{
+                root: { color: '#64748b', borderRadius: '6px' },
+                rootHovered: { backgroundColor: '#f1f5f9', color: '#0f172a' },
+              }}
+            />
+          </Stack>
+        </Stack>
+      )}
     >
       <style>{`
         .routing-simulator-panel .ms-Panel-main {
-          width: 480px !important;
+          width: ${isMaximized ? '96vw !important' : '540px !important'};
         }
         @media (max-width: 768px) {
           .routing-simulator-panel .ms-Panel-main {
             width: 100% !important;
           }
         }
-        @media (min-width: 769px) and (max-width: 1024px) {
-          .routing-simulator-panel .ms-Panel-main {
-            width: 50% !important;
-          }
-        }
         @media (min-width: 1025px) {
           .routing-simulator-panel .ms-Panel-main {
-            width: 480px !important;
+            width: ${isMaximized ? '96vw !important' : '540px !important'};
           }
+        }
+        /* Custom Modern Sleek Scrollbar */
+        .routing-simulator-panel *::-webkit-scrollbar {
+          height: 6px !important;
+          width: 6px !important;
+        }
+        .routing-simulator-panel *::-webkit-scrollbar-track {
+          background: #f8fafc !important;
+          border-radius: 4px !important;
+        }
+        .routing-simulator-panel *::-webkit-scrollbar-thumb {
+          background: #cbd5e1 !important;
+          border-radius: 4px !important;
+        }
+        .routing-simulator-panel *::-webkit-scrollbar-thumb:hover {
+          background: #94a3b8 !important;
         }
       `}</style>
 

@@ -1,7 +1,9 @@
 import * as React from "react";
-import { Pivot, PivotItem, Stack, PrimaryButton, MessageBar, MessageBarType } from "@fluentui/react";
+import { Pivot, PivotItem, Stack, PrimaryButton } from "@fluentui/react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
+import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 import { SupportTeamViewModel } from "../ui/viewModels/SupportTeamViewModel";
 import { RoutingSimulatorViewModel } from "../ui/viewModels/RoutingSimulatorViewModel";
 import { SupportTeamMasterDetailPanel } from "../ui/components/SupportTeamMasterDetailPanel";
@@ -9,6 +11,7 @@ import { RoutingSimulatorPanel } from "../ui/components/RoutingSimulatorPanel";
 import { SupportTeamRepositoryMock } from "../repositories/mocks/SupportTeamRepositoryMock";
 import { TssEmployeeRepositoryMock } from "../repositories/mocks/TssEmployeeRepositoryMock";
 import { HrmReadRepositoryMock } from "../repositories/mocks/HrmReadRepositoryMock";
+import { SharePointHrmReadRepository } from "../repositories/SharePointHrmReadRepository";
 import { MockTeamScopeRepository } from "../repositories/MockTeamScopeRepository";
 import { SupportOrganizationService } from "../services/SupportOrganizationService";
 import { RoutingService } from "../services/RoutingService";
@@ -35,20 +38,25 @@ const PRIMARY_BUTTON_STYLES = {
 
 export interface IAdmHubPageProps {
   runtime: TssRuntime;
+  context?: WebPartContext;
 }
 
-export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime }) => {
+export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => {
   const [selectedTab, setSelectedTab] = React.useState<string>("teams");
+
+  const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
 
   const teamVM = React.useMemo(() => {
     const employeeRepo = new TssEmployeeRepositoryMock();
     const teamRepo = new SupportTeamRepositoryMock();
-    const hrmRepo = new HrmReadRepositoryMock();
+    const hrmRepo = isSharePointLive && context
+      ? new SharePointHrmReadRepository(context)
+      : new HrmReadRepositoryMock();
     const service = new SupportOrganizationService(employeeRepo, teamRepo, hrmRepo);
     const scopeRepo = new MockTeamScopeRepository();
     const routingService = new RoutingService(scopeRepo, teamRepo);
     return new SupportTeamViewModel(service, routingService, scopeRepo);
-  }, []);
+  }, [context, isSharePointLive]);
 
   const routingVM = React.useMemo(() => {
     const teamRepo = new SupportTeamRepositoryMock();
@@ -56,7 +64,6 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime }) => {
     const routingService = new RoutingService(scopeRepo, teamRepo);
     return new RoutingSimulatorViewModel(routingService);
   }, []);
-
 
   const authService = React.useMemo(() => {
     const actionRepo = new MockPermissionActionRepository();
@@ -68,8 +75,6 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime }) => {
   const dataScopeVM = React.useMemo(() => {
     return new DataScopeManagerViewModel();
   }, []);
-
-
 
   const [isRoutingPanelOpen, setIsRoutingPanelOpen] = React.useState(false);
   const [isPermissionPanelOpen, setIsPermissionPanelOpen] = React.useState(false);
@@ -120,19 +125,27 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime }) => {
           </Pivot>
         </div>
 
-        <div style={{ padding: "20px" }}>
+        <div style={{ padding: "16px 20px" }}>
           {selectedTab === "teams" && (
             <SupportTeamMasterDetailPanel viewModel={teamVM} />
           )}
 
           {selectedTab === "routing" && (
-            <Stack tokens={{ childrenGap: 12 }}>
-              <MessageBar messageBarType={MessageBarType.info}>
-                Công cụ thử nghiệm và kiểm tra thuật toán định tuyến tự động (Specific-First Scoring Engine & Conflict Detection).
-              </MessageBar>
-              <div>
-                <PrimaryButton text="Mở bảng Mô phỏng Định tuyến" iconProps={{ iconName: "TestAutoSolid" }} onClick={() => setIsRoutingPanelOpen(true)} styles={PRIMARY_BUTTON_STYLES} />
-              </div>
+            <Stack tokens={{ childrenGap: 16 }}>
+              <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "16px", color: "#0f172a" }}>Mô phỏng Gợi ý Team</h3>
+                  <span style={{ fontSize: "12px", color: "#64748b" }}>
+                    Thử nghiệm thuật toán định tuyến tự động dựa trên trọng số ngữ cảnh Ticket.
+                  </span>
+                </div>
+                <PrimaryButton
+                  text="Mở Bảng Mô Phỏng"
+                  iconProps={{ iconName: "BranchMerge" }}
+                  onClick={() => setIsRoutingPanelOpen(true)}
+                  styles={PRIMARY_BUTTON_STYLES}
+                />
+              </Stack>
               <RoutingSimulatorPanel
                 isOpen={isRoutingPanelOpen}
                 onDismiss={() => setIsRoutingPanelOpen(false)}
@@ -142,13 +155,21 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime }) => {
           )}
 
           {selectedTab === "rbac" && (
-            <Stack tokens={{ childrenGap: 12 }}>
-              <MessageBar messageBarType={MessageBarType.info}>
-                Ma trận tra cứu và giải trình nguồn gán phân quyền theo User, M365 Group và Support Team.
-              </MessageBar>
-              <div>
-                <PrimaryButton text="Mở ma trận tra cứu Phân quyền" iconProps={{ iconName: "Permissions" }} onClick={() => setIsPermissionPanelOpen(true)} styles={PRIMARY_BUTTON_STYLES} />
-              </div>
+            <Stack tokens={{ childrenGap: 16 }}>
+              <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "16px", color: "#0f172a" }}>Xem trước Phân quyền RBAC</h3>
+                  <span style={{ fontSize: "12px", color: "#64748b" }}>
+                    Tra cứu ma trận tập quyền và giải trình nguồn gán phân quyền theo tài khoản.
+                  </span>
+                </div>
+                <PrimaryButton
+                  text="Mở Bảng Xem Trực Phân Quyền"
+                  iconProps={{ iconName: "Permissions" }}
+                  onClick={() => setIsPermissionPanelOpen(true)}
+                  styles={PRIMARY_BUTTON_STYLES}
+                />
+              </Stack>
               <PermissionPreviewPanel
                 isOpen={isPermissionPanelOpen}
                 onDismiss={() => setIsPermissionPanelOpen(false)}
@@ -158,13 +179,21 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime }) => {
           )}
 
           {selectedTab === "datascope" && (
-            <Stack tokens={{ childrenGap: 12 }}>
-              <MessageBar messageBarType={MessageBarType.info}>
-                Động cơ phễu lọc dữ liệu dòng (Row-level Data Scope Engine & OData $filter Generator).
-              </MessageBar>
-              <div>
-                <PrimaryButton text="Mở xem trước Phễu lọc dữ liệu Data Scope" iconProps={{ iconName: "Filter" }} onClick={() => setIsDataScopePanelOpen(true)} styles={PRIMARY_BUTTON_STYLES} />
-              </div>
+            <Stack tokens={{ childrenGap: 16 }}>
+              <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "16px", color: "#0f172a" }}>Xem trước Phễu Lọc Phạm vi Dữ liệu</h3>
+                  <span style={{ fontSize: "12px", color: "#64748b" }}>
+                    Đánh giá phễu lọc dòng (Data Scope Engine) và chuỗi OData query sinh ra.
+                  </span>
+                </div>
+                <PrimaryButton
+                  text="Mở Bảng Phễu Lọc Dữ Liệu"
+                  iconProps={{ iconName: "Filter" }}
+                  onClick={() => setIsDataScopePanelOpen(true)}
+                  styles={PRIMARY_BUTTON_STYLES}
+                />
+              </Stack>
               <DataScopePreviewPanel
                 isOpen={isDataScopePanelOpen}
                 onDismiss={() => setIsDataScopePanelOpen(false)}
@@ -177,3 +206,5 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime }) => {
     </PageLayout>
   );
 };
+
+export default AdmHubPage;

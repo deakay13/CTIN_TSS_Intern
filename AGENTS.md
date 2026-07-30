@@ -54,6 +54,7 @@ File này áp dụng cho toàn bộ repository.
 
 - Xác minh internal field name thay vì suy ra từ display name.
 - Xác minh payload cho lookup, person, date và choice trước khi ghi dữ liệu.
+- Khi phân giải Họ và tên nhân viên HRM, luôn ưu tiên cột `Title` của `LST_Employees` (chứa tiếng Việt có dấu) trước `Account.Title` (User Profile không dấu).
 - Với list lớn, tránh truy vấn không giới hạn và không dùng toán tử OData `ne`.
 - Không đặt `$top >= 5000`; dùng kích thước trang nhỏ hơn và đi tiếp bằng `nextLink`.
 

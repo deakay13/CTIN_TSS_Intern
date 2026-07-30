@@ -9,8 +9,8 @@ export class HrmReadRepositoryMock implements IHrmReadRepository {
       displayName: 'Admin CTIN',
       email: 'admin@ctin.vn',
       jobTitle: 'System Administrator',
-      departmentId: 'DEPT_IT',
-      departmentName: 'Phòng Công nghệ thông tin',
+      departmentId: 'TK',
+      departmentName: 'Trung tâm Thử nghiệm & Kiểm định (TK)',
       employmentStatus: 'Active',
     },
     {
@@ -19,8 +19,8 @@ export class HrmReadRepositoryMock implements IHrmReadRepository {
       displayName: 'Trưởng nhóm Hà Nội',
       email: 'lead.hn@ctin.vn',
       jobTitle: 'Team Leader',
-      departmentId: 'DEPT_NET',
-      departmentName: 'Trung tâm Hạ tầng Mạng',
+      departmentId: 'TK-101',
+      departmentName: 'Phòng Hạ tầng Mạng (TK-101)',
       employmentStatus: 'Active',
     },
     {
@@ -29,8 +29,8 @@ export class HrmReadRepositoryMock implements IHrmReadRepository {
       displayName: 'Kỹ thuật viên Hà Nội',
       email: 'agent.hn@ctin.vn',
       jobTitle: 'Support Engineer',
-      departmentId: 'DEPT_NET',
-      departmentName: 'Trung tâm Hạ tầng Mạng',
+      departmentId: 'TK-102',
+      departmentName: 'Phòng Kỹ thuật Điện tử (TK-102)',
       employmentStatus: 'Active',
     },
     {
@@ -39,8 +39,28 @@ export class HrmReadRepositoryMock implements IHrmReadRepository {
       displayName: 'Chuyên viên Kiểm thử',
       email: 'user.test@ctin.vn',
       jobTitle: 'Software Tester',
-      departmentId: 'DEPT_IT',
-      departmentName: 'Phòng Công nghệ thông tin',
+      departmentId: 'TK-BO',
+      departmentName: 'Phòng Vận hành & Hỗ trợ (TK-BO)',
+      employmentStatus: 'Active',
+    },
+    {
+      employeeId: 'NV005',
+      upn: 'tester.tk201@ctin.vn',
+      displayName: 'Chuyên viên Đo kiểm',
+      email: 'tester.tk201@ctin.vn',
+      jobTitle: 'Testing Specialist',
+      departmentId: 'TK-201',
+      departmentName: 'Phòng Đo kiểm Thiết bị (TK-201)',
+      employmentStatus: 'Active',
+    },
+    {
+      employeeId: 'NV006',
+      upn: 'engineer.tk301@ctin.vn',
+      displayName: 'Kỹ sư Dịch vụ Kỹ thuật',
+      email: 'engineer.tk301@ctin.vn',
+      jobTitle: 'Field Service Engineer',
+      departmentId: 'TK-301',
+      departmentName: 'Phòng Dịch vụ Kỹ thuật (TK-301)',
       employmentStatus: 'Active',
     },
   ];
@@ -59,7 +79,9 @@ export class HrmReadRepositoryMock implements IHrmReadRepository {
           emp.employeeId.toLowerCase().includes(q) ||
           emp.displayName.toLowerCase().includes(q) ||
           emp.upn.toLowerCase().includes(q) ||
-          emp.email.toLowerCase().includes(q)
+          emp.email.toLowerCase().includes(q) ||
+          emp.departmentId.toLowerCase().includes(q) ||
+          emp.departmentName.toLowerCase().includes(q)
         );
       })
       .map(emp => ({ ...emp }));

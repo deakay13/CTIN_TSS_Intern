@@ -49,7 +49,7 @@ export class SupportTeamViewModel {
   public routingService: RoutingService;
 
   constructor(
-    private service: SupportOrganizationService,
+    public service: SupportOrganizationService,
     routingService?: RoutingService,
     scopeRepo?: ITeamScopeRepository
   ) {
