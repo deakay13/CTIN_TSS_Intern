@@ -54,7 +54,7 @@ const createViewModel = (previewResult: IEmailTemplatePreview) => ({
   mutationError: undefined as string | undefined,
   preview: undefined as IEmailTemplatePreview | undefined,
   previewSelected: jest.fn(() => previewResult),
-  publish: jest.fn(async () => undefined),
+  publish: jest.fn(async () => true),
   reload: jest.fn(async () => undefined),
   save: jest.fn(async () => undefined),
   selected: TEMPLATE,
@@ -142,6 +142,33 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
       renderer.root.findByType(EmailTemplateEditor).props.onPublish();
     });
 
+    expect(renderer.root.findByType(PublishConfirmationDialog).props.hidden)
+      .toBe(false);
+    renderer.unmount();
+  });
+
+  it("keeps confirmation open when publish fails and includes type/version context", async () => {
+    const { renderer, viewModel } = renderPage({
+      subject: "Đóng vé TSS-001",
+      body: "Nội dung bằng chứng",
+      findings: [],
+    });
+    viewModel.publish.mockResolvedValue(false);
+
+    act(() => {
+      renderer.root.findByType(EmailTemplateEditor).props.onPublish();
+    });
+    const dialogBeforePublish =
+      renderer.root.findByType(PublishConfirmationDialog);
+    expect(dialogBeforePublish.props.message)
+      .toContain("Đóng yêu cầu v1");
+
+    await act(async () => {
+      dialogBeforePublish.props.onPublish();
+      await Promise.resolve();
+    });
+
+    expect(viewModel.publish).toHaveBeenCalledTimes(1);
     expect(renderer.root.findByType(PublishConfirmationDialog).props.hidden)
       .toBe(false);
     renderer.unmount();

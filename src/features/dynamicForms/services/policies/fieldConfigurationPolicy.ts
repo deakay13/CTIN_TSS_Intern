@@ -3,6 +3,15 @@ import { assertSafePlainText } from "./safeContentPolicy";
 
 const FIELD_CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
+const hasValidPattern = (pattern: string): boolean => {
+  try {
+    new RegExp(pattern);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const validateFieldDefinitions = (
   fields: readonly IFormFieldDefinition[],
 ): readonly string[] => {
@@ -33,6 +42,23 @@ export const validateFieldDefinitions = (
       (!field.choices || field.choices.length === 0)
     ) {
       findings.push(`${code || "Trường"} phải có ít nhất một lựa chọn.`);
+    }
+    if (field.validation?.pattern && !hasValidPattern(field.validation.pattern)) {
+      findings.push(`${code || "Trường"} có biểu thức kiểm tra không hợp lệ.`);
+    }
+    if (
+      field.validation?.minLength !== undefined &&
+      field.validation?.maxLength !== undefined &&
+      field.validation.minLength > field.validation.maxLength
+    ) {
+      findings.push(`${code || "Trường"} có độ dài tối thiểu lớn hơn độ dài tối đa.`);
+    }
+    if (
+      field.validation?.min !== undefined &&
+      field.validation?.max !== undefined &&
+      field.validation.min > field.validation.max
+    ) {
+      findings.push(`${code || "Trường"} có giá trị tối thiểu lớn hơn giá trị tối đa.`);
     }
 
     try {

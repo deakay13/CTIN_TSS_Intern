@@ -55,13 +55,13 @@ describe("Email Template lifecycle", () => {
       ...draft,
       scope: { type: "Project" },
       priority: -1,
-    })).rejects.toThrow("Độ ưu tiên mẫu email");
+    })).rejects.toThrow("Độ ưu tiên");
 
     await expect(emailService.saveDraft({
       ...draft,
       scope: { type: "Project" },
       priority: 10,
-    })).rejects.toThrow("yêu cầu ScopeValueKey");
+    })).rejects.toThrow("cần có giá trị phạm vi");
   });
 
   it("reports a readable blocking variable error", async () => {

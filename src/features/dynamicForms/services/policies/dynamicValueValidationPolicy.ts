@@ -89,8 +89,18 @@ export const validateFormAnswers = (
       if (validation?.maxLength !== undefined && value.length > validation.maxLength) {
         findings.push({ fieldCode: field.fieldCode, code: "MAX_LENGTH", message: `${field.label} quá dài.` });
       }
-      if (validation?.pattern && !new RegExp(validation.pattern).test(value)) {
-        findings.push({ fieldCode: field.fieldCode, code: "PATTERN", message: `${field.label} có định dạng không hợp lệ.` });
+      if (validation?.pattern) {
+        try {
+          if (!new RegExp(validation.pattern).test(value)) {
+            findings.push({ fieldCode: field.fieldCode, code: "PATTERN", message: `${field.label} có định dạng không hợp lệ.` });
+          }
+        } catch {
+          findings.push({
+            fieldCode: field.fieldCode,
+            code: "INVALID_PATTERN_CONFIGURATION",
+            message: `${field.label} có cấu hình kiểm tra không hợp lệ.`,
+          });
+        }
       }
     }
     if (typeof value === "number") {

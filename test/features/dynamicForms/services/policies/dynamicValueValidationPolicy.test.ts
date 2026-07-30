@@ -35,4 +35,38 @@ describe("dynamicValueValidationPolicy", () => {
       )).toEqual([]);
     });
   });
+
+  it("rejects incompatible values for all ten supported field types", () => {
+    const cases: Array<[IFormFieldDefinition, unknown]> = [
+      [field("SingleLine"), 1],
+      [field("MultipleLines"), false],
+      [field("Choice", { choices: ["A"] }), "B"],
+      [field("MultiChoice", { choices: ["A"] }), ["B"]],
+      [field("Number"), "3"],
+      [field("DateTime"), "not-a-date"],
+      [field("YesNo"), "yes"],
+      [field("User"), true],
+      [field("Url"), "javascript:alert(1)"],
+      [field("AttachmentLink"), "file:///evidence.txt"],
+    ];
+
+    cases.forEach(([definition, value]) => {
+      expect(validateFormAnswers(
+        [definition],
+        { [definition.fieldCode]: value as never },
+      )[0]).toMatchObject({
+        fieldCode: definition.fieldCode,
+        code: "INVALID_TYPE",
+      });
+    });
+  });
+
+  it("reports an invalid legacy regex as a finding instead of crashing runtime", () => {
+    expect(validateFormAnswers(
+      [field("SingleLine", { validation: { pattern: "[" } })],
+      { FieldSingleLine: "value" },
+    )).toEqual([
+      expect.objectContaining({ code: "INVALID_PATTERN_CONFIGURATION" }),
+    ]);
+  });
 });

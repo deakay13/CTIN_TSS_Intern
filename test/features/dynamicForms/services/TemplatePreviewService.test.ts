@@ -66,4 +66,23 @@ describe("TemplatePreviewService", () => {
       message: expect.stringContaining("không an toàn"),
     }));
   });
+
+  it("blocks publish preview when required Email Template content is empty", () => {
+    const preview = service.previewEmail({
+      ...sampleTemplate,
+      subject: "",
+      body: "",
+    }, {});
+
+    expect(preview.findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        code: "EMAIL_SUBJECT_REQUIRED",
+        severity: "blocking",
+      }),
+      expect.objectContaining({
+        code: "EMAIL_BODY_REQUIRED",
+        severity: "blocking",
+      }),
+    ]));
+  });
 });

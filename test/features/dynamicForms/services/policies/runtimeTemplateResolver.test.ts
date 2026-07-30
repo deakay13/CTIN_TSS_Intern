@@ -34,6 +34,39 @@ describe("runtimeTemplateResolver", () => {
     expect(result.templateCode).toBe("CLOSE-SEVERITY");
   });
 
+  it.each([
+    ["Customer", "customerKey", "CUSTOMER-01"],
+    ["Project", "projectKey", "PROJECT-01"],
+    ["TicketType", "ticketTypeKey", "INCIDENT"],
+    ["Severity", "severityCode", "SEV-HIGH"],
+    ["Status", "statusKey", "IN-PROGRESS"],
+  ] as const)(
+    "matches the %s business key and otherwise retains the Default fallback",
+    (scopeType, contextKey, valueKey) => {
+      const scoped = template({
+        templateCode: `CLOSE-${scopeType.toUpperCase()}`,
+        scope: { type: scopeType, valueKey },
+      });
+      const matching = resolveRuntimeTemplate([
+        template({}),
+        scoped,
+      ], {
+        action: "Close",
+        [contextKey]: valueKey,
+      });
+      const fallback = resolveRuntimeTemplate([
+        template({}),
+        scoped,
+      ], {
+        action: "Close",
+        [contextKey]: "OTHER",
+      });
+
+      expect(matching.templateCode).toBe(scoped.templateCode);
+      expect(fallback.templateCode).toBe("CLOSE-DEFAULT");
+    },
+  );
+
   it("uses the lower priority number among equally specific scopes", () => {
     const result = resolveRuntimeTemplate([
       template({ templateCode: "CLOSE-P20", priority: 20 }),

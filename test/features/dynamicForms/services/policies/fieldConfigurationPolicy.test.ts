@@ -25,4 +25,33 @@ describe("fieldConfigurationPolicy", () => {
 
     expect(findings.join(" ")).toContain("bị trùng");
   });
+
+  it("rejects invalid Choice and validation configuration before persistence", () => {
+    const findings = validateFieldDefinitions([
+      field({
+        fieldCode: "Category",
+        type: "Choice",
+        choices: [],
+        validation: { pattern: "[" },
+      }),
+      field({
+        fieldCode: "Description",
+        displayOrder: 2,
+        validation: { minLength: 20, maxLength: 10 },
+      }),
+      field({
+        fieldCode: "Effort",
+        type: "Number",
+        displayOrder: 3,
+        validation: { min: 10, max: 5 },
+      }),
+    ]);
+
+    expect(findings).toEqual(expect.arrayContaining([
+      expect.stringContaining("ít nhất một lựa chọn"),
+      expect.stringContaining("biểu thức kiểm tra không hợp lệ"),
+      expect.stringContaining("độ dài tối thiểu"),
+      expect.stringContaining("giá trị tối thiểu"),
+    ]));
+  });
 });
