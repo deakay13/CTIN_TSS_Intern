@@ -17,10 +17,10 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
   const vm = useFormTemplateCatalogVM({ service });
   const [panelOpen, setPanelOpen] = React.useState(false);
 
-  const createDraft = async (
-    draft: Parameters<typeof vm.createDraft>[0],
+  const createFamily = async (
+    draft: Parameters<typeof vm.createFamily>[0],
   ): Promise<void> => {
-    const saved = await vm.createDraft(draft);
+    const saved = await vm.createFamily(draft);
     if (saved) {
       setPanelOpen(false);
       navigate(`/admin/form-templates/${encodeURIComponent(saved.templateCode)}/${saved.version}`);
@@ -48,6 +48,7 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
           navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}/${template.version}`)}
         onAdd={() => {
           vm.dismissMutationError();
+          vm.clearDraftFindings();
           setPanelOpen(true);
         }}
         onEmailTemplates={() => navigate("/admin/email-templates")}
@@ -56,10 +57,15 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
         open={panelOpen}
         isSaving={vm.isSaving}
         error={vm.mutationError}
-        onDismiss={() => setPanelOpen(false)}
+        findings={vm.draftFindings}
+        onDismiss={() => {
+          vm.clearDraftFindings();
+          setPanelOpen(false);
+        }}
         onDismissError={vm.dismissMutationError}
+        onClearFindings={vm.clearDraftFindings}
         onCreate={(draft) => {
-          void createDraft(draft);
+          void createFamily(draft);
         }}
       />
     </>

@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { IFormFieldDefinition } from "../models/formField";
+import { hasBlockingFindings } from "../models/frmFinding";
 import type { IFormTemplateVersion } from "../models/formTemplate";
 import FieldDefinitionService from "../services/FieldDefinitionService";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
@@ -60,7 +61,7 @@ export const useFormTemplateDesignerVM = ({
     dismissMutationError();
     try {
       if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
-      setTemplate(await lifecycleService.saveDraft(template));
+      setTemplate(await lifecycleService.updateExistingDraft(template));
       setFields(await fieldService.saveFields(templateCode, version, fields));
     } catch (reason) {
       showMutationError(presentFrmError(
@@ -87,7 +88,7 @@ export const useFormTemplateDesignerVM = ({
     dismissMutationError();
     try {
       if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
-      await lifecycleService.saveDraft(template);
+      await lifecycleService.updateExistingDraft(template);
       await fieldService.saveFields(templateCode, version, fields);
       setTemplate(await lifecycleService.publish(templateCode, version));
       setPublishOpen(false);
@@ -135,15 +136,29 @@ export const useFormTemplateDesignerVM = ({
   );
 
   const requestPublish = React.useCallback((): void => {
-    const findings = fieldService.validateFields(fields);
-    if (findings.length > 0) {
-      showMutationError(findings.join(" "));
+    if (!template) {
+      showMutationError("Không tìm thấy mẫu biểu mẫu.");
+      setPublishOpen(false);
+      return;
+    }
+    const findings = lifecycleService.getPublishFindings(template, fields);
+    if (hasBlockingFindings(findings)) {
+      showMutationError(findings
+        .filter((finding) => finding.severity === "blocking")
+        .map((finding) => finding.message)
+        .join(" "));
       setPublishOpen(false);
       return;
     }
     dismissMutationError();
     setPublishOpen(true);
-  }, [dismissMutationError, fieldService, fields, showMutationError]);
+  }, [
+    dismissMutationError,
+    fields,
+    lifecycleService,
+    showMutationError,
+    template,
+  ]);
 
   const updateFields = React.useCallback((
     nextFields: readonly IFormFieldDefinition[],
@@ -159,7 +174,13 @@ export const useFormTemplateDesignerVM = ({
     setTemplate((current) => current ? { ...current, ...changes } : current);
   }, [dismissMutationError]);
 
+  const templateFindings = React.useMemo(
+    () => template ? lifecycleService.getDraftFindings(template) : [],
+    [lifecycleService, template],
+  );
+
   return {
+    canCreateNextDraft: lifecycleService.canCreateIndependentVersions,
     createNextDraft,
     dismissMutationError,
     fields,
@@ -176,5 +197,6 @@ export const useFormTemplateDesignerVM = ({
     setTemplate: updateTemplate,
     setPublishOpen,
     template,
+    templateFindings,
   };
 };

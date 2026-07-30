@@ -1,7 +1,6 @@
 import * as React from "react";
 import { act, create } from "react-test-renderer";
 import {
-  Dropdown,
   MessageBar,
   PrimaryButton,
   TextField,
@@ -34,7 +33,7 @@ beforeAll(() => {
 });
 
 describe("FormTemplateDraftPanel", () => {
-  it("keeps invalid input in the panel and creates only a valid Draft", () => {
+  it("submits UI input without calculating version, status, or normalized code", () => {
     const onCreate = jest.fn();
     let renderer!: ReturnType<typeof create>;
     act(() => {
@@ -45,48 +44,41 @@ describe("FormTemplateDraftPanel", () => {
       }));
     });
 
+    const codeField = renderer.root.findAllByType(TextField)
+      .find((field) => field.props.label === "Mã mẫu")!;
     act(() => {
+      codeField.props.onChange(undefined, " tmp01 ");
       renderer.root.findByType(PrimaryButton).props.onClick();
     });
-    expect(onCreate).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByType(TextField)
-      .find((field) => field.props.label === "Mã mẫu")?.props.errorMessage)
-      .toBe("Nhập mã mẫu.");
 
-    const field = (label: string) => renderer.root.findAllByType(TextField)
-      .find((candidate) => candidate.props.label === label)!;
-    const dropdown = (label: string) => renderer.root.findAllByType(Dropdown)
-      .find((candidate) => candidate.props.label === label)!;
-
-    act(() => {
-      field("Mã mẫu").props.onChange(undefined, "close-vnpt");
-      field("Tên mẫu").props.onChange(undefined, "Đóng yêu cầu VNPT");
-      dropdown("Phạm vi áp dụng").props.onChange(undefined, {
-        key: "Project",
-        text: "Dự án",
-      });
-    });
-    act(() => {
-      renderer.root.findByType(PrimaryButton).props.onClick();
-    });
-    expect(onCreate).not.toHaveBeenCalled();
-    expect(field("Giá trị phạm vi").props.errorMessage)
-      .toContain("Dự án");
-
-    act(() => {
-      field("Giá trị phạm vi").props.onChange(undefined, "VNPT");
-    });
-    act(() => {
-      renderer.root.findByType(PrimaryButton).props.onClick();
-    });
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({
-      templateCode: "CLOSE-VNPT",
-      name: "Đóng yêu cầu VNPT",
-      scope: { type: "Project", valueKey: "VNPT" },
+      templateCode: " tmp01 ",
       priority: 100,
-      version: 1,
-      status: "Draft",
     }));
+    expect(onCreate.mock.calls[0][0]).not.toHaveProperty("version");
+    expect(onCreate.mock.calls[0][0]).not.toHaveProperty("status");
+    renderer.unmount();
+  });
+
+  it("renders field findings received from the ViewModel or Service", () => {
+    let renderer!: ReturnType<typeof create>;
+    act(() => {
+      renderer = create(React.createElement(FormTemplateDraftPanel, {
+        open: true,
+        findings: [{
+          code: "INVALID_EFFECTIVE_PERIOD",
+          severity: "blocking",
+          fieldCode: "EffectiveTo",
+          message: "Hiệu lực đến phải muộn hơn Hiệu lực từ.",
+        }],
+        onDismiss: jest.fn(),
+        onCreate: jest.fn(),
+      }));
+    });
+
+    expect(renderer.root.findAllByType(TextField)
+      .find((field) => field.props.label === "Hiệu lực đến")?.props.errorMessage)
+      .toBe("Hiệu lực đến phải muộn hơn Hiệu lực từ.");
     renderer.unmount();
   });
 

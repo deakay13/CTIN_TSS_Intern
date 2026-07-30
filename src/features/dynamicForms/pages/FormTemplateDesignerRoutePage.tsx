@@ -2,7 +2,6 @@ import * as React from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
-import { FRM_SHAREPOINT_CAPABILITIES } from "../contracts/IFrmRuntimeCapabilities";
 import { FormTemplateDesigner } from "../components/FormTemplateDesigner/FormTemplateDesigner";
 import { PublishConfirmationDialog } from "../components/PublishConfirmationDialog/PublishConfirmationDialog";
 import FieldDefinitionService from "../services/FieldDefinitionService";
@@ -58,10 +57,9 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
       <FormTemplateDesigner
         template={vm.template}
         fields={vm.fields}
+        findings={vm.templateFindings}
         isSaving={vm.isSaving}
-        canCreateNextDraft={
-          FRM_SHAREPOINT_CAPABILITIES.canCreateIndependentFormVersions
-        }
+        canCreateNextDraft={vm.canCreateNextDraft}
         onFieldsChange={vm.setFields}
         onTemplateChange={vm.setTemplate}
         onSave={() => {

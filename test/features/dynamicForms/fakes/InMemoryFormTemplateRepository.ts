@@ -3,12 +3,13 @@ import type {
   IFormTemplateRepository,
   IFormTemplateVersion,
 } from "@features/dynamicForms";
+import {
+  getTemplateCodeVersionKey,
+  normalizeTemplateCode,
+} from "@features/dynamicForms/services/policies/templateVersionPolicy";
 
 const clone = <T>(value: T): T =>
   JSON.parse(JSON.stringify(value)) as T;
-
-const key = (templateCode: string, version: number): string =>
-  `${templateCode.trim().toUpperCase()}::${version}`;
 
 export default class InMemoryFormTemplateRepository
 implements IFormTemplateRepository {
@@ -25,16 +26,19 @@ implements IFormTemplateRepository {
     templateCode: string,
     version: number,
   ): Promise<IFormTemplateVersion | undefined> {
+    const normalizedCode = normalizeTemplateCode(templateCode);
     const found = this.templates.find((item) =>
-      item.templateCode === templateCode && item.version === version);
+      normalizeTemplateCode(item.templateCode) === normalizedCode &&
+      item.version === version);
     return found ? clone(found) : undefined;
   }
 
   public async saveDraft(
     template: IFormTemplateVersion,
   ): Promise<IFormTemplateVersion> {
+    const normalizedCode = normalizeTemplateCode(template.templateCode);
     const duplicate = this.templates.find((item) =>
-      item.templateCode === template.templateCode &&
+      normalizeTemplateCode(item.templateCode) === normalizedCode &&
       item.status === "Draft" &&
       item.version !== template.version);
     if (duplicate) {
@@ -43,9 +47,12 @@ implements IFormTemplateRepository {
       );
     }
     const index = this.templates.findIndex((item) =>
-      item.templateCode === template.templateCode &&
+      normalizeTemplateCode(item.templateCode) === normalizedCode &&
       item.version === template.version);
-    const saved = clone(template);
+    const saved = clone({
+      ...template,
+      templateCode: normalizedCode,
+    });
     if (index >= 0) this.templates[index] = saved;
     else this.templates.push(saved);
     return clone(saved);
@@ -55,16 +62,17 @@ implements IFormTemplateRepository {
     templateCode: string,
     version: number,
   ): Promise<IFormTemplateVersion> {
+    const normalizedCode = normalizeTemplateCode(templateCode);
     const target = this.require(templateCode, version);
     if (target.status !== "Draft") {
       throw new Error("Only Draft templates can be published.");
     }
     this.templates = this.templates.map((template) => {
-      if (template.templateCode === templateCode &&
+      if (normalizeTemplateCode(template.templateCode) === normalizedCode &&
         template.status === "Published") {
         return { ...template, status: "Archived" };
       }
-      if (template.templateCode === templateCode &&
+      if (normalizeTemplateCode(template.templateCode) === normalizedCode &&
         template.version === version) {
         return { ...template, status: "Published" };
       }
@@ -86,7 +94,9 @@ implements IFormTemplateRepository {
     templateCode: string,
     version: number,
   ): Promise<readonly IFormFieldDefinition[]> {
-    return clone(this.fields[key(templateCode, version)] || []);
+    return clone(
+      this.fields[getTemplateCodeVersionKey(templateCode, version)] || [],
+    );
   }
 
   public async saveFields(
@@ -95,21 +105,23 @@ implements IFormTemplateRepository {
     fields: readonly IFormFieldDefinition[],
   ): Promise<readonly IFormFieldDefinition[]> {
     this.require(templateCode, version);
-    this.fields[key(templateCode, version)] =
+    const identity = getTemplateCodeVersionKey(templateCode, version);
+    this.fields[identity] =
       clone(fields) as IFormFieldDefinition[];
-    return clone(this.fields[key(templateCode, version)]);
+    return clone(this.fields[identity]);
   }
 
   private require(
     templateCode: string,
     version: number,
   ): IFormTemplateVersion {
+    const normalizedCode = normalizeTemplateCode(templateCode);
     const found = this.templates.find((item) =>
-      item.templateCode === templateCode && item.version === version);
+      normalizeTemplateCode(item.templateCode) === normalizedCode &&
+      item.version === version);
     if (!found) {
       throw new Error(`Template '${templateCode}' v${version} was not found.`);
     }
     return found;
   }
 }
-

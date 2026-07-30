@@ -32,8 +32,11 @@ describe("useFormTemplateDesignerVM publish flow", () => {
       validateFields: jest.fn(() => []),
     } as unknown as FieldDefinitionService;
     const lifecycleService = {
+      canCreateIndependentVersions: true,
       get: jest.fn(async () => DRAFT),
-      saveDraft: jest.fn(async () => DRAFT),
+      getDraftFindings: jest.fn(() => []),
+      getPublishFindings: jest.fn(() => []),
+      updateExistingDraft: jest.fn(async () => DRAFT),
       publish: jest.fn(async () => {
         throw new Error("Fetch failed at https://tenant.sharepoint.com");
       }),

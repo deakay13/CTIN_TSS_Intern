@@ -73,9 +73,9 @@ const CLOSE_FIELDS: IFormFieldDefinition[] = [
 ];
 
 const FORM_FIELDS: Record<string, IFormFieldDefinition[]> = {
-  "CLOSE-DEFAULT::1": CLOSE_FIELDS,
-  "CLOSE-DEFAULT::2": CLOSE_FIELDS,
-  "RESOLVE-DEFAULT::1": [{
+  "CLOSE-DEFAULT_1": CLOSE_FIELDS,
+  "CLOSE-DEFAULT_2": CLOSE_FIELDS,
+  "RESOLVE-DEFAULT_1": [{
     fieldCode: "ResolutionDetails",
     label: "Chi tiết xử lý",
     type: "MultipleLines",

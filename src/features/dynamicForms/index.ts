@@ -41,6 +41,7 @@ export {
   TEMPLATE_STATUSES,
   type FormScopeType,
   type FormTemplateAction,
+  type IFormTemplateDraftInput,
   type IFormTemplateVersion,
   type TemplateStatus,
 } from "./models/formTemplate";

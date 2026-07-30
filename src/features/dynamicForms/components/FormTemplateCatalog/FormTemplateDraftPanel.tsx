@@ -15,8 +15,9 @@ import {
   FORM_TEMPLATE_ACTIONS,
   type FormScopeType,
   type FormTemplateAction,
-  type IFormTemplateVersion,
+  type IFormTemplateDraftInput,
 } from "../../models/formTemplate";
+import type { IFrmFinding } from "../../models/frmFinding";
 import styles from "../DynamicForms.module.scss";
 import {
   getFormActionLabel,
@@ -39,17 +40,11 @@ export interface IFormTemplateDraftPanelProps {
   open: boolean;
   isSaving?: boolean;
   error?: string;
+  findings?: readonly IFrmFinding[];
   onDismiss(): void;
   onDismissError?(): void;
-  onCreate(draft: IFormTemplateVersion): void;
-}
-
-interface IFormTemplateDraftErrors {
-  templateCode?: string;
-  name?: string;
-  scopeValueKey?: string;
-  priority?: string;
-  effectivePeriod?: string;
+  onClearFindings?(): void;
+  onCreate(draft: IFormTemplateDraftInput): void;
 }
 
 const toIsoDate = (value: string): string | undefined =>
@@ -59,8 +54,10 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
   open,
   isSaving,
   error,
+  findings = [],
   onDismiss,
   onDismissError,
+  onClearFindings,
   onCreate,
 }) => {
   const [templateCode, setTemplateCode] = React.useState("");
@@ -71,7 +68,6 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
   const [priority, setPriority] = React.useState("100");
   const [effectiveFrom, setEffectiveFrom] = React.useState("");
   const [effectiveTo, setEffectiveTo] = React.useState("");
-  const [errors, setErrors] = React.useState<IFormTemplateDraftErrors>({});
 
   React.useEffect(() => {
     if (!open) return;
@@ -83,61 +79,33 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
     setPriority("100");
     setEffectiveFrom("");
     setEffectiveTo("");
-    setErrors({});
   }, [open]);
 
   const dismiss = (): void => {
-    setErrors({});
+    onClearFindings?.();
     onDismissError?.();
     onDismiss();
   };
 
-  const clearExternalError = (): void => {
+  const clearMessages = (): void => {
+    onClearFindings?.();
     onDismissError?.();
   };
 
+  const getFindingMessage = (fieldCode: string): string | undefined =>
+    findings.find((finding) =>
+      finding.severity === "blocking" && finding.fieldCode === fieldCode)?.message;
+
   const create = (): void => {
-    const nextErrors: IFormTemplateDraftErrors = {};
-    const normalizedCode = templateCode.trim().toUpperCase();
-    const normalizedName = name.trim();
-    const normalizedScopeValue = scopeValueKey.trim();
-    const numericPriority = Number(priority);
-
-    if (!normalizedCode) {
-      nextErrors.templateCode = "Nhập mã mẫu.";
-    } else if (!/^[A-Z0-9][A-Z0-9_-]*$/.test(normalizedCode)) {
-      nextErrors.templateCode =
-        "Chỉ dùng chữ cái, chữ số, dấu gạch ngang hoặc gạch dưới.";
-    }
-    if (!normalizedName) {
-      nextErrors.name = "Nhập tên mẫu.";
-    }
-    if (scopeType !== "Default" && !normalizedScopeValue) {
-      nextErrors.scopeValueKey = `Chọn hoặc nhập giá trị cho phạm vi ${getFormScopeLabel(scopeType)}.`;
-    }
-    if (!priority.trim() || !Number.isFinite(numericPriority) || numericPriority < 0) {
-      nextErrors.priority = "Độ ưu tiên phải là số lớn hơn hoặc bằng 0.";
-    }
-    if (effectiveFrom && effectiveTo &&
-      new Date(effectiveFrom).getTime() > new Date(effectiveTo).getTime()) {
-      nextErrors.effectivePeriod =
-        "Hiệu lực từ không được muộn hơn Hiệu lực đến.";
-    }
-
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-
     onCreate({
-      templateCode: normalizedCode,
-      name: normalizedName,
+      templateCode,
+      name,
       action,
       scope: {
         type: scopeType,
-        valueKey: scopeType === "Default" ? undefined : normalizedScopeValue,
+        valueKey: scopeType === "Default" ? undefined : scopeValueKey,
       },
-      priority: numericPriority,
-      version: 1,
-      status: "Draft",
+      priority: Number(priority),
       effectiveFrom: toIsoDate(effectiveFrom),
       effectiveTo: toIsoDate(effectiveTo),
     });
@@ -165,49 +133,40 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
           label="Mã mẫu"
           required
           value={templateCode}
-          errorMessage={errors.templateCode}
+          errorMessage={getFindingMessage("TemplateCode")}
           onChange={(_event, value) => {
             setTemplateCode(value || "");
-            setErrors((current) => ({ ...current, templateCode: undefined }));
-            clearExternalError();
+            clearMessages();
           }}
         />
         <TextField
           label="Hiệu lực từ"
           type="datetime-local"
           value={effectiveFrom}
-          errorMessage={errors.effectivePeriod}
+          errorMessage={getFindingMessage("EffectiveFrom")}
           onChange={(_event, value) => {
             setEffectiveFrom(value || "");
-            setErrors((current) => ({
-              ...current,
-              effectivePeriod: undefined,
-            }));
-            clearExternalError();
+            clearMessages();
           }}
         />
         <TextField
           label="Hiệu lực đến"
           type="datetime-local"
           value={effectiveTo}
+          errorMessage={getFindingMessage("EffectiveTo")}
           onChange={(_event, value) => {
             setEffectiveTo(value || "");
-            setErrors((current) => ({
-              ...current,
-              effectivePeriod: undefined,
-            }));
-            clearExternalError();
+            clearMessages();
           }}
         />
         <TextField
           label="Tên mẫu"
           required
           value={name}
-          errorMessage={errors.name}
+          errorMessage={getFindingMessage("Title")}
           onChange={(_event, value) => {
             setName(value || "");
-            setErrors((current) => ({ ...current, name: undefined }));
-            clearExternalError();
+            clearMessages();
           }}
         />
         <Dropdown
@@ -218,7 +177,7 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
           onChange={(_event, option) => {
             if (!option) return;
             setAction(option.key as FormTemplateAction);
-            clearExternalError();
+            clearMessages();
           }}
         />
         <Dropdown
@@ -231,8 +190,7 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
             const nextScope = option.key as FormScopeType;
             setScopeType(nextScope);
             if (nextScope === "Default") setScopeValueKey("");
-            setErrors((current) => ({ ...current, scopeValueKey: undefined }));
-            clearExternalError();
+            clearMessages();
           }}
         />
         {scopeType !== "Default" && (
@@ -240,11 +198,10 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
             label="Giá trị phạm vi"
             required
             value={scopeValueKey}
-            errorMessage={errors.scopeValueKey}
+            errorMessage={getFindingMessage("ScopeValueKey")}
             onChange={(_event, value) => {
               setScopeValueKey(value || "");
-              setErrors((current) => ({ ...current, scopeValueKey: undefined }));
-              clearExternalError();
+              clearMessages();
             }}
           />
         )}
@@ -254,11 +211,10 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
           required
           min={0}
           value={priority}
-          errorMessage={errors.priority}
+          errorMessage={getFindingMessage("Priority")}
           onChange={(_event, value) => {
             setPriority(value || "");
-            setErrors((current) => ({ ...current, priority: undefined }));
-            clearExternalError();
+            clearMessages();
           }}
         />
         <div className={styles.actions}>

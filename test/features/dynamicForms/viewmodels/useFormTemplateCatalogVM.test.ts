@@ -1,26 +1,32 @@
 import { act } from "react-test-renderer";
-import type { IFormTemplateVersion } from "@features/dynamicForms/models/formTemplate";
+import type {
+  IFormTemplateDraftInput,
+  IFormTemplateVersion,
+} from "@features/dynamicForms/models/formTemplate";
 import type FormTemplateLifecycleService from "@features/dynamicForms/services/FormTemplateLifecycleService";
 import { useFormTemplateCatalogVM } from "@features/dynamicForms/viewmodels/useFormTemplateCatalogVM";
 import { renderHook } from "../../../helpers/renderHook";
 
-const DRAFT: IFormTemplateVersion = {
+const DRAFT: IFormTemplateDraftInput = {
   templateCode: "",
   name: "",
   action: "Close",
   scope: { type: "Project" },
   priority: 100,
-  version: 1,
-  status: "Draft",
 };
 
 describe("useFormTemplateCatalogVM", () => {
   it("owns Draft mutation feedback and presents business terms to the UI", async () => {
     const list = jest.fn(async () => []);
-    const saveDraft = jest.fn(async () => {
+    const getCreateFamilyFindings = jest.fn(() => []);
+    const createNewFamily = jest.fn(async () => {
       throw new Error("TemplateCode là bắt buộc. Phạm vi Project yêu cầu ScopeValueKey.");
     });
-    const service = { list, saveDraft } as unknown as FormTemplateLifecycleService;
+    const service = {
+      createNewFamily,
+      getCreateFamilyFindings,
+      list,
+    } as unknown as FormTemplateLifecycleService;
     const hook = await renderHook(
       () => useFormTemplateCatalogVM({ service }),
       {},
@@ -28,7 +34,7 @@ describe("useFormTemplateCatalogVM", () => {
 
     let saved: IFormTemplateVersion | undefined;
     await act(async () => {
-      saved = await hook.getResult().createDraft(DRAFT);
+      saved = await hook.getResult().createFamily(DRAFT);
     });
 
     expect(saved).toBeUndefined();
@@ -43,4 +49,3 @@ describe("useFormTemplateCatalogVM", () => {
     hook.unmount();
   });
 });
-

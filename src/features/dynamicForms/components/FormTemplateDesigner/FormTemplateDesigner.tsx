@@ -5,6 +5,7 @@ import {
   TextField,
 } from "@fluentui/react";
 import type { IFormFieldDefinition } from "../../models/formField";
+import type { IFrmFinding } from "../../models/frmFinding";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
 import styles from "../DynamicForms.module.scss";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
@@ -26,6 +27,7 @@ const createField = (displayOrder: number): IFormFieldDefinition => ({
 export interface IFormTemplateDesignerProps {
   template: IFormTemplateVersion;
   fields: readonly IFormFieldDefinition[];
+  findings?: readonly IFrmFinding[];
   isSaving?: boolean;
   canCreateNextDraft?: boolean;
   onFieldsChange(fields: readonly IFormFieldDefinition[]): void;
@@ -41,6 +43,7 @@ export interface IFormTemplateDesignerProps {
 export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   template,
   fields,
+  findings = [],
   isSaving,
   canCreateNextDraft = true,
   onFieldsChange,
@@ -91,6 +94,9 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   };
 
   const selectedField = fields[selectedIndex];
+  const getFindingMessage = (fieldCode: string): string | undefined =>
+    findings.find((finding) =>
+      finding.severity === "blocking" && finding.fieldCode === fieldCode)?.message;
   const toLocalInput = (value: string | undefined): string => {
     if (!value) return "";
     const date = new Date(value);
@@ -134,7 +140,9 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 />
               </>
             )}
-            {template.status === "Published" && canCreateNextDraft && (
+            {(template.status === "Published" ||
+              template.status === "Archived") &&
+              canCreateNextDraft && (
               <PrimaryButton
                 text="Tạo phiên bản nháp mới"
                 onClick={onCreateNextDraft}
@@ -150,6 +158,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 label="Hiệu lực từ"
                 type="datetime-local"
                 value={toLocalInput(template.effectiveFrom)}
+                errorMessage={getFindingMessage("EffectiveFrom")}
                 onChange={(_event, value) => onTemplateChange?.({
                   effectiveFrom: toIso(value || ""),
                 })}
@@ -158,6 +167,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 label="Hiệu lực đến"
                 type="datetime-local"
                 value={toLocalInput(template.effectiveTo)}
+                errorMessage={getFindingMessage("EffectiveTo")}
                 onChange={(_event, value) => onTemplateChange?.({
                   effectiveTo: toIso(value || ""),
                 })}

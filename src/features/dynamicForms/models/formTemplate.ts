@@ -41,7 +41,7 @@ export interface IFormTemplateVersion {
   effectiveTo?: string;
 }
 
-export const getTemplateVersionKey = (
-  templateCode: string,
-  version: number,
-): string => `${templateCode.trim().toUpperCase()}::${version}`;
+export type IFormTemplateDraftInput = Omit<
+  IFormTemplateVersion,
+  "version" | "status"
+>;

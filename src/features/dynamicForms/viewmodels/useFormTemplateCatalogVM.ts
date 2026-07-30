@@ -1,5 +1,10 @@
 import * as React from "react";
-import type { IFormTemplateVersion } from "../models/formTemplate";
+import type { IFrmFinding } from "../models/frmFinding";
+import { hasBlockingFindings } from "../models/frmFinding";
+import type {
+  IFormTemplateDraftInput,
+  IFormTemplateVersion,
+} from "../models/formTemplate";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
 import { presentFrmError } from "./frmErrorPresenter";
 import { useTransientFrmMessage } from "./useTransientFrmMessage";
@@ -16,6 +21,8 @@ export const useFormTemplateCatalogVM = ({
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string>();
+  const [draftFindings, setDraftFindings] =
+    React.useState<readonly IFrmFinding[]>([]);
   const {
     dismissMessage: dismissMutationError,
     message: mutationError,
@@ -54,13 +61,17 @@ export const useFormTemplateCatalogVM = ({
       ].some((value) => value.toLowerCase().includes(normalizedSearch)))
     : templates;
 
-  const createDraft = React.useCallback(async (
-    draft: IFormTemplateVersion,
+  const createFamily = React.useCallback(async (
+    input: IFormTemplateDraftInput,
   ): Promise<IFormTemplateVersion | undefined> => {
+    const findings = service.getCreateFamilyFindings(input);
+    setDraftFindings(findings);
+    if (hasBlockingFindings(findings)) return undefined;
     setIsSaving(true);
     dismissMutationError();
     try {
-      const saved = await service.saveDraft(draft);
+      const saved = await service.createNewFamily(input);
+      setDraftFindings([]);
       await reload();
       return saved;
     } catch (reason) {
@@ -75,8 +86,10 @@ export const useFormTemplateCatalogVM = ({
   }, [dismissMutationError, reload, service, showMutationError]);
 
   return {
-    createDraft,
+    clearDraftFindings: () => setDraftFindings([]),
+    createFamily,
     dismissMutationError,
+    draftFindings,
     isLoading,
     isSaving,
     loadError,
