@@ -1,5 +1,5 @@
 import * as React from "react";
-import { create } from "react-test-renderer";
+import { act, create } from "react-test-renderer";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
 import { ResponsiveMode, setResponsiveMode } from "@fluentui/react";
 import type {
@@ -7,6 +7,7 @@ import type {
   IFormTemplateVersion,
 } from "@features/dynamicForms";
 import { FormTemplateDesigner } from "@features/dynamicForms/components/FormTemplateDesigner/FormTemplateDesigner";
+import { FormTemplateFieldEditor } from "@features/dynamicForms/components/FormTemplateDesigner/FormTemplateFieldEditor";
 
 beforeAll(() => {
   initializeIcons(undefined, { disableWarnings: true });
@@ -31,6 +32,13 @@ const FIELDS: readonly IFormFieldDefinition[] = [
     required: true,
     displayOrder: 1,
   },
+  {
+    fieldCode: "Workaround",
+    label: "Biện pháp xử lý",
+    type: "MultipleLines",
+    required: true,
+    displayOrder: 2,
+  },
 ];
 
 describe("FormTemplateDesigner", () => {
@@ -44,6 +52,7 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
+      onCreateNextDraft: jest.fn(),
     }));
 
     const output = JSON.stringify(renderer.toJSON());
@@ -53,6 +62,65 @@ describe("FormTemplateDesigner", () => {
     expect(output).not.toContain("Xóa trường");
     expect(output).toContain("Lưu bản nháp");
     expect(output).toContain("Phát hành mẫu");
+    expect(renderer.root.findAllByType(FormTemplateFieldEditor)).toHaveLength(1);
+    expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
+      .toBe("RootCause");
+    renderer.unmount();
+  });
+
+  it("selects one field for editing and reorders fields deterministically", () => {
+    const onFieldsChange = jest.fn();
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      onFieldsChange,
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onCreateNextDraft: jest.fn(),
+    }));
+
+    const selectors = renderer.root.findAllByProps({ "aria-pressed": false });
+    act(() => {
+      selectors[0].props.onClick();
+    });
+    expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
+      .toBe("Workaround");
+
+    act(() => {
+      renderer.root.findByType(FormTemplateFieldEditor).props.onMoveUp();
+    });
+    expect(onFieldsChange).toHaveBeenCalledWith([
+      expect.objectContaining({ fieldCode: "Workaround", displayOrder: 1 }),
+      expect.objectContaining({ fieldCode: "RootCause", displayOrder: 2 }),
+    ]);
+    renderer.unmount();
+  });
+
+  it("keeps Published versions read-only and offers a next Draft action", () => {
+    const onCreateNextDraft = jest.fn();
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: { ...TEMPLATE, status: "Published" },
+      fields: FIELDS,
+      onFieldsChange: jest.fn(),
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onCreateNextDraft,
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).not.toContain("Lưu bản nháp");
+    expect(output).not.toContain("Phát hành mẫu");
+    const nextDraftButton = renderer.root.findAll((node) =>
+      node.props.text === "Tạo phiên bản nháp mới" &&
+      typeof node.props.onClick === "function")[0];
+    nextDraftButton?.props.onClick();
+    expect(onCreateNextDraft).toHaveBeenCalledTimes(1);
     renderer.unmount();
   });
 });

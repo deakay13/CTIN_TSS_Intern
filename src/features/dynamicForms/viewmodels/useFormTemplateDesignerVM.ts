@@ -103,6 +103,30 @@ export const useFormTemplateDesignerVM = ({
     version,
   ]);
 
+  const createNextDraft = React.useCallback(
+    async (): Promise<IFormTemplateVersion | undefined> => {
+      setIsSaving(true);
+      dismissMutationError();
+      try {
+        return await lifecycleService.createNextDraft(templateCode);
+      } catch (reason) {
+        showMutationError(presentFrmError(
+          reason,
+          "Không thể tạo phiên bản nháp mới. Vui lòng thử lại.",
+        ));
+        return undefined;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [
+      dismissMutationError,
+      lifecycleService,
+      showMutationError,
+      templateCode,
+    ],
+  );
+
   const requestPublish = React.useCallback((): void => {
     const findings = fieldService.validateFields(fields);
     if (findings.length > 0) {
@@ -122,6 +146,7 @@ export const useFormTemplateDesignerVM = ({
   }, [dismissMutationError]);
 
   return {
+    createNextDraft,
     dismissMutationError,
     fields,
     isLoading,

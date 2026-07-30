@@ -67,6 +67,13 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
         onPreview={() =>
           navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/${version}/preview`)}
         onPublish={vm.requestPublish}
+        onCreateNextDraft={() => {
+          void vm.createNextDraft().then((draft) => {
+            if (draft) {
+              navigate(`/admin/form-templates/${encodeURIComponent(draft.templateCode)}/${draft.version}`);
+            }
+          });
+        }}
       />
       <PublishConfirmationDialog
         hidden={!vm.publishOpen}

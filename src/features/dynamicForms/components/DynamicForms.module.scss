@@ -215,6 +215,79 @@
   margin-bottom: 12px;
 }
 
+.designerWorkspace {
+  align-items: start;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.fieldSelectorList {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fieldSelectorButton {
+  background: #ffffff;
+  border: 1px solid #d2d0ce;
+  color: #323130;
+  cursor: pointer;
+  display: grid;
+  gap: 4px;
+  min-height: 44px;
+  padding: 10px 12px;
+  text-align: left;
+  width: 100%;
+}
+
+.fieldSelectorButton span {
+  color: #605e5c;
+  font-size: 12px;
+}
+
+.fieldSelectorButton:hover,
+.fieldSelectorButton:focus-visible {
+  border-color: #0078d4;
+}
+
+.fieldSelectorButtonActive {
+  background: #deecf9;
+  border-color: #0078d4;
+}
+
+.fieldEditor {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.fieldEditorHeader {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.fieldEditorHeader h2,
+.fieldEditorHeader p {
+  margin: 0;
+}
+
+.fieldOrderActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .fieldSummary {
   align-items: center;
   display: grid;
@@ -442,8 +515,14 @@
 
   .fieldGrid,
   .fieldConfiguration,
-  .fieldSummary {
+  .fieldSummary,
+  .designerWorkspace {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fieldOrderActions,
+  .fieldOrderActions > button {
+    width: 100%;
   }
 
   .actions {

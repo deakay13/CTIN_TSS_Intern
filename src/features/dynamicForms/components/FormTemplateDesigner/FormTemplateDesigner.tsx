@@ -1,30 +1,18 @@
 import * as React from "react";
 import {
   DefaultButton,
-  Dropdown,
-  type IDropdownOption,
   PrimaryButton,
-  TextField,
-  Toggle,
 } from "@fluentui/react";
-import {
-  FORM_FIELD_TYPES,
-  type IFormFieldDefinition,
-} from "../../models/formField";
+import type { IFormFieldDefinition } from "../../models/formField";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
 import styles from "../DynamicForms.module.scss";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import {
-  getFormFieldTypeLabel,
   getFormScopeLabel,
   getTemplateStatusLabel,
 } from "../frmUiLabels";
-import { FieldConfigurationDetails } from "./FieldConfigurationDetails";
-
-const FIELD_TYPE_OPTIONS: IDropdownOption[] = FORM_FIELD_TYPES.map((type) => ({
-  key: type,
-  text: getFormFieldTypeLabel(type),
-}));
+import { FormTemplateFieldEditor } from "./FormTemplateFieldEditor";
+import { FormTemplateFieldList } from "./FormTemplateFieldList";
 
 const createField = (displayOrder: number): IFormFieldDefinition => ({
   fieldCode: `Field${displayOrder}`,
@@ -44,6 +32,7 @@ export interface IFormTemplateDesignerProps {
   onEmailTemplates(): void;
   onPreview(): void;
   onPublish(): void;
+  onCreateNextDraft(): void;
 }
 
 export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
@@ -56,7 +45,18 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   onEmailTemplates,
   onPreview,
   onPublish,
+  onCreateNextDraft,
 }) => {
+  const [selectedIndex, setSelectedIndex] = React.useState(0);
+
+  React.useEffect(() => {
+    if (fields.length === 0) {
+      setSelectedIndex(0);
+    } else if (selectedIndex >= fields.length) {
+      setSelectedIndex(fields.length - 1);
+    }
+  }, [fields.length, selectedIndex]);
+
   const updateField = (
     index: number,
     changes: Partial<IFormFieldDefinition>,
@@ -65,6 +65,27 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
       fieldIndex === index ? { ...field, ...changes } : field,
     ));
   };
+
+  const moveSelectedField = (offset: -1 | 1): void => {
+    const targetIndex = selectedIndex + offset;
+    if (targetIndex < 0 || targetIndex >= fields.length) return;
+    const reordered = [...fields];
+    [reordered[selectedIndex], reordered[targetIndex]] =
+      [reordered[targetIndex], reordered[selectedIndex]];
+    onFieldsChange(reordered.map((field, index) => ({
+      ...field,
+      displayOrder: index + 1,
+    })));
+    setSelectedIndex(targetIndex);
+  };
+
+  const addField = (): void => {
+    const nextIndex = fields.length;
+    onFieldsChange([...fields, createField(nextIndex + 1)]);
+    setSelectedIndex(nextIndex);
+  };
+
+  const selectedField = fields[selectedIndex];
 
   return (
     <FrmManagementLayout
@@ -86,77 +107,55 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
           <div className={styles.actions}>
             <DefaultButton text="Hủy" onClick={onCancel} disabled={isSaving} />
             <DefaultButton text="Xem trước" onClick={onPreview} disabled={isSaving} />
-            <DefaultButton
-              text="Lưu bản nháp"
-              onClick={onSave}
-              disabled={isSaving || template.status !== "Draft"}
-            />
-            <PrimaryButton
-              text="Phát hành mẫu"
-              onClick={onPublish}
-              disabled={isSaving || template.status !== "Draft"}
-            />
+            {template.status === "Draft" && (
+              <>
+                <DefaultButton
+                  text="Lưu bản nháp"
+                  onClick={onSave}
+                  disabled={isSaving}
+                />
+                <PrimaryButton
+                  text="Phát hành mẫu"
+                  onClick={onPublish}
+                  disabled={isSaving}
+                />
+              </>
+            )}
+            {template.status === "Published" && (
+              <PrimaryButton
+                text="Tạo phiên bản nháp mới"
+                onClick={onCreateNextDraft}
+                disabled={isSaving}
+              />
+            )}
           </div>
         </div>
-        <div className={styles.fieldList}>
-          {fields.map((field, index) => (
-            <article className={styles.fieldCard} key={`${field.fieldCode}-${index}`}>
-              <div className={styles.fieldSummary}>
-                <strong>{field.fieldCode || `Trường ${index + 1}`}</strong>
-                <span>{getFormFieldTypeLabel(field.type)}</span>
-                <span>{field.required ? "Bắt buộc" : "Không bắt buộc"}</span>
-              </div>
-              <div className={styles.fieldGrid}>
-                <TextField
-                  label="Mã trường"
-                  value={field.fieldCode}
-                  onChange={(_event, value) => updateField(index, { fieldCode: value || "" })}
-                  disabled={template.status !== "Draft"}
-                />
-                <TextField
-                  label="Nhãn hiển thị"
-                  value={field.label}
-                  onChange={(_event, value) => updateField(index, { label: value || "" })}
-                  disabled={template.status !== "Draft"}
-                />
-                <Dropdown
-                  label="Kiểu dữ liệu"
-                  options={FIELD_TYPE_OPTIONS}
-                  selectedKey={field.type}
-                  onChange={(_event, option) => option && updateField(index, {
-                    type: option.key as IFormFieldDefinition["type"],
-                  })}
-                  disabled={template.status !== "Draft"}
-                />
-                <TextField
-                  label="Thứ tự"
-                  type="number"
-                  value={String(field.displayOrder)}
-                  onChange={(_event, value) =>
-                    updateField(index, { displayOrder: Number(value || 0) })}
-                  disabled={template.status !== "Draft"}
-                />
-              </div>
-              <FieldConfigurationDetails
-                field={field}
-                disabled={template.status !== "Draft"}
-                onChange={(changes) => updateField(index, changes)}
-              />
-              <div className={styles.actions}>
-                <Toggle
-                  label="Bắt buộc"
-                  checked={field.required}
-                  onChange={(_event, checked) => updateField(index, { required: !!checked })}
-                  disabled={template.status !== "Draft"}
-                />
-              </div>
-            </article>
-          ))}
+        <div className={styles.designerWorkspace}>
+          {fields.length > 0 ? (
+            <FormTemplateFieldList
+              fields={fields}
+              selectedIndex={selectedIndex}
+              onSelect={setSelectedIndex}
+            />
+          ) : (
+            <p role="status">Mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
+          )}
+          {selectedField && (
+            <FormTemplateFieldEditor
+              field={selectedField}
+              index={selectedIndex}
+              total={fields.length}
+              disabled={template.status !== "Draft"}
+              onChange={(changes) => updateField(selectedIndex, changes)}
+              onMoveUp={() => moveSelectedField(-1)}
+              onMoveDown={() => moveSelectedField(1)}
+            />
+          )}
         </div>
         {template.status === "Draft" && (
           <DefaultButton
             text="Thêm trường"
-            onClick={() => onFieldsChange([...fields, createField(fields.length + 1)])}
+            onClick={addField}
           />
         )}
       </section>
