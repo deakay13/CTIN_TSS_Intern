@@ -76,7 +76,7 @@ export default class TicketSlaProjectionService {
         if (pausedMinutes < 0) throw new Error("Ticket SLA cannot resume before it pauses.");
         return {
           ...target,
-          dueAt: new Date(target.dueAt.getTime() + pausedMinutes * MINUTE_IN_MILLISECONDS),
+          dueAt: this.compensateDeadline(target.dueAt, pausedMinutes, projection.calendarType, calendar),
           clock: {
             startedAt: target.clock.startedAt,
             pausedMinutes: target.clock.pausedMinutes + pausedMinutes,
@@ -153,5 +153,20 @@ export default class TicketSlaProjectionService {
       return calendar.getWorkingMinutesBetween(startAt, endAt);
     }
     return Math.floor((endAt.getTime() - startAt.getTime()) / MINUTE_IN_MILLISECONDS);
+  }
+
+  private compensateDeadline(
+    dueAt: Date,
+    pausedMinutes: number,
+    calendarType: ITicketSla["calendarType"],
+    calendar?: ISlaProjectionCalendar,
+  ): Date {
+    if (calendarType === "BusinessHours") {
+      if (!calendar || calendar.kind !== "BusinessHours") {
+        throw new Error("Business-hours SLA compensation requires its business calendar.");
+      }
+      return calendar.addWorkingMinutes(dueAt, pausedMinutes);
+    }
+    return new Date(dueAt.getTime() + pausedMinutes * MINUTE_IN_MILLISECONDS);
   }
 }

@@ -1,0 +1,141 @@
+import type { TicketSeverity } from "@features/supportCore";
+
+import type { IBusinessCalendar } from "./IBusinessCalendar";
+import type { ISlaProjectSlaMapping } from "./ISlaMapping";
+import type { ISlaPolicyAdministrationRecord } from "./ISlaPolicyAdministration";
+import type {
+  ISlaProjectionCalendar,
+  ITicketSla,
+  TicketSlaTarget,
+} from "./ITicketSla";
+import type { ISlaPauseRecord, ISlaRecalculationAudit } from "./ISlaControlWorkflow";
+
+export const TICKET_SLA_LIFECYCLE_STATES = [
+  "NotStarted",
+  "OnTrack",
+  "Warning",
+  "AtRisk",
+  "Breached",
+  "Met",
+  "Paused",
+  "NotConfigured",
+] as const;
+export type TicketSlaLifecycleState = (typeof TICKET_SLA_LIFECYCLE_STATES)[number];
+
+export const TICKET_SLA_EVENT_TYPES = [
+  "SLA_STARTED",
+  "SLA_NOT_CONFIGURED",
+  "FIRST_RESPONSE_RECORDED",
+  "TICKET_RESOLVED",
+  "SLA_WARNING",
+  "SLA_AT_RISK",
+  "SLA_BREACHED",
+  "SLA_MET",
+  "SLA_PAUSE_REQUESTED",
+  "SLA_PAUSE_APPROVED",
+  "SLA_PAUSE_REJECTED",
+  "SLA_PAUSED",
+  "SLA_RESUMED",
+  "SLA_RECALCULATED",
+] as const;
+export type TicketSlaEventType = (typeof TICKET_SLA_EVENT_TYPES)[number];
+
+export interface ITicketSlaCalendarSnapshot {
+  id?: number;
+  code: string;
+  name: string;
+  timeZone: string;
+  workingPeriods: IBusinessCalendar["workingPeriods"];
+  holidays: IBusinessCalendar["holidays"];
+}
+
+export interface ITicketSlaActuals {
+  firstResponseAt?: Date;
+  responseMinutesActual?: number;
+  resolvedAt?: Date;
+  resolutionMinutesActual?: number;
+}
+
+export interface ITicketSlaSnapshot {
+  id?: number;
+  ticketId: number;
+  ticketCode: string;
+  projectId: number;
+  severity: TicketSeverity;
+  state: TicketSlaLifecycleState;
+  projection?: ITicketSla;
+  calendarSnapshot?: ITicketSlaCalendarSnapshot;
+  actuals: ITicketSlaActuals;
+  activePause?: ISlaPauseRecord;
+  pauseHistory: readonly ISlaPauseRecord[];
+  lastRecalculation?: ISlaRecalculationAudit;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ITicketSlaEvent {
+  id?: number;
+  eventKey: string;
+  ticketSlaId?: number;
+  ticketId: number;
+  ticketCode: string;
+  projectId: number;
+  type: TicketSlaEventType;
+  occurredAt: Date;
+  actor: string;
+  target?: TicketSlaTarget;
+  state: TicketSlaLifecycleState;
+  detail?: string;
+}
+
+export interface ITicketSlaAggregate {
+  snapshot: ITicketSlaSnapshot;
+  events: readonly ITicketSlaEvent[];
+}
+
+export interface IStartTicketSlaInput {
+  ticketId: number;
+  ticketCode: string;
+  projectId: number;
+  severity: TicketSeverity;
+  openedAt: Date;
+  actor: string;
+  policies: readonly ISlaPolicyAdministrationRecord[];
+  mappings: readonly ISlaProjectSlaMapping[];
+  projectionCalendar?: ISlaProjectionCalendar;
+  businessCalendar?: IBusinessCalendar;
+  warningPercent?: number;
+  riskPercent?: number;
+  resolveAt?: Date;
+}
+
+export interface ITicketSlaTargetReadModel {
+  target: TicketSlaTarget;
+  targetMinutes: number;
+  dueAt: Date;
+  remainingMinutes: number;
+  state: TicketSlaLifecycleState;
+  actualAt?: Date;
+}
+
+export interface ITicketSlaReadModel {
+  ticketId: number;
+  ticketCode: string;
+  policyCode?: string;
+  policyVersion?: number;
+  calendarName?: string;
+  timeZone?: string;
+  state: TicketSlaLifecycleState;
+  targets: readonly ITicketSlaTargetReadModel[];
+  events: readonly ITicketSlaEvent[];
+}
+
+export interface ITicketSlaRepository {
+  getByTicketId(ticketId: number): Promise<ITicketSlaSnapshot | undefined>;
+  save(snapshot: ITicketSlaSnapshot): Promise<ITicketSlaSnapshot>;
+}
+
+export interface ITicketSlaEventRepository {
+  getByTicketSlaId(ticketSlaId: number, ticketId: number): Promise<readonly ITicketSlaEvent[]>;
+  append(event: ITicketSlaEvent): Promise<ITicketSlaEvent>;
+}

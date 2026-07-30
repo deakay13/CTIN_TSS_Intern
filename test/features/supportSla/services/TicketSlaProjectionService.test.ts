@@ -63,4 +63,35 @@ describe("TicketSlaProjectionService", () => {
 
     expect(resumed.clocks.response?.dueAt).toEqual(new Date("2026-07-22T00:45:00.000Z"));
   });
+
+  it("uses the calendar to place compensated deadlines across a non-working boundary", () => {
+    const service = new TicketSlaProjectionService();
+    const businessPolicy: ISlaPolicy = { ...policy, calendarType: "BusinessHours" };
+    const addWorkingMinutes = jest.fn((startAt: Date, minutes: number) => {
+      if (startAt.toISOString() === "2026-07-22T17:00:00.000Z" && minutes === 20) {
+        return new Date("2026-07-23T08:20:00.000Z");
+      }
+      return new Date(startAt.getTime() + minutes * 60000);
+    });
+    const calendar = {
+      kind: "BusinessHours" as const,
+      addWorkingMinutes,
+      getWorkingMinutesBetween: () => 20,
+    };
+    const projection = service.start(
+      businessPolicy,
+      new Date("2026-07-22T16:30:00.000Z"),
+      calendar,
+    );
+    const paused = service.pause(
+      projection,
+      "PendingVendor",
+      new Date("2026-07-22T16:40:00.000Z"),
+    );
+
+    const resumed = service.resume(paused, new Date("2026-07-23T10:00:00.000Z"), calendar);
+
+    expect(addWorkingMinutes).toHaveBeenCalledWith(new Date("2026-07-22T17:00:00.000Z"), 20);
+    expect(resumed.clocks.response?.dueAt).toEqual(new Date("2026-07-23T08:20:00.000Z"));
+  });
 });
