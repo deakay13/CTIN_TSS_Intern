@@ -25,6 +25,8 @@ export * from './ui/components/RoutingSimulatorPanel';
 
 // Legacy Phase 1 re-exports for backwards compatibility
 export { SupportOrganizationPage } from './pages/SupportOrganizationPage';
+export { AdmHubPage } from './pages/AdmHubPage';
+
 export type {
   HrmDirectorySyncState,
   HrmMembershipType,

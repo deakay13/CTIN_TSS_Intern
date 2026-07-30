@@ -8,5 +8,7 @@ export * from './helper';
 export * from './hooks';
 export * from './preferences';
 export * from './security';
+export * from './audit';
+
 
 

@@ -8,9 +8,13 @@ import {
   DetailsList,
   SelectionMode,
   IColumn,
-  DefaultButton
+  DefaultButton,
+  IconButton
 } from '@fluentui/react';
 import { DataScopeManagerViewModel } from '../viewmodels/DataScopeManagerViewModel';
+import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
+import { AuditService } from '../../../../core/audit/services/AuditService';
+import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
 
 export interface IDataScopePreviewPanelProps {
   isOpen: boolean;
@@ -25,6 +29,27 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
 }) => {
   const [, forceUpdate] = React.useReducer(x => x + 1, 0);
 
+  const auditVM = React.useMemo(() => {
+    const auditRepo = new MockAuditRepository();
+    const auditService = new AuditService(auditRepo);
+    return new AuditHistoryViewModel(auditService);
+  }, []);
+
+  const [auditState, setAuditState] = React.useState({
+    isOpen: false,
+    isLoading: false,
+    versions: [],
+    errorMessage: null,
+    entityTitle: '',
+  });
+
+  const handleOpenAudit = async () => {
+    const promise = auditVM.open('TSS_PermissionAssignments', 1, 'Phễu Lọc Phạm vi Dữ liệu');
+    setAuditState({ ...auditVM });
+    await promise;
+    setAuditState({ ...auditVM });
+  };
+
   const filteredTickets = viewModel.getFilteredTickets();
   const odataFilter = viewModel.getODataFilterString();
 
@@ -36,65 +61,84 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
   ];
 
   return (
-    <Panel
-      isOpen={isOpen}
-      onDismiss={onDismiss}
-      headerText="🔍 Xem trước Phễu Lọc Phạm vi Dữ liệu (Data Scope Preview)"
-      type={PanelType.custom}
-      customWidth="520px"
-      className="data-scope-preview-panel"
-      isBlocking={false}
-      closeButtonAriaLabel="Đóng"
-    >
-      <style>{`
-        .data-scope-preview-panel .ms-Panel-main {
-          width: 520px !important;
-        }
-        @media (max-width: 768px) {
-          .data-scope-preview-panel .ms-Panel-main {
-            width: 100% !important;
-          }
-        }
-        @media (min-width: 769px) and (max-width: 1024px) {
-          .data-scope-preview-panel .ms-Panel-main {
-            width: 60% !important;
-          }
-        }
-        @media (min-width: 1025px) {
+    <>
+      <Panel
+        isOpen={isOpen}
+        onDismiss={onDismiss}
+        headerText="🔍 Xem trước Phễu Lọc Phạm vi Dữ liệu (Data Scope Preview)"
+        type={PanelType.custom}
+        customWidth="520px"
+        className="data-scope-preview-panel"
+        isBlocking={false}
+        closeButtonAriaLabel="Đóng"
+      >
+        <style>{`
           .data-scope-preview-panel .ms-Panel-main {
             width: 520px !important;
           }
-        }
-      `}</style>
+          @media (max-width: 768px) {
+            .data-scope-preview-panel .ms-Panel-main {
+              width: 100% !important;
+            }
+          }
+          @media (min-width: 769px) and (max-width: 1024px) {
+            .data-scope-preview-panel .ms-Panel-main {
+              width: 60% !important;
+            }
+          }
+          @media (min-width: 1025px) {
+            .data-scope-preview-panel .ms-Panel-main {
+              width: 520px !important;
+            }
+          }
+        `}</style>
 
-      <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
-        <MessageBar messageBarType={MessageBarType.info}>
-          Tài khoản kiểm thử: <strong>{viewModel.selectedUserContext.userEmail}</strong>
-        </MessageBar>
+        <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
+          <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+            <MessageBar messageBarType={MessageBarType.info} style={{ flexGrow: 1, marginRight: '8px' }}>
+              Tài khoản kiểm thử: <strong>{viewModel.selectedUserContext.userEmail}</strong>
+            </MessageBar>
+            <IconButton
+              iconProps={{ iconName: 'History' }}
+              title="Xem lịch sử Data Scope"
+              aria-label="Xem lịch sử Data Scope"
+              onClick={handleOpenAudit}
+            />
+          </Stack>
 
-        <div style={{ padding: '12px', backgroundColor: '#f3f2f1', borderRadius: '4px' }}>
-          <h4 style={{ margin: '0 0 8px 0', fontSize: '13px', color: '#323130' }}>Chuỗi OData $filter sinh ra:</h4>
-          <code style={{ fontSize: '12px', color: '#0078d4', wordBreak: 'break-all' }}>
-            {odataFilter || '(Trống - Xem toàn bộ)'}
-          </code>
-        </div>
+          <div style={{ padding: '12px', backgroundColor: '#f3f2f1', borderRadius: '4px' }}>
+            <h4 style={{ margin: '0 0 8px 0', fontSize: '13px', color: '#323130' }}>Chuỗi OData $filter sinh ra:</h4>
+            <code style={{ fontSize: '12px', color: '#0078d4', wordBreak: 'break-all' }}>
+              {odataFilter || '(Trống - Xem toàn bộ)'}
+            </code>
+          </div>
 
-        <Stack tokens={{ childrenGap: 8 }}>
-          <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>
-            Ticket hiển thị ({filteredTickets.length} / {viewModel.mockTickets.length})
-          </h4>
-          <DetailsList
-            items={filteredTickets}
-            columns={columns}
-            selectionMode={SelectionMode.none}
-            compact
-          />
+          <Stack tokens={{ childrenGap: 8 }}>
+            <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>
+              Ticket hiển thị ({filteredTickets.length} / {viewModel.mockTickets.length})
+            </h4>
+            <DetailsList
+              items={filteredTickets}
+              columns={columns}
+              selectionMode={SelectionMode.none}
+              compact
+            />
+          </Stack>
+
+          <DefaultButton text="Cập nhật" iconProps={{ iconName: 'Refresh' }} onClick={() => forceUpdate()} />
         </Stack>
+      </Panel>
 
-        <DefaultButton text="Cập nhật" iconProps={{ iconName: 'Refresh' }} onClick={() => forceUpdate()} />
-      </Stack>
-    </Panel>
+      <AuditHistoryPanel
+        state={auditState}
+        onDismiss={() => {
+          auditVM.close();
+          setAuditState({ ...auditVM });
+        }}
+      />
+    </>
   );
 };
 
 export default DataScopePreviewPanel;
+

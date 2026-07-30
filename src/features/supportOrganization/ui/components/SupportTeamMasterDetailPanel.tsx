@@ -18,6 +18,7 @@ import {
   PivotItem,
   CommandBar,
   ICommandBarItemProps,
+  IconButton,
 } from '@fluentui/react';
 import { SupportTeamViewModel } from '../viewModels/SupportTeamViewModel';
 import { RoutingSimulatorViewModel } from '../viewModels/RoutingSimulatorViewModel';
@@ -25,6 +26,9 @@ import { TeamScopeListPanel } from './TeamScopeListPanel';
 import { RoutingSimulatorPanel } from './RoutingSimulatorPanel';
 import { ISupportTeam } from '../../domain/models';
 import { TEAM_REGIONS, TeamRegion } from '../../constants';
+import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
+import { AuditService } from '../../../../core/audit/services/AuditService';
+import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
 
 export interface ISupportTeamMasterDetailPanelProps {
   viewModel: SupportTeamViewModel;
@@ -71,6 +75,12 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
     () => new RoutingSimulatorViewModel(viewModel.routingService),
     [viewModel.routingService]
   );
+
+  const auditVM = React.useMemo(() => {
+    const auditRepo = new MockAuditRepository();
+    const auditService = new AuditService(auditRepo);
+    return new AuditHistoryViewModel(auditService);
+  }, []);
 
   React.useEffect(() => {
     void viewModel.loadData().then(() => forceUpdate());
@@ -333,13 +343,33 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         ) : (
           <Stack tokens={{ childrenGap: 16 }}>
             <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>
-                {viewModel.selectedTeamId
-                  ? viewModel.isEditing
-                    ? `Chỉnh sửa: ${viewModel.selectedTeam?.teamName}`
-                    : `Chi tiết: ${viewModel.selectedTeam?.teamName}`
-                  : 'Tạo Nhóm Hỗ trợ Mới'}
-              </h2>
+              <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+                <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>
+                  {viewModel.selectedTeamId
+                    ? viewModel.isEditing
+                      ? `Chỉnh sửa: ${viewModel.selectedTeam?.teamName}`
+                      : `Chi tiết: ${viewModel.selectedTeam?.teamName}`
+                    : 'Tạo Nhóm Hỗ trợ Mới'}
+                </h2>
+                <IconButton
+                  iconProps={{ iconName: 'History' }}
+                  title="Xem lịch sử thay đổi"
+                  ariaLabel="Xem lịch sử thay đổi"
+                  disabled={!viewModel.selectedTeamId || !viewModel.selectedTeam}
+                  onClick={async () => {
+                    if (viewModel.selectedTeamId && viewModel.selectedTeam) {
+                      const openPromise = auditVM.open(
+                        'TSS_SupportTeams',
+                        Number(viewModel.selectedTeamId),
+                        viewModel.selectedTeam.teamName
+                      );
+                      forceUpdate();
+                      await openPromise;
+                      forceUpdate();
+                    }
+                  }}
+                />
+              </Stack>
               {viewModel.selectedTeamId && !viewModel.isEditing && (
                 <PrimaryButton
                   text="Chỉnh sửa"
@@ -554,6 +584,14 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         isOpen={isSimulatorOpen}
         onDismiss={() => setIsSimulatorOpen(false)}
         viewModel={simulatorViewModel}
+      />
+
+      <AuditHistoryPanel
+        state={auditVM}
+        onDismiss={() => {
+          auditVM.close();
+          forceUpdate();
+        }}
       />
     </div>
   );

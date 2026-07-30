@@ -11,6 +11,9 @@ import {
 } from '@fluentui/react';
 import { ITeamScope } from '../../domain/models/TeamScope';
 import { TeamScopeFormDialog } from './TeamScopeFormDialog';
+import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
+import { AuditService } from '../../../../core/audit/services/AuditService';
+import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
 
 export interface ITeamScopeListPanelProps {
   teamId: string;
@@ -30,6 +33,27 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
   const [isDialogOpen, setIsDialogOpen] = React.useState<boolean>(false);
   const [editingScope, setEditingScope] = React.useState<ITeamScope | undefined>(undefined);
   const [conflictWarning, setConflictWarning] = React.useState<string | undefined>(undefined);
+
+  const auditVM = React.useMemo(() => {
+    const auditRepo = new MockAuditRepository();
+    const auditService = new AuditService(auditRepo);
+    return new AuditHistoryViewModel(auditService);
+  }, []);
+
+  const [auditState, setAuditState] = React.useState({
+    isOpen: false,
+    isLoading: false,
+    versions: [],
+    errorMessage: null,
+    entityTitle: '',
+  });
+
+  const handleOpenAudit = async (item: ITeamScope) => {
+    const promise = auditVM.open('TSS_TeamScopes', Number(item.id), item.scopeValueKey || item.scopeType);
+    setAuditState({ ...auditVM });
+    await promise;
+    setAuditState({ ...auditVM });
+  };
 
   const columns: IColumn[] = [
     {
@@ -83,16 +107,24 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
     },
     {
       key: 'actions',
-      name: 'Action',
-      minWidth: 80,
-      maxWidth: 100,
+      name: 'Actions',
+      minWidth: 100,
+      maxWidth: 120,
       onRender: (item: ITeamScope) => (
-        <IconButton
-          aria-label={`Xóa scope ${item.id}`}
-          iconProps={{ iconName: 'Delete' }}
-          title="Xóa scope"
-          onClick={() => handleDelete(item.id)}
-        />
+        <Stack horizontal tokens={{ childrenGap: 4 }}>
+          <IconButton
+            aria-label={`Xem lịch sử thay đổi scope ${item.id}`}
+            iconProps={{ iconName: 'History' }}
+            title="Xem lịch sử thay đổi scope"
+            onClick={() => handleOpenAudit(item)}
+          />
+          <IconButton
+            aria-label={`Xóa scope ${item.id}`}
+            iconProps={{ iconName: 'Delete' }}
+            title="Xóa scope"
+            onClick={() => handleDelete(item.id)}
+          />
+        </Stack>
       ),
     },
   ];
@@ -168,8 +200,17 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
         }}
         onSave={handleSaveScope}
       />
+
+      <AuditHistoryPanel
+        state={auditState}
+        onDismiss={() => {
+          auditVM.close();
+          setAuditState({ ...auditVM });
+        }}
+      />
     </Stack>
   );
 };
 
 export default TeamScopeListPanel;
+
