@@ -59,6 +59,8 @@ export const useFormTemplateDesignerVM = ({
     setIsSaving(true);
     dismissMutationError();
     try {
+      if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
+      setTemplate(await lifecycleService.saveDraft(template));
       setFields(await fieldService.saveFields(templateCode, version, fields));
     } catch (reason) {
       showMutationError(presentFrmError(
@@ -73,8 +75,10 @@ export const useFormTemplateDesignerVM = ({
     dismissMutationError,
     fieldService,
     fields,
+    lifecycleService,
     showMutationError,
     templateCode,
+    template,
     version,
   ]);
 
@@ -82,6 +86,8 @@ export const useFormTemplateDesignerVM = ({
     setIsSaving(true);
     dismissMutationError();
     try {
+      if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
+      await lifecycleService.saveDraft(template);
       await fieldService.saveFields(templateCode, version, fields);
       setTemplate(await lifecycleService.publish(templateCode, version));
       setPublishOpen(false);
@@ -100,6 +106,7 @@ export const useFormTemplateDesignerVM = ({
     lifecycleService,
     showMutationError,
     templateCode,
+    template,
     version,
   ]);
 
@@ -145,6 +152,13 @@ export const useFormTemplateDesignerVM = ({
     setFields(nextFields);
   }, [dismissMutationError]);
 
+  const updateTemplate = React.useCallback((
+    changes: Partial<IFormTemplateVersion>,
+  ): void => {
+    dismissMutationError();
+    setTemplate((current) => current ? { ...current, ...changes } : current);
+  }, [dismissMutationError]);
+
   return {
     createNextDraft,
     dismissMutationError,
@@ -159,6 +173,7 @@ export const useFormTemplateDesignerVM = ({
     reload,
     saveFields,
     setFields: updateFields,
+    setTemplate: updateTemplate,
     setPublishOpen,
     template,
   };

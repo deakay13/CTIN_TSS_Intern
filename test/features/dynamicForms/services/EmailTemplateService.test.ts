@@ -1,18 +1,21 @@
 import {
-  createMockFrmRuntime,
-  type IMockFrmActor,
-} from "@features/supportMock";
+  createFrmTestRuntime,
+  type IFrmTestActor,
+} from "../fakes/frmTestBuilders";
 
-const manager: IMockFrmActor = {
+const manager: IFrmTestActor = {
   isActive: true,
   roles: ["OperationsManager"],
 };
 
 describe("Email Template lifecycle", () => {
   it("creates the next Draft version and archives the previous Published version", async () => {
-    const { emailService } = createMockFrmRuntime(manager);
+    const { emailService } = createFrmTestRuntime(manager);
 
-    const draft = await emailService.createNextDraft("Acknowledgement");
+    const draft = await emailService.createNextDraft({
+      templateType: "Acknowledgement",
+      scope: { type: "Default" },
+    });
     expect(draft).toMatchObject({
       templateType: "Acknowledgement",
       version: 2,
@@ -21,7 +24,11 @@ describe("Email Template lifecycle", () => {
       priority: 100,
     });
 
-    const published = await emailService.publish("Acknowledgement", 2);
+    const published = await emailService.publish({
+      templateType: "Acknowledgement",
+      scope: { type: "Default" },
+      version: 2,
+    });
     const versions = await emailService.list();
     expect(published.status).toBe("Published");
     expect(versions.find((item) =>
@@ -30,26 +37,36 @@ describe("Email Template lifecycle", () => {
   });
 
   it("does not create a second Draft for the same Email Template type", async () => {
-    const { emailService } = createMockFrmRuntime(manager);
+    const { emailService } = createFrmTestRuntime(manager);
 
-    await expect(emailService.createNextDraft("Resolution"))
+    await expect(emailService.createNextDraft({
+      templateType: "Resolution",
+      scope: { type: "Default" },
+    }))
       .rejects.toThrow("đã có một phiên bản Bản nháp");
   });
 
   it("denies publish to a read-only Regional Lead", async () => {
-    const regionalLead: IMockFrmActor = {
+    const regionalLead: IFrmTestActor = {
       isActive: true,
       roles: ["RegionalLead"],
     };
-    const { emailService } = createMockFrmRuntime(regionalLead);
+    const { emailService } = createFrmTestRuntime(regionalLead);
 
-    await expect(emailService.publish("Resolution", 1))
+    await expect(emailService.publish({
+      templateType: "Resolution",
+      scope: { type: "Default" },
+      version: 1,
+    }))
       .rejects.toThrow("Cần quyền 'PublishTemplates' để thực hiện thao tác này.");
   });
 
   it("rejects an invalid Email scope or priority before persistence", async () => {
-    const { emailService } = createMockFrmRuntime(manager);
-    const draft = await emailService.createNextDraft("Acknowledgement");
+    const { emailService } = createFrmTestRuntime(manager);
+    const draft = await emailService.createNextDraft({
+      templateType: "Acknowledgement",
+      scope: { type: "Default" },
+    });
 
     await expect(emailService.saveDraft({
       ...draft,
@@ -65,8 +82,11 @@ describe("Email Template lifecycle", () => {
   });
 
   it("reports a readable blocking variable error", async () => {
-    const { emailService } = createMockFrmRuntime(manager);
-    const draft = await emailService.createNextDraft("Acknowledgement");
+    const { emailService } = createFrmTestRuntime(manager);
+    const draft = await emailService.createNextDraft({
+      templateType: "Acknowledgement",
+      scope: { type: "Default" },
+    });
 
     await expect(emailService.saveDraft({
       ...draft,

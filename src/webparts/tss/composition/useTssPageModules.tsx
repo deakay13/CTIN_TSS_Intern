@@ -15,10 +15,10 @@ import { useSlaPageModule } from "./modules/slaModule";
  * module file; the hook order below must remain unchanged.
  */
 export const useTssPageModules = (
-  _context: WebPartContext,
+  context: WebPartContext,
   currentUser: ICurrentUser,
 ) => {
-  const runtime = useTssRuntime(currentUser);
+  const runtime = useTssRuntime(context, currentUser);
   const modules = [
     usePlatformPageModule(currentUser, runtime),
     useAdmPageModule(runtime),

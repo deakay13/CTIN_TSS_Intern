@@ -9,6 +9,7 @@ import {
 import {
   DEFAULT_EMAIL_TEMPLATE_PRIORITY,
   EMAIL_VARIABLE_WHITELIST,
+  getEmailTemplateVersionKey,
   type EmailTemplateType,
   type IEmailTemplateVersion,
 } from "../../models/emailTemplate";
@@ -30,6 +31,7 @@ import { EmailTemplateStartDraft } from "./EmailTemplateStartDraft";
 const SCOPE_OPTIONS: IDropdownOption[] = FORM_SCOPE_TYPES.map((scope) => ({
   key: scope,
   text: getFormScopeLabel(scope),
+  disabled: scope === "TicketType",
 }));
 
 export interface IEmailPreviewSampleOption {
@@ -76,16 +78,22 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 }) => {
   const [isStartingDraft, setIsStartingDraft] = React.useState(false);
   const selectableTemplates = selected && !templates.some((template) =>
-    template.templateType === selected.templateType &&
-    template.version === selected.version)
+    getEmailTemplateVersionKey(template) ===
+      getEmailTemplateVersionKey(selected))
     ? [selected, ...templates]
     : templates;
   const options: IDropdownOption[] = selectableTemplates.map((template) => ({
-    key: `${template.templateType}::${template.version}`,
-    text: `${getEmailTemplateTypeLabel(template.templateType)} · v${template.version} · ${getTemplateStatusLabel(template.status)}`,
+    key: getEmailTemplateVersionKey(template),
+    text: [
+      getEmailTemplateTypeLabel(template.templateType),
+      getFormScopeLabel(template.scope.type),
+      template.scope.valueKey || "",
+      `v${template.version}`,
+      getTemplateStatusLabel(template.status),
+    ].filter(Boolean).join(" · "),
   }));
   const selectedKey = selected
-    ? `${selected.templateType}::${selected.version}`
+    ? getEmailTemplateVersionKey(selected)
     : undefined;
   const isDraft = selected?.status === "Draft";
   const scopeType = selected?.scope?.type || "Default";
@@ -124,7 +132,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
               selectedKey={selectedKey}
               onChange={(_event, option) => {
                 const next = selectableTemplates.find((template) =>
-                  `${template.templateType}::${template.version}` === option?.key);
+                  getEmailTemplateVersionKey(template) === option?.key);
                 if (next) onSelect(next);
               }}
             />

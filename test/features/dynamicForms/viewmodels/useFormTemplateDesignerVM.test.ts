@@ -33,6 +33,7 @@ describe("useFormTemplateDesignerVM publish flow", () => {
     } as unknown as FieldDefinitionService;
     const lifecycleService = {
       get: jest.fn(async () => DRAFT),
+      saveDraft: jest.fn(async () => DRAFT),
       publish: jest.fn(async () => {
         throw new Error("Fetch failed at https://tenant.sharepoint.com");
       }),
@@ -62,4 +63,3 @@ describe("useFormTemplateDesignerVM publish flow", () => {
     hook.unmount();
   });
 });
-

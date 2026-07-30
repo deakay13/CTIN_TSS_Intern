@@ -4,12 +4,20 @@ export type {
   IFrmAuthorizationPort,
 } from "./contracts/IFrmAuthorizationPort";
 export type { IFrmScopeCatalogPort } from "./contracts/IFrmScopeCatalogPort";
+export {
+  FRM_SHAREPOINT_CAPABILITIES,
+  type IFrmRuntimeCapabilities,
+} from "./contracts/IFrmRuntimeCapabilities";
 export type { IFormResponseRepository } from "./contracts/IFormResponseRepository";
 export type { IFormTemplateRepository } from "./contracts/IFormTemplateRepository";
 export {
   EMAIL_TEMPLATE_TYPES,
+  getEmailTemplateIdentity,
+  getEmailTemplateVersionKey,
   type EmailTemplateType,
   type EmailVariableValues,
+  type IEmailTemplateDraftIdentity,
+  type IEmailTemplateIdentity,
   type IEmailTemplateVersion,
 } from "./models/emailTemplate";
 export {

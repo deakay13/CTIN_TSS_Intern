@@ -49,7 +49,10 @@ describe("useEmailTemplateVM", () => {
     await act(async () => {
       await hook.getResult().startDraft("Acknowledgement");
     });
-    expect(createNextDraft).toHaveBeenCalledWith("Acknowledgement");
+    expect(createNextDraft).toHaveBeenCalledWith({
+      templateType: "Acknowledgement",
+      scope: { type: "Default" },
+    });
     expect(hook.getResult().selected).toEqual(expect.objectContaining({
       templateType: "Acknowledgement",
       version: 2,
@@ -58,4 +61,3 @@ describe("useEmailTemplateVM", () => {
     hook.unmount();
   });
 });
-

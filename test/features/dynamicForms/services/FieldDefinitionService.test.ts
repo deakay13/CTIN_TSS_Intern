@@ -1,16 +1,16 @@
 import {
-  createMockFrmRuntime,
-  type IMockFrmActor,
-} from "@features/supportMock";
+  createFrmTestRuntime,
+  type IFrmTestActor,
+} from "../fakes/frmTestBuilders";
 
-const manager: IMockFrmActor = {
+const manager: IFrmTestActor = {
   isActive: true,
   roles: ["OperationsManager"],
 };
 
 describe("FieldDefinitionService", () => {
   it("keeps field configuration ordered and unique within a version", async () => {
-    const { fieldService } = createMockFrmRuntime(manager);
+    const { fieldService } = createFrmTestRuntime(manager);
     const saved = await fieldService.saveFields("CLOSE-DEFAULT", 2, [
       {
         fieldCode: "Second",

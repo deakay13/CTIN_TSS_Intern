@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { PageState } from "@core/ui/page/PageState";
 import {
   EmailTemplatePage,
   FormTemplateCatalogPage,
@@ -14,30 +15,54 @@ type FrmRouteKey = IFrmRouteDefinition["key"];
 
 export const useFrmPageModule = (
   runtime: TssRuntime,
-): ITssPageModule<FrmRouteKey> => ({
-  key: "frm",
-  pages: {
+): ITssPageModule<FrmRouteKey> => {
+  if (runtime.frm.status !== "ready" || !runtime.frm.services) {
+    const state = runtime.frm.status === "loading"
+      ? <PageState kind="loading" message="Đang kết nối dữ liệu FRM..." />
+      : (
+        <PageState
+          kind="error"
+          message={runtime.frm.error ||
+            "Không thể kết nối dữ liệu FRM từ SharePoint."}
+          action={{ label: "Thử lại", onClick: runtime.frm.retry }}
+        />
+      );
+    return {
+      key: "frm",
+      pages: {
+        frmTemplates: state,
+        frmTemplateDesigner: state,
+        frmEmailTemplates: state,
+        frmTemplatePreview: state,
+      },
+    };
+  }
+  const services = runtime.frm.services;
+  return {
+    key: "frm",
+    pages: {
     frmTemplates: (
-      <FormTemplateCatalogPage service={runtime.frm.lifecycleService} />
+      <FormTemplateCatalogPage service={services.lifecycleService} />
     ),
     frmTemplateDesigner: (
       <FormTemplateDesignerRoutePage
-        fieldService={runtime.frm.fieldService}
-        lifecycleService={runtime.frm.lifecycleService}
+        fieldService={services.fieldService}
+        lifecycleService={services.lifecycleService}
       />
     ),
     frmEmailTemplates: (
       <EmailTemplatePage
-        service={runtime.frm.emailService}
-        previewService={runtime.frm.previewService}
+        service={services.emailService}
+        previewService={services.previewService}
       />
     ),
     frmTemplatePreview: (
       <TemplatePreviewRoutePage
-        fieldService={runtime.frm.fieldService}
-        lifecycleService={runtime.frm.lifecycleService}
-        previewService={runtime.frm.previewService}
+        fieldService={services.fieldService}
+        lifecycleService={services.lifecycleService}
+        previewService={services.previewService}
       />
     ),
-  },
-});
+    },
+  };
+};

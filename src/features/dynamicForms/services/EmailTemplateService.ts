@@ -1,10 +1,15 @@
 import type { IEmailTemplateRepository } from "../contracts/IEmailTemplateRepository";
 import type { IFrmAuthorizationPort } from "../contracts/IFrmAuthorizationPort";
+import type { IFrmRuntimeCapabilities } from "../contracts/IFrmRuntimeCapabilities";
 import type {
-  EmailTemplateType,
+  IEmailTemplateDraftIdentity,
+  IEmailTemplateIdentity,
   IEmailTemplateVersion,
 } from "../models/emailTemplate";
-import { normalizeEmailTemplateVersion } from "../models/emailTemplate";
+import {
+  isSameEmailTemplateSeries,
+  normalizeEmailTemplateVersion,
+} from "../models/emailTemplate";
 import { getEmailVariableFindings } from "./policies/emailVariablePolicy";
 import { getEmailTemplateDefinitionFindings } from "./policies/emailTemplateValidationPolicy";
 
@@ -12,6 +17,7 @@ export default class EmailTemplateService {
   public constructor(
     private readonly templates: IEmailTemplateRepository,
     private readonly authorization: IFrmAuthorizationPort,
+    private readonly capabilities: IFrmRuntimeCapabilities,
   ) {}
 
   public async list(
@@ -33,17 +39,24 @@ export default class EmailTemplateService {
   }
 
   public async createNextDraft(
-    templateType: EmailTemplateType,
+    identity: IEmailTemplateDraftIdentity,
   ): Promise<IEmailTemplateVersion> {
     this.require("ManageTemplates");
+    if (!this.capabilities.canCreateIndependentEmailVersions) {
+      throw new Error(
+        "Cấu hình SharePoint hiện tại chưa cho phép tạo phiên bản mẫu email mới.",
+      );
+    }
     const versions = (await this.templates.list())
       .map(normalizeEmailTemplateVersion)
-      .filter((template) => template.templateType === templateType);
+      .filter((template) => isSameEmailTemplateSeries(template, identity));
     if (!versions.length) {
-      throw new Error(`Không tìm thấy mẫu email ${templateType}.`);
+      throw new Error(`Không tìm thấy mẫu email ${identity.templateType}.`);
     }
     if (versions.some((template) => template.status === "Draft")) {
-      throw new Error(`Mẫu email ${templateType} đã có một phiên bản Bản nháp.`);
+      throw new Error(
+        `Mẫu email ${identity.templateType} đã có một phiên bản Bản nháp.`,
+      );
     }
     const source = versions
       .slice()
@@ -58,32 +71,30 @@ export default class EmailTemplateService {
   }
 
   public async publish(
-    templateType: EmailTemplateType,
-    version: number,
+    identity: IEmailTemplateIdentity,
   ): Promise<IEmailTemplateVersion> {
     this.require("PublishTemplates");
-    const storedDraft = await this.templates.get(templateType, version);
+    const storedDraft = await this.templates.get(identity);
     const draft = storedDraft
       ? normalizeEmailTemplateVersion(storedDraft)
       : undefined;
     if (!draft) {
       throw new Error(
-        `Không tìm thấy mẫu email ${templateType} v${version}.`,
+        `Không tìm thấy mẫu email ${identity.templateType} v${identity.version}.`,
       );
     }
     this.assertValidDraft(draft);
     return normalizeEmailTemplateVersion(
-      await this.templates.publish(templateType, version),
+      await this.templates.publish(identity),
     );
   }
 
   public async archive(
-    templateType: EmailTemplateType,
-    version: number,
+    identity: IEmailTemplateIdentity,
   ): Promise<IEmailTemplateVersion> {
     this.require("ManageTemplates");
     return normalizeEmailTemplateVersion(
-      await this.templates.archive(templateType, version),
+      await this.templates.archive(identity),
     );
   }
 

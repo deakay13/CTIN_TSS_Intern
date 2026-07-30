@@ -1,16 +1,27 @@
 import {
-  createMockFrmRuntime,
-  type IMockFrmActor,
-} from "@features/supportMock";
+  createFrmTestRuntime,
+  type IFrmTestActor,
+} from "../fakes/frmTestBuilders";
 
-const manager: IMockFrmActor = {
+const manager: IFrmTestActor = {
   isActive: true,
   roles: ["OperationsManager"],
 };
 
 describe("FormTemplateLifecycleService", () => {
+  it("blocks a new Form version when SharePoint is single-version", async () => {
+    const { lifecycleService } = createFrmTestRuntime(manager, {
+      canCreateIndependentFormVersions: false,
+      canCreateIndependentEmailVersions: true,
+      canPersistAudit: false,
+    });
+
+    await expect(lifecycleService.createNextDraft("RESOLVE-DEFAULT"))
+      .rejects.toThrow("chỉ hỗ trợ một phiên bản");
+  });
+
   it("creates and retrieves a valid version 1 Draft", async () => {
-    const { lifecycleService } = createMockFrmRuntime(manager);
+    const { lifecycleService } = createFrmTestRuntime(manager);
 
     const saved = await lifecycleService.saveDraft({
       templateCode: "APPROVE-DEFAULT",
@@ -31,7 +42,7 @@ describe("FormTemplateLifecycleService", () => {
   });
 
   it("publishes a Draft and archives the previous Published version", async () => {
-    const { lifecycleService } = createMockFrmRuntime(manager);
+    const { lifecycleService } = createFrmTestRuntime(manager);
 
     const published = await lifecycleService.publish("CLOSE-DEFAULT", 2);
 
@@ -41,7 +52,7 @@ describe("FormTemplateLifecycleService", () => {
   });
 
   it("creates the next Draft version with the previous field set", async () => {
-    const { fieldService, lifecycleService } = createMockFrmRuntime(manager);
+    const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
     await lifecycleService.publish("CLOSE-DEFAULT", 2);
 
     const draft = await lifecycleService.createNextDraft("CLOSE-DEFAULT");
@@ -56,7 +67,7 @@ describe("FormTemplateLifecycleService", () => {
   });
 
   it("archives a Published version without removing its definition or fields", async () => {
-    const { fieldService, lifecycleService } = createMockFrmRuntime(manager);
+    const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
     const before = await fieldService.getFields("RESOLVE-DEFAULT", 1);
 
     await lifecycleService.archive("RESOLVE-DEFAULT", 1);

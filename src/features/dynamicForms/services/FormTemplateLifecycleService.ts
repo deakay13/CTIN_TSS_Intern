@@ -1,4 +1,5 @@
 import type { IFrmAuthorizationPort } from "../contracts/IFrmAuthorizationPort";
+import type { IFrmRuntimeCapabilities } from "../contracts/IFrmRuntimeCapabilities";
 import type { IFrmScopeCatalogPort } from "../contracts/IFrmScopeCatalogPort";
 import type { IFormTemplateRepository } from "../contracts/IFormTemplateRepository";
 import type { IFormTemplateVersion } from "../models/formTemplate";
@@ -13,6 +14,7 @@ export default class FormTemplateLifecycleService {
     private readonly templates: IFormTemplateRepository,
     private readonly authorization: IFrmAuthorizationPort,
     private readonly scopes: IFrmScopeCatalogPort,
+    private readonly capabilities: IFrmRuntimeCapabilities,
   ) {}
 
   public async list(signal?: AbortSignal): Promise<readonly IFormTemplateVersion[]> {
@@ -55,6 +57,12 @@ export default class FormTemplateLifecycleService {
     templateCode: string,
   ): Promise<IFormTemplateVersion> {
     this.require("ManageTemplates");
+    if (!this.capabilities.canCreateIndependentFormVersions) {
+      throw new Error(
+        "Cấu hình SharePoint hiện tại chỉ hỗ trợ một phiên bản cho mỗi mã mẫu. " +
+        "Không thể tạo phiên bản mới cho tới khi khóa dữ liệu được điều chỉnh.",
+      );
+    }
     const versions = (await this.templates.list())
       .filter((template) => template.templateCode === templateCode);
     if (!versions.length) throw new Error(`Không tìm thấy mẫu '${templateCode}'.`);

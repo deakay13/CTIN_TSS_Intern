@@ -1,6 +1,9 @@
 import * as React from "react";
 import {
   DEFAULT_EMAIL_TEMPLATE_PRIORITY,
+  getEmailTemplateIdentity,
+  getEmailTemplateVersionKey,
+  isSameEmailTemplateSeries,
   type EmailTemplateType,
   type EmailVariableValues,
   type IEmailTemplateVersion,
@@ -43,10 +46,11 @@ export const useEmailTemplateVM = ({
       const loaded = await service.list();
       setTemplates(loaded);
       setSelected((current) =>
-        loaded.find((item) =>
-          item.templateType === current?.templateType &&
-          item.version === current.version,
-        ) || loaded[0],
+        current
+          ? loaded.find((item) =>
+            getEmailTemplateVersionKey(item) ===
+              getEmailTemplateVersionKey(current))
+          : loaded[0],
       );
     } catch (reason) {
       setLoadError(presentFrmError(
@@ -113,7 +117,10 @@ export const useEmailTemplateVM = ({
 
   const createNextDraft = React.useCallback(async (): Promise<void> => {
     if (selected) {
-      await runMutation(() => service.createNextDraft(selected.templateType));
+      await runMutation(() => service.createNextDraft({
+        templateType: selected.templateType,
+        scope: selected.scope,
+      }));
     }
   }, [runMutation, selected, service]);
 
@@ -122,15 +129,19 @@ export const useEmailTemplateVM = ({
   ): Promise<void> => {
     dismissMutationError();
     setPreview(undefined);
+    const identity = {
+      templateType,
+      scope: { type: "Default" as const },
+    };
     const versions = templates.filter((template) =>
-      template.templateType === templateType);
+      isSameEmailTemplateSeries(template, identity));
     const existingDraft = versions.find((template) => template.status === "Draft");
     if (existingDraft) {
       setSelected(existingDraft);
       return;
     }
     if (versions.length > 0) {
-      await runMutation(() => service.createNextDraft(templateType));
+      await runMutation(() => service.createNextDraft(identity));
       return;
     }
     setSelected({
@@ -147,7 +158,7 @@ export const useEmailTemplateVM = ({
   const publish = React.useCallback(async (): Promise<boolean> => {
     if (selected) {
       return !!await runMutation(() =>
-        service.publish(selected.templateType, selected.version));
+        service.publish(getEmailTemplateIdentity(selected)));
     }
     return false;
   }, [runMutation, selected, service]);

@@ -32,6 +32,7 @@ const SCOPE_OPTIONS: IDropdownOption[] =
   FORM_SCOPE_TYPES.map((scope) => ({
     key: scope,
     text: getFormScopeLabel(scope),
+    disabled: scope === "TicketType",
   }));
 
 export interface IFormTemplateDraftPanelProps {
@@ -48,7 +49,11 @@ interface IFormTemplateDraftErrors {
   name?: string;
   scopeValueKey?: string;
   priority?: string;
+  effectivePeriod?: string;
 }
+
+const toIsoDate = (value: string): string | undefined =>
+  value ? new Date(value).toISOString() : undefined;
 
 export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
   open,
@@ -64,6 +69,8 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
   const [scopeType, setScopeType] = React.useState<FormScopeType>("Default");
   const [scopeValueKey, setScopeValueKey] = React.useState("");
   const [priority, setPriority] = React.useState("100");
+  const [effectiveFrom, setEffectiveFrom] = React.useState("");
+  const [effectiveTo, setEffectiveTo] = React.useState("");
   const [errors, setErrors] = React.useState<IFormTemplateDraftErrors>({});
 
   React.useEffect(() => {
@@ -74,6 +81,8 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
     setScopeType("Default");
     setScopeValueKey("");
     setPriority("100");
+    setEffectiveFrom("");
+    setEffectiveTo("");
     setErrors({});
   }, [open]);
 
@@ -109,6 +118,11 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
     if (!priority.trim() || !Number.isFinite(numericPriority) || numericPriority < 0) {
       nextErrors.priority = "Độ ưu tiên phải là số lớn hơn hoặc bằng 0.";
     }
+    if (effectiveFrom && effectiveTo &&
+      new Date(effectiveFrom).getTime() > new Date(effectiveTo).getTime()) {
+      nextErrors.effectivePeriod =
+        "Hiệu lực từ không được muộn hơn Hiệu lực đến.";
+    }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -124,6 +138,8 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
       priority: numericPriority,
       version: 1,
       status: "Draft",
+      effectiveFrom: toIsoDate(effectiveFrom),
+      effectiveTo: toIsoDate(effectiveTo),
     });
   };
 
@@ -153,6 +169,33 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
           onChange={(_event, value) => {
             setTemplateCode(value || "");
             setErrors((current) => ({ ...current, templateCode: undefined }));
+            clearExternalError();
+          }}
+        />
+        <TextField
+          label="Hiệu lực từ"
+          type="datetime-local"
+          value={effectiveFrom}
+          errorMessage={errors.effectivePeriod}
+          onChange={(_event, value) => {
+            setEffectiveFrom(value || "");
+            setErrors((current) => ({
+              ...current,
+              effectivePeriod: undefined,
+            }));
+            clearExternalError();
+          }}
+        />
+        <TextField
+          label="Hiệu lực đến"
+          type="datetime-local"
+          value={effectiveTo}
+          onChange={(_event, value) => {
+            setEffectiveTo(value || "");
+            setErrors((current) => ({
+              ...current,
+              effectivePeriod: undefined,
+            }));
             clearExternalError();
           }}
         />

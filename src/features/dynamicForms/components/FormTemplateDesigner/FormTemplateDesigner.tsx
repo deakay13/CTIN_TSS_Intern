@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   DefaultButton,
   PrimaryButton,
+  TextField,
 } from "@fluentui/react";
 import type { IFormFieldDefinition } from "../../models/formField";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
@@ -26,7 +27,9 @@ export interface IFormTemplateDesignerProps {
   template: IFormTemplateVersion;
   fields: readonly IFormFieldDefinition[];
   isSaving?: boolean;
+  canCreateNextDraft?: boolean;
   onFieldsChange(fields: readonly IFormFieldDefinition[]): void;
+  onTemplateChange?(changes: Partial<IFormTemplateVersion>): void;
   onSave(): void;
   onCancel(): void;
   onEmailTemplates(): void;
@@ -39,7 +42,9 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   template,
   fields,
   isSaving,
+  canCreateNextDraft = true,
   onFieldsChange,
+  onTemplateChange,
   onSave,
   onCancel,
   onEmailTemplates,
@@ -86,6 +91,14 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   };
 
   const selectedField = fields[selectedIndex];
+  const toLocalInput = (value: string | undefined): string => {
+    if (!value) return "";
+    const date = new Date(value);
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 16);
+  };
+  const toIso = (value: string): string | undefined =>
+    value ? new Date(value).toISOString() : undefined;
 
   return (
     <FrmManagementLayout
@@ -121,7 +134,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 />
               </>
             )}
-            {template.status === "Published" && (
+            {template.status === "Published" && canCreateNextDraft && (
               <PrimaryButton
                 text="Tạo phiên bản nháp mới"
                 onClick={onCreateNextDraft}
@@ -131,6 +144,26 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
           </div>
         </div>
         <div className={styles.designerWorkspace}>
+          {template.status === "Draft" && (
+            <div className={styles.fieldConfiguration}>
+              <TextField
+                label="Hiệu lực từ"
+                type="datetime-local"
+                value={toLocalInput(template.effectiveFrom)}
+                onChange={(_event, value) => onTemplateChange?.({
+                  effectiveFrom: toIso(value || ""),
+                })}
+              />
+              <TextField
+                label="Hiệu lực đến"
+                type="datetime-local"
+                value={toLocalInput(template.effectiveTo)}
+                onChange={(_event, value) => onTemplateChange?.({
+                  effectiveTo: toIso(value || ""),
+                })}
+              />
+            </div>
+          )}
           {fields.length > 0 ? (
             <FormTemplateFieldList
               fields={fields}

@@ -1,16 +1,16 @@
 import {
-  createMockFrmRuntime,
-  type IMockFrmActor,
-} from "@features/supportMock";
+  createFrmTestRuntime,
+  type IFrmTestActor,
+} from "../fakes/frmTestBuilders";
 
-const manager: IMockFrmActor = {
+const manager: IFrmTestActor = {
   isActive: true,
   roles: ["OperationsManager"],
 };
 
 describe("FormResponseService", () => {
   it("stores a response pinned to TemplateCode and Version", async () => {
-    const { responseService } = createMockFrmRuntime(manager);
+    const { responseService } = createFrmTestRuntime(manager);
     const result = await responseService.validateAndStore({
       ticketId: 17,
       templateCode: "RESOLVE-DEFAULT",
@@ -28,7 +28,7 @@ describe("FormResponseService", () => {
   });
 
   it("does not persist an invalid required-field response", async () => {
-    const { responseService } = createMockFrmRuntime(manager);
+    const { responseService } = createFrmTestRuntime(manager);
     const result = await responseService.validateAndStore({
       ticketId: 17,
       templateCode: "RESOLVE-DEFAULT",
@@ -41,7 +41,7 @@ describe("FormResponseService", () => {
   });
 
   it("keeps a historical response pinned after a later version is published", async () => {
-    const { lifecycleService, responseService } = createMockFrmRuntime(manager);
+    const { lifecycleService, responseService } = createFrmTestRuntime(manager);
     const original = await responseService.validateAndStore({
       ticketId: 18,
       templateCode: "CLOSE-DEFAULT",

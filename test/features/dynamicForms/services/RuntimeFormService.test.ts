@@ -1,16 +1,16 @@
 import {
-  createMockFrmRuntime,
-  type IMockFrmActor,
-} from "@features/supportMock";
+  createFrmTestRuntime,
+  type IFrmTestActor,
+} from "../fakes/frmTestBuilders";
 
-const engineer: IMockFrmActor = {
+const engineer: IFrmTestActor = {
   isActive: true,
   roles: ["SupportEngineer"],
 };
 
 describe("RuntimeFormService", () => {
   it("resolves a Published template version and returns fields in display order", async () => {
-    const { runtimeService } = createMockFrmRuntime(engineer);
+    const { runtimeService } = createFrmTestRuntime(engineer);
 
     const form = await runtimeService.resolve({ action: "Close" });
 
@@ -23,7 +23,7 @@ describe("RuntimeFormService", () => {
   });
 
   it("denies runtime use when the actor is inactive", async () => {
-    const { runtimeService } = createMockFrmRuntime({
+    const { runtimeService } = createFrmTestRuntime({
       isActive: false,
       roles: ["SupportEngineer"],
     });
