@@ -19,6 +19,7 @@ import {
   CommandBar,
   ICommandBarItemProps,
   IconButton,
+  Icon,
 } from '@fluentui/react';
 import { SupportTeamViewModel } from '../viewModels/SupportTeamViewModel';
 import { RoutingSimulatorViewModel } from '../viewModels/RoutingSimulatorViewModel';
@@ -63,6 +64,232 @@ const FORM_STATUS_OPTIONS: IDropdownOption[] = [
 const pickerSuggestionsProps: IBasePickerSuggestionsProps = {
   suggestionsHeaderText: 'Gợi ý nhân sự TSS',
   noResultsFoundText: 'Không tìm thấy nhân sự phù hợp',
+};
+
+const SEARCH_BOX_STYLES = {
+  root: {
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    height: '36px',
+    backgroundColor: '#ffffff',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#9ca3af',
+      },
+      ':focus-within': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+      },
+      '::after': {
+        borderRadius: '6px',
+        borderWidth: '2px',
+      },
+    },
+  },
+  iconContainer: {
+    color: '#0078d4',
+  },
+  input: {
+    fontSize: '13px',
+    color: '#1f2937',
+  },
+};
+
+const DROPDOWN_STYLES = {
+  root: {
+    flex: 1,
+  },
+  title: {
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    height: '34px',
+    lineHeight: '32px',
+    backgroundColor: '#ffffff',
+    fontSize: '13px',
+    color: '#374151',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#0078d4',
+        backgroundColor: '#f8fafc',
+      },
+      ':focus': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+      },
+    },
+  },
+  caretDownWrapper: {
+    height: '32px',
+    lineHeight: '32px',
+    color: '#6b7280',
+  },
+  dropdownOptionText: {
+    fontSize: '13px',
+  },
+};
+
+const SIMULATOR_BUTTON_STYLES = {
+  root: {
+    borderRadius: '6px',
+    height: '34px',
+    fontSize: '12px',
+    width: '100%',
+    backgroundColor: '#f0f7ff',
+    borderColor: '#bae6fd',
+    color: '#0284c7',
+    fontWeight: 500 as const,
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        backgroundColor: '#e0f2fe',
+        borderColor: '#7dd3fc',
+        color: '#0369a1',
+      },
+    },
+  },
+  icon: {
+    color: '#0284c7',
+    fontSize: '14px',
+  },
+};
+
+const PRIMARY_BUTTON_STYLES = {
+  root: {
+    borderRadius: '6px',
+    height: '34px',
+    fontSize: '13px',
+    whiteSpace: 'nowrap',
+    minWidth: 'auto',
+    padding: '0 16px',
+    boxShadow: '0 2px 4px rgba(0, 120, 212, 0.2)',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        boxShadow: '0 4px 8px rgba(0, 120, 212, 0.3)',
+      },
+    },
+  },
+};
+
+const FORM_TEXT_FIELD_STYLES = {
+  fieldGroup: {
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    minHeight: '36px',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#9ca3af',
+      },
+      ':focus-within': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+      },
+      '::after': {
+        borderRadius: '6px',
+        borderWidth: '2px',
+      },
+    },
+  },
+  field: {
+    fontSize: '13px',
+    color: '#1f2937',
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: '13px',
+        fontWeight: '600' as const,
+        color: '#374151',
+      },
+    },
+  },
+};
+
+const FORM_DROPDOWN_STYLES = {
+  root: {
+    width: '100%',
+  },
+  title: {
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    height: '36px',
+    lineHeight: '34px',
+    backgroundColor: '#ffffff',
+    fontSize: '13px',
+    color: '#374151',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#0078d4',
+        backgroundColor: '#f8fafc',
+      },
+      ':focus': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+      },
+    },
+  },
+  caretDownWrapper: {
+    height: '34px',
+    lineHeight: '34px',
+    color: '#6b7280',
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: '13px',
+        fontWeight: '600' as const,
+        color: '#374151',
+      },
+    },
+  },
+  dropdownOptionText: {
+    fontSize: '13px',
+  },
+};
+
+const CANCEL_BUTTON_STYLES = {
+  root: {
+    borderRadius: '6px',
+    height: '34px',
+    fontSize: '13px',
+    borderColor: '#d1d5db',
+    color: '#374151',
+    fontWeight: 500 as const,
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        backgroundColor: '#f3f4f6',
+        borderColor: '#9ca3af',
+        color: '#111827',
+      },
+    },
+  },
+};
+
+const DANGER_BUTTON_STYLES = {
+  root: {
+    borderRadius: '6px',
+    height: '34px',
+    fontSize: '13px',
+    borderColor: '#fca5a5',
+    color: '#dc2626',
+    fontWeight: 500 as const,
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        backgroundColor: '#fef2f2',
+        borderColor: '#ef4444',
+        color: '#b91c1c',
+      },
+    },
+  },
 };
 
 export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPanelProps> = ({
@@ -168,6 +395,94 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   return (
     <div className="support-team-container" style={{ display: 'flex', gap: '20px', width: '100%', minHeight: '600px' }}>
       <style>{`
+        @keyframes fadeInUpStagger {
+          from {
+            opacity: 0;
+            transform: translateY(8px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes detailFadeIn {
+          from {
+            opacity: 0.5;
+            transform: scale(0.995);
+          }
+          to {
+            opacity: 1;
+            transform: scale(1);
+          }
+        }
+        .support-team-card-item {
+          transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+                      box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+                      border-color 0.18s ease,
+                      background-color 0.18s ease !important;
+          animation: fadeInUpStagger 0.22s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+        }
+        .support-team-card-item:hover {
+          transform: translateY(-2px) !important;
+          box-shadow: 0 4px 12px rgba(0, 120, 212, 0.15) !important;
+          border-color: #0078d4 !important;
+        }
+        .support-team-card-item:active {
+          transform: scale(0.985) !important;
+        }
+        .support-team-detail-content {
+          animation: detailFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .ms-BasePicker-text {
+          border-radius: 6px !important;
+          border: 1px solid #d1d5db !important;
+          min-height: 36px !important;
+          padding: 2px 8px !important;
+          transition: all 0.15s ease-in-out !important;
+        }
+        .ms-BasePicker-text:hover {
+          border-color: #9ca3af !important;
+        }
+        .ms-BasePicker-text.is-focused,
+        .ms-BasePicker-text:focus-within {
+          border-color: #0078d4 !important;
+          box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.15) !important;
+        }
+        .ms-BasePicker-text::after {
+          border-radius: 6px !important;
+        }
+        .ms-TagItem {
+          border-radius: 12px !important;
+          background-color: #eff6fc !important;
+          color: #0078d4 !important;
+          font-weight: 500 !important;
+          height: 26px !important;
+          line-height: 24px !important;
+        }
+        .ms-TagItem-close {
+          border-radius: 50% !important;
+        }
+        .ms-TextField-fieldGroup.is-disabled,
+        .ms-Dropdown-title.is-disabled {
+          border-radius: 6px !important;
+          background-color: #f8fafc !important;
+          border: 1px solid #e2e8f0 !important;
+        }
+        .ms-TextField-field.is-disabled {
+          color: '#4b5563' !important;
+        }
+        .ms-Pivot {
+          border-bottom: 1px solid #e2e8f0 !important;
+          position: relative;
+        }
+        .ms-Pivot-link {
+          margin-bottom: 0 !important;
+        }
+        .ms-Pivot-link.is-selected::before {
+          bottom: -1px !important;
+          height: 2px !important;
+          z-index: 2 !important;
+        }
         @media (max-width: 768px) {
           .support-team-container {
             flex-direction: column !important;
@@ -198,6 +513,14 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
             flex: 1 !important;
           }
         }
+        @media (prefers-reduced-motion: reduce) {
+          .support-team-card-item,
+          .support-team-detail-content {
+            animation: none !important;
+            transition: none !important;
+            transform: none !important;
+          }
+        }
       `}</style>
 
       {/* LEFT MASTER LIST */}
@@ -208,33 +531,29 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           flexDirection: 'column',
           gap: '12px',
           padding: '16px',
-          border: '1px solid #edebe9',
-          borderRadius: '4px',
-          backgroundColor: '#faf9f8',
+          border: '1px solid #e5e7eb',
+          borderRadius: '8px',
+          backgroundColor: '#ffffff',
+          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
         }}
       >
         <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Nhóm Hỗ trợ</h3>
-          <Stack horizontal tokens={{ childrenGap: 8 }}>
-            <DefaultButton
-              text="⚡ Mô phỏng Gợi ý Team"
-              iconProps={{ iconName: 'LightningBolt' }}
-              onClick={() => setIsSimulatorOpen(true)}
-              styles={{ root: { height: '32px', fontSize: '12px' } }}
-            />
-            <PrimaryButton
-              text="Tạo nhóm mới"
-              iconProps={{ iconName: 'Add' }}
-              onClick={handleCreateNew}
-              styles={{ root: { height: '32px', fontSize: '12px' } }}
-            />
-          </Stack>
+          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#1f2937' }}>
+            Nhóm Hỗ trợ ({viewModel.filteredTeams.length})
+          </h3>
+          <PrimaryButton
+            text="Tạo nhóm mới"
+            iconProps={{ iconName: 'Add' }}
+            onClick={handleCreateNew}
+            styles={PRIMARY_BUTTON_STYLES}
+          />
         </Stack>
 
         <SearchBox
           placeholder="Tìm nhóm hỗ trợ..."
           value={viewModel.searchQuery}
           onChange={handleSearchChange}
+          styles={SEARCH_BOX_STYLES}
         />
 
         <Stack horizontal tokens={{ childrenGap: 8 }}>
@@ -242,70 +561,90 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
             selectedKey={viewModel.regionFilter}
             options={REGION_OPTIONS}
             onChange={handleRegionFilterChange}
-            styles={{ root: { flex: 1 } }}
+            styles={DROPDOWN_STYLES}
           />
           <Dropdown
             selectedKey={viewModel.statusFilter}
             options={STATUS_OPTIONS}
             onChange={handleStatusFilterChange}
-            styles={{ root: { flex: 1 } }}
+            styles={DROPDOWN_STYLES}
           />
         </Stack>
+
+        <DefaultButton
+          text="Mô phỏng Gợi ý Team"
+          iconProps={{ iconName: 'LightningBolt' }}
+          onClick={() => setIsSimulatorOpen(true)}
+          styles={SIMULATOR_BUTTON_STYLES}
+        />
 
         {viewModel.isLoading ? (
           <Spinner label="Đang tải danh sách nhóm..." />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto', maxHeight: '520px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto', overflowX: 'hidden', maxHeight: '480px', padding: '4px 2px' }}>
             {viewModel.filteredTeams.length === 0 ? (
-              <div style={{ color: '#605e5c', padding: '12px', textAlign: 'center', fontSize: '13px' }}>
+              <div style={{ color: '#605e5c', padding: '16px', textAlign: 'center', fontSize: '13px' }}>
                 Không tìm thấy nhóm hỗ trợ nào.
               </div>
             ) : (
-              viewModel.filteredTeams.map((team: ISupportTeam) => {
+              viewModel.filteredTeams.map((team: ISupportTeam, index: number) => {
                 const isSelected = team.id === viewModel.selectedTeamId;
+
                 return (
                   <div
                     key={team.id}
+                    className="support-team-card-item"
                     onClick={() => handleSelectTeam(team.id)}
                     style={{
                       padding: '12px',
-                      borderRadius: '4px',
+                      borderRadius: '6px',
                       border: isSelected ? '2px solid #0078d4' : '1px solid #e1dfdd',
                       backgroundColor: isSelected ? '#eff6fc' : '#ffffff',
                       cursor: 'pointer',
-                      transition: 'all 0.2s ease',
+                      boxShadow: isSelected ? '0 2px 4px rgba(0,120,212,0.08)' : 'none',
+                      animationDelay: `${index * 35}ms`,
                     }}
                   >
                     <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-                      <span style={{ fontWeight: 600, color: '#0078d4', fontSize: '13px' }}>
-                        {team.teamCode}
+                      <span style={{ fontWeight: 600, color: '#323130', fontSize: '14px' }}>
+                        {team.teamName}
                       </span>
                       <span
                         style={{
                           fontSize: '11px',
-                          padding: '1px 6px',
-                          borderRadius: '8px',
+                          padding: '2px 8px',
+                          borderRadius: '12px',
                           backgroundColor: team.status === 'Active' ? '#e6f4ea' : '#fce8e6',
                           color: team.status === 'Active' ? '#137333' : '#c5221f',
                           fontWeight: 600,
                         }}
                       >
-                        {team.status}
+                        {team.status === 'Active' ? 'Active' : 'Inactive'}
                       </span>
                     </Stack>
-                    <div style={{ fontWeight: 500, margin: '4px 0', fontSize: '14px', color: '#323130' }}>
-                      {team.teamName}
-                    </div>
-                    <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-                      <span style={{ fontSize: '12px', color: '#605e5c' }}>Khu vực: {team.region}</span>
-                      {team.status === 'Active' && (
-                        <DefaultButton
-                          text="Vô hiệu hóa"
-                          onClick={(e) => handleDeactivate(e, team.id)}
-                          styles={{ root: { height: '24px', fontSize: '11px', padding: '0 6px' } }}
-                        />
-                      )}
+
+                    <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }} style={{ margin: '6px 0 4px 0' }}>
+                      <span
+                        style={{
+                          fontFamily: 'monospace',
+                          fontSize: '11px',
+                          backgroundColor: '#f3f2f1',
+                          padding: '1px 6px',
+                          borderRadius: '3px',
+                          color: '#0078d4',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {team.teamCode}
+                      </span>
+                      <span style={{ fontSize: '12px', color: '#605e5c' }}>• Khu vực: {team.region}</span>
                     </Stack>
+
+                    {team.description && (
+                      <div style={{ fontSize: '11px', color: '#605e5c', marginTop: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {team.description}
+                      </div>
+                    )}
                   </div>
                 );
               })
@@ -319,9 +658,10 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         className="support-team-detail"
         style={{
           padding: '20px',
-          border: '1px solid #edebe9',
-          borderRadius: '4px',
+          border: '1px solid #e5e7eb',
+          borderRadius: '8px',
           backgroundColor: '#ffffff',
+          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
         }}
       >
         {viewModel.errorMessage && (
@@ -337,11 +677,62 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         )}
 
         {!viewModel.selectedTeam && !viewModel.isEditing ? (
-          <div style={{ padding: '40px 0', textAlign: 'center', color: '#605e5c' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 500 }}>Vui lòng chọn 1 nhóm hỗ trợ hoặc nhấn "Tạo nhóm mới"</h3>
-          </div>
+          <Stack
+            verticalAlign="center"
+            horizontalAlign="center"
+            tokens={{ childrenGap: 16 }}
+            style={{
+              padding: '60px 20px',
+              textAlign: 'center',
+              backgroundColor: '#f8fafc',
+              borderRadius: '8px',
+              border: '1px dashed #cbd5e1',
+              margin: '20px 0',
+            }}
+          >
+            <div
+              style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '50%',
+                backgroundColor: '#eff6fc',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto',
+              }}
+            >
+              <Icon iconName="Group" style={{ fontSize: '32px', color: '#0078d4' }} />
+            </div>
+            <Stack tokens={{ childrenGap: 6 }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: '#1f2937' }}>
+                Chưa chọn Nhóm Hỗ trợ
+              </h3>
+              <p style={{ margin: 0, fontSize: '13px', color: '#6b7280', maxWidth: '420px' }}>
+                Vui lòng chọn 1 nhóm từ danh sách bên trái để xem thông tin chi tiết, thành viên và phạm vi định tuyến, hoặc khởi tạo nhóm mới.
+              </p>
+            </Stack>
+            <Stack horizontal tokens={{ childrenGap: 12 }} style={{ marginTop: '8px' }}>
+              <PrimaryButton
+                text="Tạo nhóm mới"
+                iconProps={{ iconName: 'Add' }}
+                onClick={handleCreateNew}
+                styles={PRIMARY_BUTTON_STYLES}
+              />
+              <DefaultButton
+                text="Mô phỏng Gợi ý Team"
+                iconProps={{ iconName: 'LightningBolt' }}
+                onClick={() => setIsSimulatorOpen(true)}
+                styles={{ root: { borderRadius: '6px', height: '32px', fontSize: '12px' } }}
+              />
+            </Stack>
+          </Stack>
         ) : (
-          <Stack tokens={{ childrenGap: 16 }}>
+          <Stack
+            key={viewModel.selectedTeamId || (viewModel.isEditing ? 'new' : 'empty')}
+            className="support-team-detail-content"
+            tokens={{ childrenGap: 16 }}
+          >
             <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
               <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
                 <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>
@@ -371,19 +762,30 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                 />
               </Stack>
               {viewModel.selectedTeamId && !viewModel.isEditing && (
-                <PrimaryButton
-                  text="Chỉnh sửa"
-                  iconProps={{ iconName: 'Edit' }}
-                  onClick={() => {
-                    viewModel.isEditing = true;
-                    forceUpdate();
-                  }}
-                />
+                <Stack horizontal tokens={{ childrenGap: 8 }}>
+                  {viewModel.selectedTeam?.status === 'Active' && (
+                    <DefaultButton
+                      text="Vô hiệu hóa"
+                      iconProps={{ iconName: 'DeactivateAccount' }}
+                      onClick={(e) => handleDeactivate(e, viewModel.selectedTeamId!)}
+                      styles={DANGER_BUTTON_STYLES}
+                    />
+                  )}
+                  <PrimaryButton
+                    text="Chỉnh sửa"
+                    iconProps={{ iconName: 'Edit' }}
+                    onClick={() => {
+                      viewModel.isEditing = true;
+                      forceUpdate();
+                    }}
+                    styles={PRIMARY_BUTTON_STYLES}
+                  />
+                </Stack>
               )}
             </Stack>
 
             <Pivot aria-label="Support Team Details">
-              <PivotItem headerText="Thông tin chung">
+              <PivotItem headerText="Thông tin chung" itemIcon="Info">
                 <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
                   <Stack horizontal tokens={{ childrenGap: 12 }}>
                     <div style={{ flex: 1 }}>
@@ -392,6 +794,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         required
                         disabled={!viewModel.isEditing || !!viewModel.selectedTeamId}
                         value={viewModel.formData.teamCode}
+                        styles={FORM_TEXT_FIELD_STYLES}
                         onChange={(_, val) => {
                           viewModel.setFormData({ teamCode: val || '' });
                           forceUpdate();
@@ -404,6 +807,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         required
                         disabled={!viewModel.isEditing}
                         value={viewModel.formData.teamName}
+                        styles={FORM_TEXT_FIELD_STYLES}
                         onChange={(_, val) => {
                           viewModel.setFormData({ teamName: val || '' });
                           forceUpdate();
@@ -420,6 +824,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         disabled={!viewModel.isEditing}
                         selectedKey={viewModel.formData.region}
                         options={FORM_REGION_OPTIONS}
+                        styles={FORM_DROPDOWN_STYLES}
                         onChange={(_, opt) => {
                           if (opt) {
                             viewModel.setFormData({ region: opt.key as TeamRegion });
@@ -435,6 +840,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         disabled={!viewModel.isEditing}
                         selectedKey={viewModel.formData.status}
                         options={FORM_STATUS_OPTIONS}
+                        styles={FORM_DROPDOWN_STYLES}
                         onChange={(_, opt) => {
                           if (opt) {
                             viewModel.setFormData({ status: opt.key as 'Active' | 'Inactive' });
@@ -451,6 +857,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                     rows={2}
                     disabled={!viewModel.isEditing}
                     value={viewModel.formData.description || ''}
+                    styles={FORM_TEXT_FIELD_STYLES}
                     onChange={(_, val) => {
                       viewModel.setFormData({ description: val || '' });
                       forceUpdate();
@@ -464,6 +871,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                     placeholder="Chọn nhân sự làm Trưởng nhóm..."
                     selectedKey={viewModel.formData.primaryLeaderId}
                     options={leaderOptions}
+                    styles={FORM_DROPDOWN_STYLES}
                     onChange={(_, opt) => {
                       if (opt) {
                         viewModel.setFormData({ primaryLeaderId: String(opt.key) });
@@ -478,18 +886,20 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         text="Lưu thay đổi"
                         onClick={handleSave}
                         disabled={viewModel.isSaving}
+                        styles={PRIMARY_BUTTON_STYLES}
                       />
                       <DefaultButton
                         text="Hủy bỏ"
                         onClick={handleCancel}
                         disabled={viewModel.isSaving}
+                        styles={CANCEL_BUTTON_STYLES}
                       />
                     </Stack>
                   )}
                 </Stack>
               </PivotItem>
 
-              <PivotItem headerText="Thành viên Team">
+              <PivotItem headerText="Thành viên Team" itemIcon="People">
                 <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
                   <div>
                     <label style={{ fontSize: '14px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
@@ -545,11 +955,13 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         text="Lưu thay đổi"
                         onClick={handleSave}
                         disabled={viewModel.isSaving}
+                        styles={PRIMARY_BUTTON_STYLES}
                       />
                       <DefaultButton
                         text="Hủy bỏ"
                         onClick={handleCancel}
                         disabled={viewModel.isSaving}
+                        styles={CANCEL_BUTTON_STYLES}
                       />
                     </Stack>
                   )}
@@ -557,7 +969,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               </PivotItem>
 
               {viewModel.selectedTeam && (
-                <PivotItem headerText="Routing Scopes">
+                <PivotItem headerText="Routing Scopes" itemIcon="BranchMerge">
                   <div style={{ paddingTop: '12px' }}>
                     <TeamScopeListPanel
                       teamId={viewModel.selectedTeam.id}

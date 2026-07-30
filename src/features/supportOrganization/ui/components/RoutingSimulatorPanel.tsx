@@ -35,6 +35,119 @@ const REGION_OPTIONS: IDropdownOption[] = [
   { key: TEAM_REGIONS.ALL, text: 'Toàn quốc (All)' },
 ];
 
+const PRIMARY_BUTTON_STYLES = {
+  root: {
+    borderRadius: '6px',
+    height: '34px',
+    fontSize: '13px',
+    boxShadow: '0 2px 4px rgba(0, 120, 212, 0.2)',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        boxShadow: '0 4px 8px rgba(0, 120, 212, 0.3)',
+      },
+    },
+  },
+};
+
+const CANCEL_BUTTON_STYLES = {
+  root: {
+    borderRadius: '6px',
+    height: '34px',
+    fontSize: '13px',
+    borderColor: '#d1d5db',
+    color: '#374151',
+    fontWeight: 500 as const,
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        backgroundColor: '#f3f4f6',
+        borderColor: '#9ca3af',
+        color: '#111827',
+      },
+    },
+  },
+};
+
+const FORM_TEXT_FIELD_STYLES = {
+  fieldGroup: {
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    height: '36px',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#9ca3af',
+      },
+      ':focus-within': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+      },
+      '::after': {
+        borderRadius: '6px',
+        borderWidth: '2px',
+      },
+    },
+  },
+  field: {
+    fontSize: '13px',
+    color: '#1f2937',
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: '13px',
+        fontWeight: '600' as const,
+        color: '#374151',
+      },
+    },
+  },
+};
+
+const FORM_DROPDOWN_STYLES = {
+  root: {
+    width: '100%',
+  },
+  title: {
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    height: '36px',
+    lineHeight: '34px',
+    backgroundColor: '#ffffff',
+    fontSize: '13px',
+    color: '#374151',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#0078d4',
+        backgroundColor: '#f8fafc',
+      },
+      ':focus': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+      },
+    },
+  },
+  caretDownWrapper: {
+    height: '34px',
+    lineHeight: '34px',
+    color: '#6b7280',
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: '13px',
+        fontWeight: '600' as const,
+        color: '#374151',
+      },
+    },
+  },
+  dropdownOptionText: {
+    fontSize: '13px',
+  },
+};
+
 export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
   isOpen,
   onDismiss,
@@ -120,7 +233,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
     <Panel
       isOpen={isOpen}
       onDismiss={onDismiss}
-      headerText="⚡ Mô phỏng Gợi ý Team"
+      headerText="Mô phỏng Gợi ý Team"
       type={PanelType.custom}
       customWidth="480px"
       className="routing-simulator-panel"
@@ -158,6 +271,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
             label="Mã dự án (Project Key)"
             placeholder="Ví dụ: PROJ-CRM"
             value={viewModel.context.projectKey || ''}
+            styles={FORM_TEXT_FIELD_STYLES}
             onChange={(_, val) => {
               viewModel.setContext({ projectKey: val || undefined });
               forceUpdate();
@@ -168,6 +282,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
             label="Mã khách hàng (Customer Key)"
             placeholder="Ví dụ: CUST-EVN"
             value={viewModel.context.customerKey || ''}
+            styles={FORM_TEXT_FIELD_STYLES}
             onChange={(_, val) => {
               viewModel.setContext({ customerKey: val || undefined });
               forceUpdate();
@@ -178,6 +293,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
             label="Công nghệ (Technology Key)"
             placeholder="Ví dụ: TECH-ORACLE"
             value={viewModel.context.technologyKey || ''}
+            styles={FORM_TEXT_FIELD_STYLES}
             onChange={(_, val) => {
               viewModel.setContext({ technologyKey: val || undefined });
               forceUpdate();
@@ -188,6 +304,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
             label="Khu vực (Region)"
             selectedKey={viewModel.context.region || ''}
             options={REGION_OPTIONS}
+            styles={FORM_DROPDOWN_STYLES}
             onChange={(_, opt) => {
               const keyVal = opt?.key ? String(opt.key) : undefined;
               viewModel.setContext({ region: keyVal });
@@ -199,6 +316,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
             label="Mức SLA (SLA Key)"
             placeholder="Ví dụ: SLA-24H"
             value={viewModel.context.slaKey || ''}
+            styles={FORM_TEXT_FIELD_STYLES}
             onChange={(_, val) => {
               viewModel.setContext({ slaKey: val || undefined });
               forceUpdate();
@@ -209,6 +327,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
             label="Mức độ sự cố (Severity)"
             placeholder="Ví dụ: Critical / High / Medium / Low"
             value={viewModel.context.severity || ''}
+            styles={FORM_TEXT_FIELD_STYLES}
             onChange={(_, val) => {
               viewModel.setContext({ severity: val || undefined });
               forceUpdate();
@@ -222,12 +341,14 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
             iconProps={{ iconName: 'Play' }}
             onClick={handleRunSimulation}
             disabled={viewModel.isLoading}
+            styles={PRIMARY_BUTTON_STYLES}
           />
           <DefaultButton
             text="Làm mới"
             iconProps={{ iconName: 'Refresh' }}
             onClick={handleReset}
             disabled={viewModel.isLoading}
+            styles={CANCEL_BUTTON_STYLES}
           />
         </Stack>
 

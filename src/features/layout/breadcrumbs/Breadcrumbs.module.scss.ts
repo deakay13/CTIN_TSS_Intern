@@ -1,12 +1,12 @@
 
 require("./Breadcrumbs.module.css");
 const styles = {
-  breadcrumbs: 'breadcrumbs_93793be3',
-  breadcrumbItem: 'breadcrumbItem_93793be3',
-  separator: 'separator_93793be3',
-  breadcrumbLink: 'breadcrumbLink_93793be3',
-  breadcrumbCurrent: 'breadcrumbCurrent_93793be3',
-  icon: 'icon_93793be3'
+  breadcrumbs: 'breadcrumbs_1c6222ae',
+  breadcrumbItem: 'breadcrumbItem_1c6222ae',
+  separator: 'separator_1c6222ae',
+  breadcrumbLink: 'breadcrumbLink_1c6222ae',
+  breadcrumbCurrent: 'breadcrumbCurrent_1c6222ae',
+  icon: 'icon_1c6222ae'
 };
 
 export default styles;

@@ -9,7 +9,7 @@ export type AdmRouteKey = "admHub";
 export const ADM_ROUTE_MODULE: ITssRouteModule<AdmRouteKey> = {
   key: "adm",
   routes: [
-    { key: "admHub", path: "/adm", label: "Quản trị hệ thống (ADM)", icon: "Shield", description: "Quản lý tổ chức HTKT, định tuyến, phân quyền và phạm vi dữ liệu.", navigationOrder: 9 },
+    { key: "admHub", path: "/adm", label: "Quản trị hệ thống", icon: "Shield", description: "Quản lý tổ chức HTKT, định tuyến, phân quyền và phạm vi dữ liệu.", navigationOrder: 9 },
   ],
 };
 

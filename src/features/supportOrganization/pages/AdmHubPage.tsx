@@ -18,6 +18,21 @@ import { PermissionPreviewPanel } from "@features/supportAccess/ui/components/Pe
 import { DataScopeManagerViewModel } from "@features/supportAccess/ui/viewmodels/DataScopeManagerViewModel";
 import { DataScopePreviewPanel } from "@features/supportAccess/ui/components/DataScopePreviewPanel";
 
+const PRIMARY_BUTTON_STYLES = {
+  root: {
+    borderRadius: "6px",
+    height: "36px",
+    fontSize: "13px",
+    boxShadow: "0 2px 4px rgba(0, 120, 212, 0.2)",
+    transition: "all 0.15s ease-in-out",
+    selectors: {
+      ":hover": {
+        boxShadow: "0 4px 8px rgba(0, 120, 212, 0.3)",
+      },
+    },
+  },
+};
+
 export interface IAdmHubPageProps {
   runtime: TssRuntime;
 }
@@ -62,73 +77,103 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime }) => {
 
   return (
     <PageLayout
-      title="Quản trị hệ thống (ADM)"
+      title="Quản trị hệ thống"
       description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
     >
-      <Stack tokens={{ childrenGap: 16 }}>
-        <Pivot
-          selectedKey={selectedTab}
-          onLinkClick={(item) => item && setSelectedTab(item.props.itemKey || "teams")}
-          headersOnly
-        >
-          <PivotItem headerText="👥 Nhân sự & Nhóm HTKT" itemKey="teams" />
-          <PivotItem headerText="🔀 Mô phỏng Định tuyến" itemKey="routing" />
-          <PivotItem headerText="🔑 Ma trận Phân quyền (RBAC)" itemKey="rbac" />
-          <PivotItem headerText="🎯 Phạm vi dữ liệu (Data Scope)" itemKey="datascope" />
-        </Pivot>
+      <style>{`
+        .adm-pivot-header {
+          padding: 6px 20px 0 20px !important;
+          background-color: #ffffff !important;
+        }
+        .adm-pivot-header .ms-Pivot {
+          border-bottom: 1px solid #e2e8f0 !important;
+          position: relative;
+        }
+        .adm-pivot-header .ms-Pivot-link {
+          margin-bottom: 0 !important;
+        }
+        .adm-pivot-header .ms-Pivot-link.is-selected::before {
+          bottom: -1px !important;
+          height: 2px !important;
+          z-index: 2 !important;
+        }
+      `}</style>
+      <div
+        style={{
+          background: "#ffffff",
+          borderRadius: "10px",
+          border: "1px solid #e2e8f0",
+          boxShadow: "0 1px 3px rgba(0, 0, 0, 0.04)",
+          overflow: "hidden",
+        }}
+      >
+        <div className="adm-pivot-header">
+          <Pivot
+            selectedKey={selectedTab}
+            onLinkClick={(item) => item && setSelectedTab(item.props.itemKey || "teams")}
+            headersOnly
+          >
+            <PivotItem headerText="Nhân sự & Nhóm HTKT" itemKey="teams" itemIcon="People" />
+            <PivotItem headerText="Mô phỏng Định tuyến" itemKey="routing" itemIcon="BranchMerge" />
+            <PivotItem headerText="Ma trận Phân quyền" itemKey="rbac" itemIcon="Permissions" />
+            <PivotItem headerText="Phạm vi dữ liệu" itemKey="datascope" itemIcon="Filter" />
+          </Pivot>
+        </div>
 
-        {selectedTab === "teams" && (
-          <SupportTeamMasterDetailPanel viewModel={teamVM} />
-        )}
+        <div style={{ padding: "20px" }}>
+          {selectedTab === "teams" && (
+            <SupportTeamMasterDetailPanel viewModel={teamVM} />
+          )}
 
-        {selectedTab === "routing" && (
-          <Stack tokens={{ childrenGap: 12 }} style={{ padding: 16, background: "#ffffff", borderRadius: 4, border: "1px solid #edebe9" }}>
-            <MessageBar messageBarType={MessageBarType.info}>
-              Công cụ thử nghiệm và kiểm tra thuật toán định tuyến tự động (Specific-First Scoring Engine & Conflict Detection).
-            </MessageBar>
-            <div>
-              <PrimaryButton text="Mở bảng Mô phỏng Định tuyến" iconProps={{ iconName: "TestAutoSolid" }} onClick={() => setIsRoutingPanelOpen(true)} />
-            </div>
-            <RoutingSimulatorPanel
-              isOpen={isRoutingPanelOpen || selectedTab === "routing"}
-              onDismiss={() => setIsRoutingPanelOpen(false)}
-              viewModel={routingVM}
-            />
-          </Stack>
-        )}
+          {selectedTab === "routing" && (
+            <Stack tokens={{ childrenGap: 12 }}>
+              <MessageBar messageBarType={MessageBarType.info}>
+                Công cụ thử nghiệm và kiểm tra thuật toán định tuyến tự động (Specific-First Scoring Engine & Conflict Detection).
+              </MessageBar>
+              <div>
+                <PrimaryButton text="Mở bảng Mô phỏng Định tuyến" iconProps={{ iconName: "TestAutoSolid" }} onClick={() => setIsRoutingPanelOpen(true)} styles={PRIMARY_BUTTON_STYLES} />
+              </div>
+              <RoutingSimulatorPanel
+                isOpen={isRoutingPanelOpen}
+                onDismiss={() => setIsRoutingPanelOpen(false)}
+                viewModel={routingVM}
+              />
+            </Stack>
+          )}
 
-        {selectedTab === "rbac" && (
-          <Stack tokens={{ childrenGap: 12 }} style={{ padding: 16, background: "#ffffff", borderRadius: 4, border: "1px solid #edebe9" }}>
-            <MessageBar messageBarType={MessageBarType.info}>
-              Ma trận tra cứu và giải trình nguồn gán phân quyền theo User, M365 Group và Support Team.
-            </MessageBar>
-            <div>
-              <PrimaryButton text="Mở ma trận tra cứu Phân quyền" iconProps={{ iconName: "Permissions" }} onClick={() => setIsPermissionPanelOpen(true)} />
-            </div>
-            <PermissionPreviewPanel
-              isOpen={isPermissionPanelOpen || selectedTab === "rbac"}
-              onDismiss={() => setIsPermissionPanelOpen(false)}
-              authService={authService}
-            />
-          </Stack>
-        )}
+          {selectedTab === "rbac" && (
+            <Stack tokens={{ childrenGap: 12 }}>
+              <MessageBar messageBarType={MessageBarType.info}>
+                Ma trận tra cứu và giải trình nguồn gán phân quyền theo User, M365 Group và Support Team.
+              </MessageBar>
+              <div>
+                <PrimaryButton text="Mở ma trận tra cứu Phân quyền" iconProps={{ iconName: "Permissions" }} onClick={() => setIsPermissionPanelOpen(true)} styles={PRIMARY_BUTTON_STYLES} />
+              </div>
+              <PermissionPreviewPanel
+                isOpen={isPermissionPanelOpen}
+                onDismiss={() => setIsPermissionPanelOpen(false)}
+                authService={authService}
+              />
+            </Stack>
+          )}
 
-        {selectedTab === "datascope" && (
-          <Stack tokens={{ childrenGap: 12 }} style={{ padding: 16, background: "#ffffff", borderRadius: 4, border: "1px solid #edebe9" }}>
-            <MessageBar messageBarType={MessageBarType.info}>
-              Động cơ phễu lọc dữ liệu dòng (Row-level Data Scope Engine & OData $filter Generator).
-            </MessageBar>
-            <div>
-              <PrimaryButton text="Mở xem trước Phễu lọc dữ liệu Data Scope" iconProps={{ iconName: "Filter" }} onClick={() => setIsDataScopePanelOpen(true)} />
-            </div>
-            <DataScopePreviewPanel
-              isOpen={isDataScopePanelOpen || selectedTab === "datascope"}
-              onDismiss={() => setIsDataScopePanelOpen(false)}
-              viewModel={dataScopeVM}
-            />
-          </Stack>
-        )}
-      </Stack>
+          {selectedTab === "datascope" && (
+            <Stack tokens={{ childrenGap: 12 }}>
+              <MessageBar messageBarType={MessageBarType.info}>
+                Động cơ phễu lọc dữ liệu dòng (Row-level Data Scope Engine & OData $filter Generator).
+              </MessageBar>
+              <div>
+                <PrimaryButton text="Mở xem trước Phễu lọc dữ liệu Data Scope" iconProps={{ iconName: "Filter" }} onClick={() => setIsDataScopePanelOpen(true)} styles={PRIMARY_BUTTON_STYLES} />
+              </div>
+              <DataScopePreviewPanel
+                isOpen={isDataScopePanelOpen}
+                onDismiss={() => setIsDataScopePanelOpen(false)}
+                viewModel={dataScopeVM}
+              />
+            </Stack>
+          )}
+        </div>
+      </div>
     </PageLayout>
   );
 };

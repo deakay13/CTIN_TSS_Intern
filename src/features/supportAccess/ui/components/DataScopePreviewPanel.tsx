@@ -16,6 +16,25 @@ import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryP
 import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
 
+const CANCEL_BUTTON_STYLES = {
+  root: {
+    borderRadius: '6px',
+    height: '34px',
+    fontSize: '13px',
+    borderColor: '#d1d5db',
+    color: '#374151',
+    fontWeight: 500 as const,
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        backgroundColor: '#f3f4f6',
+        borderColor: '#9ca3af',
+        color: '#111827',
+      },
+    },
+  },
+};
+
 export interface IDataScopePreviewPanelProps {
   isOpen: boolean;
   onDismiss: () => void;
@@ -65,7 +84,7 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
       <Panel
         isOpen={isOpen}
         onDismiss={onDismiss}
-        headerText="🔍 Xem trước Phễu Lọc Phạm vi Dữ liệu (Data Scope Preview)"
+        headerText="Xem trước Phễu Lọc Phạm vi Dữ liệu (Data Scope Preview)"
         type={PanelType.custom}
         customWidth="520px"
         className="data-scope-preview-panel"
@@ -125,7 +144,7 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
             />
           </Stack>
 
-          <DefaultButton text="Cập nhật" iconProps={{ iconName: 'Refresh' }} onClick={() => forceUpdate()} />
+          <DefaultButton text="Cập nhật" iconProps={{ iconName: 'Refresh' }} onClick={() => forceUpdate()} styles={CANCEL_BUTTON_STYLES} />
         </Stack>
       </Panel>
 

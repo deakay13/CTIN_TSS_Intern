@@ -23,6 +23,21 @@ export interface ITeamScopeListPanelProps {
   onDeleteScope: (scopeId: string) => Promise<void> | void;
 }
 
+const PRIMARY_BUTTON_STYLES = {
+  root: {
+    borderRadius: '6px',
+    height: '34px',
+    fontSize: '13px',
+    boxShadow: '0 2px 4px rgba(0, 120, 212, 0.2)',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        boxShadow: '0 4px 8px rgba(0, 120, 212, 0.3)',
+      },
+    },
+  },
+};
+
 export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
   teamId,
   teamCode,
@@ -163,6 +178,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
             setEditingScope(undefined);
             setIsDialogOpen(true);
           }}
+          styles={PRIMARY_BUTTON_STYLES}
         />
       </Stack>
 
