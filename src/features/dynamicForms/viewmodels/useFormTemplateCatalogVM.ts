@@ -20,7 +20,7 @@ export const useFormTemplateCatalogVM = ({
     try {
       setTemplates(await service.list());
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load Form Templates.");
+      setError(reason instanceof Error ? reason.message : "Không thể tải danh sách mẫu biểu mẫu.");
     } finally {
       setIsLoading(false);
     }

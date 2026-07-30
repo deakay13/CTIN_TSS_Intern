@@ -20,7 +20,7 @@ export const useMockTssRuntime = (
   const adm = useMockAdmRuntime(currentUser);
   const mdm = useMockMdmRuntime();
   const sla = useMockSlaRuntime();
-  const frm = useMockFrmRuntime();
+  const frm = useMockFrmRuntime(adm.access);
   const platform = useMockPlatformRuntime(currentUser, options, adm, mdm, sla);
 
   return {

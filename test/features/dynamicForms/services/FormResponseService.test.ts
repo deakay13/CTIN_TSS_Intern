@@ -24,7 +24,7 @@ describe("FormResponseService", () => {
       templateCode: "RESOLVE-DEFAULT",
       version: 1,
     });
-    expect(result.response?.responseSummary).toContain("Resolution details");
+    expect(result.response?.responseSummary).toContain("Chi tiết xử lý");
   });
 
   it("does not persist an invalid required-field response", async () => {

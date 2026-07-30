@@ -41,7 +41,7 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
     ]).then(([template, fields]) => {
       if (active && template) setForm({ template, fields });
     }).catch((reason) => {
-      if (active) setError(reason instanceof Error ? reason.message : "Unable to load preview.");
+      if (active) setError(reason instanceof Error ? reason.message : "Không thể tải bản xem trước.");
     }).finally(() => {
       if (active) setIsLoading(false);
     });
@@ -51,18 +51,18 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
   }, [decodedCode, fieldService, lifecycleService, validRoute, version]);
 
   if (!validRoute) return <Navigate to="/admin/form-templates" replace />;
-  if (isLoading) return <PageState kind="loading" message="Loading preview..." />;
+  if (isLoading) return <PageState kind="loading" message="Đang tải bản xem trước..." />;
   if (error) return <PageState kind="error" message={error} />;
-  if (!form) return <PageState kind="empty" message="Form Template was not found." />;
+  if (!form) return <PageState kind="empty" message="Không tìm thấy mẫu biểu mẫu." />;
 
   return (
     <section className={styles.shell} aria-labelledby="frm-preview-title">
       <div className={styles.header}>
         <div>
-          <h1 id="frm-preview-title">Preview {form.template.templateCode} v{form.template.version}</h1>
-          <p>Sample Ticket preview. No response will be stored.</p>
+          <h1 id="frm-preview-title">Xem trước {form.template.templateCode} v{form.template.version}</h1>
+          <p>Dữ liệu yêu cầu mẫu chỉ dùng để xem trước và sẽ không được lưu.</p>
         </div>
-        <DefaultButton text="Back to designer" onClick={() => navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/${version}`)} />
+        <DefaultButton text="Quay lại thiết kế" onClick={() => navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/${version}`)} />
       </div>
       {vm.findings.length > 0 && (
         <MessageBar messageBarType={MessageBarType.error}>

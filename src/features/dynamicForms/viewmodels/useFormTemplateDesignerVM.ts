@@ -35,7 +35,7 @@ export const useFormTemplateDesignerVM = ({
       setTemplate(loadedTemplate);
       setFields(loadedFields);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load the Form Template.");
+      setError(reason instanceof Error ? reason.message : "Không thể tải mẫu biểu mẫu.");
     } finally {
       setIsLoading(false);
     }
@@ -51,7 +51,7 @@ export const useFormTemplateDesignerVM = ({
     try {
       setFields(await fieldService.saveFields(templateCode, version, fields));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to save fields.");
+      setError(reason instanceof Error ? reason.message : "Không thể lưu cấu hình trường.");
       throw reason;
     } finally {
       setIsSaving(false);
@@ -66,7 +66,7 @@ export const useFormTemplateDesignerVM = ({
       setTemplate(await lifecycleService.publish(templateCode, version));
       setPublishOpen(false);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to publish the template.");
+      setError(reason instanceof Error ? reason.message : "Không thể phát hành mẫu.");
     } finally {
       setIsSaving(false);
     }

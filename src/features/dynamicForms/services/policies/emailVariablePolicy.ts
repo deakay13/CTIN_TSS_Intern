@@ -31,14 +31,14 @@ export const getEmailVariableFindings = (
   let match: RegExpExecArray | null = VARIABLE_PATTERN.exec(content);
   while (match) {
     if (!ALLOWED_VARIABLES[match[1]]) {
-      findings.push(`Variable '${match[1]}' is not allowed.`);
+      findings.push(`Biến '${match[1]}' không được phép sử dụng.`);
     }
     match = VARIABLE_PATTERN.exec(content);
   }
   try {
     assertSafePlainText(content);
   } catch (error) {
-    findings.push(error instanceof Error ? error.message : "Email content is unsafe.");
+    findings.push(error instanceof Error ? error.message : "Nội dung email không an toàn.");
   }
   return findings;
 };
@@ -52,12 +52,12 @@ export const renderEmailVariables = (
     VARIABLE_PATTERN,
     (_placeholder, variable: string) => {
       if (!ALLOWED_VARIABLES[variable]) {
-        findings.push(`Variable '${variable}' is not allowed.`);
+        findings.push(`Biến '${variable}' không được phép sử dụng.`);
         return "";
       }
       const resolved = values[variable];
       if (resolved === undefined || resolved === "") {
-        findings.push(`Variable '${variable}' has no sample value.`);
+        findings.push(`Biến '${variable}' chưa có giá trị mẫu.`);
         return "";
       }
       return resolved;

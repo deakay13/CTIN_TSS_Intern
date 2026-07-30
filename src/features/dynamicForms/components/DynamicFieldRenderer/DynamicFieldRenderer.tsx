@@ -51,7 +51,7 @@ export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
     case "DateTime":
       return <TextField {...common} type="datetime-local" value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
     case "YesNo":
-      return <Toggle label={field.label} checked={typeof value === "boolean" ? value : false} onText="Yes" offText="No" disabled={disabled} onChange={(_event, checked) => onChange(!!checked)} />;
+      return <Toggle label={field.label} checked={typeof value === "boolean" ? value : false} onText="Có" offText="Không" disabled={disabled} onChange={(_event, checked) => onChange(!!checked)} />;
     case "User":
       return <TextField {...common} type="email" value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
     case "Url":

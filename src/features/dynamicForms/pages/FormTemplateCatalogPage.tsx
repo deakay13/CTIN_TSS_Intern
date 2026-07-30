@@ -30,13 +30,13 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
       await vm.reload();
       navigate(`/admin/form-templates/${encodeURIComponent(saved.templateCode)}/${saved.version}`);
     } catch (reason) {
-      setMutationError(reason instanceof Error ? reason.message : "Unable to create Draft.");
+      setMutationError(reason instanceof Error ? reason.message : "Không thể tạo bản nháp.");
     } finally {
       setIsSaving(false);
     }
   };
 
-  if (vm.isLoading) return <PageState kind="loading" message="Loading Form Templates..." />;
+  if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách mẫu biểu mẫu..." />;
   if (vm.error) return <PageState kind="error" message={vm.error} />;
 
   return (

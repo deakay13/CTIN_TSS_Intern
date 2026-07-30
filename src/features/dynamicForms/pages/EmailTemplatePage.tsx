@@ -14,15 +14,15 @@ export interface IEmailTemplatePageProps {
 
 const SAMPLE_VALUES = {
   TicketNumber: "TSS-000123",
-  Summary: "Sample Ticket summary",
+  Summary: "Tóm tắt yêu cầu mẫu",
   Status: "InProgress",
   SeverityCode: "SEV-SAMPLE",
   RequesterEmail: "requester@example.com",
   AssigneeEmail: "support@example.com",
-  ResolutionSummary: "Sample resolution",
-  ClosureEvidence: "Sample closure evidence",
+  ResolutionSummary: "Kết quả xử lý mẫu",
+  ClosureEvidence: "Bằng chứng đóng yêu cầu mẫu",
   EscalationLevel: "L2",
-  EscalationReason: "Sample escalation reason",
+  EscalationReason: "Lý do chuyển cấp mẫu",
 };
 
 export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
@@ -41,7 +41,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   };
 
 
-  if (vm.isLoading) return <PageState kind="loading" message="Loading Email Templates..." />;
+  if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách mẫu email..." />;
   if (vm.error && !vm.selected) return <PageState kind="error" message={vm.error} />;
 
   return (
@@ -67,8 +67,8 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         hidden={!publishOpen}
         templateLabel={vm.selected
           ? `${vm.selected.templateType} v${vm.selected.version}`
-          : "Email Template"}
-        message="Publishing this Email Template affects future notifications. Existing versions remain available for historical interpretation."
+          : "Mẫu email"}
+        message="Phát hành mẫu email này sẽ áp dụng cho các thông báo mới. Các phiên bản cũ vẫn được giữ để đối chiếu lịch sử."
         isPublishing={vm.isSaving}
         onCancel={() => setPublishOpen(false)}
         onPublish={() => {

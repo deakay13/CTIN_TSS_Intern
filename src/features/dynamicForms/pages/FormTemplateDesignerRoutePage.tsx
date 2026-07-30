@@ -31,9 +31,9 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
   });
 
   if (!validRoute) return <Navigate to="/admin/form-templates" replace />;
-  if (vm.isLoading) return <PageState kind="loading" message="Loading Form Template..." />;
+  if (vm.isLoading) return <PageState kind="loading" message="Đang tải mẫu biểu mẫu..." />;
   if (vm.error && !vm.template) return <PageState kind="error" message={vm.error} />;
-  if (!vm.template) return <PageState kind="empty" message="Form Template was not found." />;
+  if (!vm.template) return <PageState kind="empty" message="Không tìm thấy mẫu biểu mẫu." />;
 
   return (
     <>

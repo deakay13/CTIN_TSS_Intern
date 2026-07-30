@@ -34,10 +34,10 @@ export default class EmailTemplateService {
     const versions = (await this.templates.list())
       .filter((template) => template.templateType === templateType);
     if (!versions.length) {
-      throw new Error(`${templateType} Email Template was not found.`);
+      throw new Error(`Không tìm thấy mẫu email ${templateType}.`);
     }
     if (versions.some((template) => template.status === "Draft")) {
-      throw new Error(`${templateType} already has a Draft version.`);
+      throw new Error(`Mẫu email ${templateType} đã có một phiên bản Bản nháp.`);
     }
     const source = versions
       .slice()
@@ -57,7 +57,7 @@ export default class EmailTemplateService {
     const draft = await this.templates.get(templateType, version);
     if (!draft) {
       throw new Error(
-        `${templateType} Email Template v${version} was not found.`,
+        `Không tìm thấy mẫu email ${templateType} v${version}.`,
       );
     }
     this.assertValidDraft(draft);
@@ -74,13 +74,13 @@ export default class EmailTemplateService {
 
   private assertValidDraft(draft: IEmailTemplateVersion): void {
     if (draft.status !== "Draft") {
-      throw new Error("Only Draft Email Templates can be edited.");
+      throw new Error("Chỉ có thể chỉnh sửa mẫu email ở trạng thái Bản nháp.");
     }
     if (!Number.isInteger(draft.version) || draft.version < 1) {
-      throw new Error("Email Template version must be a positive integer.");
+      throw new Error("Phiên bản mẫu email phải là một số nguyên dương.");
     }
-    if (!draft.subject.trim()) throw new Error("Email subject is required.");
-    if (!draft.body.trim()) throw new Error("Email body is required.");
+    if (!draft.subject.trim()) throw new Error("Tiêu đề email là bắt buộc.");
+    if (!draft.body.trim()) throw new Error("Nội dung email là bắt buộc.");
     const findings = getEmailVariableFindings(draft.subject, draft.body);
     if (findings.length) throw new Error(findings.join(" "));
   }
@@ -89,7 +89,7 @@ export default class EmailTemplateService {
     permission: Parameters<IFrmAuthorizationPort["can"]>[0],
   ): void {
     if (!this.authorization.can(permission)) {
-      throw new Error(`Permission '${permission}' is required.`);
+      throw new Error(`Cần quyền '${permission}' để thực hiện thao tác này.`);
     }
   }
 }

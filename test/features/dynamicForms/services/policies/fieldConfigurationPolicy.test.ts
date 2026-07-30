@@ -23,6 +23,6 @@ describe("fieldConfigurationPolicy", () => {
       }),
     ]);
 
-    expect(findings.join(" ")).toContain("duplicated");
+    expect(findings.join(" ")).toContain("bị trùng");
   });
 });

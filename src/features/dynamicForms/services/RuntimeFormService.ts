@@ -18,7 +18,7 @@ export default class RuntimeFormService {
     signal?: AbortSignal,
   ): Promise<IResolvedRuntimeForm> {
     if (!this.authorization.can("UseRuntimeForms")) {
-      throw new Error("Permission 'UseRuntimeForms' is required.");
+      throw new Error("Cần quyền 'UseRuntimeForms' để sử dụng biểu mẫu động.");
     }
     const template = resolveRuntimeTemplate(await this.templates.list(signal), context);
     const fields = sortFieldDefinitions(

@@ -68,7 +68,7 @@ export const resolveRuntimeTemplate = (
   if (!eligible.length) {
     throw new TemplateResolutionError(
       "NO_TEMPLATE",
-      `No Published template is eligible for action '${context.action}'.`,
+      `Không có mẫu Đã phát hành phù hợp với thao tác '${context.action}'.`,
     );
   }
 
@@ -81,7 +81,7 @@ export const resolveRuntimeTemplate = (
   ) {
     throw new TemplateResolutionError(
       "AMBIGUOUS_TEMPLATE",
-      `Multiple templates have the same scope rank and priority for action '${context.action}'.`,
+      `Có nhiều mẫu cùng mức độ cụ thể và độ ưu tiên cho thao tác '${context.action}'.`,
     );
   }
   return winner;

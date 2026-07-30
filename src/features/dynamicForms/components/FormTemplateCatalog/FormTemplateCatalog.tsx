@@ -6,6 +6,11 @@ import {
 } from "@fluentui/react";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
 import styles from "../DynamicForms.module.scss";
+import {
+  getFormActionLabel,
+  getFormScopeLabel,
+  getTemplateStatusLabel,
+} from "../frmUiLabels";
 
 export interface IFormTemplateCatalogProps {
   templates: readonly IFormTemplateVersion[];
@@ -27,28 +32,28 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   <section className={styles.shell} aria-labelledby="frm-template-catalog-title">
     <div className={styles.header}>
       <div>
-        <h1 id="frm-template-catalog-title">Form Templates</h1>
-        <p>Manage versioned forms used by Ticket actions.</p>
+        <h1 id="frm-template-catalog-title">Mẫu biểu mẫu</h1>
+        <p>Quản lý các phiên bản biểu mẫu được sử dụng trong quá trình xử lý yêu cầu.</p>
       </div>
-      <PrimaryButton text="Add Form Template" onClick={onAdd} />
+      <PrimaryButton text="Thêm mẫu biểu mẫu" onClick={onAdd} />
     </div>
     <div className={styles.managementLayout}>
-      <nav className={styles.managementNav} aria-label="FRM management">
-        <DefaultButton text="Form Templates" aria-current="page" />
-        <DefaultButton text="Field Designer" disabled />
-        <DefaultButton text="Email Templates" onClick={onEmailTemplates} />
-        <DefaultButton text="Variables" onClick={onEmailTemplates} />
-        <DefaultButton text="Preview" disabled />
+      <nav className={styles.managementNav} aria-label="Quản lý biểu mẫu động">
+        <DefaultButton text="Mẫu biểu mẫu" aria-current="page" />
+        <DefaultButton text="Thiết kế trường" disabled />
+        <DefaultButton text="Mẫu email" onClick={onEmailTemplates} />
+        <DefaultButton text="Biến email" onClick={onEmailTemplates} />
+        <DefaultButton text="Xem trước" disabled />
       </nav>
       <div className={styles.content}>
         <div className={styles.toolbar}>
           <SearchBox
-            ariaLabel="Search Form Templates"
-            placeholder="Search"
+            ariaLabel="Tìm kiếm mẫu biểu mẫu"
+            placeholder="Tìm kiếm"
             value={search}
             onChange={(_event, value) => onSearch(value || "")}
           />
-          <span>{templates.length} version(s)</span>
+          <span>{templates.length} phiên bản</span>
         </div>
         <div className={styles.cardGrid}>
           {templates.map((template) => (
@@ -61,16 +66,18 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                 className={styles.cardButton}
                 onClick={() => onOpen(template)}
               >
-                {template.templateCode} · {template.action}
+                {template.templateCode} · {getFormActionLabel(template.action)}
               </button>
               <div className={styles.metadata}>
                 <span>{template.name}</span>
                 <span>
-                  {template.scope.type}
+                  {getFormScopeLabel(template.scope.type)}
                   {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
                   {" · "}v{template.version}
                 </span>
-                <span className={styles.status}>Status: {template.status}</span>
+                <span className={styles.status}>
+                  Trạng thái: {getTemplateStatusLabel(template.status)}
+                </span>
               </div>
             </article>
           ))}

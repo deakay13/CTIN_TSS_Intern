@@ -14,17 +14,17 @@ export const validateFieldDefinitions = (
     const code = field.fieldCode.trim();
     const normalizedCode = code.toLowerCase();
     if (!FIELD_CODE_PATTERN.test(code)) {
-      findings.push(`${field.fieldCode || "Field"} has an invalid FieldCode.`);
+      findings.push(`${field.fieldCode || "Trường"} có FieldCode không hợp lệ.`);
     } else if (codes[normalizedCode]) {
-      findings.push(`FieldCode '${code}' is duplicated.`);
+      findings.push(`FieldCode '${code}' bị trùng.`);
     }
     codes[normalizedCode] = true;
 
-    if (!field.label.trim()) findings.push(`${code || "Field"} requires a label.`);
+    if (!field.label.trim()) findings.push(`${code || "Trường"} phải có nhãn hiển thị.`);
     if (!Number.isInteger(field.displayOrder) || field.displayOrder < 1) {
-      findings.push(`${code || "Field"} requires a positive DisplayOrder.`);
+      findings.push(`${code || "Trường"} phải có DisplayOrder là số nguyên dương.`);
     } else if (orders[String(field.displayOrder)]) {
-      findings.push(`DisplayOrder '${field.displayOrder}' is duplicated.`);
+      findings.push(`DisplayOrder '${field.displayOrder}' bị trùng.`);
     }
     orders[String(field.displayOrder)] = true;
 
@@ -32,14 +32,14 @@ export const validateFieldDefinitions = (
       (field.type === "Choice" || field.type === "MultiChoice") &&
       (!field.choices || field.choices.length === 0)
     ) {
-      findings.push(`${code || "Field"} requires at least one choice.`);
+      findings.push(`${code || "Trường"} phải có ít nhất một lựa chọn.`);
     }
 
     try {
       assertSafePlainText(field.label);
       if (field.helpText) assertSafePlainText(field.helpText);
     } catch (error) {
-      findings.push(error instanceof Error ? error.message : `${code || "Field"} is unsafe.`);
+      findings.push(error instanceof Error ? error.message : `${code || "Trường"} chứa nội dung không an toàn.`);
     }
   });
 

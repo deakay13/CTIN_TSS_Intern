@@ -5,7 +5,7 @@ import type { IFormTemplateVersion } from "@features/dynamicForms/models/formTem
 export const MOCK_FORM_TEMPLATES: readonly IFormTemplateVersion[] = [
   {
     templateCode: "CLOSE-DEFAULT",
-    name: "Default closure form",
+    name: "Biểu mẫu đóng yêu cầu mặc định",
     action: "Close",
     scope: { type: "Default" },
     priority: 100,
@@ -14,7 +14,7 @@ export const MOCK_FORM_TEMPLATES: readonly IFormTemplateVersion[] = [
   },
   {
     templateCode: "CLOSE-DEFAULT",
-    name: "Default closure form",
+    name: "Biểu mẫu đóng yêu cầu mặc định",
     action: "Close",
     scope: { type: "Default" },
     priority: 100,
@@ -23,7 +23,7 @@ export const MOCK_FORM_TEMPLATES: readonly IFormTemplateVersion[] = [
   },
   {
     templateCode: "RESOLVE-DEFAULT",
-    name: "Default resolution form",
+    name: "Biểu mẫu xử lý mặc định",
     action: "Resolve",
     scope: { type: "Default" },
     priority: 100,
@@ -32,7 +32,7 @@ export const MOCK_FORM_TEMPLATES: readonly IFormTemplateVersion[] = [
   },
   {
     templateCode: "ESCALATE-DEFAULT",
-    name: "Default escalation form",
+    name: "Biểu mẫu chuyển cấp mặc định",
     action: "Escalate",
     scope: { type: "Default" },
     priority: 100,
@@ -44,21 +44,21 @@ export const MOCK_FORM_TEMPLATES: readonly IFormTemplateVersion[] = [
 const CLOSE_FIELDS: readonly IFormFieldDefinition[] = [
   {
     fieldCode: "RootCause",
-    label: "Root cause",
+    label: "Nguyên nhân gốc",
     type: "MultipleLines",
     required: true,
     displayOrder: 1,
   },
   {
     fieldCode: "Workaround",
-    label: "Workaround",
+    label: "Giải pháp tạm thời",
     type: "MultipleLines",
     required: true,
     displayOrder: 2,
   },
   {
     fieldCode: "CustomerConfirmed",
-    label: "Customer confirmed",
+    label: "Khách hàng xác nhận",
     type: "YesNo",
     required: false,
     displayOrder: 3,
@@ -71,7 +71,7 @@ export const MOCK_FORM_FIELDS: Readonly<Record<string, readonly IFormFieldDefini
   "RESOLVE-DEFAULT::1": [
     {
       fieldCode: "ResolutionDetails",
-      label: "Resolution details",
+      label: "Chi tiết xử lý",
       type: "MultipleLines",
       required: true,
       displayOrder: 1,
@@ -80,7 +80,7 @@ export const MOCK_FORM_FIELDS: Readonly<Record<string, readonly IFormFieldDefini
   "ESCALATE-DEFAULT::1": [
     {
       fieldCode: "EscalationReason",
-      label: "Escalation reason",
+      label: "Lý do chuyển cấp",
       type: "MultipleLines",
       required: true,
       displayOrder: 1,
@@ -93,35 +93,35 @@ export const MOCK_EMAIL_TEMPLATES: readonly IEmailTemplateVersion[] = [
     templateType: "Acknowledgement",
     version: 1,
     status: "Published",
-    subject: "Ticket {{TicketNumber}} acknowledged",
-    body: "We received {{Summary}}. Current status: {{Status}}.",
+    subject: "Đã tiếp nhận yêu cầu {{TicketNumber}}",
+    body: "Đã tiếp nhận {{Summary}}. Trạng thái hiện tại: {{Status}}.",
   },
   {
     templateType: "Progress",
     version: 1,
     status: "Draft",
-    subject: "Progress update for {{TicketNumber}}",
+    subject: "Cập nhật tiến độ yêu cầu {{TicketNumber}}",
     body: "{{Summary}} - {{Status}}",
   },
   {
     templateType: "Resolution",
     version: 1,
     status: "Draft",
-    subject: "Ticket {{TicketNumber}} resolved",
+    subject: "Yêu cầu {{TicketNumber}} đã được xử lý",
     body: "{{ResolutionSummary}}",
   },
   {
     templateType: "Closure",
     version: 1,
     status: "Draft",
-    subject: "Ticket {{TicketNumber}} closed",
+    subject: "Yêu cầu {{TicketNumber}} đã được đóng",
     body: "{{ClosureEvidence}}",
   },
   {
     templateType: "Escalation",
     version: 1,
     status: "Draft",
-    subject: "Ticket {{TicketNumber}} escalated",
-    body: "Level {{EscalationLevel}}: {{EscalationReason}}",
+    subject: "Yêu cầu {{TicketNumber}} đã được chuyển cấp",
+    body: "Cấp {{EscalationLevel}}: {{EscalationReason}}",
   },
 ];

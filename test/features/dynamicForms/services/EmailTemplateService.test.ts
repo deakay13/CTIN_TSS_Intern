@@ -31,7 +31,7 @@ describe("Email Template lifecycle", () => {
     const { emailService } = createMockFrmRuntime(manager);
 
     await expect(emailService.createNextDraft("Resolution"))
-      .rejects.toThrow("already has a Draft version");
+      .rejects.toThrow("đã có một phiên bản Bản nháp");
   });
 
   it("denies publish to a read-only Regional Lead", async () => {
@@ -42,6 +42,6 @@ describe("Email Template lifecycle", () => {
     const { emailService } = createMockFrmRuntime(regionalLead);
 
     await expect(emailService.publish("Resolution", 1))
-      .rejects.toThrow("Permission 'PublishTemplates' is required.");
+      .rejects.toThrow("Cần quyền 'PublishTemplates' để thực hiện thao tác này.");
   });
 });

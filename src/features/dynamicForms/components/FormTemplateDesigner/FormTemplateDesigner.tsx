@@ -13,16 +13,21 @@ import {
 } from "../../models/formField";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
 import styles from "../DynamicForms.module.scss";
+import {
+  getFormFieldTypeLabel,
+  getFormScopeLabel,
+  getTemplateStatusLabel,
+} from "../frmUiLabels";
 import { FieldConfigurationDetails } from "./FieldConfigurationDetails";
 
 const FIELD_TYPE_OPTIONS: IDropdownOption[] = FORM_FIELD_TYPES.map((type) => ({
   key: type,
-  text: type,
+  text: getFormFieldTypeLabel(type),
 }));
 
 const createField = (displayOrder: number): IFormFieldDefinition => ({
   fieldCode: `Field${displayOrder}`,
-  label: `Field ${displayOrder}`,
+  label: `Trường ${displayOrder}`,
   type: "SingleLine",
   required: false,
   displayOrder,
@@ -69,13 +74,16 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
       <div className={styles.header}>
         <div>
           <h1 id="frm-designer-title">{template.templateCode} v{template.version}</h1>
-          <p>{template.scope.type} · {template.status}</p>
+          <p>
+            {getFormScopeLabel(template.scope.type)} ·{" "}
+            {getTemplateStatusLabel(template.status)}
+          </p>
         </div>
         <div className={styles.actions}>
-          <DefaultButton text="Cancel" onClick={onCancel} disabled={isSaving} />
-          <DefaultButton text="Preview" onClick={onPreview} disabled={isSaving} />
-          <DefaultButton text="Save Draft" onClick={onSave} disabled={isSaving || template.status !== "Draft"} />
-          <PrimaryButton text="Publish Template" onClick={onPublish} disabled={isSaving || template.status !== "Draft"} />
+          <DefaultButton text="Hủy" onClick={onCancel} disabled={isSaving} />
+          <DefaultButton text="Xem trước" onClick={onPreview} disabled={isSaving} />
+          <DefaultButton text="Lưu bản nháp" onClick={onSave} disabled={isSaving || template.status !== "Draft"} />
+          <PrimaryButton text="Phát hành mẫu" onClick={onPublish} disabled={isSaving || template.status !== "Draft"} />
         </div>
       </div>
       <div className={styles.fieldList}>
@@ -83,19 +91,19 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
           <article className={styles.fieldCard} key={`${field.fieldCode}-${index}`}>
             <div className={styles.fieldGrid}>
               <TextField
-                label="Field code"
+                label="Mã trường"
                 value={field.fieldCode}
                 onChange={(_event, value) => updateField(index, { fieldCode: value || "" })}
                 disabled={template.status !== "Draft"}
               />
               <TextField
-                label="Label"
+                label="Nhãn hiển thị"
                 value={field.label}
                 onChange={(_event, value) => updateField(index, { label: value || "" })}
                 disabled={template.status !== "Draft"}
               />
               <Dropdown
-                label="Type"
+                label="Kiểu dữ liệu"
                 options={FIELD_TYPE_OPTIONS}
                 selectedKey={field.type}
                 onChange={(_event, option) =>
@@ -105,7 +113,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 disabled={template.status !== "Draft"}
               />
               <TextField
-                label="Order"
+                label="Thứ tự"
                 type="number"
                 value={String(field.displayOrder)}
                 onChange={(_event, value) =>
@@ -120,13 +128,13 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             />
             <div className={styles.actions}>
               <Toggle
-                label="Required"
+                label="Bắt buộc"
                 checked={field.required}
                 onChange={(_event, checked) => updateField(index, { required: !!checked })}
                 disabled={template.status !== "Draft"}
               />
               <DefaultButton
-                text="Remove field"
+                text="Xóa trường"
                 onClick={() => removeField(index)}
                 disabled={template.status !== "Draft"}
               />
@@ -136,7 +144,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
       </div>
       {template.status === "Draft" && (
         <DefaultButton
-          text="Add field"
+          text="Thêm trường"
           onClick={() => onFieldsChange([...fields, createField(fields.length + 1)])}
         />
       )}

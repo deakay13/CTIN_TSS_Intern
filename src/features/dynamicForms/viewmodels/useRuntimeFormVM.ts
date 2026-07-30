@@ -40,7 +40,7 @@ export const useRuntimeFormVM = ({
         setError(undefined);
       }
     }).catch((reason) => {
-      if (active) setError(reason instanceof Error ? reason.message : "Unable to resolve form.");
+      if (active) setError(reason instanceof Error ? reason.message : "Không thể xác định biểu mẫu phù hợp.");
     }).finally(() => {
       if (active) setIsLoading(false);
     });
@@ -67,7 +67,7 @@ export const useRuntimeFormVM = ({
       setFindings(result.findings.map((finding) => finding.message));
       return !!result.response;
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to submit form.");
+      setError(reason instanceof Error ? reason.message : "Không thể gửi biểu mẫu.");
       return false;
     } finally {
       setIsSubmitting(false);

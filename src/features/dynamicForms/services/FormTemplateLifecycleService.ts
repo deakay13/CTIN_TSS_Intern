@@ -46,7 +46,7 @@ export default class FormTemplateLifecycleService {
         draft.scope.valueKey || "",
       )
     ) {
-      throw new Error(`${draft.scope.type} scope key '${draft.scope.valueKey}' is not active.`);
+      throw new Error(`Khóa phạm vi ${draft.scope.type} '${draft.scope.valueKey}' không hoạt động.`);
     }
     return this.templates.saveDraft(draft);
   }
@@ -57,9 +57,9 @@ export default class FormTemplateLifecycleService {
     this.require("ManageTemplates");
     const versions = (await this.templates.list())
       .filter((template) => template.templateCode === templateCode);
-    if (!versions.length) throw new Error(`Template '${templateCode}' was not found.`);
+    if (!versions.length) throw new Error(`Không tìm thấy mẫu '${templateCode}'.`);
     if (versions.some((template) => template.status === "Draft")) {
-      throw new Error(`Template '${templateCode}' already has a Draft version.`);
+      throw new Error(`Mẫu '${templateCode}' đã có một phiên bản Bản nháp.`);
     }
     const source = versions.slice().sort((left, right) => right.version - left.version)[0];
     const draft: IFormTemplateVersion = {
@@ -101,7 +101,7 @@ export default class FormTemplateLifecycleService {
 
   private require(permission: Parameters<IFrmAuthorizationPort["can"]>[0]): void {
     if (!this.authorization.can(permission)) {
-      throw new Error(`Permission '${permission}' is required.`);
+      throw new Error(`Cần quyền '${permission}' để thực hiện thao tác này.`);
     }
   }
 
@@ -110,7 +110,7 @@ export default class FormTemplateLifecycleService {
     version: number,
   ): Promise<IFormTemplateVersion> {
     const template = await this.templates.get(templateCode, version);
-    if (!template) throw new Error(`Template '${templateCode}' v${version} was not found.`);
+    if (!template) throw new Error(`Không tìm thấy mẫu '${templateCode}' v${version}.`);
     return template;
   }
 }

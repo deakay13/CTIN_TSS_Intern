@@ -28,28 +28,28 @@ const validateType = (
     case "SingleLine":
     case "MultipleLines":
     case "User":
-      return typeof value === "string" ? undefined : "must be text";
+      return typeof value === "string" ? undefined : "phải là văn bản";
     case "Choice":
       return typeof value === "string" && !!field.choices?.includes(value)
         ? undefined
-        : "must be one of the declared choices";
+        : "phải thuộc danh sách lựa chọn đã khai báo";
     case "MultiChoice":
       return isStringArray(value) && value.every((item) => !!field.choices?.includes(item))
         ? undefined
-        : "must contain only declared choices";
+        : "chỉ được chứa các lựa chọn đã khai báo";
     case "Number":
-      return typeof value === "number" && Number.isFinite(value) ? undefined : "must be a number";
+      return typeof value === "number" && Number.isFinite(value) ? undefined : "phải là số";
     case "DateTime":
       return typeof value === "string" && !Number.isNaN(new Date(value).getTime())
         ? undefined
-        : "must be a valid date/time";
+        : "phải là ngày/giờ hợp lệ";
     case "YesNo":
-      return typeof value === "boolean" ? undefined : "must be yes or no";
+      return typeof value === "boolean" ? undefined : "phải là Có hoặc Không";
     case "Url":
     case "AttachmentLink":
-      return typeof value === "string" && isValidUrl(value) ? undefined : "must be an HTTP(S) URL";
+      return typeof value === "string" && isValidUrl(value) ? undefined : "phải là URL HTTP(S)";
     default:
-      return "has an unsupported field type";
+      return "có kiểu trường chưa được hỗ trợ";
   }
 };
 
@@ -65,7 +65,7 @@ export const validateFormAnswers = (
         findings.push({
           fieldCode: field.fieldCode,
           code: "REQUIRED",
-          message: `${field.label} is required.`,
+          message: `${field.label} là bắt buộc.`,
         });
       }
       return;
@@ -84,21 +84,21 @@ export const validateFormAnswers = (
     if (typeof value === "string") {
       const validation = field.validation;
       if (validation?.minLength !== undefined && value.length < validation.minLength) {
-        findings.push({ fieldCode: field.fieldCode, code: "MIN_LENGTH", message: `${field.label} is too short.` });
+        findings.push({ fieldCode: field.fieldCode, code: "MIN_LENGTH", message: `${field.label} quá ngắn.` });
       }
       if (validation?.maxLength !== undefined && value.length > validation.maxLength) {
-        findings.push({ fieldCode: field.fieldCode, code: "MAX_LENGTH", message: `${field.label} is too long.` });
+        findings.push({ fieldCode: field.fieldCode, code: "MAX_LENGTH", message: `${field.label} quá dài.` });
       }
       if (validation?.pattern && !new RegExp(validation.pattern).test(value)) {
-        findings.push({ fieldCode: field.fieldCode, code: "PATTERN", message: `${field.label} has an invalid format.` });
+        findings.push({ fieldCode: field.fieldCode, code: "PATTERN", message: `${field.label} có định dạng không hợp lệ.` });
       }
     }
     if (typeof value === "number") {
       if (field.validation?.min !== undefined && value < field.validation.min) {
-        findings.push({ fieldCode: field.fieldCode, code: "MIN", message: `${field.label} is below the minimum.` });
+        findings.push({ fieldCode: field.fieldCode, code: "MIN", message: `${field.label} nhỏ hơn giá trị tối thiểu.` });
       }
       if (field.validation?.max !== undefined && value > field.validation.max) {
-        findings.push({ fieldCode: field.fieldCode, code: "MAX", message: `${field.label} exceeds the maximum.` });
+        findings.push({ fieldCode: field.fieldCode, code: "MAX", message: `${field.label} vượt quá giá trị tối đa.` });
       }
     }
   });

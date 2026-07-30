@@ -10,7 +10,7 @@ export const getUnsafeContentFindings = (
 ): readonly string[] => {
   const findings: string[] = [];
   UNSAFE_CONTENT_PATTERNS.forEach((pattern) => {
-    if (pattern.test(value)) findings.push("Unsafe HTML or script content is not allowed.");
+    if (pattern.test(value)) findings.push("Không cho phép nội dung HTML hoặc mã lệnh không an toàn.");
   });
   return findings.length ? [findings[0]] : [];
 };

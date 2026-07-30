@@ -30,21 +30,21 @@ export const PublishConfirmationDialog: React.FC<IPublishConfirmationDialogProps
     onDismiss={onCancel}
     dialogContentProps={{
       type: DialogType.normal,
-      title: "Confirm publish",
+      title: "Xác nhận phát hành",
     }}
     modalProps={{ isBlocking: true }}
   >
     <div className={styles.dialogContent}>
       <p>{message || (
         <>
-          Publishing {templateLabel} affects new Tickets. Historical responses
-          remain pinned to their original template version.
+          Phát hành {templateLabel} sẽ áp dụng cho các yêu cầu mới. Các phản hồi lịch sử
+          vẫn được giữ theo đúng phiên bản mẫu ban đầu.
         </>
       )}</p>
     </div>
     <DialogFooter>
-      <PrimaryButton text="Publish" onClick={onPublish} disabled={isPublishing} />
-      <DefaultButton text="Cancel" onClick={onCancel} disabled={isPublishing} />
+      <PrimaryButton text="Phát hành" onClick={onPublish} disabled={isPublishing} />
+      <DefaultButton text="Hủy" onClick={onCancel} disabled={isPublishing} />
     </DialogFooter>
   </Dialog>
 );

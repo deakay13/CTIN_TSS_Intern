@@ -24,11 +24,11 @@ export const RuntimeForm: React.FC<IRuntimeFormProps> = ({
   onChange,
   onSubmit,
 }) => {
-  if (isLoading) return <Spinner label="Loading dynamic form..." />;
-  if (!form) return <MessageBar messageBarType={MessageBarType.warning}>No dynamic form is available.</MessageBar>;
+  if (isLoading) return <Spinner label="Đang tải biểu mẫu động..." />;
+  if (!form) return <MessageBar messageBarType={MessageBarType.warning}>Không có biểu mẫu động phù hợp.</MessageBar>;
 
   return (
-    <section className={styles.runtimeForm} aria-label={`${form.template.action} dynamic form`}>
+    <section className={styles.runtimeForm} aria-label={`${form.template.action} biểu mẫu động`}>
       <h3>{form.template.name}</h3>
       {findings.length > 0 && (
         <MessageBar messageBarType={MessageBarType.error}>
@@ -46,7 +46,7 @@ export const RuntimeForm: React.FC<IRuntimeFormProps> = ({
           onChange={(value) => onChange(field.fieldCode, value)}
         />
       ))}
-      <PrimaryButton text="Submit form" onClick={onSubmit} disabled={isSubmitting} />
+      <PrimaryButton text="Gửi biểu mẫu" onClick={onSubmit} disabled={isSubmitting} />
     </section>
   );
 };

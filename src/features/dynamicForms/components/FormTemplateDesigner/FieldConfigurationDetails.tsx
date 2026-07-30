@@ -25,23 +25,23 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
   return (
     <div className={styles.fieldConfiguration}>
       <TextField
-        label="Help text"
+        label="Văn bản trợ giúp"
         value={field.helpText || ""}
         disabled={disabled}
         onChange={(_event, value) => onChange({ helpText: value || undefined })}
       />
       {field.type === "YesNo" ? (
         <Toggle
-          label="Default value"
+          label="Giá trị mặc định"
           checked={field.defaultValue === true}
-          onText="Yes"
-          offText="No"
+          onText="Có"
+          offText="Không"
           disabled={disabled}
           onChange={(_event, checked) => onChange({ defaultValue: !!checked })}
         />
       ) : (
         <TextField
-          label="Default value"
+          label="Giá trị mặc định"
           value={field.defaultValue === undefined ? "" : String(field.defaultValue)}
           disabled={disabled}
           onChange={(_event, value) => onChange({
@@ -53,8 +53,8 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
       )}
       {isChoice && (
         <TextField
-          label="Choices"
-          description="Comma-separated values"
+          label="Danh sách lựa chọn"
+          description="Các giá trị được phân tách bằng dấu phẩy"
           value={(field.choices || []).join(", ")}
           disabled={disabled}
           onChange={(_event, value) => onChange({
@@ -68,7 +68,7 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
       {isText && (
         <>
           <TextField
-            label="Minimum length"
+            label="Độ dài tối thiểu"
             type="number"
             value={field.validation?.minLength === undefined ? "" : String(field.validation.minLength)}
             disabled={disabled}
@@ -77,7 +77,7 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
             })}
           />
           <TextField
-            label="Maximum length"
+            label="Độ dài tối đa"
             type="number"
             value={field.validation?.maxLength === undefined ? "" : String(field.validation.maxLength)}
             disabled={disabled}
@@ -86,7 +86,7 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
             })}
           />
           <TextField
-            label="Pattern"
+            label="Biểu thức kiểm tra"
             value={field.validation?.pattern || ""}
             disabled={disabled}
             onChange={(_event, value) => updateValidation({
@@ -98,7 +98,7 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
       {field.type === "Number" && (
         <>
           <TextField
-            label="Minimum"
+            label="Giá trị tối thiểu"
             type="number"
             value={field.validation?.min === undefined ? "" : String(field.validation.min)}
             disabled={disabled}
@@ -107,7 +107,7 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
             })}
           />
           <TextField
-            label="Maximum"
+            label="Giá trị tối đa"
             type="number"
             value={field.validation?.max === undefined ? "" : String(field.validation.max)}
             disabled={disabled}

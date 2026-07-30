@@ -1,15 +1,43 @@
-import type { FrmRouteKey } from "@core/config/tssRoutes/modules/frmRoutes";
+import * as React from "react";
+
+import {
+  EmailTemplatePage,
+  FormTemplateCatalogPage,
+  FormTemplateDesignerRoutePage,
+  TemplatePreviewRoutePage,
+} from "@features/dynamicForms";
+import type { IFrmRouteDefinition } from "@features/dynamicForms/routes/frmRouteDefinitions";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 
-/**
- * Owner: feature/frm-dynamic-form.
- * AI scope: replace the empty page map when FRM has a real page; do not add
- * placeholders and do not edit the root registry.
- */
+type FrmRouteKey = IFrmRouteDefinition["key"];
+
 export const useFrmPageModule = (
-  _runtime: TssRuntime,
+  runtime: TssRuntime,
 ): ITssPageModule<FrmRouteKey> => ({
   key: "frm",
-  pages: {},
+  pages: {
+    frmTemplates: (
+      <FormTemplateCatalogPage service={runtime.frm.lifecycleService} />
+    ),
+    frmTemplateDesigner: (
+      <FormTemplateDesignerRoutePage
+        fieldService={runtime.frm.fieldService}
+        lifecycleService={runtime.frm.lifecycleService}
+      />
+    ),
+    frmEmailTemplates: (
+      <EmailTemplatePage
+        service={runtime.frm.emailService}
+        previewService={runtime.frm.previewService}
+      />
+    ),
+    frmTemplatePreview: (
+      <TemplatePreviewRoutePage
+        fieldService={runtime.frm.fieldService}
+        lifecycleService={runtime.frm.lifecycleService}
+        previewService={runtime.frm.previewService}
+      />
+    ),
+  },
 });

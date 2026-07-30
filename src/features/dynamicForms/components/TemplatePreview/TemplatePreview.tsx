@@ -13,7 +13,7 @@ export const TemplatePreview: React.FC<ITemplatePreviewProps> = ({
 }) => (
   <section className={styles.preview} aria-live="polite">
     <h2>{title}</h2>
-    {!preview && <p>Select Preview to render a sample Ticket.</p>}
+    {!preview && <p>Chọn Xem trước để hiển thị dữ liệu yêu cầu mẫu.</p>}
     {preview && (
       <>
         <h3>{preview.subject}</h3>

@@ -10,6 +10,10 @@ import type { IEmailTemplateVersion } from "../../models/emailTemplate";
 import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
 import { TemplatePreview } from "../TemplatePreview/TemplatePreview";
 import styles from "../DynamicForms.module.scss";
+import {
+  getEmailTemplateTypeLabel,
+  getTemplateStatusLabel,
+} from "../frmUiLabels";
 
 export interface IEmailTemplateEditorProps {
   templates: readonly IEmailTemplateVersion[];
@@ -38,7 +42,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 }) => {
   const options: IDropdownOption[] = templates.map((template) => ({
     key: `${template.templateType}::${template.version}`,
-    text: `${template.templateType} v${template.version} · ${template.status}`,
+    text: `${getEmailTemplateTypeLabel(template.templateType)} v${template.version} · ${getTemplateStatusLabel(template.status)}`,
   }));
   const selectedKey = selected
     ? `${selected.templateType}::${selected.version}`
@@ -47,11 +51,11 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
   return (
     <section className={styles.shell} aria-labelledby="email-template-title">
-      <h1 id="email-template-title">Email Templates</h1>
+      <h1 id="email-template-title">Mẫu email</h1>
       <div className={styles.emailGrid}>
         <div className={styles.card}>
           <Dropdown
-            label="Template"
+            label="Mẫu email"
             options={options}
             selectedKey={selectedKey}
             onChange={(_event, option) => {
@@ -60,22 +64,22 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
               if (next) onSelect(next);
             }}
           />
-          <p>Allowed variables are validated before publish.</p>
+          <p>Các biến cho phép sẽ được kiểm tra trước khi phát hành.</p>
           <DefaultButton
-            text="Create next Draft"
+            text="Tạo bản nháp phiên bản mới"
             onClick={onCreateNextVersion}
             disabled={!selected || isDraft || isSaving}
           />
         </div>
         <div className={styles.shell}>
           <TextField
-            label="Subject"
+            label="Tiêu đề email"
             value={selected?.subject || ""}
             disabled={!isDraft}
             onChange={(_event, value) => onChange({ subject: value || "" })}
           />
           <TextField
-            label="Body"
+            label="Nội dung email"
             multiline
             rows={8}
             value={selected?.body || ""}
@@ -84,22 +88,22 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
           />
           <div className={styles.actions}>
             <DefaultButton
-              text="Preview"
+              text="Xem trước"
               onClick={onPreview}
               disabled={!selected}
             />
             <DefaultButton
-              text="Save Draft"
+              text="Lưu bản nháp"
               onClick={onSave}
               disabled={!isDraft || isSaving}
             />
             <PrimaryButton
-              text="Publish"
+              text="Phát hành"
               onClick={onPublish}
               disabled={!isDraft || isSaving}
             />
           </div>
-          <TemplatePreview title="Email Preview" preview={preview} />
+          <TemplatePreview title="Xem trước email" preview={preview} />
         </div>
       </div>
     </section>

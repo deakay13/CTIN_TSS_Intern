@@ -42,7 +42,7 @@ export const useEmailTemplateVM = ({
     } catch (reason) {
       setError(reason instanceof Error
         ? reason.message
-        : "Unable to load Email Templates.");
+        : "Không thể tải danh sách mẫu email.");
     } finally {
       setIsLoading(false);
     }
@@ -77,7 +77,7 @@ export const useEmailTemplateVM = ({
     } catch (reason) {
       setError(reason instanceof Error
         ? reason.message
-        : "Unable to update Email Template.");
+        : "Không thể cập nhật mẫu email.");
     } finally {
       setIsSaving(false);
     }

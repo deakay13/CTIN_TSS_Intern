@@ -13,25 +13,25 @@ export const FRM_ROUTE_DEFINITIONS: readonly IFrmRouteDefinition[] = [
   {
     key: "frmTemplates",
     path: "/admin/form-templates",
-    label: "Form Templates",
+    label: "Mẫu biểu mẫu",
     navigable: true,
   },
   {
     key: "frmTemplateDesigner",
     path: "/admin/form-templates/:templateCode/:version",
-    label: "Field Designer",
+    label: "Thiết kế trường",
     navigable: false,
   },
   {
     key: "frmEmailTemplates",
     path: "/admin/email-templates",
-    label: "Email Templates",
+    label: "Mẫu email",
     navigable: true,
   },
   {
     key: "frmTemplatePreview",
     path: "/admin/form-templates/:templateCode/:version/preview",
-    label: "Preview",
+    label: "Xem trước",
     navigable: false,
   },
 ];

@@ -19,7 +19,7 @@ export default class FieldDefinitionService {
     signal?: AbortSignal,
   ): Promise<readonly IFormFieldDefinition[]> {
     if (!this.authorization.can("ViewTemplates")) {
-      throw new Error("Permission 'ViewTemplates' is required.");
+      throw new Error("Cần quyền 'ViewTemplates' để xem mẫu biểu mẫu.");
     }
     return sortFieldDefinitions(
       await this.templates.getFields(templateCode, version, signal),
@@ -32,10 +32,10 @@ export default class FieldDefinitionService {
     fields: readonly IFormFieldDefinition[],
   ): Promise<readonly IFormFieldDefinition[]> {
     if (!this.authorization.can("ManageTemplates")) {
-      throw new Error("Permission 'ManageTemplates' is required.");
+      throw new Error("Cần quyền 'ManageTemplates' để cấu hình trường.");
     }
     const template = await this.templates.get(templateCode, version);
-    if (!template) throw new Error(`Template '${templateCode}' v${version} was not found.`);
+    if (!template) throw new Error(`Không tìm thấy mẫu '${templateCode}' v${version}.`);
     assertDraftEditable(template);
     const sorted = sortFieldDefinitions(fields);
     const findings = validateFieldDefinitions(sorted);
