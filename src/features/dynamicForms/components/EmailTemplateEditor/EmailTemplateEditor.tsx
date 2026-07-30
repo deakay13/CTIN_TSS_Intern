@@ -228,7 +228,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
             <div className={styles.previewControls}>
               <Dropdown
                 label="Dữ liệu xem trước"
-                options={previewSamples}
+                options={[...previewSamples]}
                 selectedKey={selectedPreviewSampleKey}
                 onChange={(_event, option) =>
                   option && onPreviewSampleChange(String(option.key))}

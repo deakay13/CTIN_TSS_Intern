@@ -63,4 +63,14 @@ describe("Email Template lifecycle", () => {
       priority: 10,
     })).rejects.toThrow("yêu cầu ScopeValueKey");
   });
+
+  it("reports a readable blocking variable error", async () => {
+    const { emailService } = createMockFrmRuntime(manager);
+    const draft = await emailService.createNextDraft("Acknowledgement");
+
+    await expect(emailService.saveDraft({
+      ...draft,
+      subject: "Yêu cầu {{UnknownVariable}}",
+    })).rejects.toThrow("Biến 'UnknownVariable' không được phép sử dụng.");
+  });
 });

@@ -363,6 +363,21 @@
   min-width: 0;
 }
 
+.emailStartDraft {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(220px, 360px) minmax(0, 1fr);
+  margin-bottom: 16px;
+}
+
+.previewControls {
+  align-items: end;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(220px, 360px) auto;
+  margin-top: 12px;
+}
+
 .sectionHeading {
   font-size: 16px;
   margin-bottom: 8px;
@@ -387,7 +402,9 @@
 
 @mixin compactManagementChildren {
   .managementLayout,
-  .emailGrid {
+  .emailGrid,
+  .emailStartDraft,
+  .previewControls {
     grid-template-columns: minmax(0, 1fr);
   }
 
