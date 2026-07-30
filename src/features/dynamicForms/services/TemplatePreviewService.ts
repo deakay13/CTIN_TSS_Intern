@@ -12,6 +12,7 @@ import {
   getEmailVariableFindings,
   renderEmailVariables,
 } from "./policies/emailVariablePolicy";
+import { getEmailTemplateDefinitionFindings } from "./policies/emailTemplateValidationPolicy";
 import { validateFormAnswers } from "./policies/dynamicValueValidationPolicy";
 
 export interface IEmailTemplatePreview {
@@ -44,6 +45,7 @@ export default class TemplatePreviewService {
     template: IEmailTemplateVersion,
     values: EmailVariableValues,
   ): IEmailTemplatePreview {
+    const definitionFindings = getEmailTemplateDefinitionFindings(template);
     const contentFindings = getEmailVariableFindings(template.subject, template.body);
     const subject = renderEmailVariables(template.subject, values);
     const body = renderEmailVariables(template.body, values);
@@ -51,6 +53,7 @@ export default class TemplatePreviewService {
       subject: subject.value,
       body: body.value,
       findings: uniqueFindings([
+        ...definitionFindings,
         ...contentFindings,
         ...subject.findings,
         ...body.findings,

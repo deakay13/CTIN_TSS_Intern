@@ -6,6 +6,7 @@ import type {
 } from "../models/emailTemplate";
 import { normalizeEmailTemplateVersion } from "../models/emailTemplate";
 import { getEmailVariableFindings } from "./policies/emailVariablePolicy";
+import { getEmailTemplateDefinitionFindings } from "./policies/emailTemplateValidationPolicy";
 
 export default class EmailTemplateService {
   public constructor(
@@ -90,21 +91,10 @@ export default class EmailTemplateService {
     if (draft.status !== "Draft") {
       throw new Error("Chỉ có thể chỉnh sửa mẫu email ở trạng thái Bản nháp.");
     }
-    if (!Number.isInteger(draft.version) || draft.version < 1) {
-      throw new Error("Phiên bản mẫu email phải là một số nguyên dương.");
-    }
-    if (!Number.isInteger(draft.priority) || (draft.priority ?? -1) < 0) {
-      throw new Error("Độ ưu tiên mẫu email phải là số nguyên lớn hơn hoặc bằng 0.");
-    }
-    if (draft.scope?.type === "Default" && draft.scope.valueKey?.trim()) {
-      throw new Error("Phạm vi Mặc định không được có ScopeValueKey.");
-    }
-    if (draft.scope?.type !== "Default" && !draft.scope?.valueKey?.trim()) {
-      throw new Error(`Phạm vi ${draft.scope?.type} yêu cầu ScopeValueKey.`);
-    }
-    if (!draft.subject.trim()) throw new Error("Tiêu đề email là bắt buộc.");
-    if (!draft.body.trim()) throw new Error("Nội dung email là bắt buộc.");
-    const findings = getEmailVariableFindings(draft.subject, draft.body);
+    const findings = [
+      ...getEmailTemplateDefinitionFindings(draft),
+      ...getEmailVariableFindings(draft.subject, draft.body),
+    ];
     if (findings.length) {
       throw new Error(findings.map((finding) => finding.message).join(" "));
     }

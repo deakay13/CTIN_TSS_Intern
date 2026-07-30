@@ -2,7 +2,7 @@ import * as React from "react";
 import {
   DEFAULT_EMAIL_TEMPLATE_PRIORITY,
   type EmailTemplateType,
-  EmailVariableValues,
+  type EmailVariableValues,
   type IEmailTemplateVersion,
 } from "../models/emailTemplate";
 import EmailTemplateService from "../services/EmailTemplateService";
@@ -85,7 +85,7 @@ export const useEmailTemplateVM = ({
 
   const runMutation = React.useCallback(async (
     mutation: () => Promise<IEmailTemplateVersion>,
-  ): Promise<void> => {
+  ): Promise<IEmailTemplateVersion | undefined> => {
     setIsSaving(true);
     dismissMutationError();
     try {
@@ -93,11 +93,13 @@ export const useEmailTemplateVM = ({
       setTemplates(await service.list());
       setSelected(saved);
       setPreview(undefined);
+      return saved;
     } catch (reason) {
       showMutationError(presentFrmError(
         reason,
         "Không thể cập nhật mẫu email. Vui lòng thử lại.",
       ));
+      return undefined;
     } finally {
       setIsSaving(false);
     }
@@ -142,11 +144,12 @@ export const useEmailTemplateVM = ({
     });
   }, [dismissMutationError, runMutation, service, templates]);
 
-  const publish = React.useCallback(async (): Promise<void> => {
+  const publish = React.useCallback(async (): Promise<boolean> => {
     if (selected) {
-      await runMutation(() =>
+      return !!await runMutation(() =>
         service.publish(selected.templateType, selected.version));
     }
+    return false;
   }, [runMutation, selected, service]);
 
   return {

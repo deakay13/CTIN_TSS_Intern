@@ -4,6 +4,7 @@ import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { EmailTemplateEditor } from "../components/EmailTemplateEditor/EmailTemplateEditor";
 import { PublishConfirmationDialog } from "../components/PublishConfirmationDialog/PublishConfirmationDialog";
+import { getEmailTemplateTypeLabel } from "../components/frmUiLabels";
 import { hasBlockingFindings } from "../models/frmFinding";
 import EmailTemplateService from "../services/EmailTemplateService";
 import TemplatePreviewService from "../services/TemplatePreviewService";
@@ -73,8 +74,9 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
     }
   };
   const confirmPublish = async (): Promise<void> => {
-    await vm.publish();
-    setPublishOpen(false);
+    if (await vm.publish()) {
+      setPublishOpen(false);
+    }
   };
 
 
@@ -139,9 +141,11 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
       <PublishConfirmationDialog
         hidden={!publishOpen}
         templateLabel={vm.selected
-          ? `${vm.selected.templateType} v${vm.selected.version}`
+          ? `${getEmailTemplateTypeLabel(vm.selected.templateType)} v${vm.selected.version}`
           : "Mẫu email"}
-        message="Phát hành mẫu email này sẽ áp dụng cho các thông báo mới. Các phiên bản cũ vẫn được giữ để đối chiếu lịch sử."
+        message={vm.selected
+          ? `Phát hành ${getEmailTemplateTypeLabel(vm.selected.templateType)} v${vm.selected.version} sẽ áp dụng cho các thông báo mới. Các phiên bản cũ vẫn được giữ để đối chiếu lịch sử.`
+          : undefined}
         isPublishing={vm.isSaving}
         onCancel={() => setPublishOpen(false)}
         onPublish={() => {
