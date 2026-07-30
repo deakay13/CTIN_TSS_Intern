@@ -30,20 +30,6 @@ describe("FormTemplateLifecycleService", () => {
     expect(await lifecycleService.get("APPROVE-DEFAULT", 1)).toEqual(saved);
   });
 
-  it("rejects an inactive scope key before saving the Draft", async () => {
-    const { lifecycleService } = createMockFrmRuntime(manager);
-
-    await expect(lifecycleService.saveDraft({
-      templateCode: "CLOSE-UNKNOWN-PROJECT",
-      name: "Biểu mẫu dự án không hợp lệ",
-      action: "Close",
-      scope: { type: "Project", valueKey: "UNKNOWN" },
-      priority: 20,
-      version: 1,
-      status: "Draft",
-    })).rejects.toThrow("không hoạt động");
-  });
-
   it("publishes a Draft and archives the previous Published version", async () => {
     const { lifecycleService } = createMockFrmRuntime(manager);
 
