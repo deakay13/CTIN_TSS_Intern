@@ -1,0 +1,17 @@
+import { TssRole } from '../../constants';
+
+export interface ITssEmployee {
+  id: string;
+  employeeId: string;
+  upn: string;
+  displayName: string;
+  email: string;
+  jobTitle: string;
+  departmentId: string;
+  departmentName: string;
+  isTssAllocated: boolean;
+  tssRole: TssRole;
+  status: 'Active' | 'Inactive';
+  createdDate: string;
+  modifiedDate: string;
+}

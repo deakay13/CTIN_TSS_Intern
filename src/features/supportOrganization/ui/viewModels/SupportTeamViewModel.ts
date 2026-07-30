@@ -1,0 +1,294 @@
+import { SupportOrganizationService } from '../../services/SupportOrganizationService';
+import { ISupportTeam, ITeamMember, ITssEmployee } from '../../domain/models';
+import { TEAM_MEMBER_ROLES, TEAM_REGIONS, TeamRegion } from '../../constants';
+
+export interface ISupportTeamFormData {
+  teamCode: string;
+  teamName: string;
+  region: TeamRegion;
+  description?: string;
+  status: 'Active' | 'Inactive';
+  primaryLeaderId: string;
+  memberIds: string[];
+  backupIds: string[];
+}
+
+export class SupportTeamViewModel {
+  public teams: ISupportTeam[] = [];
+  public selectedTeamId: string | null = null;
+  public selectedTeam: ISupportTeam | null = null;
+  public teamMembers: ITeamMember[] = [];
+  public availableEmployees: ITssEmployee[] = [];
+  public searchQuery: string = '';
+  public regionFilter: string = 'ALL';
+  public statusFilter: string = 'ALL';
+  public isEditing: boolean = false;
+  public isSaving: boolean = false;
+  public isLoading: boolean = false;
+  public errorMessage: string | undefined = undefined;
+  public successMessage: string | undefined = undefined;
+
+  public formData: ISupportTeamFormData = {
+    teamCode: '',
+    teamName: '',
+    region: TEAM_REGIONS.NORTH,
+    description: '',
+    status: 'Active',
+    primaryLeaderId: '',
+    memberIds: [],
+    backupIds: [],
+  };
+
+  constructor(private service: SupportOrganizationService) {}
+
+  public async loadData(): Promise<void> {
+    this.isLoading = true;
+    this.errorMessage = undefined;
+    try {
+      this.teams = await this.service.getAllTeams();
+      this.availableEmployees = await this.service.getAllTssEmployees();
+      if (this.selectedTeamId) {
+        await this.selectTeam(this.selectedTeamId);
+      }
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  public async selectTeam(teamId: string | null): Promise<void> {
+    this.selectedTeamId = teamId;
+    this.errorMessage = undefined;
+    this.successMessage = undefined;
+
+    if (!teamId) {
+      this.selectedTeam = null;
+      this.teamMembers = [];
+      this.isEditing = false;
+      this.resetFormData();
+      return;
+    }
+
+    try {
+      const team = this.teams.find((t) => t.id === teamId);
+      if (team) {
+        this.selectedTeam = team;
+        this.teamMembers = await this.service.getTeamMembers(team.id);
+        this.isEditing = false;
+
+        const primary = this.teamMembers.find((m) => m.roleInTeam === TEAM_MEMBER_ROLES.PRIMARY_LEADER);
+        const members = this.teamMembers.filter((m) => m.roleInTeam === TEAM_MEMBER_ROLES.MEMBER).map((m) => m.employeeId);
+        const backups = this.teamMembers.filter((m) => m.roleInTeam === TEAM_MEMBER_ROLES.BACKUP).map((m) => m.employeeId);
+
+        this.formData = {
+          teamCode: team.teamCode,
+          teamName: team.teamName,
+          region: team.region,
+          description: team.description || '',
+          status: team.status,
+          primaryLeaderId: primary ? primary.employeeId : '',
+          memberIds: members,
+          backupIds: backups,
+        };
+      } else {
+        this.selectedTeam = null;
+        this.teamMembers = [];
+        this.isEditing = false;
+        this.resetFormData();
+        this.errorMessage = 'Không tìm thấy nhóm hỗ trợ';
+      }
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  public createNewTeam(): void {
+    this.selectedTeamId = null;
+    this.selectedTeam = null;
+    this.teamMembers = [];
+    this.isEditing = true;
+    this.errorMessage = undefined;
+    this.successMessage = undefined;
+    this.resetFormData();
+  }
+
+  public resetFormData(): void {
+    this.formData = {
+      teamCode: '',
+      teamName: '',
+      region: TEAM_REGIONS.NORTH,
+      description: '',
+      status: 'Active',
+      primaryLeaderId: '',
+      memberIds: [],
+      backupIds: [],
+    };
+  }
+
+  public setFormData(patch: Partial<ISupportTeamFormData>): void {
+    this.formData = { ...this.formData, ...patch };
+  }
+
+  public setSearchQuery(query: string): void {
+    this.searchQuery = query;
+  }
+
+  public setRegionFilter(region: string): void {
+    this.regionFilter = region;
+  }
+
+  public setStatusFilter(status: string): void {
+    this.statusFilter = status;
+  }
+
+  public async saveTeam(): Promise<boolean> {
+    this.errorMessage = undefined;
+    this.successMessage = undefined;
+
+    if (!this.formData.teamCode.trim() || !this.formData.teamName.trim()) {
+      this.errorMessage = 'Mã nhóm và Tên nhóm không được để trống.';
+      return false;
+    }
+
+    if (!this.formData.primaryLeaderId) {
+      this.errorMessage = 'Vui lòng chọn Trưởng nhóm chính.';
+      return false;
+    }
+
+    const allAssignedIds: string[] = [];
+    if (this.formData.primaryLeaderId) {
+      allAssignedIds.push(this.formData.primaryLeaderId);
+    }
+    if (this.formData.memberIds) {
+      allAssignedIds.push(...this.formData.memberIds.filter((id) => Boolean(id)));
+    }
+    if (this.formData.backupIds) {
+      allAssignedIds.push(...this.formData.backupIds.filter((id) => Boolean(id)));
+    }
+
+    const uniqueIds = new Set(allAssignedIds);
+    if (uniqueIds.size < allAssignedIds.length) {
+      this.errorMessage = 'Thành viên không được gán trùng lặp ở nhiều vai trò khác nhau trong cùng một nhóm.';
+      return false;
+    }
+
+    this.isSaving = true;
+
+    const members: ITeamMember[] = [];
+
+    if (this.formData.primaryLeaderId) {
+      members.push({
+        id: '',
+        teamId: this.selectedTeamId || '',
+        employeeId: this.formData.primaryLeaderId,
+        roleInTeam: TEAM_MEMBER_ROLES.PRIMARY_LEADER,
+        status: 'Active',
+        joinedDate: new Date().toISOString(),
+      });
+    }
+
+    (this.formData.memberIds || []).forEach((empId) => {
+      members.push({
+        id: '',
+        teamId: this.selectedTeamId || '',
+        employeeId: empId,
+        roleInTeam: TEAM_MEMBER_ROLES.MEMBER,
+        status: 'Active',
+        joinedDate: new Date().toISOString(),
+      });
+    });
+
+    (this.formData.backupIds || []).forEach((empId) => {
+      members.push({
+        id: '',
+        teamId: this.selectedTeamId || '',
+        employeeId: empId,
+        roleInTeam: TEAM_MEMBER_ROLES.BACKUP,
+        status: 'Active',
+        joinedDate: new Date().toISOString(),
+      });
+    });
+
+    try {
+      let msg = '';
+      if (this.selectedTeamId) {
+        await this.service.updateSupportTeam(
+          this.selectedTeamId,
+          {
+            teamCode: this.formData.teamCode,
+            teamName: this.formData.teamName,
+            region: this.formData.region,
+            description: this.formData.description,
+            status: this.formData.status,
+          },
+          members
+        );
+        msg = 'Cập nhật nhóm hỗ trợ thành công.';
+      } else {
+        const created = await this.service.createSupportTeam(
+          {
+            teamCode: this.formData.teamCode,
+            teamName: this.formData.teamName,
+            region: this.formData.region,
+            description: this.formData.description,
+            status: this.formData.status,
+          },
+          members
+        );
+        this.selectedTeamId = created.id;
+        msg = 'Tạo mới nhóm hỗ trợ thành công.';
+      }
+
+      await this.loadData();
+      this.successMessage = msg;
+      this.isEditing = false;
+      return true;
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : String(error);
+      return false;
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  public async deactivateTeam(teamId: string): Promise<void> {
+    this.errorMessage = undefined;
+    this.successMessage = undefined;
+    try {
+      await this.service.updateSupportTeam(teamId, { status: 'Inactive' });
+      await this.loadData();
+      this.successMessage = 'Đã vô hiệu hóa nhóm hỗ trợ.';
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  public get filteredTeams(): ISupportTeam[] {
+    return this.teams.filter((t) => {
+      if (this.searchQuery && this.searchQuery.trim() !== '') {
+        const q = this.searchQuery.trim().toLowerCase();
+        const codeMatch = (t.teamCode || '').toLowerCase().includes(q);
+        const nameMatch = (t.teamName || '').toLowerCase().includes(q);
+        const descMatch = (t.description || '').toLowerCase().includes(q);
+        if (!codeMatch && !nameMatch && !descMatch) {
+          return false;
+        }
+      }
+
+      if (this.regionFilter && this.regionFilter !== 'ALL') {
+        if (t.region !== this.regionFilter) {
+          return false;
+        }
+      }
+
+      if (this.statusFilter && this.statusFilter !== 'ALL') {
+        if (t.status !== this.statusFilter) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }
+}
