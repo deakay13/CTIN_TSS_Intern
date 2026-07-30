@@ -166,7 +166,37 @@
 }
 
 .status {
+  border-radius: 12px;
+  display: inline-block;
   font-weight: 600;
+  padding: 2px 8px;
+}
+
+.statusDraft {
+  background: #fff4ce;
+  color: #323130;
+}
+
+.statusPublished {
+  background: #dff6dd;
+  color: #0b6a0b;
+}
+
+.statusArchived {
+  background: #edebe9;
+  color: #605e5c;
+}
+
+.visuallyHidden {
+  border: 0;
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .card,

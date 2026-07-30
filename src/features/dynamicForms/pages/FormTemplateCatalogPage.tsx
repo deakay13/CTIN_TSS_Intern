@@ -1,6 +1,5 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { FormTemplateCatalog } from "../components/FormTemplateCatalog/FormTemplateCatalog";
 import { FormTemplateDraftPanel } from "../components/FormTemplateCatalog/FormTemplateDraftPanel";
@@ -41,15 +40,6 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
 
   return (
     <>
-      {vm.mutationError && (
-        <MessageBar
-          messageBarType={MessageBarType.error}
-          onDismiss={vm.dismissMutationError}
-          dismissButtonAriaLabel="Đóng thông báo lỗi"
-        >
-          {vm.mutationError}
-        </MessageBar>
-      )}
       <FormTemplateCatalog
         templates={vm.templates}
         search={vm.search}
@@ -65,7 +55,9 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
       <FormTemplateDraftPanel
         open={panelOpen}
         isSaving={vm.isSaving}
+        error={vm.mutationError}
         onDismiss={() => setPanelOpen(false)}
+        onDismissError={vm.dismissMutationError}
         onCreate={(draft) => {
           void createDraft(draft);
         }}

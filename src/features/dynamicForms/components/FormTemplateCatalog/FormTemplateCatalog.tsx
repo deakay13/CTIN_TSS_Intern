@@ -20,6 +20,19 @@ export interface IFormTemplateCatalogProps {
   onEmailTemplates(): void;
 }
 
+const getStatusClassName = (
+  status: IFormTemplateVersion["status"],
+): string => {
+  switch (status) {
+    case "Published":
+      return `${styles.status} ${styles.statusPublished}`;
+    case "Archived":
+      return `${styles.status} ${styles.statusArchived}`;
+    default:
+      return `${styles.status} ${styles.statusDraft}`;
+  }
+};
+
 export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   templates,
   search,
@@ -44,11 +57,19 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
         <SearchBox placeholder="Tìm kiếm" value={search} onChange={onSearch} />
       </div>
       {templates.length === 0 ? (
-        <PageState kind="empty" message="Không có mẫu biểu mẫu phù hợp." />
+        <PageState
+          kind="empty"
+          message={search.trim()
+            ? "Không tìm thấy mẫu biểu mẫu phù hợp với từ khóa."
+            : "Chưa có mẫu biểu mẫu. Tạo bản nháp đầu tiên để bắt đầu."}
+        />
       ) : (
         <>
           <div className={styles.templateTableWrapper}>
             <table className={styles.templateTable}>
+              <caption className={styles.visuallyHidden}>
+                Danh sách mẫu biểu mẫu
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Mã / Thao tác</th>
@@ -63,6 +84,7 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                       <button
                         type="button"
                         className={styles.templateRowButton}
+                        aria-label={`Mở mẫu ${template.templateCode} phiên bản ${template.version}`}
                         onClick={() => onOpen(template)}
                       >
                         {template.templateCode} · {getFormActionLabel(template.action)}
@@ -74,7 +96,7 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                       {" · "}v{template.version}
                     </td>
                     <td>
-                      <span className={styles.status}>
+                      <span className={getStatusClassName(template.status)}>
                         {getTemplateStatusLabel(template.status)}
                       </span>
                     </td>
@@ -94,6 +116,7 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                   <button
                     type="button"
                     className={styles.templateRowButton}
+                    aria-label={`Mở mẫu ${template.templateCode} phiên bản ${template.version}`}
                     onClick={() => onOpen(template)}
                   >
                     {template.templateCode} · {getFormActionLabel(template.action)}
@@ -109,7 +132,7 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                 </div>
                 <div>
                   <span className={styles.templateMobileLabel}>Trạng thái</span>
-                  <span className={styles.status}>
+                  <span className={getStatusClassName(template.status)}>
                     {getTemplateStatusLabel(template.status)}
                   </span>
                 </div>

@@ -2,6 +2,8 @@ import * as React from "react";
 import {
   Dropdown,
   type IDropdownOption,
+  MessageBar,
+  MessageBarType,
   Panel,
   PanelType,
   PrimaryButton,
@@ -35,14 +37,25 @@ const SCOPE_OPTIONS: IDropdownOption[] =
 export interface IFormTemplateDraftPanelProps {
   open: boolean;
   isSaving?: boolean;
+  error?: string;
   onDismiss(): void;
+  onDismissError?(): void;
   onCreate(draft: IFormTemplateVersion): void;
+}
+
+interface IFormTemplateDraftErrors {
+  templateCode?: string;
+  name?: string;
+  scopeValueKey?: string;
+  priority?: string;
 }
 
 export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
   open,
   isSaving,
+  error,
   onDismiss,
+  onDismissError,
   onCreate,
 }) => {
   const [templateCode, setTemplateCode] = React.useState("");
@@ -51,17 +64,64 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
   const [scopeType, setScopeType] = React.useState<FormScopeType>("Default");
   const [scopeValueKey, setScopeValueKey] = React.useState("");
   const [priority, setPriority] = React.useState("100");
+  const [errors, setErrors] = React.useState<IFormTemplateDraftErrors>({});
+
+  React.useEffect(() => {
+    if (!open) return;
+    setTemplateCode("");
+    setName("");
+    setAction("Close");
+    setScopeType("Default");
+    setScopeValueKey("");
+    setPriority("100");
+    setErrors({});
+  }, [open]);
+
+  const dismiss = (): void => {
+    setErrors({});
+    onDismissError?.();
+    onDismiss();
+  };
+
+  const clearExternalError = (): void => {
+    onDismissError?.();
+  };
 
   const create = (): void => {
+    const nextErrors: IFormTemplateDraftErrors = {};
+    const normalizedCode = templateCode.trim().toUpperCase();
+    const normalizedName = name.trim();
+    const normalizedScopeValue = scopeValueKey.trim();
+    const numericPriority = Number(priority);
+
+    if (!normalizedCode) {
+      nextErrors.templateCode = "Nhập mã mẫu.";
+    } else if (!/^[A-Z0-9][A-Z0-9_-]*$/.test(normalizedCode)) {
+      nextErrors.templateCode =
+        "Chỉ dùng chữ cái, chữ số, dấu gạch ngang hoặc gạch dưới.";
+    }
+    if (!normalizedName) {
+      nextErrors.name = "Nhập tên mẫu.";
+    }
+    if (scopeType !== "Default" && !normalizedScopeValue) {
+      nextErrors.scopeValueKey = `Chọn hoặc nhập giá trị cho phạm vi ${getFormScopeLabel(scopeType)}.`;
+    }
+    if (!priority.trim() || !Number.isFinite(numericPriority) || numericPriority < 0) {
+      nextErrors.priority = "Độ ưu tiên phải là số lớn hơn hoặc bằng 0.";
+    }
+
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
     onCreate({
-      templateCode: templateCode.trim().toUpperCase(),
-      name: name.trim(),
+      templateCode: normalizedCode,
+      name: normalizedName,
       action,
       scope: {
         type: scopeType,
-        valueKey: scopeType === "Default" ? undefined : scopeValueKey.trim(),
+        valueKey: scopeType === "Default" ? undefined : normalizedScopeValue,
       },
-      priority: Number(priority),
+      priority: numericPriority,
       version: 1,
       status: "Draft",
     });
@@ -70,23 +130,101 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
   return (
     <Panel
       isOpen={open}
-      onDismiss={onDismiss}
+      onDismiss={dismiss}
       type={PanelType.medium}
       headerText="Thêm mẫu biểu mẫu"
       closeButtonAriaLabel="Đóng"
     >
       <div className={styles.shell}>
-        <TextField label="Mã mẫu" required value={templateCode} onChange={(_event, value) => setTemplateCode(value || "")} />
-        <TextField label="Tên mẫu" required value={name} onChange={(_event, value) => setName(value || "")} />
-        <Dropdown label="Thao tác" required options={ACTION_OPTIONS} selectedKey={action} onChange={(_event, option) => option && setAction(option.key as FormTemplateAction)} />
-        <Dropdown label="Phạm vi áp dụng" required options={SCOPE_OPTIONS} selectedKey={scopeType} onChange={(_event, option) => option && setScopeType(option.key as FormScopeType)} />
-        {scopeType !== "Default" && (
-          <TextField label="Khóa giá trị phạm vi" required value={scopeValueKey} onChange={(_event, value) => setScopeValueKey(value || "")} />
+        {error && (
+          <MessageBar
+            messageBarType={MessageBarType.error}
+            onDismiss={onDismissError}
+            dismissButtonAriaLabel="Đóng thông báo lỗi"
+          >
+            {error}
+          </MessageBar>
         )}
-        <TextField label="Độ ưu tiên" type="number" required value={priority} onChange={(_event, value) => setPriority(value || "")} />
+        <TextField
+          label="Mã mẫu"
+          required
+          value={templateCode}
+          errorMessage={errors.templateCode}
+          onChange={(_event, value) => {
+            setTemplateCode(value || "");
+            setErrors((current) => ({ ...current, templateCode: undefined }));
+            clearExternalError();
+          }}
+        />
+        <TextField
+          label="Tên mẫu"
+          required
+          value={name}
+          errorMessage={errors.name}
+          onChange={(_event, value) => {
+            setName(value || "");
+            setErrors((current) => ({ ...current, name: undefined }));
+            clearExternalError();
+          }}
+        />
+        <Dropdown
+          label="Thao tác"
+          required
+          options={ACTION_OPTIONS}
+          selectedKey={action}
+          onChange={(_event, option) => {
+            if (!option) return;
+            setAction(option.key as FormTemplateAction);
+            clearExternalError();
+          }}
+        />
+        <Dropdown
+          label="Phạm vi áp dụng"
+          required
+          options={SCOPE_OPTIONS}
+          selectedKey={scopeType}
+          onChange={(_event, option) => {
+            if (!option) return;
+            const nextScope = option.key as FormScopeType;
+            setScopeType(nextScope);
+            if (nextScope === "Default") setScopeValueKey("");
+            setErrors((current) => ({ ...current, scopeValueKey: undefined }));
+            clearExternalError();
+          }}
+        />
+        {scopeType !== "Default" && (
+          <TextField
+            label="Giá trị phạm vi"
+            required
+            value={scopeValueKey}
+            errorMessage={errors.scopeValueKey}
+            onChange={(_event, value) => {
+              setScopeValueKey(value || "");
+              setErrors((current) => ({ ...current, scopeValueKey: undefined }));
+              clearExternalError();
+            }}
+          />
+        )}
+        <TextField
+          label="Độ ưu tiên"
+          type="number"
+          required
+          min={0}
+          value={priority}
+          errorMessage={errors.priority}
+          onChange={(_event, value) => {
+            setPriority(value || "");
+            setErrors((current) => ({ ...current, priority: undefined }));
+            clearExternalError();
+          }}
+        />
         <div className={styles.actions}>
-          <PrimaryButton text="Tạo bản nháp" onClick={create} disabled={isSaving} />
-          <DefaultButton text="Hủy" onClick={onDismiss} disabled={isSaving} />
+          <PrimaryButton
+            text={isSaving ? "Đang tạo..." : "Tạo bản nháp"}
+            onClick={create}
+            disabled={isSaving}
+          />
+          <DefaultButton text="Hủy" onClick={dismiss} disabled={isSaving} />
         </div>
       </div>
     </Panel>
