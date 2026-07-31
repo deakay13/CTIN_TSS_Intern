@@ -5,6 +5,7 @@ export type {
 } from "./contracts/IFrmAuthorizationPort";
 export type { IFrmScopeCatalogPort } from "./contracts/IFrmScopeCatalogPort";
 export {
+  FRM_MOCK_CAPABILITIES,
   FRM_SHAREPOINT_CAPABILITIES,
   type IFrmRuntimeCapabilities,
 } from "./contracts/IFrmRuntimeCapabilities";
