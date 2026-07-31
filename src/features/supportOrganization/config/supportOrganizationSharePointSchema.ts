@@ -58,7 +58,7 @@ export const TEAM_SCOPE_FIELDS = {
 
 export const HRM_DIRECTORY_SELECT_FIELDS = Object.values(HRM_DIRECTORY_FIELDS);
 export const SUPPORT_STAFF_SELECT_FIELDS = Object.values(SUPPORT_STAFF_FIELDS);
-export const SUPPORT_TEAM_SELECT_FIELDS = Object.values(SUPPORT_TEAM_FIELDS);
+export const SUPPORT_TEAM_SELECT_FIELDS = [...Object.values(SUPPORT_TEAM_FIELDS), "Created", "Modified"];
 
 export const TEAM_MEMBER_SELECT_FIELDS = [
   "Id",
@@ -71,7 +71,7 @@ export const TEAM_MEMBER_SELECT_FIELDS = [
 ];
 export const TEAM_MEMBER_EXPAND_FIELDS = ["TeamId", "EmployeeId"];
 
-export const TEAM_SCOPE_SELECT_FIELDS = ["Id", "Title", "TeamId/Id", "ScopeType", "ScopeValueKey", "Priority", "IsActive"];
+export const TEAM_SCOPE_SELECT_FIELDS = ["Id", "Title", "TeamId/Id", "ScopeType", "ScopeValueKey", "Priority", "IsActive", "Created", "Modified"];
 export const TEAM_SCOPE_EXPAND_FIELDS = ["TeamId"];
 
 

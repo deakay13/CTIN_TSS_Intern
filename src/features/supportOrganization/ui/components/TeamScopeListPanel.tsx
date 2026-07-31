@@ -73,7 +73,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
   const columns: IColumn[] = [
     {
       key: 'scopeType',
-      name: 'Scope Type',
+      name: 'Loại phạm vi',
       fieldName: 'scopeType',
       minWidth: 100,
       maxWidth: 120,
@@ -82,7 +82,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
     },
     {
       key: 'scopeValueKey',
-      name: 'Master Data Key',
+      name: 'Mã giá trị',
       fieldName: 'scopeValueKey',
       minWidth: 140,
       maxWidth: 200,
@@ -91,7 +91,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
     },
     {
       key: 'priority',
-      name: 'Priority',
+      name: 'Độ ưu tiên',
       fieldName: 'priority',
       minWidth: 80,
       maxWidth: 100,
@@ -100,7 +100,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
     },
     {
       key: 'isActive',
-      name: 'Status',
+      name: 'Trạng thái',
       fieldName: 'isActive',
       minWidth: 100,
       maxWidth: 120,
@@ -127,6 +127,15 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       maxWidth: 120,
       onRender: (item: ITeamScope) => (
         <Stack horizontal tokens={{ childrenGap: 4 }}>
+          <IconButton
+            aria-label={`Chỉnh sửa scope ${item.id}`}
+            iconProps={{ iconName: 'Edit' }}
+            title="Chỉnh sửa scope"
+            onClick={() => {
+              setEditingScope(item);
+              setIsDialogOpen(true);
+            }}
+          />
           <IconButton
             aria-label={`Xem lịch sử thay đổi scope ${item.id}`}
             iconProps={{ iconName: 'History' }}
@@ -166,13 +175,43 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
     }
   };
 
+  const sortedScopes = React.useMemo(() => {
+    const list = [...scopes].sort((a, b) => {
+      const timeA = a.modifiedDate ? new Date(a.modifiedDate).getTime() : 0;
+      const timeB = b.modifiedDate ? new Date(b.modifiedDate).getTime() : 0;
+      return timeB - timeA;
+    });
+    console.log(
+      '[TSS_TEAM_SCOPES_SORT_CHECK]',
+      JSON.stringify(
+        {
+          action: 'TEAM_SCOPES_SORTED_BY_MODIFIED_DATE_DESC',
+          timestamp: new Date().toISOString(),
+          teamId,
+          teamCode,
+          totalScopes: list.length,
+          sortedScopes: list.map((s) => ({
+            id: s.id,
+            scopeType: s.scopeType,
+            scopeValueKey: s.scopeValueKey,
+            priority: s.priority,
+            modifiedDate: s.modifiedDate,
+          })),
+        },
+        null,
+        2
+      )
+    );
+    return list;
+  }, [scopes, teamId, teamCode]);
+
   return (
     <Stack tokens={{ childrenGap: 12 }}>
       <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-        <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Quy tắc Scope định tuyến</h4>
+        <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Phạm vi định tuyến</h4>
         <PrimaryButton
-          aria-label="Thêm quy tắc Scope"
-          text="Thêm quy tắc Scope"
+          aria-label="Thêm phạm vi định tuyến"
+          text="Thêm phạm vi định tuyến"
           iconProps={{ iconName: 'Add' }}
           onClick={() => {
             setEditingScope(undefined);
@@ -191,13 +230,13 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
         </MessageBar>
       )}
 
-      {scopes.length === 0 ? (
+      {sortedScopes.length === 0 ? (
         <div style={{ color: '#605e5c', padding: '16px 0', textAlign: 'center', fontSize: '13px' }}>
           Chưa có quy tắc scope nào cho nhóm này.
         </div>
       ) : (
         <DetailsList
-          items={scopes}
+          items={sortedScopes}
           columns={columns}
           selectionMode={SelectionMode.none}
           onShouldVirtualize={() => false}

@@ -7,10 +7,10 @@ export const TEAM_MEMBER_ROLES = {
 export type TeamMemberRole = typeof TEAM_MEMBER_ROLES[keyof typeof TEAM_MEMBER_ROLES];
 
 export const TEAM_REGIONS = {
-  NORTH: 'North',
-  CENTRAL: 'Central',
-  SOUTH: 'South',
-  ALL: 'All',
+  NORTH: 'Miền Bắc',
+  CENTRAL: 'Miền Trung',
+  SOUTH: 'Miền Nam',
+  ALL: 'Toàn quốc',
 } as const;
 
 export type TeamRegion = typeof TEAM_REGIONS[keyof typeof TEAM_REGIONS];
@@ -24,3 +24,26 @@ export const TSS_ROLES = {
 } as const;
 
 export type TssRole = typeof TSS_ROLES[keyof typeof TSS_ROLES];
+
+export const formatTeamRegionText = (region?: string): string => {
+  if (!region) return 'Chưa xác định';
+  switch (region.trim()) {
+    case TEAM_REGIONS.NORTH:
+    case 'North':
+    case 'Bắc':
+      return 'Miền Bắc';
+    case TEAM_REGIONS.CENTRAL:
+    case 'Central':
+    case 'Trung':
+      return 'Miền Trung';
+    case TEAM_REGIONS.SOUTH:
+    case 'South':
+    case 'Nam':
+      return 'Miền Nam';
+    case TEAM_REGIONS.ALL:
+    case 'All':
+      return 'Toàn quốc';
+    default:
+      return region;
+  }
+};

@@ -8,4 +8,5 @@ export interface ITeamScope {
   scopeValueKey?: string;
   priority: number;
   isActive: boolean;
+  modifiedDate?: string;
 }

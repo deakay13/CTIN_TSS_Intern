@@ -43,8 +43,9 @@ export class MockTeamScopeRepository implements ITeamScopeRepository {
     const newScope: ITeamScope = {
       ...scope,
       id: 'id' in scope && scope.id ? scope.id : `scope-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      modifiedDate: new Date().toISOString(),
     };
-    this._scopes.push(newScope);
+    this._scopes.unshift(newScope);
     return newScope;
   }
 
@@ -56,6 +57,7 @@ export class MockTeamScopeRepository implements ITeamScopeRepository {
     const updatedScope: ITeamScope = {
       ...this._scopes[index],
       ...scopeUpdates,
+      modifiedDate: new Date().toISOString(),
     };
     this._scopes[index] = updatedScope;
     return updatedScope;

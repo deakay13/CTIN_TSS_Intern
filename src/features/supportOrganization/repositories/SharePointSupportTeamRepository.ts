@@ -214,15 +214,17 @@ export class SharePointSupportTeamRepository
 
   private mapTeam(item: SharePointListItem): ISupportTeam {
     const isActive = Boolean(item[SUPPORT_TEAM_FIELDS.isActive]);
+    const createdStr = item.Created ? String(item.Created) : new Date().toISOString();
+    const modifiedStr = item.Modified ? String(item.Modified) : createdStr;
     return {
       id: String(item[SUPPORT_TEAM_FIELDS.id]),
       teamCode: String(item[SUPPORT_TEAM_FIELDS.teamCode] || item[SUPPORT_TEAM_FIELDS.title] || ""),
       teamName: String(item[SUPPORT_TEAM_FIELDS.teamName] || ""),
-      region: (item[SUPPORT_TEAM_FIELDS.region] as any) || "North",
+      region: (item[SUPPORT_TEAM_FIELDS.region] as any) || "Miền Bắc",
       description: String(item[SUPPORT_TEAM_FIELDS.description] || ""),
       status: isActive ? "Active" : "Inactive",
-      createdDate: new Date().toISOString(),
-      modifiedDate: new Date().toISOString(),
+      createdDate: createdStr,
+      modifiedDate: modifiedStr,
     };
   }
 

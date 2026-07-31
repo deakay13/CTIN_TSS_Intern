@@ -11,9 +11,11 @@ export interface IMembersPickerProps {
   ensureUser?: (input: string) => Promise<IUserInfo | undefined>;
   suggestions?: IUserInfo[];
   onSearch?: (keyword: string) => void;
-  onChange: (members: IUserInfo[]) => void;
+  onChange?: (members: IUserInfo[]) => void;
   className?: string;
   isLoading?: boolean;
+  disabled?: boolean;
+  placeholder?: string;
 }
 
 const MembersPicker: React.FC<IMembersPickerProps> = ({
@@ -24,7 +26,9 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
   onSearch,
   onChange,
   className,
-  isLoading = false
+  isLoading = false,
+  disabled = false,
+  placeholder = 'Nhập email hoặc tên đăng nhập và nhấn Enter',
 }) => {
   const [inputValue, setInputValue] = useState<string>('');
   const [error, setError] = useState<string>('');
@@ -32,7 +36,7 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
 
   const filteredSuggestions = suggestions
-    .filter((user) => !members.some((member) => member.id === user.id))
+    .filter((user) => !members.some((member) => member.id === user.id || (member.loginName && user.loginName && normalizeIdentifier(member.loginName) === normalizeIdentifier(user.loginName))))
     .filter((user) => {
       if (!inputValue.trim()) {
         return true;
@@ -47,6 +51,7 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
     .slice(0, 10);
 
   const handleAddMember = async () => {
+    if (disabled) return;
     const value = inputValue.trim();
     if (!value) {
       setError('Vui lòng nhập email hoặc tên đăng nhập.');
@@ -68,7 +73,7 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
         ensuredUser = await ensureUser(value);
       }
 
-      if (!ensuredUser || typeof ensuredUser.id !== 'number' || Number.isNaN(ensuredUser.id)) {
+      if (!ensuredUser || ensuredUser.id === undefined || ensuredUser.id === null || ensuredUser.id === '') {
         setError('Không tìm thấy người dùng tương ứng.');
         return;
       }
@@ -78,7 +83,7 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
         return;
       }
 
-      onChange([
+      onChange?.([
         ...members,
         {
           id: ensuredUser.id,
@@ -105,6 +110,7 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
   };
 
   const handleSelectSuggestion = async (user: IUserInfo) => {
+    if (disabled) return;
     setIsEnsuring(true);
     setError('');
 
@@ -114,7 +120,7 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
         ensuredUser = await ensureUser(user.loginName ?? user.email ?? user.title ?? '') ?? user;
       }
 
-      if (typeof ensuredUser.id !== 'number' || Number.isNaN(ensuredUser.id)) {
+      if (ensuredUser.id === undefined || ensuredUser.id === null || ensuredUser.id === '') {
         setError('Không thể xác nhận người dùng.');
         return;
       }
@@ -125,7 +131,7 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
         return;
       }
 
-      onChange([
+      onChange?.([
         ...members,
         {
           id: ensuredUser.id,
@@ -145,9 +151,10 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
   };
 
   const handleRemoveMember = (index: number) => {
+    if (disabled) return;
     const nextMembers = [...members];
     nextMembers.splice(index, 1);
-    onChange(nextMembers);
+    onChange?.(nextMembers);
   };
 
   const wrapperClassName = [styles.fieldGroup, styles.fieldGroupFull, className].filter(Boolean).join(' ');
@@ -155,63 +162,69 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
 
   return (
     <div className={wrapperClassName}>
-      <label className={styles.fieldLabel}>{label}</label>
-      <div className={styles.memberPickerInputRow}>
-        <div className={styles.memberInputWrapper}>
-          <input
-            className={inputClassName}
-            placeholder="Nhập email hoặc tên đăng nhập và nhấn Enter"
-            value={inputValue}
-            onChange={(event) => {
-              setInputValue(event.target.value);
-              setError('');
-              onSearch?.(event.target.value);
-              setIsDropdownOpen(true);
-            }}
-            onKeyDown={handleKeyDown}
-            disabled={isEnsuring}
-            onFocus={() => setIsDropdownOpen(true)}
-            onBlur={() => setTimeout(() => setIsDropdownOpen(false), 150)}
-          />
-          {isDropdownOpen && (
-            <div className={styles.memberSuggestions}>
-              {isLoading ? (
-                <div className={styles.memberSuggestionLoading}>Đang tải người dùng...</div>
-              ) : (
-                filteredSuggestions.map((user) => (
-                  <button
-                    key={user.id ?? user.loginName ?? user.email ?? user.title}
-                    type="button"
-                    className={styles.memberSuggestionItem}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => void handleSelectSuggestion(user)}
-                  >
-                    <span className={styles.memberSuggestionName}>{user.title ?? user.email ?? user.loginName}</span>
-                    {user.email && <span className={styles.memberSuggestionEmail}>{user.email}</span>}
-                  </button>
-                ))
-              )}
-              {!isLoading && filteredSuggestions.length === 0 && (
-                <div className={styles.memberSuggestionEmpty}>Không có gợi ý phù hợp.</div>
-              )}
-            </div>
-          )}
+      {label && <label className={styles.fieldLabel}>{label}</label>}
+      {!disabled && (
+        <div className={styles.memberPickerInputRow}>
+          <div className={styles.memberInputWrapper}>
+            <input
+              className={inputClassName}
+              placeholder={placeholder}
+              value={inputValue}
+              onChange={(event) => {
+                setInputValue(event.target.value);
+                setError('');
+                onSearch?.(event.target.value);
+                setIsDropdownOpen(true);
+              }}
+              onKeyDown={handleKeyDown}
+              disabled={isEnsuring || disabled}
+              onFocus={() => setIsDropdownOpen(true)}
+              onBlur={() => setTimeout(() => setIsDropdownOpen(false), 150)}
+            />
+            {isDropdownOpen && (
+              <div className={styles.memberSuggestions}>
+                {isLoading ? (
+                  <div className={styles.memberSuggestionLoading}>Đang tải người dùng...</div>
+                ) : (
+                  filteredSuggestions.map((user) => (
+                    <button
+                      key={user.id ?? user.loginName ?? user.email ?? user.title}
+                      type="button"
+                      className={styles.memberSuggestionItem}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => void handleSelectSuggestion(user)}
+                    >
+                      <span className={styles.memberSuggestionName}>{user.title ?? user.email ?? user.loginName}</span>
+                      {user.email && <span className={styles.memberSuggestionEmail}>{user.email}</span>}
+                    </button>
+                  ))
+                )}
+                {!isLoading && filteredSuggestions.length === 0 && (
+                  <div className={styles.memberSuggestionEmpty}>Không có gợi ý phù hợp.</div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {error && <span className={styles.fieldError}>{error}</span>}
-      {members.length > 0 && (
+      {members.length > 0 ? (
         <div className={styles.memberChips}>
           {members.map((member, index) => (
-            <span key={`member-${member.loginName ?? member.email ?? member.title ?? index}`} className={styles.memberChip}>
+            <span key={`member-${member.id ?? member.loginName ?? member.email ?? member.title ?? index}`} className={styles.memberChip}>
               <Icon iconName="Contact" className={styles.memberChipIcon} />
-              <span className={styles.memberChipText}>{member.title ?? member.email ?? member.loginName}</span>
-              <button type="button" className={styles.memberChipRemove} onClick={() => handleRemoveMember(index)}>
-                <Icon iconName="Cancel" />
-              </button>
+              <span className={styles.memberChipText}>{member.title ?? member.displayName ?? member.email ?? member.loginName}</span>
+              {!disabled && (
+                <button type="button" className={styles.memberChipRemove} onClick={() => handleRemoveMember(index)}>
+                  <Icon iconName="Cancel" />
+                </button>
+              )}
             </span>
           ))}
         </div>
-      )}
+      ) : disabled ? (
+        <div style={{ fontSize: '14px', color: '#605e5c', paddingTop: '4px' }}>Chưa có thông tin.</div>
+      ) : null}
     </div>
   );
 };

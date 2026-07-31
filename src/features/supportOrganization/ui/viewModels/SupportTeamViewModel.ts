@@ -5,7 +5,7 @@ import { RoutingService } from '../../services/RoutingService';
 import { ITeamScopeRepository } from '../../repositories/ITeamScopeRepository';
 import { ISupportTeamRepository } from '../../repositories/ISupportTeamRepository';
 import { MockTeamScopeRepository } from '../../repositories/MockTeamScopeRepository';
-import { TEAM_MEMBER_ROLES, TEAM_REGIONS, TeamRegion } from '../../constants';
+import { TEAM_MEMBER_ROLES, TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
 
 export interface ISupportTeamFormData {
   teamCode: string;
@@ -76,6 +76,7 @@ export class SupportTeamViewModel {
     this.errorMessage = undefined;
     try {
       this.teams = await this.service.getAllTeams();
+      this.sortTeamsByModifiedDate();
       this.availableEmployees = await this.service.getAllTssEmployees();
       if (this.selectedTeamId) {
         await this.selectTeam(this.selectedTeamId);
@@ -85,6 +86,32 @@ export class SupportTeamViewModel {
     } finally {
       this.isLoading = false;
     }
+  }
+
+  public sortTeamsByModifiedDate(): void {
+    this.teams.sort((a, b) => {
+      const timeA = a.modifiedDate ? new Date(a.modifiedDate).getTime() : 0;
+      const timeB = b.modifiedDate ? new Date(b.modifiedDate).getTime() : 0;
+      return timeB - timeA;
+    });
+    console.log(
+      '[TSS_SUPPORT_TEAMS_SORT_CHECK]',
+      JSON.stringify(
+        {
+          action: 'SUPPORT_TEAMS_SORTED_BY_MODIFIED_DATE_DESC',
+          timestamp: new Date().toISOString(),
+          totalTeams: this.teams.length,
+          sortedTeams: this.teams.map((t) => ({
+            id: t.id,
+            teamCode: t.teamCode,
+            teamName: t.teamName,
+            modifiedDate: t.modifiedDate,
+          })),
+        },
+        null,
+        2
+      )
+    );
   }
 
   public async selectTeam(teamId: string | null): Promise<void> {
@@ -316,6 +343,10 @@ export class SupportTeamViewModel {
             timestamp: new Date().toISOString(),
             selectedTeamId: this.selectedTeamId,
             resultTeam: createdResult,
+            regionInfo: {
+              rawSavedValueInDb: createdResult?.region,
+              formattedVietnameseDisplay: formatTeamRegionText(createdResult?.region),
+            },
             message: msg,
           },
           null,
@@ -366,7 +397,7 @@ export class SupportTeamViewModel {
   }
 
   public get filteredTeams(): ISupportTeam[] {
-    return this.teams.filter((t) => {
+    const list = this.teams.filter((t) => {
       if (this.searchQuery && this.searchQuery.trim() !== '') {
         const q = this.searchQuery.trim().toLowerCase();
         const codeMatch = (t.teamCode || '').toLowerCase().includes(q);
@@ -390,6 +421,12 @@ export class SupportTeamViewModel {
       }
 
       return true;
+    });
+
+    return list.sort((a, b) => {
+      const timeA = a.modifiedDate ? new Date(a.modifiedDate).getTime() : 0;
+      const timeB = b.modifiedDate ? new Date(b.modifiedDate).getTime() : 0;
+      return timeB - timeA;
     });
   }
 

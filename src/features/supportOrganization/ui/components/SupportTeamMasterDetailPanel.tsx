@@ -29,9 +29,11 @@ import { TeamScopeListPanel } from './TeamScopeListPanel';
 import { RoutingSimulatorPanel } from './RoutingSimulatorPanel';
 import { HrmSyncPanel } from './HrmSyncPanel';
 import { ISupportTeam } from '../../domain/models';
-import { TEAM_REGIONS, TeamRegion } from '../../constants';
+import { TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
 import { SearchableDropdown, SearchableOption } from '@core/ui/SearchableDropdown';
+import { MembersPicker } from '@core/ui/fields';
+import { IUserInfo } from '@core/models';
 import { useToast } from '@core/ui/Toast';
 import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
@@ -427,13 +429,59 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
       email: e.email,
     }));
 
-  const selectedMemberTags: ITag[] = (viewModel.formData.memberIds || [])
-    .map((id) => allEmployeeTags.find((t) => t.key === id))
-    .filter((t): t is ITag => t !== undefined);
+  const memberSuggestions: IUserInfo[] = React.useMemo(() => {
+    const leaderId = viewModel.formData.primaryLeaderId;
+    const backupIds = new Set(viewModel.formData.backupIds || []);
+    return viewModel.availableEmployees
+      .filter((e) => e.status === 'Active' && e.employeeId !== leaderId && !backupIds.has(e.employeeId))
+      .map((e) => ({
+        id: e.employeeId,
+        title: `${e.displayName} (${e.employeeId})`,
+        displayName: e.displayName,
+        email: e.email,
+        loginName: e.upn || e.email || e.employeeId,
+      }));
+  }, [viewModel.availableEmployees, viewModel.formData.primaryLeaderId, viewModel.formData.backupIds]);
 
-  const selectedBackupTags: ITag[] = (viewModel.formData.backupIds || [])
-    .map((id) => allEmployeeTags.find((t) => t.key === id))
-    .filter((t): t is ITag => t !== undefined);
+  const backupSuggestions: IUserInfo[] = React.useMemo(() => {
+    const leaderId = viewModel.formData.primaryLeaderId;
+    const memberIds = new Set(viewModel.formData.memberIds || []);
+    return viewModel.availableEmployees
+      .filter((e) => e.status === 'Active' && e.employeeId !== leaderId && !memberIds.has(e.employeeId))
+      .map((e) => ({
+        id: e.employeeId,
+        title: `${e.displayName} (${e.employeeId})`,
+        displayName: e.displayName,
+        email: e.email,
+        loginName: e.upn || e.email || e.employeeId,
+      }));
+  }, [viewModel.availableEmployees, viewModel.formData.primaryLeaderId, viewModel.formData.memberIds]);
+
+  const selectedMembersInfo: IUserInfo[] = React.useMemo(() => {
+    return (viewModel.formData.memberIds || []).map((id) => {
+      const emp = viewModel.availableEmployees.find((e) => e.employeeId === id || e.id === id);
+      return {
+        id: emp ? emp.employeeId : id,
+        title: emp ? `${emp.displayName} (${emp.employeeId})` : id,
+        displayName: emp ? emp.displayName : id,
+        email: emp ? emp.email : undefined,
+        loginName: emp ? emp.upn || emp.email || emp.employeeId : id,
+      };
+    });
+  }, [viewModel.formData.memberIds, viewModel.availableEmployees]);
+
+  const selectedBackupsInfo: IUserInfo[] = React.useMemo(() => {
+    return (viewModel.formData.backupIds || []).map((id) => {
+      const emp = viewModel.availableEmployees.find((e) => e.employeeId === id || e.id === id);
+      return {
+        id: emp ? emp.employeeId : id,
+        title: emp ? `${emp.displayName} (${emp.employeeId})` : id,
+        displayName: emp ? emp.displayName : id,
+        email: emp ? emp.email : undefined,
+        loginName: emp ? emp.upn || emp.email || emp.employeeId : id,
+      };
+    });
+  }, [viewModel.formData.backupIds, viewModel.availableEmployees]);
 
   return (
     <div className="support-team-container" style={{ display: 'flex', gap: '20px', width: '100%', minHeight: '600px' }}>
@@ -715,7 +763,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                       >
                         {team.teamCode}
                       </span>
-                      <span style={{ fontSize: '12px', color: '#605e5c' }}>• Khu vực: {team.region}</span>
+                      <span style={{ fontSize: '12px', color: '#605e5c' }}>• Khu vực: {formatTeamRegionText(team.region)}</span>
                     </Stack>
 
                     {team.description && (
@@ -950,111 +998,64 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                     options={leaderOptions}
                     noOptionsText="Không tìm thấy nhân sự phù hợp"
                     onChange={(val) => {
-                      viewModel.setFormData({ primaryLeaderId: val || '' });
+                      const newLeaderId = val || '';
+                      const currentMembers = viewModel.formData.memberIds || [];
+                      const currentBackups = viewModel.formData.backupIds || [];
+                      const updatedMembers = currentMembers.filter((id) => id !== newLeaderId);
+                      const updatedBackups = currentBackups.filter((id) => id !== newLeaderId);
+                      viewModel.setFormData({
+                        primaryLeaderId: newLeaderId,
+                        memberIds: updatedMembers,
+                        backupIds: updatedBackups,
+                      });
+                      forceUpdate();
+                    }}
+                  />
+                </Stack>
+              </PivotItem>
+
+              <PivotItem headerText="Thành viên nhóm" itemIcon="People">
+                <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
+                  <MembersPicker
+                    label="Thành viên chính"
+                    disabled={!viewModel.isEditing}
+                    members={selectedMembersInfo}
+                    suggestions={memberSuggestions}
+                    placeholder="Nhập tên hoặc mã nhân viên..."
+                    onChange={(members) => {
+                      const ids = members.map((m) => String(m.id));
+                      const currentBackups = viewModel.formData.backupIds || [];
+                      const updatedBackups = currentBackups.filter((id) => !ids.includes(id));
+                      viewModel.setFormData({
+                        memberIds: ids,
+                        backupIds: updatedBackups,
+                      });
                       forceUpdate();
                     }}
                   />
 
-                  {viewModel.isEditing && (
-                    <Stack horizontal tokens={{ childrenGap: 12 }} style={{ paddingTop: '16px' }} verticalAlign="center">
-                      <PrimaryButton
-                        text={viewModel.isSaving ? 'Đang lưu dữ liệu...' : 'Lưu thay đổi'}
-                        onClick={handleSave}
-                        disabled={viewModel.isSaving}
-                        styles={PRIMARY_BUTTON_STYLES}
-                        onRenderIcon={() =>
-                          viewModel.isSaving ? (
-                            <Spinner size={SpinnerSize.xSmall} styles={{ circle: { borderColor: '#ffffff #ffffff transparent transparent' }, root: { marginRight: 6 } }} />
-                          ) : null
-                        }
-                      />
-                      <DefaultButton
-                        text="Hủy bỏ"
-                        onClick={handleCancel}
-                        disabled={viewModel.isSaving}
-                        styles={CANCEL_BUTTON_STYLES}
-                      />
-                    </Stack>
-                  )}
-                </Stack>
-              </PivotItem>
-
-              <PivotItem headerText="Thành viên Team" itemIcon="People">
-                <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
-                  <div>
-                    <label style={{ fontSize: '14px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                      Thành viên chính (Members)
-                    </label>
-                    {viewModel.isEditing ? (
-                      <TagPicker
-                        onResolveSuggestions={onResolveEmployeeTags}
-                        selectedItems={selectedMemberTags}
-                        onChange={(items) => {
-                          const ids = (items || []).map((item) => String(item.key));
-                          viewModel.setFormData({ memberIds: ids });
-                          forceUpdate();
-                        }}
-                        pickerSuggestionsProps={pickerSuggestionsProps}
-                      />
-                    ) : (
-                      <div style={{ fontSize: '14px', color: '#323130', padding: '6px 0' }}>
-                        {selectedMemberTags.length > 0
-                          ? selectedMemberTags.map((t) => t.name).join(', ')
-                          : 'Chưa có thành viên nào.'}
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <label style={{ fontSize: '14px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                      Thành viên dự phòng (Backups)
-                    </label>
-                    {viewModel.isEditing ? (
-                      <TagPicker
-                        onResolveSuggestions={onResolveEmployeeTags}
-                        selectedItems={selectedBackupTags}
-                        onChange={(items) => {
-                          const ids = (items || []).map((item) => String(item.key));
-                          viewModel.setFormData({ backupIds: ids });
-                          forceUpdate();
-                        }}
-                        pickerSuggestionsProps={pickerSuggestionsProps}
-                      />
-                    ) : (
-                      <div style={{ fontSize: '14px', color: '#323130', padding: '6px 0' }}>
-                        {selectedBackupTags.length > 0
-                          ? selectedBackupTags.map((t) => t.name).join(', ')
-                          : 'Chưa có thành viên dự phòng nào.'}
-                      </div>
-                    )}
-                  </div>
-
-                  {viewModel.isEditing && (
-                    <Stack horizontal tokens={{ childrenGap: 12 }} style={{ paddingTop: '16px' }} verticalAlign="center">
-                      <PrimaryButton
-                        text={viewModel.isSaving ? 'Đang lưu dữ liệu...' : 'Lưu thay đổi'}
-                        onClick={handleSave}
-                        disabled={viewModel.isSaving}
-                        styles={PRIMARY_BUTTON_STYLES}
-                        onRenderIcon={() =>
-                          viewModel.isSaving ? (
-                            <Spinner size={SpinnerSize.xSmall} styles={{ circle: { borderColor: '#ffffff #ffffff transparent transparent' }, root: { marginRight: 6 } }} />
-                          ) : null
-                        }
-                      />
-                      <DefaultButton
-                        text="Hủy bỏ"
-                        onClick={handleCancel}
-                        disabled={viewModel.isSaving}
-                        styles={CANCEL_BUTTON_STYLES}
-                      />
-                    </Stack>
-                  )}
+                  <MembersPicker
+                    label="Thành viên dự phòng"
+                    disabled={!viewModel.isEditing}
+                    members={selectedBackupsInfo}
+                    suggestions={backupSuggestions}
+                    placeholder="Nhập tên hoặc mã nhân viên..."
+                    onChange={(members) => {
+                      const ids = members.map((m) => String(m.id));
+                      const currentMembers = viewModel.formData.memberIds || [];
+                      const updatedMembers = currentMembers.filter((id) => !ids.includes(id));
+                      viewModel.setFormData({
+                        backupIds: ids,
+                        memberIds: updatedMembers,
+                      });
+                      forceUpdate();
+                    }}
+                  />
                 </Stack>
               </PivotItem>
 
               {viewModel.selectedTeam && (
-                <PivotItem headerText="Routing Scopes" itemIcon="BranchMerge">
+                <PivotItem headerText="Phạm vi định tuyến" itemIcon="BranchMerge">
                   <div style={{ paddingTop: '12px' }}>
                     <TeamScopeListPanel
                       teamId={viewModel.selectedTeam.id}
@@ -1073,6 +1074,37 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                 </PivotItem>
               )}
             </Pivot>
+
+            {viewModel.isEditing && (
+              <Stack
+                horizontal
+                tokens={{ childrenGap: 12 }}
+                style={{
+                  paddingTop: '20px',
+                  marginTop: '16px',
+                  borderTop: '1px solid #e2e8f0',
+                }}
+                verticalAlign="center"
+              >
+                <PrimaryButton
+                  text={viewModel.isSaving ? 'Đang lưu dữ liệu...' : 'Lưu thay đổi'}
+                  onClick={handleSave}
+                  disabled={viewModel.isSaving}
+                  styles={PRIMARY_BUTTON_STYLES}
+                  onRenderIcon={() =>
+                    viewModel.isSaving ? (
+                      <Spinner size={SpinnerSize.xSmall} styles={{ circle: { borderColor: '#ffffff #ffffff transparent transparent' }, root: { marginRight: 6 } }} />
+                    ) : null
+                  }
+                />
+                <DefaultButton
+                  text="Hủy bỏ"
+                  onClick={handleCancel}
+                  disabled={viewModel.isSaving}
+                  styles={CANCEL_BUTTON_STYLES}
+                />
+              </Stack>
+            )}
           </Stack>
         )}
       </div>

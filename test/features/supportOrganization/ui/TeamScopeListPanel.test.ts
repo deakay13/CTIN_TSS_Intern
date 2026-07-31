@@ -199,7 +199,7 @@ describe('TeamScopeListPanel', () => {
     const root = component.root;
 
     // Open dialog
-    const addButton = root.findByProps({ text: 'Thêm quy tắc Scope' });
+    const addButton = root.findByProps({ text: 'Thêm phạm vi định tuyến' });
     await act(async () => {
       addButton.props.onClick();
     });
@@ -263,7 +263,7 @@ describe('TeamScopeListPanel', () => {
     const root = component.root;
 
     // Open dialog
-    const addButton = root.findByProps({ text: 'Thêm quy tắc Scope' });
+    const addButton = root.findByProps({ text: 'Thêm phạm vi định tuyến' });
     await act(async () => {
       addButton.props.onClick();
     });

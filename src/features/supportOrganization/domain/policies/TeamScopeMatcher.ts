@@ -1,5 +1,6 @@
 import { ITeamScope, ScopeType } from '../models/TeamScope';
 import { ITicketRoutingContext, ITeamMatchScore } from '../models/RoutingContext';
+import { formatTeamRegionText } from '../../constants';
 
 export interface ISupportTeamSimple {
   id: string;
@@ -59,7 +60,11 @@ export class TeamScopeMatcher {
             }
             break;
           case 'Region':
-            if (context.region && scope.scopeValueKey === context.region) {
+            if (
+              context.region &&
+              (scope.scopeValueKey === context.region ||
+                formatTeamRegionText(scope.scopeValueKey) === formatTeamRegionText(context.region))
+            ) {
               isMatch = true;
               reasonLabel = `Khớp Khu vực: ${scope.scopeValueKey}`;
             }

@@ -118,6 +118,7 @@ export class SharePointTeamScopeRepository
       scopeValueKey: String(item[TEAM_SCOPE_FIELDS.scopeValueKey] || ""),
       priority: Number(item[TEAM_SCOPE_FIELDS.priority] || 1),
       isActive,
+      modifiedDate: item.Modified ? String(item.Modified) : new Date().toISOString(),
     };
   }
 }

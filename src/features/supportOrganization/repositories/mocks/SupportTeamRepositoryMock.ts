@@ -261,7 +261,7 @@ export class SupportTeamRepositoryMock implements ISupportTeamRepository {
       createdDate: now,
       modifiedDate: now,
     };
-    this._teams.push(newTeam);
+    this._teams.unshift(newTeam);
     return { ...newTeam };
   }
 
@@ -296,6 +296,10 @@ export class SupportTeamRepositoryMock implements ISupportTeamRepository {
     teamId: string,
     members: ITeamMember[]
   ): Promise<ITeamMember[]> {
+    const teamIndex = this._teams.findIndex(t => t.id === teamId);
+    if (teamIndex !== -1) {
+      this._teams[teamIndex].modifiedDate = new Date().toISOString();
+    }
     this._members = this._members.filter(m => m.teamId !== teamId);
     const updatedMembers = members.map((m, idx) => ({
       ...m,
