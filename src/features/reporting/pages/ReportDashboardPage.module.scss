@@ -1,0 +1,156 @@
+.page {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.header {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.header h1,
+.description,
+.sectionTitle {
+  margin: 0;
+}
+
+.description {
+  color: #605e5c;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+
+.toolbar {
+  align-items: center;
+  background: #f3f2f1;
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+
+.period {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.period span,
+.kpiLabel {
+  color: #605e5c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.statusBadge {
+  border: 1px solid #c7e0f4;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  padding: 1px 10px;
+  white-space: nowrap;
+}
+
+.status_loading,
+.status_calculating {
+  background: #eff6fc;
+  border-color: #c7e0f4;
+  color: #004578;
+}
+
+.status_ready {
+  background: #f1faf1;
+  border-color: #92c353;
+  color: #0b6a0b;
+}
+
+.status_empty,
+.status_stale {
+  background: #fff4ce;
+  border-color: #ffb900;
+  color: #6a4b00;
+}
+
+.status_error {
+  background: #fde7e9;
+  border-color: #f1707b;
+  color: #a4262c;
+}
+
+.action :global(.ms-Button) {
+  min-height: 44px;
+}
+
+.retryAction {
+  min-height: 44px;
+}
+
+.sectionTitle {
+  color: #323130;
+  font-size: 18px;
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+
+.kpiGrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kpiCard {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.kpiValue {
+  color: #323130;
+  font-size: 28px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .header,
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .action,
+  .action :global(.ms-Button) {
+    width: 100%;
+  }
+
+  .kpiGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page * {
+    scroll-behavior: auto;
+  }
+}

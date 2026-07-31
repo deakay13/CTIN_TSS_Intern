@@ -1,0 +1,370 @@
+import type {
+  IReportSlaEventFact,
+  IReportStatusActivityFact,
+  IReportTicketFact,
+  IReportTicketSlaFact,
+  ReportSlaStatus,
+  ReportTicketStatus,
+} from "../domain/models/ReportFacts";
+import type {
+  IReportSummaryEnvelope,
+  IReportSummaryRecord,
+  ReportBuildStatus,
+} from "../domain/models/ReportSummary";
+import type { IReportQuery } from "../domain/models/ReportQuery";
+import ReportSummarySerializer from "../services/ReportSummarySerializer";
+
+const TICKET_STATUSES: readonly ReportTicketStatus[] = [
+  "New",
+  "Triage",
+  "Assigned",
+  "In Progress",
+  "Waiting",
+  "Resolved",
+  "Pending Approval",
+  "Closed",
+  "Cancelled",
+  "Soft Deleted",
+];
+
+const SLA_STATUSES: readonly ReportSlaStatus[] = [
+  "On Track",
+  "At Risk",
+  "Breached",
+  "Met",
+];
+
+const SLA_EVENT_TYPES: readonly IReportSlaEventFact["eventType"][] = [
+  "START",
+  "WARN",
+  "PAUSE",
+  "RESUME",
+  "BREACH",
+  "MET",
+];
+
+const BUILD_STATUSES: readonly ReportBuildStatus[] = [
+  "Ready",
+  "Calculating",
+  "Failed",
+];
+
+const UTC_ISO_INSTANT_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+export class ReportSharePointMapper {
+  public mapTicket(row: Record<string, unknown>): IReportTicketFact {
+    const severity = this.requiredRecord(
+      row.SeverityId,
+      "TSS_Tickets.SeverityId",
+    );
+    const closedAt = row.ClosedAt;
+    if (closedAt !== undefined && closedAt !== null) {
+      this.requiredIsoDate(closedAt, "TSS_Tickets.ClosedAt");
+    }
+
+    const assignee = row.PrimaryAssignee;
+    const primaryAssigneeEmail =
+      assignee === undefined || assignee === null
+        ? undefined
+        : this.requiredString(
+          this.requiredRecord(
+            assignee,
+            "TSS_Tickets.PrimaryAssignee",
+          ).EMail,
+          "TSS_Tickets.PrimaryAssignee.EMail",
+        );
+
+    return {
+      id: this.requiredNumber(row.Id, "TSS_Tickets.Id"),
+      ticketCode: this.requiredString(
+        row.TicketCode,
+        "TSS_Tickets.TicketCode",
+      ),
+      createdAt: this.requiredIsoDate(
+        row.Created,
+        "TSS_Tickets.Created",
+      ),
+      currentStatus: this.requiredChoice(
+        row.Status,
+        TICKET_STATUSES,
+        "TSS_Tickets.Status",
+      ),
+      severityCode: this.requiredString(
+        severity.SeverityCode,
+        "TSS_Tickets.SeverityId.SeverityCode",
+      ),
+      primaryAssigneeEmail,
+    };
+  }
+
+  public mapTicketSla(
+    row: Record<string, unknown>,
+  ): IReportTicketSlaFact {
+    return {
+      id: this.requiredNumber(row.Id, "TSS_TicketSLA.Id"),
+      ticketId: this.requiredLookupId(
+        row,
+        "TicketId",
+        "TSS_TicketSLA",
+      ),
+      currentStatus: this.requiredChoice(
+        row.SlaStatus,
+        SLA_STATUSES,
+        "TSS_TicketSLA.SlaStatus",
+      ),
+    };
+  }
+
+  public mapSlaEvent(
+    row: Record<string, unknown>,
+  ): IReportSlaEventFact {
+    this.requiredLookupId(
+      row,
+      "TicketSLAId",
+      "TSS_TicketSLAEvents",
+    );
+    return {
+      id: this.requiredNumber(row.Id, "TSS_TicketSLAEvents.Id"),
+      ticketId: this.requiredLookupId(
+        row,
+        "TicketId",
+        "TSS_TicketSLAEvents",
+      ),
+      occurredAt: this.requiredIsoDate(
+        row.OccurredAt,
+        "TSS_TicketSLAEvents.OccurredAt",
+      ),
+      eventType: this.requiredChoice(
+        row.EventType,
+        SLA_EVENT_TYPES,
+        "TSS_TicketSLAEvents.EventType",
+      ),
+    };
+  }
+
+  public mapStatusActivity(
+    row: Record<string, unknown>,
+  ): IReportStatusActivityFact {
+    this.requiredChoice(
+      row.ActivityType,
+      ["Status"],
+      "TSS_TicketActivities.ActivityType",
+    );
+    const previous = this.parseStatusJson(
+      row.PreviousValueJson,
+      "PreviousValueJson",
+    );
+    const next = this.parseStatusJson(
+      row.NewValueJson,
+      "NewValueJson",
+    );
+    return {
+      id: this.requiredNumber(
+        row.Id,
+        "TSS_TicketActivities.Id",
+      ),
+      ticketId: this.requiredLookupId(
+        row,
+        "TicketId",
+        "TSS_TicketActivities",
+      ),
+      occurredAt: this.requiredIsoDate(
+        row.OccurredAt,
+        "TSS_TicketActivities.OccurredAt",
+      ),
+      previousStatus: previous,
+      newStatus: next,
+    };
+  }
+
+  public mapSummary(
+    row: Record<string, unknown>,
+  ): IReportSummaryRecord {
+    const buildStatus = this.requiredChoice(
+      row.BuildStatus,
+      BUILD_STATUSES,
+      "TSS_ReportSummary.BuildStatus",
+    );
+    const metricJson = this.requiredString(
+      row.MetricJson,
+      "TSS_ReportSummary.MetricJson",
+    );
+    let envelope: IReportSummaryEnvelope;
+    try {
+      const parsed: unknown = JSON.parse(metricJson);
+      if (!this.isRecord(parsed) || parsed.schemaVersion !== 1) {
+        throw new Error("invalid");
+      }
+      const result = new ReportSummarySerializer().deserialize(
+        metricJson,
+        {
+          expectedQuery: parsed.query as IReportQuery,
+          buildStatus,
+        },
+      );
+      if (result.ok === false) {
+        throw new Error(result.message);
+      }
+      envelope = result.value;
+    } catch (error) {
+      throw new Error("TSS_ReportSummary.MetricJson is invalid.");
+    }
+
+    const metadata = this.isRecord(row.__metadata)
+      ? row.__metadata
+      : undefined;
+    const etag = row["@odata.etag"] ?? metadata?.etag;
+    const editor = this.isRecord(row.Editor) ? row.Editor : undefined;
+
+    return {
+      id: this.requiredNumber(row.Id, "TSS_ReportSummary.Id"),
+      etag: this.requiredString(etag, "TSS_ReportSummary.ETag"),
+      cacheKey: this.requiredString(
+        row.CacheKey,
+        "TSS_ReportSummary.CacheKey",
+      ),
+      periodKey: this.requiredString(
+        row.PeriodKey,
+        "TSS_ReportSummary.PeriodKey",
+      ),
+      buildStatus,
+      buildLeaseUntil: this.optionalIsoDate(
+        row.BuildLeaseUntil,
+        "TSS_ReportSummary.BuildLeaseUntil",
+      ),
+      buildOwnerEmail: this.optionalString(row.BuildOwnerEmail),
+      modified: this.optionalIsoDate(
+        row.Modified,
+        "TSS_ReportSummary.Modified",
+      ),
+      editorDisplayName: editor
+        ? this.optionalString(editor.Title)
+        : undefined,
+      envelope,
+    };
+  }
+
+  private parseStatusJson(
+    value: unknown,
+    field: string,
+  ): ReportTicketStatus {
+    const context = `TSS_TicketActivities.${field}`;
+    try {
+      const parsed: unknown = JSON.parse(
+        this.requiredString(value, context),
+      );
+      if (!this.isRecord(parsed)) {
+        throw new Error("invalid");
+      }
+      return this.requiredChoice(
+        parsed.status,
+        TICKET_STATUSES,
+        context,
+      );
+    } catch (error) {
+      throw new Error(`${context} is invalid.`);
+    }
+  }
+
+  private requiredLookupId(
+    row: Record<string, unknown>,
+    field: string,
+    list: string,
+  ): number {
+    const expanded = row[field];
+    if (this.isRecord(expanded)) {
+      return this.requiredNumber(
+        expanded.Id,
+        `${list}.${field}`,
+      );
+    }
+    return this.requiredNumber(
+      row[`${field}Id`],
+      `${list}.${field}`,
+    );
+  }
+
+  private requiredIsoDate(value: unknown, field: string): string {
+    if (
+      typeof value !== "string" ||
+      !UTC_ISO_INSTANT_PATTERN.test(value)
+    ) {
+      throw new Error(`${field} is invalid.`);
+    }
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime()) || date.toISOString() !== value) {
+      throw new Error(`${field} is invalid.`);
+    }
+    return value;
+  }
+
+  private optionalIsoDate(
+    value: unknown,
+    field: string,
+  ): string | undefined {
+    return value === undefined || value === null
+      ? undefined
+      : this.requiredIsoDate(value, field);
+  }
+
+  private requiredNumber(value: unknown, field: string): number {
+    if (
+      typeof value !== "number" ||
+      !Number.isInteger(value) ||
+      value <= 0
+    ) {
+      throw new Error(`${field} is required.`);
+    }
+    return value;
+  }
+
+  private requiredString(value: unknown, field: string): string {
+    if (typeof value !== "string" || value.trim().length === 0) {
+      throw new Error(`${field} is required.`);
+    }
+    return value;
+  }
+
+  private optionalString(value: unknown): string | undefined {
+    return typeof value === "string" && value.trim().length > 0
+      ? value
+      : undefined;
+  }
+
+  private requiredChoice<T extends string>(
+    value: unknown,
+    choices: readonly T[],
+    field: string,
+  ): T {
+    if (
+      typeof value !== "string" ||
+      choices.indexOf(value as T) < 0
+    ) {
+      throw new Error(`${field} is invalid.`);
+    }
+    return value as T;
+  }
+
+  private requiredRecord(
+    value: unknown,
+    field: string,
+  ): Record<string, unknown> {
+    if (!this.isRecord(value)) {
+      throw new Error(`${field} is required.`);
+    }
+    return value;
+  }
+
+  private isRecord(
+    value: unknown,
+  ): value is Record<string, unknown> {
+    return (
+      typeof value === "object" &&
+      value !== null &&
+      !Array.isArray(value)
+    );
+  }
+}
+
+export default ReportSharePointMapper;
