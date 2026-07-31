@@ -119,6 +119,31 @@ describe("ReportMetricPolicy", () => {
     });
   });
 
+  it("counts the distinct union of ClosedAt and close events in the period", () => {
+    const policy = new ReportMetricPolicy();
+    const result = policy.calculate({
+      tickets: [
+        ticket(1, { closedAt: "2026-07-12T00:00:00.000Z" }),
+        ticket(2, { closedAt: "2026-07-13T00:00:00.000Z" }),
+        ticket(3, { closedAt: "2026-08-01T00:00:00.000Z" }),
+      ],
+      statusActivities: [
+        activity(1, { newStatus: "Closed" }),
+        activity(3, { newStatus: "Closed" }),
+      ],
+      slaEvents: [],
+      cutoffState: cutoffState(
+        [[1, "Closed"], [2, "Closed"], [3, "Closed"]],
+        [],
+      ),
+      fromInclusive: "2026-07-01T00:00:00.000Z",
+      toExclusive: "2026-08-01T00:00:00.000Z",
+      buildStartedAt: "2026-08-03T00:00:00.000Z",
+    });
+
+    expect(result.closed).toBe(3);
+  });
+
   it("includes a ticket cancelled after the cutoff when it was open at the cutoff", () => {
     const policy = new ReportMetricPolicy();
     const result = policy.calculate({

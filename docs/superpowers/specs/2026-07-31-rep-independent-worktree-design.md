@@ -65,4 +65,3 @@ Worktree REP sẵn sàng cho planning/implementation khi:
 - dependency đã cài theo lockfile mà không đổi lockfile;
 - baseline test được chạy và kết quả được ghi nhận;
 - người dùng review design note và quyết định phase REP bắt đầu.
-

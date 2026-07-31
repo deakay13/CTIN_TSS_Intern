@@ -217,7 +217,7 @@ describe("ReportRebuildService", () => {
     expect(fixture.commitReady).toHaveBeenCalledWith({
       recordId: 8,
       cacheKey: `REP1:${"a".repeat(64)}`,
-      periodKey: "2026-07",
+      periodKey: "2026-07-31",
       etag: '"2"',
       envelope: { schemaVersion: 1, query, result },
       signal: undefined,

@@ -58,10 +58,10 @@ export class ReportSharePointMapper {
       row.SeverityId,
       "TSS_Tickets.SeverityId",
     );
-    const closedAt = row.ClosedAt;
-    if (closedAt !== undefined && closedAt !== null) {
-      this.requiredIsoDate(closedAt, "TSS_Tickets.ClosedAt");
-    }
+    const closedAt = this.optionalIsoDate(
+      row.ClosedAt,
+      "TSS_Tickets.ClosedAt",
+    );
 
     const assignee = row.PrimaryAssignee;
     const primaryAssigneeEmail =
@@ -85,6 +85,7 @@ export class ReportSharePointMapper {
         row.Created,
         "TSS_Tickets.Created",
       ),
+      closedAt,
       currentStatus: this.requiredChoice(
         row.Status,
         TICKET_STATUSES,

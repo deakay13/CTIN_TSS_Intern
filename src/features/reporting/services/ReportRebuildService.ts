@@ -219,7 +219,7 @@ export class ReportRebuildService {
   private createPeriodKey(toExclusiveUtc: string): string {
     const lastIncludedLocalTime = Date.parse(toExclusiveUtc) - 1 +
       (7 * 60 * 60 * 1000);
-    return new Date(lastIncludedLocalTime).toISOString().slice(0, 7);
+    return new Date(lastIncludedLocalTime).toISOString().slice(0, 10);
   }
 
   private requireNow(): Date {

@@ -32,6 +32,7 @@ export function assertReportTicketFact(value: unknown): asserts value is IReport
   if (!isRecord(value) || !isPositiveInteger(value.id) || !isNonEmptyText(value.ticketCode) ||
     !isSupportedUtcInstant(value.createdAt) || !isTicketStatus(value.currentStatus) ||
     !isNonEmptyText(value.severityCode) ||
+    (value.closedAt !== undefined && !isSupportedUtcInstant(value.closedAt)) ||
     (value.primaryAssigneeEmail !== undefined && typeof value.primaryAssigneeEmail !== "string")) {
     throwSchemaInvalid();
   }

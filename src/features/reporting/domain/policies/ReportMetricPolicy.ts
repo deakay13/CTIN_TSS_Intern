@@ -53,6 +53,13 @@ export class ReportMetricPolicy {
 
     const resolvedTicketIds = new Set<number>();
     const closedTicketIds = new Set<number>();
+    input.tickets.forEach((ticket) => {
+      if (!ticket.closedAt) return;
+      const closedAt = this.parseInstant(ticket.closedAt);
+      if (closedAt >= fromInclusive && closedAt < toExclusive) {
+        closedTicketIds.add(ticket.id);
+      }
+    });
     input.statusActivities.forEach((activity) => {
       const occurredAt = this.parseInstant(activity.occurredAt);
       if (occurredAt >= fromInclusive && occurredAt < toExclusive) {

@@ -1,9 +1,9 @@
 # REP Phase 0 — SharePoint On-Demand Summary Design
 
-> **Date:** 2026-07-31  
-> **Design status:** Approved  
-> **Execution status:** No implementation has started  
-> **Module:** REP — Dashboard và Báo cáo  
+> **Date:** 2026-07-31
+> **Design status:** Approved
+> **Execution status:** No implementation has started
+> **Module:** REP — Dashboard và Báo cáo
 > **Supersedes:** `2026-07-29-rep-phase-0-contract-foundation-design.md`
 
 ## 1. Executive Summary
