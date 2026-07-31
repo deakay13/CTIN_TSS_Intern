@@ -14,14 +14,17 @@ const dummyUser: ICurrentUser = {
 };
 
 describe("useMockFrmRuntime", () => {
-  it("returns status loading in mock mode when running on localhost", async () => {
+  it("returns status ready with instantiated mock services in mock mode when running on localhost", async () => {
     const hook = await renderHook(
       () => useMockFrmRuntime(dummyContext, dummyUser, { hostname: "localhost", pathname: "/" }),
       {},
     );
     const runtime = hook.getResult();
     expect(runtime.mode).toBe("mock");
-    expect(runtime.status).toBe("loading");
+    expect(runtime.status).toBe("ready");
+    expect(runtime.services).toBeDefined();
+    expect(runtime.services?.lifecycleService).toBeDefined();
+    expect(runtime.services?.emailService).toBeDefined();
     expect(runtime.error).toBeUndefined();
   });
 
@@ -37,10 +40,11 @@ describe("useMockFrmRuntime", () => {
     const runtime = hook.getResult();
     expect(runtime.mode).toBe("mock");
     expect(runtime.status).toBe("error");
+    expect(runtime.services).toBeUndefined();
     expect(runtime.error).toContain("FRM mock chỉ được phép chạy từ local Workbench.");
   });
 
-  it("returns mock runtime when on workbench.aspx", async () => {
+  it("returns ready mock runtime when on workbench.aspx", async () => {
     const hook = await renderHook(
       () =>
         useMockFrmRuntime(dummyContext, dummyUser, {
@@ -51,6 +55,7 @@ describe("useMockFrmRuntime", () => {
     );
     const runtime = hook.getResult();
     expect(runtime.mode).toBe("mock");
-    expect(runtime.status).toBe("loading");
+    expect(runtime.status).toBe("ready");
+    expect(runtime.services).toBeDefined();
   });
 });

@@ -3,7 +3,7 @@ module.exports = {
   preset: "ts-jest",
   testEnvironment: "node",
   roots: ["<rootDir>/test"],
-  testMatch: ["**/*.test.ts"],
+  testMatch: ["**/*.test.{ts,tsx}"],
   moduleNameMapper: {
     "\\.(scss|css|resx)$": "<rootDir>/test/__mocks__/styleMock.js",
     "^@microsoft/sp-http$": "<rootDir>/test/__mocks__/spHttpMock.js",
