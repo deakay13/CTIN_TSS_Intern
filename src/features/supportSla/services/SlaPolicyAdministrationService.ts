@@ -126,7 +126,6 @@ export default class SlaPolicyAdministrationService {
     if (hasPercent === hasMinutes) throw new Error("Warning policy requires exactly one threshold: percent or minutes.");
     if (hasPercent && (policy.thresholdPercent! <= 0 || policy.thresholdPercent! > 100)) throw new Error("Warning percent must be in (0, 100].");
     if (hasMinutes && policy.thresholdMinutes! <= 0) throw new Error("Warning duration must be positive.");
-    if (!policy.recipients.length) throw new Error("Warning policy requires at least one recipient.");
   }
 
   private ensurePositive(value: number, field: string): void { if (!Number.isFinite(value) || value <= 0) throw new Error(`${field} must be greater than zero.`); }

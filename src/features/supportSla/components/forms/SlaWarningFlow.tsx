@@ -44,7 +44,6 @@ export const SlaWarningFlow: React.FC<{
   const [mode, setMode] = React.useState<"percent" | "minutes">("percent");
   const [warning, setWarning] =
     React.useState<ISlaWarningPolicyDefinition>(emptyWarning);
-  const [recipients, setRecipients] = React.useState("");
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -52,7 +51,6 @@ export const SlaWarningFlow: React.FC<{
     if (!open) return;
     const next = seed ? { ...seed } : emptyWarning();
     setWarning(next);
-    setRecipients(next.recipients.join(", "));
     setMode(next.thresholdMinutes !== undefined ? "minutes" : "percent");
     setStep(0);
     setIsDirty(false);
@@ -66,13 +64,9 @@ export const SlaWarningFlow: React.FC<{
   };
   const candidate: ISlaWarningPolicyDefinition = {
     ...warning,
-    recipients: recipients
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean),
+    recipients: [],
   };
   const valid = candidate.slaDefinitionId > 0 &&
-    candidate.recipients.length > 0 &&
     (mode === "percent"
       ? (candidate.thresholdPercent || 0) > 0 &&
         (candidate.thresholdPercent || 0) < 100
@@ -193,15 +187,9 @@ export const SlaWarningFlow: React.FC<{
       {step === 2 && (
         <div className={styles.formGrid}>
           <CustomTextField
+            disabled
             label="Recipients"
-            multiline
-            required
-            rows={4}
-            value={recipients}
-            onChange={(value) => {
-              setRecipients(value);
-              setIsDirty(true);
-            }}
+            value="Resolve qua ADM/Ticket workflow sau merge"
           />
           <CustomTextField
             disabled
@@ -219,7 +207,7 @@ export const SlaWarningFlow: React.FC<{
             Kích hoạt rule
           </label>
           <InlineAlert
-            message="Mỗi lần gửi sinh idempotency key theo ticket, target, action và threshold. Channel đang chờ schema live."
+            message="Recipients được resolve từ workflow ADM/Ticket sau merge; list SLA chưa lưu recipient nhập tay."
             type="info"
           />
         </div>
@@ -239,7 +227,12 @@ export const SlaWarningFlow: React.FC<{
               : `${candidate.thresholdMinutes} phút`,
           },
           { label: "Action", value: candidate.action },
-          { label: "Recipients", value: candidate.recipients.join(", ") },
+          {
+            label: "Recipients",
+            value: candidate.recipients.length
+              ? candidate.recipients.join(", ")
+              : "Theo workflow ADM/Ticket",
+          },
           {
             label: "Trạng thái",
             value: candidate.isActive ? "Active" : "Inactive",

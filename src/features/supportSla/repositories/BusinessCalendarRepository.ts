@@ -58,7 +58,22 @@ export default class BusinessCalendarRepository
       }),
       this.getCalendarDays(),
     ]);
-    return items.map((item) => this.map(item, days));
+    return items.reduce<IBusinessCalendar[]>((calendars, item) => {
+      try {
+        calendars.push(this.map(item, days));
+      } catch (caught) {
+        // A partially configured SharePoint item must not prevent Policy,
+        // Mapping and Warning data from loading. The item remains visible in
+        // SharePoint for the owner to complete, but is not selectable in SLA.
+        console.warn("Ignoring invalid Business Calendar item.", {
+          id: item.Id,
+          title: item.Title,
+          timeZoneId: item.TimeZoneId,
+          error: caught,
+        });
+      }
+      return calendars;
+    }, []);
   }
 
   public async getById(id: number): Promise<IBusinessCalendar | undefined> {

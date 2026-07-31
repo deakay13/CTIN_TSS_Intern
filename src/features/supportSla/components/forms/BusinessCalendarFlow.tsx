@@ -271,8 +271,8 @@ export const BusinessCalendarFlow: React.FC<{
             ))}
           </ul>
           <InlineAlert
-            message="Working periods/holidays được giữ trong domain adapter. Chỉ bật SharePoint write khi schema live đủ cột."
-            type="warning"
+            message="Calendar, timezone và ngày nghỉ sẽ được lưu vào SharePoint sau khi bạn xác nhận."
+            type="info"
           />
         </div>
       )}

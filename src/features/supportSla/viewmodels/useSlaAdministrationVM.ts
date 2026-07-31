@@ -7,7 +7,7 @@ import type { ISlaAdministrationDataSource } from "../models/ISlaAdministrationD
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
 import type {
   ISlaPolicyAdministrationRecord,
-  ISlaPolicyDraftInput,
+  ISlaPublishCommand,
   ISlaWarningPolicyDefinition,
 } from "../models/ISlaPolicyAdministration";
 import type { ITicketSlaAggregate } from "../models/ITicketSlaLifecycle";
@@ -118,12 +118,11 @@ export const useSlaAdministrationVM = (
   }, [canManageCatalog]);
 
   const publish = React.useCallback(async (
-    draft: ISlaPolicyDraftInput,
+    command: ISlaPublishCommand,
   ): Promise<boolean> => {
     try {
       requireCatalogAdmin();
-      const candidate = serviceRef.current!.publish(draft, policies);
-      const saved = await dataSource.publishPolicy(candidate);
+      const saved = await dataSource.publishPolicyCommand(command);
       setPolicies((current) => [...current, saved]);
       setError(undefined);
       return true;
@@ -131,7 +130,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể publish SLA."));
       return false;
     }
-  }, [dataSource, policies, requireCatalogAdmin]);
+  }, [dataSource, requireCatalogAdmin]);
 
   const archive = React.useCallback(async (id: number): Promise<boolean> => {
     try {

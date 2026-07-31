@@ -75,7 +75,9 @@ export const SlaWarningsSection: React.FC<{
       title: "Recipients",
       width: "220px",
       wrapText: true,
-      render: (warning) => warning.recipients.join(", "),
+      render: (warning) => warning.recipients.length
+        ? warning.recipients.join(", ")
+        : "Theo workflow",
     },
     {
       id: "status",

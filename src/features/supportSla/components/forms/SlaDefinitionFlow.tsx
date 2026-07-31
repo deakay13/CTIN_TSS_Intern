@@ -8,6 +8,7 @@ import type { IBusinessCalendar } from "../../models/IBusinessCalendar";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPolicyDraftInput,
+  ISlaPublishCommand,
 } from "../../models/ISlaPolicyAdministration";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
@@ -60,7 +61,7 @@ export const SlaDefinitionFlow: React.FC<{
   seed?: ISlaPolicyAdministrationRecord;
   calendars: readonly IBusinessCalendar[];
   onCancel: () => void;
-  onPublish: (draft: ISlaPolicyDraftInput) => Promise<boolean>;
+  onPublish: (command: ISlaPublishCommand) => Promise<boolean>;
 }> = ({ open, seed, calendars, onCancel, onPublish }) => {
   const [step, setStep] = React.useState(0);
   const [draft, setDraft] = React.useState<ISlaPolicyDraftInput>(defaultDraft);
@@ -108,7 +109,17 @@ export const SlaDefinitionFlow: React.FC<{
   const submit = async (): Promise<void> => {
     setIsSubmitting(true);
     try {
-      if (await onPublish({ ...draft, code: normalizedCode })) {
+      const command: ISlaPublishCommand = seed
+        ? {
+          intent: "CreateNewVersion",
+          sourcePolicyId: seed.id,
+          draft: { ...draft, code: normalizedCode },
+        }
+        : {
+          intent: "CreateNewCode",
+          draft: { ...draft, code: normalizedCode },
+        };
+      if (await onPublish(command)) {
         setIsDirty(false);
         onCancel();
       }
