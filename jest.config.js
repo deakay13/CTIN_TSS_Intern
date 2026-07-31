@@ -5,7 +5,8 @@ module.exports = {
   roots: ["<rootDir>/test"],
   testMatch: ["**/*.test.ts"],
   moduleNameMapper: {
-    "\\.(scss|css)$": "<rootDir>/test/__mocks__/styleMock.js",
+    "\\.(scss|css|resx)$": "<rootDir>/test/__mocks__/styleMock.js",
+    "^@microsoft/sp-http$": "<rootDir>/test/__mocks__/spHttpMock.js",
     "^@webparts/(.*)$": "<rootDir>/test/__mocks__/styleMock.js",
     "^@config/EnvConfig$": "<rootDir>/test/__mocks__/envConfig.ts",
     "config/EnvConfig$": "<rootDir>/test/__mocks__/envConfig.ts",

@@ -22,29 +22,15 @@ import SharePointFrmAuthorizationPort from
 import SharePointFrmScopeCatalogPort from
   "@features/dynamicForms/repositories/SharePointFrmScopeCatalogPort";
 
-interface IFrmServices {
-  emailService: EmailTemplateService;
-  fieldService: FieldDefinitionService;
-  lifecycleService: FormTemplateLifecycleService;
-  previewService: TemplatePreviewService;
-  responseService: FormResponseService;
-  runtimeService: RuntimeFormService;
-}
-
-export interface ISharePointFrmRuntime {
-  status: "loading" | "ready" | "error";
-  error?: string;
-  services?: IFrmServices;
-  retry(): void;
-}
+import type { IFrmRuntime } from "./frmRuntimeTypes";
 
 export const useSharePointFrmRuntime = (
   context: WebPartContext,
   currentUser: ICurrentUser,
-): ISharePointFrmRuntime => {
+): IFrmRuntime => {
   const [attempt, setAttempt] = React.useState(0);
   const [state, setState] = React.useState<
-    Omit<ISharePointFrmRuntime, "retry">
+    Omit<IFrmRuntime, "mode" | "retry">
   >({ status: "loading" });
 
   const dependencies = React.useMemo(() => {
@@ -108,6 +94,6 @@ export const useSharePointFrmRuntime = (
     setAttempt((value) => value + 1);
   }, []);
 
-  return { ...state, retry };
+  return { mode: "sharepoint", ...state, retry };
 };
 

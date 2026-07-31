@@ -1,45 +1,56 @@
-import type { ISupportAccess } from "@features/supportAccess";
-import { toMockFrmActor } from "@features/supportRuntime/modules/useMockFrmRuntime";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-const access = (
-  overrides: Partial<ISupportAccess> = {},
-): ISupportAccess => ({
-  email: "support@example.com",
-  displayName: "Support user",
-  isActive: true,
-  roles: [],
-  permittedRegions: [],
-  permittedSupportProjectIds: [],
-  skillIds: [],
-  ...overrides,
-});
+import type { ICurrentUser } from "@core/models";
+import { useMockFrmRuntime } from "@features/supportRuntime/modules/useMockFrmRuntime";
+import { renderHook } from "../../../helpers/renderHook";
 
-describe("toMockFrmActor", () => {
-  it("maps current ADM management and lead roles to FRM roles", () => {
-    expect(toMockFrmActor(access({
-      roles: ["OperationsManager", "RegionalLead"],
-    }))).toEqual({
-      isActive: true,
-      roles: ["OperationsManager", "RegionalLead"],
-    });
+const dummyContext = {} as WebPartContext;
+const dummyUser: ICurrentUser = {
+  id: 1,
+  title: "Test User",
+  email: "test@example.com",
+  displayName: "Test User",
+  loginName: "i:0#.f|membership|test@example.com",
+};
+
+describe("useMockFrmRuntime", () => {
+  it("returns status loading in mock mode when running on localhost", async () => {
+    const hook = await renderHook(
+      () => useMockFrmRuntime(dummyContext, dummyUser, { hostname: "localhost", pathname: "/" }),
+      {},
+    );
+    const runtime = hook.getResult();
+    expect(runtime.mode).toBe("mock");
+    expect(runtime.status).toBe("loading");
+    expect(runtime.error).toBeUndefined();
   });
 
-  it("maps L1, L2, and L3 to one Support Engineer role", () => {
-    expect(toMockFrmActor(access({
-      roles: ["L1", "L2", "L3"],
-    }))).toEqual({
-      isActive: true,
-      roles: ["SupportEngineer"],
-    });
+  it("returns error status when running outside localhost or workbench", async () => {
+    const hook = await renderHook(
+      () =>
+        useMockFrmRuntime(dummyContext, dummyUser, {
+          hostname: "ctinhn.sharepoint.com",
+          pathname: "/SitePages/Home.aspx",
+        }),
+      {},
+    );
+    const runtime = hook.getResult();
+    expect(runtime.mode).toBe("mock");
+    expect(runtime.status).toBe("error");
+    expect(runtime.error).toContain("FRM mock chỉ được phép chạy từ local Workbench.");
   });
 
-  it("preserves inactive state and denies unrecognized FRM roles by default", () => {
-    expect(toMockFrmActor(access({
-      isActive: false,
-      roles: ["Dispatcher"],
-    }))).toEqual({
-      isActive: false,
-      roles: [],
-    });
+  it("returns mock runtime when on workbench.aspx", async () => {
+    const hook = await renderHook(
+      () =>
+        useMockFrmRuntime(dummyContext, dummyUser, {
+          hostname: "ctinhn.sharepoint.com",
+          pathname: "/sites/ho-tro-ky-thuat/_layouts/15/workbench.aspx",
+        }),
+      {},
+    );
+    const runtime = hook.getResult();
+    expect(runtime.mode).toBe("mock");
+    expect(runtime.status).toBe("loading");
   });
 });

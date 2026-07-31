@@ -2,7 +2,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { ICurrentUser } from "@core/models";
 import { useMockAdmRuntime } from "./modules/useMockAdmRuntime";
-import { useSharePointFrmRuntime } from "./modules/useSharePointFrmRuntime";
+import { useFrmRuntime } from "./modules/useFrmRuntime";
 import { useMockMdmRuntime } from "./modules/useMockMdmRuntime";
 import { useMockPlatformRuntime } from "./modules/useMockPlatformRuntime";
 import { useMockSlaRuntime } from "./modules/useMockSlaRuntime";
@@ -19,7 +19,7 @@ export const useHybridTssRuntime = (
   const adm = useMockAdmRuntime(currentUser);
   const mdm = useMockMdmRuntime();
   const sla = useMockSlaRuntime();
-  const frm = useSharePointFrmRuntime(context, currentUser);
+  const frm = useFrmRuntime(context, currentUser);
   const platform = useMockPlatformRuntime(
     currentUser,
     options,
