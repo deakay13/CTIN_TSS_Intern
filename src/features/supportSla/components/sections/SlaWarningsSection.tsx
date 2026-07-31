@@ -40,18 +40,21 @@ export const SlaWarningsSection: React.FC<{
   >(() => [
     {
       id: "sla",
-      title: "SLA / Milestone",
-      width: "170px",
+      title: "SLA",
+      width: "160px",
       render: (warning) => (
-        <div className={styles.cellStack}>
-          <strong>
-            {vm.policies.find((item) =>
-              item.id === warning.slaDefinitionId)?.code ||
-              warning.slaDefinitionId}
-          </strong>
-          <small>{warning.milestone}</small>
-        </div>
+        <strong>
+          {vm.policies.find((item) =>
+            item.id === warning.slaDefinitionId)?.code ||
+            warning.slaDefinitionId}
+        </strong>
       ),
+    },
+    {
+      id: "milestone",
+      title: "Milestone",
+      width: "140px",
+      render: (warning) => warning.milestone,
     },
     {
       id: "threshold",
@@ -106,14 +109,27 @@ export const SlaWarningsSection: React.FC<{
   >(() => [
     {
       id: "ticket",
-      title: "Ticket / Action",
+      title: "Ticket",
       width: "180px",
-      render: (log) => (
-        <div className={styles.cellStack}>
-          <strong>{log.ticketCode}</strong>
-          <small>{log.target} · {log.action} · {log.channel}</small>
-        </div>
-      ),
+      render: (log) => <strong>{log.ticketCode}</strong>,
+    },
+    {
+      id: "action",
+      title: "Action",
+      width: "150px",
+      render: (log) => log.action,
+    },
+    {
+      id: "target",
+      title: "Milestone",
+      width: "140px",
+      render: (log) => log.target,
+    },
+    {
+      id: "channel",
+      title: "Channel",
+      width: "120px",
+      render: (log) => log.channel,
     },
     {
       id: "key",

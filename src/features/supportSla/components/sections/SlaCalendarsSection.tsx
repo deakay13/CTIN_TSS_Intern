@@ -22,15 +22,16 @@ export const SlaCalendarsSection: React.FC<{
   const columns = React.useMemo<Column<IBusinessCalendar>[]>(() => [
     {
       id: "code",
-      title: "Mã / tên",
-      width: "210px",
+      title: "Mã calendar",
+      width: "160px",
       sortAccessor: (calendar) => calendar.code,
-      render: (calendar) => (
-        <div className={styles.cellStack}>
-          <strong>{calendar.code}</strong>
-          <small>{calendar.name}</small>
-        </div>
-      ),
+      render: (calendar) => <strong>{calendar.code}</strong>,
+    },
+    {
+      id: "name",
+      title: "Tên business",
+      width: "220px",
+      render: (calendar) => calendar.name,
     },
     {
       id: "timezone",

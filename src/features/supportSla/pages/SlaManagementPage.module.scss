@@ -204,6 +204,18 @@
   font-size: 13px;
 }
 
+.automationHeader > div:first-child {
+  display: none;
+}
+
+.automationHeader > div.compactActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .previewCard,
 .automationHeader > div {
   display: grid;
@@ -266,6 +278,82 @@
   color: #53616c;
 }
 
+.eventPage {
+  display: grid;
+  gap: 16px;
+}
+
+.eventPageHeader {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px;
+  border: 1px solid var(--sla-border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+/* SLA catalog pages use the table as the primary content surface. */
+.eventPageHeader,
+.metricStrip {
+  display: none;
+}
+
+.sectionToolbar > span,
+.sectionToolbar .previewCard {
+  display: none;
+}
+
+.sectionToolbar {
+  justify-content: flex-end;
+}
+
+.eventPageHeader h3 {
+  margin: 0;
+  color: #102f4b;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.eventPageHeader p {
+  max-width: 620px;
+  margin: 4px 0 0;
+  color: var(--sla-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.eventPageSelector {
+  flex: 0 1 300px;
+  min-width: min(100%, 260px);
+}
+
+.eventPageSelector > * {
+  margin: 0;
+}
+
+.eventPageContent {
+  min-width: 0;
+}
+
+.eventPagePanel > .metricStrip,
+.eventPagePanel > .targetGrid {
+  display: none;
+}
+
+.eventPagePanel {
+  min-width: 0;
+}
+
+.eventPagePanel > .controlPanel {
+  margin-top: 0;
+}
+
+.eventPagePanel > .filterPanel {
+  margin-top: 0;
+}
+
 .snapshotCard {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -275,6 +363,92 @@
   border: 1px solid #cfe2f2;
   border-radius: 9px;
   background: #cfe2f2;
+}
+
+.ticketTableWrap {
+  margin-bottom: 16px;
+  overflow-x: auto;
+  border: 1px solid var(--sla-border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.ticketTable {
+  width: 100%;
+  min-width: 1120px;
+  border-collapse: collapse;
+  color: #173b5b;
+  font-size: 12px;
+}
+
+.ticketTable caption {
+  padding: 14px 16px 10px;
+  color: #102f4b;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.ticketTable th,
+.ticketTable td {
+  padding: 11px 12px;
+  border-top: 1px solid #e2edf5;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ticketTable th {
+  background: #f3f8fc;
+  color: #29485f;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.ticketTable td strong {
+  color: #075ea8;
+}
+
+.ticketTable td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--sla-muted);
+}
+
+.ticketTableAction {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  min-width: 190px;
+  background: #fff;
+  box-shadow: -5px 0 8px rgba(20, 76, 119, .06);
+}
+
+.ticketTable th.ticketTableAction {
+  background: #f3f8fc;
+}
+
+.ticketTableActions {
+  display: flex;
+  gap: 6px;
+}
+
+.ticketTableActions button {
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e9f5ee;
+  color: #137333;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .snapshotCard div {
@@ -305,6 +479,51 @@
   margin: 16px 0;
 }
 
+.slaSearchWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.slaSearchLabel {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-neutral-700, #374151);
+}
+
+.slaEventHistoryFilters {
+  display: grid;
+  grid-template-columns: 1fr repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+}
+
+.slaEventHistoryFiltersDateRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin-top: 12px;
+  align-items: end;
+}
+
+.slaEventPanelFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.slaEventPanelFooterActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .actions button {
   min-height: 44px;
 }
@@ -315,8 +534,7 @@
 }
 
 .filterPanel {
-  margin-top: 16px;
-  padding: 0 14px;
+  padding: 14px;
   border: 1px solid var(--sla-border);
   border-radius: 9px;
   background: #fff;
@@ -324,27 +542,159 @@
 
 .controlPanel {
   display: grid;
-  gap: 13px;
-  margin: 16px 0;
-  padding: 16px;
-  border: 1px solid var(--sla-border);
-  border-radius: 9px;
-  background: var(--sla-surface-alt);
+  gap: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 
-.controlPanel > header {
+/* ── SLA Info card (replaces old header) ── */
+.slaInfoCard {
   display: flex;
   flex-wrap: wrap;
-  gap: 32px;
+  overflow: hidden;
+  border: 1px solid var(--sla-border);
+  border-radius: 10px;
+  background: var(--sla-surface);
+  box-shadow: 0 1px 4px rgba(15, 72, 121, .06);
 }
 
-.controlPanel header div {
-  display: grid;
-  gap: 3px;
+.slaInfoItem {
+  display: flex;
+  flex: 1 1 130px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 18px;
+  border-right: 1px solid var(--sla-border);
 }
 
-.controlPanel small {
+.slaInfoLabel {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
   color: var(--sla-muted);
+}
+
+.slaInfoValue {
+  font-size: 13px;
+  font-weight: 700;
+  color: #102f4b;
+  overflow-wrap: anywhere;
+}
+
+.slaInfoBadge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #eaf4ff;
+  color: #0f5f9e;
+  border: 1px solid #c3ddf5;
+}
+
+.slaInfoBadgeRole {
+  background: #eef2ff;
+  color: #4338ca;
+  border-color: #c7d2fe;
+}
+
+.slaInfoBadge[data-pause="none"] {
+  background: #f0fdf4;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.slaInfoBadge[data-pause="PendingApproval"] {
+  background: #fff7ed;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+.slaInfoBadge[data-pause="Approved"] {
+  background: #fef9c3;
+  color: #854d0e;
+  border-color: #fde68a;
+}
+
+/* ── Control body card ── */
+.slaControlBody {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--sla-border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.slaActionRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--sla-border);
+}
+
+/* ── Inline decision buttons ── */
+.slaDecisionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px solid var(--sla-border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--sla-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+
+.slaDecisionBtn:hover:not(:disabled) {
+  background: #f0f6ff;
+  border-color: #8fc0e8;
+}
+
+.slaDecisionBtn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.slaDecisionBtn[data-variant="approve"] {
+  background: #0f6cbd;
+  border-color: #0f6cbd;
+  color: #fff;
+}
+
+.slaDecisionBtn[data-variant="approve"]:hover {
+  background: #115ea3;
+  border-color: #115ea3;
+}
+
+.slaDecisionBtn[data-variant="reject"] {
+  color: #b42318;
+  border-color: #fca5a5;
+}
+
+.slaDecisionBtn[data-variant="reject"]:hover:not(:disabled) {
+  background: #fff1f1;
+  border-color: #f87171;
+}
+
+.slaDecisionBtn[data-variant="resume"] {
+  background: #107c41;
+  border-color: #107c41;
+  color: #fff;
+}
+
+.slaDecisionBtn[data-variant="resume"]:hover {
+  background: #0d6636;
 }
 
 .controlRow {
@@ -559,6 +909,11 @@
     width: 100%;
   }
 
+  .automationHeader > div.compactActions {
+    width: 100%;
+    flex-direction: column;
+  }
+
   .snapshotCard,
   .controlForm,
   .pauseSummary {
@@ -591,6 +946,24 @@
     flex-direction: column;
   }
 
+  .slaEventHistoryFilters {
+    grid-template-columns: 1fr;
+  }
+
+  .slaEventHistoryFiltersDateRow {
+    grid-template-columns: 1fr;
+  }
+
+  .slaEventPanelFooter {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .slaEventPanelFooterActions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
   .actions button,
   .filters > * {
     width: 100%;
@@ -620,5 +993,19 @@
   .workspace *::after {
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
+  }
+}
+
+
+@media (max-width: 768px) {
+  .eventPageHeader {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 14px;
+  }
+
+  .eventPageSelector {
+    width: 100%;
+    max-width: none;
   }
 }

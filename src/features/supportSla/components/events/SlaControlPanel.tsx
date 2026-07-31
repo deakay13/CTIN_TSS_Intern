@@ -12,24 +12,42 @@ import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaStateLabel } from "../SlaUiLabels";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
+import formStyles from "../forms/SlaForms.module.scss";
 import styles from "../../pages/SlaManagementPage.module.scss";
 
 type PauseDecision = "approve" | "reject" | "resume";
 
-export const SlaControlPanel: React.FC<{
+export interface ISlaControlPanelProps {
   vm: SlaAdministrationVM;
-}> = ({ vm }) => {
+  /** Pause form state — lifted to parent so footer can host the submit button */
+  pauseReason: string;
+  onPauseReasonChange: (v: string) => void;
+  waitingStatus: "WaitingCustomer" | "ApprovedHold";
+  onWaitingStatusChange: (v: "WaitingCustomer" | "ApprovedHold") => void;
+  expectedResumeAt: string;
+  onExpectedResumeAtChange: (v: string) => void;
+  /** Recalculate flow state — lifted so footer can host the trigger button */
+  showRecalculation: boolean;
+  onShowRecalculationChange: (v: boolean) => void;
+}
+
+export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
+  vm,
+  pauseReason,
+  onPauseReasonChange,
+  waitingStatus,
+  onWaitingStatusChange,
+  expectedResumeAt,
+  onExpectedResumeAtChange,
+  showRecalculation,
+  onShowRecalculationChange,
+}) => {
   const toast = useToast();
-  const [pauseReason, setPauseReason] = React.useState("");
-  const [waitingStatus, setWaitingStatus] =
-    React.useState<"WaitingCustomer" | "ApprovedHold">("WaitingCustomer");
-  const [expectedResumeAt, setExpectedResumeAt] = React.useState("");
   const [decisionNote, setDecisionNote] = React.useState("");
   const [decision, setDecision] = React.useState<PauseDecision>();
   const [isDeciding, setIsDeciding] = React.useState(false);
   const [recalculationReason, setRecalculationReason] = React.useState("");
   const [recalculationStep, setRecalculationStep] = React.useState(0);
-  const [showRecalculation, setShowRecalculation] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const pause = vm.ticketSla.snapshot.activePause;
   const canApprove = vm.commandActor.role === "TeamLead" ||
@@ -41,8 +59,8 @@ export const SlaControlPanel: React.FC<{
       : ""}`;
     if (await vm.requestPause(detail, waitingStatus)) {
       toast.success("Đã gửi yêu cầu pause SLA.");
-      setPauseReason("");
-      setExpectedResumeAt("");
+      onPauseReasonChange("");
+      onExpectedResumeAtChange("");
     } else {
       toast.error(vm.error || "Không thể gửi yêu cầu pause.");
     }
@@ -79,7 +97,7 @@ export const SlaControlPanel: React.FC<{
       if (await vm.recalculateSla(recalculationReason)) {
         toast.success("Recalculate SLA thành công; audit đã được ghi.");
         setRecalculationReason("");
-        setShowRecalculation(false);
+        onShowRecalculationChange(false);
         setRecalculationStep(0);
       } else {
         toast.error(vm.error || "Không thể recalculate SLA.");
@@ -109,123 +127,148 @@ export const SlaControlPanel: React.FC<{
 
   return (
     <section className={styles.controlPanel}>
-      <header>
-        <div>
-          <small>Quyền hiện tại</small>
-          <strong>{vm.commandActor.role}</strong>
+      {/* ── Info card ── */}
+      <div className={styles.slaInfoCard}>
+        <div className={styles.slaInfoItem}>
+          <span className={styles.slaInfoLabel}>Quyền hiện tại</span>
+          <span className={`${styles.slaInfoBadge} ${styles.slaInfoBadgeRole}`}>
+            {vm.commandActor.role}
+          </span>
         </div>
-        <div>
-          <small>Pause workflow</small>
-          <strong>{pause?.status || "Không có yêu cầu"}</strong>
+        <div className={styles.slaInfoItem}>
+          <span className={styles.slaInfoLabel}>Pause workflow</span>
+          <span
+            className={styles.slaInfoBadge}
+            data-pause={pause?.status ?? "none"}
+          >
+            {pause?.status ?? "Không có yêu cầu"}
+          </span>
         </div>
-        <div>
-          <small>Policy snapshot</small>
-          <strong>
-            {vm.ticketSlaReadModel.policyCode || "Not configured"} ·
-            v{vm.ticketSlaReadModel.policyVersion || "—"}
-          </strong>
+        <div className={styles.slaInfoItem} style={{ borderRight: "none" }}>
+          <span className={styles.slaInfoLabel}>Policy snapshot</span>
+          <span className={styles.slaInfoValue}>
+            {vm.ticketSlaReadModel.policyCode || "Not configured"}
+            {" · "}v{vm.ticketSlaReadModel.policyVersion || "—"}
+          </span>
         </div>
-      </header>
+      </div>
 
-      {!pause && (
-        <div className={styles.controlForm}>
-          <DropdownField
-            label="Trạng thái chờ"
-            options={[
-              { value: "WaitingCustomer", label: "Waiting customer" },
-              { value: "ApprovedHold", label: "Approved hold" },
-            ]}
-            value={waitingStatus}
-            onChange={(value) => setWaitingStatus(
-              value as typeof waitingStatus,
-            )}
-          />
-          <CustomTextField
-            label="Lý do pause"
-            required
-            value={pauseReason}
-            onChange={setPauseReason}
-          />
-          <CustomTextField
-            label="Dự kiến resume"
-            type="datetime-local"
-            value={expectedResumeAt}
-            onChange={setExpectedResumeAt}
-          />
-          <ActionButton
-            disabled={!pauseReason.trim()}
-            iconName="Pause"
-            label="Gửi yêu cầu pause"
-            onClick={requestPause}
-            variant="ghost"
-          />
-        </div>
-      )}
-
-      {pause?.status === "PendingApproval" && (
-        <div className={styles.pauseSummary}>
-          <div>
-            <small>Người yêu cầu</small>
-            <strong>{pause.requestedBy.displayName}</strong>
-          </div>
-          <div>
-            <small>Trạng thái chờ</small>
-            <strong>{pause.ticketStatus}</strong>
-          </div>
-          <div>
-            <small>Lý do</small>
-            <strong>{pause.reason}</strong>
-          </div>
-        </div>
-      )}
-
-      {pause?.status === "PendingApproval" && canApprove && (
-        <div className={styles.controlDecision}>
-          <CustomTextField
-            label="Ghi chú phê duyệt / từ chối"
-            value={decisionNote}
-            onChange={setDecisionNote}
-          />
-          <div className={styles.compactActions}>
-            <ActionButton
-              iconName="Accept"
-              label="Phê duyệt"
-              onClick={() => setDecision("approve")}
-              variant="full"
+      {/* ── Pause request form ── */}
+      <div className={styles.slaControlBody}>
+        {!pause && (
+          <div className={formStyles.formGrid}>
+            <DropdownField
+              label="Trạng thái chờ"
+              options={[
+                { value: "WaitingCustomer", label: "Waiting customer" },
+                { value: "ApprovedHold", label: "Approved hold" },
+              ]}
+              value={waitingStatus}
+              onChange={(value) => onWaitingStatusChange(
+                value as "WaitingCustomer" | "ApprovedHold",
+              )}
             />
+            <CustomTextField
+              label="Lý do pause"
+              required
+              value={pauseReason}
+              onChange={onPauseReasonChange}
+            />
+            {/* Time field — full width */}
+            <div className={formStyles.fullWidth}>
+              <CustomTextField
+                label="Dự kiến resume"
+                type="datetime-local"
+                value={expectedResumeAt}
+                onChange={onExpectedResumeAtChange}
+              />
+            </div>
+          </div>
+        )}
+
+        {pause?.status === "PendingApproval" && (
+          <div className={styles.pauseSummary}>
+            <div>
+              <small>Người yêu cầu</small>
+              <strong>{pause.requestedBy.displayName}</strong>
+            </div>
+            <div>
+              <small>Trạng thái chờ</small>
+              <strong>{pause.ticketStatus}</strong>
+            </div>
+            <div>
+              <small>Lý do</small>
+              <strong>{pause.reason}</strong>
+            </div>
+          </div>
+        )}
+
+        {pause?.status === "PendingApproval" && canApprove && (
+          <div className={styles.controlDecision}>
+            <CustomTextField
+              label="Ghi chú phê duyệt / từ chối"
+              value={decisionNote}
+              onChange={setDecisionNote}
+            />
+            <div className={styles.compactActions}>
+              <button
+                className={styles.slaDecisionBtn}
+                data-variant="approve"
+                type="button"
+                onClick={() => setDecision("approve")}
+              >
+                ✓ Phê duyệt
+              </button>
+              <button
+                className={styles.slaDecisionBtn}
+                data-variant="reject"
+                disabled={!decisionNote.trim()}
+                type="button"
+                onClick={() => setDecision("reject")}
+              >
+                ✕ Từ chối
+              </button>
+            </div>
+          </div>
+        )}
+
+        {pause?.status === "Approved" && canApprove && (
+          <div className={styles.controlRow}>
+            <span>
+              Đang pause từ {pause.pausedAt?.toLocaleString()}: {pause.reason}
+            </span>
+            <button
+              className={styles.slaDecisionBtn}
+              data-variant="resume"
+              type="button"
+              onClick={() => setDecision("resume")}
+            >
+              ▶ Resume SLA
+            </button>
+          </div>
+        )}
+
+        {/* ── Action row: Gửi pause + Recalculate ── */}
+        <div className={styles.slaActionRow}>
+          {!pause && (
             <ActionButton
-              disabled={!decisionNote.trim()}
-              iconName="Cancel"
-              label="Từ chối"
-              onClick={() => setDecision("reject")}
+              disabled={!pauseReason.trim()}
+              iconName="Pause"
+              label="Gửi yêu cầu pause"
+              onClick={() => { void requestPause(); }}
               variant="ghost"
             />
-          </div>
+          )}
+          {canApprove && (
+            <ActionButton
+              iconName="Refresh"
+              label="Recalculate SLA"
+              onClick={() => onShowRecalculationChange(true)}
+              variant="ghost"
+            />
+          )}
         </div>
-      )}
-
-      {pause?.status === "Approved" && canApprove && (
-        <div className={styles.controlRow}>
-          <span>
-            Đang pause từ {pause.pausedAt?.toLocaleString()}: {pause.reason}
-          </span>
-          <ActionButton
-            iconName="Play"
-            label="Resume SLA"
-            onClick={() => setDecision("resume")}
-            variant="full"
-          />
-        </div>
-      )}
-
-      {canApprove && (
-        <ActionButton
-          iconName="Refresh"
-          label="Recalculate SLA"
-          onClick={() => setShowRecalculation(true)}
-          variant="ghost"
-        />
-      )}
+      </div>
 
       <SlaFlowShell
         canContinue={recalculationStep < 2 ||
@@ -235,7 +278,7 @@ export const SlaControlPanel: React.FC<{
         flowId="SLA-RECALC"
         isDirty={!!recalculationReason}
         isSubmitting={isSubmitting}
-        onCancel={() => setShowRecalculation(false)}
+        onCancel={() => onShowRecalculationChange(false)}
         onStepChange={setRecalculationStep}
         onSubmit={() => { void recalculate(); }}
         open={showRecalculation}

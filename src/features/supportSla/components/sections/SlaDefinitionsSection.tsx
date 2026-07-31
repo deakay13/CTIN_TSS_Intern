@@ -30,22 +30,30 @@ export const SlaDefinitionsSection: React.FC<{
   >(() => [
     {
       id: "code",
-      title: "Mã / Severity",
-      width: "210px",
+      title: "Mã SLA",
+      width: "150px",
       sortAccessor: (policy) => policy.code,
-      render: (policy) => (
-        <div className={styles.cellStack}>
-          <strong>{policy.code}</strong>
-          <small>{policy.name} · {policy.severity}</small>
-        </div>
-      ),
+      render: (policy) => <strong>{policy.code}</strong>,
     },
     {
-      id: "targets",
-      title: "Response · Resolution",
-      width: "170px",
-      render: (policy) =>
-        `${policy.responseMinutes}m · ${policy.resolutionMinutes || "—"}m`,
+      id: "severity",
+      title: "Severity",
+      width: "130px",
+      render: (policy) => policy.severity,
+    },
+    {
+      id: "response",
+      title: "Response",
+      width: "120px",
+      render: (policy) => `${policy.responseMinutes}m`,
+    },
+    {
+      id: "resolution",
+      title: "Resolution",
+      width: "130px",
+      render: (policy) => policy.resolutionMinutes
+        ? `${policy.resolutionMinutes}m`
+        : "—",
     },
     {
       id: "effective",
