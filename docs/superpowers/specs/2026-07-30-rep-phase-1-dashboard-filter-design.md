@@ -1,5 +1,8 @@
 # REP Phase 1 — Dashboard And Filter Shell Design Spec
 
+> **Superseded:** Thiết kế mock-first này đã được thay thế bởi
+> [`REP Phase 1 — SharePoint Filtered Dashboard`](./2026-07-31-rep-phase-1-sharepoint-filtered-dashboard-design.md).
+
 > **Date:** 2026-07-30<br>
 > **Design status:** Draft for user review<br>
 > **Execution status:** Blocked until this design and the audited REP-0 contract are approved<br>
