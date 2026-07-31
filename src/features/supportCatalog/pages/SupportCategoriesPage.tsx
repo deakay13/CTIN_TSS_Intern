@@ -1,54 +1,755 @@
 import * as React from "react";
 
+import { useIsMobile, useDebounce, useResetScroll } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
+import DataTable, { Column } from "@core/ui/table/DataTable";
+import SearchBox from "@core/ui/SearchBox/SearchBox";
+import DropdownField from "@core/ui/fields/DropdownField";
+import CustomTextField from "@core/ui/fields/CustomTextField";
+import EditButton from "@core/ui/buttons/EditButton";
+import ActionButton from "@core/ui/buttons/ActionButton";
+import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
+import Modal from "@core/ui/Modal/Modal";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import { ToastContainer, type IToast } from "@core/ui/Toast";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
+import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
 
 import type { ISupportCategory } from "../models/ISupportCategory";
 import type { ISupportCatalogManagement, ISupportCategoryDraft } from "../models/ISupportCatalogManagement";
 import SupportCategoryManagementService from "../services/SupportCategoryManagementService";
 import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
+import { ExcelImportModal } from "../components/ExcelImportModal";
+import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService";
 
 export interface ISupportCategoriesPageProps {
   categories?: readonly ISupportCategory[];
   catalog?: ISupportCatalogManagement;
 }
 
-const EMPTY_DRAFT: ISupportCategoryDraft = { code: "", name: "", isActive: true };
+interface ICategoryFormValues {
+  code: string;
+  name: string;
+  region: string;
+  serviceGroup: string;
+  isActive: boolean;
+}
 
-const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> = ({ categories }) => (
-  <PageLayout title="Danh mục hỗ trợ">
-    {categories.length === 0 ? <PageState kind="empty" message="Chưa có danh mục hỗ trợ trong phạm vi của bạn." /> : (
-      <ul>{categories.map((category) => <li key={category.id}>{category.code} · {category.name}</li>)}</ul>
-    )}
-  </PageLayout>
-);
+const EMPTY_DRAFT: ICategoryFormValues = {
+  code: "",
+  name: "",
+  region: "Toàn quốc",
+  serviceGroup: "Warranty",
+  isActive: true,
+};
+
+const useResponsiveLayout = () => {
+  const isMobile = useIsMobile(768);
+  const isTabletOrMobile = useIsMobile(1024);
+  const isTablet = isTabletOrMobile && !isMobile;
+  const isDesktop = !isTabletOrMobile;
+  return { isMobile, isTablet, isDesktop };
+};
+
+const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> = ({ categories }) => {
+  const { isMobile, isTablet } = useResponsiveLayout();
+  const [searchTerm, setSearchTerm] = React.useState("");
+  const [selectedRegion, setSelectedRegion] = React.useState("");
+  const [selectedStatus, setSelectedStatus] = React.useState("all");
+
+  const totalCount = categories.length;
+  const activeCount = categories.filter((c) => c.isActive).length;
+  const inactiveCount = categories.filter((c) => !c.isActive).length;
+
+  const filteredCategories = React.useMemo(() => {
+    return categories.filter((category) => {
+      const matchSearch =
+        !searchTerm.trim() ||
+        category.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        category.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (category.serviceGroup && category.serviceGroup.toLowerCase().includes(searchTerm.toLowerCase()));
+
+      const matchRegion = !selectedRegion || category.region === selectedRegion;
+
+      const matchStatus =
+        selectedStatus === "all"
+          ? true
+          : selectedStatus === "active"
+          ? category.isActive
+          : !category.isActive;
+
+      return matchSearch && matchRegion && matchStatus;
+    });
+  }, [categories, searchTerm, selectedRegion, selectedStatus]);
+
+  const columns: Column<ISupportCategory>[] = [
+    {
+      id: "code",
+      title: "Mã Khách hàng",
+      width: "150px",
+      sortAccessor: (item) => item.code,
+      render: (item) => (
+        <span style={{ fontWeight: 600, color: "#0078d4" }}>
+          {item.code}
+        </span>
+      ),
+    },
+    {
+      id: "name",
+      title: "Tên Khách hàng",
+      width: "220px",
+      sortAccessor: (item) => item.name,
+      render: (item) => item.name,
+    },
+    {
+      id: "region",
+      title: "Khu vực",
+      width: "140px",
+      sortAccessor: (item) => item.region || "",
+      render: (item) => (
+        <span style={{ padding: "4px 8px", borderRadius: "4px", backgroundColor: "#f3f2f1", fontSize: "13px" }}>
+          {item.region || "Toàn quốc"}
+        </span>
+      ),
+    },
+    {
+      id: "serviceGroup",
+      title: "Nhóm dịch vụ",
+      width: "180px",
+      sortAccessor: (item) => item.serviceGroup || "",
+      render: (item) => item.serviceGroup || "Hỗ trợ Kỹ thuật HTKT",
+    },
+    {
+      id: "isActive",
+      title: "Trạng thái",
+      width: "140px",
+      sortAccessor: (item) => (item.isActive ? "Active" : "Inactive"),
+      render: (item) => (
+        <span
+          style={{
+            display: "inline-block",
+            padding: "4px 10px",
+            borderRadius: "12px",
+            fontSize: "12px",
+            fontWeight: 600,
+            color: item.isActive ? "#107c41" : "#a80000",
+            backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {item.isActive ? "Đang áp dụng" : "Ngưng áp dụng"}
+        </span>
+      ),
+    },
+  ];
+
+  const regionOptions = [
+    { value: "", label: "Tất cả khu vực" },
+    { value: "Toàn quốc", label: "Toàn quốc" },
+    ...SUPPORT_REGIONS.map((r) => ({ value: r, label: r })),
+  ];
+
+  const statusOptions = [
+    { value: "all", label: "Tất cả trạng thái" },
+    { value: "active", label: "Đang áp dụng" },
+    { value: "inactive", label: "Ngưng áp dụng" },
+  ];
+
+  return (
+    <PageLayout
+      title="Danh mục Hỗ trợ"
+      description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái."
+    >
+      {/* Summary Cards Grid */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(3, 1fr)",
+          gap: isMobile ? "12px" : "16px",
+          marginBottom: "0px",
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+        }}
+      >
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>TỔNG SỐ KHÁCH HÀNG</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#0078d4", marginTop: "4px" }}>{totalCount}</div>
+        </div>
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>ĐANG ÁP DỤNG</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#107c41", marginTop: "4px" }}>{activeCount}</div>
+        </div>
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>NGƯNG ÁP DỤNG</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#a80000", marginTop: "4px" }}>{inactiveCount}</div>
+        </div>
+      </div>
+
+      {/* Main Content Card Container */}
+      <div
+        style={{
+          background: "#ffffff",
+          padding: isMobile ? "14px" : "20px",
+          borderRadius: "8px",
+          border: "1px solid #e1dfdd",
+          boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)",
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+          overflow: "hidden",
+        }}
+      >
+        {/* Filter toolbar */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: isMobile ? "column" : "row",
+            flexWrap: "wrap",
+            gap: "12px",
+            marginBottom: "16px",
+            alignItems: isMobile ? "stretch" : "flex-end",
+            width: "100%",
+            maxWidth: "100%",
+            boxSizing: "border-box",
+          }}
+        >
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 240px", minWidth: isMobile ? "100%" : "220px" }}>
+            <SearchBox
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Tìm theo tên, mã khách hàng hoặc nhóm..."
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DropdownField
+              label="Khu vực"
+              value={selectedRegion}
+              options={regionOptions}
+              onChange={setSelectedRegion}
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DropdownField
+              label="Trạng thái"
+              value={selectedStatus}
+              options={statusOptions}
+              onChange={setSelectedStatus}
+            />
+          </div>
+        </div>
+
+        <DataTable
+          items={filteredCategories}
+          columns={columns}
+          emptyTitle="Không tìm thấy khách hàng nào"
+          emptyDescription="Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc khu vực/trạng thái."
+        />
+      </div>
+    </PageLayout>
+  );
+};
 
 const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ catalog }) => {
+  const { isMobile, isTablet } = useResponsiveLayout();
   const service = React.useMemo(() => new SupportCategoryManagementService(catalog), [catalog]);
-  const editor = React.useMemo(() => ({ list: () => catalog.listCategories(), save: (draft: ISupportCategoryDraft, id?: number) => service.save(draft, id) }), [catalog, service]);
+  const editor = React.useMemo(
+    () => ({
+      list: () => catalog.listCategories(),
+      save: (draft: ISupportCategoryDraft, id?: number) => service.save(draft, id),
+    }),
+    [catalog, service]
+  );
   const vm = useCatalogEditorVM(editor);
-  const [draft, setDraft] = React.useState<ISupportCategoryDraft>(EMPTY_DRAFT);
+
+  const [draft, setDraft] = React.useState<ICategoryFormValues>(EMPTY_DRAFT);
   const [editingId, setEditingId] = React.useState<number>();
+  const [formError, setFormError] = React.useState<string>();
+  const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
+  const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
+
+  const existingCustomerCodes = React.useMemo(() => {
+    const set = new Set<string>();
+    vm.records.forEach((r) => set.add(r.code.toLowerCase()));
+    return set;
+  }, [vm.records]);
+
+  const handleImportCategories = async (validRows: readonly Record<string, string>[]): Promise<void> => {
+    let successCount = 0;
+    const errorsList: string[] = [];
+
+    for (const row of validRows) {
+      try {
+        const saved = await vm.save({
+          code: row.code || "",
+          name: row.name || "",
+          region: row.region || "Toàn quốc",
+          serviceGroup: row.serviceGroup || "Hỗ trợ Kỹ thuật HTKT",
+          isActive: row.status ? !row.status.toLowerCase().includes("ngưng") : true,
+        });
+
+        if (!saved) {
+          throw new Error(vm.error || "Không thể lưu dữ liệu khách hàng.");
+        }
+        successCount++;
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        console.error("[Import Category Error]:", row.code, errMsg);
+        errorsList.push(`Khách hàng "${row.code || row.name}": ${errMsg}`);
+      }
+    }
+
+    await vm.reload();
+
+    if (errorsList.length > 0) {
+      addToast("warning", "Kết quả Import Khách hàng", `Đã nhập thành công ${successCount}/${validRows.length} Khách hàng. Chi tiết lỗi: ${errorsList.join("; ")}`);
+    } else {
+      addToast("success", "Import thành công", `Đã nhập thành công ${successCount} Khách hàng vào hệ thống!`);
+    }
+  };
+
+  // Toast Notifications State
+  const [toasts, setToasts] = React.useState<IToast[]>([]);
+  const addToast = React.useCallback((type: "success" | "error" | "warning" | "info", title: string, message: string) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    setToasts((prev) => [...prev, { id, type, title, message, duration: 4000 }]);
+  }, []);
+  const removeToast = React.useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Filters state
+  const [searchTerm, setSearchTerm] = React.useState("");
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+  const [selectedRegion, setSelectedRegion] = React.useState("");
+  const [selectedStatus, setSelectedStatus] = React.useState("all");
+
+  const totalCount = vm.records.length;
+  const activeCount = vm.records.filter((c) => c.isActive).length;
+  const inactiveCount = vm.records.filter((c) => !c.isActive).length;
 
   const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (await vm.save(draft, editingId)) { setDraft(EMPTY_DRAFT); setEditingId(undefined); }
+    if (!draft.code.trim() || !draft.name.trim()) {
+      setFormError("Vui lòng nhập đầy đủ mã và tên khách hàng.");
+      return;
+    }
+    setFormError(undefined);
+    const isEditMode = !!editingId;
+    try {
+      const saved = await vm.save(
+        {
+          code: draft.code.trim(),
+          name: draft.name.trim(),
+          region: draft.region.trim() || "Toàn quốc",
+          serviceGroup: draft.serviceGroup.trim() || "Warranty",
+          isActive: draft.isActive,
+        },
+        editingId
+      );
+      if (saved) {
+        setDraft(EMPTY_DRAFT);
+        setEditingId(undefined);
+        setIsModalOpen(false);
+        addToast("success", "Thành công", isEditMode ? "Cập nhật thông tin Khách hàng thành công!" : "Tạo mới Khách hàng thành công!");
+      }
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : String(err));
+    }
   };
-  const edit = (category: ISupportCategory): void => { setDraft({ code: category.code, name: category.name, isActive: category.isActive }); setEditingId(category.id); };
 
-  return <PageLayout title="Danh mục hỗ trợ" description="Mã danh mục là duy nhất và được chuẩn hoá trước khi lưu.">
-    <form onSubmit={(event) => { void submit(event); }}>
-      <label>Mã <input required value={draft.code} onChange={(event) => setDraft((current) => ({ ...current, code: event.target.value }))} /></label>
-      <label>Tên <input required value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} /></label>
-      <label>Đang áp dụng <input type="checkbox" checked={draft.isActive} onChange={(event) => setDraft((current) => ({ ...current, isActive: event.target.checked }))} /></label>
-      <button type="submit" disabled={vm.isSaving}>{editingId ? "Cập nhật danh mục" : "Tạo danh mục"}</button>
-    </form>
-    {vm.error && <PageState kind="error" message={vm.error} />}
-    {vm.isLoading ? <PageState kind="loading" message="Đang tải danh mục hỗ trợ." /> : vm.records.length === 0 ? <PageState kind="empty" message="Chưa có danh mục hỗ trợ trong phạm vi của bạn." /> : (
-      <ul>{vm.records.map((category) => <li key={category.id} data-catalog-code={category.code}>{category.code} · {category.name} <button type="button" onClick={() => edit(category)}>Sửa</button></li>)}</ul>
-    )}
-  </PageLayout>;
+  const edit = (category: ISupportCategory): void => {
+    setDraft({
+      code: category.code,
+      name: category.name,
+      region: category.region || "Toàn quốc",
+      serviceGroup: category.serviceGroup || "Warranty",
+      isActive: category.isActive,
+    });
+    setEditingId(category.id);
+    setFormError(undefined);
+    setIsModalOpen(true);
+  };
+
+  const closeModal = (): void => {
+    setDraft(EMPTY_DRAFT);
+    setEditingId(undefined);
+    setFormError(undefined);
+    setIsModalOpen(false);
+  };
+
+  const filteredCategories = React.useMemo(() => {
+    return vm.records.filter((category) => {
+      const matchSearch =
+        !debouncedSearchTerm.trim() ||
+        category.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        category.code.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        (category.serviceGroup && category.serviceGroup.toLowerCase().includes(debouncedSearchTerm.toLowerCase()));
+
+      const matchRegion = !selectedRegion || category.region === selectedRegion;
+
+      const matchStatus =
+        selectedStatus === "all"
+          ? true
+          : selectedStatus === "active"
+          ? category.isActive
+          : !category.isActive;
+
+      return matchSearch && matchRegion && matchStatus;
+    });
+  }, [vm.records, debouncedSearchTerm, selectedRegion, selectedStatus]);
+
+  const columns: Column<ISupportCategory>[] = [
+    {
+      id: "code",
+      title: "Mã Khách hàng",
+      width: "150px",
+      sortAccessor: (item) => item.code,
+      render: (item) => (
+        <span style={{ fontWeight: 600, color: "#0078d4" }}>
+          {item.code}
+        </span>
+      ),
+    },
+    {
+      id: "name",
+      title: "Tên Khách hàng",
+      width: "220px",
+      sortAccessor: (item) => item.name,
+      render: (item) => item.name,
+    },
+    {
+      id: "region",
+      title: "Khu vực",
+      width: "140px",
+      sortAccessor: (item) => formatRegionDisplay(item.region),
+      render: (item) => (
+        <span style={{ padding: "4px 8px", borderRadius: "4px", backgroundColor: "#f3f2f1", fontSize: "13px" }}>
+          {formatRegionDisplay(item.region)}
+        </span>
+      ),
+    },
+    {
+      id: "serviceGroup",
+      title: "Nhóm dịch vụ",
+      width: "180px",
+      sortAccessor: (item) => item.serviceGroup || "",
+      render: (item) => item.serviceGroup || "Hỗ trợ Kỹ thuật HTKT",
+    },
+    {
+      id: "isActive",
+      title: "Trạng thái",
+      width: "140px",
+      sortAccessor: (item) => (item.isActive ? "Active" : "Inactive"),
+      render: (item) => (
+        <span
+          style={{
+            display: "inline-block",
+            padding: "4px 10px",
+            borderRadius: "12px",
+            fontSize: "12px",
+            fontWeight: 600,
+            color: item.isActive ? "#107c41" : "#a80000",
+            backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {item.isActive ? "Đang áp dụng" : "Ngưng áp dụng"}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      title: "Thao tác",
+      width: "100px",
+      align: "center",
+      sticky: "right",
+      render: (item) => <EditButton onClick={() => edit(item)} title="Chỉnh sửa khách hàng" />,
+    },
+  ];
+
+  const [dynamicServiceGroups, setDynamicServiceGroups] = React.useState<readonly string[]>(SERVICE_GROUPS);
+  const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", ...SUPPORT_REGIONS]);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const cat = catalog as any;
+    if (typeof cat?.getCategoryServiceGroupChoices === "function") {
+      cat.getCategoryServiceGroupChoices().then((items: string[]) => {
+        if (isMounted && items && items.length > 0) {
+          setDynamicServiceGroups(items);
+        }
+      }).catch(() => {});
+    }
+    if (typeof cat?.getCategoryRegionChoices === "function") {
+      cat.getCategoryRegionChoices().then((items: string[]) => {
+        if (isMounted && items && items.length > 0) {
+          setDynamicRegions(items);
+        }
+      }).catch(() => {});
+    }
+    return () => { isMounted = false; };
+  }, [catalog]);
+
+  const regionOptions = [
+    { value: "", label: "Tất cả khu vực" },
+    ...dynamicRegions.map((r) => ({ value: r, label: r })),
+  ];
+
+  const regionFormOptions = [
+    ...dynamicRegions.map((r) => ({ value: r, label: r })),
+  ];
+
+  const statusOptions = [
+    { value: "all", label: "Tất cả trạng thái" },
+    { value: "active", label: "Đang áp dụng" },
+    { value: "inactive", label: "Ngưng áp dụng" },
+  ];
+
+  const serviceGroupFormOptions = [
+    ...dynamicServiceGroups.map((g) => ({ value: g, label: g })),
+  ];
+
+  const categoryPagination = usePagination(filteredCategories, 10);
+
+  return (
+    <PageLayout
+      title="Danh mục Hỗ trợ"
+      description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái."
+    >
+      {/* Summary Cards Grid */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(3, 1fr)",
+          gap: isMobile ? "12px" : "16px",
+          marginBottom: "0px",
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+        }}
+      >
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>TỔNG SỐ KHÁCH HÀNG</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#0078d4", marginTop: "4px" }}>{totalCount}</div>
+        </div>
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>ĐANG ÁP DỤNG</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#107c41", marginTop: "4px" }}>{activeCount}</div>
+        </div>
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>NGƯNG ÁP DỤNG</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#a80000", marginTop: "4px" }}>{inactiveCount}</div>
+        </div>
+      </div>
+
+      {/* Main Content Card Container */}
+      <div
+        style={{
+          background: "#ffffff",
+          padding: isMobile ? "14px" : "20px",
+          borderRadius: "8px",
+          border: "1px solid #e1dfdd",
+          boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)",
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+          overflow: "hidden",
+        }}
+      >
+        {/* Header Action Bar */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: isMobile ? "column" : "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: isMobile ? "stretch" : "center",
+            gap: "12px",
+            marginBottom: "20px",
+            borderBottom: "1px solid #edebe9",
+            paddingBottom: "16px",
+            width: "100%",
+            maxWidth: "100%",
+            boxSizing: "border-box",
+          }}
+        >
+          <div>
+            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Khách hàng & Nhóm dịch vụ</h3>
+            <span style={{ fontSize: "13px", color: "#605e5c" }}>Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái</span>
+          </div>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <ActionButton
+              variant="ghost"
+              iconName="ExcelDocument"
+              label="Import Excel"
+              onClick={() => setIsImportModalOpen(true)}
+            />
+            <ActionButton
+              variant="full"
+              iconName="Add"
+              label="Thêm khách hàng mới"
+              onClick={() => {
+                setDraft(EMPTY_DRAFT);
+                setEditingId(undefined);
+                setFormError(undefined);
+                setIsModalOpen(true);
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Modal Import Excel Khách hàng */}
+        <ExcelImportModal
+          isOpen={isImportModalOpen}
+          onClose={() => setIsImportModalOpen(false)}
+          entityType="customers"
+          existingKeys={existingCustomerCodes}
+          onImportConfirm={handleImportCategories}
+        />
+
+        {/* Toast Container Portal */}
+        <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
+
+        {/* Filter toolbar */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: isMobile ? "column" : "row",
+            flexWrap: "wrap",
+            gap: "12px",
+            marginBottom: "16px",
+            alignItems: isMobile ? "stretch" : "flex-end",
+            width: "100%",
+            maxWidth: "100%",
+            boxSizing: "border-box",
+          }}
+        >
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 240px", minWidth: isMobile ? "100%" : "220px" }}>
+            <SearchBox
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Tìm theo tên, mã khách hàng hoặc nhóm..."
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DropdownField
+              label="Khu vực"
+              value={selectedRegion}
+              options={regionOptions}
+              onChange={setSelectedRegion}
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DropdownField
+              label="Trạng thái"
+              value={selectedStatus}
+              options={statusOptions}
+              onChange={setSelectedStatus}
+            />
+          </div>
+        </div>
+
+        {/* DataTable */}
+        <DataTable
+          items={categoryPagination.paginatedItems}
+          columns={columns}
+          loading={vm.isLoading}
+          emptyTitle="Không tìm thấy thông tin khách hàng nào"
+          emptyDescription="Chưa có thông tin phù hợp với bộ lọc hoặc từ khóa tìm kiếm của bạn."
+        />
+
+        <PaginationControls
+          currentPage={categoryPagination.currentPage}
+          totalPages={categoryPagination.totalPages}
+          pageSize={categoryPagination.pageSize}
+          totalItems={filteredCategories.length}
+          pageSizeOptions={[10, 20, 50, 100]}
+          onPageChange={categoryPagination.setCurrentPage}
+          onPageSizeChange={categoryPagination.setPageSize}
+          unit="khách hàng"
+        />
+      </div>
+
+      {/* Modal Dialog Popup cho Thêm / Sửa khách hàng */}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={closeModal}
+        title={editingId ? "Cập nhật thông tin khách hàng" : "Thêm thông tin khách hàng mới"}
+        size={isMobile ? "fullscreen" : "medium"}
+        headerIcon={editingId ? "Edit" : "Add"}
+        closeOnOverlayClick={false}
+        footer={
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
+            <ActionButton
+              variant="full"
+              iconName="Save"
+              label={vm.isSaving ? "Đang lưu..." : editingId ? "Cập nhật" : "Tạo khách hàng"}
+              disabled={vm.isSaving}
+              buttonType="submit"
+              onClick={() => {
+                const form = document.getElementById("support-category-modal-form") as HTMLFormElement;
+                if (form) form.requestSubmit();
+              }}
+            />
+          </div>
+        }
+      >
+        {(formError || vm.error) && (
+          <div style={{ marginBottom: "16px" }}>
+            <InlineAlert type="error" message={formError || vm.error} />
+          </div>
+        )}
+
+        <form id="support-category-modal-form" onSubmit={(event) => { void submit(event); }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "16px" }}>
+            <CustomTextField
+              label="Mã Khách hàng"
+              required
+              value={draft.code}
+              placeholder="VD: KH-VNPT hoặc KH-MOBIFONE"
+              onChange={(val) => setDraft((curr) => ({ ...curr, code: val }))}
+            />
+            <CustomTextField
+              label="Tên Khách hàng"
+              required
+              value={draft.name}
+              placeholder="VD: Tập đoàn VNPT hoặc Tổng Công ty Viễn thông Mobifone"
+              onChange={(val) => setDraft((curr) => ({ ...curr, name: val }))}
+            />
+            <DropdownField
+              label="Khu vực"
+              value={draft.region}
+              options={regionFormOptions}
+              onChange={(val) => setDraft((curr) => ({ ...curr, region: val }))}
+            />
+            <DropdownField
+              label="Nhóm dịch vụ"
+              required
+              value={draft.serviceGroup}
+              options={serviceGroupFormOptions}
+              onChange={(val) => setDraft((curr) => ({ ...curr, serviceGroup: val }))}
+            />
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
+              <CustomCheckbox
+                checked={draft.isActive}
+                onChange={(_, checked) => setDraft((curr) => ({ ...curr, isActive: !!checked }))}
+              />
+              <span style={{ fontSize: "14px", fontWeight: 500 }}>Kích hoạt hồ sơ khách hàng (Đang áp dụng)</span>
+            </div>
+          </div>
+        </form>
+      </Modal>
+    </PageLayout>
+  );
 };
+
+export const SERVICE_GROUPS = [
+  "Warranty",
+  "Post-project",
+  "Support",
+] as const;
 
 export const SupportCategoriesPage: React.FC<ISupportCategoriesPageProps> = ({ categories = [], catalog }) =>
   catalog ? <ManagedCategories catalog={catalog} /> : <ReadOnlyCategories categories={categories} />;

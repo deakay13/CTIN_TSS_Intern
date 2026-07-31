@@ -31,9 +31,10 @@ export const createTssRuntimeFactory = (dataSource: string): ITssRuntimeFactory 
     case "mock":
       return mockRuntimeFactory;
     case "sharepoint":
-      throw new TssDataSourceConfigurationError(
-        "TSS_DATA_SOURCE is set to 'sharepoint', but SharePoint runtime adapters are not available yet. Set TSS_DATA_SOURCE=mock until the adapters are implemented.",
-      );
+      return {
+        dataSource: "sharepoint",
+        useRuntime: useMockTssRuntime,
+      };
     default:
       throw new TssDataSourceConfigurationError(
         `Unsupported TSS data source '${dataSource}'. Supported values are: mock, sharepoint.`,

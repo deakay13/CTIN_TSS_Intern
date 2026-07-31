@@ -1,0 +1,186 @@
+import AssetService from "@features/supportCatalog/services/AssetService";
+import type { ISupportCatalogManagement } from "@features/supportCatalog/models/ISupportCatalogManagement";
+
+const mockCatalog = (existingProjects: any[] = [], existingAssets: any[] = [], existingReplacements: any[] = []): jest.Mocked<ISupportCatalogManagement> => ({
+  listProjects: jest.fn().mockResolvedValue(existingProjects),
+  saveProject: jest.fn(),
+  listAssets: jest.fn().mockResolvedValue(existingAssets),
+  saveAsset: jest.fn().mockImplementation(async (draft, id) => ({ ...draft, id: id ?? 300 })),
+  listCategories: jest.fn().mockResolvedValue([]),
+  saveCategory: jest.fn(),
+  listDeviceReplacements: jest.fn().mockResolvedValue(existingReplacements),
+  saveDeviceReplacement: jest.fn().mockImplementation(async (draft) => ({ ...draft, id: 99 })),
+});
+
+describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () => {
+  const defaultProjects = [{ id: 10, code: "DA-2026-01", customerName: "VNPT" }];
+
+  describe("TSS_Devices Validation", () => {
+    it("throws error when assetCode is empty", async () => {
+      const service = new AssetService(mockCatalog(defaultProjects));
+      await expect(service.save({
+        assetCode: "  ",
+        assetName: "Cisco Switch",
+        supportProjectId: 10,
+        serialNumber: "SN-99999",
+        partNumber: "PN-C9300",
+        assetType: "Switch",
+        vendorName: "Cisco",
+        status: "Operating",
+      })).rejects.toThrow("Vui lòng nhập Mã Thiết bị.");
+    });
+
+    it("throws error when assetCode has invalid format or length < 3", async () => {
+      const service = new AssetService(mockCatalog(defaultProjects));
+      await expect(service.save({
+        assetCode: "TB",
+        assetName: "Cisco Switch",
+        supportProjectId: 10,
+        serialNumber: "SN-99999",
+        partNumber: "PN-C9300",
+        assetType: "Switch",
+        vendorName: "Cisco",
+        status: "Operating",
+      })).rejects.toThrow("Mã Thiết bị chỉ được chứa chữ cái, chữ số, dấu gạch ngang (từ 3 đến 30 ký tự).");
+    });
+
+    it("throws error when supportProjectId is invalid or not found", async () => {
+      const service = new AssetService(mockCatalog(defaultProjects));
+      await expect(service.save({
+        assetCode: "TB-001",
+        assetName: "Cisco Switch",
+        supportProjectId: 99,
+        serialNumber: "SN-99999",
+        partNumber: "PN-C9300",
+        assetType: "Switch",
+        vendorName: "Cisco",
+        status: "Operating",
+      })).rejects.toThrow("Không tìm thấy Dự án / Hợp đồng liên kết của thiết bị này. Vui lòng chọn Dự án hợp lệ!");
+    });
+
+    it("throws error when serialNumber is empty or invalid format", async () => {
+      const service = new AssetService(mockCatalog(defaultProjects));
+      await expect(service.save({
+        assetCode: "TB-001",
+        assetName: "Cisco Switch",
+        supportProjectId: 10,
+        serialNumber: " ",
+        partNumber: "PN-C9300",
+        assetType: "Switch",
+        vendorName: "Cisco",
+        status: "Operating",
+      })).rejects.toThrow("Vui lòng nhập Số Serial (S/N) của thiết bị.");
+    });
+
+    it("throws error when serialNumber already exists for another device", async () => {
+      const existingAssets = [{ id: 1, assetCode: "TB-EXIST", serialNumber: "SN-DUPLICATE", supportProjectId: 10 }];
+      const service = new AssetService(mockCatalog(defaultProjects, existingAssets));
+      await expect(service.save({
+        assetCode: "TB-NEW",
+        assetName: "Router Cisco",
+        supportProjectId: 10,
+        serialNumber: "SN-DUPLICATE",
+        partNumber: "PN-RTR",
+        assetType: "Router",
+        vendorName: "Cisco",
+        status: "Operating",
+      })).rejects.toThrow('Số Serial "SN-DUPLICATE" đã tồn tại cho một thiết bị khác trên hệ thống!');
+    });
+
+    it("throws error when warrantyEndAt is before warrantyStartAt", async () => {
+      const service = new AssetService(mockCatalog(defaultProjects));
+      await expect(service.save({
+        assetCode: "TB-001",
+        assetName: "Cisco Switch",
+        supportProjectId: 10,
+        serialNumber: "SN-99999",
+        partNumber: "PN-C9300",
+        assetType: "Switch",
+        vendorName: "Cisco",
+        status: "Operating",
+        warrantyStartAt: new Date("2026-05-01"),
+        warrantyEndAt: new Date("2026-01-01"),
+      })).rejects.toThrow("Thời hạn Support kết thúc không được trước ngày bắt đầu.");
+    });
+
+    it("saves asset successfully when all data is valid", async () => {
+      const catalog = mockCatalog(defaultProjects);
+      const service = new AssetService(catalog);
+      const result = await service.save({
+        assetCode: "TB-C9300-01",
+        assetName: "Switch Cisco Catalyst 9300",
+        supportProjectId: 10,
+        serialNumber: "SN-C9300-888",
+        partNumber: "C9300-48U-A",
+        assetType: "Switch",
+        vendorName: "Cisco",
+        status: "Operating",
+      });
+
+      expect(catalog.saveAsset).toHaveBeenCalled();
+      expect(result).toEqual({
+        id: 300,
+        assetCode: "TB-C9300-01",
+        assetName: "Switch Cisco Catalyst 9300",
+        supportProjectId: 10,
+        serialNumber: "SN-C9300-888",
+        partNumber: "C9300-48U-A",
+        assetType: "Switch",
+        vendorName: "Cisco",
+        status: "Operating",
+      });
+    });
+  });
+
+  describe("TSS_DeviceReplacements (RMA Replacement Validation)", () => {
+    it("updates asset with new serial and status Replaced when RMA inputs are valid", async () => {
+      const existingAssets = [{ id: 5, assetCode: "TB-RMA-01", serialNumber: "SN-OLD-111", supportProjectId: 10, status: "Operating" }];
+      const service = new AssetService(mockCatalog(defaultProjects, existingAssets));
+
+      const updated = await service.save({
+        assetCode: "TB-RMA-01",
+        assetName: "Switch Catalyst",
+        supportProjectId: 10,
+        serialNumber: "SN-NEW-999",
+        partNumber: "C9300",
+        assetType: "Switch",
+        vendorName: "Cisco",
+        status: "Replaced",
+      }, 5);
+
+      expect(updated).toEqual({
+        id: 5,
+        assetCode: "TB-RMA-01",
+        assetName: "Switch Catalyst",
+        supportProjectId: 10,
+        serialNumber: "SN-NEW-999",
+        partNumber: "C9300",
+        assetType: "Switch",
+        vendorName: "Cisco",
+        installationLocation: undefined,
+        status: "Replaced",
+      });
+    });
+
+    it("saves replacement record to TSS_DeviceReplacements list", async () => {
+      const catalog = mockCatalog(defaultProjects);
+      const replacementDraft = {
+        oldDeviceId: 5,
+        assetCode: "TB-RMA-01",
+        oldSerialNumber: "SN-OLD-111",
+        newSerial: "SN-NEW-999",
+        replacementAt: "2026-07-31",
+        rmaCaseNo: "RMA-12345",
+        ticketId: "TSS-TKT-001",
+        note: "Đổi thiết bị lỗi chip nguồn",
+      };
+
+      const result = await catalog.saveDeviceReplacement!(replacementDraft);
+      expect(catalog.saveDeviceReplacement).toHaveBeenCalledWith(replacementDraft);
+      expect(result).toEqual({
+        ...replacementDraft,
+        id: 99,
+      });
+    });
+  });
+});

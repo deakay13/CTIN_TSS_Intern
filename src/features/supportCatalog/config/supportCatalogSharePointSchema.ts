@@ -1,13 +1,16 @@
 export const SUPPORT_PROJECT_FIELDS = {
   id: "Id",
-  code: "Code",
-  customerName: "CustomerName",
-  owningRegion: "OwningRegion",
-  customerServiceStartAt: "CustomerServiceStartAt",
-  customerServiceEndAt: "CustomerServiceEndAt",
+  code: "ProjectCode",
+  projectName: "ProjectName",
+  customerName: "CustomerId",
+  owningRegion: "Region",
+  customerServiceStartAt: "ServiceStartDate",
+  customerServiceEndAt: "ServiceEndDate",
   vendorServiceStartAt: "VendorServiceStartAt",
   vendorServiceEndAt: "VendorServiceEndAt",
-  isActive: "IsActive",
+  slaPolicy: "SlaDefinitionId",
+  supportTeam: "SupportTeamId",
+  isActive: "Status",
 } as const;
 
 export const SEVERITY_FIELDS = {
@@ -18,12 +21,17 @@ export const SEVERITY_FIELDS = {
 
 export const ASSET_FIELDS = {
   id: "Id",
-  assetCode: "AssetCode",
-  supportProjectId: "SupportProjectId",
-  serialNumber: "SerialNumber",
+  assetCode: "DeviceCode",
+  assetName: "DeviceName",
+  assetType: "DeviceType",
+  techGroup: "TechnologyGroup",
+  supportProjectId: "ProjectId",
+  customerId: "CustomerId",
+  serialNumber: "SerialNumberNormalized",
   vendorName: "VendorName",
   partNumber: "PartNumber",
   installationLocation: "InstallationLocation",
-  warrantyEndAt: "WarrantyEndAt",
+  warrantyStartAt: "SupportStartAt",
+  warrantyEndAt: "SupportEndAt",
   status: "Status",
 } as const;

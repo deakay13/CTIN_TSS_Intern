@@ -22,7 +22,7 @@ export const useTssPageModules = (
   const modules = [
     usePlatformPageModule(currentUser, runtime),
     useAdmPageModule(runtime),
-    useMdmPageModule(runtime),
+    useMdmPageModule(runtime, _context),
     useSlaPageModule(runtime),
     useFrmPageModule(runtime),
   ];
