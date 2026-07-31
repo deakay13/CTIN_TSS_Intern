@@ -1,7 +1,7 @@
 # REP Phase 1 — SharePoint Filtered Dashboard Design
 
 > **Date:** 2026-07-31
-> **Design status:** Approved in conversation; pending written-spec review
+> **Design status:** Approved by user
 > **Execution status:** Not started
 > **Module:** REP — Dashboard và Báo cáo
 > **Supersedes:** `2026-07-30-rep-phase-1-dashboard-filter-design.md`
