@@ -2,91 +2,151 @@
 @import "../styles/frmMixins";
 
 .container {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: $frm-spacing-lg;
+  max-width: 100%;
+  min-width: 0;
   width: 100%;
 }
 
 .emailFullWidthLayout {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: $frm-spacing-lg;
-  max-width: 1200px;
+  max-width: 100%;
+  min-width: 0;
   width: 100%;
 }
 
 .metadataCard {
   @include frm-card;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
   width: 100%;
 }
 
 .metadataRow {
   align-items: flex-start;
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   gap: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
   width: 100%;
 }
 
 .templateSelectField {
   flex: 2 1 280px;
-  min-width: 240px;
+  max-width: 100%;
+  min-width: 0;
+
+  :global(.ms-Dropdown),
+  :global(.ms-Dropdown-title),
+  :global(.ms-Dropdown-container) {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .scopeField,
 .valueKeyField {
   flex: 1 1 180px;
-  min-width: 150px;
+  max-width: 100%;
+  min-width: 0;
+
+  :global(.ms-Dropdown),
+  :global(.ms-Dropdown-title),
+  :global(.ms-Dropdown-container) {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .priorityField,
 .statusField {
   flex: 1 1 130px;
-  min-width: 110px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .toggleVariablesBar {
   display: flex;
   justify-content: flex-start;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
 }
 
 .contentEditorCard {
   @include frm-card;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: $frm-spacing-lg;
-  max-width: 1200px;
+  max-width: 100%;
+  min-width: 0;
   width: 100%;
 }
 
 .actionToolbar {
   align-items: flex-end;
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   gap: $frm-spacing-md;
   justify-content: space-between;
+  max-width: 100%;
+  min-width: 0;
   width: 100%;
 }
 
 .previewControls {
   align-items: flex-end;
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   gap: $frm-spacing-sm;
+  max-width: 100%;
+  min-width: 0;
 
   > div {
-    min-width: 220px;
+    max-width: 100%;
+    min-width: 0;
+
+    :global(.ms-Dropdown),
+    :global(.ms-Dropdown-title),
+    :global(.ms-Dropdown-container) {
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 }
 
 .primaryActionGroup {
   align-items: center;
+  box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
   gap: $frm-spacing-sm;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .sectionHeading {
@@ -98,13 +158,86 @@
 
 .editorCard {
   @include frm-card;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
   width: 100%;
 }
 
 .emailGrid,
 .targetingGrid {
+  max-width: 100%;
+  min-width: 0;
   width: 100%;
+}
+
+@mixin compactEmailEditor {
+  .emailFullWidthLayout,
+  .metadataCard,
+  .contentEditorCard,
+  .editorCard {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    padding: $frm-spacing-md;
+    width: 100%;
+  }
+
+  .metadataRow {
+    display: grid;
+    gap: $frm-spacing-md;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .templateSelectField,
+  .scopeField,
+  .valueKeyField,
+  .priorityField,
+  .statusField {
+    flex: none;
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .actionToolbar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: $frm-spacing-md;
+    width: 100%;
+  }
+
+  .previewControls,
+  .primaryActionGroup {
+    align-items: stretch;
+    flex-direction: column;
+    gap: $frm-spacing-sm;
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .previewControls > div,
+  .primaryActionGroup > button {
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .toggleVariablesBar > button {
+    max-width: 100%;
+    width: 100%;
+  }
+}
+
+@include frm-mobile {
+  @include compactEmailEditor;
+}
+
+:global([class*="compactShell"]) {
+  @include compactEmailEditor;
 }

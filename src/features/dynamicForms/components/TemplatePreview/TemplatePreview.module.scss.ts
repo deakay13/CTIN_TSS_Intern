@@ -1,11 +1,11 @@
 
 require("./TemplatePreview.module.css");
 const styles = {
-  previewCard: 'previewCard_21d30022',
-  previewHeading: 'previewHeading_21d30022',
-  findingsList: 'findingsList_21d30022',
-  blockingFindings: 'blockingFindings_21d30022',
-  warningFindings: 'warningFindings_21d30022'
+  previewCard: 'previewCard_7dbe9f3c',
+  previewHeading: 'previewHeading_7dbe9f3c',
+  findingsList: 'findingsList_7dbe9f3c',
+  blockingFindings: 'blockingFindings_7dbe9f3c',
+  warningFindings: 'warningFindings_7dbe9f3c'
 };
 
 export default styles;

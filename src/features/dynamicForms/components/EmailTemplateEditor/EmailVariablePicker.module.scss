@@ -5,17 +5,27 @@
   background: $frm-color-bg-neutral-subtle;
   border: 1px solid $frm-color-border-neutral;
   border-radius: $frm-border-radius-md;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
   padding: $frm-spacing-md $frm-spacing-lg;
   width: 100%;
+
+  @include frm-mobile {
+    padding: $frm-spacing-md;
+  }
 }
 
 .variablePickerHeader {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-xs;
   justify-content: space-between;
+  max-width: 100%;
   min-width: 0;
 
   h2 {
@@ -38,7 +48,10 @@
   gap: $frm-spacing-sm;
   list-style: none;
   margin: 0;
+  max-width: 100%;
+  min-width: 0;
   padding: 0;
+  width: 100%;
 }
 
 .chipItem {
@@ -46,9 +59,12 @@
   background: $frm-color-chip-bg;
   border: 1px solid $frm-color-chip-border;
   border-radius: $frm-border-radius-pill;
+  box-sizing: border-box;
   color: $frm-color-chip-text;
   display: inline-flex;
   gap: 6px;
+  max-width: 100%;
+  min-width: 0;
   padding: 4px $frm-spacing-md;
   transition: all 0.15s ease-in-out;
 
@@ -62,6 +78,10 @@
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .chipCopyButton {
@@ -72,6 +92,7 @@
   color: $frm-color-chip-text;
   cursor: pointer;
   display: inline-flex;
+  flex-shrink: 0;
   justify-content: center;
   padding: 2px;
 

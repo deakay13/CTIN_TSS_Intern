@@ -3,9 +3,22 @@
 
 .previewCard {
   @include frm-card;
+  box-sizing: border-box;
   display: grid;
   gap: $frm-spacing-md;
   margin-top: $frm-spacing-lg;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  width: 100%;
+  word-break: break-word;
+
+  p, h3 {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
 }
 
 .previewHeading {
@@ -22,8 +35,13 @@
 .warningFindings {
   border-left: 4px solid;
   border-radius: $frm-border-radius-sm;
+  box-sizing: border-box;
   margin-top: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: $frm-spacing-sm $frm-spacing-md;
+  word-break: break-word;
 }
 
 .blockingFindings {
@@ -48,5 +66,7 @@
 .blockingFindings ul,
 .warningFindings ul {
   margin: 0;
+  overflow-wrap: anywhere;
   padding-left: $frm-spacing-xl;
+  word-break: break-word;
 }
