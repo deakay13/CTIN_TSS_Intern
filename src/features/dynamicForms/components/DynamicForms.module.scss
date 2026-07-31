@@ -46,52 +46,7 @@
   width: 100%;
 }
 
-.managementLayout {
-  display: grid;
-  gap: 20px;
-  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
-  min-width: 0;
-}
 
-.managementNav {
-  align-content: start;
-  border-right: 1px solid #edebe9;
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  padding-right: 16px;
-}
-
-.managementNavButton {
-  background: #ffffff;
-  border: 1px solid transparent;
-  color: #323130;
-  cursor: pointer;
-  font: inherit;
-  min-height: 44px;
-  padding: 8px 12px;
-  text-align: left;
-  width: 100%;
-}
-
-.managementNavButton:hover:not(:disabled),
-.managementNavButton:focus-visible {
-  background: #f3f2f1;
-  border-color: #c8c6c4;
-}
-
-.managementNavButton:disabled {
-  color: #a19f9d;
-  cursor: default;
-}
-
-.managementNavButtonActive,
-.managementNavButtonActive:disabled {
-  background: #deecf9;
-  border-color: #c7e0f4;
-  color: #005a9e;
-  font-weight: 600;
-}
 
 .content {
   max-width: 100%;
@@ -604,24 +559,7 @@
   @include compactManagementChildren;
 }
 
-.compactShell {
-  gap: 12px;
-
-  button {
-    max-width: 100%;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  @include compactManagementChildren;
-}
-
 @media (min-width: 769px) and (max-width: 1024px) {
-  .managementLayout {
-    gap: 16px;
-    grid-template-columns: 180px minmax(0, 1fr);
-  }
-
   .fieldGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -638,6 +576,6 @@
 
 @media (min-width: 1025px) {
   .shell {
-    max-width: 1280px;
+    max-width: 100%;
   }
 }

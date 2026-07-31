@@ -1,0 +1,56 @@
+// FRM Local Feature Design Tokens
+// Stack: Fluent UI v8, SPFx 1.20
+
+// Spacing Rhythm (4/8px grid)
+$frm-spacing-xs: 4px;
+$frm-spacing-sm: 8px;
+$frm-spacing-md: 12px;
+$frm-spacing-lg: 16px;
+$frm-spacing-xl: 20px;
+$frm-spacing-xxl: 24px;
+
+// Touch & Input Target Minimums
+$frm-touch-target-min: 44px;
+
+// Border Radius
+$frm-border-radius-sm: 2px;
+$frm-border-radius-md: 4px;
+$frm-border-radius-pill: 12px;
+
+// Semantic Colors (Fluent UI Theme Aligned)
+$frm-color-bg-white: #ffffff;
+$frm-color-bg-neutral-light: #f3f2f1;
+$frm-color-bg-neutral-subtle: #faf9f8;
+$frm-color-border-neutral: #edebe9;
+$frm-color-border-input: #d2d0ce;
+$frm-color-border-hover: #c8c6c4;
+
+// Text Colors
+$frm-color-text-primary: #323130;
+$frm-color-text-secondary: #605e5c;
+$frm-color-text-disabled: #a19f9d;
+
+// Brand / Primary Action Colors
+$frm-color-brand-primary: #005a9e;
+$frm-color-brand-hover: #0078d4;
+$frm-color-brand-bg-subtle: #deecf9;
+$frm-color-brand-border-subtle: #c7e0f4;
+
+// Status & Validation Colors
+$frm-color-status-draft-bg: #fff4ce;
+$frm-color-status-draft-text: #323130;
+$frm-color-status-published-bg: #dff6dd;
+$frm-color-status-published-text: #0b6a0b;
+$frm-color-status-archived-bg: #edebe9;
+$frm-color-status-archived-text: #605e5c;
+
+$frm-color-error-bg: #fde7e9;
+$frm-color-error-border: #a4262c;
+$frm-color-error-text: #a4262c;
+
+// Breakpoint Thresholds (Matching responsiveContract.ts)
+$frm-breakpoint-container-compact: 640px;
+$frm-breakpoint-mobile-max: 768px;
+$frm-breakpoint-tablet-min: 769px;
+$frm-breakpoint-tablet-max: 1024px;
+$frm-breakpoint-desktop-min: 1025px;

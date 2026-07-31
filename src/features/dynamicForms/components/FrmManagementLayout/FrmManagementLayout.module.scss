@@ -1,0 +1,213 @@
+@import "../styles/frmTokens";
+@import "../styles/frmMixins";
+
+.shell {
+  display: grid;
+  gap: $frm-spacing-xl;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.breadcrumb {
+  align-items: center;
+  color: $frm-color-text-secondary;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.managementLayout {
+  display: grid;
+  gap: $frm-spacing-xl;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  min-width: 0;
+  width: 100%;
+}
+
+.managementNav {
+  align-content: start;
+  border-right: 1px solid $frm-color-border-neutral;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-right: $frm-spacing-lg;
+}
+
+.managementNavButton {
+  background: $frm-color-bg-white;
+  border: 1px solid transparent;
+  border-radius: $frm-border-radius-md;
+  color: $frm-color-text-primary;
+  cursor: pointer;
+  font: inherit;
+  @include frm-touch-target;
+  padding: $frm-spacing-sm $frm-spacing-md;
+  text-align: left;
+  width: 100%;
+}
+
+.managementNavButton:hover:not(:disabled),
+.managementNavButton:focus-visible {
+  background: $frm-color-bg-neutral-light;
+  border-color: $frm-color-border-hover;
+}
+
+.managementNavButton:disabled {
+  color: $frm-color-text-disabled;
+  cursor: default;
+}
+
+.managementNavButtonActive,
+.managementNavButtonActive:disabled {
+  background: $frm-color-brand-bg-subtle;
+  border-color: $frm-color-brand-border-subtle;
+  color: $frm-color-brand-primary;
+  font-weight: 600;
+}
+
+.managementNavButton:focus-visible,
+.mobileSectionTitle:focus-visible,
+.mobileNavigationGroup summary:focus-visible,
+.mobileNavigationGroup button:focus-visible {
+  @include frm-focus-ring;
+}
+
+.content {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.mobileSectionTitle,
+.mobileNavigation,
+.mobileOnly {
+  display: none;
+}
+
+.activeManagementContent {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+@mixin compactLayoutRules {
+  .managementLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .managementNav {
+    display: none;
+  }
+
+  .mobileSectionTitle {
+    align-items: center;
+    background: $frm-color-brand-bg-subtle;
+    border: 1px solid $frm-color-brand-border-subtle;
+    border-radius: $frm-border-radius-md;
+    color: $frm-color-brand-primary;
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    font-weight: 600;
+    justify-content: space-between;
+    margin-bottom: $frm-spacing-lg;
+    @include frm-touch-target;
+    padding: $frm-spacing-sm $frm-spacing-md;
+    text-align: left;
+    width: 100%;
+  }
+
+  .mobileSectionTitle span:first-child,
+  .mobileNavigationGroup summary,
+  .mobileNavigationUnavailable span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mobileContentCollapsed {
+    display: none;
+  }
+
+  .mobileNavigation {
+    display: grid;
+    gap: 6px;
+    margin-top: $frm-spacing-xl;
+  }
+
+  .mobileNavigationGroup,
+  .mobileNavigationUnavailable {
+    background: $frm-color-bg-white;
+    border: 1px solid $frm-color-border-hover;
+    border-radius: $frm-border-radius-md;
+    min-width: 0;
+  }
+
+  .mobileNavigationGroup summary,
+  .mobileNavigationUnavailable {
+    align-items: center;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    @include frm-touch-target;
+    padding: $frm-spacing-sm $frm-spacing-md;
+  }
+
+  .mobileNavigationGroup summary {
+    overflow-wrap: anywhere;
+  }
+
+  .mobileNavigationGroup button {
+    background: $frm-color-bg-neutral-light;
+    border: 0;
+    border-top: 1px solid $frm-color-border-neutral;
+    color: $frm-color-brand-primary;
+    cursor: pointer;
+    @include frm-touch-target;
+    overflow-wrap: anywhere;
+    padding: $frm-spacing-sm $frm-spacing-md;
+    text-align: left;
+    width: 100%;
+  }
+
+  .mobileNavigationUnavailable {
+    color: $frm-color-text-disabled;
+    cursor: default;
+  }
+
+  .mobileOnly {
+    display: block;
+    margin-top: $frm-spacing-md;
+
+    > button {
+      width: 100%;
+    }
+  }
+}
+
+@include frm-mobile {
+  .shell {
+    gap: $frm-spacing-md;
+  }
+
+  .breadcrumb {
+    font-size: 12px;
+  }
+
+  @include compactLayoutRules;
+}
+
+.compactShell {
+  gap: $frm-spacing-md;
+
+  @include compactLayoutRules;
+}
+
+@include frm-tablet {
+  .managementLayout {
+    gap: $frm-spacing-lg;
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+}
