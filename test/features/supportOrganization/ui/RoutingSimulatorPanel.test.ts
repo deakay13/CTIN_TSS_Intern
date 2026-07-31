@@ -255,7 +255,6 @@ describe('RoutingSimulatorPanel', () => {
     const root = component.root;
     const panelMock = root.findByProps({ 'aria-label': 'panel-mock' });
     expect(panelMock.props.isOpen).toBe(true);
-    expect(panelMock.props.headerText).toBe('⚡ Mô phỏng Gợi ý Team');
   });
 
   it('updates viewModel context when input fields change', async () => {

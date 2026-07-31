@@ -6,6 +6,7 @@ import { TssRole } from '../constants';
 import { SinglePrimaryLeaderPolicy } from '../domain/policies/SinglePrimaryLeaderPolicy';
 import { ActiveMemberPolicy } from '../domain/policies/ActiveMemberPolicy';
 import { DeactivationSafetyPolicy } from '../domain/policies/DeactivationSafetyPolicy';
+import { EmployeeRoleResolver } from '../domain/policies/EmployeeRoleResolver';
 
 export class SupportOrganizationService {
   private tssEmpRepo!: ITssEmployeeRepository;
@@ -44,7 +45,12 @@ export class SupportOrganizationService {
 
   // Phase 2 Domain Service Methods
   public async getAllTssEmployees(): Promise<ITssEmployee[]> {
-    return this.tssEmpRepo.getAll();
+    const employees = await this.tssEmpRepo.getAll();
+    const allMembers = this.teamRepo ? await this.teamRepo.getAllMembers() : [];
+    return employees.map((emp) => ({
+      ...emp,
+      tssRole: EmployeeRoleResolver.resolveRole(emp, allMembers, []),
+    }));
   }
 
   public async searchHrmEmployees(query: string, departmentId?: string): Promise<IHrmEmployeeSnapshot[]> {
@@ -104,8 +110,12 @@ export class SupportOrganizationService {
     team: Omit<ISupportTeam, 'id' | 'createdDate' | 'modifiedDate'>,
     members: ITeamMember[]
   ): Promise<ISupportTeam> {
-    const existing = await this.teamRepo.getTeamByCode(team.teamCode);
-    if (existing) throw new Error(`Team Code ${team.teamCode} đã tồn tại.`);
+    const allTeams = await this.teamRepo.getAllTeams();
+    const existingCode = allTeams.find((t) => t.teamCode.toLowerCase() === team.teamCode.toLowerCase());
+    if (existingCode) throw new Error(`Team Code ${team.teamCode} đã tồn tại.`);
+
+    const existingName = allTeams.find((t) => t.teamName.toLowerCase() === team.teamName.toLowerCase());
+    if (existingName) throw new Error(`Tên nhóm '${team.teamName}' đã tồn tại.`);
 
     const leaderCheck = SinglePrimaryLeaderPolicy.validate(members);
     if (!leaderCheck.isValid) throw new Error(leaderCheck.errorMessage);
@@ -126,6 +136,17 @@ export class SupportOrganizationService {
     updates: Partial<ISupportTeam>,
     members?: ITeamMember[]
   ): Promise<ISupportTeam> {
+    if (updates.teamCode || updates.teamName) {
+      const allTeams = await this.teamRepo.getAllTeams();
+      if (updates.teamCode) {
+        const existingCode = allTeams.find((t) => t.id !== teamId && t.teamCode.toLowerCase() === updates.teamCode!.toLowerCase());
+        if (existingCode) throw new Error(`Team Code ${updates.teamCode} đã tồn tại.`);
+      }
+      if (updates.teamName) {
+        const existingName = allTeams.find((t) => t.id !== teamId && t.teamName.toLowerCase() === updates.teamName!.toLowerCase());
+        if (existingName) throw new Error(`Tên nhóm '${updates.teamName}' đã tồn tại.`);
+      }
+    }
     if (members) {
       const leaderCheck = SinglePrimaryLeaderPolicy.validate(members);
       if (!leaderCheck.isValid) throw new Error(leaderCheck.errorMessage);

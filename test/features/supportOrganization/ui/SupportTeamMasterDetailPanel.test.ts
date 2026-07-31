@@ -90,15 +90,16 @@ import { TssEmployeeRepositoryMock } from '../../../../src/features/supportOrgan
 import { HrmReadRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/HrmReadRepositoryMock';
 import { MockTeamScopeRepository } from '../../../../src/features/supportOrganization/repositories/MockTeamScopeRepository';
 import { RoutingService } from '../../../../src/features/supportOrganization/services/RoutingService';
-import { HrmSyncPanel } from '../../../../src/features/supportOrganization/ui/components/HrmSyncPanel';
 import { setResponsiveMode, ResponsiveMode } from '@fluentui/react';
+import { RoutingSimulatorPanel } from '../../../../src/features/supportOrganization/ui/components/RoutingSimulatorPanel';
+import { ToastProvider } from '../../../../src/core/ui/Toast';
 
-describe('SupportTeamMasterDetailPanel - HRM Sync Integration', () => {
+describe('SupportTeamMasterDetailPanel - Routing Simulator Integration', () => {
   beforeAll(() => {
     setResponsiveMode(ResponsiveMode.large);
   });
 
-  it('renders "Đồng bộ từ HRM" button and opens HrmSyncPanel when clicked', async () => {
+  it('renders "Mô phỏng Gợi ý Team" button and opens RoutingSimulatorPanel when clicked', async () => {
     const employeeRepo = new TssEmployeeRepositoryMock();
     const teamRepo = new SupportTeamRepositoryMock();
     const hrmRepo = new HrmReadRepositoryMock();
@@ -109,15 +110,16 @@ describe('SupportTeamMasterDetailPanel - HRM Sync Integration', () => {
 
     let component: any;
     await act(async () => {
-      component = create(React.createElement(SupportTeamMasterDetailPanel, { viewModel: vm }));
+      component = create(React.createElement(ToastProvider, null, React.createElement(SupportTeamMasterDetailPanel, { viewModel: vm })));
     });
 
-    const root = component.root;
-    const syncButton = root.findByProps({ text: 'Đồng bộ từ HRM' });
-    expect(syncButton).toBeDefined();
+    const root = component.root.findByType(SupportTeamMasterDetailPanel);
+    const syncButtons = root.findAllByProps({ text: 'Mô phỏng Gợi ý Team' });
+    expect(syncButtons.length).toBeGreaterThan(0);
+    const syncButton = syncButtons[0];
 
-    // Verify initial closed state of HrmSyncPanel
-    const syncPanelBefore = root.findByType(HrmSyncPanel);
+    // Verify initial closed state of RoutingSimulatorPanel
+    const syncPanelBefore = root.findByType(RoutingSimulatorPanel);
     expect(syncPanelBefore.props.isOpen).toBe(false);
 
     // Click button to open panel
@@ -125,7 +127,7 @@ describe('SupportTeamMasterDetailPanel - HRM Sync Integration', () => {
       syncButton.props.onClick();
     });
 
-    const syncPanelAfter = root.findByType(HrmSyncPanel);
+    const syncPanelAfter = root.findByType(RoutingSimulatorPanel);
     expect(syncPanelAfter.props.isOpen).toBe(true);
   });
 });

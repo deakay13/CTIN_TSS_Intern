@@ -69,6 +69,30 @@ describe('TssEmployeeViewModel', () => {
     expect(vm.employees.some((e) => e.employeeId === 'NV004')).toBe(true);
   });
 
+  it('should update employee role using updateEmployeeRole', async () => {
+    await vm.loadEmployees();
+
+    await vm.updateEmployeeRole('NV001', TSS_ROLES.COORDINATOR);
+    expect(vm.errorMessage).toBeUndefined();
+    const updated = vm.employees.find((e) => e.employeeId === 'NV001');
+    expect(updated?.tssRole).toBe(TSS_ROLES.COORDINATOR);
+  });
+
+  it('should bulk allocate multiple HRM employees into TSS and track progress', async () => {
+    await vm.loadEmployees();
+    const initialCount = vm.employees.length;
+
+    expect(vm.bulkAllocationProgress).toBeNull();
+    const result = await vm.bulkAllocateHrmEmployees(['NV004', 'NV005'], TSS_ROLES.SUPPORT_AGENT);
+
+    expect(result.successCount).toBe(2);
+    expect(result.failCount).toBe(0);
+    expect(vm.bulkAllocationProgress).toBeNull();
+    expect(vm.employees.length).toBe(initialCount + 2);
+    expect(vm.employees.some((e) => e.employeeId === 'NV004')).toBe(true);
+    expect(vm.employees.some((e) => e.employeeId === 'NV005')).toBe(true);
+  });
+
   it('should toggle employee status and capture error when safety check fails', async () => {
     await vm.loadEmployees();
 
@@ -81,4 +105,29 @@ describe('TssEmployeeViewModel', () => {
     await vm.toggleEmployeeStatus('tss-emp-2');
     expect(vm.errorMessage).toContain('Primary Leader');
   });
+
+  it('should set togglingEmployeeId during toggleEmployeeStatus and reset to null after completion', async () => {
+    let togglingIdDuringCall: string | null = null;
+    let testVm: TssEmployeeViewModel;
+    const mockService = {
+      getAllTssEmployees: jest.fn().mockResolvedValue([
+        { id: 'emp-1', employeeId: 'EMP001', displayName: 'Test User', status: 'Active', tssRole: 'SupportAgent' },
+      ]),
+      updateEmployeeStatus: jest.fn().mockImplementation(async () => {
+        togglingIdDuringCall = testVm.togglingEmployeeId;
+      }),
+    } as any;
+
+    testVm = new TssEmployeeViewModel(mockService);
+    await testVm.loadEmployees();
+
+    expect(testVm.togglingEmployeeId).toBeNull();
+    const togglePromise = testVm.toggleEmployeeStatus('emp-1');
+    await togglePromise;
+
+    expect(togglingIdDuringCall).toBe('emp-1');
+    expect(testVm.togglingEmployeeId).toBeNull();
+    expect(mockService.updateEmployeeStatus).toHaveBeenCalledWith('emp-1', 'Inactive');
+  });
 });
+

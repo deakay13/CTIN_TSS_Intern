@@ -40,6 +40,41 @@ const STATUS_OPTIONS: IDropdownOption[] = [
   { key: 'Inactive', text: 'Ngừng hoạt động' },
 ];
 
+const SPIN_ANIMATION_STYLE = `
+@keyframes tssSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.tss-spin-icon {
+  animation: tssSpin 1s linear infinite !important;
+}
+.custom-scrollbar::-webkit-scrollbar,
+.custom-scrollbar *::-webkit-scrollbar {
+  width: 5px !important;
+  height: 5px !important;
+}
+.custom-scrollbar::-webkit-scrollbar-track,
+.custom-scrollbar *::-webkit-scrollbar-track {
+  background: transparent !important;
+  border-radius: 4px !important;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb,
+.custom-scrollbar *::-webkit-scrollbar-thumb {
+  background: #cbd5e1 !important;
+  border-radius: 4px !important;
+  transition: background 0.2s ease !important;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover,
+.custom-scrollbar *::-webkit-scrollbar-thumb:hover {
+  background: #0078d4 !important;
+}
+.custom-scrollbar,
+.custom-scrollbar * {
+  scrollbar-width: thin !important;
+  scrollbar-color: #cbd5e1 transparent !important;
+}
+`;
+
 export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
   viewModel,
   onOpenSyncPanel,
@@ -77,10 +112,39 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
     forceUpdate();
   };
 
-  const handleToggleStatus = React.useCallback(async (employeeId: string) => {
-    await viewModel.toggleEmployeeStatus(employeeId);
-    forceUpdate();
-  }, [viewModel]);
+  const handleToggleStatus = React.useCallback(
+    async (employeeId: string) => {
+      console.log(
+        '[TssEmployeeListPanel] handleToggleStatus:CLICK',
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          employeeId,
+          currentTogglingId: viewModel.togglingEmployeeId,
+        })
+      );
+
+      // 1. Khởi chạy toggle status promise
+      const togglePromise = viewModel.toggleEmployeeStatus(employeeId);
+      // 2. Ép React re-render NGAY LẬP TỨC để nút bấm chuyển sang icon xoay & disabled
+      forceUpdate();
+
+      try {
+        await togglePromise;
+      } finally {
+        console.log(
+          '[TssEmployeeListPanel] handleToggleStatus:COMPLETED',
+          JSON.stringify({
+            timestamp: new Date().toISOString(),
+            employeeId,
+            errorMessage: viewModel.errorMessage,
+          })
+        );
+        // 3. Ép React re-render lại khi hoàn tất để khôi phục trạng thái nút bấm
+        forceUpdate();
+      }
+    },
+    [viewModel]
+  );
 
   const renderRoleBadge = (role: string) => {
     let text = role;
@@ -227,7 +291,54 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         minWidth: 140,
         maxWidth: 170,
         isResizable: true,
-        onRender: (item: ITssEmployee) => renderRoleBadge(item.tssRole),
+        onRender: (item: ITssEmployee) => {
+          const role = item.tssRole || TSS_ROLES.SUPPORT_AGENT;
+          let label = 'Cán bộ hỗ trợ';
+          let iconName = 'Contact';
+          let bg = '#f1f5f9';
+          let color = '#475569';
+          let border = '#cbd5e1';
+
+          if (role === TSS_ROLES.COORDINATOR) {
+            label = 'Điều phối viên';
+            iconName = 'Org';
+            bg = '#eff6ff';
+            color = '#1d4ed8';
+            border = '#bfdbfe';
+          } else if (role === TSS_ROLES.MANAGER) {
+            label = 'Quản lý';
+            iconName = 'Permissions';
+            bg = '#faf5ff';
+            color = '#6b21a8';
+            border = '#e9d5ff';
+          } else if (role === TSS_ROLES.SYSTEM_ADMIN) {
+            label = 'Quản trị hệ thống';
+            iconName = 'Shield';
+            bg = '#fff7ed';
+            color = '#c2410c';
+            border = '#fed7aa';
+          }
+
+          return (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '3px 10px',
+                borderRadius: '12px',
+                fontSize: '12px',
+                fontWeight: 600,
+                backgroundColor: bg,
+                color: color,
+                border: `1px solid ${border}`,
+              }}
+            >
+              <Icon iconName={iconName} style={{ fontSize: '12px', color: color }} />
+              {label}
+            </span>
+          );
+        },
       },
       {
         key: 'status',
@@ -271,11 +382,18 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         maxWidth: 150,
         onRender: (item: ITssEmployee) => {
           const isActive = item.status === 'Active';
+          const targetId = item.id || item.employeeId;
+          const isToggling = viewModel.togglingEmployeeId === targetId;
+
           return (
             <DefaultButton
               text={isActive ? 'Ngừng phân bổ' : 'Kích hoạt'}
-              iconProps={{ iconName: isActive ? 'BlockContact' : 'CheckMark' }}
-              onClick={() => handleToggleStatus(item.id || item.employeeId)}
+              disabled={isToggling}
+              iconProps={{
+                iconName: isToggling ? 'Refresh' : (isActive ? 'BlockContact' : 'CheckMark'),
+                className: isToggling ? 'tss-spin-icon' : undefined,
+              }}
+              onClick={() => handleToggleStatus(targetId)}
               styles={{
                 root: {
                   height: '30px',
@@ -287,6 +405,14 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
                   borderColor: isActive ? '#e11d48' : '#0078d4',
                   boxShadow: isActive ? '0 2px 4px rgba(225, 29, 72, 0.2)' : '0 2px 4px rgba(0, 120, 212, 0.2)',
                   transition: 'all 0.15s ease-in-out',
+                  opacity: isToggling ? 0.75 : 1,
+                  cursor: isToggling ? 'wait' : 'pointer',
+                },
+                rootDisabled: {
+                  backgroundColor: isActive ? '#e11d48 !important' : '#0078d4 !important',
+                  borderColor: isActive ? '#e11d48 !important' : '#0078d4 !important',
+                  color: '#ffffff !important',
+                  opacity: 0.75,
                 },
                 rootHovered: {
                   backgroundColor: isActive ? '#be123c' : '#106ebe',
@@ -297,17 +423,21 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
                 icon: {
                   color: '#ffffff !important',
                 },
+                iconDisabled: {
+                  color: '#ffffff !important',
+                },
               }}
             />
           );
         },
       },
     ],
-    [handleToggleStatus]
+    [handleToggleStatus, viewModel.togglingEmployeeId]
   );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <style>{SPIN_ANIMATION_STYLE}</style>
       {/* Top Header Card */}
       <div
         style={{
@@ -432,7 +562,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
           <div style={{ fontSize: '12px', marginTop: '4px' }}>Thử thay đổi từ khóa tìm kiếm hoặc mở "Phân bổ Nhân sự mới" từ HRM.</div>
         </div>
       ) : (
-        <div style={{ borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+        <div className="custom-scrollbar" style={{ borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
           <DetailsList
             items={viewModel.filteredEmployees}
             columns={columns}

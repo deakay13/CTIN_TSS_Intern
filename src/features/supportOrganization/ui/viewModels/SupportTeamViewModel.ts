@@ -110,8 +110,12 @@ export class SupportTeamViewModel {
         this.isEditing = false;
 
         const primary = this.teamMembers.find((m) => m.roleInTeam === TEAM_MEMBER_ROLES.PRIMARY_LEADER);
-        const members = this.teamMembers.filter((m) => m.roleInTeam === TEAM_MEMBER_ROLES.MEMBER).map((m) => m.employeeId);
-        const backups = this.teamMembers.filter((m) => m.roleInTeam === TEAM_MEMBER_ROLES.BACKUP).map((m) => m.employeeId);
+        const members = this.teamMembers
+          .filter((m) => m.roleInTeam === TEAM_MEMBER_ROLES.MEMBER)
+          .map((m) => this.resolveToEmployeeKey(m.employeeId));
+        const backups = this.teamMembers
+          .filter((m) => m.roleInTeam === TEAM_MEMBER_ROLES.BACKUP)
+          .map((m) => this.resolveToEmployeeKey(m.employeeId));
 
         this.formData = {
           teamCode: team.teamCode,
@@ -119,7 +123,7 @@ export class SupportTeamViewModel {
           region: team.region,
           description: team.description || '',
           status: team.status,
-          primaryLeaderId: primary ? primary.employeeId : '',
+          primaryLeaderId: primary ? this.resolveToEmployeeKey(primary.employeeId) : '',
           memberIds: members,
           backupIds: backups,
         };
@@ -133,6 +137,19 @@ export class SupportTeamViewModel {
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : String(error);
     }
+  }
+
+  private resolveToEmployeeKey(rawId: string): string {
+    if (!rawId) return '';
+    const match = this.availableEmployees.find(
+      (e) =>
+        e.employeeId.toLowerCase() === rawId.toLowerCase() ||
+        e.id === rawId ||
+        e.displayName.toLowerCase() === rawId.toLowerCase() ||
+        (e.email && e.email.toLowerCase() === rawId.toLowerCase()) ||
+        (e.upn && e.upn.toLowerCase() === rawId.toLowerCase())
+    );
+    return match ? match.employeeId : rawId;
   }
 
   public createNewTeam(): void {
@@ -243,9 +260,26 @@ export class SupportTeamViewModel {
     });
 
     try {
+      console.log(
+        '[TSS_SAVE_TEAM_START]',
+        JSON.stringify(
+          {
+            action: this.selectedTeamId ? 'UPDATE_SUPPORT_TEAM' : 'CREATE_SUPPORT_TEAM',
+            timestamp: new Date().toISOString(),
+            selectedTeamId: this.selectedTeamId,
+            formData: this.formData,
+            membersPayload: members,
+          },
+          null,
+          2
+        )
+      );
+
       let msg = '';
+      let createdResult: ISupportTeam | null = null;
+
       if (this.selectedTeamId) {
-        await this.service.updateSupportTeam(
+        const updated = await this.service.updateSupportTeam(
           this.selectedTeamId,
           {
             teamCode: this.formData.teamCode,
@@ -256,6 +290,7 @@ export class SupportTeamViewModel {
           },
           members
         );
+        createdResult = updated;
         msg = 'Cập nhật nhóm hỗ trợ thành công.';
       } else {
         const created = await this.service.createSupportTeam(
@@ -268,15 +303,46 @@ export class SupportTeamViewModel {
           },
           members
         );
+        createdResult = created;
         this.selectedTeamId = created.id;
         msg = 'Tạo mới nhóm hỗ trợ thành công.';
       }
+
+      console.log(
+        '[TSS_SAVE_TEAM_SUCCESS]',
+        JSON.stringify(
+          {
+            action: 'SAVE_SUPPORT_TEAM_SUCCESS',
+            timestamp: new Date().toISOString(),
+            selectedTeamId: this.selectedTeamId,
+            resultTeam: createdResult,
+            message: msg,
+          },
+          null,
+          2
+        )
+      );
 
       await this.loadData();
       this.successMessage = msg;
       this.isEditing = false;
       return true;
     } catch (error) {
+      console.error(
+        '[TSS_SAVE_TEAM_ERROR]',
+        JSON.stringify(
+          {
+            action: 'SAVE_SUPPORT_TEAM_FAILED',
+            timestamp: new Date().toISOString(),
+            formData: this.formData,
+            membersPayload: members,
+            error: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined,
+          },
+          null,
+          2
+        )
+      );
       this.errorMessage = error instanceof Error ? error.message : String(error);
       return false;
     } finally {
@@ -285,6 +351,7 @@ export class SupportTeamViewModel {
   }
 
   public async deactivateTeam(teamId: string): Promise<void> {
+    this.isSaving = true;
     this.errorMessage = undefined;
     this.successMessage = undefined;
     try {
@@ -293,6 +360,8 @@ export class SupportTeamViewModel {
       this.successMessage = 'Đã vô hiệu hóa nhóm hỗ trợ.';
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.isSaving = false;
     }
   }
 

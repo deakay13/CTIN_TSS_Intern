@@ -15,6 +15,8 @@ import { TssEmployeeRepositoryMock } from "../repositories/mocks/TssEmployeeRepo
 import { HrmReadRepositoryMock } from "../repositories/mocks/HrmReadRepositoryMock";
 import { SharePointHrmReadRepository } from "../repositories/SharePointHrmReadRepository";
 import { SharePointTssEmployeeRepository } from "../repositories/SharePointTssEmployeeRepository";
+import { SharePointSupportTeamRepository } from "../repositories/SharePointSupportTeamRepository";
+import { SharePointTeamScopeRepository } from "../repositories/SharePointTeamScopeRepository";
 import { MockTeamScopeRepository } from "../repositories/MockTeamScopeRepository";
 import { SupportOrganizationService } from "../services/SupportOrganizationService";
 import { RoutingService } from "../services/RoutingService";
@@ -53,13 +55,17 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     const employeeRepo = isSharePointLive && context
       ? new SharePointTssEmployeeRepository(context)
       : new TssEmployeeRepositoryMock();
-    const teamRepo = new SupportTeamRepositoryMock();
+    const teamRepo = isSharePointLive && context
+      ? new SharePointSupportTeamRepository(context)
+      : new SupportTeamRepositoryMock();
     const hrmRepo = isSharePointLive && context
       ? new SharePointHrmReadRepository(context)
       : new HrmReadRepositoryMock();
     const service = new SupportOrganizationService(employeeRepo, teamRepo, hrmRepo);
 
-    const scopeRepo = new MockTeamScopeRepository();
+    const scopeRepo = isSharePointLive && context
+      ? new SharePointTeamScopeRepository(context)
+      : new MockTeamScopeRepository();
     const routingService = new RoutingService(scopeRepo, teamRepo);
     const tVM = new SupportTeamViewModel(service, routingService, scopeRepo);
     const eVM = new TssEmployeeViewModel(service);
@@ -67,11 +73,15 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
   }, [context, isSharePointLive]);
 
   const routingVM = React.useMemo(() => {
-    const teamRepo = new SupportTeamRepositoryMock();
-    const scopeRepo = new MockTeamScopeRepository();
+    const teamRepo = isSharePointLive && context
+      ? new SharePointSupportTeamRepository(context)
+      : new SupportTeamRepositoryMock();
+    const scopeRepo = isSharePointLive && context
+      ? new SharePointTeamScopeRepository(context)
+      : new MockTeamScopeRepository();
     const routingService = new RoutingService(scopeRepo, teamRepo);
     return new RoutingSimulatorViewModel(routingService);
-  }, []);
+  }, [context, isSharePointLive]);
 
   const authService = React.useMemo(() => {
     const actionRepo = new MockPermissionActionRepository();

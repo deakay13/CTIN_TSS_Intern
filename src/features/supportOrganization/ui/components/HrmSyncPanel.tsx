@@ -6,7 +6,9 @@ import {
   Dropdown,
   IDropdownOption,
   PrimaryButton,
+  DefaultButton,
   DetailsList,
+  DetailsRow,
   SelectionMode,
   IColumn,
   MessageBar,
@@ -100,6 +102,16 @@ const DROPDOWN_STYLES = {
   },
 };
 
+const SPIN_ANIMATION_STYLE = `
+@keyframes tssSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.tss-spin-icon {
+  animation: tssSpin 1s linear infinite !important;
+}
+`;
+
 export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
   viewModel,
   isOpen,
@@ -109,6 +121,12 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
   const [selectedRoles, setSelectedRoles] = React.useState<Record<string, TssRole>>({});
   const [allocatedIds, setAllocatedIds] = React.useState<Record<string, boolean>>({});
   const [isMaximized, setIsMaximized] = React.useState<boolean>(false);
+  const [selectedHrmIds, setSelectedHrmIds] = React.useState<Set<string>>(new Set());
+  const [bulkRole, setBulkRole] = React.useState<TssRole>(TSS_ROLES.SUPPORT_AGENT);
+  const [successMessage, setSuccessMessage] = React.useState<string | undefined>(undefined);
+  const [recentlyUpdatedIds, setRecentlyUpdatedIds] = React.useState<
+    Record<string, { roleName: string; timestamp: number }>
+  >({});
 
   // Automatically load initial HRM employee list when panel opens
   React.useEffect(() => {
@@ -128,11 +146,149 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
 
   const handleAllocate = async (employeeId: string) => {
     const role = selectedRoles[employeeId] || TSS_ROLES.SUPPORT_AGENT;
-    await viewModel.allocateHrmEmployee(employeeId, role);
-    if (!viewModel.errorMessage) {
-      setAllocatedIds((prev) => ({ ...prev, [employeeId]: true }));
-    }
+    setSuccessMessage(undefined);
+    console.log(
+      '[HrmSyncPanel] handleAllocate:CLICK',
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        employeeId,
+        role,
+      })
+    );
+
+    const allocatePromise = viewModel.allocateHrmEmployee(employeeId, role);
     forceUpdate();
+
+    try {
+      await allocatePromise;
+      if (!viewModel.errorMessage) {
+        setAllocatedIds((prev) => ({ ...prev, [employeeId]: true }));
+
+        const empObj = viewModel.hrmResults.find((h) => h.employeeId === employeeId);
+        const empName = empObj?.displayName || employeeId;
+        const roleTitle =
+          role === TSS_ROLES.SUPPORT_AGENT
+            ? 'Cán bộ hỗ trợ'
+            : role === TSS_ROLES.COORDINATOR
+            ? 'Điều phối viên'
+            : role === TSS_ROLES.MANAGER
+            ? 'Quản lý'
+            : role === TSS_ROLES.SYSTEM_ADMIN
+            ? 'Quản trị hệ thống'
+            : 'Nhân viên';
+
+        setRecentlyUpdatedIds((prev) => ({
+          ...prev,
+          [employeeId]: { roleName: roleTitle, timestamp: Date.now() },
+        }));
+
+        setSuccessMessage(
+          `✓ Đã cập nhật thành công vai trò "${roleTitle}" cho nhân sự ${empName}.`
+        );
+      }
+    } finally {
+      console.log(
+        '[HrmSyncPanel] handleAllocate:COMPLETED',
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          employeeId,
+          errorMessage: viewModel.errorMessage,
+        })
+      );
+      forceUpdate();
+    }
+  };
+
+  const handleBulkAllocate = async () => {
+    const selectedList = Array.from(selectedHrmIds);
+    if (selectedList.length === 0) return;
+    setSuccessMessage(undefined);
+
+    console.log(
+      '[HrmSyncPanel] handleBulkAllocate:CLICK',
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        count: selectedList.length,
+        bulkRole,
+      })
+    );
+
+    const bulkPromise = viewModel.bulkAllocateHrmEmployees(
+      selectedList,
+      bulkRole,
+      () => {
+        forceUpdate();
+      }
+    );
+    forceUpdate();
+
+    try {
+      const { successCount, failCount } = await bulkPromise;
+      console.log(
+        '[HrmSyncPanel] handleBulkAllocate:RESULT',
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          successCount,
+          failCount,
+          viewModelErrorMessage: viewModel.errorMessage,
+        })
+      );
+
+      if (successCount > 0) {
+        const roleTitle =
+          bulkRole === TSS_ROLES.SUPPORT_AGENT
+            ? 'Cán bộ hỗ trợ'
+            : bulkRole === TSS_ROLES.COORDINATOR
+            ? 'Điều phối viên'
+            : bulkRole === TSS_ROLES.MANAGER
+            ? 'Quản lý'
+            : bulkRole === TSS_ROLES.SYSTEM_ADMIN
+            ? 'Quản trị hệ thống'
+            : 'Nhân viên';
+
+        const updatedMap: Record<string, { roleName: string; timestamp: number }> = {};
+        const allocMap: Record<string, boolean> = {};
+
+        selectedList.forEach((id) => {
+          allocMap[id] = true;
+          updatedMap[id] = { roleName: roleTitle, timestamp: Date.now() };
+        });
+
+        setAllocatedIds((prev) => ({ ...prev, ...allocMap }));
+        setRecentlyUpdatedIds((prev) => ({ ...prev, ...updatedMap }));
+        setSelectedHrmIds(new Set());
+        setSuccessMessage(
+          `✓ Đã cập nhật thành công vai trò "${roleTitle}" cho ${successCount} nhân sự được chọn.`
+        );
+      }
+    } finally {
+      console.log(
+        '[HrmSyncPanel] handleBulkAllocate:COMPLETED',
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          count: selectedList.length,
+          errorMessageOnCompletion: viewModel.errorMessage,
+        })
+      );
+      forceUpdate();
+    }
+  };
+
+  const handleSelectAllUnallocated = () => {
+    const unallocated = viewModel.hrmResults
+      .filter(
+        (h) =>
+          !viewModel.employees.some(
+            (e) => e.employeeId.toLowerCase() === h.employeeId.toLowerCase() && e.status === 'Active'
+          ) && !allocatedIds[h.employeeId]
+      )
+      .map((h) => h.employeeId);
+
+    if (selectedHrmIds.size === unallocated.length && unallocated.length > 0) {
+      setSelectedHrmIds(new Set());
+    } else {
+      setSelectedHrmIds(new Set(unallocated));
+    }
   };
 
   const handleDismiss = () => {
@@ -142,6 +298,61 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
 
   const columns: IColumn[] = React.useMemo(
     () => [
+      {
+        key: 'select',
+        name: '',
+        minWidth: 32,
+        maxWidth: 36,
+        onRenderHeader: () => {
+          const unallocated = viewModel.hrmResults.filter(
+            (h) =>
+              !viewModel.employees.some(
+                (e) => e.employeeId.toLowerCase() === h.employeeId.toLowerCase() && e.status === 'Active'
+              ) && !allocatedIds[h.employeeId]
+          );
+          const allSelected = unallocated.length > 0 && selectedHrmIds.size === unallocated.length;
+          return (
+            <input
+              type="checkbox"
+              checked={allSelected}
+              onChange={handleSelectAllUnallocated}
+              disabled={unallocated.length === 0 || viewModel.isAllocating}
+              title="Chọn tất cả nhân sự chưa phân bổ"
+              style={{ cursor: 'pointer', width: '16px', height: '16px', margin: 0 }}
+            />
+          );
+        },
+        onRender: (item: IHrmEmployeeSnapshot) => {
+          const isAllocated =
+            !!allocatedIds[item.employeeId] ||
+            viewModel.employees.some(
+              (emp) =>
+                (emp.employeeId.toLowerCase() === item.employeeId.toLowerCase() ||
+                  (emp.upn && item.upn && emp.upn.toLowerCase() === item.upn.toLowerCase())) &&
+                emp.status === 'Active'
+            );
+
+          if (isAllocated) return null;
+
+          const isChecked = selectedHrmIds.has(item.employeeId);
+          return (
+            <input
+              type="checkbox"
+              checked={isChecked}
+              disabled={viewModel.isAllocating}
+              onChange={() => {
+                setSelectedHrmIds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(item.employeeId)) next.delete(item.employeeId);
+                  else next.add(item.employeeId);
+                  return next;
+                });
+              }}
+              style={{ cursor: 'pointer', width: '16px', height: '16px', margin: 0 }}
+            />
+          );
+        },
+      },
       {
         key: 'employeeId',
         name: 'Mã NV',
@@ -211,7 +422,16 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
         minWidth: 150,
         maxWidth: 180,
         onRender: (item: IHrmEmployeeSnapshot) => {
-          const currentRole = selectedRoles[item.employeeId] || TSS_ROLES.SUPPORT_AGENT;
+          const tssEmployee = viewModel.employees.find(
+            (emp) =>
+              (emp.employeeId.toLowerCase() === item.employeeId.toLowerCase() ||
+                (emp.upn && item.upn && emp.upn.toLowerCase() === item.upn.toLowerCase()) ||
+                (emp.email && item.email && emp.email.toLowerCase() === item.email.toLowerCase())) &&
+              emp.status === 'Active'
+          );
+          const currentTssRole = tssEmployee ? tssEmployee.tssRole : undefined;
+          const currentRole = selectedRoles[item.employeeId] || currentTssRole || TSS_ROLES.SUPPORT_AGENT;
+
           return (
             <Dropdown
               selectedKey={currentRole}
@@ -232,34 +452,87 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
         minWidth: 105,
         maxWidth: 125,
         onRender: (item: IHrmEmployeeSnapshot) => {
-          const isAllocated = allocatedIds[item.employeeId];
+          const isAllocatingThis = viewModel.allocatingEmployeeId === item.employeeId;
+          const tssEmployee = viewModel.employees.find(
+            (emp) =>
+              (emp.employeeId.toLowerCase() === item.employeeId.toLowerCase() ||
+                (emp.upn && item.upn && emp.upn.toLowerCase() === item.upn.toLowerCase()) ||
+                (emp.email && item.email && emp.email.toLowerCase() === item.email.toLowerCase())) &&
+              emp.status === 'Active'
+          );
+          const isAllocated = !!tssEmployee || !!allocatedIds[item.employeeId];
+          const currentTssRole = tssEmployee ? tssEmployee.tssRole : undefined;
+          const userSelectedRole = selectedRoles[item.employeeId];
+          const isRoleChanged = isAllocated && !!userSelectedRole && !!currentTssRole && userSelectedRole !== currentTssRole;
+
+          const isRecentlyUpdated = !!recentlyUpdatedIds[item.employeeId] && !isRoleChanged;
+
+          let btnText = isAllocated ? (isRecentlyUpdated ? 'Đã cập nhật' : 'Đã phân bổ') : 'Phân bổ TSS';
+          let iconName = isAllocated ? 'CheckMark' : 'Add';
+          let bgColor = isAllocated ? '#107c41' : '#0078d4';
+          let hoverBgColor = isAllocated ? '#0b5a2f' : '#106ebe';
+          let isBtnDisabled = viewModel.isAllocating || isAllocatingThis || (isAllocated && !isRoleChanged);
+
+          if (isRoleChanged) {
+            btnText = 'Cập nhật Vai trò';
+            iconName = 'Edit';
+            bgColor = '#d97706';
+            hoverBgColor = '#b45309';
+          }
+
+          if (isAllocatingThis) {
+            iconName = 'Refresh';
+          }
+
           return (
             <PrimaryButton
-              text={isAllocated ? 'Đã phân bổ' : 'Phân bổ TSS'}
-              iconProps={{ iconName: isAllocated ? 'CheckMark' : 'Add' }}
+              text={btnText}
+              iconProps={{
+                iconName,
+                className: isAllocatingThis ? 'tss-spin-icon' : undefined,
+              }}
               onClick={() => handleAllocate(item.employeeId)}
-              disabled={viewModel.isAllocating || isAllocated}
+              disabled={isBtnDisabled}
               styles={{
                 root: {
                   height: '30px',
                   fontSize: '12px',
                   borderRadius: '6px',
                   padding: '0 10px',
-                  backgroundColor: isAllocated ? '#107c41' : '#0078d4',
-                  borderColor: isAllocated ? '#107c41' : '#0078d4',
+                  backgroundColor: bgColor,
+                  borderColor: bgColor,
+                  opacity: isAllocatingThis ? 0.75 : 1,
+                  cursor: isAllocatingThis ? 'wait' : 'pointer',
                   transition: 'all 0.15s ease-in-out',
                 },
                 rootHovered: {
-                  backgroundColor: isAllocated ? '#0b5a2f' : '#106ebe',
-                  borderColor: isAllocated ? '#0b5a2f' : '#106ebe',
+                  backgroundColor: hoverBgColor,
+                  borderColor: hoverBgColor,
                 },
+                rootDisabled: {
+                  backgroundColor: `${bgColor} !important`,
+                  borderColor: `${bgColor} !important`,
+                  color: '#ffffff !important',
+                  opacity: 0.75,
+                },
+                icon: { color: '#ffffff !important' },
+                iconDisabled: { color: '#ffffff !important' },
               }}
             />
           );
         },
       },
     ],
-    [selectedRoles, allocatedIds, viewModel.isAllocating]
+    [
+      selectedRoles,
+      allocatedIds,
+      recentlyUpdatedIds,
+      viewModel.isAllocating,
+      viewModel.allocatingEmployeeId,
+      viewModel.employees,
+      selectedHrmIds,
+      viewModel.hrmResults,
+    ]
   );
 
   return (
@@ -271,6 +544,8 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
       className="hrm-sync-panel"
       hasCloseButton={false}
       onRenderHeader={() => (
+        <>
+          <style>{SPIN_ANIMATION_STYLE}</style>
         <Stack
           horizontal
           horizontalAlign="space-between"
@@ -328,6 +603,7 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
             />
           </Stack>
         </Stack>
+        </>
       )}
     >
       <style>{`
@@ -360,8 +636,25 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
 
       <Stack tokens={{ childrenGap: 16 }} style={{ padding: '20px 24px' }}>
         {viewModel.errorMessage && (
-          <MessageBar messageBarType={MessageBarType.error} isMultiline={false}>
+          <MessageBar
+            messageBarType={MessageBarType.error}
+            isMultiline={true}
+            onDismiss={() => {
+              viewModel.errorMessage = undefined;
+              forceUpdate();
+            }}
+          >
             {viewModel.errorMessage}
+          </MessageBar>
+        )}
+
+        {successMessage && (
+          <MessageBar
+            messageBarType={MessageBarType.success}
+            isMultiline={false}
+            onDismiss={() => setSuccessMessage(undefined)}
+          >
+            {successMessage}
           </MessageBar>
         )}
 
@@ -376,8 +669,71 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
           <Spinner label="Đang tìm kiếm nhân sự từ HRM..." style={{ margin: '12px 0' }} />
         )}
 
-        {viewModel.isAllocating && (
-          <Spinner size={SpinnerSize.small} label="Đang thực hiện phân bổ nhân sự..." />
+        {selectedHrmIds.size > 0 && (
+          <Stack
+            horizontal
+            horizontalAlign="space-between"
+            verticalAlign="center"
+            style={{
+              padding: '10px 16px',
+              backgroundColor: '#eff6fc',
+              border: '1px solid #bae6fd',
+              borderRadius: '8px',
+              animation: 'fadeInUpStagger 0.2s ease-out',
+            }}
+          >
+            <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 12 }}>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: '#0369a1' }}>
+                <Icon iconName="CheckMark" style={{ marginRight: '6px' }} />
+                Đã chọn {selectedHrmIds.size} nhân sự chưa phân bổ
+              </span>
+              <div style={{ width: '160px' }}>
+                <Dropdown
+                  selectedKey={bulkRole}
+                  options={TSS_ROLE_OPTIONS}
+                  onChange={(_, opt) => opt && setBulkRole(opt.key as TssRole)}
+                  styles={DROPDOWN_STYLES}
+                />
+              </div>
+            </Stack>
+
+            <Stack horizontal tokens={{ childrenGap: 8 }}>
+              <PrimaryButton
+                text={
+                  viewModel.bulkAllocationProgress
+                    ? `Đang phân bổ (${viewModel.bulkAllocationProgress.current}/${viewModel.bulkAllocationProgress.total})...`
+                    : `Phân bổ hàng loạt (${selectedHrmIds.size})`
+                }
+                iconProps={{
+                  iconName: viewModel.bulkAllocationProgress ? 'Refresh' : 'PeopleAdd',
+                  className: viewModel.bulkAllocationProgress ? 'tss-spin-icon' : undefined,
+                }}
+                onClick={handleBulkAllocate}
+                disabled={viewModel.isAllocating}
+                styles={{
+                  root: {
+                    height: '32px',
+                    fontSize: '12px',
+                    borderRadius: '6px',
+                    backgroundColor: '#0078d4',
+                    borderColor: '#0078d4',
+                  },
+                }}
+              />
+              <DefaultButton
+                text="Bỏ chọn tất cả"
+                onClick={() => setSelectedHrmIds(new Set())}
+                disabled={viewModel.isAllocating}
+                styles={{
+                  root: {
+                    height: '32px',
+                    fontSize: '12px',
+                    borderRadius: '6px',
+                  },
+                }}
+              />
+            </Stack>
+          </Stack>
         )}
 
         <div
@@ -403,6 +759,15 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
               columns={columns}
               selectionMode={SelectionMode.none}
               isHeaderVisible={true}
+              onRenderRow={(props) => {
+                if (!props) return null;
+                const emp = props.item as IHrmEmployeeSnapshot;
+                const isRecentlyUpdated = !!recentlyUpdatedIds[emp.employeeId];
+                const customStyles = isRecentlyUpdated
+                  ? { root: { backgroundColor: '#f0fdf4 !important', transition: 'background-color 0.5s ease-in-out' } }
+                  : undefined;
+                return <DetailsRow {...props} styles={customStyles} />;
+              }}
             />
           )}
         </div>

@@ -10,6 +10,7 @@ import {
   MessageBarType,
   Spinner,
   SpinnerSize,
+  ProgressIndicator,
   Stack,
   TagPicker,
   ITag,
@@ -30,6 +31,8 @@ import { HrmSyncPanel } from './HrmSyncPanel';
 import { ISupportTeam } from '../../domain/models';
 import { TEAM_REGIONS, TeamRegion } from '../../constants';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
+import { SearchableDropdown, SearchableOption } from '@core/ui/SearchableDropdown';
+import { useToast } from '@core/ui/Toast';
 import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
 
@@ -174,6 +177,13 @@ const PRIMARY_BUTTON_STYLES = {
       ':hover': {
         boxShadow: '0 4px 8px rgba(0, 120, 212, 0.3)',
       },
+      ':disabled': {
+        backgroundColor: '#0078d4',
+        borderColor: '#0078d4',
+        color: '#ffffff',
+        opacity: 0.85,
+        boxShadow: 'none',
+      },
     },
   },
 };
@@ -291,6 +301,12 @@ const DANGER_BUTTON_STYLES = {
         borderColor: '#ef4444',
         color: '#b91c1c',
       },
+      ':disabled': {
+        backgroundColor: '#fef2f2',
+        borderColor: '#fca5a5',
+        color: '#dc2626',
+        opacity: 0.7,
+      },
     },
   },
 };
@@ -299,6 +315,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   viewModel,
   employeeViewModel,
 }) => {
+  const toast = useToast();
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
   const [isSimulatorOpen, setIsSimulatorOpen] = React.useState<boolean>(false);
   const [isHrmSyncPanelOpen, setIsHrmSyncPanelOpen] = React.useState<boolean>(false);
@@ -361,12 +378,26 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
 
   const handleDeactivate = async (e: React.MouseEvent<any>, teamId: string) => {
     e.stopPropagation();
-    await viewModel.deactivateTeam(teamId);
+    const deactPromise = viewModel.deactivateTeam(teamId);
+    forceUpdate();
+    await deactPromise;
+    if (viewModel.successMessage) {
+      toast.success(viewModel.successMessage, { title: 'Thành công' });
+    } else if (viewModel.errorMessage) {
+      toast.error(viewModel.errorMessage, { title: 'Lỗi' });
+    }
     forceUpdate();
   };
 
   const handleSave = async () => {
-    const success = await viewModel.saveTeam();
+    const savePromise = viewModel.saveTeam();
+    forceUpdate();
+    const success = await savePromise;
+    if (success && viewModel.successMessage) {
+      toast.success(viewModel.successMessage, { title: 'Thành công' });
+    } else if (!success && viewModel.errorMessage) {
+      toast.error(viewModel.errorMessage, { title: 'Lỗi' });
+    }
     forceUpdate();
   };
 
@@ -387,11 +418,13 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
     );
   };
 
-  const leaderOptions: IDropdownOption[] = viewModel.availableEmployees
+  const leaderOptions: SearchableOption[] = viewModel.availableEmployees
     .filter((e) => e.status === 'Active')
     .map((e) => ({
-      key: e.employeeId,
-      text: `${e.displayName} (${e.employeeId}) - ${e.jobTitle || 'TSS'}`,
+      value: e.employeeId,
+      label: `${e.displayName} (${e.employeeId})`,
+      subtitle: e.jobTitle || 'TSS',
+      email: e.email,
     }));
 
   const selectedMemberTags: ITag[] = (viewModel.formData.memberIds || [])
@@ -405,6 +438,28 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   return (
     <div className="support-team-container" style={{ display: 'flex', gap: '20px', width: '100%', minHeight: '600px' }}>
       <style>{`
+        /* Custom Modern Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 5px;
+          height: 5px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: transparent;
+          border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: #cbd5e1;
+          border-radius: 4px;
+          transition: background 0.2s ease;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: #0078d4;
+        }
+        .custom-scrollbar {
+          scrollbar-width: thin;
+          scrollbar-color: #cbd5e1 transparent;
+        }
+
         @keyframes fadeInUpStagger {
           from {
             opacity: 0;
@@ -558,21 +613,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               onClick={handleCreateNew}
               styles={PRIMARY_BUTTON_STYLES}
             />
-            <DefaultButton
-              text="Đồng bộ từ HRM"
-              iconProps={{ iconName: 'Refresh' }}
-              onClick={() => setIsHrmSyncPanelOpen(true)}
-              styles={{
-                root: {
-                  borderRadius: '6px',
-                  height: '34px',
-                  fontSize: '13px',
-                  whiteSpace: 'nowrap',
-                  borderColor: '#0078d4',
-                  color: '#0078d4',
-                },
-              }}
-            />
           </Stack>
         </Stack>
 
@@ -608,7 +648,18 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         {viewModel.isLoading ? (
           <Spinner label="Đang tải danh sách nhóm..." />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto', overflowX: 'hidden', maxHeight: '480px', padding: '4px 2px' }}>
+          <div
+            className="custom-scrollbar"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              overflowY: 'auto',
+              overflowX: 'hidden',
+              maxHeight: '520px',
+              padding: '4px 6px 4px 2px',
+            }}
+          >
             {viewModel.filteredTeams.length === 0 ? (
               <div style={{ color: '#605e5c', padding: '16px', textAlign: 'center', fontSize: '13px' }}>
                 Không tìm thấy nhóm hỗ trợ nào.
@@ -691,18 +742,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
         }}
       >
-        {viewModel.errorMessage && (
-          <MessageBar messageBarType={MessageBarType.error} style={{ marginBottom: '12px' }}>
-            {viewModel.errorMessage}
-          </MessageBar>
-        )}
-
-        {viewModel.successMessage && (
-          <MessageBar messageBarType={MessageBarType.success} style={{ marginBottom: '12px' }}>
-            {viewModel.successMessage}
-          </MessageBar>
-        )}
-
         {!viewModel.selectedTeam && !viewModel.isEditing ? (
           <Stack
             verticalAlign="center"
@@ -766,7 +805,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                   {viewModel.selectedTeamId
                     ? viewModel.isEditing
                       ? `Chỉnh sửa: ${viewModel.selectedTeam?.teamName}`
-                      : `Chi tiết: ${viewModel.selectedTeam?.teamName}`
+                      : viewModel.selectedTeam?.teamName
                     : 'Tạo Nhóm Hỗ trợ Mới'}
                 </h2>
                 <IconButton
@@ -792,10 +831,17 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                 <Stack horizontal tokens={{ childrenGap: 8 }}>
                   {viewModel.selectedTeam?.status === 'Active' && (
                     <DefaultButton
-                      text="Vô hiệu hóa"
-                      iconProps={{ iconName: 'DeactivateAccount' }}
+                      text={viewModel.isSaving ? 'Đang xử lý...' : 'Vô hiệu hóa'}
+                      disabled={viewModel.isSaving}
                       onClick={(e) => handleDeactivate(e, viewModel.selectedTeamId!)}
                       styles={DANGER_BUTTON_STYLES}
+                      onRenderIcon={() =>
+                        viewModel.isSaving ? (
+                          <Spinner size={SpinnerSize.xSmall} styles={{ circle: { borderColor: '#dc2626 #dc2626 transparent transparent' }, root: { marginRight: 6 } }} />
+                        ) : (
+                          <Icon iconName="DeactivateAccount" style={{ marginRight: 6 }} />
+                        )
+                      }
                     />
                   )}
                   <PrimaryButton
@@ -811,13 +857,17 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               )}
             </Stack>
 
+            {viewModel.isSaving && (
+              <ProgressIndicator styles={{ root: { padding: 0, marginBottom: '8px' }, itemName: { display: 'none' } }} />
+            )}
+
             <Pivot aria-label="Support Team Details">
               <PivotItem headerText="Thông tin chung" itemIcon="Info">
                 <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
                   <Stack horizontal tokens={{ childrenGap: 12 }}>
                     <div style={{ flex: 1 }}>
                       <TextField
-                        label="Mã Nhóm (Team Code)"
+                        label="Mã Nhóm"
                         required
                         disabled={!viewModel.isEditing || !!viewModel.selectedTeamId}
                         value={viewModel.formData.teamCode}
@@ -891,29 +941,32 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                     }}
                   />
 
-                  <Dropdown
-                    label="Trưởng nhóm chính (Primary Leader)"
+                  <SearchableDropdown
+                    label="Trưởng nhóm chính"
                     required
                     disabled={!viewModel.isEditing}
-                    placeholder="Chọn nhân sự làm Trưởng nhóm..."
-                    selectedKey={viewModel.formData.primaryLeaderId}
+                    placeholder="Tìm hoặc chọn nhân sự làm Trưởng nhóm..."
+                    value={viewModel.formData.primaryLeaderId || null}
                     options={leaderOptions}
-                    styles={FORM_DROPDOWN_STYLES}
-                    onChange={(_, opt) => {
-                      if (opt) {
-                        viewModel.setFormData({ primaryLeaderId: String(opt.key) });
-                        forceUpdate();
-                      }
+                    noOptionsText="Không tìm thấy nhân sự phù hợp"
+                    onChange={(val) => {
+                      viewModel.setFormData({ primaryLeaderId: val || '' });
+                      forceUpdate();
                     }}
                   />
 
                   {viewModel.isEditing && (
-                    <Stack horizontal tokens={{ childrenGap: 12 }} style={{ paddingTop: '12px' }}>
+                    <Stack horizontal tokens={{ childrenGap: 12 }} style={{ paddingTop: '16px' }} verticalAlign="center">
                       <PrimaryButton
-                        text="Lưu thay đổi"
+                        text={viewModel.isSaving ? 'Đang lưu dữ liệu...' : 'Lưu thay đổi'}
                         onClick={handleSave}
                         disabled={viewModel.isSaving}
                         styles={PRIMARY_BUTTON_STYLES}
+                        onRenderIcon={() =>
+                          viewModel.isSaving ? (
+                            <Spinner size={SpinnerSize.xSmall} styles={{ circle: { borderColor: '#ffffff #ffffff transparent transparent' }, root: { marginRight: 6 } }} />
+                          ) : null
+                        }
                       />
                       <DefaultButton
                         text="Hủy bỏ"
@@ -977,12 +1030,17 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                   </div>
 
                   {viewModel.isEditing && (
-                    <Stack horizontal tokens={{ childrenGap: 12 }} style={{ paddingTop: '12px' }}>
+                    <Stack horizontal tokens={{ childrenGap: 12 }} style={{ paddingTop: '16px' }} verticalAlign="center">
                       <PrimaryButton
-                        text="Lưu thay đổi"
+                        text={viewModel.isSaving ? 'Đang lưu dữ liệu...' : 'Lưu thay đổi'}
                         onClick={handleSave}
                         disabled={viewModel.isSaving}
                         styles={PRIMARY_BUTTON_STYLES}
+                        onRenderIcon={() =>
+                          viewModel.isSaving ? (
+                            <Spinner size={SpinnerSize.xSmall} styles={{ circle: { borderColor: '#ffffff #ffffff transparent transparent' }, root: { marginRight: 6 } }} />
+                          ) : null
+                        }
                       />
                       <DefaultButton
                         text="Hủy bỏ"

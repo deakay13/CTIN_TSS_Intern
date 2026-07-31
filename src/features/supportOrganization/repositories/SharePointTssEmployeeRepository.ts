@@ -58,7 +58,6 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
   }
 
   public async add(employee: Omit<ITssEmployee, 'id' | 'createdDate' | 'modifiedDate'>): Promise<ITssEmployee> {
-    console.log('[SharePointTssEmployeeRepository] Adding new employee to TSS_Employees:', employee);
     const itemData: Record<string, unknown> = {
       Title: employee.displayName || employee.employeeId,
       EmployeeKey: employee.employeeId || employee.upn,
@@ -70,16 +69,29 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
       JobTitle: employee.jobTitle || '',
       EmploymentStatus: 'Active',
       LastSyncedAt: new Date().toISOString(),
+      TssRole: employee.tssRole || 'SupportAgent',
     };
 
-    console.log('[SharePointTssEmployeeRepository] Final itemData Region sent:', itemData.Region);
+    console.log(
+      '[SharePointTssEmployeeRepository] add:PAYLOAD',
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        listTitle: this.listTitle,
+        itemData,
+      })
+    );
     const createdItem = await this.addItem<any>(this.listTitle, itemData);
-    console.log('[SharePointTssEmployeeRepository] Successfully added item to TSS_Employees:', createdItem);
+    console.log(
+      '[SharePointTssEmployeeRepository] add:SUCCESS',
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        createdId: createdItem?.Id || createdItem?.ID,
+      })
+    );
     return this.mapToTssEmployee(createdItem);
   }
 
   public async update(id: string, updates: Partial<ITssEmployee>): Promise<ITssEmployee> {
-    console.log(`[SharePointTssEmployeeRepository] Updating employee ${id}:`, updates);
     const numericId = parseInt(id, 10);
     const itemData: Record<string, unknown> = {};
 
@@ -88,8 +100,20 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
     if (updates.isTssAllocated !== undefined) itemData.IsTssActive = updates.isTssAllocated;
     if (updates.jobTitle !== undefined) itemData.JobTitle = updates.jobTitle;
     if (updates.region !== undefined) itemData.Region = updates.region;
+    if (updates.tssRole !== undefined) itemData.TssRole = updates.tssRole;
 
     itemData.LastSyncedAt = new Date().toISOString();
+
+    console.log(
+      '[SharePointTssEmployeeRepository] update:PAYLOAD',
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        id,
+        numericId,
+        updates,
+        itemDataSentToSharePoint: itemData,
+      })
+    );
 
     if (isNaN(numericId)) {
       const found = await this.getByEmployeeId(id);
@@ -102,11 +126,37 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
 
     await this.updateItem(this.listTitle, numericId, itemData);
     const updatedItem = await this.getItemById<any>(this.listTitle, numericId);
+    console.log(
+      '[SharePointTssEmployeeRepository] update:SUCCESS',
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        numericId,
+        result: updatedItem,
+      })
+    );
     return updatedItem ? this.mapToTssEmployee(updatedItem) : ({ id, ...updates } as ITssEmployee);
   }
 
   private mapToTssEmployee(item: any): ITssEmployee {
     const isTssActive = item.IsTssActive !== false;
+    let rawRole: any = item.TssRole || item.Role;
+    if (typeof rawRole === 'object' && rawRole !== null && rawRole.Value) {
+      rawRole = rawRole.Value;
+    }
+    const resolvedRole = typeof rawRole === 'string' && rawRole.trim() !== '' ? rawRole : TSS_ROLES.SUPPORT_AGENT;
+
+    console.log(
+      '[SharePointTssEmployeeRepository] mapToTssEmployee',
+      JSON.stringify({
+        id: item.Id || item.ID,
+        employeeKey: item.EmployeeKey,
+        rawTssRoleProperty: item.TssRole,
+        rawRoleProperty: item.Role,
+        extractedRole: rawRole,
+        resolvedRole,
+      })
+    );
+
     return {
       id: String(item.Id || item.ID),
       employeeId: item.EmployeeKey || item.Title || '',
@@ -117,7 +167,7 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
       departmentId: item.DepartmentCode || '',
       departmentName: item.DepartmentCode || '',
       isTssAllocated: isTssActive,
-      tssRole: (item.OrganizationRole as TssRole) || TSS_ROLES.SUPPORT_AGENT,
+      tssRole: resolvedRole as TssRole,
       status: isTssActive ? 'Active' : 'Inactive',
       region: item.Region || 'Bắc',
       createdDate: item.Created || new Date().toISOString(),
