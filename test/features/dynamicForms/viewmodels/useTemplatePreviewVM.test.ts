@@ -29,32 +29,37 @@ describe("useTemplatePreviewVM", () => {
         label: "Email",
         type: "SingleLine",
         required: false,
+        defaultValue: "test@ctin.vn",
         displayOrder: 2,
       },
     ],
   };
 
-  it("starts in a neutral state without showing initial validation errors for required fields", async () => {
+  it("populates initial answers with defaultValue from field definitions", async () => {
     const hook = await renderHook(
       () => useTemplatePreviewVM(service, form),
       {},
     );
 
-    expect(hook.getResult().answers).toEqual({});
+    expect(hook.getResult().answers).toEqual({
+      Field2: "test@ctin.vn",
+    });
     expect(hook.getResult().findings).toEqual([]);
     expect(hook.getResult().hasSubmitted).toBe(false);
     expect(hook.getResult().allFindings).toHaveLength(1); // Field1 is required but empty
     hook.unmount();
   });
 
-  it("shows validation error for a field once it is touched and modified", async () => {
+  it("shows validation error for a field once it is touched via markTouched/onBlur or modified", async () => {
     const hook = await renderHook(
       () => useTemplatePreviewVM(service, form),
       {},
     );
 
+    expect(hook.getResult().findings).toEqual([]);
+
     act(() => {
-      hook.getResult().setAnswer("Field1", "" as never);
+      hook.getResult().markTouched("Field1");
     });
 
     expect(hook.getResult().findings).toHaveLength(1);

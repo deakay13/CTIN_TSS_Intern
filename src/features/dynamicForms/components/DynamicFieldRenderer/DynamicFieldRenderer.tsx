@@ -15,6 +15,7 @@ export interface IDynamicFieldRendererProps {
   errorMessage?: string;
   disabled?: boolean;
   onChange(value: FormAnswerValue): void;
+  onBlur?(): void;
 }
 
 export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
@@ -23,6 +24,7 @@ export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
   errorMessage,
   disabled,
   onChange,
+  onBlur,
 }) => {
   const choiceOptions: IDropdownOption[] =
     (field.choices || []).map((choice) => ({ key: choice, text: choice }));
@@ -32,6 +34,7 @@ export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
     description: field.helpText,
     errorMessage,
     disabled,
+    onBlur,
   };
   const detailsId = `frm-field-${field.fieldCode}-details`;
 
@@ -54,7 +57,7 @@ export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
       return <TextField {...common} type="datetime-local" value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
     case "YesNo":
       return (
-        <div>
+        <div onBlur={onBlur}>
           <Toggle
             label={field.label}
             aria-required={field.required}

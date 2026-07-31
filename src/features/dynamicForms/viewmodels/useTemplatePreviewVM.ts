@@ -1,6 +1,9 @@
 import * as React from "react";
-import type { FormAnswers } from "../models/formResponse";
-import type { IFormValidationFinding, IResolvedRuntimeForm } from "../models/runtimeForm";
+import type { FormAnswerValue, FormAnswers } from "../models/formResponse";
+import type {
+  IFormValidationFinding,
+  IResolvedRuntimeForm,
+} from "../models/runtimeForm";
 import TemplatePreviewService from "../services/TemplatePreviewService";
 
 export interface IUseTemplatePreviewVMResult {
@@ -14,13 +17,40 @@ export interface IUseTemplatePreviewVMResult {
   validateAll(): boolean;
 }
 
+const createInitialAnswers = (
+  form: IResolvedRuntimeForm | undefined,
+): FormAnswers => {
+  if (!form) return {};
+  const initial: Record<string, FormAnswerValue> = {};
+  form.fields.forEach((field) => {
+    if (
+      field.defaultValue !== undefined &&
+      field.defaultValue !== null &&
+      field.defaultValue !== ""
+    ) {
+      initial[field.fieldCode] = field.defaultValue as FormAnswerValue;
+    }
+  });
+  return initial;
+};
+
 export const useTemplatePreviewVM = (
   service: TemplatePreviewService,
   form: IResolvedRuntimeForm | undefined,
 ): IUseTemplatePreviewVMResult => {
-  const [answers, setAnswers] = React.useState<FormAnswers>({});
-  const [touchedFields, setTouchedFields] = React.useState<Record<string, boolean>>({});
+  const [answers, setAnswers] = React.useState<FormAnswers>(() =>
+    createInitialAnswers(form),
+  );
+  const [touchedFields, setTouchedFields] = React.useState<
+    Record<string, boolean>
+  >({});
   const [hasSubmitted, setHasSubmitted] = React.useState(false);
+
+  React.useEffect(() => {
+    setAnswers(createInitialAnswers(form));
+    setTouchedFields({});
+    setHasSubmitted(false);
+  }, [form]);
 
   const allFindings = React.useMemo(() => {
     return form ? service.previewForm(form, answers) : [];
@@ -35,10 +65,13 @@ export const useTemplatePreviewVM = (
     );
   }, [allFindings, hasSubmitted, touchedFields]);
 
-  const setAnswer = React.useCallback((fieldCode: string, value: never): void => {
-    setAnswers((current) => ({ ...current, [fieldCode]: value }));
-    setTouchedFields((current) => ({ ...current, [fieldCode]: true }));
-  }, []);
+  const setAnswer = React.useCallback(
+    (fieldCode: string, value: never): void => {
+      setAnswers((current) => ({ ...current, [fieldCode]: value }));
+      setTouchedFields((current) => ({ ...current, [fieldCode]: true }));
+    },
+    [],
+  );
 
   const markTouched = React.useCallback((fieldCode: string): void => {
     setTouchedFields((current) => ({ ...current, [fieldCode]: true }));

@@ -131,6 +131,7 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
             value={vm.answers[field.fieldCode]}
             errorMessage={getFieldErrors(vm.findings, field.fieldCode)}
             onChange={(value) => vm.setAnswer(field.fieldCode, value as never)}
+            onBlur={() => vm.markTouched(field.fieldCode)}
           />
         ))}
         {orphanFindings.length > 0 && (
