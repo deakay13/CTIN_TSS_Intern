@@ -41,7 +41,7 @@ describe("frmModule banner & mode composition", () => {
     }
   });
 
-  it("renders MessageBar banner on all four FRM routes when mode is 'mock'", () => {
+  it("does not render MessageBar mock banner on FRM routes (Mock banner removed)", () => {
     const runtime = createDummyRuntime({ mode: "mock" });
     const module = useFrmPageModule(runtime);
 
@@ -55,7 +55,7 @@ describe("frmModule banner & mode composition", () => {
     for (const pageElement of routes) {
       const root: ReactTestRenderer = create(<TestHost page={pageElement} />);
       const messageBars = root.root.findAllByType(MessageBar);
-      expect(messageBars.length).toBe(1);
+      expect(messageBars.length).toBe(0);
     }
   });
 

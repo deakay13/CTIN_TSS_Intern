@@ -14,10 +14,14 @@ import { FRM_APP_ROUTES } from "../../../../../src/webparts/tss/routing/routes";
 const service = {};
 const runtime = {
   frm: {
-    emailService: service,
-    fieldService: service,
-    lifecycleService: service,
-    previewService: service,
+    status: "ready",
+    mode: "sharepoint",
+    services: {
+      emailService: service,
+      fieldService: service,
+      lifecycleService: service,
+      previewService: service,
+    },
   },
 } as unknown as TssRuntime;
 

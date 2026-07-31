@@ -15,11 +15,11 @@ describe("TSS application route overlay", () => {
     expect(ROUTES.slice(-FRM_APP_ROUTES.length)).toEqual(FRM_APP_ROUTES);
   });
 
-  it("exposes only FRM catalog entry routes in main navigation", () => {
+  it("exposes only FRM catalog entry route in main navigation", () => {
     const routeKeys = getNavigableRoutes().map((route) => route.key);
 
     expect(routeKeys).toContain("frmTemplates");
-    expect(routeKeys).toContain("frmEmailTemplates");
+    expect(routeKeys).not.toContain("frmEmailTemplates");
     expect(routeKeys).not.toContain("frmTemplateDesigner");
     expect(routeKeys).not.toContain("frmTemplatePreview");
   });
