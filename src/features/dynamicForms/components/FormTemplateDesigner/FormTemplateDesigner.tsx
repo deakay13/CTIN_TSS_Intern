@@ -7,7 +7,8 @@ import {
 import type { IFormFieldDefinition } from "../../models/formField";
 import type { IFrmFinding } from "../../models/frmFinding";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
-import styles from "../DynamicForms.module.scss";
+import styles from "./FormTemplateDesigner.module.scss";
+import mainStyles from "../DynamicForms.module.scss";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import {
   getFormScopeLabel,
@@ -115,7 +116,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
       onPreview={onPreview}
     >
       <section aria-labelledby="frm-designer-title">
-        <div className={styles.header}>
+        <div className={mainStyles.header}>
           <div>
             <h1 id="frm-designer-title">{template.templateCode} v{template.version}</h1>
             <p>
@@ -123,7 +124,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
               {getTemplateStatusLabel(template.status)}
             </p>
           </div>
-          <div className={styles.actions}>
+          <div className={mainStyles.actions}>
             <DefaultButton text="Hủy" onClick={onCancel} disabled={isSaving} />
             <DefaultButton text="Xem trước" onClick={onPreview} disabled={isSaving} />
             {template.status === "Draft" && (
@@ -151,9 +152,10 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             )}
           </div>
         </div>
-        <div className={styles.designerWorkspace}>
-          {template.status === "Draft" && (
-            <div className={styles.fieldConfiguration}>
+
+        {template.status === "Draft" && (
+          <div className={styles.effectivePeriodCard}>
+            <div className={styles.effectivePeriodGrid}>
               <TextField
                 label="Hiệu lực từ"
                 type="datetime-local"
@@ -173,17 +175,33 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 })}
               />
             </div>
-          )}
-          {fields.length > 0 ? (
-            <FormTemplateFieldList
-              fields={fields}
-              selectedIndex={selectedIndex}
-              onSelect={setSelectedIndex}
-            />
-          ) : (
-            <p role="status">Mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
-          )}
-          {selectedField && (
+          </div>
+        )}
+
+        <div className={styles.designerWorkspace}>
+          <div className={styles.fieldListCard}>
+            <div className={styles.fieldListHeader}>
+              <h2>Danh sách trường</h2>
+            </div>
+            {fields.length > 0 ? (
+              <FormTemplateFieldList
+                fields={fields}
+                selectedIndex={selectedIndex}
+                onSelect={setSelectedIndex}
+              />
+            ) : (
+              <p role="status">Mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
+            )}
+            {template.status === "Draft" && (
+              <DefaultButton
+                text="Thêm trường"
+                iconProps={{ iconName: "Add" }}
+                onClick={addField}
+              />
+            )}
+          </div>
+
+          {selectedField ? (
             <FormTemplateFieldEditor
               field={selectedField}
               index={selectedIndex}
@@ -193,14 +211,12 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
               onMoveUp={() => moveSelectedField(-1)}
               onMoveDown={() => moveSelectedField(1)}
             />
+          ) : (
+            <div className={styles.emptyWorkspaceMessage}>
+              <p>Chọn một trường từ danh sách bên trái hoặc bấm "Thêm trường" để bắt đầu thiết kế.</p>
+            </div>
           )}
         </div>
-        {template.status === "Draft" && (
-          <DefaultButton
-            text="Thêm trường"
-            onClick={addField}
-          />
-        )}
       </section>
     </FrmManagementLayout>
   );

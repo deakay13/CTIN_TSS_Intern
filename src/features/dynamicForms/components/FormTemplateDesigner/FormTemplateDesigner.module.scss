@@ -1,0 +1,169 @@
+@import "../styles/frmTokens";
+@import "../styles/frmMixins";
+
+.effectivePeriodCard {
+  @include frm-card;
+  margin-bottom: $frm-spacing-lg;
+}
+
+.effectivePeriodGrid {
+  display: grid;
+  gap: $frm-spacing-md;
+  grid-template-columns: repeat(2, minmax(220px, 1fr));
+  width: 100%;
+
+  @include frm-mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.designerWorkspace {
+  align-items: start;
+  display: grid;
+  gap: $frm-spacing-xl;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  min-width: 0;
+  width: 100%;
+
+  @include frm-mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Container-aware fallback when SharePoint container width is <= 640px
+:global([class*="compactShell"]) {
+  .designerWorkspace,
+  .effectivePeriodGrid,
+  .fieldGrid,
+  .fieldConfiguration {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fieldListCard {
+  @include frm-card;
+  display: grid;
+  gap: $frm-spacing-md;
+}
+
+.fieldListHeader {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: $frm-spacing-sm;
+}
+
+.fieldListHeader h2 {
+  @include frm-heading-section;
+}
+
+.fieldSelectorList {
+  display: grid;
+  gap: $frm-spacing-sm;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fieldSelectorButton {
+  background: $frm-color-bg-white;
+  border: 1px solid $frm-color-border-input;
+  border-radius: $frm-border-radius-md;
+  color: $frm-color-text-primary;
+  cursor: pointer;
+  display: grid;
+  gap: 4px;
+  @include frm-touch-target;
+  padding: $frm-spacing-sm $frm-spacing-md;
+  text-align: left;
+  width: 100%;
+}
+
+.fieldSelectorButton span {
+  color: $frm-color-text-secondary;
+  font-size: 12px;
+}
+
+.fieldSelectorButton:hover,
+.fieldSelectorButton:focus-visible {
+  border-color: $frm-color-brand-hover;
+}
+
+.fieldSelectorButtonActive {
+  background: $frm-color-brand-bg-subtle;
+  border-color: $frm-color-brand-primary;
+}
+
+.fieldSelectorButton:focus-visible {
+  @include frm-focus-ring;
+}
+
+.fieldEditorCard {
+  @include frm-card;
+  display: grid;
+  gap: $frm-spacing-lg;
+}
+
+.fieldEditorHeader {
+  align-items: flex-start;
+  border-bottom: 1px solid $frm-color-border-neutral;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-md;
+  justify-content: space-between;
+  padding-bottom: $frm-spacing-md;
+}
+
+.fieldEditorHeader h2 {
+  @include frm-heading-section;
+}
+
+.fieldEditorHeader p {
+  color: $frm-color-text-secondary;
+  font-size: 12px;
+  margin: 2px 0 0 0;
+}
+
+.fieldOrderActions {
+  @include frm-action-row;
+}
+
+.fieldSectionGroup {
+  display: grid;
+  gap: $frm-spacing-md;
+
+  h3 {
+    color: $frm-color-text-primary;
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0;
+  }
+}
+
+.fieldGrid {
+  display: grid;
+  gap: $frm-spacing-md;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  width: 100%;
+
+  @include frm-mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fieldConfiguration {
+  display: grid;
+  gap: $frm-spacing-md;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  width: 100%;
+
+  @include frm-mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.emptyWorkspaceMessage {
+  @include frm-card;
+  color: $frm-color-text-secondary;
+  text-align: center;
+}

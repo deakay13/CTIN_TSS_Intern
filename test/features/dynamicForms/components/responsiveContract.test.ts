@@ -22,7 +22,7 @@ describe("FRM responsive contract", () => {
     expect(FRM_COMPACT_CONTAINER_MAX_WIDTH).toBe(640);
   });
 
-  it("implements all three ranges in the FRM stylesheets", () => {
+  it("implements all three ranges and container-aware rules in FRM stylesheets", () => {
     const mainPath = join(
       process.cwd(),
       "src/features/dynamicForms/components/DynamicForms.module.scss",
@@ -31,10 +31,15 @@ describe("FRM responsive contract", () => {
       process.cwd(),
       "src/features/dynamicForms/components/FrmManagementLayout/FrmManagementLayout.module.scss",
     );
+    const designerPath = join(
+      process.cwd(),
+      "src/features/dynamicForms/components/FormTemplateDesigner/FormTemplateDesigner.module.scss",
+    );
 
     const mainContent = existsSync(mainPath) ? readFileSync(mainPath, "utf8") : "";
     const layoutContent = existsSync(layoutPath) ? readFileSync(layoutPath, "utf8") : "";
-    const stylesheet = `${mainContent}\n${layoutContent}`;
+    const designerContent = existsSync(designerPath) ? readFileSync(designerPath, "utf8") : "";
+    const stylesheet = `${mainContent}\n${layoutContent}\n${designerContent}`;
 
     expect(stylesheet).toContain("@media (max-width: 768px)");
     expect(stylesheet).toContain(
@@ -42,6 +47,7 @@ describe("FRM responsive contract", () => {
     );
     expect(stylesheet).toContain("@media (min-width: 1025px)");
     expect(stylesheet).toContain(".compactShell");
+    expect(stylesheet).toContain(":global([class*=\"compactShell\"])");
     expect(stylesheet).toMatch(/\.mobileNavigation\s*\{[\s\S]*?display:\s*grid;/);
     expect(stylesheet).toMatch(/\.templateTable\s*\{[\s\S]*?table-layout:\s*fixed;/);
     expect(stylesheet).toContain("grid-template-columns: minmax(0, 1fr)");

@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { IFormFieldDefinition } from "../../models/formField";
-import styles from "../DynamicForms.module.scss";
+import styles from "./FormTemplateDesigner.module.scss";
 import { getFormFieldTypeLabel } from "../frmUiLabels";
 
 export interface IFormTemplateFieldListProps {
@@ -15,7 +15,6 @@ export const FormTemplateFieldList: React.FC<IFormTemplateFieldListProps> = ({
   onSelect,
 }) => (
   <div>
-    <h2 className={styles.sectionHeading}>Danh sách trường</h2>
     <ol className={styles.fieldSelectorList}>
       {fields.map((field, index) => (
         <li key={`${field.fieldCode}-${index}`}>
@@ -40,4 +39,3 @@ export const FormTemplateFieldList: React.FC<IFormTemplateFieldListProps> = ({
     </ol>
   </div>
 );
-
