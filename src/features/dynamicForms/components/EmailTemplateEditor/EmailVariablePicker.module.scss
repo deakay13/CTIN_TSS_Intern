@@ -1,0 +1,86 @@
+@import "../styles/frmTokens";
+@import "../styles/frmMixins";
+
+.variablePickerCard {
+  background: $frm-color-bg-neutral-subtle;
+  border: 1px solid $frm-color-border-neutral;
+  border-radius: $frm-border-radius-md;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
+  padding: $frm-spacing-md $frm-spacing-lg;
+  width: 100%;
+}
+
+.variablePickerHeader {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  min-width: 0;
+
+  h2 {
+    color: $frm-color-text-primary;
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0;
+  }
+}
+
+.copyFeedback {
+  color: $frm-color-brand-primary;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-sm;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chipItem {
+  align-items: center;
+  background: $frm-color-chip-bg;
+  border: 1px solid $frm-color-chip-border;
+  border-radius: $frm-border-radius-pill;
+  color: $frm-color-chip-text;
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px $frm-spacing-md;
+  transition: all 0.15s ease-in-out;
+
+  &:hover {
+    background: $frm-color-chip-hover-bg;
+    border-color: $frm-color-brand-primary;
+  }
+}
+
+.chipToken {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chipCopyButton {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: $frm-color-chip-text;
+  cursor: pointer;
+  display: inline-flex;
+  justify-content: center;
+  padding: 2px;
+
+  &:hover {
+    background: rgba(0, 90, 158, 0.15);
+    color: $frm-color-brand-hover;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+}

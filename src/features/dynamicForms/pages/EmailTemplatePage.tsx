@@ -79,7 +79,6 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
     }
   };
 
-
   if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách mẫu email..." />;
   if (vm.loadError) {
     return (
@@ -110,6 +109,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         previewSamples={EMAIL_PREVIEW_SAMPLES.map(({ key, text }) => ({ key, text }))}
         selectedPreviewSampleKey={previewSampleKey}
         isSaving={vm.isSaving}
+        canPublish={vm.canPublish}
         onTemplates={() => navigate("/admin/form-templates")}
         onSelect={(template) => {
           setPublishAttempted(false);

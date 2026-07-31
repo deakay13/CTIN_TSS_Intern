@@ -1,0 +1,52 @@
+@import "../styles/frmTokens";
+@import "../styles/frmMixins";
+
+.previewCard {
+  @include frm-card;
+  display: grid;
+  gap: $frm-spacing-md;
+  margin-top: $frm-spacing-lg;
+}
+
+.previewHeading {
+  @include frm-heading-section;
+}
+
+.findingsList {
+  color: $frm-color-error-text;
+  margin: 0;
+  padding-left: $frm-spacing-xl;
+}
+
+.blockingFindings,
+.warningFindings {
+  border-left: 4px solid;
+  border-radius: $frm-border-radius-sm;
+  margin-top: $frm-spacing-md;
+  padding: $frm-spacing-sm $frm-spacing-md;
+}
+
+.blockingFindings {
+  background: $frm-color-error-bg;
+  border-color: $frm-color-error-border;
+  color: $frm-color-error-text;
+}
+
+.warningFindings {
+  background: $frm-color-status-draft-bg;
+  border-color: $frm-color-text-secondary;
+  color: $frm-color-text-primary;
+}
+
+.blockingFindings h3,
+.warningFindings h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 $frm-spacing-xs 0;
+}
+
+.blockingFindings ul,
+.warningFindings ul {
+  margin: 0;
+  padding-left: $frm-spacing-xl;
+}

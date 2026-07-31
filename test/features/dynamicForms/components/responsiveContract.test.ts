@@ -23,23 +23,21 @@ describe("FRM responsive contract", () => {
   });
 
   it("implements all three ranges and container-aware rules in FRM stylesheets", () => {
-    const mainPath = join(
-      process.cwd(),
-      "src/features/dynamicForms/components/DynamicForms.module.scss",
-    );
-    const layoutPath = join(
-      process.cwd(),
-      "src/features/dynamicForms/components/FrmManagementLayout/FrmManagementLayout.module.scss",
-    );
-    const designerPath = join(
-      process.cwd(),
-      "src/features/dynamicForms/components/FormTemplateDesigner/FormTemplateDesigner.module.scss",
-    );
+    const componentDir = join(process.cwd(), "src/features/dynamicForms/components");
+    const paths = [
+      join(componentDir, "DynamicForms.module.scss"),
+      join(componentDir, "FrmManagementLayout/FrmManagementLayout.module.scss"),
+      join(componentDir, "FormTemplateDesigner/FormTemplateDesigner.module.scss"),
+      join(componentDir, "EmailTemplateEditor/EmailTemplateEditor.module.scss"),
+      join(componentDir, "FormTemplateCatalog/FormTemplateCatalog.module.scss"),
+      join(componentDir, "TemplatePreview/TemplatePreview.module.scss"),
+      join(componentDir, "PublishConfirmationDialog/PublishConfirmationDialog.module.scss"),
+    ];
 
-    const mainContent = existsSync(mainPath) ? readFileSync(mainPath, "utf8") : "";
-    const layoutContent = existsSync(layoutPath) ? readFileSync(layoutPath, "utf8") : "";
-    const designerContent = existsSync(designerPath) ? readFileSync(designerPath, "utf8") : "";
-    const stylesheet = `${mainContent}\n${layoutContent}\n${designerContent}`;
+    const stylesheet = paths
+      .filter((p) => existsSync(p))
+      .map((p) => readFileSync(p, "utf8"))
+      .join("\n");
 
     expect(stylesheet).toContain("@media (max-width: 768px)");
     expect(stylesheet).toContain(
@@ -49,7 +47,7 @@ describe("FRM responsive contract", () => {
     expect(stylesheet).toContain(".compactShell");
     expect(stylesheet).toContain(":global([class*=\"compactShell\"])");
     expect(stylesheet).toMatch(/\.mobileNavigation\s*\{[\s\S]*?display:\s*grid;/);
-    expect(stylesheet).toMatch(/\.templateTable\s*\{[\s\S]*?table-layout:\s*fixed;/);
+    expect(stylesheet).toMatch(/\.table\s*\{[\s\S]*?table-layout:\s*fixed;/);
     expect(stylesheet).toContain("grid-template-columns: minmax(0, 1fr)");
     expect(stylesheet).toMatch(/\.actions > button\s*\{[\s\S]*?min-width:\s*0;/);
     expect(stylesheet.match(/min-height:\s*(?:44px|\$frm-touch-target-min);/g)?.length)

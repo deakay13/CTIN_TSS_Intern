@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
-import styles from "../DynamicForms.module.scss";
+import styles from "./TemplatePreview.module.scss";
 
 export interface ITemplatePreviewProps {
   title: string;
@@ -28,12 +28,12 @@ export const TemplatePreview: React.FC<ITemplatePreviewProps> = ({
   return (
     <section
       ref={previewRef}
-      className={styles.preview}
+      className={styles.previewCard}
       aria-live="polite"
       tabIndex={focusOnBlockingFindings && blockingFindings.length > 0 ? -1 : undefined}
     >
-      <h2>{title}</h2>
-      {!preview && <p>Chọn Xem trước để hiển thị dữ liệu yêu cầu mẫu.</p>}
+      <h2 className={styles.previewHeading}>{title}</h2>
+      {!preview && <p>Chọn dữ liệu mẫu và bấm "Xem trước" để hiển thị nội dung email.</p>}
       {preview && (
         <>
           <h3>{preview.subject}</h3>

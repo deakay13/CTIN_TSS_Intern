@@ -27,6 +27,18 @@ export default class EmailTemplateService {
     return (await this.templates.list(signal)).map(normalizeEmailTemplateVersion);
   }
 
+  public canPublish(draft?: IEmailTemplateVersion): boolean {
+    if (!this.authorization.can("PublishTemplates")) return false;
+    if (!this.capabilities.canPublishTemplates) return false;
+    if (!draft || draft.status !== "Draft") return false;
+    const findings = [
+      ...getEmailTemplateDefinitionFindings(draft),
+      ...getEmailVariableFindings(draft.subject, draft.body),
+    ];
+    if (findings.length > 0) return false;
+    return true;
+  }
+
   public async saveDraft(
     draft: IEmailTemplateVersion,
   ): Promise<IEmailTemplateVersion> {
@@ -74,6 +86,9 @@ export default class EmailTemplateService {
     identity: IEmailTemplateIdentity,
   ): Promise<IEmailTemplateVersion> {
     this.require("PublishTemplates");
+    if (!this.capabilities.canPublishTemplates) {
+      throw new Error("Cấu hình môi trường hiện tại không cho phép phát hành mẫu email.");
+    }
     const storedDraft = await this.templates.get(identity);
     const draft = storedDraft
       ? normalizeEmailTemplateVersion(storedDraft)

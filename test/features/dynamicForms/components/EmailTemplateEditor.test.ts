@@ -60,8 +60,17 @@ describe("EmailTemplateEditor", () => {
       key: "standard",
       text: "Ticket mẫu TSS-001",
     });
+
+    const toggleButton = renderer.root.findAll((node) =>
+      node.props.text === "Hiện danh sách biến có thể chèn" &&
+      typeof node.props.onClick === "function")[0];
+    act(() => {
+      toggleButton.props.onClick();
+    });
+
+    const expandedOutput = JSON.stringify(renderer.toJSON());
     EMAIL_VARIABLE_WHITELIST.forEach((variable) => {
-      expect(output).toContain(`{{${variable}}}`);
+      expect(expandedOutput).toContain(`{{${variable}}}`);
     });
     expect(output).not.toContain("Tạo bản nháp phiên bản mới");
     expect(output).not.toContain("Gửi thử");
@@ -152,6 +161,30 @@ describe("EmailTemplateEditor", () => {
     expect(renderer.root.findByProps({
       id: "frm-email-start-draft",
     }).props.role).toBe("region");
+    renderer.unmount();
+  });
+
+  it("hides the Publish button when canPublish is false even for Draft status", () => {
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: TEMPLATE,
+      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
+      selectedPreviewSampleKey: "standard",
+      canPublish: false,
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onCreateNextDraft: jest.fn(),
+      onPreviewSampleChange: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("Lưu bản nháp");
+    expect(output).not.toContain("Phát hành");
     renderer.unmount();
   });
 });

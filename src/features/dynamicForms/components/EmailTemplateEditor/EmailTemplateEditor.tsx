@@ -8,7 +8,6 @@ import {
 } from "@fluentui/react";
 import {
   DEFAULT_EMAIL_TEMPLATE_PRIORITY,
-  EMAIL_VARIABLE_WHITELIST,
   getEmailTemplateVersionKey,
   type EmailTemplateType,
   type IEmailTemplateVersion,
@@ -20,13 +19,15 @@ import {
 import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import { TemplatePreview } from "../TemplatePreview/TemplatePreview";
-import styles from "../DynamicForms.module.scss";
+import styles from "./EmailTemplateEditor.module.scss";
+import mainStyles from "../DynamicForms.module.scss";
 import {
   getEmailTemplateTypeLabel,
   getFormScopeLabel,
   getTemplateStatusLabel,
 } from "../frmUiLabels";
 import { EmailTemplateStartDraft } from "./EmailTemplateStartDraft";
+import { EmailVariablePicker } from "./EmailVariablePicker";
 
 const SCOPE_OPTIONS: IDropdownOption[] = FORM_SCOPE_TYPES.map((scope) => ({
   key: scope,
@@ -47,6 +48,7 @@ export interface IEmailTemplateEditorProps {
   previewSamples: readonly IEmailPreviewSampleOption[];
   selectedPreviewSampleKey: string;
   isSaving?: boolean;
+  canPublish?: boolean;
   onTemplates(): void;
   onSelect(template: IEmailTemplateVersion): void;
   onStartDraft(templateType: EmailTemplateType): void;
@@ -66,6 +68,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   previewSamples,
   selectedPreviewSampleKey,
   isSaving,
+  canPublish = true,
   onTemplates,
   onSelect,
   onStartDraft,
@@ -77,11 +80,14 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   onPublish,
 }) => {
   const [isStartingDraft, setIsStartingDraft] = React.useState(false);
+  const [isVariablesExpanded, setIsVariablesExpanded] = React.useState(false);
+
   const selectableTemplates = selected && !templates.some((template) =>
     getEmailTemplateVersionKey(template) ===
       getEmailTemplateVersionKey(selected))
     ? [selected, ...templates]
     : templates;
+
   const options: IDropdownOption[] = selectableTemplates.map((template) => ({
     key: getEmailTemplateVersionKey(template),
     text: [
@@ -92,6 +98,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
       getTemplateStatusLabel(template.status),
     ].filter(Boolean).join(" · "),
   }));
+
   const selectedKey = selected
     ? getEmailTemplateVersionKey(selected)
     : undefined;
@@ -104,17 +111,22 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
       onTemplates={onTemplates}
       onEmailTemplates={() => undefined}
     >
-      <section aria-labelledby="email-template-title">
-        <div className={styles.header}>
-          <h1 id="email-template-title">Mẫu email</h1>
+      <section aria-labelledby="email-template-title" className={styles.container}>
+        <div className={mainStyles.header}>
+          <div>
+            <h1 id="email-template-title">Mẫu email</h1>
+            <p>Thiết lập nội dung thông báo email tự động khi xử lý yêu cầu hỗ trợ.</p>
+          </div>
           <PrimaryButton
             text="Thêm mẫu email"
+            iconProps={{ iconName: "Add" }}
             aria-expanded={isStartingDraft}
             aria-controls="frm-email-start-draft"
             onClick={() => setIsStartingDraft(true)}
             disabled={isSaving}
           />
         </div>
+
         {isStartingDraft && (
           <EmailTemplateStartDraft
             onStart={(templateType) => {
@@ -124,127 +136,158 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
             onCancel={() => setIsStartingDraft(false)}
           />
         )}
-        <div className={styles.emailGrid}>
-          <div className={styles.card}>
-            <Dropdown
-              label="Loại mẫu email"
-              options={options}
-              selectedKey={selectedKey}
-              onChange={(_event, option) => {
-                const next = selectableTemplates.find((template) =>
-                  getEmailTemplateVersionKey(template) === option?.key);
-                if (next) onSelect(next);
-              }}
-            />
-            <h2 className={styles.sectionHeading}>Biến được phép</h2>
-            <ul className={styles.variableList}>
-              {EMAIL_VARIABLE_WHITELIST.map((variable) => (
-                <li key={variable}>{`{{${variable}}}`}</li>
-              ))}
-            </ul>
-          </div>
-          <div className={styles.shell}>
-            <div className={styles.fieldConfiguration}>
-              <Dropdown
-                label="Phạm vi áp dụng"
-                required
-                options={SCOPE_OPTIONS}
-                selectedKey={scopeType}
-                disabled={!isDraft}
-                onChange={(_event, option) => {
-                  if (!option) return;
-                  const nextScope = option.key as FormScopeType;
-                  onChange({
-                    scope: {
-                      type: nextScope,
-                      valueKey: nextScope === "Default"
-                        ? undefined
-                        : selected?.scope?.valueKey,
-                    },
-                  });
-                }}
-              />
-              {scopeType !== "Default" && (
-                <TextField
-                  label="Giá trị phạm vi"
+
+        <div className={styles.emailFullWidthLayout}>
+          {/* Top Metadata Card */}
+          <div className={styles.metadataCard}>
+            <div className={styles.metadataRow}>
+              <div className={styles.templateSelectField}>
+                <Dropdown
+                  label="Loại mẫu email"
+                  options={options}
+                  selectedKey={selectedKey}
+                  onChange={(_event, option) => {
+                    const next = selectableTemplates.find((template) =>
+                      getEmailTemplateVersionKey(template) === option?.key);
+                    if (next) onSelect(next);
+                  }}
+                />
+              </div>
+
+              <div className={styles.scopeField}>
+                <Dropdown
+                  label="Phạm vi áp dụng"
                   required
-                  value={selected?.scope?.valueKey || ""}
+                  options={SCOPE_OPTIONS}
+                  selectedKey={scopeType}
+                  disabled={!isDraft}
+                  onChange={(_event, option) => {
+                    if (!option) return;
+                    const nextScope = option.key as FormScopeType;
+                    onChange({
+                      scope: {
+                        type: nextScope,
+                        valueKey: nextScope === "Default"
+                          ? undefined
+                          : selected?.scope?.valueKey,
+                      },
+                    });
+                  }}
+                />
+              </div>
+
+              {scopeType !== "Default" && (
+                <div className={styles.valueKeyField}>
+                  <TextField
+                    label="Giá trị phạm vi"
+                    required
+                    value={selected?.scope?.valueKey || ""}
+                    disabled={!isDraft}
+                    onChange={(_event, value) => onChange({
+                      scope: {
+                        type: scopeType,
+                        valueKey: value || "",
+                      },
+                    })}
+                  />
+                </div>
+              )}
+
+              <div className={styles.priorityField}>
+                <TextField
+                  label="Độ ưu tiên"
+                  type="number"
+                  required
+                  value={String(
+                    selected?.priority ?? DEFAULT_EMAIL_TEMPLATE_PRIORITY,
+                  )}
                   disabled={!isDraft}
                   onChange={(_event, value) => onChange({
-                    scope: {
-                      type: scopeType,
-                      valueKey: value || "",
-                    },
+                    priority: Number(value || 0),
                   })}
                 />
-              )}
-              <TextField
-                label="Độ ưu tiên"
-                type="number"
-                required
-                value={String(
-                  selected?.priority ?? DEFAULT_EMAIL_TEMPLATE_PRIORITY,
-                )}
-                disabled={!isDraft}
-                onChange={(_event, value) => onChange({
-                  priority: Number(value || 0),
-                })}
-              />
-              <TextField
-                label="Trạng thái"
-                value={selected
-                  ? getTemplateStatusLabel(selected.status)
-                  : ""}
-                readOnly
+              </div>
+
+              <div className={styles.statusField}>
+                <TextField
+                  label="Trạng thái"
+                  value={selected
+                    ? getTemplateStatusLabel(selected.status)
+                    : ""}
+                  readOnly
+                />
+              </div>
+            </div>
+
+            <div className={styles.toggleVariablesBar}>
+              <DefaultButton
+                text={isVariablesExpanded ? "Ẩn danh sách biến" : "Hiện danh sách biến có thể chèn"}
+                iconProps={{ iconName: isVariablesExpanded ? "ChevronUp" : "ChevronDown" }}
+                onClick={() => setIsVariablesExpanded((current) => !current)}
               />
             </div>
+          </div>
+
+          {/* Collapsible Variable Picker */}
+          {isVariablesExpanded && <EmailVariablePicker />}
+
+          {/* Main Email Content Card */}
+          <div className={styles.contentEditorCard}>
             <TextField
               label="Tiêu đề email"
               value={selected?.subject || ""}
               disabled={!isDraft}
+              placeholder="Nhập tiêu đề email (ví dụ: Xác nhận tiếp nhận {{TicketNumber}})"
               onChange={(_event, value) => onChange({ subject: value || "" })}
             />
+
             <TextField
               label="Nội dung email"
               multiline
               rows={8}
               value={selected?.body || ""}
               disabled={!isDraft}
+              placeholder="Nhập nội dung mẫu email..."
               onChange={(_event, value) => onChange({ body: value || "" })}
             />
-            <div className={styles.previewControls}>
-              <Dropdown
-                label="Dữ liệu xem trước"
-                options={[...previewSamples]}
-                selectedKey={selectedPreviewSampleKey}
-                onChange={(_event, option) =>
-                  option && onPreviewSampleChange(String(option.key))}
-              />
-              <DefaultButton text="Xem trước" onClick={onPreview} disabled={!selected} />
-            </div>
-            <div className={styles.actions}>
-              {isDraft && (
-                <>
+
+            <div className={styles.actionToolbar}>
+              <div className={styles.previewControls}>
+                <Dropdown
+                  label="Dữ liệu xem trước"
+                  options={[...previewSamples]}
+                  selectedKey={selectedPreviewSampleKey}
+                  onChange={(_event, option) =>
+                    option && onPreviewSampleChange(String(option.key))}
+                />
+                <DefaultButton text="Xem trước" onClick={onPreview} disabled={!selected} />
+              </div>
+
+              <div className={styles.primaryActionGroup}>
+                {isDraft && (
                   <DefaultButton
                     text="Lưu bản nháp"
                     onClick={onSave}
                     disabled={isSaving}
                   />
+                )}
+                {isDraft && canPublish && (
                   <PrimaryButton
                     text="Phát hành"
                     onClick={onPublish}
                     disabled={isSaving}
                   />
-                </>
-              )}
-              {selected?.status === "Published" && (
-                <PrimaryButton
-                  text="Tạo bản nháp phiên bản mới"
-                  onClick={onCreateNextDraft}
-                  disabled={isSaving}
-                />
-              )}
+                )}
+                {selected?.status === "Published" && (
+                  <PrimaryButton
+                    text="Tạo bản nháp phiên bản mới"
+                    onClick={onCreateNextDraft}
+                    disabled={isSaving}
+                  />
+                )}
+              </div>
             </div>
+
             <TemplatePreview
               title="Xem trước email"
               preview={preview}

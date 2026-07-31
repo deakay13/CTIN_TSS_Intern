@@ -9,6 +9,29 @@ const manager: IFrmTestActor = {
 };
 
 describe("Email Template lifecycle", () => {
+  it("evaluates canPublish across authorization, capabilities, and invalid variable findings", async () => {
+    const { emailService } = createFrmTestRuntime(manager);
+    const draft = (await emailService.list()).find((item) => item.status === "Draft");
+
+    expect(emailService.canPublish(draft)).toBe(true);
+
+    const regionalLead: IFrmTestActor = { isActive: true, roles: ["RegionalLead"] };
+    const { emailService: leadService } = createFrmTestRuntime(regionalLead);
+    expect(leadService.canPublish(draft)).toBe(false);
+
+    const { emailService: disabledService } = createFrmTestRuntime(manager, {
+      canCreateIndependentFormVersions: true,
+      canCreateIndependentEmailVersions: true,
+      canPersistAudit: false,
+      canPublishTemplates: false,
+    });
+    expect(disabledService.canPublish(draft)).toBe(false);
+
+    if (draft) {
+      expect(emailService.canPublish({ ...draft, subject: "{{UnknownVar}}" })).toBe(false);
+    }
+  });
+
   it("creates the next Draft version and archives the previous Published version", async () => {
     const { emailService } = createFrmTestRuntime(manager);
 

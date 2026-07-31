@@ -8,16 +8,47 @@ const manager: IFrmTestActor = {
   roles: ["OperationsManager"],
 };
 
+const regionalLead: IFrmTestActor = {
+  isActive: true,
+  roles: ["RegionalLead"],
+};
+
 describe("FormTemplateLifecycleService", () => {
   it("blocks a new Form version when SharePoint is single-version", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager, {
       canCreateIndependentFormVersions: false,
       canCreateIndependentEmailVersions: true,
       canPersistAudit: false,
+      canPublishTemplates: true,
     });
 
     await expect(lifecycleService.createNextDraft("RESOLVE-DEFAULT"))
       .rejects.toThrow("chỉ hỗ trợ một phiên bản");
+  });
+
+  it("evaluates canPublish correctly across permissions, capabilities, and field findings", async () => {
+    const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
+    const draft = await lifecycleService.get("CLOSE-DEFAULT", 2);
+    const fields = await fieldService.getFields("CLOSE-DEFAULT", 2);
+
+    // Valid manager + draft + fields => true
+    expect(lifecycleService.canPublish(draft, fields)).toBe(true);
+
+    // Unauthorized lead => false
+    const { lifecycleService: leadLifecycle } = createFrmTestRuntime(regionalLead);
+    expect(leadLifecycle.canPublish(draft, fields)).toBe(false);
+
+    // Disabled runtime capability => false
+    const { lifecycleService: disabledRuntimeLifecycle } = createFrmTestRuntime(manager, {
+      canCreateIndependentFormVersions: true,
+      canCreateIndependentEmailVersions: true,
+      canPersistAudit: false,
+      canPublishTemplates: false,
+    });
+    expect(disabledRuntimeLifecycle.canPublish(draft, fields)).toBe(false);
+
+    // Empty fields => true if no blocking field findings
+    expect(lifecycleService.canPublish(draft, [])).toBe(true);
   });
 
   it("creates and retrieves a valid version 1 Draft", async () => {
@@ -73,6 +104,7 @@ describe("FormTemplateLifecycleService", () => {
       canCreateIndependentFormVersions: false,
       canCreateIndependentEmailVersions: true,
       canPersistAudit: false,
+      canPublishTemplates: true,
     });
 
     await expect(lifecycleService.createNextDraft(" close-default "))

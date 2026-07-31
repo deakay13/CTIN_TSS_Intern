@@ -139,6 +139,7 @@ const TEST_CAPABILITIES: IFrmRuntimeCapabilities = {
   canCreateIndependentFormVersions: true,
   canCreateIndependentEmailVersions: true,
   canPersistAudit: false,
+  canPublishTemplates: true,
 };
 
 export const createFrmTestRuntime = (

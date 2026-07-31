@@ -31,6 +31,7 @@ export interface IFormTemplateDesignerProps {
   findings?: readonly IFrmFinding[];
   isSaving?: boolean;
   canCreateNextDraft?: boolean;
+  canPublish?: boolean;
   onFieldsChange(fields: readonly IFormFieldDefinition[]): void;
   onTemplateChange?(changes: Partial<IFormTemplateVersion>): void;
   onSave(): void;
@@ -47,6 +48,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   findings = [],
   isSaving,
   canCreateNextDraft = true,
+  canPublish = true,
   onFieldsChange,
   onTemplateChange,
   onSave,
@@ -128,18 +130,18 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             <DefaultButton text="Hủy" onClick={onCancel} disabled={isSaving} />
             <DefaultButton text="Xem trước" onClick={onPreview} disabled={isSaving} />
             {template.status === "Draft" && (
-              <>
-                <DefaultButton
-                  text="Lưu bản nháp"
-                  onClick={onSave}
-                  disabled={isSaving}
-                />
-                <PrimaryButton
-                  text="Phát hành mẫu"
-                  onClick={onPublish}
-                  disabled={isSaving}
-                />
-              </>
+              <DefaultButton
+                text="Lưu bản nháp"
+                onClick={onSave}
+                disabled={isSaving}
+              />
+            )}
+            {template.status === "Draft" && canPublish && (
+              <PrimaryButton
+                text="Phát hành mẫu"
+                onClick={onPublish}
+                disabled={isSaving}
+              />
             )}
             {(template.status === "Published" ||
               template.status === "Archived") &&

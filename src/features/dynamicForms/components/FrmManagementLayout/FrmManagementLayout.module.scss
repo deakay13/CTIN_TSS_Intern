@@ -2,8 +2,9 @@
 @import "../styles/frmMixins";
 
 .shell {
-  display: grid;
-  gap: $frm-spacing-xl;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
   max-width: 100%;
   min-width: 0;
   width: 100%;
@@ -19,63 +20,81 @@
   min-width: 0;
 }
 
-.managementLayout {
-  display: grid;
-  gap: $frm-spacing-xl;
-  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
-  min-width: 0;
-  width: 100%;
-}
-
-.managementNav {
-  align-content: start;
-  border-right: 1px solid $frm-color-border-neutral;
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  padding-right: $frm-spacing-lg;
-}
-
-.managementNavButton {
+.managementLayoutContainer {
   background: $frm-color-bg-white;
-  border: 1px solid transparent;
+  border: 1px solid $frm-color-border-neutral;
   border-radius: $frm-border-radius-md;
-  color: $frm-color-text-primary;
-  cursor: pointer;
-  font: inherit;
-  @include frm-touch-target;
-  padding: $frm-spacing-sm $frm-spacing-md;
-  text-align: left;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: $frm-spacing-lg;
   width: 100%;
 }
 
-.managementNavButton:hover:not(:disabled),
-.managementNavButton:focus-visible {
-  background: $frm-color-bg-neutral-light;
-  border-color: $frm-color-border-hover;
+/* Top Horizontal Nav Tabs (SLA Module Aligned) */
+.topNavTabs {
+  border-bottom: 2px solid $frm-color-border-neutral;
+  margin-bottom: $frm-spacing-lg;
+  min-width: 0;
+  overflow-x: auto;
+  width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
-.managementNavButton:disabled {
-  color: $frm-color-text-disabled;
-  cursor: default;
+.topNavTabsList {
+  align-items: center;
+  display: flex;
+  gap: $frm-spacing-sm;
+  min-width: max-content;
 }
 
-.managementNavButtonActive,
-.managementNavButtonActive:disabled {
-  background: $frm-color-brand-bg-subtle;
-  border-color: $frm-color-brand-border-subtle;
-  color: $frm-color-brand-primary;
+.tabButton {
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: $frm-color-text-secondary;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  padding: $frm-spacing-sm $frm-spacing-md;
+  position: relative;
+  transition: all 0.15s ease-in-out;
+  user-select: none;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: $frm-color-tab-hover-bg;
+    color: $frm-color-text-primary;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+
+  &:disabled {
+    color: $frm-color-text-disabled;
+    cursor: default;
+  }
+}
+
+.tabButtonActive {
+  border-bottom-color: $frm-color-tab-active-border;
+  color: $frm-color-tab-text-active;
   font-weight: 600;
+
+  &:disabled {
+    border-bottom-color: $frm-color-tab-active-border;
+    color: $frm-color-tab-text-active;
+  }
 }
 
-.managementNavButton:focus-visible,
-.mobileSectionTitle:focus-visible,
-.mobileNavigationGroup summary:focus-visible,
-.mobileNavigationGroup button:focus-visible {
-  @include frm-focus-ring;
+.contentFullWidth {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
 }
 
-.content {
+.activeManagementContent {
   max-width: 100%;
   min-width: 0;
   width: 100%;
@@ -87,21 +106,7 @@
   display: none;
 }
 
-.activeManagementContent {
-  max-width: 100%;
-  min-width: 0;
-  width: 100%;
-}
-
 @mixin compactLayoutRules {
-  .managementLayout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .managementNav {
-    display: none;
-  }
-
   .mobileSectionTitle {
     align-items: center;
     background: $frm-color-brand-bg-subtle;
@@ -155,10 +160,6 @@
     padding: $frm-spacing-sm $frm-spacing-md;
   }
 
-  .mobileNavigationGroup summary {
-    overflow-wrap: anywhere;
-  }
-
   .mobileNavigationGroup button {
     background: $frm-color-bg-neutral-light;
     border: 0;
@@ -176,38 +177,29 @@
     color: $frm-color-text-disabled;
     cursor: default;
   }
-
-  .mobileOnly {
-    display: block;
-    margin-top: $frm-spacing-md;
-
-    > button {
-      width: 100%;
-    }
-  }
 }
 
 @include frm-mobile {
-  .shell {
-    gap: $frm-spacing-md;
+  .managementLayoutContainer {
+    padding: $frm-spacing-md;
   }
 
-  .breadcrumb {
-    font-size: 12px;
+  .topNavTabs {
+    margin-bottom: $frm-spacing-md;
+  }
+
+  .tabButton {
+    font-size: 13px;
+    padding: $frm-spacing-sm $frm-spacing-sm;
   }
 
   @include compactLayoutRules;
 }
 
 .compactShell {
-  gap: $frm-spacing-md;
+  .managementLayoutContainer {
+    padding: $frm-spacing-md;
+  }
 
   @include compactLayoutRules;
-}
-
-@include frm-tablet {
-  .managementLayout {
-    gap: $frm-spacing-lg;
-    grid-template-columns: 180px minmax(0, 1fr);
-  }
 }

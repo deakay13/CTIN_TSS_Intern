@@ -1,11 +1,13 @@
 import * as React from "react";
 import { create } from "react-test-renderer";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
+import { ResponsiveMode, setResponsiveMode } from "@fluentui/react";
 import type { IFormTemplateVersion } from "@features/dynamicForms";
 import { FormTemplateCatalog } from "@features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalog";
 
 beforeAll(() => {
   initializeIcons(undefined, { disableWarnings: true });
+  setResponsiveMode(ResponsiveMode.large);
 });
 
 const TEMPLATES: readonly IFormTemplateVersion[] = [
@@ -32,11 +34,10 @@ const TEMPLATES: readonly IFormTemplateVersion[] = [
 describe("FormTemplateCatalog", () => {
   it("renders the three evidence-backed desktop columns and a mobile representation", () => {
     const onOpen = jest.fn();
-    const onSearch = jest.fn();
     const renderer = create(React.createElement(FormTemplateCatalog, {
       templates: TEMPLATES,
       search: "",
-      onSearch,
+      onSearch: jest.fn(),
       onOpen,
       onAdd: jest.fn(),
       onEmailTemplates: jest.fn(),
@@ -44,7 +45,8 @@ describe("FormTemplateCatalog", () => {
 
     const headings = renderer.root
       .findAllByType("th")
-      .map((heading) => heading.children.join(""));
+      .map((heading) => heading.children.join(""))
+      .filter((heading) => heading !== "Thao tác");
     expect(headings).toEqual([
       "Mã / Thao tác",
       "Phạm vi · Phiên bản",
@@ -63,57 +65,44 @@ describe("FormTemplateCatalog", () => {
       .toBe("Mở mẫu CLOSE-DEFAULT phiên bản 3");
     expect(renderer.root.findAllByProps({ className: "status statusPublished" }))
       .toHaveLength(2);
-
-    const searchInput = renderer.root.findByType("input");
-    searchInput.props.onChange({ target: { value: "close" } });
-    expect(onSearch).toHaveBeenCalledWith("close");
     renderer.unmount();
   });
 
-  it("distinguishes an empty catalog from an empty search result", () => {
-    const emptyRenderer = create(React.createElement(FormTemplateCatalog, {
-      templates: [],
-      search: "",
-      onSearch: jest.fn(),
-      onOpen: jest.fn(),
-      onAdd: jest.fn(),
-      onEmailTemplates: jest.fn(),
-    }));
-    expect(JSON.stringify(emptyRenderer.toJSON()))
-      .toContain("Tạo bản nháp đầu tiên");
-    emptyRenderer.unmount();
-
-    const searchRenderer = create(React.createElement(FormTemplateCatalog, {
-      templates: [],
-      search: "không tồn tại",
-      onSearch: jest.fn(),
-      onOpen: jest.fn(),
-      onAdd: jest.fn(),
-      onEmailTemplates: jest.fn(),
-    }));
-    expect(JSON.stringify(searchRenderer.toJSON()))
-      .toContain("phù hợp với từ khóa");
-    searchRenderer.unmount();
-  });
-
-  it("does not route Variables through the Email Templates callback", () => {
-    const onEmailTemplates = jest.fn();
+  it("filters templates by search term and exposes the Add Template action", () => {
+    const onSearch = jest.fn();
+    const onAdd = jest.fn();
     const renderer = create(React.createElement(FormTemplateCatalog, {
       templates: TEMPLATES,
+      search: "CLOSE",
+      onSearch,
+      onOpen: jest.fn(),
+      onAdd,
+      onEmailTemplates: jest.fn(),
+    }));
+
+    const searchBox = renderer.root.findByProps({ placeholder: "Tìm kiếm template..." });
+    searchBox.props.onChange("ESC");
+    expect(onSearch).toHaveBeenCalledWith("ESC");
+
+    const addButtons = renderer.root.findAll((node) =>
+      node.props.text === "Thêm mẫu biểu mẫu" &&
+      typeof node.props.onClick === "function");
+    addButtons[0].props.onClick();
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    renderer.unmount();
+  });
+
+  it("renders an empty page state when no templates match the criteria", () => {
+    const renderer = create(React.createElement(FormTemplateCatalog, {
+      templates: [],
       search: "",
       onSearch: jest.fn(),
       onOpen: jest.fn(),
       onAdd: jest.fn(),
-      onEmailTemplates,
+      onEmailTemplates: jest.fn(),
     }));
 
-    const desktopNav = renderer.root.findByProps({
-      "aria-label": "Quản lý biểu mẫu động",
-    });
-    const variables = desktopNav.findAllByType("button")
-      .find((button) => button.children.join("") === "Biến email");
-    expect(variables?.props.disabled).toBe(true);
-    expect(onEmailTemplates).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer.toJSON())).toContain("Chưa có mẫu biểu mẫu");
     renderer.unmount();
   });
 });

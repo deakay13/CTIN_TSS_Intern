@@ -9,7 +9,8 @@ import {
   EMAIL_TEMPLATE_TYPES,
   type EmailTemplateType,
 } from "../../models/emailTemplate";
-import styles from "../DynamicForms.module.scss";
+import styles from "./EmailTemplateEditor.module.scss";
+import mainStyles from "../DynamicForms.module.scss";
 import { getEmailTemplateTypeLabel } from "../frmUiLabels";
 
 const EMAIL_TYPE_OPTIONS: IDropdownOption[] = EMAIL_TEMPLATE_TYPES.map((type) => ({
@@ -32,7 +33,7 @@ export const EmailTemplateStartDraft: React.FC<IEmailTemplateStartDraftProps> = 
   return (
     <div
       id="frm-email-start-draft"
-      className={`${styles.card} ${styles.emailStartDraft}`}
+      className={styles.editorCard}
       role="region"
       aria-label="Tạo mẫu email"
     >
@@ -44,7 +45,7 @@ export const EmailTemplateStartDraft: React.FC<IEmailTemplateStartDraftProps> = 
         onChange={(_event, option) =>
           option && setTemplateType(option.key as EmailTemplateType)}
       />
-      <div className={styles.actions}>
+      <div className={mainStyles.actions}>
         <PrimaryButton
           text="Tiếp tục"
           onClick={() => onStart(templateType)}

@@ -163,7 +163,15 @@ export const useEmailTemplateVM = ({
     return false;
   }, [runMutation, selected, service]);
 
+  const canPublish = React.useMemo(
+    () => typeof service?.canPublish === "function"
+      ? service.canPublish(selected)
+      : false,
+    [selected, service],
+  );
+
   return {
+    canPublish,
     createNextDraft,
     dismissMutationError,
     isLoading,

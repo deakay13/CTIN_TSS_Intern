@@ -48,6 +48,19 @@ export default class FormTemplateLifecycleService {
     return this.capabilities.canCreateIndependentFormVersions;
   }
 
+  public canPublish(
+    draft: IFormTemplateVersion | undefined,
+    fields: readonly IFormFieldDefinition[],
+  ): boolean {
+    if (!this.authorization.can("PublishTemplates")) return false;
+    if (!this.capabilities.canPublishTemplates) return false;
+    if (!draft || draft.status !== "Draft") return false;
+    if (!fields) return false;
+    const findings = this.getPublishFindings(draft, fields);
+    if (hasBlockingFindings(findings)) return false;
+    return true;
+  }
+
   public getCreateFamilyFindings(
     input: IFormTemplateDraftInput,
   ): readonly IFrmFinding[] {
@@ -133,6 +146,9 @@ export default class FormTemplateLifecycleService {
     version: number,
   ): Promise<IFormTemplateVersion> {
     this.require("PublishTemplates");
+    if (!this.capabilities.canPublishTemplates) {
+      throw new Error("Cấu hình môi trường hiện tại không cho phép phát hành mẫu.");
+    }
     const draft = await this.requireTemplate(templateCode, version);
     assertDraftEditable(draft);
     const fields = await this.templates.getFields(templateCode, version);

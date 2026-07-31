@@ -1,0 +1,110 @@
+@import "../styles/frmTokens";
+@import "../styles/frmMixins";
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-lg;
+  width: 100%;
+}
+
+.emailFullWidthLayout {
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-lg;
+  max-width: 1200px;
+  width: 100%;
+}
+
+.metadataCard {
+  @include frm-card;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
+  width: 100%;
+}
+
+.metadataRow {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-md;
+  width: 100%;
+}
+
+.templateSelectField {
+  flex: 2 1 280px;
+  min-width: 240px;
+}
+
+.scopeField,
+.valueKeyField {
+  flex: 1 1 180px;
+  min-width: 150px;
+}
+
+.priorityField,
+.statusField {
+  flex: 1 1 130px;
+  min-width: 110px;
+}
+
+.toggleVariablesBar {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.contentEditorCard {
+  @include frm-card;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-lg;
+  max-width: 1200px;
+  width: 100%;
+}
+
+.actionToolbar {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-md;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.previewControls {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-sm;
+
+  > div {
+    min-width: 220px;
+  }
+}
+
+.primaryActionGroup {
+  align-items: center;
+  display: flex;
+  gap: $frm-spacing-sm;
+}
+
+.sectionHeading {
+  color: $frm-color-text-primary;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.editorCard {
+  @include frm-card;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
+  width: 100%;
+}
+
+.emailGrid,
+.targetingGrid {
+  width: 100%;
+}

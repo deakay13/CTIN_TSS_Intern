@@ -37,25 +37,29 @@ const getAreaLabel = (area: FrmManagementArea): string => {
   }
 };
 
-const FrmManagementNav: React.FC<{
+const FrmManagementTopNav: React.FC<{
   activeArea: FrmManagementArea;
   items: readonly IManagementItem[];
 }> = ({ activeArea, items }) => (
-  <nav className={styles.managementNav} aria-label="Quản lý biểu mẫu động">
-    {items.map((item) => (
-      <button
-        key={item.key}
-        type="button"
-        className={`${styles.managementNavButton} ${
-          item.key === activeArea ? styles.managementNavButtonActive : ""
-        }`}
-        aria-current={item.key === activeArea ? "page" : undefined}
-        disabled={!item.onClick && item.key !== activeArea}
-        onClick={item.onClick}
-      >
-        {item.label}
-      </button>
-    ))}
+  <nav className={styles.topNavTabs} aria-label="Quản lý biểu mẫu động">
+    <div className={styles.topNavTabsList} role="tablist">
+      {items.map((item) => {
+        const isActive = item.key === activeArea;
+        return (
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            className={`${styles.tabButton} ${isActive ? styles.tabButtonActive : ""}`}
+            disabled={!item.onClick && !isActive}
+            onClick={item.onClick}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
   </nav>
 );
 
@@ -97,6 +101,7 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
   const [isActiveExpanded, setIsActiveExpanded] = React.useState(true);
   const [isCompactContainer, setIsCompactContainer] = React.useState(false);
   const shellRef = React.useRef<HTMLElement | null>(null);
+
   const items: readonly IManagementItem[] = [
     { key: "templates", label: "Mẫu biểu mẫu", onClick: onTemplates },
     { key: "designer", label: "Thiết kế trường", onClick: onDesigner },
@@ -142,9 +147,11 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
         <span aria-hidden="true">›</span>
         <span aria-current="page">{getAreaLabel(activeArea)}</span>
       </nav>
-      <div className={styles.managementLayout}>
-        <FrmManagementNav activeArea={activeArea} items={items} />
-        <div className={styles.content}>
+
+      <div className={styles.managementLayoutContainer}>
+        <FrmManagementTopNav activeArea={activeArea} items={items} />
+
+        <div className={styles.contentFullWidth}>
           <button
             type="button"
             className={styles.mobileSectionTitle}
@@ -155,6 +162,7 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
             <span>{getAreaLabel(activeArea)}</span>
             <span aria-hidden="true">{isActiveExpanded ? "⌃" : "⌄"}</span>
           </button>
+
           <div
             id="frm-active-management-content"
             className={`${styles.activeManagementContent} ${
@@ -163,6 +171,7 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
           >
             {children}
           </div>
+
           <FrmMobileNavigation activeArea={activeArea} items={items} />
         </div>
       </div>

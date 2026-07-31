@@ -179,8 +179,16 @@ export const useFormTemplateDesignerVM = ({
     [lifecycleService, template],
   );
 
+  const canPublish = React.useMemo(
+    () => typeof lifecycleService?.canPublish === "function"
+      ? lifecycleService.canPublish(template, fields)
+      : false,
+    [fields, lifecycleService, template],
+  );
+
   return {
     canCreateNextDraft: lifecycleService.canCreateIndependentVersions,
+    canPublish,
     createNextDraft,
     dismissMutationError,
     fields,

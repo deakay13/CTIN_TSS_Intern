@@ -60,6 +60,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
         findings={vm.templateFindings}
         isSaving={vm.isSaving}
         canCreateNextDraft={vm.canCreateNextDraft}
+        canPublish={vm.canPublish}
         onFieldsChange={vm.setFields}
         onTemplateChange={vm.setTemplate}
         onSave={() => {

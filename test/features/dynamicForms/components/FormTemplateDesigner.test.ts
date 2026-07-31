@@ -123,4 +123,24 @@ describe("FormTemplateDesigner", () => {
     expect(onCreateNextDraft).toHaveBeenCalledTimes(1);
     renderer.unmount();
   });
+
+  it("hides the Publish button when canPublish is false even for Draft status", () => {
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      canPublish: false,
+      onFieldsChange: jest.fn(),
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onCreateNextDraft: jest.fn(),
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("Lưu bản nháp");
+    expect(output).not.toContain("Phát hành mẫu");
+    renderer.unmount();
+  });
 });

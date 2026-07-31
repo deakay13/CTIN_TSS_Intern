@@ -9,6 +9,7 @@ describe("IFrmRuntimeCapabilities", () => {
       canCreateIndependentFormVersions: true,
       canCreateIndependentEmailVersions: true,
       canPersistAudit: false,
+      canPublishTemplates: true,
     });
   });
 
@@ -17,6 +18,7 @@ describe("IFrmRuntimeCapabilities", () => {
       canCreateIndependentFormVersions: true,
       canCreateIndependentEmailVersions: true,
       canPersistAudit: false,
+      canPublishTemplates: true,
     });
   });
 });
