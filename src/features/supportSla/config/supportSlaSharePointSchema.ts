@@ -19,6 +19,7 @@ export const SLA_DEFINITION_FIELDS = {
   id: "Id",
   code: "SlaCode",
   version: "VersionSLA",
+  versionKey: "SlaCodeVersion",
   severityLookup: "SeverityId",
   calendarLookup: "CalendarId",
   responseMinutes: "ResponseMinutes",
@@ -50,19 +51,25 @@ export const TICKET_SLA_EVENT_FIELDS = {
   eventType: "EventType",
 } as const;
 
+export const SLA_NOTIFICATION_LOG_FIELDS = {
+  entityKey: "EntityKey",
+  channel: "Channel",
+} as const;
+
 /**
  * Read-only schema evidence from `.agent/chema/tss-sharepoint-schema-current.json`
  * (captured 2026-07-30). Production adapters may only use these fields until
  * the SharePoint owner refreshes and approves a newer inspection result.
  */
 export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
-  definitions: ["SlaCode", "VersionSLA", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes"],
+  definitions: ["SlaCode", "VersionSLA", "SlaCodeVersion", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes"],
   warnings: ["ThresholdPercent", "ActionType"],
   calendars: ["TimeZoneId"],
   calendarDays: ["Date"],
   mappings: ["ProjectId", "SeverityId", "SlaDefinitionId"],
   ticketSla: ["TicketId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
   ticketSlaEvents: ["TicketSLAId", "EventType"],
+  notificationLogs: ["EntityKey", "Channel"],
 } as const;
 
 /** Critical fields confirmed by the 2026-07-30 schema checklist. */

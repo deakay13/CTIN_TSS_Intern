@@ -36,6 +36,9 @@ export default class SlaControlWorkflowService {
       throw new Error("Ticket status does not allow an SLA pause request.");
     }
     if (!input.reason.trim()) throw new Error("SLA pause reason is required.");
+    if (input.occurredAt < aggregate.snapshot.projection!.startedAt) {
+      throw new Error("SLA pause request cannot precede SLA start.");
+    }
     if (aggregate.snapshot.activePause) throw new Error("Ticket SLA already has an active pause request.");
     const pause: ISlaPauseRecord = {
       requestKey: [aggregate.snapshot.ticketId, "pause", input.occurredAt.toISOString()].join(":"),
@@ -91,6 +94,12 @@ export default class SlaControlWorkflowService {
     this.requireAggregateOpen(aggregate);
     this.requirePendingPause(aggregate);
     this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "reject an SLA pause");
+    if (aggregate.snapshot.activePause!.requestedBy.id === input.actor.id) {
+      throw new Error("Pause requester cannot decide the same request.");
+    }
+    if (input.occurredAt < aggregate.snapshot.activePause!.requestedAt) {
+      throw new Error("Pause rejection cannot precede the request.");
+    }
     if (!input.note?.trim()) throw new Error("Pause rejection note is required.");
     const rejected: ISlaPauseRecord = {
       ...aggregate.snapshot.activePause!,
@@ -113,6 +122,9 @@ export default class SlaControlWorkflowService {
     const projection = this.requireProjection(aggregate);
     this.requireNotTerminal(input.ticketStatus);
     this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "resume an SLA");
+    if (input.ticketStatus !== "InProgress") {
+      throw new Error("Ticket must return to InProgress before SLA resume.");
+    }
     const pause = aggregate.snapshot.activePause;
     if (!pause || pause.status !== "Approved" || !pause.pausedAt || !projection.pauseReason) {
       throw new Error("Ticket SLA has no approved active pause.");
@@ -147,6 +159,9 @@ export default class SlaControlWorkflowService {
     const before = this.requireProjection(aggregate);
     this.requireNotTerminal(input.ticketStatus);
     this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "recalculate an SLA");
+    if (input.occurredAt < before.startedAt) {
+      throw new Error("SLA recalculation cannot precede SLA start.");
+    }
     if (!input.reason.trim()) throw new Error("SLA recalculation reason is required.");
     if (aggregate.snapshot.activePause || before.pauseReason) {
       throw new Error("Paused SLA cannot be recalculated.");

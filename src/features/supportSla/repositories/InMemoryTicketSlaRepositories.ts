@@ -42,6 +42,7 @@ export class InMemoryTicketSlaRepository implements ITicketSlaRepository {
       ...snapshot,
       createdAt: new Date(snapshot.createdAt),
       updatedAt: new Date(snapshot.updatedAt),
+      nextSlaActionAt: snapshot.nextSlaActionAt ? new Date(snapshot.nextSlaActionAt) : undefined,
       actuals: {
         ...snapshot.actuals,
         firstResponseAt: snapshot.actuals.firstResponseAt ? new Date(snapshot.actuals.firstResponseAt) : undefined,

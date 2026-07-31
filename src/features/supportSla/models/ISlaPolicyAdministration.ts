@@ -27,6 +27,14 @@ export interface ISlaPolicyAdministrationRecord {
 
 export type ISlaPolicyDraftInput = Omit<ISlaPolicyAdministrationRecord, "id" | "version" | "status">;
 
+export type SlaPublishIntent = "CreateNewCode" | "CreateNewVersion";
+
+export interface ISlaPublishCommand {
+  intent: SlaPublishIntent;
+  draft: ISlaPolicyDraftInput;
+  sourcePolicyId?: number;
+}
+
 export const SLA_WARNING_ACTIONS = ["Warn", "EscalateL1", "EscalateL2", "EscalateL3", "Leadership"] as const;
 export type SlaWarningAction = (typeof SLA_WARNING_ACTIONS)[number];
 export const SLA_WARNING_MILESTONES = ["Response", "Onsite", "Workaround", "Resolution"] as const;
@@ -42,4 +50,3 @@ export interface ISlaWarningPolicyDefinition {
   recipients: readonly string[];
   isActive: boolean;
 }
-

@@ -23,10 +23,13 @@ export default class TicketSlaEventRepository extends ListRepository implements 
   }
 
   public async getByTicketSlaId(ticketSlaId: number, ticketId: number): Promise<readonly ITicketSlaEvent[]> {
+    this.ensurePositiveId(ticketSlaId, "TicketSLAId");
+    this.ensurePositiveId(ticketId, "TicketId");
+    const lookupField = TICKET_SLA_EVENT_FIELDS.ticketSlaLookup;
     const items = await this.getAllItems<ITicketSlaEventItem>(this.listTitle(), {
-      select: ["Id", "Title", "TicketSLAId/Id", "TicketSLAId/Title", TICKET_SLA_EVENT_FIELDS.eventType, "Created"],
-      expand: ["TicketSLAId"],
-      filter: `TicketSLAId/Id eq ${ticketSlaId}`,
+      select: ["Id", "Title", `${lookupField}/Id`, `${lookupField}/Title`, TICKET_SLA_EVENT_FIELDS.eventType, "Created"],
+      expand: [lookupField],
+      filter: `${lookupField}Id eq ${ticketSlaId}`,
       orderBy: [{ field: "Created", ascending: false }],
       top: 200,
     });
@@ -34,7 +37,7 @@ export default class TicketSlaEventRepository extends ListRepository implements 
   }
 
   public async append(event: ITicketSlaEvent): Promise<ITicketSlaEvent> {
-    if (!event.ticketSlaId) throw new Error("Ticket SLA event requires a persisted TicketSLAId.");
+    this.ensurePositiveId(event.ticketSlaId, "TicketSLAId");
     const escapedKey = event.eventKey.replace(/'/g, "''");
     const existing = await this.getItems<ITicketSlaEventItem>(this.listTitle(), {
       select: ["Id"],
@@ -44,14 +47,14 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     if (existing.items.length) return { ...event, id: Number(existing.items[0].Id) };
     const created = await this.addItem<{ Id?: number }>(this.listTitle(), {
       Title: event.eventKey,
-      TicketSLAIdId: event.ticketSlaId,
+      [`${TICKET_SLA_EVENT_FIELDS.ticketSlaLookup}Id`]: event.ticketSlaId,
       [TICKET_SLA_EVENT_FIELDS.eventType]: event.type,
     });
     return { ...event, id: created.Id };
   }
 
   private map(item: ITicketSlaEventItem, ticketId: number): ITicketSlaEvent {
-    const lookup = item.TicketSLAId;
+    const lookup = item[TICKET_SLA_EVENT_FIELDS.ticketSlaLookup];
     const ticketSlaId = typeof lookup === "object" ? lookup.Id : undefined;
     const ticketCode = typeof lookup === "object" ? lookup.Title : undefined;
     return {
@@ -71,5 +74,11 @@ export default class TicketSlaEventRepository extends ListRepository implements 
   private listTitle(): string {
     if (!ENV_TSS_TICKET_SLA_EVENTS_LIST_TITLE) throw new Error("TSS_TICKET_SLA_EVENTS_LIST_TITLE is not configured.");
     return ENV_TSS_TICKET_SLA_EVENTS_LIST_TITLE;
+  }
+
+  private ensurePositiveId(value: number | undefined, field: string): asserts value is number {
+    if (!Number.isInteger(value) || (value || 0) <= 0) {
+      throw new Error(`${field} must be a positive integer.`);
+    }
   }
 }

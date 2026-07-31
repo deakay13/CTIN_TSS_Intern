@@ -1,0 +1,60 @@
+import type { IBusinessCalendar } from "./IBusinessCalendar";
+import type { ISlaProjectSlaMapping } from "./ISlaMapping";
+import type {
+  ISlaPolicyAdministrationRecord,
+  ISlaPublishCommand,
+  ISlaWarningPolicyDefinition,
+} from "./ISlaPolicyAdministration";
+import type {
+  ISlaNotificationOutboxRecord,
+  ISlaRecipientContext,
+} from "./ISlaNotification";
+import type { ITicketSlaAggregate } from "./ITicketSlaLifecycle";
+
+export interface ISlaAdministrationSnapshot {
+  policies: readonly ISlaPolicyAdministrationRecord[];
+  warnings: readonly ISlaWarningPolicyDefinition[];
+  calendars: readonly IBusinessCalendar[];
+  mappings: readonly ISlaProjectSlaMapping[];
+  ticketSla: ITicketSlaAggregate;
+  notificationLogs: readonly ISlaNotificationOutboxRecord[];
+}
+
+export interface ISlaRecalculationCatalog {
+  policies: readonly ISlaPolicyAdministrationRecord[];
+  mappings: readonly ISlaProjectSlaMapping[];
+}
+
+/**
+ * Stable data boundary used by the SLA administration UI.
+ *
+ * Mock and SharePoint implementations must obey the same contract so the
+ * Page/ViewModel/domain services remain unchanged when the runtime is rewired.
+ */
+export interface ISlaAdministrationDataSource {
+  load(): Promise<ISlaAdministrationSnapshot>;
+  publishPolicy(
+    policy: ISlaPolicyAdministrationRecord,
+  ): Promise<ISlaPolicyAdministrationRecord>;
+  publishPolicyCommand(
+    command: ISlaPublishCommand,
+  ): Promise<ISlaPolicyAdministrationRecord>;
+  archivePolicy(id: number): Promise<void>;
+  saveWarning(
+    warning: ISlaWarningPolicyDefinition,
+  ): Promise<ISlaWarningPolicyDefinition>;
+  saveCalendar(calendar: IBusinessCalendar): Promise<IBusinessCalendar>;
+  saveMapping(
+    mapping: ISlaProjectSlaMapping,
+  ): Promise<ISlaProjectSlaMapping>;
+  saveTicketSla(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate>;
+  getRecalculationCatalog(): Promise<ISlaRecalculationCatalog>;
+  getNotificationRecipients(): Promise<ISlaRecipientContext>;
+  appendNotificationIfAbsent(
+    record: ISlaNotificationOutboxRecord,
+  ): Promise<ISlaNotificationOutboxRecord>;
+  saveNotification(
+    record: ISlaNotificationOutboxRecord,
+  ): Promise<ISlaNotificationOutboxRecord>;
+  getNotificationLogs(): Promise<readonly ISlaNotificationOutboxRecord[]>;
+}

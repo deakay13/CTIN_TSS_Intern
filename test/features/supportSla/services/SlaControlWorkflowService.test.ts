@@ -160,6 +160,11 @@ describe("SlaControlWorkflowService", () => {
       actor: lead,
       occurredAt: new Date("2026-07-30T00:12:00.000Z"),
     });
+    expect(() => service.resume(approved, {
+      ticketStatus: "WaitingCustomer",
+      actor: lead,
+      occurredAt: new Date("2026-07-30T00:42:00.000Z"),
+    })).toThrow("return to InProgress");
     const resumed = service.resume(approved, {
       ticketStatus: "InProgress",
       actor: lead,

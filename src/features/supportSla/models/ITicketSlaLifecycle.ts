@@ -69,6 +69,7 @@ export interface ITicketSlaSnapshot {
   activePause?: ISlaPauseRecord;
   pauseHistory: readonly ISlaPauseRecord[];
   lastRecalculation?: ISlaRecalculationAudit;
+  nextSlaActionAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }

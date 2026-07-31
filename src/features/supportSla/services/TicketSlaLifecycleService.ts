@@ -119,6 +119,9 @@ export default class TicketSlaLifecycleService {
     calendar?: ISlaProjectionCalendar,
   ): ITicketSlaAggregate {
     if (!aggregate.snapshot.projection || aggregate.snapshot.actuals.firstResponseAt) return aggregate;
+    if (occurredAt < aggregate.snapshot.projection.startedAt) {
+      throw new Error("First response cannot precede SLA start.");
+    }
     const responseClock = aggregate.snapshot.projection.clocks.response;
     const minutes = responseClock
       ? this.targetElapsedMinutes(aggregate.snapshot, responseClock, occurredAt, calendar)
@@ -142,6 +145,9 @@ export default class TicketSlaLifecycleService {
     calendar?: ISlaProjectionCalendar,
   ): ITicketSlaAggregate {
     if (!aggregate.snapshot.projection || aggregate.snapshot.actuals.resolvedAt) return aggregate;
+    if (occurredAt < aggregate.snapshot.projection.startedAt) {
+      throw new Error("Resolution cannot precede SLA start.");
+    }
     const dueAt = aggregate.snapshot.projection.clocks.resolution?.dueAt;
     const state: TicketSlaLifecycleState = !dueAt || occurredAt <= dueAt ? "Met" : "Breached";
     const snapshot: ITicketSlaSnapshot = {

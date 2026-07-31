@@ -1,0 +1,120 @@
+import * as React from "react";
+
+import { ActionButton } from "@core/ui/buttons";
+import { useToast } from "@core/ui/Toast";
+import DataTable, {
+  type Column,
+} from "@core/ui/table/DataTable";
+
+import type { IBusinessCalendar } from "../../models/IBusinessCalendar";
+import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
+import { BusinessCalendarFlow } from "../forms";
+import styles from "../../pages/SlaManagementPage.module.scss";
+
+export const SlaCalendarsSection: React.FC<{
+  vm: SlaAdministrationVM;
+}> = ({ vm }) => {
+  const toast = useToast();
+  const [seed, setSeed] = React.useState<IBusinessCalendar>();
+  const [formOpen, setFormOpen] = React.useState(false);
+
+  const columns = React.useMemo<Column<IBusinessCalendar>[]>(() => [
+    {
+      id: "code",
+      title: "Mã / tên",
+      width: "210px",
+      sortAccessor: (calendar) => calendar.code,
+      render: (calendar) => (
+        <div className={styles.cellStack}>
+          <strong>{calendar.code}</strong>
+          <small>{calendar.name}</small>
+        </div>
+      ),
+    },
+    {
+      id: "timezone",
+      title: "Timezone",
+      width: "170px",
+      render: (calendar) => calendar.timeZone,
+    },
+    {
+      id: "periods",
+      title: "Giờ làm việc",
+      width: "130px",
+      render: (calendar) => `${calendar.workingPeriods.length} period`,
+    },
+    {
+      id: "holidays",
+      title: "Ngày nghỉ",
+      width: "100px",
+      render: (calendar) => calendar.holidays.length,
+    },
+    {
+      id: "status",
+      title: "Trạng thái",
+      width: "110px",
+      render: (calendar) => calendar.isActive ? "Active" : "Inactive",
+    },
+    {
+      id: "actions",
+      title: "Thao tác",
+      sticky: "right",
+      right: 0,
+      width: "120px",
+      render: (calendar) => vm.canManageCatalog ? (
+        <ActionButton
+          iconName="Edit"
+          label="Chỉnh sửa"
+          onClick={() => {
+            setSeed(calendar);
+            setFormOpen(true);
+          }}
+          size="small"
+          variant="ghost"
+        />
+      ) : null,
+    },
+  ], [vm.canManageCatalog]);
+
+  return (
+    <>
+      <div className={styles.sectionToolbar}>
+        <span>
+          Calendar active là điều kiện của policy BusinessHours.
+        </span>
+        {vm.canManageCatalog && (
+          <ActionButton
+            iconName="Add"
+            label="Thêm calendar"
+            onClick={() => {
+              setSeed(undefined);
+              setFormOpen(true);
+            }}
+            variant="full"
+          />
+        )}
+      </div>
+
+      <DataTable
+        columns={columns}
+        emptyDescription="Tạo calendar trước khi publish policy BusinessHours."
+        emptyTitle="Chưa có Business Calendar"
+        items={[...vm.calendars]}
+      />
+
+      <BusinessCalendarFlow
+        onCancel={() => setFormOpen(false)}
+        onSave={async (calendar) => {
+          const saved = await vm.saveCalendar(calendar);
+          if (saved) toast.success("Lưu Business Calendar thành công.");
+          else toast.error(vm.error || "Không thể lưu calendar.");
+          return saved;
+        }}
+        open={formOpen}
+        seed={seed}
+      />
+    </>
+  );
+};
+
+export default SlaCalendarsSection;

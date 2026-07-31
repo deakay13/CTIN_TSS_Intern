@@ -99,6 +99,21 @@ describe("TicketSlaLifecycleService", () => {
     expect(duplicateResolve.events.filter((event) => event.type === "TICKET_RESOLVED")).toHaveLength(1);
   });
 
+  it("rejects milestone timestamps before SLA start", () => {
+    const service = new TicketSlaLifecycleService();
+
+    expect(() => service.recordFirstResponse(
+      start(),
+      new Date("2026-07-29T23:59:00.000Z"),
+      "Agent",
+    )).toThrow("cannot precede SLA start");
+    expect(() => service.recordResolved(
+      start(),
+      new Date("2026-07-29T23:59:00.000Z"),
+      "Agent",
+    )).toThrow("cannot precede SLA start");
+  });
+
   it("uses exact warning/risk/breach boundaries, deduplicates events and never shows negative remaining", () => {
     const service = new TicketSlaLifecycleService();
     const warning = service.evaluate(start(), new Date("2026-07-30T00:11:00.000Z"));

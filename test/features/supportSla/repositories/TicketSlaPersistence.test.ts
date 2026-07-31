@@ -84,6 +84,27 @@ describe("Ticket SLA SharePoint persistence", () => {
     expect(saved.id).toBe(55);
   });
 
+  it("queries the timeline by the SharePoint lookup ID field", async () => {
+    const repository = new TicketSlaEventRepository({} as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
+
+    await repository.getByTicketSlaId(44, 99);
+
+    expect(getAllItems).toHaveBeenCalledWith("TSS_TicketSLAEvents", expect.objectContaining({
+      expand: ["TicketSLAId"],
+      filter: "TicketSLAIdId eq 44",
+      top: 200,
+    }));
+  });
+
+  it("rejects invalid lookup IDs before issuing a SharePoint query", async () => {
+    const repository = new TicketSlaEventRepository({} as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems");
+
+    await expect(repository.getByTicketSlaId(0, 99)).rejects.toThrow("TicketSLAId must be a positive integer");
+    expect(getAllItems).not.toHaveBeenCalled();
+  });
+
   it("returns the existing event instead of appending a duplicate", async () => {
     const repository = new TicketSlaEventRepository({} as never);
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [{ Id: 56 }] });
