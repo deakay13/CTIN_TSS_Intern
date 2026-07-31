@@ -5,13 +5,16 @@ import { PageLayout } from "@core/ui/page/PageLayout";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 import { SupportTeamViewModel } from "../ui/viewModels/SupportTeamViewModel";
+import { TssEmployeeViewModel } from "../ui/viewModels/TssEmployeeViewModel";
 import { RoutingSimulatorViewModel } from "../ui/viewModels/RoutingSimulatorViewModel";
 import { SupportTeamMasterDetailPanel } from "../ui/components/SupportTeamMasterDetailPanel";
+import { TssEmployeeListPanel } from "../ui/components/TssEmployeeListPanel";
 import { RoutingSimulatorPanel } from "../ui/components/RoutingSimulatorPanel";
 import { SupportTeamRepositoryMock } from "../repositories/mocks/SupportTeamRepositoryMock";
 import { TssEmployeeRepositoryMock } from "../repositories/mocks/TssEmployeeRepositoryMock";
 import { HrmReadRepositoryMock } from "../repositories/mocks/HrmReadRepositoryMock";
 import { SharePointHrmReadRepository } from "../repositories/SharePointHrmReadRepository";
+import { SharePointTssEmployeeRepository } from "../repositories/SharePointTssEmployeeRepository";
 import { MockTeamScopeRepository } from "../repositories/MockTeamScopeRepository";
 import { SupportOrganizationService } from "../services/SupportOrganizationService";
 import { RoutingService } from "../services/RoutingService";
@@ -42,20 +45,25 @@ export interface IAdmHubPageProps {
 }
 
 export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => {
-  const [selectedTab, setSelectedTab] = React.useState<string>("teams");
+  const [selectedTab, setSelectedTab] = React.useState<string>("employees");
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
 
-  const teamVM = React.useMemo(() => {
-    const employeeRepo = new TssEmployeeRepositoryMock();
+  const { teamVM, employeeVM } = React.useMemo(() => {
+    const employeeRepo = isSharePointLive && context
+      ? new SharePointTssEmployeeRepository(context)
+      : new TssEmployeeRepositoryMock();
     const teamRepo = new SupportTeamRepositoryMock();
     const hrmRepo = isSharePointLive && context
       ? new SharePointHrmReadRepository(context)
       : new HrmReadRepositoryMock();
     const service = new SupportOrganizationService(employeeRepo, teamRepo, hrmRepo);
+
     const scopeRepo = new MockTeamScopeRepository();
     const routingService = new RoutingService(scopeRepo, teamRepo);
-    return new SupportTeamViewModel(service, routingService, scopeRepo);
+    const tVM = new SupportTeamViewModel(service, routingService, scopeRepo);
+    const eVM = new TssEmployeeViewModel(service);
+    return { teamVM: tVM, employeeVM: eVM };
   }, [context, isSharePointLive]);
 
   const routingVM = React.useMemo(() => {
@@ -89,18 +97,34 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
         .adm-pivot-header {
           padding: 6px 20px 0 20px !important;
           background-color: #ffffff !important;
+          position: relative !important;
         }
         .adm-pivot-header .ms-Pivot {
           border-bottom: 1px solid #e2e8f0 !important;
-          position: relative;
+          position: relative !important;
+          overflow: visible !important;
+          height: 40px !important;
         }
         .adm-pivot-header .ms-Pivot-link {
-          margin-bottom: 0 !important;
+          height: 40px !important;
+          line-height: 40px !important;
+          margin: 0 !important;
+          position: relative !important;
+          overflow: visible !important;
+        }
+        .adm-pivot-header .ms-Pivot-link.is-selected {
+          position: relative !important;
+          overflow: visible !important;
         }
         .adm-pivot-header .ms-Pivot-link.is-selected::before {
+          content: '' !important;
+          position: absolute !important;
           bottom: -1px !important;
-          height: 2px !important;
-          z-index: 2 !important;
+          left: 0 !important;
+          width: 100% !important;
+          height: 3px !important;
+          background-color: #0078d4 !important;
+          z-index: 9999 !important;
         }
       `}</style>
       <div
@@ -115,19 +139,24 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
         <div className="adm-pivot-header">
           <Pivot
             selectedKey={selectedTab}
-            onLinkClick={(item) => item && setSelectedTab(item.props.itemKey || "teams")}
+            onLinkClick={(item) => item && setSelectedTab(item.props.itemKey || "employees")}
             headersOnly
           >
-            <PivotItem headerText="Nhân sự & Nhóm HTKT" itemKey="teams" itemIcon="People" />
-            <PivotItem headerText="Mô phỏng Định tuyến" itemKey="routing" itemIcon="BranchMerge" />
+            <PivotItem headerText="Nhân sự TSS" itemKey="employees" itemIcon="ContactList" />
+            <PivotItem headerText="Nhóm Hỗ trợ" itemKey="teams" itemIcon="Group" />
             <PivotItem headerText="Ma trận Phân quyền" itemKey="rbac" itemIcon="Permissions" />
             <PivotItem headerText="Phạm vi dữ liệu" itemKey="datascope" itemIcon="Filter" />
+            <PivotItem headerText="Mô phỏng Định tuyến" itemKey="routing" itemIcon="BranchMerge" />
           </Pivot>
         </div>
 
         <div style={{ padding: "16px 20px" }}>
+          {selectedTab === "employees" && (
+            <TssEmployeeListPanel viewModel={employeeVM} />
+          )}
+
           {selectedTab === "teams" && (
-            <SupportTeamMasterDetailPanel viewModel={teamVM} />
+            <SupportTeamMasterDetailPanel viewModel={teamVM} employeeViewModel={employeeVM} />
           )}
 
           {selectedTab === "routing" && (

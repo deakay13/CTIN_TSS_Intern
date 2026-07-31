@@ -71,6 +71,7 @@ export class SupportOrganizationService {
       isTssAllocated: true,
       tssRole,
       status: 'Active',
+      region: hrmEmp.region || 'Bắc',
     });
   }
 

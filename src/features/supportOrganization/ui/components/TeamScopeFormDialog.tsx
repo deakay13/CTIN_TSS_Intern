@@ -23,13 +23,13 @@ export interface ITeamScopeFormDialogProps {
 }
 
 const SCOPE_TYPE_OPTIONS: IDropdownOption[] = [
-  { key: 'Project', text: 'Project' },
-  { key: 'Customer', text: 'Customer' },
-  { key: 'Technology', text: 'Technology' },
-  { key: 'Region', text: 'Region' },
-  { key: 'SLA', text: 'SLA' },
-  { key: 'Severity', text: 'Severity' },
-  { key: 'Default', text: 'Default' },
+  { key: 'Project', text: 'Theo dự án' },
+  { key: 'Customer', text: 'Theo khách hàng' },
+  { key: 'Technology', text: 'Theo công nghệ' },
+  { key: 'Region', text: 'Theo khu vực' },
+  { key: 'SLA', text: 'Theo SLA' },
+  { key: 'Severity', text: 'Theo mức độ sự cố' },
+  { key: 'Default', text: 'Mặc định' },
 ];
 
 const PRIMARY_BUTTON_STYLES = {

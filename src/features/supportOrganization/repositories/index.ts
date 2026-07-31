@@ -8,3 +8,5 @@ export * from './mocks/SupportTeamRepositoryMock';
 export * from './mocks/HrmReadRepositoryMock';
 export { default as SharePointSupportOrganizationRepository } from './SharePointSupportOrganizationRepository';
 export * from './SharePointHrmReadRepository';
+export * from './SharePointTssEmployeeRepository';
+

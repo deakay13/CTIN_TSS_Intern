@@ -12,11 +12,13 @@ import {
   MessageBarType,
   Spinner,
   SpinnerSize,
+  Icon,
   Stack,
 } from '@fluentui/react';
 import { TssEmployeeViewModel } from '../viewModels/TssEmployeeViewModel';
 import { ITssEmployee } from '../../domain/models';
 import { TSS_ROLES } from '../../constants';
+import { HrmSyncPanel } from './HrmSyncPanel';
 
 export interface ITssEmployeeListPanelProps {
   viewModel: TssEmployeeViewModel;
@@ -25,11 +27,11 @@ export interface ITssEmployeeListPanelProps {
 
 const ROLE_OPTIONS: IDropdownOption[] = [
   { key: 'ALL', text: 'Tất cả vai trò' },
-  { key: TSS_ROLES.SYSTEM_ADMIN, text: 'Quản trị hệ thống (SystemAdmin)' },
-  { key: TSS_ROLES.COORDINATOR, text: 'Điều phối viên (Coordinator)' },
-  { key: TSS_ROLES.SUPPORT_AGENT, text: 'Cán bộ hỗ trợ (SupportAgent)' },
-  { key: TSS_ROLES.MANAGER, text: 'Quản lý (Manager)' },
-  { key: TSS_ROLES.EMPLOYEE, text: 'Nhân viên (Employee)' },
+  { key: TSS_ROLES.SYSTEM_ADMIN, text: 'Quản trị hệ thống' },
+  { key: TSS_ROLES.COORDINATOR, text: 'Điều phối viên' },
+  { key: TSS_ROLES.SUPPORT_AGENT, text: 'Cán bộ hỗ trợ' },
+  { key: TSS_ROLES.MANAGER, text: 'Quản lý' },
+  { key: TSS_ROLES.EMPLOYEE, text: 'Nhân viên' },
 ];
 
 const STATUS_OPTIONS: IDropdownOption[] = [
@@ -80,154 +82,375 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
     forceUpdate();
   }, [viewModel]);
 
+  const renderRoleBadge = (role: string) => {
+    let text = role;
+    let bg = '#f1f5f9';
+    let color = '#334155';
+    let border = '#cbd5e1';
+
+    switch (role) {
+      case TSS_ROLES.SUPPORT_AGENT:
+      case 'SupportAgent':
+        text = 'Cán bộ hỗ trợ';
+        bg = '#eff6ff';
+        color = '#1d4ed8';
+        border = '#bfdbfe';
+        break;
+      case TSS_ROLES.COORDINATOR:
+      case 'Coordinator':
+        text = 'Điều phối viên';
+        bg = '#faf5ff';
+        color = '#7e22ce';
+        border = '#e9d5ff';
+        break;
+      case TSS_ROLES.MANAGER:
+      case 'Manager':
+        text = 'Quản lý';
+        bg = '#fffbeb';
+        color = '#b45309';
+        border = '#fde68a';
+        break;
+      case TSS_ROLES.SYSTEM_ADMIN:
+      case 'SystemAdmin':
+        text = 'Quản trị hệ thống';
+        bg = '#f1f5f9';
+        color = '#0f172a';
+        border = '#cbd5e1';
+        break;
+      case TSS_ROLES.EMPLOYEE:
+      case 'Employee':
+        text = 'Nhân viên';
+        bg = '#f8fafc';
+        color = '#475569';
+        border = '#e2e8f0';
+        break;
+    }
+
+    return (
+      <span
+        style={{
+          display: 'inline-block',
+          padding: '3px 10px',
+          borderRadius: '6px',
+          fontSize: '12px',
+          fontWeight: 600,
+          backgroundColor: bg,
+          color: color,
+          border: `1px solid ${border}`,
+        }}
+      >
+        {text}
+      </span>
+    );
+  };
+
   const columns: IColumn[] = React.useMemo(
     () => [
       {
         key: 'employeeId',
         name: 'Mã NV',
         fieldName: 'employeeId',
-        minWidth: 80,
-        maxWidth: 100,
+        minWidth: 85,
+        maxWidth: 105,
         isResizable: true,
+        onRender: (item: ITssEmployee) => (
+          <span
+            style={{
+              fontFamily: 'Segoe UI, monospace',
+              fontWeight: 600,
+              fontSize: '12px',
+              color: '#334155',
+              backgroundColor: '#f1f5f9',
+              padding: '2px 7px',
+              borderRadius: '4px',
+            }}
+          >
+            {item.employeeId}
+          </span>
+        ),
       },
       {
         key: 'displayName',
         name: 'Họ và tên',
         fieldName: 'displayName',
-        minWidth: 140,
+        minWidth: 150,
         maxWidth: 200,
         isResizable: true,
+        onRender: (item: ITssEmployee) => (
+          <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px' }}>
+            {item.displayName}
+          </span>
+        ),
       },
       {
         key: 'email',
         name: 'Email',
         fieldName: 'email',
         minWidth: 160,
-        maxWidth: 220,
+        maxWidth: 210,
         isResizable: true,
+        onRender: (item: ITssEmployee) => (
+          <span style={{ color: '#64748b', fontSize: '13px' }}>
+            {item.email}
+          </span>
+        ),
       },
       {
         key: 'jobTitle',
         name: 'Chức danh',
         fieldName: 'jobTitle',
-        minWidth: 120,
-        maxWidth: 160,
+        minWidth: 140,
+        maxWidth: 180,
         isResizable: true,
+        onRender: (item: ITssEmployee) => (
+          <span style={{ color: '#334155', fontSize: '13px' }}>
+            {item.jobTitle || '---'}
+          </span>
+        ),
       },
       {
         key: 'departmentName',
         name: 'Phòng ban',
         fieldName: 'departmentName',
         minWidth: 140,
-        maxWidth: 200,
+        maxWidth: 190,
         isResizable: true,
-      },
-      {
-        key: 'tssRole',
-        name: 'Vai trò TSS',
-        fieldName: 'tssRole',
-        minWidth: 120,
-        maxWidth: 150,
-        isResizable: true,
-      },
-      {
-        key: 'status',
-        name: 'Trạng thái',
-        minWidth: 100,
-        maxWidth: 120,
         onRender: (item: ITssEmployee) => (
-          <span
-            style={{
-              padding: '2px 8px',
-              borderRadius: '12px',
-              fontSize: '12px',
-              fontWeight: 600,
-              backgroundColor: item.status === 'Active' ? '#e6f4ea' : '#fce8e6',
-              color: item.status === 'Active' ? '#137333' : '#c5221f',
-            }}
-          >
-            {item.status === 'Active' ? 'Hoạt động' : 'Ngừng HD'}
+          <span style={{ color: '#475569', fontSize: '13px', fontWeight: 500 }}>
+            {item.departmentName || '---'}
           </span>
         ),
       },
       {
+        key: 'tssRole',
+        name: 'Vai trò TSS',
+        minWidth: 140,
+        maxWidth: 170,
+        isResizable: true,
+        onRender: (item: ITssEmployee) => renderRoleBadge(item.tssRole),
+      },
+      {
+        key: 'status',
+        name: 'Trạng thái',
+        minWidth: 110,
+        maxWidth: 130,
+        onRender: (item: ITssEmployee) => {
+          const isActive = item.status === 'Active';
+          return (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '3px 10px',
+                borderRadius: '12px',
+                fontSize: '12px',
+                fontWeight: 600,
+                backgroundColor: isActive ? '#f0fdf4' : '#fff1f2',
+                color: isActive ? '#15803d' : '#be123c',
+                border: `1px solid ${isActive ? '#bbf7d0' : '#fecdd3'}`,
+              }}
+            >
+              <span
+                style={{
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  backgroundColor: isActive ? '#22c55e' : '#f43f5e',
+                }}
+              />
+              {isActive ? 'Hoạt động' : 'Ngừng HD'}
+            </span>
+          );
+        },
+      },
+      {
         key: 'actions',
         name: 'Thao tác',
-        minWidth: 120,
+        minWidth: 130,
         maxWidth: 150,
-        onRender: (item: ITssEmployee) => (
-          <DefaultButton
-            size={0}
-            text={item.status === 'Active' ? 'Vô hiệu hóa' : 'Kích hoạt'}
-            onClick={() => handleToggleStatus(item.id || item.employeeId)}
-            styles={{
-              root: {
-                height: '28px',
-                fontSize: '12px',
-                color: item.status === 'Active' ? '#a80000' : '#107c41',
-                borderColor: item.status === 'Active' ? '#fde7e9' : '#dff6dd',
-              },
-            }}
-          />
-        ),
+        onRender: (item: ITssEmployee) => {
+          const isActive = item.status === 'Active';
+          return (
+            <DefaultButton
+              text={isActive ? 'Ngừng phân bổ' : 'Kích hoạt'}
+              iconProps={{ iconName: isActive ? 'BlockContact' : 'CheckMark' }}
+              onClick={() => handleToggleStatus(item.id || item.employeeId)}
+              styles={{
+                root: {
+                  height: '30px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  borderRadius: '6px',
+                  color: '#ffffff',
+                  backgroundColor: isActive ? '#e11d48' : '#0078d4',
+                  borderColor: isActive ? '#e11d48' : '#0078d4',
+                  boxShadow: isActive ? '0 2px 4px rgba(225, 29, 72, 0.2)' : '0 2px 4px rgba(0, 120, 212, 0.2)',
+                  transition: 'all 0.15s ease-in-out',
+                },
+                rootHovered: {
+                  backgroundColor: isActive ? '#be123c' : '#106ebe',
+                  color: '#ffffff',
+                  borderColor: isActive ? '#be123c' : '#106ebe',
+                  boxShadow: isActive ? '0 4px 6px rgba(225, 29, 72, 0.3)' : '0 4px 6px rgba(0, 120, 212, 0.3)',
+                },
+                icon: {
+                  color: '#ffffff !important',
+                },
+              }}
+            />
+          );
+        },
       },
     ],
     [handleToggleStatus]
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '16px 0' }}>
-      <Stack horizontal horizontalAlign="space-between" verticalAlign="center" wrap tokens={{ childrenGap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 600, color: '#323130' }}>
-          Quản lý Nhân sự TSS
-        </h2>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Top Header Card */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '12px',
+          paddingBottom: '12px',
+          borderBottom: '1px solid #f1f5f9',
+        }}
+      >
+        <div>
+          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: '#0f172a' }}>
+            Quản lý Nhân sự TSS
+          </h2>
+          <span style={{ fontSize: '12px', color: '#64748b' }}>
+            Danh sách nhân sự đã được phân bổ vào TSS. Cho phép tra cứu, phân bổ mới từ HRM hoặc kích hoạt / ngừng phân bổ hỗ trợ.
+          </span>
+        </div>
         <PrimaryButton
           text="Phân bổ Nhân sự mới"
           iconProps={{ iconName: 'Add' }}
           onClick={handleOpenSync}
+          styles={{
+            root: {
+              borderRadius: '6px',
+              height: '36px',
+              backgroundColor: '#0078d4',
+              borderColor: '#0078d4',
+              boxShadow: '0 2px 4px rgba(0, 120, 212, 0.2)',
+              fontWeight: 600,
+              fontSize: '13px',
+              selectors: {
+                ':hover': {
+                  backgroundColor: '#106ebe',
+                  borderColor: '#106ebe',
+                },
+              },
+            },
+          }}
         />
-      </Stack>
+      </div>
 
       {viewModel.errorMessage && (
-        <MessageBar messageBarType={MessageBarType.error} isMultiline={false}>
+        <MessageBar messageBarType={MessageBarType.error} isMultiline={false} onDismiss={() => { viewModel.errorMessage = undefined; forceUpdate(); }}>
           {viewModel.errorMessage}
         </MessageBar>
       )}
 
-      <Stack horizontal tokens={{ childrenGap: 12 }} wrap verticalAlign="end">
-        <div style={{ flex: '1 1 240px' }}>
+      {/* Toolbar / Filters Panel */}
+      <Stack
+        horizontal
+        tokens={{ childrenGap: 16 }}
+        wrap
+        verticalAlign="center"
+        style={{
+          padding: '12px 16px',
+          backgroundColor: '#f8fafc',
+          borderRadius: '8px',
+          border: '1px solid #e2e8f0',
+        }}
+      >
+        <div style={{ flex: '1 1 280px' }}>
           <SearchBox
-            placeholder="Tìm theo Mã NV, Tên, Email..."
+            placeholder="Tìm theo Mã NV, Họ tên, Email, Phòng ban..."
             value={viewModel.searchQuery}
             onChange={handleSearchChange}
+            styles={{
+              root: {
+                borderRadius: '6px',
+                borderColor: '#cbd5e1',
+                height: '34px',
+              },
+            }}
           />
         </div>
         <div style={{ width: '200px' }}>
           <Dropdown
-            label="Filter Vai trò"
+            ariaLabel="Vai trò TSS"
             selectedKey={viewModel.roleFilter}
             options={ROLE_OPTIONS}
             onChange={handleRoleChange}
+            styles={{
+              root: { height: '34px' },
+              title: { height: '34px', lineHeight: '32px', borderRadius: '6px', borderColor: '#cbd5e1' },
+            }}
           />
         </div>
         <div style={{ width: '180px' }}>
           <Dropdown
-            label="Filter Trạng thái"
+            ariaLabel="Trạng thái"
             selectedKey={viewModel.statusFilter}
             options={STATUS_OPTIONS}
             onChange={handleStatusChange}
+            styles={{
+              root: { height: '34px' },
+              title: { height: '34px', lineHeight: '32px', borderRadius: '6px', borderColor: '#cbd5e1' },
+            }}
           />
         </div>
       </Stack>
 
+      {/* Data Table */}
       {viewModel.isLoading ? (
-        <Spinner size={SpinnerSize.large} label="Đang tải danh sách nhân sự..." />
+        <div style={{ padding: '40px 0', textAlign: 'center' }}>
+          <Spinner size={SpinnerSize.large} label="Đang tải danh sách nhân sự TSS..." />
+        </div>
+      ) : viewModel.filteredEmployees.length === 0 ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '40px 20px',
+            backgroundColor: '#f8fafc',
+            borderRadius: '8px',
+            border: '1px dashed #cbd5e1',
+            color: '#64748b',
+          }}
+        >
+          <Icon iconName="ContactList" style={{ fontSize: '32px', color: '#94a3b8', marginBottom: '8px' }} />
+          <div style={{ fontSize: '14px', fontWeight: 600, color: '#334155' }}>Không tìm thấy nhân sự TSS nào</div>
+          <div style={{ fontSize: '12px', marginTop: '4px' }}>Thử thay đổi từ khóa tìm kiếm hoặc mở "Phân bổ Nhân sự mới" từ HRM.</div>
+        </div>
       ) : (
-        <DetailsList
-          items={viewModel.filteredEmployees}
-          columns={columns}
-          selectionMode={SelectionMode.none}
-          isHeaderVisible={true}
+        <div style={{ borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+          <DetailsList
+            items={viewModel.filteredEmployees}
+            columns={columns}
+            selectionMode={SelectionMode.none}
+            isHeaderVisible={true}
+          />
+        </div>
+      )}
+
+      {/* HRM Sync Panel Modal */}
+      {viewModel.isSyncPanelOpen && (
+        <HrmSyncPanel
+          isOpen={viewModel.isSyncPanelOpen}
+          onClose={() => {
+            viewModel.closeSyncPanel();
+            void viewModel.loadEmployees().then(() => forceUpdate());
+          }}
+          viewModel={viewModel}
         />
       )}
     </div>
@@ -235,3 +458,4 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
 };
 
 export default TssEmployeeListPanel;
+

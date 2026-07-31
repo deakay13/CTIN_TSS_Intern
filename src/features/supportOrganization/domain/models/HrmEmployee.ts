@@ -7,4 +7,7 @@ export interface IHrmEmployeeSnapshot {
   departmentId: string;
   departmentName: string;
   employmentStatus: 'Active' | 'OnLeave' | 'Resigned';
+  workLocation?: string;
+  region?: string;
 }
+

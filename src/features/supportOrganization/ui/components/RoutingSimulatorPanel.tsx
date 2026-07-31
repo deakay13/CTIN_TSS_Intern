@@ -31,10 +31,10 @@ export interface IRoutingSimulatorPanelProps {
 
 const REGION_OPTIONS: IDropdownOption[] = [
   { key: '', text: '-- Tất cả / Không chọn --' },
-  { key: TEAM_REGIONS.NORTH, text: 'Miền Bắc (North)' },
-  { key: TEAM_REGIONS.CENTRAL, text: 'Miền Trung (Central)' },
-  { key: TEAM_REGIONS.SOUTH, text: 'Miền Nam (South)' },
-  { key: TEAM_REGIONS.ALL, text: 'Toàn quốc (All)' },
+  { key: TEAM_REGIONS.NORTH, text: 'Miền Bắc' },
+  { key: TEAM_REGIONS.CENTRAL, text: 'Miền Trung' },
+  { key: TEAM_REGIONS.SOUTH, text: 'Miền Nam' },
+  { key: TEAM_REGIONS.ALL, text: 'Toàn quốc' },
 ];
 
 const PRIMARY_BUTTON_STYLES = {
@@ -373,7 +373,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
           />
 
           <Dropdown
-            label="Khu vực (Region)"
+            label="Khu vực"
             selectedKey={viewModel.context.region || ''}
             options={REGION_OPTIONS}
             styles={FORM_DROPDOWN_STYLES}

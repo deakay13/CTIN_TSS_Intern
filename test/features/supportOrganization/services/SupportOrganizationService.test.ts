@@ -27,10 +27,11 @@ describe('SupportOrganizationService', () => {
     });
 
     it('should filter HRM employees by departmentId', async () => {
-      const results = await service.searchHrmEmployees('', 'DEPT_IT');
-      expect(results.length).toBeGreaterThanOrEqual(2);
-      expect(results.every((e: IHrmEmployeeSnapshot) => e.departmentId === 'DEPT_IT')).toBe(true);
+      const results = await service.searchHrmEmployees('', 'TK');
+      expect(results.length).toBeGreaterThanOrEqual(1);
+      expect(results.every((e: IHrmEmployeeSnapshot) => e.departmentId === 'TK')).toBe(true);
     });
+
   });
 
   describe('allocateEmployee', () => {

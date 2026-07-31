@@ -12,6 +12,8 @@ export interface ITssEmployee {
   isTssAllocated: boolean;
   tssRole: TssRole;
   status: 'Active' | 'Inactive';
+  region?: string;
   createdDate: string;
   modifiedDate: string;
 }
+

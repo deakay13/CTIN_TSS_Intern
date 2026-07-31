@@ -54,6 +54,7 @@ export interface IHrmEmployeeDetail {
   employeeId?: string;
   displayName: string;
   jobTitle?: string;
+  workLocation?: string;
 }
 
 interface IEmployeeOptionItem {
@@ -312,6 +313,7 @@ export default class DepartmentRepository extends ListRepository {
           "JobTitle/Id",
           "JobTitle/JobTitle",
           "JobTitle/Title",
+          "WorkLocation",
         ],
         expand: ["Account", "JobTitle"],
       });
@@ -324,10 +326,12 @@ export default class DepartmentRepository extends ListRepository {
         if (email) {
           const empCode = typeof item.Code === "string" && item.Code.trim() ? item.Code.trim() : (item.Code ? String(item.Code) : undefined);
           const jobTitleStr = extractJobTitle(item.JobTitle);
+          const workLocStr = typeof item.WorkLocation === "string" && item.WorkLocation.trim() ? item.WorkLocation.trim() : undefined;
           map[email] = {
             employeeId: empCode,
             displayName: getEmployeeName(item, email),
             jobTitle: jobTitleStr || undefined,
+            workLocation: workLocStr,
           };
         }
       }

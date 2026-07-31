@@ -1,5 +1,5 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import DepartmentRepository from "@core/repositories/DepartmentRepository";
+import DepartmentRepository, { IHrmEmployeeDetail } from "@core/repositories/DepartmentRepository";
 import { ENV_TSS_HRM_SUPPORT_CENTER_DEPARTMENT_CODE } from "@config/EnvConfig";
 import { IHrmEmployeeSnapshot } from "../domain/models";
 import { IHrmReadRepository } from "./IHrmReadRepository";
@@ -40,8 +40,8 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
       );
       console.log('[TSS_HRM_LOG] Extracted centerEmployees JSON:', JSON.stringify(centerEmployees, null, 2));
 
-      // Fetch full employee details from LST_Employees (Title, EmployeeCode, JobTitle)
-      let empDetailsMap: Record<string, { employeeId?: string; displayName: string; jobTitle?: string }> = {};
+      // Fetch full employee details from LST_Employees (Title, EmployeeCode, JobTitle, WorkLocation)
+      let empDetailsMap: Record<string, IHrmEmployeeDetail> = {};
       try {
         empDetailsMap = await this.deptRepo.getAllEmployeeDetails();
         console.log('[TSS_HRM_LOG] Fetched LST_Employees details count:', Object.keys(empDetailsMap).length);
@@ -64,6 +64,20 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
         }).join(', ') || 'Thành viên TTTK';
         const realJobTitle = detail?.jobTitle || defaultJob;
 
+        const rawWorkLoc = detail?.workLocation || '';
+        let mappedRegion = 'Bắc';
+        if (rawWorkLoc) {
+          const loc = rawWorkLoc.toUpperCase();
+          if (loc.includes('ĐÀ NẮNG') || loc.includes('TRUNG') || loc.includes('ĐN')) {
+            mappedRegion = 'Trung';
+          } else if (loc.includes('HỒ CHÍ MINH') || loc.includes('HCM') || loc.includes('NAM')) {
+            mappedRegion = 'Nam';
+          } else if (loc.includes('HÀ NỘI') || loc.includes('HN') || loc.includes('BẮC')) {
+            mappedRegion = 'Bắc';
+          }
+        }
+        console.log(`[TSS_HRM_LOG] Mapping Region for ${emp.email}: raw WorkLocation="${rawWorkLoc}" -> mapped Region="${mappedRegion}"`);
+
         return {
           employeeId: realEmployeeId,
           upn: emp.email,
@@ -73,6 +87,8 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
           departmentId: emp.departments[0]?.code || 'TK',
           departmentName: emp.departments[0]?.name || 'Trung tâm TTTK',
           employmentStatus: emp.isInTttk ? 'Active' : 'Resigned',
+          workLocation: rawWorkLoc,
+          region: mappedRegion,
         };
       });
 

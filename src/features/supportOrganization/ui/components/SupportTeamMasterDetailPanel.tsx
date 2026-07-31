@@ -40,17 +40,17 @@ export interface ISupportTeamMasterDetailPanelProps {
 
 const REGION_OPTIONS: IDropdownOption[] = [
   { key: 'ALL', text: 'Tất cả khu vực' },
-  { key: TEAM_REGIONS.NORTH, text: 'Miền Bắc (North)' },
-  { key: TEAM_REGIONS.CENTRAL, text: 'Miền Trung (Central)' },
-  { key: TEAM_REGIONS.SOUTH, text: 'Miền Nam (South)' },
-  { key: TEAM_REGIONS.ALL, text: 'Toàn quốc (All)' },
+  { key: TEAM_REGIONS.NORTH, text: 'Miền Bắc' },
+  { key: TEAM_REGIONS.CENTRAL, text: 'Miền Trung' },
+  { key: TEAM_REGIONS.SOUTH, text: 'Miền Nam' },
+  { key: TEAM_REGIONS.ALL, text: 'Toàn quốc' },
 ];
 
 const FORM_REGION_OPTIONS: IDropdownOption[] = [
-  { key: TEAM_REGIONS.NORTH, text: 'Miền Bắc (North)' },
-  { key: TEAM_REGIONS.CENTRAL, text: 'Miền Trung (Central)' },
-  { key: TEAM_REGIONS.SOUTH, text: 'Miền Nam (South)' },
-  { key: TEAM_REGIONS.ALL, text: 'Toàn quốc (All)' },
+  { key: TEAM_REGIONS.NORTH, text: 'Miền Bắc' },
+  { key: TEAM_REGIONS.CENTRAL, text: 'Miền Trung' },
+  { key: TEAM_REGIONS.SOUTH, text: 'Miền Nam' },
+  { key: TEAM_REGIONS.ALL, text: 'Toàn quốc' },
 ];
 
 const STATUS_OPTIONS: IDropdownOption[] = [
@@ -846,7 +846,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                   <Stack horizontal tokens={{ childrenGap: 12 }}>
                     <div style={{ flex: 1 }}>
                       <Dropdown
-                        label="Khu vực (Region)"
+                        label="Khu vực"
                         required
                         disabled={!viewModel.isEditing}
                         selectedKey={viewModel.formData.region}
