@@ -3,7 +3,7 @@ import { act, create } from "react-test-renderer";
 import { FrmManagementLayout } from "@features/dynamicForms/components/FrmManagementLayout/FrmManagementLayout";
 
 describe("FrmManagementLayout", () => {
-  it("keeps the wireframe navigation inside FRM and leaves Variables unavailable", () => {
+  it("renders only actionable tabs: Mẫu biểu mẫu, Mẫu email, Xem trước", () => {
     const onTemplates = jest.fn();
     const onEmailTemplates = jest.fn();
     const renderer = create(React.createElement(
@@ -26,13 +26,10 @@ describe("FrmManagementLayout", () => {
     const buttons = desktopNav.findAllByType("button");
     expect(buttons.map((button) => button.children.join(""))).toEqual([
       "Mẫu biểu mẫu",
-      "Thiết kế trường",
       "Mẫu email",
-      "Biến email",
       "Xem trước",
     ]);
-    expect(buttons[3].props.disabled).toBe(true);
-    buttons[2].props.onClick();
+    buttons[1].props.onClick();
     expect(onEmailTemplates).toHaveBeenCalledTimes(1);
 
     const mobileSection = renderer.root.findByProps({
@@ -50,6 +47,9 @@ describe("FrmManagementLayout", () => {
     expect(output.indexOf("Nội dung catalog")).toBeLessThan(
       output.indexOf("Khu vực quản lý biểu mẫu"),
     );
+    // Removed tabs should not appear
+    expect(output).not.toContain("Thiết kế trường");
+    expect(output).not.toContain("Biến email");
     renderer.unmount();
   });
 

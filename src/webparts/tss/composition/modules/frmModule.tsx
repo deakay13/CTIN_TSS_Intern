@@ -1,5 +1,4 @@
 import * as React from "react";
-import { MessageBar, MessageBarType } from "@fluentui/react";
 
 import { PageState } from "@core/ui/page/PageState";
 import {
@@ -13,21 +12,6 @@ import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 
 type FrmRouteKey = IFrmRouteDefinition["key"];
-
-const wrapPage = (
-  page: React.ReactElement,
-  isMock: boolean,
-): React.ReactElement => {
-  if (!isMock) return page;
-  return (
-    <>
-      <MessageBar messageBarType={MessageBarType.warning} isMultiline={false}>
-        Chế độ Mock — dữ liệu chỉ tồn tại trong phiên chạy và không được lưu vào SharePoint.
-      </MessageBar>
-      {page}
-    </>
-  );
-};
 
 export const useFrmPageModule = (
   runtime: TssRuntime,
@@ -56,36 +40,31 @@ export const useFrmPageModule = (
     };
   }
   const services = runtime.frm.services;
-  const isMock = runtime.frm.mode === "mock";
 
   return {
     key: "frm",
     pages: {
-      frmTemplates: wrapPage(
-        <FormTemplateCatalogPage service={services.lifecycleService} />,
-        isMock,
+      frmTemplates: (
+        <FormTemplateCatalogPage service={services.lifecycleService} />
       ),
-      frmTemplateDesigner: wrapPage(
+      frmTemplateDesigner: (
         <FormTemplateDesignerRoutePage
           fieldService={services.fieldService}
           lifecycleService={services.lifecycleService}
-        />,
-        isMock,
+        />
       ),
-      frmEmailTemplates: wrapPage(
+      frmEmailTemplates: (
         <EmailTemplatePage
           service={services.emailService}
           previewService={services.previewService}
-        />,
-        isMock,
+        />
       ),
-      frmTemplatePreview: wrapPage(
+      frmTemplatePreview: (
         <TemplatePreviewRoutePage
           fieldService={services.fieldService}
           lifecycleService={services.lifecycleService}
           previewService={services.previewService}
-        />,
-        isMock,
+        />
       ),
     },
   };

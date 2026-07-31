@@ -26,7 +26,7 @@ export const FRM_ROUTE_DEFINITIONS: readonly IFrmRouteDefinition[] = [
     key: "frmEmailTemplates",
     path: "/admin/email-templates",
     label: "Mẫu email",
-    navigable: true,
+    navigable: false,
   },
   {
     key: "frmTemplatePreview",

@@ -10,13 +10,13 @@ describe("FRM route definitions", () => {
     ]);
   });
 
-  it("marks only catalog and Email Template routes as navigable", () => {
+  it("marks only the catalog route as navigable in the global sidebar", () => {
     const keys = FRM_ROUTE_DEFINITIONS
       .filter((route) => route.navigable)
       .map((route) => route.key);
 
     expect(keys).toContain("frmTemplates");
-    expect(keys).toContain("frmEmailTemplates");
+    expect(keys).not.toContain("frmEmailTemplates");
     expect(keys).not.toContain("frmTemplateDesigner");
     expect(keys).not.toContain("frmTemplatePreview");
   });
