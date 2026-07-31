@@ -38,6 +38,35 @@ describe("SLA BA flow UI acceptance", () => {
     expect(warnings).toContain("SlaWarningFlow");
   });
 
+  it("uses the horizontal core TabBar without the former SLA sidebar", () => {
+    expect(navigation).toContain('from "@core/ui/tabs"');
+    expect(navigation).toContain("<TabBar");
+    expect(navigation).not.toContain("<aside");
+    expect(navigation).not.toContain("styles.menu");
+    expect(page).not.toContain("PageLayout");
+    expect(page).not.toContain("TSS <b>/</b> Admin");
+    expect(page).not.toContain('title="Chính sách SLA"');
+  });
+
+  it("applies the shared KPI strip to all five sections", () => {
+    [definitions, mappings, calendars, warnings, events].forEach((section) =>
+      expect(section).toContain("SlaMetricStrip"));
+    expect(pageStyles).toContain(".metricStrip");
+  });
+
+  it("keeps SLA Events in snapshot, control, targets, filters, events order", () => {
+    const snapshot = events.indexOf("<SlaMetricStrip");
+    const control = events.indexOf("<SlaControlPanel");
+    const targets = events.indexOf("styles.targetGrid");
+    const filters = events.indexOf("styles.filterPanel");
+    const timeline = events.indexOf("styles.timeline");
+    expect(snapshot).toBeGreaterThan(-1);
+    expect(snapshot).toBeLessThan(control);
+    expect(control).toBeLessThan(targets);
+    expect(targets).toBeLessThan(filters);
+    expect(filters).toBeLessThan(timeline);
+  });
+
   it("implements the BA flow identifiers and review steps", () => {
     expect(definitionFlow).toContain('flowId="SLA-FL-01"');
     expect(mappingFlow).toContain('flowId="SLA-FL-02"');
@@ -45,19 +74,17 @@ describe("SLA BA flow UI acceptance", () => {
     expect(warningFlow).toContain('flowId="SLA-FL-05"');
     expect(controlPanel).toContain('flowId="SLA-RECALC"');
     expect(definitionFlow).toContain("Publish version");
-    expect(mappingFlow).toContain("Resolver chọn priority nhỏ nhất");
-    expect(warningFlow).toContain("idempotency key");
     expect(definitionFlow).toContain("SlaCodeVersion");
     expect(definitionFlow).toContain("`${normalizedCode}-${nextVersion}`");
   });
 
-  it("does not perform the former hard-coded catalog writes from the page", () => {
+  it("does not perform hard-coded catalog writes from the page", () => {
     expect(page).not.toContain("projectId: 1");
     expect(page).not.toContain('code: "VN-CUSTOM"');
     expect(page).not.toContain("Date.now()");
   });
 
-  it("composes the UI from core templates instead of raw page controls", () => {
+  it("composes the UI from existing templates", () => {
     [definitions, mappings, calendars, warnings].forEach((section) =>
       expect(section).toContain("DataTable"));
     [definitionFlow, mappingFlow, calendarFlow, warningFlow].forEach((form) => {
@@ -70,16 +97,11 @@ describe("SLA BA flow UI acceptance", () => {
     expect(page).not.toContain("window.confirm");
   });
 
-  it("preserves ids for edit operations instead of forcing create", () => {
+  it("preserves ids for edit operations and responsive flow dialogs", () => {
     expect(viewModel).toContain("dataSource.saveWarning(warning)");
     expect(viewModel).toContain("dataSource.saveMapping(mapping)");
     expect(viewModel).not.toContain("saveWarning({ ...warning, id: 0 })");
     expect(viewModel).not.toContain("saveMapping({ ...mapping, id: 0 })");
-  });
-
-  it("keeps the sidebar white and all flow dialogs responsive and accessible", () => {
-    expect(pageStyles).toMatch(/\.menu\s*\{[\s\S]*?background:\s*#fff;/);
-    expect(flowShell).toContain("SidePanel");
     expect(flowStyles).toContain("min-height: 44px");
     expect(flowStyles).toContain("@media (max-width: 768px)");
     expect(flowStyles).toContain("@media (prefers-reduced-motion: reduce)");

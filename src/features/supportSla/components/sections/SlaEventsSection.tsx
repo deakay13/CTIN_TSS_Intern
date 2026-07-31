@@ -15,6 +15,7 @@ import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaStateLabel } from "../SlaUiLabels";
 import { SlaControlPanel } from "../events/SlaControlPanel";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
+import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import styles from "../../pages/SlaManagementPage.module.scss";
 
 const FILTER_STATES: TicketSlaLifecycleState[] = [
@@ -58,42 +59,33 @@ export const SlaEventsSection: React.FC<{
 
   return (
     <>
-      <section className={styles.snapshotCard}>
-        <div>
-          <small>Ticket / CreatedAt</small>
-          <strong>{vm.ticketSlaReadModel.ticketCode}</strong>
-          <small>{vm.ticketSla.snapshot.createdAt.toLocaleString()}</small>
-        </div>
-        <div>
-          <small>Project / Severity</small>
-          <strong>
-            {vm.ticketSla.snapshot.projectId} ·
-            {vm.ticketSla.snapshot.severity}
-          </strong>
-        </div>
-        <div>
-          <small>Policy snapshot</small>
-          <strong>
-            {vm.ticketSlaReadModel.policyCode || "Not Configured"} ·
-            v{vm.ticketSlaReadModel.policyVersion || "—"}
-          </strong>
-        </div>
-        <div>
-          <small>Calendar / Timezone</small>
-          <strong>
-            {vm.ticketSlaReadModel.calendarName || "—"} ·
-            {vm.ticketSlaReadModel.timeZone || "—"}
-          </strong>
-        </div>
-        <div>
-          <small>Trạng thái</small>
-          <strong>
-            <span className={styles.statusBadge}>
-              {slaStateLabel(vm.ticketSlaReadModel.state)}
-            </span>
-          </strong>
-        </div>
-      </section>
+      <SlaMetricStrip metrics={[
+        {
+          label: "Ticket / CreatedAt",
+          value: vm.ticketSlaReadModel.ticketCode,
+          detail: vm.ticketSla.snapshot.createdAt.toLocaleString(),
+        },
+        {
+          label: "Project / Severity",
+          value: `${vm.ticketSla.snapshot.projectId} \u00b7 ${vm.ticketSla.snapshot.severity}`,
+        },
+        {
+          label: "Policy snapshot",
+          value: vm.ticketSlaReadModel.policyCode || "Not Configured",
+          detail: `Version ${vm.ticketSlaReadModel.policyVersion || "\u2014"}`,
+        },
+        {
+          label: "Tr\u1ea1ng th\u00e1i",
+          value: slaStateLabel(vm.ticketSlaReadModel.state),
+          detail: `${vm.ticketSlaReadModel.calendarName || "\u2014"} \u00b7 ${vm.ticketSlaReadModel.timeZone || "\u2014"}`,
+          tone: vm.ticketSlaReadModel.state === "Breached"
+            ? "danger"
+            : vm.ticketSlaReadModel.state === "OnTrack" ||
+              vm.ticketSlaReadModel.state === "Met"
+              ? "success"
+              : "warning",
+        },
+      ]} />
 
       {vm.ticketSlaReadModel.state === "NotConfigured" && (
         <InlineAlert
@@ -154,8 +146,9 @@ export const SlaEventsSection: React.FC<{
         ))}
       </div>
 
-      <div className={styles.filters}>
-        <SearchBox
+      <section className={styles.filterPanel} aria-label={"B\u1ed9 l\u1ecdc SLA Events"}>
+        <div className={styles.filters}>
+          <SearchBox
           placeholder="Tìm ticket, actor, detail..."
           value={keyword}
           onChange={setKeyword}
@@ -199,7 +192,8 @@ export const SlaEventsSection: React.FC<{
           value={to}
           onChange={setTo}
         />
-      </div>
+        </div>
+      </section>
 
       {!events.length ? (
         <InlineAlert

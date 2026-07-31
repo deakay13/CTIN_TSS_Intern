@@ -12,6 +12,7 @@ import type { ISlaNotificationOutboxRecord } from "../../models/ISlaNotification
 import type { ISlaWarningPolicyDefinition } from "../../models/ISlaPolicyAdministration";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaWarningFlow } from "../forms";
+import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import styles from "../../pages/SlaManagementPage.module.scss";
 
 type NotificationCommand =
@@ -238,6 +239,24 @@ export const SlaWarningsSection: React.FC<{
 
   return (
     <>
+      <SlaMetricStrip metrics={[
+        { label: "T\u1ed5ng warning", value: vm.warnings.length },
+        {
+          label: "\u0110ang ho\u1ea1t \u0111\u1ed9ng",
+          value: vm.warnings.filter((item) => item.isActive).length,
+          tone: "success",
+        },
+        {
+          label: "Escalation rule",
+          value: vm.warnings.filter((item) => item.action !== "Warn").length,
+        },
+        {
+          label: "Delivery c\u1ea7n x\u1eed l\u00fd",
+          value: vm.notificationLogs.filter((item) =>
+            item.status === "Failed" || item.status === "DeadLetter").length,
+          tone: "warning",
+        },
+      ]} />
       <div className={styles.automationHeader}>
         <div>
           <small>Next SLA action</small>

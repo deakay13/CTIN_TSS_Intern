@@ -2,7 +2,6 @@ import * as React from "react";
 import { Icon } from "@fluentui/react";
 
 import { InlineAlert } from "@core/ui/InlineAlert";
-import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import type { ISupportAccess } from "@features/supportAccess";
 
@@ -43,53 +42,35 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
 
   if (vm.isLoading) {
     return (
-      <PageLayout
-        description="Quản trị policy, calendar, mapping, cảnh báo và vòng đời Ticket SLA."
-        title="Chính sách SLA"
-      >
-        <PageState kind="loading" message="Đang tải dữ liệu SLA..." />
-      </PageLayout>
+      <section className={styles.workspace} aria-label="Quản trị SLA">
+        <div className={styles.stateSurface}>
+          <PageState kind="loading" message="Đang tải dữ liệu SLA..." />
+        </div>
+      </section>
     );
   }
 
   if (vm.error && vm.ticketSla.snapshot.ticketId === 0) {
     return (
-      <PageLayout
-        description="Quản trị policy, calendar, mapping, cảnh báo và vòng đời Ticket SLA."
-        title="Chính sách SLA"
-      >
-        <PageState kind="error" message={vm.error} />
-      </PageLayout>
+      <section className={styles.workspace} aria-label="Quản trị SLA">
+        <div className={styles.stateSurface}>
+          <PageState kind="error" message={vm.error} />
+        </div>
+      </section>
     );
   }
 
   return (
-    <PageLayout
-      description="Quản trị policy, calendar, mapping, cảnh báo và vòng đời Ticket SLA."
-      title="Chính sách SLA"
-    >
+    <section className={styles.workspace} aria-label="Quản trị SLA">
+      <h1 className={styles.visuallyHidden}>Quản trị SLA</h1>
       <div className={styles.shell}>
-        <SlaSectionNavigation
-          active={active}
-          counts={counts}
-          onChange={setActive}
-        />
+        <SlaSectionNavigation active={active} onChange={setActive} />
         <main
           aria-labelledby={`sla-title-${active}`}
           className={styles.content}
           id={`sla-panel-${active}`}
           role="tabpanel"
         >
-          <header className={styles.contextBar}>
-            <span>
-              TSS <b>/</b> Admin <b>/</b> <strong>SLA</strong>
-            </span>
-            <span className={styles.actorBadge}>
-              <Icon iconName="Contact" aria-hidden="true" />
-              {vm.commandActor.displayName} · {vm.commandActor.role}
-            </span>
-          </header>
-
           <div className={styles.sectionHeader}>
             <div>
               <span className={styles.eyebrow}>SLA MANAGEMENT</span>
@@ -98,32 +79,26 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
               </h2>
               <p>{SLA_SECTION_META[active].description}</p>
             </div>
-            <span className={styles.resultCount}>
-              {counts[active]} bản ghi
-            </span>
+            <div className={styles.sectionMeta}>
+              <span className={styles.actorBadge}>
+                <Icon iconName="Contact" aria-hidden="true" />
+                {vm.commandActor.displayName} · {vm.commandActor.role}
+              </span>
+              <span className={styles.resultCount}>
+                {counts[active]} bản ghi
+              </span>
+            </div>
           </div>
 
-          {vm.error && (
-            <InlineAlert message={vm.error} type="error" />
-          )}
+          {vm.error && <InlineAlert message={vm.error} type="error" />}
 
-          {active === "definitions" && (
-            <SlaDefinitionsSection vm={vm} />
-          )}
-          {active === "mappings" && (
-            <SlaMappingsSection vm={vm} />
-          )}
-          {active === "calendars" && (
-            <SlaCalendarsSection vm={vm} />
-          )}
-          {active === "warnings" && (
-            <SlaWarningsSection vm={vm} />
-          )}
-          {active === "events" && (
-            <SlaEventsSection vm={vm} />
-          )}
+          {active === "definitions" && <SlaDefinitionsSection vm={vm} />}
+          {active === "mappings" && <SlaMappingsSection vm={vm} />}
+          {active === "calendars" && <SlaCalendarsSection vm={vm} />}
+          {active === "warnings" && <SlaWarningsSection vm={vm} />}
+          {active === "events" && <SlaEventsSection vm={vm} />}
         </main>
       </div>
-    </PageLayout>
+    </section>
   );
 };

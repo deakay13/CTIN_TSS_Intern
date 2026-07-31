@@ -11,6 +11,7 @@ import DataTable, {
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaDefinitionFlow } from "../forms";
+import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import styles from "../../pages/SlaManagementPage.module.scss";
 
 export const SlaDefinitionsSection: React.FC<{
@@ -131,6 +132,23 @@ export const SlaDefinitionsSection: React.FC<{
 
   return (
     <>
+      <SlaMetricStrip metrics={[
+        { label: "T\u1ed5ng s\u1ed1 version", value: vm.policies.length },
+        {
+          label: "Published",
+          value: vm.policies.filter((item) => item.status === "Published").length,
+          tone: "success",
+        },
+        {
+          label: "Draft",
+          value: vm.policies.filter((item) => item.status === "Draft").length,
+          tone: "warning",
+        },
+        {
+          label: "Archived",
+          value: vm.policies.filter((item) => item.status === "Archived").length,
+        },
+      ]} />
       <div className={styles.sectionToolbar}>
         <span>
           Published version là immutable; mọi thay đổi tạo version mới.
