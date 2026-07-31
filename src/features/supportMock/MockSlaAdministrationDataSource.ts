@@ -142,6 +142,10 @@ implements ISlaAdministrationDataSource {
     };
   }
 
+  public async loadPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]> {
+    return this.policies.map((policy) => ({ ...policy }));
+  }
+
   public async publishPolicy(
     policy: ISlaPolicyAdministrationRecord,
   ): Promise<ISlaPolicyAdministrationRecord> {
@@ -219,6 +223,14 @@ implements ISlaAdministrationDataSource {
       },
       existsByVersionKey: async (key) => this.hasVersionKey(key),
       publish: (policy) => this.publishPolicy(policy),
+      updateDraft: async (policy) => {
+        const index = this.policies.findIndex((item) => item.id === policy.id);
+        if (index < 0 || this.policies[index].status === "Archived") {
+          throw new Error("Archived SLA không thể cập nhật.");
+        }
+        this.policies[index] = { ...policy };
+        return { ...this.policies[index] };
+      },
       archive: (id) => this.archivePolicy(id),
     });
   }

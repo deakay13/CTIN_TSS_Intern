@@ -123,7 +123,9 @@ export const useSlaAdministrationVM = (
     try {
       requireCatalogAdmin();
       const saved = await dataSource.publishPolicyCommand(command);
-      setPolicies((current) => [...current, saved]);
+      setPolicies((current) => current.some((item) => item.id === saved.id)
+        ? current.map((item) => item.id === saved.id ? saved : item)
+        : [...current, saved]);
       setError(undefined);
       return true;
     } catch (caught) {
@@ -131,6 +133,18 @@ export const useSlaAdministrationVM = (
       return false;
     }
   }, [dataSource, requireCatalogAdmin]);
+
+  const refreshDefinitions = React.useCallback(async (): Promise<boolean> => {
+    try {
+      const refreshed = await dataSource.loadPolicies();
+      setPolicies(refreshed);
+      setError(undefined);
+      return true;
+    } catch (caught) {
+      setError(thisError(caught, "Không thể tải lại SLA Definitions."));
+      return false;
+    }
+  }, [dataSource]);
 
   const archive = React.useCallback(async (id: number): Promise<boolean> => {
     try {
@@ -408,6 +422,7 @@ export const useSlaAdministrationVM = (
     isLoading,
     error,
     publish,
+    refreshDefinitions,
     archive,
     saveWarning,
     saveCalendar,

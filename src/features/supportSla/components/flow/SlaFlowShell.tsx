@@ -32,8 +32,6 @@ export interface ISlaFlowShellProps {
 export const SlaFlowShell: React.FC<ISlaFlowShellProps> = ({
   open,
   title,
-  description,
-  flowId,
   steps,
   currentStep,
   canContinue = true,
@@ -114,11 +112,6 @@ export const SlaFlowShell: React.FC<ISlaFlowShellProps> = ({
         title={title}
         width="extra-wide"
       >
-        <header className={styles.context}>
-          <span>{flowId}</span>
-          <p>{description}</p>
-        </header>
-
         <ol aria-label="Tiến trình" className={styles.stepper}>
           {steps.map((step, index) => (
             <li

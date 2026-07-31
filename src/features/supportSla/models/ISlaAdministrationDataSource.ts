@@ -33,6 +33,7 @@ export interface ISlaRecalculationCatalog {
  */
 export interface ISlaAdministrationDataSource {
   load(): Promise<ISlaAdministrationSnapshot>;
+  loadPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]>;
   publishPolicy(
     policy: ISlaPolicyAdministrationRecord,
   ): Promise<ISlaPolicyAdministrationRecord>;

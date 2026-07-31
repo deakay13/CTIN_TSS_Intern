@@ -2,7 +2,6 @@ import * as React from "react";
 
 import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
-import { InlineAlert } from "@core/ui/InlineAlert";
 
 import type {
   ISlaPolicyAdministrationRecord,
@@ -206,10 +205,6 @@ export const SlaWarningFlow: React.FC<{
             />
             Kích hoạt rule
           </label>
-          <InlineAlert
-            message="Recipients được resolve từ workflow ADM/Ticket sau merge; list SLA chưa lưu recipient nhập tay."
-            type="info"
-          />
         </div>
       )}
 

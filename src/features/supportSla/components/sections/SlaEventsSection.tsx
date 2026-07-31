@@ -1,7 +1,6 @@
 import * as React from "react";
 import { ActionButton, ViewButton } from "@core/ui/buttons";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
-import { InlineAlert } from "@core/ui/InlineAlert";
 import { Modal } from "@core/ui/Modal";
 import { SearchBox } from "@core/ui/SearchBox";
 import { SidePanel } from "@core/ui/SidePanel";
@@ -258,12 +257,7 @@ export const SlaEventsSection: React.FC<{
                                   </div>
                                 </section>
 
-                                {!events.length ? (
-                                  <InlineAlert
-                                    message="Không có event phù hợp bộ lọc."
-                                    type="info"
-                                  />
-                                ) : (
+                                {events.length > 0 && (
                                   <ol className={styles.timeline}>
                                     {events.map((event) => (
                                       <li key={event.eventKey}>

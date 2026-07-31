@@ -3,6 +3,7 @@ import type {
   ISlaPolicyAdministrationRecord,
   ISlaPolicyDraftInput,
   ISlaPublishCommand,
+  SlaPolicyLifecycleStatus,
   ISlaWarningPolicyDefinition,
 } from "../models/ISlaPolicyAdministration";
 import {
@@ -17,7 +18,7 @@ const TARGET_FIELDS = ["responseMinutes", "onsiteMinutes", "workaroundMinutes", 
 /** Pure rules for Phase 02; repositories call this before persisting a draft or publish version. */
 export default class SlaPolicyAdministrationService {
   public validateDraft(input: ISlaPolicyDraftInput): void {
-    if (!input.code.trim() || !input.name.trim()) throw new Error("SLA code and name are required.");
+    if (!input.code.trim()) throw new Error("SLA code is required.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) throw new Error("Effective from must use YYYY-MM-DD.");
     if (input.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveTo) || input.effectiveTo < input.effectiveFrom)) throw new Error("Effective to must be on or after effective from.");
     if (!Number.isInteger(input.priority) || input.priority <= 0) throw new Error("Priority must be a positive integer.");
@@ -36,7 +37,7 @@ export default class SlaPolicyAdministrationService {
       ...normalizedDraft,
       id: 0,
       version: predecessor ? predecessor.version + 1 : 1,
-      status: "Published",
+      status: normalizedDraft.status,
     };
   }
 
@@ -50,6 +51,12 @@ export default class SlaPolicyAdministrationService {
       }
       return this.createNewCode(command.draft, repository);
     }
+    if (command.intent === "UpdateDraft") {
+      if (!command.sourcePolicyId) {
+        throw new Error("UpdateDraft yêu cầu sourcePolicyId.");
+      }
+      return this.updateDraft(command.sourcePolicyId, command.draft, repository);
+    }
     if (!command.sourcePolicyId) {
       throw new Error("CreateNewVersion yêu cầu sourcePolicyId.");
     }
@@ -58,6 +65,40 @@ export default class SlaPolicyAdministrationService {
       command.draft,
       repository,
     );
+  }
+
+  public async updateDraft(
+    sourcePolicyId: number,
+    draft: ISlaPolicyDraftInput,
+    repository: ISlaPolicyAdministrationRepository,
+  ): Promise<ISlaPolicyAdministrationRecord> {
+    if (!Number.isInteger(sourcePolicyId) || sourcePolicyId <= 0) {
+      throw new Error("sourcePolicyId phải là số nguyên dương.");
+    }
+    const source = await repository.getById(sourcePolicyId);
+    if (!source || source.status !== "Draft") {
+      throw new Error("Chỉ SLA Draft mới được cập nhật trên item hiện tại.");
+    }
+    const normalizedDraft = this.normalizeDraft({ ...draft, code: source.code });
+    this.validateDraft(normalizedDraft);
+    this.ensureNoPublishedOverlap(
+      normalizedDraft,
+      (await repository.getVersionsByCode(source.code)).filter(
+        (item) => item.id !== sourcePolicyId,
+      ),
+    );
+    const latest = await repository.getLatestVersionByCode(source.code);
+    const version = (latest?.version || source.version) + 1;
+    const versionKey = buildSlaCodeVersion(source.code, version);
+    if (await repository.existsByVersionKey(versionKey)) {
+      throw new SlaCodeVersionConflictError(versionKey);
+    }
+    return repository.updateDraft({
+      ...normalizedDraft,
+      id: source.id,
+      version,
+      status: normalizedDraft.status,
+    });
   }
 
   public async createNewCode(
@@ -78,7 +119,7 @@ export default class SlaPolicyAdministrationService {
       ...normalizedDraft,
       id: 0,
       version,
-      status: "Published",
+      status: normalizedDraft.status,
     });
   }
 
@@ -91,9 +132,9 @@ export default class SlaPolicyAdministrationService {
       throw new Error("sourcePolicyId phải là số nguyên dương.");
     }
     const source = await repository.getById(sourcePolicyId);
-    if (!source || source.status !== "Published") {
+    if (!source || source.status === "Archived") {
       throw new Error(
-        "Không thể tạo version mới vì SLA nguồn không còn hợp lệ.",
+        "Không thể cập nhật: SLA nguồn không còn hợp lệ hoặc đã Archived.",
       );
     }
     const code = normalizeSlaCode(source.code);
@@ -112,11 +153,11 @@ export default class SlaPolicyAdministrationService {
     if (await repository.existsByVersionKey(versionKey)) {
       throw new SlaCodeVersionConflictError(versionKey);
     }
-    return repository.publish({
+    return repository.updateDraft({
       ...normalizedDraft,
-      id: 0,
+      id: source.id,
       version,
-      status: "Published",
+      status: normalizedDraft.status,
     });
   }
 
@@ -132,14 +173,23 @@ export default class SlaPolicyAdministrationService {
 
   private normalizeDraft(
     draft: ISlaPolicyDraftInput,
-  ): ISlaPolicyDraftInput {
-    return { ...draft, code: normalizeSlaCode(draft.code) };
+  ): ISlaPolicyDraftInput & { status: SlaPolicyLifecycleStatus } {
+    const code = normalizeSlaCode(draft.code);
+    return {
+      ...draft,
+      code,
+      // SharePoint keeps Title as the technical display value; there is no
+      // separate SLA-name field in the current list schema.
+      name: code,
+      status: draft.status || "Published",
+    };
   }
 
   private ensureNoPublishedOverlap(
-    draft: ISlaPolicyDraftInput,
+    draft: ISlaPolicyDraftInput & { status?: SlaPolicyLifecycleStatus },
     existing: readonly ISlaPolicyAdministrationRecord[],
   ): void {
+    if (draft.status !== "Published") return;
     const conflict = existing.some((item) =>
       item.status === "Published" &&
       normalizeSlaCode(item.code) === draft.code &&

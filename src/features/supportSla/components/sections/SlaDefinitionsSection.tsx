@@ -1,8 +1,6 @@
 import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
-import { ConfirmDialog } from "@core/ui/fields";
-import { InlineAlert } from "@core/ui/InlineAlert";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
   type Column,
@@ -21,9 +19,25 @@ export const SlaDefinitionsSection: React.FC<{
   const [seed, setSeed] =
     React.useState<ISlaPolicyAdministrationRecord>();
   const [formOpen, setFormOpen] = React.useState(false);
-  const [archiveTarget, setArchiveTarget] =
-    React.useState<ISlaPolicyAdministrationRecord>();
-  const [isArchiving, setIsArchiving] = React.useState(false);
+  const [searchText, setSearchText] = React.useState("");
+  const [selectedMonth, setSelectedMonth] = React.useState("all");
+  const [selectedYear, setSelectedYear] = React.useState("all");
+
+  const years = React.useMemo(() => Array.from(new Set(vm.policies
+    .map((policy) => policy.effectiveFrom.slice(0, 4))
+    .filter((year) => /^\d{4}$/.test(year))))
+    .sort((left, right) => right.localeCompare(left)), [vm.policies]);
+
+  const filteredPolicies = React.useMemo(() => {
+    const query = searchText.trim().toLowerCase();
+    return vm.policies.filter((policy) => {
+      const effective = policy.effectiveFrom || "";
+      const matchesMonth = selectedMonth === "all" || effective.slice(5, 7) === selectedMonth;
+      const matchesYear = selectedYear === "all" || effective.slice(0, 4) === selectedYear;
+      const haystack = [policy.code, policy.severity, policy.status].join(" ").toLowerCase();
+      return matchesMonth && matchesYear && (!query || haystack.indexOf(query) >= 0);
+    });
+  }, [searchText, selectedMonth, selectedYear, vm.policies]);
 
   const columns = React.useMemo<
     Column<ISlaPolicyAdministrationRecord>[]
@@ -61,10 +75,7 @@ export const SlaDefinitionsSection: React.FC<{
       width: "150px",
       sortAccessor: (policy) => policy.effectiveFrom,
       render: (policy) => (
-        <div className={styles.cellStack}>
-          <span>{policy.effectiveFrom}</span>
-          <small>Priority {policy.priority}</small>
-        </div>
+        <span>{policy.effectiveFrom}</span>
       ),
     },
     {
@@ -95,10 +106,10 @@ export const SlaDefinitionsSection: React.FC<{
       width: "210px",
       render: (policy) => (
         <div className={styles.compactActions}>
-          {vm.canManageCatalog && policy.status === "Published" && (
+          {vm.canManageCatalog && policy.status !== "Archived" && (
             <ActionButton
               iconName="BranchFork2"
-              label="Tạo version mới"
+              label="Cập nhật"
               onClick={() => {
                 setSeed(policy);
                 setFormOpen(true);
@@ -107,36 +118,10 @@ export const SlaDefinitionsSection: React.FC<{
               variant="ghost"
             />
           )}
-          {vm.canManageCatalog && policy.status !== "Archived" && (
-            <ActionButton
-              iconName="Archive"
-              label="Archive"
-              onClick={() => setArchiveTarget(policy)}
-              size="small"
-              variant="ghost"
-            />
-          )}
         </div>
       ),
     },
   ], [vm.canManageCatalog]);
-
-  const archive = async (): Promise<void> => {
-    if (!archiveTarget) return;
-    setIsArchiving(true);
-    try {
-      if (await vm.archive(archiveTarget.id)) {
-        toast.success(
-          `Đã archive ${archiveTarget.code} v${archiveTarget.version}.`,
-        );
-        setArchiveTarget(undefined);
-      } else {
-        toast.error(vm.error || "Không thể archive SLA.");
-      }
-    } finally {
-      setIsArchiving(false);
-    }
-  };
 
   return (
     <>
@@ -157,14 +142,29 @@ export const SlaDefinitionsSection: React.FC<{
           value: vm.policies.filter((item) => item.status === "Archived").length,
         },
       ]} />
-      <div className={styles.sectionToolbar}>
+      <div className={`${styles.sectionToolbar} ${styles.definitionsToolbar}`}>
+        <div className={styles.definitionsFilters}>
+          <select aria-label="Lọc theo tháng" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)}>
+            <option value="all">Tất cả tháng</option>
+            {Array.from({ length: 12 }, (_, index) => {
+              const month = String(index + 1).padStart(2, "0");
+              return <option key={month} value={month}>Tháng {index + 1}</option>;
+            })}
+          </select>
+          <select aria-label="Lọc theo năm" value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)}>
+            <option value="all">Tất cả năm</option>
+            {years.map((year) => <option key={year} value={year}>{year}</option>)}
+          </select>
+        </div>
+        <div className={styles.definitionsActions}>
+          <input aria-label="Tìm kiếm SLA" placeholder="Tìm kiếm SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
         <span>
-          Published version là immutable; mọi thay đổi tạo version mới.
+          Published version là immutable; cập nhật Published sẽ tạo version mới.
         </span>
         {vm.canManageCatalog && (
           <ActionButton
             iconName="Add"
-            label="Tạo SLA Definition"
+            label="Tạo mới"
             onClick={() => {
               setSeed(undefined);
               setFormOpen(true);
@@ -172,20 +172,14 @@ export const SlaDefinitionsSection: React.FC<{
             variant="full"
           />
         )}
+        </div>
       </div>
-
-      {!vm.canManageCatalog && (
-        <InlineAlert
-          message="Bạn chỉ có quyền xem SLA catalog."
-          type="info"
-        />
-      )}
 
       <DataTable
         columns={columns}
         emptyDescription="Tạo SLA Definition đầu tiên để bắt đầu catalog."
         emptyTitle="Chưa có SLA Definition"
-        items={[...vm.policies]}
+        items={[...filteredPolicies]}
       />
 
       <SlaDefinitionFlow
@@ -193,7 +187,16 @@ export const SlaDefinitionsSection: React.FC<{
         onCancel={() => setFormOpen(false)}
         onPublish={async (draft) => {
           const saved = await vm.publish(draft);
-          if (saved) toast.success("Publish SLA version thành công.");
+          if (saved) {
+            await vm.refreshDefinitions();
+            toast.success(
+            draft.intent === "CreateNewVersion"
+              ? "Cập nhật SLA thành công."
+              : draft.intent === "UpdateDraft"
+                ? "Đã lưu cập nhật Draft."
+                : "Đã lưu SLA Draft.",
+          );
+          }
           else toast.error(vm.error || "Không thể publish SLA.");
           return saved;
         }}
@@ -201,18 +204,6 @@ export const SlaDefinitionsSection: React.FC<{
         seed={seed}
       />
 
-      <ConfirmDialog
-        cancelDisabled={isArchiving}
-        confirmDisabled={isArchiving}
-        confirmLabel={isArchiving ? "Đang archive..." : "Archive"}
-        open={!!archiveTarget}
-        subText={archiveTarget
-          ? `${archiveTarget.code} v${archiveTarget.version} sẽ ngừng được chọn cho cấu hình mới.`
-          : ""}
-        title="Archive SLA version?"
-        onCancel={() => setArchiveTarget(undefined)}
-        onConfirm={() => { void archive(); }}
-      />
     </>
   );
 };

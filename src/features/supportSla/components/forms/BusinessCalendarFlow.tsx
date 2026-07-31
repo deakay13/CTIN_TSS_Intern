@@ -3,7 +3,6 @@ import * as React from "react";
 import { ActionButton, DeleteButton } from "@core/ui/buttons";
 import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
-import { InlineAlert } from "@core/ui/InlineAlert";
 import TimeField from "@core/ui/TimeField/TimeField";
 
 import type {
@@ -105,6 +104,7 @@ export const BusinessCalendarFlow: React.FC<{
     : undefined;
   const valid = !!candidate.code.trim() &&
     !!candidate.name.trim() &&
+    !!candidate.timeZone.trim() &&
     days.length > 0 &&
     !timeError;
 
@@ -270,10 +270,6 @@ export const BusinessCalendarFlow: React.FC<{
               </li>
             ))}
           </ul>
-          <InlineAlert
-            message="Calendar, timezone và ngày nghỉ sẽ được lưu vào SharePoint sau khi bạn xác nhận."
-            type="info"
-          />
         </div>
       )}
 

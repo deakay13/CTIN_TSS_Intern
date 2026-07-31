@@ -2,7 +2,6 @@ import * as React from "react";
 
 import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
-import { InlineAlert } from "@core/ui/InlineAlert";
 
 import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
@@ -120,10 +119,6 @@ export const SlaMappingFlow: React.FC<{
             onChange={(value) => updateMapping({
               severity: value as ISlaProjectSlaMapping["severity"],
             })}
-          />
-          <InlineAlert
-            message="Project đang đi qua gateway contract; sau merge MDM chỉ thay adapter tại composition root."
-            type="info"
           />
         </div>
       )}

@@ -36,6 +36,12 @@ const createRepository = (
       records.push(saved);
       return { ...saved };
     },
+    updateDraft: async (policy) => {
+      const index = records.findIndex((item) => item.id === policy.id);
+      if (index < 0) throw new Error("not found");
+      records[index] = { ...policy };
+      return { ...records[index] };
+    },
     archive: async () => undefined,
   };
 };

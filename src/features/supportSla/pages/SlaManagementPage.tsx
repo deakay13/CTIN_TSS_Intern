@@ -1,7 +1,7 @@
 import * as React from "react";
 
-import { InlineAlert } from "@core/ui/InlineAlert";
 import { PageState } from "@core/ui/page/PageState";
+import { useToast } from "@core/ui/Toast";
 import type { ISupportAccess } from "@features/supportAccess";
 
 import {
@@ -29,7 +29,20 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
   dataSource,
 }) => {
   const vm = useSlaAdministrationVM(actor, dataSource);
+  const toast = useToast();
   const [active, setActive] = React.useState<SlaSection>("definitions");
+  const lastToastError = React.useRef<string>();
+
+  React.useEffect(() => {
+    if (!vm.error) {
+      lastToastError.current = undefined;
+      return;
+    }
+    if (lastToastError.current !== vm.error) {
+      toast.error(vm.error);
+      lastToastError.current = vm.error;
+    }
+  }, [toast, vm.error]);
   if (vm.isLoading) {
     return (
       <section className={styles.workspace} aria-label="Quản trị SLA">
@@ -61,8 +74,6 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
           id={`sla-panel-${active}`}
           role="tabpanel"
         >
-          {vm.error && <InlineAlert message={vm.error} type="error" />}
-
           {active === "definitions" && <SlaDefinitionsSection vm={vm} />}
           {active === "mappings" && <SlaMappingsSection vm={vm} />}
           {active === "calendars" && <SlaCalendarsSection vm={vm} />}

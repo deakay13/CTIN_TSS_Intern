@@ -62,9 +62,8 @@ export default class BusinessCalendarRepository
       try {
         calendars.push(this.map(item, days));
       } catch (caught) {
-        // A partially configured SharePoint item must not prevent Policy,
-        // Mapping and Warning data from loading. The item remains visible in
-        // SharePoint for the owner to complete, but is not selectable in SLA.
+        // An item without its SharePoint identity cannot be edited safely.
+        // Keep the remaining SLA catalog available instead of failing load.
         console.warn("Ignoring invalid Business Calendar item.", {
           id: item.Id,
           title: item.Title,
@@ -108,20 +107,24 @@ export default class BusinessCalendarRepository
     item: ICalendarItem,
     days: readonly ICalendarDayItem[],
   ): IBusinessCalendar {
-    if (!item.Id || !item.Title?.trim() || !item.TimeZoneId?.trim()) {
-      throw new Error("Business calendar item is missing Id, Title or TimeZoneId.");
+    if (!item.Id || !item.Title?.trim()) {
+      throw new Error("Business calendar item is missing Id or Title.");
     }
+    const timeZone = item.TimeZoneId?.trim() || "";
     return {
       id: item.Id,
       code: item.Title,
       name: item.Title,
-      timeZone: item.TimeZoneId,
+      timeZone,
       workingPeriods: DEFAULT_WORKING_PERIODS.map((period) => ({ ...period })),
       holidays: days
         .filter((day) =>
           day.DayType === "Holiday" && day.CalendarId?.Id === item.Id)
         .map((day) => this.mapHoliday(day)),
-      isActive: true,
+      // A missing timezone is a recoverable SharePoint data issue. Show this
+      // calendar in its own section for edit, but never expose it as an SLA
+      // Definition lookup option until the owner completes TimeZoneId.
+      isActive: !!timeZone,
     };
   }
 

@@ -22,6 +22,8 @@ import {
 interface ILookupValue {
   Id: number;
   SeverityCode?: string;
+  Level?: string;
+  Title?: string;
 }
 
 type ISlaDefinitionItem = Record<
@@ -59,6 +61,8 @@ implements ISlaPolicyAdministrationRepository {
           "VersionSLA",
           `${severityField}/Id`,
           `${severityField}/SeverityCode`,
+          `${severityField}/Level`,
+          `${severityField}/Title`,
           `${calendarField}/Id`,
           "ResponseMinutes",
           "OnsiteMinutes",
@@ -75,7 +79,22 @@ implements ISlaPolicyAdministrationRepository {
         top: 200,
       },
     );
-    return items.map((item) => this.map(item));
+    return items.reduce<ISlaPolicyAdministrationRecord[]>((policies, item) => {
+      try {
+        policies.push(this.map(item));
+      } catch (caught) {
+        // Keep the catalog available while surfacing malformed legacy items in
+        // the browser console. Valid rows must not be hidden by one lookup
+        // whose display field was changed in SharePoint.
+        console.warn("Ignoring invalid SLA definition item.", {
+          id: item.Id,
+          slaCode: item.SlaCode,
+          severity: item.SeverityId,
+          error: caught,
+        });
+      }
+      return policies;
+    }, []);
   }
 
   public async getById(
@@ -94,6 +113,8 @@ implements ISlaPolicyAdministrationRepository {
           "VersionSLA",
           "SeverityId/Id",
           "SeverityId/SeverityCode",
+          "SeverityId/Level",
+          "SeverityId/Title",
           "CalendarId/Id",
           "ResponseMinutes",
           "OnsiteMinutes",
@@ -124,6 +145,8 @@ implements ISlaPolicyAdministrationRepository {
           "VersionSLA",
           "SeverityId/Id",
           "SeverityId/SeverityCode",
+          "SeverityId/Level",
+          "SeverityId/Title",
           "CalendarId/Id",
           "ResponseMinutes",
           "OnsiteMinutes",
@@ -170,6 +193,8 @@ implements ISlaPolicyAdministrationRepository {
           "VersionSLA",
           "SeverityId/Id",
           "SeverityId/SeverityCode",
+          "SeverityId/Level",
+          "SeverityId/Title",
           "CalendarId/Id",
           "ResponseMinutes",
           "OnsiteMinutes",
@@ -206,6 +231,7 @@ implements ISlaPolicyAdministrationRepository {
     const normalizedPolicy = {
       ...policy,
       code: normalizeSlaCode(policy.code),
+      name: normalizeSlaCode(policy.code),
     };
     this.validatePolicy(normalizedPolicy);
     const versionKey = buildSlaCodeVersion(
@@ -219,7 +245,6 @@ implements ISlaPolicyAdministrationRepository {
     let created: { Id?: number };
     try {
       created = await this.addItem<{ Id?: number }>(this.listTitle(), {
-        Title: normalizedPolicy.name,
         SlaCode: normalizedPolicy.code,
         SlaCodeVersion: versionKey,
         VersionSLA: normalizedPolicy.version,
@@ -229,7 +254,7 @@ implements ISlaPolicyAdministrationRepository {
         OnsiteMinutes: normalizedPolicy.onsiteMinutes,
         WorkaroundMinutes: normalizedPolicy.workaroundMinutes,
         ResolutionMinutes: normalizedPolicy.resolutionMinutes,
-        Status: "Published",
+        Status: normalizedPolicy.status,
       });
     } catch (caught) {
       if (this.isUniqueConstraintError(caught)) {
@@ -243,7 +268,7 @@ implements ISlaPolicyAdministrationRepository {
     return {
       ...normalizedPolicy,
       id: created.Id,
-      status: "Published",
+      status: normalizedPolicy.status,
     };
   }
 
@@ -258,6 +283,31 @@ implements ISlaPolicyAdministrationRepository {
     await this.updateItem(this.listTitle(), id, { Status: "Archived" });
   }
 
+  public async updateDraft(
+    policy: ISlaPolicyAdministrationRecord,
+  ): Promise<ISlaPolicyAdministrationRecord> {
+    this.ensurePositiveId(policy.id);
+    if (policy.status === "Archived") {
+      throw new Error("Archived SLA versions cannot be updated.");
+    }
+    this.validatePolicy(policy);
+    await this.updateItem(this.listTitle(), policy.id, {
+      SlaCode: normalizeSlaCode(policy.code),
+      SlaCodeVersion: buildSlaCodeVersion(policy.code, policy.version),
+      VersionSLA: policy.version,
+      SeverityIdId: await this.resolveSeverityId(policy.severity),
+      CalendarIdId: policy.businessCalendarId,
+      ResponseMinutes: policy.responseMinutes,
+      OnsiteMinutes: policy.onsiteMinutes,
+      WorkaroundMinutes: policy.workaroundMinutes,
+      ResolutionMinutes: policy.resolutionMinutes,
+      Status: policy.status,
+    });
+    const updated = await this.getById(policy.id);
+    if (!updated) throw new Error("Updated SLA draft could not be reloaded.");
+    return updated;
+  }
+
   private map(item: ISlaDefinitionItem): ISlaPolicyAdministrationRecord {
     const severity = this.severity(item.SeverityId);
     const calendarId = this.lookupId(item.CalendarId);
@@ -266,7 +316,10 @@ implements ISlaPolicyAdministrationRepository {
     return {
       id: this.requiredNumber(item.Id, "Id"),
       code,
-      name: this.optionalString(item.Title) || code,
+      // Title is optional in TSS_SLADefinitions. The business identity and
+      // lookup display value are SlaCode, so a new SLA must not duplicate it
+      // into Title.
+      name: code,
       severity,
       calendarType: calendarId ? "BusinessHours" : "AlwaysOn",
       businessCalendarId: calendarId,
@@ -293,8 +346,8 @@ implements ISlaPolicyAdministrationRepository {
     const result = await this.getItems<Record<string, number | string>>(
       ENV_TSS_SEVERITY_LIST_TITLE,
       {
-        select: ["Id", "SeverityCode"],
-        filter: `SeverityCode eq '${escaped}'`,
+        select: ["Id", "Level"],
+        filter: `Level eq '${escaped}'`,
         top: 2,
       },
     );
@@ -308,8 +361,8 @@ implements ISlaPolicyAdministrationRepository {
   }
 
   private validatePolicy(policy: ISlaPolicyAdministrationRecord): void {
-    if (!policy.code.trim() || !policy.name.trim()) {
-      throw new Error("SLA code and name are required.");
+    if (!policy.code.trim()) {
+      throw new Error("SLA code is required.");
     }
     if (!Number.isInteger(policy.version) || policy.version <= 0) {
       throw new Error("SLA version must be a positive integer.");
@@ -325,7 +378,9 @@ implements ISlaPolicyAdministrationRepository {
   }
 
   private severity(value: ISlaDefinitionItem[string]): TicketSeverity {
-    const code = typeof value === "object" ? value.SeverityCode : undefined;
+    const code = typeof value === "object" && value
+      ? value.Level || value.SeverityCode || value.Title
+      : undefined;
     if (
       code === "Critical" ||
       code === "High" ||
@@ -370,11 +425,6 @@ implements ISlaPolicyAdministrationRepository {
       throw new Error(`SLA definition field '${field}' is required.`);
     }
     return value;
-  }
-
-  private optionalString(value: ISlaDefinitionItem[string]):
-  string | undefined {
-    return typeof value === "string" && value.trim() ? value : undefined;
   }
 
   private requiredNumber(

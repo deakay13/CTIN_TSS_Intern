@@ -25,9 +25,18 @@ export interface ISlaPolicyAdministrationRecord {
   status: SlaPolicyLifecycleStatus;
 }
 
-export type ISlaPolicyDraftInput = Omit<ISlaPolicyAdministrationRecord, "id" | "version" | "status">;
+export type ISlaPolicyDraftInput = Omit<
+  ISlaPolicyAdministrationRecord,
+  "id" | "version" | "status"
+> & {
+  /** Status is selectable when deriving an immutable published version. */
+  status?: SlaPolicyLifecycleStatus;
+};
 
-export type SlaPublishIntent = "CreateNewCode" | "CreateNewVersion";
+export type SlaPublishIntent =
+  | "CreateNewCode"
+  | "CreateNewVersion"
+  | "UpdateDraft";
 
 export interface ISlaPublishCommand {
   intent: SlaPublishIntent;

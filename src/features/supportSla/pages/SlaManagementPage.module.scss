@@ -309,6 +309,45 @@
   justify-content: flex-end;
 }
 
+.definitionsToolbar {
+  min-height: 46px;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  background: #f8fafc;
+}
+
+.definitionsFilters,
+.definitionsActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.definitionsFilters select,
+.definitionsActions input {
+  box-sizing: border-box;
+  height: 34px;
+  border: 1px solid var(--sla-border);
+  border-radius: 5px;
+  background: #fff;
+  color: #173e5d;
+  font-size: 12px;
+  padding: 0 9px;
+}
+
+.definitionsActions {
+  margin-left: auto;
+}
+
+.definitionsActions input {
+  width: 220px;
+}
+
+.definitionsToolbar .definitionsActions button {
+  min-height: 34px;
+  padding: 5px 12px;
+}
+
 .eventPageHeader h3 {
   margin: 0;
   color: #102f4b;
@@ -909,6 +948,11 @@
     width: 100%;
   }
 
+  .definitionsToolbar {
+    flex-direction: row;
+    align-items: center;
+  }
+
   .automationHeader > div.compactActions {
     width: 100%;
     flex-direction: column;
@@ -971,6 +1015,25 @@
 
   .controlDecision {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .definitionsToolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .definitionsFilters,
+  .definitionsActions {
+    width: 100%;
+  }
+
+  .definitionsFilters select,
+  .definitionsActions input,
+  .definitionsActions button {
+    flex: 1 1 0;
+    width: auto;
   }
 }
 

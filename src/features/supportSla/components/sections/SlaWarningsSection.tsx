@@ -2,7 +2,6 @@ import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
 import { ConfirmDialog } from "@core/ui/fields";
-import { InlineAlert } from "@core/ui/InlineAlert";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
   type Column,
@@ -319,13 +318,6 @@ export const SlaWarningsSection: React.FC<{
       />
 
       <h3 className={styles.subsectionTitle}>Notification delivery log</h3>
-      {vm.notificationIssues.map((issue) => (
-        <InlineAlert
-          key={`${issue.warningRuleId}-${issue.code}`}
-          message={issue.message}
-          type="error"
-        />
-      ))}
       <DataTable
         columns={logColumns}
         emptyDescription="Chạy Evaluate outbox để sinh notification candidate."
