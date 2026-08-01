@@ -118,9 +118,9 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
           vm.dismissMutationError();
           vm.setSelected(template);
         }}
-        onStartDraft={(templateType) => {
+        onStartDraft={(templateType, scope) => {
           setPublishAttempted(false);
-          void vm.startDraft(templateType);
+          void vm.startDraft(templateType, scope);
         }}
         onArchive={() => void vm.archive()}
         onPreviewSampleChange={(key) => {

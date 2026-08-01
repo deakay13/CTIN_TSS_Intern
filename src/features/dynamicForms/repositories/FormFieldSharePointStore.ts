@@ -52,12 +52,10 @@ extends FrmSharePointRepository {
         top: 500,
       },
     );
-    const desiredCodes: Record<string, boolean> = {};
     let completedOperations = 0;
     try {
       for (const field of fields) {
         const normalizedCode = field.fieldCode.trim().toUpperCase();
-        desiredCodes[normalizedCode] = true;
         const existing = stored.find((item) =>
           String(item[FORM_FIELD_FIELDS.fieldCode] || "")
             .trim().toUpperCase() === normalizedCode);
@@ -73,14 +71,6 @@ extends FrmSharePointRepository {
           await this.addItem(this.listTitle, payload);
         }
         completedOperations += 1;
-      }
-      for (const item of stored) {
-        const code = String(item[FORM_FIELD_FIELDS.fieldCode] || "")
-          .trim().toUpperCase();
-        if (item.Id && !desiredCodes[code]) {
-          await this.deleteItem(this.listTitle, item.Id);
-          completedOperations += 1;
-        }
       }
     } catch (error) {
       const detail = error instanceof Error ? error.message : "Lỗi không xác định.";

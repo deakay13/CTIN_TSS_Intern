@@ -22,6 +22,7 @@ export const useFormTemplateDesignerVM = ({
 }: IUseFormTemplateDesignerVMOptions) => {
   const [template, setTemplate] = React.useState<IFormTemplateVersion>();
   const [fields, setFields] = React.useState<readonly IFormFieldDefinition[]>([]);
+  const fieldsRef = React.useRef<readonly IFormFieldDefinition[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string>();
@@ -41,6 +42,7 @@ export const useFormTemplateDesignerVM = ({
         fieldService.getFields(templateCode, version),
       ]);
       setTemplate(loadedTemplate);
+      fieldsRef.current = loadedFields;
       setFields(loadedFields);
     } catch (reason) {
       setLoadError(presentFrmError(
@@ -62,20 +64,24 @@ export const useFormTemplateDesignerVM = ({
     try {
       if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
       setTemplate(await lifecycleService.updateExistingDraft(template));
-      setFields(await fieldService.saveFields(templateCode, version, fields));
+      const savedFields = await fieldService.saveFields(
+        templateCode,
+        version,
+        fieldsRef.current,
+      );
+      fieldsRef.current = savedFields;
+      setFields(savedFields);
     } catch (reason) {
       showMutationError(presentFrmError(
         reason,
         "Không thể lưu cấu hình trường. Vui lòng thử lại.",
       ));
-      throw reason;
     } finally {
       setIsSaving(false);
     }
   }, [
     dismissMutationError,
     fieldService,
-    fields,
     lifecycleService,
     showMutationError,
     templateCode,
@@ -89,7 +95,13 @@ export const useFormTemplateDesignerVM = ({
     try {
       if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
       await lifecycleService.updateExistingDraft(template);
-      await fieldService.saveFields(templateCode, version, fields);
+      const savedFields = await fieldService.saveFields(
+        templateCode,
+        version,
+        fieldsRef.current,
+      );
+      fieldsRef.current = savedFields;
+      setFields(savedFields);
       setTemplate(await lifecycleService.publish(templateCode, version));
       setPublishOpen(false);
     } catch (reason) {
@@ -103,7 +115,6 @@ export const useFormTemplateDesignerVM = ({
   }, [
     dismissMutationError,
     fieldService,
-    fields,
     lifecycleService,
     showMutationError,
     templateCode,
@@ -164,6 +175,7 @@ export const useFormTemplateDesignerVM = ({
     nextFields: readonly IFormFieldDefinition[],
   ): void => {
     dismissMutationError();
+    fieldsRef.current = nextFields;
     setFields(nextFields);
   }, [dismissMutationError]);
 

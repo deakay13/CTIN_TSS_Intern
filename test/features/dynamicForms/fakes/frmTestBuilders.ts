@@ -155,6 +155,7 @@ export const createFrmTestRuntime = (
     emailService: new EmailTemplateService(
       emails,
       authorization,
+      scopes,
       capabilities,
     ),
     fieldService: new FieldDefinitionService(templates, authorization),

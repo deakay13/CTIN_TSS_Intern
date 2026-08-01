@@ -7,6 +7,7 @@ import {
   type EmailVariableValues,
   type IEmailTemplate,
 } from "../models/emailTemplate";
+import type { IFormTemplateScope } from "../models/formTemplate";
 import type { IFrmFinding } from "../models/frmFinding";
 import { hasBlockingFindings } from "../models/frmFinding";
 import EmailTemplateService from "../services/EmailTemplateService";
@@ -117,7 +118,7 @@ export const useEmailTemplateVM = ({
 
   const save = React.useCallback(async (): Promise<void> => {
     if (selected) {
-      const nextFindings = service.getDraftFindings(selected);
+      const nextFindings = await service.validateDraft(selected);
       setFindings(nextFindings);
       if (hasBlockingFindings(nextFindings)) return;
       await runMutation(() => service.saveDraft(selected));
@@ -126,22 +127,22 @@ export const useEmailTemplateVM = ({
 
   const startDraft = React.useCallback(async (
     templateType: EmailTemplateType,
+    scope: IFormTemplateScope = { type: "Default" },
   ): Promise<void> => {
     dismissMutationError();
     setPreview(undefined);
     setFindings([]);
-    const existingDraft = templates.find((template) =>
-      template.templateType === templateType &&
-      template.scope.type === "Default" &&
-      template.status === "Draft");
-    if (existingDraft) {
-      setSelected(existingDraft);
+    const requestedKey = getEmailTemplateKey({ templateType, scope });
+    const existing = templates.find((template) =>
+      getEmailTemplateKey(template) === requestedKey);
+    if (existing) {
+      setSelected(existing);
       return;
     }
     setSelected({
       templateType,
       status: "Draft",
-      scope: { type: "Default" },
+      scope: { ...scope },
       priority: DEFAULT_EMAIL_TEMPLATE_PRIORITY,
       subject: "",
       body: "",
@@ -150,6 +151,9 @@ export const useEmailTemplateVM = ({
 
   const publish = React.useCallback(async (): Promise<boolean> => {
     if (selected) {
+      const nextFindings = await service.validateDraft(selected);
+      setFindings(nextFindings);
+      if (hasBlockingFindings(nextFindings)) return false;
       return !!await runMutation(() =>
         service.publish(getEmailTemplateIdentity(selected)));
     }
@@ -158,9 +162,9 @@ export const useEmailTemplateVM = ({
 
   const canPublish = React.useMemo(
     () => typeof service?.canPublish === "function"
-      ? service.canPublish(selected)
+      ? service.canPublish(selected) && !hasBlockingFindings(findings)
       : false,
-    [selected, service],
+    [findings, selected, service],
   );
 
   const canArchive = React.useMemo(

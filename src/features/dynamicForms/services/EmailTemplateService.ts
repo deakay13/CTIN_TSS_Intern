@@ -1,6 +1,7 @@
 import type { IEmailTemplateRepository } from "../contracts/IEmailTemplateRepository";
 import type { IFrmAuthorizationPort } from "../contracts/IFrmAuthorizationPort";
 import type { IFrmRuntimeCapabilities } from "../contracts/IFrmRuntimeCapabilities";
+import type { IFrmScopeCatalogPort } from "../contracts/IFrmScopeCatalogPort";
 import type {
   IEmailTemplateIdentity,
   IEmailTemplate,
@@ -14,6 +15,7 @@ export default class EmailTemplateService {
   public constructor(
     private readonly templates: IEmailTemplateRepository,
     private readonly authorization: IFrmAuthorizationPort,
+    private readonly scopes: IFrmScopeCatalogPort,
     private readonly capabilities: IFrmRuntimeCapabilities,
   ) {}
 
@@ -46,12 +48,47 @@ export default class EmailTemplateService {
     ];
   }
 
+  public async validateDraft(
+    draft?: IEmailTemplate,
+  ): Promise<readonly IFrmFinding[]> {
+    if (!draft) return [];
+    const normalized = normalizeEmailTemplate(draft);
+    const findings = [...this.getDraftFindings(normalized)];
+    const scope = normalized.scope;
+    if (scope.type === "Default" || !scope.valueKey?.trim()) {
+      return findings;
+    }
+
+    try {
+      const isActive = await this.scopes.isActiveScopeKey(
+        scope.type,
+        scope.valueKey,
+      );
+      if (!isActive) {
+        findings.push({
+          code: "EMAIL_SCOPE_VALUE_INACTIVE",
+          severity: "blocking",
+          fieldCode: "ScopeValueKey",
+          message: "Giá trị phạm vi không tồn tại hoặc không còn hoạt động.",
+        });
+      }
+    } catch {
+      findings.push({
+        code: "EMAIL_SCOPE_VALUE_UNVERIFIED",
+        severity: "blocking",
+        fieldCode: "ScopeValueKey",
+        message: "Không thể xác minh giá trị phạm vi. Vui lòng thử lại.",
+      });
+    }
+    return findings;
+  }
+
   public async saveDraft(
     draft: IEmailTemplate,
   ): Promise<IEmailTemplate> {
     this.require("ManageTemplates");
     const normalized = normalizeEmailTemplate(draft);
-    this.assertValidDraft(normalized);
+    await this.assertValidDraft(normalized);
     return normalizeEmailTemplate(
       await this.templates.saveDraft(normalized),
     );
@@ -73,7 +110,7 @@ export default class EmailTemplateService {
         `Không tìm thấy mẫu email ${identity.templateType}.`,
       );
     }
-    this.assertValidDraft(draft);
+    await this.assertValidDraft(draft);
     return normalizeEmailTemplate(
       await this.templates.publish(identity),
     );
@@ -90,11 +127,11 @@ export default class EmailTemplateService {
     return normalizeEmailTemplate(await this.templates.archive(identity));
   }
 
-  private assertValidDraft(draft: IEmailTemplate): void {
+  private async assertValidDraft(draft: IEmailTemplate): Promise<void> {
     if (draft.status !== "Draft") {
       throw new Error("Chỉ có thể chỉnh sửa mẫu email ở trạng thái Bản nháp.");
     }
-    const findings = this.getDraftFindings(draft);
+    const findings = await this.validateDraft(draft);
     if (findings.length) {
       throw new Error(findings.map((finding) => finding.message).join(" "));
     }

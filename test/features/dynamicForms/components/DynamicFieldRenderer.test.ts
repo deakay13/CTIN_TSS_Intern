@@ -34,4 +34,25 @@ describe("DynamicFieldRenderer", () => {
       renderer.unmount();
     });
   });
+
+  it("renders configured help text below Choice and MultiChoice controls", () => {
+    (["Choice", "MultiChoice"] as const).forEach((type) => {
+      const renderer = create(React.createElement(DynamicFieldRenderer, {
+        field: {
+          fieldCode: `${type}Help`,
+          label: type,
+          type,
+          required: false,
+          displayOrder: 1,
+          choices: ["A", "B"],
+          helpText: `Hướng dẫn ${type}`,
+        },
+        value: undefined,
+        onChange: jest.fn(),
+      }));
+
+      expect(JSON.stringify(renderer.toJSON())).toContain(`Hướng dẫn ${type}`);
+      renderer.unmount();
+    });
+  });
 });

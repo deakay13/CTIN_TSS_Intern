@@ -32,6 +32,13 @@ describe("useTemplatePreviewVM", () => {
         defaultValue: "test@ctin.vn",
         displayOrder: 2,
       },
+      {
+        fieldCode: "Field3",
+        label: "Đồng ý",
+        type: "YesNo",
+        required: true,
+        displayOrder: 3,
+      },
     ],
   };
 
@@ -43,6 +50,7 @@ describe("useTemplatePreviewVM", () => {
 
     expect(hook.getResult().answers).toEqual({
       Field2: "test@ctin.vn",
+      Field3: false,
     });
     expect(hook.getResult().findings).toEqual([]);
     expect(hook.getResult().hasSubmitted).toBe(false);

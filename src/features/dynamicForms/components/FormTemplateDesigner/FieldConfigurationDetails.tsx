@@ -21,6 +21,12 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
   };
   const isText = field.type === "SingleLine" || field.type === "MultipleLines";
   const isChoice = field.type === "Choice" || field.type === "MultiChoice";
+  const numberRangeError = field.type === "Number" &&
+    field.validation?.min !== undefined &&
+    field.validation?.max !== undefined &&
+    field.validation.min > field.validation.max
+    ? "Giá trị tối đa phải lớn hơn hoặc bằng giá trị tối thiểu."
+    : undefined;
 
   return (
     <div className={styles.fieldConfiguration}>
@@ -110,6 +116,7 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
             label="Giá trị tối đa"
             type="number"
             value={field.validation?.max === undefined ? "" : String(field.validation.max)}
+            errorMessage={numberRangeError}
             disabled={disabled}
             onChange={(_event, value) => updateValidation({
               max: value ? Number(value) : undefined,

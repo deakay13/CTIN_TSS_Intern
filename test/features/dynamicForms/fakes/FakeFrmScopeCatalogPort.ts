@@ -9,7 +9,15 @@ implements IFrmScopeCatalogPort {
     scopeType: FormScopeType,
     valueKey: string,
   ): Promise<boolean> {
-    return scopeType === "Default" || valueKey.trim().length > 0;
+    if (scopeType === "Default") return !valueKey.trim();
+    const activeKeys: Partial<Record<FormScopeType, readonly string[]>> = {
+      Customer: ["CUSTOMER-01"],
+      Project: ["PROJECT-01"],
+      Severity: ["SEV-HIGH"],
+      Status: ["IN-PROGRESS"],
+    };
+    return (activeKeys[scopeType] || []).indexOf(
+      valueKey.trim().toUpperCase(),
+    ) >= 0;
   }
 }
-

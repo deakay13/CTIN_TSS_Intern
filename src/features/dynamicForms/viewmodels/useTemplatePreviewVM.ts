@@ -23,6 +23,10 @@ const createInitialAnswers = (
   if (!form) return {};
   const initial: Record<string, FormAnswerValue> = {};
   form.fields.forEach((field) => {
+    if (field.type === "YesNo" && field.defaultValue === undefined) {
+      initial[field.fieldCode] = false;
+      return;
+    }
     if (
       field.defaultValue !== undefined &&
       field.defaultValue !== null &&

@@ -25,6 +25,84 @@ const FIELDS: readonly IFormFieldDefinition[] = [{
 }];
 
 describe("useFormTemplateDesignerVM publish flow", () => {
+  it("saves the latest field collection even before React has rendered that state", async () => {
+    const latestFields: readonly IFormFieldDefinition[] = [
+      ...FIELDS,
+      {
+        fieldCode: "AffectedChannels",
+        label: "Kênh bị ảnh hưởng",
+        type: "MultiChoice",
+        required: true,
+        displayOrder: 2,
+        choices: ["Portal", "Email"],
+      },
+    ];
+    const fieldService = {
+      getFields: jest.fn(async () => FIELDS),
+      saveFields: jest.fn(async () => latestFields),
+      validateFields: jest.fn(() => []),
+    } as unknown as FieldDefinitionService;
+    const lifecycleService = {
+      canCreateIndependentVersions: true,
+      get: jest.fn(async () => DRAFT),
+      getDraftFindings: jest.fn(() => []),
+      getPublishFindings: jest.fn(() => []),
+      updateExistingDraft: jest.fn(async () => DRAFT),
+    } as unknown as FormTemplateLifecycleService;
+    const hook = await renderHook(
+      () => useFormTemplateDesignerVM({
+        templateCode: DRAFT.templateCode,
+        version: DRAFT.version,
+        fieldService,
+        lifecycleService,
+      }),
+      {},
+    );
+
+    await act(async () => {
+      hook.getResult().setFields(latestFields);
+      await hook.getResult().saveFields();
+    });
+
+    expect((fieldService.saveFields as jest.Mock).mock.calls[0][2])
+      .toEqual(latestFields);
+    hook.unmount();
+  });
+
+  it("keeps a field-save failure in UI state without rejecting the page command", async () => {
+    const fieldService = {
+      getFields: jest.fn(async () => FIELDS),
+      saveFields: jest.fn(async () => {
+        throw new Error("Invalid field configuration.");
+      }),
+      validateFields: jest.fn(() => []),
+    } as unknown as FieldDefinitionService;
+    const lifecycleService = {
+      canCreateIndependentVersions: true,
+      get: jest.fn(async () => DRAFT),
+      getDraftFindings: jest.fn(() => []),
+      getPublishFindings: jest.fn(() => []),
+      updateExistingDraft: jest.fn(async () => DRAFT),
+    } as unknown as FormTemplateLifecycleService;
+    const hook = await renderHook(
+      () => useFormTemplateDesignerVM({
+        templateCode: DRAFT.templateCode,
+        version: DRAFT.version,
+        fieldService,
+        lifecycleService,
+      }),
+      {},
+    );
+
+    await act(async () => {
+      await hook.getResult().saveFields();
+    });
+
+    expect(hook.getResult().mutationError)
+      .toBe("Invalid field configuration.");
+    act(() => hook.unmount());
+  });
+
   it("retains the confirmation state and Draft when publish fails", async () => {
     const fieldService = {
       getFields: jest.fn(async () => FIELDS),

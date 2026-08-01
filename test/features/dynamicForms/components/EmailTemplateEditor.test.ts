@@ -107,7 +107,10 @@ describe("EmailTemplateEditor", () => {
     act(() => {
       button("Tiếp tục").props.onClick();
     });
-    expect(onStartDraft).toHaveBeenCalledWith("Acknowledgement");
+    expect(onStartDraft).toHaveBeenCalledWith("Acknowledgement", {
+      type: "Default",
+      valueKey: undefined,
+    });
     renderer.unmount();
   });
 

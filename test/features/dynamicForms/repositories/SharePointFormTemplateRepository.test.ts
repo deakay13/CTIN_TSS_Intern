@@ -138,6 +138,50 @@ describe("SharePointFormTemplateRepository", () => {
     );
   });
 
+  it("does not hard-delete stored fields when a stale client payload omits one", async () => {
+    const repository = createRepository();
+    jest.spyOn(repository, "getItems")
+      .mockResolvedValue(result([item(2, "Draft", 20)]) as never);
+    const fieldStore = (repository as unknown as {
+      fields: {
+        getAllItems: jest.Mock;
+        updateItemWithEtag: jest.Mock;
+        deleteItem: jest.Mock;
+      };
+    }).fields;
+    fieldStore.getAllItems = jest.fn()
+      .mockResolvedValueOnce([{
+        Id: 91,
+        FieldCode: "RootCause",
+        FieldLabel: "Nguyên nhân",
+        FieldType: "MultipleLines",
+        IsRequired: true,
+        DisplayOrder: 1,
+        OptionsJson: null,
+      }, {
+        Id: 92,
+        FieldCode: "Workaround",
+        FieldLabel: "Giải pháp",
+        FieldType: "MultipleLines",
+        IsRequired: false,
+        DisplayOrder: 2,
+        OptionsJson: null,
+      }])
+      .mockResolvedValueOnce([]);
+    fieldStore.updateItemWithEtag = jest.fn().mockResolvedValue(undefined);
+    fieldStore.deleteItem = jest.fn().mockResolvedValue(undefined);
+
+    await repository.saveFields("TMP01", 2, [{
+      fieldCode: "RootCause",
+      label: "Nguyên nhân",
+      type: "MultipleLines",
+      required: true,
+      displayOrder: 1,
+    }]);
+
+    expect(fieldStore.deleteItem).not.toHaveBeenCalled();
+  });
+
   it("reports a partial Form Field save with completed operation count", async () => {
     const repository = createRepository();
     jest.spyOn(repository, "getItems")

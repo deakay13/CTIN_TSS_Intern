@@ -37,20 +37,33 @@ export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
     onBlur,
   };
   const detailsId = `frm-field-${field.fieldCode}-details`;
+  const choiceHelpText = field.helpText ? (
+    <span className={styles.fieldHelpText}>{field.helpText}</span>
+  ) : null;
 
   switch (field.type) {
     case "MultipleLines":
       return <TextField {...common} multiline rows={4} value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
     case "Choice":
-      return <Dropdown {...common} options={choiceOptions} selectedKey={typeof value === "string" ? value : undefined} onChange={(_event, option) => onChange(String(option?.key || ""))} />;
+      return (
+        <>
+          <Dropdown {...common} options={choiceOptions} selectedKey={typeof value === "string" ? value : undefined} onChange={(_event, option) => onChange(String(option?.key || ""))} />
+          {choiceHelpText}
+        </>
+      );
     case "MultiChoice":
-      return <Dropdown {...common} multiSelect options={choiceOptions} selectedKeys={Array.isArray(value) ? value.slice() : []} onChange={(_event, option) => {
-        if (!option) return;
-        const current = Array.isArray(value) ? value.slice() : [];
-        onChange(option.selected
-          ? [...current, String(option.key)]
-          : current.filter((item) => item !== String(option.key)));
-      }} />;
+      return (
+        <>
+          <Dropdown {...common} multiSelect options={choiceOptions} selectedKeys={Array.isArray(value) ? value.slice() : []} onChange={(_event, option) => {
+            if (!option) return;
+            const current = Array.isArray(value) ? value.slice() : [];
+            onChange(option.selected
+              ? [...current, String(option.key)]
+              : current.filter((item) => item !== String(option.key)));
+          }} />
+          {choiceHelpText}
+        </>
+      );
     case "Number":
       return <TextField {...common} type="number" value={typeof value === "number" ? String(value) : ""} onChange={(_event, next) => onChange(next === "" ? null : Number(next))} />;
     case "DateTime":

@@ -47,6 +47,7 @@ export const useMockFrmRuntime = (
       emailService: new EmailTemplateService(
         emails,
         authorization,
+        scopes,
         FRM_MOCK_CAPABILITIES,
       ),
       fieldService: new FieldDefinitionService(templates, authorization),

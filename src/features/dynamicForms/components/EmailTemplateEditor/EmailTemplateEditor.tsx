@@ -15,6 +15,7 @@ import {
 import type { IFrmFinding } from "../../models/frmFinding";
 import {
   FORM_SCOPE_TYPES,
+  type IFormTemplateScope,
   type FormScopeType,
 } from "../../models/formTemplate";
 import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
@@ -54,7 +55,10 @@ export interface IEmailTemplateEditorProps {
   canArchive?: boolean;
   onTemplates(): void;
   onSelect(template: IEmailTemplate): void;
-  onStartDraft(templateType: EmailTemplateType): void;
+  onStartDraft(
+    templateType: EmailTemplateType,
+    scope: IFormTemplateScope,
+  ): void;
   onArchive(): void;
   onPreviewSampleChange(key: string): void;
   onChange(changes: Partial<IEmailTemplate>): void;
@@ -138,8 +142,8 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
         {isStartingDraft && (
           <EmailTemplateStartDraft
-            onStart={(templateType) => {
-              onStartDraft(templateType);
+            onStart={(templateType, scope) => {
+              onStartDraft(templateType, scope);
               setIsStartingDraft(false);
             }}
             onCancel={() => setIsStartingDraft(false)}

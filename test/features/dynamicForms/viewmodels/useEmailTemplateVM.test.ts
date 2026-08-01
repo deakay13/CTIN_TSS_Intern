@@ -16,14 +16,19 @@ const PUBLISHED: IEmailTemplate = {
 const SAMPLE_VALUES = { TicketNumber: "TSS-001" } as const;
 const EMPTY_VALUES = {} as const;
 
-const createService = (overrides: Partial<EmailTemplateService> = {}) => ({
-  list: jest.fn(async () => [PUBLISHED]),
-  canPublish: jest.fn(() => false),
-  canArchive: jest.fn(() => false),
-  getDraftFindings: jest.fn(() => []),
-  saveDraft: jest.fn(async (template: IEmailTemplate) => template),
-  ...overrides,
-}) as unknown as EmailTemplateService;
+const createService = (overrides: Partial<EmailTemplateService> = {}) => {
+  const getDraftFindings = overrides.getDraftFindings || jest.fn(() => []);
+  return {
+    list: jest.fn(async () => [PUBLISHED]),
+    canPublish: jest.fn(() => false),
+    canArchive: jest.fn(() => false),
+    getDraftFindings,
+    validateDraft: jest.fn(async (template: IEmailTemplate) =>
+      getDraftFindings(template)),
+    saveDraft: jest.fn(async (template: IEmailTemplate) => template),
+    ...overrides,
+  } as unknown as EmailTemplateService;
+};
 
 describe("useEmailTemplateVM", () => {
   it("starts a local Draft without inventing an Email version", async () => {
@@ -47,6 +52,25 @@ describe("useEmailTemplateVM", () => {
       body: "",
     }));
     expect(hook.getResult().selected).not.toHaveProperty("version");
+    hook.unmount();
+  });
+
+  it("selects the existing Email identity instead of creating a Draft that cannot be saved", async () => {
+    const service = createService();
+    const hook = await renderHook(
+      () => useEmailTemplateVM({
+        service,
+        previewService: new TemplatePreviewService(),
+        sampleValues: SAMPLE_VALUES,
+      }),
+      {},
+    );
+
+    await act(async () => {
+      await hook.getResult().startDraft("Acknowledgement", { type: "Default" });
+    });
+
+    expect(hook.getResult().selected).toEqual(PUBLISHED);
     hook.unmount();
   });
 
@@ -78,6 +102,41 @@ describe("useEmailTemplateVM", () => {
       expect.objectContaining({ fieldCode: "Subject" }),
     ]);
     expect(hook.getResult().mutationError).toBeUndefined();
+    hook.unmount();
+  });
+
+  it("uses asynchronous scope-catalog findings to block persistence inline", async () => {
+    const saveDraft = jest.fn(async (template: IEmailTemplate) => template);
+    const service = createService({
+      saveDraft,
+      validateDraft: jest.fn(async () => [{
+        code: "EMAIL_SCOPE_VALUE_INACTIVE",
+        severity: "blocking" as const,
+        message: "Giá trị phạm vi không tồn tại hoặc không còn hoạt động.",
+        fieldCode: "ScopeValueKey",
+      }]),
+    });
+    const hook = await renderHook(
+      () => useEmailTemplateVM({
+        service,
+        previewService: new TemplatePreviewService(),
+        sampleValues: EMPTY_VALUES,
+      }),
+      {},
+    );
+
+    await act(async () => {
+      await hook.getResult().startDraft("Closure", {
+        type: "Project",
+        valueKey: "UNKNOWN-PROJECT",
+      });
+      await hook.getResult().save();
+    });
+
+    expect(saveDraft).not.toHaveBeenCalled();
+    expect(hook.getResult().findings).toEqual([
+      expect.objectContaining({ fieldCode: "ScopeValueKey" }),
+    ]);
     hook.unmount();
   });
 });

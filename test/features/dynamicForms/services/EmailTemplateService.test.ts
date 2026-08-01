@@ -87,6 +87,30 @@ describe("Email Template lifecycle", () => {
     );
   });
 
+  it("rejects a non-default scope key that is absent from the scope catalog", async () => {
+    const { emailService } = createFrmTestRuntime(manager);
+    const draft = (await emailService.list()).find((item) =>
+      item.templateType === "Resolution")!;
+
+    const findings = await emailService.validateDraft({
+      ...draft,
+      scope: { type: "Project", valueKey: "UNKNOWN-PROJECT" },
+    });
+
+    expect(findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        code: "EMAIL_SCOPE_VALUE_INACTIVE",
+        fieldCode: "ScopeValueKey",
+        severity: "blocking",
+      }),
+    ]));
+
+    await expect(emailService.saveDraft({
+      ...draft,
+      scope: { type: "Project", valueKey: "UNKNOWN-PROJECT" },
+    })).rejects.toThrow("Giá trị phạm vi không tồn tại");
+  });
+
   it("associates unsafe or unknown variables with their content field", async () => {
     const { emailService } = createFrmTestRuntime(manager);
     const draft = (await emailService.list()).find((item) =>

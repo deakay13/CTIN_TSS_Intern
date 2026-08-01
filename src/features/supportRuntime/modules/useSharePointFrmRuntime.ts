@@ -60,6 +60,7 @@ export const useSharePointFrmRuntime = (
             emailService: new EmailTemplateService(
               dependencies.emails,
               dependencies.authorization,
+              dependencies.scopes,
               FRM_SHAREPOINT_CAPABILITIES,
             ),
             fieldService: new FieldDefinitionService(

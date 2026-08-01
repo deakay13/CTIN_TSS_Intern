@@ -143,4 +143,34 @@ describe("FormTemplateDesigner", () => {
     expect(output).not.toContain("Phát hành mẫu");
     renderer.unmount();
   });
+
+  it("shows a local error below the maximum value when a Number range is reversed", () => {
+    const testGlobal = global as unknown as { window?: unknown };
+    const originalWindow = testGlobal.window;
+    testGlobal.window = global;
+    const numberField: IFormFieldDefinition = {
+      fieldCode: "AffectedUsers",
+      label: "Số người dùng bị ảnh hưởng",
+      type: "Number",
+      required: false,
+      displayOrder: 1,
+      validation: { min: 10, max: 1 },
+    };
+    try {
+      const renderer = create(React.createElement(FormTemplateFieldEditor, {
+        field: numberField,
+        index: 0,
+        total: 1,
+        onChange: jest.fn(),
+        onMoveUp: jest.fn(),
+        onMoveDown: jest.fn(),
+      }));
+
+      expect(JSON.stringify(renderer.toJSON()))
+        .toContain("Giá trị tối đa phải lớn hơn hoặc bằng giá trị tối thiểu.");
+      renderer.unmount();
+    } finally {
+      testGlobal.window = originalWindow;
+    }
+  });
 });
