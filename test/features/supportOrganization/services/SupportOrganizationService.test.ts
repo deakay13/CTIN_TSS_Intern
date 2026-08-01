@@ -34,6 +34,43 @@ describe('SupportOrganizationService', () => {
 
   });
 
+  describe('validateAssignableTeam', () => {
+    it('returns the canonical code for an active team', async () => {
+      const result = await service.validateAssignableTeam('  team_net_hn  ');
+
+      expect(result).toEqual({ isValid: true, teamCode: 'TEAM_NET_HN' });
+    });
+
+    it('rejects an empty team code', async () => {
+      const result = await service.validateAssignableTeam('   ');
+
+      expect(result).toEqual({
+        isValid: false,
+        message: 'Vui lòng chọn một Đội HTKT trong danh sách.',
+      });
+    });
+
+    it('rejects a missing or inactive team', async () => {
+      await expect(service.validateAssignableTeam('TEAM_DOES_NOT_EXIST')).resolves.toEqual({
+        isValid: false,
+        message: 'Đội HTKT không còn khả dụng. Vui lòng chọn lại.',
+      });
+      await expect(service.validateAssignableTeam('TEAM_LEGACY')).resolves.toEqual({
+        isValid: false,
+        message: 'Đội HTKT không còn khả dụng. Vui lòng chọn lại.',
+      });
+    });
+
+    it('hides repository details when validation cannot reach the data source', async () => {
+      jest.spyOn(teamRepo, 'getTeamByCode').mockRejectedValueOnce(new Error('SharePoint 503'));
+
+      await expect(service.validateAssignableTeam('TEAM_NET_HN')).resolves.toEqual({
+        isValid: false,
+        message: 'Không thể kiểm tra Đội HTKT lúc này. Vui lòng thử lại.',
+      });
+    });
+  });
+
   describe('allocateEmployee', () => {
     it('should allocate new HRM employee into TSS', async () => {
       const allocated = await service.allocateEmployee('NV004', TSS_ROLES.SUPPORT_AGENT);

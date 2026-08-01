@@ -5,9 +5,14 @@ import {
 } from '../repositories/interfaces';
 import { PrincipalResolver } from '../domain/evaluators/PrincipalResolver';
 import { DataScopeEvaluator } from '../domain/evaluators/DataScopeEvaluator';
-import { AuthorizationPolicy, TicketEntitySample } from '../domain/policies/AuthorizationPolicy';
+import { AuthorizationPolicy } from '../domain/policies/AuthorizationPolicy';
 import { AntiLockoutPolicy } from '../domain/policies/AntiLockoutPolicy';
-import { EffectiveDataScopeExpression, PermissionAssignment } from '../domain/models';
+import {
+  EffectiveDataScopeExpression,
+  IAuthorizationPrincipalContext,
+  IDataScopeResourceSnapshot,
+  PermissionAssignment
+} from '../domain/models';
 import { SYSTEM_ADMIN_SET_CODE } from '../constants';
 
 export class AuthorizationService {
@@ -23,16 +28,10 @@ export class AuthorizationService {
   ) {}
 
   public async getEffectiveDataScope(
-    userEmail: string,
-    actionCode: string,
-    m365GroupIds: string[] = [],
-    isSiteAdminFallback: boolean = false
+    context: IAuthorizationPrincipalContext,
+    actionCode: string
   ): Promise<EffectiveDataScopeExpression> {
-    const principals = this.principalResolver.resolvePrincipals(
-      userEmail,
-      m365GroupIds,
-      [] // SupportTeam resolver returns empty until Phase 2
-    );
+    const principals = this.principalResolver.resolvePrincipals(context);
     const principalKeys = principals.map(p => p.key);
 
     const allAssignments = await this.assignmentRepo.getAllAssignments();
@@ -48,7 +47,7 @@ export class AuthorizationService {
       a => a.isActive && a.permissionSetCode === SYSTEM_ADMIN_SET_CODE
     );
 
-    if (isUserAdminAssignment || (activeAdminAssignments.length === 0 && isSiteAdminFallback)) {
+    if (isUserAdminAssignment || (activeAdminAssignments.length === 0 && context.isSiteAdminFallback === true)) {
       return {
         isSystemAdmin: true,
         all: true,
@@ -58,11 +57,12 @@ export class AuthorizationService {
           {
             assignmentId: 0,
             principalType: 'User',
-            principalKey: userEmail,
+            principalKey: context.userEmail,
             permissionSetCode: SYSTEM_ADMIN_SET_CODE,
             grantedScopeType: 'All'
           }
-        ]
+        ],
+        issues: []
       };
     }
 
@@ -82,14 +82,13 @@ export class AuthorizationService {
     return this.dataScopeEvaluator.evaluateScope(matchingAssignments);
   }
 
-  public async isEntityAllowed(
-    entity: TicketEntitySample,
-    userEmail: string,
-    actionCode: string,
-    m365GroupIds: string[] = []
+  public async isResourceAllowed(
+    resource: IDataScopeResourceSnapshot,
+    context: IAuthorizationPrincipalContext,
+    actionCode: string
   ): Promise<boolean> {
-    const scopeExpr = await this.getEffectiveDataScope(userEmail, actionCode, m365GroupIds);
-    return this.authorizationPolicy.isEntityAllowed(entity, scopeExpr, userEmail);
+    const scopeExpr = await this.getEffectiveDataScope(context, actionCode);
+    return this.authorizationPolicy.isResourceAllowed(resource, scopeExpr, context.userEmail);
   }
 
   public async deactivateAssignment(assignmentId: number | string): Promise<void> {

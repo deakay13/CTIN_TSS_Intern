@@ -168,6 +168,24 @@ describe('SupportTeamViewModel', () => {
     expect(vm.filteredTeams.every((t) => t.status === 'Inactive')).toBe(true);
   });
 
+  it('exposes only active teams with a non-empty team code as assignable', async () => {
+    await vm.loadData();
+
+    expect(vm.assignableTeams.length).toBeGreaterThan(0);
+    expect(vm.assignableTeams.every((team) => team.status === 'Active')).toBe(true);
+    expect(vm.assignableTeams.every((team) => team.teamCode.trim().length > 0)).toBe(true);
+    expect(vm.assignableTeams.some((team) => team.teamCode === 'TEAM_LEGACY')).toBe(false);
+  });
+
+  it('delegates assignment validation to SupportOrganizationService', async () => {
+    const validate = jest.spyOn(service, 'validateAssignableTeam');
+
+    const result = await vm.validateAssignableTeam(' team_net_hn ');
+
+    expect(validate).toHaveBeenCalledWith(' team_net_hn ');
+    expect(result).toEqual({ isValid: true, teamCode: 'TEAM_NET_HN' });
+  });
+
   it('should handle selecting a non-existent team ID', async () => {
     await vm.loadData();
     await vm.selectTeam('non-existent-team-id');

@@ -12,9 +12,10 @@ export interface IPermissionMatrixTableProps {
 interface IPermissionTableItem {
   key: string;
   actionCode: string;
-  scopeType: 'all' | 'region' | 'dynamic' | 'denied';
+  scopeType: 'all' | 'keyed' | 'dynamic' | 'denied';
   effectiveScopeText: string;
   sourcesCount: number;
+  issuesCount: number;
 }
 
 export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ actionScopes }) => {
@@ -46,12 +47,21 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ a
     if (scope.isSystemAdmin || scope.all) {
       scopeType = 'all';
       scopeText = 'Toàn quyền (Quản trị hệ thống)';
-    } else if (scope.keyedScopes.Region && scope.keyedScopes.Region.length > 0) {
-      scopeType = 'region';
-      scopeText = `Khu vực: ${scope.keyedScopes.Region.join(', ')}`;
-    } else if (scope.dynamicScopes.length > 0) {
-      scopeType = 'dynamic';
-      scopeText = `Định tuyến động: ${scope.dynamicScopes.join(', ')}`;
+    } else {
+      const keyedParts = Object.entries(scope.keyedScopes)
+        .filter(([, keys]) => Boolean(keys && keys.length > 0))
+        .map(([type, keys]) => `${type}=${(keys || []).join(', ')}`);
+      if (keyedParts.length > 0) {
+        scopeType = 'keyed';
+        scopeText = `Phạm vi theo khóa: ${keyedParts.join('; ')}`;
+      } else if (scope.dynamicScopes.length > 0) {
+        scopeType = 'dynamic';
+        scopeText = `Phạm vi động: ${scope.dynamicScopes.join(', ')}`;
+      }
+    }
+
+    if (scope.issues && scope.issues.length > 0) {
+      scopeText = `${scopeText} - ${scope.issues.length} lỗi cấu hình`;
     }
 
     return {
@@ -60,6 +70,7 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ a
       scopeType,
       effectiveScopeText: scopeText,
       sourcesCount: scope.sources ? scope.sources.length : 0,
+      issuesCount: scope.issues ? scope.issues.length : 0,
     };
   });
 
@@ -92,7 +103,7 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ a
           bg = '#dcfce7';
           color = '#15803d';
           border = '#bbf7d0';
-        } else if (item.scopeType === 'region') {
+        } else if (item.scopeType === 'keyed') {
           bg = '#e0f2fe';
           color = '#0369a1';
           border = '#bae6fd';

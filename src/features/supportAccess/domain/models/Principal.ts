@@ -5,3 +5,10 @@ export interface Principal {
   key: string;
   displayName?: string;
 }
+
+export interface IAuthorizationPrincipalContext {
+  userEmail: string;
+  m365GroupIds: string[];
+  supportTeamKeys: string[];
+  isSiteAdminFallback?: boolean;
+}

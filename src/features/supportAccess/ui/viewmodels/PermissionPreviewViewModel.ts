@@ -1,5 +1,5 @@
 import { AuthorizationService } from '../../services';
-import { EffectiveDataScopeExpression } from '../../domain/models';
+import { EffectiveDataScopeExpression, IAuthorizationPrincipalContext } from '../../domain/models';
 import { PERMISSION_ACTION_CODES } from '../../constants';
 
 export class PermissionPreviewViewModel {
@@ -9,7 +9,11 @@ export class PermissionPreviewViewModel {
 
   constructor(private authService: AuthorizationService) {}
 
-  public async loadUserPreview(email: string, m365GroupIds: string[] = []): Promise<void> {
+  public async loadUserPreview(
+    email: string,
+    m365GroupIds: string[] = [],
+    supportTeamKeys: string[] = []
+  ): Promise<void> {
     this.targetUserEmail = email;
     this.isLoading = true;
 
@@ -21,9 +25,14 @@ export class PermissionPreviewViewModel {
         PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES
       ];
       const results: Record<string, EffectiveDataScopeExpression> = {};
+      const context: IAuthorizationPrincipalContext = {
+        userEmail: email,
+        m365GroupIds,
+        supportTeamKeys,
+      };
 
       for (const code of actions) {
-        results[code] = await this.authService.getEffectiveDataScope(email, code, m365GroupIds);
+        results[code] = await this.authService.getEffectiveDataScope(context, code);
       }
 
 

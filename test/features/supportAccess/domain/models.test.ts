@@ -34,7 +34,8 @@ describe('Domain Models Contract Tests', () => {
           grantedScopeType: 'Region',
           grantedKeys: ['MB', 'MN']
         }
-      ]
+      ],
+      issues: []
     };
     expect(scopeExpr.keyedScopes.Region).toEqual(['MB', 'MN']);
     expect(scopeExpr.sources.length).toBe(1);

@@ -36,7 +36,7 @@ describe('PermissionAssignmentViewModel', () => {
       principalType: 'User',
       permissionSetId: 2,
       permissionSetCode: 'TL_L1',
-      dataScopeJson: '{"all": true}',
+      dataScopeJson: '{"scopeType":"All"}',
     });
 
     expect(success).toBe(true);
@@ -54,7 +54,7 @@ describe('PermissionAssignmentViewModel', () => {
       principalType: 'User',
       permissionSetId: 2,
       permissionSetCode: 'TL_L1',
-      dataScopeJson: '{"all": true}',
+      dataScopeJson: '{"scopeType":"All"}',
     });
 
     const target = vm.assignments[0];
@@ -87,5 +87,20 @@ describe('PermissionAssignmentViewModel', () => {
       expect(ok).toBe(false);
       expect(vm.errorMessage).toContain('SystemAdmin duy nhất');
     }
+  });
+
+  test('createAssignment rejects invalid data scope JSON', async () => {
+    await vm.loadData();
+
+    const success = await vm.createAssignment({
+      principalKey: 'baduser@ctin.vn',
+      principalType: 'User',
+      permissionSetId: 2,
+      permissionSetCode: 'TL_L1',
+      dataScopeJson: '{"all": true}',
+    });
+
+    expect(success).toBe(false);
+    expect(vm.errorMessage).toContain('Loại phạm vi dữ liệu không được hỗ trợ');
   });
 });

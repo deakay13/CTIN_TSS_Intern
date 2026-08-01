@@ -35,9 +35,13 @@ import { MockPermissionSetRepository } from "../../supportAccess/repositories/mo
 import { MockPermissionAssignmentRepository } from "../../supportAccess/repositories/mock/MockPermissionAssignmentRepository";
 import { AuthorizationService } from "../../supportAccess/services/AuthorizationService";
 import { PermissionAssignmentViewModel } from "../../supportAccess/ui/viewmodels/PermissionAssignmentViewModel";
-import { DataScopeManagerViewModel } from "../../supportAccess/ui/viewmodels/DataScopeManagerViewModel";
 import { PermissionAssignmentListTable } from "../../supportAccess/ui/components/PermissionAssignmentListTable";
-import { CreateAssignmentDialog } from "../../supportAccess/ui/components/CreateAssignmentDialog";
+import {
+  CreateAssignmentDialog,
+  type CreateAssignmentParams,
+  type CreateAssignmentResult,
+  type TeamSuggestionState,
+} from "../../supportAccess/ui/components/CreateAssignmentDialog";
 import { PermissionPreviewPanel } from "../../supportAccess/ui/components/PermissionPreviewPanel";
 import { DataScopePreviewPanel } from "../../supportAccess/ui/components/DataScopePreviewPanel";
 import { PermissionCatalogModal } from "../../supportAccess/ui/components/PermissionCatalogModal";
@@ -109,15 +113,13 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     return { authService: service, assignmentVM: vm, setRepo: setR, actionRepo: actionR };
   }, [context, isSharePointLive]);
 
-  const dataScopeVM = React.useMemo(() => {
-    return new DataScopeManagerViewModel();
-  }, []);
-
   const [isRoutingPanelOpen, setIsRoutingPanelOpen] = React.useState(false);
   const [isPermissionPanelOpen, setIsPermissionPanelOpen] = React.useState(false);
   const [isCatalogModalOpen, setIsCatalogModalOpen] = React.useState(false);
   const [isDataScopePanelOpen, setIsDataScopePanelOpen] = React.useState(false);
   const [refreshTrigger, setRefreshTrigger] = React.useState(0);
+  const [teamSuggestionState, setTeamSuggestionState] =
+    React.useState<TeamSuggestionState>("loading");
 
   const dynamicUserSuggestions = React.useMemo(() => {
     if (!employeeVM.employees || employeeVM.employees.length === 0) return undefined;
@@ -129,21 +131,67 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
   }, [employeeVM.employees]);
 
   const dynamicTeamSuggestions = React.useMemo(() => {
-    if (!teamVM.teams || teamVM.teams.length === 0) return undefined;
-    return teamVM.teams.map((t) => ({
+    return teamVM.assignableTeams.map((t) => ({
       name: t.teamName,
       key: t.teamCode,
       title: t.region ? `Khu vực: ${t.region}` : 'Mã Đội HTKT',
     }));
-  }, [teamVM.teams]);
+  }, [teamVM, refreshTrigger]);
+
+  const reloadTeamSuggestions = React.useCallback(async (): Promise<void> => {
+    setTeamSuggestionState("loading");
+    await teamVM.loadData();
+
+    if (teamVM.errorMessage) {
+      setTeamSuggestionState("error");
+    } else if (teamVM.assignableTeams.length === 0) {
+      setTeamSuggestionState("empty");
+    } else {
+      setTeamSuggestionState("ready");
+    }
+
+    setRefreshTrigger((previous) => previous + 1);
+  }, [teamVM]);
+
+  const saveAssignment = React.useCallback(async (
+    params: CreateAssignmentParams
+  ): Promise<CreateAssignmentResult> => {
+    if (params.principalType === "M365Group") {
+      return { success: false, message: "Nhóm M365 đang tạm hoãn triển khai." };
+    }
+
+    let principalKey = params.principalKey;
+    if (params.principalType === "SupportTeam") {
+      const validation = await teamVM.validateAssignableTeam(params.principalKey);
+      if (validation.isValid === false) {
+        return { success: false, message: validation.message };
+      }
+      principalKey = validation.teamCode;
+    }
+
+    const success = await assignmentVM.createAssignment({ ...params, principalKey });
+    setRefreshTrigger((previous) => previous + 1);
+    return success
+      ? { success: true }
+      : {
+          success: false,
+          message: assignmentVM.errorMessage || "Không thể tạo gán quyền mới.",
+        };
+  }, [assignmentVM, teamVM]);
 
   React.useEffect(() => {
-    if (selectedTab === "rbac") {
-      assignmentVM.loadData().then(() => setRefreshTrigger((prev) => prev + 1));
-      teamVM.loadData();
-      employeeVM.loadEmployees();
+    if (selectedTab === "rbac" || selectedTab === "datascope") {
+      void assignmentVM.loadData().then(() =>
+        setRefreshTrigger((previous) => previous + 1)
+      );
     }
-  }, [selectedTab, assignmentVM, teamVM, employeeVM]);
+    if (selectedTab === "rbac") {
+      void reloadTeamSuggestions();
+      void employeeVM.loadEmployees().then(() =>
+        setRefreshTrigger((previous) => previous + 1)
+      );
+    }
+  }, [selectedTab, assignmentVM, employeeVM, reloadTeamSuggestions]);
 
   return (
     <PageLayout
@@ -286,16 +334,14 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
                 permissionSets={assignmentVM.permissionSets}
                 userSuggestions={dynamicUserSuggestions}
                 teamSuggestions={dynamicTeamSuggestions}
+                teamSuggestionState={teamSuggestionState}
+                onReloadTeamSuggestions={reloadTeamSuggestions}
                 isLoading={assignmentVM.isLoading}
                 onDismiss={() => {
                   assignmentVM.closeCreateDialog();
                   setRefreshTrigger((prev) => prev + 1);
                 }}
-                onSave={async (params) => {
-                  const ok = await assignmentVM.createAssignment(params);
-                  setRefreshTrigger((prev) => prev + 1);
-                  return ok;
-                }}
+                onSave={saveAssignment}
               />
 
               <PermissionCatalogModal
@@ -320,7 +366,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
             <Stack tokens={{ childrenGap: 16 }}>
               <AdmTabHeader
                 title="Xem trước Phễu Lọc Phạm vi Dữ liệu"
-                subtitle="Đánh giá phễu lọc dòng (Data Scope Engine) và chuỗi OData query sinh ra."
+                subtitle="Đánh giá phạm vi dữ liệu bằng các gán quyền ADM đã tải và dữ liệu mô phỏng."
                 badgeText="Data Engine"
                 iconName="Filter"
                 actionText="Mở Bảng Phễu Lọc Dữ Liệu"
@@ -330,7 +376,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
               <DataScopePreviewPanel
                 isOpen={isDataScopePanelOpen}
                 onDismiss={() => setIsDataScopePanelOpen(false)}
-                viewModel={dataScopeVM}
+                assignments={assignmentVM.assignments}
               />
             </Stack>
           )}

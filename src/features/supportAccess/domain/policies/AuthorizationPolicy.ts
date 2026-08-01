@@ -1,18 +1,14 @@
-import { EffectiveDataScopeExpression } from '../models';
+import { EffectiveDataScopeExpression, IDataScopeResourceSnapshot } from '../models';
 
-export interface TicketEntitySample {
-  id: number | string;
-  region?: string;
-  projectId?: string;
-  customerId?: string;
-  createdBy?: string;
-  assignee?: string;
-  participants?: string[];
-}
+const equalsNormalized = (left?: string, right?: string): boolean =>
+  Boolean(left && right && left.trim().toLowerCase() === right.trim().toLowerCase());
+
+const includesNormalized = (values: string[] | undefined, candidate?: string): boolean =>
+  Boolean(candidate && values?.some((value) => equalsNormalized(value, candidate)));
 
 export class AuthorizationPolicy {
-  public isEntityAllowed(
-    entity: TicketEntitySample,
+  public isResourceAllowed(
+    resource: IDataScopeResourceSnapshot,
     effectiveScope: EffectiveDataScopeExpression,
     currentUserEmail: string
   ): boolean {
@@ -20,50 +16,30 @@ export class AuthorizationPolicy {
       return true;
     }
 
-    const normalizedUser = (currentUserEmail || '').trim().toLowerCase();
+    if (includesNormalized(effectiveScope.keyedScopes.Region, resource.regionKey)) return true;
+    if (includesNormalized(effectiveScope.keyedScopes.Team, resource.assignedTeamKey)) return true;
+    if (includesNormalized(effectiveScope.keyedScopes.Project, resource.projectKey)) return true;
+    if (includesNormalized(effectiveScope.keyedScopes.Customer, resource.customerKey)) return true;
 
-    // Keyed Scopes: Region, Project, Customer
-    if (effectiveScope.keyedScopes.Region && entity.region) {
-      if (effectiveScope.keyedScopes.Region.includes(entity.region)) {
-        return true;
-      }
+    if (
+      effectiveScope.dynamicScopes.includes('Own') &&
+      equalsNormalized(resource.createdByEmail, currentUserEmail)
+    ) {
+      return true;
     }
 
-    if (effectiveScope.keyedScopes.Project && entity.projectId) {
-      if (effectiveScope.keyedScopes.Project.includes(entity.projectId)) {
-        return true;
-      }
-    }
-
-    if (effectiveScope.keyedScopes.Customer && entity.customerId) {
-      if (effectiveScope.keyedScopes.Customer.includes(entity.customerId)) {
-        return true;
-      }
-    }
-
-    // Dynamic Scopes
-    if (effectiveScope.dynamicScopes.includes('Own') && entity.createdBy) {
-      if (entity.createdBy.trim().toLowerCase() === normalizedUser) {
-        return true;
-      }
-    }
-
-    if (effectiveScope.dynamicScopes.includes('Assigned') && entity.assignee) {
-      if (entity.assignee.trim().toLowerCase() === normalizedUser) {
-        return true;
-      }
+    if (
+      effectiveScope.dynamicScopes.includes('Assigned') &&
+      equalsNormalized(resource.primaryAssigneeEmail, currentUserEmail)
+    ) {
+      return true;
     }
 
     if (
       effectiveScope.dynamicScopes.includes('Participating') &&
-      Array.isArray(entity.participants)
+      resource.participantEmails?.some((email) => equalsNormalized(email, currentUserEmail))
     ) {
-      const match = entity.participants.some(
-        p => (p || '').trim().toLowerCase() === normalizedUser
-      );
-      if (match) {
-        return true;
-      }
+      return true;
     }
 
     return false;

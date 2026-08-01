@@ -12,7 +12,9 @@ import {
   MessageBar,
   MessageBarType
 } from '@fluentui/react';
-import { GranularAccessPolicy } from '../../domain/policies/GranularAccessPolicy';
+import { DataScopeConfigValidator } from '../../domain/policies/DataScopeConfigValidator';
+import { DATA_SCOPE_DROPDOWN_OPTIONS } from '../dataScopeOptions';
+import { DATA_SCOPE_TYPES, KEYED_DATA_SCOPE_TYPES, type DataScopeType } from '../../constants';
 
 export interface IDataScopeFormDialogProps {
   isOpen: boolean;
@@ -21,17 +23,7 @@ export interface IDataScopeFormDialogProps {
   onSave: (dataScopeJson: string) => void;
 }
 
-const SCOPE_TYPE_OPTIONS: IDropdownOption[] = [
-  { key: 'All', text: 'All (Toàn quyền)' },
-  { key: 'Region', text: 'Region (Khu vực)' },
-  { key: 'Team', text: 'Team (Đội/Nhóm HTKT cụ thể)' },
-  { key: 'Project', text: 'Project (Dự án)' },
-  { key: 'Customer', text: 'Customer (Khách hàng)' },
-  { key: 'Technology', text: 'Technology (Công nghệ)' },
-  { key: 'Own', text: 'Own (Ticket do tôi tạo)' },
-  { key: 'Assigned', text: 'Assigned (Ticket gán cho tôi/team)' },
-  { key: 'Participating', text: 'Participating (Ticket tôi tham gia)' }
-];
+const SCOPE_TYPE_OPTIONS: IDropdownOption[] = DATA_SCOPE_DROPDOWN_OPTIONS;
 
 const PRIMARY_BUTTON_STYLES = {
   root: {
@@ -152,7 +144,7 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
   onDismiss,
   onSave
 }) => {
-  const [scopeType, setScopeType] = React.useState<string>('All');
+  const [scopeType, setScopeType] = React.useState<DataScopeType>(DATA_SCOPE_TYPES.ALL);
   const [keysString, setKeysString] = React.useState<string>('');
   const [errorMsg, setErrorMsg] = React.useState<string | undefined>(undefined);
 
@@ -161,15 +153,16 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
       setErrorMsg(undefined);
       if (initialJson) {
         try {
-          const parsed = JSON.parse(initialJson);
-          setScopeType(parsed.scopeType || 'All');
+          const validation = DataScopeConfigValidator.parse(initialJson);
+          setScopeType(validation.isValid ? validation.config.scopeType : DATA_SCOPE_TYPES.ALL);
+          const parsed = validation.isValid ? validation.config : JSON.parse(initialJson);
           setKeysString(Array.isArray(parsed.keys) ? parsed.keys.join(', ') : '');
         } catch (_err) {
-          setScopeType('All');
+          setScopeType(DATA_SCOPE_TYPES.ALL);
           setKeysString('');
         }
       } else {
-        setScopeType('All');
+        setScopeType(DATA_SCOPE_TYPES.ALL);
         setKeysString('');
       }
     }
@@ -186,17 +179,17 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
       keys: keysArray.length > 0 ? keysArray : undefined
     };
 
-    const jsonString = JSON.stringify(scopeObj, null, 2);
-    const valResult = GranularAccessPolicy.validateDataScopeJson(jsonString);
+    const jsonString = JSON.stringify(scopeObj);
+    const valResult = DataScopeConfigValidator.parse(jsonString);
     if (!valResult.isValid) {
-      setErrorMsg(valResult.errorMessage);
+      setErrorMsg((valResult as { issue: { message: string } }).issue.message);
       return;
     }
 
-    onSave(jsonString);
+    onSave(JSON.stringify(valResult.config));
   };
 
-  const isKeyedScope = ['Region', 'Team', 'Project', 'Customer', 'Technology', 'SLA', 'Severity'].includes(scopeType);
+  const isKeyedScope = (KEYED_DATA_SCOPE_TYPES as readonly string[]).includes(scopeType);
 
   return (
     <Dialog
@@ -204,8 +197,8 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
       onDismiss={onDismiss}
       dialogContentProps={{
         type: DialogType.normal,
-        title: 'Thiết lập Phạm vi Dữ liệu (DataScopeJson)',
-        subText: 'Định nghĩa quy tắc lọc dữ liệu dòng (Row-level Security)'
+        title: 'Thiết lập phạm vi dữ liệu',
+        subText: 'Định nghĩa quy tắc lọc dữ liệu theo từng bản ghi.'
       }}
       modalProps={{ isBlocking: true }}
     >
@@ -213,21 +206,21 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
         {errorMsg && <MessageBar messageBarType={MessageBarType.error}>{errorMsg}</MessageBar>}
 
         <Dropdown
-          aria-label="Loại Scope Phân quyền"
-          label="Loại Scope (ScopeType)"
+          aria-label="Loại phạm vi dữ liệu"
+          label="Loại phạm vi dữ liệu"
           required
           selectedKey={scopeType}
           options={SCOPE_TYPE_OPTIONS}
           styles={FORM_DROPDOWN_STYLES}
           onChange={(_, opt) => {
-            if (opt) setScopeType(String(opt.key));
+            if (opt) setScopeType(String(opt.key) as DataScopeType);
           }}
         />
 
         {isKeyedScope && (
           <TextField
-            aria-label="Danh sách Keys phân quyền"
-            label="Danh sách Keys (phân cách bằng dấu phẩy)"
+            aria-label="Danh sách khóa phân quyền"
+            label="Danh sách khóa phân quyền"
             placeholder="Ví dụ: North, South hoặc PROJ-CRM"
             value={keysString}
             styles={FORM_TEXT_FIELD_STYLES}

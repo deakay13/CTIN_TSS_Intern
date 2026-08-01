@@ -1,7 +1,9 @@
 import * as React from "react";
 import {
   TextField,
+  ComboBox,
   Dropdown,
+  IComboBoxOption,
   IDropdownOption,
   MessageBar,
   MessageBarType,
@@ -12,33 +14,42 @@ import {
 } from "@fluentui/react";
 import { Modal, ModalPrimaryButton, ModalButton } from "@core/ui/Modal";
 import { PermissionSet, PrincipalType } from "../../domain/models";
+import { DataScopeConfigValidator } from "../../domain/policies/DataScopeConfigValidator";
+
+export type TeamSuggestionState = "loading" | "ready" | "empty" | "error";
+
+export type CreateAssignmentResult =
+  | { success: true }
+  | { success: false; message: string };
+
+export interface IPrincipalSuggestion {
+  name: string;
+  key: string;
+  title: string;
+}
+
+export interface CreateAssignmentParams {
+  principalKey: string;
+  principalType: PrincipalType;
+  permissionSetId: number | string;
+  permissionSetCode: string;
+  dataScopeJson: string;
+}
 
 export interface ICreateAssignmentDialogProps {
   isOpen: boolean;
   permissionSets: PermissionSet[];
-  userSuggestions?: Array<{ name: string; key: string; title: string }>;
-  teamSuggestions?: Array<{ name: string; key: string; title: string }>;
-  groupSuggestions?: Array<{ name: string; key: string; title: string }>;
+  userSuggestions?: IPrincipalSuggestion[];
+  teamSuggestions: IPrincipalSuggestion[];
+  teamSuggestionState: TeamSuggestionState;
+  onReloadTeamSuggestions: () => Promise<void> | void;
   isLoading: boolean;
   onDismiss: () => void;
-  onSave: (params: {
-    principalKey: string;
-    principalType: PrincipalType;
-    permissionSetId: number | string;
-    permissionSetCode: string;
-    dataScopeJson: string;
-  }) => Promise<boolean>;
+  onSave: (params: CreateAssignmentParams) => Promise<CreateAssignmentResult>;
 }
 
-const PRESETS = [
-  { label: "Toàn hệ thống", icon: "Globe", value: '{"all": true}' },
-  { label: "Theo Vùng miền", icon: "MapPin", value: '{"keyedScopes": {"Region": ["North", "South"]}}' },
-  { label: "Theo Đội HTKT", icon: "Group", value: '{"keyedScopes": {"Team": ["TEAM_NORTH_L1"]}}' },
-  { label: "Theo Khách hàng", icon: "Org", value: '{"keyedScopes": {"Customer": ["CTIN"]}}' },
-];
-
 const DEFAULT_PERMISSION_SETS: PermissionSet[] = [
-  { id: 1, permissionSetCode: "SYS_ADMIN", title: "Quản trị viên Hệ thống (SYS_ADMIN)", description: "Quyền toàn năng quản trị hệ thống ADM", actionCodes: [] },
+  { id: 1, permissionSetCode: "SYS_ADMIN", title: "Quản trị viên hệ thống", description: "Quyền toàn năng quản trị hệ thống ADM", actionCodes: [] },
   { id: 2, permissionSetCode: "TL_L1", title: "Trưởng nhóm HTKT L1 (TL_L1)", description: "Duyệt ticket và phân công kỹ sư", actionCodes: [] },
   { id: 3, permissionSetCode: "ENG_L1", title: "Kỹ sư HTKT L1 (ENG_L1)", description: "Tiếp nhận và xử lý sự cố ticket", actionCodes: [] },
   { id: 4, permissionSetCode: "DISPATCHER", title: "Điều phối viên Ticket (DISPATCHER)", description: "Phân loại và định tuyến ticket", actionCodes: [] },
@@ -53,25 +64,37 @@ const MOCK_USER_SUGGESTIONS = [
   { name: "Nguyễn Thị Huệ", key: "huent@ctin.vn", title: "Chuyên viên QLCL" },
 ];
 
-const MOCK_GROUP_SUGGESTIONS = [
-  { name: "Nhóm Hỗ trợ Kỹ thuật L1", key: "sec-group-support-l1", title: "M365 Group / Security" },
-  { name: "Nhóm Hỗ trợ Kỹ thuật L2", key: "sec-group-support-l2", title: "M365 Group / Security" },
-  { name: "Nhóm Quản trị ADM", key: "sec-group-admins", title: "M365 Group" },
-  { name: "Nhóm Điều phối viên", key: "sec-group-dispatchers", title: "M365 Group" },
+const SCOPE_TYPE_OPTIONS: IDropdownOption[] = [
+  { key: "All", text: "Toàn hệ thống (All)" },
+  { key: "Region", text: "Theo khu vực (Region)" },
+  { key: "Team", text: "Theo Đội HTKT (Team)" },
+  { key: "Project", text: "Theo dự án (Project)" },
+  { key: "Customer", text: "Theo khách hàng (Customer)" },
+  { key: "Own", text: "Ticket do tôi tạo (Own)" },
+  { key: "Assigned", text: "Ticket được giao cho tôi (Assigned)" },
+  { key: "Participating", text: "Ticket tôi tham gia (Participating)" },
 ];
 
-const MOCK_TEAM_SUGGESTIONS = [
-  { name: "Đội HTKT Miền Bắc", key: "TEAM_NORTH_TSS", title: "Mã Đội HTKT" },
-  { name: "Đội HTKT Miền Nam", key: "TEAM_SOUTH_TSS", title: "Mã Đội HTKT" },
-  { name: "Đội HTKT Miền Trung", key: "TEAM_CENTER_TSS", title: "Mã Đội HTKT" },
-];
+const REQUIRES_KEYS = ["Region", "Team", "Project", "Customer"];
+
+function buildScopeJson(scopeType: string, keysInput: string): string {
+  if (!REQUIRES_KEYS.includes(scopeType)) {
+    return JSON.stringify({ scopeType });
+  }
+  const keys = keysInput
+    .split(",")
+    .map((k) => k.trim())
+    .filter(Boolean);
+  return JSON.stringify({ scopeType, keys });
+}
 
 export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   isOpen,
   permissionSets,
   userSuggestions,
   teamSuggestions,
-  groupSuggestions,
+  teamSuggestionState,
+  onReloadTeamSuggestions,
   isLoading,
   onDismiss,
   onSave,
@@ -79,7 +102,10 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   const [principalType, setPrincipalType] = React.useState<PrincipalType>("User");
   const [principalKey, setPrincipalKey] = React.useState<string>("");
   const [selectedSetKey, setSelectedSetKey] = React.useState<string | number>("");
-  const [dataScopeJson, setDataScopeJson] = React.useState<string>('{"all": true}');
+  const [selectedScopeType, setSelectedScopeType] = React.useState<string>("All");
+  const [keysInputValue, setKeysInputValue] = React.useState<string>("");
+  const [dataScopeJson, setDataScopeJson] = React.useState<string>('{"scopeType":"All"}');
+  const [isAdvancedJsonOpen, setIsAdvancedJsonOpen] = React.useState<boolean>(false);
   const [validationError, setValidationError] = React.useState<string | null>(null);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = React.useState<boolean>(false);
 
@@ -87,17 +113,18 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
     return userSuggestions && userSuggestions.length > 0 ? userSuggestions : MOCK_USER_SUGGESTIONS;
   }, [userSuggestions]);
 
-  const effectiveTeamSuggestions = React.useMemo(() => {
-    return teamSuggestions && teamSuggestions.length > 0 ? teamSuggestions : MOCK_TEAM_SUGGESTIONS;
-  }, [teamSuggestions]);
-
-  const effectiveGroupSuggestions = React.useMemo(() => {
-    return groupSuggestions && groupSuggestions.length > 0 ? groupSuggestions : MOCK_GROUP_SUGGESTIONS;
-  }, [groupSuggestions]);
-
   const effectivePermissionSets = React.useMemo(() => {
     return permissionSets && permissionSets.length > 0 ? permissionSets : DEFAULT_PERMISSION_SETS;
   }, [permissionSets]);
+
+  const teamOptions: IComboBoxOption[] = React.useMemo(
+    () => teamSuggestions.map((team) => ({
+      key: team.key,
+      text: `${team.name} - ${team.key}`,
+      data: team,
+    })),
+    [teamSuggestions]
+  );
 
   React.useEffect(() => {
     if (isOpen) {
@@ -105,11 +132,41 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       setPrincipalKey("");
       const initialSets = effectivePermissionSets;
       setSelectedSetKey(initialSets.length > 0 ? initialSets[0].permissionSetCode || initialSets[0].id : "");
-      setDataScopeJson('{"all": true}');
+      setSelectedScopeType("All");
+      setKeysInputValue("");
+      setDataScopeJson('{"scopeType":"All"}');
+      setIsAdvancedJsonOpen(false);
       setValidationError(null);
       setIsSuggestionsOpen(false);
     }
   }, [isOpen, effectivePermissionSets]);
+
+  const handleScopeTypeChange = (newType: string) => {
+    setSelectedScopeType(newType);
+    const newJson = buildScopeJson(newType, keysInputValue);
+    setDataScopeJson(newJson);
+  };
+
+  const handleKeysInputChange = (newKeysStr: string) => {
+    setKeysInputValue(newKeysStr);
+    const newJson = buildScopeJson(selectedScopeType, newKeysStr);
+    setDataScopeJson(newJson);
+  };
+
+  const handleRawJsonChange = (newRawJson: string) => {
+    setDataScopeJson(newRawJson);
+    try {
+      const parsed = JSON.parse(newRawJson);
+      if (parsed && typeof parsed.scopeType === "string") {
+        setSelectedScopeType(parsed.scopeType);
+        if (Array.isArray(parsed.keys)) {
+          setKeysInputValue(parsed.keys.join(", "));
+        }
+      }
+    } catch {
+      // Ignore JSON parse errors while user is typing in raw JSON mode
+    }
+  };
 
   const setOptions: IDropdownOption[] = React.useMemo(() => {
     return effectivePermissionSets.map((s) => ({
@@ -124,9 +181,9 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       case "User":
         return "Nhập Email công vụ hoặc gõ để tìm kiếm nhân sự (ví dụ: minhnv@ctin.vn)";
       case "M365Group":
-        return "Nhập ID hoặc tìm nhóm M365 (ví dụ: sec-group-support-l1)";
+        return "Nhóm M365 đang tạm hoãn triển khai.";
       case "SupportTeam":
-        return "Nhập hoặc tìm Mã Đội HTKT (ví dụ: TEAM_NORTH_TSS)";
+        return "Chọn Đội HTKT";
       default:
         return "Nhập thông tin định danh đối tượng";
     }
@@ -138,10 +195,6 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
 
     if (principalType === "User") {
       list = effectiveUserSuggestions;
-    } else if (principalType === "M365Group") {
-      list = effectiveGroupSuggestions;
-    } else if (principalType === "SupportTeam") {
-      list = effectiveTeamSuggestions;
     }
 
     if (!kw) return list.slice(0, 5);
@@ -158,6 +211,15 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
 
   const handleSave = async (): Promise<void> => {
     setValidationError(null);
+
+    if (principalType === "M365Group") {
+      setValidationError("Nhóm M365 đang tạm hoãn triển khai.");
+      return;
+    }
+    if (principalType === "SupportTeam" && !principalKey) {
+      setValidationError("Vui lòng chọn một Đội HTKT trong danh sách.");
+      return;
+    }
 
     const trimmedKey = principalKey.trim();
     if (!trimmedKey) {
@@ -176,19 +238,14 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
     const setCode = chosenSet?.permissionSetCode || String(selectedSetKey);
     const setId = chosenSet?.id || selectedSetKey;
 
-    let formattedScopeJson = dataScopeJson.trim();
-    if (!formattedScopeJson) {
-      formattedScopeJson = '{"all": true}';
-    } else {
-      try {
-        JSON.parse(formattedScopeJson);
-      } catch {
-        setValidationError("Cấu hình Phễu lọc Phạm vi Dữ liệu không phải chuỗi JSON hợp lệ.");
-        return;
-      }
+    const validation = DataScopeConfigValidator.parse(dataScopeJson.trim() || '{"scopeType":"All"}');
+    if (!validation.isValid) {
+      setValidationError((validation as { issue: { message: string } }).issue.message);
+      return;
     }
+    const formattedScopeJson = JSON.stringify(validation.config);
 
-    const success = await onSave({
+    const result = await onSave({
       principalKey: trimmedKey,
       principalType,
       permissionSetId: setId,
@@ -196,13 +253,19 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       dataScopeJson: formattedScopeJson,
     });
 
-    if (success) {
+    if (result.success === true) {
       onDismiss();
+    } else {
+      setValidationError(result.message);
     }
   };
 
+  const isTeamSelectionBlocked =
+    principalType === "SupportTeam" &&
+    (teamSuggestionState !== "ready" || !principalKey);
+
   const modalFooter = (
-    <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 10 }}>
+    <Stack className="adm-data-scope-footer" horizontal horizontalAlign="end" tokens={{ childrenGap: 10 }}>
       <ModalButton
         variant="ghost"
         onClick={onDismiss}
@@ -223,6 +286,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       <ModalPrimaryButton
         onClick={handleSave}
         loading={isLoading}
+        disabled={isLoading || isTeamSelectionBlocked}
         style={{
           borderRadius: "6px",
           height: "36px",
@@ -249,8 +313,42 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
     >
       <Stack tokens={{ childrenGap: 14 }}>
         <Text style={{ fontSize: "13px", color: "#64748b", display: "block", marginBottom: "2px" }}>
-          Thêm bản ghi liên kết đối tượng (Cá nhân / Nhóm M365 / Đội HTKT) với Tập quyền và Phễu lọc dữ liệu.
+          Thêm bản ghi liên kết đối tượng với tập quyền và phạm vi dữ liệu.
         </Text>
+        <style>{`
+          .adm-principal-type-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 4px;
+          }
+          @media (max-width: 1024px) {
+            .adm-principal-type-grid {
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+          }
+          @media (max-width: 768px) {
+            .adm-principal-type-grid {
+              grid-template-columns: 1fr;
+            }
+            .adm-data-scope-footer {
+              flex-direction: column-reverse;
+              align-items: stretch;
+            }
+            .adm-data-scope-footer button {
+              width: 100%;
+            }
+          }
+          .adm-principal-status-badge {
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            background: #f8fafc;
+            color: #64748b;
+            font-size: 10px;
+            font-weight: 600;
+            padding: 1px 6px;
+          }
+        `}</style>
 
         {validationError && (
           <MessageBar messageBarType={MessageBarType.error} isMultiline={false}>
@@ -262,89 +360,147 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
           1. Chọn Loại đối tượng được gán quyền <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
         </Text>
 
-        <Stack horizontal tokens={{ childrenGap: 10 }} style={{ marginBottom: "4px" }}>
+        <div className="adm-principal-type-grid">
           {[
-            { key: "User" as PrincipalType, label: "Cá nhân", icon: "Contact" },
-            { key: "M365Group" as PrincipalType, label: "Nhóm M365", icon: "Group" },
-            { key: "SupportTeam" as PrincipalType, label: "Đội HTKT", icon: "People" },
+            { key: "User" as PrincipalType, label: "Cá nhân", icon: "Contact", disabled: false },
+            { key: "M365Group" as PrincipalType, label: "Nhóm M365", icon: "Group", disabled: true },
+            { key: "SupportTeam" as PrincipalType, label: "Đội HTKT", icon: "People", disabled: false },
           ].map((card) => {
             const isSelected = principalType === card.key;
             return (
-              <div
+              <button
                 key={card.key}
+                type="button"
+                aria-label={card.label}
+                aria-pressed={isSelected}
+                aria-disabled={card.disabled}
+                disabled={card.disabled}
                 onClick={() => {
+                  if (card.disabled) return;
                   setPrincipalType(card.key);
                   setPrincipalKey("");
                   setIsSuggestionsOpen(false);
                 }}
                 style={{
-                  flex: 1,
                   minWidth: 0,
+                  minHeight: "72px",
                   padding: "12px 8px",
                   borderRadius: "8px",
                   border: `1px solid ${isSelected ? "#0078d4" : "#cbd5e1"}`,
-                  backgroundColor: isSelected ? "#eff6ff" : "#f8fafc",
-                  cursor: "pointer",
+                  backgroundColor: card.disabled ? "#f1f5f9" : isSelected ? "#0078d4" : "#ffffff",
+                  color: card.disabled ? "#94a3b8" : isSelected ? "#ffffff" : "#1e293b",
+                  cursor: card.disabled ? "not-allowed" : "pointer",
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
                   gap: "6px",
-                  boxShadow: isSelected ? "0 2px 8px rgba(0, 120, 212, 0.15)" : "none",
+                  boxShadow: card.disabled ? "none" : "0 1px 3px rgba(15, 23, 42, 0.12)",
                   transition: "all 0.15s ease-in-out",
                 }}
               >
-                <Icon iconName={card.icon} style={{ fontSize: 22, color: "#0078d4" }} />
-                <Text style={{ fontSize: "12px", fontWeight: 600, color: "#1e293b", whiteSpace: "nowrap" }}>
+                <Icon iconName={card.icon} style={{ color: "inherit", display: "block", fontSize: 22, margin: "0 auto 6px" }} />
+                <span style={{ fontSize: "12px", fontWeight: 600, color: "inherit", whiteSpace: "nowrap" }}>
                   {card.label}
-                </Text>
-              </div>
+                </span>
+                {card.disabled && (
+                  <span className="adm-principal-status-badge">Tạm hoãn</span>
+                )}
+              </button>
             );
           })}
-        </Stack>
+        </div>
 
         <div style={{ position: "relative" }}>
-          <TextField
-            placeholder={placeholderText}
-            value={principalKey}
-            onChange={(_, val) => {
-              setPrincipalKey(val || "");
-              setIsSuggestionsOpen(true);
-            }}
-            onFocus={() => setIsSuggestionsOpen(true)}
-            onBlur={() => setTimeout(() => setIsSuggestionsOpen(false), 200)}
-            onRenderLabel={() => (
-              <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
-                2. Định danh đối tượng <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
-              </Text>
-            )}
-            styles={{
-              fieldGroup: {
-                height: "38px",
-                borderRadius: "6px",
-                borderColor: "#cbd5e1",
-                backgroundColor: "#f8fafc",
-                transition: "all 0.15s ease-in-out",
-                selectors: {
-                  ":hover": {
-                    borderColor: "#94a3b8",
-                    backgroundColor: "#ffffff",
-                  },
-                  ":focus-within": {
-                    borderColor: "#0078d4",
-                    backgroundColor: "#ffffff",
-                    boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.15)",
+          {principalType === "SupportTeam" ? (
+            <Stack tokens={{ childrenGap: 8 }}>
+              <ComboBox
+                label="2. Định danh đối tượng"
+                ariaLabel="Chọn Đội HTKT"
+                selectedKey={principalKey || undefined}
+                options={teamOptions}
+                allowFreeform={false}
+                autoComplete="on"
+                disabled={isLoading || teamSuggestionState !== "ready"}
+                placeholder={teamSuggestionState === "loading"
+                  ? "Đang tải danh sách Đội HTKT..."
+                  : "Chọn Đội HTKT"}
+                onChange={(_, option) => setPrincipalKey(option ? String(option.key) : "")}
+              />
+              {teamSuggestionState === "empty" && (
+                <MessageBar messageBarType={MessageBarType.warning}>
+                  Chưa có Đội HTKT đang hoạt động.
+                </MessageBar>
+              )}
+              {teamSuggestionState === "error" && (
+                <Stack tokens={{ childrenGap: 8 }}>
+                  <MessageBar messageBarType={MessageBarType.error}>
+                    Không thể tải danh sách Đội HTKT. Vui lòng thử lại.
+                  </MessageBar>
+                  <ActionButton
+                    aria-label="Tải lại danh sách Đội HTKT"
+                    onClick={onReloadTeamSuggestions}
+                    styles={{
+                      root: {
+                        alignSelf: "flex-start",
+                        background: "#ffffff",
+                        border: "1px solid #0078d4",
+                        borderRadius: "6px",
+                        boxShadow: "0 1px 3px rgba(15, 23, 42, 0.16)",
+                        color: "#0078d4",
+                        fontWeight: 600,
+                      },
+                    }}
+                  >
+                    Tải lại
+                  </ActionButton>
+                </Stack>
+              )}
+            </Stack>
+          ) : (
+            <TextField
+              placeholder={placeholderText}
+              value={principalKey}
+              disabled={principalType === "M365Group"}
+              onChange={(_, val) => {
+                setPrincipalKey(val || "");
+                setIsSuggestionsOpen(true);
+              }}
+              onFocus={() => setIsSuggestionsOpen(true)}
+              onBlur={() => setTimeout(() => setIsSuggestionsOpen(false), 200)}
+              onRenderLabel={() => (
+                <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
+                  2. Định danh đối tượng <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
+                </Text>
+              )}
+              styles={{
+                fieldGroup: {
+                  height: "38px",
+                  borderRadius: "6px",
+                  borderColor: "#cbd5e1",
+                  backgroundColor: "#f8fafc",
+                  transition: "all 0.15s ease-in-out",
+                  selectors: {
+                    ":hover": {
+                      borderColor: "#94a3b8",
+                      backgroundColor: "#ffffff",
+                    },
+                    ":focus-within": {
+                      borderColor: "#0078d4",
+                      backgroundColor: "#ffffff",
+                      boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.15)",
+                    },
                   },
                 },
-              },
-              field: {
-                fontSize: "13px",
-                color: "#0f172a",
-              },
-            }}
-          />
+                field: {
+                  fontSize: "13px",
+                  color: "#0f172a",
+                },
+              }}
+            />
+          )}
 
-          {isSuggestionsOpen && suggestions.length > 0 && (
+          {principalType === "User" && isSuggestionsOpen && suggestions.length > 0 && (
             <div
               style={{
                 position: "absolute",
@@ -450,80 +606,147 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
           }}
         />
 
-        <Stack tokens={{ childrenGap: 6 }}>
+        <Stack tokens={{ childrenGap: 8 }}>
           <Text style={{ fontWeight: 600, fontSize: "13px", color: "#1e293b" }}>
-            4. Cấu hình Phễu lọc Phạm vi Dữ liệu (JSON)
+            4. Cấu hình phạm vi dữ liệu <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
           </Text>
           <Text style={{ fontSize: "12px", color: "#64748b" }}>
-            Chọn cấu hình nhanh hoặc chỉnh sửa trực tiếp chuỗi phễu lọc JSON:
+            Chọn loại phạm vi truy cập dữ liệu áp dụng cho đối tượng được gán quyền:
           </Text>
 
-          <Stack horizontal wrap tokens={{ childrenGap: 8 }}>
-            {PRESETS.map((p) => {
-              const isSelected = dataScopeJson.trim() === p.value.trim();
-              return (
-                <ActionButton
-                  key={p.label}
-                  iconProps={{ iconName: p.icon }}
-                  onClick={() => setDataScopeJson(p.value)}
-                  styles={{
-                    root: {
-                      height: "30px",
-                      padding: "0 10px",
-                      borderRadius: "6px",
-                      backgroundColor: isSelected ? "#eff6ff" : "#f8fafc",
-                      border: `1px solid ${isSelected ? "#0078d4" : "#cbd5e1"}`,
-                      color: isSelected ? "#0078d4" : "#334155",
-                      fontWeight: isSelected ? 600 : 400,
-                      boxShadow: isSelected ? "0 1px 3px rgba(0, 120, 212, 0.15)" : "none",
-                      transition: "all 0.15s ease-in-out",
-                      selectors: {
-                        ":hover": {
-                          backgroundColor: "#f0f7ff",
-                          borderColor: "#0078d4",
-                          color: "#106ebe",
-                        },
-                      },
-                    },
-                  }}
-                >
-                  {p.label}
-                </ActionButton>
-              );
-            })}
-          </Stack>
-
-          <TextField
-            multiline
-            rows={3}
-            value={dataScopeJson}
-            onChange={(_, val) => setDataScopeJson(val || "")}
+          <Dropdown
+            selectedKey={selectedScopeType}
+            options={SCOPE_TYPE_OPTIONS}
+            onChange={(_, opt) => opt && handleScopeTypeChange(String(opt.key))}
             styles={{
-              fieldGroup: {
-                borderRadius: "8px",
+              title: {
+                height: "38px",
+                lineHeight: "36px",
+                borderRadius: "6px",
                 borderColor: "#cbd5e1",
                 backgroundColor: "#f8fafc",
+                fontSize: "13px",
+                color: "#0f172a",
                 transition: "all 0.15s ease-in-out",
                 selectors: {
                   ":hover": {
                     borderColor: "#94a3b8",
                     backgroundColor: "#ffffff",
                   },
-                  ":focus-within": {
+                  ":focus": {
                     borderColor: "#0078d4",
                     backgroundColor: "#ffffff",
                     boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.15)",
                   },
                 },
               },
-              field: {
-                fontFamily: "Consolas, Monaco, monospace",
-                fontSize: "12px",
-                color: "#0f172a",
-                padding: "8px 10px",
+              dropdown: {
+                fontSize: "13px",
+              },
+              caretDownWrapper: {
+                height: "38px",
+                lineHeight: "36px",
               },
             }}
           />
+
+          {REQUIRES_KEYS.includes(selectedScopeType) && (
+            <TextField
+              label="Danh sách Mã / Key đối tượng áp dụng:"
+              placeholder={
+                selectedScopeType === "Customer"
+                  ? "Nhập mã khách hàng, phân cách bởi dấu phẩy (vd: CTIN, VNPT)"
+                  : selectedScopeType === "Region"
+                  ? "Nhập mã khu vực (vd: North, South, Central)"
+                  : selectedScopeType === "Team"
+                  ? "Nhập mã Đội HTKT (vd: TEAM_NORTH_L1)"
+                  : "Nhập mã Dự án (vd: PRJ_TSS_01)"
+              }
+              value={keysInputValue}
+              onChange={(_, val) => handleKeysInputChange(val || "")}
+              styles={{
+                fieldGroup: {
+                  height: "38px",
+                  borderRadius: "6px",
+                  borderColor: "#cbd5e1",
+                  backgroundColor: "#ffffff",
+                  transition: "all 0.15s ease-in-out",
+                  selectors: {
+                    ":hover": {
+                      borderColor: "#94a3b8",
+                    },
+                    ":focus-within": {
+                      borderColor: "#0078d4",
+                      boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.15)",
+                    },
+                  },
+                },
+                field: {
+                  fontSize: "13px",
+                  color: "#0f172a",
+                },
+              }}
+            />
+          )}
+
+          <div>
+            <ActionButton
+              iconProps={{ iconName: isAdvancedJsonOpen ? "ChevronDown" : "ChevronRight" }}
+              onClick={() => setIsAdvancedJsonOpen(!isAdvancedJsonOpen)}
+              styles={{
+                root: {
+                  padding: 0,
+                  height: "28px",
+                  color: "#0078d4",
+                  fontWeight: 600,
+                  fontSize: "12px",
+                  selectors: {
+                    ":hover": {
+                      color: "#106ebe",
+                      backgroundColor: "transparent",
+                    },
+                  },
+                },
+              }}
+            >
+              {isAdvancedJsonOpen ? "Thu gọn JSON nâng cao" : "Cấu hình JSON nâng cao (Advanced)"}
+            </ActionButton>
+
+            {isAdvancedJsonOpen && (
+              <TextField
+                multiline
+                rows={3}
+                value={dataScopeJson}
+                onChange={(_, val) => handleRawJsonChange(val || "")}
+                styles={{
+                  fieldGroup: {
+                    borderRadius: "8px",
+                    borderColor: "#cbd5e1",
+                    backgroundColor: "#f8fafc",
+                    marginTop: "6px",
+                    transition: "all 0.15s ease-in-out",
+                    selectors: {
+                      ":hover": {
+                        borderColor: "#94a3b8",
+                        backgroundColor: "#ffffff",
+                      },
+                      ":focus-within": {
+                        borderColor: "#0078d4",
+                        backgroundColor: "#ffffff",
+                        boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.15)",
+                      },
+                    },
+                  },
+                  field: {
+                    fontFamily: "Consolas, Monaco, monospace",
+                    fontSize: "12px",
+                    color: "#0f172a",
+                    padding: "8px 10px",
+                  },
+                }}
+              />
+            )}
+          </div>
         </Stack>
       </Stack>
     </Modal>

@@ -1,6 +1,6 @@
 import { IPermissionAssignmentRepository } from '../interfaces';
 import { PermissionAssignment } from '../../domain/models';
-import { SYSTEM_ADMIN_SET_CODE, SCOPE_TYPES } from '../../constants';
+import { DATA_SCOPE_TYPES, SYSTEM_ADMIN_SET_CODE } from '../../constants';
 
 export class MockPermissionAssignmentRepository implements IPermissionAssignmentRepository {
   private assignments: PermissionAssignment[] = [
@@ -10,7 +10,7 @@ export class MockPermissionAssignmentRepository implements IPermissionAssignment
       principalType: 'User',
       permissionSetId: 1,
       permissionSetCode: SYSTEM_ADMIN_SET_CODE,
-      dataScopeJson: JSON.stringify({ scopeType: SCOPE_TYPES.ALL }),
+      dataScopeJson: JSON.stringify({ scopeType: DATA_SCOPE_TYPES.ALL }),
       isActive: true
     },
     {
@@ -19,7 +19,7 @@ export class MockPermissionAssignmentRepository implements IPermissionAssignment
       principalType: 'User',
       permissionSetId: 2,
       permissionSetCode: 'TKT_AGENT',
-      dataScopeJson: JSON.stringify({ scopeType: SCOPE_TYPES.REGION, keys: ['MB', 'MN'] }),
+      dataScopeJson: JSON.stringify({ scopeType: DATA_SCOPE_TYPES.REGION, keys: ['MB', 'MN'] }),
       isActive: true
     }
   ];

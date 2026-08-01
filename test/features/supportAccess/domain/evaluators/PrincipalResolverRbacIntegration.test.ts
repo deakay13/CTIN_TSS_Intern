@@ -1,21 +1,16 @@
 import { PrincipalResolver } from '../../../../../src/features/supportAccess/domain/evaluators/PrincipalResolver';
-import { ISupportTeamRepository } from '../../../../../src/features/supportOrganization/repositories/ISupportTeamRepository';
-import { SupportTeamRepositoryMock } from '../../../../../src/features/supportOrganization/repositories/mocks/SupportTeamRepositoryMock';
-import { ITssEmployeeRepository } from '../../../../../src/features/supportOrganization/repositories/ITssEmployeeRepository';
-import { TssEmployeeRepositoryMock } from '../../../../../src/features/supportOrganization/repositories/mocks/TssEmployeeRepositoryMock';
 
-describe('PrincipalResolver RBAC Integration for SupportTeam', () => {
-  it('should include SupportTeam principal keys for active team members', async () => {
-    const empRepo: ITssEmployeeRepository = new TssEmployeeRepositoryMock();
-    const teamRepo: ISupportTeamRepository = new SupportTeamRepositoryMock();
+describe('PrincipalResolver RBAC contract for SupportTeam', () => {
+  it('uses explicit support team keys supplied by the caller', () => {
+    const principals = new PrincipalResolver().resolvePrincipals({
+      userEmail: 'lead.hn@ctin.vn',
+      m365GroupIds: [],
+      supportTeamKeys: ['TEAM_NET_HN'],
+    });
 
-    const emp = await empRepo.getByUpn('lead.hn@ctin.vn');
-    expect(emp).toBeDefined();
-
-    const resolver = new PrincipalResolver(teamRepo);
-    const principals = await resolver.resolvePrincipalsForUser(emp!.upn, emp!.employeeId);
-
-    expect(principals).toContain('User:lead.hn@ctin.vn');
-    expect(principals).toContain('SupportTeam:TEAM_NET_HN');
+    expect(principals.map((principal) => `${principal.type}:${principal.key}`)).toEqual([
+      'User:lead.hn@ctin.vn',
+      'SupportTeam:TEAM_NET_HN',
+    ]);
   });
 });

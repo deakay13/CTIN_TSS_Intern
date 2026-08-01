@@ -19,32 +19,44 @@ describe('AuthorizationService', () => {
   });
 
   it('should evaluate effective data scope for admin@ctin.vn as SystemAdmin', async () => {
-    const effectiveScope = await service.getEffectiveDataScope('admin@ctin.vn', 'ticket.read');
+    const effectiveScope = await service.getEffectiveDataScope({
+      userEmail: 'admin@ctin.vn',
+      m365GroupIds: [],
+      supportTeamKeys: [],
+    }, 'ticket.read');
     expect(effectiveScope.isSystemAdmin).toBe(true);
     expect(effectiveScope.all).toBe(true);
   });
 
   it('should evaluate effective data scope for agent@ctin.vn with Region scope', async () => {
-    const effectiveScope = await service.getEffectiveDataScope('agent@ctin.vn', 'ticket.read');
+    const effectiveScope = await service.getEffectiveDataScope({
+      userEmail: 'agent@ctin.vn',
+      m365GroupIds: [],
+      supportTeamKeys: [],
+    }, 'ticket.read');
     expect(effectiveScope.isSystemAdmin).toBe(false);
     expect(effectiveScope.keyedScopes.Region).toEqual(['MB', 'MN']);
   });
 
   it('should deny action for user without assignment', async () => {
-    const effectiveScope = await service.getEffectiveDataScope('unknown@ctin.vn', 'ticket.read');
+    const effectiveScope = await service.getEffectiveDataScope({
+      userEmail: 'unknown@ctin.vn',
+      m365GroupIds: [],
+      supportTeamKeys: [],
+    }, 'ticket.read');
     expect(effectiveScope.all).toBe(false);
     expect(effectiveScope.sources).toEqual([]);
   });
 
   it('should check isEntityAllowed correctly for agent@ctin.vn', async () => {
-    const allowed = await service.isEntityAllowed(
-      { id: 1, region: 'MB' },
-      'agent@ctin.vn',
+    const allowed = await service.isResourceAllowed(
+      { id: 1, regionKey: 'MB' },
+      { userEmail: 'agent@ctin.vn', m365GroupIds: [], supportTeamKeys: [] },
       'ticket.read'
     );
-    const denied = await service.isEntityAllowed(
-      { id: 2, region: 'MT' },
-      'agent@ctin.vn',
+    const denied = await service.isResourceAllowed(
+      { id: 2, regionKey: 'MT' },
+      { userEmail: 'agent@ctin.vn', m365GroupIds: [], supportTeamKeys: [] },
       'ticket.read'
     );
     expect(allowed).toBe(true);
@@ -64,13 +76,33 @@ describe('AuthorizationService', () => {
 
     const bootstrapService = new AuthorizationService(actionRepo, setRepo, emptyAssignmentRepo);
     const scope = await bootstrapService.getEffectiveDataScope(
-      'siteadmin@ctin.vn',
-      'ticket.read',
-      [],
-      true // isSiteAdminFallback = true
+      {
+        userEmail: 'siteadmin@ctin.vn',
+        m365GroupIds: [],
+        supportTeamKeys: [],
+        isSiteAdminFallback: true,
+      },
+      'ticket.read'
     );
 
     expect(scope.isSystemAdmin).toBe(true);
     expect(scope.all).toBe(true);
+  });
+
+  it('includes an active SupportTeam assignment supplied by principal context', async () => {
+    await assignmentRepo.createAssignment({
+      principalKey: 'TEAM_A',
+      principalType: 'SupportTeam',
+      permissionSetId: 2,
+      permissionSetCode: 'TKT_AGENT',
+      dataScopeJson: '{"scopeType":"Team","keys":["TEAM_A"]}',
+      isActive: true,
+    });
+    const scope = await service.getEffectiveDataScope({
+      userEmail: 'member@ctin.vn',
+      m365GroupIds: [],
+      supportTeamKeys: ['TEAM_A'],
+    }, 'ticket.read');
+    expect(scope.keyedScopes.Team).toEqual(['TEAM_A']);
   });
 });

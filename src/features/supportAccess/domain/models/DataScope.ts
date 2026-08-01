@@ -1,10 +1,42 @@
 import { PrincipalType } from './Principal';
-
-export type ScopeType = 'All' | 'Region' | 'Team' | 'Project' | 'Customer' | 'Technology' | 'SLA' | 'Severity' | 'Own' | 'Assigned' | 'Participating' | 'Default';
+import type { DataScopeType } from '../../constants';
 
 export interface RawDataScopeConfig {
-  scopeType: ScopeType;
+  scopeType: DataScopeType;
   keys?: string[];
+}
+
+export type DataScopeIssueCode =
+  | 'EMPTY_JSON'
+  | 'INVALID_JSON'
+  | 'INVALID_SHAPE'
+  | 'UNKNOWN_SCOPE_TYPE'
+  | 'INVALID_KEYS'
+  | 'MISSING_KEYS'
+  | 'UNEXPECTED_KEYS';
+
+export interface DataScopeConfigIssue {
+  code: DataScopeIssueCode;
+  message: string;
+}
+
+export type DataScopeValidationResult =
+  | { isValid: true; config: RawDataScopeConfig }
+  | { isValid: false; issue: DataScopeConfigIssue };
+
+export interface DataScopeEvaluationIssue extends DataScopeConfigIssue {
+  assignmentId: number | string;
+}
+
+export interface IDataScopeResourceSnapshot {
+  id: number | string;
+  regionKey?: string;
+  assignedTeamKey?: string;
+  projectKey?: string;
+  customerKey?: string;
+  createdByEmail?: string;
+  primaryAssigneeEmail?: string;
+  participantEmails?: string[];
 }
 
 export interface PermissionGrantSource {
@@ -24,10 +56,8 @@ export interface EffectiveDataScopeExpression {
     Team?: string[];
     Project?: string[];
     Customer?: string[];
-    Technology?: string[];
-    SLA?: string[];
-    Severity?: string[];
   };
   dynamicScopes: Array<'Own' | 'Assigned' | 'Participating'>;
   sources: PermissionGrantSource[];
+  issues: DataScopeEvaluationIssue[];
 }

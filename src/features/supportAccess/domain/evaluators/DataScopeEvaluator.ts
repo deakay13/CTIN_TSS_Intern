@@ -1,15 +1,20 @@
 import {
   PermissionAssignment,
   EffectiveDataScopeExpression,
-  RawDataScopeConfig,
-  PermissionGrantSource
+  PermissionGrantSource,
+  DataScopeEvaluationIssue
 } from '../models';
+import { DATA_SCOPE_TYPES, DYNAMIC_DATA_SCOPE_TYPES } from '../../constants';
+import { DataScopeConfigValidator } from '../policies/DataScopeConfigValidator';
 
 export class DataScopeEvaluator {
   public evaluateScope(assignments: PermissionAssignment[]): EffectiveDataScopeExpression {
     const sources: PermissionGrantSource[] = [];
-    const keyedScopesMap: Record<string, Set<string>> = {};
-    const dynamicScopesSet = new Set<'Own' | 'Assigned' | 'Participating'>();
+    const issues: DataScopeEvaluationIssue[] = [];
+    type KeyedScopeType = keyof EffectiveDataScopeExpression['keyedScopes'];
+    type DynamicScopeType = EffectiveDataScopeExpression['dynamicScopes'][number];
+    const keyedScopesMap: Partial<Record<KeyedScopeType, Map<string, string>>> = {};
+    const dynamicScopesSet = new Set<DynamicScopeType>();
     let hasAllScope = false;
 
     for (const assignment of assignments) {
@@ -17,20 +22,13 @@ export class DataScopeEvaluator {
         continue;
       }
 
-      let parsedConfig: RawDataScopeConfig | null = null;
-      try {
-        parsedConfig = JSON.parse(assignment.dataScopeJson);
-      } catch (_err) {
-        // Skip corrupted JSON scopes safely
+      const validation = DataScopeConfigValidator.parse(assignment.dataScopeJson);
+      if (!validation.isValid) {
+        issues.push({ assignmentId: assignment.id, ...(validation as { issue: Omit<DataScopeEvaluationIssue, 'assignmentId'> }).issue });
         continue;
       }
 
-      if (!parsedConfig || !parsedConfig.scopeType) {
-        continue;
-      }
-
-      const scopeType = parsedConfig.scopeType;
-      const keys = Array.isArray(parsedConfig.keys) ? parsedConfig.keys : [];
+      const { scopeType, keys = [] } = validation.config;
 
       sources.push({
         assignmentId: assignment.id,
@@ -41,38 +39,27 @@ export class DataScopeEvaluator {
         grantedKeys: keys.length > 0 ? keys : undefined
       });
 
-      if (scopeType === 'All') {
+      if (scopeType === DATA_SCOPE_TYPES.ALL) {
         hasAllScope = true;
-      } else if (
-        scopeType === 'Own' ||
-        scopeType === 'Assigned' ||
-        scopeType === 'Participating'
-      ) {
-        dynamicScopesSet.add(scopeType);
-      } else if (
-        scopeType === 'Region' ||
-        scopeType === 'Team' ||
-        scopeType === 'Project' ||
-        scopeType === 'Customer' ||
-        scopeType === 'Technology' ||
-        scopeType === 'SLA' ||
-        scopeType === 'Severity'
-      ) {
-        if (!keyedScopesMap[scopeType]) {
-          keyedScopesMap[scopeType] = new Set<string>();
+      } else if ((DYNAMIC_DATA_SCOPE_TYPES as readonly string[]).indexOf(scopeType) >= 0) {
+        dynamicScopesSet.add(scopeType as DynamicScopeType);
+      } else {
+        const keyedScopeType = scopeType as KeyedScopeType;
+        if (!keyedScopesMap[keyedScopeType]) {
+          keyedScopesMap[keyedScopeType] = new Map<string, string>();
         }
         for (const k of keys) {
           if (k && k.trim()) {
-            keyedScopesMap[scopeType].add(k.trim());
+            keyedScopesMap[keyedScopeType]!.set(k.trim().toLowerCase(), k.trim());
           }
         }
       }
     }
 
     const keyedScopes: EffectiveDataScopeExpression['keyedScopes'] = {};
-    for (const [scopeKey, keySet] of Object.entries(keyedScopesMap)) {
-      if (keySet.size > 0) {
-        (keyedScopes as Record<string, string[]>)[scopeKey] = Array.from(keySet);
+    for (const [scopeKey, keyMap] of Object.entries(keyedScopesMap)) {
+      if (keyMap.size > 0) {
+        (keyedScopes as Record<string, string[]>)[scopeKey] = Array.from(keyMap.values());
       }
     }
 
@@ -81,7 +68,8 @@ export class DataScopeEvaluator {
       all: hasAllScope,
       keyedScopes,
       dynamicScopes: Array.from(dynamicScopesSet),
-      sources
+      sources,
+      issues
     };
   }
 }

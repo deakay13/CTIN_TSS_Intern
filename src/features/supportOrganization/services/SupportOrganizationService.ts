@@ -8,6 +8,10 @@ import { ActiveMemberPolicy } from '../domain/policies/ActiveMemberPolicy';
 import { DeactivationSafetyPolicy } from '../domain/policies/DeactivationSafetyPolicy';
 import { EmployeeRoleResolver } from '../domain/policies/EmployeeRoleResolver';
 
+export type AssignableTeamValidationResult =
+  | { isValid: true; teamCode: string }
+  | { isValid: false; message: string };
+
 export class SupportOrganizationService {
   private tssEmpRepo!: ITssEmployeeRepository;
   private teamRepo!: ISupportTeamRepository;
@@ -100,6 +104,34 @@ export class SupportOrganizationService {
 
   public async getAllTeams(): Promise<ISupportTeam[]> {
     return this.teamRepo.getAllTeams();
+  }
+
+  public async validateAssignableTeam(teamCode: string): Promise<AssignableTeamValidationResult> {
+    const normalizedCode = (teamCode || '').trim();
+    if (!normalizedCode) {
+      return {
+        isValid: false,
+        message: 'Vui lòng chọn một Đội HTKT trong danh sách.',
+      };
+    }
+
+    try {
+      const team = await this.teamRepo.getTeamByCode(normalizedCode);
+      const canonicalCode = team?.teamCode?.trim();
+      if (!team || team.status !== 'Active' || !canonicalCode) {
+        return {
+          isValid: false,
+          message: 'Đội HTKT không còn khả dụng. Vui lòng chọn lại.',
+        };
+      }
+
+      return { isValid: true, teamCode: canonicalCode };
+    } catch {
+      return {
+        isValid: false,
+        message: 'Không thể kiểm tra Đội HTKT lúc này. Vui lòng thử lại.',
+      };
+    }
   }
 
   public async getTeamMembers(teamId: string): Promise<ITeamMember[]> {

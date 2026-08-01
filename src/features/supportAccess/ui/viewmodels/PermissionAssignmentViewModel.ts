@@ -1,6 +1,7 @@
 import { PermissionAssignment, PermissionSet, PrincipalType } from '../../domain/models';
 import { IPermissionAssignmentRepository, IPermissionSetRepository } from '../../repositories/interfaces';
 import { AuthorizationService } from '../../services/AuthorizationService';
+import { DataScopeConfigValidator } from '../../domain/policies/DataScopeConfigValidator';
 
 export class PermissionAssignmentViewModel {
   public assignments: PermissionAssignment[] = [];
@@ -60,12 +61,18 @@ export class PermissionAssignmentViewModel {
     this.successMessage = null;
 
     try {
+      const rawScope = params.dataScopeJson || '{"scopeType":"All"}';
+      const validation = DataScopeConfigValidator.parse(rawScope);
+      if (!validation.isValid) {
+        throw new Error((validation as { issue: { message: string } }).issue.message);
+      }
+
       const newAssignment = await this.assignmentRepo.createAssignment({
         principalKey: params.principalKey,
         principalType: params.principalType,
         permissionSetId: params.permissionSetId,
         permissionSetCode: params.permissionSetCode,
-        dataScopeJson: params.dataScopeJson || '{"all": true}',
+        dataScopeJson: JSON.stringify(validation.config),
         isActive: true,
       });
 

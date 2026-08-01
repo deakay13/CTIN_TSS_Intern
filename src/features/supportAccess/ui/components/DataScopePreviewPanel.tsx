@@ -13,6 +13,7 @@ import {
   Icon,
 } from '@fluentui/react';
 import { DataScopeManagerViewModel } from '../viewmodels/DataScopeManagerViewModel';
+import { PermissionAssignment } from '../../domain/models';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
 import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
@@ -39,16 +40,20 @@ const CANCEL_BUTTON_STYLES = {
 export interface IDataScopePreviewPanelProps {
   isOpen: boolean;
   onDismiss: () => void;
-  viewModel: DataScopeManagerViewModel;
+  assignments: PermissionAssignment[];
 }
 
 export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
   isOpen,
   onDismiss,
-  viewModel
+  assignments
 }) => {
   const [, forceUpdate] = React.useReducer(x => x + 1, 0);
   const [isMaximized, setIsMaximized] = React.useState<boolean>(false);
+  const viewModel = React.useMemo(
+    () => new DataScopeManagerViewModel(assignments),
+    [assignments]
+  );
 
   const auditVM = React.useMemo(() => {
     const auditRepo = new MockAuditRepository();
@@ -72,13 +77,14 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
   };
 
   const filteredTickets = viewModel.getFilteredTickets();
-  const odataFilter = viewModel.getODataFilterString();
+  const logicalFilter = viewModel.getLogicalFilterDescription();
+  const issues = viewModel.getIssues();
 
   const columns: IColumn[] = [
     { key: 'ticketNumber', name: 'Mã Ticket', fieldName: 'ticketNumber', minWidth: 90, maxWidth: 110 },
-    { key: 'region', name: 'Khu vực', fieldName: 'region', minWidth: 80, maxWidth: 100 },
+    { key: 'regionKey', name: 'Khu vực', fieldName: 'regionKey', minWidth: 80, maxWidth: 100 },
     { key: 'projectKey', name: 'Dự án', fieldName: 'projectKey', minWidth: 100, maxWidth: 120 },
-    { key: 'createdById', name: 'Người tạo', fieldName: 'createdById', minWidth: 120 }
+    { key: 'createdByEmail', name: 'Người tạo', fieldName: 'createdByEmail', minWidth: 120 }
   ];
 
   return (
@@ -122,7 +128,7 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
                   Xem trước Phễu Lọc Phạm vi Dữ liệu
                 </h2>
                 <span style={{ fontSize: '12px', color: '#64748b' }}>
-                  Đánh giá phễu lọc dòng (Data Scope Engine) và chuỗi OData query sinh ra.
+                  Đánh giá phạm vi dữ liệu bằng dữ liệu mô phỏng.
                 </span>
               </div>
             </Stack>
@@ -153,7 +159,7 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
       >
         <style>{`
           .data-scope-preview-panel .ms-Panel-main {
-            width: ${isMaximized ? '96vw !important' : '640px !important'};
+            width: ${isMaximized ? '96vw !important' : 'min(720px, 92vw) !important'};
           }
           @media (max-width: 768px) {
             .data-scope-preview-panel .ms-Panel-main {
@@ -181,12 +187,18 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
           .data-scope-preview-panel *::-webkit-scrollbar-thumb:hover {
             background: #94a3b8 !important;
           }
+          .data-scope-preview-panel code {
+            overflow-wrap: anywhere;
+            word-break: break-word;
+          }
         `}</style>
 
         <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
           <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
             <MessageBar messageBarType={MessageBarType.info} style={{ flexGrow: 1, marginRight: '8px' }}>
               Tài khoản kiểm thử: <strong>{viewModel.selectedUserContext.userEmail}</strong>
+              <br />
+              Dữ liệu Ticket bên dưới là dữ liệu mô phỏng; chưa kết nối truy vấn TKT production.
             </MessageBar>
             <IconButton
               iconProps={{ iconName: 'History' }}
@@ -196,10 +208,16 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
             />
           </Stack>
 
+          {issues.length > 0 && (
+            <MessageBar messageBarType={MessageBarType.warning}>
+              Có {issues.length} gán quyền có cấu hình không hợp lệ: {issues.map((issue) => issue.assignmentId).join(', ')}.
+            </MessageBar>
+          )}
+
           <div style={{ padding: '12px', backgroundColor: '#f3f2f1', borderRadius: '4px' }}>
-            <h4 style={{ margin: '0 0 8px 0', fontSize: '13px', color: '#323130' }}>Chuỗi OData $filter sinh ra:</h4>
+            <h4 style={{ margin: '0 0 8px 0', fontSize: '13px', color: '#323130' }}>Biểu thức lọc logic mô phỏng:</h4>
             <code style={{ fontSize: '12px', color: '#0078d4', wordBreak: 'break-all' }}>
-              {odataFilter || '(Trống - Xem toàn bộ)'}
+              {logicalFilter}
             </code>
           </div>
 
@@ -231,4 +249,3 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
 };
 
 export default DataScopePreviewPanel;
-

@@ -1,78 +1,84 @@
-import { TicketDataScopeFilterEngine, ITicketSimple, IUserRoutingContext } from '../../../../src/features/supportAccess/domain/evaluators/TicketDataScopeFilterEngine';
+import { TicketDataScopeFilterEngine, IDataScopePreviewTicket } from '../../../../src/features/supportAccess/domain/evaluators/TicketDataScopeFilterEngine';
 import { EffectiveDataScopeExpression } from '../../../../src/features/supportAccess/domain/models';
 
 describe('TicketDataScopeFilterEngine', () => {
-  const sampleTicket: ITicketSimple = {
+  const emptyScope = (): EffectiveDataScopeExpression => ({
+    isSystemAdmin: false,
+    all: false,
+    keyedScopes: {},
+    dynamicScopes: [],
+    sources: [],
+    issues: [],
+  });
+
+  const sampleTicket: IDataScopePreviewTicket = {
     id: 'tkt-1',
     ticketNumber: 'TKT-2026-0001',
-    region: 'North',
+    regionKey: 'North',
+    assignedTeamKey: 'TEAM_NORTH_TSS',
     projectKey: 'PROJ-CRM',
     customerKey: 'CUST-EVN',
-    createdById: 'user1@ctin.vn',
-    assignedToId: 'staff2@ctin.vn',
-    assignedTeamCode: 'TEAM_NORTH_TSS',
-    participantEmails: ['dev1@ctin.vn']
+    createdByEmail: 'user1@ctin.vn',
+    primaryAssigneeEmail: 'staff2@ctin.vn',
+    participantEmails: ['dev1@ctin.vn'],
   };
 
-  const userContext: IUserRoutingContext = {
-    userId: 'user1@ctin.vn',
-    userEmail: 'user1@ctin.vn',
-    teamCodes: ['TEAM_NORTH_TSS']
-  };
-
-  it('should allow all tickets when scope.all is true or isSystemAdmin is true', () => {
-    const scopeAdmin: EffectiveDataScopeExpression = {
-      isSystemAdmin: true,
-      all: false,
-      keyedScopes: {},
-      dynamicScopes: [],
-      sources: []
-    };
-    expect(TicketDataScopeFilterEngine.matchesTicket(sampleTicket, userContext, scopeAdmin)).toBe(true);
+  it('allows all preview tickets when scope.all or isSystemAdmin is true', () => {
+    expect(TicketDataScopeFilterEngine.matchesTicket(sampleTicket, 'user1@ctin.vn', { ...emptyScope(), all: true })).toBe(true);
+    expect(TicketDataScopeFilterEngine.matchesTicket(sampleTicket, 'user1@ctin.vn', { ...emptyScope(), isSystemAdmin: true })).toBe(true);
   });
 
-  it('should match ticket based on keyed scope Region', () => {
-    const scopeRegion: EffectiveDataScopeExpression = {
-      isSystemAdmin: false,
-      all: false,
-      keyedScopes: { Region: ['North'] },
-      dynamicScopes: [],
-      sources: []
-    };
-    expect(TicketDataScopeFilterEngine.matchesTicket(sampleTicket, userContext, scopeRegion)).toBe(true);
-
-    const scopeSouth: EffectiveDataScopeExpression = {
-      isSystemAdmin: false,
-      all: false,
-      keyedScopes: { Region: ['South'] },
-      dynamicScopes: [],
-      sources: []
-    };
-    expect(TicketDataScopeFilterEngine.matchesTicket(sampleTicket, userContext, scopeSouth)).toBe(false);
+  it.each([
+    [{ Region: ['North'] }],
+    [{ Team: ['TEAM_NORTH_TSS'] }],
+    [{ Project: ['PROJ-CRM'] }],
+    [{ Customer: ['CUST-EVN'] }],
+  ])('matches preview ticket through keyed scope %#', (keyedScopes) => {
+    const scope = { ...emptyScope(), keyedScopes } as EffectiveDataScopeExpression;
+    expect(TicketDataScopeFilterEngine.matchesTicket(sampleTicket, 'user1@ctin.vn', scope)).toBe(true);
   });
 
-  it('should match ticket based on dynamic scope Own', () => {
-    const scopeOwn: EffectiveDataScopeExpression = {
-      isSystemAdmin: false,
-      all: false,
-      keyedScopes: {},
-      dynamicScopes: ['Own'],
-      sources: []
-    };
-    expect(TicketDataScopeFilterEngine.matchesTicket(sampleTicket, userContext, scopeOwn)).toBe(true);
+  it('matches dynamic scopes through the authorization policy', () => {
+    expect(TicketDataScopeFilterEngine.matchesTicket(
+      sampleTicket,
+      'user1@ctin.vn',
+      { ...emptyScope(), dynamicScopes: ['Own'] }
+    )).toBe(true);
+    expect(TicketDataScopeFilterEngine.matchesTicket(
+      sampleTicket,
+      'staff2@ctin.vn',
+      { ...emptyScope(), dynamicScopes: ['Assigned'] }
+    )).toBe(true);
+    expect(TicketDataScopeFilterEngine.matchesTicket(
+      sampleTicket,
+      'dev1@ctin.vn',
+      { ...emptyScope(), dynamicScopes: ['Participating'] }
+    )).toBe(true);
   });
 
-  it('should build valid OData $filter string', () => {
+  it('does not match Assigned through support team membership', () => {
+    expect(TicketDataScopeFilterEngine.matchesTicket(
+      sampleTicket,
+      'member@ctin.vn',
+      { ...emptyScope(), dynamicScopes: ['Assigned'] }
+    )).toBe(false);
+  });
+
+  it('describes logical filters without production OData field names', () => {
     const scope: EffectiveDataScopeExpression = {
-      isSystemAdmin: false,
-      all: false,
+      ...emptyScope(),
       keyedScopes: { Region: ['North'], Project: ['PROJ-CRM'] },
       dynamicScopes: ['Own'],
-      sources: []
     };
-    const odataFilter = TicketDataScopeFilterEngine.buildODataFilter(userContext, scope);
-    expect(odataFilter).toContain("Region eq 'North'");
-    expect(odataFilter).toContain("ProjectKey eq 'PROJ-CRM'");
-    expect(odataFilter).toContain("Author/EMail eq 'user1@ctin.vn'");
+    expect(TicketDataScopeFilterEngine.describeLogicalFilter('user1@ctin.vn', scope))
+      .toBe('Region=North OR Project=PROJ-CRM OR Own=user1@ctin.vn');
+  });
+
+  it('describes Participating and denied scopes', () => {
+    expect(TicketDataScopeFilterEngine.describeLogicalFilter(
+      'user@ctin.vn',
+      { ...emptyScope(), dynamicScopes: ['Participating'] }
+    )).toBe('Participating=user@ctin.vn');
+    expect(TicketDataScopeFilterEngine.describeLogicalFilter('user@ctin.vn', emptyScope())).toBe('DENY');
   });
 });

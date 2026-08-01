@@ -1,4 +1,7 @@
-import { SupportOrganizationService } from '../../services/SupportOrganizationService';
+import {
+  AssignableTeamValidationResult,
+  SupportOrganizationService,
+} from '../../services/SupportOrganizationService';
 import { ISupportTeam, ITeamMember, ITssEmployee } from '../../domain/models';
 import { ITeamScope } from '../../domain/models/TeamScope';
 import { RoutingService } from '../../services/RoutingService';
@@ -430,6 +433,16 @@ export class SupportTeamViewModel {
     });
   }
 
+  public get assignableTeams(): ISupportTeam[] {
+    return this.teams.filter(
+      (team) => team.status === 'Active' && Boolean(team.teamCode && team.teamCode.trim())
+    );
+  }
+
+  public validateAssignableTeam(teamCode: string): Promise<AssignableTeamValidationResult> {
+    return this.service.validateAssignableTeam(teamCode);
+  }
+
   public async loadTeamScopes(teamId: string): Promise<void> {
     if (!teamId) {
       this.currentTeamScopes = [];
@@ -489,4 +502,3 @@ export class SupportTeamViewModel {
     }
   }
 }
-
