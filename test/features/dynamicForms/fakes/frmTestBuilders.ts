@@ -5,7 +5,7 @@ import {
   FormTemplateLifecycleService,
   RuntimeFormService,
   TemplatePreviewService,
-  type IEmailTemplateVersion,
+  type IEmailTemplate,
   type IFormFieldDefinition,
   type IFormTemplateVersion,
   type IFrmRuntimeCapabilities,
@@ -84,10 +84,9 @@ const FORM_FIELDS: Record<string, IFormFieldDefinition[]> = {
   }],
 };
 
-const EMAIL_TEMPLATES: IEmailTemplateVersion[] = [
+const EMAIL_TEMPLATES: IEmailTemplate[] = [
   {
     templateType: "Acknowledgement",
-    version: 1,
     status: "Published",
     scope: { type: "Default" },
     priority: 100,
@@ -96,7 +95,6 @@ const EMAIL_TEMPLATES: IEmailTemplateVersion[] = [
   },
   {
     templateType: "Progress",
-    version: 1,
     status: "Draft",
     scope: { type: "Default" },
     priority: 100,
@@ -105,7 +103,6 @@ const EMAIL_TEMPLATES: IEmailTemplateVersion[] = [
   },
   {
     templateType: "Resolution",
-    version: 1,
     status: "Draft",
     scope: { type: "Default" },
     priority: 100,
@@ -114,7 +111,6 @@ const EMAIL_TEMPLATES: IEmailTemplateVersion[] = [
   },
   {
     templateType: "Closure",
-    version: 1,
     status: "Draft",
     scope: { type: "Default" },
     priority: 100,
@@ -123,7 +119,6 @@ const EMAIL_TEMPLATES: IEmailTemplateVersion[] = [
   },
   {
     templateType: "Escalation",
-    version: 1,
     status: "Draft",
     scope: { type: "Default" },
     priority: 100,
@@ -137,7 +132,6 @@ const clone = <T>(value: T): T =>
 
 const TEST_CAPABILITIES: IFrmRuntimeCapabilities = {
   canCreateIndependentFormVersions: true,
-  canCreateIndependentEmailVersions: true,
   canPersistAudit: false,
   canPublishTemplates: true,
 };

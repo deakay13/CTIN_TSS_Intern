@@ -17,7 +17,6 @@ describe("FormTemplateLifecycleService", () => {
   it("blocks a new Form version when SharePoint is single-version", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager, {
       canCreateIndependentFormVersions: false,
-      canCreateIndependentEmailVersions: true,
       canPersistAudit: false,
       canPublishTemplates: true,
     });
@@ -41,7 +40,6 @@ describe("FormTemplateLifecycleService", () => {
     // Disabled runtime capability => false
     const { lifecycleService: disabledRuntimeLifecycle } = createFrmTestRuntime(manager, {
       canCreateIndependentFormVersions: true,
-      canCreateIndependentEmailVersions: true,
       canPersistAudit: false,
       canPublishTemplates: false,
     });
@@ -99,10 +97,20 @@ describe("FormTemplateLifecycleService", () => {
     });
   });
 
+  it("rejects a Draft when EffectiveTo is not strictly after EffectiveFrom", async () => {
+    const { lifecycleService } = createFrmTestRuntime(manager);
+    const current = await lifecycleService.get("CLOSE-DEFAULT", 2);
+
+    await expect(lifecycleService.updateExistingDraft({
+      ...current!,
+      effectiveFrom: "2026-08-02T00:00:00.000Z",
+      effectiveTo: "2026-08-01T00:00:00.000Z",
+    })).rejects.toThrow("Hiệu lực đến");
+  });
+
   it("reuses the existing Draft instead of creating another version", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager, {
       canCreateIndependentFormVersions: false,
-      canCreateIndependentEmailVersions: true,
       canPersistAudit: false,
       canPublishTemplates: true,
     });

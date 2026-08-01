@@ -5,7 +5,8 @@ import { MemoryRouter } from "react-router-dom";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
 import { EventGroup } from "@fluentui/utilities";
 import { Dropdown, ResponsiveMode, setResponsiveMode } from "@fluentui/react";
-import type { IEmailTemplateVersion } from "@features/dynamicForms/models/emailTemplate";
+import type { IEmailTemplate } from "@features/dynamicForms/models/emailTemplate";
+import type { IFrmFinding } from "@features/dynamicForms/models/frmFinding";
 import { EmailTemplatePage } from "@features/dynamicForms/pages/EmailTemplatePage";
 import { PublishConfirmationDialog } from "@features/dynamicForms/components/PublishConfirmationDialog/PublishConfirmationDialog";
 import type EmailTemplateService from "@features/dynamicForms/services/EmailTemplateService";
@@ -34,9 +35,8 @@ beforeAll(() => {
   jest.spyOn(EventGroup.prototype, "on").mockImplementation(() => undefined);
 });
 
-const TEMPLATE: IEmailTemplateVersion = {
+const TEMPLATE: IEmailTemplate = {
   templateType: "Closure",
-  version: 1,
   status: "Draft",
   scope: { type: "Default" },
   priority: 10,
@@ -45,9 +45,11 @@ const TEMPLATE: IEmailTemplateVersion = {
 };
 
 const createViewModel = (previewResult: IEmailTemplatePreview) => ({
+  archive: jest.fn(async () => undefined),
+  canArchive: false,
   canPublish: true,
-  createNextDraft: jest.fn(async () => undefined),
   dismissMutationError: jest.fn(),
+  findings: [] as readonly IFrmFinding[],
   isLoading: false,
   isSaving: false,
   loadError: undefined as string | undefined,

@@ -1,12 +1,11 @@
 import TemplatePreviewService from "@features/dynamicForms/services/TemplatePreviewService";
-import type { IEmailTemplateVersion } from "@features/dynamicForms/models/emailTemplate";
+import type { IEmailTemplate } from "@features/dynamicForms/models/emailTemplate";
 
 describe("TemplatePreviewService", () => {
   const service = new TemplatePreviewService();
 
-  const sampleTemplate: IEmailTemplateVersion = {
+  const sampleTemplate: IEmailTemplate = {
     templateType: "Closure",
-    version: 1,
     status: "Draft",
     scope: { type: "Default" },
     priority: 10,
@@ -38,7 +37,7 @@ describe("TemplatePreviewService", () => {
   });
 
   it("reports an invalid variable as a blocking finding", () => {
-    const invalidTemplate: IEmailTemplateVersion = {
+    const invalidTemplate: IEmailTemplate = {
       ...sampleTemplate,
       subject: "Đóng {{InvalidVar}}",
     };
@@ -54,7 +53,7 @@ describe("TemplatePreviewService", () => {
   });
 
   it("reports unsafe script content as a blocking finding", () => {
-    const unsafeTemplate: IEmailTemplateVersion = {
+    const unsafeTemplate: IEmailTemplate = {
       ...sampleTemplate,
       body: "Nội dung <script>alert(1)</script>",
     };

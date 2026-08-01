@@ -2,6 +2,7 @@ import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { ICurrentUser } from "@core/models";
+import { ENV_TSS_FRM_AUTH_MODE } from "@config/EnvConfig";
 import {
   EmailTemplateService,
   FieldDefinitionService,
@@ -21,6 +22,8 @@ import SharePointFrmAuthorizationPort from
   "@features/dynamicForms/repositories/SharePointFrmAuthorizationPort";
 import SharePointFrmScopeCatalogPort from
   "@features/dynamicForms/repositories/SharePointFrmScopeCatalogPort";
+import TemporaryFrmAuthorizationPort from
+  "@features/dynamicForms/repositories/test/TemporaryFrmAuthorizationPort";
 
 import type { IFrmRuntime } from "./frmRuntimeTypes";
 
@@ -34,12 +37,15 @@ export const useSharePointFrmRuntime = (
   >({ status: "loading" });
 
   const dependencies = React.useMemo(() => {
-    const authorization = new SharePointFrmAuthorizationPort(context);
+    const authMode = (ENV_TSS_FRM_AUTH_MODE || "real").trim().toLowerCase();
+    const authorization = authMode === "disabled"
+      ? new TemporaryFrmAuthorizationPort()
+      : new SharePointFrmAuthorizationPort(context);
     const templates = new SharePointFormTemplateRepository(context);
     const responses = new SharePointFormResponseRepository(context);
     const emails = new SharePointEmailTemplateRepository(context);
     const scopes = new SharePointFrmScopeCatalogPort(context);
-    return { authorization, emails, responses, scopes, templates };
+    return { authMode, authorization, emails, responses, scopes, templates };
   }, [context]);
 
   React.useEffect(() => {

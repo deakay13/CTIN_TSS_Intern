@@ -105,11 +105,13 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         templates={vm.templates}
         selected={vm.selected}
         preview={vm.preview}
+        findings={vm.findings}
         focusPreviewFindings={publishAttempted}
         previewSamples={EMAIL_PREVIEW_SAMPLES.map(({ key, text }) => ({ key, text }))}
         selectedPreviewSampleKey={previewSampleKey}
         isSaving={vm.isSaving}
         canPublish={vm.canPublish}
+        canArchive={vm.canArchive}
         onTemplates={() => navigate("/admin/form-templates")}
         onSelect={(template) => {
           setPublishAttempted(false);
@@ -120,10 +122,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
           setPublishAttempted(false);
           void vm.startDraft(templateType);
         }}
-        onCreateNextDraft={() => {
-          setPublishAttempted(false);
-          void vm.createNextDraft();
-        }}
+        onArchive={() => void vm.archive()}
         onPreviewSampleChange={(key) => {
           setPublishAttempted(false);
           setPreviewSampleKey(key);
@@ -141,10 +140,10 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
       <PublishConfirmationDialog
         hidden={!publishOpen}
         templateLabel={vm.selected
-          ? `${getEmailTemplateTypeLabel(vm.selected.templateType)} v${vm.selected.version}`
+          ? getEmailTemplateTypeLabel(vm.selected.templateType)
           : "Mẫu email"}
         message={vm.selected
-          ? `Phát hành ${getEmailTemplateTypeLabel(vm.selected.templateType)} v${vm.selected.version} sẽ áp dụng cho các thông báo mới. Các phiên bản cũ vẫn được giữ để đối chiếu lịch sử.`
+          ? `Phát hành ${getEmailTemplateTypeLabel(vm.selected.templateType)} để áp dụng cho các thông báo phù hợp với phạm vi đã cấu hình?`
           : undefined}
         isPublishing={vm.isSaving}
         onCancel={() => setPublishOpen(false)}

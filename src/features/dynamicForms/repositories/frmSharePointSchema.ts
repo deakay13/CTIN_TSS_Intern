@@ -50,8 +50,6 @@ export const FORM_RESPONSE_FIELDS = {
 export const EMAIL_TEMPLATE_FIELDS = {
   id: "Id",
   templateType: "TemplateType",
-  version: "VersionEmail",
-  versionKey: "EmailTemplateVersionKey",
   scopeType: "ScopeType",
   scopeValueKey: "ScopeValueKey",
   priority: "Priority",
@@ -63,7 +61,10 @@ export const EMAIL_TEMPLATE_FIELDS = {
 export const FORM_TEMPLATE_SELECT = Object.values(
   FORM_TEMPLATE_FIELDS,
 ) as string[];
-export const FORM_FIELD_SELECT = Object.values(FORM_FIELD_FIELDS) as string[];
+// Lookup fields are addressed as `<InternalName>Id` in filters/payloads and
+// must not be selected directly without an OData expand.
+export const FORM_FIELD_SELECT = Object.values(FORM_FIELD_FIELDS)
+  .filter((field) => field !== FORM_FIELD_FIELDS.templateId) as string[];
 export const FORM_RESPONSE_SELECT = Object.values(
   FORM_RESPONSE_FIELDS,
 ) as string[];

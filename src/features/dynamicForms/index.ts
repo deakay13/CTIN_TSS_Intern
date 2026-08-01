@@ -14,12 +14,11 @@ export type { IFormTemplateRepository } from "./contracts/IFormTemplateRepositor
 export {
   EMAIL_TEMPLATE_TYPES,
   getEmailTemplateIdentity,
-  getEmailTemplateVersionKey,
+  getEmailTemplateKey,
   type EmailTemplateType,
   type EmailVariableValues,
-  type IEmailTemplateDraftIdentity,
   type IEmailTemplateIdentity,
-  type IEmailTemplateVersion,
+  type IEmailTemplate,
 } from "./models/emailTemplate";
 export {
   FORM_FIELD_TYPES,

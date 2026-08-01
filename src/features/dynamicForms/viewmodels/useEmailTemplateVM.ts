@@ -2,12 +2,13 @@ import * as React from "react";
 import {
   DEFAULT_EMAIL_TEMPLATE_PRIORITY,
   getEmailTemplateIdentity,
-  getEmailTemplateVersionKey,
-  isSameEmailTemplateSeries,
+  getEmailTemplateKey,
   type EmailTemplateType,
   type EmailVariableValues,
-  type IEmailTemplateVersion,
+  type IEmailTemplate,
 } from "../models/emailTemplate";
+import type { IFrmFinding } from "../models/frmFinding";
+import { hasBlockingFindings } from "../models/frmFinding";
 import EmailTemplateService from "../services/EmailTemplateService";
 import TemplatePreviewService, {
   type IEmailTemplatePreview,
@@ -27,9 +28,10 @@ export const useEmailTemplateVM = ({
   sampleValues,
 }: IUseEmailTemplateVMOptions) => {
   const [templates, setTemplates] =
-    React.useState<readonly IEmailTemplateVersion[]>([]);
-  const [selected, setSelected] = React.useState<IEmailTemplateVersion>();
+    React.useState<readonly IEmailTemplate[]>([]);
+  const [selected, setSelected] = React.useState<IEmailTemplate>();
   const [preview, setPreview] = React.useState<IEmailTemplatePreview>();
+  const [findings, setFindings] = React.useState<readonly IFrmFinding[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string>();
@@ -48,10 +50,11 @@ export const useEmailTemplateVM = ({
       setSelected((current) =>
         current
           ? loaded.find((item) =>
-            getEmailTemplateVersionKey(item) ===
-              getEmailTemplateVersionKey(current))
+            getEmailTemplateKey(item) ===
+              getEmailTemplateKey(current))
           : loaded[0],
       );
+      setFindings([]);
     } catch (reason) {
       setLoadError(presentFrmError(
         reason,
@@ -68,13 +71,15 @@ export const useEmailTemplateVM = ({
 
   React.useEffect(() => {
     setPreview(undefined);
+    setFindings([]);
   }, [sampleValues]);
 
   const updateSelected = React.useCallback((
-    changes: Partial<IEmailTemplateVersion>,
+    changes: Partial<IEmailTemplate>,
   ): void => {
     setSelected((current) => current ? { ...current, ...changes } : current);
     setPreview(undefined);
+    setFindings([]);
     dismissMutationError();
   }, [dismissMutationError]);
 
@@ -88,8 +93,8 @@ export const useEmailTemplateVM = ({
   }, [previewService, sampleValues, selected]);
 
   const runMutation = React.useCallback(async (
-    mutation: () => Promise<IEmailTemplateVersion>,
-  ): Promise<IEmailTemplateVersion | undefined> => {
+    mutation: () => Promise<IEmailTemplate>,
+  ): Promise<IEmailTemplate | undefined> => {
     setIsSaving(true);
     dismissMutationError();
     try {
@@ -97,6 +102,7 @@ export const useEmailTemplateVM = ({
       setTemplates(await service.list());
       setSelected(saved);
       setPreview(undefined);
+      setFindings([]);
       return saved;
     } catch (reason) {
       showMutationError(presentFrmError(
@@ -111,16 +117,10 @@ export const useEmailTemplateVM = ({
 
   const save = React.useCallback(async (): Promise<void> => {
     if (selected) {
+      const nextFindings = service.getDraftFindings(selected);
+      setFindings(nextFindings);
+      if (hasBlockingFindings(nextFindings)) return;
       await runMutation(() => service.saveDraft(selected));
-    }
-  }, [runMutation, selected, service]);
-
-  const createNextDraft = React.useCallback(async (): Promise<void> => {
-    if (selected) {
-      await runMutation(() => service.createNextDraft({
-        templateType: selected.templateType,
-        scope: selected.scope,
-      }));
     }
   }, [runMutation, selected, service]);
 
@@ -129,31 +129,24 @@ export const useEmailTemplateVM = ({
   ): Promise<void> => {
     dismissMutationError();
     setPreview(undefined);
-    const identity = {
-      templateType,
-      scope: { type: "Default" as const },
-    };
-    const versions = templates.filter((template) =>
-      isSameEmailTemplateSeries(template, identity));
-    const existingDraft = versions.find((template) => template.status === "Draft");
+    setFindings([]);
+    const existingDraft = templates.find((template) =>
+      template.templateType === templateType &&
+      template.scope.type === "Default" &&
+      template.status === "Draft");
     if (existingDraft) {
       setSelected(existingDraft);
       return;
     }
-    if (versions.length > 0) {
-      await runMutation(() => service.createNextDraft(identity));
-      return;
-    }
     setSelected({
       templateType,
-      version: 1,
       status: "Draft",
       scope: { type: "Default" },
       priority: DEFAULT_EMAIL_TEMPLATE_PRIORITY,
       subject: "",
       body: "",
     });
-  }, [dismissMutationError, runMutation, service, templates]);
+  }, [dismissMutationError, templates]);
 
   const publish = React.useCallback(async (): Promise<boolean> => {
     if (selected) {
@@ -170,10 +163,23 @@ export const useEmailTemplateVM = ({
     [selected, service],
   );
 
+  const canArchive = React.useMemo(
+    () => service.canArchive(selected),
+    [selected, service],
+  );
+
+  const archive = React.useCallback(async (): Promise<void> => {
+    if (selected) {
+      await runMutation(() => service.archive(getEmailTemplateIdentity(selected)));
+    }
+  }, [runMutation, selected, service]);
+
   return {
+    archive,
+    canArchive,
     canPublish,
-    createNextDraft,
     dismissMutationError,
+    findings,
     isLoading,
     isSaving,
     loadError,

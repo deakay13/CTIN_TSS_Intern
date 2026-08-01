@@ -1,9 +1,8 @@
-import type { IEmailTemplateVersion } from "@features/dynamicForms/models/emailTemplate";
+import type { IEmailTemplate } from "@features/dynamicForms/models/emailTemplate";
 import { getEmailTemplateDefinitionFindings } from "@features/dynamicForms/services/policies/emailTemplateValidationPolicy";
 
-const VALID_DRAFT: IEmailTemplateVersion = {
+const VALID_DRAFT: IEmailTemplate = {
   templateType: "Progress",
-  version: 1,
   status: "Draft",
   scope: { type: "Default" },
   priority: 100,
@@ -35,4 +34,3 @@ describe("emailTemplateValidationPolicy", () => {
       .toBe(true);
   });
 });
-

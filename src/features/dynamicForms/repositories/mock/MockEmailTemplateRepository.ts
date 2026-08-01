@@ -1,11 +1,10 @@
 import type {
   IEmailTemplateIdentity,
   IEmailTemplateRepository,
-  IEmailTemplateVersion,
+  IEmailTemplate,
 } from "@features/dynamicForms";
 import {
   isSameEmailTemplateIdentity,
-  isSameEmailTemplateSeries,
 } from "@features/dynamicForms/models/emailTemplate";
 import type { MockFrmStore } from "./MockFrmStore";
 
@@ -13,21 +12,21 @@ export default class MockEmailTemplateRepository
   implements IEmailTemplateRepository {
   public constructor(private readonly store: MockFrmStore) {}
 
-  public async list(): Promise<readonly IEmailTemplateVersion[]> {
+  public async list(): Promise<readonly IEmailTemplate[]> {
     return this.store.getEmailTemplates();
   }
 
   public async get(
     identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplateVersion | undefined> {
+  ): Promise<IEmailTemplate | undefined> {
     return this.store
       .getEmailTemplates()
       .find((item) => isSameEmailTemplateIdentity(item, identity));
   }
 
   public async saveDraft(
-    template: IEmailTemplateVersion,
-  ): Promise<IEmailTemplateVersion> {
+    template: IEmailTemplate,
+  ): Promise<IEmailTemplate> {
     if (template.status !== "Draft") {
       throw new Error("Chỉ có thể lưu bản nháp cho mẫu email ở trạng thái Bản nháp.");
     }
@@ -39,19 +38,7 @@ export default class MockEmailTemplateRepository
 
     if (existingIndex >= 0 && templates[existingIndex].status !== "Draft") {
       throw new Error(
-        `Không thể ghi đè mẫu email ${template.templateType} v${template.version} đã ở trạng thái ${templates[existingIndex].status}.`,
-      );
-    }
-
-    const duplicateDraft = templates.find(
-      (item) =>
-        isSameEmailTemplateSeries(item, template) &&
-        item.status === "Draft" &&
-        item.version !== template.version,
-    );
-    if (duplicateDraft) {
-      throw new Error(
-        `Mẫu email ${template.templateType} đã có một phiên bản Bản nháp.`,
+        `Không thể ghi đè mẫu email ${template.templateType} đã ở trạng thái ${templates[existingIndex].status}.`,
       );
     }
 
@@ -67,7 +54,7 @@ export default class MockEmailTemplateRepository
 
   public async publish(
     identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplateVersion> {
+  ): Promise<IEmailTemplate> {
     const templates = [...this.store.getEmailTemplates()];
     const target = templates.find((item) =>
       isSameEmailTemplateIdentity(item, identity),
@@ -75,7 +62,7 @@ export default class MockEmailTemplateRepository
 
     if (!target) {
       throw new Error(
-        `Không tìm thấy mẫu email ${identity.templateType} v${identity.version}.`,
+        `Không tìm thấy mẫu email ${identity.templateType}.`,
       );
     }
     if (target.status !== "Draft") {
@@ -83,12 +70,6 @@ export default class MockEmailTemplateRepository
     }
 
     const updated = templates.map((item) => {
-      if (
-        isSameEmailTemplateSeries(item, identity) &&
-        item.status === "Published"
-      ) {
-        return { ...item, status: "Archived" as const };
-      }
       if (isSameEmailTemplateIdentity(item, identity)) {
         return { ...item, status: "Published" as const };
       }
@@ -104,7 +85,7 @@ export default class MockEmailTemplateRepository
 
   public async archive(
     identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplateVersion> {
+  ): Promise<IEmailTemplate> {
     const templates = [...this.store.getEmailTemplates()];
     const targetIndex = templates.findIndex((item) =>
       isSameEmailTemplateIdentity(item, identity),
@@ -112,11 +93,14 @@ export default class MockEmailTemplateRepository
 
     if (targetIndex < 0) {
       throw new Error(
-        `Không tìm thấy mẫu email ${identity.templateType} v${identity.version}.`,
+        `Không tìm thấy mẫu email ${identity.templateType}.`,
       );
     }
+    if (templates[targetIndex].status !== "Published") {
+      throw new Error("Chỉ có thể lưu trữ mẫu email đã phát hành.");
+    }
 
-    const archived: IEmailTemplateVersion = {
+    const archived: IEmailTemplate = {
       ...templates[targetIndex],
       status: "Archived",
     };

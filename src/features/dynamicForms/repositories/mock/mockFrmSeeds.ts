@@ -1,5 +1,5 @@
 import type {
-  IEmailTemplateVersion,
+  IEmailTemplate,
   IFormFieldDefinition,
   IFormTemplateVersion,
 } from "@features/dynamicForms";
@@ -128,10 +128,9 @@ export const INITIAL_MOCK_FORM_FIELDS: Readonly<Record<string, readonly IFormFie
   [getTemplateCodeVersionKey("TMP02", 1)]: TMP02_FIELDS,
 };
 
-export const INITIAL_MOCK_EMAIL_TEMPLATES: readonly IEmailTemplateVersion[] = [
+export const INITIAL_MOCK_EMAIL_TEMPLATES: readonly IEmailTemplate[] = [
   {
     templateType: "Acknowledgement",
-    version: 1,
     status: "Published",
     scope: { type: "Default" },
     priority: 100,
@@ -140,7 +139,6 @@ export const INITIAL_MOCK_EMAIL_TEMPLATES: readonly IEmailTemplateVersion[] = [
   },
   {
     templateType: "Resolution",
-    version: 1,
     status: "Draft",
     scope: { type: "Project", valueKey: "MOCK-PRJ-01" },
     priority: 50,
@@ -149,7 +147,6 @@ export const INITIAL_MOCK_EMAIL_TEMPLATES: readonly IEmailTemplateVersion[] = [
   },
   {
     templateType: "Escalation",
-    version: 1,
     status: "Draft",
     scope: { type: "Severity", valueKey: "TEST-SEVERITY" },
     priority: 10,

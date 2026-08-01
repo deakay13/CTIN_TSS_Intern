@@ -64,7 +64,6 @@ describe("FRM SharePoint mapping", () => {
   it("maps SharePoint Ack to the domain Acknowledgement type", () => {
     const email = mapEmailTemplateItem({
       TemplateType: "Ack",
-      VersionEmail: 2,
       ScopeType: "Project",
       ScopeValueKey: "PRJ-01",
       Priority: 10,
@@ -76,10 +75,25 @@ describe("FRM SharePoint mapping", () => {
     expect(email.templateType).toBe("Acknowledgement");
     expect(serializeEmailTemplate(email)).toMatchObject({
       TemplateType: "Ack",
-      VersionEmail: 2,
-      EmailTemplateVersionKey:
-        "EMAIL::ACKNOWLEDGEMENT::PROJECT::PRJ-01::2",
     });
+    expect(serializeEmailTemplate(email)).not.toHaveProperty("VersionEmail");
+    expect(serializeEmailTemplate(email)).not.toHaveProperty(
+      "EmailTemplateVersionKey",
+    );
+  });
+
+  it("unwraps the SharePoint Rich Text wrapper around an email body", () => {
+    const email = mapEmailTemplateItem({
+      TemplateType: "Ack",
+      ScopeType: "Default",
+      ScopeValueKey: null,
+      Priority: 100,
+      Status: "Draft",
+      Subject: "Xác nhận {{TicketNumber}}",
+      Body: '<div class="ExternalClassF8BBED0562734B7EB488CEB79C3D6C3B">Email kiểm thử FRM&#58; &#123;&#123;Summary&#125;&#125;</div>',
+    });
+
+    expect(email.body).toBe("Email kiểm thử FRM: {{Summary}}");
   });
 
   it("stores extended field options in OptionsJson", () => {
@@ -97,6 +111,21 @@ describe("FRM SharePoint mapping", () => {
       fieldCode: "RootCause",
       helpText: "Mô tả nguyên nhân",
       validation: { minLength: 5 },
+    });
+  });
+
+  it("maps OptionsJson returned through the SharePoint Rich Text wrapper", () => {
+    expect(mapFormFieldItem({
+      FieldCode: "Field1",
+      FieldLabel: "Trường 1",
+      FieldType: "SingleLine",
+      IsRequired: false,
+      DisplayOrder: 1,
+      OptionsJson: '<div class="ExternalClass1B0D77399C43488F8491331E88073B14">&#123;&#125;</div>',
+    })).toMatchObject({
+      fieldCode: "Field1",
+      label: "Trường 1",
+      type: "SingleLine",
     });
   });
 

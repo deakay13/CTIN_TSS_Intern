@@ -1,6 +1,6 @@
 import type {
   EmailVariableValues,
-  IEmailTemplateVersion,
+  IEmailTemplate,
 } from "../models/emailTemplate";
 import type { IFrmFinding } from "../models/frmFinding";
 import type { FormAnswers } from "../models/formResponse";
@@ -42,7 +42,7 @@ export default class TemplatePreviewService {
   }
 
   public previewEmail(
-    template: IEmailTemplateVersion,
+    template: IEmailTemplate,
     values: EmailVariableValues,
   ): IEmailTemplatePreview {
     const definitionFindings = getEmailTemplateDefinitionFindings(template);

@@ -18,29 +18,37 @@ export const getEmailVariableFindings = (
   body: string,
 ): readonly IFrmFinding[] => {
   const findings: IFrmFinding[] = [];
-  const content = `${subject}\n${body}`;
-  let match: RegExpExecArray | null = VARIABLE_PATTERN.exec(content);
-  while (match) {
-    if (!ALLOWED_VARIABLES[match[1]]) {
+  const parts = [
+    { content: subject, fieldCode: "Subject" },
+    { content: body, fieldCode: "Body" },
+  ];
+  parts.forEach(({ content, fieldCode }) => {
+    VARIABLE_PATTERN.lastIndex = 0;
+    let match: RegExpExecArray | null = VARIABLE_PATTERN.exec(content);
+    while (match) {
+      if (!ALLOWED_VARIABLES[match[1]]) {
+        findings.push({
+          code: "EMAIL_VARIABLE_NOT_ALLOWED",
+          severity: "blocking",
+          message: `Biến '${match[1]}' không được phép sử dụng.`,
+          fieldCode,
+        });
+      }
+      match = VARIABLE_PATTERN.exec(content);
+    }
+    try {
+      assertSafePlainText(content);
+    } catch (error) {
       findings.push({
-        code: "EMAIL_VARIABLE_NOT_ALLOWED",
+        code: "EMAIL_UNSAFE_CONTENT",
         severity: "blocking",
-        message: `Biến '${match[1]}' không được phép sử dụng.`,
+        message: error instanceof Error
+          ? error.message
+          : "Nội dung email không an toàn.",
+        fieldCode,
       });
     }
-    match = VARIABLE_PATTERN.exec(content);
-  }
-  try {
-    assertSafePlainText(content);
-  } catch (error) {
-    findings.push({
-      code: "EMAIL_UNSAFE_CONTENT",
-      severity: "blocking",
-      message: error instanceof Error
-        ? error.message
-        : "Nội dung email không an toàn.",
-    });
-  }
+  });
   return findings;
 };
 

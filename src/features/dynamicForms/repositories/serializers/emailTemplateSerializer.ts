@@ -1,18 +1,12 @@
-import {
-  getEmailTemplateVersionKey,
-  type IEmailTemplateVersion,
-} from "../../models/emailTemplate";
+import type { IEmailTemplate } from "../../models/emailTemplate";
 import { EMAIL_TEMPLATE_FIELDS } from "../frmSharePointSchema";
 import { toSharePointEmailTemplateType } from "../queries/frmQueries";
 
 export const serializeEmailTemplate = (
-  template: IEmailTemplateVersion,
+  template: IEmailTemplate,
 ): Record<string, unknown> => ({
   [EMAIL_TEMPLATE_FIELDS.templateType]:
     toSharePointEmailTemplateType(template.templateType),
-  [EMAIL_TEMPLATE_FIELDS.version]: template.version,
-  [EMAIL_TEMPLATE_FIELDS.versionKey]:
-    getEmailTemplateVersionKey(template),
   [EMAIL_TEMPLATE_FIELDS.scopeType]: template.scope.type,
   [EMAIL_TEMPLATE_FIELDS.scopeValueKey]:
     template.scope.type === "Default"
@@ -23,4 +17,3 @@ export const serializeEmailTemplate = (
   [EMAIL_TEMPLATE_FIELDS.subject]: template.subject,
   [EMAIL_TEMPLATE_FIELDS.body]: template.body,
 });
-

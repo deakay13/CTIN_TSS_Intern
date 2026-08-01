@@ -4,10 +4,12 @@ import {
   type IFormFieldDefinition,
 } from "../../models/formField";
 import { FORM_FIELD_FIELDS } from "../frmSharePointSchema";
+import { unwrapSharePointRichText } from "./sharePointRichText";
 
 type SharePointItem = Record<string, unknown>;
 
 interface IStoredFieldOptions {
+  logicalType?: IFormFieldDefinition["type"];
   choices?: readonly string[];
   defaultValue?: unknown;
   helpText?: string;
@@ -28,7 +30,7 @@ const readOptions = (value: unknown): IStoredFieldOptions => {
     throw new Error("Cấu hình trường biểu mẫu không phải JSON hợp lệ.");
   }
   try {
-    return JSON.parse(value) as IStoredFieldOptions;
+    return JSON.parse(unwrapSharePointRichText(value)) as IStoredFieldOptions;
   } catch {
     throw new Error("Cấu hình trường biểu mẫu không phải JSON hợp lệ.");
   }
@@ -38,18 +40,33 @@ export const mapFormFieldItem = (
   item: SharePointItem,
 ): IFormFieldDefinition => {
   const rawType = readString(item, FORM_FIELD_FIELDS.fieldType);
-  if (FORM_FIELD_TYPES.indexOf(rawType as FormFieldType) < 0) {
+  const physicalTypeMap: Record<string, FormFieldType> = {
+    Text: "SingleLine",
+    Choice: "Choice",
+    Date: "DateTime",
+    User: "User",
+    SingleLine: "SingleLine",
+    MultipleLines: "MultipleLines",
+    MultiChoice: "MultiChoice",
+    Number: "Number",
+    DateTime: "DateTime",
+    YesNo: "YesNo",
+    Url: "Url",
+    AttachmentLink: "AttachmentLink",
+  };
+  const options = readOptions(item[FORM_FIELD_FIELDS.optionsJson]);
+  const logicalType = options.logicalType || physicalTypeMap[rawType];
+  if (!logicalType || FORM_FIELD_TYPES.indexOf(logicalType) < 0) {
     throw new Error("Loại trường biểu mẫu không được hỗ trợ.");
   }
   const displayOrder = item[FORM_FIELD_FIELDS.displayOrder];
   if (typeof displayOrder !== "number") {
     throw new Error("Dữ liệu trường biểu mẫu thiếu thứ tự hiển thị.");
   }
-  const options = readOptions(item[FORM_FIELD_FIELDS.optionsJson]);
   return {
     fieldCode: readString(item, FORM_FIELD_FIELDS.fieldCode),
     label: readString(item, FORM_FIELD_FIELDS.fieldLabel),
-    type: rawType as FormFieldType,
+    type: logicalType,
     required: item[FORM_FIELD_FIELDS.isRequired] === true,
     displayOrder,
     choices: options.choices,
@@ -58,4 +75,3 @@ export const mapFormFieldItem = (
     validation: options.validation,
   };
 };
-

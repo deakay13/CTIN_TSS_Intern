@@ -1,12 +1,11 @@
 import type {
   IEmailTemplateIdentity,
   IEmailTemplateRepository,
-  IEmailTemplateVersion,
+  IEmailTemplate,
 } from "@features/dynamicForms";
 import {
-  getEmailTemplateVersionKey,
+  getEmailTemplateKey,
   isSameEmailTemplateIdentity,
-  isSameEmailTemplateSeries,
 } from "@features/dynamicForms/models/emailTemplate";
 
 const clone = <T>(value: T): T =>
@@ -14,35 +13,29 @@ const clone = <T>(value: T): T =>
 
 export default class InMemoryEmailTemplateRepository
 implements IEmailTemplateRepository {
-  public constructor(private templates: IEmailTemplateVersion[]) {}
+  public constructor(private templates: IEmailTemplate[]) {}
 
-  public async list(): Promise<readonly IEmailTemplateVersion[]> {
+  public async list(): Promise<readonly IEmailTemplate[]> {
     return clone(this.templates);
   }
 
   public async get(
     identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplateVersion | undefined> {
+  ): Promise<IEmailTemplate | undefined> {
     const found = this.templates.find((item) =>
       isSameEmailTemplateIdentity(item, identity));
     return found ? clone(found) : undefined;
   }
 
   public async saveDraft(
-    template: IEmailTemplateVersion,
-  ): Promise<IEmailTemplateVersion> {
-    const duplicateDraft = this.templates.find((item) =>
-      isSameEmailTemplateSeries(item, template) &&
-      item.status === "Draft" &&
-      item.version !== template.version);
-    if (duplicateDraft) {
-      throw new Error(
-        `${template.templateType} already has a Draft version.`,
-      );
-    }
-    const templateKey = getEmailTemplateVersionKey(template);
+    template: IEmailTemplate,
+  ): Promise<IEmailTemplate> {
+    const templateKey = getEmailTemplateKey(template);
     const index = this.templates.findIndex((item) =>
-      getEmailTemplateVersionKey(item) === templateKey);
+      getEmailTemplateKey(item) === templateKey);
+    if (index >= 0 && this.templates[index].status !== "Draft") {
+      throw new Error("Published or Archived Email Templates are immutable.");
+    }
     const saved = clone(template);
     if (index >= 0) this.templates[index] = saved;
     else this.templates.push(saved);
@@ -51,16 +44,12 @@ implements IEmailTemplateRepository {
 
   public async publish(
     identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplateVersion> {
+  ): Promise<IEmailTemplate> {
     const draft = this.require(identity);
     if (draft.status !== "Draft") {
       throw new Error("Only Draft Email Templates can be published.");
     }
     this.templates = this.templates.map((template) => {
-      if (isSameEmailTemplateSeries(template, identity) &&
-        template.status === "Published") {
-        return { ...template, status: "Archived" };
-      }
       if (isSameEmailTemplateIdentity(template, identity)) {
         return { ...template, status: "Published" };
       }
@@ -71,23 +60,25 @@ implements IEmailTemplateRepository {
 
   public async archive(
     identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplateVersion> {
+  ): Promise<IEmailTemplate> {
     const target = this.require(identity);
+    if (target.status !== "Published") {
+      throw new Error("Only Published Email Templates can be archived.");
+    }
     target.status = "Archived";
     return clone(target);
   }
 
   private require(
     identity: IEmailTemplateIdentity,
-  ): IEmailTemplateVersion {
+  ): IEmailTemplate {
     const found = this.templates.find((item) =>
       isSameEmailTemplateIdentity(item, identity));
     if (!found) {
       throw new Error(
-        `${identity.templateType} Email Template v${identity.version} was not found.`,
+        `${identity.templateType} Email Template was not found.`,
       );
     }
     return found;
   }
 }
-

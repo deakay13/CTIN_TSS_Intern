@@ -1,8 +1,6 @@
 import type {
   IEmailTemplateIdentity,
 } from "../../models/emailTemplate";
-import { getEmailTemplateVersionKey } from "../../models/emailTemplate";
-import type { IFormTemplateScope } from "../../models/formTemplate";
 import {
   getTemplateCodeVersionKey,
   normalizeTemplateCode,
@@ -31,20 +29,12 @@ export const formTemplateFamilyFilter = (
 
 export const emailTemplateIdentityFilter = (
   identity: IEmailTemplateIdentity,
-): string => equalsText(
-  "EmailTemplateVersionKey",
-  getEmailTemplateVersionKey(identity),
-);
-
-export const emailTemplateSeriesFilter = (
-  templateType: string,
-  scope: IFormTemplateScope,
 ): string => [
-  equalsText("TemplateType", toSharePointEmailTemplateType(templateType)),
-  equalsText("ScopeType", scope.type),
-  scope.type === "Default"
+  equalsText("TemplateType", toSharePointEmailTemplateType(identity.templateType)),
+  equalsText("ScopeType", identity.scope.type),
+  identity.scope.type === "Default"
     ? "ScopeValueKey eq null"
-    : equalsText("ScopeValueKey", scope.valueKey || ""),
+    : equalsText("ScopeValueKey", identity.scope.valueKey || ""),
 ].join(" and ");
 
 export const toSharePointEmailTemplateType = (

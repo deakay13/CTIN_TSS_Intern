@@ -2,11 +2,9 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import type { IEmailTemplateRepository } from "../contracts/IEmailTemplateRepository";
-import {
-  getEmailTemplateVersionKey,
-  isSameEmailTemplateSeries,
-  type IEmailTemplateIdentity,
-  type IEmailTemplateVersion,
+import type {
+  IEmailTemplateIdentity,
+  IEmailTemplate,
 } from "../models/emailTemplate";
 import {
   EMAIL_TEMPLATE_SELECT,
@@ -14,10 +12,7 @@ import {
   requireFrmListTitle,
 } from "./frmSharePointSchema";
 import { mapEmailTemplateItem } from "./mappers/emailTemplateMapper";
-import {
-  emailTemplateIdentityFilter,
-  emailTemplateSeriesFilter,
-} from "./queries/frmQueries";
+import { emailTemplateIdentityFilter } from "./queries/frmQueries";
 import { serializeEmailTemplate } from "./serializers/emailTemplateSerializer";
 import FrmSharePointRepository from "./FrmSharePointRepository";
 
@@ -32,7 +27,7 @@ implements IEmailTemplateRepository {
 
   public async list(
     signal?: AbortSignal,
-  ): Promise<readonly IEmailTemplateVersion[]> {
+  ): Promise<readonly IEmailTemplate[]> {
     const items = await this.getAllItems<SharePointItem>(
       this.listTitle,
       { select: EMAIL_TEMPLATE_SELECT, top: 500 },
@@ -44,21 +39,22 @@ implements IEmailTemplateRepository {
   public async get(
     identity: IEmailTemplateIdentity,
     signal?: AbortSignal,
-  ): Promise<IEmailTemplateVersion | undefined> {
+  ): Promise<IEmailTemplate | undefined> {
     const item = await this.findItem(identity, signal);
     return item ? mapEmailTemplateItem(item) : undefined;
   }
 
   public async saveDraft(
-    template: IEmailTemplateVersion,
-  ): Promise<IEmailTemplateVersion> {
+    template: IEmailTemplate,
+  ): Promise<IEmailTemplate> {
     const identity = {
       templateType: template.templateType,
       scope: template.scope,
-      version: template.version,
     };
     const existing = await this.findItem(identity);
-    if (!existing) await this.assertNoOtherDraft(template);
+    if (existing && existing.Status !== "Draft") {
+      throw new Error("Không thể ghi đè mẫu email đã phát hành hoặc lưu trữ.");
+    }
     const payload = serializeEmailTemplate(template);
     if (existing?.Id) {
       await this.updateItemWithEtag(this.listTitle, existing.Id, payload);
@@ -70,77 +66,28 @@ implements IEmailTemplateRepository {
 
   public async publish(
     identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplateVersion> {
+  ): Promise<IEmailTemplate> {
     const target = await this.requireItem(identity);
     if (target.Status !== "Draft") {
       throw new Error("Chỉ có thể phát hành mẫu email Bản nháp.");
     }
-    const series = await this.getAllItems<SharePointItem>(
-      this.listTitle,
-      {
-        select: EMAIL_TEMPLATE_SELECT,
-        filter: emailTemplateSeriesFilter(
-          identity.templateType,
-          identity.scope,
-        ),
-        top: 500,
-      },
-    );
-    const previous = series.find((item) =>
-      item.Status === "Published" && item.Id !== target.Id);
-    if (previous?.Id) {
-      await this.updateItemWithEtag(this.listTitle, previous.Id, {
-        Status: "Archived",
-      });
-    }
-    try {
-      await this.updateItemWithEtag(this.listTitle, target.Id as number, {
-        Status: "Published",
-      });
-    } catch (error) {
-      if (previous?.Id) {
-        try {
-          await this.updateItemWithEtag(this.listTitle, previous.Id, {
-            Status: "Published",
-          });
-        } catch {
-          throw new Error(
-            "Phát hành thất bại và không thể phục hồi phiên bản trước. " +
-            "Cần đối soát trạng thái trên SharePoint.",
-          );
-        }
-      }
-      throw error;
-    }
+    await this.updateItemWithEtag(this.listTitle, target.Id as number, {
+      Status: "Published",
+    });
     return this.require(identity);
   }
 
   public async archive(
     identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplateVersion> {
+  ): Promise<IEmailTemplate> {
     const target = await this.requireItem(identity);
+    if (target.Status !== "Published") {
+      throw new Error("Chỉ có thể lưu trữ mẫu email đã phát hành.");
+    }
     await this.updateItemWithEtag(this.listTitle, target.Id as number, {
       Status: "Archived",
     });
     return this.require(identity);
-  }
-
-  private async assertNoOtherDraft(
-    template: IEmailTemplateVersion,
-  ): Promise<void> {
-    const series = (await this.list()).filter((item) =>
-      isSameEmailTemplateSeries(item, template));
-    if (series.some((item) => item.status === "Draft")) {
-      throw new Error(
-        `Mẫu email ${template.templateType} đã có một phiên bản Bản nháp.`,
-      );
-    }
-    const duplicateKey = series.some((item) =>
-      getEmailTemplateVersionKey(item) ===
-        getEmailTemplateVersionKey(template));
-    if (duplicateKey) {
-      throw new Error("Định danh phiên bản mẫu email đã tồn tại.");
-    }
   }
 
   private async findItem(
@@ -168,8 +115,7 @@ implements IEmailTemplateRepository {
     const item = await this.findItem(identity);
     if (!item?.Id) {
       throw new Error(
-        `Không tìm thấy mẫu email ${identity.templateType} ` +
-        `v${identity.version}.`,
+        `Không tìm thấy mẫu email ${identity.templateType}.`,
       );
     }
     return item;
@@ -177,7 +123,7 @@ implements IEmailTemplateRepository {
 
   private async require(
     identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplateVersion> {
+  ): Promise<IEmailTemplate> {
     return mapEmailTemplateItem(await this.requireItem(identity));
   }
 

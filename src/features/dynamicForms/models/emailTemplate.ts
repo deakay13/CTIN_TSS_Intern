@@ -31,15 +31,10 @@ export const DEFAULT_EMAIL_TEMPLATE_PRIORITY = 100;
 export interface IEmailTemplateIdentity {
   templateType: EmailTemplateType;
   scope: IFormTemplateScope;
-  version: number;
 }
 
-export type IEmailTemplateDraftIdentity =
-  Omit<IEmailTemplateIdentity, "version">;
-
-export interface IEmailTemplateVersion {
+export interface IEmailTemplate {
   templateType: EmailTemplateType;
-  version: number;
   status: TemplateStatus;
   scope: IFormTemplateScope;
   priority: number;
@@ -47,9 +42,9 @@ export interface IEmailTemplateVersion {
   body: string;
 }
 
-export const normalizeEmailTemplateVersion = (
-  template: IEmailTemplateVersion,
-): IEmailTemplateVersion => ({
+export const normalizeEmailTemplate = (
+  template: IEmailTemplate,
+): IEmailTemplate => ({
   ...template,
   scope: template.scope || { type: "Default" },
   priority: template.priority ?? DEFAULT_EMAIL_TEMPLATE_PRIORITY,
@@ -59,14 +54,13 @@ const normalizeKeyPart = (value: string | undefined): string =>
   (value || "DEFAULT").trim().toUpperCase();
 
 export const getEmailTemplateIdentity = (
-  template: IEmailTemplateVersion,
+  template: IEmailTemplate,
 ): IEmailTemplateIdentity => ({
   templateType: template.templateType,
   scope: template.scope,
-  version: template.version,
 });
 
-export const getEmailTemplateVersionKey = (
+export const getEmailTemplateKey = (
   identity: IEmailTemplateIdentity,
 ): string => [
   "EMAIL",
@@ -75,22 +69,12 @@ export const getEmailTemplateVersionKey = (
   identity.scope.type === "Default"
     ? "DEFAULT"
     : normalizeKeyPart(identity.scope.valueKey),
-  identity.version,
 ].join("::");
 
 export const isSameEmailTemplateIdentity = (
-  template: IEmailTemplateVersion,
+  template: IEmailTemplate,
   identity: IEmailTemplateIdentity,
 ): boolean =>
-  getEmailTemplateVersionKey(template) === getEmailTemplateVersionKey(identity);
-
-export const isSameEmailTemplateSeries = (
-  template: IEmailTemplateVersion,
-  identity: IEmailTemplateDraftIdentity,
-): boolean =>
-  template.templateType === identity.templateType &&
-  template.scope.type === identity.scope.type &&
-  normalizeKeyPart(template.scope.valueKey) ===
-    normalizeKeyPart(identity.scope.valueKey);
+  getEmailTemplateKey(template) === getEmailTemplateKey(identity);
 
 export type EmailVariableValues = Readonly<Record<string, string | undefined>>;

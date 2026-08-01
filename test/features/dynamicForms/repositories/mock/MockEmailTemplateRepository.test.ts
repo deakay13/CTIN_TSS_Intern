@@ -1,135 +1,52 @@
-import { MockFrmStore } from "@features/dynamicForms/repositories/mock/MockFrmStore";
+import type { IEmailTemplate } from "@features/dynamicForms";
 import MockEmailTemplateRepository from "@features/dynamicForms/repositories/mock/MockEmailTemplateRepository";
-import type { IEmailTemplateVersion } from "@features/dynamicForms";
+import { MockFrmStore } from "@features/dynamicForms/repositories/mock/MockFrmStore";
+
+const identity = {
+  templateType: "Acknowledgement" as const,
+  scope: { type: "Default" as const },
+};
 
 describe("MockEmailTemplateRepository", () => {
-  let store: MockFrmStore;
-  let repo: MockEmailTemplateRepository;
-
-  beforeEach(() => {
-    store = new MockFrmStore();
-    repo = new MockEmailTemplateRepository(store);
+  it("resolves Email identity by type and scope without a version", async () => {
+    const repository = new MockEmailTemplateRepository(new MockFrmStore());
+    const template = await repository.get(identity);
+    expect(template).toMatchObject(identity);
+    expect(template).not.toHaveProperty("version");
   });
 
-  it("lists and gets email templates by full identity", async () => {
-    const list = await repo.list();
-    expect(list.length).toBeGreaterThan(0);
-
-    const email = await repo.get({
-      templateType: "Acknowledgement",
-      scope: { type: "Default" },
-      version: 1,
-    });
-    expect(email).toBeDefined();
-    expect(email?.status).toBe("Published");
-
-    const nonExistent = await repo.get({
-      templateType: "Acknowledgement",
-      scope: { type: "Default" },
-      version: 99,
-    });
-    expect(nonExistent).toBeUndefined();
-  });
-
-  it("saves a new email draft and updates existing draft", async () => {
-    const draftInput: IEmailTemplateVersion = {
-      templateType: "Acknowledgement",
-      scope: { type: "Default" },
-      priority: 100,
-      version: 2,
-      status: "Draft",
-      subject: "Tiêu đề mới {{TicketNumber}}",
-      body: "Nội dung {{Summary}}",
-    };
-
-    const saved = await repo.saveDraft(draftInput);
-    expect(saved.version).toBe(2);
-
-    const updated = await repo.saveDraft({
-      ...saved,
-      subject: "Tiêu đề cập nhật {{TicketNumber}}",
-    });
-    expect(updated.subject).toBe("Tiêu đề cập nhật {{TicketNumber}}");
-  });
-
-  it("rejects duplicate draft in the same series", async () => {
-    // Seed has Resolution Project MOCK-PRJ-01 v1 as Draft
-    const duplicateDraft: IEmailTemplateVersion = {
-      templateType: "Resolution",
+  it("saves and publishes a Draft", async () => {
+    const repository = new MockEmailTemplateRepository(new MockFrmStore());
+    const draft: IEmailTemplate = {
+      templateType: "Progress",
       scope: { type: "Project", valueKey: "MOCK-PRJ-01" },
-      priority: 50,
-      version: 2,
+      priority: 20,
       status: "Draft",
-      subject: "Trùng draft",
-      body: "Body",
+      subject: "Cập nhật {{TicketNumber}}",
+      body: "{{Summary}}",
     };
-
-    await expect(repo.saveDraft(duplicateDraft)).rejects.toThrow(
-      "Mẫu email Resolution đã có một phiên bản Bản nháp.",
-    );
-  });
-
-  it("publishes email draft and archives previous Published version in same series", async () => {
-    // First save v2 Draft for Acknowledgement Default
-    await repo.saveDraft({
-      templateType: "Acknowledgement",
-      scope: { type: "Default" },
-      priority: 100,
-      version: 2,
-      status: "Draft",
-      subject: "Tiêu đề v2 {{TicketNumber}}",
-      body: "Nội dung v2 {{Summary}}",
-    });
-
-    const published = await repo.publish({
-      templateType: "Acknowledgement",
-      scope: { type: "Default" },
-      version: 2,
+    await repository.saveDraft(draft);
+    const published = await repository.publish({
+      templateType: draft.templateType,
+      scope: draft.scope,
     });
     expect(published.status).toBe("Published");
-
-    const v1 = await repo.get({
-      templateType: "Acknowledgement",
-      scope: { type: "Default" },
-      version: 1,
-    });
-    expect(v1?.status).toBe("Archived");
   });
 
-  it("ensures publishing in one scope does not affect series in a different scope", async () => {
-    // Acknowledgement Default is Published
-    // Create and publish a Project-scoped Acknowledgement v1
-    await repo.saveDraft({
-      templateType: "Acknowledgement",
-      scope: { type: "Project", valueKey: "MOCK-PRJ-01" },
-      priority: 50,
-      version: 1,
+  it("does not overwrite Published or Archived content with a Draft", async () => {
+    const repository = new MockEmailTemplateRepository(new MockFrmStore());
+    await expect(repository.saveDraft({
+      ...(await repository.get(identity))!,
       status: "Draft",
-      subject: "Project Ack",
-      body: "Project Body",
-    });
-
-    await repo.publish({
-      templateType: "Acknowledgement",
-      scope: { type: "Project", valueKey: "MOCK-PRJ-01" },
-      version: 1,
-    });
-
-    // Acknowledgement Default v1 should still be Published
-    const defaultAck = await repo.get({
-      templateType: "Acknowledgement",
-      scope: { type: "Default" },
-      version: 1,
-    });
-    expect(defaultAck?.status).toBe("Published");
+    })).rejects.toThrow("Không thể ghi đè");
   });
 
-  it("archives email template version", async () => {
-    const archived = await repo.archive({
-      templateType: "Acknowledgement",
-      scope: { type: "Default" },
-      version: 1,
-    });
-    expect(archived.status).toBe("Archived");
+  it("archives only Published templates", async () => {
+    const repository = new MockEmailTemplateRepository(new MockFrmStore());
+    expect((await repository.archive(identity)).status).toBe("Archived");
+    await expect(repository.archive({
+      templateType: "Resolution",
+      scope: { type: "Project", valueKey: "MOCK-PRJ-01" },
+    })).rejects.toThrow("đã phát hành");
   });
 });

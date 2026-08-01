@@ -1,5 +1,5 @@
 import type {
-  IEmailTemplateVersion,
+  IEmailTemplate,
   IFormFieldDefinition,
   IFormResponse,
   IFormTemplateVersion,
@@ -17,20 +17,20 @@ export interface IMockFrmState {
   templates: IFormTemplateVersion[];
   fieldsByTemplateVersion: Record<string, IFormFieldDefinition[]>;
   responses: IFormResponse[];
-  emailTemplates: IEmailTemplateVersion[];
+  emailTemplates: IEmailTemplate[];
 }
 
 export class MockFrmStore {
   private templates: IFormTemplateVersion[] = [];
   private fieldsByTemplateVersion: Record<string, IFormFieldDefinition[]> = {};
   private responses: IFormResponse[] = [];
-  private emailTemplates: IEmailTemplateVersion[] = [];
+  private emailTemplates: IEmailTemplate[] = [];
   private responseCounter = 1;
 
   public constructor(
     initialTemplates: readonly IFormTemplateVersion[] = INITIAL_MOCK_FORM_TEMPLATES,
     initialFields: Readonly<Record<string, readonly IFormFieldDefinition[]>> = INITIAL_MOCK_FORM_FIELDS,
-    initialEmailTemplates: readonly IEmailTemplateVersion[] = INITIAL_MOCK_EMAIL_TEMPLATES,
+    initialEmailTemplates: readonly IEmailTemplate[] = INITIAL_MOCK_EMAIL_TEMPLATES,
   ) {
     this.reset(initialTemplates, initialFields, initialEmailTemplates);
   }
@@ -38,11 +38,11 @@ export class MockFrmStore {
   public reset(
     templates: readonly IFormTemplateVersion[] = INITIAL_MOCK_FORM_TEMPLATES,
     fields: Readonly<Record<string, readonly IFormFieldDefinition[]>> = INITIAL_MOCK_FORM_FIELDS,
-    emailTemplates: readonly IEmailTemplateVersion[] = INITIAL_MOCK_EMAIL_TEMPLATES,
+    emailTemplates: readonly IEmailTemplate[] = INITIAL_MOCK_EMAIL_TEMPLATES,
   ): void {
     this.templates = clone(templates as IFormTemplateVersion[]);
     this.fieldsByTemplateVersion = clone(fields as Record<string, IFormFieldDefinition[]>);
-    this.emailTemplates = clone(emailTemplates as IEmailTemplateVersion[]);
+    this.emailTemplates = clone(emailTemplates as IEmailTemplate[]);
     this.responses = [];
     this.responseCounter = 1;
   }
@@ -84,11 +84,11 @@ export class MockFrmStore {
     return clone(saved);
   }
 
-  public getEmailTemplates(): readonly IEmailTemplateVersion[] {
+  public getEmailTemplates(): readonly IEmailTemplate[] {
     return clone(this.emailTemplates);
   }
 
-  public setEmailTemplates(templates: readonly IEmailTemplateVersion[]): void {
-    this.emailTemplates = clone(templates as IEmailTemplateVersion[]);
+  public setEmailTemplates(templates: readonly IEmailTemplate[]): void {
+    this.emailTemplates = clone(templates as IEmailTemplate[]);
   }
 }

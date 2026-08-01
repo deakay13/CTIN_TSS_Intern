@@ -1,7 +1,7 @@
 import {
   EMAIL_TEMPLATE_TYPES,
   type EmailTemplateType,
-  type IEmailTemplateVersion,
+  type IEmailTemplate,
 } from "../../models/emailTemplate";
 import {
   FORM_SCOPE_TYPES,
@@ -10,6 +10,7 @@ import {
   type TemplateStatus,
 } from "../../models/formTemplate";
 import { EMAIL_TEMPLATE_FIELDS } from "../frmSharePointSchema";
+import { unwrapSharePointRichText } from "./sharePointRichText";
 
 type SharePointItem = Record<string, unknown>;
 
@@ -18,7 +19,7 @@ const readString = (item: SharePointItem, field: string): string => {
   if (typeof value !== "string" || !value.trim()) {
     throw new Error(`Dữ liệu mẫu email thiếu trường '${field}'.`);
   }
-  return value.trim();
+  return unwrapSharePointRichText(value).trim();
 };
 
 const mapTemplateType = (value: string): EmailTemplateType => {
@@ -31,10 +32,9 @@ const mapTemplateType = (value: string): EmailTemplateType => {
 
 export const mapEmailTemplateItem = (
   item: SharePointItem,
-): IEmailTemplateVersion => {
+): IEmailTemplate => {
   const scopeType = readString(item, EMAIL_TEMPLATE_FIELDS.scopeType);
   const status = readString(item, EMAIL_TEMPLATE_FIELDS.status);
-  const version = item[EMAIL_TEMPLATE_FIELDS.version];
   const priority = item[EMAIL_TEMPLATE_FIELDS.priority];
   if (FORM_SCOPE_TYPES.indexOf(scopeType as FormScopeType) < 0) {
     throw new Error("Phạm vi mẫu email không hợp lệ.");
@@ -42,15 +42,14 @@ export const mapEmailTemplateItem = (
   if (TEMPLATE_STATUSES.indexOf(status as TemplateStatus) < 0) {
     throw new Error("Trạng thái mẫu email không hợp lệ.");
   }
-  if (typeof version !== "number" || typeof priority !== "number") {
-    throw new Error("Dữ liệu mẫu email thiếu version hoặc độ ưu tiên.");
+  if (typeof priority !== "number") {
+    throw new Error("Dữ liệu mẫu email thiếu độ ưu tiên.");
   }
   const scopeValue = item[EMAIL_TEMPLATE_FIELDS.scopeValueKey];
   return {
     templateType: mapTemplateType(
       readString(item, EMAIL_TEMPLATE_FIELDS.templateType),
     ),
-    version,
     status: status as TemplateStatus,
     scope: {
       type: scopeType as FormScopeType,
@@ -65,4 +64,3 @@ export const mapEmailTemplateItem = (
     body: readString(item, EMAIL_TEMPLATE_FIELDS.body),
   };
 };
-
