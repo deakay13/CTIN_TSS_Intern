@@ -1,0 +1,103 @@
+import { PermissionAssignment, PermissionSet, PrincipalType } from '../../domain/models';
+import { IPermissionAssignmentRepository, IPermissionSetRepository } from '../../repositories/interfaces';
+import { AuthorizationService } from '../../services/AuthorizationService';
+
+export class PermissionAssignmentViewModel {
+  public assignments: PermissionAssignment[] = [];
+  public permissionSets: PermissionSet[] = [];
+  public isLoading: boolean = false;
+  public errorMessage: string | null = null;
+  public successMessage: string | null = null;
+  public isCreateDialogOpen: boolean = false;
+
+  constructor(
+    private readonly assignmentRepo: IPermissionAssignmentRepository,
+    private readonly setRepo: IPermissionSetRepository,
+    private readonly authService: AuthorizationService
+  ) {}
+
+  public async loadData(): Promise<void> {
+    this.isLoading = true;
+    this.errorMessage = null;
+    try {
+      const [assignments, sets] = await Promise.all([
+        this.assignmentRepo.getAllAssignments(),
+        this.setRepo.getPermissionSets(),
+      ]);
+      this.assignments = assignments;
+      this.permissionSets = sets;
+    } catch (err: any) {
+      this.errorMessage = err?.message || 'Không thể tải danh sách gán phân quyền';
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  public openCreateDialog(): void {
+    this.isCreateDialogOpen = true;
+    this.errorMessage = null;
+    this.successMessage = null;
+  }
+
+  public closeCreateDialog(): void {
+    this.isCreateDialogOpen = false;
+  }
+
+  public clearMessages(): void {
+    this.errorMessage = null;
+    this.successMessage = null;
+  }
+
+  public async createAssignment(params: {
+    principalKey: string;
+    principalType: PrincipalType;
+    permissionSetId: number | string;
+    permissionSetCode: string;
+    dataScopeJson?: string;
+  }): Promise<boolean> {
+    this.isLoading = true;
+    this.errorMessage = null;
+    this.successMessage = null;
+
+    try {
+      const newAssignment = await this.assignmentRepo.createAssignment({
+        principalKey: params.principalKey,
+        principalType: params.principalType,
+        permissionSetId: params.permissionSetId,
+        permissionSetCode: params.permissionSetCode,
+        dataScopeJson: params.dataScopeJson || '{"all": true}',
+        isActive: true,
+      });
+
+      this.assignments = [newAssignment, ...this.assignments];
+      this.successMessage = `Đã tạo gán quyền thành công cho đối tượng ${params.principalKey}`;
+      this.isCreateDialogOpen = false;
+      return true;
+    } catch (err: any) {
+      this.errorMessage = err?.message || 'Không thể tạo gán quyền mới';
+      return false;
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  public async deactivateAssignment(id: number | string): Promise<boolean> {
+    this.isLoading = true;
+    this.errorMessage = null;
+    this.successMessage = null;
+
+    try {
+      await this.authService.deactivateAssignment(id);
+      this.assignments = this.assignments.map((a) =>
+        String(a.id) === String(id) ? { ...a, isActive: false } : a
+      );
+      this.successMessage = 'Đã hủy kích hoạt bản ghi gán quyền thành công';
+      return true;
+    } catch (err: any) {
+      this.errorMessage = err?.message || 'Không thể hủy kích hoạt bản ghi gán quyền';
+      return false;
+    } finally {
+      this.isLoading = false;
+    }
+  }
+}

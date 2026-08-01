@@ -28,6 +28,7 @@ export const ENV_TSS_TEAM_MEMBERS_LIST_TITLE = "TSS_TeamMembers";
 export const ENV_TSS_TEAM_SCOPES_LIST_TITLE = "TSS_TeamScopes";
 export const ENV_TSS_PERMISSION_ACTIONS_LIST_TITLE = "TSS_PermissionActions";
 export const ENV_TSS_PERMISSION_SETS_LIST_TITLE = "TSS_PermissionSets";
+export const ENV_TSS_PERMISSION_SET_ACTIONS_LIST_TITLE = "TSS_PermissionSetActions";
 export const ENV_TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE =
   "TSS_PermissionAssignments";
 export const ENV_TSS_CUSTOMERS_LIST_TITLE = "TSS_Customers";

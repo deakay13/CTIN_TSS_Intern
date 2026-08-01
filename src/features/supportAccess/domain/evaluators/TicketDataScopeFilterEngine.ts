@@ -35,6 +35,10 @@ export class TicketDataScopeFilterEngine {
       return true;
     }
 
+    if (keyedScopes.Team && ticket.assignedTeamCode && keyedScopes.Team.some(t => t.toLowerCase() === ticket.assignedTeamCode?.toLowerCase())) {
+      return true;
+    }
+
     if (keyedScopes.Project && ticket.projectKey && keyedScopes.Project.some(p => p.toLowerCase() === ticket.projectKey?.toLowerCase())) {
       return true;
     }
@@ -85,6 +89,11 @@ export class TicketDataScopeFilterEngine {
     if (keyedScopes.Region && keyedScopes.Region.length > 0) {
       const regionFilter = keyedScopes.Region.map(r => `Region eq '${r}'`).join(' or ');
       clauses.push(`(${regionFilter})`);
+    }
+
+    if (keyedScopes.Team && keyedScopes.Team.length > 0) {
+      const teamFilter = keyedScopes.Team.map(t => `AssignedTeamCode eq '${t}'`).join(' or ');
+      clauses.push(`(${teamFilter})`);
     }
 
     if (keyedScopes.Project && keyedScopes.Project.length > 0) {

@@ -36,10 +36,13 @@ import { MembersPicker } from '@core/ui/fields';
 import { IUserInfo } from '@core/models';
 import { useToast } from '@core/ui/Toast';
 import { useIsMobile } from '@core/hooks';
+import type { WebPartContext } from '@microsoft/sp-webpart-base';
 import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
+import { SharePointAuditRepository } from '../../../../core/audit/repositories/sharepoint/SharePointAuditRepository';
 
 export interface ISupportTeamMasterDetailPanelProps {
+  context?: WebPartContext;
   viewModel: SupportTeamViewModel;
   employeeViewModel?: TssEmployeeViewModel;
 }
@@ -315,6 +318,7 @@ const DANGER_BUTTON_STYLES = {
 };
 
 export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPanelProps> = ({
+  context,
   viewModel,
   employeeViewModel,
 }) => {
@@ -335,11 +339,14 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
     [viewModel.routingService]
   );
 
+  const auditRepo = React.useMemo(() => {
+    return context ? new SharePointAuditRepository(context) : new MockAuditRepository();
+  }, [context]);
+
   const auditVM = React.useMemo(() => {
-    const auditRepo = new MockAuditRepository();
     const auditService = new AuditService(auditRepo);
     return new AuditHistoryViewModel(auditService);
-  }, []);
+  }, [auditRepo]);
 
   React.useEffect(() => {
     void viewModel.loadData().then(() => forceUpdate());
@@ -1074,11 +1081,12 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                 <PivotItem headerText="Phạm vi nhận Ticket" itemIcon="BranchMerge">
                   <div style={{ paddingTop: '12px' }}>
                     <TeamScopeListPanel
+                      context={context}
                       teamId={viewModel.selectedTeam.id}
                       teamCode={viewModel.selectedTeam.teamCode}
                       scopes={viewModel.currentTeamScopes}
                       onAddScope={async (scope) => {
-                        await viewModel.addTeamScope(scope);
+                        await viewModel.saveTeamScope(scope);
                         forceUpdate();
                       }}
                       onDeleteScope={async (scopeId) => {

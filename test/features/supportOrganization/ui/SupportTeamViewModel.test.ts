@@ -179,4 +179,33 @@ describe('SupportTeamViewModel', () => {
     expect(vm.formData.teamCode).toBe('');
     expect(vm.errorMessage).toBe('Không tìm thấy nhóm hỗ trợ');
   });
+
+  it('should call updateTeamScope when saveTeamScope is provided an existing scope id', async () => {
+    await vm.loadData();
+    await vm.selectTeam('team-north');
+    
+    const addedScope = await vm.saveTeamScope({
+      teamId: 'team-north',
+      teamCode: 'TEAM_NORTH_TSS',
+      scopeType: 'Project',
+      scopeValueKey: 'PRJ_TEST_NEW',
+      priority: 10,
+      isActive: true,
+    });
+    expect(addedScope.id).toBeDefined();
+
+    const updatedScope = await vm.saveTeamScope({
+      id: addedScope.id,
+      teamId: 'team-north',
+      teamCode: 'TEAM_NORTH_TSS',
+      scopeType: 'Project',
+      scopeValueKey: 'PRJ_TEST_UPDATED',
+      priority: 5,
+      isActive: true,
+    });
+
+    expect(updatedScope.id).toBe(addedScope.id);
+    expect(updatedScope.scopeValueKey).toBe('PRJ_TEST_UPDATED');
+    expect(updatedScope.priority).toBe(5);
+  });
 });

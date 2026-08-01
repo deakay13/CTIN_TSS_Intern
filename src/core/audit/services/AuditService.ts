@@ -21,7 +21,7 @@ export class AuditService {
   ): Promise<IAuditHistoryResult> {
     const rawVersions = await this.repository.getVersions(listName, itemId);
 
-    if (!rawVersions || rawVersions.length <= 1) {
+    if (!rawVersions || rawVersions.length === 0) {
       return {
         listName,
         itemId,

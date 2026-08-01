@@ -24,6 +24,7 @@ export interface IDataScopeFormDialogProps {
 const SCOPE_TYPE_OPTIONS: IDropdownOption[] = [
   { key: 'All', text: 'All (Toàn quyền)' },
   { key: 'Region', text: 'Region (Khu vực)' },
+  { key: 'Team', text: 'Team (Đội/Nhóm HTKT cụ thể)' },
   { key: 'Project', text: 'Project (Dự án)' },
   { key: 'Customer', text: 'Customer (Khách hàng)' },
   { key: 'Technology', text: 'Technology (Công nghệ)' },
@@ -195,7 +196,7 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
     onSave(jsonString);
   };
 
-  const isKeyedScope = ['Region', 'Project', 'Customer', 'Technology', 'SLA', 'Severity'].includes(scopeType);
+  const isKeyedScope = ['Region', 'Team', 'Project', 'Customer', 'Technology', 'SLA', 'Severity'].includes(scopeType);
 
   return (
     <Dialog

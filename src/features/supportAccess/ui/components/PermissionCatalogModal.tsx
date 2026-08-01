@@ -1,0 +1,756 @@
+import * as React from "react";
+import {
+  Pivot,
+  PivotItem,
+  TextField,
+  MessageBar,
+  MessageBarType,
+  Stack,
+  Text,
+  PrimaryButton,
+  DefaultButton,
+  IconButton,
+  Icon,
+  Dropdown,
+  IDropdownOption,
+  SearchBox,
+  Checkbox,
+  TooltipHost,
+} from "@fluentui/react";
+import { Modal, ModalButton } from "@core/ui/Modal";
+import { ConfirmDialog } from "@core/ui/fields";
+import { useToast } from "@core/ui/Toast";
+import { PermissionSet, PermissionAction } from "../../domain/models";
+import { IPermissionSetRepository, IPermissionActionRepository } from "../../repositories/interfaces";
+
+export interface IPermissionCatalogModalProps {
+  isOpen: boolean;
+  onDismiss: () => void;
+  setRepo: IPermissionSetRepository;
+  actionRepo: IPermissionActionRepository;
+  onCatalogChanged?: () => void;
+}
+
+const CATEGORY_OPTIONS: IDropdownOption[] = [
+  { key: "TKT", text: "TKT — Quản lý Phiếu Hỗ trợ" },
+  { key: "ADM", text: "ADM — Quản trị Hệ thống" },
+  { key: "MDM", text: "MDM — Master Data" },
+  { key: "SLA", text: "SLA — Cam kết Chất lượng" },
+  { key: "FRM", text: "FRM — Biểu mẫu" },
+  { key: "REP", text: "REP — Báo cáo Thống kê" },
+];
+
+const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string }> = {
+  TKT: { bg: "#eff6ff", text: "#1d4ed8", border: "#bfdbfe" },
+  ADM: { bg: "#f0fdf4", text: "#15803d", border: "#bbf7d0" },
+  MDM: { bg: "#fefce8", text: "#a16207", border: "#fef08a" },
+  SLA: { bg: "#faf5ff", text: "#7e22ce", border: "#e9d5ff" },
+  FRM: { bg: "#fff7ed", text: "#c2410c", border: "#ffedd5" },
+  REP: { bg: "#f1f5f9", text: "#475569", border: "#cbd5e1" },
+};
+
+export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
+  isOpen,
+  onDismiss,
+  setRepo,
+  actionRepo,
+  onCatalogChanged,
+}) => {
+  const { success } = useToast();
+  const [activePivot, setActivePivot] = React.useState<string>("sets");
+  const [sets, setSets] = React.useState<PermissionSet[]>([]);
+  const [actions, setActions] = React.useState<PermissionAction[]>([]);
+  const [isLoading, setIsLoading] = React.useState<boolean>(false);
+  const [statusMessage, setStatusMessage] = React.useState<{ type: MessageBarType; text: string } | null>(null);
+
+  // Search & Filter state
+  const [actionSearch, setActionSearch] = React.useState<string>("");
+  const [actionCategoryFilter, setActionCategoryFilter] = React.useState<string>("ALL");
+
+  // Form states for Permission Set (Create / Edit)
+  const [isFormSetOpen, setIsFormSetOpen] = React.useState<boolean>(false);
+  const [editingSetCode, setEditingSetCode] = React.useState<string | null>(null);
+  const [setCode, setSetCode] = React.useState<string>("");
+  const [setTitle, setSetTitle] = React.useState<string>("");
+  const [setDescription, setSetDescription] = React.useState<string>("");
+  const [selectedActionCodes, setSelectedActionCodes] = React.useState<string[]>([]);
+
+  // Form states for Permission Action (Create / Edit)
+  const [isFormActionOpen, setIsFormActionOpen] = React.useState<boolean>(false);
+  const [editingActionCode, setEditingActionCode] = React.useState<string | null>(null);
+  const [actionCode, setActionCode] = React.useState<string>("");
+  const [actionTitle, setActionTitle] = React.useState<string>("");
+
+  // Delete confirmation modal state
+  const [deleteTarget, setDeleteTarget] = React.useState<{
+    type: 'SET' | 'ACTION';
+    code: string;
+  } | null>(null);
+
+  const loadCatalogData = React.useCallback(async () => {
+    setIsLoading(true);
+    setStatusMessage(null);
+    try {
+      const [fetchedSets, fetchedActions] = await Promise.all([
+        setRepo.getPermissionSets(),
+        actionRepo.getActions(),
+      ]);
+      setSets(fetchedSets);
+      setActions(fetchedActions);
+    } catch (err: any) {
+      setStatusMessage({
+        type: MessageBarType.error,
+        text: err?.message || "Không thể tải danh mục phân quyền",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [setRepo, actionRepo]);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      loadCatalogData();
+      resetSetForm();
+      resetActionForm();
+      setActionSearch("");
+      setActionCategoryFilter("ALL");
+      setStatusMessage(null);
+    }
+  }, [isOpen, loadCatalogData]);
+
+  const clearSetInputs = () => {
+    setEditingSetCode(null);
+    setSetCode("");
+    setSetTitle("");
+    setSetDescription("");
+    setSelectedActionCodes([]);
+  };
+
+  const resetSetForm = () => {
+    clearSetInputs();
+    setIsFormSetOpen(false);
+  };
+
+  const clearActionInputs = () => {
+    setEditingActionCode(null);
+    setActionCode("");
+    setActionTitle("");
+  };
+
+  const resetActionForm = () => {
+    clearActionInputs();
+    setIsFormActionOpen(false);
+  };
+
+  const handleOpenNewSetForm = () => {
+    clearSetInputs();
+    setIsFormSetOpen(true);
+  };
+
+  const handleOpenEditSetForm = (set: PermissionSet) => {
+    setEditingSetCode(set.permissionSetCode);
+    setSetCode(set.permissionSetCode);
+    setSetTitle(set.title);
+    setSetDescription(set.description || "");
+    setSelectedActionCodes(set.actionCodes || []);
+    setIsFormSetOpen(true);
+  };
+
+  const handleSaveSet = async (): Promise<void> => {
+    setStatusMessage(null);
+    const code = setCode.trim();
+    const title = setTitle.trim();
+
+    if (!code || !title) {
+      setStatusMessage({
+        type: MessageBarType.error,
+        text: "Vui lòng nhập đầy đủ Mã Tập quyền và Tên Tập quyền.",
+      });
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      if (editingSetCode) {
+        const updated = await setRepo.updatePermissionSet(editingSetCode, {
+          title,
+          description: setDescription.trim(),
+          actionCodes: selectedActionCodes,
+        });
+        setSets((prev) => prev.map((s) => (s.permissionSetCode === editingSetCode ? updated : s)));
+        success(`Đã cập nhật thành công Tập quyền "${code}"!`);
+        setStatusMessage(null);
+        resetSetForm();
+      } else {
+        const created = await setRepo.createPermissionSet({
+          permissionSetCode: code,
+          title,
+          description: setDescription.trim(),
+          actionCodes: selectedActionCodes,
+        });
+        setSets((prev) => [created, ...prev]);
+        success(`Đã lưu thành công Tập quyền "${created.permissionSetCode}"!`);
+        setStatusMessage(null);
+        clearSetInputs();
+      }
+      if (onCatalogChanged) onCatalogChanged();
+    } catch (err: any) {
+      setStatusMessage({
+        type: MessageBarType.error,
+        text: err?.message || "Lỗi khi lưu Tập quyền",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDeleteSet = (code: string): void => {
+    setDeleteTarget({ type: 'SET', code });
+  };
+
+  const handleDeleteAction = (code: string): void => {
+    setDeleteTarget({ type: 'ACTION', code });
+  };
+
+  const handleConfirmDelete = async (): Promise<void> => {
+    if (!deleteTarget) return;
+
+    const { type, code } = deleteTarget;
+    setIsLoading(true);
+    try {
+      if (type === 'SET') {
+        await setRepo.deletePermissionSet(code);
+        setSets((prev) => prev.filter((s) => s.permissionSetCode !== code));
+        success(`Đã xóa Tập quyền "${code}" khỏi danh mục!`);
+      } else {
+        await actionRepo.deleteAction(code);
+        setActions((prev) => prev.filter((a) => a.actionCode !== code));
+        success(`Đã xóa Mã Hành động "${code}" khỏi danh mục!`);
+      }
+      if (onCatalogChanged) onCatalogChanged();
+      setDeleteTarget(null);
+    } catch (err: any) {
+      setStatusMessage({
+        type: MessageBarType.error,
+        text: err?.message || `Lỗi khi xóa ${type === 'SET' ? 'Tập quyền' : 'Mã Hành động'}`,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleOpenNewActionForm = () => {
+    clearActionInputs();
+    setIsFormActionOpen(true);
+  };
+
+  const handleOpenEditActionForm = (act: PermissionAction) => {
+    setEditingActionCode(act.actionCode);
+    setActionCode(act.actionCode);
+    setActionTitle(act.title);
+    setIsFormActionOpen(true);
+  };
+
+  const handleSaveAction = async (): Promise<void> => {
+    setStatusMessage(null);
+    const code = actionCode.trim();
+    const title = actionTitle.trim();
+
+    if (!code) {
+      setStatusMessage({
+        type: MessageBarType.error,
+        text: "Vui lòng nhập Mã Hành động.",
+      });
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      if (editingActionCode) {
+        const updated = await actionRepo.updateAction(editingActionCode, {
+          title: title || code,
+        });
+        setActions((prev) => prev.map((a) => (a.actionCode === editingActionCode ? updated : a)));
+        success(`Đã cập nhật Mã Hành động "${code}"!`);
+        setStatusMessage(null);
+        resetActionForm();
+      } else {
+        const created = await actionRepo.createAction({
+          actionCode: code,
+          title: title || code,
+        });
+        setActions((prev) => [created, ...prev]);
+        success(`Đã lưu thành công Mã Hành động "${created.actionCode}"!`);
+        setStatusMessage(null);
+        clearActionInputs();
+      }
+      if (onCatalogChanged) onCatalogChanged();
+    } catch (err: any) {
+      setStatusMessage({
+        type: MessageBarType.error,
+        text: err?.message || "Lỗi khi lưu Mã Hành động",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const toggleActionCodeInSet = (codeToToggle: string) => {
+    setSelectedActionCodes((prev) =>
+      prev.includes(codeToToggle) ? prev.filter((c) => c !== codeToToggle) : [...prev, codeToToggle]
+    );
+  };
+
+  const toggleAllCategoryActions = (catKey: string, catActionCodes: string[]) => {
+    const allSelected = catActionCodes.every((c) => selectedActionCodes.includes(c));
+    if (allSelected) {
+      setSelectedActionCodes((prev) => prev.filter((c) => !catActionCodes.includes(c)));
+    } else {
+      setSelectedActionCodes((prev) => Array.from(new Set([...prev, ...catActionCodes])));
+    }
+  };
+
+  // Filter actions
+  const filteredActions = actions.filter((act) => {
+    const matchesSearch =
+      !actionSearch.trim() ||
+      act.actionCode.toLowerCase().includes(actionSearch.toLowerCase()) ||
+      act.title.toLowerCase().includes(actionSearch.toLowerCase());
+    const matchesCat = actionCategoryFilter === "ALL" || act.category === actionCategoryFilter;
+    return matchesSearch && matchesCat;
+  });
+
+  // Group actions by category for Set action picker
+  const actionsByCategory = React.useMemo(() => {
+    const map: Record<string, PermissionAction[]> = {};
+    CATEGORY_OPTIONS.forEach((opt) => {
+      map[opt.key as string] = [];
+    });
+    actions.forEach((act) => {
+      const cat = act.category || "ADM";
+      if (!map[cat]) map[cat] = [];
+      map[cat].push(act);
+    });
+    return map;
+  }, [actions]);
+
+  const modalFooter = (
+    <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 10 }}>
+      <ModalButton
+        variant="ghost"
+        onClick={onDismiss}
+        style={{
+          borderRadius: "6px",
+          height: "36px",
+          padding: "0 16px",
+          fontSize: "13px",
+          fontWeight: 600,
+          backgroundColor: "#f8fafc",
+          color: "#475569",
+          border: "1px solid #cbd5e1",
+        }}
+      >
+        Đóng
+      </ModalButton>
+    </Stack>
+  );
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onDismiss}
+      title="Cấu hình Danh mục Tập quyền & Mã Hành động"
+      headerIcon="Shield"
+      size="large"
+      footer={modalFooter}
+    >
+      <Stack tokens={{ childrenGap: 12 }}>
+        <Text style={{ fontSize: "13px", color: "#64748b", display: "block" }}>
+          Khai báo và quản lý các Tập quyền / Vai trò hệ thống và Danh mục Mã Hành động hạt nhân.
+        </Text>
+
+        {statusMessage && (
+          <MessageBar messageBarType={statusMessage.type} isMultiline={false} onDismiss={() => setStatusMessage(null)}>
+            {statusMessage.text}
+          </MessageBar>
+        )}
+
+        <Pivot selectedKey={activePivot} onLinkClick={(item) => item && setActivePivot(item.props.itemKey || "sets")}>
+          {/* TAB 1: DANH MỤC TẬP QUYỀN */}
+          <PivotItem headerText="Danh mục Tập quyền" itemIcon="Shield" itemKey="sets">
+            <Stack tokens={{ childrenGap: 12 }} style={{ paddingTop: "12px" }}>
+              <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+                <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b" }}>
+                  Danh sách Vai trò / Tập quyền ({sets.length})
+                </Text>
+                {!isFormSetOpen && (
+                  <PrimaryButton
+                    iconProps={{ iconName: "Add" }}
+                    onClick={handleOpenNewSetForm}
+                    styles={{
+                      root: {
+                        height: "32px",
+                        borderRadius: "6px",
+                        backgroundColor: "#0078d4",
+                        fontSize: "12px",
+                      },
+                    }}
+                  >
+                    Thêm Tập quyền Mới
+                  </PrimaryButton>
+                )}
+              </Stack>
+
+              {/* Form Tạo/Sửa Tập quyền */}
+              {isFormSetOpen && (
+                <div style={{ backgroundColor: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "14px" }}>
+                  <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 6 }} style={{ marginBottom: "10px" }}>
+                    <Icon iconName={editingSetCode ? "Edit" : "Add"} style={{ color: "#0078d4", fontSize: "14px" }} />
+                    <Text style={{ fontSize: "13px", fontWeight: 600, color: "#0078d4" }}>
+                      {editingSetCode ? `Chỉnh sửa Tập quyền: ${editingSetCode}` : "Thêm Tập quyền / Vai trò Mới"}
+                    </Text>
+                  </Stack>
+                  <Stack tokens={{ childrenGap: 10 }}>
+                    <Stack horizontal tokens={{ childrenGap: 12 }}>
+                      <Stack.Item grow={1}>
+                        <TextField
+                          placeholder="Ví dụ: MDM_ADMIN, TL_L2"
+                          value={setCode}
+                          disabled={!!editingSetCode}
+                          onChange={(_, val) => setSetCode(val || "")}
+                          onRenderLabel={() => (
+                            <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
+                              Mã Tập quyền <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
+                            </Text>
+                          )}
+                          styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
+                        />
+                      </Stack.Item>
+                      <Stack.Item grow={1}>
+                        <TextField
+                          placeholder="Ví dụ: Quản trị viên Master Data MDM"
+                          value={setTitle}
+                          onChange={(_, val) => setSetTitle(val || "")}
+                          onRenderLabel={() => (
+                            <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
+                              Tên Tập quyền <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
+                            </Text>
+                          )}
+                          styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
+                        />
+                      </Stack.Item>
+                    </Stack>
+
+                    <TextField
+                      label="Mô tả vai trò & trách nhiệm"
+                      placeholder="Mô tả phạm vi quyền hạn của tập quyền này"
+                      value={setDescription}
+                      onChange={(_, val) => setSetDescription(val || "")}
+                      styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
+                    />
+
+                    {/* Checkbox selector cho Action Codes */}
+                    <div style={{ marginTop: "6px", backgroundColor: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "6px", padding: "10px" }}>
+                      <Text style={{ fontSize: "12px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "8px" }}>
+                        Gán Mã Hành động thuộc Tập quyền này ({selectedActionCodes.length} đã chọn):
+                      </Text>
+                      <div style={{ maxHeight: "200px", overflowY: "auto", paddingRight: "4px" }}>
+                        {CATEGORY_OPTIONS.map((catOpt) => {
+                          const catKey = catOpt.key as string;
+                          const catActions = actionsByCategory[catKey] || [];
+                          if (catActions.length === 0) return null;
+
+                          const catActionCodes = catActions.map((a) => a.actionCode);
+                          const isAllCatSelected = catActionCodes.every((c) => selectedActionCodes.includes(c));
+
+                          return (
+                            <div key={catKey} style={{ marginBottom: "10px" }}>
+                              <Stack horizontal verticalAlign="center" horizontalAlign="space-between" style={{ backgroundColor: "#f1f5f9", padding: "4px 8px", borderRadius: "4px", marginBottom: "4px" }}>
+                                <Text style={{ fontSize: "11px", fontWeight: 700, color: "#475569" }}>{catOpt.text}</Text>
+                                <Checkbox
+                                  label="Chọn tất cả"
+                                  checked={isAllCatSelected}
+                                  onChange={() => toggleAllCategoryActions(catKey, catActionCodes)}
+                                  styles={{ label: { fontSize: "11px", color: "#64748b" } }}
+                                />
+                              </Stack>
+                              <Stack horizontal wrap tokens={{ childrenGap: 8 }} style={{ paddingLeft: "6px" }}>
+                                {catActions.map((act) => (
+                                  <Checkbox
+                                    key={act.actionCode}
+                                    label={`${act.actionCode} (${act.title})`}
+                                    checked={selectedActionCodes.includes(act.actionCode)}
+                                    onChange={() => toggleActionCodeInSet(act.actionCode)}
+                                    styles={{ label: { fontSize: "12px" } }}
+                                  />
+                                ))}
+                              </Stack>
+                            </div>
+                          );
+                        })}
+                        {actions.length === 0 && (
+                          <Text style={{ fontSize: "12px", color: "#94a3b8" }}>Chưa có Mã Hành động nào trong hệ thống.</Text>
+                        )}
+                      </div>
+                    </div>
+
+                    <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ marginTop: "10px" }}>
+                      <DefaultButton
+                        onClick={resetSetForm}
+                        styles={{ root: { height: "32px", borderRadius: "6px" } }}
+                      >
+                        Hủy
+                      </DefaultButton>
+                      <PrimaryButton
+                        onClick={handleSaveSet}
+                        disabled={isLoading}
+                        styles={{ root: { height: "32px", borderRadius: "6px", backgroundColor: "#0078d4" } }}
+                      >
+                        {editingSetCode ? "Cập nhật Tập quyền" : "Lưu Tập quyền"}
+                      </PrimaryButton>
+                    </Stack>
+                  </Stack>
+                </div>
+              )}
+
+              {/* Table Danh sách Tập quyền */}
+              <div style={{ border: "1px solid #cbd5e1", borderRadius: "8px", overflow: "hidden" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+                  <thead>
+                    <tr style={{ backgroundColor: "#f1f5f9", textAlign: "left", color: "#475569" }}>
+                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Mã Tập quyền</th>
+                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Tên Tập quyền</th>
+                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Hành động được gán</th>
+                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Mô tả</th>
+                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, textAlign: "right" }}>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sets.map((s) => {
+                      const count = s.actionCodes?.length || 0;
+                      const actionTooltip = s.actionCodes?.join(", ") || "Chưa gán hành động nào";
+
+                      return (
+                        <tr key={s.permissionSetCode} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                          <td style={{ padding: "10px 12px" }}>
+                            <span style={{ backgroundColor: "#eff6ff", color: "#0078d4", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", border: "1px solid #bfdbfe", fontSize: "12px" }}>
+                              {s.permissionSetCode}
+                            </span>
+                          </td>
+                          <td style={{ padding: "10px 12px", fontWeight: 600, color: "#0f172a" }}>{s.title}</td>
+                          <td style={{ padding: "10px 12px" }}>
+                            <TooltipHost content={actionTooltip}>
+                              <span style={{ backgroundColor: count > 0 ? "#f0fdf4" : "#f1f5f9", color: count > 0 ? "#166534" : "#94a3b8", fontSize: "11px", fontWeight: 600, padding: "2px 6px", borderRadius: "4px", border: `1px solid ${count > 0 ? "#bbf7d0" : "#cbd5e1"}` }}>
+                                {count} hành động
+                              </span>
+                            </TooltipHost>
+                          </td>
+                          <td style={{ padding: "10px 12px", color: "#64748b" }}>{s.description || "—"}</td>
+                          <td style={{ padding: "10px 12px", textAlign: "right" }}>
+                            <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 4 }}>
+                              <IconButton
+                                iconProps={{ iconName: "Edit" }}
+                                title="Sửa tập quyền"
+                                onClick={() => handleOpenEditSetForm(s)}
+                                styles={{ root: { width: "28px", height: "28px" } }}
+                              />
+                              <IconButton
+                                iconProps={{ iconName: "Delete" }}
+                                title="Xóa tập quyền"
+                                onClick={() => handleDeleteSet(s.permissionSetCode)}
+                                styles={{ root: { width: "28px", height: "28px", color: "#ef4444" } }}
+                              />
+                            </Stack>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {sets.length === 0 && (
+                      <tr>
+                        <td colSpan={5} style={{ padding: "20px", textAlign: "center", color: "#94a3b8" }}>
+                          Chưa có tập quyền nào trong danh mục.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Stack>
+          </PivotItem>
+
+          {/* TAB 2: DANH MỤC MÃ HÀNH ĐỘNG */}
+          <PivotItem headerText="Danh mục Mã Hành động" itemIcon="LightningBolt" itemKey="actions">
+            <Stack tokens={{ childrenGap: 12 }} style={{ paddingTop: "12px" }}>
+              <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+                <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b" }}>
+                  Danh sách Mã Hành động ({filteredActions.length} / {actions.length})
+                </Text>
+                {!isFormActionOpen && (
+                  <PrimaryButton
+                    iconProps={{ iconName: "Add" }}
+                    onClick={handleOpenNewActionForm}
+                    styles={{
+                      root: {
+                        height: "32px",
+                        borderRadius: "6px",
+                        backgroundColor: "#0078d4",
+                        fontSize: "12px",
+                      },
+                    }}
+                  >
+                    Khai báo Hành động Mới
+                  </PrimaryButton>
+                )}
+              </Stack>
+
+              {/* Form Tạo/Sửa Mã Hành động */}
+              {isFormActionOpen && (
+                <div style={{ backgroundColor: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "14px" }}>
+                  <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 6 }} style={{ marginBottom: "10px" }}>
+                    <Icon iconName={editingActionCode ? "Edit" : "LightningBolt"} style={{ color: "#0078d4", fontSize: "14px" }} />
+                    <Text style={{ fontSize: "13px", fontWeight: 600, color: "#0078d4" }}>
+                      {editingActionCode ? `Chỉnh sửa Mã Hành động: ${editingActionCode}` : "Khai báo Mã Hành động Mới"}
+                    </Text>
+                  </Stack>
+                  <Stack tokens={{ childrenGap: 10 }}>
+                    <TextField
+                      placeholder="Ví dụ: mdm.view_catalog, knowledge.publish"
+                      value={actionCode}
+                      disabled={!!editingActionCode}
+                      onChange={(_, val) => setActionCode(val || "")}
+                      onRenderLabel={() => (
+                        <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
+                          Mã Hành động <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
+                        </Text>
+                      )}
+                      styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
+                    />
+
+                    <TextField
+                      label="Mô tả chức năng hành động"
+                      placeholder="Ví dụ: Cho phép xem danh mục Master Data"
+                      value={actionTitle}
+                      onChange={(_, val) => setActionTitle(val || "")}
+                      styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
+                    />
+
+                    <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ marginTop: "10px" }}>
+                      <DefaultButton
+                        onClick={resetActionForm}
+                        styles={{ root: { height: "32px", borderRadius: "6px" } }}
+                      >
+                        Hủy
+                      </DefaultButton>
+                      <PrimaryButton
+                        onClick={handleSaveAction}
+                        disabled={isLoading}
+                        styles={{ root: { height: "32px", borderRadius: "6px", backgroundColor: "#0078d4" } }}
+                      >
+                        {editingActionCode ? "Cập nhật Hành động" : "Lưu Mã Hành động"}
+                      </PrimaryButton>
+                    </Stack>
+                  </Stack>
+                </div>
+              )}
+
+              {/* Toolbar Tìm kiếm & Filter */}
+              <Stack horizontal tokens={{ childrenGap: 12 }} verticalAlign="center">
+                <Stack.Item grow={1}>
+                  <SearchBox
+                    placeholder="Tìm theo Mã hoặc Tên hành động..."
+                    value={actionSearch}
+                    onChange={(_, val) => setActionSearch(val || "")}
+                    styles={{ root: { height: "32px", borderRadius: "6px" } }}
+                  />
+                </Stack.Item>
+                <Stack.Item style={{ width: "220px" }}>
+                  <Dropdown
+                    placeholder="Lọc theo Module"
+                    selectedKey={actionCategoryFilter}
+                    options={[{ key: "ALL", text: "Tất cả phân loại" }, ...CATEGORY_OPTIONS]}
+                    onChange={(_, opt) => opt && setActionCategoryFilter(opt.key as string)}
+                    styles={{ dropdown: { height: "32px", borderRadius: "6px" } }}
+                  />
+                </Stack.Item>
+              </Stack>
+
+              {/* Table Danh sách Mã Hành động */}
+              <div style={{ border: "1px solid #cbd5e1", borderRadius: "8px", overflow: "hidden" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+                  <thead>
+                    <tr style={{ backgroundColor: "#f1f5f9", textAlign: "left", color: "#475569" }}>
+                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Mã Hành động</th>
+                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Tên / Mô tả Chức năng</th>
+                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Phân loại</th>
+                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, textAlign: "right" }}>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredActions.map((act) => {
+                      const catStyle = CATEGORY_COLORS[act.category] || CATEGORY_COLORS.REP;
+
+                      return (
+                        <tr key={act.actionCode} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                          <td style={{ padding: "10px 12px" }}>
+                            <span style={{ fontFamily: "Consolas, monospace", backgroundColor: "#f1f5f9", color: "#0f172a", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", border: "1px solid #cbd5e1", fontSize: "12px" }}>
+                              {act.actionCode}
+                            </span>
+                          </td>
+                          <td style={{ padding: "10px 12px", color: "#1e293b", fontWeight: 500 }}>{act.title}</td>
+                          <td style={{ padding: "10px 12px" }}>
+                            <span style={{ fontSize: "11px", fontWeight: 700, color: catStyle.text, backgroundColor: catStyle.bg, border: `1px solid ${catStyle.border}`, padding: "2px 8px", borderRadius: "4px" }}>
+                              {act.category || "ADM"}
+                            </span>
+                          </td>
+                          <td style={{ padding: "10px 12px", textAlign: "right" }}>
+                            <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 4 }}>
+                              <IconButton
+                                iconProps={{ iconName: "Edit" }}
+                                title="Sửa mã hành động"
+                                onClick={() => handleOpenEditActionForm(act)}
+                                styles={{ root: { width: "28px", height: "28px" } }}
+                              />
+                              <IconButton
+                                iconProps={{ iconName: "Delete" }}
+                                title="Xóa mã hành động"
+                                onClick={() => handleDeleteAction(act.actionCode)}
+                                styles={{ root: { width: "28px", height: "28px", color: "#ef4444" } }}
+                              />
+                            </Stack>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredActions.length === 0 && (
+                      <tr>
+                        <td colSpan={4} style={{ padding: "20px", textAlign: "center", color: "#94a3b8" }}>
+                          Không tìm thấy mã hành động nào phù hợp.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Stack>
+          </PivotItem>
+        </Pivot>
+      </Stack>
+
+      {deleteTarget && (
+        <ConfirmDialog
+          open={Boolean(deleteTarget)}
+          title={deleteTarget.type === 'SET' ? "Xác nhận xóa Tập quyền" : "Xác nhận xóa Mã Hành động"}
+          subText={`Bạn có chắc chắn muốn xóa ${
+            deleteTarget.type === 'SET' ? 'Tập quyền' : 'Mã Hành động'
+          } "${deleteTarget.code}" không? Thao tác này không thể hoàn tác.`}
+          confirmLabel={isLoading ? "Đang xóa..." : "Xóa"}
+          cancelLabel="Hủy bỏ"
+          confirmDisabled={isLoading}
+          cancelDisabled={isLoading}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
+    </Modal>
+  );
+};

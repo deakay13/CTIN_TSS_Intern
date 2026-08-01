@@ -442,14 +442,26 @@ export class SupportTeamViewModel {
     }
   }
 
-  public async addTeamScope(scope: Omit<ITeamScope, 'id'> | ITeamScope): Promise<ITeamScope> {
+  public async saveTeamScope(scope: Omit<ITeamScope, 'id'> & { id?: string }): Promise<ITeamScope> {
     this.scopeErrorMessage = undefined;
     try {
-      const newScope = await this.routingService.addTeamScope(scope);
+      let resultScope: ITeamScope;
+      if (scope.id) {
+        resultScope = await this.routingService.updateTeamScope(scope.id, scope);
+        this.currentTeamScopes = this.currentTeamScopes.map((s) => (s.id === resultScope.id ? resultScope : s));
+      } else {
+        resultScope = await this.routingService.addTeamScope(scope);
+        const existingIdx = this.currentTeamScopes.findIndex((s) => s.id === resultScope.id);
+        if (existingIdx >= 0) {
+          this.currentTeamScopes[existingIdx] = resultScope;
+        } else {
+          this.currentTeamScopes = [resultScope, ...this.currentTeamScopes];
+        }
+      }
       if (this.selectedTeamId) {
         await this.loadTeamScopes(this.selectedTeamId);
       }
-      return newScope;
+      return resultScope;
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       this.scopeErrorMessage = msg;
@@ -457,10 +469,15 @@ export class SupportTeamViewModel {
     }
   }
 
+  public async addTeamScope(scope: Omit<ITeamScope, 'id'> & { id?: string }): Promise<ITeamScope> {
+    return this.saveTeamScope(scope);
+  }
+
   public async deleteTeamScope(scopeId: string): Promise<boolean> {
     this.scopeErrorMessage = undefined;
     try {
       const result = await this.routingService.deleteTeamScope(scopeId);
+      this.currentTeamScopes = this.currentTeamScopes.filter((s) => s.id !== scopeId);
       if (this.selectedTeamId) {
         await this.loadTeamScopes(this.selectedTeamId);
       }

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { DetailsList, DetailsListLayoutMode, SelectionMode, IColumn, IconButton } from '@fluentui/react';
+import { DetailsList, DetailsListLayoutMode, SelectionMode, IColumn, DefaultButton, Icon } from '@fluentui/react';
 import { EffectiveDataScopeExpression } from '../../domain/models';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
 import { AuditService } from '../../../../core/audit/services/AuditService';
@@ -7,6 +7,14 @@ import { MockAuditRepository } from '../../../../core/audit/repositories/mock/Mo
 
 export interface IPermissionMatrixTableProps {
   actionScopes: Record<string, EffectiveDataScopeExpression>;
+}
+
+interface IPermissionTableItem {
+  key: string;
+  actionCode: string;
+  scopeType: 'all' | 'region' | 'dynamic' | 'denied';
+  effectiveScopeText: string;
+  sourcesCount: number;
 }
 
 export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ actionScopes }) => {
@@ -31,52 +39,174 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ a
     setAuditState({ ...auditVM });
   };
 
-  const items = Object.entries(actionScopes).map(([code, scope]) => {
-    let scopeText = 'Denied';
+  const items: IPermissionTableItem[] = Object.entries(actionScopes).map(([code, scope]) => {
+    let scopeType: IPermissionTableItem['scopeType'] = 'denied';
+    let scopeText = 'Không có quyền';
+
     if (scope.isSystemAdmin || scope.all) {
-      scopeText = 'All (Toàn quyền)';
-    } else if (scope.keyedScopes.Region) {
-      scopeText = `Region: ${scope.keyedScopes.Region.join(', ')}`;
+      scopeType = 'all';
+      scopeText = 'Toàn quyền (Quản trị hệ thống)';
+    } else if (scope.keyedScopes.Region && scope.keyedScopes.Region.length > 0) {
+      scopeType = 'region';
+      scopeText = `Khu vực: ${scope.keyedScopes.Region.join(', ')}`;
     } else if (scope.dynamicScopes.length > 0) {
-      scopeText = `Dynamic: ${scope.dynamicScopes.join(', ')}`;
+      scopeType = 'dynamic';
+      scopeText = `Định tuyến động: ${scope.dynamicScopes.join(', ')}`;
     }
 
     return {
       key: code,
       actionCode: code,
+      scopeType,
       effectiveScopeText: scopeText,
-      sourcesCount: scope.sources.length
+      sourcesCount: scope.sources ? scope.sources.length : 0,
     };
   });
 
   const columns: IColumn[] = [
-    { key: 'col1', name: 'Action Code', fieldName: 'actionCode', minWidth: 120, maxWidth: 200, isResizable: true },
-    { key: 'col2', name: 'Phạm vi Hiệu lực (Effective Scope)', fieldName: 'effectiveScopeText', minWidth: 200, isResizable: true },
-    { key: 'col3', name: 'Số nguồn gán', fieldName: 'sourcesCount', minWidth: 80, maxWidth: 100 },
+    {
+      key: 'col1',
+      name: 'Mã Hành động',
+      fieldName: 'actionCode',
+      minWidth: 140,
+      maxWidth: 220,
+      isResizable: true,
+      onRender: (item: IPermissionTableItem) => (
+        <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px' }}>
+          {item.actionCode}
+        </span>
+      ),
+    },
+    {
+      key: 'col2',
+      name: 'Phạm vi Hiệu lực',
+      fieldName: 'effectiveScopeText',
+      minWidth: 240,
+      isResizable: true,
+      onRender: (item: IPermissionTableItem) => {
+        let bg = '#ffe4e6';
+        let color = '#be123c';
+        let border = '#fecdd3';
+
+        if (item.scopeType === 'all') {
+          bg = '#dcfce7';
+          color = '#15803d';
+          border = '#bbf7d0';
+        } else if (item.scopeType === 'region') {
+          bg = '#e0f2fe';
+          color = '#0369a1';
+          border = '#bae6fd';
+        } else if (item.scopeType === 'dynamic') {
+          bg = '#f3e8ff';
+          color = '#6b21a8';
+          border = '#e9d5ff';
+        }
+
+        return (
+          <span
+            style={{
+              backgroundColor: bg,
+              color: color,
+              border: `1px solid ${border}`,
+              fontSize: '11px',
+              fontWeight: 600,
+              padding: '3px 10px',
+              borderRadius: '12px',
+              display: 'inline-block',
+              lineHeight: '14px',
+            }}
+          >
+            {item.effectiveScopeText}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'col3',
+      name: 'Số nguồn gán',
+      fieldName: 'sourcesCount',
+      minWidth: 100,
+      maxWidth: 120,
+      onRender: (item: IPermissionTableItem) => (
+        <span
+          style={{
+            backgroundColor: item.sourcesCount > 0 ? '#eff6ff' : '#f1f5f9',
+            color: item.sourcesCount > 0 ? '#1d4ed8' : '#64748b',
+            fontSize: '11px',
+            fontWeight: 600,
+            padding: '2px 8px',
+            borderRadius: '10px',
+            display: 'inline-block',
+          }}
+        >
+          {item.sourcesCount} nguồn
+        </span>
+      ),
+    },
     {
       key: 'col4',
-      name: 'Action',
-      minWidth: 80,
-      maxWidth: 100,
-      onRender: (item: { actionCode: string }) => (
-        <IconButton
-          aria-label={`Xem lịch sử thay đổi phân quyền ${item.actionCode}`}
+      name: 'Thao tác',
+      minWidth: 100,
+      maxWidth: 120,
+      onRender: (item: IPermissionTableItem) => (
+        <DefaultButton
+          text="Lịch sử"
           iconProps={{ iconName: 'History' }}
-          title="Xem lịch sử thay đổi phân quyền"
+          disabled={item.sourcesCount === 0}
           onClick={() => handleOpenAudit(item.actionCode)}
+          styles={{
+            root: {
+              height: '28px',
+              padding: '0 8px',
+              borderRadius: '6px',
+              borderColor: '#cbd5e1',
+              fontSize: '12px',
+              fontWeight: 600,
+            },
+            label: {
+              color: '#0078d4',
+            },
+            icon: {
+              color: '#0078d4',
+              fontSize: '12px',
+            },
+          }}
         />
       ),
     },
   ];
 
   return (
-    <div style={{ width: '100%', overflowX: 'auto' }}>
-      <DetailsList
-        items={items}
-        columns={columns}
-        layoutMode={DetailsListLayoutMode.justified}
-        selectionMode={SelectionMode.none}
-      />
+    <div style={{ width: '100%' }}>
+      {items.length === 0 ? (
+        <div
+          style={{
+            padding: '32px 24px',
+            textAlign: 'center',
+            backgroundColor: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            borderRadius: '10px',
+            margin: '12px 0',
+          }}
+        >
+          <Icon iconName="Search" style={{ fontSize: '28px', color: '#94a3b8', marginBottom: '8px' }} />
+          <div style={{ fontSize: '14px', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+            Chưa có dữ liệu ma trận phân quyền
+          </div>
+          <div style={{ fontSize: '12px', color: '#64748b' }}>
+            Nhập email tài khoản nhân viên ở trên và bấm nút "Kiểm tra" để tải ma trận phân quyền.
+          </div>
+        </div>
+      ) : (
+        <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+          <DetailsList
+            items={items}
+            columns={columns}
+            layoutMode={DetailsListLayoutMode.justified}
+            selectionMode={SelectionMode.none}
+          />
+        </div>
+      )}
       <AuditHistoryPanel
         state={auditState}
         onDismiss={() => {
@@ -87,4 +217,3 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ a
     </div>
   );
 };
-

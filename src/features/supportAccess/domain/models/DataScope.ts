@@ -1,6 +1,6 @@
 import { PrincipalType } from './Principal';
 
-export type ScopeType = 'All' | 'Region' | 'Project' | 'Customer' | 'Technology' | 'SLA' | 'Severity' | 'Own' | 'Assigned' | 'Participating' | 'Default';
+export type ScopeType = 'All' | 'Region' | 'Team' | 'Project' | 'Customer' | 'Technology' | 'SLA' | 'Severity' | 'Own' | 'Assigned' | 'Participating' | 'Default';
 
 export interface RawDataScopeConfig {
   scopeType: ScopeType;
@@ -21,6 +21,7 @@ export interface EffectiveDataScopeExpression {
   all: boolean;
   keyedScopes: {
     Region?: string[];
+    Team?: string[];
     Project?: string[];
     Customer?: string[];
     Technology?: string[];

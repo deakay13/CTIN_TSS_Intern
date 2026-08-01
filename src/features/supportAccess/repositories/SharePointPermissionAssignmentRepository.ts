@@ -1,0 +1,117 @@
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+
+import { ENV_TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import ListRepository from "@core/repositories/ListRepository";
+
+import {
+  PERMISSION_ASSIGNMENT_EXPAND_FIELDS,
+  PERMISSION_ASSIGNMENT_SELECT_FIELDS,
+} from "../config/rbacSharePointSchema";
+import { PermissionAssignment, PrincipalType } from "../domain/models";
+import { IPermissionAssignmentRepository } from "./interfaces/IPermissionAssignmentRepository";
+
+interface ISharePointPermissionAssignmentListItem {
+  Id?: number;
+  Title?: string;
+  PrincipalKey?: string;
+  PrincipalType?: string;
+  PermissionSetId?: number | { Id?: number; Title?: string; PermissionSetCode?: string } | null;
+  DataScopeJson?: string;
+  IsActive?: boolean;
+}
+
+export class SharePointPermissionAssignmentRepository
+  extends ListRepository
+  implements IPermissionAssignmentRepository
+{
+  public constructor(context: WebPartContext) {
+    super(context, ENV_TSS_TARGET_SITE_URL);
+  }
+
+  public async getAllAssignments(): Promise<PermissionAssignment[]> {
+    const listTitle = ENV_TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE;
+    if (!listTitle) {
+      throw new Error("TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE environment variable is missing.");
+    }
+
+    const items = await this.getAllItems<ISharePointPermissionAssignmentListItem>(listTitle, {
+      select: [...PERMISSION_ASSIGNMENT_SELECT_FIELDS],
+      expand: [...PERMISSION_ASSIGNMENT_EXPAND_FIELDS],
+    });
+
+    return items.map((item) => this.mapItem(item));
+  }
+
+  public async getAssignmentsByPrincipals(principalKeys: string[]): Promise<PermissionAssignment[]> {
+    if (!principalKeys || principalKeys.length === 0) {
+      return [];
+    }
+
+    const all = await this.getAllAssignments();
+    const keySet = new Set(principalKeys.map((k) => k.toLowerCase()));
+    return all.filter((a) => keySet.has(a.principalKey.toLowerCase()) && a.isActive);
+  }
+
+  public async createAssignment(
+    assignment: Omit<PermissionAssignment, 'id'>
+  ): Promise<PermissionAssignment> {
+    const listTitle = ENV_TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE;
+    if (!listTitle) {
+      throw new Error("TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE environment variable is missing.");
+    }
+
+    const payload: Record<string, unknown> = {
+      Title: assignment.principalKey,
+      PrincipalKey: assignment.principalKey,
+      PrincipalType: assignment.principalType,
+      DataScopeJson: assignment.dataScopeJson,
+      IsActive: assignment.isActive,
+    };
+
+    if (assignment.permissionSetId) {
+      const numericId = typeof assignment.permissionSetId === "string"
+        ? parseInt(assignment.permissionSetId, 10)
+        : assignment.permissionSetId;
+      if (!isNaN(numericId) && numericId > 0) {
+        payload.PermissionSetIdId = numericId;
+      }
+    }
+
+    const created = await this.addItem<ISharePointPermissionAssignmentListItem>(listTitle, payload);
+    return this.mapItem(created);
+  }
+
+  public async deactivateAssignment(id: number | string): Promise<void> {
+    const listTitle = ENV_TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE;
+    if (!listTitle) {
+      throw new Error("TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE environment variable is missing.");
+    }
+
+    const numericId = typeof id === "string" ? parseInt(id, 10) : id;
+    await this.updateItem(listTitle, numericId, { IsActive: false });
+  }
+
+  private mapItem(item: ISharePointPermissionAssignmentListItem): PermissionAssignment {
+    const lookupObj = item.PermissionSetId;
+    let setId: number | string = 0;
+    let setCode = "";
+
+    if (typeof lookupObj === "object" && lookupObj !== null) {
+      setId = lookupObj.Id || 0;
+      setCode = lookupObj.PermissionSetCode || lookupObj.Title || "";
+    } else if (typeof lookupObj === "number") {
+      setId = lookupObj;
+    }
+
+    return {
+      id: item.Id || 0,
+      principalKey: item.PrincipalKey || item.Title || "",
+      principalType: (item.PrincipalType as PrincipalType) || 'User',
+      permissionSetId: setId,
+      permissionSetCode: setCode,
+      dataScopeJson: item.DataScopeJson || "{}",
+      isActive: item.IsActive === true,
+    };
+  }
+}
+

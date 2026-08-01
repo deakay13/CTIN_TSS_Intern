@@ -51,6 +51,7 @@ export class DataScopeEvaluator {
         dynamicScopesSet.add(scopeType);
       } else if (
         scopeType === 'Region' ||
+        scopeType === 'Team' ||
         scopeType === 'Project' ||
         scopeType === 'Customer' ||
         scopeType === 'Technology' ||

@@ -38,6 +38,20 @@ export class RoutingService {
   }
 
   public async updateTeamScope(id: string, scope: Partial<ITeamScope>): Promise<ITeamScope> {
+    if (scope.teamId && scope.scopeType) {
+      const scopeToValidate: Omit<ITeamScope, 'id'> = {
+        teamId: scope.teamId,
+        teamCode: scope.teamCode || scope.teamId,
+        scopeType: scope.scopeType,
+        scopeValueKey: scope.scopeValueKey,
+        priority: scope.priority || 1,
+        isActive: scope.isActive !== false,
+      };
+      const conflictResult = await this.validateScopeConflict(scopeToValidate, id);
+      if (conflictResult.hasConflict) {
+        throw new Error(conflictResult.message || 'Phát hiện xung đột scope.');
+      }
+    }
     return await this.scopeRepo.updateScope(id, scope);
   }
 
@@ -45,7 +59,7 @@ export class RoutingService {
     return await this.scopeRepo.deleteScope(id);
   }
 
-  public async validateScopeConflict(scope: Omit<ITeamScope, 'id'>): Promise<{ hasConflict: boolean; message?: string }> {
+  public async validateScopeConflict(scope: Omit<ITeamScope, 'id'>, currentScopeId?: string): Promise<{ hasConflict: boolean; message?: string }> {
     const isActive = scope.isActive !== false;
     if (!isActive) {
       return { hasConflict: false };
@@ -53,6 +67,9 @@ export class RoutingService {
 
     const activeScopes = await this.scopeRepo.getActiveTeamScopes();
     const conflictingScope = activeScopes.find(s => {
+      if (currentScopeId && s.id === currentScopeId) {
+        return false;
+      }
       if (s.teamId === scope.teamId) {
         return false;
       }

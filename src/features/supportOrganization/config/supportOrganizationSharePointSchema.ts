@@ -71,7 +71,7 @@ export const TEAM_MEMBER_SELECT_FIELDS = [
 ];
 export const TEAM_MEMBER_EXPAND_FIELDS = ["TeamId", "EmployeeId"];
 
-export const TEAM_SCOPE_SELECT_FIELDS = ["Id", "Title", "TeamId/Id", "ScopeType", "ScopeValueKey", "Priority", "IsActive", "Created", "Modified"];
+export const TEAM_SCOPE_SELECT_FIELDS = ["Id", "Title", "TeamId/Id", "TeamId/Title", "ScopeType", "ScopeValueKey", "Priority", "IsActive", "Created", "Modified"];
 export const TEAM_SCOPE_EXPAND_FIELDS = ["TeamId"];
 
 

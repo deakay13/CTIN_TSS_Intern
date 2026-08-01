@@ -50,14 +50,33 @@ export class SharePointTeamScopeRepository
       [TEAM_SCOPE_FIELDS.priority]: scope.priority || 1,
       [TEAM_SCOPE_FIELDS.isActive]: Boolean(scope.isActive),
     };
-    if (!isNaN(parsedTeamId)) {
+    if (!isNaN(parsedTeamId) && parsedTeamId > 0) {
       payload.TeamIdId = parsedTeamId;
-    } else {
-      payload.TeamId = scope.teamId;
+    } else if (scope.teamId) {
+      payload.TeamIdId = Number(scope.teamId) || scope.teamId;
     }
 
+    console.log(
+      "[TSS_SCOPE_ADD_PAYLOAD]",
+      JSON.stringify(
+        {
+          listTitle: this.scopesListTitle,
+          scopeInput: scope,
+          payload,
+          parsedTeamId,
+          timestamp: new Date().toISOString(),
+        },
+        null,
+        2
+      )
+    );
+
     const created = await this.addItem<SharePointListItem>(this.scopesListTitle, payload);
-    return this.mapScope(created);
+    const mapped = this.mapScope(created);
+    if ("teamCode" in scope && scope.teamCode) {
+      mapped.teamCode = scope.teamCode;
+    }
+    return mapped;
   }
 
   public async updateScope(id: string, scope: Partial<ITeamScope>): Promise<ITeamScope> {
@@ -109,10 +128,14 @@ export class SharePointTeamScopeRepository
     const isActive = Boolean(item[TEAM_SCOPE_FIELDS.isActive]);
     const rawTeamId = item[TEAM_SCOPE_FIELDS.teamId] || item.TeamIdId;
     const teamIdStr = this.extractLookupId(rawTeamId);
+    const teamCodeStr =
+      rawTeamId && typeof rawTeamId === "object"
+        ? (rawTeamId as any).TeamCode || (rawTeamId as any).Title || teamIdStr
+        : teamIdStr;
     return {
       id: String(item[TEAM_SCOPE_FIELDS.id]),
       teamId: teamIdStr,
-      teamCode: teamIdStr,
+      teamCode: teamCodeStr,
       scopeType: (item[TEAM_SCOPE_FIELDS.scopeType] as any) || "Customer",
       scopeValueKey: String(item[TEAM_SCOPE_FIELDS.scopeValueKey] || ""),
       priority: Number(item[TEAM_SCOPE_FIELDS.priority] || 1),

@@ -14,13 +14,17 @@ import {
   Dropdown,
   IDropdownOption,
 } from '@fluentui/react';
+import type { WebPartContext } from '@microsoft/sp-webpart-base';
 import { ITeamScope, SCOPE_TYPE_LABELS } from '../../domain/models/TeamScope';
 import { TeamScopeFormDialog } from './TeamScopeFormDialog';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
 import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
+import { SharePointAuditRepository } from '../../../../core/audit/repositories/sharepoint/SharePointAuditRepository';
+import { ConfirmDialog } from '@core/ui/fields';
 
 export interface ITeamScopeListPanelProps {
+  context?: WebPartContext;
   teamId: string;
   teamCode: string;
   scopes: ITeamScope[];
@@ -101,6 +105,7 @@ const DROPDOWN_STYLES = {
 };
 
 export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
+  context,
   teamId,
   teamCode,
   scopes,
@@ -109,6 +114,8 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
 }) => {
   const [isDialogOpen, setIsDialogOpen] = React.useState<boolean>(false);
   const [editingScope, setEditingScope] = React.useState<ITeamScope | undefined>(undefined);
+  const [deletingScope, setDeletingScope] = React.useState<ITeamScope | undefined>(undefined);
+  const [isDeleting, setIsDeleting] = React.useState<boolean>(false);
   const [conflictWarning, setConflictWarning] = React.useState<string | undefined>(undefined);
 
   // Search, Filter and Pagination states
@@ -123,11 +130,14 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
     setCurrentPage(1);
   }, [searchQuery, selectedScopeType, selectedStatus]);
 
+  const auditRepo = React.useMemo(() => {
+    return context ? new SharePointAuditRepository(context) : new MockAuditRepository();
+  }, [context]);
+
   const auditVM = React.useMemo(() => {
-    const auditRepo = new MockAuditRepository();
     const auditService = new AuditService(auditRepo);
     return new AuditHistoryViewModel(auditService);
-  }, []);
+  }, [auditRepo]);
 
   const [auditState, setAuditState] = React.useState({
     isOpen: false,
@@ -283,7 +293,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
               root: { color: '#a4262c', borderRadius: '4px', width: 28, height: 28 },
               rootHovered: { backgroundColor: '#fde7e9', color: '#a4262c' },
             }}
-            onClick={() => handleDelete(item.id)}
+            onClick={() => setDeletingScope(item)}
           />
         </Stack>
       ),
@@ -302,13 +312,18 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
     }
   };
 
-  const handleDelete = async (scopeId: string) => {
+  const handleConfirmDelete = async () => {
+    if (!deletingScope) return;
     setConflictWarning(undefined);
     try {
-      await onDeleteScope(scopeId);
+      setIsDeleting(true);
+      await onDeleteScope(deletingScope.id);
+      setDeletingScope(undefined);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       setConflictWarning(msg);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -602,6 +617,22 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
           setAuditState({ ...auditVM });
         }}
       />
+
+      {deletingScope && (
+        <ConfirmDialog
+          open={Boolean(deletingScope)}
+          title="Xác nhận xóa quy tắc phạm vi"
+          subText={`Bạn có chắc chắn muốn xóa quy tắc phạm vi "${
+            SCOPE_TYPE_LABELS[deletingScope.scopeType] || deletingScope.scopeType
+          }${deletingScope.scopeValueKey ? ' (' + deletingScope.scopeValueKey + ')' : ''}" thuộc nhóm ${teamCode}? Thao tác này không thể hoàn tác.`}
+          confirmLabel={isDeleting ? 'Đang xóa...' : 'Xóa quy tắc'}
+          cancelLabel="Hủy bỏ"
+          confirmDisabled={isDeleting}
+          cancelDisabled={isDeleting}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeletingScope(undefined)}
+        />
+      )}
     </Stack>
   );
 

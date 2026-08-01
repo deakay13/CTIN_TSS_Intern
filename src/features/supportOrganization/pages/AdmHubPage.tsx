@@ -1,58 +1,57 @@
 import * as React from "react";
-import { Pivot, PivotItem, Stack, PrimaryButton } from "@fluentui/react";
+import { MessageBar, MessageBarType, Stack } from "@fluentui/react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import { PageLayout } from "@core/ui/page/PageLayout";
-import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
+
 import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
-import { SupportTeamViewModel } from "../ui/viewModels/SupportTeamViewModel";
-import { TssEmployeeViewModel } from "../ui/viewModels/TssEmployeeViewModel";
+import { PageLayout } from "@core/ui";
+import { useIsMobile } from "@core/hooks";
+
+import { RoutingService } from "../services/RoutingService";
+import { MockTeamScopeRepository } from "../repositories/MockTeamScopeRepository";
+import { SharePointTeamScopeRepository } from "../repositories/SharePointTeamScopeRepository";
 import { RoutingSimulatorViewModel } from "../ui/viewModels/RoutingSimulatorViewModel";
-import { SupportTeamMasterDetailPanel } from "../ui/components/SupportTeamMasterDetailPanel";
-import { TssEmployeeListPanel } from "../ui/components/TssEmployeeListPanel";
 import { RoutingSimulatorPanel } from "../ui/components/RoutingSimulatorPanel";
-import { SupportTeamRepositoryMock } from "../repositories/mocks/SupportTeamRepositoryMock";
+
 import { TssEmployeeRepositoryMock } from "../repositories/mocks/TssEmployeeRepositoryMock";
+import { SupportTeamRepositoryMock } from "../repositories/mocks/SupportTeamRepositoryMock";
 import { HrmReadRepositoryMock } from "../repositories/mocks/HrmReadRepositoryMock";
-import { SharePointHrmReadRepository } from "../repositories/SharePointHrmReadRepository";
 import { SharePointTssEmployeeRepository } from "../repositories/SharePointTssEmployeeRepository";
 import { SharePointSupportTeamRepository } from "../repositories/SharePointSupportTeamRepository";
-import { SharePointTeamScopeRepository } from "../repositories/SharePointTeamScopeRepository";
-import { MockTeamScopeRepository } from "../repositories/MockTeamScopeRepository";
+import { SharePointHrmReadRepository } from "../repositories/SharePointHrmReadRepository";
 import { SupportOrganizationService } from "../services/SupportOrganizationService";
-import { RoutingService } from "../services/RoutingService";
-import { AuthorizationService } from "@features/supportAccess/services";
-import { MockPermissionActionRepository, MockPermissionSetRepository, MockPermissionAssignmentRepository } from "@features/supportAccess/repositories";
-import { PermissionPreviewPanel } from "@features/supportAccess/ui/components/PermissionPreviewPanel";
-import { DataScopeManagerViewModel } from "@features/supportAccess/ui/viewmodels/DataScopeManagerViewModel";
-import { DataScopePreviewPanel } from "@features/supportAccess/ui/components/DataScopePreviewPanel";
-import { useIsMobile } from "@core/hooks";
-import { ResponsivePivotHeader, IPivotTabItem } from "../ui/components/ResponsivePivotHeader";
+import { TssEmployeeViewModel } from "../ui/viewModels/TssEmployeeViewModel";
+import { SupportTeamViewModel } from "../ui/viewModels/SupportTeamViewModel";
 
-const ADM_TAB_ITEMS: IPivotTabItem[] = [
-  { key: "employees", headerText: "Nhân sự TSS", itemIcon: "ContactList" },
+import { TssEmployeeListPanel } from "../ui/components/TssEmployeeListPanel";
+import { SupportTeamMasterDetailPanel } from "../ui/components/SupportTeamMasterDetailPanel";
+import { AdmTabHeader } from "../ui/components/AdmTabHeader";
+import { ResponsivePivotHeader } from "../ui/components/ResponsivePivotHeader";
+
+import { SharePointPermissionActionRepository } from "../../supportAccess/repositories/SharePointPermissionActionRepository";
+import { SharePointPermissionSetRepository } from "../../supportAccess/repositories/SharePointPermissionSetRepository";
+import { SharePointPermissionAssignmentRepository } from "../../supportAccess/repositories/SharePointPermissionAssignmentRepository";
+import { MockPermissionActionRepository } from "../../supportAccess/repositories/mock/MockPermissionActionRepository";
+import { MockPermissionSetRepository } from "../../supportAccess/repositories/mock/MockPermissionSetRepository";
+import { MockPermissionAssignmentRepository } from "../../supportAccess/repositories/mock/MockPermissionAssignmentRepository";
+import { AuthorizationService } from "../../supportAccess/services/AuthorizationService";
+import { PermissionAssignmentViewModel } from "../../supportAccess/ui/viewmodels/PermissionAssignmentViewModel";
+import { DataScopeManagerViewModel } from "../../supportAccess/ui/viewmodels/DataScopeManagerViewModel";
+import { PermissionAssignmentListTable } from "../../supportAccess/ui/components/PermissionAssignmentListTable";
+import { CreateAssignmentDialog } from "../../supportAccess/ui/components/CreateAssignmentDialog";
+import { PermissionPreviewPanel } from "../../supportAccess/ui/components/PermissionPreviewPanel";
+import { DataScopePreviewPanel } from "../../supportAccess/ui/components/DataScopePreviewPanel";
+import { PermissionCatalogModal } from "../../supportAccess/ui/components/PermissionCatalogModal";
+
+const ADM_TAB_ITEMS = [
+  { key: "employees", headerText: "Nhân sự TSS", itemIcon: "People" },
   { key: "teams", headerText: "Nhóm Hỗ trợ", itemIcon: "Group" },
   { key: "rbac", headerText: "Ma trận Phân quyền", itemIcon: "Permissions" },
   { key: "datascope", headerText: "Phạm vi dữ liệu", itemIcon: "Filter" },
   { key: "routing", headerText: "Mô phỏng Định tuyến", itemIcon: "BranchMerge" },
 ];
 
-const PRIMARY_BUTTON_STYLES = {
-  root: {
-    borderRadius: "6px",
-    height: "36px",
-    fontSize: "13px",
-    boxShadow: "0 2px 4px rgba(0, 120, 212, 0.2)",
-    transition: "all 0.15s ease-in-out",
-    selectors: {
-      ":hover": {
-        boxShadow: "0 4px 8px rgba(0, 120, 212, 0.3)",
-      },
-    },
-  },
-};
-
 export interface IAdmHubPageProps {
-  runtime: TssRuntime;
+  runtime?: any;
   context?: WebPartContext;
 }
 
@@ -94,12 +93,21 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     return new RoutingSimulatorViewModel(routingService);
   }, [context, isSharePointLive]);
 
-  const authService = React.useMemo(() => {
-    const actionRepo = new MockPermissionActionRepository();
-    const setRepo = new MockPermissionSetRepository();
-    const assignRepo = new MockPermissionAssignmentRepository();
-    return new AuthorizationService(actionRepo, setRepo, assignRepo);
-  }, []);
+  const { authService, assignmentVM, setRepo, actionRepo } = React.useMemo(() => {
+    let actionR, setR, assignR;
+    if (isSharePointLive && context) {
+      actionR = new SharePointPermissionActionRepository(context);
+      setR = new SharePointPermissionSetRepository(context);
+      assignR = new SharePointPermissionAssignmentRepository(context);
+    } else {
+      actionR = new MockPermissionActionRepository();
+      setR = new MockPermissionSetRepository();
+      assignR = new MockPermissionAssignmentRepository();
+    }
+    const service = new AuthorizationService(actionR, setR, assignR);
+    const vm = new PermissionAssignmentViewModel(assignR, setR, service);
+    return { authService: service, assignmentVM: vm, setRepo: setR, actionRepo: actionR };
+  }, [context, isSharePointLive]);
 
   const dataScopeVM = React.useMemo(() => {
     return new DataScopeManagerViewModel();
@@ -107,7 +115,35 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
   const [isRoutingPanelOpen, setIsRoutingPanelOpen] = React.useState(false);
   const [isPermissionPanelOpen, setIsPermissionPanelOpen] = React.useState(false);
+  const [isCatalogModalOpen, setIsCatalogModalOpen] = React.useState(false);
   const [isDataScopePanelOpen, setIsDataScopePanelOpen] = React.useState(false);
+  const [refreshTrigger, setRefreshTrigger] = React.useState(0);
+
+  const dynamicUserSuggestions = React.useMemo(() => {
+    if (!employeeVM.employees || employeeVM.employees.length === 0) return undefined;
+    return employeeVM.employees.map((emp) => ({
+      name: emp.displayName || emp.employeeId,
+      key: emp.email || emp.upn || emp.employeeId,
+      title: emp.departmentName ? `Đơn vị: ${emp.departmentName}` : emp.region ? `Khu vực: ${emp.region}` : 'Nhân sự TSS',
+    }));
+  }, [employeeVM.employees]);
+
+  const dynamicTeamSuggestions = React.useMemo(() => {
+    if (!teamVM.teams || teamVM.teams.length === 0) return undefined;
+    return teamVM.teams.map((t) => ({
+      name: t.teamName,
+      key: t.teamCode,
+      title: t.region ? `Khu vực: ${t.region}` : 'Mã Đội HTKT',
+    }));
+  }, [teamVM.teams]);
+
+  React.useEffect(() => {
+    if (selectedTab === "rbac") {
+      assignmentVM.loadData().then(() => setRefreshTrigger((prev) => prev + 1));
+      teamVM.loadData();
+      employeeVM.loadEmployees();
+    }
+  }, [selectedTab, assignmentVM, teamVM, employeeVM]);
 
   return (
     <PageLayout
@@ -169,25 +205,20 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           )}
 
           {selectedTab === "teams" && (
-            <SupportTeamMasterDetailPanel viewModel={teamVM} employeeViewModel={employeeVM} />
+            <SupportTeamMasterDetailPanel context={context} viewModel={teamVM} employeeViewModel={employeeVM} />
           )}
 
           {selectedTab === "routing" && (
             <Stack tokens={{ childrenGap: 16 }}>
-              <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "16px", color: "#0f172a" }}>Mô phỏng Gợi ý Team</h3>
-                  <span style={{ fontSize: "12px", color: "#64748b" }}>
-                    Thử nghiệm thuật toán định tuyến tự động dựa trên trọng số ngữ cảnh Ticket.
-                  </span>
-                </div>
-                <PrimaryButton
-                  text="Mở Bảng Mô Phỏng"
-                  iconProps={{ iconName: "BranchMerge" }}
-                  onClick={() => setIsRoutingPanelOpen(true)}
-                  styles={PRIMARY_BUTTON_STYLES}
-                />
-              </Stack>
+              <AdmTabHeader
+                title="Mô phỏng Gợi ý Team"
+                subtitle="Thử nghiệm thuật toán định tuyến tự động dựa trên trọng số ngữ cảnh Ticket."
+                badgeText="Auto-Routing"
+                iconName="BranchMerge"
+                actionText="Mở Bảng Mô Phỏng"
+                actionIconName="BranchMerge"
+                onActionClick={() => setIsRoutingPanelOpen(true)}
+              />
               <RoutingSimulatorPanel
                 isOpen={isRoutingPanelOpen}
                 onDismiss={() => setIsRoutingPanelOpen(false)}
@@ -198,20 +229,85 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
           {selectedTab === "rbac" && (
             <Stack tokens={{ childrenGap: 16 }}>
-              <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "16px", color: "#0f172a" }}>Xem trước Phân quyền RBAC</h3>
-                  <span style={{ fontSize: "12px", color: "#64748b" }}>
-                    Tra cứu ma trận tập quyền và giải trình nguồn gán phân quyền theo tài khoản.
-                  </span>
-                </div>
-                <PrimaryButton
-                  text="Mở Bảng Xem Trực Phân Quyền"
-                  iconProps={{ iconName: "Permissions" }}
-                  onClick={() => setIsPermissionPanelOpen(true)}
-                  styles={PRIMARY_BUTTON_STYLES}
-                />
-              </Stack>
+              {assignmentVM.errorMessage && (
+                <MessageBar
+                  messageBarType={MessageBarType.error}
+                  onDismiss={() => {
+                    assignmentVM.clearMessages();
+                    setRefreshTrigger((prev) => prev + 1);
+                  }}
+                  isMultiline={false}
+                >
+                  {assignmentVM.errorMessage}
+                </MessageBar>
+              )}
+              {assignmentVM.successMessage && (
+                <MessageBar
+                  messageBarType={MessageBarType.success}
+                  onDismiss={() => {
+                    assignmentVM.clearMessages();
+                    setRefreshTrigger((prev) => prev + 1);
+                  }}
+                  isMultiline={false}
+                >
+                  {assignmentVM.successMessage}
+                </MessageBar>
+              )}
+
+              <AdmTabHeader
+                title="Quản lý & Tra cứu Phân quyền RBAC"
+                subtitle="Quản lý danh sách gán phân quyền cho User, M365 Group, Support Team và kiểm tra ma trận hiệu lực."
+                badgeText="Hệ thống RBAC v2"
+                iconName="Permissions"
+                actionText="Quản lý Tập quyền"
+                actionIconName="Shield"
+                onActionClick={() => setIsCatalogModalOpen(true)}
+                secondaryActionText="Xem trước Phân quyền"
+                secondaryActionIconName="Permissions"
+                onSecondaryActionClick={() => setIsPermissionPanelOpen(true)}
+              />
+
+              <PermissionAssignmentListTable
+                assignments={assignmentVM.assignments}
+                isLoading={assignmentVM.isLoading}
+                onOpenCreateDialog={() => {
+                  assignmentVM.openCreateDialog();
+                  setRefreshTrigger((prev) => prev + 1);
+                }}
+                onDeactivate={async (id) => {
+                  const ok = await assignmentVM.deactivateAssignment(id);
+                  setRefreshTrigger((prev) => prev + 1);
+                  return ok;
+                }}
+              />
+
+              <CreateAssignmentDialog
+                isOpen={assignmentVM.isCreateDialogOpen}
+                permissionSets={assignmentVM.permissionSets}
+                userSuggestions={dynamicUserSuggestions}
+                teamSuggestions={dynamicTeamSuggestions}
+                isLoading={assignmentVM.isLoading}
+                onDismiss={() => {
+                  assignmentVM.closeCreateDialog();
+                  setRefreshTrigger((prev) => prev + 1);
+                }}
+                onSave={async (params) => {
+                  const ok = await assignmentVM.createAssignment(params);
+                  setRefreshTrigger((prev) => prev + 1);
+                  return ok;
+                }}
+              />
+
+              <PermissionCatalogModal
+                isOpen={isCatalogModalOpen}
+                onDismiss={() => setIsCatalogModalOpen(false)}
+                setRepo={setRepo}
+                actionRepo={actionRepo}
+                onCatalogChanged={() => {
+                  assignmentVM.loadData().then(() => setRefreshTrigger((prev) => prev + 1));
+                }}
+              />
+
               <PermissionPreviewPanel
                 isOpen={isPermissionPanelOpen}
                 onDismiss={() => setIsPermissionPanelOpen(false)}
@@ -222,20 +318,15 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
           {selectedTab === "datascope" && (
             <Stack tokens={{ childrenGap: 16 }}>
-              <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "16px", color: "#0f172a" }}>Xem trước Phễu Lọc Phạm vi Dữ liệu</h3>
-                  <span style={{ fontSize: "12px", color: "#64748b" }}>
-                    Đánh giá phễu lọc dòng (Data Scope Engine) và chuỗi OData query sinh ra.
-                  </span>
-                </div>
-                <PrimaryButton
-                  text="Mở Bảng Phễu Lọc Dữ Liệu"
-                  iconProps={{ iconName: "Filter" }}
-                  onClick={() => setIsDataScopePanelOpen(true)}
-                  styles={PRIMARY_BUTTON_STYLES}
-                />
-              </Stack>
+              <AdmTabHeader
+                title="Xem trước Phễu Lọc Phạm vi Dữ liệu"
+                subtitle="Đánh giá phễu lọc dòng (Data Scope Engine) và chuỗi OData query sinh ra."
+                badgeText="Data Engine"
+                iconName="Filter"
+                actionText="Mở Bảng Phễu Lọc Dữ Liệu"
+                actionIconName="Filter"
+                onActionClick={() => setIsDataScopePanelOpen(true)}
+              />
               <DataScopePreviewPanel
                 isOpen={isDataScopePanelOpen}
                 onDismiss={() => setIsDataScopePanelOpen(false)}
