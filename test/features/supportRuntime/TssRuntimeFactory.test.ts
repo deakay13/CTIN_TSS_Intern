@@ -8,10 +8,8 @@ describe("createTssRuntimeFactory", () => {
     expect(createTssRuntimeFactory("mock").dataSource).toBe("mock");
   });
 
-  it("rejects SharePoint until its runtime adapters are implemented", () => {
-    expect(() => createTssRuntimeFactory("sharepoint")).toThrow(
-      "SharePoint runtime adapters are not available yet",
-    );
+  it("returns the SharePoint runtime factory for the SharePoint data source", () => {
+    expect(createTssRuntimeFactory("sharepoint").dataSource).toBe("sharepoint");
   });
 
   it("rejects unsupported data-source values with the accepted options", () => {

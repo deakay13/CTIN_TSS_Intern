@@ -1,0 +1,55 @@
+import {
+  MockTicketAccessGateway,
+  MockTicketMasterDataGateway,
+  MockTicketNotificationGateway,
+  MockTicketSlaGateway,
+  MockTicketStore,
+  TicketCommandService,
+} from "@features/tickets";
+
+const actor = { userId: "user-1", email: "user1@example.com", roles: ["Agent"] };
+
+describe("TicketCommandService", () => {
+  const createService = () => {
+    const sla = new MockTicketSlaGateway();
+    const notifications = new MockTicketNotificationGateway();
+    const service = new TicketCommandService(
+      new MockTicketStore(),
+      new MockTicketAccessGateway(),
+      new MockTicketMasterDataGateway(),
+      sla,
+      notifications,
+      () => new Date("2026-08-01T00:00:00.000Z"),
+    );
+    return { service, sla, notifications };
+  };
+
+  it("creates a ticket and starts SLA", async () => {
+    const { service, sla } = createService();
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-1",
+      subject: "Cannot access VPN",
+      description: "VPN error",
+      source: "Manual",
+      requesterId: "user-1",
+      customerId: 1,
+      projectId: 2,
+      severityId: 3,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.value?.status).toBe("New");
+    expect(sla.calls).toContain("start:1");
+  });
+
+  it("rejects a stale status update", async () => {
+    const { service } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-1", subject: "A", description: "B", source: "Manual", requesterId: "user-1", customerId: 1, projectId: 2, severityId: 3,
+    });
+    const result = await service.changeStatus({ actor, occurredAt: new Date(), correlationId: "corr-2", ticketId: created.value!.id, status: "Triage", expectedVersion: "0" });
+    expect(result.code).toBe("ConcurrencyConflict");
+  });
+});
+

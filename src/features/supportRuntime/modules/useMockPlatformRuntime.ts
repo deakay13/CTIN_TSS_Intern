@@ -11,6 +11,11 @@ import { useMockOperationsRuntime } from "@features/supportMock/viewmodels/useMo
 import type { MockAdmRuntime } from "./useMockAdmRuntime";
 import type { MockMdmRuntime } from "./useMockMdmRuntime";
 import type { MockSlaRuntime } from "./useMockSlaRuntime";
+import {
+  MockTicketStore,
+  TicketCommandService,
+  createTicketDependencyAdapters,
+} from "@features/tickets";
 
 const mockTicketDataSource = new MockTicketDataSource();
 
@@ -39,6 +44,16 @@ export const useMockPlatformRuntime = (
       sla.slaPolicyCatalog,
     ],
   );
+  const canonicalTicketCommands = React.useMemo(() => {
+    const dependencies = createTicketDependencyAdapters();
+    return new TicketCommandService(
+      new MockTicketStore(),
+      dependencies.access,
+      dependencies.masterData,
+      dependencies.sla,
+      dependencies.notification,
+    );
+  }, []);
   const ticketIntakeDataSource = React.useMemo(
     () =>
       new MockTicketIntakeDataSource(
@@ -61,6 +76,7 @@ export const useMockPlatformRuntime = (
     operationsDashboardDataSource,
     operationsRuntime,
     ticketCommands,
+    canonicalTicketCommands,
     ticketDataSource: mockTicketDataSource,
     ticketIntakeDataSource,
   };

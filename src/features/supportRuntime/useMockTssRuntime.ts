@@ -1,4 +1,5 @@
 import type { ICurrentUser } from "@core/models";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { useMockAdmRuntime } from "./modules/useMockAdmRuntime";
 import { useMockFrmRuntime } from "./modules/useMockFrmRuntime";
 import { useMockMdmRuntime } from "./modules/useMockMdmRuntime";
@@ -14,6 +15,7 @@ export interface IMockTssRuntimeOptions {
  * independent from the backing data source and can be reused by future runtimes.
  */
 export const useMockTssRuntime = (
+  _context: WebPartContext,
   currentUser: ICurrentUser,
   options: IMockTssRuntimeOptions,
 ) => {

@@ -18,7 +18,7 @@ export const useTssPageModules = (
   _context: WebPartContext,
   currentUser: ICurrentUser,
 ) => {
-  const runtime = useTssRuntime(currentUser);
+  const runtime = useTssRuntime(_context, currentUser);
   const modules = [
     usePlatformPageModule(currentUser, runtime),
     useAdmPageModule(runtime),
