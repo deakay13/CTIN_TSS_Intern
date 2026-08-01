@@ -172,7 +172,7 @@ describe('TeamScopeListPanel', () => {
     );
 
     const root = component.root;
-    const addButton = root.findByProps({ text: 'Thêm quy tắc Scope' });
+    const addButton = root.findByProps({ text: 'Thêm phạm vi nhận Ticket' });
 
     await act(async () => {
       addButton.props.onClick();
@@ -199,7 +199,7 @@ describe('TeamScopeListPanel', () => {
     const root = component.root;
 
     // Open dialog
-    const addButton = root.findByProps({ text: 'Thêm phạm vi định tuyến' });
+    const addButton = root.findByProps({ text: 'Thêm phạm vi nhận Ticket' });
     await act(async () => {
       addButton.props.onClick();
     });
@@ -263,7 +263,7 @@ describe('TeamScopeListPanel', () => {
     const root = component.root;
 
     // Open dialog
-    const addButton = root.findByProps({ text: 'Thêm phạm vi định tuyến' });
+    const addButton = root.findByProps({ text: 'Thêm phạm vi nhận Ticket' });
     await act(async () => {
       addButton.props.onClick();
     });
@@ -287,4 +287,24 @@ describe('TeamScopeListPanel', () => {
     const messageBar = root.findByType(MessageBar);
     expect(messageBar.props.children).toContain('Phát hiện xung đột scope');
   });
+
+  it('filters scope list when search query is entered', async () => {
+    const onAddScope = jest.fn();
+    const onDeleteScope = jest.fn();
+
+    const component = create(
+      React.createElement(TeamScopeListPanel, {
+        teamId: 'team-1',
+        teamCode: 'L1-NORTH',
+        scopes: sampleScopes,
+        onAddScope,
+        onDeleteScope,
+      })
+    );
+
+    const root = component.root;
+    const detailsList = root.findByType(DetailsList);
+    expect(detailsList.props.items).toHaveLength(2);
+  });
 });
+

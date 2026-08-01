@@ -35,6 +35,7 @@ import { SearchableDropdown, SearchableOption } from '@core/ui/SearchableDropdow
 import { MembersPicker } from '@core/ui/fields';
 import { IUserInfo } from '@core/models';
 import { useToast } from '@core/ui/Toast';
+import { useIsMobile } from '@core/hooks';
 import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
 
@@ -317,6 +318,8 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   viewModel,
   employeeViewModel,
 }) => {
+  const isMobile = useIsMobile();
+  const [mobileView, setMobileView] = React.useState<'master' | 'detail'>('master');
   const toast = useToast();
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
   const [isSimulatorOpen, setIsSimulatorOpen] = React.useState<boolean>(false);
@@ -351,11 +354,13 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
 
   const handleSelectTeam = async (teamId: string) => {
     await viewModel.selectTeam(teamId);
+    setMobileView('detail');
     forceUpdate();
   };
 
   const handleCreateNew = () => {
     viewModel.createNewTeam();
+    setMobileView('detail');
     forceUpdate();
   };
 
@@ -640,7 +645,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
       <div
         className="support-team-master"
         style={{
-          display: 'flex',
+          display: isMobile && mobileView === 'detail' ? 'none' : 'flex',
           flexDirection: 'column',
           gap: '12px',
           padding: '16px',
@@ -783,6 +788,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
       <div
         className="support-team-detail"
         style={{
+          display: isMobile && mobileView === 'master' ? 'none' : 'block',
           padding: '20px',
           border: '1px solid #e5e7eb',
           borderRadius: '8px',
@@ -790,6 +796,16 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
         }}
       >
+        {isMobile && (
+          <div style={{ marginBottom: '12px' }}>
+            <DefaultButton
+              text="Quay lại danh sách nhóm"
+              iconProps={{ iconName: 'Back' }}
+              onClick={() => setMobileView('master')}
+              styles={{ root: { minHeight: '44px', borderRadius: '6px', fontSize: '13px' } }}
+            />
+          </div>
+        )}
         {!viewModel.selectedTeam && !viewModel.isEditing ? (
           <Stack
             verticalAlign="center"
@@ -823,7 +839,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                 Chưa chọn Nhóm Hỗ trợ
               </h3>
               <p style={{ margin: 0, fontSize: '13px', color: '#6b7280', maxWidth: '420px' }}>
-                Vui lòng chọn 1 nhóm từ danh sách bên trái để xem thông tin chi tiết, thành viên và phạm vi định tuyến, hoặc khởi tạo nhóm mới.
+                Vui lòng chọn 1 nhóm từ danh sách bên trái để xem thông tin chi tiết, thành viên và phạm vi nhận Ticket, hoặc khởi tạo nhóm mới.
               </p>
             </Stack>
             <Stack horizontal tokens={{ childrenGap: 12 }} style={{ marginTop: '8px' }}>
@@ -1055,7 +1071,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               </PivotItem>
 
               {viewModel.selectedTeam && (
-                <PivotItem headerText="Phạm vi định tuyến" itemIcon="BranchMerge">
+                <PivotItem headerText="Phạm vi nhận Ticket" itemIcon="BranchMerge">
                   <div style={{ paddingTop: '12px' }}>
                     <TeamScopeListPanel
                       teamId={viewModel.selectedTeam.id}

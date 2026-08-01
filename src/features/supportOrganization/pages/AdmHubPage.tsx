@@ -25,6 +25,16 @@ import { MockPermissionActionRepository, MockPermissionSetRepository, MockPermis
 import { PermissionPreviewPanel } from "@features/supportAccess/ui/components/PermissionPreviewPanel";
 import { DataScopeManagerViewModel } from "@features/supportAccess/ui/viewmodels/DataScopeManagerViewModel";
 import { DataScopePreviewPanel } from "@features/supportAccess/ui/components/DataScopePreviewPanel";
+import { useIsMobile } from "@core/hooks";
+import { ResponsivePivotHeader, IPivotTabItem } from "../ui/components/ResponsivePivotHeader";
+
+const ADM_TAB_ITEMS: IPivotTabItem[] = [
+  { key: "employees", headerText: "Nhân sự TSS", itemIcon: "ContactList" },
+  { key: "teams", headerText: "Nhóm Hỗ trợ", itemIcon: "Group" },
+  { key: "rbac", headerText: "Ma trận Phân quyền", itemIcon: "Permissions" },
+  { key: "datascope", headerText: "Phạm vi dữ liệu", itemIcon: "Filter" },
+  { key: "routing", headerText: "Mô phỏng Định tuyến", itemIcon: "BranchMerge" },
+];
 
 const PRIMARY_BUTTON_STYLES = {
   root: {
@@ -47,6 +57,7 @@ export interface IAdmHubPageProps {
 }
 
 export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => {
+  const isMobile = useIsMobile();
   const [selectedTab, setSelectedTab] = React.useState<string>("employees");
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
@@ -146,21 +157,13 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           overflow: "hidden",
         }}
       >
-        <div className="adm-pivot-header">
-          <Pivot
-            selectedKey={selectedTab}
-            onLinkClick={(item) => item && setSelectedTab(item.props.itemKey || "employees")}
-            headersOnly
-          >
-            <PivotItem headerText="Nhân sự TSS" itemKey="employees" itemIcon="ContactList" />
-            <PivotItem headerText="Nhóm Hỗ trợ" itemKey="teams" itemIcon="Group" />
-            <PivotItem headerText="Ma trận Phân quyền" itemKey="rbac" itemIcon="Permissions" />
-            <PivotItem headerText="Phạm vi dữ liệu" itemKey="datascope" itemIcon="Filter" />
-            <PivotItem headerText="Mô phỏng Định tuyến" itemKey="routing" itemIcon="BranchMerge" />
-          </Pivot>
-        </div>
+        <ResponsivePivotHeader
+          selectedKey={selectedTab}
+          onSelectTab={setSelectedTab}
+          items={ADM_TAB_ITEMS}
+        />
 
-        <div style={{ padding: "16px 20px" }}>
+        <div style={{ padding: isMobile ? "12px 10px" : "16px 20px" }}>
           {selectedTab === "employees" && (
             <TssEmployeeListPanel viewModel={employeeVM} />
           )}

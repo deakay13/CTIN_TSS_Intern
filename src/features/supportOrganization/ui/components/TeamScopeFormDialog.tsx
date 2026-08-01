@@ -2,11 +2,13 @@ import * as React from 'react';
 import {
   Dropdown,
   IDropdownOption,
+  DropdownMenuItemType,
   TextField,
   Toggle,
   Stack,
   MessageBar,
-  MessageBarType
+  MessageBarType,
+  Icon,
 } from '@fluentui/react';
 import { Modal, ModalPrimaryButton, ModalSecondaryButton } from '@core/ui';
 import { ITeamScope, ScopeType } from '../../domain/models/TeamScope';
@@ -21,13 +23,14 @@ export interface ITeamScopeFormDialogProps {
 }
 
 const SCOPE_TYPE_OPTIONS: IDropdownOption[] = [
-  { key: 'Project', text: 'Theo dự án (Project)' },
-  { key: 'Customer', text: 'Theo khách hàng (Customer)' },
-  { key: 'Technology', text: 'Theo công nghệ (Technology)' },
-  { key: 'Region', text: 'Theo khu vực (Region)' },
-  { key: 'SLA', text: 'Theo SLA' },
-  { key: 'Severity', text: 'Theo mức độ sự cố (Severity)' },
-  { key: 'Default', text: 'Mặc định (Default Fallback)' },
+  { key: 'Project', text: 'Theo dự án', data: { iconName: 'ProjectCollection' } },
+  { key: 'Customer', text: 'Theo khách hàng', data: { iconName: 'Contact' } },
+  { key: 'Technology', text: 'Theo công nghệ', data: { iconName: 'Code' } },
+  { key: 'Region', text: 'Theo khu vực địa lý', data: { iconName: 'Globe' } },
+  { key: 'SLA', text: 'Theo cam kết SLA', data: { iconName: 'Clock' } },
+  { key: 'Severity', text: 'Theo mức độ sự cố', data: { iconName: 'Warning' } },
+  { key: 'divider_1', text: '-', itemType: DropdownMenuItemType.Divider },
+  { key: 'Default', text: 'Quy tắc mặc định (Dự phòng)', data: { iconName: 'ShieldAlert' } },
 ];
 
 const FORM_TEXT_FIELD_STYLES = {
@@ -212,11 +215,42 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
 
         <Dropdown
           aria-label="Loại phạm vi"
-          label="Loại phạm vi (Scope Type)"
+          label="Loại phạm vi"
           required
           selectedKey={scopeType}
           options={SCOPE_TYPE_OPTIONS}
           styles={FORM_DROPDOWN_STYLES}
+          onRenderOption={(option) => {
+            if (!option || option.itemType === DropdownMenuItemType.Divider) {
+              return null;
+            }
+            const iconName = option.data?.iconName;
+            const isDefault = option.key === 'Default';
+            return (
+              <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }} style={{ width: '100%', padding: '2px 0' }}>
+                {iconName && (
+                  <Icon
+                    iconName={iconName}
+                    style={{ fontSize: 14, color: isDefault ? '#0284c7' : '#0078d4' }}
+                  />
+                )}
+                <span style={{ fontWeight: isDefault ? 600 : 400, color: isDefault ? '#0284c7' : 'inherit' }}>
+                  {option.text}
+                </span>
+              </Stack>
+            );
+          }}
+          onRenderTitle={(options) => {
+            const option = options?.[0];
+            if (!option) return null;
+            const iconName = option.data?.iconName;
+            return (
+              <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+                {iconName && <Icon iconName={iconName} style={{ fontSize: 14, color: '#0078d4' }} />}
+                <span>{option.text}</span>
+              </Stack>
+            );
+          }}
           onChange={(_, option) => {
             if (option) {
               const newType = option.key as ScopeType;
@@ -232,36 +266,45 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
           <div>
             <TextField
               aria-label="Mã giá trị phạm vi"
-              label="Mã giá trị (scopeValueKey)"
+              label="Mã giá trị"
               required
               value={scopeValueKey}
               placeholder={PLACEHOLDER_BY_SCOPE[scopeType]}
               styles={FORM_TEXT_FIELD_STYLES}
-              onChange={(_, val) => setScopeValueKey(val || '')}
+              onChange={(_, val) => setScopeValueKey(val ? val.toUpperCase() : '')}
             />
-            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
-              💡 Nhập mã định danh tương ứng từ dữ liệu danh mục master data.
-            </div>
+            <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }} style={{ marginTop: '4px' }}>
+              <Icon iconName="Lightbulb" style={{ fontSize: 12, color: '#d97706' }} />
+              <span style={{ fontSize: '11px', color: '#64748b' }}>
+                Nhập mã định danh tương ứng từ dữ liệu danh mục gốc.
+              </span>
+            </Stack>
           </div>
         ) : (
-          <div style={{ background: '#f1f5f9', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', color: '#475569' }}>
-            ℹ️ <strong>Quy tắc Mặc định (Default Fallback):</strong> Tự động áp dụng cho mọi Ticket khi không khớp bất kỳ scope cụ thể nào. Không cần nhập mã giá trị.
-          </div>
+          <Stack horizontal verticalAlign="start" tokens={{ childrenGap: 8 }} style={{ background: '#f1f5f9', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', color: '#475569' }}>
+            <Icon iconName="Info" style={{ fontSize: 14, color: '#0284c7', marginTop: '2px' }} />
+            <div>
+              <strong>Quy tắc mặc định:</strong> Tự động áp dụng cho mọi Ticket khi không khớp bất kỳ phạm vi cụ thể nào. Không cần nhập mã giá trị.
+            </div>
+          </Stack>
         )}
 
         <div>
           <TextField
             aria-label="Độ ưu tiên"
-            label="Độ ưu tiên (Priority)"
+            label="Độ ưu tiên"
             type="number"
             required
             value={String(priority)}
             styles={FORM_TEXT_FIELD_STYLES}
             onChange={(_, val) => setPriority(Number(val) || 1)}
           />
-          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
-            💡 Chỉ số ưu tiên: <strong>Số nhỏ hơn thể hiện ưu tiên cao hơn</strong> (ví dụ: 1 là ưu tiên hàng đầu, 100 là ưu tiên thấp).
-          </div>
+          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }} style={{ marginTop: '4px' }}>
+            <Icon iconName="Lightbulb" style={{ fontSize: 12, color: '#d97706' }} />
+            <span style={{ fontSize: '11px', color: '#64748b' }}>
+              Chỉ số ưu tiên: <strong>Số nhỏ hơn thể hiện ưu tiên cao hơn</strong> (ví dụ: 1 là ưu tiên hàng đầu, 100 là ưu tiên thấp).
+            </span>
+          </Stack>
         </div>
 
         <div style={{ borderTop: '1px dashed #e2e8f0', paddingTop: '12px' }}>

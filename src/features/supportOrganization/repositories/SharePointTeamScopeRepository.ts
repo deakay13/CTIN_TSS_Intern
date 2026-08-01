@@ -45,7 +45,6 @@ export class SharePointTeamScopeRepository
   public async addScope(scope: Omit<ITeamScope, "id"> | ITeamScope): Promise<ITeamScope> {
     const parsedTeamId = Number(scope.teamId);
     const payload: Record<string, unknown> = {
-      [TEAM_SCOPE_FIELDS.title]: `${scope.teamId}_${scope.scopeType}`,
       [TEAM_SCOPE_FIELDS.scopeType]: scope.scopeType,
       [TEAM_SCOPE_FIELDS.scopeValueKey]: scope.scopeValueKey || "",
       [TEAM_SCOPE_FIELDS.priority]: scope.priority || 1,

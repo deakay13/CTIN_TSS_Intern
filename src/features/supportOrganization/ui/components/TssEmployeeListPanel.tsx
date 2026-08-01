@@ -19,6 +19,8 @@ import { TssEmployeeViewModel } from '../viewModels/TssEmployeeViewModel';
 import { ITssEmployee } from '../../domain/models';
 import { TSS_ROLES } from '../../constants';
 import { HrmSyncPanel } from './HrmSyncPanel';
+import { useIsMobile } from '@core/hooks';
+import { TssEmployeeCardList } from './TssEmployeeCardList';
 
 export interface ITssEmployeeListPanelProps {
   viewModel: TssEmployeeViewModel;
@@ -79,6 +81,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
   viewModel,
   onOpenSyncPanel,
 }) => {
+  const isMobile = useIsMobile();
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
 
   React.useEffect(() => {
@@ -561,6 +564,8 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
           <div style={{ fontSize: '14px', fontWeight: 600, color: '#334155' }}>Không tìm thấy nhân sự TSS nào</div>
           <div style={{ fontSize: '12px', marginTop: '4px' }}>Thử thay đổi từ khóa tìm kiếm hoặc mở "Phân bổ Nhân sự mới" từ HRM.</div>
         </div>
+      ) : isMobile ? (
+        <TssEmployeeCardList employees={viewModel.filteredEmployees} />
       ) : (
         <div className="custom-scrollbar" style={{ borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
           <DetailsList

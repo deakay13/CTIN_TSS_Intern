@@ -8,8 +8,13 @@ import {
   MessageBar,
   MessageBarType,
   Stack,
+  Icon,
+  Text,
+  SearchBox,
+  Dropdown,
+  IDropdownOption,
 } from '@fluentui/react';
-import { ITeamScope } from '../../domain/models/TeamScope';
+import { ITeamScope, SCOPE_TYPE_LABELS } from '../../domain/models/TeamScope';
 import { TeamScopeFormDialog } from './TeamScopeFormDialog';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
 import { AuditService } from '../../../../core/audit/services/AuditService';
@@ -26,13 +31,70 @@ export interface ITeamScopeListPanelProps {
 const PRIMARY_BUTTON_STYLES = {
   root: {
     borderRadius: '6px',
-    height: '34px',
+    height: '32px',
     fontSize: '13px',
-    boxShadow: '0 2px 4px rgba(0, 120, 212, 0.2)',
+    fontWeight: '600',
+    boxShadow: '0 2px 4px rgba(0, 120, 212, 0.15)',
     transition: 'all 0.15s ease-in-out',
     selectors: {
       ':hover': {
-        boxShadow: '0 4px 8px rgba(0, 120, 212, 0.3)',
+        boxShadow: '0 4px 8px rgba(0, 120, 212, 0.25)',
+      },
+    },
+  },
+};
+
+const SEARCH_BOX_STYLES = {
+  root: {
+    borderRadius: '6px',
+    height: '32px',
+    border: '1px solid #d2d0ce',
+    backgroundColor: '#ffffff',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#0078d4',
+      },
+      '::after': {
+        borderRadius: '6px',
+      },
+    },
+  },
+  field: {
+    fontSize: '13px',
+    color: '#323130',
+  },
+  iconContainer: {
+    color: '#0078d4',
+  },
+};
+
+const DROPDOWN_STYLES = {
+  title: {
+    borderRadius: '6px',
+    height: '32px',
+    lineHeight: '30px',
+    border: '1px solid #d2d0ce',
+    backgroundColor: '#ffffff',
+    fontSize: '13px',
+    color: '#323130',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#0078d4',
+      },
+    },
+  },
+  caretDownWrapper: {
+    height: '30px',
+    lineHeight: '30px',
+    color: '#605e5c',
+  },
+  dropdown: {
+    selectors: {
+      ':focus .ms-Dropdown-title': {
+        borderColor: '#0078d4',
+        borderRadius: '6px',
       },
     },
   },
@@ -48,6 +110,18 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
   const [isDialogOpen, setIsDialogOpen] = React.useState<boolean>(false);
   const [editingScope, setEditingScope] = React.useState<ITeamScope | undefined>(undefined);
   const [conflictWarning, setConflictWarning] = React.useState<string | undefined>(undefined);
+
+  // Search, Filter and Pagination states
+  const [searchQuery, setSearchQuery] = React.useState<string>('');
+  const [selectedScopeType, setSelectedScopeType] = React.useState<string>('ALL');
+  const [selectedStatus, setSelectedStatus] = React.useState<string>('ALL');
+  const [currentPage, setCurrentPage] = React.useState<number>(1);
+  const [pageSize, setPageSize] = React.useState<number>(10);
+
+  // Reset pagination to page 1 on filter changes
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedScopeType, selectedStatus]);
 
   const auditVM = React.useMemo(() => {
     const auditRepo = new MockAuditRepository();
@@ -75,35 +149,75 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       key: 'scopeType',
       name: 'Loại phạm vi',
       fieldName: 'scopeType',
-      minWidth: 100,
+      minWidth: 85,
       maxWidth: 120,
       isResizable: true,
-      onRender: (item: ITeamScope) => <span>{item.scopeType}</span>,
+      onRender: (item: ITeamScope) => {
+        const label = SCOPE_TYPE_LABELS[item.scopeType] || item.scopeType;
+        return (
+          <span
+            style={{
+              fontSize: '12px',
+              padding: '2px 8px',
+              borderRadius: '4px',
+              backgroundColor: '#f0f6ff',
+              color: '#004578',
+              fontWeight: 600,
+              border: '1px solid #cce3ff',
+              display: 'inline-block',
+            }}
+          >
+            {label}
+          </span>
+        );
+      },
     },
     {
       key: 'scopeValueKey',
       name: 'Mã giá trị',
       fieldName: 'scopeValueKey',
-      minWidth: 140,
-      maxWidth: 200,
+      minWidth: 90,
+      maxWidth: 150,
       isResizable: true,
-      onRender: (item: ITeamScope) => <span>{item.scopeValueKey || '-'}</span>,
+      onRender: (item: ITeamScope) => (
+        <span style={{ fontFamily: 'Segoe UI, monospace', fontWeight: 600, color: '#201f1e' }}>
+          {item.scopeValueKey || '-'}
+        </span>
+      ),
     },
     {
       key: 'priority',
       name: 'Độ ưu tiên',
       fieldName: 'priority',
-      minWidth: 80,
-      maxWidth: 100,
+      minWidth: 85,
+      maxWidth: 110,
       isResizable: true,
-      onRender: (item: ITeamScope) => <span>{item.priority}</span>,
+      onRender: (item: ITeamScope) => {
+        const isHigh = item.priority >= 10;
+        return (
+          <span
+            style={{
+              fontSize: '11px',
+              padding: '2px 6px',
+              borderRadius: '4px',
+              fontWeight: 600,
+              backgroundColor: isHigh ? '#eff6fc' : '#f3f2f1',
+              color: isHigh ? '#0078d4' : '#605e5c',
+              border: isHigh ? '1px solid #c7e0f4' : '1px solid #e1dfdd',
+              display: 'inline-block',
+            }}
+          >
+            Ưu tiên {item.priority}
+          </span>
+        );
+      },
     },
     {
       key: 'isActive',
       name: 'Trạng thái',
       fieldName: 'isActive',
-      minWidth: 100,
-      maxWidth: 120,
+      minWidth: 85,
+      maxWidth: 110,
       isResizable: true,
       onRender: (item: ITeamScope) => (
         <span
@@ -112,25 +226,40 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
             padding: '2px 8px',
             borderRadius: '10px',
             fontWeight: 600,
-            backgroundColor: item.isActive ? '#e6f4ea' : '#fce8e6',
-            color: item.isActive ? '#137333' : '#c5221f',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            backgroundColor: item.isActive ? '#e6f4ea' : '#f3f2f1',
+            color: item.isActive ? '#137333' : '#5f6368',
           }}
         >
-          {item.isActive ? 'Active' : 'Inactive'}
+          <span
+            style={{
+              width: '6px',
+              height: '6px',
+              borderRadius: '50%',
+              backgroundColor: item.isActive ? '#137333' : '#5f6368',
+            }}
+          />
+          {item.isActive ? 'Hoạt động' : 'Tạm dừng'}
         </span>
       ),
     },
     {
       key: 'actions',
-      name: 'Actions',
-      minWidth: 100,
-      maxWidth: 120,
+      name: 'Thao tác',
+      minWidth: 80,
+      maxWidth: 100,
       onRender: (item: ITeamScope) => (
-        <Stack horizontal tokens={{ childrenGap: 4 }}>
+        <Stack horizontal tokens={{ childrenGap: 0 }}>
           <IconButton
             aria-label={`Chỉnh sửa scope ${item.id}`}
             iconProps={{ iconName: 'Edit' }}
             title="Chỉnh sửa scope"
+            styles={{
+              root: { color: '#0078d4', borderRadius: '4px', width: 28, height: 28 },
+              rootHovered: { backgroundColor: '#eff6fc' },
+            }}
             onClick={() => {
               setEditingScope(item);
               setIsDialogOpen(true);
@@ -140,12 +269,20 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
             aria-label={`Xem lịch sử thay đổi scope ${item.id}`}
             iconProps={{ iconName: 'History' }}
             title="Xem lịch sử thay đổi scope"
+            styles={{
+              root: { color: '#605e5c', borderRadius: '4px', width: 28, height: 28 },
+              rootHovered: { backgroundColor: '#f3f2f1' },
+            }}
             onClick={() => handleOpenAudit(item)}
           />
           <IconButton
             aria-label={`Xóa scope ${item.id}`}
             iconProps={{ iconName: 'Delete' }}
             title="Xóa scope"
+            styles={{
+              root: { color: '#a4262c', borderRadius: '4px', width: 28, height: 28 },
+              rootHovered: { backgroundColor: '#fde7e9', color: '#a4262c' },
+            }}
             onClick={() => handleDelete(item.id)}
           />
         </Stack>
@@ -181,44 +318,113 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       const timeB = b.modifiedDate ? new Date(b.modifiedDate).getTime() : 0;
       return timeB - timeA;
     });
-    console.log(
-      '[TSS_TEAM_SCOPES_SORT_CHECK]',
-      JSON.stringify(
-        {
-          action: 'TEAM_SCOPES_SORTED_BY_MODIFIED_DATE_DESC',
-          timestamp: new Date().toISOString(),
-          teamId,
-          teamCode,
-          totalScopes: list.length,
-          sortedScopes: list.map((s) => ({
-            id: s.id,
-            scopeType: s.scopeType,
-            scopeValueKey: s.scopeValueKey,
-            priority: s.priority,
-            modifiedDate: s.modifiedDate,
-          })),
-        },
-        null,
-        2
-      )
-    );
     return list;
-  }, [scopes, teamId, teamCode]);
+  }, [scopes]);
+
+  // Unique Scope Types for Filter Dropdown with Vietnamese labels
+  const scopeTypeOptions: IDropdownOption[] = React.useMemo(() => {
+    const types = Array.from(new Set(scopes.map((s) => s.scopeType).filter(Boolean)));
+    return [
+      { key: 'ALL', text: 'Tất cả loại' },
+      ...types.map((type) => ({
+        key: type,
+        text: SCOPE_TYPE_LABELS[type] || type,
+      })),
+    ];
+  }, [scopes]);
+
+  const statusOptions: IDropdownOption[] = [
+    { key: 'ALL', text: 'Tất cả trạng thái' },
+    { key: 'ACTIVE', text: 'Hoạt động' },
+    { key: 'INACTIVE', text: 'Tạm dừng' },
+  ];
+
+  // Filtered scopes based on Search & Dropdowns
+  const filteredScopes = React.useMemo(() => {
+    return sortedScopes.filter((scope) => {
+      const typeLabel = SCOPE_TYPE_LABELS[scope.scopeType] || scope.scopeType;
+      const matchesSearch =
+        !searchQuery ||
+        scope.scopeType.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        typeLabel.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (scope.scopeValueKey && scope.scopeValueKey.toLowerCase().includes(searchQuery.toLowerCase()));
+
+      const matchesType = selectedScopeType === 'ALL' || scope.scopeType === selectedScopeType;
+      const matchesStatus =
+        selectedStatus === 'ALL' ||
+        (selectedStatus === 'ACTIVE' && scope.isActive) ||
+        (selectedStatus === 'INACTIVE' && !scope.isActive);
+
+      return matchesSearch && matchesType && matchesStatus;
+    });
+  }, [sortedScopes, searchQuery, selectedScopeType, selectedStatus]);
+
+  // Paginated Scopes computation
+  const totalPages = Math.max(1, Math.ceil(filteredScopes.length / pageSize));
+  const paginatedScopes = React.useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredScopes.slice(start, start + pageSize);
+  }, [filteredScopes, currentPage, pageSize]);
+
+  const pageSizeOptions: IDropdownOption[] = [
+    { key: 5, text: '5 dòng / trang' },
+    { key: 10, text: '10 dòng / trang' },
+    { key: 20, text: '20 dòng / trang' },
+    { key: 50, text: '50 dòng / trang' },
+  ];
 
   return (
-    <Stack tokens={{ childrenGap: 12 }}>
-      <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-        <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>Phạm vi định tuyến</h4>
-        <PrimaryButton
-          aria-label="Thêm phạm vi định tuyến"
-          text="Thêm phạm vi định tuyến"
-          iconProps={{ iconName: 'Add' }}
-          onClick={() => {
-            setEditingScope(undefined);
-            setIsDialogOpen(true);
-          }}
-          styles={PRIMARY_BUTTON_STYLES}
-        />
+    <Stack tokens={{ childrenGap: 12 }} style={{ width: '100%' }}>
+      {/* Header Summary & Search/Filter Toolbar */}
+      <Stack tokens={{ childrenGap: 12 }}>
+        <Stack horizontal horizontalAlign="space-between" verticalAlign="center" wrap tokens={{ childrenGap: 8 }}>
+          <Text styles={{ root: { fontSize: '13px', color: '#605e5c' } }}>
+            Đang áp dụng <b>{filteredScopes.length}</b> quy tắc nhận Ticket cho nhóm này.
+          </Text>
+          {scopes.length > 0 && (
+            <PrimaryButton
+              aria-label="Thêm phạm vi nhận Ticket"
+              text="Thêm phạm vi nhận Ticket"
+              iconProps={{ iconName: 'Add' }}
+              onClick={() => {
+                setEditingScope(undefined);
+                setIsDialogOpen(true);
+              }}
+              styles={PRIMARY_BUTTON_STYLES}
+            />
+          )}
+        </Stack>
+
+        {/* CommandBar Toolbar (SearchBox & Filters with responsive flex) */}
+        {scopes.length > 0 && (
+          <Stack horizontal wrap verticalAlign="center" tokens={{ childrenGap: 8 }} style={{ width: '100%' }}>
+            <div style={{ flex: '1 1 180px', minWidth: '150px' }}>
+              <SearchBox
+                placeholder="Tìm theo mã hoặc loại..."
+                value={searchQuery}
+                onChange={(_, newValue) => setSearchQuery(newValue || '')}
+                onClear={() => setSearchQuery('')}
+                styles={SEARCH_BOX_STYLES}
+              />
+            </div>
+            <div style={{ width: '130px', flexShrink: 0 }}>
+              <Dropdown
+                selectedKey={selectedScopeType}
+                options={scopeTypeOptions}
+                onChange={(_, option) => setSelectedScopeType(String(option?.key || 'ALL'))}
+                styles={DROPDOWN_STYLES}
+              />
+            </div>
+            <div style={{ width: '140px', flexShrink: 0 }}>
+              <Dropdown
+                selectedKey={selectedStatus}
+                options={statusOptions}
+                onChange={(_, option) => setSelectedStatus(String(option?.key || 'ALL'))}
+                styles={DROPDOWN_STYLES}
+              />
+            </div>
+          </Stack>
+        )}
       </Stack>
 
       {conflictWarning && (
@@ -230,18 +436,151 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
         </MessageBar>
       )}
 
-      {sortedScopes.length === 0 ? (
-        <div style={{ color: '#605e5c', padding: '16px 0', textAlign: 'center', fontSize: '13px' }}>
-          Chưa có quy tắc scope nào cho nhóm này.
-        </div>
+      {/* Empty State vs DetailsList */}
+      {scopes.length === 0 ? (
+        <Stack
+          horizontalAlign="center"
+          verticalAlign="center"
+          tokens={{ childrenGap: 12 }}
+          style={{
+            padding: '36px 20px',
+            backgroundColor: '#faf9f8',
+            borderRadius: '8px',
+            border: '1px dashed #c8c6c4',
+            textAlign: 'center',
+          }}
+        >
+          <div
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '50%',
+              backgroundColor: '#eff6fc',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon iconName="BranchMerge" style={{ fontSize: '20px', color: '#0078d4' }} />
+          </div>
+          <Text variant="mediumPlus" styles={{ root: { fontWeight: 600, color: '#323130' } }}>
+            Chưa có quy tắc nhận Ticket nào cho nhóm này
+          </Text>
+          <Text
+            styles={{
+              root: {
+                fontSize: '13px',
+                color: '#605e5c',
+                maxWidth: '460px',
+                lineHeight: '1.5',
+              },
+            }}
+          >
+            Phạm vi nhận Ticket giúp tự động điều hướng Yêu cầu/Ticket tới nhóm hỗ trợ này dựa trên Dự án, Khách hàng, Công nghệ, Khu vực hoặc SLA.
+          </Text>
+          <PrimaryButton
+            text="Tạo quy tắc nhận Ticket đầu tiên"
+            iconProps={{ iconName: 'Add' }}
+            onClick={() => {
+              setEditingScope(undefined);
+              setIsDialogOpen(true);
+            }}
+            styles={{ ...PRIMARY_BUTTON_STYLES, root: { marginTop: '8px' } }}
+          />
+        </Stack>
+      ) : filteredScopes.length === 0 ? (
+        <Stack
+          horizontalAlign="center"
+          verticalAlign="center"
+          tokens={{ childrenGap: 8 }}
+          style={{
+            padding: '24px 16px',
+            backgroundColor: '#faf9f8',
+            borderRadius: '6px',
+            border: '1px solid #f3f2f1',
+            textAlign: 'center',
+          }}
+        >
+          <Icon iconName="SearchIssue" style={{ fontSize: '20px', color: '#605e5c' }} />
+          <Text styles={{ root: { color: '#605e5c', fontSize: '13px' } }}>
+            Không tìm thấy quy tắc nhận Ticket phù hợp với bộ lọc hiện tại.
+          </Text>
+        </Stack>
       ) : (
-        <DetailsList
-          items={sortedScopes}
-          columns={columns}
-          selectionMode={SelectionMode.none}
-          onShouldVirtualize={() => false}
-          compact
-        />
+        <Stack tokens={{ childrenGap: 8 }}>
+          <div style={{ overflowX: 'auto', width: '100%' }}>
+            <DetailsList
+              items={paginatedScopes}
+              columns={columns}
+              selectionMode={SelectionMode.none}
+              onShouldVirtualize={() => false}
+              compact
+            />
+          </div>
+
+          {/* Pagination Footer */}
+          {filteredScopes.length > 0 && (
+            <Stack
+              horizontal
+              horizontalAlign="space-between"
+              verticalAlign="center"
+              wrap
+              tokens={{ childrenGap: 8 }}
+              style={{
+                paddingTop: '8px',
+                borderTop: '1px solid #f3f2f1',
+                fontSize: '12px',
+                color: '#605e5c',
+              }}
+            >
+              <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 12 }}>
+                <Text styles={{ root: { fontSize: '12px', color: '#605e5c' } }}>
+                  Hiển thị <b>{Math.min((currentPage - 1) * pageSize + 1, filteredScopes.length)}</b> -{' '}
+                  <b>{Math.min(currentPage * pageSize, filteredScopes.length)}</b> trong tổng số <b>{filteredScopes.length}</b> quy tắc
+                </Text>
+                {filteredScopes.length > 5 && (
+                  <Dropdown
+                    selectedKey={pageSize}
+                    options={pageSizeOptions}
+                    onChange={(_, option) => {
+                      if (option) {
+                        setPageSize(Number(option.key));
+                        setCurrentPage(1);
+                      }
+                    }}
+                    styles={{
+                      root: { width: 120 },
+                      title: { height: 28, lineHeight: '26px', fontSize: '12px', borderRadius: '4px', border: '1px solid #d2d0ce' },
+                      caretDownWrapper: { height: 26, lineHeight: '26px' },
+                    }}
+                  />
+                )}
+              </Stack>
+
+              {totalPages > 1 && (
+                <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }}>
+                  <IconButton
+                    iconProps={{ iconName: 'ChevronLeft' }}
+                    title="Trang trước"
+                    disabled={currentPage <= 1}
+                    onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                    styles={{ root: { width: 28, height: 28 } }}
+                  />
+                  <Text styles={{ root: { fontSize: '12px', fontWeight: 600, color: '#323130', padding: '0 4px' } }}>
+                    Trang {currentPage} / {totalPages}
+                  </Text>
+                  <IconButton
+                    iconProps={{ iconName: 'ChevronRight' }}
+                    title="Trang sau"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                    styles={{ root: { width: 28, height: 28 } }}
+                  />
+                </Stack>
+              )}
+            </Stack>
+          )}
+        </Stack>
       )}
 
       <TeamScopeFormDialog
@@ -265,7 +604,10 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       />
     </Stack>
   );
+
 };
 
 export default TeamScopeListPanel;
+
+
 
