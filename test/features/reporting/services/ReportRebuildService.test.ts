@@ -1,11 +1,22 @@
 import { runInThisContext } from "vm";
 
+jest.mock("@microsoft/sp-http", () => ({
+  SPHttpClient: { configurations: { v1: {} } },
+}));
+
 import ReportMetricPolicy from "../../../../src/features/reporting/domain/policies/ReportMetricPolicy";
 import ReportStateReconstructor from "../../../../src/features/reporting/domain/policies/ReportStateReconstructor";
+import ListRepository from "../../../../src/core/repositories/ListRepository";
+import type {
+  IReportFilterOptionSnapshot,
+  IResolvedReportFilter,
+} from "../../../../src/features/reporting/domain/models/ReportFilterOptions";
 import type { IReportMetrics } from "../../../../src/features/reporting/domain/models/ReportMetrics";
 import type { IReportQuery } from "../../../../src/features/reporting/domain/models/ReportQuery";
 import type { IReportSummaryRecord } from "../../../../src/features/reporting/domain/models/ReportSummary";
+import ReportFilterOptionRepository from "../../../../src/features/reporting/repositories/ReportFilterOptionRepository";
 import type { IReportRepository, IReportSourceData } from "../../../../src/features/reporting/repositories/interfaces/IReportRepository";
+import ReportFilterOptionService from "../../../../src/features/reporting/services/ReportFilterOptionService";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
 import ReportRebuildService, { type ReportRebuildProgressStage } from "../../../../src/features/reporting/services/ReportRebuildService";
 import ReportSummarySerializer from "../../../../src/features/reporting/services/ReportSummarySerializer";
@@ -33,12 +44,38 @@ const metrics: IReportMetrics = {
   closed: 0, critical: 0, unassigned: 0, atRisk: 0, breached: 0,
 };
 
+const optionSnapshot: IReportFilterOptionSnapshot = {
+  regions: [{ key: "value", label: "Miền", customerIds: [102] }],
+  customers: [{ key: "value", label: "Khách hàng", id: 102, regionKey: "value" }],
+  projects: [{ key: "value", label: "Dự án", id: 103, customerId: 102 }],
+  teams: [{ key: "value", label: "Đội", id: 104 }],
+  assignees: [{ key: "value", label: "Nhân viên", id: 105, teamIds: [104] }],
+  ticketTypes: [{ key: "value", label: "Loại ticket" }],
+  severities: [{ key: "value", label: "Mức độ", id: 106 }],
+  statuses: [{ key: "value", label: "Trạng thái" }],
+  slaStatuses: [{ key: "value", label: "Trạng thái SLA" }],
+};
+
+const emptyResolvedFilter: IResolvedReportFilter = {
+  customerIds: [],
+  projectIds: [],
+  teamIds: [],
+  assigneeIds: [],
+  ticketTypes: [],
+  severityIds: [],
+  statuses: [],
+  slaStatuses: [],
+};
+
 const sourceData: IReportSourceData = {
   tickets: [{
     id: 1,
     ticketCode: "TKT-1",
     createdAt: "2026-07-01T00:00:00.000Z",
     currentStatus: "Assigned",
+    customerId: 11,
+    projectId: 21,
+    ticketType: "Incident",
     severityCode: "Major",
     primaryAssigneeEmail: "owner@example.com",
   }],
@@ -81,6 +118,58 @@ interface IRepositoryFixture {
   readonly markFailed: jest.Mock;
 }
 
+interface IOptionServiceFixture {
+  readonly service: ReportFilterOptionService;
+  readonly load: jest.Mock;
+  readonly resolve: jest.SpyInstance;
+}
+
+const createOptionService = (): IOptionServiceFixture => {
+  const load = jest.fn().mockResolvedValue(optionSnapshot);
+  const service = new ReportFilterOptionService({ load, loadGroup: jest.fn() });
+  const resolve = jest.spyOn(service, "resolve");
+  return { service, load, resolve };
+};
+
+const installChangingChoiceMetadata = (
+  repository: ReportFilterOptionRepository,
+): jest.Mock => {
+  const target = repository as unknown as Record<string, unknown>;
+  const callCounts: Record<string, number> = {};
+  const choicesByField: Record<string, readonly (readonly string[])[]> = {
+    TicketType: [
+      ["Incident", "Service Request"],
+      ["Incident", "Service Request"],
+    ],
+    Status: [["Assigned"], ["Closed"]],
+    SlaStatus: [["On Track"], ["On Track"]],
+  };
+  target.sanitizeListTitle = (value: string) => value;
+  target.getFieldChoices = (listTitle: string, fieldName: string) =>
+    ListRepository.prototype.getFieldChoices.call(repository, listTitle, fieldName);
+  const fetchData = jest.fn().mockImplementation(async (endpoint: string) => {
+    const fieldName = Object.keys(choicesByField).find((field) =>
+      endpoint.indexOf(`InternalName eq '${field}'`) >= 0);
+    if (!fieldName) throw new Error(`Unexpected metadata endpoint: ${endpoint}`);
+    const callIndex = callCounts[fieldName] ?? 0;
+    callCounts[fieldName] = callIndex + 1;
+    const versions = choicesByField[fieldName];
+    return {
+      value: [{
+        Choices: { results: versions[Math.min(callIndex, versions.length - 1)] },
+        TypeAsString: "Choice",
+      }],
+    };
+  });
+  target.fetchData = fetchData;
+  target.extractCollection = (payload: { value: unknown[] }) => payload.value;
+  Object.defineProperty(target, "webAbsoluteUrl", {
+    configurable: true,
+    value: "https://mock.sharepoint.com/sites/tss",
+  });
+  return fetchData;
+};
+
 const createRepository = (): IRepositoryFixture => {
   const findSummary = jest.fn();
   const acquireLease = jest.fn().mockResolvedValue({
@@ -111,6 +200,7 @@ const createRepository = (): IRepositoryFixture => {
 const createService = (
   fixture: IRepositoryFixture,
   dependencies?: {
+    readonly optionService?: ReportFilterOptionService;
     readonly reconstructor?: ReportStateReconstructor;
     readonly metricPolicy?: ReportMetricPolicy;
     readonly serializer?: ReportSummarySerializer;
@@ -120,9 +210,11 @@ const createService = (
   const queryService = new ReportQueryService();
   jest.spyOn(queryService, "createCacheKey")
     .mockResolvedValue(`REP1:${"a".repeat(64)}`);
+  const optionService = dependencies?.optionService ?? createOptionService().service;
   return new ReportRebuildService(
     fixture.repository,
     queryService,
+    optionService,
     dependencies?.reconstructor ?? new ReportStateReconstructor(),
     dependencies?.metricPolicy ?? new ReportMetricPolicy(),
     dependencies?.serializer ?? new ReportSummarySerializer(),
@@ -148,19 +240,20 @@ const expectRepositoryUntouched = (fixture: IRepositoryFixture): void => {
 
 describe("ReportRebuildService", () => {
   it.each([
-    "regionKeys",
-    "customerCodes",
-    "projectCodes",
-    "teamKeys",
-    "assigneeEmails",
-    "ticketTypeKeys",
-    "severityKeys",
-    "statusKeys",
-    "slaStatusKeys",
+    ["regionKeys", { ...emptyResolvedFilter, customerIds: [102] }],
+    ["customerCodes", { ...emptyResolvedFilter, customerIds: [102] }],
+    ["projectCodes", { ...emptyResolvedFilter, projectIds: [103] }],
+    ["teamKeys", { ...emptyResolvedFilter, teamIds: [104] }],
+    ["assigneeEmails", { ...emptyResolvedFilter, assigneeIds: [105] }],
+    ["ticketTypeKeys", { ...emptyResolvedFilter, ticketTypes: ["value"] }],
+    ["severityKeys", { ...emptyResolvedFilter, severityIds: [106] }],
+    ["statusKeys", { ...emptyResolvedFilter, statuses: ["value"] }],
+    ["slaStatusKeys", { ...emptyResolvedFilter, slaStatuses: ["value"] }],
   ] as const)(
-    "fails closed for unsupported normalized %s before repository access",
-    async (filterField) => {
+    "resolves normalized %s options and reads the matching source population",
+    async (filterField, expectedResolvedFilter) => {
       const fixture = createRepository();
+      const options = createOptionService();
       const filteredQuery: IReportQuery = {
         ...query,
         filter: {
@@ -168,17 +261,175 @@ describe("ReportRebuildService", () => {
           [filterField]: [" value ", "value"],
         },
       };
+      const normalizedFilter = {
+        ...query.filter,
+        [filterField]: ["value"],
+      };
 
-      await expect(createService(fixture).rebuild(request({
+      await createService(fixture, { optionService: options.service }).rebuild(request({
         query: filteredQuery,
-      }))).rejects.toThrow("REPORT_FILTER_UNSUPPORTED");
+      }));
+
+      expect(options.load).toHaveBeenCalledTimes(1);
+      expect(options.resolve).toHaveBeenCalledTimes(1);
+      expect(options.resolve).toHaveBeenCalledWith(normalizedFilter, optionSnapshot);
+      expect(fixture.loadSourceData).toHaveBeenCalledWith(expect.objectContaining({
+        filter: expectedResolvedFilter,
+        fromInclusiveUtc: query.dateRange.fromInclusive,
+        toExclusiveUtc: query.dateRange.toExclusive,
+      }));
+      expect(options.load.mock.invocationCallOrder[0]).toBeLessThan(
+        options.resolve.mock.invocationCallOrder[0],
+      );
+      expect(options.resolve.mock.invocationCallOrder[0]).toBeLessThan(
+        fixture.acquireLease.mock.invocationCallOrder[0],
+      );
+      expect(fixture.acquireLease).toHaveBeenCalledWith(expect.objectContaining({
+        query: { ...query, filter: normalizedFilter },
+      }));
+      expect(fixture.commitReady).toHaveBeenCalledWith(expect.objectContaining({
+        envelope: expect.objectContaining({
+          query: { ...query, filter: normalizedFilter },
+        }),
+      }));
+    },
+  );
+
+  it.each([
+    ["outdated selection", "resolve", "REPORT_FILTER_OPTION_INVALID"],
+    ["invalid option source", "resolve", "REPORT_FILTER_OPTION_SOURCE_INVALID"],
+    ["failed option snapshot", "load", "REPORT_FILTER_OPTION_SOURCE_INVALID"],
+  ] as const)(
+    "stops a %s before lease acquisition or source reads",
+    async (_caseName, failurePoint, errorCode) => {
+      const fixture = createRepository();
+      const options = createOptionService();
+      let invalidQuery = query;
+      if (failurePoint === "load") {
+        options.load.mockRejectedValue(new Error(errorCode));
+      } else {
+        if (errorCode === "REPORT_FILTER_OPTION_INVALID") {
+          invalidQuery = {
+            ...query,
+            filter: { ...query.filter, ticketTypeKeys: ["Outdated"] },
+          };
+        } else {
+          options.load.mockResolvedValue({
+            ...optionSnapshot,
+            customers: [{ ...optionSnapshot.customers[0], regionKey: "Outdated" }],
+          });
+        }
+      }
+
+      await expect(createService(fixture, {
+        optionService: options.service,
+      }).rebuild(request({ query: invalidQuery }))).rejects.toThrow(errorCode);
+
+      expect(fixture.acquireLease).not.toHaveBeenCalled();
+      expectRepositoryUntouched(fixture);
+    },
+  );
+
+  it.each([
+    new Error("SharePoint 500: confidential response body"),
+    "SharePoint rejected the metadata request",
+  ])(
+    "maps an arbitrary option snapshot failure to a stable source error before summary access",
+    async (sourceError) => {
+      const fixture = createRepository();
+      const options = createOptionService();
+      options.load.mockRejectedValue(sourceError);
+
+      await expect(createService(fixture, {
+        optionService: options.service,
+      }).rebuild(request())).rejects.toEqual(
+        new Error("REPORT_FILTER_OPTION_SOURCE_INVALID"),
+      );
 
       expectRepositoryUntouched(fixture);
     },
   );
 
+  it.each([
+    ["Region and Customer", { regionKeys: ["value"], customerCodes: ["other"] }],
+    ["Customer and Project", { customerCodes: ["value"], projectCodes: ["other"] }],
+    ["Team and Assignee", { teamKeys: ["value"], assigneeEmails: ["other"] }],
+  ] as const)(
+    "rejects an incompatible valid %s selection before lease, source, or Ready summary",
+    async (_caseName, selectedFilter) => {
+      const fixture = createRepository();
+      const options = createOptionService();
+      options.load.mockResolvedValue({
+        ...optionSnapshot,
+        regions: [...optionSnapshot.regions, { key: "other", label: "Other region", customerIds: [202] }],
+        customers: [...optionSnapshot.customers, {
+          key: "other", label: "Other customer", id: 202, regionKey: "other",
+        }],
+        projects: [...optionSnapshot.projects, {
+          key: "other", label: "Other project", id: 203, customerId: 202,
+        }],
+        teams: [...optionSnapshot.teams, { key: "other", label: "Other team", id: 204 }],
+        assignees: [...optionSnapshot.assignees, {
+          key: "other", label: "Other assignee", id: 205, teamIds: [204],
+        }],
+      });
+      const incompatibleQuery: IReportQuery = {
+        ...query,
+        filter: { ...query.filter, ...selectedFilter },
+      };
+
+      await expect(createService(fixture, {
+        optionService: options.service,
+      }).rebuild(request({ query: incompatibleQuery })))
+        .rejects.toThrow("REPORT_FILTER_OPTION_INVALID");
+
+      expectRepositoryUntouched(fixture);
+    },
+  );
+
+  it("preserves AbortError from option snapshot loading before summary access", async () => {
+    const fixture = createRepository();
+    const options = createOptionService();
+    const abortError = new Error("Aborted while loading filter metadata");
+    abortError.name = "AbortError";
+    options.load.mockRejectedValue(abortError);
+
+    await expect(createService(fixture, {
+      optionService: options.service,
+    }).rebuild(request())).rejects.toBe(abortError);
+
+    expectRepositoryUntouched(fixture);
+  });
+
+  it("rejects a formerly valid selection before a second lease when Choice metadata changes", async () => {
+    const fixture = createRepository();
+    const optionRepository = new ReportFilterOptionRepository({} as never, () =>
+      new Date("2026-08-01T00:00:00.000Z"));
+    jest.spyOn(optionRepository, "getItems").mockResolvedValue({ items: [] });
+    const fetchMetadata = installChangingChoiceMetadata(optionRepository);
+    const service = createService(fixture, {
+      optionService: new ReportFilterOptionService(optionRepository),
+    });
+    const selectedQuery: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, statusKeys: ["Assigned"] },
+    };
+
+    await service.rebuild(request({ query: selectedQuery }));
+    await expect(service.rebuild(request({ query: selectedQuery })))
+      .rejects.toThrow("REPORT_FILTER_OPTION_INVALID");
+
+    expect(fetchMetadata).toHaveBeenCalledTimes(6);
+    expect(fixture.acquireLease).toHaveBeenCalledTimes(1);
+    expect(fixture.loadSourceData).toHaveBeenCalledTimes(1);
+    expect(fixture.commitReady).toHaveBeenCalledTimes(1);
+    expect(fixture.findSummary).not.toHaveBeenCalled();
+    expect(fixture.markFailed).not.toHaveBeenCalled();
+  });
+
   it("rejects a future cutoff before repository access or cleanup", async () => {
     const fixture = createRepository();
+    const options = createOptionService();
     const futureQuery: IReportQuery = {
       ...query,
       dateRange: {
@@ -187,10 +438,12 @@ describe("ReportRebuildService", () => {
       },
     };
 
-    await expect(createService(fixture).rebuild(request({
+    await expect(createService(fixture, { optionService: options.service }).rebuild(request({
       query: futureQuery,
     }))).rejects.toThrow("REPORT_QUERY_FUTURE_CUTOFF");
 
+    expect(options.load).not.toHaveBeenCalled();
+    expect(options.resolve).not.toHaveBeenCalled();
     expectRepositoryUntouched(fixture);
   });
 
@@ -214,6 +467,27 @@ describe("ReportRebuildService", () => {
       "save-summary",
     ]);
     expect(rebuildResult).toMatchObject({ state: "ready", metrics });
+    expect(fixture.loadSourceData).toHaveBeenCalledWith({
+      fromInclusiveUtc: "2026-06-30T17:00:00.000Z",
+      toExclusiveUtc: "2026-07-31T17:00:00.000Z",
+      buildStartedAtUtc: "2026-07-31T18:00:00.000Z",
+      filter: {
+        customerIds: [],
+        projectIds: [],
+        teamIds: [],
+        assigneeIds: [],
+        ticketTypes: [],
+        severityIds: [],
+        statuses: [],
+        slaStatuses: [],
+      },
+      budget: expect.objectContaining({
+        consumeTickets: expect.any(Function),
+        consumeRelated: expect.any(Function),
+        assertActive: expect.any(Function),
+      }),
+      signal: undefined,
+    });
     expect(fixture.commitReady).toHaveBeenCalledWith({
       recordId: 8,
       cacheKey: `REP1:${"a".repeat(64)}`,

@@ -64,6 +64,38 @@ const createService = (cached: IReportSummaryRecord | undefined) =>
   );
 
 describe("ReportDashboardService", () => {
+  it("loads a filtered dashboard only from its exact cache identity", async () => {
+    const filteredQuery: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, teamKeys: [" L1 ", "L1"] },
+    };
+    const normalizedQuery: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, teamKeys: ["L1"] },
+    };
+    const cached = {
+      ...record("Ready", previousResult),
+      envelope: { schemaVersion: 1 as const, query: normalizedQuery, result: previousResult },
+    };
+    const repository = createRepository(cached);
+    const service = new ReportDashboardService(
+      repository,
+      new ReportQueryService(),
+      hashProvider,
+    );
+
+    await expect(service.load(filteredQuery)).resolves.toMatchObject({
+      state: "ready",
+      metrics,
+    });
+
+    expect(repository.findSummary).toHaveBeenCalledWith(`REP1:${"a".repeat(64)}`, undefined);
+    expect(repository.acquireLease).not.toHaveBeenCalled();
+    expect(repository.loadSourceData).not.toHaveBeenCalled();
+    expect(repository.commitReady).not.toHaveBeenCalled();
+    expect(repository.markFailed).not.toHaveBeenCalled();
+  });
+
   it("returns ready metrics from a validated Ready cache", async () => {
     const result = await createService(record("Ready", previousResult)).load(query);
 

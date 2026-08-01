@@ -5,6 +5,7 @@ import type {
   IReportTicketSlaFact,
   ReportSlaStatus,
   ReportTicketStatus,
+  ReportTicketType,
 } from "../domain/models/ReportFacts";
 import type {
   IReportSummaryEnvelope,
@@ -32,6 +33,11 @@ const SLA_STATUSES: readonly ReportSlaStatus[] = [
   "At Risk",
   "Breached",
   "Met",
+];
+
+const TICKET_TYPES: readonly ReportTicketType[] = [
+  "Incident",
+  "Service Request",
 ];
 
 const SLA_EVENT_TYPES: readonly IReportSlaEventFact["eventType"][] = [
@@ -91,9 +97,34 @@ export class ReportSharePointMapper {
         TICKET_STATUSES,
         "TSS_Tickets.Status",
       ),
+      customerId: this.requiredLookupId(
+        row,
+        "CustomerId",
+        "TSS_Tickets",
+      ),
+      projectId: this.requiredLookupId(
+        row,
+        "ProjectId",
+        "TSS_Tickets",
+      ),
+      assignedTeamId: this.optionalLookupId(
+        row,
+        "AssignedTeamId",
+        "TSS_Tickets",
+      ),
+      ticketType: this.requiredChoice(
+        row.TicketType,
+        TICKET_TYPES,
+        "TSS_Tickets.TicketType",
+      ),
       severityCode: this.requiredString(
         severity.SeverityCode,
         "TSS_Tickets.SeverityId.SeverityCode",
+      ),
+      primaryAssigneeId: this.optionalLookupId(
+        row,
+        "PrimaryAssignee",
+        "TSS_Tickets",
       ),
       primaryAssigneeEmail,
     };
@@ -284,6 +315,28 @@ export class ReportSharePointMapper {
       row[`${field}Id`],
       `${list}.${field}`,
     );
+  }
+
+  private optionalLookupId(
+    row: Record<string, unknown>,
+    field: string,
+    list: string,
+  ): number | undefined {
+    const expanded = row[field];
+    const fallback = row[`${field}Id`];
+    if (
+      (expanded === undefined || expanded === null) &&
+      (fallback === undefined || fallback === null)
+    ) {
+      return undefined;
+    }
+    if (this.isRecord(expanded)) {
+      return this.requiredNumber(expanded.Id, `${list}.${field}`);
+    }
+    if (expanded !== undefined && expanded !== null) {
+      throw new Error(`${list}.${field} is required.`);
+    }
+    return this.requiredNumber(fallback, `${list}.${field}`);
   }
 
   private requiredIsoDate(value: unknown, field: string): string {

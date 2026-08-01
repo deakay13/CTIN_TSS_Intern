@@ -15,6 +15,7 @@ import {
   REPORT_TICKET_SLA_FIELDS,
 } from "../config/reportSharePointSchema";
 import ReportSharePointMapper from "./ReportSharePointMapper";
+import ReportSourceFilterQueryBuilder from "./ReportSourceFilterQueryBuilder";
 import type {
   IAcquireReportLeaseRequest,
   IAcquireReportLeaseResult,
@@ -36,10 +37,15 @@ const TICKET_SELECT = [
   REPORT_TICKET_FIELDS.id,
   REPORT_TICKET_FIELDS.ticketCode,
   REPORT_TICKET_FIELDS.status,
+  `${REPORT_TICKET_FIELDS.customer}/Id`,
+  `${REPORT_TICKET_FIELDS.project}/Id`,
+  `${REPORT_TICKET_FIELDS.assignedTeam}/Id`,
+  REPORT_TICKET_FIELDS.ticketType,
   REPORT_TICKET_FIELDS.created,
   REPORT_TICKET_FIELDS.closedAt,
   `${REPORT_TICKET_FIELDS.severity}/Id`,
   `${REPORT_TICKET_FIELDS.severity}/SeverityCode`,
+  `${REPORT_TICKET_FIELDS.primaryAssignee}/Id`,
   `${REPORT_TICKET_FIELDS.primaryAssignee}/EMail`,
 ];
 
@@ -85,6 +91,7 @@ export class SharePointReportRepository
   extends ListRepository
   implements IReportRepository {
   private readonly mapper = new ReportSharePointMapper();
+  private readonly filterQueryBuilder = new ReportSourceFilterQueryBuilder();
   private readonly serializer = new ReportSummarySerializer();
 
   public constructor(context: WebPartContext) {
@@ -174,10 +181,16 @@ export class SharePointReportRepository
       {
         select: TICKET_SELECT,
         expand: [
+          REPORT_TICKET_FIELDS.customer,
+          REPORT_TICKET_FIELDS.project,
+          REPORT_TICKET_FIELDS.assignedTeam,
           REPORT_TICKET_FIELDS.severity,
           REPORT_TICKET_FIELDS.primaryAssignee,
         ],
-        filter: `${REPORT_TICKET_FIELDS.created} lt '${request.toExclusiveUtc}'`,
+        filter: this.filterQueryBuilder.ticket(
+          request.filter,
+          request.toExclusiveUtc,
+        ),
         orderBy: [
           { field: REPORT_TICKET_FIELDS.created, ascending: true },
           { field: REPORT_TICKET_FIELDS.id, ascending: true },
@@ -194,7 +207,8 @@ export class SharePointReportRepository
       {
         select: TICKET_SLA_SELECT,
         expand: [REPORT_TICKET_SLA_FIELDS.ticketId],
-        filter: `${REPORT_TICKET_SLA_FIELDS.id} gt 0`,
+        filter: this.filterQueryBuilder.ticketSla(request.filter) ??
+          `${REPORT_TICKET_SLA_FIELDS.id} gt 0`,
         orderBy: [
           { field: REPORT_TICKET_SLA_FIELDS.id, ascending: true },
         ],
@@ -204,7 +218,18 @@ export class SharePointReportRepository
       "related",
       request.signal,
     );
-    this.assertOneTicketSlaPerTicket(ticketSla);
+    const ticketIds = new Set(tickets.map((ticket) => ticket.id));
+    const effectiveTicketIds = request.filter.slaStatuses.length === 0
+      ? ticketIds
+      : new Set(
+        ticketSla
+          .filter((row) => ticketIds.has(row.ticketId))
+          .map((row) => row.ticketId),
+      );
+    const effectiveTicketSla = ticketSla.filter(
+      (row) => effectiveTicketIds.has(row.ticketId),
+    );
+    this.assertOneTicketSlaPerTicket(effectiveTicketSla);
 
     const slaEvents = await this.readPages(
       REPORT_LISTS.ticketSlaEvents,
@@ -252,7 +277,14 @@ export class SharePointReportRepository
       request.signal,
     );
 
-    return { tickets, ticketSla, slaEvents, statusActivities };
+    return {
+      tickets: tickets.filter((row) => effectiveTicketIds.has(row.id)),
+      ticketSla: effectiveTicketSla,
+      slaEvents: slaEvents.filter((row) => effectiveTicketIds.has(row.ticketId)),
+      statusActivities: statusActivities.filter(
+        (row) => effectiveTicketIds.has(row.ticketId),
+      ),
+    };
   }
 
   public async commitReady(

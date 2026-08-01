@@ -17,6 +17,75 @@
   margin: 0;
 }
 
+.filterPanel {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.filterPanel .sectionTitle {
+  margin-bottom: 0;
+}
+
+.filterGrid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.filterGroup {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.filterGroup :global(.ms-Dropdown-container),
+.filterGroup :global(.ms-DatePicker),
+.dateRange > * {
+  min-width: 0;
+}
+
+.filterPanel :global(.ms-Label),
+.filterLegend {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.filterLegend {
+  color: #323130;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.dateRange {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.filterActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.applyAction,
+.applyAction :global(.ms-Button),
+.filterActions :global(.ms-Button) {
+  min-height: 44px;
+}
+
 .description {
   color: #605e5c;
   line-height: 1.5;
@@ -126,7 +195,37 @@
   overflow-wrap: anywhere;
 }
 
+@media (min-width: 1025px) {
+  .filterGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .timeFilterGroup {
+    grid-column: span 2;
+  }
+
+  .dateRange {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpiGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 769px) and (max-width: 1024px) {
+  .filterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .timeFilterGroup {
+    grid-column: span 2;
+  }
+
+  .dateRange {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .kpiGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -141,6 +240,22 @@
 
   .action,
   .action :global(.ms-Button) {
+    width: 100%;
+  }
+
+  .filterGrid,
+  .dateRange {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filterActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .applyAction,
+  .applyAction :global(.ms-Button),
+  .filterActions :global(.ms-Button) {
     width: 100%;
   }
 

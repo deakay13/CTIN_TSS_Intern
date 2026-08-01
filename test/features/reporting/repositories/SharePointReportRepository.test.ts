@@ -2,8 +2,10 @@ import SharePointReportRepository from "../../../../src/features/reporting/repos
 import { runInThisContext } from "vm";
 import type { IListQueryOptions } from "../../../../src/core/models/IListQuery";
 import type { IReportTicketFact } from "../../../../src/features/reporting/domain/models/ReportFacts";
+import type { IResolvedReportFilter } from "../../../../src/features/reporting/domain/models/ReportFilterOptions";
 import type { IReportFilter } from "../../../../src/features/reporting/domain/models/ReportQuery";
 import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
+import ReportMetricPolicy from "../../../../src/features/reporting/domain/policies/ReportMetricPolicy";
 import ReportWorkBudget from "../../../../src/features/reporting/services/ReportWorkBudget";
 
 jest.mock("@core/helper/httpHelper", () => ({
@@ -107,17 +109,33 @@ const sourceRequest = () => ({
   fromInclusiveUtc: "2026-06-30T17:00:00.000Z",
   toExclusiveUtc: "2026-07-31T17:00:00.000Z",
   buildStartedAtUtc: "2026-07-31T18:00:00.000Z",
+  filter: resolvedFilter(),
   budget: new ReportWorkBudget(),
+});
+
+const resolvedFilter = (): IResolvedReportFilter => ({
+  customerIds: [],
+  projectIds: [],
+  teamIds: [],
+  assigneeIds: [],
+  ticketTypes: [],
+  severityIds: [],
+  statuses: [],
+  slaStatuses: [],
 });
 
 const ticketRow = (id: number) => ({
   Id: id,
   TicketCode: `TKT-${id}`,
   Status: "Assigned",
+  CustomerId: { Id: 11 },
+  ProjectId: { Id: 21 },
+  AssignedTeamId: { Id: 31 },
+  TicketType: "Incident",
   Created: "2026-07-01T00:00:00.000Z",
   ClosedAt: undefined as string | undefined,
   SeverityId: { Id: 1, SeverityCode: "Major" },
-  PrimaryAssignee: { EMail: "owner@example.com" },
+  PrimaryAssignee: { Id: 41, EMail: "owner@example.com" },
 });
 
 const ticketSlaRow = (id: number) => ({
@@ -199,13 +217,24 @@ describe("SharePointReportRepository", () => {
         "Id",
         "TicketCode",
         "Status",
+        "CustomerId/Id",
+        "ProjectId/Id",
+        "AssignedTeamId/Id",
+        "TicketType",
         "Created",
         "ClosedAt",
         "SeverityId/Id",
         "SeverityId/SeverityCode",
+        "PrimaryAssignee/Id",
         "PrimaryAssignee/EMail",
       ],
-      expand: ["SeverityId", "PrimaryAssignee"],
+      expand: [
+        "CustomerId",
+        "ProjectId",
+        "AssignedTeamId",
+        "SeverityId",
+        "PrimaryAssignee",
+      ],
       filter: "Created lt '2026-07-31T17:00:00.000Z'",
       orderBy: [{ field: "Created", ascending: true }, { field: "Id", ascending: true }],
       top: 500,
@@ -253,6 +282,166 @@ describe("SharePointReportRepository", () => {
     });
     expect(addItem).not.toHaveBeenCalled();
     expect(updateItem).not.toHaveBeenCalled();
+  });
+
+  it("applies indexed Ticket and TicketSLA filters and intersects every fact collection", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockImplementation(
+      async (listTitle: string) => {
+        if (listTitle === "TSS_Tickets") {
+          return { items: [ticketRow(1), ticketRow(2)] };
+        }
+        if (listTitle === "TSS_TicketSLA") {
+          return {
+            items: [
+              { ...ticketSlaRow(2), SlaStatus: "Breached" },
+              { ...ticketSlaRow(3), SlaStatus: "Breached" },
+            ],
+          };
+        }
+        if (listTitle === "TSS_TicketSLAEvents") {
+          return {
+            items: [
+              slaEventRow(1),
+              { ...slaEventRow(2), TicketIdId: 2, TicketSLAIdId: 2 },
+              { ...slaEventRow(3), TicketIdId: 3, TicketSLAIdId: 3 },
+            ],
+          };
+        }
+        return {
+          items: [
+            activityRow(1),
+            { ...activityRow(2), TicketIdId: 2 },
+            { ...activityRow(3), TicketIdId: 3 },
+          ],
+        };
+      },
+    );
+
+    const result = await repository.loadSourceData({
+      ...sourceRequest(),
+      filter: {
+        customerIds: [11],
+        projectIds: [21],
+        teamIds: [31],
+        assigneeIds: [41],
+        ticketTypes: ["Incident"],
+        severityIds: [51],
+        statuses: ["Closed"],
+        slaStatuses: ["Breached"],
+      },
+    });
+
+    expect((getItems.mock.calls[0][1] as IListQueryOptions).filter).toBe(
+      "Created lt '2026-07-31T17:00:00.000Z' " +
+      "and CustomerId eq 11 and ProjectId eq 21 and AssignedTeamId eq 31 " +
+      "and PrimaryAssigneeId eq 41 and TicketType eq 'Incident' " +
+      "and SeverityId eq 51 and Status eq 'Closed'",
+    );
+    expect((getItems.mock.calls[1][1] as IListQueryOptions).filter)
+      .toBe("SlaStatus eq 'Breached'");
+    expect(result.tickets.map((row) => row.id)).toEqual([2]);
+    expect(result.ticketSla.map((row) => row.ticketId)).toEqual([2]);
+    expect(result.slaEvents.map((row) => row.ticketId)).toEqual([2]);
+    expect(result.statusActivities.map((row) => row.ticketId)).toEqual([2]);
+  });
+
+  it("scopes no-SLA related rows to filtered Tickets so orphan facts cannot inflate metrics", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    jest.spyOn(repository, "getItems").mockImplementation(
+      async (listTitle: string) => {
+        if (listTitle === "TSS_Tickets") return { items: [ticketRow(1)] };
+        if (listTitle === "TSS_TicketSLA") {
+          return { items: [ticketSlaRow(1), ticketSlaRow(2)] };
+        }
+        if (listTitle === "TSS_TicketSLAEvents") {
+          return {
+            items: [
+              slaEventRow(1),
+              {
+                ...slaEventRow(2),
+                TicketIdId: 2,
+                TicketSLAIdId: 2,
+                EventType: "BREACH",
+                OccurredAt: "2026-07-20T00:00:00.000Z",
+              },
+            ],
+          };
+        }
+        return {
+          items: [
+            activityRow(1),
+            {
+              ...activityRow(2),
+              TicketIdId: 2,
+              NewValueJson: "{\"status\":\"Closed\"}",
+            },
+          ],
+        };
+      },
+    );
+
+    const result = await repository.loadSourceData({
+      ...sourceRequest(),
+      filter: { ...resolvedFilter(), customerIds: [11] },
+    });
+    const metrics = new ReportMetricPolicy().calculate({
+      tickets: result.tickets,
+      statusActivities: result.statusActivities,
+      slaEvents: result.slaEvents,
+      cutoffState: {
+        ticketStatusByTicketId: new Map([[1, "Assigned" as const]]),
+        slaStatusByTicketId: new Map([[1, "On Track" as const]]),
+      },
+      fromInclusive: "2026-06-30T17:00:00.000Z",
+      toExclusive: "2026-07-31T17:00:00.000Z",
+      buildStartedAt: "2026-07-31T18:00:00.000Z",
+    });
+
+    expect(result.tickets.map((row) => row.id)).toEqual([1]);
+    expect(result.ticketSla.map((row) => row.ticketId)).toEqual([1]);
+    expect(result.slaEvents.map((row) => row.ticketId)).toEqual([1]);
+    expect(result.statusActivities.map((row) => row.ticketId)).toEqual([1]);
+    expect(metrics.closed).toBe(0);
+    expect(metrics.breached).toBe(0);
+  });
+
+  it("loads later related pages before removing no-SLA orphan rows", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    jest.spyOn(repository, "getItems").mockImplementation(
+      async (listTitle: string) => {
+        if (listTitle === "TSS_Tickets") return { items: [ticketRow(1)] };
+        if (listTitle === "TSS_TicketSLA") {
+          return { items: [ticketSlaRow(1)], nextLink: "ticket-sla-orphan" };
+        }
+        if (listTitle === "TSS_TicketSLAEvents") {
+          return { items: [slaEventRow(1)], nextLink: "sla-event-orphan" };
+        }
+        return { items: [activityRow(1)], nextLink: "activity-orphan" };
+      },
+    );
+    const getItemsByUrl = jest.spyOn(repository, "getItemsByUrl")
+      .mockImplementation(async (url: string) => {
+        if (url === "ticket-sla-orphan") return { items: [ticketSlaRow(2)] };
+        if (url === "sla-event-orphan") {
+          return { items: [{ ...slaEventRow(2), TicketIdId: 2 }] };
+        }
+        return { items: [{ ...activityRow(2), TicketIdId: 2 }] };
+      });
+
+    const result = await repository.loadSourceData({
+      ...sourceRequest(),
+      filter: { ...resolvedFilter(), projectIds: [21] },
+    });
+
+    expect(getItemsByUrl.mock.calls.map(([url]) => url)).toEqual([
+      "ticket-sla-orphan",
+      "sla-event-orphan",
+      "activity-orphan",
+    ]);
+    expect(result.ticketSla.map((row) => row.ticketId)).toEqual([1]);
+    expect(result.slaEvents.map((row) => row.ticketId)).toEqual([1]);
+    expect(result.statusActivities.map((row) => row.ticketId)).toEqual([1]);
   });
 
   it("follows nextLink and returns rows only after all pages succeed", async () => {
@@ -436,7 +625,7 @@ describe("SharePointReportRepository", () => {
 
   it("rejects duplicate TicketSLA rows for the same Ticket relation", async () => {
     const repository = new SharePointReportRepository({} as never);
-    jest.spyOn(repository, "getItems").mockImplementation(
+    const getItems = jest.spyOn(repository, "getItems").mockImplementation(
       async (listTitle: string) => {
         if (listTitle === "TSS_Tickets") return { items: [ticketRow(1)] };
         if (listTitle === "TSS_TicketSLA") {
@@ -453,6 +642,47 @@ describe("SharePointReportRepository", () => {
 
     await expect(repository.loadSourceData(sourceRequest()))
       .rejects.toThrow("REPORT_TICKET_SLA_DUPLICATE");
+    expect(getItems.mock.calls.map(([listTitle]) => listTitle)).toEqual([
+      "TSS_Tickets",
+      "TSS_TicketSLA",
+    ]);
+  });
+
+  it("ignores duplicate TicketSLA rows outside the effective Ticket population", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    jest.spyOn(repository, "getItems").mockImplementation(
+      async (listTitle: string) => {
+        if (listTitle === "TSS_Tickets") return { items: [ticketRow(1)] };
+        if (listTitle === "TSS_TicketSLA") {
+          return {
+            items: [
+              ticketSlaRow(1),
+              ticketSlaRow(2),
+            ],
+            nextLink: "out-of-scope-duplicate-page",
+          };
+        }
+        return { items: [] };
+      },
+    );
+    const getItemsByUrl = jest.spyOn(repository, "getItemsByUrl")
+      .mockResolvedValue({
+        items: [{ ...ticketSlaRow(3), TicketIdId: 2 }],
+      });
+
+    const result = await repository.loadSourceData({
+      ...sourceRequest(),
+      filter: { ...resolvedFilter(), teamIds: [31] },
+    });
+
+    expect(getItemsByUrl).toHaveBeenCalledWith(
+      "out-of-scope-duplicate-page",
+      undefined,
+    );
+    expect(result).toEqual(expect.objectContaining({
+      tickets: [expect.objectContaining({ id: 1 })],
+      ticketSla: [expect.objectContaining({ ticketId: 1 })],
+    }));
   });
 
   it("propagates a later page error instead of returning first-page data", async () => {

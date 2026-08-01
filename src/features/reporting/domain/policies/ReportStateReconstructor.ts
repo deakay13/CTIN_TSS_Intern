@@ -5,6 +5,7 @@ import type {
   IReportTicketSlaFact,
   ReportSlaStatus,
   ReportTicketStatus,
+  ReportTicketType,
 } from "../models/ReportFacts";
 
 const TICKET_STATUSES: readonly ReportTicketStatus[] = [
@@ -12,6 +13,7 @@ const TICKET_STATUSES: readonly ReportTicketStatus[] = [
   "Pending Approval", "Closed", "Cancelled", "Soft Deleted",
 ];
 const SLA_EVENT_TYPES = ["START", "WARN", "PAUSE", "RESUME", "BREACH", "MET"];
+const TICKET_TYPES: readonly ReportTicketType[] = ["Incident", "Service Request"];
 const UTC_ISO_INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 export interface IReportCutoffStateInput {
@@ -31,7 +33,10 @@ export interface IReportCutoffState {
 export function assertReportTicketFact(value: unknown): asserts value is IReportTicketFact {
   if (!isRecord(value) || !isPositiveInteger(value.id) || !isNonEmptyText(value.ticketCode) ||
     !isSupportedUtcInstant(value.createdAt) || !isTicketStatus(value.currentStatus) ||
-    !isNonEmptyText(value.severityCode) ||
+    !isPositiveInteger(value.customerId) || !isPositiveInteger(value.projectId) ||
+    (value.assignedTeamId !== undefined && !isPositiveInteger(value.assignedTeamId)) ||
+    !isTicketType(value.ticketType) || !isNonEmptyText(value.severityCode) ||
+    (value.primaryAssigneeId !== undefined && !isPositiveInteger(value.primaryAssigneeId)) ||
     (value.closedAt !== undefined && !isSupportedUtcInstant(value.closedAt)) ||
     (value.primaryAssigneeEmail !== undefined && typeof value.primaryAssigneeEmail !== "string")) {
     throwSchemaInvalid();
@@ -163,6 +168,10 @@ function isSupportedUtcInstant(value: unknown): value is string {
 
 function isTicketStatus(value: unknown): value is ReportTicketStatus {
   return TICKET_STATUSES.indexOf(value as ReportTicketStatus) !== -1;
+}
+
+function isTicketType(value: unknown): value is ReportTicketType {
+  return TICKET_TYPES.indexOf(value as ReportTicketType) !== -1;
 }
 
 function isPositiveInteger(value: unknown): value is number {

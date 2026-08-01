@@ -1,11 +1,13 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import * as React from "react";
+import { PLATFORM_ROUTE_MODULE } from "@core/config/tssRoutes/modules/platformRoutes";
 import { renderHook } from "../../../helpers/renderHook";
 
 const createReportServices = jest.fn((_context: WebPartContext) => ({
   dashboard: { load: jest.fn() },
   rebuild: { rebuild: jest.fn() },
   query: { createDefaultQuery: jest.fn() },
+  filterOptions: { load: jest.fn(), resolve: jest.fn() },
 }));
 
 jest.mock("@features/reporting", () => ({
@@ -13,9 +15,6 @@ jest.mock("@features/reporting", () => ({
   ReportDashboardPage: () => null,
 }));
 
-jest.mock("@features/operationsDashboard", () => ({
-  OperationsDashboardPage: () => null,
-}));
 jest.mock("@features/onCall", () => ({ OnCallPage: () => null }));
 jest.mock("@features/tickets/pages/listPage/ListPage", () => ({ ListPage: () => null }));
 jest.mock("@features/tickets/pages/detailPage/TicketDetailRoutePage", () => ({
@@ -78,7 +77,7 @@ describe("usePlatformPageModule", () => {
     createReportServices.mockClear();
   });
 
-  it("composes REP while preserving exact ticket, intake, detail, and on-call runtime wiring", async () => {
+  it("composes the root REP route without legacy dashboard data while preserving non-REP wiring", async () => {
     const context = { marker: "exact-context" } as unknown as WebPartContext;
     const currentUser = { email: "reporter@ctin.vn", displayName: "Nguyễn Văn A" } as any;
     const fixture = createFixture();
@@ -92,11 +91,15 @@ describe("usePlatformPageModule", () => {
 
     expect(createReportServices).toHaveBeenCalledTimes(1);
     expect(createReportServices).toHaveBeenCalledWith(context);
+    expect(PLATFORM_ROUTE_MODULE.routes.find((route) => route.key === "dashboard")?.path).toBe("/");
     expect((module.pages.dashboard as React.ReactElement).type).toBe(ReportDashboardPage);
     expect((module.pages.dashboard as React.ReactElement).props).toEqual({
       services: createReportServices.mock.results[0].value,
       buildOwnerEmail: currentUser.email,
     });
+    expect((module.pages.dashboard as React.ReactElement).props.services.filterOptions).toBe(
+      createReportServices.mock.results[0].value.filterOptions,
+    );
     expect((module.pages.dashboard as React.ReactElement).props.dataSource).toBeUndefined();
     expect((module.pages.tickets as React.ReactElement).type).toBe(ListPage);
     expect((module.pages.tickets as React.ReactElement).props.dataSource).toBe(fixture.ticketDataSource);

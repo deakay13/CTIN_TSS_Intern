@@ -29,6 +29,13 @@ export default class ListRepository {
     return { items: [] };
   }
 
+  public async getFieldChoices(
+    _listTitle: string,
+    _fieldName: string,
+  ): Promise<string[]> {
+    return [];
+  }
+
   public async getAllItems<T = any>(): Promise<T[]> {
     return [];
   }

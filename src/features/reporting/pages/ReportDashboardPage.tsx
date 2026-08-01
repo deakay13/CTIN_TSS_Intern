@@ -7,8 +7,10 @@ import {
 import * as React from "react";
 
 import ReportBuildStatus from "../components/ReportBuildStatus";
+import ReportFilterPanel from "../components/ReportFilterPanel";
 import ReportKpiGrid from "../components/ReportKpiGrid";
 import ReportRebuildAction from "../components/ReportRebuildAction";
+import type { IReportDateRange } from "../domain/models/ReportQuery";
 import {
   useReportDashboardVM,
   type IReportDashboardServices,
@@ -28,6 +30,20 @@ export interface IReportDashboardViewProps {
 }
 
 const pad = (value: number): string => String(value).padStart(2, "0");
+const UTC_PLUS_SEVEN_MS = 7 * 60 * 60 * 1000;
+
+const formatReportDate = (value: string): string | undefined => {
+  const instant = Date.parse(value);
+  if (!Number.isFinite(instant)) return undefined;
+  const local = new Date(instant + UTC_PLUS_SEVEN_MS);
+  return `${pad(local.getUTCDate())}/${pad(local.getUTCMonth() + 1)}/${local.getUTCFullYear()}`;
+};
+
+const formatAppliedPeriod = (dateRange: IReportDateRange): string => {
+  const from = formatReportDate(dateRange.fromInclusive);
+  const to = formatReportDate(dateRange.toExclusive);
+  return from && to ? `Từ ${from} đến trước ${to}` : "Kỳ báo cáo đã áp dụng";
+};
 
 const formatGeneratedAt = (value: string): string => {
   const utc = new Date(value);
@@ -89,7 +105,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({ vm })
         <div>
           <h1 id="report-dashboard-title">Tổng quan báo cáo</h1>
           <p className={styles.description}>
-            Tổng hợp toàn bộ dữ liệu trong 30 ngày hoàn tất gần nhất (UTC+7).
+            Tổng hợp số liệu theo kỳ và bộ lọc đã áp dụng (UTC+7).
           </p>
         </div>
         <ReportRebuildAction
@@ -103,10 +119,12 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({ vm })
       <div className={styles.toolbar} data-layout="responsive-toolbar">
         <div className={styles.period}>
           <span>Kỳ báo cáo</span>
-          <strong>30 ngày hoàn tất gần nhất</strong>
+          <strong>{formatAppliedPeriod(vm.displayedQuery.dateRange)}</strong>
         </div>
         <ReportBuildStatus state={vm.state} />
       </div>
+
+      <ReportFilterPanel vm={vm} />
 
       {isBuilding && (
         <ProgressIndicator
@@ -139,7 +157,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({ vm })
           messageBarType={MessageBarType.info}
           actions={<DefaultButton className={styles.retryAction} text="Thử lại" onClick={() => { void vm.reload(); }} />}
         >
-          Chưa có dữ liệu báo cáo. Hãy tính lại để tạo số liệu cho kỳ này.
+          Chưa có kết quả báo cáo cho bộ lọc này. Hãy tính lại để tạo số liệu.
         </MessageBar>
       )}
 

@@ -4,6 +4,7 @@ import type {
   IReportTicketFact,
   IReportTicketSlaFact,
 } from "../../domain/models/ReportFacts";
+import type { IResolvedReportFilter } from "../../domain/models/ReportFilterOptions";
 import type { IReportQuery } from "../../domain/models/ReportQuery";
 import type {
   IReportSummaryEnvelope,
@@ -40,6 +41,7 @@ export interface ILoadReportSourceRequest {
   readonly fromInclusiveUtc: string;
   readonly toExclusiveUtc: string;
   readonly buildStartedAtUtc: string;
+  readonly filter: IResolvedReportFilter;
   readonly budget: IReportWorkBudgetPort;
   readonly signal?: AbortSignal;
 }

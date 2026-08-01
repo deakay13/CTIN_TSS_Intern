@@ -1,3 +1,4 @@
+import type { IReportFilterOptionSnapshot } from "../domain/models/ReportFilterOptions";
 import type { IReportQuery } from "../domain/models/ReportQuery";
 import type {
   IReportResult,
@@ -10,6 +11,7 @@ import type { IReportRepository } from "../repositories/interfaces/IReportReposi
 import ReportCacheRecordInterpreter, {
   type ReportDashboardLoadResult,
 } from "./ReportCacheRecordInterpreter";
+import ReportFilterOptionService from "./ReportFilterOptionService";
 import ReportQueryService from "./ReportQueryService";
 import ReportSummarySerializer from "./ReportSummarySerializer";
 import ReportWorkBudget from "./ReportWorkBudget";
@@ -38,6 +40,7 @@ export class ReportRebuildService {
   public constructor(
     private readonly repository: IReportRepository,
     private readonly queryService: ReportQueryService,
+    private readonly optionService: ReportFilterOptionService,
     private readonly reconstructor: ReportStateReconstructor,
     private readonly metricPolicy: ReportMetricPolicy,
     private readonly serializer: ReportSummarySerializer,
@@ -53,13 +56,20 @@ export class ReportRebuildService {
     const query = this.queryService.normalize(request.query);
     const buildStartedAt = this.requireNow();
     const buildStartedAtUtc = buildStartedAt.toISOString();
-    if (Object.keys(query.filter).some((field) =>
-      query.filter[field as keyof typeof query.filter].length > 0)) {
-      throw new Error("REPORT_FILTER_UNSUPPORTED");
-    }
     if (Date.parse(query.dateRange.toExclusive) > buildStartedAt.getTime()) {
       throw new Error("REPORT_QUERY_FUTURE_CUTOFF");
     }
+    let optionSnapshot: IReportFilterOptionSnapshot;
+    try {
+      optionSnapshot = await this.optionService.load(request.signal);
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      throw new Error("REPORT_FILTER_OPTION_SOURCE_INVALID");
+    }
+    const resolvedFilter = this.optionService.resolve(
+      query.filter,
+      optionSnapshot,
+    );
     const cacheKey = await this.queryService.createCacheKey(query);
     const periodKey = this.createPeriodKey(query.dateRange.toExclusive);
 
@@ -89,6 +99,7 @@ export class ReportRebuildService {
         fromInclusiveUtc: query.dateRange.fromInclusive,
         toExclusiveUtc: query.dateRange.toExclusive,
         buildStartedAtUtc,
+        filter: resolvedFilter,
         budget,
         signal: request.signal,
       });

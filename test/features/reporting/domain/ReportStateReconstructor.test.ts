@@ -11,6 +11,9 @@ const ticket = (overrides: Partial<IReportTicketFact> = {}): IReportTicketFact =
   ticketCode: "TKT-17",
   createdAt: "2026-07-01T00:00:00.000Z",
   currentStatus: "Closed",
+  customerId: 11,
+  projectId: 21,
+  ticketType: "Incident",
   severityCode: "Normal",
   ...overrides,
 });
@@ -66,6 +69,38 @@ describe("ReportStateReconstructor", () => {
       cutoff,
       buildStartedAt,
     )).toBe("In Progress");
+  });
+
+  it.each([
+    ["customerId", { customerId: 0 }],
+    ["projectId", { projectId: 1.5 }],
+    ["assignedTeamId", { assignedTeamId: -1 }],
+    ["primaryAssigneeId", { primaryAssigneeId: Number.NaN }],
+    ["ticketType", { ticketType: "Problem" as never }],
+  ] as const)("rejects an invalid Task 4 Ticket fact %s", (_field, invalid) => {
+    const reconstructor = new ReportStateReconstructor();
+
+    expect(() => reconstructor.reconstructTicketStatus(
+      ticket(invalid),
+      [],
+      cutoff,
+      buildStartedAt,
+    )).toThrow("REPORT_STATE_SCHEMA_INVALID");
+  });
+
+  it("accepts valid optional Task 4 Ticket IDs and Service Request type", () => {
+    const reconstructor = new ReportStateReconstructor();
+
+    expect(reconstructor.reconstructTicketStatus(
+      ticket({
+        assignedTeamId: 31,
+        primaryAssigneeId: 41,
+        ticketType: "Service Request",
+      }),
+      [],
+      cutoff,
+      buildStartedAt,
+    )).toBe("Closed");
   });
 
   it("keeps a ticket closed before the cutoff closed and treats a reopened ticket as open", () => {
