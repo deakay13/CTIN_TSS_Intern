@@ -6,14 +6,64 @@ import {
   ResponsiveMode,
   setResponsiveMode,
 } from "@fluentui/react";
+import { Blob as NodeBlob } from "buffer";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import * as React from "react";
-import { create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
-import { ReportDashboardView } from "../../../../src/features/reporting/pages/ReportDashboardPage";
-import type { IReportDashboardVM } from "../../../../src/features/reporting/viewmodels/useReportDashboardVM";
+const mockNavigate = jest.fn();
+const mockOpenMetric = jest.fn().mockResolvedValue(undefined);
+
+jest.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate }));
+jest.mock("file-saver", () => ({ saveAs: jest.fn() }));
+jest.mock("../../../../src/features/reporting/viewmodels/useReportDashboardVM", () => ({
+  useReportDashboardVM: jest.fn(),
+}));
+jest.mock("../../../../src/features/reporting/components/phase2/ReportPhase2Panel", () => {
+  const ReactRuntime = require("react") as typeof React;
+  return {
+    __esModule: true,
+    default: ReactRuntime.forwardRef((props: Record<string, unknown>, ref: React.ForwardedRef<unknown>) => {
+      ReactRuntime.useImperativeHandle(ref, () => ({ openMetric: mockOpenMetric }));
+      return ReactRuntime.createElement("mock-phase2", { ...props, "data-report-region": "phase2" });
+    }),
+  };
+});
+jest.mock("../../../../src/features/reporting/components/phase3/ReportPhase3Actions", () => ({
+  __esModule: true,
+  default: (props: Record<string, unknown>) => {
+    const ReactRuntime = require("react") as typeof React;
+    return ReactRuntime.createElement("mock-phase3", { ...props, "data-report-region": "phase3" });
+  },
+}));
+
+import { saveAs } from "file-saver";
+import {
+  ReportDashboardPage,
+  ReportDashboardView,
+} from "../../../../src/features/reporting/pages/ReportDashboardPage";
+import {
+  useReportDashboardVM,
+  type IReportDashboardServices,
+  type IReportDashboardVM,
+} from "../../../../src/features/reporting/viewmodels/useReportDashboardVM";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
+import type { IReportServices } from "../../../../src/features/reporting/services/ReportServiceBundle";
+import type { IReportSavedViewAccess } from "../../../../src/features/reporting/domain/models/ReportSavedView";
+import type {
+  IReportExportArtifact,
+  IReportExportDataset,
+  IReportExportDatasetPort,
+  IReportExportWriter,
+} from "../../../../src/features/reporting/domain/models/ReportExport";
+import type { IReportQuery } from "../../../../src/features/reporting/domain/models/ReportQuery";
+import type { IReportPhase2Services } from "../../../../src/features/reporting/services/createReportPhase2Services";
+import type { IReportPhase3Services } from "../../../../src/features/reporting/services/createReportPhase3Services";
+import ReportExportService from "../../../../src/features/reporting/services/ReportExportService";
+import ReportDrilldownList from "../../../../src/features/reporting/components/phase2/ReportDrilldownList";
+import { options } from "../helpers/reportPhase2Fixtures";
+import { renderHook } from "../../../helpers/renderHook";
 
 initializeIcons(undefined, { disableWarnings: true });
 setResponsiveMode(ResponsiveMode.large);
@@ -25,6 +75,26 @@ if (typeof globalThis.window === "undefined") {
       setTimeout,
     },
   });
+}
+if (typeof globalThis.Blob === "undefined") {
+  Object.assign(globalThis, { Blob: NodeBlob });
+}
+if (typeof globalThis.AbortController === "undefined") {
+  class AcceptanceAbortController {
+    private readonly listeners: Array<() => void> = [];
+    public readonly signal = {
+      aborted: false,
+      addEventListener: (type: string, listener: () => void): void => {
+        if (type === "abort") this.listeners.push(listener);
+      },
+    } as unknown as AbortSignal;
+
+    public abort(): void {
+      (this.signal as unknown as { aborted: boolean }).aborted = true;
+      this.listeners.forEach((listener) => listener());
+    }
+  }
+  Object.assign(globalThis, { AbortController: AcceptanceAbortController });
 }
 
 const query = new ReportQueryService().createDefaultQuery(
@@ -66,6 +136,7 @@ const createVM = (
   updateDraftFilter: jest.fn(),
   updateDraftDateRange: jest.fn(),
   apply: jest.fn().mockResolvedValue(undefined),
+  restoreAndApply: jest.fn().mockResolvedValue(undefined),
   retryOptions: jest.fn().mockResolvedValue(undefined),
   reload: jest.fn().mockResolvedValue(undefined),
   rebuild: jest.fn().mockResolvedValue(undefined),
@@ -76,6 +147,9 @@ const createVM = (
 const findPrimaryButton = (renderer: ReactTestRenderer, text: string) => renderer.root
   .findAllByType(PrimaryButton)
   .find((button) => button.props.text === text)!;
+
+const PHASE2_HOST = "mock-phase2" as unknown as React.ComponentType<Record<string, unknown>>;
+const PHASE3_HOST = "mock-phase3" as unknown as React.ComponentType<Record<string, unknown>>;
 
 const textContent = (renderer: ReactTestRenderer): string => {
   const visit = (value: unknown): string => {
@@ -90,6 +164,9 @@ const textContent = (renderer: ReactTestRenderer): string => {
 };
 
 describe("ReportDashboardPage", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
   it("renders the report title, applied period and all ten KPI cards", () => {
     const renderer = create(React.createElement(ReportDashboardView, { vm: createVM() }));
 
@@ -274,5 +351,354 @@ describe("ReportDashboardPage", () => {
     expect(styles).toContain("@media (max-width: 768px)");
     expect(styles).toContain("@media (min-width: 769px) and (max-width: 1024px)");
     expect(styles).toContain("@media (min-width: 1025px)");
+    expect(styles).toContain("min-height: 44px");
+    expect(styles).toContain("overflow-x: hidden");
+    expect(styles).toContain(".kpiAction:focus-visible");
+  });
+
+  it("keeps the current summary and rebuild action in DOM order across responsive layouts", () => {
+    const renderer = create(React.createElement(ReportDashboardView, { vm: createVM() }));
+    const nodes = renderer.root.findAll(() => true);
+    const summary = renderer.root.findByProps({ id: "report-kpi-title" });
+    const action = findPrimaryButton(renderer, "Tính lại báo cáo");
+
+    expect(nodes.indexOf(action)).toBeLessThan(nodes.indexOf(summary));
+    expect(action.props.text).toBe("Tính lại báo cáo");
+    expect(styles).toContain("grid-template-columns: repeat(5, minmax(0, 1fr));");
+    expect(styles).toContain("grid-template-columns: repeat(2, minmax(0, 1fr));");
+    expect(styles).toContain("grid-template-columns: 1fr;");
+  });
+
+  it("renders exactly one independently labelled Phase 2 and Phase 3 child region", () => {
+    const onMetricSelect = jest.fn();
+    const phase2 = React.createElement("div", { "data-report-region": "phase2" }, "Lỗi Workload an toàn");
+    const phase3 = React.createElement("div", { "data-report-region": "phase3" }, "Thao tác báo cáo");
+    const renderer = create(React.createElement(ReportDashboardView, {
+      vm: createVM(), phase2, phase3, onMetricSelect,
+    }));
+
+    expect(renderer.root.findAllByProps({ "data-report-region": "phase2" })).toHaveLength(1);
+    expect(renderer.root.findAllByProps({ "data-report-region": "phase3" })).toHaveLength(1);
+    expect(renderer.root.findByProps({ "data-report-shell-region": "phase2" }).props["aria-labelledby"])
+      .toBe("report-phase2-title");
+    expect(renderer.root.findByProps({ "data-report-shell-region": "phase3" }).props["aria-labelledby"])
+      .toBe("report-phase3-title");
+    renderer.root.findByProps({ "data-metric": "breached" }).props.onClick();
+    expect(onMetricSelect).toHaveBeenCalledWith("breached");
+    expect(textContent(renderer)).toContain("Lỗi Workload an toàn");
+    expect(textContent(renderer)).toContain("Thao tác báo cáo");
+  });
+
+  it("wires exact report queries, repeated KPI actions, safe ticket navigation, restore and artifact download", () => {
+    const focusPhase3 = jest.fn();
+    const displayedQuery = { ...query, filter: { ...query.filter, customerCodes: ["CUS-A"] } };
+    const appliedQuery = { ...query, filter: { ...query.filter, customerCodes: ["CUS-B"] } };
+    const vm = createVM({ displayedQuery, appliedQuery, options });
+    (useReportDashboardVM as jest.Mock).mockReturnValue(vm);
+    const services = {
+      phase2: { marker: "phase2-services" },
+      phase3: { marker: "phase3-services" },
+    } as unknown as IReportServices;
+    const access: IReportSavedViewAccess = {
+      principalEmail: "reporter@ctin.vn", canShare: false, visibleSharedScopes: [],
+    };
+    const page = React.createElement(ReportDashboardPage, {
+      services, access, buildOwnerEmail: "reporter@ctin.vn",
+    });
+    const renderer = create(page, {
+      createNodeMock: (element: React.ReactElement<Record<string, unknown>>) => (
+        element.props["data-export-focus"] !== undefined ? { focus: focusPhase3 } : null
+      ),
+    });
+
+    let phase2 = renderer.root.findByType(PHASE2_HOST);
+    let phase3 = renderer.root.findByType(PHASE3_HOST);
+    expect(phase2.props.query).toBe(displayedQuery);
+    expect(phase3.props.savedViewsQuery).toBe(appliedQuery);
+    expect(phase3.props.exportQuery).toBe(displayedQuery);
+    expect(phase3.props.access).toBe(access);
+
+    const breached = renderer.root.findByProps({ "data-metric": "breached" });
+    breached.props.onClick();
+    breached.props.onClick();
+    expect(mockOpenMetric).toHaveBeenNthCalledWith(1, "breached");
+    expect(mockOpenMetric).toHaveBeenNthCalledWith(2, "breached");
+
+    phase2.props.onOpenTicket(17);
+    phase2.props.onOpenTicket(0);
+    phase2.props.onOpenTicket(1.5);
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith("/tickets/17");
+
+    const exportQuery = { ...displayedQuery, filter: { ...displayedQuery.filter, projectCodes: ["PRJ-A"] } };
+    act(() => { phase2.props.onRequestExport("Customer", exportQuery); });
+    phase3 = renderer.root.findByType(PHASE3_HOST);
+    expect(phase3.props.reportType).toBe("Customer");
+    expect(phase3.props.savedViewsQuery).toBe(appliedQuery);
+    expect(phase3.props.exportQuery).toBe(exportQuery);
+    expect(renderer.root.findByProps({ "data-export-focus": true }).props.tabIndex).toBe(-1);
+    expect(focusPhase3).toHaveBeenCalledTimes(1);
+
+    phase3.props.onRestore(displayedQuery);
+    expect(vm.restoreAndApply).toHaveBeenCalledWith(displayedQuery);
+
+    const artifact = {
+      fileName: "rep-customer.csv",
+      mimeType: "text/csv;charset=utf-8",
+      bytes: new Uint8Array([1, 2, 3]),
+    };
+    phase3.props.onDownload(artifact);
+    expect(saveAs).toHaveBeenCalledTimes(1);
+    const [blob, fileName] = (saveAs as unknown as jest.Mock).mock.calls[0] as [Blob, string];
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob.type).toBe(artifact.mimeType);
+    expect(blob.size).toBe(3);
+    expect(fileName).toBe(artifact.fileName);
+
+    phase2 = renderer.root.findByType(PHASE2_HOST);
+    expect(phase2.props.query).toBe(displayedQuery);
+
+    const nextAppliedQuery = {
+      ...appliedQuery,
+      filter: { ...appliedQuery.filter, customerCodes: ["CUS-C"] },
+    };
+    const nextVm = createVM({ displayedQuery, appliedQuery: nextAppliedQuery, options });
+    (useReportDashboardVM as jest.Mock).mockReturnValue(nextVm);
+    renderer.update(React.createElement(ReportDashboardPage, {
+      services, access, buildOwnerEmail: "reporter@ctin.vn",
+    }));
+    phase3 = renderer.root.findByType(PHASE3_HOST);
+    expect(phase3.props.reportType).toBe("Customer");
+    expect(phase3.props.savedViewsQuery).toBe(nextAppliedQuery);
+    expect(phase3.props.exportQuery).toBe(exportQuery);
+    act(() => undefined);
+  });
+
+  it("renders a safe local placeholder until integrated filter options are available", () => {
+    (useReportDashboardVM as jest.Mock).mockReturnValue(createVM({ options: undefined }));
+    const services = { phase2: {}, phase3: {} } as unknown as IReportServices;
+    const renderer = create(React.createElement(ReportDashboardPage, {
+      services,
+      access: { principalEmail: "reporter@ctin.vn", canShare: false, visibleSharedScopes: [] },
+      buildOwnerEmail: "reporter@ctin.vn",
+    }));
+
+    expect(textContent(renderer)).toContain("Đang chuẩn bị dữ liệu chi tiết và thao tác báo cáo...");
+    expect(renderer.root.findAllByType(PHASE2_HOST)).toHaveLength(0);
+    expect(renderer.root.findAllByType(PHASE3_HOST)).toHaveLength(0);
+  });
+});
+
+const ActualReportPhase2Panel = jest.requireActual<
+typeof import("../../../../src/features/reporting/components/phase2/ReportPhase2Panel")
+>("../../../../src/features/reporting/components/phase2/ReportPhase2Panel").default;
+const ActualReportPhase3Actions = jest.requireActual<
+typeof import("../../../../src/features/reporting/components/phase3/ReportPhase3Actions")
+>("../../../../src/features/reporting/components/phase3/ReportPhase3Actions").default;
+
+const pending = <T,>(): Promise<T> => new Promise<T>(() => undefined);
+const createPhase2Services = (loadPage: jest.Mock, workloadLoad = jest.fn(() => pending())):
+IReportPhase2Services => ({
+  drilldown: {
+    loadPage,
+    loadSlaRisk: jest.fn(() => pending()),
+  },
+  workload: { load: workloadLoad },
+  customerProject: { load: jest.fn(() => pending()) },
+  slaTimeline: { load: jest.fn(() => pending()) },
+} as unknown as IReportPhase2Services);
+
+describe("ReportDashboardPage cross-lane acceptance", () => {
+  it("passes KPI selection into real Lane A with the exact displayed query", async () => {
+    const displayedQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: ["CUS-A"] },
+    };
+    const loadPage = jest.fn().mockResolvedValue({ rows: [] });
+    const phase2Services = createPhase2Services(loadPage);
+    const phase2Ref = React.createRef<import("../../../../src/features/reporting/components/phase2/ReportPhase2Panel").IReportPhase2PanelHandle>();
+    const phase2 = React.createElement(ActualReportPhase2Panel, {
+      onOpenTicket: jest.fn(), options, query: displayedQuery, ref: phase2Ref,
+      services: phase2Services, viewportWidth: 1025,
+    });
+    const renderer = create(React.createElement(ReportDashboardView, {
+      vm: createVM({ displayedQuery, options }),
+      phase2,
+      onMetricSelect: (metric) => { void phase2Ref.current?.openMetric(metric); },
+    }));
+
+    await act(async () => {
+      renderer.root.findByProps({ "data-metric": "breached" }).props.onClick();
+      await Promise.resolve();
+    });
+
+    expect(loadPage).toHaveBeenCalledWith(expect.objectContaining({
+      query: displayedQuery,
+      population: { kind: "Metric", metric: "breached" },
+    }));
+  });
+
+  it("closes a real Lane A drilldown on filter change and ignores its stale completion", async () => {
+    let finishOld!: (value: { rows: readonly [] }) => void;
+    const oldOperation = new Promise<{ rows: readonly [] }>((resolveOld) => { finishOld = resolveOld; });
+    const loadPage = jest.fn().mockReturnValue(oldOperation);
+    const phase2Services = createPhase2Services(loadPage);
+    const phase2Ref = React.createRef<import("../../../../src/features/reporting/components/phase2/ReportPhase2Panel").IReportPhase2PanelHandle>();
+    const queryA = { ...query, filter: { ...query.filter, customerCodes: ["CUS-A"] } };
+    const queryB = { ...query, filter: { ...query.filter, projectCodes: ["PRJ-A"] } };
+    const renderView = (displayedQuery: IReportQuery) => React.createElement(ReportDashboardView, {
+      vm: createVM({ displayedQuery, options }),
+      phase2: React.createElement(ActualReportPhase2Panel, {
+        onOpenTicket: jest.fn(), options, query: displayedQuery, ref: phase2Ref,
+        services: phase2Services, viewportWidth: 1025,
+      }),
+      onMetricSelect: (metric: Parameters<NonNullable<React.ComponentProps<typeof ReportDashboardView>["onMetricSelect"]>>[0]) => {
+        void phase2Ref.current?.openMetric(metric);
+      },
+    });
+    const renderer = create(renderView(queryA));
+
+    act(() => { renderer.root.findByProps({ "data-metric": "open" }).props.onClick(); });
+    const staleSignal = loadPage.mock.calls[0][0].signal as AbortSignal;
+    expect(renderer.root.findByType(ReportDrilldownList).props.state.kind).toBe("loading");
+
+    act(() => { renderer.update(renderView(queryB)); });
+    expect(staleSignal.aborted).toBe(true);
+    expect(renderer.root.findByType(ReportDrilldownList).props.state.kind).toBe("closed");
+
+    await act(async () => {
+      finishOld({ rows: [] });
+      await oldOperation;
+    });
+    expect(renderer.root.findByType(ReportDrilldownList).props.state.kind).toBe("closed");
+  });
+
+  it("keeps summary, Saved Views and export mounted when real Workload loading fails", async () => {
+    const workloadLoad = jest.fn().mockRejectedValue(new Error("workload unavailable"));
+    const phase2Services = createPhase2Services(jest.fn(() => pending()), workloadLoad);
+    const phase3Services = {
+      savedViews: {
+        list: jest.fn(() => pending()), create: jest.fn(), update: jest.fn(), restore: jest.fn(),
+      },
+      export: { prepare: jest.fn(), export: jest.fn() },
+    } as unknown as IReportPhase3Services;
+    const access: IReportSavedViewAccess = {
+      principalEmail: "reporter@ctin.vn", canShare: false, visibleSharedScopes: [],
+    };
+    const renderer = create(React.createElement(ReportDashboardView, {
+      vm: createVM({ options }),
+      phase2: React.createElement(ActualReportPhase2Panel, {
+        onOpenTicket: jest.fn(), options, query, services: phase2Services, viewportWidth: 1025,
+      }),
+      phase3: React.createElement(ActualReportPhase3Actions, {
+        access, exportQuery: query, onDownload: jest.fn(), onRestore: jest.fn(), options,
+        savedViewsQuery: query,
+        services: phase3Services, viewportWidth: 1025,
+      }),
+    }));
+
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    expect(textContent(renderer)).toContain("Không thể tải khối lượng công việc");
+    expect(renderer.root.findAll((node) => node.props["data-metric"] !== undefined)).toHaveLength(10);
+    expect(renderer.root.findByProps({ "data-report-region": "phase3" })).toBeDefined();
+    expect(textContent(renderer)).toContain("Bộ lọc đã lưu");
+    expect(renderer.root.findAllByType(PrimaryButton)
+      .some((button) => button.props.text === "Xuất")).toBe(true);
+  });
+
+  it("restores a Saved View through the real Dashboard VM into one draft/applied/displayed query", async () => {
+    const metrics = createVM().metrics!;
+    const dashboardLoad = jest.fn().mockImplementation(async (candidate: IReportQuery) => ({
+      state: "ready",
+      metrics,
+      record: {
+        id: 1, etag: '"1"', cacheKey: `REP1:${"a".repeat(64)}`,
+        periodKey: "2026-07", buildStatus: "Ready",
+        envelope: {
+          schemaVersion: 1,
+          query: candidate,
+          result: {
+            generatedAt: "2026-08-01T00:00:00.000Z",
+            sourceCounts: { tickets: 10, relatedRows: 10 }, metrics,
+          },
+        },
+      },
+    }));
+    const services: IReportDashboardServices = {
+      dashboard: { load: dashboardLoad },
+      rebuild: { rebuild: jest.fn() },
+      query: new ReportQueryService(),
+      filterOptions: {
+        loadSettled: jest.fn().mockResolvedValue({ options, errors: {} }),
+        resolve: jest.fn(),
+      },
+    };
+    const actualUseDashboardVM = jest.requireActual<
+    typeof import("../../../../src/features/reporting/viewmodels/useReportDashboardVM")
+    >("../../../../src/features/reporting/viewmodels/useReportDashboardVM").useReportDashboardVM;
+    const hook = await renderHook(actualUseDashboardVM, {
+      services, buildOwnerEmail: "reporter@ctin.vn",
+      now: () => new Date("2026-08-01T10:00:00.000Z"),
+    });
+    const savedQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: ["CUS-A"] },
+    };
+
+    await act(async () => { await hook.getResult().restoreAndApply(savedQuery); });
+
+    const loadedQuery = dashboardLoad.mock.calls[dashboardLoad.mock.calls.length - 1][0];
+    expect(hook.getResult().draftQuery).toBe(loadedQuery);
+    expect(hook.getResult().appliedQuery).toBe(loadedQuery);
+    expect(hook.getResult().displayedQuery).toBe(loadedQuery);
+    expect(loadedQuery.filter.customerCodes).toEqual(["CUS-A"]);
+    hook.unmount();
+  });
+
+  it.each(["Workload", "Customer"] as const)(
+    "keeps the exact counted query identity for %s dataset load",
+    async (reportType) => {
+      const dataset: IReportExportDataset = {
+        columns: [{ key: "value", label: "Giá trị" }], rows: [{ value: 1 }],
+      };
+      const artifact: IReportExportArtifact = {
+        fileName: "report.csv", mimeType: "text/csv", bytes: new Uint8Array([1]),
+      };
+      const datasetPort: jest.Mocked<IReportExportDatasetPort> = {
+        count: jest.fn().mockResolvedValue(1), load: jest.fn().mockResolvedValue(dataset),
+      };
+      const csvWriter: jest.Mocked<IReportExportWriter> = { write: jest.fn().mockResolvedValue(artifact) };
+      const excelWriter: jest.Mocked<IReportExportWriter> = { write: jest.fn().mockResolvedValue(artifact) };
+      const service = new ReportExportService(datasetPort, csvWriter, excelWriter, jest.fn(), 100);
+      const preparation = await service.prepare({ reportType, query, format: "csv" });
+      if (preparation.kind !== "confirm") throw new Error("expected confirmation");
+      await service.export(preparation.request);
+
+      expect(datasetPort.count.mock.calls[0][0].query)
+        .toBe(datasetPort.load.mock.calls[0][0].query);
+      expect(datasetPort.count.mock.calls[0][0].reportType).toBe(reportType);
+      expect(datasetPort.load.mock.calls[0][0].reportType).toBe(reportType);
+      expect(csvWriter.write).toHaveBeenCalledWith(reportType, dataset);
+    },
+  );
+
+  it("denies export before dataset count/load or either writer can run", async () => {
+    const datasetPort: jest.Mocked<IReportExportDatasetPort> = {
+      count: jest.fn(), load: jest.fn(),
+    };
+    const csvWriter: jest.Mocked<IReportExportWriter> = { write: jest.fn() };
+    const excelWriter: jest.Mocked<IReportExportWriter> = { write: jest.fn() };
+    const deny = jest.fn().mockRejectedValue(new Error("REPORT_EXPORT_PERMISSION_UNAVAILABLE"));
+    const service = new ReportExportService(datasetPort, csvWriter, excelWriter, deny, 100);
+
+    await expect(service.prepare({ reportType: "Workload", query, format: "csv" }))
+      .rejects.toThrow("REPORT_EXPORT_PERMISSION_UNAVAILABLE");
+
+    expect(deny).toHaveBeenCalledWith("report.export");
+    expect(datasetPort.count).not.toHaveBeenCalled();
+    expect(datasetPort.load).not.toHaveBeenCalled();
+    expect(csvWriter.write).not.toHaveBeenCalled();
+    expect(excelWriter.write).not.toHaveBeenCalled();
   });
 });

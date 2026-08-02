@@ -2,8 +2,9 @@ import {
   REPORT_MAX_ELAPSED_MS,
   REPORT_MAX_RELATED_ROWS,
   REPORT_MAX_TICKETS,
-} from "../config/reportSharePointSchema";
+} from "../../config/reportSharePointSchema";
 
+/** Shared, infrastructure-neutral work budget for one report read use case. */
 export class ReportWorkBudget {
   private readonly startedAt: number;
   private ticketCount = 0;
@@ -20,9 +21,7 @@ export class ReportWorkBudget {
     this.assertActive();
     this.assertRowCount(rowCount);
     this.ticketCount += rowCount;
-    if (this.ticketCount > REPORT_MAX_TICKETS) {
-      throw new Error("REPORT_TICKET_BUDGET_EXCEEDED");
-    }
+    if (this.ticketCount > REPORT_MAX_TICKETS) throw new Error("REPORT_TICKET_BUDGET_EXCEEDED");
     this.assertActive();
   }
 
@@ -30,9 +29,7 @@ export class ReportWorkBudget {
     this.assertActive();
     this.assertRowCount(rowCount);
     this.relatedCount += rowCount;
-    if (this.relatedCount > REPORT_MAX_RELATED_ROWS) {
-      throw new Error("REPORT_RELATED_BUDGET_EXCEEDED");
-    }
+    if (this.relatedCount > REPORT_MAX_RELATED_ROWS) throw new Error("REPORT_RELATED_BUDGET_EXCEEDED");
     this.assertActive();
   }
 
@@ -42,15 +39,11 @@ export class ReportWorkBudget {
       error.name = "AbortError";
       throw error;
     }
-    if (this.now() - this.startedAt > REPORT_MAX_ELAPSED_MS) {
-      throw new Error("REPORT_TIMEOUT");
-    }
+    if (this.now() - this.startedAt > REPORT_MAX_ELAPSED_MS) throw new Error("REPORT_TIMEOUT");
   }
 
   private assertRowCount(rowCount: number): void {
-    if (!Number.isInteger(rowCount) || rowCount < 0) {
-      throw new Error("REPORT_BUDGET_COUNT_INVALID");
-    }
+    if (!Number.isInteger(rowCount) || rowCount < 0) throw new Error("REPORT_BUDGET_COUNT_INVALID");
   }
 }
 

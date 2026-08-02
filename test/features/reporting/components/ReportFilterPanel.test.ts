@@ -79,6 +79,7 @@ const createVM = (
   updateDraftFilter: jest.fn(),
   updateDraftDateRange: jest.fn(),
   apply: jest.fn().mockResolvedValue(undefined),
+  restoreAndApply: jest.fn().mockResolvedValue(undefined),
   retryOptions: jest.fn().mockResolvedValue(undefined),
   reload: jest.fn().mockResolvedValue(undefined),
   rebuild: jest.fn().mockResolvedValue(undefined),

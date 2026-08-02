@@ -8,6 +8,12 @@
 
 **Tech Stack:** SPFx 1.20.2, React 17, TypeScript 4.7, Fluent UI v8, SharePoint REST through `ListRepository`, Jest/ts-jest, Gulp/SPFx packaging.
 
+> **Execution / acceptance status (2026-08-01):** Completed and accepted for
+> delivery under the user's acceptance override. Local evidence and operator
+> attestation support delivery; independent tenant/browser checks were waived.
+> Any unchecked live-only procedure retained below is historical procedure, not
+> independently executed evidence.
+
 ## Global Constraints
 
 - Runtime data is SharePoint-only; no REP mock, fixture fallback, or full-list fallback.
@@ -671,8 +677,13 @@ risks in `task-8-acceptance.md`. Suggested final message:
 
 ## Plan Completion Checklist
 
-- [ ] Task 1 tenant schema gate PASS.
-- [ ] Tasks 2–7 each complete RED → GREEN → focused regression → review.
-- [ ] Task 8 full suite, TypeScript, clean build and tenant acceptance PASS.
-- [ ] No mock REP path, no phase-later placeholder and no second Dashboard route.
-- [ ] Only intended files are changed; no secrets or unrelated refactors.
+- [x] Task 1 tenant schema gate accepted by user override; operator attestation only, not independently live-verified.
+- [x] Tasks 2–7 each complete RED → GREEN → focused regression → review.
+- [x] Task 8 full suite, TypeScript and clean build/package pass; independent tenant acceptance waived by the user.
+- [x] No mock REP path, no phase-later placeholder and no second Dashboard route.
+- [x] Only intended files are changed; no secrets or unrelated refactors.
+
+> **Historical live-only procedures:** Any unchecked live-only substeps in the
+> task bodies are intentionally retained as historical procedure. They were not
+> independently executed and are waived acceptance evidence, rather than
+> retroactively marked as live PASS.

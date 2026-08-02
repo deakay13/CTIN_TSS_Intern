@@ -2,9 +2,16 @@
 
 > **Date:** 2026-07-31
 > **Design status:** Approved by user
-> **Execution status:** Not started
+> **Execution status:** Completed — accepted for delivery by user override on 2026-08-01
 > **Module:** REP — Dashboard và Báo cáo
 > **Supersedes:** `2026-07-30-rep-phase-1-dashboard-filter-design.md`
+
+> **Acceptance note (2026-08-01):** The user waived independent tenant/browser
+> verification to close REP-1. Delivery is supported by operator attestation and
+> recorded local automated/browser evidence; it is not a claim that Codex
+> authenticated to SharePoint, migrated tenant schema, refreshed the schema
+> snapshot, captured live network traffic, or ran live KPI/concurrency/cancel
+> checks. The original completion gate below remains the requirement baseline.
 
 ## 1. Purpose
 

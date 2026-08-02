@@ -9,6 +9,7 @@ import type {
   IReportDimensionOption,
   IReportFilterOptionSnapshot,
 } from "../domain/models/ReportFilterOptions";
+import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
 
 export type ReportFilterSharePointRow = Record<string, unknown>;
 
@@ -93,7 +94,12 @@ export class ReportFilterOptionMapper {
   }
 
   public mapStatuses(values: unknown): Pick<IReportFilterOptionSnapshot, "statuses"> {
-    return { statuses: this.mapChoices(values) };
+    const statuses = this.mapChoices(values).map(({ key }) => {
+      const status = mapSharePointTicketStatus(key);
+      if (!status) this.throwSourceInvalid();
+      return { key: status, label: status };
+    });
+    return { statuses: statuses.sort(this.compareOptions) };
   }
 
   public mapSlaStatuses(values: unknown): Pick<IReportFilterOptionSnapshot, "slaStatuses"> {

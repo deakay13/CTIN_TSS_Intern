@@ -361,6 +361,7 @@ export class SharePointReportRepository
     );
     budget.assertActive();
     const mapped: T[] = [];
+    const visitedNextLinks = new Set<string>();
 
     while (true) {
       if (budgetKind === "tickets") {
@@ -374,6 +375,10 @@ export class SharePointReportRepository
       if (!page.nextLink) {
         break;
       }
+      if (visitedNextLinks.has(page.nextLink)) {
+        throw new Error("REPORT_SOURCE_CONTINUATION_REPEATED");
+      }
+      visitedNextLinks.add(page.nextLink);
       budget.assertActive();
       page = await this.getItemsByUrl<Record<string, unknown>>(
         page.nextLink,

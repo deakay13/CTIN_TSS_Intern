@@ -1,0 +1,111 @@
+import { DefaultButton, PrimaryButton, Stack, TextField, initializeIcons } from "@fluentui/react";
+import * as React from "react";
+import { create, type ReactTestRenderer } from "react-test-renderer";
+
+import type { IReportSavedView } from "../../../../src/features/reporting/domain/models/ReportSavedView";
+import ReportSavedViewsPanel from "../../../../src/features/reporting/components/phase3/ReportSavedViewsPanel";
+import type { IReportSavedViewsVM } from "../../../../src/features/reporting/viewmodels/useReportSavedViewsVM";
+
+initializeIcons(undefined, { disableWarnings: true });
+
+const ownerView: IReportSavedView = {
+  id: 9, etag: '"2"', viewName: "Báo cáo tuần", ownerEmail: "owner@ctin.vn",
+  reportType: "Dashboard", filterJson: "{}",
+};
+const sharedView: IReportSavedView = {
+  ...ownerView, id: 10, viewName: "Báo cáo chung", ownerEmail: "other@ctin.vn", sharedScope: "team:l1",
+};
+
+const createVM = (overrides: Partial<IReportSavedViewsVM> = {}): IReportSavedViewsVM => ({
+  state: "ready",
+  views: [ownerView, sharedView],
+  draft: { viewName: "", reportType: "Dashboard", sharedScope: undefined },
+  editingView: undefined,
+  isFormOpen: false,
+  isSaving: false,
+  error: undefined,
+  canShare: true,
+  principalEmail: "owner@ctin.vn",
+  beginCreate: jest.fn(),
+  beginEdit: jest.fn(),
+  updateDraft: jest.fn(),
+  save: jest.fn().mockResolvedValue(undefined),
+  open: jest.fn().mockResolvedValue(undefined),
+  reload: jest.fn().mockResolvedValue(undefined),
+  cancelEdit: jest.fn(),
+  ...overrides,
+});
+
+const renderPanel = (vm = createVM(), viewportWidth?: number): ReactTestRenderer => create(
+  React.createElement(ReportSavedViewsPanel, { vm, viewportWidth }),
+);
+
+describe("ReportSavedViewsPanel", () => {
+  it("shows Create, owner-only Edit, permission-gated Share, and Open", () => {
+    const renderer = renderPanel();
+    const buttons = renderer.root.findAllByType(DefaultButton).concat(renderer.root.findAllByType(PrimaryButton));
+    const texts = buttons.map((button) => button.props.text);
+
+    expect(texts).toEqual(expect.arrayContaining(["Tạo bộ lọc", "Sửa", "Chia sẻ", "Mở"]));
+    expect(texts.filter((text) => text === "Sửa")).toHaveLength(1);
+  });
+
+  it("hides sharing controls when the current access cannot share", () => {
+    const renderer = renderPanel(createVM({ canShare: false }));
+    const texts = renderer.root.findAllByType(DefaultButton)
+      .concat(renderer.root.findAllByType(PrimaryButton))
+      .map((button) => button.props.text);
+
+    expect(texts).not.toContain("Chia sẻ");
+  });
+
+  it("submits the native required form once without a button click handler", () => {
+    const vm = createVM({
+      editingView: ownerView,
+      isFormOpen: true,
+      draft: { viewName: ownerView.viewName, reportType: "Dashboard" },
+    });
+    const renderer = renderPanel(vm);
+    const name = renderer.root.findAllByType(TextField).find((field) => field.props.label === "Tên bộ lọc")!;
+    const save = renderer.root.findAllByType(PrimaryButton).find((button) => button.props.text === "Lưu bộ lọc")!;
+    const form = renderer.root.findByProps({ "data-layout": "report-saved-view-form" });
+
+    name.props.onChange(undefined, "Bộ lọc mới");
+    form.props.onSubmit({ preventDefault: jest.fn() });
+
+    expect(name.props.required).toBe(true);
+    expect(save.props.onClick).toBeUndefined();
+    expect(vm.updateDraft).toHaveBeenCalledWith({ viewName: "Bộ lọc mới" });
+    expect(vm.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("stacks panel, row, and form actions at the mobile 768px checkpoint", () => {
+    const renderer = renderPanel(createVM({ isFormOpen: true }), 768);
+    const actions = renderer.root.findAllByType(Stack)
+      .filter((stack) => stack.props["data-responsive-actions"] !== undefined);
+
+    expect(renderer.root.findByProps({ "data-layout-mode": "mobile" })).toBeDefined();
+    expect(actions).toHaveLength(4);
+    expect(actions.every((stack) => stack.props.horizontal === false)).toBe(true);
+  });
+
+  it.each([769, 1024])("wraps horizontal actions at the tablet %ipx checkpoint", (viewportWidth) => {
+    const renderer = renderPanel(createVM({ isFormOpen: true }), viewportWidth);
+    const actions = renderer.root.findAllByType(Stack)
+      .filter((stack) => stack.props["data-responsive-actions"] !== undefined);
+
+    expect(renderer.root.findByProps({ "data-layout-mode": "tablet" })).toBeDefined();
+    expect(actions).toHaveLength(4);
+    expect(actions.every((stack) => stack.props.horizontal === true && stack.props.wrap === true)).toBe(true);
+  });
+
+  it("keeps horizontal unwrapped actions at the desktop 1025px checkpoint", () => {
+    const renderer = renderPanel(createVM({ isFormOpen: true }), 1025);
+    const actions = renderer.root.findAllByType(Stack)
+      .filter((stack) => stack.props["data-responsive-actions"] !== undefined);
+
+    expect(renderer.root.findByProps({ "data-layout-mode": "desktop" })).toBeDefined();
+    expect(actions).toHaveLength(4);
+    expect(actions.every((stack) => stack.props.horizontal === true && stack.props.wrap === false)).toBe(true);
+  });
+});

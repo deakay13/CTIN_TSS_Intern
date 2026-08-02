@@ -51,6 +51,7 @@ export interface IReportDashboardVM {
   updateDraftDateRange(dateRange: IReportDateRange): void;
   updateDraftFilter(filter: IReportFilter): void;
   apply(): Promise<void>;
+  restoreAndApply(query: IReportQuery): Promise<void>;
   retryOptions(): Promise<void>;
   reload(): Promise<void>;
   rebuild(): Promise<void>;
@@ -393,15 +394,10 @@ export const useReportDashboardVM = ({
     if (mountedRef.current) setDraftQuery(nextQuery);
   }, []);
 
-  const apply = React.useCallback(async (): Promise<void> => {
-    invalidateRebuild();
-    const generation = ++loadGenerationRef.current;
-    dashboardControllerRef.current?.abort();
-    setIsApplying(true);
-    const previous = stateRef.current;
-    let controller: AbortController | undefined;
+  const applyQuery = React.useCallback(async (candidate: IReportQuery): Promise<void> => {
+    let normalized: IReportQuery;
     try {
-      const normalized = servicesRef.current.query.normalize(draftQueryRef.current);
+      normalized = servicesRef.current.query.normalize(candidate);
       if (!optionsRef.current) {
         const nextErrors = createOptionErrors(REPORT_FILTER_OPTION_LOAD_GROUPS);
         optionErrorsRef.current = nextErrors;
@@ -409,10 +405,27 @@ export const useReportDashboardVM = ({
         throw new Error("REPORT_FILTER_OPTION_SOURCE_INVALID");
       }
       servicesRef.current.filterOptions.resolve(normalized.filter, optionsRef.current);
-      if (generation !== loadGenerationRef.current) return;
+    } catch (error) {
+      const activeState = stateRef.current.state;
+      if (activeState !== "loading" && activeState !== "calculating") {
+        handleLoadError(error, stateRef.current);
+      }
+      return;
+    }
 
+    invalidateRebuild();
+    const generation = ++loadGenerationRef.current;
+    dashboardControllerRef.current?.abort();
+    const previous = stateRef.current;
+    setIsApplying(true);
+    let controller: AbortController | undefined;
+    try {
+      draftQueryRef.current = normalized;
       appliedQueryRef.current = normalized;
-      if (mountedRef.current) setAppliedQuery(normalized);
+      if (mountedRef.current) {
+        setDraftQuery(normalized);
+        setAppliedQuery(normalized);
+      }
       controller = createController();
       dashboardControllerRef.current = controller;
       setState({
@@ -436,6 +449,12 @@ export const useReportDashboardVM = ({
       if (generation === loadGenerationRef.current && mountedRef.current) setIsApplying(false);
     }
   }, [applyResult, clearController, createController, handleLoadError, invalidateRebuild, setState]);
+
+  const apply = React.useCallback((): Promise<void> =>
+    applyQuery(draftQueryRef.current), [applyQuery]);
+
+  const restoreAndApply = React.useCallback((query: IReportQuery): Promise<void> =>
+    applyQuery(query), [applyQuery]);
 
   const rebuild = React.useCallback(async (): Promise<void> => {
     if (stateRef.current.state === "calculating" || stateRef.current.state === "loading") return;
@@ -539,6 +558,7 @@ export const useReportDashboardVM = ({
     updateDraftDateRange,
     updateDraftFilter,
     apply,
+    restoreAndApply,
     retryOptions,
     reload,
     rebuild,

@@ -233,6 +233,318 @@ describe("useReportDashboardVM", () => {
     expect(services.rebuild.rebuild).not.toHaveBeenCalled();
   });
 
+  it("restores one sanitized query into draft, applied and displayed state", async () => {
+    const services = createServices();
+    const hook = await renderDashboardHook(services);
+    const savedQuery: IReportQuery = {
+      ...query,
+      filter: {
+        ...query.filter,
+        customerCodes: [" CUS-A ", "CUS-A"],
+        teamKeys: [" L1 "],
+        assigneeEmails: [" USER-A@CTIN.VN "],
+      },
+    };
+    const sanitizedQuery: IReportQuery = {
+      ...query,
+      filter: {
+        ...query.filter,
+        customerCodes: ["CUS-A"],
+        teamKeys: ["L1"],
+        assigneeEmails: ["user-a@ctin.vn"],
+      },
+    };
+
+    await act(async () => { await hook.getResult().restoreAndApply(savedQuery); });
+
+    expect(hook.getResult()).toMatchObject({
+      draftQuery: sanitizedQuery,
+      appliedQuery: sanitizedQuery,
+      displayedQuery: sanitizedQuery,
+      state: "ready",
+    });
+    expect(services.dashboard.load).toHaveBeenLastCalledWith(
+      sanitizedQuery,
+      expect.any(AbortSignal),
+    );
+  });
+
+  it("commits one normalized restore object to draft and applied while keeping displayed KPI affinity pending", async () => {
+    let finishRestore!: (value: ReportDashboardLoadResult) => void;
+    const pendingRestore = new Promise<ReportDashboardLoadResult>((resolve) => {
+      finishRestore = resolve;
+    });
+    const load = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockReturnValueOnce(pendingRestore);
+    const hook = await renderDashboardHook(createServices(load));
+    const initialDisplayedQuery = hook.getResult().displayedQuery;
+    const savedQuery: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: [" CUS-A ", "CUS-A"] },
+    };
+
+    let restoreOperation!: Promise<void>;
+    await act(async () => {
+      restoreOperation = hook.getResult().restoreAndApply(savedQuery);
+      await Promise.resolve();
+    });
+
+    const normalizedLoadQuery = load.mock.calls[1][0] as IReportQuery;
+    expect(hook.getResult().draftQuery).toBe(normalizedLoadQuery);
+    expect(hook.getResult().appliedQuery).toBe(normalizedLoadQuery);
+    expect(hook.getResult().displayedQuery).toBe(initialDisplayedQuery);
+    expect(hook.getResult()).toMatchObject({ state: "loading", metrics, isApplying: true });
+
+    await act(async () => {
+      finishRestore(ready);
+      await restoreOperation;
+    });
+    expect(hook.getResult().displayedQuery).toBe(normalizedLoadQuery);
+  });
+
+  it("does not let an older restore completion overwrite a newer restored query", async () => {
+    let finishA!: (value: ReportDashboardLoadResult) => void;
+    let finishB!: (value: ReportDashboardLoadResult) => void;
+    const pendingA = new Promise<ReportDashboardLoadResult>((resolve) => { finishA = resolve; });
+    const pendingB = new Promise<ReportDashboardLoadResult>((resolve) => { finishB = resolve; });
+    const load = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockReturnValueOnce(pendingA)
+      .mockReturnValueOnce(pendingB);
+    const hook = await renderDashboardHook(createServices(load));
+    const initialDisplayedQuery = hook.getResult().displayedQuery;
+    const restoredA: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: ["CUS-A"] },
+    };
+    const restoredB: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: ["CUS-B"] },
+    };
+
+    let operationA!: Promise<void>;
+    let operationB!: Promise<void>;
+    await act(async () => {
+      operationA = hook.getResult().restoreAndApply(restoredA);
+      await Promise.resolve();
+      operationB = hook.getResult().restoreAndApply(restoredB);
+      await Promise.resolve();
+    });
+    expect((load.mock.calls[1][1] as AbortSignal).aborted).toBe(true);
+
+    await act(async () => {
+      finishA(ready);
+      await operationA;
+    });
+    expect(hook.getResult().appliedQuery.filter.customerCodes).toEqual(["CUS-B"]);
+    expect(hook.getResult().displayedQuery).toBe(initialDisplayedQuery);
+    expect(hook.getResult().isApplying).toBe(true);
+
+    await act(async () => {
+      finishB(ready);
+      await operationB;
+    });
+    expect(hook.getResult().appliedQuery.filter.customerCodes).toEqual(["CUS-B"]);
+    expect(hook.getResult().displayedQuery.filter.customerCodes).toEqual(["CUS-B"]);
+    expect(hook.getResult().isApplying).toBe(false);
+  });
+
+  it("keeps the restored intent applied but the previous KPI query displayed when restore load fails", async () => {
+    const load = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockRejectedValueOnce(new Error("REPORT_CACHE_RELOAD_MISSING"));
+    const hook = await renderDashboardHook(createServices(load));
+    const savedQuery: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: ["CUS-A"] },
+    };
+
+    await act(async () => { await hook.getResult().restoreAndApply(savedQuery); });
+
+    expect(hook.getResult()).toMatchObject({
+      draftQuery: savedQuery,
+      appliedQuery: savedQuery,
+      displayedQuery: query,
+      state: "stale",
+      metrics,
+      error: "REPORT_CACHE_RELOAD_MISSING",
+      isApplying: false,
+    });
+  });
+
+  it("does not commit or load a restored query rejected by current options", async () => {
+    const services = createServices();
+    const resolve = services.filterOptions.resolve as jest.Mock;
+    resolve.mockImplementation(() => { throw new Error("REPORT_FILTER_OPTION_INVALID"); });
+    const hook = await renderDashboardHook(services);
+    const savedQuery: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: ["CUS-A"] },
+    };
+
+    await act(async () => { await hook.getResult().restoreAndApply(savedQuery); });
+
+    expect(services.dashboard.load).toHaveBeenCalledTimes(1);
+    expect(hook.getResult()).toMatchObject({
+      draftQuery: query,
+      appliedQuery: query,
+      displayedQuery: query,
+      state: "stale",
+      metrics,
+      error: "REPORT_FILTER_OPTION_INVALID",
+      isApplying: false,
+    });
+  });
+
+  it("keeps a valid pending restore authoritative when a later restore fails validation", async () => {
+    const restoredMetrics: IReportMetrics = { ...metrics, open: 404 };
+    let finishRestore!: (value: ReportDashboardLoadResult) => void;
+    const pendingRestore = new Promise<ReportDashboardLoadResult>((resolve) => {
+      finishRestore = resolve;
+    });
+    const load = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockReturnValueOnce(pendingRestore);
+    const services = createServices(load);
+    const resolve = services.filterOptions.resolve as jest.Mock;
+    const hook = await renderDashboardHook(services);
+    const validRestore: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: ["CUS-A"] },
+    };
+    const invalidRestore: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: ["CUS-B"] },
+    };
+
+    let validOperation!: Promise<void>;
+    await act(async () => {
+      validOperation = hook.getResult().restoreAndApply(validRestore);
+      await Promise.resolve();
+    });
+    const validSignal = load.mock.calls[1][1] as AbortSignal;
+    resolve.mockImplementation(() => { throw new Error("REPORT_FILTER_OPTION_INVALID"); });
+
+    await act(async () => { await hook.getResult().restoreAndApply(invalidRestore); });
+
+    expect(validSignal.aborted).toBe(false);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(hook.getResult()).toMatchObject({
+      state: "loading",
+      isApplying: true,
+      canRebuild: false,
+      appliedQuery: validRestore,
+    });
+
+    await act(async () => {
+      finishRestore(readyWithMetrics(restoredMetrics));
+      await validOperation;
+    });
+    expect(hook.getResult()).toMatchObject({
+      state: "ready",
+      metrics: restoredMetrics,
+      isApplying: false,
+      appliedQuery: validRestore,
+      displayedQuery: validRestore,
+    });
+  });
+
+  it("keeps an active rebuild and its progress authoritative when restore validation fails", async () => {
+    const rebuiltMetrics: IReportMetrics = { ...metrics, resolved: 505 };
+    let finishRebuild!: (value: ReportDashboardLoadResult) => void;
+    let rebuildRequest!: Parameters<IReportDashboardServices["rebuild"]["rebuild"]>[0];
+    const pendingRebuild = new Promise<ReportDashboardLoadResult>((resolve) => {
+      finishRebuild = resolve;
+    });
+    const rebuild = jest.fn().mockImplementation((request) => {
+      rebuildRequest = request;
+      return pendingRebuild;
+    });
+    const services = createServices(undefined, rebuild);
+    const resolve = services.filterOptions.resolve as jest.Mock;
+    const hook = await renderDashboardHook(services);
+    const invalidRestore: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: ["CUS-A"] },
+    };
+
+    let rebuildOperation!: Promise<void>;
+    await act(async () => {
+      rebuildOperation = hook.getResult().rebuild();
+      await Promise.resolve();
+    });
+    resolve.mockImplementation(() => { throw new Error("REPORT_FILTER_OPTION_INVALID"); });
+
+    await act(async () => { await hook.getResult().restoreAndApply(invalidRestore); });
+
+    expect(rebuildRequest.signal?.aborted).toBe(false);
+    expect(hook.getResult()).toMatchObject({
+      state: "calculating",
+      progressLabel: "Đang chuẩn bị tính báo cáo...",
+      canCancel: true,
+      canRebuild: false,
+      appliedQuery: query,
+    });
+    act(() => { rebuildRequest.onProgress("save-summary"); });
+    expect(hook.getResult().progressLabel).toBe("Đang lưu báo cáo...");
+
+    await act(async () => {
+      finishRebuild(readyWithMetrics(rebuiltMetrics));
+      await rebuildOperation;
+    });
+    expect(hook.getResult()).toMatchObject({
+      state: "ready",
+      metrics: rebuiltMetrics,
+      canCancel: false,
+      appliedQuery: query,
+      displayedQuery: query,
+    });
+  });
+
+  it("invalidates an active rebuild before applying a restored query", async () => {
+    const restoredMetrics: IReportMetrics = { ...metrics, breached: 303 };
+    let finishRebuild!: (value: ReportDashboardLoadResult) => void;
+    let rebuildRequest!: Parameters<IReportDashboardServices["rebuild"]["rebuild"]>[0];
+    const pendingRebuild = new Promise<ReportDashboardLoadResult>((resolve) => {
+      finishRebuild = resolve;
+    });
+    const rebuild = jest.fn().mockImplementation((request) => {
+      rebuildRequest = request;
+      return pendingRebuild;
+    });
+    const load = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockResolvedValueOnce(readyWithMetrics(restoredMetrics));
+    const hook = await renderDashboardHook(createServices(load, rebuild));
+    const savedQuery: IReportQuery = {
+      ...query,
+      filter: { ...query.filter, customerCodes: ["CUS-B"] },
+    };
+
+    let rebuildOperation!: Promise<void>;
+    await act(async () => {
+      rebuildOperation = hook.getResult().rebuild();
+      await Promise.resolve();
+    });
+    await act(async () => { await hook.getResult().restoreAndApply(savedQuery); });
+
+    expect(rebuildRequest.signal?.aborted).toBe(true);
+    act(() => { rebuildRequest.onProgress("save-summary"); });
+    expect(hook.getResult()).toMatchObject({ state: "ready", metrics: restoredMetrics });
+    await act(async () => {
+      finishRebuild(ready);
+      await rebuildOperation;
+    });
+    expect(hook.getResult()).toMatchObject({
+      draftQuery: savedQuery,
+      appliedQuery: savedQuery,
+      displayedQuery: savedQuery,
+      state: "ready",
+      metrics: restoredMetrics,
+    });
+  });
+
   it("always rebuilds the currently applied query", async () => {
     const services = createServices();
     const hook = await renderDashboardHook(services);

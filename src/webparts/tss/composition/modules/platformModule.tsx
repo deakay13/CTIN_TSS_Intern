@@ -4,7 +4,11 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { PlatformRouteKey } from "@core/config/tssRoutes/modules/platformRoutes";
 import type { ICurrentUser } from "@core/models";
 import { OnCallPage } from "@features/onCall";
-import { createReportServices, ReportDashboardPage } from "@features/reporting";
+import {
+  createReportServices,
+  createUnavailableReportRuntimeAccess,
+  ReportDashboardPage,
+} from "@features/reporting";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
@@ -17,9 +21,13 @@ export const usePlatformPageModule = (
   runtime: TssRuntime,
 ): ITssPageModule<PlatformRouteKey> => {
   const { adm, mdm, platform, sla } = runtime;
+  const reportRuntimeAccess = React.useMemo(
+    () => createUnavailableReportRuntimeAccess(currentUser.email),
+    [currentUser.email],
+  );
   const reporting = React.useMemo(
-    () => createReportServices(context),
-    [context],
+    () => createReportServices(context, reportRuntimeAccess),
+    [context, reportRuntimeAccess],
   );
   const triageOptions = React.useMemo(
     () =>
@@ -55,6 +63,7 @@ export const usePlatformPageModule = (
       pages: {
         dashboard: (
           <ReportDashboardPage
+            access={reportRuntimeAccess.savedViews}
             services={reporting}
             buildOwnerEmail={currentUser.email}
           />
@@ -161,6 +170,7 @@ export const usePlatformPageModule = (
       platform.ticketDataSource,
       platform.ticketIntakeDataSource,
       reporting,
+      reportRuntimeAccess.savedViews,
       triageOptions,
     ],
   );

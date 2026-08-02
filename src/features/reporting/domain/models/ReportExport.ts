@@ -1,0 +1,48 @@
+import type { IReportQuery } from "./ReportQuery";
+import type { ReportType } from "./ReportSavedView";
+
+export const REPORT_EXPORT_FORMATS = ["csv", "xlsx"] as const;
+
+export type ReportExportFormat = typeof REPORT_EXPORT_FORMATS[number];
+
+export interface IReportExportColumn {
+  readonly key: string;
+  readonly label: string;
+}
+
+export type ReportExportCell = string | number | boolean | null;
+
+export interface IReportExportDataset {
+  readonly columns: readonly IReportExportColumn[];
+  readonly rows: readonly Readonly<Record<string, ReportExportCell>>[];
+}
+
+export interface IReportExportArtifact {
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly bytes: Uint8Array;
+}
+
+export interface IReportExportRequest {
+  readonly reportType: ReportType;
+  readonly query: IReportQuery;
+  readonly format: ReportExportFormat;
+}
+
+export interface IReportExportDatasetPort {
+  count(
+    request: Pick<IReportExportRequest, "reportType" | "query">,
+    signal?: AbortSignal,
+  ): Promise<number>;
+  load(
+    request: Pick<IReportExportRequest, "reportType" | "query">,
+    signal?: AbortSignal,
+  ): Promise<IReportExportDataset>;
+}
+
+export interface IReportExportWriter {
+  write(
+    reportType: ReportType,
+    dataset: IReportExportDataset,
+  ): Promise<IReportExportArtifact>;
+}

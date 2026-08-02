@@ -151,6 +151,33 @@ REP-0 được phép tạo shell Dashboard tối thiểu gồm KPI, trạng thá
 điểm cập nhật và nút **Tính lại báo cáo**. Dimension filter UI đầy đủ thuộc
 REP-1, nhưng query/cache contract trong REP-0 phải sẵn sàng nhận filter đó.
 
+### 4.1. Downstream REP-2 Population Authority
+
+REP-0 không triển khai drill-down, nhưng contract population downstream phải
+theo runtime hiện hành. Nguồn canonical là
+`src/features/reporting/domain/models/ReportDetailModels.ts` cùng contract
+REP-2A hiện hành, không phải design mock-first cũ:
+
+```typescript
+type ReportDrilldownPopulation =
+  | { readonly kind: "Metric"; readonly metric: ReportMetricKey }
+  | { readonly kind: "WorkloadEngineer"; readonly assigneeEmail: string }
+  | {
+      readonly kind: "CustomerProject";
+      readonly customerCode?: string;
+      readonly projectCode?: string;
+    };
+```
+
+`CustomerProject` sau normalize phải có ít nhất một trong `customerCode` hoặc
+`projectCode`; population này không hỗ trợ `severityKey`. Đây là rebaseline
+theo runtime plan ba lane đã được duyệt, không bổ sung semantics BA mới.
+
+`2026-07-29-rep-phase-0-contract-foundation-design.md` là tài liệu lịch sử đã
+superseded và không có authority đối với runtime REP-2. Nó chỉ giải thích bối
+cảnh thiết kế ban đầu và không được dùng để override model, REP-2A contract
+hoặc plan hiện hành.
+
 ## 5. Target Architecture
 
 ```text

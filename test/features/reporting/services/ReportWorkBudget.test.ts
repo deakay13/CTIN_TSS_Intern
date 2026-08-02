@@ -1,6 +1,6 @@
 import { runInThisContext } from "vm";
 
-import ReportWorkBudget from "../../../../src/features/reporting/services/ReportWorkBudget";
+import ReportWorkBudget from "../../../../src/features/reporting/domain/policies/ReportWorkBudget";
 
 const NodeAbortController = runInThisContext(
   "AbortController",

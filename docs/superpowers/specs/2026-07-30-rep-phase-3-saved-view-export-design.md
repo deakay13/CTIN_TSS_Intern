@@ -48,8 +48,13 @@ history, custom templates, JSON/XML formats or a new sharing model.
 
 ## 4. Prerequisites
 
-- REP-0 provides Saved View/export models, repository/port seams, filter parser
-  and mock adapters.
+- REP-3 provides the Saved View/export models and repository/port seams.
+- `TSS_ReportSavedViews` is accessed directly by the REP SharePoint repository;
+  no mock runtime adapter is a production prerequisite.
+- Export projection is injected from the current report services through the
+  export dataset port; REP-3 does not invent a separate source-data adapter.
+- Tests retain SharePoint-boundary stubs where an external persistence boundary
+  must be isolated.
 - REP-1 provides current `draftFilter`, `appliedFilter`, effective query and UI
   action slots.
 - REP-2A/B/C provide report-type row projections/export schemas through REP

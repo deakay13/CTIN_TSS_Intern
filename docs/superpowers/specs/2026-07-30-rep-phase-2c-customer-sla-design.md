@@ -44,12 +44,21 @@ aggregation formulas.
 
 ## 4. Prerequisites
 
-- REP-0 supplies Customer/Project and SLA timeline read models/repository
-  ports plus the closed `ReportDrilldownPopulation` contract.
+- REP-0/1 supplies Customer/Project and SLA timeline read models through
+  `IReportDetailRepository`, plus the closed `ReportDrilldownPopulation`
+  contract.
 - REP-1 supplies applied filter/query and dashboard widget frame.
 - REP-2A supplies drill-down behavior.
 - REP-3 later supplies export; REP-2C only exposes an export request seam using
   the current query/report type.
+
+### Runtime rules
+
+- Runtime reads real SharePoint through REP-owned repositories.
+- Every operation receives the normalized REP-1 `IReportQuery`.
+- Test fixtures stub SharePoint only; no mock runtime is composed.
+- Missing BA aggregate/ratio semantics are represented as unavailable values,
+  not guessed numeric results.
 
 ## 5. Customer/Project Report
 
@@ -86,16 +95,22 @@ Missing actual response/resolution/TicketType/RootCause values are preserved
 as missing and must not be converted to zero or an invented `Unknown`
 category. Response/resolution aggregate operator, missing-category inclusion,
 Top N and Top tie-break are `BA-OPEN-07`. The production aggregation grain is
-`BA-OPEN-17`; mocks may exercise the closed variants but must not pick one as
+`BA-OPEN-17`; test fixtures may exercise the closed variants but must not pick one as
 the BA answer.
 
 ### 5.3 Drill-down and export seams
 
 - Ticket volume and count metrics may call REP-2A using the same query plus
-  `{ kind: "CustomerProject", customerCode, projectCode, severityKey }`.
+  `{ kind: "CustomerProject", customerCode?, projectCode? }`, with at least
+  one normalized code present.
 - The result population must explain its source count for the same query.
 - The export seam passes the same report type/query to REP-3.
 - REP-2C does not create an exporter.
+
+This descriptor is rebaselined to the approved three-lane runtime contract.
+`severityKey` remains valid where explicitly modeled by SLA timeline data, but
+is not a supported Customer/Project drill-down population field; removing it
+here does not invent a new filter or BA semantic.
 
 ## 6. SLA Timeline Report
 
@@ -105,7 +120,7 @@ the BA answer.
   Pause and Resume.
 - Use `TSS_TicketActivities` for Escalation according to the REP Data Contract.
 - Source Choice values/internal names are mapped to the BA display terms only
-  after `BA-OPEN-12` discovery; the REP mock uses the BA terms, not an invented
+  after `BA-OPEN-12` discovery; REP test fixtures use the BA terms, not an invented
   production alias.
 - Grouping dimensions are Severity and SLA Definition as required by
   `REP-FR-07`.
@@ -170,10 +185,10 @@ eligible-SLA denominator.
 ```text
 Applied REP query
   ├── ReportCustomerProjectService
-  │     → IReportReadRepository.loadCustomerProject(query)
+  │     → IReportDetailRepository.loadCustomerProject(query)
   │
   └── ReportSlaTimelineService
-        → IReportReadRepository.loadSlaTimeline(query)
+        → IReportDetailRepository.loadSlaTimeline(query)
 
 Services
   → useReportCustomerProjectVM / useReportSlaTimelineVM
@@ -425,9 +440,9 @@ Immutable query
 The implementation plan must separate:
 
 1. REP-0 contract corrections;
-2. Customer/Project repository contract tests and mock projection;
+2. Customer/Project repository contract tests using SharePoint stubs;
 3. Customer/Project service/ViewModel/UI;
-4. SLA event repository contract tests and mock projection;
+4. SLA event repository contract tests using SharePoint stubs;
 5. SLA timeline service/ViewModel/UI;
 6. drill-down/export seams;
 7. security/history/responsive verification.

@@ -4,29 +4,45 @@ import {
   MessageBarType,
   ProgressIndicator,
 } from "@fluentui/react";
+import { saveAs } from "file-saver";
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 
 import ReportBuildStatus from "../components/ReportBuildStatus";
 import ReportFilterPanel from "../components/ReportFilterPanel";
 import ReportKpiGrid from "../components/ReportKpiGrid";
 import ReportRebuildAction from "../components/ReportRebuildAction";
-import type { IReportDateRange } from "../domain/models/ReportQuery";
+import ReportPhase2Panel, {
+  type IReportPhase2PanelHandle,
+} from "../components/phase2/ReportPhase2Panel";
+import ReportPhase3Actions from "../components/phase3/ReportPhase3Actions";
+import type { IReportExportArtifact } from "../domain/models/ReportExport";
+import type { ReportMetricKey } from "../domain/models/ReportDetailModels";
+import type { IReportDateRange, IReportQuery } from "../domain/models/ReportQuery";
+import type { IReportSavedViewAccess, ReportType } from "../domain/models/ReportSavedView";
+import ReportTicketNavigationPolicy from "../domain/policies/ReportTicketNavigationPolicy";
+import type { IReportServices } from "../services/ReportServiceBundle";
 import {
   useReportDashboardVM,
-  type IReportDashboardServices,
   type IReportDashboardVM,
 } from "../viewmodels/useReportDashboardVM";
 
 import styles from "./ReportDashboardPage.module.scss";
 
+const ticketNavigationPolicy = new ReportTicketNavigationPolicy();
+
 export interface IReportDashboardPageProps {
-  readonly services: IReportDashboardServices;
+  readonly services: IReportServices;
+  readonly access: IReportSavedViewAccess;
   readonly buildOwnerEmail: string;
   readonly now?: () => Date;
 }
 
 export interface IReportDashboardViewProps {
   readonly vm: IReportDashboardVM;
+  readonly phase2?: React.ReactNode;
+  readonly phase3?: React.ReactNode;
+  onMetricSelect?(metric: ReportMetricKey): void;
 }
 
 const pad = (value: number): string => String(value).padStart(2, "0");
@@ -96,7 +112,12 @@ const errorMessage = (error: string | undefined): string => {
   return "Không thể cập nhật báo cáo. Vui lòng thử lại.";
 };
 
-export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({ vm }) => {
+export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
+  vm,
+  phase2,
+  phase3,
+  onMetricSelect,
+}) => {
   const isBuilding = vm.state === "calculating";
 
   return (
@@ -165,14 +186,136 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({ vm })
         <ProgressIndicator label="Đang tải báo cáo..." />
       )}
 
-      {vm.metrics && <ReportKpiGrid metrics={vm.metrics} />}
+      {vm.metrics && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} />}
+
+      {(phase2 !== undefined || phase3 !== undefined) && (
+        <div className={styles.reportRegions}>
+          {phase2 !== undefined && (
+            <section
+              aria-labelledby="report-phase2-title"
+              className={styles.reportRegion}
+              data-report-shell-region="phase2"
+            >
+              <h2 className={styles.sectionTitle} id="report-phase2-title">Báo cáo chi tiết</h2>
+              {phase2}
+            </section>
+          )}
+          {phase3 !== undefined && (
+            <section
+              aria-labelledby="report-phase3-title"
+              className={styles.reportRegion}
+              data-report-shell-region="phase3"
+            >
+              <h2 className={styles.sectionTitle} id="report-phase3-title">Thao tác báo cáo</h2>
+              {phase3}
+            </section>
+          )}
+        </div>
+      )}
     </section>
   );
 };
 
+interface IPhase3Selection {
+  readonly displayedQueryIdentity: IReportQuery;
+  readonly query: IReportQuery;
+  readonly reportType: ReportType;
+}
+
 export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) => {
   const vm = useReportDashboardVM(props);
-  return <ReportDashboardView vm={vm} />;
+  const navigate = useNavigate();
+  const phase2Ref = React.useRef<IReportPhase2PanelHandle>(null);
+  const phase3FocusRef = React.useRef<HTMLDivElement>(null);
+  const [phase3Selection, setPhase3Selection] = React.useState<IPhase3Selection>({
+    displayedQueryIdentity: vm.displayedQuery,
+    query: vm.displayedQuery,
+    reportType: "Dashboard",
+  });
+  const [exportFocusVersion, setExportFocusVersion] = React.useState(0);
+  const effectivePhase3Selection: IPhase3Selection =
+    phase3Selection.displayedQueryIdentity === vm.displayedQuery
+      ? phase3Selection
+      : {
+        displayedQueryIdentity: vm.displayedQuery,
+        query: vm.displayedQuery,
+        reportType: "Dashboard",
+      };
+
+  React.useEffect(() => {
+    if (phase3Selection.displayedQueryIdentity === vm.displayedQuery) return;
+    setPhase3Selection({
+      displayedQueryIdentity: vm.displayedQuery,
+      query: vm.displayedQuery,
+      reportType: "Dashboard",
+    });
+  }, [phase3Selection.displayedQueryIdentity, vm.displayedQuery]);
+
+  React.useEffect(() => {
+    if (exportFocusVersion > 0) phase3FocusRef.current?.focus();
+  }, [exportFocusVersion]);
+
+  const openMetric = React.useCallback((metric: ReportMetricKey): void => {
+    void phase2Ref.current?.openMetric(metric);
+  }, []);
+  const openTicket = React.useCallback((ticketId: number): void => {
+    const path = ticketNavigationPolicy.path(ticketId);
+    if (path) navigate(path);
+  }, [navigate]);
+  const requestExport = React.useCallback((reportType: ReportType, exportQuery: IReportQuery): void => {
+    setPhase3Selection({ displayedQueryIdentity: vm.displayedQuery, query: exportQuery, reportType });
+    setExportFocusVersion((version) => version + 1);
+  }, [vm.displayedQuery]);
+  const restore = React.useCallback((restoredQuery: IReportQuery): void => {
+    void vm.restoreAndApply(restoredQuery);
+  }, [vm.restoreAndApply]);
+  const download = React.useCallback((artifact: IReportExportArtifact): void => {
+    saveAs(new Blob([artifact.bytes], { type: artifact.mimeType }), artifact.fileName);
+  }, []);
+
+  if (!vm.options) {
+    return (
+      <ReportDashboardView
+        vm={vm}
+        phase2={(
+          <div className={styles.phasePlaceholder} role="status">
+            Đang chuẩn bị dữ liệu chi tiết và thao tác báo cáo...
+          </div>
+        )}
+      />
+    );
+  }
+
+  const phase2 = (
+    <ReportPhase2Panel
+      onOpenTicket={openTicket}
+      onRequestExport={requestExport}
+      options={vm.options}
+      query={vm.displayedQuery}
+      ref={phase2Ref}
+      services={props.services.phase2}
+    />
+  );
+  const phase3 = (
+    <div
+      className={styles.phase3FocusShell}
+      data-export-focus={exportFocusVersion > 0}
+      ref={phase3FocusRef}
+      tabIndex={-1}
+    >
+      <ReportPhase3Actions
+        access={props.access}
+        exportQuery={effectivePhase3Selection.query}
+        onDownload={download}
+        onRestore={restore}
+        options={vm.options}
+        reportType={effectivePhase3Selection.reportType}
+        savedViewsQuery={vm.appliedQuery}
+        services={props.services.phase3}
+      />
+    </div>
+  );
+  return <ReportDashboardView vm={vm} phase2={phase2} phase3={phase3} onMetricSelect={openMetric} />;
 };
 
 export default ReportDashboardPage;

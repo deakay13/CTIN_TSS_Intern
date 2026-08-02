@@ -6,7 +6,7 @@ import type { IResolvedReportFilter } from "../../../../src/features/reporting/d
 import type { IReportFilter } from "../../../../src/features/reporting/domain/models/ReportQuery";
 import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 import ReportMetricPolicy from "../../../../src/features/reporting/domain/policies/ReportMetricPolicy";
-import ReportWorkBudget from "../../../../src/features/reporting/services/ReportWorkBudget";
+import ReportWorkBudget from "../../../../src/features/reporting/domain/policies/ReportWorkBudget";
 
 jest.mock("@core/helper/httpHelper", () => ({
   fetchWithRetryAndTimeout: jest.fn(),
@@ -458,6 +458,29 @@ describe("SharePointReportRepository", () => {
 
     expect(getItemsByUrl).toHaveBeenCalledWith("https://next/tickets", undefined);
     expect(result.tickets.map((ticket: IReportTicketFact) => ticket.id)).toEqual([1, 2]);
+  });
+
+  it("rejects a repeated opaque nextLink before requesting it twice", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    jest.spyOn(repository, "getItems").mockImplementation(
+      async (listTitle: string) => listTitle === "TSS_Tickets"
+        ? { items: [ticketRow(1)], nextLink: "https://next/tickets?$skiptoken=opaque" }
+        : { items: [] },
+    );
+    const getItemsByUrl = jest.spyOn(repository, "getItemsByUrl")
+      .mockResolvedValueOnce({
+        items: [ticketRow(2)],
+        nextLink: "https://next/tickets?$skiptoken=opaque",
+      })
+      .mockRejectedValue(new Error("UNEXPECTED_REPEATED_REQUEST"));
+
+    await expect(repository.loadSourceData(sourceRequest()))
+      .rejects.toThrow("REPORT_SOURCE_CONTINUATION_REPEATED");
+    expect(getItemsByUrl).toHaveBeenCalledTimes(1);
+    expect(getItemsByUrl).toHaveBeenCalledWith(
+      "https://next/tickets?$skiptoken=opaque",
+      undefined,
+    );
   });
 
   it("consumes the caller budget across ticket and related page traversal", async () => {

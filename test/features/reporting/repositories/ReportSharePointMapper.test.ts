@@ -7,7 +7,7 @@ describe("ReportSharePointMapper", () => {
     expect(mapper.mapTicket({
       Id: 7,
       TicketCode: "TKT-007",
-      Status: "In Progress",
+      Status: "InProgress",
       CustomerId: { Id: 11 },
       ProjectId: { Id: 21 },
       AssignedTeamId: { Id: 31 },
@@ -110,7 +110,7 @@ describe("ReportSharePointMapper", () => {
       ActivityType: "Status",
       OccurredAt: "2026-07-03T01:02:03.000Z",
       PreviousValueJson: JSON.stringify({ status: "Assigned" }),
-      NewValueJson: JSON.stringify({ status: "In Progress" }),
+      NewValueJson: JSON.stringify({ status: "InProgress" }),
     })).toEqual({
       id: 31,
       ticketId: 7,
@@ -126,7 +126,7 @@ describe("ReportSharePointMapper", () => {
       TicketIdId: 7,
       OccurredAt: "2026-07-03T01:02:03.000Z",
       PreviousValueJson: "{\"status\":\"Assigned\"}",
-      NewValueJson: "{\"status\":\"In Progress\"}",
+      NewValueJson: "{\"status\":\"InProgress\"}",
     })).toThrow("TSS_TicketActivities.ActivityType");
   });
 
@@ -137,7 +137,7 @@ describe("ReportSharePointMapper", () => {
       ActivityType: "Worklog",
       OccurredAt: "2026-07-03T01:02:03.000Z",
       PreviousValueJson: "{\"status\":\"Assigned\"}",
-      NewValueJson: "{\"status\":\"In Progress\"}",
+      NewValueJson: "{\"status\":\"InProgress\"}",
     })).toThrow("TSS_TicketActivities.ActivityType");
   });
 
@@ -153,7 +153,7 @@ describe("ReportSharePointMapper", () => {
     expect(() => mapper.mapTicket({
       Id: 7,
       TicketCode: "TKT-007",
-      Status: "InProgress",
+      Status: "Assigned",
       Created: "2026-07-01",
       SeverityId: { Id: 4, SeverityCode: "Critical" },
     })).toThrow("TSS_Tickets.Created");
@@ -161,7 +161,7 @@ describe("ReportSharePointMapper", () => {
     expect(() => mapper.mapTicket({
       Id: 7,
       TicketCode: "TKT-007",
-      Status: "InProgress",
+      Status: "In Progress",
       Created: "2026-07-01T01:02:03.000Z",
       SeverityId: { Id: 4, SeverityCode: "Critical" },
     })).toThrow("TSS_Tickets.Status");

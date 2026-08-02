@@ -14,19 +14,7 @@ import type {
 } from "../domain/models/ReportSummary";
 import type { IReportQuery } from "../domain/models/ReportQuery";
 import ReportSummarySerializer from "../services/ReportSummarySerializer";
-
-const TICKET_STATUSES: readonly ReportTicketStatus[] = [
-  "New",
-  "Triage",
-  "Assigned",
-  "In Progress",
-  "Waiting",
-  "Resolved",
-  "Pending Approval",
-  "Closed",
-  "Cancelled",
-  "Soft Deleted",
-];
+import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
 
 const SLA_STATUSES: readonly ReportSlaStatus[] = [
   "On Track",
@@ -92,9 +80,8 @@ export class ReportSharePointMapper {
         "TSS_Tickets.Created",
       ),
       closedAt,
-      currentStatus: this.requiredChoice(
+      currentStatus: this.requiredTicketStatus(
         row.Status,
-        TICKET_STATUSES,
         "TSS_Tickets.Status",
       ),
       customerId: this.requiredLookupId(
@@ -289,9 +276,8 @@ export class ReportSharePointMapper {
       if (!this.isRecord(parsed)) {
         throw new Error("invalid");
       }
-      return this.requiredChoice(
+      return this.requiredTicketStatus(
         parsed.status,
-        TICKET_STATUSES,
         context,
       );
     } catch (error) {
@@ -398,6 +384,17 @@ export class ReportSharePointMapper {
       throw new Error(`${field} is invalid.`);
     }
     return value as T;
+  }
+
+  private requiredTicketStatus(
+    value: unknown,
+    field: string,
+  ): ReportTicketStatus {
+    const status = mapSharePointTicketStatus(value);
+    if (!status) {
+      throw new Error(`${field} is invalid.`);
+    }
+    return status;
   }
 
   private requiredRecord(

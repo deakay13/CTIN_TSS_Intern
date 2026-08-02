@@ -14,7 +14,7 @@ import ReportCacheRecordInterpreter, {
 import ReportFilterOptionService from "./ReportFilterOptionService";
 import ReportQueryService from "./ReportQueryService";
 import ReportSummarySerializer from "./ReportSummarySerializer";
-import ReportWorkBudget from "./ReportWorkBudget";
+import ReportWorkBudget from "../domain/policies/ReportWorkBudget";
 
 export type ReportRebuildProgressStage =
   | "validate-query"

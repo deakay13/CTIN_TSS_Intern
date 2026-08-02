@@ -3,6 +3,7 @@ import {
   REPORT_TICKET_FIELDS,
   REPORT_TICKET_SLA_FIELDS,
 } from "../config/reportSharePointSchema";
+import { mapDomainTicketStatusToSharePoint } from "./ReportTicketStatusChoiceMapper";
 
 export class ReportSourceFilterQueryBuilder {
   public ticket(
@@ -21,7 +22,7 @@ export class ReportSourceFilterQueryBuilder {
       ),
       this.textGroup(REPORT_TICKET_FIELDS.ticketType, filter.ticketTypes),
       this.numericGroup(REPORT_TICKET_FIELDS.severity, filter.severityIds),
-      this.textGroup(REPORT_TICKET_FIELDS.status, filter.statuses),
+      this.ticketStatusGroup(REPORT_TICKET_FIELDS.status, filter.statuses),
     ].filter((clause): clause is string => clause !== undefined);
 
     return clauses.join(" and ");
@@ -64,6 +65,18 @@ export class ReportSourceFilterQueryBuilder {
     return this.group(normalized.map(
       (value) => `${field} eq '${this.escapeText(value)}'`,
     ));
+  }
+
+  private ticketStatusGroup(
+    field: string,
+    values: readonly string[],
+  ): string | undefined {
+    const normalized = values.map((value) => {
+      const raw = mapDomainTicketStatusToSharePoint(value);
+      if (!raw) throw new Error("REPORT_SOURCE_FILTER_INVALID");
+      return raw;
+    });
+    return this.textGroup(field, normalized);
   }
 
   private group(clauses: readonly string[]): string | undefined {

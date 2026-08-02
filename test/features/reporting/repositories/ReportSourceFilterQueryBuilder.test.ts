@@ -24,7 +24,7 @@ describe("ReportSourceFilterQueryBuilder", () => {
       assigneeIds: [41],
       ticketTypes: ["Incident"],
       severityIds: [51],
-      statuses: ["Closed"],
+      statuses: ["In Progress"],
       slaStatuses: [],
     }, cutoff);
 
@@ -34,7 +34,7 @@ describe("ReportSourceFilterQueryBuilder", () => {
     expect(clause).toContain("PrimaryAssigneeId eq 41");
     expect(clause).toContain("TicketType eq 'Incident'");
     expect(clause).toContain("SeverityId eq 51");
-    expect(clause).toContain("Status eq 'Closed'");
+    expect(clause).toContain("Status eq 'InProgress'");
     expect(clause).not.toContain(" ne ");
   });
 
@@ -74,18 +74,27 @@ describe("ReportSourceFilterQueryBuilder", () => {
     }, cutoff)).toThrow("REPORT_SOURCE_FILTER_INVALID");
   });
 
-  it("escapes OData quotes in Ticket and TicketSLA text choices", () => {
+  it("escapes OData quotes in TicketType and TicketSLA text choices", () => {
     expect(builder.ticket({
       ...emptyFilter(),
       ticketTypes: ["Customer's Request"],
-      statuses: ["Owner's Queue"],
+      statuses: ["Assigned"],
     }, cutoff)).toContain(
-      "TicketType eq 'Customer''s Request' and Status eq 'Owner''s Queue'",
+      "TicketType eq 'Customer''s Request' and Status eq 'Assigned'",
     );
     expect(builder.ticketSla({
       ...emptyFilter(),
       slaStatuses: ["Customer's SLA"],
     })).toBe("SlaStatus eq 'Customer''s SLA'");
+  });
+
+  it("maps domain Ticket statuses back to verified SharePoint Choice values", () => {
+    expect(builder.ticket({
+      ...emptyFilter(),
+      statuses: ["Pending Approval", "In Progress"],
+    }, cutoff)).toContain(
+      "(Status eq 'InProgress' or Status eq 'PendingApproval')",
+    );
   });
 
   it("returns only the cutoff for empty Ticket dimensions and no TicketSLA clause", () => {
@@ -113,6 +122,7 @@ describe("ReportSourceFilterQueryBuilder", () => {
   it.each([
     ["ticketTypes", { ticketTypes: [" "] }],
     ["statuses", { statuses: [""] }],
+    ["statuses", { statuses: ["Owner's Queue"] }],
     ["slaStatuses", { slaStatuses: ["\t"] }],
   ] as const)("rejects blank text choices from %s", (_field, invalid) => {
     const filter = { ...emptyFilter(), ...invalid };

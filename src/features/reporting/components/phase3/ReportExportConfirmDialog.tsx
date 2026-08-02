@@ -1,0 +1,108 @@
+import { DefaultButton, Dialog, DialogType, PrimaryButton, Stack } from "@fluentui/react";
+import * as React from "react";
+
+import type { ReportExportFormat } from "../../domain/models/ReportExport";
+import type { ReportType } from "../../domain/models/ReportSavedView";
+import styles from "./ReportPhase3.module.scss";
+
+export type ReportPhase3LayoutMode = "mobile" | "tablet" | "desktop";
+
+export interface IReportExportConfirmDialogProps {
+  readonly isOpen: boolean;
+  readonly isExporting: boolean;
+  readonly format: ReportExportFormat;
+  readonly rowCount: number;
+  readonly reportType: ReportType;
+  readonly viewportWidth?: number;
+  onConfirm(): void;
+  onCancel(): void;
+}
+
+export const getReportPhase3LayoutMode = (viewportWidth: number): ReportPhase3LayoutMode => {
+  if (viewportWidth <= 768) return "mobile";
+  if (viewportWidth <= 1024) return "tablet";
+  return "desktop";
+};
+
+const getWindowWidth = (): number => typeof window !== "undefined" && Number.isFinite(window.innerWidth)
+  ? window.innerWidth
+  : 1025;
+
+export const useReportPhase3ViewportWidth = (override?: number): number => {
+  const [windowWidth, setWindowWidth] = React.useState(getWindowWidth);
+  React.useEffect(() => {
+    if (override !== undefined || typeof window === "undefined") return undefined;
+    const update = (): void => setWindowWidth(getWindowWidth());
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [override]);
+  return override === undefined ? windowWidth : override;
+};
+
+const formatRowCount = (rowCount: number): string => rowCount.toLocaleString("vi-VN");
+
+const FORMAT_LABELS: Readonly<Record<ReportExportFormat, string>> = {
+  csv: "CSV (.csv)",
+  xlsx: "Excel (.xlsx)",
+};
+
+const REPORT_TYPE_LABELS: Readonly<Record<ReportType, string>> = {
+  Dashboard: "Tổng quan",
+  Workload: "Khối lượng công việc",
+  Customer: "Khách hàng",
+  SLA: "SLA",
+};
+
+export const ReportExportConfirmDialog: React.FC<IReportExportConfirmDialogProps> = ({
+  isOpen,
+  isExporting,
+  format,
+  rowCount,
+  reportType,
+  viewportWidth,
+  onConfirm,
+  onCancel,
+}) => {
+  const layoutMode = getReportPhase3LayoutMode(useReportPhase3ViewportWidth(viewportWidth));
+  const canAct = !isExporting;
+  if (!isOpen) return null;
+  return (
+    <Dialog
+      dialogContentProps={{
+        subText: "Tệp xuất chỉ bao gồm phạm vi dữ liệu hiện tại.",
+        title: "Xác nhận xuất báo cáo",
+        type: DialogType.normal,
+      }}
+      hidden={!isOpen}
+      minWidth={320}
+      modalProps={{ isBlocking: isExporting }}
+      onDismiss={() => { if (canAct) onCancel(); }}
+    >
+      <p className={styles.confirmationSummary}>
+        Báo cáo có {formatRowCount(rowCount)} dòng.
+      </p>
+      <dl className={styles.confirmationDetails}>
+        <div><dt>Định dạng tệp</dt><dd>{FORMAT_LABELS[format]}</dd></div>
+        <div><dt>Loại báo cáo</dt><dd>{REPORT_TYPE_LABELS[reportType]}</dd></div>
+      </dl>
+      <Stack
+        className={styles.dialogActions}
+        data-layout-mode={layoutMode}
+        data-responsive-actions="export-confirm"
+        horizontal={layoutMode !== "mobile"}
+        tokens={{ childrenGap: 8 }}
+        wrap={layoutMode === "tablet"}
+      >
+        <PrimaryButton
+          autoFocus
+          disabled={!canAct}
+          onClick={onConfirm}
+          text={isExporting ? "Đang xuất..." : "Xuất"}
+        />
+        <DefaultButton disabled={!canAct} onClick={onCancel} text="Hủy" />
+      </Stack>
+    </Dialog>
+  );
+};
+
+export default ReportExportConfirmDialog;

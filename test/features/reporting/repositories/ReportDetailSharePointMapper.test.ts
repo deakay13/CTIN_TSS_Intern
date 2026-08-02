@@ -1,0 +1,94 @@
+import ReportDetailSharePointMapper from "../../../../src/features/reporting/repositories/ReportDetailSharePointMapper";
+
+const sourceRow = () => ({
+  Id: 1,
+  TicketCode: "TKT-1",
+  Status: "InProgress",
+  Created: "2026-07-01T00:00:00.000Z",
+  CustomerId: { Id: 11, CustomerCode: "CUS-A" },
+  ProjectId: { Id: 21, ProjectCode: "PRJ-A" },
+  SeverityId: { Id: 51, SeverityCode: "Critical" },
+  PrimaryAssignee: { Id: 41, EMail: "engineer@ctin.vn" },
+  TicketId: { Id: 1 },
+  SlaStatus: "At Risk",
+  ResolutionDueAt: "2026-08-01T01:30:00.000Z",
+});
+
+describe("ReportDetailSharePointMapper", () => {
+  it("maps each SharePoint source projection to its typed repository record", () => {
+    const mapper = new ReportDetailSharePointMapper();
+
+    expect(mapper.mapDrilldown(sourceRow())).toEqual(expect.objectContaining({
+      ticketId: 1,
+      ticketCode: "TKT-1",
+      status: "In Progress",
+    }));
+    expect(mapper.mapDrilldown({ ...sourceRow(), Status: "PendingApproval" }))
+      .toEqual(expect.objectContaining({ status: "Pending Approval" }));
+    expect(mapper.mapSlaDetail(sourceRow())).toEqual(expect.objectContaining({ ticketId: 1, resolutionDueAt: "2026-08-01T01:30:00.000Z" }));
+    expect(mapper.mapWorklog({ TicketId: { Id: 1 }, DurationMinutes: 30 })).toEqual({ ticketId: 1, durationMinutes: 30 });
+    expect(mapper.mapTicketSlaReference({
+      Id: 1001,
+      TicketId: { Id: 1 },
+      SLADefinitionId: { Id: 201 },
+    })).toEqual({ ticketSlaId: 1001, ticketId: 1, slaDefinitionId: 201 });
+    expect(mapper.mapSlaDefinitionVersion({ Id: 201, SlaCodeVersion: "SLA-01:v2" }))
+      .toEqual({ slaDefinitionId: 201, slaCodeVersion: "SLA-01:v2" });
+    expect(mapper.mapSlaTimelineEvent({
+      Id: 5,
+      TicketId: { Id: 1 },
+      TicketSLAId: { Id: 1001 },
+      EventType: "WARN",
+      OccurredAt: "2026-07-20T00:00:00.000Z",
+    })).toEqual({
+      id: 5,
+      ticketId: 1,
+      ticketSlaId: 1001,
+      eventType: "WARN",
+      occurredAt: "2026-07-20T00:00:00.000Z",
+    });
+    expect(mapper.mapEscalation({
+      Id: 6,
+      TicketId: { Id: 1 },
+      ActivityType: "Escalate",
+      OccurredAt: "2026-07-21T00:00:00.000Z",
+    })).toEqual({ id: 6, ticketId: 1, occurredAt: "2026-07-21T00:00:00.000Z" });
+  });
+
+  it("rejects malformed source values with a public error", () => {
+    expect(() => new ReportDetailSharePointMapper().mapDrilldown({ Id: 0 }))
+      .toThrow("REPORT_DETAIL_SOURCE_INVALID");
+  });
+
+  it.each([0, -1, 1.5, Number.POSITIVE_INFINITY, Number.NaN])(
+    "rejects projected lookup and person IDs with malformed value %p",
+    (invalidId) => {
+      const mapper = new ReportDetailSharePointMapper();
+      const rows = [
+        { ...sourceRow(), CustomerId: { Id: invalidId, CustomerCode: "CUS-A" } },
+        { ...sourceRow(), ProjectId: { Id: invalidId, ProjectCode: "PRJ-A" } },
+        { ...sourceRow(), SeverityId: { Id: invalidId, SeverityCode: "Critical" } },
+        { ...sourceRow(), PrimaryAssignee: { Id: invalidId, EMail: "engineer@ctin.vn" } },
+      ];
+
+      rows.forEach((row) => {
+        expect(() => mapper.mapDrilldown(row))
+          .toThrow("REPORT_DETAIL_SOURCE_INVALID");
+      });
+    },
+  );
+
+  it.each([0, -1, 1.5, Number.POSITIVE_INFINITY, Number.NaN])(
+    "rejects SLA and Worklog Ticket lookup IDs with malformed value %p",
+    (invalidId) => {
+      const mapper = new ReportDetailSharePointMapper();
+
+      expect(() => mapper.mapSlaDetail({ ...sourceRow(), Id: invalidId }))
+        .toThrow("REPORT_DETAIL_SOURCE_INVALID");
+      expect(() => mapper.mapSlaDetail({ ...sourceRow(), TicketId: { Id: invalidId } }))
+        .toThrow("REPORT_DETAIL_SOURCE_INVALID");
+      expect(() => mapper.mapWorklog({ TicketId: { Id: invalidId }, DurationMinutes: 1 }))
+        .toThrow("REPORT_DETAIL_SOURCE_INVALID");
+    },
+  );
+});

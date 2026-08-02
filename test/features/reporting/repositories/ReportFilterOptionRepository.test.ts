@@ -155,7 +155,7 @@ describe("ReportFilterOptionRepository", () => {
       .mockImplementation(async (listTitle: string, fieldName: string) => {
         const choices: Record<string, string[]> = {
           "TSS_Tickets.TicketType": ["Service Request", "Incident", "Incident"],
-          "TSS_Tickets.Status": ["Resolved", "Assigned"],
+          "TSS_Tickets.Status": ["PendingApproval", "InProgress"],
           "TSS_TicketSLA.SlaStatus": ["Breached", "On Track"],
         };
         return choices[`${listTitle}.${fieldName}`] ?? [];
@@ -166,6 +166,7 @@ describe("ReportFilterOptionRepository", () => {
     expect(getItems).toHaveBeenCalledWith("TSS_Customers", expect.objectContaining({
       select: ["Id", "CustomerCode", "CustomerName", "Region", "IsActive"],
       filter: "IsActive eq 1",
+      orderBy: [{ field: "Id", ascending: true }],
       top: 500,
     }), controller.signal);
     expect(getItems).toHaveBeenCalledWith("TSS_Projects", expect.objectContaining({
@@ -174,11 +175,13 @@ describe("ReportFilterOptionRepository", () => {
         "ServiceStartDate", "ServiceEndDate",
       ],
       expand: ["CustomerId"],
+      orderBy: [{ field: "Id", ascending: true }],
       top: 500,
     }), controller.signal);
     expect(getItems).toHaveBeenCalledWith("TSS_SupportTeams", expect.objectContaining({
       select: ["Id", "TeamCode", "TeamName", "IsActive"],
       filter: "IsActive eq 1",
+      orderBy: [{ field: "Id", ascending: true }],
       top: 500,
     }), controller.signal);
     expect(getItems).toHaveBeenCalledWith("TSS_TeamMembers", expect.objectContaining({
@@ -186,10 +189,12 @@ describe("ReportFilterOptionRepository", () => {
         "Id", "Title", "TeamId/Id", "EmployeeId/Id", "EmployeeId/EMail", "EmployeeId/Title",
       ],
       expand: ["TeamId", "EmployeeId"],
+      orderBy: [{ field: "Id", ascending: true }],
       top: 500,
     }), controller.signal);
     expect(getItems).toHaveBeenCalledWith("TSS_Severity", expect.objectContaining({
       select: ["Id", "SeverityCode", "Level"],
+      orderBy: [{ field: "Id", ascending: true }],
       top: 500,
     }), controller.signal);
     expect(getItemsByUrl).toHaveBeenNthCalledWith(1, "customers-page-2", controller.signal);
@@ -229,8 +234,8 @@ describe("ReportFilterOptionRepository", () => {
         { key: "MINOR", label: "Minor", id: 3 },
       ],
       statuses: [
-        { key: "Assigned", label: "Assigned" },
-        { key: "Resolved", label: "Resolved" },
+        { key: "In Progress", label: "In Progress" },
+        { key: "Pending Approval", label: "Pending Approval" },
       ],
       slaStatuses: [
         { key: "Breached", label: "Breached" },
@@ -304,7 +309,9 @@ describe("ReportFilterOptionRepository", () => {
     jest.spyOn(repository, "getFieldChoices").mockImplementation(
       async (_listTitle: string, fieldName: string) => fieldName === "TicketType"
         ? ["Incident", "Service Request"]
-        : ["Valid"],
+        : fieldName === "Status"
+          ? ["Assigned"]
+          : ["Valid"],
     );
 
     await expect(repository.load()).rejects.toThrow("REPORT_FILTER_OPTION_SOURCE_INVALID");
@@ -430,7 +437,9 @@ describe("ReportFilterOptionRepository", () => {
     jest.spyOn(repository, "getFieldChoices").mockImplementation(
       async (_listTitle: string, fieldName: string) => fieldName === "TicketType"
         ? ["Incident", "Service Request"]
-        : ["Valid"],
+        : fieldName === "Status"
+          ? ["Assigned"]
+          : ["Valid"],
     );
 
     const snapshot = await repository.load();

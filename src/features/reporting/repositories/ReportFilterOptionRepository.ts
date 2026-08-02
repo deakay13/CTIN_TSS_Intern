@@ -88,6 +88,7 @@ export class ReportFilterOptionRepository
               REPORT_FILTER_CUSTOMER_FIELDS.isActive,
             ],
             filter: `${REPORT_FILTER_CUSTOMER_FIELDS.isActive} eq 1`,
+            orderBy: [{ field: REPORT_FILTER_CUSTOMER_FIELDS.id, ascending: true }],
           }, signal),
           this.readPages(REPORT_FILTER_LISTS.projects, {
             select: [
@@ -101,6 +102,7 @@ export class ReportFilterOptionRepository
             ],
             expand: [REPORT_FILTER_PROJECT_FIELDS.customer],
             filter: `${REPORT_FILTER_PROJECT_FIELDS.status} eq 'Active'`,
+            orderBy: [{ field: REPORT_FILTER_PROJECT_FIELDS.id, ascending: true }],
           }, signal),
         ]);
         result = this.mapper.mapCustomerHierarchy(customerRows, projectRows, this.now());
@@ -116,6 +118,7 @@ export class ReportFilterOptionRepository
               REPORT_FILTER_TEAM_FIELDS.isActive,
             ],
             filter: `${REPORT_FILTER_TEAM_FIELDS.isActive} eq 1`,
+            orderBy: [{ field: REPORT_FILTER_TEAM_FIELDS.id, ascending: true }],
           }, signal),
           this.readPages(REPORT_FILTER_LISTS.teamMembers, {
             select: [
@@ -130,6 +133,7 @@ export class ReportFilterOptionRepository
               REPORT_FILTER_TEAM_MEMBER_FIELDS.team,
               REPORT_FILTER_TEAM_MEMBER_FIELDS.employee,
             ],
+            orderBy: [{ field: REPORT_FILTER_TEAM_MEMBER_FIELDS.id, ascending: true }],
           }, signal),
         ]);
         result = this.mapper.mapTeamHierarchy(teamRows, teamMemberRows);
@@ -151,6 +155,7 @@ export class ReportFilterOptionRepository
               REPORT_FILTER_SEVERITY_FIELDS.code,
               REPORT_FILTER_SEVERITY_FIELDS.level,
             ],
+            orderBy: [{ field: REPORT_FILTER_SEVERITY_FIELDS.id, ascending: true }],
           },
           signal,
         ));

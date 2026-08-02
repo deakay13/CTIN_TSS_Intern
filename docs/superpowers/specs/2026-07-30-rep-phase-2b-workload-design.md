@@ -43,14 +43,21 @@ create charts or introduce employee performance scoring.
 
 ## 4. Prerequisites
 
-- REP-0 provides `IReportQuery`, `ReportWorkloadGroupKind`,
-  `ReportDurationValue`, `IReportWorkloadRow`,
-  `IReportReadRepository.loadWorkload(query)`,
+- REP-0/1 provides `IReportQuery`, `ReportDurationValue`,
+  `IReportWorkloadRow`, `IReportDetailRepository.loadWorkload(...)`,
   `ReportDrilldownPopulation` and deterministic Ticket/Activity facts.
 - REP-1 provides applied filter/query and the Workload widget frame.
 - REP-2A provides the Ticket drill-down component/service contract. Service and
   policy work may start before REP-2A UI, but the final Engineer drill-down gate
   requires it.
+
+### Runtime rules
+
+- Runtime reads real SharePoint through REP-owned repositories.
+- Every operation receives the normalized REP-1 `IReportQuery`.
+- Test fixtures stub SharePoint only; no mock runtime is composed.
+- Missing BA aggregate/ratio semantics are represented as unavailable values,
+  not guessed numeric results.
 
 ## 5. Locked Workload Dimensions
 
@@ -136,8 +143,8 @@ ReportDashboardPage
 Detailed report trigger
   → useReportWorkloadVM
     → ReportWorkloadService.load(query)
-      → IReportReadRepository.loadWorkload(query)
-        → mock projection now / real adapter in REP-4
+      → IReportDetailRepository.loadWorkload(query)
+        → REP-owned SharePoint repository
 
 Engineer row
   → REP-2A drill-down using same query plus Engineer narrowing filter
@@ -216,13 +223,17 @@ Applied REP query
 
 Engineer drill-down
   → same applied query
-  → add { kind: "WorkloadEngineer", engineerKey }
+  → add { kind: "WorkloadEngineer", assigneeEmail }
   → REP-2A closed population/list contract
   → only scoped Tickets
 ```
 
 The Engineer value is a user filter narrowing the effective query. It is not a
 new Data Scope clause.
+
+`assigneeEmail` is trimmed and normalized to lowercase by the approved runtime
+contract. This rebaseline replaces the earlier `engineerKey` spelling without
+changing Workload membership or adding a BA rule.
 
 ## 13. UI Contract
 
