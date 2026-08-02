@@ -28,7 +28,7 @@ describe("SlaPolicyAdministrationRepository", () => {
       SlaCode: "SLA-CRIT",
       SlaCodeVersion: "SLA-CRIT-2",
       VersionSLA: 2,
-      SeverityId: { Id: 3, SeverityCode: "Critical" },
+      SeverityId: { Id: 3, Level: "Critical" },
       CalendarId: { Id: 7 },
       ResponseMinutes: 30,
       ResolutionMinutes: 480,
@@ -51,7 +51,7 @@ describe("SlaPolicyAdministrationRepository", () => {
     const repository = new SlaPolicyAdministrationRepository({} as never);
     jest.spyOn(repository, "getItems")
       .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce({ items: [{ Id: 3, SeverityCode: "Critical" }] });
+      .mockResolvedValueOnce({ items: [{ Id: 3, Level: "Critical" }] });
     const addItem = jest.spyOn(repository, "addItem")
       .mockResolvedValue({ Id: 22 });
 
@@ -65,12 +65,12 @@ describe("SlaPolicyAdministrationRepository", () => {
         VersionSLA: 2,
         SeverityIdId: 3,
         CalendarIdId: 7,
-        Status: "Published",
+        Status: "Draft",
       }),
     );
     expect(result).toEqual(expect.objectContaining({
       id: 22,
-      status: "Published",
+      status: "Draft",
     }));
   });
 
@@ -136,7 +136,7 @@ describe("SlaPolicyAdministrationRepository", () => {
     jest.spyOn(repository, "getItems")
       .mockResolvedValueOnce({ items: [] })
       .mockResolvedValueOnce({
-        items: [{ Id: 3, SeverityCode: "Critical" }],
+        items: [{ Id: 3, Level: "Critical" }],
       });
     jest.spyOn(repository, "addItem").mockRejectedValue(
       new Error("duplicate values are not allowed in a unique column"),

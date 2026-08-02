@@ -2,6 +2,7 @@
 module.exports = {
   preset: "ts-jest",
   testEnvironment: "node",
+  setupFiles: ["<rootDir>/test/setupJest.js"],
   roots: ["<rootDir>/test"],
   testMatch: ["**/*.test.{ts,tsx}"],
   moduleNameMapper: {

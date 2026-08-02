@@ -1,17 +1,18 @@
-import {
-  SharePointSlaAdministrationDataSource,
+import SharePointSlaAdministrationDataSource, {
   type ISharePointSlaAdministrationRepositories,
-} from "@features/supportSla";
-import { MockSlaAdministrationDataSource } from "@features/supportMock";
+} from "@features/supportSla/integration/SharePointSlaAdministrationDataSource";
 
 describe("SharePointSlaAdministrationDataSource contract", () => {
   it("coordinates repository ports without exposing SharePoint to the ViewModel", async () => {
-    const fixture = await new MockSlaAdministrationDataSource().load();
+    const fixture = {
+      policies: [{ id: 1, code: "SLA-CRIT", name: "Critical", severity: "Critical", calendarType: "AlwaysOn", responseMinutes: 30, resolutionMinutes: 480, effectiveFrom: "2026-01-01", priority: 10, isDefault: false, version: 1, status: "Published" }],
+      warnings: [], calendars: [{ id: 1, code: "VN-BUSINESS", name: "Business", timeZone: "Asia/Ho_Chi_Minh", workingPeriods: [], holidays: [], isActive: true }], mappings: [], ticketSla: undefined, notificationLogs: [],
+    } as any;
     const repositories: ISharePointSlaAdministrationRepositories = {
       policies: {
         getAll: jest.fn().mockResolvedValue(fixture.policies),
         getById: jest.fn(async (id) =>
-          fixture.policies.find((item) => item.id === id)),
+          fixture.policies.find((item: any) => item.id === id)),
         getVersionsByCode: jest.fn().mockResolvedValue(fixture.policies),
         getLatestVersionByCode: jest.fn().mockResolvedValue(
           fixture.policies[0],
@@ -19,6 +20,7 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
         existsByCode: jest.fn().mockResolvedValue(false),
         existsByVersionKey: jest.fn().mockResolvedValue(false),
         publish: jest.fn(async (policy) => ({ ...policy, id: 99 })),
+        updateDraft: jest.fn(async (policy) => policy),
         archive: jest.fn().mockResolvedValue(undefined),
       },
       warnings: {

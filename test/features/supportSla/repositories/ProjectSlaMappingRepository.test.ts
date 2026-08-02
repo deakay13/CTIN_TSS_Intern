@@ -16,10 +16,11 @@ const mapping: ISlaProjectSlaMapping = {
 describe("ProjectSlaMappingRepository", () => {
   it("maps verified project, severity and SLA lookups", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
+    jest.spyOn(repository, "getItemById").mockResolvedValue({ Id: 8 });
     jest.spyOn(repository, "getAllItems").mockResolvedValue([{
       Id: 5,
       ProjectId: { Id: 8 },
-      SeverityId: { Id: 3, SeverityCode: "High" },
+      SeverityId: { Id: 3, Level: "High" },
       SlaDefinitionId: { Id: 21 },
     }]);
 
@@ -35,8 +36,9 @@ describe("ProjectSlaMappingRepository", () => {
 
   it("resolves severity before adding a mapping", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
+    jest.spyOn(repository, "getItemById").mockResolvedValue({ Id: 8 });
     jest.spyOn(repository, "getItems").mockResolvedValue({
-      items: [{ Id: 3, SeverityCode: "High" }],
+      items: [{ Id: 3, Level: "High" }],
     });
     const addItem = jest.spyOn(repository, "addItem")
       .mockResolvedValue({ Id: 6 });

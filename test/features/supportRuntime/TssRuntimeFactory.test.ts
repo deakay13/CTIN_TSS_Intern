@@ -8,19 +8,13 @@ describe("createTssRuntimeFactory", () => {
     expect(createTssRuntimeFactory("mock").dataSource).toBe("mock");
   });
 
-  it("returns the SLA hybrid runtime without enabling all SharePoint modules", () => {
-    expect(createTssRuntimeFactory("sla-hybrid").dataSource).toBe("sla-hybrid");
-  });
-
-  it("rejects SharePoint until its runtime adapters are implemented", () => {
-    expect(() => createTssRuntimeFactory("sharepoint")).toThrow(
-      "cross-module adapters are not available yet",
-    );
+  it("activates the SLA-owned SharePoint runtime for SharePoint mode", () => {
+    expect(createTssRuntimeFactory("sharepoint").dataSource).toBe("sharepoint");
   });
 
   it("rejects unsupported data-source values with the accepted options", () => {
     expect(() => createTssRuntimeFactory("memory")).toThrow(
-      "Supported values are: mock, sla-hybrid, sharepoint",
+      "Supported values are: mock, sharepoint",
     );
   });
 

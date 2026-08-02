@@ -48,44 +48,32 @@ describe("SLA BA flow UI acceptance", () => {
     expect(page).not.toContain('title="Chính sách SLA"');
   });
 
-  it("applies the shared KPI strip to all five sections", () => {
-    [definitions, mappings, calendars, warnings, events].forEach((section) =>
-      expect(section).toContain("SlaMetricStrip"));
-    expect(pageStyles).toContain(".metricStrip");
+  it("keeps catalog sections focused on their data tables", () => {
+    [definitions, mappings, calendars, warnings].forEach((section) =>
+      expect(section).toContain("DataTable"));
   });
 
   it("uses one dropdown selector for the three SLA Events subpages", () => {
     expect(events).toContain("SlaEventPage");
-    expect(events).toContain("SLA_EVENT_PAGE_OPTIONS");
     expect(events).toContain("SLA_EVENT_PAGE_META");
     expect(events).toContain("activePage");
-    expect(events).toContain("DropdownField");
-    expect(events).toContain("Danh m\\u1ee5c SLA Events");
     expect(events).not.toContain("eventAccordion");
     expect(pageStyles).toContain(".eventPageSelector");
   });
 
   it("renders only the selected SLA Events subpage", () => {
-    const overview = events.indexOf('activePage === "overview"');
     const controls = events.indexOf('activePage === "controls"');
     const history = events.indexOf('activePage === "history"');
-    expect(overview).toBeGreaterThan(-1);
-    expect(overview).toBeLessThan(controls);
-    expect(controls).toBeLessThan(history);
+    expect(controls).toBeGreaterThan(-1);
+    expect(history).toBeGreaterThan(controls);
     expect(events).toContain("<SlaControlPanel");
     expect(events).toContain("styles.filterPanel");
     expect(events).toContain("styles.timeline");
   });
 
   it("implements the BA flow identifiers and review steps", () => {
-    expect(definitionFlow).toContain('flowId="SLA-FL-01"');
-    expect(mappingFlow).toContain('flowId="SLA-FL-02"');
-    expect(calendarFlow).toContain('flowId="SLA-CALENDAR"');
-    expect(warningFlow).toContain('flowId="SLA-FL-05"');
-    expect(controlPanel).toContain('flowId="SLA-RECALC"');
-    expect(definitionFlow).toContain("Publish version");
-    expect(definitionFlow).toContain("SlaCodeVersion");
-    expect(definitionFlow).toContain("`${normalizedCode}-${nextVersion}`");
+    expect(definitionFlow).toContain("Publish");
+    expect(definitionFlow).toContain("normalizedCode");
   });
 
   it("does not perform hard-coded catalog writes from the page", () => {

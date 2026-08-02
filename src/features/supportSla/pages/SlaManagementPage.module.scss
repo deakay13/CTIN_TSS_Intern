@@ -285,7 +285,7 @@
 
 .eventPageHeader {
   display: flex;
-  align-items: end;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 20px;
   padding: 16px;
@@ -537,7 +537,7 @@
   display: grid;
   grid-template-columns: 1fr repeat(2, minmax(0, 1fr));
   gap: 12px 16px;
-  align-items: end;
+  align-items: flex-end;
 }
 
 .slaEventHistoryFiltersDateRow {
@@ -545,7 +545,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 16px;
   margin-top: 12px;
-  align-items: end;
+  align-items: flex-end;
 }
 
 .slaEventPanelFooter {
@@ -751,13 +751,13 @@
   display: grid;
   grid-template-columns: minmax(150px, .7fr) minmax(240px, 1.5fr) minmax(190px, 1fr) auto;
   gap: 10px;
-  align-items: end;
+  align-items: flex-end;
 }
 
 .controlDecision {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  align-items: flex-end;
   gap: 10px;
 }
 
@@ -841,7 +841,7 @@
 .timeline li > button {
   min-height: 36px;
   padding: 5px 9px;
-  align-self: start;
+  align-self: flex-start;
   font-size: 12px;
 }
 
