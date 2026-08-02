@@ -19,7 +19,7 @@ describe('TeamScopeMatcher', () => {
     { id: 's6-inactive-team', teamId: 'team-inactive', teamCode: 'TEAM_INACTIVE', scopeType: 'Project', scopeValueKey: 'PRJ_TSS', priority: 1, isActive: true }
   ];
 
-  it('should calculate specific-first weight scoring correctly (Project 100 > Customer 90 > Technology 70 > Region 50 > SLA 40 > Severity 30 > Default 1)', () => {
+  it('should calculate specific-only weight scoring correctly (Project 100 > Customer 90 > Technology 70 > Region 50 > SLA 40 = Severity 40)', () => {
     const teams: ISupportTeamSimple[] = [
       { id: 't-project', teamCode: 'PRJ_TEAM', teamName: 'Project Team', isActive: true },
       { id: 't-customer', teamCode: 'CUST_TEAM', teamName: 'Customer Team', isActive: true },
@@ -51,14 +51,13 @@ describe('TeamScopeMatcher', () => {
 
     const results = TeamScopeMatcher.matchAndRankTeams(teams, scopes, context);
 
-    expect(results).toHaveLength(7);
+    expect(results).toHaveLength(6);
     expect(results[0]).toMatchObject({ teamCode: 'PRJ_TEAM', totalScore: 100 });
     expect(results[1]).toMatchObject({ teamCode: 'CUST_TEAM', totalScore: 90 });
     expect(results[2]).toMatchObject({ teamCode: 'TECH_TEAM', totalScore: 70 });
     expect(results[3]).toMatchObject({ teamCode: 'REG_TEAM', totalScore: 50 });
-    expect(results[4]).toMatchObject({ teamCode: 'SLA_TEAM', totalScore: 40 });
-    expect(results[5]).toMatchObject({ teamCode: 'SEV_TEAM', totalScore: 30 });
-    expect(results[6]).toMatchObject({ teamCode: 'DEF_TEAM', totalScore: 1 });
+    expect(results[4]).toMatchObject({ teamCode: 'SEV_TEAM', totalScore: 40 });
+    expect(results[5]).toMatchObject({ teamCode: 'SLA_TEAM', totalScore: 40 });
   });
 
   it('should aggregate multi-scope match scores for a single team', () => {
@@ -71,25 +70,104 @@ describe('TeamScopeMatcher', () => {
     const results = TeamScopeMatcher.matchAndRankTeams(mockTeams, mockScopes, context);
 
     // team-1 matches Project (100) + Region (50) = 150
-    // team-2 matches Technology (70)
-    // team-3 matches Default (1)
-    expect(results).toHaveLength(3);
-    expect(results[0].teamCode).toBe('TEAM_TSS_NORTH');
-    expect(results[0].totalScore).toBe(150);
-    expect(results[0].matchedScopes).toHaveLength(2);
-    expect(results[0].matchReasons).toEqual([
+    // team-2 matches Technology (70) and has a smaller effective priority (5).
+    expect(results).toHaveLength(2);
+    expect(results[0].teamCode).toBe('TEAM_IPRAN');
+    expect(results[0].totalScore).toBe(70);
+
+    expect(results[1].teamCode).toBe('TEAM_TSS_NORTH');
+    expect(results[1].totalScore).toBe(150);
+    expect(results[1].matchedScopes).toHaveLength(2);
+    expect(results[1].matchReasons).toEqual([
       'Khớp Dự án: PRJ_TSS',
       'Khớp Khu vực: REG_NORTH'
     ]);
+  });
 
-    expect(results[1].teamCode).toBe('TEAM_IPRAN');
-    expect(results[1].totalScore).toBe(70);
+  it('lets a smaller priority override scope-type weight', () => {
+    const teams: ISupportTeamSimple[] = [
+      { id: 'customer', teamCode: 'CUSTOMER_TEAM', teamName: 'Customer Team', isActive: true },
+      { id: 'project', teamCode: 'PROJECT_TEAM', teamName: 'Project Team', isActive: true }
+    ];
+    const scopes: ITeamScope[] = [
+      { id: 'customer-scope', teamId: 'customer', teamCode: 'CUSTOMER_TEAM', scopeType: 'Customer', scopeValueKey: 'C1', priority: 5, isActive: true },
+      { id: 'project-scope', teamId: 'project', teamCode: 'PROJECT_TEAM', scopeType: 'Project', scopeValueKey: 'P1', priority: 10, isActive: true }
+    ];
 
-    expect(results[2].teamCode).toBe('TEAM_DEFAULT');
-    expect(results[2].totalScore).toBe(1);
-    expect(results[2].matchReasons).toEqual([
-      'Quy tắc điều hướng Mặc định (Default Fallback)'
-    ]);
+    const results = TeamScopeMatcher.matchAndRankTeams(teams, scopes, { projectKey: 'P1', customerKey: 'C1' });
+
+    expect(results.map(result => result.teamCode)).toEqual(['CUSTOMER_TEAM', 'PROJECT_TEAM']);
+    expect(results.map(result => result.totalScore)).toEqual([90, 100]);
+  });
+
+  it('uses score descending only after effective priority is equal', () => {
+    const teams: ISupportTeamSimple[] = [
+      { id: 'customer', teamCode: 'CUSTOMER_TEAM', teamName: 'Customer Team', isActive: true },
+      { id: 'project', teamCode: 'PROJECT_TEAM', teamName: 'Project Team', isActive: true }
+    ];
+    const scopes: ITeamScope[] = [
+      { id: 'customer-scope', teamId: 'customer', teamCode: 'CUSTOMER_TEAM', scopeType: 'Customer', scopeValueKey: 'C1', priority: 10, isActive: true },
+      { id: 'project-scope', teamId: 'project', teamCode: 'PROJECT_TEAM', scopeType: 'Project', scopeValueKey: 'P1', priority: 10, isActive: true }
+    ];
+
+    const results = TeamScopeMatcher.matchAndRankTeams(teams, scopes, { projectKey: 'P1', customerKey: 'C1' });
+
+    expect(results.map(result => result.teamCode)).toEqual(['PROJECT_TEAM', 'CUSTOMER_TEAM']);
+  });
+
+  it('does not include or score Default when any specific scope matches', () => {
+    const teams: ISupportTeamSimple[] = [
+      { id: 'team-a', teamCode: 'TEAM_A', teamName: 'Team A', isActive: true },
+      { id: 'team-b', teamCode: 'TEAM_B', teamName: 'Team B', isActive: true }
+    ];
+    const scopes: ITeamScope[] = [
+      { id: 'a-project', teamId: 'team-a', teamCode: 'TEAM_A', scopeType: 'Project', scopeValueKey: 'P1', priority: 10, isActive: true },
+      { id: 'a-default', teamId: 'team-a', teamCode: 'TEAM_A', scopeType: 'Default', priority: 999, isActive: true },
+      { id: 'b-project', teamId: 'team-b', teamCode: 'TEAM_B', scopeType: 'Project', scopeValueKey: 'P1', priority: 10, isActive: true }
+    ];
+
+    const results = TeamScopeMatcher.matchAndRankTeams(teams, scopes, { projectKey: 'P1' });
+
+    expect(results).toHaveLength(2);
+    expect(results.map(result => result.totalScore)).toEqual([100, 100]);
+    expect(results[0].matchedScopes.map(scope => scope.scopeType)).toEqual(['Project']);
+    expect(results[0].matchReasons).toEqual(['Khớp Dự án: P1']);
+  });
+
+  it('returns only active Default candidates when no specific scope matches', () => {
+    const teams: ISupportTeamSimple[] = [
+      { id: 'default-999', teamCode: 'DEFAULT_999', teamName: 'Default 999', isActive: true },
+      { id: 'default-100', teamCode: 'DEFAULT_100', teamName: 'Default 100', isActive: true },
+      { id: 'inactive-team', teamCode: 'INACTIVE_TEAM', teamName: 'Inactive', isActive: false }
+    ];
+    const scopes: ITeamScope[] = [
+      { id: 'default-999', teamId: 'default-999', teamCode: 'DEFAULT_999', scopeType: 'Default', priority: 999, isActive: true },
+      { id: 'default-100', teamId: 'default-100', teamCode: 'DEFAULT_100', scopeType: 'Default', priority: 100, isActive: true },
+      { id: 'inactive-default', teamId: 'default-100', teamCode: 'DEFAULT_100', scopeType: 'Default', priority: 1, isActive: false },
+      { id: 'inactive-team-default', teamId: 'inactive-team', teamCode: 'INACTIVE_TEAM', scopeType: 'Default', priority: 1, isActive: true }
+    ];
+
+    const results = TeamScopeMatcher.matchAndRankTeams(teams, scopes, { projectKey: 'NO_MATCH' });
+
+    expect(results.map(result => result.teamCode)).toEqual(['DEFAULT_100', 'DEFAULT_999']);
+    expect(results.map(result => result.totalScore)).toEqual([0, 0]);
+    expect(results.every(result => result.matchedScopes.every(scope => scope.scopeType === 'Default'))).toBe(true);
+    expect(results.every(result => result.matchReasons[0] === 'Quy tắc điều hướng mặc định (dự phòng)')).toBe(true);
+  });
+
+  it('assigns equal score 40 to SLA and Severity', () => {
+    const teams: ISupportTeamSimple[] = [
+      { id: 'sla', teamCode: 'SLA_TEAM', teamName: 'SLA Team', isActive: true },
+      { id: 'severity', teamCode: 'SEVERITY_TEAM', teamName: 'Severity Team', isActive: true }
+    ];
+    const scopes: ITeamScope[] = [
+      { id: 'sla-scope', teamId: 'sla', teamCode: 'SLA_TEAM', scopeType: 'SLA', scopeValueKey: 'S1', priority: 10, isActive: true },
+      { id: 'severity-scope', teamId: 'severity', teamCode: 'SEVERITY_TEAM', scopeType: 'Severity', scopeValueKey: 'V1', priority: 10, isActive: true }
+    ];
+
+    const results = TeamScopeMatcher.matchAndRankTeams(teams, scopes, { slaKey: 'S1', severity: 'V1' });
+
+    expect(results.map(result => result.totalScore)).toEqual([40, 40]);
   });
 
   it('should sort tie-breaker by highestPriority (smaller priority number ranks first)', () => {
@@ -167,8 +245,7 @@ describe('TeamScopeMatcher', () => {
       'Khớp Công nghệ: T1',
       'Khớp Khu vực: R1',
       'Khớp SLA: S1',
-      'Khớp Mức độ nghiêm trọng: V1',
-      'Quy tắc điều hướng Mặc định (Default Fallback)'
+      'Khớp Mức độ nghiêm trọng: V1'
     ]);
   });
 });

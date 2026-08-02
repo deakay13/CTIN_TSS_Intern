@@ -3,6 +3,7 @@ import { MockTeamScopeRepository } from '../../../../src/features/supportOrganiz
 import { SupportTeamRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/SupportTeamRepositoryMock';
 import { ITeamScope } from '../../../../src/features/supportOrganization/domain/models/TeamScope';
 import { ITicketRoutingContext } from '../../../../src/features/supportOrganization/domain/models/RoutingContext';
+import type { IRoutingSuggestionProvider } from '../../../../src/features/supportOrganization/services/IRoutingSuggestionProvider';
 
 describe('RoutingService', () => {
   let scopeRepo: MockTeamScopeRepository;
@@ -15,7 +16,42 @@ describe('RoutingService', () => {
     routingService = new RoutingService(scopeRepo, teamRepo);
   });
 
+  it('returns active scopes for the ADM simulator', async () => {
+    const activeScopes: ITeamScope[] = [{
+      id: 'scope-project-1',
+      teamId: 'team-1',
+      teamCode: 'TEAM-NET-HN',
+      scopeType: 'Project',
+      scopeValueKey: 'PROJ-CRM',
+      priority: 1,
+      isActive: true,
+    }];
+    jest.spyOn(scopeRepo, 'getActiveTeamScopes').mockResolvedValueOnce(activeScopes);
+
+    await expect(routingService.getActiveTeamScopes()).resolves.toEqual(activeScopes);
+    expect(scopeRepo.getActiveTeamScopes).toHaveBeenCalledTimes(1);
+  });
+
   describe('suggestTeamForTicket', () => {
+    it('exposes suggestion through the read-only provider contract', async () => {
+      const provider: IRoutingSuggestionProvider = routingService;
+
+      const result = await provider.suggestTeamForTicket({
+        projectKey: 'NON_EXISTENT_PROJECT'
+      });
+
+      expect(result.requiresManualDispatch).toBe(true);
+    });
+
+    it('propagates repository errors without falling back to mock data', async () => {
+      const repositoryError = new Error('SharePoint team load failed');
+      jest.spyOn(teamRepo, 'getAllTeams').mockRejectedValueOnce(repositoryError);
+
+      await expect(
+        routingService.suggestTeamForTicket({ projectKey: 'PROJ-01' })
+      ).rejects.toBe(repositoryError);
+    });
+
     it('should suggest the best matching team for a ticket context', async () => {
       // team-net-hn exists in SupportTeamRepositoryMock with status: Active
       await scopeRepo.addScope({
@@ -83,6 +119,106 @@ describe('RoutingService', () => {
       expect(result.conflictReason).toContain('Phát hiện mâu thuẫn đồng hạng');
     });
 
+    it('ranks a Customer scope with priority 5 ahead of a Project scope with priority 10', async () => {
+      await scopeRepo.addScope({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Project',
+        scopeValueKey: 'PRJ-PRIORITY',
+        priority: 10,
+        isActive: true,
+      });
+      await scopeRepo.addScope({
+        teamId: 'team-net-hcm',
+        teamCode: 'TEAM_NET_HCM',
+        scopeType: 'Customer',
+        scopeValueKey: 'CUS-PRIORITY',
+        priority: 5,
+        isActive: true,
+      });
+
+      const result = await routingService.suggestTeamForTicket({
+        projectKey: 'PRJ-PRIORITY',
+        customerKey: 'CUS-PRIORITY',
+      });
+
+      expect(result.suggestedTeam?.teamCode).toBe('TEAM_NET_HCM');
+      expect(result.rankedTeams.map(team => team.teamCode)).toEqual([
+        'TEAM_NET_HCM',
+        'TEAM_NET_HN',
+      ]);
+    });
+
+    it('excludes Default scopes from ranked teams when a specific scope matches', async () => {
+      await scopeRepo.addScope({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Project',
+        scopeValueKey: 'PRJ-SPECIFIC',
+        priority: 10,
+        isActive: true,
+      });
+      await scopeRepo.addScope({
+        teamId: 'team-net-hcm',
+        teamCode: 'TEAM_NET_HCM',
+        scopeType: 'Default',
+        priority: 1,
+        isActive: true,
+      });
+
+      const result = await routingService.suggestTeamForTicket({ projectKey: 'PRJ-SPECIFIC' });
+
+      expect(result.rankedTeams).toHaveLength(1);
+      expect(result.rankedTeams[0].teamCode).toBe('TEAM_NET_HN');
+      expect(result.rankedTeams[0].matchedScopes.every(scope => scope.scopeType !== 'Default')).toBe(true);
+    });
+
+    it('suggests the lower-priority Default team for manual dispatch when no specific scope matches', async () => {
+      await scopeRepo.addScope({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Default',
+        priority: 100,
+        isActive: true,
+      });
+      await scopeRepo.addScope({
+        teamId: 'team-net-hcm',
+        teamCode: 'TEAM_NET_HCM',
+        scopeType: 'Default',
+        priority: 999,
+        isActive: true,
+      });
+
+      const result = await routingService.suggestTeamForTicket({ projectKey: 'PRJ-NO-MATCH' });
+
+      expect(result.suggestedTeam?.teamCode).toBe('TEAM_NET_HN');
+      expect(result.requiresManualDispatch).toBe(true);
+      expect(result.isConflict).toBe(false);
+    });
+
+    it('requires manual dispatch when Default teams have the same priority', async () => {
+      await scopeRepo.addScope({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Default',
+        priority: 100,
+        isActive: true,
+      });
+      await scopeRepo.addScope({
+        teamId: 'team-net-hcm',
+        teamCode: 'TEAM_NET_HCM',
+        scopeType: 'Default',
+        priority: 100,
+        isActive: true,
+      });
+
+      const result = await routingService.suggestTeamForTicket({ projectKey: 'PRJ-NO-MATCH' });
+
+      expect(result.suggestedTeam).toBeUndefined();
+      expect(result.isConflict).toBe(true);
+      expect(result.requiresManualDispatch).toBe(true);
+    });
+
     it('should require manual dispatch when no team matches ticket context', async () => {
       // Clear scopes
       const activeScopes = await scopeRepo.getActiveTeamScopes();
@@ -98,7 +234,7 @@ describe('RoutingService', () => {
 
       expect(result.suggestedTeam).toBeUndefined();
       expect(result.requiresManualDispatch).toBe(true);
-      expect(result.conflictReason).toContain('Không tìm thấy Support Team nào phù hợp');
+      expect(result.conflictReason).toContain('Không tìm thấy đội hỗ trợ nào phù hợp');
     });
   });
 
@@ -148,6 +284,17 @@ describe('RoutingService', () => {
 
       await expect(routingService.addTeamScope(conflictingScope)).rejects.toThrow();
     });
+
+    it.each([0, -1, 1.5, 1000])('rejects invalid add priority %s', async (priority) => {
+      await expect(routingService.addTeamScope({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Project',
+        scopeValueKey: `P-${priority}`,
+        priority,
+        isActive: true,
+      })).rejects.toThrow('Độ ưu tiên phải là số nguyên từ 1 đến 999.');
+    });
   });
 
   describe('updateTeamScope', () => {
@@ -164,6 +311,11 @@ describe('RoutingService', () => {
 
     it('should throw error when updating non-existent scope', async () => {
       await expect(routingService.updateTeamScope('invalid-id', { priority: 1 })).rejects.toThrow();
+    });
+
+    it.each([0, -1, 1.5, 1000])('rejects invalid update priority %s', async (priority) => {
+      await expect(routingService.updateTeamScope('scope-1', { priority }))
+        .rejects.toThrow('Độ ưu tiên phải là số nguyên từ 1 đến 999.');
     });
   });
 
@@ -224,6 +376,18 @@ describe('RoutingService', () => {
       };
 
       const check = await routingService.validateScopeConflict(newScope);
+      expect(check.hasConflict).toBe(false);
+    });
+
+    it('allows active Default scopes on different teams', async () => {
+      const check = await routingService.validateScopeConflict({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Default',
+        priority: 100,
+        isActive: true,
+      });
+
       expect(check.hasConflict).toBe(false);
     });
   });

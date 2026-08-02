@@ -5,6 +5,7 @@ export const PERMISSION_ACTION_CODES = {
   TICKET_CREATE: 'ticket.create',
   TICKET_ASSIGN: 'ticket.assign',
   ADM_MANAGE_ROLES: 'adm.manage_roles',
+  ADM_PERMISSION_VIEW: 'adm.permission.view',
 } as const;
 
 export const DATA_SCOPE_TYPES = {

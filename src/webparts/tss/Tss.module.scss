@@ -1,5 +1,31 @@
 @import "../../core/ui/styles/variables.scss";
 
+:global(.custom-scrollbar) {
+  scrollbar-width: thin !important;
+  scrollbar-color: #cbd5e1 transparent !important;
+
+  &::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    width: 5px !important;
+    height: 5px !important;
+  }
+  &::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-track {
+    background: transparent !important;
+    border-radius: 4px !important;
+  }
+  &::-webkit-scrollbar-thumb,
+  *::-webkit-scrollbar-thumb {
+    background: #cbd5e1 !important;
+    border-radius: 4px !important;
+    transition: background 0.2s ease !important;
+  }
+  &::-webkit-scrollbar-thumb:hover,
+  *::-webkit-scrollbar-thumb:hover {
+    background: #0078d4 !important;
+  }
+}
+
 .tss {
   position: relative;
   min-height: calc(100vh - 5rem);

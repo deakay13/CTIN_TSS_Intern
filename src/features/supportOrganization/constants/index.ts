@@ -1,3 +1,29 @@
+import type { ScopeType } from '../domain/models/TeamScope';
+
+export const ROUTING_PRIORITY_MIN = 1;
+export const ROUTING_PRIORITY_MAX = 999;
+
+export const ROUTING_PRIORITY_SUGGESTIONS: Readonly<Record<ScopeType, number>> = {
+  Project: 10,
+  Customer: 20,
+  Technology: 30,
+  Region: 40,
+  SLA: 50,
+  Severity: 50,
+  Default: 999,
+};
+
+export const ROUTING_SCOPE_WEIGHTS: Readonly<
+  Record<Exclude<ScopeType, 'Default'>, number>
+> = {
+  Project: 100,
+  Customer: 90,
+  Technology: 70,
+  Region: 50,
+  SLA: 40,
+  Severity: 40,
+};
+
 export const TEAM_MEMBER_ROLES = {
   PRIMARY_LEADER: 'PrimaryLeader',
   MEMBER: 'Member',

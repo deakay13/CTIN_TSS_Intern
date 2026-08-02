@@ -1,4 +1,6 @@
 if (typeof window === 'undefined') {
+  // Force Scheduler's non-DOM setTimeout fallback under Jest Node.
+  (global as any).MessageChannel = undefined;
   (global as any).requestAnimationFrame = (cb: any): any => setTimeout(cb, 0);
   (global as any).cancelAnimationFrame = (id: any): void => clearTimeout(id);
 
@@ -85,7 +87,27 @@ import { act, create } from 'react-test-renderer';
 import { ITeamScope } from '../../../../src/features/supportOrganization/domain/models/TeamScope';
 import { TeamScopeListPanel } from '../../../../src/features/supportOrganization/ui/components/TeamScopeListPanel';
 import { TeamScopeFormDialog } from '../../../../src/features/supportOrganization/ui/components/TeamScopeFormDialog';
+import { ConfirmDialog } from '../../../../src/core/ui/fields';
 import { DetailsList, MessageBar, setResponsiveMode, ResponsiveMode } from '@fluentui/react';
+
+jest.mock('@core/ui', () => ({
+  Modal: ({ children }: any) => React.createElement(React.Fragment, undefined, children),
+  ModalPrimaryButton: ({ children }: any) => React.createElement('button', undefined, children),
+  ModalSecondaryButton: ({ children }: any) => React.createElement('button', undefined, children),
+}));
+
+jest.mock('@core/ui/AuditHistoryPanel', () => ({
+  AuditHistoryPanel: () => null,
+  AuditHistoryViewModel: class {},
+}));
+
+jest.mock('@core/ui/fields', () => ({
+  ConfirmDialog: () => null,
+}));
+
+jest.mock('../../../../src/core/audit/repositories/sharepoint/SharePointAuditRepository', () => ({
+  SharePointAuditRepository: class {},
+}));
 
 jest.mock('@fluentui/react', () => {
   const original = jest.requireActual('@fluentui/react');
@@ -155,6 +177,22 @@ describe('TeamScopeListPanel', () => {
     const root = component.root;
     const detailsList = root.findByType(DetailsList);
     expect(detailsList.props.items).toHaveLength(2);
+  });
+
+  it('explains that a smaller priority number has higher precedence', () => {
+    const component = create(
+      React.createElement(TeamScopeListPanel, {
+        teamId: 'team-1',
+        teamCode: 'L1-NORTH',
+        scopes: sampleScopes,
+        onAddScope: jest.fn(),
+        onDeleteScope: jest.fn(),
+      })
+    );
+
+    expect(component.root.findByProps({
+      title: 'Độ ưu tiên 10. Số nhỏ hơn có ưu tiên cao hơn.',
+    })).toBeDefined();
   });
 
   it('opens TeamScopeFormDialog when "Thêm quy tắc Scope" button is clicked', async () => {
@@ -243,6 +281,11 @@ describe('TeamScopeListPanel', () => {
       deleteButtons[0].props.onClick();
     });
 
+    const confirmation = root.findByType(ConfirmDialog);
+    await act(async () => {
+      await confirmation.props.onConfirm();
+    });
+
     expect(onDeleteScope).toHaveBeenCalledWith('scope-1');
   });
 
@@ -307,4 +350,3 @@ describe('TeamScopeListPanel', () => {
     expect(detailsList.props.items).toHaveLength(2);
   });
 });
-

@@ -496,28 +496,45 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   }, [viewModel.formData.backupIds, viewModel.availableEmployees]);
 
   return (
-    <div className="support-team-container" style={{ display: 'flex', gap: '20px', width: '100%', minHeight: '600px' }}>
+    <div
+      className="support-team-container"
+      style={{
+        display: 'flex',
+        flexDirection: isMobile ? 'column' : 'row',
+        gap: isMobile ? '12px' : '20px',
+        width: '100%',
+        maxWidth: '100%',
+        boxSizing: 'border-box',
+        overflowX: 'hidden',
+        minHeight: isMobile ? 'auto' : '600px',
+      }}
+    >
       <style>{`
-        /* Custom Modern Scrollbar */
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 5px;
-          height: 5px;
+        /* Custom Modern Scrollbar Standard (Scroll Dọc & Scroll Ngang) */
+        .custom-scrollbar::-webkit-scrollbar,
+        .custom-scrollbar *::-webkit-scrollbar {
+          width: 5px !important;
+          height: 5px !important;
         }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: transparent;
-          border-radius: 4px;
+        .custom-scrollbar::-webkit-scrollbar-track,
+        .custom-scrollbar *::-webkit-scrollbar-track {
+          background: transparent !important;
+          border-radius: 4px !important;
         }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #cbd5e1;
-          border-radius: 4px;
-          transition: background 0.2s ease;
+        .custom-scrollbar::-webkit-scrollbar-thumb,
+        .custom-scrollbar *::-webkit-scrollbar-thumb {
+          background: #cbd5e1 !important;
+          border-radius: 4px !important;
+          transition: background 0.2s ease !important;
         }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #0078d4;
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+        .custom-scrollbar *::-webkit-scrollbar-thumb:hover {
+          background: #0078d4 !important;
         }
-        .custom-scrollbar {
-          scrollbar-width: thin;
-          scrollbar-color: #cbd5e1 transparent;
+        .custom-scrollbar,
+        .custom-scrollbar * {
+          scrollbar-width: thin !important;
+          scrollbar-color: #cbd5e1 transparent !important;
         }
 
         @keyframes fadeInUpStagger {
@@ -557,6 +574,9 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         }
         .support-team-detail-content {
           animation: detailFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+          max-width: 100% !important;
+          overflow-x: hidden !important;
+          box-sizing: border-box !important;
         }
         .ms-BasePicker-text {
           border-radius: 6px !important;
@@ -655,25 +675,39 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           display: isMobile && mobileView === 'detail' ? 'none' : 'flex',
           flexDirection: 'column',
           gap: '12px',
-          padding: '16px',
+          padding: isMobile ? '12px 10px' : '16px',
           border: '1px solid #e5e7eb',
           borderRadius: '8px',
           backgroundColor: '#ffffff',
           boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+          boxSizing: 'border-box',
+          width: '100%',
+          maxWidth: '100%',
+          overflowX: 'hidden',
         }}
       >
-        <Stack horizontal horizontalAlign="space-between" verticalAlign="center" wrap tokens={{ childrenGap: 8 }}>
+        <Stack
+          horizontal={!isMobile}
+          horizontalAlign="space-between"
+          verticalAlign={isMobile ? 'stretch' : 'center'}
+          tokens={{ childrenGap: 8 }}
+          style={{ width: '100%' }}
+        >
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#1f2937' }}>
             Nhóm Hỗ trợ ({viewModel.filteredTeams.length})
           </h3>
-          <Stack horizontal tokens={{ childrenGap: 8 }}>
-            <PrimaryButton
-              text="Tạo nhóm mới"
-              iconProps={{ iconName: 'Add' }}
-              onClick={handleCreateNew}
-              styles={PRIMARY_BUTTON_STYLES}
-            />
-          </Stack>
+          <PrimaryButton
+            text="Tạo nhóm mới"
+            iconProps={{ iconName: 'Add' }}
+            onClick={handleCreateNew}
+            styles={{
+              ...PRIMARY_BUTTON_STYLES,
+              root: {
+                ...PRIMARY_BUTTON_STYLES.root,
+                width: isMobile ? '100%' : 'auto',
+              },
+            }}
+          />
         </Stack>
 
         <SearchBox
@@ -683,7 +717,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           styles={SEARCH_BOX_STYLES}
         />
 
-        <Stack horizontal tokens={{ childrenGap: 8 }}>
+        <Stack horizontal={!isMobile} tokens={{ childrenGap: 8 }} style={{ width: '100%' }}>
           <Dropdown
             selectedKey={viewModel.regionFilter}
             options={REGION_OPTIONS}
@@ -932,7 +966,8 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               <ProgressIndicator styles={{ root: { padding: 0, marginBottom: '8px' }, itemName: { display: 'none' } }} />
             )}
 
-            <Pivot aria-label="Support Team Details">
+            <div style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
+              <Pivot aria-label="Support Team Details">
               <PivotItem headerText="Thông tin chung" itemIcon="Info">
                 <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
                   <Stack horizontal tokens={{ childrenGap: 12 }}>
@@ -1098,6 +1133,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                 </PivotItem>
               )}
             </Pivot>
+            </div>
 
             {viewModel.isEditing && (
               <Stack

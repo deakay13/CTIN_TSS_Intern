@@ -30,10 +30,17 @@ import { ResponsivePivotHeader } from "../ui/components/ResponsivePivotHeader";
 import { SharePointPermissionActionRepository } from "../../supportAccess/repositories/SharePointPermissionActionRepository";
 import { SharePointPermissionSetRepository } from "../../supportAccess/repositories/SharePointPermissionSetRepository";
 import { SharePointPermissionAssignmentRepository } from "../../supportAccess/repositories/SharePointPermissionAssignmentRepository";
+import { SharePointDataScopeCatalogSearchProvider } from "../../supportAccess/repositories/SharePointDataScopeCatalogSearchProvider";
 import { MockPermissionActionRepository } from "../../supportAccess/repositories/mock/MockPermissionActionRepository";
 import { MockPermissionSetRepository } from "../../supportAccess/repositories/mock/MockPermissionSetRepository";
 import { MockPermissionAssignmentRepository } from "../../supportAccess/repositories/mock/MockPermissionAssignmentRepository";
 import { AuthorizationService } from "../../supportAccess/services/AuthorizationService";
+import { M365GroupMembershipUnavailableProvider, PermissionPreviewService } from "../../supportAccess/services";
+import {
+  SupportOrganizationTeamMembershipProvider,
+  SupportOrganizationUserDirectoryProvider,
+} from "../services/PermissionPreviewPrincipalProviders";
+import { MockDataScopeCatalogSearchProvider } from "../../supportAccess/services/MockDataScopeCatalogSearchProvider";
 import { PermissionAssignmentViewModel } from "../../supportAccess/ui/viewmodels/PermissionAssignmentViewModel";
 import { PermissionAssignmentListTable } from "../../supportAccess/ui/components/PermissionAssignmentListTable";
 import {
@@ -97,7 +104,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     return new RoutingSimulatorViewModel(routingService);
   }, [context, isSharePointLive]);
 
-  const { authService, assignmentVM, setRepo, actionRepo } = React.useMemo(() => {
+  const { authService, permissionPreviewService, assignmentVM, setRepo, actionRepo } = React.useMemo(() => {
     let actionR, setR, assignR;
     if (isSharePointLive && context) {
       actionR = new SharePointPermissionActionRepository(context);
@@ -110,8 +117,31 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     }
     const service = new AuthorizationService(actionR, setR, assignR);
     const vm = new PermissionAssignmentViewModel(assignR, setR, service);
-    return { authService: service, assignmentVM: vm, setRepo: setR, actionRepo: actionR };
+    const employeeRepo = isSharePointLive && context
+      ? new SharePointTssEmployeeRepository(context)
+      : new TssEmployeeRepositoryMock();
+    const teamRepo = isSharePointLive && context
+      ? new SharePointSupportTeamRepository(context)
+      : new SupportTeamRepositoryMock();
+    const previewService = new PermissionPreviewService(
+      actionR,
+      setR,
+      assignR,
+      new SupportOrganizationUserDirectoryProvider(employeeRepo),
+      new SupportOrganizationTeamMembershipProvider(teamRepo),
+      new M365GroupMembershipUnavailableProvider(),
+    );
+    return { authService: service, permissionPreviewService: previewService, assignmentVM: vm, setRepo: setR, actionRepo: actionR };
   }, [context, isSharePointLive]);
+
+  const previewViewerEmail = context?.pageContext.user.email || runtime?.currentUser?.email || '';
+
+  const dataScopeCatalogProvider = React.useMemo(
+    () => isSharePointLive && context
+      ? new SharePointDataScopeCatalogSearchProvider(context)
+      : new MockDataScopeCatalogSearchProvider(),
+    [context, isSharePointLive],
+  );
 
   const [isRoutingPanelOpen, setIsRoutingPanelOpen] = React.useState(false);
   const [isPermissionPanelOpen, setIsPermissionPanelOpen] = React.useState(false);
@@ -336,6 +366,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
                 teamSuggestions={dynamicTeamSuggestions}
                 teamSuggestionState={teamSuggestionState}
                 onReloadTeamSuggestions={reloadTeamSuggestions}
+                dataScopeCatalogProvider={dataScopeCatalogProvider}
                 isLoading={assignmentVM.isLoading}
                 onDismiss={() => {
                   assignmentVM.closeCreateDialog();
@@ -357,7 +388,8 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
               <PermissionPreviewPanel
                 isOpen={isPermissionPanelOpen}
                 onDismiss={() => setIsPermissionPanelOpen(false)}
-                authService={authService}
+                previewService={permissionPreviewService}
+                viewerEmail={previewViewerEmail}
               />
             </Stack>
           )}

@@ -27,12 +27,21 @@ const ACTION_BUTTON_STYLES = {
     backgroundColor: "#0078d4",
     boxShadow: "0 2px 6px rgba(0, 120, 212, 0.25)",
     transition: "all 0.15s ease-in-out",
+    whiteSpace: "nowrap" as const,
+    padding: "0 16px",
     selectors: {
       ":hover": {
         backgroundColor: "#106ebe",
         boxShadow: "0 4px 10px rgba(0, 120, 212, 0.35)",
       },
     },
+  },
+  label: {
+    whiteSpace: "nowrap" as const,
+    fontWeight: "600" as const,
+  },
+  textContainer: {
+    whiteSpace: "nowrap" as const,
   },
 };
 
@@ -47,6 +56,8 @@ const SECONDARY_BUTTON_STYLES = {
     backgroundColor: "#ffffff",
     boxShadow: "0 1px 3px rgba(0, 0, 0, 0.05)",
     transition: "all 0.15s ease-in-out",
+    whiteSpace: "nowrap" as const,
+    padding: "0 16px",
     selectors: {
       ":hover": {
         backgroundColor: "#f0f7ff",
@@ -54,6 +65,13 @@ const SECONDARY_BUTTON_STYLES = {
         borderColor: "#106ebe",
       },
     },
+  },
+  label: {
+    whiteSpace: "nowrap" as const,
+    fontWeight: "600" as const,
+  },
+  textContainer: {
+    whiteSpace: "nowrap" as const,
   },
 };
 
@@ -74,15 +92,41 @@ export const AdmTabHeader: React.FC<IAdmTabHeaderProps> = ({
 }) => {
   const isMobile = useIsMobile();
 
+  const primaryBtnStyles = isMobile
+    ? {
+        root: {
+          ...ACTION_BUTTON_STYLES.root,
+          height: "32px",
+          fontSize: "12px",
+          padding: "0 8px",
+        },
+        label: { whiteSpace: "nowrap" as const },
+        textContainer: { whiteSpace: "nowrap" as const },
+      }
+    : ACTION_BUTTON_STYLES;
+
+  const secondaryBtnStyles = isMobile
+    ? {
+        root: {
+          ...SECONDARY_BUTTON_STYLES.root,
+          height: "32px",
+          fontSize: "12px",
+          padding: "0 8px",
+        },
+        label: { whiteSpace: "nowrap" as const },
+        textContainer: { whiteSpace: "nowrap" as const },
+      }
+    : SECONDARY_BUTTON_STYLES;
+
   return (
     <div
       style={{
         background: "linear-gradient(135deg, #ffffff 0%, #f0f7ff 100%)",
         border: "1px solid #c7d2fe",
         borderRadius: "10px",
-        padding: isMobile ? "14px" : "18px 20px",
+        padding: isMobile ? "10px 12px" : "18px 20px",
         boxShadow: "0 2px 8px rgba(0, 120, 212, 0.06)",
-        marginBottom: "16px",
+        marginBottom: isMobile ? "10px" : "16px",
         width: "100%",
         boxSizing: "border-box",
       }}
@@ -91,20 +135,20 @@ export const AdmTabHeader: React.FC<IAdmTabHeaderProps> = ({
         horizontal={!isMobile}
         horizontalAlign="space-between"
         verticalAlign="center"
-        tokens={{ childrenGap: isMobile ? 12 : 16 }}
+        tokens={{ childrenGap: isMobile ? 8 : 16 }}
       >
-        <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 14 }}>
+        <Stack horizontal verticalAlign="center" tokens={{ childrenGap: isMobile ? 10 : 14 }} style={{ minWidth: 0, flex: 1 }}>
           <div
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: "10px",
+              width: isMobile ? 32 : 44,
+              height: isMobile ? 32 : 44,
+              borderRadius: isMobile ? "8px" : "10px",
               backgroundColor: "#0078d4",
               color: "#ffffff",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: "20px",
+              fontSize: isMobile ? "16px" : "20px",
               flexShrink: 0,
               boxShadow: "0 2px 6px rgba(0, 120, 212, 0.3)",
             }}
@@ -113,10 +157,17 @@ export const AdmTabHeader: React.FC<IAdmTabHeaderProps> = ({
           </div>
           <div>
             <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: "#0f172a" }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: isMobile ? "15px" : "18px",
+                  fontWeight: 600,
+                  color: "#0f172a",
+                }}
+              >
                 {title}
               </h3>
-              {badgeText && (
+              {!isMobile && badgeText && (
                 <span
                   style={{
                     backgroundColor: "#e0e7ff",
@@ -132,25 +183,27 @@ export const AdmTabHeader: React.FC<IAdmTabHeaderProps> = ({
                 </span>
               )}
             </Stack>
-            <span style={{ fontSize: "13px", color: "#475569", marginTop: "4px", display: "block" }}>
-              {subtitle}
-            </span>
+            {!isMobile && (
+              <span style={{ fontSize: "13px", color: "#475569", marginTop: "4px", display: "block" }}>
+                {subtitle}
+              </span>
+            )}
           </div>
         </Stack>
 
         <Stack
-          horizontal={!isMobile}
+          horizontal={true}
           verticalAlign="center"
-          tokens={{ childrenGap: 10 }}
-          style={{ width: isMobile ? "100%" : "auto" }}
+          tokens={{ childrenGap: isMobile ? 6 : 10 }}
+          style={{ width: isMobile ? "100%" : "auto", flexShrink: 0 }}
         >
           {secondaryActionText && (
             <DefaultButton
               text={secondaryActionText}
               iconProps={secondaryActionIconName ? { iconName: secondaryActionIconName } : undefined}
               onClick={onSecondaryActionClick}
-              styles={SECONDARY_BUTTON_STYLES}
-              style={{ width: isMobile ? "100%" : "auto" }}
+              styles={secondaryBtnStyles}
+              style={{ flex: isMobile ? 1 : undefined, width: isMobile ? "auto" : undefined }}
             />
           )}
           {tertiaryActionText && (
@@ -158,8 +211,8 @@ export const AdmTabHeader: React.FC<IAdmTabHeaderProps> = ({
               text={tertiaryActionText}
               iconProps={tertiaryActionIconName ? { iconName: tertiaryActionIconName } : undefined}
               onClick={onTertiaryActionClick}
-              styles={SECONDARY_BUTTON_STYLES}
-              style={{ width: isMobile ? "100%" : "auto" }}
+              styles={secondaryBtnStyles}
+              style={{ flex: isMobile ? 1 : undefined, width: isMobile ? "auto" : undefined }}
             />
           )}
           {actionText && (
@@ -167,8 +220,8 @@ export const AdmTabHeader: React.FC<IAdmTabHeaderProps> = ({
               text={actionText}
               iconProps={actionIconName ? { iconName: actionIconName } : undefined}
               onClick={onActionClick}
-              styles={ACTION_BUTTON_STYLES}
-              style={{ width: isMobile ? "100%" : "auto" }}
+              styles={primaryBtnStyles}
+              style={{ flex: isMobile ? 1 : undefined, width: isMobile ? "auto" : undefined }}
             />
           )}
         </Stack>

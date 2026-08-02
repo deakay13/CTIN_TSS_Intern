@@ -26,7 +26,7 @@ export class MockTeamScopeRepository implements ITeamScopeRepository {
       teamId: 'team-helpdesk',
       teamCode: 'TEAM_HELPDESK',
       scopeType: 'Default',
-      priority: 1,
+      priority: 999,
       isActive: true,
     },
   ];

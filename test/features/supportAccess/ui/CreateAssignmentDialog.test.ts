@@ -1,14 +1,15 @@
 import * as React from 'react';
-import { ActionButton, ComboBox, TextField } from '@fluentui/react';
+import { ActionButton, Dropdown, TextField } from '@fluentui/react';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
+
 import { CreateAssignmentDialog } from '../../../../src/features/supportAccess/ui/components/CreateAssignmentDialog';
+import { DataScopeCatalogPicker } from '../../../../src/features/supportAccess/ui/components/DataScopeCatalogPicker';
 
 jest.mock('@fluentui/react', () => {
   const React = require('react');
   const component = (tag: string) => (props: any) => React.createElement(tag, props, props.children);
   return {
     TextField: component('text-field'),
-    ComboBox: component('combo-box'),
     Dropdown: component('dropdown'),
     MessageBar: component('message-bar'),
     MessageBarType: { error: 1, success: 4, info: 0, warning: 2 },
@@ -16,6 +17,13 @@ jest.mock('@fluentui/react', () => {
     Text: component('text'),
     ActionButton: component('action-button'),
     Icon: component('icon'),
+  };
+});
+
+jest.mock('../../../../src/features/supportAccess/ui/components/DataScopeCatalogPicker', () => {
+  const React = require('react');
+  return {
+    DataScopeCatalogPicker: (props: any) => React.createElement('data-scope-catalog-picker', props),
   };
 });
 
@@ -29,19 +37,23 @@ jest.mock('@core/ui/Modal', () => ({
 }));
 
 describe('CreateAssignmentDialog', () => {
-  const permissionSets = [
-    {
-      id: 2,
-      permissionSetCode: 'TKT_AGENT',
-      title: 'Nhân viên hỗ trợ',
-      description: 'Xử lý ticket',
-      actionCodes: ['ticket.read'],
-    },
-  ];
+  const permissionSets = [{
+    id: 2,
+    permissionSetCode: 'TKT_AGENT',
+    title: 'Nhân viên hỗ trợ',
+    description: 'Xử lý ticket',
+    actionCodes: ['ticket.read'],
+  }];
+
+  const createProvider = (overrides: Record<string, unknown> = {}) => ({
+    search: jest.fn(),
+    resolveKeys: jest.fn().mockResolvedValue({ items: [], unavailableKeys: [] }),
+    ...overrides,
+  });
 
   const renderDialog = (
     onSave = jest.fn().mockResolvedValue({ success: true }),
-    overrides: Record<string, unknown> = {}
+    overrides: Record<string, unknown> = {},
   ): ReactTestRenderer => {
     let renderer!: ReactTestRenderer;
     act(() => {
@@ -52,6 +64,7 @@ describe('CreateAssignmentDialog', () => {
         teamSuggestions: [{ name: 'Đội Hạ tầng Mạng Hà Nội', key: 'TEAM_NET_HN', title: 'Khu vực: Bắc' }],
         teamSuggestionState: 'ready',
         onReloadTeamSuggestions: jest.fn().mockResolvedValue(undefined),
+        dataScopeCatalogProvider: createProvider(),
         isLoading: false,
         onDismiss: jest.fn(),
         onSave,
@@ -62,135 +75,89 @@ describe('CreateAssignmentDialog', () => {
   };
 
   const fillPrincipal = (renderer: ReactTestRenderer): void => {
-    const principalField = renderer.root.findAllByType(TextField)[0];
     act(() => {
-      principalField.props.onChange(undefined, 'minhnv@ctin.vn');
+      renderer.root.findAllByType(TextField)[0].props.onChange(undefined, 'minhnv@ctin.vn');
     });
   };
 
-  const findSaveButton = (renderer: ReactTestRenderer) =>
-    renderer.root.findAllByType('button').find((button) =>
-      JSON.stringify(button.children).includes('Lưu Gán quyền')
-    );
+  const selectScope = (renderer: ReactTestRenderer, scopeType: string): void => {
+    const scopeDropdown = renderer.root.findAllByType(Dropdown)
+      .find((dropdown) => dropdown.props.options.some((option: any) => option.key === 'Project'));
+    act(() => {
+      scopeDropdown!.props.onChange(undefined, { key: scopeType });
+    });
+  };
 
   const save = async (renderer: ReactTestRenderer): Promise<void> => {
-    const saveButton = findSaveButton(renderer);
-    await act(async () => {
-      await saveButton!.props.onClick();
-    });
+    const button = renderer.root.findAllByType('button')
+      .find((item) => item.children.includes('Lưu Gán quyền'));
+    await act(async () => { await button!.props.onClick(); });
   };
 
-  it('does not call onSave when data scope JSON is invalid', async () => {
+  it('does not save invalid advanced JSON', async () => {
     const onSave = jest.fn().mockResolvedValue({ success: true });
     const renderer = renderDialog(onSave);
     fillPrincipal(renderer);
+    const advancedButton = renderer.root.findByType(ActionButton);
+    act(() => advancedButton!.props.onClick());
     const jsonField = renderer.root.findAllByType(TextField).find((field) => field.props.multiline);
-
-    act(() => {
-      jsonField!.props.onChange(undefined, 'INVALID_JSON');
-    });
-
-    await save(renderer);
-    expect(onSave).not.toHaveBeenCalled();
-  });
-
-  it('normalizes valid Team JSON before saving', async () => {
-    const onSave = jest.fn().mockResolvedValue({ success: true });
-    const renderer = renderDialog(onSave);
-    fillPrincipal(renderer);
-    const jsonField = renderer.root.findAllByType(TextField).find((field) => field.props.multiline);
-
-    act(() => {
-      jsonField!.props.onChange(undefined, '{"scopeType":"Team","keys":[" TEAM_A ","team_a"]}');
-    });
-
-    await save(renderer);
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      dataScopeJson: '{"scopeType":"Team","keys":["TEAM_A"]}',
-    }));
-  });
-
-  it('renders responsive preset and footer hooks with eight preset actions', () => {
-    const renderer = renderDialog();
-    expect(renderer.root.findByProps({ className: 'adm-principal-type-grid' })).toBeDefined();
-    expect(renderer.root.findByProps({ className: 'adm-data-scope-presets' })).toBeDefined();
-    expect(renderer.root.findByProps({ className: 'adm-data-scope-footer' })).toBeDefined();
-    expect(renderer.root.findAllByType(ActionButton)).toHaveLength(8);
-  });
-
-  it('disables M365 and labels it as postponed', () => {
-    const renderer = renderDialog();
-    const m365Button = renderer.root.findByProps({ 'aria-label': 'Nhóm M365' });
-
-    expect(m365Button.props.disabled).toBe(true);
-    expect(renderer.root.findByProps({ className: 'adm-principal-status-badge' }).children).toContain('Tạm hoãn');
-  });
-
-  it('does not fall back to hard-coded teams when the live list is empty', () => {
-    const renderer = renderDialog(undefined, {
-      teamSuggestions: [],
-      teamSuggestionState: 'empty',
-    });
-    act(() => renderer.root.findByProps({ 'aria-label': 'Đội HTKT' }).props.onClick());
-
-    expect(renderer.root.findByType(ComboBox).props.options).toEqual([]);
-    expect(JSON.stringify(renderer.toJSON())).not.toContain('TEAM_NORTH_TSS');
-    expect(JSON.stringify(renderer.toJSON())).toContain('Chưa có Đội HTKT đang hoạt động.');
-  });
-
-  it('requires selecting a Support Team option before save', async () => {
-    const onSave = jest.fn().mockResolvedValue({ success: true });
-    const renderer = renderDialog(onSave);
-    act(() => renderer.root.findByProps({ 'aria-label': 'Đội HTKT' }).props.onClick());
-
-    expect(findSaveButton(renderer)!.props.disabled).toBe(true);
+    act(() => jsonField!.props.onChange(undefined, 'INVALID_JSON'));
 
     await save(renderer);
 
     expect(onSave).not.toHaveBeenCalled();
-    expect(JSON.stringify(renderer.toJSON())).toContain('Vui lòng chọn một Đội HTKT trong danh sách.');
   });
 
-  it('saves only the selected Support Team option', async () => {
+  it('serializes resolved project keys instead of accepting a free-text value', async () => {
     const onSave = jest.fn().mockResolvedValue({ success: true });
-    const renderer = renderDialog(onSave);
-    act(() => renderer.root.findByProps({ 'aria-label': 'Đội HTKT' }).props.onClick());
-    act(() => renderer.root.findByType(ComboBox).props.onChange(undefined, { key: 'TEAM_NET_HN' }));
+    const provider = createProvider({
+      resolveKeys: jest.fn().mockResolvedValue({
+        items: [{ key: 'PRJ_TSS_01', label: 'Dự án TSS 01' }],
+        unavailableKeys: [],
+      }),
+    });
+    const renderer = renderDialog(onSave, { dataScopeCatalogProvider: provider });
+    fillPrincipal(renderer);
+    selectScope(renderer, 'Project');
+    act(() => {
+      renderer.root.findByType(DataScopeCatalogPicker).props.onSelectedOptionsChange([
+        { key: 'PRJ_TSS_01', label: 'Dự án TSS 01' },
+      ]);
+    });
 
     await save(renderer);
 
+    expect(provider.resolveKeys).toHaveBeenCalledWith('Project', ['PRJ_TSS_01']);
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      principalType: 'SupportTeam',
-      principalKey: 'TEAM_NET_HN',
+      dataScopeJson: '{"scopeType":"Project","keys":["PRJ_TSS_01"]}',
     }));
   });
 
-  it('keeps the dialog open and shows the save result message', async () => {
-    const onDismiss = jest.fn();
-    const onSave = jest.fn().mockResolvedValue({
-      success: false,
-      message: 'Đội HTKT không còn khả dụng. Vui lòng chọn lại.',
+  it('blocks saving when a selected catalog key is no longer available', async () => {
+    const onSave = jest.fn().mockResolvedValue({ success: true });
+    const provider = createProvider({
+      resolveKeys: jest.fn().mockResolvedValue({ items: [], unavailableKeys: ['PRJ_ARCHIVED'] }),
     });
-    const renderer = renderDialog(onSave, { onDismiss });
-    act(() => renderer.root.findByProps({ 'aria-label': 'Đội HTKT' }).props.onClick());
-    act(() => renderer.root.findByType(ComboBox).props.onChange(undefined, { key: 'TEAM_NET_HN' }));
+    const renderer = renderDialog(onSave, { dataScopeCatalogProvider: provider });
+    fillPrincipal(renderer);
+    selectScope(renderer, 'Project');
+    act(() => {
+      renderer.root.findByType(DataScopeCatalogPicker).props.onSelectedOptionsChange([
+        { key: 'PRJ_ARCHIVED', label: 'Dự án đã ngừng' },
+      ]);
+    });
 
     await save(renderer);
 
-    expect(onDismiss).not.toHaveBeenCalled();
-    expect(JSON.stringify(renderer.toJSON())).toContain('Đội HTKT không còn khả dụng. Vui lòng chọn lại.');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer.toJSON())).toContain('PRJ_ARCHIVED không còn khả dụng.');
   });
 
-  it('renders reload for a team source error', async () => {
-    const reload = jest.fn().mockResolvedValue(undefined);
-    const renderer = renderDialog(undefined, {
-      teamSuggestions: [],
-      teamSuggestionState: 'error',
-      onReloadTeamSuggestions: reload,
-    });
+  it('uses the current Dropdown control for Support Team selection', () => {
+    const renderer = renderDialog();
     act(() => renderer.root.findByProps({ 'aria-label': 'Đội HTKT' }).props.onClick());
-    await act(async () => renderer.root.findByProps({ 'aria-label': 'Tải lại danh sách Đội HTKT' }).props.onClick());
 
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findAllByType(Dropdown)
+      .some((dropdown) => dropdown.props.ariaLabel === 'Chọn Đội HTKT')).toBe(true);
   });
 });

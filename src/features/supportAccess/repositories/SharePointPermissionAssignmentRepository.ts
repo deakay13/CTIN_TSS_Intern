@@ -43,13 +43,26 @@ export class SharePointPermissionAssignmentRepository
   }
 
   public async getAssignmentsByPrincipals(principalKeys: string[]): Promise<PermissionAssignment[]> {
-    if (!principalKeys || principalKeys.length === 0) {
-      return [];
-    }
+    const normalizedKeys = Array.from(new Set(
+      principalKeys.map((key) => key.trim().toLowerCase()).filter(Boolean)
+    ));
+    if (normalizedKeys.length === 0) return [];
 
-    const all = await this.getAllAssignments();
-    const keySet = new Set(principalKeys.map((k) => k.toLowerCase()));
-    return all.filter((a) => keySet.has(a.principalKey.toLowerCase()) && a.isActive);
+    const principalFilter = normalizedKeys
+      .map((key) => `PrincipalKey eq '${this.escapeODataString(key)}'`)
+      .join(' or ');
+    return this.getActiveAssignmentsByFilter(`IsActive eq 1 and (${principalFilter})`);
+  }
+
+  public async getPreviewAssignments(principalKeys: string[]): Promise<{
+    knownPrincipalAssignments: PermissionAssignment[];
+    activeM365Assignments: PermissionAssignment[];
+  }> {
+    const [knownPrincipalAssignments, activeM365Assignments] = await Promise.all([
+      this.getAssignmentsByPrincipals(principalKeys),
+      this.getActiveAssignmentsByFilter("IsActive eq 1 and PrincipalType eq 'M365Group'"),
+    ]);
+    return { knownPrincipalAssignments, activeM365Assignments };
   }
 
   public async createAssignment(
@@ -113,5 +126,23 @@ export class SharePointPermissionAssignmentRepository
       isActive: item.IsActive === true,
     };
   }
-}
 
+  private async getActiveAssignmentsByFilter(filter: string): Promise<PermissionAssignment[]> {
+    const listTitle = ENV_TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE;
+    if (!listTitle) {
+      throw new Error("TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE environment variable is missing.");
+    }
+
+    const items = await this.getAllItems<ISharePointPermissionAssignmentListItem>(listTitle, {
+      filter,
+      select: [...PERMISSION_ASSIGNMENT_SELECT_FIELDS],
+      expand: [...PERMISSION_ASSIGNMENT_EXPAND_FIELDS],
+      top: 200,
+    });
+    return items.map((item) => this.mapItem(item)).filter((assignment) => assignment.isActive);
+  }
+
+  private escapeODataString(value: string): string {
+    return value.replace(/'/g, "''");
+  }
+}

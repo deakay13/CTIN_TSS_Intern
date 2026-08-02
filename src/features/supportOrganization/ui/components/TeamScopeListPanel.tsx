@@ -104,6 +104,42 @@ const DROPDOWN_STYLES = {
   },
 };
 
+function getPriorityBadgeStyle(priority: number): {
+  bg: string;
+  color: string;
+  border: string;
+  icon?: string;
+} {
+  if (priority <= 10) {
+    return {
+      bg: '#f3e8ff',
+      color: '#6b21a8',
+      border: '#e9d5ff',
+      icon: '⚡',
+    };
+  }
+  if (priority <= 20) {
+    return {
+      bg: '#fff7ed',
+      color: '#c2410c',
+      border: '#ffedd5',
+      icon: '🔥',
+    };
+  }
+  if (priority <= 30) {
+    return {
+      bg: '#eff6ff',
+      color: '#1d4ed8',
+      border: '#dbeafe',
+    };
+  }
+  return {
+    bg: '#f8fafc',
+    color: '#475569',
+    border: '#e2e8f0',
+  };
+}
+
 export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
   context,
   teamId,
@@ -199,24 +235,29 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       key: 'priority',
       name: 'Độ ưu tiên',
       fieldName: 'priority',
-      minWidth: 85,
-      maxWidth: 110,
+      minWidth: 95,
+      maxWidth: 130,
       isResizable: true,
       onRender: (item: ITeamScope) => {
-        const isHigh = item.priority >= 10;
+        const styleInfo = getPriorityBadgeStyle(item.priority);
         return (
           <span
+            title={`Độ ưu tiên ${item.priority}. Số nhỏ hơn có ưu tiên cao hơn.`}
             style={{
               fontSize: '11px',
-              padding: '2px 6px',
-              borderRadius: '4px',
-              fontWeight: 600,
-              backgroundColor: isHigh ? '#eff6fc' : '#f3f2f1',
-              color: isHigh ? '#0078d4' : '#605e5c',
-              border: isHigh ? '1px solid #c7e0f4' : '1px solid #e1dfdd',
-              display: 'inline-block',
+              padding: '2px 8px',
+              borderRadius: '6px',
+              fontWeight: 700,
+              backgroundColor: styleInfo.bg,
+              color: styleInfo.color,
+              border: `1px solid ${styleInfo.border}`,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
             }}
           >
+            {styleInfo.icon && <span>{styleInfo.icon}</span>}
             Ưu tiên {item.priority}
           </span>
         );
@@ -523,7 +564,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
         </Stack>
       ) : (
         <Stack tokens={{ childrenGap: 8 }}>
-          <div style={{ overflowX: 'auto', width: '100%' }}>
+          <div className="custom-scrollbar" style={{ overflowX: 'auto', width: '100%', maxWidth: '100%', boxSizing: 'border-box', WebkitOverflowScrolling: 'touch' }}>
             <DetailsList
               items={paginatedScopes}
               columns={columns}
@@ -639,6 +680,5 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
 };
 
 export default TeamScopeListPanel;
-
 
 

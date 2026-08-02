@@ -11,7 +11,9 @@ import {
   Icon,
 } from '@fluentui/react';
 import { Modal, ModalPrimaryButton, ModalSecondaryButton } from '@core/ui';
+import { ROUTING_PRIORITY_SUGGESTIONS } from '../../constants';
 import { ITeamScope, ScopeType } from '../../domain/models/TeamScope';
+import { RoutingPriorityPolicy } from '../../domain/policies/RoutingPriorityPolicy';
 
 export interface ITeamScopeFormDialogProps {
   isOpen: boolean;
@@ -132,7 +134,9 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
 }) => {
   const [scopeType, setScopeType] = React.useState<ScopeType>('Project');
   const [scopeValueKey, setScopeValueKey] = React.useState<string>('');
-  const [priority, setPriority] = React.useState<number>(10);
+  const [priorityInput, setPriorityInput] = React.useState<string>('10');
+  const [priorityError, setPriorityError] = React.useState<string | undefined>();
+  const priorityWasEditedRef = React.useRef<boolean>(false);
   const [isActive, setIsActive] = React.useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
   const [errorMessage, setErrorMessage] = React.useState<string | undefined>(undefined);
@@ -140,16 +144,19 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   React.useEffect(() => {
     if (isOpen) {
       setErrorMessage(undefined);
+      setPriorityError(undefined);
       setIsSubmitting(false);
       if (initialScope) {
         setScopeType(initialScope.scopeType);
         setScopeValueKey(initialScope.scopeValueKey || '');
-        setPriority(initialScope.priority);
+        priorityWasEditedRef.current = true;
+        setPriorityInput(String(initialScope.priority));
         setIsActive(initialScope.isActive);
       } else {
         setScopeType('Project');
         setScopeValueKey('');
-        setPriority(10);
+        priorityWasEditedRef.current = false;
+        setPriorityInput(String(ROUTING_PRIORITY_SUGGESTIONS.Project));
         setIsActive(true);
       }
     }
@@ -157,6 +164,14 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
 
   const handleSave = async () => {
     setErrorMessage(undefined);
+    const parsedPriority = Number(priorityInput);
+    const nextPriorityError = RoutingPriorityPolicy.getError(parsedPriority);
+    if (nextPriorityError) {
+      setPriorityError(nextPriorityError);
+      return;
+    }
+    setPriorityError(undefined);
+
     if (scopeType !== 'Default' && !scopeValueKey.trim()) {
       setErrorMessage('Vui lòng nhập Mã giá trị cho loại phạm vi đã chọn.');
       return;
@@ -170,7 +185,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
         teamCode,
         scopeType,
         scopeValueKey: scopeType === 'Default' ? undefined : scopeValueKey.trim(),
-        priority: Number(priority) || 1,
+        priority: parsedPriority,
         isActive,
       });
     } catch (err) {
@@ -255,6 +270,9 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
             if (option) {
               const newType = option.key as ScopeType;
               setScopeType(newType);
+              if (!priorityWasEditedRef.current) {
+                setPriorityInput(String(ROUTING_PRIORITY_SUGGESTIONS[newType]));
+              }
               if (newType === 'Default') {
                 setScopeValueKey('');
               }
@@ -295,14 +313,22 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
             label="Độ ưu tiên"
             type="number"
             required
-            value={String(priority)}
+            value={priorityInput}
+            min={1}
+            max={999}
+            step={1}
+            errorMessage={priorityError}
             styles={FORM_TEXT_FIELD_STYLES}
-            onChange={(_, val) => setPriority(Number(val) || 1)}
+            onChange={(_, val) => {
+              priorityWasEditedRef.current = true;
+              setPriorityInput(val || '');
+              setPriorityError(undefined);
+            }}
           />
           <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }} style={{ marginTop: '4px' }}>
             <Icon iconName="Lightbulb" style={{ fontSize: 12, color: '#d97706' }} />
             <span style={{ fontSize: '11px', color: '#64748b' }}>
-              Chỉ số ưu tiên: <strong>Số nhỏ hơn thể hiện ưu tiên cao hơn</strong> (ví dụ: 1 là ưu tiên hàng đầu, 100 là ưu tiên thấp).
+              Số nhỏ hơn có ưu tiên cao hơn. Giá trị này có thể ghi đè thứ tự mặc định của loại phạm vi.
             </span>
           </Stack>
         </div>
@@ -324,4 +350,3 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
 };
 
 export default TeamScopeFormDialog;
-

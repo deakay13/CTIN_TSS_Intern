@@ -8,5 +8,6 @@ export interface ISupportTeamRepository {
   updateTeam(id: string, updates: Partial<ISupportTeam>): Promise<ISupportTeam>;
   getTeamMembers(teamId: string): Promise<ITeamMember[]>;
   getAllMembers(): Promise<ITeamMember[]>;
+  getActiveTeamsByMemberEmail(email: string): Promise<ISupportTeam[]>;
   updateTeamMembers(teamId: string, members: ITeamMember[]): Promise<ITeamMember[]>;
 }

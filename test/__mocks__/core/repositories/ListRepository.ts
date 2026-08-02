@@ -12,7 +12,18 @@ export default class ListRepository {
     this.cache.clear();
   }
 
-  public async getItems<T = any>(): Promise<{ items: T[]; nextLink?: string }> {
+  public async getItems<T = any>(
+    _listTitle?: string,
+    _options?: any,
+    _signal?: AbortSignal,
+  ): Promise<{ items: T[]; nextLink?: string }> {
+    return { items: [] };
+  }
+
+  public async getItemsByUrl<T = any>(
+    _nextLink?: string,
+    _signal?: AbortSignal,
+  ): Promise<{ items: T[]; nextLink?: string }> {
     return { items: [] };
   }
 

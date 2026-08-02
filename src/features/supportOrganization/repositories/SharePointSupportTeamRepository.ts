@@ -123,6 +123,23 @@ export class SharePointSupportTeamRepository
     return items.map((item) => this.mapMember(item));
   }
 
+  public async getActiveTeamsByMemberEmail(email: string): Promise<ISupportTeam[]> {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      return [];
+    }
+
+    const escapedEmail = normalizedEmail.replace(/'/g, "''");
+    const members = await this.getAllItems<SharePointListItem>(this.membersListTitle, {
+      filter: `EmployeeId/EMail eq '${escapedEmail}'`,
+      select: [...TEAM_MEMBER_SELECT_FIELDS],
+      expand: [...TEAM_MEMBER_EXPAND_FIELDS],
+    });
+    const teamIds = Array.from(new Set(members.map((item) => this.extractLookupId(item[TEAM_MEMBER_FIELDS.teamId]))));
+    const teams = await Promise.all(teamIds.filter(Boolean).map((teamId) => this.getTeamById(teamId)));
+    return teams.filter((team): team is ISupportTeam => Boolean(team && team.status === 'Active'));
+  }
+
   public async updateTeamMembers(teamId: string, members: ITeamMember[]): Promise<ITeamMember[]> {
     console.log(
       "[SHAREPOINT_UPDATE_MEMBERS_START]",

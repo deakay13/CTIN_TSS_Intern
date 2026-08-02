@@ -128,14 +128,21 @@ export class SharePointTeamScopeRepository
     const isActive = Boolean(item[TEAM_SCOPE_FIELDS.isActive]);
     const rawTeamId = item[TEAM_SCOPE_FIELDS.teamId] || item.TeamIdId;
     const teamIdStr = this.extractLookupId(rawTeamId);
-    const teamCodeStr =
-      rawTeamId && typeof rawTeamId === "object"
-        ? (rawTeamId as any).TeamCode || (rawTeamId as any).Title || teamIdStr
-        : teamIdStr;
+
+    let teamCodeStr = teamIdStr;
+    let teamNameStr: string | undefined = undefined;
+
+    if (rawTeamId && typeof rawTeamId === "object") {
+      const rawObj = rawTeamId as any;
+      teamCodeStr = rawObj.TeamCode || rawObj.Title || teamIdStr;
+      teamNameStr = rawObj.TeamName || undefined;
+    }
+
     return {
       id: String(item[TEAM_SCOPE_FIELDS.id]),
       teamId: teamIdStr,
       teamCode: teamCodeStr,
+      teamName: teamNameStr,
       scopeType: (item[TEAM_SCOPE_FIELDS.scopeType] as any) || "Customer",
       scopeValueKey: String(item[TEAM_SCOPE_FIELDS.scopeValueKey] || ""),
       priority: Number(item[TEAM_SCOPE_FIELDS.priority] || 1),

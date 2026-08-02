@@ -11,6 +11,7 @@ export * from './repositories/mocks/SupportTeamRepositoryMock';
 export * from './repositories/mocks/HrmReadRepositoryMock';
 export * from './services/SupportOrganizationService';
 export { default as HrmCenterDirectoryService } from './services/HrmCenterDirectoryService';
+export * from './services/IRoutingSuggestionProvider';
 export * from './services/RoutingService';
 export * from './ui/viewModels/TssEmployeeViewModel';
 export * from './ui/viewModels/SupportTeamViewModel';

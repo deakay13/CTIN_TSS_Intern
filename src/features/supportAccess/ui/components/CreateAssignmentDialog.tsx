@@ -1,9 +1,7 @@
 import * as React from "react";
 import {
   TextField,
-  ComboBox,
   Dropdown,
-  IComboBoxOption,
   IDropdownOption,
   MessageBar,
   MessageBarType,
@@ -11,10 +9,17 @@ import {
   Text,
   ActionButton,
   Icon,
+  SearchBox,
 } from "@fluentui/react";
 import { Modal, ModalPrimaryButton, ModalButton } from "@core/ui/Modal";
 import { PermissionSet, PrincipalType } from "../../domain/models";
 import { DataScopeConfigValidator } from "../../domain/policies/DataScopeConfigValidator";
+import type {
+  IDataScopeCatalogOption,
+  IDataScopeCatalogSearchProvider,
+  KeyedDataScopeType,
+} from "../../services/IDataScopeCatalogSearchProvider";
+import { DataScopeCatalogPicker } from "./DataScopeCatalogPicker";
 
 export type TeamSuggestionState = "loading" | "ready" | "empty" | "error";
 
@@ -43,6 +48,7 @@ export interface ICreateAssignmentDialogProps {
   teamSuggestions: IPrincipalSuggestion[];
   teamSuggestionState: TeamSuggestionState;
   onReloadTeamSuggestions: () => Promise<void> | void;
+  dataScopeCatalogProvider: IDataScopeCatalogSearchProvider;
   isLoading: boolean;
   onDismiss: () => void;
   onSave: (params: CreateAssignmentParams) => Promise<CreateAssignmentResult>;
@@ -65,28 +71,24 @@ const MOCK_USER_SUGGESTIONS = [
 ];
 
 const SCOPE_TYPE_OPTIONS: IDropdownOption[] = [
-  { key: "All", text: "Toàn hệ thống (All)" },
-  { key: "Region", text: "Theo khu vực (Region)" },
-  { key: "Team", text: "Theo Đội HTKT (Team)" },
-  { key: "Project", text: "Theo dự án (Project)" },
-  { key: "Customer", text: "Theo khách hàng (Customer)" },
-  { key: "Own", text: "Ticket do tôi tạo (Own)" },
-  { key: "Assigned", text: "Ticket được giao cho tôi (Assigned)" },
-  { key: "Participating", text: "Ticket tôi tham gia (Participating)" },
+  { key: "All", text: "Toàn hệ thống" },
+  { key: "Region", text: "Theo khu vực" },
+  { key: "Team", text: "Theo Đội HTKT" },
+  { key: "Project", text: "Theo dự án" },
+  { key: "Customer", text: "Theo khách hàng" },
+  { key: "Own", text: "Ticket do tôi tạo" },
+  { key: "Assigned", text: "Ticket được giao cho tôi" },
+  { key: "Participating", text: "Ticket tôi tham gia" },
 ];
 
 const REQUIRES_KEYS = ["Region", "Team", "Project", "Customer"];
 
-function buildScopeJson(scopeType: string, keysInput: string): string {
-  if (!REQUIRES_KEYS.includes(scopeType)) {
-    return JSON.stringify({ scopeType });
-  }
-  const keys = keysInput
-    .split(",")
-    .map((k) => k.trim())
-    .filter(Boolean);
-  return JSON.stringify({ scopeType, keys });
-}
+const SCOPE_PICKER_COPY: Record<KeyedDataScopeType, { label: string; helperText: string }> = {
+  Region: { label: "Chọn khu vực", helperText: "Chọn một hoặc nhiều khu vực áp dụng." },
+  Team: { label: "Chọn Đội HTKT", helperText: "Tìm theo tên hoặc mã đội." },
+  Project: { label: "Chọn dự án", helperText: "Tìm theo tên hoặc mã dự án." },
+  Customer: { label: "Chọn khách hàng", helperText: "Tìm theo tên hoặc mã khách hàng." },
+};
 
 export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   isOpen,
@@ -95,6 +97,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   teamSuggestions,
   teamSuggestionState,
   onReloadTeamSuggestions,
+  dataScopeCatalogProvider,
   isLoading,
   onDismiss,
   onSave,
@@ -103,11 +106,14 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   const [principalKey, setPrincipalKey] = React.useState<string>("");
   const [selectedSetKey, setSelectedSetKey] = React.useState<string | number>("");
   const [selectedScopeType, setSelectedScopeType] = React.useState<string>("All");
-  const [keysInputValue, setKeysInputValue] = React.useState<string>("");
+  const [selectedScopeOptions, setSelectedScopeOptions] = React.useState<IDataScopeCatalogOption[]>([]);
   const [dataScopeJson, setDataScopeJson] = React.useState<string>('{"scopeType":"All"}');
   const [isAdvancedJsonOpen, setIsAdvancedJsonOpen] = React.useState<boolean>(false);
   const [validationError, setValidationError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<{ principalKey?: string; selectedSetKey?: string }>({});
   const [isSuggestionsOpen, setIsSuggestionsOpen] = React.useState<boolean>(false);
+  const [teamSearchText, setTeamSearchText] = React.useState<string>("");
+  const [isEditingUser, setIsEditingUser] = React.useState<boolean>(false);
 
   const effectiveUserSuggestions = React.useMemo(() => {
     return userSuggestions && userSuggestions.length > 0 ? userSuggestions : MOCK_USER_SUGGESTIONS;
@@ -117,14 +123,49 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
     return permissionSets && permissionSets.length > 0 ? permissionSets : DEFAULT_PERMISSION_SETS;
   }, [permissionSets]);
 
-  const teamOptions: IComboBoxOption[] = React.useMemo(
-    () => teamSuggestions.map((team) => ({
-      key: team.key,
-      text: `${team.name} - ${team.key}`,
-      data: team,
-    })),
-    [teamSuggestions]
-  );
+  const teamOptions: IDropdownOption[] = React.useMemo(() => {
+    return teamSuggestions.map((team) => {
+      const displayText =
+        team.name && team.name.trim() !== team.key.trim()
+          ? `${team.name} (${team.key})`
+          : team.key || team.name;
+
+      return {
+        key: team.key,
+        text: displayText,
+        data: team,
+      };
+    });
+  }, [teamSuggestions]);
+
+  const filteredTeamOptions: IDropdownOption[] = React.useMemo(() => {
+    if (!teamSearchText.trim()) return teamOptions;
+    const kw = teamSearchText.trim().toLowerCase();
+    return teamOptions.filter(
+      (opt) =>
+        opt.text.toLowerCase().includes(kw) ||
+        String(opt.key).toLowerCase().includes(kw)
+    );
+  }, [teamOptions, teamSearchText]);
+
+  const selectedUser = React.useMemo(() => {
+    if (principalType !== "User" || !principalKey.trim()) return null;
+    const keyLower = principalKey.trim().toLowerCase();
+    const found = effectiveUserSuggestions.find(
+      (u) =>
+        u.key.trim().toLowerCase() === keyLower ||
+        u.name.trim().toLowerCase() === keyLower
+    );
+    if (found) return found;
+    if (principalKey.trim().length > 3) {
+      return {
+        name: principalKey.includes("@") ? principalKey.split("@")[0] : principalKey,
+        key: principalKey.trim(),
+        title: "Người dùng hệ thống",
+      };
+    }
+    return null;
+  }, [principalType, principalKey, effectiveUserSuggestions]);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -133,24 +174,29 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       const initialSets = effectivePermissionSets;
       setSelectedSetKey(initialSets.length > 0 ? initialSets[0].permissionSetCode || initialSets[0].id : "");
       setSelectedScopeType("All");
-      setKeysInputValue("");
+      setSelectedScopeOptions([]);
       setDataScopeJson('{"scopeType":"All"}');
       setIsAdvancedJsonOpen(false);
       setValidationError(null);
+      setFieldErrors({});
       setIsSuggestionsOpen(false);
+      setTeamSearchText("");
+      setIsEditingUser(false);
     }
   }, [isOpen, effectivePermissionSets]);
 
   const handleScopeTypeChange = (newType: string) => {
     setSelectedScopeType(newType);
-    const newJson = buildScopeJson(newType, keysInputValue);
-    setDataScopeJson(newJson);
+    setSelectedScopeOptions([]);
+    setDataScopeJson(JSON.stringify({ scopeType: newType }));
   };
 
-  const handleKeysInputChange = (newKeysStr: string) => {
-    setKeysInputValue(newKeysStr);
-    const newJson = buildScopeJson(selectedScopeType, newKeysStr);
-    setDataScopeJson(newJson);
+  const handleCatalogSelectionChange = (options: IDataScopeCatalogOption[]) => {
+    setSelectedScopeOptions(options);
+    setDataScopeJson(JSON.stringify({
+      scopeType: selectedScopeType,
+      keys: options.map((option) => option.key),
+    }));
   };
 
   const handleRawJsonChange = (newRawJson: string) => {
@@ -160,7 +206,13 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       if (parsed && typeof parsed.scopeType === "string") {
         setSelectedScopeType(parsed.scopeType);
         if (Array.isArray(parsed.keys)) {
-          setKeysInputValue(parsed.keys.join(", "));
+          setSelectedScopeOptions(
+            parsed.keys
+              .filter((key: unknown): key is string => typeof key === "string" && key.trim().length > 0)
+              .map((key: string) => ({ key: key.trim(), label: key.trim() })),
+          );
+        } else {
+          setSelectedScopeOptions([]);
         }
       }
     } catch {
@@ -175,6 +227,116 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       data: s,
     }));
   }, [effectivePermissionSets]);
+
+  const renderPermissionSetOption = React.useCallback((option?: IDropdownOption): JSX.Element | null => {
+    if (!option) return null;
+    const s = option.data as PermissionSet | undefined;
+    const code = s?.permissionSetCode || String(option.key);
+    const title = s?.title && s.title !== code ? s.title : code;
+    const description = s?.description || "";
+    const isAdmin = String(code).includes("ADMIN") || String(code).includes("SYS");
+
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "3px",
+          padding: "6px 0",
+          width: "100%",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <span
+            style={{
+              fontSize: "11px",
+              fontWeight: 700,
+              fontFamily: "Consolas, Monaco, monospace",
+              padding: "1px 7px",
+              borderRadius: "4px",
+              backgroundColor: isAdmin ? "#fef3c7" : "#eff6ff",
+              color: isAdmin ? "#b45309" : "#0078d4",
+              border: isAdmin ? "1px solid #fde68a" : "1px solid #bfdbfe",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "4px",
+            }}
+          >
+            {isAdmin && <Icon iconName="ShieldSolid" style={{ fontSize: "10px" }} />}
+            {code}
+          </span>
+          <span style={{ fontSize: "13px", fontWeight: 600, color: "#0f172a" }}>
+            {title}
+          </span>
+        </div>
+        {description && (
+          <span
+            style={{
+              fontSize: "11px",
+              color: "#64748b",
+              lineHeight: "1.4",
+              whiteSpace: "normal",
+              wordBreak: "break-word",
+            }}
+          >
+            {description}
+          </span>
+        )}
+      </div>
+    );
+  }, []);
+
+  const renderPermissionSetTitle = React.useCallback((options?: IDropdownOption[]): JSX.Element | null => {
+    if (!options || options.length === 0) return null;
+    const option = options[0];
+    const s = option.data as PermissionSet | undefined;
+    const code = s?.permissionSetCode || String(option.key);
+    const title = s?.title && s.title !== code ? s.title : (s?.description || option.text);
+    const isAdmin = String(code).includes("ADMIN") || String(code).includes("SYS");
+
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", overflow: "hidden", height: "100%", width: "100%" }}>
+        <span
+          style={{
+            fontSize: "11px",
+            fontWeight: 700,
+            fontFamily: "Consolas, Monaco, monospace",
+            padding: "2px 7px",
+            borderRadius: "4px",
+            backgroundColor: isAdmin ? "#fef3c7" : "#eff6ff",
+            color: isAdmin ? "#b45309" : "#0078d4",
+            border: isAdmin ? "1px solid #fde68a" : "1px solid #bfdbfe",
+            flexShrink: 0,
+            display: "inline-flex",
+            alignItems: "center",
+            alignSelf: "center",
+            lineHeight: "1.2",
+            height: "auto",
+            maxHeight: "22px",
+            gap: "3px",
+            boxSizing: "border-box",
+          }}
+        >
+          {isAdmin && <Icon iconName="ShieldSolid" style={{ fontSize: "9px", lineHeight: "1" }} />}
+          {code}
+        </span>
+        <span
+          style={{
+            fontSize: "13px",
+            fontWeight: 600,
+            color: "#0f172a",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            lineHeight: "1.2",
+            alignSelf: "center",
+          }}
+        >
+          {title}
+        </span>
+      </div>
+    );
+  }, []);
 
   const placeholderText = React.useMemo(() => {
     switch (principalType) {
@@ -211,26 +373,30 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
 
   const handleSave = async (): Promise<void> => {
     setValidationError(null);
+    const errors: { principalKey?: string; selectedSetKey?: string } = {};
 
     if (principalType === "M365Group") {
       setValidationError("Nhóm M365 đang tạm hoãn triển khai.");
       return;
     }
-    if (principalType === "SupportTeam" && !principalKey) {
-      setValidationError("Vui lòng chọn một Đội HTKT trong danh sách.");
-      return;
-    }
 
-    const trimmedKey = principalKey.trim();
-    if (!trimmedKey) {
-      setValidationError("Vui lòng nhập Định danh đối tượng (Email / ID Nhóm / Mã Đội).");
-      return;
+    if (principalType === "SupportTeam" && !principalKey) {
+      errors.principalKey = "Vui lòng chọn một Đội HTKT trong danh sách.";
+    } else if (!principalKey.trim()) {
+      errors.principalKey = "Vui lòng nhập Email hoặc Mã định danh đối tượng.";
     }
 
     if (!selectedSetKey) {
-      setValidationError("Vui lòng chọn Tập quyền hệ thống.");
+      errors.selectedSetKey = "Vui lòng chọn Tập quyền / Vai trò hệ thống.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
+
+    setFieldErrors({});
+    const trimmedKey = principalKey.trim();
 
     const chosenSet = effectivePermissionSets.find(
       (s) => s.permissionSetCode === selectedSetKey || String(s.id) === String(selectedSetKey)
@@ -243,7 +409,21 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       setValidationError((validation as { issue: { message: string } }).issue.message);
       return;
     }
-    const formattedScopeJson = JSON.stringify(validation.config);
+    let formattedScopeJson = JSON.stringify(validation.config);
+    if (REQUIRES_KEYS.includes(validation.config.scopeType)) {
+      const resolution = await dataScopeCatalogProvider.resolveKeys(
+        validation.config.scopeType as KeyedDataScopeType,
+        validation.config.keys || [],
+      );
+      if (resolution.unavailableKeys.length > 0) {
+        setValidationError(`${resolution.unavailableKeys.join(", ")} không còn khả dụng.`);
+        return;
+      }
+      formattedScopeJson = JSON.stringify({
+        scopeType: validation.config.scopeType,
+        keys: resolution.items.map((item) => item.key),
+      });
+    }
 
     const result = await onSave({
       principalKey: trimmedKey,
@@ -261,8 +441,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   };
 
   const isTeamSelectionBlocked =
-    principalType === "SupportTeam" &&
-    (teamSuggestionState !== "ready" || !principalKey);
+    principalType === "SupportTeam" && teamSuggestionState === "loading";
 
   const modalFooter = (
     <Stack className="adm-data-scope-footer" horizontal horizontalAlign="end" tokens={{ childrenGap: 10 }}>
@@ -332,11 +511,23 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
               grid-template-columns: 1fr;
             }
             .adm-data-scope-footer {
-              flex-direction: column-reverse;
-              align-items: stretch;
+              display: flex !important;
+              flex-direction: row !important;
+              justify-content: space-between !important;
+              align-items: center !important;
+              width: 100% !important;
+              gap: 10px !important;
+              margin-top: 12px !important;
+            }
+            .adm-data-scope-footer > * {
+              flex: 1 !important;
+              width: 100% !important;
+              margin: 0 !important;
             }
             .adm-data-scope-footer button {
-              width: 100%;
+              width: 100% !important;
+              white-space: nowrap !important;
+              justify-content: center !important;
             }
           }
           .adm-principal-status-badge {
@@ -347,6 +538,54 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
             font-size: 10px;
             font-weight: 600;
             padding: 1px 6px;
+          }
+          .adm-dropdown-callout .ms-Callout-main {
+            border-radius: 8px !important;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18) !important;
+            border: 1px solid #cbd5e1 !important;
+            min-width: 380px !important;
+          }
+          .adm-dropdown-callout .ms-Dropdown-item,
+          .adm-dropdown-callout .ms-Dropdown-option {
+            height: auto !important;
+            min-height: 48px !important;
+            padding: 8px 12px !important;
+            align-items: flex-start !important;
+            border-bottom: 1px solid #f1f5f9 !important;
+          }
+          .adm-dropdown-callout .ms-Dropdown-optionText {
+            width: 100% !important;
+            white-space: normal !important;
+            overflow: visible !important;
+          }
+          .adm-dropdown-callout .ms-Dropdown-item:hover,
+          .adm-dropdown-callout .ms-Dropdown-option:hover {
+            background-color: #f0f7ff !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar,
+          .adm-dropdown-callout *::-webkit-scrollbar {
+            width: 5px !important;
+            height: 5px !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-track,
+          .adm-dropdown-callout *::-webkit-scrollbar-track {
+            background: transparent !important;
+            border-radius: 4px !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-thumb,
+          .adm-dropdown-callout *::-webkit-scrollbar-thumb {
+            background: #cbd5e1 !important;
+            border-radius: 4px !important;
+            transition: background 0.2s ease !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-thumb:hover,
+          .adm-dropdown-callout *::-webkit-scrollbar-thumb:hover {
+            background: #0078d4 !important;
+          }
+          .adm-dropdown-callout,
+          .adm-dropdown-callout * {
+            scrollbar-width: thin !important;
+            scrollbar-color: #cbd5e1 transparent !important;
           }
         `}</style>
 
@@ -380,6 +619,10 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
                   setPrincipalType(card.key);
                   setPrincipalKey("");
                   setIsSuggestionsOpen(false);
+                  setFieldErrors({});
+                  setValidationError(null);
+                  setTeamSearchText("");
+                  setIsEditingUser(false);
                 }}
                 style={{
                   minWidth: 0,
@@ -411,163 +654,348 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
           })}
         </div>
 
-        <div style={{ position: "relative" }}>
-          {principalType === "SupportTeam" ? (
-            <Stack tokens={{ childrenGap: 8 }}>
-              <ComboBox
-                label="2. Định danh đối tượng"
-                ariaLabel="Chọn Đội HTKT"
-                selectedKey={principalKey || undefined}
-                options={teamOptions}
-                allowFreeform={false}
-                autoComplete="on"
-                disabled={isLoading || teamSuggestionState !== "ready"}
-                placeholder={teamSuggestionState === "loading"
+        {principalType === "SupportTeam" ? (
+          <Stack tokens={{ childrenGap: 8 }}>
+            <Dropdown
+              ariaLabel="Chọn Đội HTKT"
+              calloutProps={{ className: "adm-dropdown-callout", calloutMaxHeight: 260, preventDismissOnScroll: true }}
+              selectedKey={principalKey || undefined}
+              options={filteredTeamOptions.length > 0 ? filteredTeamOptions : [{ key: "__EMPTY__", text: "Không tìm thấy Đội HTKT phù hợp", disabled: true }]}
+              disabled={isLoading || teamSuggestionState !== "ready"}
+              errorMessage={fieldErrors.principalKey}
+              placeholder={
+                teamSuggestionState === "loading"
                   ? "Đang tải danh sách Đội HTKT..."
-                  : "Chọn Đội HTKT"}
-                onChange={(_, option) => setPrincipalKey(option ? String(option.key) : "")}
-              />
-              {teamSuggestionState === "empty" && (
-                <MessageBar messageBarType={MessageBarType.warning}>
-                  Chưa có Đội HTKT đang hoạt động.
-                </MessageBar>
+                  : "-- Chọn Đội HTKT --"
+              }
+              onRenderList={(props, defaultRender) => (
+                <div>
+                  <div style={{ padding: "8px 10px", borderBottom: "1px solid #e2e8f0", backgroundColor: "#f8fafc" }}>
+                    <SearchBox
+                      placeholder="Tìm tên hoặc mã Đội HTKT..."
+                      value={teamSearchText}
+                      onChange={(_, val) => setTeamSearchText(val || "")}
+                      onClear={() => setTeamSearchText("")}
+                      styles={{
+                        root: { height: "32px", borderRadius: "6px", backgroundColor: "#ffffff", borderColor: "#cbd5e1" },
+                      }}
+                    />
+                  </div>
+                  {defaultRender ? defaultRender(props) : null}
+                </div>
               )}
-              {teamSuggestionState === "error" && (
-                <Stack tokens={{ childrenGap: 8 }}>
-                  <MessageBar messageBarType={MessageBarType.error}>
-                    Không thể tải danh sách Đội HTKT. Vui lòng thử lại.
-                  </MessageBar>
-                  <ActionButton
-                    aria-label="Tải lại danh sách Đội HTKT"
-                    onClick={onReloadTeamSuggestions}
-                    styles={{
-                      root: {
-                        alignSelf: "flex-start",
-                        background: "#ffffff",
-                        border: "1px solid #0078d4",
-                        borderRadius: "6px",
-                        boxShadow: "0 1px 3px rgba(15, 23, 42, 0.16)",
-                        color: "#0078d4",
-                        fontWeight: 600,
-                      },
-                    }}
-                  >
-                    Tải lại
-                  </ActionButton>
-                </Stack>
-              )}
-            </Stack>
-          ) : (
-            <TextField
-              placeholder={placeholderText}
-              value={principalKey}
-              disabled={principalType === "M365Group"}
-              onChange={(_, val) => {
-                setPrincipalKey(val || "");
-                setIsSuggestionsOpen(true);
+              onChange={(_, option) => {
+                if (!option || option.key === "__EMPTY__") return;
+                setPrincipalKey(String(option.key));
+                if (fieldErrors.principalKey) {
+                  setFieldErrors((prev) => ({ ...prev, principalKey: undefined }));
+                }
               }}
-              onFocus={() => setIsSuggestionsOpen(true)}
-              onBlur={() => setTimeout(() => setIsSuggestionsOpen(false), 200)}
               onRenderLabel={() => (
                 <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
                   2. Định danh đối tượng <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
                 </Text>
               )}
               styles={{
-                fieldGroup: {
+                title: {
                   height: "38px",
+                  lineHeight: "36px",
                   borderRadius: "6px",
-                  borderColor: "#cbd5e1",
+                  borderColor: fieldErrors.principalKey ? "#ef4444 !important" : "#cbd5e1",
                   backgroundColor: "#f8fafc",
+                  fontSize: "13px",
+                  color: "#0f172a",
                   transition: "all 0.15s ease-in-out",
                   selectors: {
                     ":hover": {
-                      borderColor: "#94a3b8",
+                      borderColor: fieldErrors.principalKey ? "#dc2626 !important" : "#94a3b8",
                       backgroundColor: "#ffffff",
                     },
-                    ":focus-within": {
+                    ":focus": {
                       borderColor: "#0078d4",
                       backgroundColor: "#ffffff",
                       boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.15)",
                     },
                   },
                 },
-                field: {
+                dropdown: {
                   fontSize: "13px",
-                  color: "#0f172a",
+                },
+                caretDownWrapper: {
+                  height: "38px",
+                  lineHeight: "36px",
+                },
+                errorMessage: {
+                  color: "#ef4444",
+                  fontSize: "12px",
+                  fontWeight: 500,
+                  marginTop: "4px",
                 },
               }}
             />
-          )}
+            {teamSuggestionState === "empty" && (
+              <MessageBar messageBarType={MessageBarType.warning}>
+                Chưa có Đội HTKT đang hoạt động.
+              </MessageBar>
+            )}
+            {teamSuggestionState === "error" && (
+              <Stack tokens={{ childrenGap: 8 }}>
+                <MessageBar messageBarType={MessageBarType.error}>
+                  Không thể tải danh sách Đội HTKT. Vui lòng thử lại.
+                </MessageBar>
+                <ActionButton
+                  aria-label="Tải lại danh sách Đội HTKT"
+                  onClick={onReloadTeamSuggestions}
+                  styles={{
+                    root: {
+                      alignSelf: "flex-start",
+                      background: "#ffffff",
+                      border: "1px solid #0078d4",
+                      borderRadius: "6px",
+                      boxShadow: "0 1px 3px rgba(15, 23, 42, 0.16)",
+                      color: "#0078d4",
+                      fontWeight: 600,
+                    },
+                  }}
+                >
+                  Tải lại
+                </ActionButton>
+              </Stack>
+            )}
+          </Stack>
+        ) : (
+          <div style={{ position: "relative" }}>
+            <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
+              2. Định danh đối tượng <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
+            </Text>
 
-          {principalType === "User" && isSuggestionsOpen && suggestions.length > 0 && (
-            <div
-              style={{
-                position: "absolute",
-                top: "calc(100% + 4px)",
-                left: 0,
-                right: 0,
-                zIndex: 1000,
-                backgroundColor: "#ffffff",
-                borderRadius: "8px",
-                border: "1px solid #cbd5e1",
-                boxShadow: "0 6px 20px rgba(0, 0, 0, 0.12)",
-                maxHeight: "220px",
-                overflowY: "auto",
-                padding: "4px 0",
-              }}
-            >
-              {suggestions.map((item) => (
-                <div
-                  key={item.key}
-                  onMouseDown={(e) => e.preventDefault()}
+            {selectedUser && !isEditingUser ? (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "8px 12px",
+                  borderRadius: "8px",
+                  border: fieldErrors.principalKey ? "1px solid #ef4444" : "1px solid #bfdbfe",
+                  backgroundColor: "#eff6ff",
+                  transition: "all 0.15s ease-in-out",
+                  minHeight: "48px",
+                  boxSizing: "border-box",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+                  <div
+                    style={{
+                      width: "34px",
+                      height: "34px",
+                      borderRadius: "50%",
+                      backgroundColor: "#0078d4",
+                      color: "#ffffff",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontWeight: 700,
+                      fontSize: "12px",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {getInitials(selectedUser.name)}
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                      <span style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a" }}>
+                        {selectedUser.name}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: "11px",
+                          fontWeight: 600,
+                          color: "#0078d4",
+                          backgroundColor: "#dbeafe",
+                          padding: "1px 6px",
+                          borderRadius: "4px",
+                          fontFamily: "Consolas, monospace",
+                        }}
+                      >
+                        {selectedUser.key}
+                      </span>
+                    </div>
+                    {selectedUser.title && (
+                      <span style={{ fontSize: "11px", color: "#64748b", marginTop: "1px" }}>
+                        {selectedUser.title}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  title="Đổi nhân sự khác"
                   onClick={() => {
-                    setPrincipalKey(item.key);
-                    setIsSuggestionsOpen(false);
+                    setPrincipalKey("");
+                    setIsEditingUser(true);
+                    setIsSuggestionsOpen(true);
                   }}
                   style={{
-                    padding: "8px 14px",
+                    border: "1px solid #cbd5e1",
+                    background: "#ffffff",
+                    color: "#0078d4",
                     cursor: "pointer",
+                    padding: "4px 10px",
+                    borderRadius: "6px",
+                    fontSize: "12px",
+                    fontWeight: 600,
                     display: "flex",
-                    flexDirection: "column",
-                    gap: "2px",
-                    transition: "background 0.15s ease",
-                    borderBottom: "1px solid #f1f5f9",
+                    alignItems: "center",
+                    gap: "4px",
+                    flexShrink: 0,
+                    transition: "all 0.15s ease-in-out",
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#f0f7ff")}
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = "#f0f7ff";
+                    e.currentTarget.style.borderColor = "#0078d4";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = "#ffffff";
+                    e.currentTarget.style.borderColor = "#cbd5e1";
+                  }}
                 >
-                  <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-                    <Text style={{ fontSize: "13px", fontWeight: 600, color: "#0f172a" }}>
-                      {item.name}
+                  <Icon iconName="Edit" style={{ fontSize: "12px" }} />
+                  Đổi
+                </button>
+              </div>
+            ) : (
+              <TextField
+                placeholder={placeholderText}
+                value={principalKey}
+                disabled={principalType === "M365Group"}
+                errorMessage={fieldErrors.principalKey}
+                onChange={(_, val) => {
+                  setPrincipalKey(val || "");
+                  setIsSuggestionsOpen(true);
+                  if (fieldErrors.principalKey) {
+                    setFieldErrors((prev) => ({ ...prev, principalKey: undefined }));
+                  }
+                }}
+                onFocus={() => setIsSuggestionsOpen(true)}
+                onBlur={() => setTimeout(() => setIsSuggestionsOpen(false), 200)}
+                styles={{
+                  fieldGroup: {
+                    height: "38px",
+                    borderRadius: "6px",
+                    borderColor: fieldErrors.principalKey ? "#ef4444 !important" : "#cbd5e1",
+                    backgroundColor: "#f8fafc",
+                    transition: "all 0.15s ease-in-out",
+                    selectors: {
+                      ":hover": {
+                        borderColor: fieldErrors.principalKey ? "#dc2626 !important" : "#94a3b8",
+                        backgroundColor: "#ffffff",
+                      },
+                      ":focus-within": {
+                        borderColor: "#0078d4",
+                        backgroundColor: "#ffffff",
+                        boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.15)",
+                      },
+                    },
+                  },
+                  field: {
+                    fontSize: "13px",
+                    color: "#0f172a",
+                  },
+                  errorMessage: {
+                    color: "#ef4444",
+                    fontSize: "12px",
+                    fontWeight: 500,
+                    marginTop: "4px",
+                  },
+                }}
+              />
+            )}
+
+            {principalType === "User" && isSuggestionsOpen && suggestions.length > 0 && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: "calc(100% + 4px)",
+                  left: 0,
+                  right: 0,
+                  zIndex: 1000,
+                  backgroundColor: "#ffffff",
+                  borderRadius: "8px",
+                  border: "1px solid #cbd5e1",
+                  boxShadow: "0 6px 20px rgba(0, 0, 0, 0.12)",
+                  maxHeight: "220px",
+                  overflowY: "auto",
+                  padding: "4px 0",
+                }}
+              >
+                {suggestions.map((item) => (
+                  <div
+                    key={item.key}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setPrincipalKey(item.key);
+                      setIsEditingUser(false);
+                      setIsSuggestionsOpen(false);
+                      if (fieldErrors.principalKey) {
+                        setFieldErrors((prev) => ({ ...prev, principalKey: undefined }));
+                      }
+                    }}
+                    style={{
+                      padding: "8px 14px",
+                      cursor: "pointer",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "2px",
+                      transition: "background 0.15s ease",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#f0f7ff")}
+                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+                  >
+                    <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+                      <Text style={{ fontSize: "13px", fontWeight: 600, color: "#0f172a" }}>
+                        {item.name}
+                      </Text>
+                      <span
+                        style={{
+                          fontSize: "11px",
+                          color: "#0078d4",
+                          fontWeight: 600,
+                          backgroundColor: "#eff6ff",
+                          padding: "1px 6px",
+                          borderRadius: "4px",
+                          border: "1px solid #bfdbfe",
+                        }}
+                      >
+                        {item.key}
+                      </span>
+                    </Stack>
+                    <Text style={{ fontSize: "11px", color: "#64748b" }}>
+                      {item.title}
                     </Text>
-                    <span
-                      style={{
-                        fontSize: "11px",
-                        color: "#0078d4",
-                        fontWeight: 600,
-                        backgroundColor: "#eff6ff",
-                        padding: "1px 6px",
-                        borderRadius: "4px",
-                        border: "1px solid #bfdbfe",
-                      }}
-                    >
-                      {item.key}
-                    </span>
-                  </Stack>
-                  <Text style={{ fontSize: "11px", color: "#64748b" }}>
-                    {item.title}
-                  </Text>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <Dropdown
+          calloutProps={{ className: "adm-dropdown-callout", calloutMaxHeight: 280, preventDismissOnScroll: true }}
           selectedKey={selectedSetKey}
           options={setOptions}
-          onChange={(_, option) => option && setSelectedSetKey(option.key)}
+          errorMessage={fieldErrors.selectedSetKey}
+          onRenderOption={renderPermissionSetOption}
+          onRenderTitle={renderPermissionSetTitle}
+          onChange={(_, option) => {
+            if (option) {
+              setSelectedSetKey(option.key);
+              if (fieldErrors.selectedSetKey) {
+                setFieldErrors((prev) => ({ ...prev, selectedSetKey: undefined }));
+              }
+            }
+          }}
           placeholder="-- Chọn tập quyền --"
           onRenderLabel={() => (
             <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
@@ -578,15 +1006,18 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
             title: {
               height: "38px",
               lineHeight: "36px",
+              display: "flex",
+              alignItems: "center",
+              padding: "0 8px",
               borderRadius: "6px",
-              borderColor: "#cbd5e1",
+              borderColor: fieldErrors.selectedSetKey ? "#ef4444 !important" : "#cbd5e1",
               backgroundColor: "#f8fafc",
               fontSize: "13px",
               color: "#0f172a",
               transition: "all 0.15s ease-in-out",
               selectors: {
                 ":hover": {
-                  borderColor: "#94a3b8",
+                  borderColor: fieldErrors.selectedSetKey ? "#dc2626 !important" : "#94a3b8",
                   backgroundColor: "#ffffff",
                 },
                 ":focus": {
@@ -603,6 +1034,12 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
               height: "38px",
               lineHeight: "36px",
             },
+            errorMessage: {
+              color: "#ef4444",
+              fontSize: "12px",
+              fontWeight: 500,
+              marginTop: "4px",
+            },
           }}
         />
 
@@ -615,6 +1052,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
           </Text>
 
           <Dropdown
+            calloutProps={{ className: "adm-dropdown-callout", calloutMaxHeight: 220, preventDismissOnScroll: true }}
             selectedKey={selectedScopeType}
             options={SCOPE_TYPE_OPTIONS}
             onChange={(_, opt) => opt && handleScopeTypeChange(String(opt.key))}
@@ -651,41 +1089,14 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
           />
 
           {REQUIRES_KEYS.includes(selectedScopeType) && (
-            <TextField
-              label="Danh sách Mã / Key đối tượng áp dụng:"
-              placeholder={
-                selectedScopeType === "Customer"
-                  ? "Nhập mã khách hàng, phân cách bởi dấu phẩy (vd: CTIN, VNPT)"
-                  : selectedScopeType === "Region"
-                  ? "Nhập mã khu vực (vd: North, South, Central)"
-                  : selectedScopeType === "Team"
-                  ? "Nhập mã Đội HTKT (vd: TEAM_NORTH_L1)"
-                  : "Nhập mã Dự án (vd: PRJ_TSS_01)"
-              }
-              value={keysInputValue}
-              onChange={(_, val) => handleKeysInputChange(val || "")}
-              styles={{
-                fieldGroup: {
-                  height: "38px",
-                  borderRadius: "6px",
-                  borderColor: "#cbd5e1",
-                  backgroundColor: "#ffffff",
-                  transition: "all 0.15s ease-in-out",
-                  selectors: {
-                    ":hover": {
-                      borderColor: "#94a3b8",
-                    },
-                    ":focus-within": {
-                      borderColor: "#0078d4",
-                      boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.15)",
-                    },
-                  },
-                },
-                field: {
-                  fontSize: "13px",
-                  color: "#0f172a",
-                },
-              }}
+            <DataScopeCatalogPicker
+              scopeType={selectedScopeType as KeyedDataScopeType}
+              label={SCOPE_PICKER_COPY[selectedScopeType as KeyedDataScopeType].label}
+              helperText={SCOPE_PICKER_COPY[selectedScopeType as KeyedDataScopeType].helperText}
+              selectedOptions={selectedScopeOptions}
+              provider={dataScopeCatalogProvider}
+              disabled={isLoading}
+              onSelectedOptionsChange={handleCatalogSelectionChange}
             />
           )}
 
@@ -709,7 +1120,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
                 },
               }}
             >
-              {isAdvancedJsonOpen ? "Thu gọn JSON nâng cao" : "Cấu hình JSON nâng cao (Advanced)"}
+              {isAdvancedJsonOpen ? "Thu gọn JSON nâng cao" : "Cấu hình JSON nâng cao"}
             </ActionButton>
 
             {isAdvancedJsonOpen && (
@@ -752,3 +1163,10 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
     </Modal>
   );
 };
+
+function getInitials(name: string): string {
+  if (!name) return "U";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}

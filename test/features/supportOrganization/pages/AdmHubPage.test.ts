@@ -141,6 +141,7 @@ describe('AdmHubPage Support Team assignment integration', () => {
     expect(dialog.props.teamSuggestions.length).toBeGreaterThan(0);
     expect(dialog.props.teamSuggestions.some((item: any) => item.key === 'TEAM_LEGACY')).toBe(false);
     expect(dialog.props.teamSuggestions.some((item: any) => item.key === 'TEAM_NET_HN')).toBe(true);
+    expect(typeof dialog.props.dataScopeCatalogProvider?.search).toBe('function');
   });
 
   it('rejects inactive and M365 principals before creating an assignment', async () => {

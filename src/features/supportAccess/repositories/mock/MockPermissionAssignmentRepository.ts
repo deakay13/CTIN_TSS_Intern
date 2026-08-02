@@ -32,6 +32,18 @@ export class MockPermissionAssignmentRepository implements IPermissionAssignment
     );
   }
 
+  public async getPreviewAssignments(principalKeys: string[]): Promise<{
+    knownPrincipalAssignments: PermissionAssignment[];
+    activeM365Assignments: PermissionAssignment[];
+  }> {
+    return {
+      knownPrincipalAssignments: await this.getAssignmentsByPrincipals(principalKeys),
+      activeM365Assignments: this.assignments.filter(
+        (assignment) => assignment.isActive && assignment.principalType === 'M365Group'
+      ),
+    };
+  }
+
   public async getAllAssignments(): Promise<PermissionAssignment[]> {
     return [...this.assignments];
   }

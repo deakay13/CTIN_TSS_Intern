@@ -7,7 +7,6 @@ import {
   DefaultButton,
   Dropdown,
   IDropdownOption,
-  TextField,
   Stack,
   MessageBar,
   MessageBarType
@@ -15,12 +14,19 @@ import {
 import { DataScopeConfigValidator } from '../../domain/policies/DataScopeConfigValidator';
 import { DATA_SCOPE_DROPDOWN_OPTIONS } from '../dataScopeOptions';
 import { DATA_SCOPE_TYPES, KEYED_DATA_SCOPE_TYPES, type DataScopeType } from '../../constants';
+import type {
+  IDataScopeCatalogOption,
+  IDataScopeCatalogSearchProvider,
+  KeyedDataScopeType,
+} from '../../services/IDataScopeCatalogSearchProvider';
+import { DataScopeCatalogPicker } from './DataScopeCatalogPicker';
 
 export interface IDataScopeFormDialogProps {
   isOpen: boolean;
   initialJson?: string;
   onDismiss: () => void;
   onSave: (dataScopeJson: string) => void;
+  dataScopeCatalogProvider: IDataScopeCatalogSearchProvider;
 }
 
 const SCOPE_TYPE_OPTIONS: IDropdownOption[] = DATA_SCOPE_DROPDOWN_OPTIONS;
@@ -54,41 +60,6 @@ const CANCEL_BUTTON_STYLES = {
         backgroundColor: '#f3f4f6',
         borderColor: '#9ca3af',
         color: '#111827',
-      },
-    },
-  },
-};
-
-const FORM_TEXT_FIELD_STYLES = {
-  fieldGroup: {
-    borderRadius: '6px',
-    border: '1px solid #d1d5db',
-    height: '36px',
-    transition: 'all 0.15s ease-in-out',
-    selectors: {
-      ':hover': {
-        borderColor: '#9ca3af',
-      },
-      ':focus-within': {
-        borderColor: '#0078d4',
-        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
-      },
-      '::after': {
-        borderRadius: '6px',
-        borderWidth: '2px',
-      },
-    },
-  },
-  field: {
-    fontSize: '13px',
-    color: '#1f2937',
-  },
-  subComponentStyles: {
-    label: {
-      root: {
-        fontSize: '13px',
-        fontWeight: '600' as const,
-        color: '#374151',
       },
     },
   },
@@ -142,47 +113,71 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
   isOpen,
   initialJson,
   onDismiss,
-  onSave
+  onSave,
+  dataScopeCatalogProvider,
 }) => {
   const [scopeType, setScopeType] = React.useState<DataScopeType>(DATA_SCOPE_TYPES.ALL);
-  const [keysString, setKeysString] = React.useState<string>('');
+  const [selectedOptions, setSelectedOptions] = React.useState<IDataScopeCatalogOption[]>([]);
   const [errorMsg, setErrorMsg] = React.useState<string | undefined>(undefined);
 
   React.useEffect(() => {
-    if (isOpen) {
-      setErrorMsg(undefined);
-      if (initialJson) {
-        try {
-          const validation = DataScopeConfigValidator.parse(initialJson);
-          setScopeType(validation.isValid ? validation.config.scopeType : DATA_SCOPE_TYPES.ALL);
-          const parsed = validation.isValid ? validation.config : JSON.parse(initialJson);
-          setKeysString(Array.isArray(parsed.keys) ? parsed.keys.join(', ') : '');
-        } catch (_err) {
-          setScopeType(DATA_SCOPE_TYPES.ALL);
-          setKeysString('');
-        }
-      } else {
-        setScopeType(DATA_SCOPE_TYPES.ALL);
-        setKeysString('');
-      }
+    if (!isOpen) return;
+
+    let isCurrent = true;
+    setErrorMsg(undefined);
+    setSelectedOptions([]);
+    const validation = initialJson
+      ? DataScopeConfigValidator.parse(initialJson)
+      : DataScopeConfigValidator.parse('{"scopeType":"All"}');
+    const nextScopeType = validation.isValid ? validation.config.scopeType : DATA_SCOPE_TYPES.ALL;
+    setScopeType(nextScopeType);
+
+    if (
+      validation.isValid &&
+      (KEYED_DATA_SCOPE_TYPES as readonly string[]).includes(nextScopeType) &&
+      validation.config.keys
+    ) {
+      void dataScopeCatalogProvider
+        .resolveKeys(nextScopeType as KeyedDataScopeType, validation.config.keys)
+        .then((resolution) => {
+          if (!isCurrent) return;
+          setSelectedOptions(resolution.items);
+          if (resolution.unavailableKeys.length > 0) {
+            setErrorMsg(`${resolution.unavailableKeys.join(', ')} không còn khả dụng.`);
+          }
+        })
+        .catch(() => {
+          if (isCurrent) setErrorMsg('Không thể tải dữ liệu đã chọn. Vui lòng thử lại.');
+        });
     }
-  }, [isOpen, initialJson]);
 
-  const handleSave = () => {
-    const keysArray = keysString
-      .split(',')
-      .map(k => k.trim())
-      .filter(k => k.length > 0);
+    return () => { isCurrent = false; };
+  }, [dataScopeCatalogProvider, initialJson, isOpen]);
 
-    const scopeObj = {
-      scopeType,
-      keys: keysArray.length > 0 ? keysArray : undefined
-    };
-
+  const handleSave = async (): Promise<void> => {
+    const scopeObj = (KEYED_DATA_SCOPE_TYPES as readonly string[]).includes(scopeType)
+      ? { scopeType, keys: selectedOptions.map((option) => option.key) }
+      : { scopeType };
     const jsonString = JSON.stringify(scopeObj);
     const valResult = DataScopeConfigValidator.parse(jsonString);
     if (!valResult.isValid) {
       setErrorMsg((valResult as { issue: { message: string } }).issue.message);
+      return;
+    }
+
+    if ((KEYED_DATA_SCOPE_TYPES as readonly string[]).includes(valResult.config.scopeType)) {
+      const resolution = await dataScopeCatalogProvider.resolveKeys(
+        valResult.config.scopeType as KeyedDataScopeType,
+        valResult.config.keys || [],
+      );
+      if (resolution.unavailableKeys.length > 0) {
+        setErrorMsg(`${resolution.unavailableKeys.join(', ')} không còn khả dụng.`);
+        return;
+      }
+      onSave(JSON.stringify({
+        scopeType: valResult.config.scopeType,
+        keys: resolution.items.map((item) => item.key),
+      }));
       return;
     }
 
@@ -213,18 +208,21 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
           options={SCOPE_TYPE_OPTIONS}
           styles={FORM_DROPDOWN_STYLES}
           onChange={(_, opt) => {
-            if (opt) setScopeType(String(opt.key) as DataScopeType);
+            if (!opt) return;
+            setScopeType(String(opt.key) as DataScopeType);
+            setSelectedOptions([]);
+            setErrorMsg(undefined);
           }}
         />
 
         {isKeyedScope && (
-          <TextField
-            aria-label="Danh sách khóa phân quyền"
-            label="Danh sách khóa phân quyền"
-            placeholder="Ví dụ: North, South hoặc PROJ-CRM"
-            value={keysString}
-            styles={FORM_TEXT_FIELD_STYLES}
-            onChange={(_, val) => setKeysString(val || '')}
+          <DataScopeCatalogPicker
+            scopeType={scopeType as KeyedDataScopeType}
+            label={getScopeLabel(scopeType as KeyedDataScopeType)}
+            helperText={getScopeHelperText(scopeType as KeyedDataScopeType)}
+            selectedOptions={selectedOptions}
+            provider={dataScopeCatalogProvider}
+            onSelectedOptionsChange={setSelectedOptions}
           />
         )}
       </Stack>
@@ -238,3 +236,21 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
 };
 
 export default DataScopeFormDialog;
+
+function getScopeLabel(scopeType: KeyedDataScopeType): string {
+  switch (scopeType) {
+    case 'Region': return 'Chọn khu vực';
+    case 'Team': return 'Chọn Đội HTKT';
+    case 'Project': return 'Chọn dự án';
+    case 'Customer': return 'Chọn khách hàng';
+  }
+}
+
+function getScopeHelperText(scopeType: KeyedDataScopeType): string {
+  switch (scopeType) {
+    case 'Region': return 'Chọn một hoặc nhiều khu vực áp dụng.';
+    case 'Team': return 'Tìm theo tên hoặc mã đội.';
+    case 'Project': return 'Tìm theo tên hoặc mã dự án.';
+    case 'Customer': return 'Tìm theo tên hoặc mã khách hàng.';
+  }
+}

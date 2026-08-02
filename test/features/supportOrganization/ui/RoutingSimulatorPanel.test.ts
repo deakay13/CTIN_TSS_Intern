@@ -1,4 +1,6 @@
 if (typeof window === 'undefined') {
+  // Force Scheduler's non-DOM setTimeout fallback under Jest Node.
+  (global as any).MessageChannel = undefined;
   (global as any).requestAnimationFrame = (cb: any): any => setTimeout(cb, 0);
   (global as any).cancelAnimationFrame = (id: any): void => clearTimeout(id);
 
@@ -85,8 +87,9 @@ import { act, create } from 'react-test-renderer';
 import { RoutingSimulatorPanel } from '../../../../src/features/supportOrganization/ui/components/RoutingSimulatorPanel';
 import { RoutingSimulatorViewModel } from '../../../../src/features/supportOrganization/ui/viewModels/RoutingSimulatorViewModel';
 import { RoutingService } from '../../../../src/features/supportOrganization/services/RoutingService';
-import { MessageBar, TextField, setResponsiveMode, ResponsiveMode } from '@fluentui/react';
+import { Dropdown, MessageBar, TextField, setResponsiveMode, ResponsiveMode } from '@fluentui/react';
 import { ITeamRoutingResult } from '../../../../src/features/supportOrganization/domain/models/RoutingContext';
+import { ITeamScope } from '../../../../src/features/supportOrganization/domain/models/TeamScope';
 
 jest.mock('@fluentui/react', () => {
   const original = jest.requireActual('@fluentui/react');
@@ -94,9 +97,14 @@ jest.mock('@fluentui/react', () => {
     ...original,
     Panel: (props: any) => {
       if (!props.isOpen) return null;
+      const renderedHeader = props.onRenderHeader
+        ? props.onRenderHeader()
+        : null;
+
       return React.createElement(
         'div',
         { 'aria-label': 'panel-mock', isOpen: props.isOpen, headerText: props.headerText },
+        renderedHeader,
         props.children
       );
     },
@@ -129,6 +137,7 @@ describe('RoutingSimulatorViewModel', () => {
   beforeEach(() => {
     mockRoutingService = {
       suggestTeamForTicket: jest.fn(),
+      getActiveTeamScopes: jest.fn().mockResolvedValue([]),
       getTeamScopes: jest.fn(),
       addTeamScope: jest.fn(),
       updateTeamScope: jest.fn(),
@@ -170,6 +179,80 @@ describe('RoutingSimulatorViewModel', () => {
     expect(viewModel.context).toEqual({});
     expect(viewModel.result).toBeNull();
     expect(viewModel.errorMessage).toBeUndefined();
+  });
+
+  it('maps active non-default scopes into editable routing presets', async () => {
+    const activeScopes: ITeamScope[] = [
+      {
+        id: 'project-1',
+        teamId: 'team-1',
+        teamCode: 'TEAM-NET-HN',
+        scopeType: 'Project',
+        scopeValueKey: 'PROJ-CRM',
+        priority: 1,
+        isActive: true,
+      },
+      {
+        id: 'default-1',
+        teamId: 'team-2',
+        teamCode: 'TEAM-OPS',
+        scopeType: 'Default',
+        priority: 99,
+        isActive: true,
+      },
+      {
+        id: 'inactive-1',
+        teamId: 'team-3',
+        teamCode: 'TEAM-OLD',
+        scopeType: 'Customer',
+        scopeValueKey: 'CUST-OLD',
+        priority: 1,
+        isActive: false,
+      },
+    ];
+    mockRoutingService.getActiveTeamScopes.mockResolvedValue(activeScopes);
+
+    await viewModel.loadPresets();
+
+    expect(viewModel.presets.map(preset => preset.key)).toEqual([
+      'preset-empty',
+      'preset-no-match',
+      'scope-project-1',
+    ]);
+    expect(viewModel.presets[2]).toMatchObject({
+      text: '[TEAM-NET-HN] · Dự án: PROJ-CRM',
+      kind: 'scope',
+      context: { projectKey: 'PROJ-CRM' },
+    });
+  });
+
+  it('applies a selected preset without starting routing', () => {
+    viewModel.presets = [{
+      key: 'scope-project-1',
+      text: 'TEAM-NET-HN · Dự án: PROJ-CRM',
+      kind: 'scope',
+      context: { projectKey: 'PROJ-CRM' },
+    }];
+
+    viewModel.applyPreset('scope-project-1');
+
+    expect(viewModel.context).toEqual({ projectKey: 'PROJ-CRM' });
+    expect(viewModel.result).toBeNull();
+    expect(mockRoutingService.suggestTeamForTicket).not.toHaveBeenCalled();
+  });
+
+  it('retains system presets when active scopes cannot load', async () => {
+    mockRoutingService.getActiveTeamScopes.mockRejectedValue(new Error('SharePoint timeout'));
+
+    await viewModel.loadPresets();
+
+    expect(viewModel.presets.map(preset => preset.key)).toEqual([
+      'preset-empty',
+      'preset-no-match',
+    ]);
+    expect(viewModel.presetErrorMessage).toBe(
+      'Không thể tải mẫu kiểm thử từ Routing Scope.'
+    );
   });
 
   it('runs simulation successfully', async () => {
@@ -232,6 +315,7 @@ describe('RoutingSimulatorPanel', () => {
   beforeEach(() => {
     mockRoutingService = {
       suggestTeamForTicket: jest.fn(),
+      getActiveTeamScopes: jest.fn().mockResolvedValue([]),
       getTeamScopes: jest.fn(),
       addTeamScope: jest.fn(),
       updateTeamScope: jest.fn(),
@@ -240,6 +324,10 @@ describe('RoutingSimulatorPanel', () => {
     } as any;
 
     viewModel = new RoutingSimulatorViewModel(mockRoutingService);
+  });
+
+  afterEach(() => {
+    setResponsiveMode(ResponsiveMode.large);
   });
 
   it('renders Panel when isOpen is true', () => {
@@ -255,6 +343,112 @@ describe('RoutingSimulatorPanel', () => {
     const root = component.root;
     const panelMock = root.findByProps({ 'aria-label': 'panel-mock' });
     expect(panelMock.props.isOpen).toBe(true);
+  });
+
+  it.each([
+    ['mobile', ResponsiveMode.small],
+    ['tablet', ResponsiveMode.medium],
+    ['desktop', ResponsiveMode.large],
+  ])(
+    'states the manual-context boundary at the %s checkpoint',
+    (_checkpoint, responsiveMode) => {
+      setResponsiveMode(responsiveMode);
+      const component = create(
+        React.createElement(RoutingSimulatorPanel, {
+          isOpen: true,
+          onDismiss: jest.fn(),
+          viewModel,
+        })
+      );
+
+      const rendered = JSON.stringify(component.toJSON());
+      expect(rendered).toContain(
+        'Ngữ cảnh nhập thủ công; không đọc, phân công hay cập nhật Ticket.'
+      );
+      expect(component.root.findByType('h2').children).toContain('Mô phỏng Gợi ý Team');
+      component.unmount();
+    }
+  );
+
+  it.each([
+    ['mobile', ResponsiveMode.small],
+    ['tablet', ResponsiveMode.medium],
+    ['desktop', ResponsiveMode.large],
+  ])(
+    'renders quick presets at the %s checkpoint',
+    (_checkpoint, responsiveMode) => {
+      setResponsiveMode(responsiveMode);
+      viewModel.presets = [{
+        key: 'scope-project-1',
+        text: 'TEAM-NET-HN · Dự án: PROJ-CRM',
+        kind: 'scope',
+        context: { projectKey: 'PROJ-CRM' },
+      }];
+      jest.spyOn(viewModel, 'loadPresets').mockResolvedValue(undefined);
+
+      const component = create(
+        React.createElement(RoutingSimulatorPanel, {
+          isOpen: true,
+          onDismiss: jest.fn(),
+          viewModel,
+        })
+      );
+
+      const rendered = JSON.stringify(component.toJSON());
+      expect(rendered).toContain('Mẫu kiểm thử nhanh');
+      const presetDropdown = component.root
+        .findAllByType(Dropdown)
+        .find(dropdown => dropdown.props.label === 'Mẫu kiểm thử nhanh');
+      expect(presetDropdown?.props.options).toContainEqual({
+        key: 'scope-project-1',
+        text: 'TEAM-NET-HN · Dự án: PROJ-CRM',
+      });
+      component.unmount();
+    }
+  );
+
+  it('applies a quick preset without running routing', () => {
+    viewModel.presets = [{
+      key: 'scope-project-1',
+      text: 'TEAM-NET-HN · Dự án: PROJ-CRM',
+      kind: 'scope',
+      context: { projectKey: 'PROJ-CRM' },
+    }];
+    jest.spyOn(viewModel, 'loadPresets').mockResolvedValue(undefined);
+    const component = create(
+      React.createElement(RoutingSimulatorPanel, {
+        isOpen: true,
+        onDismiss: jest.fn(),
+        viewModel,
+      })
+    );
+    const presetDropdown = component.root
+      .findAllByType(Dropdown)
+      .find(dropdown => dropdown.props.label === 'Mẫu kiểm thử nhanh');
+
+    expect(presetDropdown).toBeDefined();
+    act(() => {
+      presetDropdown?.props.onChange(undefined, { key: 'scope-project-1' });
+    });
+
+    expect(viewModel.context).toEqual({ projectKey: 'PROJ-CRM' });
+    expect(mockRoutingService.suggestTeamForTicket).not.toHaveBeenCalled();
+  });
+
+  it('renders a safe preset-load error', () => {
+    viewModel.presetErrorMessage = 'Không thể tải mẫu kiểm thử từ Routing Scope.';
+    jest.spyOn(viewModel, 'loadPresets').mockResolvedValue(undefined);
+    const component = create(
+      React.createElement(RoutingSimulatorPanel, {
+        isOpen: true,
+        onDismiss: jest.fn(),
+        viewModel,
+      })
+    );
+
+    expect(JSON.stringify(component.toJSON())).toContain(
+      'Không thể tải mẫu kiểm thử từ Routing Scope.'
+    );
   });
 
   it('updates viewModel context when input fields change', async () => {

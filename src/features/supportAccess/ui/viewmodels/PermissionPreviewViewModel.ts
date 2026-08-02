@@ -1,42 +1,30 @@
-import { AuthorizationService } from '../../services';
-import { EffectiveDataScopeExpression, IAuthorizationPrincipalContext } from '../../domain/models';
-import { PERMISSION_ACTION_CODES } from '../../constants';
+import type { IPermissionPreviewResult } from '../../domain/models';
+import { PermissionPreviewError, PermissionPreviewService } from '../../services';
 
 export class PermissionPreviewViewModel {
   public targetUserEmail: string = '';
   public isLoading: boolean = false;
-  public actionScopes: Record<string, EffectiveDataScopeExpression> = {};
+  public result: IPermissionPreviewResult | null = null;
+  public errorMessage: string | undefined;
+  public errorCode: string | undefined;
 
-  constructor(private authService: AuthorizationService) {}
+  public constructor(private readonly previewService: Pick<PermissionPreviewService, 'preview'>) {}
 
-  public async loadUserPreview(
-    email: string,
-    m365GroupIds: string[] = [],
-    supportTeamKeys: string[] = []
-  ): Promise<void> {
-    this.targetUserEmail = email;
+  public async loadUserPreview(targetUpn: string, viewerEmail: string, isSiteAdminFallback?: boolean): Promise<void> {
+    this.targetUserEmail = targetUpn.trim();
+    this.errorMessage = undefined;
+    this.errorCode = undefined;
     this.isLoading = true;
 
     try {
-      const actions = [
-        PERMISSION_ACTION_CODES.TICKET_READ,
-        PERMISSION_ACTION_CODES.TICKET_CREATE,
-        PERMISSION_ACTION_CODES.TICKET_ASSIGN,
-        PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES
-      ];
-      const results: Record<string, EffectiveDataScopeExpression> = {};
-      const context: IAuthorizationPrincipalContext = {
-        userEmail: email,
-        m365GroupIds,
-        supportTeamKeys,
-      };
-
-      for (const code of actions) {
-        results[code] = await this.authService.getEffectiveDataScope(context, code);
-      }
-
-
-      this.actionScopes = results;
+      this.result = await this.previewService.preview({
+        viewerEmail,
+        targetUpn: this.targetUserEmail,
+        isSiteAdminFallback,
+      });
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Không thể tải dữ liệu phân quyền.';
+      this.errorCode = error instanceof PermissionPreviewError ? error.code : 'UNKNOWN';
     } finally {
       this.isLoading = false;
     }

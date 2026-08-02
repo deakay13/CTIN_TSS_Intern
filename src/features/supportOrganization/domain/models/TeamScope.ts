@@ -14,6 +14,7 @@ export interface ITeamScope {
   id: string;
   teamId: string;
   teamCode: string;
+  teamName?: string;
   scopeType: ScopeType;
   scopeValueKey?: string;
   priority: number;

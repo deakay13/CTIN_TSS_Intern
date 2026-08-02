@@ -292,6 +292,16 @@ export class SupportTeamRepositoryMock implements ISupportTeamRepository {
     return this._members.map(m => ({ ...m }));
   }
 
+  public async getActiveTeamsByMemberEmail(email: string): Promise<ISupportTeam[]> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const memberTeamIds = this._members
+      .filter((member) => member.employeeId.toLowerCase() === normalizedEmail)
+      .map((member) => member.teamId);
+    return this._teams
+      .filter((team) => team.status === 'Active' && memberTeamIds.indexOf(team.id) >= 0)
+      .map((team) => ({ ...team }));
+  }
+
   public async updateTeamMembers(
     teamId: string,
     members: ITeamMember[]

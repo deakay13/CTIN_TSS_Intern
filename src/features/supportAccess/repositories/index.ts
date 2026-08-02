@@ -5,4 +5,4 @@ export { SharePointPermissionActionRepository } from './SharePointPermissionActi
 export { SharePointPermissionSetRepository } from './SharePointPermissionSetRepository';
 export { SharePointPermissionSetActionRepository } from './SharePointPermissionSetActionRepository';
 export { SharePointPermissionAssignmentRepository } from './SharePointPermissionAssignmentRepository';
-
+export { SharePointDataScopeCatalogSearchProvider } from './SharePointDataScopeCatalogSearchProvider';

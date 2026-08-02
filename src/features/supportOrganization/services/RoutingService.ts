@@ -4,8 +4,14 @@ import { ITeamScope } from '../domain/models/TeamScope';
 import { ITicketRoutingContext, ITeamRoutingResult } from '../domain/models/RoutingContext';
 import { TeamScopeMatcher, ISupportTeamSimple } from '../domain/policies/TeamScopeMatcher';
 import { RoutingConflictDetector } from '../domain/policies/RoutingConflictDetector';
+import { RoutingPriorityPolicy } from '../domain/policies/RoutingPriorityPolicy';
+import type { IRoutingSuggestionProvider } from './IRoutingSuggestionProvider';
 
-export class RoutingService {
+type ITeamScopeConflictCandidate = Omit<ITeamScope, 'id' | 'priority'> & {
+  priority?: number;
+};
+
+export class RoutingService implements IRoutingSuggestionProvider {
   constructor(
     private scopeRepo: ITeamScopeRepository,
     private teamRepo: ISupportTeamRepository
@@ -25,11 +31,16 @@ export class RoutingService {
     return RoutingConflictDetector.evaluateRoutingResult(rankedTeams);
   }
 
+  public async getActiveTeamScopes(): Promise<ITeamScope[]> {
+    return this.scopeRepo.getActiveTeamScopes();
+  }
+
   public async getTeamScopes(teamId: string): Promise<ITeamScope[]> {
     return await this.scopeRepo.getScopesByTeamId(teamId);
   }
 
   public async addTeamScope(scope: Omit<ITeamScope, 'id'>): Promise<ITeamScope> {
+    RoutingPriorityPolicy.assertValid(scope.priority);
     const conflictResult = await this.validateScopeConflict(scope);
     if (conflictResult.hasConflict) {
       throw new Error(conflictResult.message || 'Phát hiện xung đột scope.');
@@ -38,13 +49,16 @@ export class RoutingService {
   }
 
   public async updateTeamScope(id: string, scope: Partial<ITeamScope>): Promise<ITeamScope> {
+    if (scope.priority !== undefined) {
+      RoutingPriorityPolicy.assertValid(scope.priority);
+    }
+
     if (scope.teamId && scope.scopeType) {
-      const scopeToValidate: Omit<ITeamScope, 'id'> = {
+      const scopeToValidate: ITeamScopeConflictCandidate = {
         teamId: scope.teamId,
         teamCode: scope.teamCode || scope.teamId,
         scopeType: scope.scopeType,
         scopeValueKey: scope.scopeValueKey,
-        priority: scope.priority || 1,
         isActive: scope.isActive !== false,
       };
       const conflictResult = await this.validateScopeConflict(scopeToValidate, id);
@@ -59,9 +73,13 @@ export class RoutingService {
     return await this.scopeRepo.deleteScope(id);
   }
 
-  public async validateScopeConflict(scope: Omit<ITeamScope, 'id'>, currentScopeId?: string): Promise<{ hasConflict: boolean; message?: string }> {
+  public async validateScopeConflict(scope: ITeamScopeConflictCandidate, currentScopeId?: string): Promise<{ hasConflict: boolean; message?: string }> {
     const isActive = scope.isActive !== false;
     if (!isActive) {
+      return { hasConflict: false };
+    }
+
+    if (scope.scopeType === 'Default') {
       return { hasConflict: false };
     }
 
@@ -75,9 +93,6 @@ export class RoutingService {
       }
       if (s.scopeType !== scope.scopeType) {
         return false;
-      }
-      if (scope.scopeType === 'Default') {
-        return true;
       }
       return (
         !!s.scopeValueKey &&

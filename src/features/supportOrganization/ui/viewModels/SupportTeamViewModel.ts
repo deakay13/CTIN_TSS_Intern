@@ -68,7 +68,8 @@ export class SupportTeamViewModel {
         updateTeam: async (id: string, u: any) => u,
         getTeamMembers: (id: string) => service.getTeamMembers(id),
         updateTeamMembers: async (teamId: string, members: ITeamMember[]): Promise<ITeamMember[]> => members,
-        getAllMembers: async (): Promise<ITeamMember[]> => []
+        getAllMembers: async (): Promise<ITeamMember[]> => [],
+        getActiveTeamsByMemberEmail: async () => []
       };
       this.routingService = new RoutingService(repo, mockTeamRepo);
     }

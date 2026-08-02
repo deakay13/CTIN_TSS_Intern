@@ -4,20 +4,19 @@ import {
   IPermissionAssignmentRepository
 } from '../repositories/interfaces';
 import { PrincipalResolver } from '../domain/evaluators/PrincipalResolver';
-import { DataScopeEvaluator } from '../domain/evaluators/DataScopeEvaluator';
+import { EffectivePermissionEvaluator } from '../domain/evaluators/EffectivePermissionEvaluator';
 import { AuthorizationPolicy } from '../domain/policies/AuthorizationPolicy';
 import { AntiLockoutPolicy } from '../domain/policies/AntiLockoutPolicy';
 import {
   EffectiveDataScopeExpression,
   IAuthorizationPrincipalContext,
   IDataScopeResourceSnapshot,
-  PermissionAssignment
 } from '../domain/models';
 import { SYSTEM_ADMIN_SET_CODE } from '../constants';
 
 export class AuthorizationService {
   private readonly principalResolver = new PrincipalResolver();
-  private readonly dataScopeEvaluator = new DataScopeEvaluator();
+  private readonly effectivePermissionEvaluator = new EffectivePermissionEvaluator();
   private readonly authorizationPolicy = new AuthorizationPolicy();
   private readonly antiLockoutPolicy = new AntiLockoutPolicy();
 
@@ -37,49 +36,19 @@ export class AuthorizationService {
     const allAssignments = await this.assignmentRepo.getAllAssignments();
     const userAssignments = await this.assignmentRepo.getAssignmentsByPrincipals(principalKeys);
 
-    // SystemAdmin Bypass: check if user has an active ADM_SYS_ADMIN assignment
-    const isUserAdminAssignment = userAssignments.some(
-      a => a.permissionSetCode === SYSTEM_ADMIN_SET_CODE
-    );
-
-    // Bootstrap Fallback: if no admin exists in DB and caller is Site Collection Admin
-    const activeAdminAssignments = allAssignments.filter(
-      a => a.isActive && a.permissionSetCode === SYSTEM_ADMIN_SET_CODE
-    );
-
-    if (isUserAdminAssignment || (activeAdminAssignments.length === 0 && context.isSiteAdminFallback === true)) {
-      return {
-        isSystemAdmin: true,
-        all: true,
-        keyedScopes: {},
-        dynamicScopes: [],
-        sources: [
-          {
-            assignmentId: 0,
-            principalType: 'User',
-            principalKey: context.userEmail,
-            permissionSetCode: SYSTEM_ADMIN_SET_CODE,
-            grantedScopeType: 'All'
-          }
-        ],
-        issues: []
-      };
-    }
-
-
-    // Filter assignments that belong to a PermissionSet containing the target actionCode
     const sets = await this.setRepo.getPermissionSets();
-    const setMap = new Map(sets.map(s => [s.permissionSetCode, s]));
+    const hasActiveSystemAdminAssignment = allAssignments.some(
+      (assignment) => assignment.isActive && assignment.permissionSetCode === SYSTEM_ADMIN_SET_CODE
+    );
 
-    const matchingAssignments: PermissionAssignment[] = [];
-    for (const assignment of userAssignments) {
-      const setDef = setMap.get(assignment.permissionSetCode);
-      if (setDef && setDef.actionCodes.includes(actionCode)) {
-        matchingAssignments.push(assignment);
-      }
-    }
-
-    return this.dataScopeEvaluator.evaluateScope(matchingAssignments);
+    return this.effectivePermissionEvaluator.evaluate({
+      actionCode,
+      permissionSets: sets,
+      knownAssignments: userAssignments,
+      m365ImpactAssignments: [],
+      hasActiveSystemAdminAssignment,
+      isSiteAdminFallback: context.isSiteAdminFallback === true,
+    }).effectiveScope;
   }
 
   public async isResourceAllowed(

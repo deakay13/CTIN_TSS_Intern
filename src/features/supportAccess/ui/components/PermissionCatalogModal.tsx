@@ -20,6 +20,7 @@ import {
 import { Modal, ModalButton } from "@core/ui/Modal";
 import { ConfirmDialog } from "@core/ui/fields";
 import { useToast } from "@core/ui/Toast";
+import { useIsMobile } from "@core/hooks";
 import { PermissionSet, PermissionAction } from "../../domain/models";
 import { IPermissionSetRepository, IPermissionActionRepository } from "../../repositories/interfaces";
 
@@ -49,6 +50,164 @@ const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string
   REP: { bg: "#f1f5f9", text: "#475569", border: "#cbd5e1" },
 };
 
+const CATEGORY_DROPDOWN_STYLES = {
+  root: {
+    height: "34px",
+  },
+  title: {
+    height: "34px",
+    lineHeight: "32px",
+    borderRadius: "6px",
+    borderColor: "#cbd5e1",
+    fontSize: "13px",
+    backgroundColor: "#ffffff",
+    padding: "0 8px",
+    display: "flex",
+    alignItems: "center",
+    selectors: {
+      ":hover": {
+        borderColor: "#0078d4",
+        backgroundColor: "#f8fafc",
+      },
+      ":focus": {
+        borderColor: "#0078d4",
+        boxShadow: "0 0 0 2px rgba(0, 120, 212, 0.15)",
+      },
+    },
+  },
+  dropdown: {
+    height: "34px",
+  },
+  caretDownWrapper: {
+    height: "34px",
+    lineHeight: "32px",
+    color: "#0078d4",
+  },
+  callout: {
+    borderRadius: "8px",
+    boxShadow: "0 4px 16px rgba(0, 0, 0, 0.12)",
+    border: "1px solid #e2e8f0",
+  },
+  dropdownItem: {
+    minHeight: "36px",
+  },
+  dropdownItemSelected: {
+    minHeight: "36px",
+    backgroundColor: "#eff6ff !important",
+  },
+};
+
+const renderCategoryOption = (option?: IDropdownOption): JSX.Element | null => {
+  if (!option) return null;
+  const catKey = option.key as string;
+
+  if (catKey === "ALL") {
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", height: "100%" }}>
+        <span
+          style={{
+            fontSize: "10px",
+            fontWeight: 700,
+            color: "#475569",
+            backgroundColor: "#f1f5f9",
+            border: "1px solid #cbd5e1",
+            padding: "1px 5px",
+            borderRadius: "4px",
+            minWidth: "28px",
+            textAlign: "center",
+            lineHeight: "15px",
+          }}
+        >
+          ALL
+        </span>
+        <span style={{ fontSize: "13px", fontWeight: 500, color: "#1e293b" }}>Tất cả phân loại</span>
+      </div>
+    );
+  }
+
+  const catStyle = CATEGORY_COLORS[catKey] || { bg: "#f1f5f9", text: "#475569", border: "#cbd5e1" };
+  const labelParts = option.text.split(" — ");
+  const moduleCode = labelParts[0];
+  const moduleName = labelParts[1] || option.text;
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: "8px", height: "100%" }}>
+      <span
+        style={{
+          fontSize: "10px",
+          fontWeight: 700,
+          color: catStyle.text,
+          backgroundColor: catStyle.bg,
+          border: `1px solid ${catStyle.border}`,
+          padding: "1px 5px",
+          borderRadius: "4px",
+          minWidth: "28px",
+          textAlign: "center",
+          lineHeight: "15px",
+        }}
+      >
+        {moduleCode}
+      </span>
+      <span style={{ fontSize: "13px", fontWeight: 500, color: "#1e293b" }}>{moduleName}</span>
+    </div>
+  );
+};
+
+const renderCategoryTitle = (options?: IDropdownOption[]): JSX.Element | null => {
+  if (!options || options.length === 0) return null;
+  const option = options[0];
+  const catKey = option.key as string;
+
+  if (catKey === "ALL") {
+    return (
+      <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", verticalAlign: "middle" }}>
+        <span
+          style={{
+            fontSize: "10px",
+            fontWeight: 700,
+            color: "#475569",
+            backgroundColor: "#f1f5f9",
+            border: "1px solid #cbd5e1",
+            padding: "1px 5px",
+            borderRadius: "3px",
+            lineHeight: "14px",
+            display: "inline-block",
+          }}
+        >
+          ALL
+        </span>
+        <span style={{ fontSize: "12px", color: "#1e293b", fontWeight: 500 }}>Tất cả phân loại</span>
+      </div>
+    );
+  }
+
+  const catStyle = CATEGORY_COLORS[catKey] || { bg: "#f1f5f9", text: "#475569", border: "#cbd5e1" };
+  const labelParts = option.text.split(" — ");
+  const moduleCode = labelParts[0];
+  const moduleName = labelParts[1] || option.text;
+
+  return (
+    <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", verticalAlign: "middle" }}>
+      <span
+        style={{
+          fontSize: "10px",
+          fontWeight: 700,
+          color: catStyle.text,
+          backgroundColor: catStyle.bg,
+          border: `1px solid ${catStyle.border}`,
+          padding: "1px 5px",
+          borderRadius: "3px",
+          lineHeight: "14px",
+          display: "inline-block",
+        }}
+      >
+        {moduleCode}
+      </span>
+      <span style={{ fontSize: "12px", color: "#1e293b", fontWeight: 500 }}>{moduleName}</span>
+    </div>
+  );
+};
+
 export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
   isOpen,
   onDismiss,
@@ -56,6 +215,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
   actionRepo,
   onCatalogChanged,
 }) => {
+  const isMobile = useIsMobile();
   const { success } = useToast();
   const [activePivot, setActivePivot] = React.useState<string>("sets");
   const [sets, setSets] = React.useState<PermissionSet[]>([]);
@@ -361,13 +521,16 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
       onClose={onDismiss}
       title="Cấu hình Danh mục Tập quyền & Mã Hành động"
       headerIcon="Shield"
-      size="large"
+      size="xlarge"
+      minWidth={isMobile ? undefined : "960px"}
       footer={modalFooter}
     >
       <Stack tokens={{ childrenGap: 12 }}>
-        <Text style={{ fontSize: "13px", color: "#64748b", display: "block" }}>
-          Khai báo và quản lý các Tập quyền / Vai trò hệ thống và Danh mục Mã Hành động hạt nhân.
-        </Text>
+        {!isMobile && (
+          <Text style={{ fontSize: "13px", color: "#64748b", display: "block" }}>
+            Khai báo và quản lý các Tập quyền / Vai trò hệ thống và Danh mục Mã Hành động hạt nhân.
+          </Text>
+        )}
 
         {statusMessage && (
           <MessageBar messageBarType={statusMessage.type} isMultiline={false} onDismiss={() => setStatusMessage(null)}>
@@ -379,7 +542,13 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
           {/* TAB 1: DANH MỤC TẬP QUYỀN */}
           <PivotItem headerText="Danh mục Tập quyền" itemIcon="Shield" itemKey="sets">
             <Stack tokens={{ childrenGap: 12 }} style={{ paddingTop: "12px" }}>
-              <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+              <Stack
+                horizontal={!isMobile}
+                horizontalAlign="space-between"
+                verticalAlign={isMobile ? "stretch" : "center"}
+                tokens={{ childrenGap: 8 }}
+                style={{ width: "100%" }}
+              >
                 <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b" }}>
                   Danh sách Vai trò / Tập quyền ({sets.length})
                 </Text>
@@ -389,10 +558,11 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                     onClick={handleOpenNewSetForm}
                     styles={{
                       root: {
-                        height: "32px",
+                        height: "34px",
                         borderRadius: "6px",
                         backgroundColor: "#0078d4",
                         fontSize: "12px",
+                        width: isMobile ? "100%" : "auto",
                       },
                     }}
                   >
@@ -411,8 +581,8 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                     </Text>
                   </Stack>
                   <Stack tokens={{ childrenGap: 10 }}>
-                    <Stack horizontal tokens={{ childrenGap: 12 }}>
-                      <Stack.Item grow={1}>
+                    <Stack horizontal={!isMobile} tokens={{ childrenGap: 12 }}>
+                      <Stack.Item grow={1} style={{ width: isMobile ? "100%" : "auto" }}>
                         <TextField
                           placeholder="Ví dụ: MDM_ADMIN, TL_L2"
                           value={setCode}
@@ -426,7 +596,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                           styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
                         />
                       </Stack.Item>
-                      <Stack.Item grow={1}>
+                      <Stack.Item grow={1} style={{ width: isMobile ? "100%" : "auto" }}>
                         <TextField
                           placeholder="Ví dụ: Quản trị viên Master Data MDM"
                           value={setTitle}
@@ -513,75 +683,144 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                 </div>
               )}
 
-              {/* Table Danh sách Tập quyền */}
-              <div style={{ border: "1px solid #cbd5e1", borderRadius: "8px", overflow: "hidden" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-                  <thead>
-                    <tr style={{ backgroundColor: "#f1f5f9", textAlign: "left", color: "#475569" }}>
-                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Mã Tập quyền</th>
-                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Tên Tập quyền</th>
-                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Hành động được gán</th>
-                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Mô tả</th>
-                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, textAlign: "right" }}>Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sets.map((s) => {
-                      const count = s.actionCodes?.length || 0;
-                      const actionTooltip = s.actionCodes?.join(", ") || "Chưa gán hành động nào";
+              {/* List Danh sách Tập quyền (Card List cho Mobile, Table cho Desktop) */}
+              {isMobile ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {sets.map((s) => {
+                    const count = s.actionCodes?.length || 0;
+                    const actionTooltip = s.actionCodes?.join(", ") || "Chưa gán hành động nào";
 
-                      return (
-                        <tr key={s.permissionSetCode} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                          <td style={{ padding: "10px 12px" }}>
-                            <span style={{ backgroundColor: "#eff6ff", color: "#0078d4", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", border: "1px solid #bfdbfe", fontSize: "12px" }}>
-                              {s.permissionSetCode}
+                    return (
+                      <div
+                        key={s.permissionSetCode}
+                        style={{
+                          backgroundColor: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "8px",
+                          padding: "12px",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "8px",
+                          boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <span style={{ backgroundColor: "#eff6ff", color: "#0078d4", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", border: "1px solid #bfdbfe", fontSize: "12px" }}>
+                            {s.permissionSetCode}
+                          </span>
+                          <TooltipHost content={actionTooltip}>
+                            <span style={{ backgroundColor: count > 0 ? "#f0fdf4" : "#f1f5f9", color: count > 0 ? "#166534" : "#94a3b8", fontSize: "11px", fontWeight: 600, padding: "2px 6px", borderRadius: "4px", border: `1px solid ${count > 0 ? "#bbf7d0" : "#cbd5e1"}` }}>
+                              {count} hành động
                             </span>
-                          </td>
-                          <td style={{ padding: "10px 12px", fontWeight: 600, color: "#0f172a" }}>{s.title}</td>
-                          <td style={{ padding: "10px 12px" }}>
-                            <TooltipHost content={actionTooltip}>
-                              <span style={{ backgroundColor: count > 0 ? "#f0fdf4" : "#f1f5f9", color: count > 0 ? "#166534" : "#94a3b8", fontSize: "11px", fontWeight: 600, padding: "2px 6px", borderRadius: "4px", border: `1px solid ${count > 0 ? "#bbf7d0" : "#cbd5e1"}` }}>
-                                {count} hành động
+                          </TooltipHost>
+                        </div>
+                        <div style={{ fontWeight: 600, fontSize: "14px", color: "#0f172a" }}>
+                          {s.title}
+                        </div>
+                        {s.description && (
+                          <div style={{ fontSize: "12px", color: "#64748b", lineHeight: "1.4" }}>
+                            {s.description}
+                          </div>
+                        )}
+                        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "8px", borderTop: "1px solid #f1f5f9", marginTop: "4px" }}>
+                          <DefaultButton
+                            text="Chỉnh sửa"
+                            iconProps={{ iconName: "Edit" }}
+                            onClick={() => handleOpenEditSetForm(s)}
+                            styles={{ root: { height: "32px", fontSize: "12px", borderRadius: "6px" } }}
+                          />
+                          <DefaultButton
+                            text="Xóa"
+                            iconProps={{ iconName: "Delete" }}
+                            onClick={() => handleDeleteSet(s.permissionSetCode)}
+                            styles={{ root: { height: "32px", fontSize: "12px", borderRadius: "6px", color: "#ef4444", borderColor: "#fca5a5" } }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {sets.length === 0 && (
+                    <div style={{ padding: "20px", textAlign: "center", color: "#94a3b8", fontSize: "13px" }}>
+                      Chưa có tập quyền nào trong danh mục.
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ border: "1px solid #cbd5e1", borderRadius: "8px", overflow: "hidden" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+                    <thead>
+                      <tr style={{ backgroundColor: "#f1f5f9", textAlign: "left", color: "#475569" }}>
+                        <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, width: "210px" }}>Mã Tập quyền</th>
+                        <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, width: "240px" }}>Tên Tập quyền</th>
+                        <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, width: "160px" }}>Hành động được gán</th>
+                        <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Mô tả</th>
+                        <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, textAlign: "right", width: "90px" }}>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sets.map((s) => {
+                        const count = s.actionCodes?.length || 0;
+                        const actionTooltip = s.actionCodes?.join(", ") || "Chưa gán hành động nào";
+
+                        return (
+                          <tr key={s.permissionSetCode} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                            <td style={{ padding: "10px 12px" }}>
+                              <span style={{ backgroundColor: "#eff6ff", color: "#0078d4", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", border: "1px solid #bfdbfe", fontSize: "12px" }}>
+                                {s.permissionSetCode}
                               </span>
-                            </TooltipHost>
-                          </td>
-                          <td style={{ padding: "10px 12px", color: "#64748b" }}>{s.description || "—"}</td>
-                          <td style={{ padding: "10px 12px", textAlign: "right" }}>
-                            <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 4 }}>
-                              <IconButton
-                                iconProps={{ iconName: "Edit" }}
-                                title="Sửa tập quyền"
-                                onClick={() => handleOpenEditSetForm(s)}
-                                styles={{ root: { width: "28px", height: "28px" } }}
-                              />
-                              <IconButton
-                                iconProps={{ iconName: "Delete" }}
-                                title="Xóa tập quyền"
-                                onClick={() => handleDeleteSet(s.permissionSetCode)}
-                                styles={{ root: { width: "28px", height: "28px", color: "#ef4444" } }}
-                              />
-                            </Stack>
+                            </td>
+                            <td style={{ padding: "10px 12px", fontWeight: 600, color: "#0f172a" }}>{s.title}</td>
+                            <td style={{ padding: "10px 12px" }}>
+                              <TooltipHost content={actionTooltip}>
+                                <span style={{ backgroundColor: count > 0 ? "#f0fdf4" : "#f1f5f9", color: count > 0 ? "#166534" : "#94a3b8", fontSize: "11px", fontWeight: 600, padding: "2px 6px", borderRadius: "4px", border: `1px solid ${count > 0 ? "#bbf7d0" : "#cbd5e1"}` }}>
+                                  {count} hành động
+                                </span>
+                              </TooltipHost>
+                            </td>
+                            <td style={{ padding: "10px 12px", color: "#64748b" }}>{s.description || "—"}</td>
+                            <td style={{ padding: "10px 12px", textAlign: "right" }}>
+                              <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 4 }}>
+                                <IconButton
+                                  iconProps={{ iconName: "Edit" }}
+                                  title="Sửa tập quyền"
+                                  onClick={() => handleOpenEditSetForm(s)}
+                                  styles={{ root: { width: "28px", height: "28px" } }}
+                                />
+                                <IconButton
+                                  iconProps={{ iconName: "Delete" }}
+                                  title="Xóa tập quyền"
+                                  onClick={() => handleDeleteSet(s.permissionSetCode)}
+                                  styles={{ root: { width: "28px", height: "28px", color: "#ef4444" } }}
+                                />
+                              </Stack>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {sets.length === 0 && (
+                        <tr>
+                          <td colSpan={5} style={{ padding: "20px", textAlign: "center", color: "#94a3b8" }}>
+                            Chưa có tập quyền nào trong danh mục.
                           </td>
                         </tr>
-                      );
-                    })}
-                    {sets.length === 0 && (
-                      <tr>
-                        <td colSpan={5} style={{ padding: "20px", textAlign: "center", color: "#94a3b8" }}>
-                          Chưa có tập quyền nào trong danh mục.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </Stack>
           </PivotItem>
 
           {/* TAB 2: DANH MỤC MÃ HÀNH ĐỘNG */}
           <PivotItem headerText="Danh mục Mã Hành động" itemIcon="LightningBolt" itemKey="actions">
             <Stack tokens={{ childrenGap: 12 }} style={{ paddingTop: "12px" }}>
-              <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
+              <Stack
+                horizontal={!isMobile}
+                horizontalAlign="space-between"
+                verticalAlign={isMobile ? "stretch" : "center"}
+                tokens={{ childrenGap: 8 }}
+                style={{ width: "100%" }}
+              >
                 <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b" }}>
                   Danh sách Mã Hành động ({filteredActions.length} / {actions.length})
                 </Text>
@@ -591,10 +830,11 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                     onClick={handleOpenNewActionForm}
                     styles={{
                       root: {
-                        height: "32px",
+                        height: "34px",
                         borderRadius: "6px",
                         backgroundColor: "#0078d4",
                         fontSize: "12px",
+                        width: isMobile ? "100%" : "auto",
                       },
                     }}
                   >
@@ -654,8 +894,8 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
               )}
 
               {/* Toolbar Tìm kiếm & Filter */}
-              <Stack horizontal tokens={{ childrenGap: 12 }} verticalAlign="center">
-                <Stack.Item grow={1}>
+              <Stack horizontal={!isMobile} tokens={{ childrenGap: 8 }} verticalAlign="center" style={{ width: "100%" }}>
+                <Stack.Item grow={1} style={{ width: isMobile ? "100%" : "auto" }}>
                   <SearchBox
                     placeholder="Tìm theo Mã hoặc Tên hành động..."
                     value={actionSearch}
@@ -663,74 +903,131 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                     styles={{ root: { height: "32px", borderRadius: "6px" } }}
                   />
                 </Stack.Item>
-                <Stack.Item style={{ width: "220px" }}>
+                <Stack.Item style={{ width: isMobile ? "100%" : "220px" }}>
                   <Dropdown
                     placeholder="Lọc theo Module"
                     selectedKey={actionCategoryFilter}
                     options={[{ key: "ALL", text: "Tất cả phân loại" }, ...CATEGORY_OPTIONS]}
                     onChange={(_, opt) => opt && setActionCategoryFilter(opt.key as string)}
-                    styles={{ dropdown: { height: "32px", borderRadius: "6px" } }}
+                    onRenderOption={renderCategoryOption}
+                    onRenderTitle={renderCategoryTitle}
+                    styles={CATEGORY_DROPDOWN_STYLES}
                   />
                 </Stack.Item>
               </Stack>
 
-              {/* Table Danh sách Mã Hành động */}
-              <div style={{ border: "1px solid #cbd5e1", borderRadius: "8px", overflow: "hidden" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-                  <thead>
-                    <tr style={{ backgroundColor: "#f1f5f9", textAlign: "left", color: "#475569" }}>
-                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Mã Hành động</th>
-                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Tên / Mô tả Chức năng</th>
-                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Phân loại</th>
-                      <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, textAlign: "right" }}>Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredActions.map((act) => {
-                      const catStyle = CATEGORY_COLORS[act.category] || CATEGORY_COLORS.REP;
+              {/* List Danh sách Mã Hành động (Card List cho Mobile, Table cho Desktop) */}
+              {isMobile ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {filteredActions.map((act) => {
+                    const catStyle = CATEGORY_COLORS[act.category] || CATEGORY_COLORS.REP;
 
-                      return (
-                        <tr key={act.actionCode} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                          <td style={{ padding: "10px 12px" }}>
-                            <span style={{ fontFamily: "Consolas, monospace", backgroundColor: "#f1f5f9", color: "#0f172a", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", border: "1px solid #cbd5e1", fontSize: "12px" }}>
-                              {act.actionCode}
-                            </span>
-                          </td>
-                          <td style={{ padding: "10px 12px", color: "#1e293b", fontWeight: 500 }}>{act.title}</td>
-                          <td style={{ padding: "10px 12px" }}>
-                            <span style={{ fontSize: "11px", fontWeight: 700, color: catStyle.text, backgroundColor: catStyle.bg, border: `1px solid ${catStyle.border}`, padding: "2px 8px", borderRadius: "4px" }}>
-                              {act.category || "ADM"}
-                            </span>
-                          </td>
-                          <td style={{ padding: "10px 12px", textAlign: "right" }}>
-                            <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 4 }}>
-                              <IconButton
-                                iconProps={{ iconName: "Edit" }}
-                                title="Sửa mã hành động"
-                                onClick={() => handleOpenEditActionForm(act)}
-                                styles={{ root: { width: "28px", height: "28px" } }}
-                              />
-                              <IconButton
-                                iconProps={{ iconName: "Delete" }}
-                                title="Xóa mã hành động"
-                                onClick={() => handleDeleteAction(act.actionCode)}
-                                styles={{ root: { width: "28px", height: "28px", color: "#ef4444" } }}
-                              />
-                            </Stack>
+                    return (
+                      <div
+                        key={act.actionCode}
+                        style={{
+                          backgroundColor: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "8px",
+                          padding: "12px",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "8px",
+                          boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <span style={{ fontFamily: "Consolas, monospace", backgroundColor: "#f1f5f9", color: "#0f172a", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", border: "1px solid #cbd5e1", fontSize: "12px" }}>
+                            {act.actionCode}
+                          </span>
+                          <span style={{ fontSize: "11px", fontWeight: 700, color: catStyle.text, backgroundColor: catStyle.bg, border: `1px solid ${catStyle.border}`, padding: "2px 8px", borderRadius: "4px" }}>
+                            {act.category || "ADM"}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: "13px", color: "#1e293b", fontWeight: 500 }}>
+                          {act.title}
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "8px", borderTop: "1px solid #f1f5f9", marginTop: "4px" }}>
+                          <DefaultButton
+                            text="Chỉnh sửa"
+                            iconProps={{ iconName: "Edit" }}
+                            onClick={() => handleOpenEditActionForm(act)}
+                            styles={{ root: { height: "32px", fontSize: "12px", borderRadius: "6px" } }}
+                          />
+                          <DefaultButton
+                            text="Xóa"
+                            iconProps={{ iconName: "Delete" }}
+                            onClick={() => handleDeleteAction(act.actionCode)}
+                            styles={{ root: { height: "32px", fontSize: "12px", borderRadius: "6px", color: "#ef4444", borderColor: "#fca5a5" } }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {filteredActions.length === 0 && (
+                    <div style={{ padding: "20px", textAlign: "center", color: "#94a3b8", fontSize: "13px" }}>
+                      Không tìm thấy mã hành động nào phù hợp.
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ border: "1px solid #cbd5e1", borderRadius: "8px", overflow: "hidden" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+                    <thead>
+                      <tr style={{ backgroundColor: "#f1f5f9", textAlign: "left", color: "#475569" }}>
+                        <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, width: "240px" }}>Mã Hành động</th>
+                        <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600 }}>Tên / Mô tả Chức năng</th>
+                        <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, width: "160px" }}>Phân loại</th>
+                        <th style={{ padding: "10px 12px", borderBottom: "1px solid #cbd5e1", fontWeight: 600, textAlign: "right", width: "90px" }}>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredActions.map((act) => {
+                        const catStyle = CATEGORY_COLORS[act.category] || CATEGORY_COLORS.REP;
+
+                        return (
+                          <tr key={act.actionCode} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                            <td style={{ padding: "10px 12px" }}>
+                              <span style={{ fontFamily: "Consolas, monospace", backgroundColor: "#f1f5f9", color: "#0f172a", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", border: "1px solid #cbd5e1", fontSize: "12px" }}>
+                                {act.actionCode}
+                              </span>
+                            </td>
+                            <td style={{ padding: "10px 12px", color: "#1e293b", fontWeight: 500 }}>{act.title}</td>
+                            <td style={{ padding: "10px 12px" }}>
+                              <span style={{ fontSize: "11px", fontWeight: 700, color: catStyle.text, backgroundColor: catStyle.bg, border: `1px solid ${catStyle.border}`, padding: "2px 8px", borderRadius: "4px" }}>
+                                {act.category || "ADM"}
+                              </span>
+                            </td>
+                            <td style={{ padding: "10px 12px", textAlign: "right" }}>
+                              <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 4 }}>
+                                <IconButton
+                                  iconProps={{ iconName: "Edit" }}
+                                  title="Sửa mã hành động"
+                                  onClick={() => handleOpenEditActionForm(act)}
+                                  styles={{ root: { width: "28px", height: "28px" } }}
+                                />
+                                <IconButton
+                                  iconProps={{ iconName: "Delete" }}
+                                  title="Xóa mã hành động"
+                                  onClick={() => handleDeleteAction(act.actionCode)}
+                                  styles={{ root: { width: "28px", height: "28px", color: "#ef4444" } }}
+                                />
+                              </Stack>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {filteredActions.length === 0 && (
+                        <tr>
+                          <td colSpan={4} style={{ padding: "20px", textAlign: "center", color: "#94a3b8" }}>
+                            Không tìm thấy mã hành động nào phù hợp.
                           </td>
                         </tr>
-                      );
-                    })}
-                    {filteredActions.length === 0 && (
-                      <tr>
-                        <td colSpan={4} style={{ padding: "20px", textAlign: "center", color: "#94a3b8" }}>
-                          Không tìm thấy mã hành động nào phù hợp.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </Stack>
           </PivotItem>
         </Pivot>

@@ -1,230 +1,58 @@
 import * as React from 'react';
-import { DetailsList, DetailsListLayoutMode, SelectionMode, IColumn, DefaultButton, Icon } from '@fluentui/react';
-import { EffectiveDataScopeExpression } from '../../domain/models';
-import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
-import { AuditService } from '../../../../core/audit/services/AuditService';
-import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
+import { DefaultButton, DetailsList, DetailsListLayoutMode, IColumn, Icon, SelectionMode, Stack } from '@fluentui/react';
+import type { IPermissionPreviewResult, IPermissionPreviewRow } from '../../domain/models';
+import { PermissionPreviewSourceDrawer } from './PermissionPreviewSourceDrawer';
 
 export interface IPermissionMatrixTableProps {
-  actionScopes: Record<string, EffectiveDataScopeExpression>;
+  result: IPermissionPreviewResult | null;
 }
 
-interface IPermissionTableItem {
-  key: string;
-  actionCode: string;
-  scopeType: 'all' | 'keyed' | 'dynamic' | 'denied';
-  effectiveScopeText: string;
-  sourcesCount: number;
-  issuesCount: number;
-}
+const getScopeText = (row: IPermissionPreviewRow): string => {
+  const scope = row.effectiveScope;
+  if (scope.isSystemAdmin || scope.all) return 'Toàn quyền';
+  const keyed = Object.keys(scope.keyedScopes).map((key) => `${key}: ${(scope.keyedScopes as any)[key].join(', ')}`);
+  if (keyed.length) return keyed.join('; ');
+  if (scope.dynamicScopes.length) return scope.dynamicScopes.join(', ');
+  return 'Không có quyền';
+};
 
-export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ actionScopes }) => {
-  const auditVM = React.useMemo(() => {
-    const auditRepo = new MockAuditRepository();
-    const auditService = new AuditService(auditRepo);
-    return new AuditHistoryViewModel(auditService);
-  }, []);
+const decisionStyle = (decision: IPermissionPreviewRow['decision']): React.CSSProperties => {
+  if (decision === 'granted') return { background: '#dcfce7', color: '#166534', border: '1px solid #bbf7d0' };
+  if (decision === 'indeterminate') return { background: '#fff7ed', color: '#9a3412', border: '1px solid #fed7aa' };
+  return { background: '#fff1f2', color: '#be123c', border: '1px solid #fecdd3' };
+};
 
-  const [auditState, setAuditState] = React.useState({
-    isOpen: false,
-    isLoading: false,
-    versions: [],
-    errorMessage: null,
-    entityTitle: '',
-  });
-
-  const handleOpenAudit = async (actionCode: string) => {
-    const promise = auditVM.open('TSS_PermissionSets', 1, actionCode);
-    setAuditState({ ...auditVM });
-    await promise;
-    setAuditState({ ...auditVM });
-  };
-
-  const items: IPermissionTableItem[] = Object.entries(actionScopes).map(([code, scope]) => {
-    let scopeType: IPermissionTableItem['scopeType'] = 'denied';
-    let scopeText = 'Không có quyền';
-
-    if (scope.isSystemAdmin || scope.all) {
-      scopeType = 'all';
-      scopeText = 'Toàn quyền (Quản trị hệ thống)';
-    } else {
-      const keyedParts = Object.entries(scope.keyedScopes)
-        .filter(([, keys]) => Boolean(keys && keys.length > 0))
-        .map(([type, keys]) => `${type}=${(keys || []).join(', ')}`);
-      if (keyedParts.length > 0) {
-        scopeType = 'keyed';
-        scopeText = `Phạm vi theo khóa: ${keyedParts.join('; ')}`;
-      } else if (scope.dynamicScopes.length > 0) {
-        scopeType = 'dynamic';
-        scopeText = `Phạm vi động: ${scope.dynamicScopes.join(', ')}`;
-      }
-    }
-
-    if (scope.issues && scope.issues.length > 0) {
-      scopeText = `${scopeText} - ${scope.issues.length} lỗi cấu hình`;
-    }
-
-    return {
-      key: code,
-      actionCode: code,
-      scopeType,
-      effectiveScopeText: scopeText,
-      sourcesCount: scope.sources ? scope.sources.length : 0,
-      issuesCount: scope.issues ? scope.issues.length : 0,
-    };
-  });
-
+export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ result }) => {
+  const [selectedRow, setSelectedRow] = React.useState<IPermissionPreviewRow | null>(null);
+  const rows = result?.rows || [];
   const columns: IColumn[] = [
+    { key: 'action', name: 'Mã hành động', fieldName: 'actionCode', minWidth: 150, isResizable: true },
     {
-      key: 'col1',
-      name: 'Mã Hành động',
-      fieldName: 'actionCode',
-      minWidth: 140,
-      maxWidth: 220,
-      isResizable: true,
-      onRender: (item: IPermissionTableItem) => (
-        <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px' }}>
-          {item.actionCode}
+      key: 'decision', name: 'Kết quả', minWidth: 125,
+      onRender: (row: IPermissionPreviewRow) => (
+        <span style={{ ...decisionStyle(row.decision), borderRadius: 12, fontSize: 12, fontWeight: 600, padding: '4px 9px' }}>
+          {row.decision === 'granted' ? 'Được cấp' : row.decision === 'indeterminate' ? 'Không xác định' : 'Không có quyền'}
         </span>
       ),
     },
+    { key: 'scope', name: 'Phạm vi hiệu lực', minWidth: 180, onRender: (row: IPermissionPreviewRow) => getScopeText(row) },
+    { key: 'sources', name: 'Nguồn gán', minWidth: 95, onRender: (row: IPermissionPreviewRow) => `${row.sources.length} nguồn` },
+    { key: 'issues', name: 'Vấn đề', minWidth: 80, onRender: (row: IPermissionPreviewRow) => row.issues.length ? `${row.issues.length} lỗi` : '—' },
     {
-      key: 'col2',
-      name: 'Phạm vi Hiệu lực',
-      fieldName: 'effectiveScopeText',
-      minWidth: 240,
-      isResizable: true,
-      onRender: (item: IPermissionTableItem) => {
-        let bg = '#ffe4e6';
-        let color = '#be123c';
-        let border = '#fecdd3';
-
-        if (item.scopeType === 'all') {
-          bg = '#dcfce7';
-          color = '#15803d';
-          border = '#bbf7d0';
-        } else if (item.scopeType === 'keyed') {
-          bg = '#e0f2fe';
-          color = '#0369a1';
-          border = '#bae6fd';
-        } else if (item.scopeType === 'dynamic') {
-          bg = '#f3e8ff';
-          color = '#6b21a8';
-          border = '#e9d5ff';
-        }
-
-        return (
-          <span
-            style={{
-              backgroundColor: bg,
-              color: color,
-              border: `1px solid ${border}`,
-              fontSize: '11px',
-              fontWeight: 600,
-              padding: '3px 10px',
-              borderRadius: '12px',
-              display: 'inline-block',
-              lineHeight: '14px',
-            }}
-          >
-            {item.effectiveScopeText}
-          </span>
-        );
-      },
-    },
-    {
-      key: 'col3',
-      name: 'Số nguồn gán',
-      fieldName: 'sourcesCount',
-      minWidth: 100,
-      maxWidth: 120,
-      onRender: (item: IPermissionTableItem) => (
-        <span
-          style={{
-            backgroundColor: item.sourcesCount > 0 ? '#eff6ff' : '#f1f5f9',
-            color: item.sourcesCount > 0 ? '#1d4ed8' : '#64748b',
-            fontSize: '11px',
-            fontWeight: 600,
-            padding: '2px 8px',
-            borderRadius: '10px',
-            display: 'inline-block',
-          }}
-        >
-          {item.sourcesCount} nguồn
-        </span>
-      ),
-    },
-    {
-      key: 'col4',
-      name: 'Thao tác',
-      minWidth: 100,
-      maxWidth: 120,
-      onRender: (item: IPermissionTableItem) => (
-        <DefaultButton
-          text="Lịch sử"
-          iconProps={{ iconName: 'History' }}
-          disabled={item.sourcesCount === 0}
-          onClick={() => handleOpenAudit(item.actionCode)}
-          styles={{
-            root: {
-              height: '28px',
-              padding: '0 8px',
-              borderRadius: '6px',
-              borderColor: '#cbd5e1',
-              fontSize: '12px',
-              fontWeight: 600,
-            },
-            label: {
-              color: '#0078d4',
-            },
-            icon: {
-              color: '#0078d4',
-              fontSize: '12px',
-            },
-          }}
-        />
-      ),
+      key: 'actionButton', name: 'Thao tác', minWidth: 128,
+      onRender: (row: IPermissionPreviewRow) => <DefaultButton text="Xem nguồn gán" iconProps={{ iconName: 'Info' }} onClick={() => setSelectedRow(row)} />,
     },
   ];
 
-  return (
-    <div style={{ width: '100%' }}>
-      {items.length === 0 ? (
-        <div
-          style={{
-            padding: '32px 24px',
-            textAlign: 'center',
-            backgroundColor: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '10px',
-            margin: '12px 0',
-          }}
-        >
-          <Icon iconName="Search" style={{ fontSize: '28px', color: '#94a3b8', marginBottom: '8px' }} />
-          <div style={{ fontSize: '14px', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-            Chưa có dữ liệu ma trận phân quyền
-          </div>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>
-            Nhập email tài khoản nhân viên ở trên và bấm nút "Kiểm tra" để tải ma trận phân quyền.
-          </div>
-        </div>
-      ) : (
-        <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-          <DetailsList
-            items={items}
-            columns={columns}
-            layoutMode={DetailsListLayoutMode.justified}
-            selectionMode={SelectionMode.none}
-          />
-        </div>
-      )}
-      <AuditHistoryPanel
-        state={auditState}
-        onDismiss={() => {
-          auditVM.close();
-          setAuditState({ ...auditVM });
-        }}
-      />
-    </div>
-  );
+  if (!rows.length) {
+    return <Stack horizontalAlign="center" tokens={{ childrenGap: 8 }} styles={{ root: { border: '1px solid #e2e8f0', borderRadius: 8, padding: 28 } }}>
+      <Icon iconName="Search" styles={{ root: { fontSize: 26, color: '#64748b' } }} />
+      <span>Chưa có dữ liệu ma trận phân quyền.</span>
+    </Stack>;
+  }
+
+  return <div className="permission-preview-matrix">
+    <DetailsList items={rows} columns={columns} layoutMode={DetailsListLayoutMode.justified} selectionMode={SelectionMode.none} />
+    <PermissionPreviewSourceDrawer row={selectedRow} onDismiss={() => setSelectedRow(null)} />
+  </div>;
 };

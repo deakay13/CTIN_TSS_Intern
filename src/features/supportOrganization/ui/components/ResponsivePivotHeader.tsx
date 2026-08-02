@@ -14,6 +14,34 @@ export interface IResponsivePivotHeaderProps {
   items: IPivotTabItem[];
 }
 
+const CUSTOM_SCROLLBAR_STYLE = `
+.custom-scrollbar::-webkit-scrollbar,
+.custom-scrollbar *::-webkit-scrollbar {
+  width: 5px !important;
+  height: 5px !important;
+}
+.custom-scrollbar::-webkit-scrollbar-track,
+.custom-scrollbar *::-webkit-scrollbar-track {
+  background: transparent !important;
+  border-radius: 4px !important;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb,
+.custom-scrollbar *::-webkit-scrollbar-thumb {
+  background: #cbd5e1 !important;
+  border-radius: 4px !important;
+  transition: background 0.2s ease !important;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover,
+.custom-scrollbar *::-webkit-scrollbar-thumb:hover {
+  background: #0078d4 !important;
+}
+.custom-scrollbar,
+.custom-scrollbar * {
+  scrollbar-width: thin !important;
+  scrollbar-color: #cbd5e1 transparent !important;
+}
+`;
+
 export const ResponsivePivotHeader: React.FC<IResponsivePivotHeaderProps> = ({
   selectedKey,
   onSelectTab,
@@ -23,17 +51,20 @@ export const ResponsivePivotHeader: React.FC<IResponsivePivotHeaderProps> = ({
 
   if (isMobile) {
     return (
-      <div
-        style={{
-          display: "flex",
-          gap: "8px",
-          overflowX: "auto",
-          padding: "8px 12px",
-          background: "#ffffff",
-          borderBottom: "1px solid #e2e8f0",
-          WebkitOverflowScrolling: "touch",
-        }}
-      >
+      <React.Fragment>
+        <style>{CUSTOM_SCROLLBAR_STYLE}</style>
+        <div
+          className="custom-scrollbar"
+          style={{
+            display: "flex",
+            gap: "8px",
+            overflowX: "auto",
+            padding: "8px 12px",
+            background: "#ffffff",
+            borderBottom: "1px solid #e2e8f0",
+            WebkitOverflowScrolling: "touch",
+          }}
+        >
         {items.map((item) => {
           const isSelected = item.key === selectedKey;
           return (
@@ -64,6 +95,7 @@ export const ResponsivePivotHeader: React.FC<IResponsivePivotHeaderProps> = ({
           );
         })}
       </div>
+      </React.Fragment>
     );
   }
 

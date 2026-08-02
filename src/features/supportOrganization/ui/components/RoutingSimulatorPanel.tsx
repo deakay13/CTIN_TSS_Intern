@@ -158,6 +158,26 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
   const [isMaximized, setIsMaximized] = React.useState<boolean>(false);
 
+  React.useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+
+    let isDisposed = false;
+    void (async () => {
+      const loadPresets = viewModel.loadPresets();
+      forceUpdate();
+      await loadPresets;
+      if (!isDisposed) {
+        forceUpdate();
+      }
+    })();
+
+    return () => {
+      isDisposed = true;
+    };
+  }, [isOpen, viewModel]);
+
   const handleRunSimulation = async () => {
     await viewModel.runSimulation();
     forceUpdate();
@@ -272,7 +292,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
                 Mô phỏng Gợi ý Team
               </h2>
               <span style={{ fontSize: '12px', color: '#64748b' }}>
-                Thử nghiệm thuật toán định tuyến tự động dựa trên trọng số ngữ cảnh Ticket.
+                Ngữ cảnh nhập thủ công; không đọc, phân công hay cập nhật Ticket.
               </span>
             </div>
           </Stack>
@@ -339,6 +359,34 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
         </h4>
 
         <Stack tokens={{ childrenGap: 10 }}>
+          <Dropdown
+            label="Mẫu kiểm thử nhanh"
+            placeholder="Chọn Routing Scope đang active hoặc mẫu hệ thống"
+            selectedKey={viewModel.selectedPresetKey}
+            options={viewModel.presets.map(preset => ({
+              key: preset.key,
+              text: preset.text,
+            }))}
+            styles={FORM_DROPDOWN_STYLES}
+            onChange={(_, option) => {
+              if (!option?.key) {
+                return;
+              }
+              viewModel.applyPreset(String(option.key));
+              forceUpdate();
+            }}
+          />
+
+          {viewModel.isPresetLoading && (
+            <Spinner label="Đang tải mẫu kiểm thử..." size={SpinnerSize.small} />
+          )}
+
+          {viewModel.presetErrorMessage && (
+            <MessageBar messageBarType={MessageBarType.error}>
+              {viewModel.presetErrorMessage}
+            </MessageBar>
+          )}
+
           <TextField
             label="Mã dự án (Project Key)"
             placeholder="Ví dụ: PROJ-CRM"
