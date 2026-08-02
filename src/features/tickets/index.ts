@@ -71,8 +71,8 @@ export {
 export { TicketCommandService, type ITicketCommandStore } from "./services/TicketCommandService";
 export { TicketQueryService } from "./services/TicketQueryService";
 export { default as MockTicketStore } from "./adapters/mock/MockTicketStore";
-export { default as SharePointTicketStore } from "./adapters/sharepoint/SharePointTicketStore";
-export { default as SharePointTicketParticipantRepository, type TicketParticipantRole } from "./adapters/sharepoint/SharePointTicketParticipantRepository";
+export { default as SharePointTicketStore } from "./adapters/sharepointAdapter/SharePointTicketStore";
+export { default as SharePointTicketParticipantRepository, type TicketParticipantRole } from "./adapters/sharepointAdapter/SharePointTicketParticipantRepository";
 export {
   MockTicketAccessGateway,
   MockTicketMasterDataGateway,
