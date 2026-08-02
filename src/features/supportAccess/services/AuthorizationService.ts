@@ -9,6 +9,7 @@ import { AuthorizationPolicy } from '../domain/policies/AuthorizationPolicy';
 import { AntiLockoutPolicy } from '../domain/policies/AntiLockoutPolicy';
 import {
   EffectiveDataScopeExpression,
+  IEffectivePermissionEvaluation,
   IAuthorizationPrincipalContext,
   IDataScopeResourceSnapshot,
 } from '../domain/models';
@@ -30,25 +31,46 @@ export class AuthorizationService {
     context: IAuthorizationPrincipalContext,
     actionCode: string
   ): Promise<EffectiveDataScopeExpression> {
+    return (await this.evaluateAction(context, actionCode)).effectiveScope;
+  }
+
+  public async evaluateAction(
+    context: IAuthorizationPrincipalContext,
+    actionCode: string,
+  ): Promise<IEffectivePermissionEvaluation> {
+    const results = await this.evaluateActions(context, [actionCode]);
+    return results[actionCode];
+  }
+
+  public async evaluateActions(
+    context: IAuthorizationPrincipalContext,
+    actionCodes: readonly string[],
+  ): Promise<Record<string, IEffectivePermissionEvaluation>> {
     const principals = this.principalResolver.resolvePrincipals(context);
-    const principalKeys = principals.map(p => p.key);
-
-    const allAssignments = await this.assignmentRepo.getAllAssignments();
-    const userAssignments = await this.assignmentRepo.getAssignmentsByPrincipals(principalKeys);
-
-    const sets = await this.setRepo.getPermissionSets();
+    const principalKeys = principals.map((principal) => principal.key);
+    const [allAssignments, knownAssignments, permissionSets] = await Promise.all([
+      this.assignmentRepo.getAllAssignments(),
+      this.assignmentRepo.getAssignmentsByPrincipals(principalKeys),
+      this.setRepo.getPermissionSets(),
+    ]);
     const hasActiveSystemAdminAssignment = allAssignments.some(
-      (assignment) => assignment.isActive && assignment.permissionSetCode === SYSTEM_ADMIN_SET_CODE
+      (assignment) => assignment.isActive && assignment.permissionSetCode === SYSTEM_ADMIN_SET_CODE,
     );
+    const uniqueActionCodes = Array.from(new Set(actionCodes));
+    const result: Record<string, IEffectivePermissionEvaluation> = {};
 
-    return this.effectivePermissionEvaluator.evaluate({
-      actionCode,
-      permissionSets: sets,
-      knownAssignments: userAssignments,
-      m365ImpactAssignments: [],
-      hasActiveSystemAdminAssignment,
-      isSiteAdminFallback: context.isSiteAdminFallback === true,
-    }).effectiveScope;
+    uniqueActionCodes.forEach((actionCode) => {
+      const isBootstrapAction = actionCode === 'adm.manage_roles' || actionCode === 'adm.permission.view';
+      result[actionCode] = this.effectivePermissionEvaluator.evaluate({
+        actionCode,
+        permissionSets,
+        knownAssignments,
+        m365ImpactAssignments: [],
+        hasActiveSystemAdminAssignment,
+        isSiteAdminFallback: context.isSiteAdminFallback === true && isBootstrapAction,
+      });
+    });
+    return result;
   }
 
   public async isResourceAllowed(

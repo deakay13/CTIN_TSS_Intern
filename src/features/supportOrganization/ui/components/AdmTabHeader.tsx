@@ -126,7 +126,7 @@ export const AdmTabHeader: React.FC<IAdmTabHeaderProps> = ({
         borderRadius: "10px",
         padding: isMobile ? "10px 12px" : "18px 20px",
         boxShadow: "0 2px 8px rgba(0, 120, 212, 0.06)",
-        marginBottom: isMobile ? "10px" : "16px",
+        marginBottom: 0,
         width: "100%",
         boxSizing: "border-box",
       }}

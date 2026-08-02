@@ -1,6 +1,11 @@
 import { IPermissionAssignmentRepository } from '../interfaces';
 import { PermissionAssignment } from '../../domain/models';
-import { DATA_SCOPE_TYPES, SYSTEM_ADMIN_SET_CODE } from '../../constants';
+import {
+  ADM_COORDINATOR_SET_CODE,
+  ADM_TEAM_LEAD_SET_CODE,
+  DATA_SCOPE_TYPES,
+  SYSTEM_ADMIN_SET_CODE,
+} from '../../constants';
 
 export class MockPermissionAssignmentRepository implements IPermissionAssignmentRepository {
   private assignments: PermissionAssignment[] = [
@@ -15,9 +20,27 @@ export class MockPermissionAssignmentRepository implements IPermissionAssignment
     },
     {
       id: 2,
-      principalKey: 'agent@ctin.vn',
+      principalKey: 'coordinator@ctin.vn',
       principalType: 'User',
       permissionSetId: 2,
+      permissionSetCode: ADM_COORDINATOR_SET_CODE,
+      dataScopeJson: JSON.stringify({ scopeType: DATA_SCOPE_TYPES.ALL }),
+      isActive: true
+    },
+    {
+      id: 3,
+      principalKey: 'teamlead@ctin.vn',
+      principalType: 'User',
+      permissionSetId: 3,
+      permissionSetCode: ADM_TEAM_LEAD_SET_CODE,
+      dataScopeJson: JSON.stringify({ scopeType: DATA_SCOPE_TYPES.ALL }),
+      isActive: true
+    },
+    {
+      id: 4,
+      principalKey: 'agent@ctin.vn',
+      principalType: 'User',
+      permissionSetId: 4,
       permissionSetCode: 'TKT_AGENT',
       dataScopeJson: JSON.stringify({ scopeType: DATA_SCOPE_TYPES.REGION, keys: ['MB', 'MN'] }),
       isActive: true

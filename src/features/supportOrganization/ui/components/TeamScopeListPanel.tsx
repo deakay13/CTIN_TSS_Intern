@@ -108,14 +108,12 @@ function getPriorityBadgeStyle(priority: number): {
   bg: string;
   color: string;
   border: string;
-  icon?: string;
 } {
   if (priority <= 10) {
     return {
       bg: '#f3e8ff',
       color: '#6b21a8',
       border: '#e9d5ff',
-      icon: '⚡',
     };
   }
   if (priority <= 20) {
@@ -123,7 +121,6 @@ function getPriorityBadgeStyle(priority: number): {
       bg: '#fff7ed',
       color: '#c2410c',
       border: '#ffedd5',
-      icon: '🔥',
     };
   }
   if (priority <= 30) {
@@ -251,13 +248,10 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
               backgroundColor: styleInfo.bg,
               color: styleInfo.color,
               border: `1px solid ${styleInfo.border}`,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
+              display: 'inline-block',
               boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
             }}
           >
-            {styleInfo.icon && <span>{styleInfo.icon}</span>}
             Ưu tiên {item.priority}
           </span>
         );

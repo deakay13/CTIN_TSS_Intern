@@ -36,4 +36,16 @@ describe('DataScopeConfigValidator', () => {
     expect(result.isValid).toBe(false);
     expect((result as { issue: { code: string } }).issue.code).toBe(expectedCode);
   });
+
+  it('logs JSON diagnostics when the configured value is HTML instead of JSON', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const htmlValue = '<div class="ExternalClass">&#123;&quot;scopeType&quot;:&quot;All&quot;&#125;</div>';
+
+    DataScopeConfigValidator.parse(htmlValue);
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"event": "ADM_DATA_SCOPE_JSON_PARSE_FAILED"'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"looksLikeHtml": true'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"containsHtmlEntities": true'));
+    warn.mockRestore();
+  });
 });

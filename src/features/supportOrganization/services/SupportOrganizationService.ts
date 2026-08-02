@@ -7,6 +7,8 @@ import { SinglePrimaryLeaderPolicy } from '../domain/policies/SinglePrimaryLeade
 import { ActiveMemberPolicy } from '../domain/policies/ActiveMemberPolicy';
 import { DeactivationSafetyPolicy } from '../domain/policies/DeactivationSafetyPolicy';
 import { EmployeeRoleResolver } from '../domain/policies/EmployeeRoleResolver';
+import { PERMISSION_ACTION_CODES } from '../../supportAccess/constants';
+import type { IAdmActionAuthorizer } from '../../supportAccess/services/AdmAccessService';
 
 export type AssignableTeamValidationResult =
   | { isValid: true; teamCode: string }
@@ -21,7 +23,8 @@ export class SupportOrganizationService {
   constructor(
     tssEmpRepo: ITssEmployeeRepository | any,
     teamRepo?: ISupportTeamRepository,
-    hrmRepo?: IHrmReadRepository
+    hrmRepo?: IHrmReadRepository,
+    private readonly authorizer?: IAdmActionAuthorizer,
   ) {
     if (teamRepo && hrmRepo) {
       this.tssEmpRepo = tssEmpRepo;
@@ -49,6 +52,7 @@ export class SupportOrganizationService {
 
   // Phase 2 Domain Service Methods
   public async getAllTssEmployees(): Promise<ITssEmployee[]> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_EMPLOYEE_READ);
     const employees = await this.tssEmpRepo.getAll();
     const allMembers = this.teamRepo ? await this.teamRepo.getAllMembers() : [];
     return employees.map((emp) => ({
@@ -58,10 +62,12 @@ export class SupportOrganizationService {
   }
 
   public async searchHrmEmployees(query: string, departmentId?: string): Promise<IHrmEmployeeSnapshot[]> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_EMPLOYEE_READ);
     return this.hrmRepo.searchHrmEmployees(query, departmentId);
   }
 
   public async allocateEmployee(hrmEmployeeId: string, tssRole: TssRole): Promise<ITssEmployee> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_EMPLOYEE_SYNC);
     const existing = await this.tssEmpRepo.getByEmployeeId(hrmEmployeeId);
     if (existing) {
       return this.tssEmpRepo.update(existing.id, { isTssAllocated: true, tssRole, status: 'Active' });
@@ -86,6 +92,7 @@ export class SupportOrganizationService {
   }
 
   public async updateEmployeeStatus(employeeId: string, status: 'Active' | 'Inactive'): Promise<ITssEmployee> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_EMPLOYEE_SYNC);
     const employees = await this.tssEmpRepo.getAll();
     const emp = employees.find((e) => e.id === employeeId || e.employeeId === employeeId);
     if (!emp) throw new Error(`TSS Employee ${employeeId} not found.`);
@@ -103,6 +110,7 @@ export class SupportOrganizationService {
   }
 
   public async getAllTeams(): Promise<ISupportTeam[]> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE);
     return this.teamRepo.getAllTeams();
   }
 
@@ -135,6 +143,7 @@ export class SupportOrganizationService {
   }
 
   public async getTeamMembers(teamId: string): Promise<ITeamMember[]> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE);
     return this.teamRepo.getTeamMembers(teamId);
   }
 
@@ -142,6 +151,7 @@ export class SupportOrganizationService {
     team: Omit<ISupportTeam, 'id' | 'createdDate' | 'modifiedDate'>,
     members: ITeamMember[]
   ): Promise<ISupportTeam> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE);
     const allTeams = await this.teamRepo.getAllTeams();
     const existingCode = allTeams.find((t) => t.teamCode.toLowerCase() === team.teamCode.toLowerCase());
     if (existingCode) throw new Error(`Team Code ${team.teamCode} đã tồn tại.`);
@@ -168,6 +178,7 @@ export class SupportOrganizationService {
     updates: Partial<ISupportTeam>,
     members?: ITeamMember[]
   ): Promise<ISupportTeam> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE);
     if (updates.teamCode || updates.teamName) {
       const allTeams = await this.teamRepo.getAllTeams();
       if (updates.teamCode) {

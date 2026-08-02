@@ -2,6 +2,8 @@ import { PermissionAssignment, PermissionSet, PrincipalType } from '../../domain
 import { IPermissionAssignmentRepository, IPermissionSetRepository } from '../../repositories/interfaces';
 import { AuthorizationService } from '../../services/AuthorizationService';
 import { DataScopeConfigValidator } from '../../domain/policies/DataScopeConfigValidator';
+import { PERMISSION_ACTION_CODES } from '../../constants';
+import type { IAdmActionAuthorizer } from '../../services/AdmAccessService';
 
 export class PermissionAssignmentViewModel {
   public assignments: PermissionAssignment[] = [];
@@ -14,10 +16,12 @@ export class PermissionAssignmentViewModel {
   constructor(
     private readonly assignmentRepo: IPermissionAssignmentRepository,
     private readonly setRepo: IPermissionSetRepository,
-    private readonly authService: AuthorizationService
+    private readonly authService: AuthorizationService,
+    private readonly authorizer?: IAdmActionAuthorizer,
   ) {}
 
   public async loadData(): Promise<void> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES);
     this.isLoading = true;
     this.errorMessage = null;
     try {
@@ -35,6 +39,7 @@ export class PermissionAssignmentViewModel {
   }
 
   public openCreateDialog(): void {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES);
     this.isCreateDialogOpen = true;
     this.errorMessage = null;
     this.successMessage = null;
@@ -61,6 +66,7 @@ export class PermissionAssignmentViewModel {
     this.successMessage = null;
 
     try {
+      this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES);
       const rawScope = params.dataScopeJson || '{"scopeType":"All"}';
       const validation = DataScopeConfigValidator.parse(rawScope);
       if (!validation.isValid) {
@@ -94,6 +100,7 @@ export class PermissionAssignmentViewModel {
     this.successMessage = null;
 
     try {
+      this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES);
       await this.authService.deactivateAssignment(id);
       this.assignments = this.assignments.map((a) =>
         String(a.id) === String(id) ? { ...a, isActive: false } : a

@@ -11,6 +11,20 @@ import type {
 
 const DATA_SCOPE_VALUES = Object.values(DATA_SCOPE_TYPES) as DataScopeType[];
 
+const logInvalidJson = (json: string, error: unknown): void => {
+  const trimmedJson = json.trim();
+  console.warn(JSON.stringify({
+    event: 'ADM_DATA_SCOPE_JSON_PARSE_FAILED',
+    source: 'DataScopeConfigValidator.parse',
+    stage: 'JSON.parse',
+    error: error instanceof Error ? error.message : String(error),
+    inputLength: json.length,
+    startsWith: trimmedJson.slice(0, 80),
+    looksLikeHtml: trimmedJson.startsWith('<'),
+    containsHtmlEntities: /&(?:quot|#\d+|amp|lt|gt);/i.test(trimmedJson),
+  }, null, 2));
+};
+
 const invalid = (
   code: DataScopeIssueCode,
   message: string
@@ -25,7 +39,8 @@ export class DataScopeConfigValidator {
     let value: unknown;
     try {
       value = JSON.parse(json);
-    } catch {
+    } catch (error) {
+      logInvalidJson(json, error);
       return invalid('INVALID_JSON', 'Cấu hình phạm vi dữ liệu không phải JSON hợp lệ.');
     }
 

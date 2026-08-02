@@ -9,6 +9,8 @@ import { ITeamScopeRepository } from '../../repositories/ITeamScopeRepository';
 import { ISupportTeamRepository } from '../../repositories/ISupportTeamRepository';
 import { MockTeamScopeRepository } from '../../repositories/MockTeamScopeRepository';
 import { TEAM_MEMBER_ROLES, TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
+import { PERMISSION_ACTION_CODES } from '../../../supportAccess/constants';
+import type { IAdmActionAuthorizer } from '../../../supportAccess/services/AdmAccessService';
 
 export interface ISupportTeamFormData {
   teamCode: string;
@@ -54,7 +56,8 @@ export class SupportTeamViewModel {
   constructor(
     public service: SupportOrganizationService,
     routingService?: RoutingService,
-    scopeRepo?: ITeamScopeRepository
+    scopeRepo?: ITeamScopeRepository,
+    private readonly authorizer?: IAdmActionAuthorizer,
   ) {
     if (routingService) {
       this.routingService = routingService;
@@ -445,6 +448,7 @@ export class SupportTeamViewModel {
   }
 
   public async loadTeamScopes(teamId: string): Promise<void> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE);
     if (!teamId) {
       this.currentTeamScopes = [];
       return;
@@ -457,6 +461,7 @@ export class SupportTeamViewModel {
   }
 
   public async saveTeamScope(scope: Omit<ITeamScope, 'id'> & { id?: string }): Promise<ITeamScope> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE);
     this.scopeErrorMessage = undefined;
     try {
       let resultScope: ITeamScope;
@@ -488,6 +493,7 @@ export class SupportTeamViewModel {
   }
 
   public async deleteTeamScope(scopeId: string): Promise<boolean> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE);
     this.scopeErrorMessage = undefined;
     try {
       const result = await this.routingService.deleteTeamScope(scopeId);

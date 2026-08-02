@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Icon } from '@fluentui/react/lib/Icon';
+import { Callout, DirectionalHint } from '@fluentui/react';
 
 import type { IUserInfo } from '../../models';
 import styles from '../styles/FormControls.module.scss';
@@ -16,6 +17,7 @@ export interface IMembersPickerProps {
   isLoading?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  badgeVariant?: 'primary' | 'backup';
 }
 
 const MembersPicker: React.FC<IMembersPickerProps> = ({
@@ -29,6 +31,7 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
   isLoading = false,
   disabled = false,
   placeholder = 'Nhập email hoặc tên đăng nhập và nhấn Enter',
+  badgeVariant = 'primary',
 }) => {
   const [inputValue, setInputValue] = useState<string>('');
   const [error, setError] = useState<string>('');
@@ -157,6 +160,8 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
     onChange?.(nextMembers);
   };
 
+  const inputRef = useRef<HTMLInputElement>(null);
+
   const wrapperClassName = [styles.fieldGroup, styles.fieldGroupFull, className].filter(Boolean).join(' ');
   const inputClassName = [styles.inputControl, error ? styles.inputControlError : ''].filter(Boolean).join(' ');
 
@@ -167,6 +172,7 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
         <div className={styles.memberPickerInputRow}>
           <div className={styles.memberInputWrapper}>
             <input
+              ref={inputRef}
               className={inputClassName}
               placeholder={placeholder}
               value={inputValue}
@@ -179,30 +185,53 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
               onKeyDown={handleKeyDown}
               disabled={isEnsuring || disabled}
               onFocus={() => setIsDropdownOpen(true)}
-              onBlur={() => setTimeout(() => setIsDropdownOpen(false), 150)}
+              onClick={() => setIsDropdownOpen(true)}
             />
-            {isDropdownOpen && (
-              <div className={styles.memberSuggestions}>
-                {isLoading ? (
-                  <div className={styles.memberSuggestionLoading}>Đang tải người dùng...</div>
-                ) : (
-                  filteredSuggestions.map((user) => (
-                    <button
-                      key={user.id ?? user.loginName ?? user.email ?? user.title}
-                      type="button"
-                      className={styles.memberSuggestionItem}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => void handleSelectSuggestion(user)}
-                    >
-                      <span className={styles.memberSuggestionName}>{user.title ?? user.email ?? user.loginName}</span>
-                      {user.email && <span className={styles.memberSuggestionEmail}>{user.email}</span>}
-                    </button>
-                  ))
-                )}
-                {!isLoading && filteredSuggestions.length === 0 && (
-                  <div className={styles.memberSuggestionEmpty}>Không có gợi ý phù hợp.</div>
-                )}
-              </div>
+            {isDropdownOpen && inputRef.current && (
+              <Callout
+                target={inputRef.current}
+                onDismiss={() => setIsDropdownOpen(false)}
+                directionalHint={DirectionalHint.bottomLeftEdge}
+                isBeakVisible={false}
+                gapSpace={4}
+                preventDismissOnScroll={true}
+                setInitialFocus={false}
+                calloutWidth={inputRef.current.clientWidth || 320}
+                className="adm-dropdown-callout"
+                styles={{
+                  root: { zIndex: 100000 },
+                  calloutMain: {
+                    borderRadius: '8px',
+                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.18)',
+                    border: '1px solid #cbd5e1',
+                    maxHeight: '240px',
+                    overflowY: 'auto',
+                    backgroundColor: '#ffffff',
+                  },
+                }}
+              >
+                <div style={{ padding: '4px 0' }}>
+                  {isLoading ? (
+                    <div className={styles.memberSuggestionLoading}>Đang tải người dùng...</div>
+                  ) : (
+                    filteredSuggestions.map((user) => (
+                      <button
+                        key={user.id ?? user.loginName ?? user.email ?? user.title}
+                        type="button"
+                        className={styles.memberSuggestionItem}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => void handleSelectSuggestion(user)}
+                      >
+                        <span className={styles.memberSuggestionName}>{user.title ?? user.email ?? user.loginName}</span>
+                        {user.email && <span className={styles.memberSuggestionEmail}>{user.email}</span>}
+                      </button>
+                    ))
+                  )}
+                  {!isLoading && filteredSuggestions.length === 0 && (
+                    <div className={styles.memberSuggestionEmpty}>Không có gợi ý phù hợp.</div>
+                  )}
+                </div>
+              </Callout>
             )}
           </div>
         </div>
@@ -210,17 +239,101 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
       {error && <span className={styles.fieldError}>{error}</span>}
       {members.length > 0 ? (
         <div className={styles.memberChips}>
-          {members.map((member, index) => (
-            <span key={`member-${member.id ?? member.loginName ?? member.email ?? member.title ?? index}`} className={styles.memberChip}>
-              <Icon iconName="Contact" className={styles.memberChipIcon} />
-              <span className={styles.memberChipText}>{member.title ?? member.displayName ?? member.email ?? member.loginName}</span>
-              {!disabled && (
-                <button type="button" className={styles.memberChipRemove} onClick={() => handleRemoveMember(index)}>
-                  <Icon iconName="Cancel" />
-                </button>
-              )}
-            </span>
-          ))}
+          {members.map((member, index) => {
+            const { name, code, initials } = parseUserInfo(member);
+            const isPrimary = badgeVariant === 'primary';
+            const avatarBg = isPrimary ? '#0078d4' : '#d97706';
+            const pillBg = isPrimary ? '#eff6ff' : '#fffbe strain';
+            const pillBgColor = isPrimary ? '#eff6ff' : '#fff7ed';
+            const pillBorder = isPrimary ? '#bfdbfe' : '#fed7aa';
+            const codeBg = isPrimary ? '#dbeafe' : '#ffedd5';
+            const codeColor = isPrimary ? '#0078d4' : '#c2410c';
+
+            return (
+              <div
+                key={`member-${member.id ?? member.loginName ?? member.email ?? member.title ?? index}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '4px 10px 4px 5px',
+                  borderRadius: '20px',
+                  backgroundColor: pillBgColor,
+                  border: `1px solid ${pillBorder}`,
+                  transition: 'all 0.15s ease-in-out',
+                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+                  maxWidth: '100%',
+                }}
+              >
+                <div
+                  style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '50%',
+                    backgroundColor: avatarBg,
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    flexShrink: 0,
+                  }}
+                >
+                  {initials}
+                </div>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                  {name}
+                </span>
+                {code && (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      fontFamily: 'Consolas, Monaco, monospace',
+                      padding: '1px 6px',
+                      borderRadius: '4px',
+                      backgroundColor: codeBg,
+                      color: codeColor,
+                      whiteSpace: 'nowrap',
+                      lineHeight: '1.3',
+                    }}
+                  >
+                    {code}
+                  </span>
+                )}
+                {!disabled && (
+                  <button
+                    type="button"
+                    title="Xóa thành viên"
+                    onClick={() => handleRemoveMember(index)}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      color: '#64748b',
+                      cursor: 'pointer',
+                      padding: '2px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: '50%',
+                      marginLeft: '2px',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = '#f1f5f9';
+                      e.currentTarget.style.color = '#ef4444';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                      e.currentTarget.style.color = '#64748b';
+                    }}
+                  >
+                    <Icon iconName="Cancel" style={{ fontSize: '10px' }} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : disabled ? (
         <div style={{ fontSize: '14px', color: '#605e5c', paddingTop: '4px' }}>Chưa có thông tin.</div>
@@ -228,6 +341,37 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
     </div>
   );
 };
+
+function parseUserInfo(member: IUserInfo): { name: string; code: string; initials: string } {
+  let name = member.displayName || '';
+  let code = member.loginName || member.email || '';
+
+  if (!name && member.title) {
+    const match = member.title.match(/^(.*?)(?:\s*\((.*?)\))?$/);
+    if (match) {
+      name = match[1].trim();
+      if (!code && match[2]) {
+        code = match[2].trim();
+      }
+    } else {
+      name = member.title;
+    }
+  }
+
+  if (!name) {
+    name = String(member.id || 'N/A');
+  }
+
+  const parts = name.trim().split(/\s+/);
+  let initials = 'U';
+  if (parts.length === 1) {
+    initials = parts[0].substring(0, 2).toUpperCase();
+  } else if (parts.length > 1) {
+    initials = (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  return { name, code, initials };
+}
 
 function normalizeIdentifier(value: string): string {
   return value.trim().toLowerCase().replace(/^i:0#.f\|membership\|/, '');

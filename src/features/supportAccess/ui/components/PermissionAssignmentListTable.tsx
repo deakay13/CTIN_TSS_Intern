@@ -9,26 +9,46 @@ import {
   Icon,
   DefaultButton,
   PrimaryButton,
-  Dialog,
-  DialogType,
-  DialogFooter,
   Spinner,
   SpinnerSize,
 } from "@fluentui/react";
 import { PermissionAssignment, PrincipalType } from "../../domain/models";
 import { SYSTEM_ADMIN_SET_CODE } from "../../constants";
 import { useIsMobile } from "@core/hooks";
-import { Modal, ModalDangerButton, ModalSecondaryButton } from "@core/ui/Modal";
-
-
+import { Modal, ModalDangerButton, ModalPrimaryButton, ModalSecondaryButton } from "@core/ui/Modal";
 
 export interface IPermissionAssignmentListTableProps {
   assignments: PermissionAssignment[];
   isLoading: boolean;
-  onDeactivate: (id: number | string) => Promise<boolean>;
-  onViewScope?: (dataScopeJson: string) => void;
+  onDeactivate: (id: number | string) => Promise<{ success: boolean; message?: string }> | Promise<boolean>;
+  onViewScope: (assignment: PermissionAssignment) => void;
   onOpenCreateDialog?: () => void;
 }
+
+const getScopePreviewButtonStyles = (height: number) => ({
+  root: {
+    height,
+    padding: "0 10px",
+    fontSize: "12px",
+    borderRadius: "4px",
+    color: "#005a9e",
+    backgroundColor: "#ffffff",
+    borderColor: "#0078d4",
+    boxShadow: "0 1px 2px rgba(0, 120, 212, 0.18)",
+    selectors: {
+      ":hover": {
+        color: "#ffffff",
+        backgroundColor: "#0078d4",
+        borderColor: "#0078d4",
+        boxShadow: "0 2px 5px rgba(0, 120, 212, 0.3)",
+      },
+      ":focus-visible": {
+        outline: "2px solid #005a9e",
+        outlineOffset: "2px",
+      },
+    },
+  },
+});
 
 export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTableProps> = ({
   assignments,
@@ -39,6 +59,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
 }) => {
   const isMobile = useIsMobile();
   const [deactivatingId, setDeactivatingId] = React.useState<number | string | null>(null);
+  const [deactivateAlertMessage, setDeactivateAlertMessage] = React.useState<string | null>(null);
 
   const getPrincipalBadge = (type: PrincipalType) => {
     switch (type) {
@@ -166,15 +187,9 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
         <DefaultButton
           text="Xem phễu"
           iconProps={{ iconName: "Filter" }}
-          onClick={() => onViewScope && onViewScope(item.dataScopeJson)}
-          styles={{
-            root: {
-              height: "26px",
-              padding: "0 8px",
-              fontSize: "12px",
-              borderRadius: "4px",
-            },
-          }}
+          ariaLabel={`Xem phễu lọc cho ${item.principalKey}`}
+          onClick={() => onViewScope(item)}
+          styles={getScopePreviewButtonStyles(30)}
         />
       ),
     },
@@ -235,8 +250,14 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
 
   const handleConfirmDeactivate = async () => {
     if (deactivatingId !== null) {
-      await onDeactivate(deactivatingId);
+      const targetId = deactivatingId;
       setDeactivatingId(null);
+      const res = await onDeactivate(targetId);
+      if (typeof res === "object" && res !== null && res.success === false) {
+        setDeactivateAlertMessage(res.message || "Không thể hủy gán phân quyền.");
+      } else if (res === false) {
+        setDeactivateAlertMessage("Không thể hủy gán phân quyền.");
+      }
     }
   };
 
@@ -346,12 +367,22 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                 >
                   {item.permissionSetCode}
                 </span>
+              </Stack>
 
+              <Stack horizontal tokens={{ childrenGap: 8 }} style={{ marginTop: 12 }}>
+                <DefaultButton
+                  text="Xem phễu"
+                  iconProps={{ iconName: "Filter" }}
+                  ariaLabel={`Xem phễu lọc cho ${item.principalKey}`}
+                  onClick={() => onViewScope(item)}
+                  styles={{ root: { ...getScopePreviewButtonStyles(44).root, flex: 1 } }}
+                />
                 <DefaultButton
                   text="Hủy gán"
                   iconProps={{ iconName: "Delete" }}
                   disabled={!item.isActive || isLoading}
                   onClick={() => setDeactivatingId(item.id)}
+                  styles={{ root: { height: 44, flex: 1 } }}
                 />
               </Stack>
             </div>
@@ -364,7 +395,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
   return (
     <>
       {onOpenCreateDialog && (
-        <Stack horizontal horizontalAlign="space-between" verticalAlign="center" style={{ marginBottom: "12px" }}>
+        <Stack horizontal horizontalAlign="space-between" verticalAlign="center" style={{ marginBottom: "6px" }}>
           <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b" }}>
             Danh sách Bản ghi Gán phân quyền ({assignments.length})
           </Text>
@@ -393,6 +424,10 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
         layoutMode={DetailsListLayoutMode.justified}
         selectionMode={SelectionMode.none}
         isHeaderVisible
+        styles={{
+          root: { marginTop: 0, paddingTop: 0 },
+          headerWrapper: { marginTop: 0, paddingTop: 0 },
+        }}
       />
 
       <Modal
@@ -416,7 +451,25 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
           Bạn có chắc chắn muốn hủy kích hoạt bản ghi phân quyền này không? Hành động này có thể làm thay đổi ma trận hiệu lực của đối tượng.
         </Text>
       </Modal>
+
+      <Modal
+        isOpen={deactivateAlertMessage !== null}
+        onClose={() => setDeactivateAlertMessage(null)}
+        title="Không thể Hủy gán phân quyền"
+        headerIcon="ErrorBadge"
+        size="small"
+        footer={
+          <Stack horizontal horizontalAlign="end">
+            <ModalPrimaryButton onClick={() => setDeactivateAlertMessage(null)}>
+              Đã hiểu
+            </ModalPrimaryButton>
+          </Stack>
+        }
+      >
+        <Text style={{ fontSize: "13px", color: "#334155" }}>
+          {deactivateAlertMessage}
+        </Text>
+      </Modal>
     </>
   );
 };
-

@@ -1,6 +1,11 @@
 import { IPermissionSetRepository } from '../interfaces';
 import { PermissionSet } from '../../domain/models';
-import { SYSTEM_ADMIN_SET_CODE, PERMISSION_ACTION_CODES } from '../../constants';
+import {
+  ADM_COORDINATOR_SET_CODE,
+  ADM_TEAM_LEAD_SET_CODE,
+  SYSTEM_ADMIN_SET_CODE,
+  PERMISSION_ACTION_CODES,
+} from '../../constants';
 
 export class MockPermissionSetRepository implements IPermissionSetRepository {
   private sets: PermissionSet[] = [
@@ -8,16 +13,34 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
       id: 1,
       permissionSetCode: SYSTEM_ADMIN_SET_CODE,
       title: 'Quản trị viên Hệ thống (System Admin)',
-      description: 'Quyền toàn năng quản trị hệ thống ADM',
+      description: 'Quản lý Permission Action, Permission Set, Permission Assignment và xem trước quyền.',
       actionCodes: [
-        PERMISSION_ACTION_CODES.TICKET_READ,
-        PERMISSION_ACTION_CODES.TICKET_CREATE,
-        PERMISSION_ACTION_CODES.TICKET_ASSIGN,
         PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES,
+        PERMISSION_ACTION_CODES.ADM_PERMISSION_VIEW,
       ],
     },
     {
       id: 2,
+      permissionSetCode: ADM_COORDINATOR_SET_CODE,
+      title: 'Điều phối HTKT',
+      description: 'Quản lý nhân sự, Nhóm Hỗ trợ, phạm vi định tuyến và xem trước quyền.',
+      actionCodes: [
+        PERMISSION_ACTION_CODES.ADM_EMPLOYEE_READ,
+        PERMISSION_ACTION_CODES.ADM_EMPLOYEE_SYNC,
+        PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE,
+        PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE,
+        PERMISSION_ACTION_CODES.ADM_PERMISSION_VIEW,
+      ],
+    },
+    {
+      id: 3,
+      permissionSetCode: ADM_TEAM_LEAD_SET_CODE,
+      title: 'Team Lead',
+      description: 'Đánh giá định tuyến để đề xuất Nhóm Hỗ trợ.',
+      actionCodes: [PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE],
+    },
+    {
+      id: 4,
       permissionSetCode: 'TKT_AGENT',
       title: 'Nhân viên Hỗ trợ (Support Agent)',
       description: 'Xử lý và cập nhật ticket',
@@ -27,7 +50,7 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
       ],
     },
     {
-      id: 3,
+      id: 5,
       permissionSetCode: 'TL_L1',
       title: 'Trưởng nhóm Hỗ trợ Kỹ thuật L1',
       description: 'Duyệt ticket và phân công kỹ sư',
@@ -37,7 +60,7 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
       ],
     },
     {
-      id: 4,
+      id: 6,
       permissionSetCode: 'ENG_L1',
       title: 'Kỹ sư Hỗ trợ Kỹ thuật L1',
       description: 'Tiếp nhận và xử lý sự cố ticket',
@@ -46,7 +69,7 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
       ],
     },
     {
-      id: 5,
+      id: 7,
       permissionSetCode: 'DISPATCHER',
       title: 'Điều phối viên Ticket TSS',
       description: 'Phân loại và định tuyến ticket',
@@ -56,7 +79,7 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
       ],
     },
     {
-      id: 6,
+      id: 8,
       permissionSetCode: 'TKT_DISPATCHER',
       title: 'Điều phối viên Phiếu hỗ trợ',
       description: 'Cho phép xem, tạo và phân công phiếu hỗ trợ cho kỹ sư xử lý.',

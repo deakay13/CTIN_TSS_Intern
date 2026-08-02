@@ -45,7 +45,7 @@ describe('EffectivePermissionEvaluator', () => {
     ]);
   });
 
-  it('grants all scope to a known active SystemAdmin assignment', () => {
+  it('does not let a SystemAdmin assignment bypass an action absent from its Permission Set', () => {
     const evaluator = new EffectivePermissionEvaluator();
 
     const result = evaluator.evaluate({
@@ -57,9 +57,8 @@ describe('EffectivePermissionEvaluator', () => {
       isSiteAdminFallback: false,
     });
 
-    expect(result.decision).toBe('granted');
-    expect(result.effectiveScope).toMatchObject({ isSystemAdmin: true, all: true });
-    expect(result.sources[0]).toMatchObject({ assignmentId: 11, permissionSetCode: 'ADM_SYS_ADMIN' });
+    expect(result.decision).toBe('denied');
+    expect(result.sources).toEqual([]);
   });
 
   it('returns indeterminate when an unresolved M365 assignment can grant the action', () => {

@@ -87,7 +87,14 @@ import { act, create } from 'react-test-renderer';
 import { RoutingSimulatorPanel } from '../../../../src/features/supportOrganization/ui/components/RoutingSimulatorPanel';
 import { RoutingSimulatorViewModel } from '../../../../src/features/supportOrganization/ui/viewModels/RoutingSimulatorViewModel';
 import { RoutingService } from '../../../../src/features/supportOrganization/services/RoutingService';
-import { Dropdown, MessageBar, TextField, setResponsiveMode, ResponsiveMode } from '@fluentui/react';
+import {
+  ChoiceGroup,
+  Dropdown,
+  MessageBar,
+  TextField,
+  setResponsiveMode,
+  ResponsiveMode,
+} from '@fluentui/react';
 import { ITeamRoutingResult } from '../../../../src/features/supportOrganization/domain/models/RoutingContext';
 import { ITeamScope } from '../../../../src/features/supportOrganization/domain/models/TeamScope';
 
@@ -153,6 +160,7 @@ describe('RoutingSimulatorViewModel', () => {
     expect(viewModel.result).toBeNull();
     expect(viewModel.isLoading).toBe(false);
     expect(viewModel.errorMessage).toBeUndefined();
+    expect((viewModel as any).simulationMode).toBe('singleScope');
   });
 
   it('updates context via setContext', () => {
@@ -215,14 +223,29 @@ describe('RoutingSimulatorViewModel', () => {
     await viewModel.loadPresets();
 
     expect(viewModel.presets.map(preset => preset.key)).toEqual([
-      'preset-empty',
+      'preset-default-fallback',
       'preset-no-match',
+      'preset-manual',
       'scope-project-1',
     ]);
     expect(viewModel.presets[2]).toMatchObject({
+      key: 'preset-manual',
+      kind: 'manual',
+    });
+    expect(viewModel.presets[1].text).toBe(
+      'Kiểm tra không có quy tắc cụ thể khớp'
+    );
+    expect(viewModel.presets[3]).toMatchObject({
       text: '[TEAM-NET-HN] · Dự án: PROJ-CRM',
       kind: 'scope',
       context: { projectKey: 'PROJ-CRM' },
+      summary: {
+        teamId: 'team-1',
+        teamCode: 'TEAM-NET-HN',
+        scopeType: 'Project',
+        scopeValueKey: 'PROJ-CRM',
+        priority: 1,
+      },
     });
   });
 
@@ -247,12 +270,50 @@ describe('RoutingSimulatorViewModel', () => {
     await viewModel.loadPresets();
 
     expect(viewModel.presets.map(preset => preset.key)).toEqual([
-      'preset-empty',
+      'preset-default-fallback',
       'preset-no-match',
+      'preset-manual',
     ]);
     expect(viewModel.presetErrorMessage).toBe(
-      'Không thể tải mẫu kiểm thử từ Routing Scope.'
+      'Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.'
     );
+  });
+
+  it('maps one manual scope to context and requires a value before it can run', () => {
+    viewModel.applyPreset('preset-manual');
+    expect(viewModel.canRunSimulation).toBe(false);
+
+    viewModel.setManualScopeValue(' PRJ01 ');
+    expect(viewModel.context).toEqual({ projectKey: 'PRJ01' });
+    expect(viewModel.canRunSimulation).toBe(true);
+
+    viewModel.setManualScopeType('Region');
+    expect(viewModel.context).toEqual({});
+    viewModel.setManualScopeValue('Central');
+    expect(viewModel.context).toEqual({ region: 'Central' });
+  });
+
+  it('preserves one-field context when moving to full mode and clears it when returning', () => {
+    viewModel.applyPreset('preset-manual');
+    viewModel.setManualScopeValue('PRJ01');
+
+    viewModel.setSimulationMode('fullContext');
+    expect(viewModel.context).toEqual({ projectKey: 'PRJ01' });
+    expect(viewModel.canRunSimulation).toBe(true);
+
+    viewModel.setContext({ customerKey: 'CUST-EVN' });
+    viewModel.setSimulationMode('singleScope');
+    expect(viewModel.context).toEqual({});
+    expect(viewModel.selectedPresetKey).toBeUndefined();
+  });
+
+  it('keeps the current mode when resetting inputs', () => {
+    viewModel.setSimulationMode('fullContext');
+    viewModel.setContext({ projectKey: 'PRJ01' });
+    viewModel.resetContext();
+
+    expect(viewModel.simulationMode).toBe('fullContext');
+    expect(viewModel.context).toEqual({});
   });
 
   it('runs simulation successfully', async () => {
@@ -363,9 +424,9 @@ describe('RoutingSimulatorPanel', () => {
 
       const rendered = JSON.stringify(component.toJSON());
       expect(rendered).toContain(
-        'Ngữ cảnh nhập thủ công; không đọc, phân công hay cập nhật Ticket.'
+        'Nhập dữ liệu mô phỏng; không đọc, phân công hay cập nhật Ticket.'
       );
-      expect(component.root.findByType('h2').children).toContain('Mô phỏng Gợi ý Team');
+      expect(component.root.findByType('h2').children).toContain('Mô phỏng Gợi ý Nhóm');
       component.unmount();
     }
   );
@@ -395,10 +456,10 @@ describe('RoutingSimulatorPanel', () => {
       );
 
       const rendered = JSON.stringify(component.toJSON());
-      expect(rendered).toContain('Mẫu kiểm thử nhanh');
+      expect(rendered).toContain('Mẫu kiểm tra nhanh');
       const presetDropdown = component.root
         .findAllByType(Dropdown)
-        .find(dropdown => dropdown.props.label === 'Mẫu kiểm thử nhanh');
+        .find(dropdown => dropdown.props.label === 'Mẫu kiểm tra nhanh');
       expect(presetDropdown?.props.options).toContainEqual({
         key: 'scope-project-1',
         text: 'TEAM-NET-HN · Dự án: PROJ-CRM',
@@ -406,6 +467,50 @@ describe('RoutingSimulatorPanel', () => {
       component.unmount();
     }
   );
+
+  it('starts in quick mode and hides full ticket context fields', () => {
+    const component = create(
+      React.createElement(RoutingSimulatorPanel, {
+        isOpen: true,
+        onDismiss: jest.fn(),
+        viewModel,
+      })
+    );
+
+    expect(component.root.findAllByType(ChoiceGroup)).toHaveLength(1);
+    expect(JSON.stringify(component.toJSON())).toContain('Kiểm tra một quy tắc');
+    expect(JSON.stringify(component.toJSON())).not.toContain('Mã khách hàng');
+    component.unmount();
+  });
+
+  it('shows all ticket fields in full mode and retains the selected quick context', () => {
+    const component = create(
+      React.createElement(RoutingSimulatorPanel, {
+        isOpen: true,
+        onDismiss: jest.fn(),
+        viewModel,
+      })
+    );
+    act(() => {
+      viewModel.applyPreset('preset-manual');
+      viewModel.setManualScopeValue('PRJ01');
+      component.root.findByType(ChoiceGroup).props.onChange(undefined, { key: 'fullContext' });
+    });
+
+    expect(viewModel.context).toEqual({ projectKey: 'PRJ01' });
+    const labels = component.root.findAllByType(TextField).map(field => field.props.label);
+    expect(labels).toEqual(expect.arrayContaining([
+      'Mã dự án',
+      'Mã khách hàng',
+      'Công nghệ',
+      'Mức cam kết dịch vụ',
+      'Mức độ sự cố',
+    ]));
+    expect(JSON.stringify(component.toJSON())).toContain(
+      'Có thể nhập nhiều thuộc tính; để trống trường không cần kiểm tra.'
+    );
+    component.unmount();
+  });
 
   it('applies a quick preset without running routing', () => {
     viewModel.presets = [{
@@ -424,7 +529,7 @@ describe('RoutingSimulatorPanel', () => {
     );
     const presetDropdown = component.root
       .findAllByType(Dropdown)
-      .find(dropdown => dropdown.props.label === 'Mẫu kiểm thử nhanh');
+      .find(dropdown => dropdown.props.label === 'Mẫu kiểm tra nhanh');
 
     expect(presetDropdown).toBeDefined();
     act(() => {
@@ -436,7 +541,7 @@ describe('RoutingSimulatorPanel', () => {
   });
 
   it('renders a safe preset-load error', () => {
-    viewModel.presetErrorMessage = 'Không thể tải mẫu kiểm thử từ Routing Scope.';
+    viewModel.presetErrorMessage = 'Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.';
     jest.spyOn(viewModel, 'loadPresets').mockResolvedValue(undefined);
     const component = create(
       React.createElement(RoutingSimulatorPanel, {
@@ -447,11 +552,11 @@ describe('RoutingSimulatorPanel', () => {
     );
 
     expect(JSON.stringify(component.toJSON())).toContain(
-      'Không thể tải mẫu kiểm thử từ Routing Scope.'
+      'Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.'
     );
   });
 
-  it('updates viewModel context when input fields change', async () => {
+  it('only shows the selected manual scope input and maps it to context', async () => {
     const component = create(
       React.createElement(RoutingSimulatorPanel, {
         isOpen: true,
@@ -460,10 +565,18 @@ describe('RoutingSimulatorPanel', () => {
       })
     );
 
+    const presetDropdown = component.root
+      .findAllByType(Dropdown)
+      .find(dropdown => dropdown.props.label === 'Mẫu kiểm tra nhanh');
+    act(() => {
+      presetDropdown?.props.onChange(undefined, { key: 'preset-manual' });
+    });
+
     const root = component.root;
     const textFields = root.findAllByType(TextField);
-    const projectKeyInput = textFields.find((f) => f.props.label?.includes('Project Key'));
+    const projectKeyInput = textFields.find((f) => f.props.label === 'Giá trị phạm vi');
     expect(projectKeyInput).toBeDefined();
+    expect(textFields.some(field => field.props.label === 'Mã khách hàng')).toBe(false);
 
     await act(async () => {
       projectKeyInput!.props.onChange(null, 'PROJ-123');
@@ -472,7 +585,7 @@ describe('RoutingSimulatorPanel', () => {
     expect(viewModel.context.projectKey).toBe('PROJ-123');
   });
 
-  it('runs simulation when "Chạy mô phỏng Routing" button is clicked', async () => {
+  it('runs simulation when "Chạy mô phỏng" button is clicked', async () => {
     const expectedResult: ITeamRoutingResult = {
       suggestedTeam: {
         teamId: 'team-1',
@@ -498,8 +611,9 @@ describe('RoutingSimulatorPanel', () => {
       })
     );
 
+    viewModel.applyPreset('preset-default-fallback');
     const root = component.root;
-    const runButton = root.findByProps({ text: 'Chạy mô phỏng Routing' });
+    const runButton = root.findByProps({ text: 'Chạy mô phỏng' });
 
     await act(async () => {
       runButton.props.onClick();
@@ -510,6 +624,12 @@ describe('RoutingSimulatorPanel', () => {
   });
 
   it('displays conflict warning MessageBar when isConflict or requiresManualDispatch is true', async () => {
+    const props = {
+      isOpen: true,
+      onDismiss: jest.fn(),
+      viewModel,
+    };
+    const component = create(React.createElement(RoutingSimulatorPanel, props));
     viewModel.result = {
       suggestedTeam: undefined,
       rankedTeams: [],
@@ -518,20 +638,23 @@ describe('RoutingSimulatorPanel', () => {
       conflictReason: 'Phát hiện 2 đội có cùng điểm ưu tiên cao nhất.',
     };
 
-    const component = create(
-      React.createElement(RoutingSimulatorPanel, {
-        isOpen: true,
-        onDismiss: jest.fn(),
-        viewModel,
-      })
-    );
+    component.update(React.createElement(RoutingSimulatorPanel, props));
 
     const root = component.root;
-    const messageBar = root.findByType(MessageBar);
-    expect(messageBar.props.children).toContain('Phát hiện 2 đội có cùng điểm ưu tiên cao nhất.');
+    const messageBar = root
+      .findAllByType(MessageBar)
+      .find(item => item.props.children === 'Phát hiện 2 đội có cùng điểm ưu tiên cao nhất.');
+    expect(messageBar).toBeDefined();
+    expect(messageBar!.props.children).toContain('Phát hiện 2 đội có cùng điểm ưu tiên cao nhất.');
   });
 
   it('displays suggested team details and ranked teams list', () => {
+    const props = {
+      isOpen: true,
+      onDismiss: jest.fn(),
+      viewModel,
+    };
+    const component = create(React.createElement(RoutingSimulatorPanel, props));
     viewModel.result = {
       suggestedTeam: {
         teamId: 'team-1',
@@ -539,7 +662,14 @@ describe('RoutingSimulatorPanel', () => {
         teamName: 'L1 Support North',
         totalScore: 120,
         highestPriority: 100,
-        matchedScopes: [],
+        matchedScopes: [{
+          id: 'default-1',
+          teamId: 'team-1',
+          teamCode: 'L1-NORTH',
+          scopeType: 'Default',
+          priority: 100,
+          isActive: true,
+        }],
         matchReasons: ['Matched Customer EVN', 'Matched Region North'],
       },
       rankedTeams: [
@@ -563,19 +693,20 @@ describe('RoutingSimulatorPanel', () => {
         },
       ],
       isConflict: false,
-      requiresManualDispatch: false,
+      requiresManualDispatch: true,
     };
 
-    const component = create(
-      React.createElement(RoutingSimulatorPanel, {
-        isOpen: true,
-        onDismiss: jest.fn(),
-        viewModel,
-      })
-    );
+    component.update(React.createElement(RoutingSimulatorPanel, props));
 
     const root = component.root;
     const detailsList = root.findByProps({ 'aria-label': 'details-list-mock' });
     expect(detailsList.props.items).toHaveLength(2);
+    expect(JSON.stringify(component.toJSON())).toContain(
+      'Không có quy tắc cụ thể phù hợp; hệ thống đang đề xuất Nhóm dự phòng và yêu cầu xác nhận thủ công.'
+    );
+    expect(JSON.stringify(component.toJSON())).not.toContain(
+      'Kết quả này cần điều phối và xác nhận thủ công.'
+    );
+    expect(JSON.stringify(component.toJSON())).toContain('Độ ưu tiên hiệu lực');
   });
 });

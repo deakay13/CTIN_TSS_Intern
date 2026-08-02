@@ -1076,6 +1076,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                 <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
                   <MembersPicker
                     label="Thành viên chính"
+                    badgeVariant="primary"
                     disabled={!viewModel.isEditing}
                     members={selectedMembersInfo}
                     suggestions={memberSuggestions}
@@ -1094,6 +1095,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
 
                   <MembersPicker
                     label="Thành viên dự phòng"
+                    badgeVariant="backup"
                     disabled={!viewModel.isEditing}
                     members={selectedBackupsInfo}
                     suggestions={backupSuggestions}

@@ -1,4 +1,3 @@
-import { SYSTEM_ADMIN_SET_CODE } from '../../constants';
 import {
   EffectiveDataScopeExpression,
   IEffectivePermissionEvaluation,
@@ -21,11 +20,7 @@ export class EffectivePermissionEvaluator {
 
   public evaluate(input: IEffectivePermissionEvaluationInput): IEffectivePermissionEvaluation {
     const activeKnownAssignments = input.knownAssignments.filter((assignment) => assignment.isActive);
-    const knownSystemAdmin = activeKnownAssignments.find(
-      (assignment) => assignment.permissionSetCode === SYSTEM_ADMIN_SET_CODE
-    );
-
-    if (knownSystemAdmin || (!input.hasActiveSystemAdminAssignment && input.isSiteAdminFallback)) {
+    if (!input.hasActiveSystemAdminAssignment && input.isSiteAdminFallback) {
       const effectiveScope: EffectiveDataScopeExpression = {
         isSystemAdmin: true,
         all: true,
@@ -33,10 +28,10 @@ export class EffectivePermissionEvaluator {
         dynamicScopes: [],
         sources: [
           {
-            assignmentId: knownSystemAdmin ? knownSystemAdmin.id : 0,
-            principalType: knownSystemAdmin ? knownSystemAdmin.principalType : 'User',
-            principalKey: knownSystemAdmin ? knownSystemAdmin.principalKey : '',
-            permissionSetCode: SYSTEM_ADMIN_SET_CODE,
+            assignmentId: 0,
+            principalType: 'User',
+            principalKey: '',
+            permissionSetCode: 'SITE_ADMIN_BOOTSTRAP',
             grantedScopeType: 'All',
           },
         ],

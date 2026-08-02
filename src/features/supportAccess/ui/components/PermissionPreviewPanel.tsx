@@ -144,6 +144,7 @@ export const PermissionPreviewPanel: React.FC<IPermissionPreviewPanelProps> = ({
       customWidth={isMaximized ? '100vw' : '820px'}
       headerText=""
       onRenderHeader={renderHeader}
+      hasCloseButton={false}
       isBlocking={false}
       styles={{
         main: {

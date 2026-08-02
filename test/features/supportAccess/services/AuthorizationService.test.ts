@@ -18,14 +18,18 @@ describe('AuthorizationService', () => {
     service = new AuthorizationService(actionRepo, setRepo, assignmentRepo);
   });
 
-  it('should evaluate effective data scope for admin@ctin.vn as SystemAdmin', async () => {
+  it('should evaluate only the ADM actions assigned to admin@ctin.vn', async () => {
     const effectiveScope = await service.getEffectiveDataScope({
       userEmail: 'admin@ctin.vn',
       m365GroupIds: [],
       supportTeamKeys: [],
-    }, 'ticket.read');
-    expect(effectiveScope.isSystemAdmin).toBe(true);
+    }, 'adm.manage_roles');
     expect(effectiveScope.all).toBe(true);
+
+    const denied = await service.getEffectiveDataScope({
+      userEmail: 'admin@ctin.vn', m365GroupIds: [], supportTeamKeys: [],
+    }, 'adm.employee.read');
+    expect(denied.all).toBe(false);
   });
 
   it('should evaluate effective data scope for agent@ctin.vn with Region scope', async () => {
@@ -82,7 +86,7 @@ describe('AuthorizationService', () => {
         supportTeamKeys: [],
         isSiteAdminFallback: true,
       },
-      'ticket.read'
+      'adm.manage_roles'
     );
 
     expect(scope.isSystemAdmin).toBe(true);

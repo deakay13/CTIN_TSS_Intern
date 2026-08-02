@@ -20,6 +20,16 @@ interface ISharePointPermissionAssignmentListItem {
   IsActive?: boolean;
 }
 
+const HTML_RICH_TEXT_WRAPPER_PATTERN = /^<div\b[^>]*>([\s\S]*)<\/div>$/i;
+
+const decodeHtmlEntities = (value: string): string => value
+  .replace(/&quot;/gi, '"')
+  .replace(/&amp;/gi, '&')
+  .replace(/&lt;/gi, '<')
+  .replace(/&gt;/gi, '>')
+  .replace(/&#x([0-9a-f]+);/gi, (_, hexadecimal: string) => String.fromCharCode(parseInt(hexadecimal, 16)))
+  .replace(/&#(\d+);/g, (_, decimal: string) => String.fromCharCode(parseInt(decimal, 10)));
+
 export class SharePointPermissionAssignmentRepository
   extends ListRepository
   implements IPermissionAssignmentRepository
@@ -105,6 +115,7 @@ export class SharePointPermissionAssignmentRepository
   }
 
   private mapItem(item: ISharePointPermissionAssignmentListItem): PermissionAssignment {
+    const dataScopeJson = this.normalizeDataScopeJson(item);
     const lookupObj = item.PermissionSetId;
     let setId: number | string = 0;
     let setCode = "";
@@ -122,7 +133,7 @@ export class SharePointPermissionAssignmentRepository
       principalType: (item.PrincipalType as PrincipalType) || 'User',
       permissionSetId: setId,
       permissionSetCode: setCode,
-      dataScopeJson: item.DataScopeJson || "{}",
+      dataScopeJson,
       isActive: item.IsActive === true,
     };
   }
@@ -144,5 +155,52 @@ export class SharePointPermissionAssignmentRepository
 
   private escapeODataString(value: string): string {
     return value.replace(/'/g, "''");
+  }
+
+  private normalizeDataScopeJson(item: ISharePointPermissionAssignmentListItem): string {
+    const rawValue = item.DataScopeJson || '{}';
+    if (typeof rawValue !== 'string') {
+      return '{}';
+    }
+
+    const trimmedValue = rawValue.trim();
+    const looksLikeHtml = trimmedValue.startsWith('<');
+    const containsHtmlEntities = /&(?:quot|#\d+|amp|lt|gt);/i.test(trimmedValue);
+    if (!looksLikeHtml && !containsHtmlEntities) {
+      return rawValue;
+    }
+
+    console.warn(JSON.stringify({
+      event: 'ADM_DATA_SCOPE_JSON_SOURCE_DIAGNOSTIC',
+      source: 'SharePointPermissionAssignmentRepository.mapItem',
+      origin: 'SharePoint list field',
+      listTitle: ENV_TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE,
+      assignmentId: item.Id || null,
+      field: 'DataScopeJson',
+      inputLength: rawValue.length,
+      looksLikeHtml,
+      containsHtmlEntities,
+      rawPreview: rawValue.slice(0, 500),
+    }, null, 2));
+
+    const richTextMatch = trimmedValue.match(HTML_RICH_TEXT_WRAPPER_PATTERN);
+    if (!richTextMatch) {
+      return rawValue;
+    }
+
+    const decodedValue = decodeHtmlEntities(richTextMatch[1]).trim();
+    try {
+      JSON.parse(decodedValue);
+      console.info(JSON.stringify({
+        event: 'ADM_DATA_SCOPE_JSON_NORMALIZED',
+        source: 'SharePointPermissionAssignmentRepository.mapItem',
+        origin: 'SharePoint Rich Text field',
+        assignmentId: item.Id || null,
+        field: 'DataScopeJson',
+      }, null, 2));
+      return decodedValue;
+    } catch {
+      return rawValue;
+    }
   }
 }

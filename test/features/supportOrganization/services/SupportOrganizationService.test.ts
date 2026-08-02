@@ -1,4 +1,5 @@
 import { SupportOrganizationService } from '../../../../src/features/supportOrganization/services/SupportOrganizationService';
+import { AdmAuthorizationError } from '../../../../src/features/supportAccess/services/AdmAccessService';
 import { TssEmployeeRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/TssEmployeeRepositoryMock';
 import { SupportTeamRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/SupportTeamRepositoryMock';
 import { HrmReadRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/HrmReadRepositoryMock';
@@ -16,6 +17,19 @@ describe('SupportOrganizationService', () => {
     teamRepo = new SupportTeamRepositoryMock();
     hrmRepo = new HrmReadRepositoryMock();
     service = new SupportOrganizationService(tssEmpRepo as any, teamRepo as any, hrmRepo as any);
+  });
+
+  it('rejects an unauthorized employee read before it reaches the repository', async () => {
+    const getAll = jest.fn(async () => []);
+    const deniedService = new SupportOrganizationService(
+      { getAll },
+      { getAllMembers: async (): Promise<any[]> => [] } as any,
+      {} as any,
+      { require: () => { throw new AdmAuthorizationError('adm.employee.read'); } },
+    );
+
+    await expect(deniedService.getAllTssEmployees()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(getAll).not.toHaveBeenCalled();
   });
 
   describe('searchHrmEmployees', () => {

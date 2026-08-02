@@ -26,7 +26,7 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ r
   const [selectedRow, setSelectedRow] = React.useState<IPermissionPreviewRow | null>(null);
   const rows = result?.rows || [];
   const columns: IColumn[] = [
-    { key: 'action', name: 'Mã hành động', fieldName: 'actionCode', minWidth: 150, isResizable: true },
+    { key: 'action', name: 'Mã hành động', fieldName: 'actionCode', minWidth: 160, isResizable: true },
     {
       key: 'decision', name: 'Kết quả', minWidth: 125,
       onRender: (row: IPermissionPreviewRow) => (
@@ -35,13 +35,8 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ r
         </span>
       ),
     },
-    { key: 'scope', name: 'Phạm vi hiệu lực', minWidth: 180, onRender: (row: IPermissionPreviewRow) => getScopeText(row) },
-    { key: 'sources', name: 'Nguồn gán', minWidth: 95, onRender: (row: IPermissionPreviewRow) => `${row.sources.length} nguồn` },
-    { key: 'issues', name: 'Vấn đề', minWidth: 80, onRender: (row: IPermissionPreviewRow) => row.issues.length ? `${row.issues.length} lỗi` : '—' },
-    {
-      key: 'actionButton', name: 'Thao tác', minWidth: 128,
-      onRender: (row: IPermissionPreviewRow) => <DefaultButton text="Xem nguồn gán" iconProps={{ iconName: 'Info' }} onClick={() => setSelectedRow(row)} />,
-    },
+    { key: 'scope', name: 'Phạm vi hiệu lực', minWidth: 200, onRender: (row: IPermissionPreviewRow) => getScopeText(row) },
+    { key: 'sources', name: 'Nguồn gán', minWidth: 110, onRender: (row: IPermissionPreviewRow) => `${row.sources.length} nguồn` },
   ];
 
   if (!rows.length) {
@@ -51,8 +46,21 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ r
     </Stack>;
   }
 
-  return <div className="permission-preview-matrix">
-    <DetailsList items={rows} columns={columns} layoutMode={DetailsListLayoutMode.justified} selectionMode={SelectionMode.none} />
-    <PermissionPreviewSourceDrawer row={selectedRow} onDismiss={() => setSelectedRow(null)} />
-  </div>;
+  return (
+    <div
+      className="permission-preview-matrix custom-scrollbar"
+      style={{
+        overflowX: 'auto',
+        width: '100%',
+        maxWidth: '100%',
+        boxSizing: 'border-box',
+        WebkitOverflowScrolling: 'touch',
+      }}
+    >
+      <div style={{ minWidth: '600px' }}>
+        <DetailsList items={rows} columns={columns} layoutMode={DetailsListLayoutMode.justified} selectionMode={SelectionMode.none} />
+      </div>
+      <PermissionPreviewSourceDrawer row={selectedRow} onDismiss={() => setSelectedRow(null)} />
+    </div>
+  );
 };

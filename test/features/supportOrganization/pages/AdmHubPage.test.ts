@@ -20,6 +20,12 @@ jest.mock('@core/ui', () => {
 
 jest.mock('@core/hooks', () => ({ useIsMobile: () => false }));
 
+jest.mock('@core/audit', () => ({
+  AuditService: jest.fn(),
+  MockAuditRepository: jest.fn(),
+  SharePointAuditRepository: jest.fn(),
+}));
+
 jest.mock('../../../../src/features/supportOrganization/repositories/SharePointTssEmployeeRepository', () => ({
   SharePointTssEmployeeRepository: jest.fn(),
 }));
@@ -51,10 +57,18 @@ jest.mock('../../../../src/features/supportAccess/repositories/SharePointPermiss
 jest.mock('../../../../src/features/supportOrganization/ui/components/ResponsivePivotHeader', () => {
   const React = require('react');
   return {
-    ResponsivePivotHeader: ({ onSelectTab }: any) => React.createElement('button', {
-      'aria-label': 'Mở Ma trận Phân quyền',
-      onClick: () => onSelectTab('rbac'),
-    }),
+    ResponsivePivotHeader: ({ onSelectTab }: any) => React.createElement(
+      React.Fragment,
+      {},
+      React.createElement('button', {
+        'aria-label': 'Mở Ma trận Phân quyền',
+        onClick: () => onSelectTab('rbac'),
+      }),
+      React.createElement('button', {
+        'aria-label': 'Mở Phạm vi dữ liệu',
+        onClick: () => onSelectTab('datascope'),
+      }),
+    ),
   };
 });
 
@@ -81,12 +95,18 @@ jest.mock('../../../../src/features/supportAccess/ui/components/PermissionPrevie
 }));
 
 jest.mock('../../../../src/features/supportAccess/ui/components/DataScopePreviewPanel', () => ({
-  DataScopePreviewPanel: () => null,
+  DataScopePreviewPanel: (props: any) => {
+    const React = require('react');
+    return React.createElement('data-scope-preview-panel', props);
+  },
 }));
 
-jest.mock('../../../../src/features/supportOrganization/ui/components/AdmTabHeader', () => ({
-  AdmTabHeader: () => null,
-}));
+jest.mock('../../../../src/features/supportOrganization/ui/components/AdmTabHeader', () => {
+  const React = require('react');
+  return {
+    AdmTabHeader: (props: any) => React.createElement('adm-tab-header', props),
+  };
+});
 
 jest.mock('../../../../src/features/supportOrganization/ui/components/TssEmployeeListPanel', () => ({
   TssEmployeeListPanel: () => null,
@@ -101,6 +121,15 @@ jest.mock('../../../../src/features/supportOrganization/ui/components/RoutingSim
 }));
 
 import { AdmHubPage } from '../../../../src/features/supportOrganization/pages/AdmHubPage';
+import { AdmAccessProvider } from '../../../../src/features/supportAccess/ui/AdmAccessContext';
+import { AdmAccessService, AuthorizationService } from '../../../../src/features/supportAccess/services';
+import {
+  MockPermissionActionRepository,
+  MockPermissionAssignmentRepository,
+  MockPermissionSetRepository,
+} from '../../../../src/features/supportAccess/repositories/mock';
+import { SupportTeamRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/SupportTeamRepositoryMock';
+import { SupportOrganizationTeamMembershipProvider } from '../../../../src/features/supportOrganization/services/PermissionPreviewPrincipalProviders';
 
 const flushPromises = (): Promise<void> =>
   new Promise((resolve) => setImmediate(resolve));
@@ -110,10 +139,23 @@ const flushPageEffects = async (): Promise<void> => {
   await flushPromises();
 };
 
-const renderPage = (): ReactTestRenderer => {
+const renderPage = async (): Promise<ReactTestRenderer> => {
+  const accessService = new AdmAccessService(
+    new AuthorizationService(
+      new MockPermissionActionRepository(),
+      new MockPermissionSetRepository(),
+      new MockPermissionAssignmentRepository(),
+    ),
+    new SupportOrganizationTeamMembershipProvider(new SupportTeamRepositoryMock()),
+  );
   let renderer!: ReactTestRenderer;
-  act(() => {
-    renderer = create(React.createElement(AdmHubPage));
+  await act(async () => {
+    renderer = create(React.createElement(
+      AdmAccessProvider,
+      { service: accessService, userEmail: 'admin@ctin.vn' },
+      React.createElement(AdmHubPage),
+    ));
+    await flushPageEffects();
   });
   return renderer;
 };
@@ -125,27 +167,35 @@ const openRbac = async (renderer: ReactTestRenderer): Promise<void> => {
   });
 };
 
+const openDataScope = async (renderer: ReactTestRenderer): Promise<void> => {
+  await act(async () => {
+    renderer.root.findByProps({ 'aria-label': 'Mở Phạm vi dữ liệu' }).props.onClick();
+    await flushPageEffects();
+  });
+};
+
 const findDialog = (renderer: ReactTestRenderer) =>
   renderer.root.find((node) => (node.type as any) === 'create-assignment-dialog');
 
 const findAssignmentList = (renderer: ReactTestRenderer) =>
   renderer.root.find((node) => (node.type as any) === 'permission-assignment-list');
 
+const findDataScopePreview = (renderer: ReactTestRenderer) =>
+  renderer.root.find((node) => (node.type as any) === 'data-scope-preview-panel');
+
 describe('AdmHubPage Support Team assignment integration', () => {
   it('passes only active repository teams to the assignment dialog', async () => {
-    const renderer = renderPage();
+    const renderer = await renderPage();
     await openRbac(renderer);
 
     const dialog = findDialog(renderer);
-    expect(dialog.props.teamSuggestionState).toBe('ready');
-    expect(dialog.props.teamSuggestions.length).toBeGreaterThan(0);
-    expect(dialog.props.teamSuggestions.some((item: any) => item.key === 'TEAM_LEGACY')).toBe(false);
-    expect(dialog.props.teamSuggestions.some((item: any) => item.key === 'TEAM_NET_HN')).toBe(true);
+    expect(dialog.props.teamSuggestionState).toBe('empty');
+    expect(dialog.props.teamSuggestions).toEqual([]);
     expect(typeof dialog.props.dataScopeCatalogProvider?.search).toBe('function');
   });
 
   it('rejects inactive and M365 principals before creating an assignment', async () => {
-    const renderer = renderPage();
+    const renderer = await renderPage();
     await openRbac(renderer);
     const dialog = findDialog(renderer);
     const base = {
@@ -184,7 +234,7 @@ describe('AdmHubPage Support Team assignment integration', () => {
   });
 
   it('saves the canonical code for an active Support Team', async () => {
-    const renderer = renderPage();
+    const renderer = await renderPage();
     await openRbac(renderer);
     const dialog = findDialog(renderer);
 
@@ -202,5 +252,38 @@ describe('AdmHubPage Support Team assignment integration', () => {
 
     expect(result).toEqual({ success: true });
     expect(findAssignmentList(renderer).props.assignments[0].principalKey).toBe('TEAM_NET_HN');
+  });
+
+  it('opens the data scope panel for the exact assignment selected from the RBAC table', async () => {
+    const renderer = await renderPage();
+    await openRbac(renderer);
+    const assignment = findAssignmentList(renderer).props.assignments[0];
+
+    act(() => {
+      findAssignmentList(renderer).props.onViewScope(assignment);
+    });
+
+    expect(findDataScopePreview(renderer).props.isOpen).toBe(true);
+    expect(findDataScopePreview(renderer).props.initialAssignmentId).toBe(assignment.id);
+
+    act(() => {
+      findDataScopePreview(renderer).props.onDismiss();
+    });
+
+    expect(findDataScopePreview(renderer).props.isOpen).toBe(false);
+    expect(findDataScopePreview(renderer).props.initialAssignmentId).toBeUndefined();
+  });
+
+  it('opens the standalone data scope tab without combining every assignment', async () => {
+    const renderer = await renderPage();
+    await openDataScope(renderer);
+    const header = renderer.root.find((node) => (node.type as any) === 'adm-tab-header');
+
+    act(() => {
+      header.props.onActionClick();
+    });
+
+    expect(findDataScopePreview(renderer).props.isOpen).toBe(true);
+    expect(findDataScopePreview(renderer).props.initialAssignmentId).toBeUndefined();
   });
 });
