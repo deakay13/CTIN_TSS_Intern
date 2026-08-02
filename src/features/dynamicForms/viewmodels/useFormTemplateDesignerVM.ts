@@ -146,6 +146,29 @@ export const useFormTemplateDesignerVM = ({
     ],
   );
 
+  const archive = React.useCallback(async (): Promise<void> => {
+    setIsSaving(true);
+    dismissMutationError();
+    try {
+      if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
+      setTemplate(await lifecycleService.archive(templateCode, version));
+    } catch (reason) {
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể lưu trữ mẫu biểu mẫu. Vui lòng thử lại.",
+      ));
+    } finally {
+      setIsSaving(false);
+    }
+  }, [
+    dismissMutationError,
+    lifecycleService,
+    showMutationError,
+    template,
+    templateCode,
+    version,
+  ]);
+
   const requestPublish = React.useCallback((): void => {
     if (!template) {
       showMutationError("Không tìm thấy mẫu biểu mẫu.");
@@ -198,7 +221,16 @@ export const useFormTemplateDesignerVM = ({
     [fields, lifecycleService, template],
   );
 
+  const canArchive = React.useMemo(
+    () => typeof lifecycleService?.canArchive === "function"
+      ? lifecycleService.canArchive(template)
+      : false,
+    [lifecycleService, template],
+  );
+
   return {
+    archive,
+    canArchive,
     canCreateNextDraft: lifecycleService.canCreateIndependentVersions,
     canPublish,
     createNextDraft,

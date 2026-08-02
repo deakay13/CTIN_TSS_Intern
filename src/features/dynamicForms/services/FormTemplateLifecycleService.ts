@@ -61,6 +61,12 @@ export default class FormTemplateLifecycleService {
     return true;
   }
 
+  public canArchive(template: IFormTemplateVersion | undefined): boolean {
+    return !!template
+      && template.status === "Published"
+      && this.authorization.can("ManageTemplates");
+  }
+
   public getCreateFamilyFindings(
     input: IFormTemplateDraftInput,
   ): readonly IFrmFinding[] {

@@ -101,6 +101,7 @@ describe("FormTemplateDesigner", () => {
 
   it("keeps Published versions read-only and offers a next Draft action", () => {
     const onCreateNextDraft = jest.fn();
+    const onArchive = jest.fn();
     const renderer = create(React.createElement(FormTemplateDesigner, {
       template: { ...TEMPLATE, status: "Published" },
       fields: FIELDS,
@@ -111,6 +112,8 @@ describe("FormTemplateDesigner", () => {
       onPreview: jest.fn(),
       onPublish: jest.fn(),
       onCreateNextDraft,
+      canArchive: true,
+      onArchive,
     }));
 
     const output = JSON.stringify(renderer.toJSON());
@@ -121,6 +124,10 @@ describe("FormTemplateDesigner", () => {
       typeof node.props.onClick === "function")[0];
     nextDraftButton?.props.onClick();
     expect(onCreateNextDraft).toHaveBeenCalledTimes(1);
+    const archiveButton = renderer.root.findAll((node) =>
+      node.props.text === "Lưu trữ" && typeof node.props.onClick === "function")[0];
+    archiveButton?.props.onClick();
+    expect(onArchive).toHaveBeenCalledTimes(1);
     const displayOrderField = renderer.root.findAll((node) =>
       node.props.readOnly === true && node.props.value === "1")[0];
     expect(displayOrderField.props.disabled).toBe(true);

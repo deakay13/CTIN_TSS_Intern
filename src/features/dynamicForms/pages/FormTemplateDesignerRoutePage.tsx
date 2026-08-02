@@ -61,6 +61,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
         isSaving={vm.isSaving}
         canCreateNextDraft={vm.canCreateNextDraft}
         canPublish={vm.canPublish}
+        canArchive={vm.canArchive}
         onFieldsChange={vm.setFields}
         onTemplateChange={vm.setTemplate}
         onSave={() => {
@@ -77,6 +78,9 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
               navigate(`/admin/form-templates/${encodeURIComponent(draft.templateCode)}/${draft.version}`);
             }
           });
+        }}
+        onArchive={() => {
+          void vm.archive();
         }}
       />
       <PublishConfirmationDialog

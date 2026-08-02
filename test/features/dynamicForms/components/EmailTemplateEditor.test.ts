@@ -186,7 +186,7 @@ describe("EmailTemplateEditor", () => {
     }));
 
     expect(JSON.stringify(renderer.toJSON()))
-      .not.toContain("Táº¡o báº£n nhÃ¡p phiÃªn báº£n má»›i");
+      .not.toContain("Tạo bản nháp phiên bản mới");
     renderer.unmount();
   });
 

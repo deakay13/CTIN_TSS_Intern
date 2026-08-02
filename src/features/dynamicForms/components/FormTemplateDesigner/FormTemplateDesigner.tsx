@@ -43,6 +43,7 @@ export interface IFormTemplateDesignerProps {
   isSaving?: boolean;
   canCreateNextDraft?: boolean;
   canPublish?: boolean;
+  canArchive?: boolean;
   onFieldsChange(fields: readonly IFormFieldDefinition[]): void;
   onTemplateChange?(changes: Partial<IFormTemplateVersion>): void;
   onSave(): void;
@@ -51,6 +52,7 @@ export interface IFormTemplateDesignerProps {
   onPreview(): void;
   onPublish(): void;
   onCreateNextDraft(): void;
+  onArchive?(): void;
 }
 
 export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
@@ -60,6 +62,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   isSaving,
   canCreateNextDraft = true,
   canPublish = true,
+  canArchive = false,
   onFieldsChange,
   onTemplateChange,
   onSave,
@@ -68,6 +71,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   onPreview,
   onPublish,
   onCreateNextDraft,
+  onArchive,
 }) => {
   const [selectedIndex, setSelectedIndex] = React.useState(0);
 
@@ -165,6 +169,13 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
               <PrimaryButton
                 text="Tạo phiên bản nháp mới"
                 onClick={onCreateNextDraft}
+                disabled={isSaving}
+              />
+            )}
+            {template.status === "Published" && canArchive && (
+              <DefaultButton
+                text="Lưu trữ"
+                onClick={() => onArchive?.()}
                 disabled={isSaving}
               />
             )}
