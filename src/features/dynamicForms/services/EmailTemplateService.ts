@@ -27,12 +27,21 @@ export default class EmailTemplateService {
   }
 
   public canPublish(draft?: IEmailTemplate): boolean {
-    if (!this.authorization.can("PublishTemplates")) return false;
-    if (!this.capabilities.canPublishTemplates) return false;
-    if (!draft || draft.status !== "Draft") return false;
+    if (!this.canStartPublish(draft)) return false;
     const findings = this.getDraftFindings(draft);
     if (findings.length > 0) return false;
     return true;
+  }
+
+  /**
+   * Answers only whether the current actor and runtime may attempt to publish
+   * this Draft. Full synchronous and catalog-backed validation still runs
+   * before a confirmation dialog is opened and again before persistence.
+   */
+  public canStartPublish(draft?: IEmailTemplate): boolean {
+    return this.authorization.can("PublishTemplates") &&
+      this.capabilities.canPublishTemplates &&
+      draft?.status === "Draft";
   }
 
   public canArchive(template?: IEmailTemplate): boolean {

@@ -56,6 +56,7 @@ const createViewModel = (previewResult: IEmailTemplatePreview) => ({
   mutationError: undefined as string | undefined,
   preview: undefined as IEmailTemplatePreview | undefined,
   previewSelected: jest.fn(() => previewResult),
+  validateSelected: jest.fn(async () => [] as readonly IFrmFinding[]),
   publish: jest.fn(async () => true),
   reload: jest.fn(async () => undefined),
   save: jest.fn(async () => undefined),
@@ -94,7 +95,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     jest.clearAllMocks();
   });
 
-  it("does not open confirmation dialog when preview has blocking findings", () => {
+  it("does not open confirmation dialog when preview has blocking findings", async () => {
     const blockingPreview: IEmailTemplatePreview = {
       subject: "Đóng {{TicketNumber}}",
       body: "Thiếu thông tin",
@@ -113,7 +114,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
       node.props.text === "Phát hành" &&
       typeof node.props.onClick === "function")[0];
 
-    act(() => {
+    await act(async () => {
       publishButton.props.onClick();
     });
 
@@ -137,7 +138,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
       node.props.text === "Phát hành" &&
       typeof node.props.onClick === "function")[0];
 
-    act(() => {
+    await act(async () => {
       publishButton.props.onClick();
     });
 
@@ -151,6 +152,59 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
 
     expect(viewModel.publish).toHaveBeenCalledTimes(1);
 
+    renderer.unmount();
+  });
+
+  it("does not open confirmation dialog when asynchronous scope validation blocks publish", async () => {
+    const safePreview: IEmailTemplatePreview = {
+      subject: "Đóng TSS-000123",
+      body: "Đã khắc phục sự cố",
+      findings: [],
+    };
+    const { renderer, viewModel } = renderPage(safePreview);
+    viewModel.validateSelected.mockResolvedValueOnce([{
+      code: "EMAIL_SCOPE_VALUE_INACTIVE",
+      severity: "blocking",
+      fieldCode: "ScopeValueKey",
+      message: "Giá trị phạm vi không tồn tại hoặc không còn hoạt động.",
+    }]);
+
+    const publishButton = renderer.root.findAll((node) =>
+      node.props.text === "Phát hành" &&
+      typeof node.props.onClick === "function")[0];
+    await act(async () => {
+      publishButton.props.onClick();
+    });
+
+    expect(viewModel.validateSelected).toHaveBeenCalledTimes(1);
+    expect(viewModel.publish).not.toHaveBeenCalled();
+    expect(renderer.root.findByType(PublishConfirmationDialog).props.hidden).toBe(true);
+    renderer.unmount();
+  });
+
+  it("closes confirmation dialog when publish fails after confirmation", async () => {
+    const safePreview: IEmailTemplatePreview = {
+      subject: "Đóng TSS-000123",
+      body: "Đã khắc phục sự cố",
+      findings: [],
+    };
+    const { renderer, viewModel } = renderPage(safePreview);
+    viewModel.publish.mockResolvedValueOnce(false);
+
+    const publishButton = renderer.root.findAll((node) =>
+      node.props.text === "Phát hành" &&
+      typeof node.props.onClick === "function")[0];
+    await act(async () => {
+      publishButton.props.onClick();
+    });
+    const dialogComponent = renderer.root.findByType(PublishConfirmationDialog);
+    expect(dialogComponent.props.hidden).toBe(false);
+
+    await act(async () => {
+      dialogComponent.props.onPublish();
+    });
+    expect(viewModel.publish).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByType(PublishConfirmationDialog).props.hidden).toBe(true);
     renderer.unmount();
   });
 

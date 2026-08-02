@@ -65,18 +65,27 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   });
   const [publishOpen, setPublishOpen] = React.useState(false);
   const [publishAttempted, setPublishAttempted] = React.useState(false);
-  const requestPublish = (): void => {
+  const requestPublish = async (): Promise<void> => {
     setPublishAttempted(true);
+    const validationFindings = await vm.validateSelected();
     const preview = vm.previewSelected();
-    if (preview && !hasBlockingFindings(preview.findings)) {
+    if (
+      preview &&
+      !hasBlockingFindings(validationFindings) &&
+      !hasBlockingFindings(preview.findings)
+    ) {
       setPublishAttempted(false);
       setPublishOpen(true);
     }
   };
   const confirmPublish = async (): Promise<void> => {
-    if (await vm.publish()) {
+    const published = await vm.publish();
+    if (published) {
       setPublishOpen(false);
+      return;
     }
+    setPublishOpen(false);
+    setPublishAttempted(true);
   };
 
   if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách mẫu email..." />;
@@ -135,7 +144,9 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
           void vm.save();
         }}
         onPreview={vm.previewSelected}
-        onPublish={requestPublish}
+        onPublish={() => {
+          void requestPublish();
+        }}
       />
       <PublishConfirmationDialog
         hidden={!publishOpen}

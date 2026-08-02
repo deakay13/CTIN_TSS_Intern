@@ -42,17 +42,15 @@ const FrmManagementTopNav: React.FC<{
   items: readonly IManagementItem[];
 }> = ({ activeArea, items }) => (
   <nav className={styles.topNavTabs} aria-label="Quản lý biểu mẫu động">
-    <div className={styles.topNavTabsList} role="tablist">
+    <div className={styles.topNavTabsList}>
       {items.map((item) => {
         const isActive = item.key === activeArea;
         return (
           <button
             key={item.key}
             type="button"
-            role="tab"
-            aria-selected={isActive}
+            aria-current={isActive ? "page" : undefined}
             className={`${styles.tabButton} ${isActive ? styles.tabButtonActive : ""}`}
-            disabled={!item.onClick && !isActive}
             onClick={item.onClick}
           >
             {item.label}

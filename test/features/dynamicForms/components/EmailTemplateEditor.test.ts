@@ -65,7 +65,7 @@ describe("EmailTemplateEditor", () => {
     });
 
     const toggleButton = renderer.root.findAll((node) =>
-      node.props.text === "Hiện danh sách biến có thể chèn" &&
+      node.props.text === `Hiện biến có thể chèn (${EMAIL_VARIABLE_WHITELIST.length})` &&
       typeof node.props.onClick === "function")[0];
     act(() => {
       toggleButton.props.onClick();
@@ -78,6 +78,31 @@ describe("EmailTemplateEditor", () => {
     expect(output).not.toContain("Tạo bản nháp phiên bản mới");
     expect(output).not.toContain("Gửi thử");
     expect(output).not.toContain("Rich text");
+    renderer.unmount();
+  });
+
+  it("presents lifecycle status as a read-only text badge with priority guidance", () => {
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [{ ...TEMPLATE, status: "Published" }],
+      selected: { ...TEMPLATE, status: "Published" },
+      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
+      selectedPreviewSampleKey: "standard",
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onPreviewSampleChange: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("Thông tin mẫu email");
+    expect(output).toContain("Số nhỏ hơn được ưu tiên khi chọn mẫu phù hợp.");
+    expect(output).toContain("Đã phát hành");
+    expect(output).toContain("chỉ dùng để xem trước và không thể chỉnh sửa");
     renderer.unmount();
   });
 
@@ -243,6 +268,69 @@ describe("EmailTemplateEditor", () => {
       .toBe("Nhập tiêu đề email.");
     expect(fields.find((field) => field.props.label === "Nội dung email")?.props.errorMessage)
       .toBe("Nhập nội dung email.");
+    renderer.unmount();
+  });
+
+  it("keeps a permitted Draft publish action visible but disabled after blocking validation", () => {
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: TEMPLATE,
+      findings: [{
+        code: "EMAIL_SCOPE_VALUE_INACTIVE",
+        severity: "blocking",
+        fieldCode: "ScopeValueKey",
+        message: "Giá trị phạm vi không tồn tại hoặc không còn hoạt động.",
+      }],
+      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
+      selectedPreviewSampleKey: "standard",
+      canPublish: true,
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onPreviewSampleChange: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const publishButton = renderer.root.findAll((node) =>
+      node.props.text === "Phát hành" &&
+      typeof node.props.onClick === "function")[0];
+    expect(publishButton.props.disabled).toBe(true);
+    expect(JSON.stringify(renderer.toJSON()))
+      .toContain("Thay đổi chưa được lưu");
+    renderer.unmount();
+  });
+
+  it("keeps a blank priority empty so validation can reject it instead of converting it to zero", () => {
+    const onChange = jest.fn();
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: TEMPLATE,
+      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
+      selectedPreviewSampleKey: "standard",
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onPreviewSampleChange: jest.fn(),
+      onChange,
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const priorityField = renderer.root.findAllByType(TextField)
+      .find((field) => field.props.label === "Độ ưu tiên");
+    act(() => {
+      priorityField?.props.onChange(undefined, "");
+    });
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
+      priority: expect.any(Number),
+    }));
+    expect(Number.isNaN(onChange.mock.calls[0][0].priority)).toBe(true);
     renderer.unmount();
   });
 });

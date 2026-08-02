@@ -1,22 +1,22 @@
 
 require("./FrmManagementLayout.module.css");
 const styles = {
-  shell: 'shell_32ba727f',
-  breadcrumb: 'breadcrumb_32ba727f',
-  managementLayoutContainer: 'managementLayoutContainer_32ba727f',
-  topNavTabs: 'topNavTabs_32ba727f',
-  topNavTabsList: 'topNavTabsList_32ba727f',
-  tabButton: 'tabButton_32ba727f',
-  tabButtonActive: 'tabButtonActive_32ba727f',
-  contentFullWidth: 'contentFullWidth_32ba727f',
-  activeManagementContent: 'activeManagementContent_32ba727f',
-  mobileSectionTitle: 'mobileSectionTitle_32ba727f',
-  mobileNavigation: 'mobileNavigation_32ba727f',
-  mobileOnly: 'mobileOnly_32ba727f',
-  mobileNavigationGroup: 'mobileNavigationGroup_32ba727f',
-  mobileNavigationUnavailable: 'mobileNavigationUnavailable_32ba727f',
-  mobileContentCollapsed: 'mobileContentCollapsed_32ba727f',
-  compactShell: 'compactShell_32ba727f'
+  shell: 'shell_041d3179',
+  breadcrumb: 'breadcrumb_041d3179',
+  managementLayoutContainer: 'managementLayoutContainer_041d3179',
+  topNavTabs: 'topNavTabs_041d3179',
+  topNavTabsList: 'topNavTabsList_041d3179',
+  tabButton: 'tabButton_041d3179',
+  tabButtonActive: 'tabButtonActive_041d3179',
+  contentFullWidth: 'contentFullWidth_041d3179',
+  activeManagementContent: 'activeManagementContent_041d3179',
+  mobileSectionTitle: 'mobileSectionTitle_041d3179',
+  mobileNavigation: 'mobileNavigation_041d3179',
+  mobileOnly: 'mobileOnly_041d3179',
+  mobileNavigationGroup: 'mobileNavigationGroup_041d3179',
+  mobileNavigationUnavailable: 'mobileNavigationUnavailable_041d3179',
+  mobileContentCollapsed: 'mobileContentCollapsed_041d3179',
+  compactShell: 'compactShell_041d3179'
 };
 
 export default styles;

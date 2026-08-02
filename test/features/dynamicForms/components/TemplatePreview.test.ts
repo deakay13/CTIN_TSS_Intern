@@ -34,6 +34,9 @@ describe("TemplatePreview", () => {
       .toBe("Cảnh báo xem trước");
     expect(warning.findByType("li").children.join(""))
       .toBe("Dữ liệu xem trước còn thiếu.");
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("Tiêu đề");
+    expect(output).toContain("Nội dung");
     renderer.unmount();
   });
 

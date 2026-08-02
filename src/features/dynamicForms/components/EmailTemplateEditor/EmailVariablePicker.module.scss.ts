@@ -1,13 +1,13 @@
 
 require("./EmailVariablePicker.module.css");
 const styles = {
-  variablePickerCard: 'variablePickerCard_75f51e43',
-  variablePickerHeader: 'variablePickerHeader_75f51e43',
-  copyFeedback: 'copyFeedback_75f51e43',
-  chipList: 'chipList_75f51e43',
-  chipItem: 'chipItem_75f51e43',
-  chipToken: 'chipToken_75f51e43',
-  chipCopyButton: 'chipCopyButton_75f51e43'
+  variablePickerCard: 'variablePickerCard_3c4b6ab2',
+  variablePickerHeader: 'variablePickerHeader_3c4b6ab2',
+  copyFeedback: 'copyFeedback_3c4b6ab2',
+  chipList: 'chipList_3c4b6ab2',
+  chipItem: 'chipItem_3c4b6ab2',
+  chipToken: 'chipToken_3c4b6ab2',
+  chipCopyButton: 'chipCopyButton_3c4b6ab2'
 };
 
 export default styles;

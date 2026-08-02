@@ -32,6 +32,24 @@
   width: 100%;
 }
 
+.metadataCardHeader,
+.contentEditorHeader {
+  display: grid;
+  gap: $frm-spacing-xs;
+
+  h2 {
+    @include frm-heading-section;
+    margin-bottom: 0;
+  }
+
+  p {
+    color: $frm-color-text-secondary;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0;
+  }
+}
+
 .metadataRow {
   align-items: flex-start;
   box-sizing: border-box;
@@ -83,6 +101,54 @@
   min-width: 0;
 }
 
+.statusField {
+  display: grid;
+  gap: $frm-spacing-sm;
+  min-height: $frm-touch-target-min;
+}
+
+.fieldLabel {
+  color: $frm-color-text-primary;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fieldHint {
+  color: $frm-color-text-secondary;
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: $frm-spacing-xs;
+}
+
+.statusBadge,
+.statusEmpty {
+  align-items: center;
+  border-radius: $frm-border-radius-pill;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  justify-self: start;
+  min-height: 28px;
+  padding: 2px $frm-spacing-md;
+}
+
+.statusDraft {
+  background: $frm-color-status-draft-bg;
+  color: $frm-color-status-draft-text;
+}
+
+.statusPublished {
+  background: $frm-color-status-published-bg;
+  color: $frm-color-status-published-text;
+}
+
+.statusArchived,
+.statusEmpty {
+  background: $frm-color-status-archived-bg;
+  color: $frm-color-status-archived-text;
+}
+
 .toggleVariablesBar {
   display: flex;
   justify-content: flex-start;
@@ -100,6 +166,22 @@
   max-width: 100%;
   min-width: 0;
   width: 100%;
+}
+
+.readOnlyNotice {
+  background: $frm-color-bg-neutral-subtle;
+  border-left: 3px solid $frm-color-border-hover;
+  color: $frm-color-text-secondary;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  padding: $frm-spacing-sm $frm-spacing-md;
+}
+
+.unsavedChangesNotice {
+  margin: 0;
+  color: $frm-color-error-text;
+  font-size: 13px;
 }
 
 .actionToolbar {

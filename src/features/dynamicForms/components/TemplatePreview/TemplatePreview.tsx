@@ -36,8 +36,14 @@ export const TemplatePreview: React.FC<ITemplatePreviewProps> = ({
       {!preview && <p>Chọn dữ liệu mẫu và bấm "Xem trước" để hiển thị nội dung email.</p>}
       {preview && (
         <>
-          <h3>{preview.subject}</h3>
-          <p>{preview.body}</p>
+          <div className={styles.previewMessagePart}>
+            <span className={styles.previewMessageLabel}>Tiêu đề</span>
+            <p className={styles.previewSubject}>{preview.subject}</p>
+          </div>
+          <div className={styles.previewMessagePart}>
+            <span className={styles.previewMessageLabel}>Nội dung</span>
+            <p className={styles.previewBody}>{preview.body}</p>
+          </div>
           {blockingFindings.length > 0 && (
             <div className={styles.blockingFindings} role="alert">
               <h3>Cần xử lý trước khi phát hành</h3>

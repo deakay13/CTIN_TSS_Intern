@@ -30,6 +30,8 @@ describe("FrmManagementLayout", () => {
     ]);
     buttons[1].props.onClick();
     expect(onEmailTemplates).toHaveBeenCalledTimes(1);
+    expect(buttons[0].props["aria-current"]).toBe("page");
+    expect(buttons[1].props.role).toBeUndefined();
 
     const mobileSection = renderer.root.findByProps({
       "aria-controls": "frm-active-management-content",
@@ -72,6 +74,7 @@ describe("FrmManagementLayout", () => {
       (button) => button.children.join("") === "Xem trước",
     );
     expect(previewButton).toBeDefined();
+    expect(previewButton?.props["aria-current"]).toBeUndefined();
     previewButton?.props.onClick();
     expect(onPreview).toHaveBeenCalledTimes(1);
     renderer.unmount();

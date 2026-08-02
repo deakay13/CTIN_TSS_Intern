@@ -186,9 +186,16 @@
 
   .topNavTabs {
     margin-bottom: $frm-spacing-md;
+    overflow-x: visible;
+  }
+
+  .topNavTabsList {
+    flex-wrap: wrap;
+    min-width: 0;
   }
 
   .tabButton {
+    flex: 1 1 auto;
     font-size: 13px;
     padding: $frm-spacing-sm $frm-spacing-sm;
   }

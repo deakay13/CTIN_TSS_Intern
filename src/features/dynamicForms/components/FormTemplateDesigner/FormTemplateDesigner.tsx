@@ -17,6 +17,17 @@ import {
 import { FormTemplateFieldEditor } from "./FormTemplateFieldEditor";
 import { FormTemplateFieldList } from "./FormTemplateFieldList";
 
+const getStatusClassName = (status: IFormTemplateVersion["status"]): string => {
+  switch (status) {
+    case "Published":
+      return `${styles.templateStatus} ${styles.templateStatusPublished}`;
+    case "Archived":
+      return `${styles.templateStatus} ${styles.templateStatusArchived}`;
+    default:
+      return `${styles.templateStatus} ${styles.templateStatusDraft}`;
+  }
+};
+
 const createField = (displayOrder: number): IFormFieldDefinition => ({
   fieldCode: `Field${displayOrder}`,
   label: `Trường ${displayOrder}`,
@@ -121,10 +132,15 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
         <div className={mainStyles.header}>
           <div>
             <h1 id="frm-designer-title">{template.templateCode} v{template.version}</h1>
-            <p>
-              {getFormScopeLabel(template.scope.type)} ·{" "}
-              {getTemplateStatusLabel(template.status)}
-            </p>
+            <div className={styles.templateContext}>
+              <span>
+                {getFormScopeLabel(template.scope.type)}
+                {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
+              </span>
+              <span className={getStatusClassName(template.status)}>
+                {getTemplateStatusLabel(template.status)}
+              </span>
+            </div>
           </div>
           <div className={mainStyles.actions}>
             <DefaultButton text="Hủy" onClick={onCancel} disabled={isSaving} />
@@ -157,6 +173,10 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
 
         {template.status === "Draft" && (
           <div className={styles.effectivePeriodCard}>
+            <div className={styles.effectivePeriodHeader}>
+              <h2>Thời hạn hiệu lực</h2>
+              <p>Để trống nếu mẫu không có giới hạn thời gian áp dụng.</p>
+            </div>
             <div className={styles.effectivePeriodGrid}>
               <TextField
                 label="Hiệu lực từ"

@@ -25,6 +25,30 @@
   @include frm-heading-section;
 }
 
+.previewMessagePart {
+  display: grid;
+  gap: $frm-spacing-xs;
+  min-width: 0;
+}
+
+.previewMessageLabel {
+  color: $frm-color-text-secondary;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.previewSubject,
+.previewBody {
+  color: $frm-color-text-primary;
+  line-height: 1.5;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.previewSubject {
+  font-weight: 600;
+}
+
 .findingsList {
   color: $frm-color-error-text;
   margin: 0;

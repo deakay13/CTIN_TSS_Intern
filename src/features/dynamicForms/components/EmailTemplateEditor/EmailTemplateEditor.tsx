@@ -8,11 +8,15 @@ import {
 } from "@fluentui/react";
 import {
   DEFAULT_EMAIL_TEMPLATE_PRIORITY,
+  EMAIL_VARIABLE_WHITELIST,
   getEmailTemplateKey,
   type EmailTemplateType,
   type IEmailTemplate,
 } from "../../models/emailTemplate";
-import type { IFrmFinding } from "../../models/frmFinding";
+import {
+  hasBlockingFindings,
+  type IFrmFinding,
+} from "../../models/frmFinding";
 import {
   FORM_SCOPE_TYPES,
   type IFormTemplateScope,
@@ -36,6 +40,17 @@ const SCOPE_OPTIONS: IDropdownOption[] = FORM_SCOPE_TYPES.map((scope) => ({
   text: getFormScopeLabel(scope),
   disabled: scope === "TicketType",
 }));
+
+const getStatusClassName = (status: IEmailTemplate["status"]): string => {
+  switch (status) {
+    case "Published":
+      return `${styles.statusBadge} ${styles.statusPublished}`;
+    case "Archived":
+      return `${styles.statusBadge} ${styles.statusArchived}`;
+    default:
+      return `${styles.statusBadge} ${styles.statusDraft}`;
+  }
+};
 
 export interface IEmailPreviewSampleOption {
   key: string;
@@ -114,6 +129,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
     ? getEmailTemplateKey(selected)
     : undefined;
   const isDraft = selected?.status === "Draft";
+  const hasBlockingValidation = hasBlockingFindings(findings);
   const scopeType = selected?.scope?.type || "Default";
   const errorFor = (fieldCode: string): string | undefined => findings
     .find((finding) => finding.fieldCode === fieldCode)?.message;
@@ -151,8 +167,13 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
         )}
 
         <div className={styles.emailFullWidthLayout}>
-          {/* Top Metadata Card */}
-          <div className={styles.metadataCard}>
+          <div className={styles.metadataCard} aria-labelledby="email-template-metadata-title">
+            <div className={styles.metadataCardHeader}>
+              <div>
+                <h2 id="email-template-metadata-title">Thông tin mẫu email</h2>
+                <p>Chọn mẫu và xác định phạm vi áp dụng trước khi soạn nội dung.</p>
+              </div>
+            </div>
             <div className={styles.metadataRow}>
               <div className={styles.templateSelectField}>
                 <Dropdown
@@ -213,42 +234,55 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                   label="Độ ưu tiên"
                   type="number"
                   required
-                  value={String(
-                    selected?.priority ?? DEFAULT_EMAIL_TEMPLATE_PRIORITY,
-                  )}
+                  value={Number.isNaN(selected?.priority)
+                    ? ""
+                    : String(selected?.priority ?? DEFAULT_EMAIL_TEMPLATE_PRIORITY)}
                   disabled={!isDraft}
                   errorMessage={errorFor("Priority")}
                   onChange={(_event, value) => onChange({
-                    priority: Number(value || 0),
+                    priority: value === "" ? Number.NaN : Number(value),
                   })}
                 />
+                <span className={styles.fieldHint}>Số nhỏ hơn được ưu tiên khi chọn mẫu phù hợp.</span>
               </div>
 
               <div className={styles.statusField}>
-                <TextField
-                  label="Trạng thái"
-                  value={selected
-                    ? getTemplateStatusLabel(selected.status)
-                    : ""}
-                  readOnly
-                />
+                <span className={styles.fieldLabel}>Trạng thái</span>
+                {selected ? (
+                  <span className={getStatusClassName(selected.status)}>
+                    {getTemplateStatusLabel(selected.status)}
+                  </span>
+                ) : (
+                  <span className={styles.statusEmpty}>Chưa chọn mẫu</span>
+                )}
               </div>
             </div>
 
             <div className={styles.toggleVariablesBar}>
               <DefaultButton
-                text={isVariablesExpanded ? "Ẩn danh sách biến" : "Hiện danh sách biến có thể chèn"}
+                text={isVariablesExpanded
+                  ? "Ẩn danh sách biến"
+                  : `Hiện biến có thể chèn (${EMAIL_VARIABLE_WHITELIST.length})`}
                 iconProps={{ iconName: isVariablesExpanded ? "ChevronUp" : "ChevronDown" }}
                 onClick={() => setIsVariablesExpanded((current) => !current)}
               />
             </div>
           </div>
 
-          {/* Collapsible Variable Picker */}
           {isVariablesExpanded && <EmailVariablePicker />}
 
-          {/* Main Email Content Card */}
           <div className={styles.contentEditorCard}>
+            <div className={styles.contentEditorHeader}>
+              <h2>Soạn nội dung</h2>
+              <p>Chỉ dùng văn bản thường và các biến được phép.</p>
+            </div>
+
+            {!isDraft && selected && (
+              <p className={styles.readOnlyNotice} role="status">
+                Mẫu {getTemplateStatusLabel(selected.status).toLocaleLowerCase("vi")} chỉ dùng để xem trước và không thể chỉnh sửa.
+              </p>
+            )}
+
             <TextField
               label="Tiêu đề email"
               value={selected?.subject || ""}
@@ -270,7 +304,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
             />
 
             <div className={styles.actionToolbar}>
-              <div className={styles.previewControls}>
+              <div className={styles.previewControls} aria-label="Xem trước email">
                 <Dropdown
                   label="Dữ liệu xem trước"
                   options={[...previewSamples]}
@@ -281,7 +315,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                 <DefaultButton text="Xem trước" onClick={onPreview} disabled={!selected} />
               </div>
 
-              <div className={styles.primaryActionGroup}>
+              <div className={styles.primaryActionGroup} aria-label="Thao tác mẫu email">
                 {isDraft && (
                   <DefaultButton
                     text="Lưu bản nháp"
@@ -293,7 +327,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                   <PrimaryButton
                     text="Phát hành"
                     onClick={onPublish}
-                    disabled={isSaving}
+                    disabled={isSaving || hasBlockingValidation}
                   />
                 )}
                 {selected?.status === "Published" && canArchive && (
@@ -305,6 +339,12 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                 )}
               </div>
             </div>
+
+            {isDraft && hasBlockingValidation && (
+              <p className={styles.unsavedChangesNotice} role="status">
+                Thay đổi chưa được lưu. Hãy sửa các trường được đánh dấu trước khi lưu bản nháp hoặc phát hành.
+              </p>
+            )}
 
             <TemplatePreview
               title="Xem trước email"

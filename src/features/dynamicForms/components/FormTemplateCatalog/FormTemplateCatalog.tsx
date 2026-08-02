@@ -114,53 +114,54 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
           </div>
         </div>
 
-        <div className={styles.filterRow}>
-          <div className={styles.searchBoxWrapper} role="search" aria-label="Tìm kiếm mẫu biểu mẫu">
-            <SearchBox placeholder="Tìm kiếm template..." value={search} onChange={onSearch} />
+        <div className={styles.catalogCard}>
+          <div className={styles.filterRow}>
+            <div className={styles.searchBoxWrapper} role="search" aria-label="Tìm kiếm mẫu biểu mẫu">
+              <SearchBox placeholder="Tìm kiếm template..." value={search} onChange={onSearch} />
+            </div>
+            <div className={styles.filterItem}>
+              <Dropdown
+                label="Hành động"
+                options={ACTION_FILTER_OPTIONS}
+                selectedKey={selectedAction}
+                onChange={(_e, option) => option && setSelectedAction(String(option.key))}
+              />
+            </div>
+            <div className={styles.filterItem}>
+              <Dropdown
+                label="Phạm vi"
+                options={SCOPE_FILTER_OPTIONS}
+                selectedKey={selectedScope}
+                onChange={(_e, option) => option && setSelectedScope(String(option.key))}
+              />
+            </div>
+            <div className={styles.filterItem}>
+              <Dropdown
+                label="Trạng thái"
+                options={STATUS_FILTER_OPTIONS}
+                selectedKey={selectedStatus}
+                onChange={(_e, option) => option && setSelectedStatus(String(option.key))}
+              />
+            </div>
+            <div className={styles.filterAction}>
+              <DefaultButton
+                text="Xóa bộ lọc"
+                iconProps={{ iconName: "ClearFilter" }}
+                onClick={clearFilters}
+              />
+            </div>
           </div>
-          <div className={styles.filterItem}>
-            <Dropdown
-              label="Hành động"
-              options={ACTION_FILTER_OPTIONS}
-              selectedKey={selectedAction}
-              onChange={(_e, option) => option && setSelectedAction(String(option.key))}
-            />
-          </div>
-          <div className={styles.filterItem}>
-            <Dropdown
-              label="Phạm vi"
-              options={SCOPE_FILTER_OPTIONS}
-              selectedKey={selectedScope}
-              onChange={(_e, option) => option && setSelectedScope(String(option.key))}
-            />
-          </div>
-          <div className={styles.filterItem}>
-            <Dropdown
-              label="Trạng thái"
-              options={STATUS_FILTER_OPTIONS}
-              selectedKey={selectedStatus}
-              onChange={(_e, option) => option && setSelectedStatus(String(option.key))}
-            />
-          </div>
-          <div className={styles.filterAction}>
-            <DefaultButton
-              text="Xóa bộ lọc"
-              iconProps={{ iconName: "ClearFilter" }}
-              onClick={clearFilters}
-            />
-          </div>
-        </div>
 
-        {filteredTemplates.length === 0 ? (
-          <PageState
-            kind="empty"
-            message={search.trim() || selectedAction !== "ALL" || selectedScope !== "ALL" || selectedStatus !== "ALL"
-              ? "Không tìm thấy mẫu biểu mẫu phù hợp với từ khóa hoặc bộ lọc."
-              : "Chưa có mẫu biểu mẫu. Tạo bản nháp đầu tiên để bắt đầu."}
-          />
-        ) : (
-          <>
-            <div className={`${styles.tableWrapper} ${styles.desktopTableOnly}`}>
+          {filteredTemplates.length === 0 ? (
+            <PageState
+              kind="empty"
+              message={search.trim() || selectedAction !== "ALL" || selectedScope !== "ALL" || selectedStatus !== "ALL"
+                ? "Không tìm thấy mẫu biểu mẫu phù hợp với từ khóa hoặc bộ lọc."
+                : "Chưa có mẫu biểu mẫu. Tạo bản nháp đầu tiên để bắt đầu."}
+            />
+          ) : (
+            <>
+              <div className={`${styles.tableWrapper} ${styles.desktopTableOnly}`}>
               <table className={styles.table}>
                 <caption className={mainStyles.visuallyHidden}>
                   Danh sách mẫu biểu mẫu
@@ -217,7 +218,7 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                 </tbody>
               </table>
             </div>
-            <div className={styles.mobileCardList}>
+              <div className={styles.mobileCardList}>
               {filteredTemplates.map((template) => (
                 <article
                   className={styles.templateMobileCard}
@@ -264,9 +265,10 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                   </div>
                 </article>
               ))}
-            </div>
-          </>
-        )}
+              </div>
+            </>
+          )}
+        </div>
         <div className={mainStyles.mobileOnly}>
           <PrimaryButton text="Thêm mẫu biểu mẫu" onClick={onAdd} />
         </div>

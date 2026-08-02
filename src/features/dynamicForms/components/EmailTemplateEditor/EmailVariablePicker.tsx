@@ -20,7 +20,10 @@ export const EmailVariablePicker: React.FC = () => {
   return (
     <div className={styles.variablePickerCard}>
       <div className={styles.variablePickerHeader}>
-        <h2>Biến có thể chèn</h2>
+        <div>
+          <h2>Biến có thể chèn</h2>
+          <p>Sao chép biến và dán vào tiêu đề hoặc nội dung email.</p>
+        </div>
         <span aria-live="polite" className={styles.copyFeedback}>
           {copiedToken ? `Đã sao chép {{${copiedToken}}}` : ""}
         </span>

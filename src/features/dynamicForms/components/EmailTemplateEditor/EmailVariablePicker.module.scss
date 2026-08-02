@@ -29,10 +29,15 @@
   min-width: 0;
 
   h2 {
-    color: $frm-color-text-primary;
-    font-size: 14px;
-    font-weight: 600;
-    margin: 0;
+    @include frm-heading-section;
+    margin-bottom: 0;
+  }
+
+  p {
+    color: $frm-color-text-secondary;
+    font-size: 12px;
+    line-height: 1.4;
+    margin: $frm-spacing-xs 0 0 0;
   }
 }
 

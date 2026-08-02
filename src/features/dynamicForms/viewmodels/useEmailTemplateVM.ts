@@ -93,6 +93,16 @@ export const useEmailTemplateVM = ({
     return undefined;
   }, [previewService, sampleValues, selected]);
 
+  const validateSelected = React.useCallback(async (): Promise<readonly IFrmFinding[]> => {
+    if (!selected) {
+      setFindings([]);
+      return [];
+    }
+    const nextFindings = await service.validateDraft(selected);
+    setFindings(nextFindings);
+    return nextFindings;
+  }, [selected, service]);
+
   const runMutation = React.useCallback(async (
     mutation: () => Promise<IEmailTemplate>,
   ): Promise<IEmailTemplate | undefined> => {
@@ -118,12 +128,11 @@ export const useEmailTemplateVM = ({
 
   const save = React.useCallback(async (): Promise<void> => {
     if (selected) {
-      const nextFindings = await service.validateDraft(selected);
-      setFindings(nextFindings);
+      const nextFindings = await validateSelected();
       if (hasBlockingFindings(nextFindings)) return;
       await runMutation(() => service.saveDraft(selected));
     }
-  }, [runMutation, selected, service]);
+  }, [runMutation, selected, service, validateSelected]);
 
   const startDraft = React.useCallback(async (
     templateType: EmailTemplateType,
@@ -151,20 +160,21 @@ export const useEmailTemplateVM = ({
 
   const publish = React.useCallback(async (): Promise<boolean> => {
     if (selected) {
-      const nextFindings = await service.validateDraft(selected);
-      setFindings(nextFindings);
+      const nextFindings = await validateSelected();
       if (hasBlockingFindings(nextFindings)) return false;
       return !!await runMutation(() =>
         service.publish(getEmailTemplateIdentity(selected)));
     }
     return false;
-  }, [runMutation, selected, service]);
+  }, [runMutation, selected, service, validateSelected]);
 
   const canPublish = React.useMemo(
     () => typeof service?.canPublish === "function"
-      ? service.canPublish(selected) && !hasBlockingFindings(findings)
+      ? (typeof service.canStartPublish === "function"
+        ? service.canStartPublish(selected)
+        : service.canPublish(selected))
       : false,
-    [findings, selected, service],
+    [selected, service],
   );
 
   const canArchive = React.useMemo(
@@ -198,5 +208,6 @@ export const useEmailTemplateVM = ({
     startDraft,
     templates,
     updateSelected,
+    validateSelected,
   };
 };

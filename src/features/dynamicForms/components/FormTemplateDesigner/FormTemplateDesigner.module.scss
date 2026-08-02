@@ -3,7 +3,26 @@
 
 .effectivePeriodCard {
   @include frm-card;
+  display: grid;
+  gap: $frm-spacing-md;
   margin-bottom: $frm-spacing-lg;
+}
+
+.effectivePeriodHeader {
+  display: grid;
+  gap: $frm-spacing-xs;
+
+  h2 {
+    @include frm-heading-section;
+    margin-bottom: 0;
+  }
+
+  p {
+    color: $frm-color-text-secondary;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0;
+  }
 }
 
 .effectivePeriodGrid {
@@ -55,6 +74,39 @@
 
 .fieldListHeader h2 {
   @include frm-heading-section;
+}
+
+.templateContext {
+  align-items: center;
+  color: $frm-color-text-secondary;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: $frm-spacing-sm;
+  margin-top: $frm-spacing-xs;
+}
+
+.templateStatus {
+  border-radius: $frm-border-radius-pill;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px $frm-spacing-md;
+}
+
+.templateStatusDraft {
+  background: $frm-color-status-draft-bg;
+  color: $frm-color-status-draft-text;
+}
+
+.templateStatusPublished {
+  background: $frm-color-status-published-bg;
+  color: $frm-color-status-published-text;
+}
+
+.templateStatusArchived {
+  background: $frm-color-status-archived-bg;
+  color: $frm-color-status-archived-text;
 }
 
 .fieldSelectorList {
