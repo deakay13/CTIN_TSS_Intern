@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { ConfirmDialog } from "@core/ui/fields";
 import type { TicketStatus } from "@features/supportCore";
 
 import type { ITicket } from "../../models/ITicket";
@@ -47,6 +48,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   const [assetId, setAssetId] = React.useState<number | undefined>();
   const [resolutionSummary, setResolutionSummary] = React.useState(ticket.resolutionSummary || "");
   const [closureEvidence, setClosureEvidence] = React.useState(ticket.closureEvidence || "");
+  const [isCloseConfirmOpen, setIsCloseConfirmOpen] = React.useState(false);
 
   React.useEffect(() => {
     setNextStatus(availableStatuses[0]);
@@ -219,11 +221,26 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
             type="button"
             aria-label="Đóng yêu cầu"
             disabled={isExecuting || !hasText(closureEvidence)}
-            onClick={() => execute(() => onClose(closureEvidence.trim()))}
+            onClick={() => setIsCloseConfirmOpen(true)}
           >
             Đóng yêu cầu
           </button>
         </fieldset>
+      )}
+      {onClose && (
+        <ConfirmDialog
+          open={isCloseConfirmOpen}
+          title={`Đóng Ticket ${ticket.ticketNumber}?`}
+          subText="Resolution Summary và Dynamic Closure Form phải được hoàn thành trước khi đóng Ticket."
+          confirmLabel="Đóng Ticket"
+          cancelLabel="Hủy"
+          confirmDisabled={isExecuting || !hasText(closureEvidence)}
+          onCancel={() => setIsCloseConfirmOpen(false)}
+          onConfirm={() => {
+            setIsCloseConfirmOpen(false);
+            execute(() => onClose(closureEvidence.trim()));
+          }}
+        />
       )}
     </section>
   );

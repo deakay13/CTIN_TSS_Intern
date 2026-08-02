@@ -1,3 +1,11 @@
+.section { padding: 20px; background: #fff; border: 1px solid #e1dfdd; border-radius: 12px; }
+.section h2 { margin: 0 0 14px; color: #12384c; font-size: 21px; }
 .timeline { display: grid; gap: 12px; margin: 0; padding-left: 20px; }
-.timeline li { display: grid; gap: 4px; }
-.timeline span, .timeline time { color: #605e5c; font-size: 13px; }
+.timeline li { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid #e1dfdd; }
+.timeline li:last-child { padding-bottom: 0; border-bottom: 0; }
+.timeline span, .timeline time, .empty { color: #616161; font-size: 13px; }
+.empty { margin: 0; }
+
+@media (max-width: 768px) {
+  .section { padding: 16px; }
+}

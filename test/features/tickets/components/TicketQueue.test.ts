@@ -1,6 +1,10 @@
 import * as React from "react";
 import { create } from "react-test-renderer";
 
+jest.mock("@core", () => ({
+  ListEmptyState: () => null,
+}));
+
 import { TicketQueue } from "@features/tickets/components/TicketQueue/TicketQueue";
 import type { ITicketQueueItem } from "@features/tickets/viewmodels/useTicketListVM";
 
@@ -17,7 +21,7 @@ const ticket: ITicketQueueItem = {
 };
 
 describe("TicketQueue", () => {
-  it("renders the typed ticket summary and opens an accessible ticket", () => {
+  it("renders the typed ticket summary and opens a ticket from the data table row", () => {
     const onOpenTicket = jest.fn();
     const renderer = create(
       React.createElement(TicketQueue, {
@@ -28,7 +32,7 @@ describe("TicketQueue", () => {
     );
 
     expect(renderer.root.findByProps({ "data-ticket-summary": "TSS-0001" }).children).toContain("Mất kết nối");
-    renderer.root.findByProps({ "aria-label": "Mở yêu cầu TSS-0001" }).props.onClick();
+    renderer.root.findByProps({ "data-item-id": 1 }).props.onClick();
     expect(onOpenTicket).toHaveBeenCalledWith(ticket);
   });
 

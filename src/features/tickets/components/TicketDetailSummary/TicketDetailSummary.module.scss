@@ -1,0 +1,14 @@
+.summary { padding: 20px; background: #f7faff; border: 1px solid #dbe5ef; border-radius: 12px; }
+.summary dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 0; }
+.summary dl > div { min-width: 0; }
+.summary dt { margin-bottom: 4px; color: #616161; font-size: 13px; font-weight: 600; }
+.summary dd { margin: 0; color: #242424; overflow-wrap: anywhere; }
+
+@media (max-width: 1024px) {
+  .summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 768px) {
+  .summary { padding: 16px; }
+  .summary dl { grid-template-columns: 1fr; gap: 12px; }
+}

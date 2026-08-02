@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { InlineAlert } from "@core/ui/InlineAlert";
 import { PageLayout } from "@core/ui/page/PageLayout";
 
 import {
@@ -44,7 +45,7 @@ export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
 
   return (
     <PageLayout title="Tạo yêu cầu hỗ trợ" description="Ghi nhận yêu cầu HTKT mới để đội vận hành phân loại.">
-      {error && <p role="alert">{error}</p>}
+      <InlineAlert type="error" message={error} />
       <TicketForm
         initialValues={initialValues}
         supportProjects={supportProjects}

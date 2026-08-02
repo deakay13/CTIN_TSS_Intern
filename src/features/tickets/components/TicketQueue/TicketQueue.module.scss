@@ -1,5 +1,19 @@
+.table { min-width: 0; }
 .queue { display: grid; gap: 12px; }
-.ticket { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 16px; background: #fff; border: 1px solid #edebe9; border-radius: 8px; }
-.metadata { display: flex; gap: 8px; color: #605e5c; font-size: 12px; }
-.message { color: #605e5c; }
-.error { color: #a4262c; }
+.ticket { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 16px; background: #fff; border: 1px solid #e1dfdd; border-radius: 12px; }
+.ticket > div:first-child { min-width: 0; }
+.ticket strong { display: block; color: #242424; }
+.ticket [data-ticket-summary] { display: block; margin-top: 4px; color: #616161; overflow-wrap: anywhere; }
+.ticketIdentity { display: grid; gap: 4px; min-width: 0; }
+.ticketIdentity strong { color: #242424; }
+.ticketIdentity span { color: #616161; overflow-wrap: anywhere; }
+.metadata { display: grid; gap: 4px; color: #616161; font-size: 13px; }
+.status { color: #242424; font-weight: 600; }
+.ticket button { min-width: 44px; min-height: 44px; padding: 0 12px; color: #fff; background: #0078d4; border: 1px solid #0078d4; border-radius: 4px; cursor: pointer; font: inherit; font-weight: 600; }
+.ticket button:hover { background: #106ebe; border-color: #106ebe; }
+.ticket button:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+
+@media (max-width: 768px) {
+  .ticket { grid-template-columns: minmax(0, 1fr); }
+  .ticket button { width: 100%; }
+}

@@ -1,11 +1,12 @@
 
 require("./TicketQueue.module.css");
 const styles = {
-  queue: 'queue_1e86c208',
-  ticket: 'ticket_1e86c208',
-  metadata: 'metadata_1e86c208',
-  message: 'message_1e86c208',
-  error: 'error_1e86c208'
+  table: 'table_924b86e5',
+  queue: 'queue_924b86e5',
+  ticket: 'ticket_924b86e5',
+  ticketIdentity: 'ticketIdentity_924b86e5',
+  metadata: 'metadata_924b86e5',
+  status: 'status_924b86e5'
 };
 
 export default styles;

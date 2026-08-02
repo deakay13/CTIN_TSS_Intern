@@ -5,6 +5,7 @@ import { PageState } from "@core/ui/page/PageState";
 import { RmaCaseOpenForm } from "@features/assets";
 import { getAllowedTicketTransitions } from "@features/tickets";
 
+import { TicketDetailSummary } from "../../components/TicketDetailSummary/TicketDetailSummary";
 import { TicketTimeline } from "../../components/TicketTimeline/TicketTimeline";
 import {
   TicketWorkflowActions,
@@ -47,7 +48,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
 
   return (
     <PageLayout title={vm.ticket.ticketNumber} description={vm.ticket.summary}>
-      <p>{vm.ticket.status} · {vm.ticket.region}</p>
+      <TicketDetailSummary ticket={vm.ticket} />
       {workflowActions && (
         <TicketWorkflowActions
           {...workflowActions}

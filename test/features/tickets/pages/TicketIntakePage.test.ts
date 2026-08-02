@@ -27,7 +27,7 @@ describe("TicketIntakePage", () => {
           requesterEmail: "requester@ctin.vn",
           source: "Portal",
           severity: "Medium",
-          supportProjectId: undefined,
+          supportProjectId: 11,
         },
         supportProjects: [
           { id: 10, label: "DV-01 · Khách hàng A" },
@@ -36,10 +36,6 @@ describe("TicketIntakePage", () => {
         onCreated,
       }),
     );
-
-    await act(async () => {
-      renderer.root.findByProps({ "aria-label": "Dự án hỗ trợ" }).props.onChange({ target: { value: "11" } });
-    });
 
     await act(async () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
@@ -64,9 +60,9 @@ describe("TicketIntakePage", () => {
           requesterEmail: "requester@ctin.vn",
           source: "Portal",
           severity: "High",
-          supportProjectId: undefined,
+          supportProjectId: 10,
         },
-        supportProjects: [],
+        supportProjects: [{ id: 10, label: "DV-01 · Khách hàng A" }],
         onCreated: jest.fn(),
       }),
     );
@@ -75,7 +71,7 @@ describe("TicketIntakePage", () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
     });
 
-    expect(renderer.root.findByProps({ role: "alert" }).children).toContain("Không thể tạo yêu cầu");
+    expect(renderer.root.findByProps({ role: "alert" }).findByType("span").children).toContain("Không thể tạo yêu cầu");
     expect(renderer.root.findByType("form")).toBeDefined();
   });
 });

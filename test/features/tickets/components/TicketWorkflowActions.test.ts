@@ -1,6 +1,10 @@
 import * as React from "react";
 import { act, create } from "react-test-renderer";
 
+jest.mock("@core/ui/fields", () => ({
+  ConfirmDialog: () => null,
+}));
+
 import { TicketWorkflowActions } from "@features/tickets/components/TicketWorkflowActions/TicketWorkflowActions";
 import type { ITicket } from "@features/tickets";
 
@@ -100,6 +104,11 @@ describe("TicketWorkflowActions", () => {
     });
     await act(async () => {
       root.findByProps({ "aria-label": "Đóng yêu cầu" }).props.onClick();
+    });
+
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => {
+      root.findByProps({ title: "Đóng Ticket TSS-0007?" }).props.onConfirm();
     });
 
     expect(onAssign).toHaveBeenCalledWith("l1@ctin.vn");
