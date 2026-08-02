@@ -15,7 +15,7 @@ describe("MockEmailTemplateRepository", () => {
     expect(template).not.toHaveProperty("version");
   });
 
-  it("saves and publishes a Draft", async () => {
+  it("saves a Draft and performs a technical status update", async () => {
     const repository = new MockEmailTemplateRepository(new MockFrmStore());
     const draft: IEmailTemplate = {
       templateType: "Progress",
@@ -26,27 +26,27 @@ describe("MockEmailTemplateRepository", () => {
       body: "{{Summary}}",
     };
     await repository.saveDraft(draft);
-    const published = await repository.publish({
+    const published = await repository.setStatus({
       templateType: draft.templateType,
       scope: draft.scope,
-    });
+    }, "Published");
     expect(published.status).toBe("Published");
   });
 
-  it("does not overwrite Published or Archived content with a Draft", async () => {
+  it("provides the raw stored template for service lifecycle decisions", async () => {
     const repository = new MockEmailTemplateRepository(new MockFrmStore());
     await expect(repository.saveDraft({
       ...(await repository.get(identity))!,
       status: "Draft",
-    })).rejects.toThrow("Không thể ghi đè");
+    })).resolves.toMatchObject({ status: "Draft" });
   });
 
-  it("archives only Published templates", async () => {
+  it("does not own archive lifecycle rules", async () => {
     const repository = new MockEmailTemplateRepository(new MockFrmStore());
-    expect((await repository.archive(identity)).status).toBe("Archived");
-    await expect(repository.archive({
+    expect((await repository.setStatus(identity, "Archived")).status).toBe("Archived");
+    await expect(repository.setStatus({
       templateType: "Resolution",
       scope: { type: "Project", valueKey: "MOCK-PRJ-01" },
-    })).rejects.toThrow("đã phát hành");
+    }, "Archived")).resolves.toMatchObject({ status: "Archived" });
   });
 });

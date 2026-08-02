@@ -1,12 +1,9 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-
 import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import type { IFormTemplateRepository } from "../contracts/IFormTemplateRepository";
 import type { IFormFieldDefinition } from "../models/formField";
 import type { IFormTemplateVersion } from "../models/formTemplate";
-import {
-  getTemplateCodeVersionKey,
-} from "../services/policies/templateVersionPolicy";
+import { getTemplateCodeVersionKey } from "../services/policies/templateVersionPolicy";
 import {
   FORM_TEMPLATE_FIELDS,
   FORM_TEMPLATE_SELECT,
@@ -15,7 +12,6 @@ import {
 } from "./frmSharePointSchema";
 import { mapFormTemplateItem } from "./mappers/formTemplateMapper";
 import {
-  equalsText,
   formTemplateFamilyFilter,
   formTemplateIdentityFilter,
 } from "./queries/frmQueries";
@@ -30,8 +26,8 @@ type SharePointItem = Record<string, unknown> & {
 };
 
 export default class SharePointFormTemplateRepository
-extends FrmSharePointRepository
-implements IFormTemplateRepository {
+  extends FrmSharePointRepository
+  implements IFormTemplateRepository {
   private readonly templateEtags: Record<string, string> = {};
   private readonly fields: FormFieldSharePointStore;
 
@@ -40,17 +36,11 @@ implements IFormTemplateRepository {
     this.fields = new FormFieldSharePointStore(context);
   }
 
-  public async list(
-    signal?: AbortSignal,
-  ): Promise<readonly IFormTemplateVersion[]> {
-    const items = await this.getAllItems<SharePointItem>(
-      this.templateListTitle,
-      {
-        select: FORM_TEMPLATE_SELECT,
-        top: 500,
-      },
-      signal,
-    );
+  public async list(signal?: AbortSignal): Promise<readonly IFormTemplateVersion[]> {
+    const items = await this.getAllItems<SharePointItem>(this.templateListTitle, {
+      select: FORM_TEMPLATE_SELECT,
+      top: 500,
+    }, signal);
     items.forEach((item) => this.rememberEtag(item));
     return items.map(mapFormTemplateItem);
   }
@@ -59,15 +49,11 @@ implements IFormTemplateRepository {
     templateCode: string,
     signal?: AbortSignal,
   ): Promise<readonly IFormTemplateVersion[]> {
-    const items = await this.getAllItems<SharePointItem>(
-      this.templateListTitle,
-      {
-        select: FORM_TEMPLATE_SELECT,
-        filter: formTemplateFamilyFilter(templateCode),
-        top: 500,
-      },
-      signal,
-    );
+    const items = await this.getAllItems<SharePointItem>(this.templateListTitle, {
+      select: FORM_TEMPLATE_SELECT,
+      filter: formTemplateFamilyFilter(templateCode),
+      top: 500,
+    }, signal);
     items.forEach((item) => this.rememberEtag(item));
     return items.map(mapFormTemplateItem);
   }
@@ -81,13 +67,8 @@ implements IFormTemplateRepository {
     return item ? mapFormTemplateItem(item) : undefined;
   }
 
-  public async saveDraft(
-    template: IFormTemplateVersion,
-  ): Promise<IFormTemplateVersion> {
-    const existing = await this.findTemplateItem(
-      template.templateCode,
-      template.version,
-    );
+  public async saveDraft(template: IFormTemplateVersion): Promise<IFormTemplateVersion> {
+    const existing = await this.findTemplateItem(template.templateCode, template.version);
     const payload = serializeFormTemplate(template);
     if (existing?.Id) {
       await this.updateItemWithEtag(
@@ -97,21 +78,12 @@ implements IFormTemplateRepository {
         this.getRememberedEtag(template.templateCode, template.version),
       );
     } else {
-      await this.assertNoOtherDraft(template);
       try {
-        const created = await this.addItem<SharePointItem>(
-          this.templateListTitle,
-          payload,
-        );
+        const created = await this.addItem<SharePointItem>(this.templateListTitle, payload);
         if (!created?.Id) {
-          const stored = await this.findTemplateItem(
-            template.templateCode,
-            template.version,
-          );
+          const stored = await this.findTemplateItem(template.templateCode, template.version);
           if (!stored?.Id) {
-            throw new Error(
-              "SharePoint không trả về ID của phiên bản mẫu vừa tạo.",
-            );
+            throw new Error("SharePoint không trả về ID của phiên bản mẫu vừa tạo.");
           }
         }
       } catch (error) {
@@ -121,10 +93,7 @@ implements IFormTemplateRepository {
         ).catch(() => undefined);
         if (concurrent?.Id) {
           throw new Error(
-            `Phiên bản '${getTemplateCodeVersionKey(
-              template.templateCode,
-              template.version,
-            )}' đã được tạo bởi một thao tác khác. Hãy tải lại dữ liệu.`,
+            `Phiên bản '${getTemplateCodeVersionKey(template.templateCode, template.version)}' đã được tạo bởi một thao tác khác. Hãy tải lại dữ liệu.`,
           );
         }
         throw error;
@@ -133,73 +102,18 @@ implements IFormTemplateRepository {
     return this.requireTemplate(template.templateCode, template.version);
   }
 
-  public async publish(
+  /** Performs one conditional SharePoint status update; lifecycle policy belongs to the Service. */
+  public async setStatus(
     templateCode: string,
     version: number,
-  ): Promise<IFormTemplateVersion> {
-    const target = await this.requireTemplateItem(templateCode, version);
-    if (target[FORM_TEMPLATE_FIELDS.status] !== "Draft") {
-      throw new Error("Chỉ có thể phát hành mẫu đang ở trạng thái Bản nháp.");
-    }
-    const family = await this.getAllItems<SharePointItem>(
-      this.templateListTitle,
-      {
-        select: FORM_TEMPLATE_SELECT,
-        filter: formTemplateFamilyFilter(templateCode),
-        top: 500,
-      },
-    );
-    family.forEach((item) => this.rememberEtag(item));
-    const previous = family.find((item) =>
-      item[FORM_TEMPLATE_FIELDS.status] === "Published" &&
-      item.Id !== target.Id);
-    if (previous?.Id) {
-      await this.updateItemWithEtag(
-        this.templateListTitle,
-        previous.Id,
-        { [FORM_TEMPLATE_FIELDS.status]: "Archived" },
-        this.getItemEtag(previous),
-      );
-    }
-    try {
-      await this.updateItemWithEtag(
-        this.templateListTitle,
-        target.Id as number,
-        { [FORM_TEMPLATE_FIELDS.status]: "Published" },
-        this.getRememberedEtag(templateCode, version) ||
-          this.getItemEtag(target),
-      );
-    } catch (error) {
-      if (previous?.Id) {
-        try {
-          await this.updateItemWithEtag(
-            this.templateListTitle,
-            previous.Id,
-            { [FORM_TEMPLATE_FIELDS.status]: "Published" },
-          );
-        } catch {
-          throw new Error(
-            "Phát hành thất bại và không thể phục hồi phiên bản Published trước. " +
-            "Cần đối soát trạng thái trên SharePoint.",
-          );
-        }
-      }
-      throw error;
-    }
-    return this.requireTemplate(templateCode, version);
-  }
-
-  public async archive(
-    templateCode: string,
-    version: number,
+    status: IFormTemplateVersion["status"],
   ): Promise<IFormTemplateVersion> {
     const target = await this.requireTemplateItem(templateCode, version);
     await this.updateItemWithEtag(
       this.templateListTitle,
       target.Id as number,
-      { [FORM_TEMPLATE_FIELDS.status]: "Archived" },
-      this.getRememberedEtag(templateCode, version) ||
-        this.getItemEtag(target),
+      { [FORM_TEMPLATE_FIELDS.status]: status },
+      this.getRememberedEtag(templateCode, version) || this.getItemEtag(target),
     );
     return this.requireTemplate(templateCode, version);
   }
@@ -209,11 +123,7 @@ implements IFormTemplateRepository {
     version: number,
     signal?: AbortSignal,
   ): Promise<readonly IFormFieldDefinition[]> {
-    const template = await this.requireTemplateItem(
-      templateCode,
-      version,
-      signal,
-    );
+    const template = await this.requireTemplateItem(templateCode, version, signal);
     return this.fields.listByTemplateId(template.Id as number, signal);
   }
 
@@ -223,31 +133,7 @@ implements IFormTemplateRepository {
     fields: readonly IFormFieldDefinition[],
   ): Promise<readonly IFormFieldDefinition[]> {
     const template = await this.requireTemplateItem(templateCode, version);
-    if (template[FORM_TEMPLATE_FIELDS.status] !== "Draft") {
-      throw new Error("Chỉ có thể cấu hình trường cho mẫu Bản nháp.");
-    }
     return this.fields.saveByTemplateId(template.Id as number, fields);
-  }
-
-  private async assertNoOtherDraft(
-    template: IFormTemplateVersion,
-  ): Promise<void> {
-    const result = await this.getItems<SharePointItem>(
-      this.templateListTitle,
-      {
-        select: ["Id"],
-        filter: [
-          formTemplateFamilyFilter(template.templateCode),
-          equalsText(FORM_TEMPLATE_FIELDS.status, "Draft"),
-        ].join(" and "),
-        top: 1,
-      },
-    );
-    if (result.items.length) {
-      throw new Error(
-        `Mã mẫu '${template.templateCode}' đã có một phiên bản Bản nháp.`,
-      );
-    }
   }
 
   private async findTemplateItem(
@@ -255,15 +141,11 @@ implements IFormTemplateRepository {
     version: number,
     signal?: AbortSignal,
   ): Promise<SharePointItem | undefined> {
-    const result = await this.getItems<SharePointItem>(
-      this.templateListTitle,
-      {
-        select: FORM_TEMPLATE_SELECT,
-        filter: formTemplateIdentityFilter(templateCode, version),
-        top: 2,
-      },
-      signal,
-    );
+    const result = await this.getItems<SharePointItem>(this.templateListTitle, {
+      select: FORM_TEMPLATE_SELECT,
+      filter: formTemplateIdentityFilter(templateCode, version),
+      top: 2,
+    }, signal);
     if (result.items.length > 1) {
       throw new Error("Dữ liệu mẫu biểu mẫu bị trùng định danh.");
     }
@@ -278,9 +160,7 @@ implements IFormTemplateRepository {
     signal?: AbortSignal,
   ): Promise<SharePointItem> {
     const item = await this.findTemplateItem(templateCode, version, signal);
-    if (!item?.Id) {
-      throw new Error(`Không tìm thấy mẫu '${templateCode}' v${version}.`);
-    }
+    if (!item?.Id) throw new Error(`Không tìm thấy mẫu '${templateCode}' v${version}.`);
     return item;
   }
 
@@ -288,8 +168,7 @@ implements IFormTemplateRepository {
     templateCode: string,
     version: number,
   ): Promise<IFormTemplateVersion> {
-    const item = await this.requireTemplateItem(templateCode, version);
-    return mapFormTemplateItem(item);
+    return mapFormTemplateItem(await this.requireTemplateItem(templateCode, version));
   }
 
   private getItemEtag(item: SharePointItem): string | undefined {
@@ -300,31 +179,16 @@ implements IFormTemplateRepository {
     const templateCode = item[FORM_TEMPLATE_FIELDS.templateCode];
     const version = item[FORM_TEMPLATE_FIELDS.version];
     const etag = this.getItemEtag(item);
-    if (
-      typeof templateCode === "string" &&
-      typeof version === "number" &&
-      etag
-    ) {
-      this.templateEtags[
-        getTemplateCodeVersionKey(templateCode, version)
-      ] = etag;
+    if (typeof templateCode === "string" && typeof version === "number" && etag) {
+      this.templateEtags[getTemplateCodeVersionKey(templateCode, version)] = etag;
     }
   }
 
-  private getRememberedEtag(
-    templateCode: string,
-    version: number,
-  ): string | undefined {
-    return this.templateEtags[
-      getTemplateCodeVersionKey(templateCode, version)
-    ];
+  private getRememberedEtag(templateCode: string, version: number): string | undefined {
+    return this.templateEtags[getTemplateCodeVersionKey(templateCode, version)];
   }
 
   private get templateListTitle(): string {
-    return requireFrmListTitle(
-      FRM_LISTS.formTemplates,
-      "TSS_FORM_TEMPLATES_LIST_TITLE",
-    );
+    return requireFrmListTitle(FRM_LISTS.formTemplates, "TSS_FORM_TEMPLATES_LIST_TITLE");
   }
-
 }

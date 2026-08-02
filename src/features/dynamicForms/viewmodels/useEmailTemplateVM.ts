@@ -178,7 +178,9 @@ export const useEmailTemplateVM = ({
   );
 
   const canArchive = React.useMemo(
-    () => service.canArchive(selected),
+    () => typeof service?.canArchive === "function"
+      ? service.canArchive(selected)
+      : false,
     [selected, service],
   );
 

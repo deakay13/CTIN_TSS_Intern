@@ -158,6 +158,7 @@ export const createFrmTestRuntime = (
       scopes,
       capabilities,
     ),
+    formTemplateRepository: templates,
     fieldService: new FieldDefinitionService(templates, authorization),
     lifecycleService: new FormTemplateLifecycleService(
       templates,

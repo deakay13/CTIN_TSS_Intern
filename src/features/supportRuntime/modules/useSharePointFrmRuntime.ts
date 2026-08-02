@@ -19,11 +19,11 @@ import SharePointFormResponseRepository from
 import SharePointFormTemplateRepository from
   "@features/dynamicForms/repositories/SharePointFormTemplateRepository";
 import SharePointFrmAuthorizationPort from
-  "@features/dynamicForms/repositories/SharePointFrmAuthorizationPort";
+  "@features/dynamicForms/adapters/authorization/SharePointFrmAuthorizationPort";
 import SharePointFrmScopeCatalogPort from
   "@features/dynamicForms/repositories/SharePointFrmScopeCatalogPort";
 import TemporaryFrmAuthorizationPort from
-  "@features/dynamicForms/repositories/test/TemporaryFrmAuthorizationPort";
+  "@features/dynamicForms/adapters/authorization/TemporaryFrmAuthorizationPort";
 
 import type { IFrmRuntime } from "./frmRuntimeTypes";
 

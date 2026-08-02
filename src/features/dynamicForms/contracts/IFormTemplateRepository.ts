@@ -13,8 +13,11 @@ export interface IFormTemplateRepository {
     signal?: AbortSignal,
   ): Promise<IFormTemplateVersion | undefined>;
   saveDraft(template: IFormTemplateVersion): Promise<IFormTemplateVersion>;
-  publish(templateCode: string, version: number): Promise<IFormTemplateVersion>;
-  archive(templateCode: string, version: number): Promise<IFormTemplateVersion>;
+  setStatus(
+    templateCode: string,
+    version: number,
+    status: IFormTemplateVersion["status"],
+  ): Promise<IFormTemplateVersion>;
   getFields(
     templateCode: string,
     version: number,

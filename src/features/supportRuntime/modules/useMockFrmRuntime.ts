@@ -14,7 +14,7 @@ import {
 import MockEmailTemplateRepository from "@features/dynamicForms/repositories/mock/MockEmailTemplateRepository";
 import MockFormResponseRepository from "@features/dynamicForms/repositories/mock/MockFormResponseRepository";
 import MockFormTemplateRepository from "@features/dynamicForms/repositories/mock/MockFormTemplateRepository";
-import MockFrmAuthorizationPort from "@features/dynamicForms/repositories/mock/MockFrmAuthorizationPort";
+import MockFrmAuthorizationPort from "@features/dynamicForms/adapters/authorization/MockFrmAuthorizationPort";
 import MockFrmScopeCatalogPort from "@features/dynamicForms/repositories/mock/MockFrmScopeCatalogPort";
 import { MockFrmStore } from "@features/dynamicForms/repositories/mock/MockFrmStore";
 import type { ILocationLike } from "./frmRuntimeEnvironment";

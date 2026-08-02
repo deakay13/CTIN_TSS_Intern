@@ -10,6 +10,7 @@ export const DEFAULT_MOCK_PERMISSIONS: readonly FrmPermission[] = [
   "UseRuntimeForms",
 ];
 
+/** In-memory authorization adapter used only by the local mock runtime. */
 export default class MockFrmAuthorizationPort
   implements IFrmAuthorizationPort {
   private readonly permissions: Set<FrmPermission>;
@@ -24,7 +25,6 @@ export default class MockFrmAuthorizationPort
   }
 
   public can(permission: FrmPermission): boolean {
-    if (!this.active) return false;
-    return this.permissions.has(permission);
+    return this.active && this.permissions.has(permission);
   }
 }

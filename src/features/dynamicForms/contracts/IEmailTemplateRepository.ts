@@ -10,6 +10,8 @@ export interface IEmailTemplateRepository {
     signal?: AbortSignal,
   ): Promise<IEmailTemplate | undefined>;
   saveDraft(template: IEmailTemplate): Promise<IEmailTemplate>;
-  publish(identity: IEmailTemplateIdentity): Promise<IEmailTemplate>;
-  archive(identity: IEmailTemplateIdentity): Promise<IEmailTemplate>;
+  setStatus(
+    identity: IEmailTemplateIdentity,
+    status: IEmailTemplate["status"],
+  ): Promise<IEmailTemplate>;
 }

@@ -1,5 +1,5 @@
 import TemporaryFrmAuthorizationPort from
-  "@features/dynamicForms/repositories/test/TemporaryFrmAuthorizationPort";
+  "@features/dynamicForms/adapters/authorization/TemporaryFrmAuthorizationPort";
 
 describe("TemporaryFrmAuthorizationPort", () => {
   it("grants every FRM permission after loading any user", async () => {

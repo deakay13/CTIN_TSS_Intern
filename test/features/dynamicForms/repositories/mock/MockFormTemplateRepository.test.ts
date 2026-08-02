@@ -52,7 +52,7 @@ describe("MockFormTemplateRepository", () => {
     expect(updated.name).toBe("Mẫu mới cập nhật");
   });
 
-  it("rejects duplicate draft in the same family", async () => {
+  it("does not own the one-Draft-per-family lifecycle rule", async () => {
     // TMP01 already has v2 Draft in seed
     const duplicateDraft: IFormTemplateVersion = {
       templateCode: "TMP01",
@@ -64,12 +64,14 @@ describe("MockFormTemplateRepository", () => {
       status: "Draft",
     };
 
-    await expect(repo.saveDraft(duplicateDraft)).rejects.toThrow(
-      "Mẫu biểu mẫu 'TMP01' đã có một phiên bản Bản nháp.",
-    );
+    await expect(repo.saveDraft(duplicateDraft)).resolves.toMatchObject({
+      templateCode: "TMP01",
+      version: 3,
+      status: "Draft",
+    });
   });
 
-  it("rejects overwriting Published or Archived versions via saveDraft", async () => {
+  it("does not own Published or Archived immutability decisions", async () => {
     const publishedOverwrite: IFormTemplateVersion = {
       templateCode: "TMP01",
       name: "Mẫu đè",
@@ -80,22 +82,19 @@ describe("MockFormTemplateRepository", () => {
       status: "Draft",
     };
 
-    await expect(repo.saveDraft(publishedOverwrite)).rejects.toThrow(
-      "Không thể ghi đè phiên bản 'TMP01' v1 đã ở trạng thái Published.",
-    );
+    await expect(repo.saveDraft(publishedOverwrite)).resolves.toMatchObject({
+      templateCode: "TMP01",
+      version: 1,
+      status: "Draft",
+    });
   });
 
-  it("publishes draft and archives previous Published version in family", async () => {
-    // TMP01 v1 is Published, v2 is Draft
-    const published = await repo.publish("TMP01", 2);
+  it("performs a narrow status update for the requested template version", async () => {
+    const published = await repo.setStatus("TMP01", 2, "Published");
     expect(published.status).toBe("Published");
+    expect((await repo.get("TMP01", 1))?.status).toBe("Published");
 
-    const v1 = await repo.get("TMP01", 1);
-    expect(v1?.status).toBe("Archived");
-  });
-
-  it("archives template version", async () => {
-    const archived = await repo.archive("TMP01", 1);
+    const archived = await repo.setStatus("TMP01", 1, "Archived");
     expect(archived.status).toBe("Archived");
   });
 
@@ -122,11 +121,7 @@ describe("MockFormTemplateRepository", () => {
     expect(v1FieldsAfter).toEqual(v1Fields);
   });
 
-  it("rejects saving fields for Published version", async () => {
-    await expect(
-      repo.saveFields("TMP01", 1, []),
-    ).rejects.toThrow(
-      "Không thể lưu cấu hình trường cho phiên bản ở trạng thái Published.",
-    );
+  it("uses the requested template identity for raw field storage", async () => {
+    await expect(repo.saveFields("TMP01", 1, [])).resolves.toEqual([]);
   });
 });

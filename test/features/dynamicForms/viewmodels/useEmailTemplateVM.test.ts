@@ -74,6 +74,23 @@ describe("useEmailTemplateVM", () => {
     hook.unmount();
   });
 
+  it("does not crash a read-only host when its service contract has no archive capability", async () => {
+    const service = createService({
+      canArchive: undefined as unknown as EmailTemplateService["canArchive"],
+    });
+    const hook = await renderHook(
+      () => useEmailTemplateVM({
+        service,
+        previewService: new TemplatePreviewService(),
+        sampleValues: SAMPLE_VALUES,
+      }),
+      {},
+    );
+
+    expect(hook.getResult().canArchive).toBe(false);
+    hook.unmount();
+  });
+
   it("keeps validation findings local and does not call persistence", async () => {
     const saveDraft = jest.fn(async (template: IEmailTemplate) => template);
     const service = createService({

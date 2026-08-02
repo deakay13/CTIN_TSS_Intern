@@ -66,35 +66,13 @@ implements IFormTemplateRepository {
     return clone(saved);
   }
 
-  public async publish(
+  public async setStatus(
     templateCode: string,
     version: number,
-  ): Promise<IFormTemplateVersion> {
-    const normalizedCode = normalizeTemplateCode(templateCode);
-    const target = this.require(templateCode, version);
-    if (target.status !== "Draft") {
-      throw new Error("Only Draft templates can be published.");
-    }
-    this.templates = this.templates.map((template) => {
-      if (normalizeTemplateCode(template.templateCode) === normalizedCode &&
-        template.status === "Published") {
-        return { ...template, status: "Archived" };
-      }
-      if (normalizeTemplateCode(template.templateCode) === normalizedCode &&
-        template.version === version) {
-        return { ...template, status: "Published" };
-      }
-      return template;
-    });
-    return clone(this.require(templateCode, version));
-  }
-
-  public async archive(
-    templateCode: string,
-    version: number,
+    status: IFormTemplateVersion["status"],
   ): Promise<IFormTemplateVersion> {
     const target = this.require(templateCode, version);
-    target.status = "Archived";
+    target.status = status;
     return clone(target);
   }
 

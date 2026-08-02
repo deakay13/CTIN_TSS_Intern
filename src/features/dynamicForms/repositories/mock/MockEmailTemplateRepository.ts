@@ -27,20 +27,10 @@ export default class MockEmailTemplateRepository
   public async saveDraft(
     template: IEmailTemplate,
   ): Promise<IEmailTemplate> {
-    if (template.status !== "Draft") {
-      throw new Error("Chỉ có thể lưu bản nháp cho mẫu email ở trạng thái Bản nháp.");
-    }
-
     const templates = [...this.store.getEmailTemplates()];
     const existingIndex = templates.findIndex((item) =>
       isSameEmailTemplateIdentity(item, template),
     );
-
-    if (existingIndex >= 0 && templates[existingIndex].status !== "Draft") {
-      throw new Error(
-        `Không thể ghi đè mẫu email ${template.templateType} đã ở trạng thái ${templates[existingIndex].status}.`,
-      );
-    }
 
     if (existingIndex >= 0) {
       templates[existingIndex] = { ...template };
@@ -52,8 +42,9 @@ export default class MockEmailTemplateRepository
     return { ...template };
   }
 
-  public async publish(
+  public async setStatus(
     identity: IEmailTemplateIdentity,
+    status: IEmailTemplate["status"],
   ): Promise<IEmailTemplate> {
     const templates = [...this.store.getEmailTemplates()];
     const target = templates.find((item) =>
@@ -65,13 +56,9 @@ export default class MockEmailTemplateRepository
         `Không tìm thấy mẫu email ${identity.templateType}.`,
       );
     }
-    if (target.status !== "Draft") {
-      throw new Error("Chỉ có thể phát hành mẫu email ở trạng thái Bản nháp.");
-    }
-
     const updated = templates.map((item) => {
       if (isSameEmailTemplateIdentity(item, identity)) {
-        return { ...item, status: "Published" as const };
+        return { ...item, status };
       }
       return item;
     });
@@ -83,29 +70,4 @@ export default class MockEmailTemplateRepository
     return published!;
   }
 
-  public async archive(
-    identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplate> {
-    const templates = [...this.store.getEmailTemplates()];
-    const targetIndex = templates.findIndex((item) =>
-      isSameEmailTemplateIdentity(item, identity),
-    );
-
-    if (targetIndex < 0) {
-      throw new Error(
-        `Không tìm thấy mẫu email ${identity.templateType}.`,
-      );
-    }
-    if (templates[targetIndex].status !== "Published") {
-      throw new Error("Chỉ có thể lưu trữ mẫu email đã phát hành.");
-    }
-
-    const archived: IEmailTemplate = {
-      ...templates[targetIndex],
-      status: "Archived",
-    };
-    templates[targetIndex] = archived;
-    this.store.setEmailTemplates(templates);
-    return archived;
-  }
 }

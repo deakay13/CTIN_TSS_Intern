@@ -30,4 +30,11 @@ describe("FieldDefinitionService", () => {
 
     expect(saved.map((item) => item.fieldCode)).toEqual(["First", "Second"]);
   });
+
+  it("keeps Published template field definitions immutable", async () => {
+    const { fieldService } = createFrmTestRuntime(manager);
+
+    await expect(fieldService.saveFields("CLOSE-DEFAULT", 1, []))
+      .rejects.toThrow("Bản nháp");
+  });
 });

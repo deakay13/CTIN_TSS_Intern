@@ -52,9 +52,6 @@ implements IEmailTemplateRepository {
       scope: template.scope,
     };
     const existing = await this.findItem(identity);
-    if (existing && existing.Status !== "Draft") {
-      throw new Error("Không thể ghi đè mẫu email đã phát hành hoặc lưu trữ.");
-    }
     const payload = serializeEmailTemplate(template);
     if (existing?.Id) {
       await this.updateItemWithEtag(this.listTitle, existing.Id, payload);
@@ -64,28 +61,13 @@ implements IEmailTemplateRepository {
     return this.require(identity);
   }
 
-  public async publish(
+  public async setStatus(
     identity: IEmailTemplateIdentity,
+    status: IEmailTemplate["status"],
   ): Promise<IEmailTemplate> {
     const target = await this.requireItem(identity);
-    if (target.Status !== "Draft") {
-      throw new Error("Chỉ có thể phát hành mẫu email Bản nháp.");
-    }
     await this.updateItemWithEtag(this.listTitle, target.Id as number, {
-      Status: "Published",
-    });
-    return this.require(identity);
-  }
-
-  public async archive(
-    identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplate> {
-    const target = await this.requireItem(identity);
-    if (target.Status !== "Published") {
-      throw new Error("Chỉ có thể lưu trữ mẫu email đã phát hành.");
-    }
-    await this.updateItemWithEtag(this.listTitle, target.Id as number, {
-      Status: "Archived",
+      Status: status,
     });
     return this.require(identity);
   }

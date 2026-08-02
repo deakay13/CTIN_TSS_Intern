@@ -110,7 +110,11 @@ export default class FormTemplateLifecycleService {
   ): Promise<IFormTemplateVersion> {
     this.require("ManageTemplates");
     const normalized = normalizeFormTemplateDraft(draft);
-    assertDraftEditable(normalized);
+    const stored = await this.requireTemplate(
+      normalized.templateCode,
+      normalized.version,
+    );
+    assertDraftEditable(stored);
     this.assertValidDraft(normalized);
     await this.assertActiveScope(normalized);
     return this.templates.saveDraft(normalized);
@@ -156,7 +160,36 @@ export default class FormTemplateLifecycleService {
     if (hasBlockingFindings(findings)) {
       throw new Error(getBlockingFindingMessage(findings));
     }
-    return this.templates.publish(templateCode, version);
+    const family = await this.templates.listByTemplateCode(templateCode);
+    const previousPublished = family.find((candidate) =>
+      candidate.status === "Published" && candidate.version !== version);
+
+    if (previousPublished) {
+      await this.templates.setStatus(
+        previousPublished.templateCode,
+        previousPublished.version,
+        "Archived",
+      );
+    }
+
+    try {
+      return await this.templates.setStatus(templateCode, version, "Published");
+    } catch (error) {
+      if (previousPublished) {
+        try {
+          await this.templates.setStatus(
+            previousPublished.templateCode,
+            previousPublished.version,
+            "Published",
+          );
+        } catch {
+          throw new Error(
+            "Phát hành thất bại và không thể phục hồi phiên bản Đã phát hành trước. Cần đối soát trạng thái trên SharePoint.",
+          );
+        }
+      }
+      throw error;
+    }
   }
 
   public async archive(
@@ -166,7 +199,7 @@ export default class FormTemplateLifecycleService {
     this.require("ManageTemplates");
     const template = await this.requireTemplate(templateCode, version);
     if (template.status === "Archived") return template;
-    return this.templates.archive(templateCode, version);
+    return this.templates.setStatus(templateCode, version, "Archived");
   }
 
   private require(permission: Parameters<IFrmAuthorizationPort["can"]>[0]): void {

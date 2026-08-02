@@ -43,7 +43,7 @@ describe("SharePointEmailTemplateRepository", () => {
     });
   });
 
-  it("archives a Published item using the current ETag update boundary", async () => {
+  it("updates the requested status through the current ETag boundary", async () => {
     const repository = new SharePointEmailTemplateRepository({} as WebPartContext);
     jest.spyOn(repository, "getItems")
       .mockResolvedValueOnce(result([item("Published")]) as never)
@@ -52,7 +52,7 @@ describe("SharePointEmailTemplateRepository", () => {
     (repository as unknown as { updateItemWithEtag: typeof update })
       .updateItemWithEtag = update;
 
-    await expect(repository.archive(identity)).resolves.toMatchObject({
+    await expect(repository.setStatus(identity, "Archived")).resolves.toMatchObject({
       status: "Archived",
     });
     expect(update).toHaveBeenCalledWith(
@@ -62,10 +62,18 @@ describe("SharePointEmailTemplateRepository", () => {
     );
   });
 
-  it("rejects Archive for a Draft item", async () => {
+  it("does not own Email lifecycle transition rules", async () => {
     const repository = new SharePointEmailTemplateRepository({} as WebPartContext);
     jest.spyOn(repository, "getItems")
-      .mockResolvedValue(result([item("Draft")]) as never);
-    await expect(repository.archive(identity)).rejects.toThrow("đã phát hành");
+      .mockResolvedValueOnce(result([item("Draft")]) as never)
+      .mockResolvedValueOnce(result([item("Archived")]) as never);
+    const update = jest.fn().mockResolvedValue(undefined);
+    (repository as unknown as { updateItemWithEtag: typeof update })
+      .updateItemWithEtag = update;
+
+    await repository.setStatus(identity, "Archived");
+    expect(update).toHaveBeenCalledWith(expect.any(String), 7, {
+      Status: "Archived",
+    });
   });
 });

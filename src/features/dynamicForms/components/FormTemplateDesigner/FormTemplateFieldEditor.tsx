@@ -97,6 +97,7 @@ export const FormTemplateFieldEditor: React.FC<IFormTemplateFieldEditorProps> = 
           label="Thứ tự hiển thị"
           value={String(field.displayOrder)}
           readOnly
+          disabled={disabled}
         />
       </div>
     </div>

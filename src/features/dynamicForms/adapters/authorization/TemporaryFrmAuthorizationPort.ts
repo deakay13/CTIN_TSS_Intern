@@ -10,7 +10,7 @@ const ALL_FRM_PERMISSIONS: readonly FrmPermission[] = [
   "UseRuntimeForms",
 ];
 
-/** Test-only authorization port. It is enabled only by an explicit environment mode. */
+/** Test-environment adapter enabled only by an explicit runtime configuration. */
 export default class TemporaryFrmAuthorizationPort
   implements IFrmAuthorizationPort {
   public async load(_email: string): Promise<void> {

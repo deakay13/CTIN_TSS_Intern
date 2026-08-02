@@ -121,6 +121,9 @@ describe("FormTemplateDesigner", () => {
       typeof node.props.onClick === "function")[0];
     nextDraftButton?.props.onClick();
     expect(onCreateNextDraft).toHaveBeenCalledTimes(1);
+    const displayOrderField = renderer.root.findAll((node) =>
+      node.props.readOnly === true && node.props.value === "1")[0];
+    expect(displayOrderField.props.disabled).toBe(true);
     renderer.unmount();
   });
 

@@ -2,7 +2,6 @@ import * as React from "react";
 import {
   DefaultButton,
   Dropdown,
-  IconButton,
   type IDropdownOption,
   PrimaryButton,
 } from "@fluentui/react";
@@ -12,11 +11,7 @@ import type { IFormTemplateVersion } from "../../models/formTemplate";
 import styles from "./FormTemplateCatalog.module.scss";
 import mainStyles from "../DynamicForms.module.scss";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
-import {
-  getFormActionLabel,
-  getFormScopeLabel,
-  getTemplateStatusLabel,
-} from "../frmUiLabels";
+import { FormTemplateCatalogResults } from "./FormTemplateCatalogResults";
 
 export interface IFormTemplateCatalogProps {
   templates: readonly IFormTemplateVersion[];
@@ -27,20 +22,7 @@ export interface IFormTemplateCatalogProps {
   onEmailTemplates(): void;
 }
 
-const getStatusClassName = (
-  status: IFormTemplateVersion["status"],
-): string => {
-  switch (status) {
-    case "Published":
-      return `${styles.status} ${styles.statusPublished}`;
-    case "Archived":
-      return `${styles.status} ${styles.statusArchived}`;
-    default:
-      return `${styles.status} ${styles.statusDraft}`;
-  }
-};
-
-const ACTION_FILTER_OPTIONS: IDropdownOption[] = [
+const actionFilterOptions: IDropdownOption[] = [
   { key: "ALL", text: "Tất cả thao tác" },
   { key: "Create", text: "Tạo mới" },
   { key: "Update", text: "Cập nhật" },
@@ -50,7 +32,7 @@ const ACTION_FILTER_OPTIONS: IDropdownOption[] = [
   { key: "Cancel", text: "Hủy yêu cầu" },
 ];
 
-const SCOPE_FILTER_OPTIONS: IDropdownOption[] = [
+const scopeFilterOptions: IDropdownOption[] = [
   { key: "ALL", text: "Tất cả phạm vi" },
   { key: "Default", text: "Mặc định hệ thống" },
   { key: "Project", text: "Dự án" },
@@ -60,7 +42,7 @@ const SCOPE_FILTER_OPTIONS: IDropdownOption[] = [
   { key: "Status", text: "Trạng thái" },
 ];
 
-const STATUS_FILTER_OPTIONS: IDropdownOption[] = [
+const statusFilterOptions: IDropdownOption[] = [
   { key: "ALL", text: "Tất cả trạng thái" },
   { key: "Draft", text: "Bản nháp" },
   { key: "Published", text: "Đã phát hành" },
@@ -75,16 +57,19 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   onAdd,
   onEmailTemplates,
 }) => {
-  const [selectedAction, setSelectedAction] = React.useState<string>("ALL");
-  const [selectedScope, setSelectedScope] = React.useState<string>("ALL");
-  const [selectedStatus, setSelectedStatus] = React.useState<string>("ALL");
+  const [selectedAction, setSelectedAction] = React.useState("ALL");
+  const [selectedScope, setSelectedScope] = React.useState("ALL");
+  const [selectedStatus, setSelectedStatus] = React.useState("ALL");
 
   const filteredTemplates = templates.filter((template) => {
     if (selectedAction !== "ALL" && template.action !== selectedAction) return false;
     if (selectedScope !== "ALL" && template.scope.type !== selectedScope) return false;
-    if (selectedStatus !== "ALL" && template.status !== selectedStatus) return false;
-    return true;
+    return selectedStatus === "ALL" || template.status === selectedStatus;
   });
+  const hasActiveFilters = search.trim()
+    || selectedAction !== "ALL"
+    || selectedScope !== "ALL"
+    || selectedStatus !== "ALL";
 
   const clearFilters = (): void => {
     setSelectedAction("ALL");
@@ -122,25 +107,25 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
             <div className={styles.filterItem}>
               <Dropdown
                 label="Hành động"
-                options={ACTION_FILTER_OPTIONS}
+                options={actionFilterOptions}
                 selectedKey={selectedAction}
-                onChange={(_e, option) => option && setSelectedAction(String(option.key))}
+                onChange={(_event, option) => option && setSelectedAction(String(option.key))}
               />
             </div>
             <div className={styles.filterItem}>
               <Dropdown
                 label="Phạm vi"
-                options={SCOPE_FILTER_OPTIONS}
+                options={scopeFilterOptions}
                 selectedKey={selectedScope}
-                onChange={(_e, option) => option && setSelectedScope(String(option.key))}
+                onChange={(_event, option) => option && setSelectedScope(String(option.key))}
               />
             </div>
             <div className={styles.filterItem}>
               <Dropdown
                 label="Trạng thái"
-                options={STATUS_FILTER_OPTIONS}
+                options={statusFilterOptions}
                 selectedKey={selectedStatus}
-                onChange={(_e, option) => option && setSelectedStatus(String(option.key))}
+                onChange={(_event, option) => option && setSelectedStatus(String(option.key))}
               />
             </div>
             <div className={styles.filterAction}>
@@ -155,118 +140,12 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
           {filteredTemplates.length === 0 ? (
             <PageState
               kind="empty"
-              message={search.trim() || selectedAction !== "ALL" || selectedScope !== "ALL" || selectedStatus !== "ALL"
+              message={hasActiveFilters
                 ? "Không tìm thấy mẫu biểu mẫu phù hợp với từ khóa hoặc bộ lọc."
                 : "Chưa có mẫu biểu mẫu. Tạo bản nháp đầu tiên để bắt đầu."}
             />
           ) : (
-            <>
-              <div className={`${styles.tableWrapper} ${styles.desktopTableOnly}`}>
-              <table className={styles.table}>
-                <caption className={mainStyles.visuallyHidden}>
-                  Danh sách mẫu biểu mẫu
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col" style={{ width: "35%" }}>Mã / Thao tác</th>
-                    <th scope="col" style={{ width: "35%" }}>Phạm vi · Phiên bản</th>
-                    <th scope="col" style={{ width: "20%" }}>Trạng thái</th>
-                    <th scope="col" style={{ width: "10%", textAlign: "center" }}>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredTemplates.map((template) => (
-                    <tr key={`${template.templateCode}-${template.version}`}>
-                      <td>
-                        <button
-                          type="button"
-                          className={mainStyles.templateRowButton}
-                          aria-label={`Mở mẫu ${template.templateCode} phiên bản ${template.version}`}
-                          onClick={() => onOpen(template)}
-                        >
-                          {template.templateCode} · {getFormActionLabel(template.action)}
-                        </button>
-                      </td>
-                      <td>
-                        {getFormScopeLabel(template.scope.type)}
-                        {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
-                        {" · "}v{template.version}
-                      </td>
-                      <td>
-                        <span className={getStatusClassName(template.status)}>
-                          {getTemplateStatusLabel(template.status)}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: "center" }}>
-                        <IconButton
-                          iconProps={{ iconName: "More" }}
-                          ariaLabel={`Thao tác khác cho mẫu ${template.templateCode}`}
-                          menuProps={{
-                            items: [
-                              {
-                                key: "open",
-                                text: template.status === "Draft" ? "Mở bản nháp" : "Xem mẫu",
-                                iconProps: { iconName: "Edit" },
-                                onClick: () => onOpen(template),
-                              },
-                            ],
-                          }}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-              <div className={styles.mobileCardList}>
-              {filteredTemplates.map((template) => (
-                <article
-                  className={styles.templateMobileCard}
-                  key={`${template.templateCode}-${template.version}`}
-                >
-                  <div className={styles.mobileCardHeader}>
-                    <span className={mainStyles.templateMobileLabel}>Mã / Thao tác</span>
-                    <IconButton
-                      iconProps={{ iconName: "More" }}
-                      ariaLabel={`Thao tác khác cho mẫu ${template.templateCode}`}
-                      menuProps={{
-                        items: [
-                          {
-                            key: "open",
-                            text: template.status === "Draft" ? "Mở bản nháp" : "Xem mẫu",
-                            iconProps: { iconName: "Edit" },
-                            onClick: () => onOpen(template),
-                          },
-                        ],
-                      }}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className={mainStyles.templateRowButton}
-                    aria-label={`Mở mẫu ${template.templateCode} phiên bản ${template.version}`}
-                    onClick={() => onOpen(template)}
-                  >
-                    {template.templateCode} · {getFormActionLabel(template.action)}
-                  </button>
-                  <div>
-                    <span className={mainStyles.templateMobileLabel}>Phạm vi · Phiên bản</span>
-                    <span>
-                      {getFormScopeLabel(template.scope.type)}
-                      {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
-                      {" · "}v{template.version}
-                    </span>
-                  </div>
-                  <div>
-                    <span className={mainStyles.templateMobileLabel}>Trạng thái</span>
-                    <span className={getStatusClassName(template.status)}>
-                      {getTemplateStatusLabel(template.status)}
-                    </span>
-                  </div>
-                </article>
-              ))}
-              </div>
-            </>
+            <FormTemplateCatalogResults templates={filteredTemplates} onOpen={onOpen} />
           )}
         </div>
         <div className={mainStyles.mobileOnly}>

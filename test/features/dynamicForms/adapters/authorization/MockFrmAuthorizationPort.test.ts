@@ -1,6 +1,6 @@
 import MockFrmAuthorizationPort, {
   DEFAULT_MOCK_PERMISSIONS,
-} from "@features/dynamicForms/repositories/mock/MockFrmAuthorizationPort";
+} from "@features/dynamicForms/adapters/authorization/MockFrmAuthorizationPort";
 import type { FrmPermission } from "@features/dynamicForms";
 
 describe("MockFrmAuthorizationPort", () => {

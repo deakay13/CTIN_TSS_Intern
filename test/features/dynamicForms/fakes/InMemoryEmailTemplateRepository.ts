@@ -42,31 +42,18 @@ implements IEmailTemplateRepository {
     return clone(saved);
   }
 
-  public async publish(
+  public async setStatus(
     identity: IEmailTemplateIdentity,
+    status: IEmailTemplate["status"],
   ): Promise<IEmailTemplate> {
-    const draft = this.require(identity);
-    if (draft.status !== "Draft") {
-      throw new Error("Only Draft Email Templates can be published.");
-    }
+    this.require(identity);
     this.templates = this.templates.map((template) => {
       if (isSameEmailTemplateIdentity(template, identity)) {
-        return { ...template, status: "Published" };
+        return { ...template, status };
       }
       return template;
     });
     return clone(this.require(identity));
-  }
-
-  public async archive(
-    identity: IEmailTemplateIdentity,
-  ): Promise<IEmailTemplate> {
-    const target = this.require(identity);
-    if (target.status !== "Published") {
-      throw new Error("Only Published Email Templates can be archived.");
-    }
-    target.status = "Archived";
-    return clone(target);
   }
 
   private require(

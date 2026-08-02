@@ -9,8 +9,8 @@ import ListRepository from "@core/repositories/ListRepository";
 import type {
   FrmPermission,
   IFrmAuthorizationPort,
-} from "../contracts/IFrmAuthorizationPort";
-import { equalsText } from "./queries/frmQueries";
+} from "../../contracts/IFrmAuthorizationPort";
+import { equalsText } from "../../repositories/queries/frmQueries";
 
 type SharePointItem = Record<string, unknown>;
 
@@ -24,6 +24,7 @@ const RUNTIME_ROLES = [
   "L3",
 ];
 
+/** SharePoint-backed adapter that reads the active user's FRM role membership. */
 export default class SharePointFrmAuthorizationPort
 extends ListRepository
 implements IFrmAuthorizationPort {
@@ -96,4 +97,3 @@ implements IFrmAuthorizationPort {
     return this.roles.some((role) => allowed.indexOf(role) >= 0);
   }
 }
-

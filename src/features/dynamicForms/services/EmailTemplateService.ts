@@ -98,6 +98,15 @@ export default class EmailTemplateService {
     this.require("ManageTemplates");
     const normalized = normalizeEmailTemplate(draft);
     await this.assertValidDraft(normalized);
+    const existing = await this.templates.get({
+      templateType: normalized.templateType,
+      scope: normalized.scope,
+    });
+    if (existing && existing.status !== "Draft") {
+      throw new Error(
+        "Không thể ghi đè mẫu email đã phát hành hoặc lưu trữ.",
+      );
+    }
     return normalizeEmailTemplate(
       await this.templates.saveDraft(normalized),
     );
@@ -121,7 +130,7 @@ export default class EmailTemplateService {
     }
     await this.assertValidDraft(draft);
     return normalizeEmailTemplate(
-      await this.templates.publish(identity),
+      await this.templates.setStatus(identity, "Published"),
     );
   }
 
@@ -133,7 +142,9 @@ export default class EmailTemplateService {
     if (!stored || stored.status !== "Published") {
       throw new Error("Chỉ có thể lưu trữ mẫu email đã phát hành.");
     }
-    return normalizeEmailTemplate(await this.templates.archive(identity));
+    return normalizeEmailTemplate(
+      await this.templates.setStatus(identity, "Archived"),
+    );
   }
 
   private async assertValidDraft(draft: IEmailTemplate): Promise<void> {

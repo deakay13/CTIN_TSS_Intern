@@ -97,6 +97,16 @@ describe("FormTemplateLifecycleService", () => {
     });
   });
 
+  it("does not overwrite a stored Published version when the input claims Draft", async () => {
+    const { lifecycleService } = createFrmTestRuntime(manager);
+    const published = await lifecycleService.get("CLOSE-DEFAULT", 1);
+
+    await expect(lifecycleService.updateExistingDraft({
+      ...published!,
+      status: "Draft",
+    })).rejects.toThrow("Bản nháp");
+  });
+
   it("rejects a Draft when EffectiveTo is not strictly after EffectiveFrom", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
     const current = await lifecycleService.get("CLOSE-DEFAULT", 2);
@@ -131,6 +141,24 @@ describe("FormTemplateLifecycleService", () => {
     expect(published.status).toBe("Published");
     expect((await lifecycleService.get("CLOSE-DEFAULT", 1))?.status)
       .toBe("Archived");
+  });
+
+  it("restores the prior Published version when publishing the next version fails", async () => {
+    const { formTemplateRepository, lifecycleService } = createFrmTestRuntime(manager);
+    const originalSetStatus = formTemplateRepository.setStatus.bind(formTemplateRepository);
+    jest.spyOn(formTemplateRepository, "setStatus").mockImplementation(
+      async (templateCode, version, status) => {
+        if (templateCode === "CLOSE-DEFAULT" && version === 2 && status === "Published") {
+          throw new Error("target write failed");
+        }
+        return originalSetStatus(templateCode, version, status);
+      },
+    );
+
+    await expect(lifecycleService.publish("CLOSE-DEFAULT", 2))
+      .rejects.toThrow("target write failed");
+    expect((await lifecycleService.get("CLOSE-DEFAULT", 1))?.status)
+      .toBe("Published");
   });
 
   it("creates the next Draft version with the previous field set", async () => {

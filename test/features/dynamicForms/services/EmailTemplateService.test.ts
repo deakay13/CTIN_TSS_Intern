@@ -60,6 +60,17 @@ describe("Email Template lifecycle", () => {
     expect(archived.status).toBe("Archived");
   });
 
+  it("does not overwrite Published or Archived Email Templates with a Draft", async () => {
+    const { emailService } = createFrmTestRuntime(manager);
+    const published = (await emailService.list()).find((item) =>
+      item.templateType === "Acknowledgement")!;
+
+    await expect(emailService.saveDraft({
+      ...published,
+      status: "Draft",
+    })).rejects.toThrow("Không thể ghi đè");
+  });
+
   it("denies publish to a read-only Regional Lead", async () => {
     const { emailService } = createFrmTestRuntime({
       isActive: true,
