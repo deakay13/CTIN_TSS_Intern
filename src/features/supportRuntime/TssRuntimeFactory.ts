@@ -22,7 +22,7 @@ const mockRuntimeFactory: ITssRuntimeFactory = {
 
 const sharepointRuntimeFactory: ITssRuntimeFactory = {
   dataSource: "sharepoint",
-  useRuntime: useMockTssRuntime,
+  useRuntime: useHybridTssRuntime,
 };
 
 const normalizeDataSource = (dataSource: string): string => dataSource.trim().toLowerCase();
