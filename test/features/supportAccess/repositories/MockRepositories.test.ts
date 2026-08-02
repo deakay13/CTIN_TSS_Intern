@@ -12,10 +12,20 @@ describe('Mock Repositories', () => {
     expect(actions.some(a => a.actionCode === 'ticket.read')).toBe(true);
   });
 
-  it('should fetch permission sets and include ADM_SYS_ADMIN', async () => {
+  it('should grant ADM_SYS_ADMIN every ADM action in the mock catalog', async () => {
     const repo = new MockPermissionSetRepository();
     const sets = await repo.getPermissionSets();
-    expect(sets.some(s => s.permissionSetCode === 'ADM_SYS_ADMIN')).toBe(true);
+    const adminSet = sets.find(s => s.permissionSetCode === 'ADM_SYS_ADMIN');
+
+    expect(adminSet?.actionCodes).toEqual([
+      'adm.employee.read',
+      'adm.employee.sync',
+      'adm.team.manage',
+      'adm.routing.manage',
+      'adm.routing.evaluate',
+      'adm.manage_roles',
+      'adm.permission.view',
+    ]);
   });
 
   it('should get permission set by code', async () => {

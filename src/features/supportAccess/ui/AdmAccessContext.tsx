@@ -44,7 +44,13 @@ export const AdmAccessProvider: React.FC<IAdmAccessProviderProps> = ({
       setAccess(await service.resolve(userEmail, isSiteAdminFallback));
     } catch (caughtError) {
       setAccess(deniedAccess);
-      setError(caughtError instanceof Error ? caughtError.message : 'Không thể tải quyền ADM.');
+      const message = caughtError instanceof Error ? caughtError.message : 'Không thể tải quyền ADM.';
+      console.error('[ADM_ACCESS_LOAD_FAILED]', JSON.stringify({
+        timestamp: new Date().toISOString(),
+        userEmail: userEmail.trim().toLowerCase(),
+        message,
+      }));
+      setError(message);
     } finally {
       setIsLoading(false);
     }

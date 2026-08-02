@@ -12,9 +12,14 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
     {
       id: 1,
       permissionSetCode: SYSTEM_ADMIN_SET_CODE,
-      title: 'Quản trị viên Hệ thống (System Admin)',
-      description: 'Quản lý Permission Action, Permission Set, Permission Assignment và xem trước quyền.',
+      title: 'Quản trị viên Hệ thống',
+      description: 'Sử dụng toàn bộ chức năng ADM, bao gồm quản lý phân quyền và xem trước quyền.',
       actionCodes: [
+        PERMISSION_ACTION_CODES.ADM_EMPLOYEE_READ,
+        PERMISSION_ACTION_CODES.ADM_EMPLOYEE_SYNC,
+        PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE,
+        PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE,
+        PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE,
         PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES,
         PERMISSION_ACTION_CODES.ADM_PERMISSION_VIEW,
       ],

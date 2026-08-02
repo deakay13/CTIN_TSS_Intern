@@ -16,6 +16,7 @@ import {
   TextField,
 } from '@fluentui/react';
 import { useIsMobile } from '@core/hooks';
+import { formatTeamRegionText } from '@features/supportOrganization/constants';
 import { PermissionAssignment } from '../../domain/models';
 import { IDataScopePreviewTicket } from '../../domain/evaluators/TicketDataScopeFilterEngine';
 import { DataScopeManagerViewModel } from '../viewmodels/DataScopeManagerViewModel';
@@ -173,7 +174,14 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
   }));
   const columns: IColumn[] = [
     { key: 'ticketNumber', name: 'Mã Ticket', fieldName: 'ticketNumber', minWidth: 100, maxWidth: 120 },
-    { key: 'regionKey', name: 'Khu vực', fieldName: 'regionKey', minWidth: 90, maxWidth: 110 },
+    {
+      key: 'regionKey',
+      name: 'Khu vực',
+      fieldName: 'regionKey',
+      minWidth: 90,
+      maxWidth: 110,
+      onRender: (item: IDataScopePreviewTicket) => formatTeamRegionText(item.regionKey),
+    },
     { key: 'projectKey', name: 'Dự án', fieldName: 'projectKey', minWidth: 110, maxWidth: 140 },
     { key: 'createdByEmail', name: 'Người tạo', fieldName: 'createdByEmail', minWidth: 150 },
   ];
@@ -190,7 +198,7 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
     >
       <Stack tokens={{ childrenGap: 6 }}>
         <Text style={{ fontWeight: 600 }}>{ticket.ticketNumber}</Text>
-        <Text variant="small">Khu vực: {ticket.regionKey || '—'}</Text>
+        <Text variant="small">Khu vực: {formatTeamRegionText(ticket.regionKey) || '—'}</Text>
         <Text variant="small">Dự án: {ticket.projectKey || '—'}</Text>
         <Text variant="small">Người tạo: {ticket.createdByEmail || '—'}</Text>
       </Stack>

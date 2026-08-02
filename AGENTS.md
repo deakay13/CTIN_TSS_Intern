@@ -73,6 +73,7 @@ File này áp dụng cho toàn bộ repository.
 
 ## Quy tắc Git
 
+- Không tự ý sửa `.gitignore`; chỉ được sửa file này khi người dùng yêu cầu trực tiếp trong yêu cầu hiện tại.
 - Không tự động chạy `git add`, `git commit`, `git push`, tạo tag, merge, rebase hoặc tạo Pull Request.
 - Chỉ thực hiện các thao tác Git làm thay đổi trạng thái repository khi người dùng yêu cầu rõ ràng trong yêu cầu hiện tại.
 - Các skill, bao gồm `superpowers`, chỉ được đề xuất bước commit hoặc bàn giao; không được tự thực hiện.
