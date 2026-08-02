@@ -11,6 +11,7 @@ export interface ICatalogEditorVM<TRecord, TDraft> {
   isSaving: boolean;
   error?: string;
   save(draft: TDraft, id?: number): Promise<TRecord | undefined>;
+  reload(): Promise<void>;
 }
 
 export const useCatalogEditorVM = <TRecord extends { id: number }, TDraft>(
@@ -43,10 +44,11 @@ export const useCatalogEditorVM = <TRecord extends { id: number }, TDraft>(
       });
       return saved;
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Không thể lưu dữ liệu danh mục.");
-      return undefined;
+      const msg = saveError instanceof Error ? saveError.message : "Không thể lưu dữ liệu danh mục.";
+      setError(msg);
+      throw new Error(msg);
     } finally { setIsSaving(false); }
   }, [editor]);
 
-  return { records, isLoading, isSaving, error, save };
+  return { records, isLoading, isSaving, error, save, reload };
 };

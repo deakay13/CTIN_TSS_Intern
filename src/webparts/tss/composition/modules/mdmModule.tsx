@@ -1,14 +1,18 @@
 import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { MdmRouteKey } from "@core/config/tssRoutes/modules/mdmRoutes";
 import {
   AssetsPage,
   SupportCategoriesPage,
   SupportProjectsPage,
+  SharePointSupportCatalogManagement,
 } from "@features/supportCatalog";
 import { SupportImportPage } from "@features/supportImport";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
+
+import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 
 /**
  * Owner: feature/mdm-master-data.
@@ -16,17 +20,25 @@ import type { ITssPageModule } from "../combineTssPageModules";
  */
 export const useMdmPageModule = (
   runtime: TssRuntime,
-): ITssPageModule<MdmRouteKey> =>
-  React.useMemo(
+  context?: WebPartContext,
+): ITssPageModule<MdmRouteKey> => {
+  const catalog = React.useMemo(() => {
+    if (context && (ENV_TSS_DATA_SOURCE as string) === "sharepoint") {
+      return new SharePointSupportCatalogManagement(context);
+    }
+    return runtime.mdm.supportCatalog;
+  }, [context, runtime.mdm.supportCatalog]);
+
+  return React.useMemo(
     () => ({
       key: "mdm",
       pages: {
         supportProjects: (
-          <SupportProjectsPage catalog={runtime.mdm.supportCatalog} />
+          <SupportProjectsPage catalog={catalog} />
         ),
         assets: (
           <AssetsPage
-            catalog={runtime.mdm.supportCatalog}
+            catalog={catalog}
             rmaCases={runtime.platform.operationsRuntime.rmaCases}
             rmaEventsByCaseId={
               runtime.platform.operationsRuntime.rmaEventsByCaseId
@@ -37,7 +49,7 @@ export const useMdmPageModule = (
           />
         ),
         supportCategories: (
-          <SupportCategoriesPage catalog={runtime.mdm.supportCatalog} />
+          <SupportCategoriesPage catalog={catalog} />
         ),
         importReconciliation: (
           <SupportImportPage
@@ -49,10 +61,11 @@ export const useMdmPageModule = (
       },
     }),
     [
+      catalog,
       runtime.mdm.importSchemas,
       runtime.mdm.importSources,
-      runtime.mdm.supportCatalog,
       runtime.mdm.supportImportDataSource,
       runtime.platform.operationsRuntime,
     ],
   );
+};
