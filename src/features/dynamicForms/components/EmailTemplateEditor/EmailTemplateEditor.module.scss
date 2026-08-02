@@ -1,0 +1,325 @@
+@import "../styles/frmTokens";
+@import "../styles/frmMixins";
+
+.container {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-lg;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.emailFullWidthLayout {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-lg;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.metadataCard {
+  @include frm-card;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.metadataCardHeader,
+.contentEditorHeader {
+  display: grid;
+  gap: $frm-spacing-xs;
+
+  h2 {
+    @include frm-heading-section;
+    margin-bottom: 0;
+  }
+
+  p {
+    color: $frm-color-text-secondary;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0;
+  }
+}
+
+.metadataRow {
+  align-items: flex-start;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.templateSelectField {
+  flex: 2 1 280px;
+  max-width: 100%;
+  min-width: 0;
+
+  :global(.ms-Dropdown),
+  :global(.ms-Dropdown-title),
+  :global(.ms-Dropdown-container) {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.scopeField,
+.valueKeyField {
+  flex: 1 1 180px;
+  max-width: 100%;
+  min-width: 0;
+
+  :global(.ms-Dropdown),
+  :global(.ms-Dropdown-title),
+  :global(.ms-Dropdown-container) {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.priorityField,
+.statusField {
+  flex: 1 1 130px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.statusField {
+  display: grid;
+  gap: $frm-spacing-sm;
+  min-height: $frm-touch-target-min;
+}
+
+.fieldLabel {
+  color: $frm-color-text-primary;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fieldHint {
+  color: $frm-color-text-secondary;
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: $frm-spacing-xs;
+}
+
+.statusBadge,
+.statusEmpty {
+  align-items: center;
+  border-radius: $frm-border-radius-pill;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  justify-self: start;
+  min-height: 28px;
+  padding: 2px $frm-spacing-md;
+}
+
+.statusDraft {
+  background: $frm-color-status-draft-bg;
+  color: $frm-color-status-draft-text;
+}
+
+.statusPublished {
+  background: $frm-color-status-published-bg;
+  color: $frm-color-status-published-text;
+}
+
+.statusArchived,
+.statusEmpty {
+  background: $frm-color-status-archived-bg;
+  color: $frm-color-status-archived-text;
+}
+
+.toggleVariablesBar {
+  display: flex;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.contentEditorCard {
+  @include frm-card;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-lg;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.readOnlyNotice {
+  background: $frm-color-bg-neutral-subtle;
+  border-left: 3px solid $frm-color-border-hover;
+  color: $frm-color-text-secondary;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  padding: $frm-spacing-sm $frm-spacing-md;
+}
+
+.unsavedChangesNotice {
+  margin: 0;
+  color: $frm-color-error-text;
+  font-size: 13px;
+}
+
+.actionToolbar {
+  align-items: flex-end;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-md;
+  justify-content: space-between;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.previewControls {
+  align-items: flex-end;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-sm;
+  max-width: 100%;
+  min-width: 0;
+
+  > div {
+    max-width: 100%;
+    min-width: 0;
+
+    :global(.ms-Dropdown),
+    :global(.ms-Dropdown-title),
+    :global(.ms-Dropdown-container) {
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+.primaryActionGroup {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-sm;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.sectionHeading {
+  color: $frm-color-text-primary;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.editorCard {
+  @include frm-card;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.emailGrid,
+.targetingGrid {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+@mixin compactEmailEditor {
+  .emailFullWidthLayout,
+  .metadataCard,
+  .contentEditorCard,
+  .editorCard {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    padding: $frm-spacing-md;
+    width: 100%;
+  }
+
+  .metadataRow {
+    display: grid;
+    gap: $frm-spacing-md;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .templateSelectField,
+  .scopeField,
+  .valueKeyField,
+  .priorityField,
+  .statusField {
+    flex: none;
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .actionToolbar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: $frm-spacing-md;
+    width: 100%;
+  }
+
+  .previewControls,
+  .primaryActionGroup {
+    align-items: stretch;
+    flex-direction: column;
+    gap: $frm-spacing-sm;
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .previewControls > div,
+  .primaryActionGroup > button {
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .toggleVariablesBar > button {
+    max-width: 100%;
+    width: 100%;
+  }
+}
+
+@include frm-mobile {
+  @include compactEmailEditor;
+}
+
+:global([class*="compactShell"]) {
+  @include compactEmailEditor;
+}

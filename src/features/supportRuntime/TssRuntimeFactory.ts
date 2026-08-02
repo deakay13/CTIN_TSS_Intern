@@ -1,10 +1,10 @@
-import { useMockTssRuntime } from "./useMockTssRuntime";
+import { useHybridTssRuntime } from "./useHybridTssRuntime";
 
 export type TssDataSource = "mock" | "sharepoint";
 
 export interface ITssRuntimeFactory {
   readonly dataSource: TssDataSource;
-  readonly useRuntime: typeof useMockTssRuntime;
+  readonly useRuntime: typeof useHybridTssRuntime;
 }
 
 export class TssDataSourceConfigurationError extends Error {
@@ -17,7 +17,7 @@ export class TssDataSourceConfigurationError extends Error {
 
 const mockRuntimeFactory: ITssRuntimeFactory = {
   dataSource: "mock",
-  useRuntime: useMockTssRuntime,
+  useRuntime: useHybridTssRuntime,
 };
 
 const sharepointRuntimeFactory: ITssRuntimeFactory = {

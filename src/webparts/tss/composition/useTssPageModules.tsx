@@ -1,6 +1,5 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { TSS_ROUTES } from "@core/config/tssRoutes";
 import type { ICurrentUser } from "@core/models";
 import { useTssRuntime } from "@features/supportRuntime";
 import { combineTssPageModules } from "./combineTssPageModules";
@@ -8,6 +7,7 @@ import { useAdmPageModule } from "./modules/admModule";
 import { useFrmPageModule } from "./modules/frmModule";
 import { useMdmPageModule } from "./modules/mdmModule";
 import { usePlatformPageModule } from "./modules/platformModule";
+import { ROUTES } from "../routing/routes";
 import { useSlaPageModule } from "./modules/slaModule";
 
 /**
@@ -18,7 +18,7 @@ export const useTssPageModules = (
   context: WebPartContext,
   currentUser: ICurrentUser,
 ) => {
-  const runtime = useTssRuntime(currentUser);
+  const runtime = useTssRuntime(context, currentUser);
   const modules = [
     usePlatformPageModule(currentUser, runtime),
     useAdmPageModule(runtime, context),
@@ -27,5 +27,5 @@ export const useTssPageModules = (
     useFrmPageModule(runtime),
   ];
 
-  return combineTssPageModules(modules, TSS_ROUTES);
+  return combineTssPageModules(modules, ROUTES);
 };
