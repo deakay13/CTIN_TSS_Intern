@@ -105,7 +105,9 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
   const items: readonly IManagementItem[] = [
     { key: "templates", label: "Mẫu biểu mẫu", onClick: onTemplates },
     { key: "email", label: "Mẫu email", onClick: onEmailTemplates },
-    { key: "preview", label: "Xem trước", onClick: onPreview },
+    ...(onPreview
+      ? [{ key: "preview" as const, label: "Xem trước", onClick: onPreview }]
+      : []),
   ];
 
   React.useEffect(() => {

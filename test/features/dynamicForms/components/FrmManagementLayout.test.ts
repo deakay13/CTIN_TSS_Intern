@@ -3,7 +3,7 @@ import { act, create } from "react-test-renderer";
 import { FrmManagementLayout } from "@features/dynamicForms/components/FrmManagementLayout/FrmManagementLayout";
 
 describe("FrmManagementLayout", () => {
-  it("renders only actionable tabs: Mẫu biểu mẫu, Mẫu email, Xem trước", () => {
+  it("hides Preview until the current detail route supplies a preview action", () => {
     const onTemplates = jest.fn();
     const onEmailTemplates = jest.fn();
     const renderer = create(React.createElement(
@@ -27,7 +27,6 @@ describe("FrmManagementLayout", () => {
     expect(buttons.map((button) => button.children.join(""))).toEqual([
       "Mẫu biểu mẫu",
       "Mẫu email",
-      "Xem trước",
     ]);
     buttons[1].props.onClick();
     expect(onEmailTemplates).toHaveBeenCalledTimes(1);
@@ -50,6 +49,31 @@ describe("FrmManagementLayout", () => {
     // Removed tabs should not appear
     expect(output).not.toContain("Thiết kế trường");
     expect(output).not.toContain("Biến email");
+    renderer.unmount();
+  });
+
+  it("shows Preview when the selected template route supplies a preview action", () => {
+    const onPreview = jest.fn();
+    const renderer = create(React.createElement(
+      FrmManagementLayout,
+      {
+        activeArea: "designer",
+        onTemplates: jest.fn(),
+        onEmailTemplates: jest.fn(),
+        onPreview,
+        children: React.createElement("div", null, "Content"),
+      },
+    ));
+
+    const desktopNav = renderer.root.findByProps({
+      "aria-label": "Quản lý biểu mẫu động",
+    });
+    const previewButton = desktopNav.findAllByType("button").find(
+      (button) => button.children.join("") === "Xem trước",
+    );
+    expect(previewButton).toBeDefined();
+    previewButton?.props.onClick();
+    expect(onPreview).toHaveBeenCalledTimes(1);
     renderer.unmount();
   });
 
