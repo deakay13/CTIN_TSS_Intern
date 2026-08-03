@@ -9,12 +9,13 @@ import DropdownField from "@core/ui/fields/DropdownField";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import EditButton from "@core/ui/buttons/EditButton";
 import ActionButton from "@core/ui/buttons/ActionButton";
+import DateField from "@core/ui/DateField/DateField";
 import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import Modal from "@core/ui/Modal/Modal";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
-import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
+import { SUPPORT_REGIONS, formatRegionDisplay, isRegionMatch } from "@features/supportCore";
 
 import type { ISupportCategory } from "../models/ISupportCategory";
 import type { ISupportCatalogManagement, ISupportCategoryDraft } from "../models/ISupportCatalogManagement";
@@ -52,10 +53,23 @@ const useResponsiveLayout = () => {
   return { isMobile, isTablet, isDesktop };
 };
 
+const parseDateFilter = (val?: string): Date | null => {
+  if (!val || !val.trim()) return null;
+  if (val.includes("/")) {
+    const parts = val.split("/").map(Number);
+    if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+      return new Date(parts[2], parts[1] - 1, parts[0]);
+    }
+  }
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? null : d;
+};
+
 const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> = ({ categories }) => {
   const { isMobile, isTablet } = useResponsiveLayout();
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedRegion, setSelectedRegion] = React.useState("");
+  const [selectedServiceGroup, setSelectedServiceGroup] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
 
   const totalCount = categories.length;
@@ -67,10 +81,11 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
       const matchSearch =
         !searchTerm.trim() ||
         category.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        category.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (category.serviceGroup && category.serviceGroup.toLowerCase().includes(searchTerm.toLowerCase()));
+        category.code.toLowerCase().includes(searchTerm.toLowerCase());
 
-      const matchRegion = !selectedRegion || category.region === selectedRegion;
+      const matchRegion = isRegionMatch(category.region, selectedRegion);
+
+      const matchServiceGroup = !selectedServiceGroup || (category.serviceGroup && category.serviceGroup.toLowerCase() === selectedServiceGroup.toLowerCase());
 
       const matchStatus =
         selectedStatus === "all"
@@ -79,9 +94,9 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
           ? category.isActive
           : !category.isActive;
 
-      return matchSearch && matchRegion && matchStatus;
+      return matchSearch && matchRegion && matchServiceGroup && matchStatus;
     });
-  }, [categories, searchTerm, selectedRegion, selectedStatus]);
+  }, [categories, searchTerm, selectedRegion, selectedServiceGroup, selectedStatus]);
 
   const columns: Column<ISupportCategory>[] = [
     {
@@ -147,7 +162,14 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
   const regionOptions = [
     { value: "", label: "Tất cả khu vực" },
     { value: "Toàn quốc", label: "Toàn quốc" },
-    ...SUPPORT_REGIONS.map((r) => ({ value: r, label: r })),
+    ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r) })),
+  ];
+
+  const serviceGroupOptions = [
+    { value: "", label: "Tất cả nhóm dịch vụ" },
+    { value: "Warranty", label: "Warranty" },
+    { value: "Post-project", label: "Post-project" },
+    { value: "Support", label: "Support" },
   ];
 
   const statusOptions = [
@@ -215,11 +237,11 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
             boxSizing: "border-box",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 240px", minWidth: isMobile ? "100%" : "220px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 280px", minWidth: isMobile ? "100%" : "260px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
-              placeholder="Tìm theo tên, mã khách hàng hoặc nhóm..."
+              placeholder="Mã khách hàng và tên khách hàng"
             />
           </div>
           <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
@@ -232,6 +254,14 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
           </div>
           <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
             <DropdownField
+              label="Nhóm dịch vụ"
+              value={selectedServiceGroup}
+              options={serviceGroupOptions}
+              onChange={setSelectedServiceGroup}
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DropdownField
               label="Trạng thái"
               value={selectedStatus}
               options={statusOptions}
@@ -239,6 +269,66 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
             />
           </div>
         </div>
+
+        {/* Active Filter Tags */}
+        {(!!searchTerm.trim() || !!selectedRegion || !!selectedServiceGroup || selectedStatus !== "all") && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
+              marginBottom: "16px",
+              padding: "8px 12px",
+              backgroundColor: "#faf9f8",
+              borderRadius: "8px",
+              border: "1px solid #f3f2f1",
+              fontSize: "13px",
+            }}
+          >
+            <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
+            
+            {searchTerm.trim() && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Từ khóa: <strong>"{searchTerm}"</strong>
+                <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ khóa">✕</button>
+              </span>
+            )}
+
+            {selectedRegion && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Khu vực: <strong>{formatRegionDisplay(selectedRegion)}</strong>
+                <button onClick={() => setSelectedRegion("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa khu vực">✕</button>
+              </span>
+            )}
+
+            {selectedStatus !== "all" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Trạng thái: <strong>{selectedStatus === "active" ? "Đang áp dụng" : "Ngưng áp dụng"}</strong>
+                <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
+              </span>
+            )}
+
+            <button
+              onClick={() => { setSearchTerm(""); setSelectedRegion(""); setSelectedStatus("all"); }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "4px 12px",
+                borderRadius: "16px",
+                border: "1px solid #fde7e9",
+                backgroundColor: "#fdf2f2",
+                color: "#d13438",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+                marginLeft: "auto",
+              }}
+            >
+              Xóa tất cả
+            </button>
+          </div>
+        )}
 
         <DataTable
           items={filteredCategories}
@@ -323,6 +413,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
   const [searchTerm, setSearchTerm] = React.useState("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [selectedRegion, setSelectedRegion] = React.useState("");
+  const [selectedServiceGroup, setSelectedServiceGroup] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
 
   const totalCount = vm.records.length;
@@ -331,19 +422,28 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
 
   const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (!draft.code.trim() || !draft.name.trim()) {
-      setFormError("Vui lòng nhập đầy đủ mã và tên khách hàng.");
+    const isEditMode = !!editingId;
+    if (!draft.code.trim() || !draft.name.trim() || !draft.region) {
+      setFormError("Vui lòng nhập đầy đủ Mã khách hàng, Tên khách hàng và Khu vực.");
+      return;
+    }
+    const cleanCode = draft.code.trim().toUpperCase();
+    if (cleanCode.length < 3 || cleanCode.length > 30) {
+      setFormError("Mã khách hàng phải từ 3 đến 30 ký tự.");
+      return;
+    }
+    if (!isEditMode && existingCustomerCodes.has(cleanCode.toLowerCase())) {
+      setFormError(`Mã khách hàng "${cleanCode}" đã tồn tại trên hệ thống!`);
       return;
     }
     setFormError(undefined);
-    const isEditMode = !!editingId;
     try {
       const saved = await vm.save(
         {
-          code: draft.code.trim(),
+          code: cleanCode,
           name: draft.name.trim(),
-          region: draft.region.trim() || "Toàn quốc",
-          serviceGroup: draft.serviceGroup.trim() || "Warranty",
+          region: draft.region,
+          serviceGroup: draft.serviceGroup.trim() || undefined,
           isActive: draft.isActive,
         },
         editingId
@@ -384,10 +484,11 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
       const matchSearch =
         !debouncedSearchTerm.trim() ||
         category.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        category.code.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        (category.serviceGroup && category.serviceGroup.toLowerCase().includes(debouncedSearchTerm.toLowerCase()));
+        category.code.toLowerCase().includes(debouncedSearchTerm.toLowerCase());
 
-      const matchRegion = !selectedRegion || category.region === selectedRegion;
+      const matchRegion = isRegionMatch(category.region, selectedRegion);
+
+      const matchServiceGroup = !selectedServiceGroup || (category.serviceGroup && category.serviceGroup.toLowerCase() === selectedServiceGroup.toLowerCase());
 
       const matchStatus =
         selectedStatus === "all"
@@ -396,9 +497,9 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
           ? category.isActive
           : !category.isActive;
 
-      return matchSearch && matchRegion && matchStatus;
+      return matchSearch && matchRegion && matchServiceGroup && matchStatus;
     });
-  }, [vm.records, debouncedSearchTerm, selectedRegion, selectedStatus]);
+  }, [vm.records, debouncedSearchTerm, selectedRegion, selectedServiceGroup, selectedStatus]);
 
   const columns: Column<ISupportCategory>[] = [
     {
@@ -494,7 +595,12 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
 
   const regionOptions = [
     { value: "", label: "Tất cả khu vực" },
-    ...dynamicRegions.map((r) => ({ value: r, label: r })),
+    ...dynamicRegions.map((r) => ({ value: r, label: formatRegionDisplay(r) })),
+  ];
+
+  const serviceGroupOptions = [
+    { value: "", label: "Tất cả nhóm dịch vụ" },
+    ...dynamicServiceGroups.map((g) => ({ value: g, label: g })),
   ];
 
   const regionFormOptions = [
@@ -617,23 +723,24 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
           style={{
             display: "flex",
             flexDirection: isMobile ? "column" : "row",
-            flexWrap: "wrap",
-            gap: "12px",
+            flexWrap: isMobile ? "wrap" : "nowrap",
+            gap: "8px",
             marginBottom: "16px",
             alignItems: isMobile ? "stretch" : "flex-end",
             width: "100%",
             maxWidth: "100%",
             boxSizing: "border-box",
+            overflowX: "auto",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 240px", minWidth: isMobile ? "100%" : "220px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "2 1 220px", minWidth: isMobile ? "100%" : "180px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
-              placeholder="Tìm theo tên, mã khách hàng hoặc nhóm..."
+              placeholder="Mã khách hàng và tên khách hàng"
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 135px", minWidth: isMobile ? "100%" : "115px" }}>
             <DropdownField
               label="Khu vực"
               value={selectedRegion}
@@ -641,7 +748,15 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
               onChange={setSelectedRegion}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 135px", minWidth: isMobile ? "100%" : "115px" }}>
+            <DropdownField
+              label="Nhóm dịch vụ"
+              value={selectedServiceGroup}
+              options={serviceGroupOptions}
+              onChange={setSelectedServiceGroup}
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 135px", minWidth: isMobile ? "100%" : "115px" }}>
             <DropdownField
               label="Trạng thái"
               value={selectedStatus}
@@ -650,6 +765,73 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
             />
           </div>
         </div>
+
+        {/* Active Filter Tags */}
+        {(!!searchTerm.trim() || !!selectedRegion || !!selectedServiceGroup || selectedStatus !== "all") && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
+              marginBottom: "16px",
+              padding: "8px 12px",
+              backgroundColor: "#faf9f8",
+              borderRadius: "8px",
+              border: "1px solid #f3f2f1",
+              fontSize: "13px",
+            }}
+          >
+            <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
+            
+            {searchTerm.trim() && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Từ khóa: <strong>"{searchTerm}"</strong>
+                <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ khóa">✕</button>
+              </span>
+            )}
+
+            {selectedRegion && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Khu vực: <strong>{formatRegionDisplay(selectedRegion)}</strong>
+                <button onClick={() => setSelectedRegion("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa khu vực">✕</button>
+              </span>
+            )}
+
+            {selectedServiceGroup && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Nhóm dịch vụ: <strong>{selectedServiceGroup}</strong>
+                <button onClick={() => setSelectedServiceGroup("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa nhóm dịch vụ">✕</button>
+              </span>
+            )}
+
+            {selectedStatus !== "all" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Trạng thái: <strong>{selectedStatus === "active" ? "Đang áp dụng" : "Ngưng áp dụng"}</strong>
+                <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
+              </span>
+            )}
+
+            <button
+              onClick={() => { setSearchTerm(""); setSelectedRegion(""); setSelectedServiceGroup(""); setSelectedStatus("all"); }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "4px 12px",
+                borderRadius: "16px",
+                border: "1px solid #fde7e9",
+                backgroundColor: "#fdf2f2",
+                color: "#d13438",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+                marginLeft: "auto",
+              }}
+            >
+              Xóa tất cả
+            </button>
+          </div>
+        )}
 
         {/* DataTable */}
         <DataTable

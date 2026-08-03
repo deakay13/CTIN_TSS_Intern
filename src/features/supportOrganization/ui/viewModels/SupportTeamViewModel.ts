@@ -9,6 +9,7 @@ import { ITeamScopeRepository } from '../../repositories/ITeamScopeRepository';
 import { ISupportTeamRepository } from '../../repositories/ISupportTeamRepository';
 import { MockTeamScopeRepository } from '../../repositories/MockTeamScopeRepository';
 import { TEAM_MEMBER_ROLES, TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
+import { isRegionMatch } from '@features/supportCore';
 import { PERMISSION_ACTION_CODES } from '../../../supportAccess/constants';
 import type { IAdmActionAuthorizer } from '../../../supportAccess/services/AdmAccessService';
 
@@ -416,7 +417,7 @@ export class SupportTeamViewModel {
       }
 
       if (this.regionFilter && this.regionFilter !== 'ALL') {
-        if (t.region !== this.regionFilter) {
+        if (!isRegionMatch(t.region, this.regionFilter)) {
           return false;
         }
       }

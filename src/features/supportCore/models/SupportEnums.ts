@@ -8,7 +8,11 @@ export const REGION_DISPLAY_NAMES: Record<string, string> = {
   "Miền Bắc": "Miền Bắc",
   "Miền Trung": "Miền Trung",
   "Miền Nam": "Miền Nam",
+  "Bắc": "Miền Bắc",
+  "Trung": "Miền Trung",
+  "Nam": "Miền Nam",
   "Toàn quốc": "Toàn quốc",
+  "Toàn Quốc": "Toàn quốc",
 };
 
 export function formatRegionDisplay(region?: string | null): string {
@@ -16,6 +20,68 @@ export function formatRegionDisplay(region?: string | null): string {
   const trimmed = String(region).trim();
   return REGION_DISPLAY_NAMES[trimmed] || trimmed;
 }
+
+export function normalizeRegionCode(region?: string | null): string {
+  if (!region) return "";
+  const s = String(region).trim().toLowerCase();
+
+  if (!s || s === "all" || s === "tất cả khu vực" || s === "tất cả" || s === "tất cả các khu vực") {
+    return "ALL";
+  }
+
+  if (s.includes("toàn quốc") || s.includes("toan quoc") || s.includes("nationwide")) {
+    return "NATIONWIDE";
+  }
+
+  if (s.includes("bắc") || s.includes("bac") || s === "north" || s === "mb") {
+    return "NORTH";
+  }
+
+  if (s.includes("trung") || s === "central" || s === "mt") {
+    return "CENTRAL";
+  }
+
+  if (s.includes("nam") || s === "south" || s === "mn") {
+    return "SOUTH";
+  }
+
+  return s;
+}
+
+export function isRegionMatch(dataRegion?: string | null, filterRegion?: string | null): boolean {
+  if (!filterRegion || filterRegion.trim() === "" || filterRegion === "all" || filterRegion === "ALL") {
+    return true;
+  }
+
+  const normFilter = normalizeRegionCode(filterRegion);
+  const normData = normalizeRegionCode(dataRegion);
+
+  if (normFilter === "ALL") return true;
+
+  // Item with "Toàn quốc" or unassigned applies to all regional scopes
+  if (!normData || normData === "ALL" || normData === "NATIONWIDE") {
+    return true;
+  }
+
+  // Filtering by "Toàn quốc" specifically matches items with Nationwide scope or unassigned
+  if (normFilter === "NATIONWIDE") {
+    return normData === "NATIONWIDE" || !normData || normData === "ALL";
+  }
+
+  if (normFilter === normData) {
+    return true;
+  }
+
+  const cleanFilter = String(filterRegion).trim().toLowerCase();
+  const cleanData = String(dataRegion || "").trim().toLowerCase();
+
+  if (cleanData.includes(cleanFilter) || cleanFilter.includes(cleanData)) {
+    return true;
+  }
+
+  return false;
+}
+
 
 export const SUPPORT_LEVELS = ["L1", "L2", "L3"] as const;
 export type SupportLevel = (typeof SUPPORT_LEVELS)[number];
