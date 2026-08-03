@@ -1,25 +1,12 @@
 import * as React from "react";
 
 import { DropdownField } from "@core/ui/fields";
+import { InlineAlert } from "@core/ui/InlineAlert";
 import styles from "./TicketForm.module.scss";
 
-export interface ITicketCustomerOption {
-  id: number;
-  label: string;
-}
-
-export interface ITicketScopeProjectOption {
-  id: number;
-  label: string;
-  customerId?: number;
-}
-
-export interface ITicketDeviceOption {
-  id: number;
-  label: string;
-  serial?: string;
-  supportProjectId?: number;
-}
+export interface ITicketCustomerOption { id: number; label: string; }
+export interface ITicketScopeProjectOption { id: number; label: string; customerId?: number; }
+export interface ITicketDeviceOption { id: number; label: string; serial?: string; supportProjectId?: number; }
 
 export interface ITicketScopeValues {
   customerId?: number;
@@ -40,6 +27,7 @@ export interface ITicketScopeFieldsProps {
   onChange(field: TicketScopeField, value: number | string | undefined): void;
 }
 
+/** Scope fields only display catalog data supplied by the caller; they do not resolve serials themselves. */
 export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   values,
   errors,
@@ -61,56 +49,61 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   return (
     <fieldset className={styles.section} disabled={disabled}>
       <legend>Phạm vi hỗ trợ</legend>
-      <p className={styles.helper}>Chọn Customer và Project đang hoạt động để kiểm tra phạm vi service trước khi tạo Ticket.</p>
+      <p className={styles.helper}>Customer và Project là bắt buộc. Khi thay đổi phạm vi, thiết bị và serial sẽ được xoá để tránh gửi sai scope.</p>
       <div className={styles.grid}>
         <DropdownField
           className={styles.selectField}
-          label="Customer"
-          required
-          searchable
-          placeholder="Chọn Customer"
           disabled={disabled}
-          value={values.customerId === undefined ? "" : String(values.customerId)}
-          options={customers.map((customer) => ({ value: String(customer.id), label: customer.label }))}
           error={errors.customerId}
-          onChange={(customerId) => onChange("customerId", customerId ? Number(customerId) : undefined)}
-        />
-        <DropdownField
-          className={styles.selectField}
-          label="Project"
+          label="Customer"
+          onChange={(value) => onChange("customerId", value ? Number(value) : undefined)}
+          options={customers.map((customer) => ({ value: String(customer.id), label: customer.label }))}
+          placeholder="Chọn Customer"
           required
           searchable
-          placeholder="Chọn Project"
-          disabled={disabled || values.customerId === undefined}
-          value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
-          options={visibleProjects.map((project) => ({ value: String(project.id), label: project.label }))}
-          error={errors.supportProjectId}
-          onChange={(projectId) => onChange("supportProjectId", projectId ? Number(projectId) : undefined)}
+          value={values.customerId === undefined ? "" : String(values.customerId)}
         />
         <DropdownField
           className={styles.selectField}
-          label="Thiết bị"
+          disabled={disabled || values.customerId === undefined}
+          error={errors.supportProjectId}
+          label="Project"
+          onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
+          options={visibleProjects.map((project) => ({ value: String(project.id), label: project.label }))}
+          placeholder="Chọn Project"
+          required
           searchable
-          placeholder="Không bắt buộc"
+          value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
+        />
+        <DropdownField
+          className={styles.selectField}
           disabled={disabled || values.supportProjectId === undefined}
-          value={values.deviceId === undefined ? "" : String(values.deviceId)}
-          options={visibleDevices.map((device) => ({ value: String(device.id), label: device.label }))}
           error={errors.deviceId}
-          onChange={(deviceId) => onChange("deviceId", deviceId ? Number(deviceId) : undefined)}
+          label="Thiết bị"
+          onChange={(value) => onChange("deviceId", value ? Number(value) : undefined)}
+          options={visibleDevices.map((device) => ({ value: String(device.id), label: device.label }))}
+          placeholder="Không bắt buộc"
+          searchable
+          value={values.deviceId === undefined ? "" : String(values.deviceId)}
         />
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Serial Number</span>
           <input
-            className={`${styles.textInput} ${errors.serial ? styles.hasError : ""}`}
-            aria-label="Serial Number"
             aria-invalid={Boolean(errors.serial)}
-            value={values.serial}
+            aria-label="Serial Number"
+            className={`${styles.textInput} ${errors.serial ? styles.hasError : ""}`}
             disabled={disabled}
             onChange={(event) => onChange("serial", event.target.value)}
+            value={values.serial}
           />
           {errors.serial && <span className={styles.fieldError}>{errors.serial}</span>}
         </label>
       </div>
+      {values.serial.trim() && (
+        <div className={styles.serialNotice}>
+          <InlineAlert type="info" message="Serial đã được ghi nhận để tra cứu. Tự động phân giải Device/Customer/Project chỉ được bật khi serial resolver thật được inject." />
+        </div>
+      )}
     </fieldset>
   );
 };

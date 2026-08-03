@@ -1,7 +1,10 @@
 import * as React from "react";
+import { Icon } from "@fluentui/react/lib/Icon";
 
 import { useIsMobile } from "@core/hooks";
+import EditButton from "@core/ui/buttons/EditButton";
 import { PageState } from "@core/ui/page/PageState";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
@@ -13,7 +16,45 @@ export interface ITicketQueueProps {
   items: readonly ITicketQueueItem[];
   hasActiveSearch?: boolean;
   onOpenTicket(ticket: ITicketQueueItem): void;
+  onRetry?(): void;
 }
+
+type BadgeTone = "success" | "info" | "warning" | "danger" | "neutral";
+
+const badgeClassByTone: Record<BadgeTone, string> = {
+  success: styles.badgeSuccess,
+  info: styles.badgeInfo,
+  warning: styles.badgeWarning,
+  danger: styles.badgeDanger,
+  neutral: styles.badgeNeutral,
+};
+
+const getStatusTone = (status: string): BadgeTone => {
+  const normalized = status.toLocaleLowerCase("vi");
+  if (/(resolve|close|giải quyết|đóng)/.test(normalized)) return "success";
+  if (/(progress|assign|xử lý)/.test(normalized)) return "info";
+  if (/(pend|hold|chờ)/.test(normalized)) return "warning";
+  if (/(cancel|escalat|hủy|chuyển cấp)/.test(normalized)) return "danger";
+  return "neutral";
+};
+
+const getSlaTone = (slaState: string): BadgeTone => {
+  const normalized = slaState.toLocaleLowerCase("vi");
+  if (/(breach|quá hạn|vi phạm)/.test(normalized)) return "danger";
+  if (/(risk|warning|sắp)/.test(normalized)) return "warning";
+  return "success";
+};
+
+const Badge: React.FC<{ label: string; tone: BadgeTone; iconName: string }> = ({
+  label,
+  tone,
+  iconName,
+}) => (
+  <span className={`${styles.badge} ${badgeClassByTone[tone]}`}>
+    <Icon aria-hidden="true" iconName={iconName} />
+    {label}
+  </span>
+);
 
 export const TicketQueue: React.FC<ITicketQueueProps> = ({
   isLoading,
@@ -21,89 +62,160 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   items,
   hasActiveSearch = false,
   onOpenTicket,
+  onRetry = () => undefined,
 }) => {
   const isMobile = useIsMobile(768);
+  const pagination = usePagination(items as ITicketQueueItem[], 10);
+
   const columns = React.useMemo<Column<ITicketQueueItem>[]>(
     () => [
       {
-        id: "ticket",
-        title: "Ticket / Tiêu đề",
-        width: "44%",
-        wrapText: true,
+        id: "ticketNumber",
+        title: "Mã phiếu",
+        width: "150px",
         sortAccessor: (ticket) => ticket.ticketNumber,
         render: (ticket) => (
-          <div className={styles.ticketIdentity}>
-            <strong>{ticket.ticketNumber}</strong>
-            <span data-ticket-summary={ticket.ticketNumber}>{ticket.summary}</span>
-          </div>
+          <button
+            aria-label={`Mở chi tiết ${ticket.ticketNumber}`}
+            className={styles.ticketLink}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenTicket(ticket);
+            }}
+            type="button"
+          >
+            {ticket.ticketNumber}
+          </button>
         ),
       },
       {
-        id: "assignee-sla",
-        title: "Người xử lý · SLA",
-        width: "34%",
+        id: "summary",
+        title: "Tiêu đề yêu cầu hỗ trợ",
+        width: "360px",
         wrapText: true,
-        render: (ticket) => <span>{ticket.assigneeEmail || "Chưa gán"} · {ticket.slaState}</span>,
+        sortAccessor: (ticket) => ticket.summary,
+        render: (ticket) => <span className={styles.summary} data-ticket-summary={ticket.ticketNumber}>{ticket.summary}</span>,
+      },
+      {
+        id: "assignee",
+        title: "Người xử lý",
+        width: "200px",
+        sortAccessor: (ticket) => ticket.assigneeEmail || "",
+        render: (ticket) => (
+          <span className={ticket.assigneeEmail ? styles.assignee : styles.assigneeEmpty}>
+            {ticket.assigneeEmail || "Chưa gán chuyên viên"}
+          </span>
+        ),
+      },
+      {
+        id: "slaState",
+        title: "SLA",
+        width: "150px",
+        sortAccessor: (ticket) => ticket.slaState,
+        render: (ticket) => (
+          <Badge label={ticket.slaState} tone={getSlaTone(ticket.slaState)} iconName="Clock" />
+        ),
       },
       {
         id: "status",
         title: "Trạng thái",
-        width: "22%",
-        render: (ticket) => <span className={styles.status}>{ticket.status}</span>,
+        width: "150px",
+        sortAccessor: (ticket) => ticket.status,
+        render: (ticket) => (
+          <Badge label={ticket.status} tone={getStatusTone(ticket.status)} iconName="CircleFill" />
+        ),
+      },
+      {
+        id: "actions",
+        title: "Thao tác",
+        width: "76px",
+        align: "center",
+        sticky: "right",
+        render: (ticket) => (
+          <EditButton
+            onClick={() => onOpenTicket(ticket)}
+            title="Mở chi tiết phiếu yêu cầu"
+          />
+        ),
       },
     ],
-    [],
+    [onOpenTicket],
   );
 
-  if (isLoading) return <PageState kind="loading" message="Đang tải yêu cầu hỗ trợ..." />;
-  if (error) return <PageState kind="error" message={error} />;
+  if (isLoading) {
+    return <PageState kind="loading" message="Đang tải danh sách phiếu yêu cầu..." />;
+  }
+
+  if (error) {
+    return <PageState action={{ label: "Thử lại", onClick: onRetry }} kind="error" message={error} />;
+  }
+
   if (items.length === 0) {
-    return <PageState
-      kind="empty"
-      message={hasActiveSearch ? "Không có Ticket phù hợp với từ khóa tìm kiếm." : "Không có yêu cầu phù hợp."}
-    />;
+    return (
+      <PageState
+        kind="empty"
+        message={hasActiveSearch ? "Không tìm thấy phiếu phù hợp với điều kiện lọc." : "Hiện chưa có phiếu yêu cầu nào trong danh sách."}
+      />
+    );
   }
 
   if (!isMobile) {
     return (
-      <section className={styles.table} aria-label="Danh sách Ticket">
+      <div className={styles.queue}>
         <DataTable
-          items={[...items]}
           columns={columns}
+          emptyDescription="Thử thay đổi hàng đợi hoặc điều kiện lọc."
+          emptyTitle="Chưa có phiếu yêu cầu"
+          items={pagination.paginatedItems}
           onRowClick={onOpenTicket}
-          emptyTitle="Chưa có Ticket"
-          emptyDescription="Thử thay đổi hàng đợi hoặc từ khóa tìm kiếm."
         />
-      </section>
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          pageSize={pagination.pageSize}
+          pageSizeOptions={[10, 20, 50, 100]}
+          totalItems={items.length}
+          totalPages={pagination.totalPages}
+          unit="phiếu"
+        />
+      </div>
     );
   }
 
   return (
-    <div className={styles.queue} role="list">
-      {items.map((ticket) => (
-        <article
-          key={ticket.id}
-          className={styles.ticket}
-          data-ticket-number={ticket.ticketNumber}
-          role="listitem"
-        >
-          <div>
-            <strong>{ticket.ticketNumber}</strong>
-            <div data-ticket-summary={ticket.ticketNumber}>{ticket.summary}</div>
-          </div>
-          <div className={styles.metadata}>
-            <span>{ticket.assigneeEmail || "Chưa gán"} · {ticket.slaState}</span>
-            <span className={styles.status}>{ticket.status}</span>
-          </div>
+    <div className={styles.queue}>
+      <div className={styles.mobileCards}>
+        {pagination.paginatedItems.map((ticket) => (
           <button
-            type="button"
-            aria-label={`Mở Ticket ${ticket.ticketNumber}`}
+            aria-label={`Mở chi tiết ${ticket.ticketNumber}`}
+            className={styles.ticketCard}
+            key={ticket.id}
             onClick={() => onOpenTicket(ticket)}
+            type="button"
           >
-            Mở
+            <span className={styles.cardHeader}>
+              <strong>{ticket.ticketNumber}</strong>
+              <Badge label={ticket.status} tone={getStatusTone(ticket.status)} iconName="CircleFill" />
+            </span>
+            <span className={styles.summary}>{ticket.summary}</span>
+            <span className={styles.cardMeta}>
+              <span>{ticket.assigneeEmail || "Chưa gán chuyên viên"}</span>
+              <Badge label={`SLA: ${ticket.slaState}`} tone={getSlaTone(ticket.slaState)} iconName="Clock" />
+            </span>
           </button>
-        </article>
-      ))}
+        ))}
+      </div>
+      <PaginationControls
+        currentPage={pagination.currentPage}
+        onPageChange={pagination.setCurrentPage}
+        onPageSizeChange={pagination.setPageSize}
+        pageSize={pagination.pageSize}
+        pageSizeOptions={[10, 20, 50]}
+        totalItems={items.length}
+        totalPages={pagination.totalPages}
+        unit="phiếu"
+      />
     </div>
   );
 };

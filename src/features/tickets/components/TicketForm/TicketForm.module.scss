@@ -119,28 +119,14 @@
 .validationSummary ul { margin: 6px 0 0; padding-left: 20px; }
 .validationSummary li + li { margin-top: 3px; }
 
+.serialNotice,
+.attachmentNotice { margin-top: 16px; }
+
 .actions { display: flex; justify-content: flex-end; gap: 12px; }
-
-.actions button {
-  min-width: 144px;
-  min-height: 48px;
-  padding: 0 20px;
-  color: #fff;
-  background: #0078d4;
-  border: 1px solid #0078d4;
-  border-radius: 10px;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 600;
-}
-
-.actions button:hover:not(:disabled) { background: #106ebe; border-color: #106ebe; }
-.actions button:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
-.actions button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 @media (max-width: 768px) {
   .section { padding: 18px 16px 20px; border-radius: 12px; }
   .grid { grid-template-columns: 1fr; gap: 18px; }
   .fullWidth { grid-column: auto; }
-  .actions button { width: 100%; }
+  .actions :global(button) { width: 100%; }
 }

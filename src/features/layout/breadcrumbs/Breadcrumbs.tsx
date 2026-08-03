@@ -36,6 +36,8 @@ const displayNameMap: Record<string, string> = {
   weekly: "Báo cáo tuần",
   export: "Xuất báo cáo",
   plans: "Kế hoạch",
+  tickets: "Phiếu yêu cầu",
+  new: "Tạo phiếu yêu cầu",
 };
 
 const getPageIcon = (pageName: string): string => {

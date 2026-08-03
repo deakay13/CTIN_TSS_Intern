@@ -1,74 +1,88 @@
-.workspace {
-  --ticket-brand: #0078d4;
-  --ticket-brand-hover: #106ebe;
-  --ticket-text: #242424;
-  --ticket-line: #e1dfdd;
-  --ticket-surface: #ffffff;
-  --ticket-surface-subtle: #f7faff;
+.metrics {
   display: grid;
-  gap: 20px;
-  max-width: 1440px;
-  padding: 24px;
-  background: var(--ticket-surface);
-  border: 1px solid var(--ticket-line);
-  border-radius: 14px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
 }
+
+.metricCard,
+.content {
+  background: #fff;
+  border: 1px solid #e1dfdd;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.metricCard {
+  display: grid;
+  gap: 6px;
+  min-height: 96px;
+  padding: 16px 20px;
+}
+
+.metricCard span {
+  color: #616161;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.metricCard strong { font-size: 28px; line-height: 1.1; }
+.metricInfo strong { color: #0078d4; }
+.metricNeutral strong { color: #a16207; }
+.metricPrimary strong { color: #1d4ed8; }
+.metricDanger strong { color: #a80000; }
+
+.content { padding: 20px; }
 
 .queueNavigation {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 4px 14px;
-  border-bottom: 1px solid var(--ticket-line);
+  gap: 4px;
+  border-bottom: 1px solid #e1dfdd;
+  margin: -4px 0 20px;
 }
 
-.queueNavigation button {
-  min-height: 48px;
-  padding: 0 18px;
-  color: var(--ticket-text);
+.queueTab,
+.queueActive {
+  appearance: none;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: #242424;
   cursor: pointer;
   font: inherit;
   font-weight: 600;
+  padding: 12px 16px 10px;
 }
 
-.queueNavigation button:hover { background: #f3f8fc; }
-.queueNavigation button:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
-.queueActive {
-  color: var(--ticket-brand) !important;
-  background: #eaf4fb !important;
-  border-color: #d3e7f7 !important;
-  box-shadow: inset 0 -3px 0 var(--ticket-brand);
-}
-
-.content { min-width: 0; }
+.queueActive { border-bottom-color: #0078d4; color: #0078d4; }
+.queueTab:hover, .queueTab:focus-visible, .queueActive:focus-visible { background: #f0f7fc; outline: 2px solid #0078d4; outline-offset: -2px; }
 
 .toolbar {
-  display: flex;
   align-items: end;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 96px;
-  margin-bottom: 22px;
-  padding: 18px 20px;
-  background: var(--ticket-surface-subtle);
-  border: 1px solid #dbe5ef;
-  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #dbe7f3;
+  border-radius: 12px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(260px, 1fr) minmax(180px, 220px) auto;
+  margin-bottom: 20px;
+  padding: 16px;
 }
 
-.toolbar > :first-child { flex: 0 1 560px; min-width: 0; }
+.filterPanel { display: grid; gap: 16px; }
 
 @media (max-width: 1024px) {
-  .workspace { gap: 16px; padding: 20px; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toolbar { grid-template-columns: minmax(220px, 1fr) minmax(180px, 220px); }
 }
 
 @media (max-width: 768px) {
-  .workspace { padding: 16px 12px 24px; border-radius: 12px; }
-  .queueNavigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-bottom: 12px; }
-  .queueNavigation button { width: 100%; padding: 0 12px; }
-  .toolbar { align-items: stretch; min-height: 0; margin-bottom: 18px; padding: 14px; flex-direction: column; }
+  .metrics { gap: 12px; grid-template-columns: 1fr; }
+  .metricCard { min-height: auto; padding: 14px 16px; }
+  .content { padding: 14px; }
+  .queueNavigation { overflow-x: auto; }
+  .queueTab, .queueActive { flex: 1 0 max-content; text-align: center; }
+  .toolbar { grid-template-columns: 1fr; padding: 12px; }
 }

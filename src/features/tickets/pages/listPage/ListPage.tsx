@@ -21,8 +21,11 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource })
       error={vm.error}
       items={vm.items}
       onQueueChange={vm.setQueue}
-      onOpenTicket={(ticket) => navigate(`/tickets/${ticket.id}`)}
+      onOpenTicket={(ticket) => navigate(`/tickets/${ticket.id}`, {
+        state: { breadcrumbLabel: ticket.ticketNumber },
+      })}
       onCreateTicket={() => navigate("/tickets/new")}
+      onRetry={() => void vm.reload()}
     />
   );
 };

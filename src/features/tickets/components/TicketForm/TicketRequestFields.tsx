@@ -7,6 +7,7 @@ import styles from "./TicketForm.module.scss";
 export interface ITicketRequestValues {
   summary: string;
   description: string;
+  requesterName: string;
   requesterEmail: string;
   source: TicketSource;
 }
@@ -20,6 +21,7 @@ export interface ITicketRequestFieldsProps {
   onChange(field: TicketRequestField, value: string | TicketSource): void;
 }
 
+/** Requester and intake-channel fields. Does not resolve a requester identity. */
 export const TicketRequestFields: React.FC<ITicketRequestFieldsProps> = ({
   values,
   errors,
@@ -32,13 +34,13 @@ export const TicketRequestFields: React.FC<ITicketRequestFieldsProps> = ({
       <label className={`${styles.field} ${styles.fullWidth}`}>
         <span className={styles.fieldLabel}>Tóm tắt <b aria-hidden="true">*</b></span>
         <input
-          className={`${styles.textInput} ${errors.summary ? styles.hasError : ""}`}
-          aria-label="Tóm tắt"
-          aria-invalid={Boolean(errors.summary)}
           aria-describedby={errors.summary ? "ticket-summary-error" : undefined}
-          value={values.summary}
+          aria-invalid={Boolean(errors.summary)}
+          aria-label="Tóm tắt"
+          className={`${styles.textInput} ${errors.summary ? styles.hasError : ""}`}
           disabled={disabled}
           onChange={(event) => onChange("summary", event.target.value)}
+          value={values.summary}
         />
         {errors.summary && <span id="ticket-summary-error" className={styles.fieldError}>{errors.summary}</span>}
       </label>
@@ -46,42 +48,56 @@ export const TicketRequestFields: React.FC<ITicketRequestFieldsProps> = ({
       <label className={`${styles.field} ${styles.fullWidth}`}>
         <span className={styles.fieldLabel}>Mô tả <b aria-hidden="true">*</b></span>
         <textarea
-          className={`${styles.textArea} ${errors.description ? styles.hasError : ""}`}
-          aria-label="Mô tả"
-          aria-invalid={Boolean(errors.description)}
           aria-describedby={errors.description ? "ticket-description-error" : undefined}
-          value={values.description}
+          aria-invalid={Boolean(errors.description)}
+          aria-label="Mô tả"
+          className={`${styles.textArea} ${errors.description ? styles.hasError : ""}`}
           disabled={disabled}
-          rows={5}
           onChange={(event) => onChange("description", event.target.value)}
+          rows={5}
+          value={values.description}
         />
         {errors.description && <span id="ticket-description-error" className={styles.fieldError}>{errors.description}</span>}
       </label>
 
       <label className={styles.field}>
-        <span className={styles.fieldLabel}>Email người yêu cầu <b aria-hidden="true">*</b></span>
+        <span className={styles.fieldLabel}>Tên người yêu cầu</span>
         <input
-          className={`${styles.textInput} ${errors.requesterEmail ? styles.hasError : ""}`}
-          aria-label="Email người yêu cầu"
-          aria-invalid={Boolean(errors.requesterEmail)}
+          aria-describedby={errors.requesterName ? "ticket-requester-name-error" : undefined}
+          aria-invalid={Boolean(errors.requesterName)}
+          aria-label="Tên người yêu cầu"
+          className={`${styles.textInput} ${errors.requesterName ? styles.hasError : ""}`}
+          disabled={disabled}
+          onChange={(event) => onChange("requesterName", event.target.value)}
+          value={values.requesterName}
+        />
+        {errors.requesterName && <span id="ticket-requester-name-error" className={styles.fieldError}>{errors.requesterName}</span>}
+      </label>
+
+      <label className={styles.field}>
+        <span className={styles.fieldLabel}>Email người yêu cầu</span>
+        <input
           aria-describedby={errors.requesterEmail ? "ticket-requester-email-error" : undefined}
-          type="email"
-          value={values.requesterEmail}
+          aria-invalid={Boolean(errors.requesterEmail)}
+          aria-label="Email người yêu cầu"
+          className={`${styles.textInput} ${errors.requesterEmail ? styles.hasError : ""}`}
           disabled={disabled}
           onChange={(event) => onChange("requesterEmail", event.target.value)}
+          type="email"
+          value={values.requesterEmail}
         />
         {errors.requesterEmail && <span id="ticket-requester-email-error" className={styles.fieldError}>{errors.requesterEmail}</span>}
       </label>
 
       <DropdownField
         className={styles.selectField}
-        label="Kênh tiếp nhận"
-        required
         disabled={disabled}
-        value={values.source}
-        options={TICKET_SOURCES.map((source) => ({ value: source, label: source }))}
         error={errors.source}
+        label="Kênh tiếp nhận"
         onChange={(source) => onChange("source", source as TicketSource)}
+        options={TICKET_SOURCES.map((source) => ({ value: source, label: source }))}
+        required
+        value={values.source}
       />
     </div>
   </fieldset>
