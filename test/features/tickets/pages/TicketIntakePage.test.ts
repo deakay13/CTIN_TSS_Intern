@@ -1,6 +1,21 @@
 import * as React from "react";
 import { act, create } from "react-test-renderer";
 
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}));
+
+jest.mock("@core/ui/buttons", () => ({ ActionButton: () => null }));
+jest.mock("@core/ui/fields", () => ({ DropdownField: () => null }));
+jest.mock("@core/ui/InlineAlert", () => {
+  const ReactRenderer = require("react");
+  return {
+    InlineAlert: ({ message }: { message?: string }) => message
+      ? ReactRenderer.createElement("div", { role: "alert" }, ReactRenderer.createElement("span", null, message))
+      : null,
+  };
+});
+
 import type { ITicket } from "@features/tickets";
 import { TicketIntakePage } from "@features/tickets/pages/intakePage/TicketIntakePage";
 
@@ -44,6 +59,7 @@ describe("TicketIntakePage", () => {
           serial: "SN-0004",
           severityId: 2,
           priority: "P2",
+          ticketType: "Incident",
           severity: "Medium",
         },
         ...catalogProps,
@@ -66,6 +82,7 @@ describe("TicketIntakePage", () => {
       serial: "SN-0004",
       severityId: 2,
       priority: "P2",
+      ticketType: "Incident",
     });
     expect(onCreated).toHaveBeenCalledWith(createdTicket);
   });
@@ -83,6 +100,7 @@ describe("TicketIntakePage", () => {
           supportProjectId: 10,
           severityId: 2,
           priority: "P2",
+          ticketType: "Incident",
           severity: "High",
         },
         ...catalogProps,

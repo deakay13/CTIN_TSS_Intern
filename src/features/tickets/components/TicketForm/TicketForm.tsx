@@ -120,8 +120,11 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     const nextErrors = validateTicketForm(values);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
-    const { severity: _legacySeverity, ...createValues } = values;
-    void onSubmit(createValues);
+    const { severity: _legacySeverity, requesterName, ...createValues } = values;
+    void onSubmit({
+      ...createValues,
+      ...(requesterName?.trim() ? { requesterName: requesterName.trim() } : {}),
+    });
   };
 
   const requestValues: ITicketRequestValues = {

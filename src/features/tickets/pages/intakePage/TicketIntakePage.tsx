@@ -2,21 +2,21 @@ import * as React from "react";
 
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { PageLayout } from "@core/ui/page/PageLayout";
+import { useToast } from "@core/ui/Toast";
 
 import {
   TicketForm,
-  type ITicketFormValues,
   type ITicketCustomerOption,
   type ITicketDeviceOption,
+  type ITicketFormValues,
   type ITicketPriorityOption,
   type ITicketSeverityOption,
   type ITicketSupportProjectOption,
+  type ITicketTypeOption,
 } from "../../components/TicketForm/TicketForm";
 import type { ITicket } from "../../models/ITicket";
 
-export interface ITicketCreationDataSource {
-  createTicket(values: ITicketFormValues): Promise<ITicket>;
-}
+export interface ITicketCreationDataSource { createTicket(values: ITicketFormValues): Promise<ITicket>; }
 
 export interface ITicketIntakePageProps {
   dataSource: ITicketCreationDataSource;
@@ -26,9 +26,11 @@ export interface ITicketIntakePageProps {
   supportDevices?: readonly ITicketDeviceOption[];
   severityOptions?: readonly ITicketSeverityOption[];
   priorityOptions?: readonly ITicketPriorityOption[];
+  ticketTypeOptions?: readonly ITicketTypeOption[];
   onCreated(ticket: ITicket): void;
 }
 
+/** Route-level submit presentation. Persistence remains behind the injected TKT data source. */
 export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
   dataSource,
   initialValues,
@@ -37,8 +39,10 @@ export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
   supportDevices,
   severityOptions,
   priorityOptions,
+  ticketTypeOptions,
   onCreated,
 }) => {
+  const toast = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string>();
 
@@ -47,26 +51,30 @@ export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
     setError(undefined);
     try {
       const ticket = await dataSource.createTicket(values);
+      toast.success("Đã tạo phiếu yêu cầu.");
       onCreated(ticket);
     } catch (submissionError) {
-      setError(submissionError instanceof Error ? submissionError.message : "Không thể tạo yêu cầu hỗ trợ.");
+      const message = submissionError instanceof Error ? submissionError.message : "Không thể tạo phiếu yêu cầu.";
+      setError(message);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <PageLayout title="Tạo yêu cầu hỗ trợ" description="Ghi nhận yêu cầu HTKT mới để đội vận hành phân loại.">
+    <PageLayout title="Tạo phiếu yêu cầu" description="Ghi nhận yêu cầu HTKT mới để đội vận hành phân loại.">
       <InlineAlert type="error" message={error} />
       <TicketForm
         initialValues={initialValues}
-        supportProjects={supportProjects}
-        supportCustomers={supportCustomers}
-        supportDevices={supportDevices}
-        severityOptions={severityOptions}
-        priorityOptions={priorityOptions}
         isSubmitting={isSubmitting}
         onSubmit={submit}
+        priorityOptions={priorityOptions}
+        severityOptions={severityOptions}
+        supportCustomers={supportCustomers}
+        supportDevices={supportDevices}
+        supportProjects={supportProjects}
+        ticketTypeOptions={ticketTypeOptions}
       />
     </PageLayout>
   );
