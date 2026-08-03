@@ -59,6 +59,31 @@
   font: inherit;
 }
 
+.textArea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 128px;
+  padding: 12px 14px;
+  color: #242424;
+  background: #fff;
+  border: 1px solid #c8c6c4;
+  border-radius: 10px;
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.textArea:focus-visible {
+  outline: none;
+  border-color: #0078d4;
+  box-shadow: 0 0 0 3px rgba(0, 120, 212, 0.16);
+}
+
+.textArea.hasError {
+  border-color: #a4262c;
+  box-shadow: 0 0 0 3px rgba(164, 38, 44, 0.12);
+}
+
 .textInput:focus-visible {
   outline: none;
   border-color: #0078d4;

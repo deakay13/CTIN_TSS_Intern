@@ -6,6 +6,10 @@ import { PageLayout } from "@core/ui/page/PageLayout";
 import {
   TicketForm,
   type ITicketFormValues,
+  type ITicketCustomerOption,
+  type ITicketDeviceOption,
+  type ITicketPriorityOption,
+  type ITicketSeverityOption,
   type ITicketSupportProjectOption,
 } from "../../components/TicketForm/TicketForm";
 import type { ITicket } from "../../models/ITicket";
@@ -18,6 +22,10 @@ export interface ITicketIntakePageProps {
   dataSource: ITicketCreationDataSource;
   initialValues: ITicketFormValues;
   supportProjects: readonly ITicketSupportProjectOption[];
+  supportCustomers?: readonly ITicketCustomerOption[];
+  supportDevices?: readonly ITicketDeviceOption[];
+  severityOptions?: readonly ITicketSeverityOption[];
+  priorityOptions?: readonly ITicketPriorityOption[];
   onCreated(ticket: ITicket): void;
 }
 
@@ -25,6 +33,10 @@ export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
   dataSource,
   initialValues,
   supportProjects,
+  supportCustomers,
+  supportDevices,
+  severityOptions,
+  priorityOptions,
   onCreated,
 }) => {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -49,6 +61,10 @@ export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
       <TicketForm
         initialValues={initialValues}
         supportProjects={supportProjects}
+        supportCustomers={supportCustomers}
+        supportDevices={supportDevices}
+        severityOptions={severityOptions}
+        priorityOptions={priorityOptions}
         isSubmitting={isSubmitting}
         onSubmit={submit}
       />

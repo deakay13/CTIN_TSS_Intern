@@ -13,7 +13,7 @@ const createdTicket: ITicket = {
   source: "Portal",
   status: "New",
   region: "North",
-  summary: "Không truy cập được ứng dụng",
+  summary: "Cannot access application",
   requesterEmail: "requester@ctin.vn",
   severity: "Medium",
 };
@@ -24,17 +24,21 @@ describe("TicketIntakeRoutePage", () => {
       dataSource: { createTicket: jest.fn().mockResolvedValue(createdTicket) },
       initialValues: {
         summary: createdTicket.summary,
+        description: "The requester cannot open the application.",
         requesterEmail: createdTicket.requesterEmail,
         source: "Portal",
+        customerId: 20,
+        supportProjectId: 10,
+        severityId: 2,
+        priority: "P2",
         severity: "Medium",
-        supportProjectId: undefined,
       },
-      supportProjects: [{ id: 10, label: "DV-01 · Khách hàng A" }],
+      supportCustomers: [{ id: 20, label: "Customer A" }],
+      supportProjects: [{ id: 10, label: "Project A", customerId: 20 }],
+      severityOptions: [{ id: 2, code: "Medium", label: "Medium" }],
+      priorityOptions: [{ value: "P2", label: "P2" }],
     }));
 
-    await act(async () => {
-      renderer.root.findByProps({ "aria-label": "Dự án hỗ trợ" }).props.onChange({ target: { value: "10" } });
-    });
     await act(async () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
     });

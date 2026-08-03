@@ -1,19 +1,20 @@
 
 require("./TicketForm.module.css");
 const styles = {
-  form: 'form_490be699',
-  section: 'section_490be699',
-  grid: 'grid_490be699',
-  fullWidth: 'fullWidth_490be699',
-  field: 'field_490be699',
-  fieldLabel: 'fieldLabel_490be699',
-  textInput: 'textInput_490be699',
-  hasError: 'hasError_490be699',
-  fieldError: 'fieldError_490be699',
-  selectField: 'selectField_490be699',
-  helper: 'helper_490be699',
-  validationSummary: 'validationSummary_490be699',
-  actions: 'actions_490be699'
+  form: 'form_aba797b3',
+  section: 'section_aba797b3',
+  grid: 'grid_aba797b3',
+  fullWidth: 'fullWidth_aba797b3',
+  field: 'field_aba797b3',
+  fieldLabel: 'fieldLabel_aba797b3',
+  textInput: 'textInput_aba797b3',
+  textArea: 'textArea_aba797b3',
+  hasError: 'hasError_aba797b3',
+  fieldError: 'fieldError_aba797b3',
+  selectField: 'selectField_aba797b3',
+  helper: 'helper_aba797b3',
+  validationSummary: 'validationSummary_aba797b3',
+  actions: 'actions_aba797b3'
 };
 
 export default styles;

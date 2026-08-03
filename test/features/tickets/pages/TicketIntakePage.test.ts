@@ -10,29 +10,43 @@ const createdTicket: ITicket = {
   source: "Portal",
   status: "New",
   region: "North",
-  summary: "Không truy cập được ứng dụng",
+  summary: "Cannot access application",
   requesterEmail: "requester@ctin.vn",
   severity: "Medium",
 };
 
+const catalogProps = {
+  supportCustomers: [{ id: 20, label: "Customer A" }],
+  supportProjects: [
+    { id: 10, label: "Project A", customerId: 20 },
+    { id: 11, label: "Project B", customerId: 20 },
+  ],
+  supportDevices: [{ id: 4, label: "Device 04", serial: "SN-0004", supportProjectId: 11 }],
+  severityOptions: [{ id: 2, code: "Medium", label: "Medium" }],
+  priorityOptions: [{ value: "P2", label: "P2" }],
+};
+
 describe("TicketIntakePage", () => {
-  it("submits TicketForm values through the injected datasource and exposes the created ticket", async () => {
+  it("submits the complete intake values through the injected datasource", async () => {
     const createTicket = jest.fn().mockResolvedValue(createdTicket);
     const onCreated = jest.fn();
     const renderer = create(
       React.createElement(TicketIntakePage, {
         dataSource: { createTicket },
         initialValues: {
-          summary: "Không truy cập được ứng dụng",
+          summary: "Cannot access application",
+          description: "The requester cannot open the application.",
           requesterEmail: "requester@ctin.vn",
           source: "Portal",
-          severity: "Medium",
+          customerId: 20,
           supportProjectId: 11,
+          deviceId: 4,
+          serial: "SN-0004",
+          severityId: 2,
+          priority: "P2",
+          severity: "Medium",
         },
-        supportProjects: [
-          { id: 10, label: "DV-01 · Khách hàng A" },
-          { id: 11, label: "DV-02 · Khách hàng B" },
-        ],
+        ...catalogProps,
         onCreated,
       }),
     );
@@ -42,27 +56,36 @@ describe("TicketIntakePage", () => {
     });
 
     expect(createTicket).toHaveBeenCalledWith({
-      summary: "Không truy cập được ứng dụng",
+      summary: "Cannot access application",
+      description: "The requester cannot open the application.",
       requesterEmail: "requester@ctin.vn",
       source: "Portal",
-      severity: "Medium",
+      customerId: 20,
       supportProjectId: 11,
+      deviceId: 4,
+      serial: "SN-0004",
+      severityId: 2,
+      priority: "P2",
     });
     expect(onCreated).toHaveBeenCalledWith(createdTicket);
   });
 
-  it("renders the datasource error without navigating away from the form", async () => {
+  it("renders a datasource error without navigating away from the form", async () => {
     const renderer = create(
       React.createElement(TicketIntakePage, {
-        dataSource: { createTicket: jest.fn().mockRejectedValue(new Error("Không thể tạo yêu cầu")) },
+        dataSource: { createTicket: jest.fn().mockRejectedValue(new Error("Unable to create ticket")) },
         initialValues: {
-          summary: "Lỗi xác thực",
+          summary: "Authentication failure",
+          description: "The requester receives an authentication failure.",
           requesterEmail: "requester@ctin.vn",
           source: "Portal",
-          severity: "High",
+          customerId: 20,
           supportProjectId: 10,
+          severityId: 2,
+          priority: "P2",
+          severity: "High",
         },
-        supportProjects: [{ id: 10, label: "DV-01 · Khách hàng A" }],
+        ...catalogProps,
         onCreated: jest.fn(),
       }),
     );
@@ -71,7 +94,7 @@ describe("TicketIntakePage", () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
     });
 
-    expect(renderer.root.findByProps({ role: "alert" }).findByType("span").children).toContain("Không thể tạo yêu cầu");
+    expect(renderer.root.findByProps({ role: "alert" }).findByType("span").children).toContain("Unable to create ticket");
     expect(renderer.root.findByType("form")).toBeDefined();
   });
 });
