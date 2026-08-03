@@ -1,52 +1,86 @@
 import * as React from "react";
 
-import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
+import { useToast } from "@core/ui/Toast";
 import type { ISupportAccess } from "@features/supportAccess";
-import type { ISupportProject } from "@features/supportCatalog";
 
-import type { ISlaPolicy } from "../models/ISlaPolicy";
-import type { ISlaPolicyCatalog } from "../models/ISlaPolicyCatalog";
-import SlaPolicyService from "../services/SlaPolicyService";
-import { useSlaPolicyVM } from "../viewmodels/useSlaPolicyVM";
-import { SlaPolicyTable } from "../components/SlaPolicyTable";
+import {
+  SlaSectionNavigation,
+  type SlaSection,
+} from "../components/layout/SlaSectionNavigation";
+import {
+  SlaCalendarsSection,
+  SlaDefinitionsSection,
+  SlaEventsSection,
+  SlaMappingsSection,
+  SlaWarningsSection,
+} from "../components/sections";
+import type { ISlaAdministrationDataSource } from "../models/ISlaAdministrationDataSource";
+import { useSlaAdministrationVM } from "../viewmodels/useSlaAdministrationVM";
+import styles from "./SlaManagementPage.module.scss";
 
 export interface ISlaManagementPageProps {
   actor: ISupportAccess;
-  catalog: ISlaPolicyCatalog;
-  projects: readonly ISupportProject[];
+  dataSource: ISlaAdministrationDataSource;
 }
 
-const DEFAULT_POLICY = {
-  code: "",
-  severity: "Medium" as const,
-  responseMinutes: 60,
-  warningPercent: 50,
-  riskPercent: 80,
-};
+export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
+  actor,
+  dataSource,
+}) => {
+  const vm = useSlaAdministrationVM(actor, dataSource);
+  const toast = useToast();
+  const [active, setActive] = React.useState<SlaSection>("definitions");
+  const lastToastError = React.useRef<string>();
 
-export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({ actor, catalog, projects }) => {
-  const service = React.useMemo(() => new SlaPolicyService(catalog), [catalog]);
-  const vm = useSlaPolicyVM({ actor, catalog, service });
-  const [draft, setDraft] = React.useState(DEFAULT_POLICY);
-  const [projectId, setProjectId] = React.useState(projects[0]?.id || 0);
+  React.useEffect(() => {
+    if (!vm.error) {
+      lastToastError.current = undefined;
+      return;
+    }
+    if (lastToastError.current !== vm.error) {
+      toast.error(vm.error);
+      lastToastError.current = vm.error;
+    }
+  }, [toast, vm.error]);
+  if (vm.isLoading) {
+    return (
+      <section className={styles.workspace} aria-label="Quản trị SLA">
+        <div className={styles.stateSurface}>
+          <PageState kind="loading" message="Đang tải dữ liệu SLA..." />
+        </div>
+      </section>
+    );
+  }
 
-  const publish = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
-    await vm.publish({ ...draft, supportProjectId: projectId, calendarType: "AlwaysOn" });
-    setDraft(DEFAULT_POLICY);
-  };
+  if (vm.error && vm.ticketSla.snapshot.ticketId === 0) {
+    return (
+      <section className={styles.workspace} aria-label="Quản trị SLA">
+        <div className={styles.stateSurface}>
+          <PageState kind="error" message={vm.error} />
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <PageLayout title="Chính sách SLA" description="Policy đã phát hành là bất biến; thay đổi luôn tạo phiên bản mới.">
-      <form onSubmit={(event) => { void publish(event); }}>
-        <label>Mã <input required value={draft.code} onChange={(event) => setDraft({ ...draft, code: event.target.value })} /></label>
-        <label>Hợp đồng <select value={projectId} onChange={(event) => setProjectId(Number(event.target.value))}>{projects.map((project) => <option key={project.id} value={project.id}>{project.code}</option>)}</select></label>
-        <label>Phản hồi (phút) <input required min={1} type="number" value={draft.responseMinutes} onChange={(event) => setDraft({ ...draft, responseMinutes: Number(event.target.value) })} /></label>
-        <button type="submit">Phát hành phiên bản</button>
-      </form>
-      {vm.error && <PageState kind="error" message={vm.error} />}
-      {vm.isLoading ? <PageState kind="loading" message="Đang tải chính sách SLA." /> : <SlaPolicyTable policies={vm.policies} onRetire={vm.retire} />}
-    </PageLayout>
+    <section className={styles.workspace} aria-label="Quản trị SLA">
+      <h1 className={styles.visuallyHidden}>Quản trị SLA</h1>
+      <div className={styles.shell}>
+        <SlaSectionNavigation active={active} onChange={setActive} />
+        <main
+          aria-label={`${active} SLA table`}
+          className={styles.content}
+          id={`sla-panel-${active}`}
+          role="tabpanel"
+        >
+          {active === "definitions" && <SlaDefinitionsSection vm={vm} />}
+          {active === "mappings" && <SlaMappingsSection vm={vm} />}
+          {active === "calendars" && <SlaCalendarsSection vm={vm} />}
+          {active === "warnings" && <SlaWarningsSection vm={vm} />}
+          {active === "events" && <SlaEventsSection vm={vm} />}
+        </main>
+      </div>
+    </section>
   );
 };

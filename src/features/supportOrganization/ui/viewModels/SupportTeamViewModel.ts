@@ -1,0 +1,511 @@
+import {
+  AssignableTeamValidationResult,
+  SupportOrganizationService,
+} from '../../services/SupportOrganizationService';
+import { ISupportTeam, ITeamMember, ITssEmployee } from '../../domain/models';
+import { ITeamScope } from '../../domain/models/TeamScope';
+import { RoutingService } from '../../services/RoutingService';
+import { ITeamScopeRepository } from '../../repositories/ITeamScopeRepository';
+import { ISupportTeamRepository } from '../../repositories/ISupportTeamRepository';
+import { MockTeamScopeRepository } from '../../repositories/MockTeamScopeRepository';
+import { TEAM_MEMBER_ROLES, TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
+import { PERMISSION_ACTION_CODES } from '../../../supportAccess/constants';
+import type { IAdmActionAuthorizer } from '../../../supportAccess/services/AdmAccessService';
+
+export interface ISupportTeamFormData {
+  teamCode: string;
+  teamName: string;
+  region: TeamRegion;
+  description?: string;
+  status: 'Active' | 'Inactive';
+  primaryLeaderId: string;
+  memberIds: string[];
+  backupIds: string[];
+}
+
+export class SupportTeamViewModel {
+  public teams: ISupportTeam[] = [];
+  public selectedTeamId: string | null = null;
+  public selectedTeam: ISupportTeam | null = null;
+  public teamMembers: ITeamMember[] = [];
+  public currentTeamScopes: ITeamScope[] = [];
+  public availableEmployees: ITssEmployee[] = [];
+  public searchQuery: string = '';
+  public regionFilter: string = 'ALL';
+  public statusFilter: string = 'ALL';
+  public isEditing: boolean = false;
+  public isSaving: boolean = false;
+  public isLoading: boolean = false;
+  public errorMessage: string | undefined = undefined;
+  public scopeErrorMessage: string | undefined = undefined;
+  public successMessage: string | undefined = undefined;
+
+  public formData: ISupportTeamFormData = {
+    teamCode: '',
+    teamName: '',
+    region: TEAM_REGIONS.NORTH,
+    description: '',
+    status: 'Active',
+    primaryLeaderId: '',
+    memberIds: [],
+    backupIds: [],
+  };
+
+  public routingService: RoutingService;
+
+  constructor(
+    public service: SupportOrganizationService,
+    routingService?: RoutingService,
+    scopeRepo?: ITeamScopeRepository,
+    private readonly authorizer?: IAdmActionAuthorizer,
+  ) {
+    if (routingService) {
+      this.routingService = routingService;
+    } else {
+      const repo = scopeRepo || new MockTeamScopeRepository();
+      const mockTeamRepo: ISupportTeamRepository = {
+        getAllTeams: () => service.getAllTeams(),
+        getTeamById: async (id: string) => (await service.getAllTeams()).find((t) => t.id === id) || null,
+        getTeamByCode: async (code: string) => (await service.getAllTeams()).find((t) => t.teamCode === code) || null,
+        addTeam: async (t: any) => t,
+        updateTeam: async (id: string, u: any) => u,
+        getTeamMembers: (id: string) => service.getTeamMembers(id),
+        updateTeamMembers: async (teamId: string, members: ITeamMember[]): Promise<ITeamMember[]> => members,
+        getAllMembers: async (): Promise<ITeamMember[]> => [],
+        getActiveTeamsByMemberEmail: async () => []
+      };
+      this.routingService = new RoutingService(repo, mockTeamRepo);
+    }
+  }
+
+  public async loadData(): Promise<void> {
+    this.isLoading = true;
+    this.errorMessage = undefined;
+    try {
+      this.teams = await this.service.getAllTeams();
+      this.sortTeamsByModifiedDate();
+      this.availableEmployees = await this.service.getAllTssEmployees();
+      if (this.selectedTeamId) {
+        await this.selectTeam(this.selectedTeamId);
+      }
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  public sortTeamsByModifiedDate(): void {
+    this.teams.sort((a, b) => {
+      const timeA = a.modifiedDate ? new Date(a.modifiedDate).getTime() : 0;
+      const timeB = b.modifiedDate ? new Date(b.modifiedDate).getTime() : 0;
+      return timeB - timeA;
+    });
+    console.log(
+      '[TSS_SUPPORT_TEAMS_SORT_CHECK]',
+      JSON.stringify(
+        {
+          action: 'SUPPORT_TEAMS_SORTED_BY_MODIFIED_DATE_DESC',
+          timestamp: new Date().toISOString(),
+          totalTeams: this.teams.length,
+          sortedTeams: this.teams.map((t) => ({
+            id: t.id,
+            teamCode: t.teamCode,
+            teamName: t.teamName,
+            modifiedDate: t.modifiedDate,
+          })),
+        },
+        null,
+        2
+      )
+    );
+  }
+
+  public async selectTeam(teamId: string | null): Promise<void> {
+    this.selectedTeamId = teamId;
+    this.errorMessage = undefined;
+    this.successMessage = undefined;
+
+    if (!teamId) {
+      this.selectedTeam = null;
+      this.teamMembers = [];
+      this.currentTeamScopes = [];
+      this.isEditing = false;
+      this.resetFormData();
+      return;
+    }
+
+    try {
+      const team = this.teams.find((t) => t.id === teamId);
+      if (team) {
+        this.selectedTeam = team;
+        this.teamMembers = await this.service.getTeamMembers(team.id);
+        await this.loadTeamScopes(team.id);
+        this.isEditing = false;
+
+        const primary = this.teamMembers.find((m) => m.roleInTeam === TEAM_MEMBER_ROLES.PRIMARY_LEADER);
+        const members = this.teamMembers
+          .filter((m) => m.roleInTeam === TEAM_MEMBER_ROLES.MEMBER)
+          .map((m) => this.resolveToEmployeeKey(m.employeeId));
+        const backups = this.teamMembers
+          .filter((m) => m.roleInTeam === TEAM_MEMBER_ROLES.BACKUP)
+          .map((m) => this.resolveToEmployeeKey(m.employeeId));
+
+        this.formData = {
+          teamCode: team.teamCode,
+          teamName: team.teamName,
+          region: team.region,
+          description: team.description || '',
+          status: team.status,
+          primaryLeaderId: primary ? this.resolveToEmployeeKey(primary.employeeId) : '',
+          memberIds: members,
+          backupIds: backups,
+        };
+      } else {
+        this.selectedTeam = null;
+        this.teamMembers = [];
+        this.isEditing = false;
+        this.resetFormData();
+        this.errorMessage = 'Không tìm thấy nhóm hỗ trợ';
+      }
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  private resolveToEmployeeKey(rawId: string): string {
+    if (!rawId) return '';
+    const match = this.availableEmployees.find(
+      (e) =>
+        e.employeeId.toLowerCase() === rawId.toLowerCase() ||
+        e.id === rawId ||
+        e.displayName.toLowerCase() === rawId.toLowerCase() ||
+        (e.email && e.email.toLowerCase() === rawId.toLowerCase()) ||
+        (e.upn && e.upn.toLowerCase() === rawId.toLowerCase())
+    );
+    return match ? match.employeeId : rawId;
+  }
+
+  public createNewTeam(): void {
+    this.selectedTeamId = null;
+    this.selectedTeam = null;
+    this.teamMembers = [];
+    this.isEditing = true;
+    this.errorMessage = undefined;
+    this.successMessage = undefined;
+    this.resetFormData();
+  }
+
+  public resetFormData(): void {
+    this.formData = {
+      teamCode: '',
+      teamName: '',
+      region: TEAM_REGIONS.NORTH,
+      description: '',
+      status: 'Active',
+      primaryLeaderId: '',
+      memberIds: [],
+      backupIds: [],
+    };
+  }
+
+  public setFormData(patch: Partial<ISupportTeamFormData>): void {
+    this.formData = { ...this.formData, ...patch };
+  }
+
+  public setSearchQuery(query: string): void {
+    this.searchQuery = query;
+  }
+
+  public setRegionFilter(region: string): void {
+    this.regionFilter = region;
+  }
+
+  public setStatusFilter(status: string): void {
+    this.statusFilter = status;
+  }
+
+  public async saveTeam(): Promise<boolean> {
+    this.errorMessage = undefined;
+    this.successMessage = undefined;
+
+    if (!this.formData.teamCode.trim() || !this.formData.teamName.trim()) {
+      this.errorMessage = 'Mã nhóm và Tên nhóm không được để trống.';
+      return false;
+    }
+
+    if (!this.formData.primaryLeaderId) {
+      this.errorMessage = 'Vui lòng chọn Trưởng nhóm chính.';
+      return false;
+    }
+
+    const allAssignedIds: string[] = [];
+    if (this.formData.primaryLeaderId) {
+      allAssignedIds.push(this.formData.primaryLeaderId);
+    }
+    if (this.formData.memberIds) {
+      allAssignedIds.push(...this.formData.memberIds.filter((id) => Boolean(id)));
+    }
+    if (this.formData.backupIds) {
+      allAssignedIds.push(...this.formData.backupIds.filter((id) => Boolean(id)));
+    }
+
+    const uniqueIds = new Set(allAssignedIds);
+    if (uniqueIds.size < allAssignedIds.length) {
+      this.errorMessage = 'Thành viên không được gán trùng lặp ở nhiều vai trò khác nhau trong cùng một nhóm.';
+      return false;
+    }
+
+    this.isSaving = true;
+
+    const members: ITeamMember[] = [];
+
+    if (this.formData.primaryLeaderId) {
+      members.push({
+        id: '',
+        teamId: this.selectedTeamId || '',
+        employeeId: this.formData.primaryLeaderId,
+        roleInTeam: TEAM_MEMBER_ROLES.PRIMARY_LEADER,
+        status: 'Active',
+        joinedDate: new Date().toISOString(),
+      });
+    }
+
+    (this.formData.memberIds || []).forEach((empId) => {
+      members.push({
+        id: '',
+        teamId: this.selectedTeamId || '',
+        employeeId: empId,
+        roleInTeam: TEAM_MEMBER_ROLES.MEMBER,
+        status: 'Active',
+        joinedDate: new Date().toISOString(),
+      });
+    });
+
+    (this.formData.backupIds || []).forEach((empId) => {
+      members.push({
+        id: '',
+        teamId: this.selectedTeamId || '',
+        employeeId: empId,
+        roleInTeam: TEAM_MEMBER_ROLES.BACKUP,
+        status: 'Active',
+        joinedDate: new Date().toISOString(),
+      });
+    });
+
+    try {
+      console.log(
+        '[TSS_SAVE_TEAM_START]',
+        JSON.stringify(
+          {
+            action: this.selectedTeamId ? 'UPDATE_SUPPORT_TEAM' : 'CREATE_SUPPORT_TEAM',
+            timestamp: new Date().toISOString(),
+            selectedTeamId: this.selectedTeamId,
+            formData: this.formData,
+            membersPayload: members,
+          },
+          null,
+          2
+        )
+      );
+
+      let msg = '';
+      let createdResult: ISupportTeam | null = null;
+
+      if (this.selectedTeamId) {
+        const updated = await this.service.updateSupportTeam(
+          this.selectedTeamId,
+          {
+            teamCode: this.formData.teamCode,
+            teamName: this.formData.teamName,
+            region: this.formData.region,
+            description: this.formData.description,
+            status: this.formData.status,
+          },
+          members
+        );
+        createdResult = updated;
+        msg = 'Cập nhật nhóm hỗ trợ thành công.';
+      } else {
+        const created = await this.service.createSupportTeam(
+          {
+            teamCode: this.formData.teamCode,
+            teamName: this.formData.teamName,
+            region: this.formData.region,
+            description: this.formData.description,
+            status: this.formData.status,
+          },
+          members
+        );
+        createdResult = created;
+        this.selectedTeamId = created.id;
+        msg = 'Tạo mới nhóm hỗ trợ thành công.';
+      }
+
+      console.log(
+        '[TSS_SAVE_TEAM_SUCCESS]',
+        JSON.stringify(
+          {
+            action: 'SAVE_SUPPORT_TEAM_SUCCESS',
+            timestamp: new Date().toISOString(),
+            selectedTeamId: this.selectedTeamId,
+            resultTeam: createdResult,
+            regionInfo: {
+              rawSavedValueInDb: createdResult?.region,
+              formattedVietnameseDisplay: formatTeamRegionText(createdResult?.region),
+            },
+            message: msg,
+          },
+          null,
+          2
+        )
+      );
+
+      await this.loadData();
+      this.successMessage = msg;
+      this.isEditing = false;
+      return true;
+    } catch (error) {
+      console.error(
+        '[TSS_SAVE_TEAM_ERROR]',
+        JSON.stringify(
+          {
+            action: 'SAVE_SUPPORT_TEAM_FAILED',
+            timestamp: new Date().toISOString(),
+            formData: this.formData,
+            membersPayload: members,
+            error: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined,
+          },
+          null,
+          2
+        )
+      );
+      this.errorMessage = error instanceof Error ? error.message : String(error);
+      return false;
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  public async deactivateTeam(teamId: string): Promise<void> {
+    this.isSaving = true;
+    this.errorMessage = undefined;
+    this.successMessage = undefined;
+    try {
+      await this.service.updateSupportTeam(teamId, { status: 'Inactive' });
+      await this.loadData();
+      this.successMessage = 'Đã vô hiệu hóa nhóm hỗ trợ.';
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  public get filteredTeams(): ISupportTeam[] {
+    const list = this.teams.filter((t) => {
+      if (this.searchQuery && this.searchQuery.trim() !== '') {
+        const q = this.searchQuery.trim().toLowerCase();
+        const codeMatch = (t.teamCode || '').toLowerCase().includes(q);
+        const nameMatch = (t.teamName || '').toLowerCase().includes(q);
+        const descMatch = (t.description || '').toLowerCase().includes(q);
+        if (!codeMatch && !nameMatch && !descMatch) {
+          return false;
+        }
+      }
+
+      if (this.regionFilter && this.regionFilter !== 'ALL') {
+        if (t.region !== this.regionFilter) {
+          return false;
+        }
+      }
+
+      if (this.statusFilter && this.statusFilter !== 'ALL') {
+        if (t.status !== this.statusFilter) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+
+    return list.sort((a, b) => {
+      const timeA = a.modifiedDate ? new Date(a.modifiedDate).getTime() : 0;
+      const timeB = b.modifiedDate ? new Date(b.modifiedDate).getTime() : 0;
+      return timeB - timeA;
+    });
+  }
+
+  public get assignableTeams(): ISupportTeam[] {
+    return this.teams.filter(
+      (team) => team.status === 'Active' && Boolean(team.teamCode && team.teamCode.trim())
+    );
+  }
+
+  public validateAssignableTeam(teamCode: string): Promise<AssignableTeamValidationResult> {
+    return this.service.validateAssignableTeam(teamCode);
+  }
+
+  public async loadTeamScopes(teamId: string): Promise<void> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE);
+    if (!teamId) {
+      this.currentTeamScopes = [];
+      return;
+    }
+    try {
+      this.currentTeamScopes = await this.routingService.getTeamScopes(teamId);
+    } catch (error) {
+      this.scopeErrorMessage = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  public async saveTeamScope(scope: Omit<ITeamScope, 'id'> & { id?: string }): Promise<ITeamScope> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE);
+    this.scopeErrorMessage = undefined;
+    try {
+      let resultScope: ITeamScope;
+      if (scope.id) {
+        resultScope = await this.routingService.updateTeamScope(scope.id, scope);
+        this.currentTeamScopes = this.currentTeamScopes.map((s) => (s.id === resultScope.id ? resultScope : s));
+      } else {
+        resultScope = await this.routingService.addTeamScope(scope);
+        const existingIdx = this.currentTeamScopes.findIndex((s) => s.id === resultScope.id);
+        if (existingIdx >= 0) {
+          this.currentTeamScopes[existingIdx] = resultScope;
+        } else {
+          this.currentTeamScopes = [resultScope, ...this.currentTeamScopes];
+        }
+      }
+      if (this.selectedTeamId) {
+        await this.loadTeamScopes(this.selectedTeamId);
+      }
+      return resultScope;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.scopeErrorMessage = msg;
+      throw error;
+    }
+  }
+
+  public async addTeamScope(scope: Omit<ITeamScope, 'id'> & { id?: string }): Promise<ITeamScope> {
+    return this.saveTeamScope(scope);
+  }
+
+  public async deleteTeamScope(scopeId: string): Promise<boolean> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE);
+    this.scopeErrorMessage = undefined;
+    try {
+      const result = await this.routingService.deleteTeamScope(scopeId);
+      this.currentTeamScopes = this.currentTeamScopes.filter((s) => s.id !== scopeId);
+      if (this.selectedTeamId) {
+        await this.loadTeamScopes(this.selectedTeamId);
+      }
+      return result;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.scopeErrorMessage = msg;
+      throw error;
+    }
+  }
+}

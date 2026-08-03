@@ -10,8 +10,8 @@ describe("SlaPolicyRepository", () => {
         SupportProjectId: 12,
         SeverityId: {
           Id: 3,
-          SeverityCode: "Major",
-          Level: "3",
+          SeverityCode: "SVRT-04",
+          Level: "Critical",
         },
         CalendarType: "AlwaysOn",
         ResponseMinutes: 30,
@@ -26,13 +26,13 @@ describe("SlaPolicyRepository", () => {
       }],
     });
 
-    const policy = await repository.findActiveByProjectAndSeverity(12, "Major");
+    const policy = await repository.findActiveByProjectAndSeverity(12, "Critical");
 
     expect(getItems).toHaveBeenCalledWith(
       "TSS_SLADefinitions",
       expect.objectContaining({
         expand: ["SeverityId"],
-        filter: "SupportProjectId eq 12 and SeverityId/SeverityCode eq 'Major' and IsActive eq 1",
+        filter: "SupportProjectId eq 12 and SeverityId/Level eq 'Critical' and IsActive eq 1",
       }),
     );
     expect(policy).toEqual({
@@ -40,8 +40,8 @@ describe("SlaPolicyRepository", () => {
       code: "SLA-N-MAJOR",
       supportProjectId: 12,
       severityId: 3,
-      severity: "Major",
-      severityLevel: "3",
+      severity: "Critical",
+      severityLevel: "Critical",
       calendarType: "AlwaysOn",
       responseMinutes: 30,
       onsiteMinutes: 60,

@@ -14,6 +14,7 @@ export { SupportCategoriesPage } from "./pages/SupportCategoriesPage";
 export { default as SupportProjectService } from "./services/SupportProjectService";
 export { default as AssetService } from "./services/AssetService";
 export { default as SupportCategoryManagementService } from "./services/SupportCategoryManagementService";
+export { default as SharePointSupportCatalogManagement } from "./services/SharePointSupportCatalogManagement";
 export { useCatalogEditorVM, type ICatalogEditor, type ICatalogEditorVM } from "./viewmodels/useCatalogEditorVM";
 export { AssetCatalogManager } from "./components/AssetCatalogManager";
 export type {
@@ -22,3 +23,5 @@ export type {
   ISupportCategoryDraft,
   ISupportProjectDraft,
 } from "./models/ISupportCatalogManagement";
+export type { IDeviceReplacement, IDeviceReplacementDraft } from "./models/IDeviceReplacement";
+

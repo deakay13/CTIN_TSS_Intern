@@ -1,27 +1,32 @@
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+
 import type { ICurrentUser } from "@core/models";
 import { useMockAdmRuntime } from "./modules/useMockAdmRuntime";
-import { useMockFrmRuntime } from "./modules/useMockFrmRuntime";
+import { useFrmRuntime } from "./modules/useFrmRuntime";
 import { useMockMdmRuntime } from "./modules/useMockMdmRuntime";
 import { useMockPlatformRuntime } from "./modules/useMockPlatformRuntime";
 import { useMockSlaRuntime } from "./modules/useMockSlaRuntime";
 
-export interface IMockTssRuntimeOptions {
+export interface IHybridTssRuntimeOptions {
   ticketNumberPrefix: string;
 }
 
-/**
- * Composes every mock-only dependency in one place. Page composition stays
- * independent from the backing data source and can be reused by future runtimes.
- */
-export const useMockTssRuntime = (
+export const useHybridTssRuntime = (
+  context: WebPartContext,
   currentUser: ICurrentUser,
-  options: IMockTssRuntimeOptions,
+  options: IHybridTssRuntimeOptions,
 ) => {
   const adm = useMockAdmRuntime(currentUser);
   const mdm = useMockMdmRuntime();
   const sla = useMockSlaRuntime();
-  const frm = useMockFrmRuntime();
-  const platform = useMockPlatformRuntime(currentUser, options, adm, mdm, sla);
+  const frm = useFrmRuntime(context, currentUser);
+  const platform = useMockPlatformRuntime(
+    currentUser,
+    options,
+    adm,
+    mdm,
+    sla,
+  );
 
   return {
     adm,
@@ -32,4 +37,4 @@ export const useMockTssRuntime = (
   };
 };
 
-export type MockTssRuntime = ReturnType<typeof useMockTssRuntime>;
+export type HybridTssRuntime = ReturnType<typeof useHybridTssRuntime>;

@@ -1,0 +1,137 @@
+import {
+  TicketSlaEventRepository,
+  TicketSlaLifecycleService,
+  TicketSlaRepository,
+  InMemoryTicketSlaEventRepository,
+  InMemoryTicketSlaRepository,
+  type ISlaPolicyAdministrationRecord,
+  type ISlaProjectSlaMapping,
+} from "@features/supportSla";
+
+const policy: ISlaPolicyAdministrationRecord = {
+  id: 1,
+  code: "SLA-CRIT",
+  name: "Critical",
+  severity: "Critical",
+  calendarType: "AlwaysOn",
+  responseMinutes: 30,
+  onsiteMinutes: 60,
+  workaroundMinutes: 120,
+  resolutionMinutes: 480,
+  effectiveFrom: "2026-01-01",
+  priority: 10,
+  isDefault: false,
+  version: 2,
+  status: "Published",
+};
+const mapping: ISlaProjectSlaMapping = {
+  id: 1,
+  projectId: 7,
+  severity: "Critical",
+  slaDefinitionId: 1,
+  priority: 10,
+  effectiveFrom: "2026-01-01",
+  isDefault: false,
+};
+
+const aggregate = () => new TicketSlaLifecycleService().start({
+  ticketId: 99,
+  ticketCode: "TSS-99",
+  projectId: 7,
+  severity: "Critical",
+  openedAt: new Date("2026-07-30T00:00:00.000Z"),
+  actor: "System",
+  policies: [policy],
+  mappings: [mapping],
+});
+
+describe("Ticket SLA SharePoint persistence", () => {
+  it("writes all confirmed due fields and status to TSS_TicketSLA", async () => {
+    const repository = new TicketSlaRepository({} as never);
+    const addItem = jest.spyOn(repository, "addItem").mockResolvedValue({ Id: 44 });
+
+    const saved = await repository.save(aggregate().snapshot);
+
+    expect(addItem).toHaveBeenCalledWith("TSS_TicketSLA", expect.objectContaining({
+      Title: "TSS-99",
+      TicketIdId: 99,
+      ResponseDueAt: "2026-07-30T00:30:00.000Z",
+      OnsiteDueAt: "2026-07-30T01:00:00.000Z",
+      WorkaroundDueAt: "2026-07-30T02:00:00.000Z",
+      ResolutionDueAt: "2026-07-30T08:00:00.000Z",
+      SlaStatus: "OnTrack",
+    }));
+    expect(saved.id).toBe(44);
+  });
+
+  it("appends SLA events once by EventKey", async () => {
+    const repository = new TicketSlaEventRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
+    const addItem = jest.spyOn(repository, "addItem").mockResolvedValue({ Id: 55 });
+    const event = { ...aggregate().events[0], ticketSlaId: 44 };
+
+    const saved = await repository.append(event);
+
+    expect(getItems).toHaveBeenCalledWith("TSS_TicketSLAEvents", expect.objectContaining({
+      filter: "Title eq '99:SLA_STARTED:ticket:2'",
+      top: 1,
+    }));
+    expect(addItem).toHaveBeenCalledWith("TSS_TicketSLAEvents", {
+      Title: event.eventKey,
+      TicketSLAIdId: 44,
+      EventType: "SLA_STARTED",
+    });
+    expect(saved.id).toBe(55);
+  });
+
+  it("queries the timeline by the SharePoint lookup ID field", async () => {
+    const repository = new TicketSlaEventRepository({} as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
+
+    await repository.getByTicketSlaId(44, 99);
+
+    expect(getAllItems).toHaveBeenCalledWith("TSS_TicketSLAEvents", expect.objectContaining({
+      expand: ["TicketSLAId"],
+      filter: "TicketSLAIdId eq 44",
+      top: 200,
+    }));
+  });
+
+  it("rejects invalid lookup IDs before issuing a SharePoint query", async () => {
+    const repository = new TicketSlaEventRepository({} as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems");
+
+    await expect(repository.getByTicketSlaId(0, 99)).rejects.toThrow("TicketSLAId must be a positive integer");
+    expect(getAllItems).not.toHaveBeenCalled();
+  });
+
+  it("returns the existing event instead of appending a duplicate", async () => {
+    const repository = new TicketSlaEventRepository({} as never);
+    jest.spyOn(repository, "getItems").mockResolvedValue({ items: [{ Id: 56 }] });
+    const addItem = jest.spyOn(repository, "addItem");
+    const event = { ...aggregate().events[0], ticketSlaId: 44 };
+
+    const saved = await repository.append(event);
+
+    expect(saved.id).toBe(56);
+    expect(addItem).not.toHaveBeenCalled();
+  });
+
+  it("keeps the complete immutable snapshot and append-only timeline in standalone mode", async () => {
+    const snapshots = new InMemoryTicketSlaRepository();
+    const events = new InMemoryTicketSlaEventRepository();
+    const current = aggregate();
+    const savedSnapshot = await snapshots.save(current.snapshot);
+    const event = await events.append({ ...current.events[0], ticketSlaId: savedSnapshot.id });
+    await events.append({ ...current.events[0], ticketSlaId: savedSnapshot.id });
+
+    const loaded = await snapshots.getByTicketId(99);
+    const timeline = await events.getByTicketSlaId(savedSnapshot.id!, 99);
+
+    expect(loaded?.projection?.policy).toEqual(expect.objectContaining({ code: "SLA-CRIT", version: 2 }));
+    expect(loaded?.calendarSnapshot).toEqual(expect.objectContaining({ name: "24x7", timeZone: "UTC" }));
+    expect(loaded?.projection?.clocks.workaround?.dueAt).toEqual(new Date("2026-07-30T02:00:00.000Z"));
+    expect(timeline).toHaveLength(1);
+    expect(timeline[0].id).toBe(event.id);
+  });
+});

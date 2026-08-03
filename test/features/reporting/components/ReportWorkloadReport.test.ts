@@ -1,0 +1,84 @@
+import { DefaultButton, DetailsList, initializeIcons } from "@fluentui/react";
+import * as React from "react";
+import { create } from "react-test-renderer";
+
+import ReportWorkloadReport from "../../../../src/features/reporting/components/phase2/ReportWorkloadReport";
+import type { IReportWorkloadRow } from "../../../../src/features/reporting/domain/models/ReportDetailModels";
+
+let renderedColumns: Array<{ name: string }> = [];
+
+jest.mock("@fluentui/react", () => {
+  const actual = jest.requireActual("@fluentui/react");
+  const ReactRuntime = require("react");
+  return {
+    ...actual,
+    DetailsList: ({ columns, items }: { columns: Array<{ key: string; name: string; onRender?: (item: unknown) => unknown }>; items: unknown[] }) => {
+      renderedColumns = columns;
+      return ReactRuntime.createElement("div", { "data-fluent-details-list": true }, columns.map((column) =>
+        column.onRender ? ReactRuntime.createElement("span", { key: column.key }, column.onRender(items[0])) : null));
+    },
+  };
+});
+
+initializeIcons(undefined, { disableWarnings: true });
+
+const row: IReportWorkloadRow = {
+  groupKind: "Engineer", groupKey: "engineer@ctin.vn", groupLabel: "Nguyễn Văn A",
+  assigned: 1, inProgress: 1, waiting: 0, overdue: { kind: "unavailable" },
+  closed: 0, worklogDuration: { kind: "unavailable" },
+};
+
+describe("ReportWorkloadReport", () => {
+  it("renders only the six workload metrics with unavailable values as N/A", () => {
+    const renderer = create(React.createElement(ReportWorkloadReport, {
+      state: { kind: "ready", rows: [row] }, layoutMode: "desktop", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
+    }));
+
+    expect(renderer.root.findByType(DetailsList)).toBeDefined();
+    expect(JSON.stringify(renderer.toJSON())).toContain("N/A");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Điểm nhân sự");
+  });
+
+  it("uses semantic cards for mobile rows", () => {
+    const renderer = create(React.createElement(ReportWorkloadReport, {
+      state: { kind: "ready", rows: [row] }, layoutMode: "mobile", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
+    }));
+
+    expect(renderer.root.findAllByType(DetailsList)).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ "data-report-row": "workload-card" })).toHaveLength(1);
+  });
+
+  it("uses the same six metric columns on tablet and a 44px engineer action", () => {
+    const renderer = create(React.createElement(ReportWorkloadReport, {
+      state: { kind: "ready", rows: [row] }, layoutMode: "tablet", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
+    }));
+
+    expect(renderedColumns.map((column) => column.name)).toEqual(expect.arrayContaining([
+      "Đã phân công", "Đang xử lý", "Đang chờ", "Quá hạn", "Đã đóng", "Thời lượng nhật ký công việc",
+    ]));
+    expect(renderedColumns.filter((column) => ["Đã phân công", "Đang xử lý", "Đang chờ", "Quá hạn", "Đã đóng", "Thời lượng nhật ký công việc"].indexOf(column.name) >= 0)).toHaveLength(6);
+    expect(renderer.root.findByProps({ text: "Xem phiếu" }).props.className).toContain("workloadAction");
+  });
+
+  it.each(["mobile", "tablet", "desktop"] as const)(
+    "offers one accessible Workload export action in %s layout",
+    (layoutMode) => {
+      const onExport = jest.fn();
+      const renderer = create(React.createElement(ReportWorkloadReport, {
+        state: { kind: "ready", rows: [row] },
+        layoutMode,
+        onExport,
+        onOpenEngineer: jest.fn(),
+        onRetry: jest.fn(),
+      }));
+      const exportActions = renderer.root.findAllByType(DefaultButton)
+        .filter((button) => button.props.text === "Xuất khối lượng công việc");
+
+      expect(exportActions).toHaveLength(1);
+      expect(exportActions[0].props.iconProps).toEqual({ iconName: "Download" });
+      expect(exportActions[0].props["aria-label"]).toBe("Xuất báo cáo khối lượng công việc");
+      exportActions[0].props.onClick();
+      expect(onExport).toHaveBeenCalledTimes(1);
+    },
+  );
+});

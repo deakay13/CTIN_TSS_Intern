@@ -1,0 +1,352 @@
+import * as React from 'react';
+import {
+  Dropdown,
+  IDropdownOption,
+  DropdownMenuItemType,
+  TextField,
+  Toggle,
+  Stack,
+  MessageBar,
+  MessageBarType,
+  Icon,
+} from '@fluentui/react';
+import { Modal, ModalPrimaryButton, ModalSecondaryButton } from '@core/ui';
+import { ROUTING_PRIORITY_SUGGESTIONS } from '../../constants';
+import { ITeamScope, ScopeType } from '../../domain/models/TeamScope';
+import { RoutingPriorityPolicy } from '../../domain/policies/RoutingPriorityPolicy';
+
+export interface ITeamScopeFormDialogProps {
+  isOpen: boolean;
+  teamId: string;
+  teamCode: string;
+  initialScope?: ITeamScope;
+  onDismiss: () => void;
+  onSave: (scope: Omit<ITeamScope, 'id'> & { id?: string }) => Promise<void> | void;
+}
+
+const SCOPE_TYPE_OPTIONS: IDropdownOption[] = [
+  { key: 'Project', text: 'Theo dự án', data: { iconName: 'ProjectCollection' } },
+  { key: 'Customer', text: 'Theo khách hàng', data: { iconName: 'Contact' } },
+  { key: 'Technology', text: 'Theo công nghệ', data: { iconName: 'Code' } },
+  { key: 'Region', text: 'Theo khu vực địa lý', data: { iconName: 'Globe' } },
+  { key: 'SLA', text: 'Theo cam kết SLA', data: { iconName: 'Clock' } },
+  { key: 'Severity', text: 'Theo mức độ sự cố', data: { iconName: 'Warning' } },
+  { key: 'divider_1', text: '-', itemType: DropdownMenuItemType.Divider },
+  { key: 'Default', text: 'Quy tắc mặc định (Dự phòng)', data: { iconName: 'ShieldAlert' } },
+];
+
+const FORM_TEXT_FIELD_STYLES = {
+  fieldGroup: {
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    height: '36px',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#9ca3af',
+      },
+      ':focus-within': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+      },
+      '::after': {
+        borderRadius: '6px',
+        borderWidth: '2px',
+      },
+    },
+  },
+  field: {
+    fontSize: '13px',
+    color: '#1f2937',
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: '13px',
+        fontWeight: '600' as const,
+        color: '#374151',
+      },
+    },
+  },
+};
+
+const FORM_DROPDOWN_STYLES = {
+  root: {
+    width: '100%',
+  },
+  title: {
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    height: '36px',
+    lineHeight: '34px',
+    backgroundColor: '#ffffff',
+    fontSize: '13px',
+    color: '#374151',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#0078d4',
+        backgroundColor: '#f8fafc',
+      },
+      ':focus': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+      },
+    },
+  },
+  caretDownWrapper: {
+    height: '34px',
+    lineHeight: '34px',
+    color: '#6b7280',
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: '13px',
+        fontWeight: '600' as const,
+        color: '#374151',
+      },
+    },
+  },
+  dropdownOptionText: {
+    fontSize: '13px',
+  },
+};
+
+const PLACEHOLDER_BY_SCOPE: Record<ScopeType, string> = {
+  Project: 'Ví dụ: PRJ-01, PRJ-EVN...',
+  Customer: 'Ví dụ: CUST-VNPT, CUST-MB...',
+  Technology: 'Ví dụ: React, SPFx, Networking...',
+  Region: 'Ví dụ: NORTH, CENTRAL, SOUTH, ALL...',
+  SLA: 'Ví dụ: SLA-247, SLA-BASIC...',
+  Severity: 'Ví dụ: SEV1, SEV2, CRITICAL...',
+  Default: 'Quy tắc mặc định không cần nhập giá trị',
+};
+
+export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
+  isOpen,
+  teamId,
+  teamCode,
+  initialScope,
+  onDismiss,
+  onSave,
+}) => {
+  const [scopeType, setScopeType] = React.useState<ScopeType>('Project');
+  const [scopeValueKey, setScopeValueKey] = React.useState<string>('');
+  const [priorityInput, setPriorityInput] = React.useState<string>('10');
+  const [priorityError, setPriorityError] = React.useState<string | undefined>();
+  const priorityWasEditedRef = React.useRef<boolean>(false);
+  const [isActive, setIsActive] = React.useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = React.useState<string | undefined>(undefined);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setErrorMessage(undefined);
+      setPriorityError(undefined);
+      setIsSubmitting(false);
+      if (initialScope) {
+        setScopeType(initialScope.scopeType);
+        setScopeValueKey(initialScope.scopeValueKey || '');
+        priorityWasEditedRef.current = true;
+        setPriorityInput(String(initialScope.priority));
+        setIsActive(initialScope.isActive);
+      } else {
+        setScopeType('Project');
+        setScopeValueKey('');
+        priorityWasEditedRef.current = false;
+        setPriorityInput(String(ROUTING_PRIORITY_SUGGESTIONS.Project));
+        setIsActive(true);
+      }
+    }
+  }, [isOpen, initialScope]);
+
+  const handleSave = async () => {
+    setErrorMessage(undefined);
+    const parsedPriority = Number(priorityInput);
+    const nextPriorityError = RoutingPriorityPolicy.getError(parsedPriority);
+    if (nextPriorityError) {
+      setPriorityError(nextPriorityError);
+      return;
+    }
+    setPriorityError(undefined);
+
+    if (scopeType !== 'Default' && !scopeValueKey.trim()) {
+      setErrorMessage('Vui lòng nhập Mã giá trị cho loại phạm vi đã chọn.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      await onSave({
+        id: initialScope?.id,
+        teamId,
+        teamCode,
+        scopeType,
+        scopeValueKey: scopeType === 'Default' ? undefined : scopeValueKey.trim(),
+        priority: parsedPriority,
+        isActive,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorMessage(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onDismiss}
+      title={initialScope ? 'Chỉnh sửa quy tắc phạm vi' : 'Thêm quy tắc phạm vi mới'}
+      headerIcon="Filter"
+      size="medium"
+      closeOnOverlayClick={!isSubmitting}
+      closeOnEscape={!isSubmitting}
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', width: '100%' }}>
+          <ModalSecondaryButton onClick={onDismiss} disabled={isSubmitting}>
+            Hủy bỏ
+          </ModalSecondaryButton>
+          <ModalPrimaryButton loading={isSubmitting} onClick={handleSave}>
+            {initialScope ? 'Cập nhật' : 'Lưu quy tắc'}
+          </ModalPrimaryButton>
+        </div>
+      }
+    >
+      <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '4px' }}>
+        <div style={{ background: '#f8fafc', padding: '10px 14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+          <span style={{ fontSize: '12px', color: '#64748b' }}>Đang áp dụng cho Nhóm hỗ trợ: </span>
+          <strong style={{ fontSize: '13px', color: '#0f172a' }}>{teamCode}</strong>
+        </div>
+
+        {errorMessage && (
+          <MessageBar messageBarType={MessageBarType.error} onDismiss={() => setErrorMessage(undefined)}>
+            {errorMessage}
+          </MessageBar>
+        )}
+
+        <Dropdown
+          aria-label="Loại phạm vi"
+          label="Loại phạm vi"
+          required
+          selectedKey={scopeType}
+          options={SCOPE_TYPE_OPTIONS}
+          styles={FORM_DROPDOWN_STYLES}
+          onRenderOption={(option) => {
+            if (!option || option.itemType === DropdownMenuItemType.Divider) {
+              return null;
+            }
+            const iconName = option.data?.iconName;
+            const isDefault = option.key === 'Default';
+            return (
+              <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }} style={{ width: '100%', padding: '2px 0' }}>
+                {iconName && (
+                  <Icon
+                    iconName={iconName}
+                    style={{ fontSize: 14, color: isDefault ? '#0284c7' : '#0078d4' }}
+                  />
+                )}
+                <span style={{ fontWeight: isDefault ? 600 : 400, color: isDefault ? '#0284c7' : 'inherit' }}>
+                  {option.text}
+                </span>
+              </Stack>
+            );
+          }}
+          onRenderTitle={(options) => {
+            const option = options?.[0];
+            if (!option) return null;
+            const iconName = option.data?.iconName;
+            return (
+              <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+                {iconName && <Icon iconName={iconName} style={{ fontSize: 14, color: '#0078d4' }} />}
+                <span>{option.text}</span>
+              </Stack>
+            );
+          }}
+          onChange={(_, option) => {
+            if (option) {
+              const newType = option.key as ScopeType;
+              setScopeType(newType);
+              if (!priorityWasEditedRef.current) {
+                setPriorityInput(String(ROUTING_PRIORITY_SUGGESTIONS[newType]));
+              }
+              if (newType === 'Default') {
+                setScopeValueKey('');
+              }
+            }
+          }}
+        />
+
+        {scopeType !== 'Default' ? (
+          <div>
+            <TextField
+              aria-label="Mã giá trị phạm vi"
+              label="Mã giá trị"
+              required
+              value={scopeValueKey}
+              placeholder={PLACEHOLDER_BY_SCOPE[scopeType]}
+              styles={FORM_TEXT_FIELD_STYLES}
+              onChange={(_, val) => setScopeValueKey(val ? val.toUpperCase() : '')}
+            />
+            <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }} style={{ marginTop: '4px' }}>
+              <Icon iconName="Lightbulb" style={{ fontSize: 12, color: '#d97706' }} />
+              <span style={{ fontSize: '11px', color: '#64748b' }}>
+                Nhập mã định danh tương ứng từ dữ liệu danh mục gốc.
+              </span>
+            </Stack>
+          </div>
+        ) : (
+          <Stack horizontal verticalAlign="start" tokens={{ childrenGap: 8 }} style={{ background: '#f1f5f9', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', color: '#475569' }}>
+            <Icon iconName="Info" style={{ fontSize: 14, color: '#0284c7', marginTop: '2px' }} />
+            <div>
+              <strong>Quy tắc mặc định:</strong> Tự động áp dụng cho mọi Ticket khi không khớp bất kỳ phạm vi cụ thể nào. Không cần nhập mã giá trị.
+            </div>
+          </Stack>
+        )}
+
+        <div>
+          <TextField
+            aria-label="Độ ưu tiên"
+            label="Độ ưu tiên"
+            type="number"
+            required
+            value={priorityInput}
+            min={1}
+            max={999}
+            step={1}
+            errorMessage={priorityError}
+            styles={FORM_TEXT_FIELD_STYLES}
+            onChange={(_, val) => {
+              priorityWasEditedRef.current = true;
+              setPriorityInput(val || '');
+              setPriorityError(undefined);
+            }}
+          />
+          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }} style={{ marginTop: '4px' }}>
+            <Icon iconName="Lightbulb" style={{ fontSize: 12, color: '#d97706' }} />
+            <span style={{ fontSize: '11px', color: '#64748b' }}>
+              Số nhỏ hơn có ưu tiên cao hơn. Giá trị này có thể ghi đè thứ tự mặc định của loại phạm vi.
+            </span>
+          </Stack>
+        </div>
+
+        <div style={{ borderTop: '1px dashed #e2e8f0', paddingTop: '12px' }}>
+          <Toggle
+            aria-label="Trạng thái kích hoạt"
+            label="Trạng thái kích hoạt"
+            inlineLabel
+            onText="Kích hoạt"
+            offText="Tắt"
+            checked={isActive}
+            onChange={(_, checked) => setIsActive(!!checked)}
+          />
+        </div>
+      </Stack>
+    </Modal>
+  );
+};
+
+export default TeamScopeFormDialog;

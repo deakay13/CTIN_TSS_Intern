@@ -1,0 +1,215 @@
+import * as React from "react";
+import {
+  DEFAULT_EMAIL_TEMPLATE_PRIORITY,
+  getEmailTemplateIdentity,
+  getEmailTemplateKey,
+  type EmailTemplateType,
+  type EmailVariableValues,
+  type IEmailTemplate,
+} from "../models/emailTemplate";
+import type { IFormTemplateScope } from "../models/formTemplate";
+import type { IFrmFinding } from "../models/frmFinding";
+import { hasBlockingFindings } from "../models/frmFinding";
+import EmailTemplateService from "../services/EmailTemplateService";
+import TemplatePreviewService, {
+  type IEmailTemplatePreview,
+} from "../services/TemplatePreviewService";
+import { presentFrmError } from "./frmErrorPresenter";
+import { useTransientFrmMessage } from "./useTransientFrmMessage";
+
+export interface IUseEmailTemplateVMOptions {
+  service: EmailTemplateService;
+  previewService: TemplatePreviewService;
+  sampleValues: EmailVariableValues;
+}
+
+export const useEmailTemplateVM = ({
+  service,
+  previewService,
+  sampleValues,
+}: IUseEmailTemplateVMOptions) => {
+  const [templates, setTemplates] =
+    React.useState<readonly IEmailTemplate[]>([]);
+  const [selected, setSelected] = React.useState<IEmailTemplate>();
+  const [preview, setPreview] = React.useState<IEmailTemplatePreview>();
+  const [findings, setFindings] = React.useState<readonly IFrmFinding[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string>();
+  const {
+    dismissMessage: dismissMutationError,
+    message: mutationError,
+    showMessage: showMutationError,
+  } = useTransientFrmMessage();
+
+  const reload = React.useCallback(async (): Promise<void> => {
+    setIsLoading(true);
+    setLoadError(undefined);
+    try {
+      const loaded = await service.list();
+      setTemplates(loaded);
+      setSelected((current) =>
+        current
+          ? loaded.find((item) =>
+            getEmailTemplateKey(item) ===
+              getEmailTemplateKey(current))
+          : loaded[0],
+      );
+      setFindings([]);
+    } catch (reason) {
+      setLoadError(presentFrmError(
+        reason,
+        "Không thể tải danh sách mẫu email. Vui lòng thử lại.",
+      ));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [service]);
+
+  React.useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  React.useEffect(() => {
+    setPreview(undefined);
+    setFindings([]);
+  }, [sampleValues]);
+
+  const updateSelected = React.useCallback((
+    changes: Partial<IEmailTemplate>,
+  ): void => {
+    setSelected((current) => current ? { ...current, ...changes } : current);
+    setPreview(undefined);
+    setFindings([]);
+    dismissMutationError();
+  }, [dismissMutationError]);
+
+  const previewSelected = React.useCallback((): IEmailTemplatePreview | undefined => {
+    if (selected) {
+      const result = previewService.previewEmail(selected, sampleValues);
+      setPreview(result);
+      return result;
+    }
+    return undefined;
+  }, [previewService, sampleValues, selected]);
+
+  const validateSelected = React.useCallback(async (): Promise<readonly IFrmFinding[]> => {
+    if (!selected) {
+      setFindings([]);
+      return [];
+    }
+    const nextFindings = await service.validateDraft(selected);
+    setFindings(nextFindings);
+    return nextFindings;
+  }, [selected, service]);
+
+  const runMutation = React.useCallback(async (
+    mutation: () => Promise<IEmailTemplate>,
+  ): Promise<IEmailTemplate | undefined> => {
+    setIsSaving(true);
+    dismissMutationError();
+    try {
+      const saved = await mutation();
+      setTemplates(await service.list());
+      setSelected(saved);
+      setPreview(undefined);
+      setFindings([]);
+      return saved;
+    } catch (reason) {
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể cập nhật mẫu email. Vui lòng thử lại.",
+      ));
+      return undefined;
+    } finally {
+      setIsSaving(false);
+    }
+  }, [dismissMutationError, service, showMutationError]);
+
+  const save = React.useCallback(async (): Promise<void> => {
+    if (selected) {
+      const nextFindings = await validateSelected();
+      if (hasBlockingFindings(nextFindings)) return;
+      await runMutation(() => service.saveDraft(selected));
+    }
+  }, [runMutation, selected, service, validateSelected]);
+
+  const startDraft = React.useCallback(async (
+    templateType: EmailTemplateType,
+    scope: IFormTemplateScope = { type: "Default" },
+  ): Promise<void> => {
+    dismissMutationError();
+    setPreview(undefined);
+    setFindings([]);
+    const requestedKey = getEmailTemplateKey({ templateType, scope });
+    const existing = templates.find((template) =>
+      getEmailTemplateKey(template) === requestedKey);
+    if (existing) {
+      setSelected(existing);
+      return;
+    }
+    setSelected({
+      templateType,
+      status: "Draft",
+      scope: { ...scope },
+      priority: DEFAULT_EMAIL_TEMPLATE_PRIORITY,
+      subject: "",
+      body: "",
+    });
+  }, [dismissMutationError, templates]);
+
+  const publish = React.useCallback(async (): Promise<boolean> => {
+    if (selected) {
+      const nextFindings = await validateSelected();
+      if (hasBlockingFindings(nextFindings)) return false;
+      return !!await runMutation(() =>
+        service.publish(getEmailTemplateIdentity(selected)));
+    }
+    return false;
+  }, [runMutation, selected, service, validateSelected]);
+
+  const canPublish = React.useMemo(
+    () => typeof service?.canPublish === "function"
+      ? (typeof service.canStartPublish === "function"
+        ? service.canStartPublish(selected)
+        : service.canPublish(selected))
+      : false,
+    [selected, service],
+  );
+
+  const canArchive = React.useMemo(
+    () => typeof service?.canArchive === "function"
+      ? service.canArchive(selected)
+      : false,
+    [selected, service],
+  );
+
+  const archive = React.useCallback(async (): Promise<void> => {
+    if (selected) {
+      await runMutation(() => service.archive(getEmailTemplateIdentity(selected)));
+    }
+  }, [runMutation, selected, service]);
+
+  return {
+    archive,
+    canArchive,
+    canPublish,
+    dismissMutationError,
+    findings,
+    isLoading,
+    isSaving,
+    loadError,
+    mutationError,
+    preview,
+    previewSelected,
+    publish,
+    reload,
+    save,
+    selected,
+    setSelected,
+    startDraft,
+    templates,
+    updateSelected,
+    validateSelected,
+  };
+};

@@ -15,7 +15,7 @@ release/
 .eslintcache
 .DS_Store
 Thumbs.db
-sharepoint/
+/sharepoint/
 src/config/EnvConfig.ts
 .agents/
 .agent/
@@ -27,3 +27,5 @@ AGENTS.md
 CLAUDE.md
 .docs/
 outputs/
+.tmp/
+.superpowers/

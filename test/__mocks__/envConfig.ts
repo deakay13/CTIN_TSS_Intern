@@ -20,13 +20,16 @@ export const ENV_TSS_OPERATIONS_MAILBOX = "operations@mock.example";
 export const ENV_TSS_TIME_ZONE = "Asia/Ho_Chi_Minh";
 export const ENV_TSS_ENABLE_HTKT = true;
 export const ENV_TSS_DATA_SOURCE = "mock";
+export const ENV_TSS_FRM_DATA_SOURCE = "sharepoint";
 export const ENV_TSS_TICKET_NUMBER_PREFIX = "TSS";
+export const ENV_TSS_ALLOW_MOCK_USER = "true";
 export const ENV_TSS_EMPLOYEES_LIST_TITLE = "TSS_Employees";
 export const ENV_TSS_SUPPORT_TEAMS_LIST_TITLE = "TSS_SupportTeams";
 export const ENV_TSS_TEAM_MEMBERS_LIST_TITLE = "TSS_TeamMembers";
 export const ENV_TSS_TEAM_SCOPES_LIST_TITLE = "TSS_TeamScopes";
 export const ENV_TSS_PERMISSION_ACTIONS_LIST_TITLE = "TSS_PermissionActions";
 export const ENV_TSS_PERMISSION_SETS_LIST_TITLE = "TSS_PermissionSets";
+export const ENV_TSS_PERMISSION_SET_ACTIONS_LIST_TITLE = "TSS_PermissionSetActions";
 export const ENV_TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE =
   "TSS_PermissionAssignments";
 export const ENV_TSS_CUSTOMERS_LIST_TITLE = "TSS_Customers";

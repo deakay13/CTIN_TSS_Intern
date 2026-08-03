@@ -1,4 +1,4 @@
-export const MAX_SHAREPOINT_PAGE_SIZE = 5000;
+export const MAX_SHAREPOINT_PAGE_SIZE = 2000;
 export const MAX_PAGING_ITERATIONS = 50;
 
 export const USER_SEARCH_DEBOUNCE_MS = 350;

@@ -74,6 +74,28 @@
   },
   "overrides": {
     "postcss": "^8.4.31",
-    "autoprefixer": "^10.4.19"
+    "autoprefixer": "^10.4.19",
+    "@microsoft/gulp-core-build-sass": {
+      "postcss": "7.0.39",
+      "autoprefixer": "9.8.8"
+    },
+    "css-loader": {
+      "postcss": "7.0.39"
+    },
+    "css-modules-loader-core": {
+      "postcss": "7.0.39"
+    },
+    "postcss-modules-extract-imports@1.1.0": {
+      "postcss": "7.0.39"
+    },
+    "postcss-modules-local-by-default@1.2.0": {
+      "postcss": "7.0.39"
+    },
+    "postcss-modules-scope@1.1.0": {
+      "postcss": "7.0.39"
+    },
+    "postcss-modules-values@1.3.0": {
+      "postcss": "7.0.39"
+    }
   }
 }

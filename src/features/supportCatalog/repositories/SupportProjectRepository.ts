@@ -1,29 +1,351 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
+  ENV_TSS_CUSTOMERS_LIST_TITLE,
   ENV_TSS_PROJECTS_LIST_TITLE,
+  ENV_TSS_SLA_DEFINITIONS_LIST_TITLE,
+  ENV_TSS_SUPPORT_TEAMS_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import { SUPPORT_REGIONS, type SupportRegion } from "@features/supportCore";
 
-import { SUPPORT_PROJECT_FIELDS } from "../config/supportCatalogSharePointSchema";
 import type { ISupportProject } from "../models/ISupportProject";
-
-type ISupportProjectListItem = Record<string, string | number | boolean | undefined>;
+import type { ISupportProjectDraft } from "../models/ISupportCatalogManagement";
 
 export default class SupportProjectRepository extends ListRepository {
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
+  public async getAll(): Promise<ISupportProject[]> {
+    try {
+      const items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
+        select: [
+          "Id",
+          "ProjectCode",
+          "ProjectName",
+          "CustomerId/Id",
+          "CustomerId/Title",
+          "CustomerIdId",
+          "Region",
+          "ServiceStartDate",
+          "ServiceEndDate",
+          "SlaDefinitionId/Id",
+          "SlaDefinitionId/Title",
+          "SlaDefinitionIdId",
+          "SupportTeamId/Id",
+          "SupportTeamId/Title",
+          "SupportTeamIdId",
+          "Status",
+        ],
+        expand: ["CustomerId", "SlaDefinitionId", "SupportTeamId"],
+        orderBy: [{ field: "ProjectCode", ascending: true }],
+      });
+      return items.map((item) => this.mapProject(item));
+    } catch {
+      const items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
+        select: [
+          "Id",
+          "ProjectCode",
+          "ProjectName",
+          "CustomerIdId",
+          "SlaDefinitionIdId",
+          "SupportTeamIdId",
+          "Region",
+          "ServiceStartDate",
+          "ServiceEndDate",
+          "Status",
+        ],
+        orderBy: [{ field: "ProjectCode", ascending: true }],
+      });
+      return items.map((item) => this.mapProject(item));
+    }
+  }
+
+  public async getRegionChoices(): Promise<string[]> {
+    try {
+      const choices = await this.getFieldChoices(this.getConfiguredListTitle(), "Region");
+      return choices && choices.length > 0 ? choices : ["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"];
+    } catch {
+      return ["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"];
+    }
+  }
+
+  public async getStatusChoices(): Promise<string[]> {
+    try {
+      const choices = await this.getFieldChoices(this.getConfiguredListTitle(), "Status");
+      return choices && choices.length > 0 ? choices : ["Đang áp dụng", "Ngưng áp dụng"];
+    } catch {
+      return ["Đang áp dụng", "Ngưng áp dụng"];
+    }
+  }
+
+  public async getSlaOptions(): Promise<{ value: string; label: string }[]> {
+    try {
+      const items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, {
+        select: ["Id", "Title", "SlaCode"],
+        orderBy: [{ field: "Title", ascending: true }],
+      });
+      if (items && items.length > 0) {
+        const options = items
+          .filter((item) => item.Title || item.SlaCode)
+          .map((item) => {
+            const name = item.Title || item.SlaCode;
+            return {
+              value: name,
+              label: item.SlaCode && item.SlaCode !== name ? `${name} (${item.SlaCode})` : name,
+            };
+          });
+        return options;
+      }
+    } catch (error) {
+      console.error("[TSS SLA Fetch Error JSON]:", JSON.stringify({ error: String(error), listTitle: ENV_TSS_SLA_DEFINITIONS_LIST_TITLE }, null, 2));
+    }
+    return [];
+  }
+
+  public async getSupportTeamOptions(): Promise<{ value: string; label: string }[]> {
+    try {
+      const items = await this.getAllItems<any>(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE || "TSS_SupportTeams", {
+        select: ["Id", "Title", "TeamCode", "TeamName", "IsActive"],
+        orderBy: [{ field: "Title", ascending: true }],
+      });
+      if (items && items.length > 0) {
+        return items
+          .filter((item) => item.IsActive !== false && item.IsActive !== "Ngưng hoạt động" && item.IsActive !== "Inactive")
+          .map((item) => {
+            const teamName = item.TeamName || item.Title || item.TeamCode || String(item.Id);
+            const teamCode = item.TeamCode || item.Title;
+            return {
+              value: teamName,
+              label: teamCode && teamCode !== teamName ? `${teamName} (${teamCode})` : teamName,
+            };
+          });
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  }
+
   public async getById(id: number): Promise<ISupportProject | undefined> {
-    const item = await this.getItemById<ISupportProjectListItem>(
-      this.getConfiguredListTitle(),
-      id,
-      { select: Object.values(SUPPORT_PROJECT_FIELDS) },
-    );
-    return item ? this.mapProject(item) : undefined;
+    try {
+      const item = await this.getItemById<any>(this.getConfiguredListTitle(), id, {
+        select: [
+          "Id",
+          "ProjectCode",
+          "ProjectName",
+          "CustomerId/Id",
+          "CustomerId/Title",
+          "CustomerIdId",
+          "Region",
+          "ServiceStartDate",
+          "ServiceEndDate",
+          "SlaDefinitionId/Id",
+          "SlaDefinitionId/Title",
+          "SlaDefinitionIdId",
+          "SupportTeamId/Id",
+          "SupportTeamId/Title",
+          "SupportTeamIdId",
+          "Status",
+        ],
+        expand: ["CustomerId", "SlaDefinitionId", "SupportTeamId"],
+      });
+      return item ? this.mapProject(item) : undefined;
+    } catch {
+      const item = await this.getItemById<any>(this.getConfiguredListTitle(), id);
+      return item ? this.mapProject(item) : undefined;
+    }
+  }
+
+  public async create(draft: ISupportProjectDraft): Promise<ISupportProject> {
+    const payload: Record<string, any> = {
+      Title: draft.code || draft.projectName,
+      ProjectCode: draft.code,
+      ProjectName: draft.projectName || draft.code,
+      Region: draft.owningRegion,
+      ServiceStartDate: draft.customerServiceStartAt.toISOString(),
+      ServiceEndDate: draft.customerServiceEndAt.toISOString(),
+      Status: draft.isActive !== false ? "Đang áp dụng" : "Ngưng áp dụng",
+    };
+
+    const customerId = await this.resolveCustomerId(draft.customerName);
+    if (customerId) {
+      payload.CustomerIdId = customerId;
+    } else if (draft.customerName) {
+      throw new Error(`Khách hàng "${draft.customerName}" chưa có trên danh sách TSS_Customers của SharePoint.`);
+    }
+
+    if (draft.slaPolicy) {
+      const slaId = await this.resolveSlaId(draft.slaPolicy);
+      if (slaId) {
+        payload.SlaDefinitionIdId = slaId;
+      } else {
+        throw new Error(`Gói SLA "${draft.slaPolicy}" chưa có trên danh sách TSS_SLADefinitions của SharePoint.`);
+      }
+    }
+
+    if (draft.supportTeam) {
+      const teamId = await this.resolveTeamId(draft.supportTeam);
+      if (teamId) {
+        payload.SupportTeamIdId = teamId;
+      } else {
+        throw new Error(`Đội hỗ trợ "${draft.supportTeam}" chưa có trên danh sách TSS_SupportTeams của SharePoint.`);
+      }
+    }
+
+    const created = await this.addItem<any>(this.getConfiguredListTitle(), payload);
+    const fullProject = await this.getById(created.Id);
+    return fullProject || this.mapProject(created);
+  }
+
+  public async update(id: number, draft: ISupportProjectDraft): Promise<ISupportProject> {
+    const payload: Record<string, any> = {
+      Title: draft.code || draft.projectName,
+      ProjectCode: draft.code,
+      ProjectName: draft.projectName || draft.code,
+      Region: draft.owningRegion,
+      ServiceStartDate: draft.customerServiceStartAt.toISOString(),
+      ServiceEndDate: draft.customerServiceEndAt.toISOString(),
+      Status: draft.isActive !== false ? "Đang áp dụng" : "Ngưng áp dụng",
+    };
+
+    const customerId = await this.resolveCustomerId(draft.customerName);
+    if (customerId) {
+      payload.CustomerIdId = customerId;
+    } else if (draft.customerName) {
+      throw new Error(`Khách hàng "${draft.customerName}" chưa có trên danh sách TSS_Customers của SharePoint.`);
+    }
+
+    if (draft.slaPolicy) {
+      const slaId = await this.resolveSlaId(draft.slaPolicy);
+      if (slaId) {
+        payload.SlaDefinitionIdId = slaId;
+      } else {
+        throw new Error(`Gói SLA "${draft.slaPolicy}" chưa có trên danh sách TSS_SLADefinitions của SharePoint.`);
+      }
+    }
+
+    if (draft.supportTeam) {
+      const teamId = await this.resolveTeamId(draft.supportTeam);
+      if (teamId) {
+        payload.SupportTeamIdId = teamId;
+      } else {
+        throw new Error(`Đội hỗ trợ "${draft.supportTeam}" chưa có trên danh sách TSS_SupportTeams của SharePoint.`);
+      }
+    }
+
+    await this.updateItem(this.getConfiguredListTitle(), id, payload);
+    const updated = await this.getById(id);
+    return updated || { id, ...draft };
+  }
+
+  private async resolveCustomerId(customerNameOrCode: string): Promise<number | undefined> {
+    if (!customerNameOrCode) return undefined;
+    const num = Number(customerNameOrCode);
+    if (!isNaN(num) && num > 0) return num;
+
+    try {
+      const customers = await this.getAllItems<any>(ENV_TSS_CUSTOMERS_LIST_TITLE || "TSS_Customers", {
+        select: ["Id", "CustomerCode", "CustomerName", "Title"],
+      });
+      if (!customers || customers.length === 0) return undefined;
+
+      const target = customerNameOrCode.trim().toLowerCase();
+      // 1. Exact match
+      let match = customers.find(
+        (c) =>
+          (c.CustomerCode && String(c.CustomerCode).trim().toLowerCase() === target) ||
+          (c.CustomerName && String(c.CustomerName).trim().toLowerCase() === target) ||
+          (c.Title && String(c.Title).trim().toLowerCase() === target)
+      );
+      // 2. Substring/Partial match
+      if (!match) {
+        match = customers.find(
+          (c) =>
+            (c.CustomerCode && String(c.CustomerCode).trim().toLowerCase().includes(target)) ||
+            (c.CustomerName && String(c.CustomerName).trim().toLowerCase().includes(target)) ||
+            (c.Title && String(c.Title).trim().toLowerCase().includes(target)) ||
+            target.includes(String(c.CustomerName || "").trim().toLowerCase()) ||
+            target.includes(String(c.CustomerCode || "").trim().toLowerCase())
+        );
+      }
+      return match ? match.Id : customers[0].Id;
+    } catch {
+      // ignore
+    }
+    return undefined;
+  }
+
+  private async resolveSlaId(slaCodeOrTitle: string): Promise<number | undefined> {
+    if (!slaCodeOrTitle) return undefined;
+    const num = Number(slaCodeOrTitle);
+    if (!isNaN(num) && num > 0) return num;
+
+    try {
+      const slas = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE || "TSS_SLADefinitions", {
+        select: ["Id", "SlaCode", "Title"],
+      });
+      if (!slas || slas.length === 0) return undefined;
+
+      const target = slaCodeOrTitle.trim().toLowerCase();
+      // 1. Exact match
+      let match = slas.find(
+        (s) =>
+          (s.SlaCode && String(s.SlaCode).trim().toLowerCase() === target) ||
+          (s.Title && String(s.Title).trim().toLowerCase() === target)
+      );
+      // 2. Substring/Partial match
+      if (!match) {
+        match = slas.find(
+          (s) =>
+            (s.SlaCode && String(s.SlaCode).trim().toLowerCase().includes(target)) ||
+            (s.Title && String(s.Title).trim().toLowerCase().includes(target)) ||
+            target.includes(String(s.SlaCode || "").trim().toLowerCase())
+        );
+      }
+      return match ? match.Id : slas[0].Id;
+    } catch {
+      // ignore
+    }
+    return undefined;
+  }
+
+  private async resolveTeamId(teamNameOrCode: string): Promise<number | undefined> {
+    if (!teamNameOrCode) return undefined;
+    const num = Number(teamNameOrCode);
+    if (!isNaN(num) && num > 0) return num;
+
+    try {
+      const teams = await this.getAllItems<any>(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE || "TSS_SupportTeams", {
+        select: ["Id", "TeamCode", "TeamName", "Title"],
+      });
+      if (!teams || teams.length === 0) return undefined;
+
+      const target = teamNameOrCode.trim().toLowerCase();
+      // 1. Exact match
+      let match = teams.find(
+        (t) =>
+          (t.TeamName && String(t.TeamName).trim().toLowerCase() === target) ||
+          (t.TeamCode && String(t.TeamCode).trim().toLowerCase() === target) ||
+          (t.Title && String(t.Title).trim().toLowerCase() === target)
+      );
+      // 2. Substring/Partial match
+      if (!match) {
+        match = teams.find(
+          (t) =>
+            (t.TeamName && String(t.TeamName).trim().toLowerCase().includes(target)) ||
+            (t.TeamCode && String(t.TeamCode).trim().toLowerCase().includes(target)) ||
+            target.includes(String(t.TeamName || "").trim().toLowerCase()) ||
+            target.includes(String(t.TeamCode || "").trim().toLowerCase())
+        );
+      }
+      return match ? match.Id : teams[0].Id;
+    } catch {
+      // ignore
+    }
+    return undefined;
   }
 
   private getConfiguredListTitle(): string {
@@ -33,57 +355,54 @@ export default class SupportProjectRepository extends ListRepository {
     return ENV_TSS_PROJECTS_LIST_TITLE;
   }
 
-  private mapProject(item: ISupportProjectListItem): ISupportProject {
+  private mapProject(item: any): ISupportProject {
+    const customerObj = item.CustomerId;
+    let customerName = "";
+    if (typeof customerObj === "object" && customerObj) {
+      const titleVal = customerObj.Title && customerObj.Title !== "Khách hàng" ? customerObj.Title : "";
+      customerName = customerObj.CustomerName || titleVal || customerObj.CustomerCode || customerObj.Title || "";
+    } else if (typeof item.CustomerName === "string" && item.CustomerName.trim()) {
+      customerName = item.CustomerName.trim();
+    } else if (typeof item.CustomerId === "string" && item.CustomerId.trim()) {
+      customerName = item.CustomerId.trim();
+    } else {
+      customerName = item.CustomerIdId ? `Khách hàng #${item.CustomerIdId}` : "Chưa chọn Khách hàng";
+    }
+
+    const slaObj = item.SlaDefinitionId;
+    const slaPolicy = typeof slaObj === "object" && slaObj ? slaObj.Title : (typeof item.SlaDefinitionId === "string" ? item.SlaDefinitionId : undefined);
+
+    const teamObj = item.SupportTeamId;
+    const supportTeam = typeof teamObj === "object" && teamObj
+      ? (teamObj.TeamName || teamObj.Title || teamObj.TeamCode)
+      : (typeof item.SupportTeamId === "string" ? item.SupportTeamId : undefined);
+
     return {
-      id: this.getRequiredNumber(item, SUPPORT_PROJECT_FIELDS.id),
-      code: this.getRequiredString(item, SUPPORT_PROJECT_FIELDS.code),
-      customerName: this.getRequiredString(item, SUPPORT_PROJECT_FIELDS.customerName),
-      owningRegion: this.getSupportRegion(item[SUPPORT_PROJECT_FIELDS.owningRegion]),
-      customerServiceStartAt: this.getRequiredDate(item, SUPPORT_PROJECT_FIELDS.customerServiceStartAt),
-      customerServiceEndAt: this.getRequiredDate(item, SUPPORT_PROJECT_FIELDS.customerServiceEndAt),
-      vendorServiceStartAt: this.getOptionalDate(item, SUPPORT_PROJECT_FIELDS.vendorServiceStartAt),
-      vendorServiceEndAt: this.getOptionalDate(item, SUPPORT_PROJECT_FIELDS.vendorServiceEndAt),
-      isActive: item[SUPPORT_PROJECT_FIELDS.isActive] === true,
+      id: typeof item.Id === "number" ? item.Id : 0,
+      code: typeof item.ProjectCode === "string" ? item.ProjectCode : "",
+      projectName: typeof item.ProjectName === "string" ? item.ProjectName : item.ProjectCode || "",
+      customerName,
+      owningRegion: this.getSupportRegion(item.Region),
+      customerServiceStartAt: this.getRequiredDate(item, "ServiceStartDate"),
+      customerServiceEndAt: this.getRequiredDate(item, "ServiceEndDate"),
+      slaPolicy,
+      supportTeam,
+      isActive: item.Status === "Đang áp dụng" || item.Status === true,
     };
   }
 
-  private getSupportRegion(value: string | number | boolean | undefined): SupportRegion {
-    const region = typeof value === "string" ? value : "";
-    if (SUPPORT_REGIONS.indexOf(region as SupportRegion) < 0) {
-      throw new Error("Support project has an invalid OwningRegion value.");
-    }
-    return region as SupportRegion;
+  private getSupportRegion(value: any): SupportRegion {
+    const str = typeof value === "string" ? value.trim() : "North";
+    if (str === "North" || str === "Miền Bắc") return "North";
+    if (str === "Central" || str === "Miền Trung") return "Central";
+    if (str === "South" || str === "Miền Nam") return "South";
+    return "North";
   }
 
-  private getRequiredString(item: ISupportProjectListItem, field: string): string {
+  private getRequiredDate(item: any, field: string): Date {
     const value = item[field];
-    if (typeof value !== "string" || !value.trim()) {
-      throw new Error(`Support project field '${field}' is required.`);
-    }
-    return value;
-  }
-
-  private getRequiredNumber(item: ISupportProjectListItem, field: string): number {
-    const value = item[field];
-    if (typeof value !== "number") {
-      throw new Error(`Support project field '${field}' is required.`);
-    }
-    return value;
-  }
-
-  private getRequiredDate(item: ISupportProjectListItem, field: string): Date {
-    const value = this.getOptionalDate(item, field);
-    if (!value) throw new Error(`Support project field '${field}' is required.`);
-    return value;
-  }
-
-  private getOptionalDate(item: ISupportProjectListItem, field: string): Date | undefined {
-    const value = item[field];
-    if (typeof value !== "string" || !value) return undefined;
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      throw new Error(`Support project field '${field}' is not a valid date.`);
-    }
-    return date;
+    if (typeof value !== "string" || !value) return new Date();
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? new Date() : d;
   }
 }

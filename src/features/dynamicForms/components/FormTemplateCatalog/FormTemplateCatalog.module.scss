@@ -1,0 +1,155 @@
+@import "../styles/frmTokens";
+@import "../styles/frmMixins";
+
+.catalogCard {
+  @include frm-card;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-lg;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.filterRow {
+  align-items: flex-end;
+  display: grid;
+  gap: $frm-spacing-md;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(150px, 1fr)) auto;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.searchBoxWrapper {
+  min-width: 0;
+}
+
+.filterItem {
+  min-width: 0;
+}
+
+.filterAction {
+  flex: 0 0 auto;
+}
+
+.tableWrapper {
+  border: 1px solid $frm-color-border-neutral;
+  border-radius: $frm-border-radius-md;
+  max-width: 100%;
+  overflow-x: auto;
+  width: 100%;
+}
+
+.table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+
+  th,
+  td {
+    border-bottom: 1px solid $frm-color-border-neutral;
+    overflow-wrap: anywhere;
+    padding: $frm-spacing-md $frm-spacing-lg;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  th {
+    background: $frm-color-bg-neutral-subtle;
+    color: $frm-color-text-secondary;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  tbody tr {
+    transition: background-color 0.15s ease;
+
+    &:hover {
+      background-color: $frm-color-bg-neutral-subtle;
+    }
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.status {
+  border-radius: $frm-border-radius-pill;
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px $frm-spacing-md;
+}
+
+.statusDraft {
+  background: $frm-color-status-draft-bg;
+  color: $frm-color-status-draft-text;
+}
+
+.statusPublished {
+  background: $frm-color-status-published-bg;
+  color: $frm-color-status-published-text;
+}
+
+.statusArchived {
+  background: $frm-color-status-archived-bg;
+  color: $frm-color-status-archived-text;
+}
+
+.mobileCardList {
+  display: none;
+  gap: $frm-spacing-md;
+
+  @include frm-mobile {
+    display: grid;
+  }
+}
+
+.desktopTableOnly {
+  @include frm-mobile {
+    display: none;
+  }
+}
+
+.templateMobileCard {
+  @include frm-card;
+  display: grid;
+  gap: $frm-spacing-sm;
+}
+
+.mobileCardHeader {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.mobileCardTitle {
+  font-weight: 600;
+}
+
+@include frm-tablet {
+  .filterRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filterAction {
+    justify-self: start;
+  }
+}
+
+@include frm-mobile {
+  .catalogCard {
+    padding: $frm-spacing-md;
+  }
+
+  .filterRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filterAction,
+  .filterAction > button {
+    width: 100%;
+  }
+}

@@ -1,0 +1,303 @@
+import * as React from "react";
+
+import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
+import { CustomTextField, DropdownField } from "@core/ui/fields";
+
+import type { IBusinessCalendar } from "../../models/IBusinessCalendar";
+import type {
+  ISlaPolicyAdministrationRecord,
+  ISlaPolicyDraftInput,
+  ISlaPublishCommand,
+} from "../../models/ISlaPolicyAdministration";
+import { SLA_POLICY_LIFECYCLE_STATUSES } from "../../models/ISlaPolicyAdministration";
+import { SlaFlowShell } from "../flow/SlaFlowShell";
+import { SlaReviewGrid } from "../flow/SlaReviewGrid";
+import styles from "./SlaForms.module.scss";
+
+const TODAY = (): string => new Date().toISOString().slice(0, 10);
+const SEVERITY_OPTIONS = ["Critical", "High", "Medium", "Low"]
+  .map((value) => ({ value, label: value }));
+const STATUS_OPTIONS = SLA_POLICY_LIFECYCLE_STATUSES
+  .map((value) => ({ value, label: value }));
+
+const defaultDraft = (): ISlaPolicyDraftInput => ({
+  code: "",
+  name: "",
+  severity: "Medium",
+  calendarType: "BusinessHours",
+  responseMinutes: 30,
+  resolutionMinutes: 480,
+  effectiveFrom: TODAY(),
+  priority: 10,
+  isDefault: false,
+  status: "Draft",
+});
+
+const toDraft = (
+  seed?: ISlaPolicyAdministrationRecord,
+): ISlaPolicyDraftInput => seed ? {
+  code: seed.code,
+  name: seed.name,
+  severity: seed.severity,
+  calendarType: seed.calendarType,
+  businessCalendarId: seed.businessCalendarId,
+  responseMinutes: seed.responseMinutes,
+  onsiteMinutes: seed.onsiteMinutes,
+  workaroundMinutes: seed.workaroundMinutes,
+  resolutionMinutes: seed.resolutionMinutes,
+  updateMinutes: seed.updateMinutes,
+  effectiveFrom: TODAY(),
+  effectiveTo: seed.effectiveTo,
+  priority: seed.priority,
+  isDefault: seed.isDefault,
+  status: seed.status,
+} : defaultDraft();
+
+export const SlaDefinitionFlow: React.FC<{
+  open: boolean;
+  seed?: ISlaPolicyAdministrationRecord;
+  calendars: readonly IBusinessCalendar[];
+  onCancel: () => void;
+  onPublish: (command: ISlaPublishCommand) => Promise<boolean>;
+}> = ({ open, seed, calendars, onCancel, onPublish }) => {
+  const [step, setStep] = React.useState(0);
+  const [draft, setDraft] = React.useState<ISlaPolicyDraftInput>(defaultDraft);
+  const [isDirty, setIsDirty] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!open) return;
+    setDraft(toDraft(seed));
+    setStep(0);
+    setIsDirty(false);
+  }, [open, seed]);
+
+  const updateDraft = (
+    patch: Partial<ISlaPolicyDraftInput>,
+  ): void => {
+    setDraft((current) => ({ ...current, ...patch }));
+    setIsDirty(true);
+  };
+
+  const effectiveError = draft.effectiveTo &&
+    draft.effectiveTo < draft.effectiveFrom
+    ? "Ngày hết hiệu lực phải sau ngày bắt đầu."
+    : undefined;
+  const canContinue = step === 0
+    ? !!draft.code.trim() && !!draft.effectiveFrom &&
+      !effectiveError
+    : step === 1
+      ? draft.responseMinutes > 0 &&
+        (draft.resolutionMinutes || 0) > 0
+      : step === 2
+      ? !!draft.businessCalendarId
+        : true;
+  const normalizedCode = draft.code.trim().toUpperCase();
+
+  const submit = async (): Promise<void> => {
+    setIsSubmitting(true);
+    try {
+      const command: ISlaPublishCommand = seed
+        ? seed.status === "Draft"
+          ? {
+            intent: "UpdateDraft",
+            sourcePolicyId: seed.id,
+            draft: { ...draft, code: normalizedCode, name: normalizedCode },
+          }
+          : {
+          intent: "CreateNewVersion",
+          sourcePolicyId: seed.id,
+          draft: { ...draft, code: normalizedCode, name: normalizedCode },
+          }
+        : {
+          intent: "CreateNewCode",
+          draft: { ...draft, code: normalizedCode, name: normalizedCode },
+        };
+      if (await onPublish(command)) {
+        setIsDirty(false);
+        onCancel();
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <SlaFlowShell
+      canContinue={canContinue}
+      currentStep={step}
+      description={seed
+        ? "Published version là immutable. Biểu mẫu tạo một item version mới từ snapshot hiện tại."
+        : "Khai báo đầy đủ policy trước khi publish vào SLA catalog."}
+      flowId="SLA-FL-01"
+      isDirty={isDirty}
+      isSubmitting={isSubmitting}
+      onCancel={onCancel}
+      onStepChange={setStep}
+      onSubmit={() => { void submit(); }}
+      open={open}
+      steps={[
+        { id: "identity", label: "Thông tin" },
+        { id: "targets", label: "Cam kết" },
+        { id: "calendar", label: "Lịch & cảnh báo" },
+        { id: "review", label: "Kiểm tra" },
+      ]}
+      submitLabel={draft.status === "Draft" ? "Lưu Draft" : seed ? "Lưu cập nhật" : "Publish SLA"}
+      title={seed ? `Cập nhật SLA ${seed.code}` : "Tạo SLA Definition"}
+    >
+      {step === 0 && (
+        <div className={styles.formGrid}>
+          <CustomTextField
+            disabled={!!seed}
+            label="Mã SLA"
+            required
+            value={draft.code}
+            onChange={(value) => updateDraft({
+              code: value.trimStart().toUpperCase(),
+            })}
+          />
+          <DropdownField
+            label="Severity"
+            options={SEVERITY_OPTIONS}
+            required
+            value={draft.severity}
+            onChange={(value) => updateDraft({
+              severity: value as ISlaPolicyDraftInput["severity"],
+            })}
+          />
+          <CustomTextField
+            label="Ngày hiệu lực"
+            required
+            type="date"
+            value={draft.effectiveFrom}
+            onChange={(value) => updateDraft({ effectiveFrom: value })}
+          />
+          <CustomTextField
+            error={effectiveError}
+            label="Ngày hết hiệu lực"
+            type="date"
+            value={draft.effectiveTo || ""}
+            onChange={(value) => updateDraft({
+              effectiveTo: value || undefined,
+            })}
+          />
+          <CustomTextField
+            label="Priority"
+            required
+            type="number"
+            value={String(draft.priority)}
+            onChange={(value) => updateDraft({ priority: Number(value) })}
+          />
+          <DropdownField
+            label="Trạng thái"
+            options={STATUS_OPTIONS}
+            required
+            value={draft.status || "Draft"}
+            onChange={(value) => updateDraft({
+              status: value as ISlaPolicyDraftInput["status"],
+            })}
+          />
+          <label className={styles.checkField}>
+            <CustomCheckbox
+              ariaLabel="Dùng làm SLA mặc định"
+              checked={draft.isDefault}
+              onChange={(_, checked) => updateDraft({
+                isDefault: !!checked,
+              })}
+            />
+            Dùng làm SLA mặc định
+          </label>
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className={styles.formGrid}>
+          <CustomTextField label="First response (phút)" required type="number" value={String(draft.responseMinutes)} onChange={(value) => updateDraft({ responseMinutes: Number(value) })} />
+          <CustomTextField label="Resolution (phút)" required type="number" value={String(draft.resolutionMinutes || "")} onChange={(value) => updateDraft({ resolutionMinutes: Number(value) })} />
+          <CustomTextField label="Onsite (phút)" type="number" value={String(draft.onsiteMinutes || "")} onChange={(value) => updateDraft({ onsiteMinutes: Number(value) || undefined })} />
+          <CustomTextField label="Workaround (phút)" type="number" value={String(draft.workaroundMinutes || "")} onChange={(value) => updateDraft({ workaroundMinutes: Number(value) || undefined })} />
+          <CustomTextField label="Chu kỳ cập nhật (phút)" type="number" value={String(draft.updateMinutes || "")} onChange={(value) => updateDraft({ updateMinutes: Number(value) || undefined })} />
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className={styles.formGrid}>
+          <DropdownField
+            label="Business calendar"
+            options={calendars
+              .filter((calendar) => calendar.isActive)
+              .map((calendar) => ({
+                value: String(calendar.id),
+                label: `${calendar.code} · ${calendar.timeZone}`,
+              }))}
+            required
+            searchable
+            value={draft.businessCalendarId
+              ? String(draft.businessCalendarId)
+              : ""}
+            onChange={(value) => updateDraft({
+              calendarType: "BusinessHours",
+              businessCalendarId: Number(value) || undefined,
+            })}
+          />
+        </div>
+      )}
+
+      {step === 3 && (
+        <SlaReviewGrid items={[
+          { label: "Mã SLA", value: normalizedCode },
+          { label: "Severity", value: draft.severity },
+          { label: "Ngày hiệu lực", value: draft.effectiveFrom },
+          {
+            label: "Ngày hết hiệu lực",
+            value: draft.effectiveTo || "Không giới hạn",
+          },
+          { label: "Priority", value: String(draft.priority) },
+          { label: "Trạng thái", value: draft.status || "Draft" },
+          {
+            label: "SLA mặc định",
+            value: draft.isDefault ? "Có" : "Không",
+          },
+          {
+            label: "First response",
+            value: `${draft.responseMinutes} phút`,
+          },
+          {
+            label: "Resolution",
+            value: `${draft.resolutionMinutes} phút`,
+          },
+          {
+            label: "Onsite",
+            value: draft.onsiteMinutes
+              ? `${draft.onsiteMinutes} phút`
+              : "Không áp dụng",
+          },
+          {
+            label: "Workaround",
+            value: draft.workaroundMinutes
+              ? `${draft.workaroundMinutes} phút`
+              : "Không áp dụng",
+          },
+          {
+            label: "Chu kỳ cập nhật",
+            value: draft.updateMinutes
+              ? `${draft.updateMinutes} phút`
+              : "Không áp dụng",
+          },
+          {
+            label: "Business calendar",
+            value: (() => {
+              const calendar = calendars.find((item) =>
+                item.id === draft.businessCalendarId);
+              return calendar
+                ? `${calendar.code} · ${calendar.name} · ${calendar.timeZone}`
+                : "Chưa chọn";
+            })(),
+          },
+        ]} />
+      )}
+    </SlaFlowShell>
+  );
+};
+
+export default SlaDefinitionFlow;

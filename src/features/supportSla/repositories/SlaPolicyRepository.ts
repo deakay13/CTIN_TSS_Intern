@@ -49,7 +49,7 @@ export default class SlaPolicyRepository extends ListRepository {
           `${SLA_POLICY_FIELDS.severityLookup}/Level`,
         ],
         expand: [SLA_POLICY_FIELDS.severityLookup],
-        filter: `${SLA_POLICY_FIELDS.supportProjectId} eq ${supportProjectId} and ${SLA_POLICY_FIELDS.severityLookup}/SeverityCode eq '${severity}' and ${SLA_POLICY_FIELDS.isActive} eq 1`,
+        filter: `${SLA_POLICY_FIELDS.supportProjectId} eq ${supportProjectId} and ${SLA_POLICY_FIELDS.severityLookup}/Level eq '${severity}' and ${SLA_POLICY_FIELDS.isActive} eq 1`,
         top: 2,
       },
     );
@@ -96,15 +96,14 @@ export default class SlaPolicyRepository extends ListRepository {
       !value ||
       typeof value !== "object" ||
       typeof value.Id !== "number" ||
-      typeof value.SeverityCode !== "string" ||
       typeof value.Level !== "string" ||
-      TICKET_SEVERITIES.indexOf(value.SeverityCode as TicketSeverity) < 0
+      TICKET_SEVERITIES.indexOf(value.Level as TicketSeverity) < 0
     ) {
       throw new Error("SLA policy has an invalid SeverityId lookup value.");
     }
     return {
       id: value.Id,
-      code: value.SeverityCode as TicketSeverity,
+      code: value.Level as TicketSeverity,
       level: value.Level,
     };
   }

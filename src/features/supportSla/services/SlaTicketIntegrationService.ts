@@ -1,0 +1,73 @@
+import type {
+  IStartTicketSlaInput,
+  ITicketSlaAggregate,
+  ITicketSlaEvent,
+  ITicketSlaEventRepository,
+  ITicketSlaRepository,
+} from "../models/ITicketSlaLifecycle";
+import TicketSlaLifecycleService from "./TicketSlaLifecycleService";
+
+/**
+ * Public command boundary for TKT/INT/FRM integration. The caller owns the
+ * Ticket transition; SLA owns calculation, immutable snapshot and SLA events.
+ */
+export default class SlaTicketIntegrationService {
+  public constructor(
+    private readonly snapshots: ITicketSlaRepository,
+    private readonly events: ITicketSlaEventRepository,
+    private readonly lifecycle = new TicketSlaLifecycleService(),
+  ) {}
+
+  public async start(input: IStartTicketSlaInput): Promise<ITicketSlaAggregate> {
+    return this.persist(this.lifecycle.start(input));
+  }
+
+  public async recordFirstResponse(
+    aggregate: ITicketSlaAggregate,
+    occurredAt: Date,
+    actor: string,
+  ): Promise<ITicketSlaAggregate> {
+    return this.persist(
+      this.lifecycle.recordFirstResponse(aggregate, occurredAt, actor),
+    );
+  }
+
+  public async recordResolved(
+    aggregate: ITicketSlaAggregate,
+    occurredAt: Date,
+    actor: string,
+  ): Promise<ITicketSlaAggregate> {
+    return this.persist(
+      this.lifecycle.recordResolved(aggregate, occurredAt, actor),
+    );
+  }
+
+  public async evaluate(
+    aggregate: ITicketSlaAggregate,
+    asOf: Date,
+    actor: string,
+    calendar?: Parameters<TicketSlaLifecycleService["evaluate"]>[3],
+  ): Promise<ITicketSlaAggregate> {
+    return this.persist(this.lifecycle.evaluate(aggregate, asOf, actor, calendar));
+  }
+
+  public async persistAggregate(
+    aggregate: ITicketSlaAggregate,
+  ): Promise<ITicketSlaAggregate> {
+    return this.persist(aggregate);
+  }
+
+  private async persist(
+    aggregate: ITicketSlaAggregate,
+  ): Promise<ITicketSlaAggregate> {
+    const snapshot = await this.snapshots.save(aggregate.snapshot);
+    const persistedEvents: ITicketSlaEvent[] = [];
+    for (const event of aggregate.events) {
+      persistedEvents.push(await this.events.append({
+        ...event,
+        ticketSlaId: snapshot.id,
+      }));
+    }
+    return { snapshot, events: persistedEvents };
+  }
+}

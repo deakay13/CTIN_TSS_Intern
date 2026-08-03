@@ -1,13 +1,27 @@
 import * as React from "react";
 
+import { useIsMobile, useDebounce, useUnsavedChangesGuard } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
-import { SUPPORT_REGIONS, type SupportRegion } from "@features/supportCore";
-
+import DataTable, { Column } from "@core/ui/table/DataTable";
+import SearchBox from "@core/ui/SearchBox/SearchBox";
+import DropdownField from "@core/ui/fields/DropdownField";
+import CustomTextField from "@core/ui/fields/CustomTextField";
+import EditButton from "@core/ui/buttons/EditButton";
+import ActionButton from "@core/ui/buttons/ActionButton";
+import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
+import Modal from "@core/ui/Modal/Modal";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import { ToastContainer, type IToast } from "@core/ui/Toast";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
+import { SUPPORT_REGIONS, formatRegionDisplay, type SupportRegion } from "@features/supportCore";
+import type { ISupportCategory } from "../models/ISupportCategory";
 import type { ISupportProject } from "../models/ISupportProject";
 import type { ISupportCatalogManagement, ISupportProjectDraft } from "../models/ISupportCatalogManagement";
 import SupportProjectService from "../services/SupportProjectService";
 import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
+import { ExcelImportModal } from "../components/ExcelImportModal";
+import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService";
 
 export interface ISupportProjectsPageProps {
   projects?: readonly ISupportProject[];
@@ -16,63 +30,1124 @@ export interface ISupportProjectsPageProps {
 
 interface IProjectFormValues {
   code: string;
+  projectName: string;
   customerName: string;
   owningRegion: "" | SupportRegion;
   customerServiceStartAt: string;
   customerServiceEndAt: string;
+  slaPolicy: string;
+  supportTeam: string;
   isActive: boolean;
 }
 
-const EMPTY_DRAFT: IProjectFormValues = { code: "", customerName: "", owningRegion: "", customerServiceStartAt: "", customerServiceEndAt: "", isActive: true };
-const toDateValue = (date: Date): string => date.toISOString().slice(0, 10);
+const EMPTY_DRAFT: IProjectFormValues = {
+  code: "",
+  projectName: "",
+  customerName: "",
+  owningRegion: "",
+  customerServiceStartAt: "",
+  customerServiceEndAt: "",
+  slaPolicy: "",
+  supportTeam: "",
+  isActive: false,
+};
 
-const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ projects }) => (
-  <PageLayout title="Hợp đồng hỗ trợ">
-    <ul>{projects.map((project) => <li key={project.id}>{project.code} · {project.customerName}</li>)}</ul>
-    {projects.length === 0 && <PageState kind="empty" message="Chưa có hợp đồng hỗ trợ trong phạm vi của bạn." />}
-  </PageLayout>
-);
+const toDateValue = (date: Date | string | undefined): string => {
+  if (!date) return "";
+  const d = typeof date === "string" ? new Date(date) : date;
+  if (isNaN(d.getTime())) return "";
+  return d.toISOString().slice(0, 10);
+};
+
+const formatDateDisplay = (date: Date | string | undefined): string => {
+  if (!date) return "-";
+  const d = typeof date === "string" ? new Date(date) : date;
+  if (isNaN(d.getTime())) return "-";
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+};
+
+const useResponsiveLayout = () => {
+  const isMobile = useIsMobile(768);
+  const isTabletOrMobile = useIsMobile(1024);
+  const isTablet = isTabletOrMobile && !isMobile;
+  const isDesktop = !isTabletOrMobile;
+  return { isMobile, isTablet, isDesktop };
+};
+
+const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ projects }) => {
+  const { isMobile, isTablet } = useResponsiveLayout();
+  const [searchTerm, setSearchTerm] = React.useState("");
+  const [selectedRegion, setSelectedRegion] = React.useState("");
+  const [selectedStatus, setSelectedStatus] = React.useState("all");
+
+  const totalCount = projects.length;
+  const activeCount = projects.filter((p) => p.isActive).length;
+  const inactiveCount = projects.filter((p) => !p.isActive).length;
+
+  const filteredProjects = React.useMemo(() => {
+    return projects.filter((project) => {
+      const matchSearch =
+        !searchTerm.trim() ||
+        project.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        project.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (project.projectName && project.projectName.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (project.supportTeam && project.supportTeam.toLowerCase().includes(searchTerm.toLowerCase()));
+
+      const matchRegion = !selectedRegion || project.owningRegion === selectedRegion;
+
+      const matchStatus =
+        selectedStatus === "all"
+          ? true
+          : selectedStatus === "active"
+          ? project.isActive
+          : !project.isActive;
+
+      return matchSearch && matchRegion && matchStatus;
+    });
+  }, [projects, searchTerm, selectedRegion, selectedStatus]);
+
+  const columns: Column<ISupportProject>[] = [
+    {
+      id: "code",
+      title: "Mã Dự án",
+      width: "140px",
+      sortAccessor: (item) => item.code,
+      render: (item) => (
+        <span style={{ fontWeight: 600, color: "#0078d4" }}>
+          {item.code}
+        </span>
+      ),
+    },
+    {
+      id: "projectName",
+      title: "Tên Dự án",
+      width: "200px",
+      sortAccessor: (item) => item.projectName || item.code,
+      render: (item) => item.projectName || item.code,
+    },
+    {
+      id: "customerName",
+      title: "Khách hàng",
+      width: "180px",
+      sortAccessor: (item) => item.customerName,
+      render: (item) => item.customerName,
+    },
+    {
+      id: "owningRegion",
+      title: "Khu vực",
+      width: "140px",
+      sortAccessor: (item) => item.owningRegion,
+      render: (item) => (
+        <span style={{ padding: "4px 8px", borderRadius: "4px", backgroundColor: "#f3f2f1", fontSize: "13px" }}>
+          {item.owningRegion}
+        </span>
+      ),
+    },
+    {
+      id: "servicePeriod",
+      title: "Thời hạn Service",
+      width: "180px",
+      sortAccessor: (item) => item.customerServiceStartAt,
+      render: (item) => (
+        <div style={{ fontSize: "13px", lineHeight: "1.5" }}>
+          <div>Từ {formatDateDisplay(item.customerServiceStartAt)}</div>
+          <div style={{ color: "#605e5c" }}>đến {formatDateDisplay(item.customerServiceEndAt)}</div>
+        </div>
+      ),
+    },
+    {
+      id: "slaPolicy",
+      title: "SLA áp dụng",
+      width: "150px",
+      sortAccessor: (item) => item.slaPolicy || "",
+      render: (item) => item.slaPolicy || "SLA Standard 24/7",
+    },
+    {
+      id: "supportTeam",
+      title: "Nhóm hỗ trợ",
+      width: "160px",
+      sortAccessor: (item) => item.supportTeam || "",
+      render: (item) => item.supportTeam || "Đội Hỗ trợ Kỹ thuật HTKT",
+    },
+    {
+      id: "isActive",
+      title: "Trạng thái",
+      width: "130px",
+      sortAccessor: (item) => (item.isActive ? "Active" : "Inactive"),
+      render: (item) => (
+        <span
+          style={{
+            display: "inline-block",
+            padding: "4px 10px",
+            borderRadius: "12px",
+            fontSize: "12px",
+            fontWeight: 600,
+            color: item.isActive ? "#107c41" : "#a80000",
+            backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {item.isActive ? "Đang áp dụng" : "Ngưng áp dụng"}
+        </span>
+      ),
+    },
+  ];
+
+  const regionOptions = [
+    { value: "", label: "Tất cả khu vực" },
+    ...SUPPORT_REGIONS.map((r) => ({ value: r, label: r })),
+  ];
+
+  const statusOptions = [
+    { value: "all", label: "Tất cả trạng thái" },
+    { value: "active", label: "Đang áp dụng" },
+    { value: "inactive", label: "Ngưng áp dụng" },
+  ];
+
+  return (
+    <PageLayout
+      title="Dự án & Hợp đồng Hỗ trợ"
+      description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
+    >
+      {/* Summary Cards Grid */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(3, 1fr)",
+          gap: isMobile ? "12px" : "16px",
+          marginBottom: "0px",
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+        }}
+      >
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>TỔNG SỐ DỰ ÁN</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#0078d4", marginTop: "4px" }}>{totalCount}</div>
+        </div>
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>ĐANG ÁP DỤNG</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#107c41", marginTop: "4px" }}>{activeCount}</div>
+        </div>
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>NGƯNG ÁP DỤNG</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#a80000", marginTop: "4px" }}>{inactiveCount}</div>
+        </div>
+      </div>
+
+      {/* Main Content Card Container */}
+      <div
+        style={{
+          background: "#ffffff",
+          padding: isMobile ? "14px" : "20px",
+          borderRadius: "8px",
+          border: "1px solid #e1dfdd",
+          boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)",
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+          overflow: "hidden",
+        }}
+      >
+        {/* Filter Toolbar */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: isMobile ? "column" : "row",
+            flexWrap: "wrap",
+            gap: "12px",
+            marginBottom: "16px",
+            alignItems: isMobile ? "stretch" : "flex-end",
+            width: "100%",
+            maxWidth: "100%",
+            boxSizing: "border-box",
+          }}
+        >
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 240px", minWidth: isMobile ? "100%" : "220px" }}>
+            <SearchBox
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Tìm theo mã dự án, tên dự án, KH..."
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DropdownField
+              label="Khu vực"
+              value={selectedRegion}
+              options={regionOptions}
+              onChange={setSelectedRegion}
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DropdownField
+              label="Trạng thái"
+              value={selectedStatus}
+              options={statusOptions}
+              onChange={setSelectedStatus}
+            />
+          </div>
+        </div>
+
+        <DataTable
+          items={filteredProjects}
+          columns={columns}
+          emptyTitle="Không tìm thấy dự án nào"
+          emptyDescription="Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc khu vực/trạng thái."
+        />
+      </div>
+    </PageLayout>
+  );
+};
 
 const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement }> = ({ catalog }) => {
+  const { isMobile, isTablet } = useResponsiveLayout();
   const service = React.useMemo(() => new SupportProjectService(catalog), [catalog]);
-  const editor = React.useMemo(() => ({ list: () => catalog.listProjects(), save: (draft: ISupportProjectDraft, id?: number) => service.save(draft, id) }), [catalog, service]);
+  const editor = React.useMemo(
+    () => ({
+      list: () => catalog.listProjects(),
+      save: (draft: ISupportProjectDraft, id?: number) => service.save(draft, id),
+    }),
+    [catalog, service]
+  );
   const vm = useCatalogEditorVM(editor);
+
   const [draft, setDraft] = React.useState<IProjectFormValues>(EMPTY_DRAFT);
   const [editingId, setEditingId] = React.useState<number>();
   const [formError, setFormError] = React.useState<string>();
+  const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
+  const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
+
+  const existingProjectCodes = React.useMemo(() => {
+    const set = new Set<string>();
+    vm.records.forEach((r) => set.add(r.code.toLowerCase()));
+    return set;
+  }, [vm.records]);
+
+const parseExcelDate = (val: any): Date => {
+  if (!val) return new Date();
+  if (val instanceof Date && !isNaN(val.getTime())) return val;
+  const str = String(val).trim();
+  const d = new Date(str);
+  if (!isNaN(d.getTime())) return d;
+
+  const dmYMatch = str.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+  if (dmYMatch) {
+    const day = Number(dmYMatch[1]);
+    const month = Number(dmYMatch[2]);
+    const year = Number(dmYMatch[3]);
+    if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
+      const parsed = new Date(Date.UTC(year, month - 1, day));
+      if (!isNaN(parsed.getTime())) return parsed;
+    }
+  }
+
+  const yMdMatch = str.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/);
+  if (yMdMatch) {
+    const year = Number(yMdMatch[1]);
+    const month = Number(yMdMatch[2]);
+    const day = Number(yMdMatch[3]);
+    if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
+      const parsed = new Date(Date.UTC(year, month - 1, day));
+      if (!isNaN(parsed.getTime())) return parsed;
+    }
+  }
+
+  return new Date();
+};
+
+  const handleImportProjects = async (validRows: readonly Record<string, string>[]): Promise<void> => {
+    let successCount = 0;
+    const errorsList: string[] = [];
+
+    let latestCategories = dynamicCategories;
+    if (latestCategories.length === 0 && catalog) {
+      try {
+        latestCategories = await catalog.listCategories();
+        setDynamicCategories(latestCategories);
+      } catch {
+        // ignore
+      }
+    }
+
+    let latestSlaOptions = dynamicSlaOptions;
+    if (latestSlaOptions.length === 0 && typeof (catalog as any)?.getSlaOptions === "function") {
+      try {
+        latestSlaOptions = await (catalog as any).getSlaOptions();
+        setDynamicSlaOptions(latestSlaOptions);
+      } catch {}
+    }
+
+    let latestTeamOptions = dynamicSupportTeamOptions;
+    if (latestTeamOptions.length === 0 && typeof (catalog as any)?.getSupportTeamOptions === "function") {
+      try {
+        latestTeamOptions = await (catalog as any).getSupportTeamOptions();
+        setDynamicSupportTeamOptions(latestTeamOptions);
+      } catch {}
+    }
+
+    for (const row of validRows) {
+      try {
+        const startDate = parseExcelDate(row.serviceStartDate);
+        const endDate = row.serviceEndDate ? parseExcelDate(row.serviceEndDate) : new Date(startDate.getTime() + 365 * 86400000);
+
+        let regionVal: SupportRegion = "North";
+        if (row.owningRegion) {
+          const r = row.owningRegion.toLowerCase();
+          if (r.includes("trung") || r.includes("central")) regionVal = "Central";
+          else if (r.includes("nam") || r.includes("south")) regionVal = "South";
+          else regionVal = "North";
+        }
+
+        let custVal = row.customerCode || row.customerName || "";
+        const foundCategory = latestCategories.find(
+          (c) =>
+            (c.code && c.code.toLowerCase() === custVal.trim().toLowerCase()) ||
+            (c.name && c.name.toLowerCase() === custVal.trim().toLowerCase()) ||
+            (c.name && custVal.trim().toLowerCase().includes(c.name.toLowerCase())) ||
+            (c.code && custVal.trim().toLowerCase().includes(c.code.toLowerCase())) ||
+            String(c.id) === custVal.trim()
+        );
+        if (foundCategory) {
+          custVal = String(foundCategory.id);
+        }
+
+        let slaVal = row.slaPolicy ? row.slaPolicy.trim() : "";
+        if (slaVal && latestSlaOptions.length > 0) {
+          const foundSla = latestSlaOptions.find(
+            (s) =>
+              (s.value && s.value.toLowerCase() === slaVal.toLowerCase()) ||
+              (s.label && s.label.toLowerCase() === slaVal.toLowerCase()) ||
+              (s.label && s.label.toLowerCase().includes(slaVal.toLowerCase())) ||
+              (s.value && slaVal.toLowerCase().includes(s.value.toLowerCase()))
+          );
+          if (foundSla) {
+            slaVal = foundSla.value;
+          }
+        }
+
+        let teamVal = row.supportTeam ? row.supportTeam.trim() : "";
+        if (teamVal && latestTeamOptions.length > 0) {
+          const foundTeam = latestTeamOptions.find(
+            (t) =>
+              (t.value && t.value.toLowerCase() === teamVal.toLowerCase()) ||
+              (t.label && t.label.toLowerCase() === teamVal.toLowerCase()) ||
+              (t.label && t.label.toLowerCase().includes(teamVal.toLowerCase())) ||
+              (t.value && teamVal.toLowerCase().includes(t.value.toLowerCase()))
+          );
+          if (foundTeam) {
+            teamVal = foundTeam.value;
+          }
+        }
+
+        const saved = await vm.save({
+          code: row.code || "",
+          projectName: row.name || row.code || "",
+          customerName: custVal,
+          owningRegion: regionVal,
+          customerServiceStartAt: startDate,
+          customerServiceEndAt: endDate,
+          slaPolicy: slaVal,
+          supportTeam: teamVal,
+          isActive: row.status ? !row.status.toLowerCase().includes("ngưng") : true,
+        });
+
+        if (!saved) {
+          throw new Error(vm.error || "Không thể lưu dữ liệu dự án lên hệ thống.");
+        }
+        successCount++;
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        console.error("[Import Project Error]:", row.code, errMsg);
+        errorsList.push(`Dự án "${row.code || 'không mã'}": ${errMsg}`);
+      }
+    }
+
+    await vm.reload();
+
+    if (errorsList.length > 0) {
+      addToast("warning", "Kết quả Import Dự án", `Đã nhập thành công ${successCount}/${validRows.length} Dự án. Chi tiết lỗi: ${errorsList.join("; ")}`);
+    } else {
+      addToast("success", "Import thành công", `Đã nhập thành công ${successCount} Dự án vào hệ thống!`);
+    }
+  };
+
+  // Toast Notifications State
+  const [toasts, setToasts] = React.useState<IToast[]>([]);
+  const addToast = React.useCallback((type: "success" | "error" | "warning" | "info", title: string, message: string) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    setToasts((prev) => [...prev, { id, type, title, message, duration: 4000 }]);
+  }, []);
+  const removeToast = React.useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Filters state
+  const [searchTerm, setSearchTerm] = React.useState("");
+  const [selectedRegion, setSelectedRegion] = React.useState("");
+  const [selectedStatus, setSelectedStatus] = React.useState("all");
+
+  const totalCount = vm.records.length;
+  const activeCount = vm.records.filter((p) => p.isActive).length;
+  const inactiveCount = vm.records.filter((p) => !p.isActive).length;
 
   const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (!draft.owningRegion || !draft.customerServiceStartAt || !draft.customerServiceEndAt) {
-      setFormError("Chọn vùng phụ trách và đầy đủ thời hạn dịch vụ.");
+    const isEditMode = !!editingId;
+    if (!draft.code.trim() || !draft.customerName.trim() || !draft.owningRegion || !draft.customerServiceStartAt || !draft.customerServiceEndAt) {
+      setFormError("Vui lòng nhập đầy đủ Mã dự án, Khách hàng, Khu vực và Thời hạn service.");
+      return;
+    }
+    if (!isEditMode && (!draft.slaPolicy.trim() || !draft.supportTeam.trim())) {
+      setFormError("Vui lòng chọn Quy định SLA và Nhóm hỗ trợ khi tạo mới dự án.");
       return;
     }
     setFormError(undefined);
-    const saved = await vm.save({
-      code: draft.code, customerName: draft.customerName, owningRegion: draft.owningRegion,
-      customerServiceStartAt: new Date(`${draft.customerServiceStartAt}T00:00:00.000Z`),
-      customerServiceEndAt: new Date(`${draft.customerServiceEndAt}T00:00:00.000Z`), isActive: draft.isActive,
-    }, editingId);
-    if (saved) { setDraft(EMPTY_DRAFT); setEditingId(undefined); }
-  };
-  const edit = (project: ISupportProject): void => {
-    setDraft({ code: project.code, customerName: project.customerName, owningRegion: project.owningRegion, customerServiceStartAt: toDateValue(project.customerServiceStartAt), customerServiceEndAt: toDateValue(project.customerServiceEndAt), isActive: project.isActive });
-    setEditingId(project.id);
+    try {
+      const saved = await vm.save(
+        {
+          code: draft.code.trim(),
+          projectName: draft.projectName.trim() || draft.code.trim(),
+          customerName: draft.customerName.trim(),
+          owningRegion: draft.owningRegion,
+          customerServiceStartAt: new Date(`${draft.customerServiceStartAt}T00:00:00.000Z`),
+          customerServiceEndAt: new Date(`${draft.customerServiceEndAt}T00:00:00.000Z`),
+          slaPolicy: draft.slaPolicy.trim() || undefined,
+          supportTeam: draft.supportTeam.trim() || undefined,
+          isActive: draft.isActive,
+        },
+        editingId
+      );
+      if (saved) {
+        setDraft(EMPTY_DRAFT);
+        setEditingId(undefined);
+        setIsModalOpen(false);
+        addToast("success", "Thành công", isEditMode ? "Cập nhật thông tin Dự án thành công!" : "Tạo mới Dự án thành công!");
+      }
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : String(err));
+    }
   };
 
-  return <PageLayout title="Hợp đồng hỗ trợ" description="Mỗi hợp đồng khai báo vùng chịu trách nhiệm và thời hạn hỗ trợ rõ ràng.">
-    <form onSubmit={(event) => { void submit(event); }}>
-      <label>Mã <input required value={draft.code} onChange={(event) => setDraft((current) => ({ ...current, code: event.target.value }))} /></label>
-      <label>Khách hàng <input required value={draft.customerName} onChange={(event) => setDraft((current) => ({ ...current, customerName: event.target.value }))} /></label>
-      <label>Vùng <select data-project-region={draft.owningRegion} value={draft.owningRegion} onChange={(event) => setDraft((current) => ({ ...current, owningRegion: event.target.value as SupportRegion }))}><option value="">Chọn vùng</option>{SUPPORT_REGIONS.map((region) => <option key={region} value={region}>{region}</option>)}</select></label>
-      <label>Bắt đầu <input required type="date" value={draft.customerServiceStartAt} onChange={(event) => setDraft((current) => ({ ...current, customerServiceStartAt: event.target.value }))} /></label>
-      <label>Kết thúc <input required type="date" value={draft.customerServiceEndAt} onChange={(event) => setDraft((current) => ({ ...current, customerServiceEndAt: event.target.value }))} /></label>
-      <label>Đang áp dụng <input type="checkbox" checked={draft.isActive} onChange={(event) => setDraft((current) => ({ ...current, isActive: event.target.checked }))} /></label>
-      <button type="submit" disabled={vm.isSaving}>{editingId ? "Cập nhật hợp đồng" : "Tạo hợp đồng"}</button>
-    </form>
-    {(formError || vm.error) && <PageState kind="error" message={formError || vm.error || ""} />}
-    {vm.isLoading ? <PageState kind="loading" message="Đang tải hợp đồng hỗ trợ." /> : vm.records.length === 0 ? <PageState kind="empty" message="Chưa có hợp đồng hỗ trợ trong phạm vi của bạn." /> : <ul>{vm.records.map((project) => <li key={project.id}>{project.code} · {project.customerName} <button type="button" onClick={() => edit(project)}>Sửa</button></li>)}</ul>}
-  </PageLayout>;
+  const edit = async (project: ISupportProject): Promise<void> => {
+    let currentSlas = dynamicSlaOptions;
+    if (currentSlas.length === 0 && typeof (catalog as any)?.getSlaOptions === "function") {
+      try {
+        currentSlas = await (catalog as any).getSlaOptions();
+        setDynamicSlaOptions(currentSlas);
+      } catch {}
+    }
+
+    let currentTeams = dynamicSupportTeamOptions;
+    if (currentTeams.length === 0 && typeof (catalog as any)?.getSupportTeamOptions === "function") {
+      try {
+        currentTeams = await (catalog as any).getSupportTeamOptions();
+        setDynamicSupportTeamOptions(currentTeams);
+      } catch {}
+    }
+
+    let matchedCustomerId = project.customerName || "";
+    if (matchedCustomerId) {
+      const idMatch = /^Khách hàng #(\d+)$/i.exec(matchedCustomerId.trim());
+      if (idMatch) {
+        matchedCustomerId = idMatch[1];
+      } else {
+        const foundCat = dynamicCategories.find(
+          (c) =>
+            String(c.id) === matchedCustomerId ||
+            (c.code && c.code.toLowerCase() === matchedCustomerId.toLowerCase()) ||
+            (c.name && c.name.toLowerCase() === matchedCustomerId.toLowerCase()) ||
+            (c.name && matchedCustomerId.toLowerCase().includes(c.name.toLowerCase())) ||
+            (c.code && matchedCustomerId.toLowerCase().includes(c.code.toLowerCase()))
+        );
+        if (foundCat) {
+          matchedCustomerId = String(foundCat.id);
+        }
+      }
+    }
+
+    let matchedSlaVal = project.slaPolicy || "";
+    if (matchedSlaVal && currentSlas.length > 0) {
+      const foundSla = currentSlas.find(
+        (s) =>
+          (s.value && s.value.toLowerCase() === matchedSlaVal.toLowerCase()) ||
+          (s.label && s.label.toLowerCase() === matchedSlaVal.toLowerCase()) ||
+          (s.label && s.label.toLowerCase().includes(matchedSlaVal.toLowerCase())) ||
+          (s.value && matchedSlaVal.toLowerCase().includes(s.value.toLowerCase()))
+      );
+      if (foundSla) {
+        matchedSlaVal = foundSla.value;
+      }
+    }
+
+    let matchedTeamVal = project.supportTeam || "";
+    if (matchedTeamVal && currentTeams.length > 0) {
+      const foundTeam = currentTeams.find(
+        (t) =>
+          (t.value && t.value.toLowerCase() === matchedTeamVal.toLowerCase()) ||
+          (t.label && t.label.toLowerCase() === matchedTeamVal.toLowerCase()) ||
+          (t.label && t.label.toLowerCase().includes(matchedTeamVal.toLowerCase())) ||
+          (t.value && matchedTeamVal.toLowerCase().includes(t.value.toLowerCase()))
+      );
+      if (foundTeam) {
+        matchedTeamVal = foundTeam.value;
+      }
+    }
+
+    setDraft({
+      code: project.code,
+      projectName: project.projectName || project.code,
+      customerName: matchedCustomerId,
+      owningRegion: project.owningRegion,
+      customerServiceStartAt: toDateValue(project.customerServiceStartAt),
+      customerServiceEndAt: toDateValue(project.customerServiceEndAt),
+      slaPolicy: matchedSlaVal,
+      supportTeam: matchedTeamVal,
+      isActive: project.isActive,
+    });
+    setEditingId(project.id);
+    setFormError(undefined);
+    setIsModalOpen(true);
+  };
+
+  const closeModal = (): void => {
+    setDraft(EMPTY_DRAFT);
+    setEditingId(undefined);
+    setFormError(undefined);
+    setIsModalOpen(false);
+  };
+
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+
+  useUnsavedChangesGuard(draft, EMPTY_DRAFT, isModalOpen);
+
+  const filteredProjects = React.useMemo(() => {
+    return vm.records.filter((project) => {
+      const matchSearch =
+        !debouncedSearchTerm.trim() ||
+        project.customerName.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        project.code.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        (project.projectName && project.projectName.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
+        (project.supportTeam && project.supportTeam.toLowerCase().includes(debouncedSearchTerm.toLowerCase()));
+
+      const matchRegion = !selectedRegion || project.owningRegion === selectedRegion;
+
+      const matchStatus =
+        selectedStatus === "all"
+          ? true
+          : selectedStatus === "active"
+          ? project.isActive
+          : !project.isActive;
+
+      return matchSearch && matchRegion && matchStatus;
+    });
+  }, [vm.records, debouncedSearchTerm, selectedRegion, selectedStatus]);
+
+  const projectPagination = usePagination(filteredProjects, 10);
+
+  // Exact column titles requested: Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ, Trạng thái, Thao tác
+  const columns: Column<ISupportProject>[] = [
+    {
+      id: "code",
+      title: "Mã Dự án",
+      width: "140px",
+      sortAccessor: (item) => item.code,
+      render: (item) => (
+        <span style={{ fontWeight: 600, color: "#0078d4" }}>
+          {item.code}
+        </span>
+      ),
+    },
+    {
+      id: "projectName",
+      title: "Tên Dự án",
+      width: "200px",
+      sortAccessor: (item) => item.projectName || item.code,
+      render: (item) => item.projectName || item.code,
+    },
+    {
+      id: "customerName",
+      title: "Khách hàng",
+      width: "180px",
+      sortAccessor: (item) => item.customerName,
+      render: (item) => item.customerName,
+    },
+    {
+      id: "owningRegion",
+      title: "Khu vực",
+      width: "140px",
+      sortAccessor: (item) => formatRegionDisplay(item.owningRegion),
+      render: (item) => (
+        <span style={{ padding: "4px 8px", borderRadius: "4px", backgroundColor: "#f3f2f1", fontSize: "13px" }}>
+          {formatRegionDisplay(item.owningRegion)}
+        </span>
+      ),
+    },
+    {
+      id: "servicePeriod",
+      title: "Thời hạn Service",
+      width: "180px",
+      sortAccessor: (item) => item.customerServiceStartAt,
+      render: (item) => (
+        <div style={{ fontSize: "13px", lineHeight: "1.5" }}>
+          <div>Từ {formatDateDisplay(item.customerServiceStartAt)}</div>
+          <div style={{ color: "#605e5c" }}>đến {formatDateDisplay(item.customerServiceEndAt)}</div>
+        </div>
+      ),
+    },
+    {
+      id: "slaPolicy",
+      title: "SLA áp dụng",
+      width: "150px",
+      sortAccessor: (item) => item.slaPolicy || "",
+      render: (item) => item.slaPolicy || "SLA Standard 24/7",
+    },
+    {
+      id: "supportTeam",
+      title: "Nhóm hỗ trợ",
+      width: "160px",
+      sortAccessor: (item) => item.supportTeam || "",
+      render: (item) => item.supportTeam || "Đội Hỗ trợ Kỹ thuật HTKT",
+    },
+    {
+      id: "isActive",
+      title: "Trạng thái",
+      width: "130px",
+      sortAccessor: (item) => (item.isActive ? "Active" : "Inactive"),
+      render: (item) => (
+        <span
+          style={{
+            display: "inline-block",
+            padding: "4px 10px",
+            borderRadius: "12px",
+            fontSize: "12px",
+            fontWeight: 600,
+            color: item.isActive ? "#107c41" : "#a80000",
+            backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {item.isActive ? "Đang áp dụng" : "Ngưng áp dụng"}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      title: "Thao tác",
+      width: "100px",
+      align: "center",
+      sticky: "right",
+      render: (item) => <EditButton onClick={() => edit(item)} title="Chỉnh sửa dự án" />,
+    },
+  ];
+
+  const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"]);
+  const [dynamicSlaOptions, setDynamicSlaOptions] = React.useState<{ value: string; label: string }[]>([]);
+  const [dynamicSupportTeamOptions, setDynamicSupportTeamOptions] = React.useState<{ value: string; label: string }[]>([]);
+  const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    if (catalog) {
+      catalog.listCategories().then((items) => {
+        if (isMounted && items) {
+          setDynamicCategories(items);
+        }
+      }).catch(() => {});
+    }
+
+    const cat = catalog as any;
+    if (typeof cat?.getProjectRegionChoices === "function") {
+      cat.getProjectRegionChoices().then((items: string[]) => {
+        if (isMounted && items && items.length > 0) {
+          setDynamicRegions(items);
+        }
+      }).catch(() => {});
+    }
+    if (typeof cat?.getSlaOptions === "function") {
+      cat.getSlaOptions().then((items: { value: string; label: string }[]) => {
+        if (isMounted && items) {
+          setDynamicSlaOptions(items);
+        }
+      }).catch(() => {});
+    }
+    if (typeof cat?.getSupportTeamOptions === "function") {
+      cat.getSupportTeamOptions().then((items: { value: string; label: string }[]) => {
+        if (isMounted && items) {
+          setDynamicSupportTeamOptions(items);
+        }
+      }).catch(() => {});
+    }
+    return () => { isMounted = false; };
+  }, [catalog]);
+
+  const regionOptions = [
+    { value: "", label: "Tất cả khu vực" },
+    ...dynamicRegions.map((r) => ({ value: r, label: r })),
+  ];
+
+  const statusOptions = [
+    { value: "all", label: "Tất cả trạng thái" },
+    { value: "active", label: "Đang áp dụng" },
+    { value: "inactive", label: "Ngưng áp dụng" },
+  ];
+
+  const regionFormOptions = [
+    { value: "", label: "Chọn khu vực" },
+    ...dynamicRegions.map((r) => ({ value: r, label: r })),
+  ];
+
+  // Chỉ lấy Khách hàng ở trạng thái Active (isActive = true)
+  const activeCategories = dynamicCategories.filter((c) => c.isActive !== false);
+
+  const existingCustomerKeys = React.useMemo(() => {
+    const set = new Set<string>();
+    dynamicCategories.forEach((c) => {
+      if (c.code) set.add(c.code.toLowerCase());
+      if (c.name) set.add(c.name.toLowerCase());
+      set.add(String(c.id).toLowerCase());
+    });
+    return set;
+  }, [dynamicCategories]);
+
+  const customerFormOptions = React.useMemo(() => {
+    const opts = activeCategories.map((c) => ({ value: String(c.id), label: `${c.name} (${c.code})` }));
+    if (draft.customerName && !opts.some((o) => o.value === draft.customerName)) {
+      const cat = dynamicCategories.find((c) => c.name === draft.customerName || c.code === draft.customerName || String(c.id) === draft.customerName);
+      if (cat) {
+        opts.unshift({ value: String(cat.id), label: `${cat.name} (${cat.code})` });
+      } else {
+        opts.unshift({ value: draft.customerName, label: draft.customerName });
+      }
+    }
+    return [{ value: "", label: "Chọn khách hàng" }, ...opts];
+  }, [activeCategories, dynamicCategories, draft.customerName]);
+
+  const supportTeamFormOptions = React.useMemo(() => {
+    const opts = [...dynamicSupportTeamOptions];
+    if (draft.supportTeam && !opts.some((o) => o.value === draft.supportTeam)) {
+      opts.unshift({ value: draft.supportTeam, label: draft.supportTeam });
+    }
+    return [{ value: "", label: "Chọn đội hỗ trợ" }, ...opts];
+  }, [dynamicSupportTeamOptions, draft.supportTeam]);
+
+  const existingSlaKeys = React.useMemo(() => {
+    const set = new Set<string>();
+    dynamicSlaOptions.forEach((opt) => {
+      if (opt.value) set.add(opt.value.toLowerCase());
+      if (opt.label) set.add(opt.label.toLowerCase());
+    });
+    return set;
+  }, [dynamicSlaOptions]);
+
+  const existingTeamKeys = React.useMemo(() => {
+    const set = new Set<string>();
+    dynamicSupportTeamOptions.forEach((opt) => {
+      if (opt.value) set.add(opt.value.toLowerCase());
+      if (opt.label) set.add(opt.label.toLowerCase());
+    });
+    return set;
+  }, [dynamicSupportTeamOptions]);
+
+  const slaFormOptions = React.useMemo(() => {
+    const opts = [...dynamicSlaOptions];
+    if (draft.slaPolicy && !opts.some((o) => o.value === draft.slaPolicy)) {
+      opts.unshift({ value: draft.slaPolicy, label: draft.slaPolicy });
+    }
+    return [{ value: "", label: "Chọn quy định SLA" }, ...opts];
+  }, [dynamicSlaOptions, draft.slaPolicy]);
+
+  // Cho phép tích chọn "Kích hoạt dự án" khi ở chế độ Chỉnh sửa hoặc khi đã có Khách hàng
+  const canActivateProject = Boolean(
+    editingId || (draft.customerName && draft.customerName.trim() !== "")
+  );
+
+  return (
+    <PageLayout
+      title="Dự án & Hợp đồng Hỗ trợ"
+      description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
+    >
+      {/* Summary Cards Grid */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(3, 1fr)",
+          gap: isMobile ? "12px" : "16px",
+          marginBottom: "0px",
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+        }}
+      >
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>TỔNG SỐ DỰ ÁN</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#0078d4", marginTop: "4px" }}>{totalCount}</div>
+        </div>
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>ĐANG ÁP DỤNG</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#107c41", marginTop: "4px" }}>{activeCount}</div>
+        </div>
+        <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>NGƯNG ÁP DỤNG</div>
+          <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#a80000", marginTop: "4px" }}>{inactiveCount}</div>
+        </div>
+      </div>
+
+      {/* Toast Container Portal */}
+      <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
+
+      {/* Main Content Card Container */}
+      <div
+        style={{
+          background: "#ffffff",
+          padding: isMobile ? "14px" : "20px",
+          borderRadius: "8px",
+          border: "1px solid #e1dfdd",
+          boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)",
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+          overflow: "hidden",
+        }}
+      >
+        {/* Header Action Bar */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: isMobile ? "column" : "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: isMobile ? "stretch" : "center",
+            gap: "12px",
+            marginBottom: "20px",
+            borderBottom: "1px solid #edebe9",
+            paddingBottom: "16px",
+            width: "100%",
+            maxWidth: "100%",
+            boxSizing: "border-box",
+          }}
+        >
+          <div>
+            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án Hỗ trợ Kỹ thuật</h3>
+            <span style={{ fontSize: "13px", color: "#605e5c" }}>Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng và Nhóm hỗ trợ</span>
+          </div>
+
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <ActionButton
+              variant="ghost"
+              iconName="ExcelDocument"
+              label="Import Excel"
+              onClick={() => setIsImportModalOpen(true)}
+            />
+            <ActionButton
+              variant="full"
+              iconName="Add"
+              label="Thêm dự án mới"
+              onClick={() => {
+                setDraft(EMPTY_DRAFT);
+                setEditingId(undefined);
+                setFormError(undefined);
+                setIsModalOpen(true);
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Modal Import Excel Dự án */}
+        <ExcelImportModal
+          isOpen={isImportModalOpen}
+          onClose={() => setIsImportModalOpen(false)}
+          entityType="projects"
+          existingKeys={existingProjectCodes}
+          referencedKeys={existingCustomerKeys}
+          slaKeys={existingSlaKeys}
+          teamKeys={existingTeamKeys}
+          onImportConfirm={handleImportProjects}
+        />
+
+        {/* Filter toolbar */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: isMobile ? "column" : "row",
+            flexWrap: "wrap",
+            gap: "12px",
+            marginBottom: "16px",
+            alignItems: isMobile ? "stretch" : "flex-end",
+            width: "100%",
+            maxWidth: "100%",
+            boxSizing: "border-box",
+          }}
+        >
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 240px", minWidth: isMobile ? "100%" : "220px" }}>
+            <SearchBox
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Tìm theo mã dự án, tên dự án, KH..."
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DropdownField
+              label="Khu vực"
+              value={selectedRegion}
+              options={regionOptions}
+              onChange={setSelectedRegion}
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DropdownField
+              label="Trạng thái"
+              value={selectedStatus}
+              options={statusOptions}
+              onChange={setSelectedStatus}
+            />
+          </div>
+        </div>
+
+        {/* DataTable */}
+        <DataTable
+          items={projectPagination.paginatedItems}
+          columns={columns}
+          loading={vm.isLoading}
+          emptyTitle="Không tìm thấy dự án nào"
+          emptyDescription="Chưa có dự án nào phù hợp với bộ lọc hoặc từ khóa tìm kiếm của bạn."
+        />
+
+        <PaginationControls
+          currentPage={projectPagination.currentPage}
+          totalPages={projectPagination.totalPages}
+          pageSize={projectPagination.pageSize}
+          totalItems={filteredProjects.length}
+          pageSizeOptions={[10, 20, 50, 100]}
+          onPageChange={projectPagination.setCurrentPage}
+          onPageSizeChange={projectPagination.setPageSize}
+          unit="dự án"
+        />
+      </div>
+
+      {/* Modal Dialog Popup cho Thêm / Sửa dự án hỗ trợ */}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={closeModal}
+        title={editingId ? "Cập nhật thông tin dự án" : "Thêm dự án hỗ trợ mới"}
+        size={isMobile ? "fullscreen" : isTablet ? "medium" : "large"}
+        headerIcon={editingId ? "Edit" : "Add"}
+        closeOnOverlayClick={false}
+        footer={
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
+            <ActionButton
+              variant="full"
+              iconName="Save"
+              label={vm.isSaving ? "Đang lưu..." : editingId ? "Cập nhật" : "Tạo dự án"}
+              disabled={vm.isSaving}
+              buttonType="submit"
+              onClick={() => {
+                const form = document.getElementById("support-project-modal-form") as HTMLFormElement;
+                if (form) form.requestSubmit();
+              }}
+            />
+          </div>
+        }
+      >
+        {(formError || vm.error) && (
+          <div style={{ marginBottom: "16px" }}>
+            <InlineAlert type="error" message={formError || vm.error} />
+          </div>
+        )}
+
+        <form id="support-project-modal-form" onSubmit={(event) => { void submit(event); }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)",
+              gap: "16px",
+              marginBottom: "16px",
+            }}
+          >
+            <CustomTextField
+              label="Mã Dự án"
+              required
+              value={draft.code}
+              placeholder="VD: DA-2026-001 hoặc HTKT-NORTH-01"
+              onChange={(val) => setDraft((curr) => ({ ...curr, code: val }))}
+            />
+            <CustomTextField
+              label="Tên Dự án"
+              required
+              value={draft.projectName}
+              placeholder="VD: Dự án Bảo trì Hệ thống Mạng VNPT 2026"
+              onChange={(val) => setDraft((curr) => ({ ...curr, projectName: val }))}
+            />
+            <DropdownField
+              label="Khách hàng"
+              required
+              value={draft.customerName}
+              options={customerFormOptions}
+              onChange={(val) => setDraft((curr) => ({ ...curr, customerName: val }))}
+            />
+            <DropdownField
+              label="Khu vực"
+              required
+              value={draft.owningRegion}
+              options={regionFormOptions}
+              onChange={(val) => setDraft((curr) => ({ ...curr, owningRegion: val as SupportRegion }))}
+            />
+            <CustomTextField
+              label="Thời hạn Service (Bắt đầu)"
+              required
+              type="date"
+              value={draft.customerServiceStartAt}
+              onChange={(val) => setDraft((curr) => ({ ...curr, customerServiceStartAt: val }))}
+            />
+            <CustomTextField
+              label="Thời hạn Service (Kết thúc)"
+              required
+              type="date"
+              value={draft.customerServiceEndAt}
+              onChange={(val) => setDraft((curr) => ({ ...curr, customerServiceEndAt: val }))}
+            />
+            <DropdownField
+              label="SLA áp dụng"
+              required={!editingId}
+              value={draft.slaPolicy}
+              options={slaFormOptions}
+              onChange={(val) => setDraft((curr) => ({ ...curr, slaPolicy: val }))}
+            />
+            <DropdownField
+              label="Nhóm hỗ trợ"
+              required={!editingId}
+              value={draft.supportTeam}
+              options={supportTeamFormOptions}
+              onChange={(val) => setDraft((curr) => ({ ...curr, supportTeam: val }))}
+            />
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "14px", padding: "10px 12px", background: canActivateProject ? "#f3f9f4" : "#faf9f8", border: `1px solid ${canActivateProject ? "#bad80a" : "#edebe9"}`, borderRadius: "6px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <CustomCheckbox
+                checked={canActivateProject ? draft.isActive : false}
+                disabled={!canActivateProject}
+                onChange={(_, checked) => {
+                  if (canActivateProject) {
+                    setDraft((curr) => ({ ...curr, isActive: !!checked }));
+                  }
+                }}
+              />
+              <span style={{ fontSize: "14px", fontWeight: 600, color: canActivateProject ? "#107c41" : "#a19f9d" }}>
+                Đang áp dụng (Trạng thái kích hoạt dự án)
+              </span>
+            </div>
+            {!canActivateProject && (
+              <span style={{ fontSize: "12px", color: "#a80000", fontStyle: "italic", marginLeft: "24px" }}>
+                *(Lưu ý: Phải chọn đầy đủ cả 3 trường Khách hàng, SLA áp dụng và Nhóm hỗ trợ thì mới được mở khóa ô Kích hoạt dự án)*
+              </span>
+            )}
+          </div>
+        </form>
+      </Modal>
+    </PageLayout>
+  );
 };
 
 export const SupportProjectsPage: React.FC<ISupportProjectsPageProps> = ({ projects = [], catalog }) =>

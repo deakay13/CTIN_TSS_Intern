@@ -1,10 +1,11 @@
-import { useMockTssRuntime } from "./useMockTssRuntime";
+import { useHybridTssRuntime } from "./useHybridTssRuntime";
+import { useSlaHybridTssRuntime } from "./useSlaHybridTssRuntime";
 
 export type TssDataSource = "mock" | "sharepoint";
 
 export interface ITssRuntimeFactory {
   readonly dataSource: TssDataSource;
-  readonly useRuntime: typeof useMockTssRuntime;
+  readonly useRuntime: typeof useHybridTssRuntime;
 }
 
 export class TssDataSourceConfigurationError extends Error {
@@ -17,23 +18,23 @@ export class TssDataSourceConfigurationError extends Error {
 
 const mockRuntimeFactory: ITssRuntimeFactory = {
   dataSource: "mock",
-  useRuntime: useMockTssRuntime,
+  useRuntime: useHybridTssRuntime,
+};
+
+const sharepointRuntimeFactory: ITssRuntimeFactory = {
+  dataSource: "sharepoint",
+  useRuntime: useSlaHybridTssRuntime,
 };
 
 const normalizeDataSource = (dataSource: string): string => dataSource.trim().toLowerCase();
 
-/**
- * Selects the runtime explicitly. SharePoint is intentionally rejected until
- * every adapter required by the TSS UI is available.
- */
+/** Selects the runtime explicitly. */
 export const createTssRuntimeFactory = (dataSource: string): ITssRuntimeFactory => {
   switch (normalizeDataSource(dataSource)) {
     case "mock":
       return mockRuntimeFactory;
     case "sharepoint":
-      throw new TssDataSourceConfigurationError(
-        "TSS_DATA_SOURCE is set to 'sharepoint', but SharePoint runtime adapters are not available yet. Set TSS_DATA_SOURCE=mock until the adapters are implemented.",
-      );
+      return sharepointRuntimeFactory;
     default:
       throw new TssDataSourceConfigurationError(
         `Unsupported TSS data source '${dataSource}'. Supported values are: mock, sharepoint.`,

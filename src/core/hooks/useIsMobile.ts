@@ -11,11 +11,11 @@ export function useIsMobile(breakpoint = 768): boolean {
   const query = `(max-width: ${breakpoint}px)`;
 
   const [isMobile, setIsMobile] = React.useState<boolean>(
-    () => typeof window !== "undefined" && window.matchMedia(query).matches,
+    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(query).matches,
   );
 
   React.useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
 
     const mql = window.matchMedia(query);
     // Sync state in case breakpoint changed

@@ -20,10 +20,14 @@ const MEMBERSHIP_FIELDS: ReadonlyArray<readonly [HrmMembershipType, keyof IDepar
 ];
 
 const getPeople = (value: unknown): readonly IHrmPerson[] => {
-  if (!value || typeof value !== "object") return [];
-  const candidate = value as { results?: unknown };
-  if (Array.isArray(candidate.results)) return candidate.results as IHrmPerson[];
-  return [value as IHrmPerson];
+  if (!value) return [];
+  if (Array.isArray(value)) return value as IHrmPerson[];
+  if (typeof value === "object") {
+    const candidate = value as { results?: unknown };
+    if (Array.isArray(candidate.results)) return candidate.results as IHrmPerson[];
+    return [value as IHrmPerson];
+  }
+  return [];
 };
 
 const getEmail = (person: IHrmPerson): string => (person.EMail || person.Email || "").trim().toLowerCase();
@@ -36,13 +40,35 @@ export default class HrmCenterDirectoryService {
     synchronizedAt: Date,
   ): readonly IHrmCenterEmployee[] {
     const normalizedCode = centerDepartmentCode.trim().toUpperCase();
+    console.log('[TSS_HRM_LOG] HrmCenterDirectoryService.getCenterEmployees input:', JSON.stringify({
+      centerDepartmentCode,
+      normalizedCode,
+      totalDepartmentsReceived: departments.length,
+      availableDeptCodes: departments.map(d => d.Code)
+    }, null, 2));
+
     const center = departments.find((department) => department.Code?.trim().toUpperCase() === normalizedCode);
-    if (!center) throw new Error(`Configured HRM support center '${centerDepartmentCode}' was not found.`);
+    if (!center) {
+      console.warn('[TSS_HRM_LOG] Center department code NOT found in departments array:', JSON.stringify({
+        targetCode: normalizedCode,
+        availableCodes: departments.map(d => ({ Id: d.Id, Code: d.Code, Title: d.Title }))
+      }, null, 2));
+      throw new Error(`Configured HRM support center '${centerDepartmentCode}' was not found.`);
+    }
 
     const centerTree = this.getDepartmentTree(departments, center.Id);
+    console.log('[TSS_HRM_LOG] Resolved centerTree departments:', JSON.stringify(centerTree.map(d => ({
+      Id: d.Id,
+      Code: d.Code,
+      Title: d.Title,
+      ParentId: d.ParentDepartment?.Id
+    })), null, 2));
+
     const employees = new Map<string, IHrmCenterEmployee>();
     centerTree.forEach((department) => this.addDepartmentEmployees(employees, department, synchronizedAt));
-    return Array.from(employees.values()).sort((left, right) => left.displayName.localeCompare(right.displayName));
+    const result = Array.from(employees.values()).sort((left, right) => left.displayName.localeCompare(right.displayName));
+    console.log('[TSS_HRM_LOG] Final center employees count:', result.length);
+    return result;
   }
 
   private getDepartmentTree(

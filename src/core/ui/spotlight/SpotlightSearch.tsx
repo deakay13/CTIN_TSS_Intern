@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Icon } from "@fluentui/react";
 import styles from "./SpotlightSearch.module.scss";
 import { getNavigableTssRoutes } from "@core/config/tssRoutes";
+import { useAdmAccess } from "@features/supportAccess/ui";
 
 interface ISearchResult {
     id: string;
@@ -24,6 +25,7 @@ export const SpotlightSearch: React.FC<ISpotlightSearchProps> = ({
     onClose,
 }) => {
     const navigate = useNavigate();
+    const { isLoading: isAdmAccessLoading, access: admAccess } = useAdmAccess();
     const [query, setQuery] = React.useState("");
     const [selectedIndex, setSelectedIndex] = React.useState(0);
     const [isClosing, setIsClosing] = React.useState(false);
@@ -43,7 +45,9 @@ export const SpotlightSearch: React.FC<ISpotlightSearchProps> = ({
     const searchableItems = React.useMemo((): ISearchResult[] => {
         const items: ISearchResult[] = [];
 
-        getNavigableTssRoutes().forEach((route) => {
+        getNavigableTssRoutes()
+            .filter((route) => route.key !== "admHub" || (!isAdmAccessLoading && admAccess.hasAnyAccess))
+            .forEach((route) => {
             items.push({
                 id: `page-${route.key}`,
                 type: "page",
@@ -83,7 +87,7 @@ export const SpotlightSearch: React.FC<ISpotlightSearchProps> = ({
         ];
 
         return [...items, ...quickActions];
-    }, []);
+    }, [admAccess.hasAnyAccess, isAdmAccessLoading]);
 
     // Filter results based on query
     const filteredResults = React.useMemo(() => {

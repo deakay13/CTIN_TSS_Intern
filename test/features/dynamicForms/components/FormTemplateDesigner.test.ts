@@ -1,0 +1,186 @@
+import * as React from "react";
+import { act, create } from "react-test-renderer";
+import { initializeIcons } from "@fluentui/react/lib/Icons";
+import { ResponsiveMode, setResponsiveMode } from "@fluentui/react";
+import type {
+  IFormFieldDefinition,
+  IFormTemplateVersion,
+} from "@features/dynamicForms";
+import { FormTemplateDesigner } from "@features/dynamicForms/components/FormTemplateDesigner/FormTemplateDesigner";
+import { FormTemplateFieldEditor } from "@features/dynamicForms/components/FormTemplateDesigner/FormTemplateFieldEditor";
+
+beforeAll(() => {
+  initializeIcons(undefined, { disableWarnings: true });
+  setResponsiveMode(ResponsiveMode.large);
+});
+
+const TEMPLATE: IFormTemplateVersion = {
+  templateCode: "CLOSE-VNPT",
+  name: "Đóng VNPT",
+  action: "Close",
+  scope: { type: "Project", valueKey: "VNPT" },
+  priority: 10,
+  version: 1,
+  status: "Draft",
+};
+
+const FIELDS: readonly IFormFieldDefinition[] = [
+  {
+    fieldCode: "RootCause",
+    label: "Nguyên nhân gốc",
+    type: "MultipleLines",
+    required: true,
+    displayOrder: 1,
+  },
+  {
+    fieldCode: "Workaround",
+    label: "Biện pháp xử lý",
+    type: "MultipleLines",
+    required: true,
+    displayOrder: 2,
+  },
+];
+
+describe("FormTemplateDesigner", () => {
+  it("shows the wireframe field summary and does not expose unsupported delete", () => {
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      onFieldsChange: jest.fn(),
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onCreateNextDraft: jest.fn(),
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("RootCause");
+    expect(output).toContain("Nhiều dòng");
+    expect(output).toContain("Bắt buộc");
+    expect(output).not.toContain("Xóa trường");
+    expect(output).toContain("Lưu bản nháp");
+    expect(output).toContain("Phát hành mẫu");
+    expect(renderer.root.findAllByType(FormTemplateFieldEditor)).toHaveLength(1);
+    expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
+      .toBe("RootCause");
+    renderer.unmount();
+  });
+
+  it("selects one field for editing and reorders fields deterministically", () => {
+    const onFieldsChange = jest.fn();
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      onFieldsChange,
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onCreateNextDraft: jest.fn(),
+    }));
+
+    const selectors = renderer.root.findAllByProps({ "aria-pressed": false });
+    act(() => {
+      selectors[0].props.onClick();
+    });
+    expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
+      .toBe("Workaround");
+
+    act(() => {
+      renderer.root.findByType(FormTemplateFieldEditor).props.onMoveUp();
+    });
+    expect(onFieldsChange).toHaveBeenCalledWith([
+      expect.objectContaining({ fieldCode: "Workaround", displayOrder: 1 }),
+      expect.objectContaining({ fieldCode: "RootCause", displayOrder: 2 }),
+    ]);
+    renderer.unmount();
+  });
+
+  it("keeps Published versions read-only and offers a next Draft action", () => {
+    const onCreateNextDraft = jest.fn();
+    const onArchive = jest.fn();
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: { ...TEMPLATE, status: "Published" },
+      fields: FIELDS,
+      onFieldsChange: jest.fn(),
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onCreateNextDraft,
+      canArchive: true,
+      onArchive,
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).not.toContain("Lưu bản nháp");
+    expect(output).not.toContain("Phát hành mẫu");
+    const nextDraftButton = renderer.root.findAll((node) =>
+      node.props.text === "Tạo phiên bản nháp mới" &&
+      typeof node.props.onClick === "function")[0];
+    nextDraftButton?.props.onClick();
+    expect(onCreateNextDraft).toHaveBeenCalledTimes(1);
+    const archiveButton = renderer.root.findAll((node) =>
+      node.props.text === "Lưu trữ" && typeof node.props.onClick === "function")[0];
+    archiveButton?.props.onClick();
+    expect(onArchive).toHaveBeenCalledTimes(1);
+    const displayOrderField = renderer.root.findAll((node) =>
+      node.props.readOnly === true && node.props.value === "1")[0];
+    expect(displayOrderField.props.disabled).toBe(true);
+    renderer.unmount();
+  });
+
+  it("hides the Publish button when canPublish is false even for Draft status", () => {
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      canPublish: false,
+      onFieldsChange: jest.fn(),
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onCreateNextDraft: jest.fn(),
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("Lưu bản nháp");
+    expect(output).not.toContain("Phát hành mẫu");
+    renderer.unmount();
+  });
+
+  it("shows a local error below the maximum value when a Number range is reversed", () => {
+    const testGlobal = global as unknown as { window?: unknown };
+    const originalWindow = testGlobal.window;
+    testGlobal.window = global;
+    const numberField: IFormFieldDefinition = {
+      fieldCode: "AffectedUsers",
+      label: "Số người dùng bị ảnh hưởng",
+      type: "Number",
+      required: false,
+      displayOrder: 1,
+      validation: { min: 10, max: 1 },
+    };
+    try {
+      const renderer = create(React.createElement(FormTemplateFieldEditor, {
+        field: numberField,
+        index: 0,
+        total: 1,
+        onChange: jest.fn(),
+        onMoveUp: jest.fn(),
+        onMoveDown: jest.fn(),
+      }));
+
+      expect(JSON.stringify(renderer.toJSON()))
+        .toContain("Giá trị tối đa phải lớn hơn hoặc bằng giá trị tối thiểu.");
+      renderer.unmount();
+    } finally {
+      testGlobal.window = originalWindow;
+    }
+  });
+});

@@ -1,12 +1,6 @@
 import { ASSET_STATUSES, type IAsset } from "../models/IAsset";
 import type { IAssetDraft, ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 
-const requiredText = (value: string, label: string): string => {
-  const normalized = value.trim();
-  if (!normalized) throw new Error(`${label} is required.`);
-  return normalized;
-};
-
 export default class AssetService {
   public constructor(private readonly catalog: ISupportCatalogManagement) {}
 
@@ -14,27 +8,65 @@ export default class AssetService {
     const asset = this.normalize(draft);
     const projects = await this.catalog.listProjects();
     if (!projects.some((project) => project.id === asset.supportProjectId)) {
-      throw new Error("Support project for this asset was not found.");
+      throw new Error("Không tìm thấy Dự án / Hợp đồng liên kết của thiết bị này. Vui lòng chọn Dự án hợp lệ!");
     }
+
     const assets = await this.catalog.listAssets();
-    if (assets.some((item) => item.id !== id && item.assetCode === asset.assetCode)) {
-      throw new Error("Asset code already exists.");
+    if (assets.some((item) => item.id !== id && item.assetCode.toLowerCase() === asset.assetCode.toLowerCase())) {
+      throw new Error(`Mã Thiết bị "${asset.assetCode}" đã tồn tại trên hệ thống. Vui lòng chọn mã khác!`);
     }
-    if (assets.some((item) => item.id !== id && item.serialNumber === asset.serialNumber)) {
-      throw new Error("Asset serial number already exists.");
+    if (asset.serialNumber && assets.some((item) => item.id !== id && item.serialNumber && item.serialNumber.toLowerCase() === asset.serialNumber.toLowerCase())) {
+      throw new Error(`Số Serial "${asset.serialNumber}" đã tồn tại cho một thiết bị khác trên hệ thống!`);
     }
+
     return this.catalog.saveAsset(asset, id);
   }
 
   private normalize(draft: IAssetDraft): IAssetDraft {
-    if (ASSET_STATUSES.indexOf(draft.status) < 0) throw new Error("Asset status is invalid.");
+    const assetCode = draft.assetCode.trim().toUpperCase();
+    const assetName = draft.assetName ? draft.assetName.trim() : assetCode;
+    const serialNumber = draft.serialNumber ? draft.serialNumber.trim().toUpperCase() : "";
+
+    if (!assetCode) {
+      throw new Error("Vui lòng nhập Mã Thiết bị.");
+    }
+    if (!/^[A-Z0-9_-]{3,30}$/i.test(assetCode)) {
+      throw new Error("Mã Thiết bị chỉ được chứa chữ cái, chữ số, dấu gạch ngang (từ 3 đến 30 ký tự).");
+    }
+    if (!assetName || assetName.length < 2 || assetName.length > 200) {
+      throw new Error("Vui lòng nhập Tên Thiết bị (từ 2 đến 200 ký tự).");
+    }
+    if (!draft.supportProjectId || draft.supportProjectId <= 0) {
+      throw new Error("Vui lòng chọn Dự án / Hợp đồng sở hữu thiết bị.");
+    }
+    if (!serialNumber) {
+      throw new Error("Vui lòng nhập Số Serial (S/N) của thiết bị.");
+    }
+    if (!/^[A-Z0-9_-]{3,50}$/i.test(serialNumber)) {
+      throw new Error("Số Serial chỉ được chứa chữ cái, chữ số, dấu gạch ngang (từ 3 đến 50 ký tự).");
+    }
+    if (!draft.partNumber || !draft.partNumber.trim()) {
+      throw new Error("Vui lòng nhập Part Number của thiết bị.");
+    }
+    if (!draft.assetType || !draft.assetType.trim()) {
+      throw new Error("Vui lòng chọn Loại thiết bị.");
+    }
+    if (ASSET_STATUSES.indexOf(draft.status) < 0) {
+      throw new Error("Trạng thái thiết bị không hợp lệ.");
+    }
+    if (draft.warrantyStartAt && draft.warrantyEndAt && draft.warrantyEndAt.getTime() < draft.warrantyStartAt.getTime()) {
+      throw new Error("Thời hạn Support kết thúc không được trước ngày bắt đầu.");
+    }
+
     return {
       ...draft,
-      assetCode: requiredText(draft.assetCode, "Asset code").toUpperCase(),
-      serialNumber: requiredText(draft.serialNumber, "Serial number").toUpperCase(),
-      vendorName: draft.vendorName?.trim() || undefined,
-      partNumber: draft.partNumber?.trim() || undefined,
-      installationLocation: draft.installationLocation?.trim() || undefined,
+      assetCode,
+      assetName,
+      serialNumber,
+      partNumber: draft.partNumber.trim(),
+      assetType: draft.assetType.trim(),
+      vendorName: draft.vendorName ? draft.vendorName.trim() : "Hãng sản xuất",
+      installationLocation: draft.installationLocation ? draft.installationLocation.trim() : undefined,
     };
   }
 }

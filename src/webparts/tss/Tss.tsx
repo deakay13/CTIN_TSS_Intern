@@ -14,9 +14,32 @@ import { Layout } from "@features/layout/layout";
 import { buildRoutePath } from "@core/helper/routePathHelper";
 import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
 import { SpotlightSearch, ToastProvider, ErrorBoundary } from "@core/ui";
+import { PageState } from "@core/ui/page/PageState";
 import { useActivityLogger } from "@core/hooks/useActivityLogger";
 import { ThemeProvider, createTheme } from "@fluentui/react";
 import { useTssPageModules } from "./composition/useTssPageModules";
+import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
+import {
+  AdmAccessProvider,
+  useAdmAccess,
+} from "@features/supportAccess/ui";
+import {
+  AdmAccessService,
+  AuthorizationService,
+} from "@features/supportAccess/services";
+import {
+  MockPermissionActionRepository,
+  MockPermissionAssignmentRepository,
+  MockPermissionSetRepository,
+  SharePointPermissionActionRepository,
+  SharePointPermissionAssignmentRepository,
+  SharePointPermissionSetRepository,
+} from "@features/supportAccess/repositories";
+import {
+  SharePointSupportTeamRepository,
+  SupportTeamRepositoryMock,
+} from "@features/supportOrganization/repositories";
+import { SupportOrganizationTeamMembershipProvider } from "@features/supportOrganization/services/PermissionPreviewPrincipalProviders";
 
 const lightTheme = createTheme({
   palette: {
@@ -108,8 +131,43 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
   return <>{children}</>;
 };
 
+const AdmRouteGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isLoading, error, access } = useAdmAccess();
+
+  if (isLoading) {
+    return <PageState kind="loading" message="Đang kiểm tra quyền truy cập ADM..." />;
+  }
+
+  if (error || !access.hasAnyAccess) {
+    return <PageState kind="error" message="Bạn không có quyền truy cập chức năng Quản trị hệ thống." />;
+  }
+
+  return <>{children}</>;
+};
+
 const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
   const routeElements = useTssPageModules(context, currentUser);
+  const isSharePointLive = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "sharepoint";
+  const admAccessService = React.useMemo(() => {
+    const actionRepo = isSharePointLive
+      ? new SharePointPermissionActionRepository(context)
+      : new MockPermissionActionRepository();
+    const setRepo = isSharePointLive
+      ? new SharePointPermissionSetRepository(context)
+      : new MockPermissionSetRepository();
+    const assignmentRepo = isSharePointLive
+      ? new SharePointPermissionAssignmentRepository(context)
+      : new MockPermissionAssignmentRepository();
+    const teamRepo = isSharePointLive
+      ? new SharePointSupportTeamRepository(context)
+      : new SupportTeamRepositoryMock();
+    return new AdmAccessService(
+      new AuthorizationService(actionRepo, setRepo, assignmentRepo),
+      new SupportOrganizationTeamMembershipProvider(teamRepo),
+    );
+  }, [context, isSharePointLive]);
+  const userEmail = currentUser.email || context.pageContext.user.email || "";
+  const isSiteAdmin = Boolean((context.pageContext.legacyPageContext as { isSiteAdmin?: boolean }).isSiteAdmin);
 
   const [spotlightOpen, setSpotlightOpen] = React.useState(false);
 
@@ -136,30 +194,36 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
         <ListPreferenceProvider>
           <ErrorBoundary>
             <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-              <DeepLinkNavigator context={context}>
-                <div
-                  className={`${styles.tss} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
-                >
-                  <Routes>
-                    {routeElements.map(({ route, element }) => (
-                      <Route
-                        key={route.key}
-                        path={buildRoutePath(route)}
-                        element={
-                          <Layout route={route}>
-                            {element}
-                          </Layout>
-                        }
-                      />
-                    ))}
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
-                </div>
-              </DeepLinkNavigator>
-              <SpotlightSearch
-                isOpen={spotlightOpen}
-                onClose={() => setSpotlightOpen(false)}
-              />
+              <AdmAccessProvider
+                service={admAccessService}
+                userEmail={userEmail}
+                isSiteAdminFallback={isSiteAdmin}
+              >
+                <DeepLinkNavigator context={context}>
+                  <div
+                    className={`${styles.tss} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
+                  >
+                    <Routes>
+                      {routeElements.map(({ route, element }) => (
+                        <Route
+                          key={route.key}
+                          path={buildRoutePath(route)}
+                          element={
+                            <Layout route={route}>
+                              {route.key === "admHub" ? <AdmRouteGuard>{element}</AdmRouteGuard> : element}
+                            </Layout>
+                          }
+                        />
+                      ))}
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </div>
+                </DeepLinkNavigator>
+                <SpotlightSearch
+                  isOpen={spotlightOpen}
+                  onClose={() => setSpotlightOpen(false)}
+                />
+              </AdmAccessProvider>
             </HashRouter>
           </ErrorBoundary>
         </ListPreferenceProvider>

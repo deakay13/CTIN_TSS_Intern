@@ -1,0 +1,108 @@
+import * as React from "react";
+import { create } from "react-test-renderer";
+import { initializeIcons } from "@fluentui/react/lib/Icons";
+import { ResponsiveMode, setResponsiveMode } from "@fluentui/react";
+import type { IFormTemplateVersion } from "@features/dynamicForms";
+import { FormTemplateCatalog } from "@features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalog";
+
+beforeAll(() => {
+  initializeIcons(undefined, { disableWarnings: true });
+  setResponsiveMode(ResponsiveMode.large);
+});
+
+const TEMPLATES: readonly IFormTemplateVersion[] = [
+  {
+    templateCode: "CLOSE-DEFAULT",
+    name: "Đóng mặc định",
+    action: "Close",
+    scope: { type: "Default" },
+    priority: 100,
+    version: 3,
+    status: "Published",
+  },
+  {
+    templateCode: "ESC-CRIT",
+    name: "Chuyển cấp nghiêm trọng",
+    action: "Escalate",
+    scope: { type: "Severity", valueKey: "Critical" },
+    priority: 10,
+    version: 2,
+    status: "Draft",
+  },
+];
+
+describe("FormTemplateCatalog", () => {
+  it("renders the three evidence-backed desktop columns and a mobile representation", () => {
+    const onOpen = jest.fn();
+    const renderer = create(React.createElement(FormTemplateCatalog, {
+      templates: TEMPLATES,
+      search: "",
+      onSearch: jest.fn(),
+      onOpen,
+      onAdd: jest.fn(),
+      onEmailTemplates: jest.fn(),
+    }));
+
+    const headings = renderer.root
+      .findAllByType("th")
+      .map((heading) => heading.children.join(""))
+      .filter((heading) => heading !== "Thao tác");
+    expect(headings).toEqual([
+      "Mã / Thao tác",
+      "Phạm vi · Phiên bản",
+      "Trạng thái",
+    ]);
+    expect(renderer.root.findByType("caption").children.join(""))
+      .toContain("Danh sách mẫu biểu mẫu");
+    expect(renderer.root.findAllByProps({ className: "templateMobileCard" }))
+      .toHaveLength(2);
+
+    const templateButtons = renderer.root.findAllByType("button")
+      .filter((button) => button.children.join("").includes("CLOSE-DEFAULT"));
+    templateButtons[0].props.onClick();
+    expect(onOpen).toHaveBeenCalledWith(TEMPLATES[0]);
+    expect(templateButtons[0].props["aria-label"])
+      .toBe("Mở mẫu CLOSE-DEFAULT phiên bản 3");
+    expect(renderer.root.findAllByProps({ className: "status statusPublished" }))
+      .toHaveLength(2);
+    renderer.unmount();
+  });
+
+  it("filters templates by search term and exposes the Add Template action", () => {
+    const onSearch = jest.fn();
+    const onAdd = jest.fn();
+    const renderer = create(React.createElement(FormTemplateCatalog, {
+      templates: TEMPLATES,
+      search: "CLOSE",
+      onSearch,
+      onOpen: jest.fn(),
+      onAdd,
+      onEmailTemplates: jest.fn(),
+    }));
+
+    const searchBox = renderer.root.findByProps({ placeholder: "Tìm kiếm template..." });
+    searchBox.props.onChange("ESC");
+    expect(onSearch).toHaveBeenCalledWith("ESC");
+
+    const addButtons = renderer.root.findAll((node) =>
+      node.props.text === "Thêm mẫu biểu mẫu" &&
+      typeof node.props.onClick === "function");
+    addButtons[0].props.onClick();
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    renderer.unmount();
+  });
+
+  it("renders an empty page state when no templates match the criteria", () => {
+    const renderer = create(React.createElement(FormTemplateCatalog, {
+      templates: [],
+      search: "",
+      onSearch: jest.fn(),
+      onOpen: jest.fn(),
+      onAdd: jest.fn(),
+      onEmailTemplates: jest.fn(),
+    }));
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("Chưa có mẫu biểu mẫu");
+    renderer.unmount();
+  });
+});
