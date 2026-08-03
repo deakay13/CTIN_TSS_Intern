@@ -1,0 +1,106 @@
+import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+
+import type { ICurrentUser } from "@core/models";
+import { ENV_TSS_FRM_AUTH_MODE } from "@config/EnvConfig";
+import {
+  EmailTemplateService,
+  FieldDefinitionService,
+  FormResponseService,
+  FormTemplateLifecycleService,
+  FRM_SHAREPOINT_CAPABILITIES,
+  RuntimeFormService,
+  TemplatePreviewService,
+} from "@features/dynamicForms";
+import SharePointEmailTemplateRepository from
+  "@features/dynamicForms/repositories/SharePointEmailTemplateRepository";
+import SharePointFormResponseRepository from
+  "@features/dynamicForms/repositories/SharePointFormResponseRepository";
+import SharePointFormTemplateRepository from
+  "@features/dynamicForms/repositories/SharePointFormTemplateRepository";
+import SharePointFrmAuthorizationPort from
+  "@features/dynamicForms/adapters/authorization/SharePointFrmAuthorizationPort";
+import SharePointFrmScopeCatalogPort from
+  "@features/dynamicForms/repositories/SharePointFrmScopeCatalogPort";
+import TemporaryFrmAuthorizationPort from
+  "@features/dynamicForms/adapters/authorization/TemporaryFrmAuthorizationPort";
+
+import type { IFrmRuntime } from "./frmRuntimeTypes";
+
+export const useSharePointFrmRuntime = (
+  context: WebPartContext,
+  currentUser: ICurrentUser,
+): IFrmRuntime => {
+  const [attempt, setAttempt] = React.useState(0);
+  const [state, setState] = React.useState<
+    Omit<IFrmRuntime, "mode" | "retry">
+  >({ status: "loading" });
+
+  const dependencies = React.useMemo(() => {
+    const authMode = (ENV_TSS_FRM_AUTH_MODE || "real").trim().toLowerCase();
+    const authorization = authMode === "disabled"
+      ? new TemporaryFrmAuthorizationPort()
+      : new SharePointFrmAuthorizationPort(context);
+    const templates = new SharePointFormTemplateRepository(context);
+    const responses = new SharePointFormResponseRepository(context);
+    const emails = new SharePointEmailTemplateRepository(context);
+    const scopes = new SharePointFrmScopeCatalogPort(context);
+    return { authMode, authorization, emails, responses, scopes, templates };
+  }, [context]);
+
+  React.useEffect(() => {
+    let active = true;
+    setState({ status: "loading" });
+    void dependencies.authorization.load(currentUser.email)
+      .then(() => {
+        if (!active) return;
+        setState({
+          status: "ready",
+          services: {
+            emailService: new EmailTemplateService(
+              dependencies.emails,
+              dependencies.authorization,
+              dependencies.scopes,
+              FRM_SHAREPOINT_CAPABILITIES,
+            ),
+            fieldService: new FieldDefinitionService(
+              dependencies.templates,
+              dependencies.authorization,
+            ),
+            lifecycleService: new FormTemplateLifecycleService(
+              dependencies.templates,
+              dependencies.authorization,
+              dependencies.scopes,
+              FRM_SHAREPOINT_CAPABILITIES,
+            ),
+            previewService: new TemplatePreviewService(),
+            responseService: new FormResponseService(
+              dependencies.templates,
+              dependencies.responses,
+            ),
+            runtimeService: new RuntimeFormService(
+              dependencies.templates,
+              dependencies.authorization,
+            ),
+          },
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setState({
+          status: "error",
+          error: "Không thể xác minh quyền truy cập FRM từ SharePoint.",
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt, currentUser.email, dependencies]);
+
+  const retry = React.useCallback(() => {
+    setAttempt((value) => value + 1);
+  }, []);
+
+  return { mode: "sharepoint", ...state, retry };
+};
+

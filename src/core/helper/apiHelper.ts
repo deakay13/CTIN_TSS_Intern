@@ -17,9 +17,32 @@ function isNotFoundError(err: unknown): boolean {
   return err.message.includes("404") || err.message.includes("không tồn tại");
 }
 
+export function extractSharePointErrorMessage(err: unknown): string {
+  if (!err) return "Đã xảy ra lỗi không xác định.";
+
+  const rawMessage = err instanceof Error ? err.message : String(err);
+
+  // Parse embedded JSON error response from SharePoint OData (e.g. {"error":{"message":{"value":"..."}}})
+  const jsonMatch = rawMessage.match(/\{[\s\S]*"error"[\s\S]*\}/);
+  if (jsonMatch) {
+    try {
+      const parsed = JSON.parse(jsonMatch[0]);
+      if (parsed?.error?.message?.value) {
+        return parsed.error.message.value;
+      }
+      if (parsed?.error?.message && typeof parsed.error.message === "string") {
+        return parsed.error.message;
+      }
+    } catch {
+      // Fallback if JSON parsing fails
+    }
+  }
+
+  return rawMessage;
+}
+
 function extractMessage(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  return "Đã xảy ra lỗi không xác định.";
+  return extractSharePointErrorMessage(err);
 }
 
 export async function safeCall<T>(

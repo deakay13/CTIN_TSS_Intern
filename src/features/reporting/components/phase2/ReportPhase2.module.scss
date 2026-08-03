@@ -1,0 +1,158 @@
+.panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.region {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.heading {
+  color: #323130;
+  font-size: 18px;
+  line-height: 1.4;
+  margin: 0 0 12px;
+}
+
+.contextSummary {
+  color: #605e5c;
+  line-height: 1.5;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.tableRegion {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.cardList {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.card {
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+}
+
+.cardTitle {
+  overflow-wrap: anywhere;
+}
+
+.fieldGrid {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.fieldGrid div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fieldGrid dt {
+  color: #605e5c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.fieldGrid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  background: #eff6ff;
+  border: 1px solid #c7e0f4;
+  border-radius: 999px;
+  color: #004578;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  padding: 1px 10px;
+  white-space: nowrap;
+}
+
+.badgeRisk {
+  background: #fff4ce;
+  border-color: #ffb900;
+  color: #6a4b00;
+}
+
+.badgeBreached {
+  background: #fff1f2;
+  border-color: #f1707b;
+  color: #a4262c;
+}
+
+.badgeCritical {
+  background: #fff1f2;
+  border-color: #e11d48;
+  color: #a4262c;
+  gap: 4px;
+}
+
+.actions {
+  margin-top: 12px;
+}
+
+.actionButton,
+.actionButton :global(.ms-Button),
+.actions :global(.ms-Button) {
+  min-height: 44px;
+}
+
+.workloadAction,
+.workloadAction :global(.ms-Button) {
+  min-height: 44px;
+}
+
+.actions :global(.ms-Button--default) {
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.actions :global(.ms-Button--default:hover) {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+}
+
+@media (min-width: 1025px) {
+  .fieldGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .fieldGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .region {
+    padding: 12px;
+  }
+
+  .actions,
+  .actions :global(.ms-Button),
+  .workloadAction,
+  .workloadAction :global(.ms-Button) {
+    width: 100%;
+  }
+}

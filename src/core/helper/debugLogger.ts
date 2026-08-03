@@ -1,5 +1,6 @@
 const DEBUG_ENABLED =
   typeof window !== "undefined" &&
+  window.location &&
   (window.location.hostname === "localhost" ||
     window.location.href.includes("workbench") ||
     window.location.href.includes("debug=true"));

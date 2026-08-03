@@ -50,6 +50,13 @@ export interface IEmployeeSPItem {
   EmploymentStatus?: string;
 }
 
+export interface IHrmEmployeeDetail {
+  employeeId?: string;
+  displayName: string;
+  jobTitle?: string;
+  workLocation?: string;
+}
+
 interface IEmployeeOptionItem {
   id: number;
   name: string;
@@ -133,7 +140,23 @@ function getEmployeeEmail(item: IEmployeeSPItem): string {
 }
 
 function getEmployeeName(item: IEmployeeSPItem, fallbackEmail = ""): string {
-  return extractPersonTitle(item.Account) || item.Title || fallbackEmail;
+  return item.Title?.trim() || extractPersonTitle(item.Account) || fallbackEmail;
+}
+
+function extractJobTitle(field: any): string {
+  if (!field) return "";
+  if (typeof field === "string") return field.trim();
+  if (typeof field === "object") {
+    const titleVal = field.JobTitle || field.Title;
+    if (typeof titleVal === "string" && titleVal.trim()) return titleVal.trim();
+    if (Array.isArray(field)) {
+      return field.map(f => typeof f === "string" ? f : (f?.JobTitle || f?.Title)).filter(Boolean).join(", ");
+    }
+    if (Array.isArray(field.results)) {
+      return field.results.map((f: any) => typeof f === "string" ? f : (f?.JobTitle || f?.Title)).filter(Boolean).join(", ");
+    }
+  }
+  return "";
 }
 
 function extractLookupIds(field: any): number[] {
@@ -266,35 +289,58 @@ export default class DepartmentRepository extends ListRepository {
   }
 
   public async getAllEmployeeNames(): Promise<Record<string, string>> {
-    if (DepartmentRepository.globalEmpNamesCache) return DepartmentRepository.globalEmpNamesCache;
-    if (DepartmentRepository.globalEmpNamesInflight) return DepartmentRepository.globalEmpNamesInflight;
-
-    DepartmentRepository.globalEmpNamesInflight = this.fetchAllEmployeeNames();
-    try {
-      return await DepartmentRepository.globalEmpNamesInflight;
-    } finally {
-      DepartmentRepository.globalEmpNamesInflight = null;
+    const details = await this.getAllEmployeeDetails();
+    const map: Record<string, string> = {};
+    for (const [email, detail] of Object.entries(details)) {
+      map[email] = detail.displayName;
     }
+    return map;
   }
 
-  private async fetchAllEmployeeNames(): Promise<Record<string, string>> {
+  private static globalEmpDetailsCache: Record<string, IHrmEmployeeDetail> | null = null;
+
+  public async getAllEmployeeDetails(): Promise<Record<string, IHrmEmployeeDetail>> {
+    if (DepartmentRepository.globalEmpDetailsCache) return DepartmentRepository.globalEmpDetailsCache;
     try {
-      const items = await this.getAllItems<IEmployeeSPItem>(this.empListTitle, {
-        select: ["Title", "AccountEmail", "Account/EMail", "Account/Title"],
-        expand: ["Account"],
+      const items = await this.getAllItems<any>(this.empListTitle, {
+        select: [
+          "Id",
+          "Title",
+          "Code",
+          "AccountEmail",
+          "Account/EMail",
+          "Account/Title",
+          "JobTitle/Id",
+          "JobTitle/JobTitle",
+          "JobTitle/Title",
+          "WorkLocation",
+        ],
+        expand: ["Account", "JobTitle"],
       });
-      const map: Record<string, string> = {};
+      console.log('[TSS_HRM_LOG] fetchAllEmployeeDetails LST_Employees raw items count:', items.length);
+      console.log('[TSS_HRM_LOG] fetchAllEmployeeDetails LST_Employees sample JSON:', JSON.stringify(items.slice(0, 5), null, 2));
+
+      const map: Record<string, IHrmEmployeeDetail> = {};
       for (const item of items) {
         const email = getEmployeeEmail(item);
         if (email) {
-          map[email] = getEmployeeName(item, email);
+          const empCode = typeof item.Code === "string" && item.Code.trim() ? item.Code.trim() : (item.Code ? String(item.Code) : undefined);
+          const jobTitleStr = extractJobTitle(item.JobTitle);
+          const workLocStr = typeof item.WorkLocation === "string" && item.WorkLocation.trim() ? item.WorkLocation.trim() : undefined;
+          map[email] = {
+            employeeId: empCode,
+            displayName: getEmployeeName(item, email),
+            jobTitle: jobTitleStr || undefined,
+            workLocation: workLocStr,
+          };
         }
       }
-      DepartmentRepository.globalEmpNamesCache = map;
+      console.log('[TSS_HRM_LOG] fetchAllEmployeeDetails resolved map JSON:', JSON.stringify(map, null, 2));
+      DepartmentRepository.globalEmpDetailsCache = map;
       return map;
     } catch (err) {
-      logger.error("getAllEmployeeNames error:", err);
-      throw new Error("Không thể tải danh sách nhân viên từ HRM. Vui lòng thử lại sau.");
+      logger.error("getAllEmployeeDetails error:", err);
+      return {};
     }
   }
 

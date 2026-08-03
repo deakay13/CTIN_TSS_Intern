@@ -8,7 +8,7 @@ describe("createTssRuntimeFactory", () => {
     expect(createTssRuntimeFactory("mock").dataSource).toBe("mock");
   });
 
-  it("returns the SharePoint runtime factory for the SharePoint data source", () => {
+  it("returns the composed SharePoint runtime factory for the SharePoint data source", () => {
     expect(createTssRuntimeFactory("sharepoint").dataSource).toBe("sharepoint");
   });
 

@@ -1,4 +1,4 @@
-export { safeCall, safeAction, type SafeResult } from "./apiHelper";
+export { safeCall, safeAction, extractSharePointErrorMessage, type SafeResult } from "./apiHelper";
 
 export { buildRoutePath } from "./routePathHelper";
 

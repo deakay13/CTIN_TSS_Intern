@@ -6,6 +6,7 @@ import { Header } from "./header/Header";
 import { Sidebar } from "./sidebar";
 import styles from "@webparts/tss/Tss.module.scss";
 import { Breadcrumbs } from "./breadcrumbs/Breadcrumbs";
+import { useAdmAccess } from "@features/supportAccess/ui";
 
 export interface LayoutProps {
   route: IRouteMeta;
@@ -14,6 +15,7 @@ export interface LayoutProps {
 }
 
 export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarItems }) => {
+  const { isLoading: isAdmAccessLoading, access: admAccess } = useAdmAccess();
   const isMobile = useIsMobile();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [headerHidden, setHeaderHidden] = React.useState(false);
@@ -104,7 +106,10 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
         <Sidebar
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
-          hiddenItemIds={hiddenSidebarItems}
+          hiddenItemIds={[
+            ...(hiddenSidebarItems || []),
+            ...(isAdmAccessLoading || !admAccess.hasAnyAccess ? ["admHub"] : []),
+          ]}
         />
 
         <div className={styles.contentArea} ref={contentAreaRef}>

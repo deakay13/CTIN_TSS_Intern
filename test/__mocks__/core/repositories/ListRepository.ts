@@ -1,3 +1,5 @@
+import type { IListQueryOptions } from "../../../../src/core/models/IListQuery";
+
 export default class ListRepository {
   protected context: any;
   protected targetSiteUrl?: string;
@@ -12,8 +14,26 @@ export default class ListRepository {
     this.cache.clear();
   }
 
-  public async getItems<T = any>(): Promise<{ items: T[]; nextLink?: string }> {
+  public async getItems<T = any>(
+    _listTitle: string,
+    _options: IListQueryOptions = {},
+    _signal?: AbortSignal,
+  ): Promise<{ items: T[]; nextLink?: string }> {
     return { items: [] };
+  }
+
+  public async getItemsByUrl<T = any>(
+    _nextLink: string,
+    _signal?: AbortSignal,
+  ): Promise<{ items: T[]; nextLink?: string }> {
+    return { items: [] };
+  }
+
+  public async getFieldChoices(
+    _listTitle: string,
+    _fieldName: string,
+  ): Promise<string[]> {
+    return [];
   }
 
   public async getAllItems<T = any>(): Promise<T[]> {
@@ -40,6 +60,29 @@ export default class ListRepository {
   }
 
   public async deleteItem(): Promise<void> {}
+
+  public buildListItemsEndpoint(
+    listTitle: string,
+    params?: Record<string, string>,
+  ): string {
+    const query = params
+      ? `?${Object.keys(params)
+        .map((key) =>
+          `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`)
+        .join("&")}`
+      : "";
+    return `https://mock.sharepoint.com/_api/web/lists/getByTitle('${listTitle}')/items${query}`;
+  }
+
+  public buildListItemEndpoint(listTitle: string, itemId: number): string {
+    return `${this.buildListItemsEndpoint(listTitle)}(${itemId})`;
+  }
+
+  public async ensureListItemEntityType(
+    _listTitle: string,
+  ): Promise<string> {
+    return "SP.Data.TSS_x005f_ReportSummaryListItem";
+  }
 
   protected mapUser(user: any): any {
     if (!user) return undefined;

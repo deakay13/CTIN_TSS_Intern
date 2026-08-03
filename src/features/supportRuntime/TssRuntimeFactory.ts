@@ -1,11 +1,11 @@
-import { useMockTssRuntime } from "./useMockTssRuntime";
+import { useHybridTssRuntime } from "./useHybridTssRuntime";
 import { useSharePointTssRuntime } from "./useSharePointTssRuntime";
 
 export type TssDataSource = "mock" | "sharepoint";
 
 export interface ITssRuntimeFactory {
   readonly dataSource: TssDataSource;
-  readonly useRuntime: typeof useMockTssRuntime;
+  readonly useRuntime: typeof useHybridTssRuntime;
 }
 
 export class TssDataSourceConfigurationError extends Error {
@@ -18,21 +18,23 @@ export class TssDataSourceConfigurationError extends Error {
 
 const mockRuntimeFactory: ITssRuntimeFactory = {
   dataSource: "mock",
-  useRuntime: useMockTssRuntime,
+  useRuntime: useHybridTssRuntime,
+};
+
+const sharePointRuntimeFactory: ITssRuntimeFactory = {
+  dataSource: "sharepoint",
+  useRuntime: useSharePointTssRuntime,
 };
 
 const normalizeDataSource = (dataSource: string): string => dataSource.trim().toLowerCase();
 
-/**
- * Selects the runtime explicitly. Both runtimes expose the same composition
- * surface; TKT canonical commands use their configured persistence boundary.
- */
+/** Selects the runtime explicitly while preserving the shared composition surface. */
 export const createTssRuntimeFactory = (dataSource: string): ITssRuntimeFactory => {
   switch (normalizeDataSource(dataSource)) {
     case "mock":
       return mockRuntimeFactory;
     case "sharepoint":
-      return { dataSource: "sharepoint", useRuntime: useSharePointTssRuntime };
+      return sharePointRuntimeFactory;
     default:
       throw new TssDataSourceConfigurationError(
         `Unsupported TSS data source '${dataSource}'. Supported values are: mock, sharepoint.`,

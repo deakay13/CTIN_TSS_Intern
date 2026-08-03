@@ -389,7 +389,6 @@ export default class ListRepository extends SharePointRepository {
       "GET"
     );
     if (!response.ok) {
-      const errorText = await response.text();
       // Check if this is a 404 - list doesn't exist
       if (response.status === 404) {
         throw new Error(
@@ -397,7 +396,7 @@ export default class ListRepository extends SharePointRepository {
         );
       }
       throw new Error(
-        `Không thể lấy thông tin ListItemEntityTypeFullName cho danh sách ${listTitle}. Mã lỗi: ${response.status}. ${errorText}`,
+        `Không thể lấy thông tin ListItemEntityTypeFullName cho danh sách ${listTitle}. Mã lỗi: ${response.status}.`,
       );
     }
 
@@ -407,10 +406,6 @@ export default class ListRepository extends SharePointRepository {
     const entityTypeName =
       json?.d?.ListItemEntityTypeFullName || json?.ListItemEntityTypeFullName;
     if (!entityTypeName) {
-      console.error(
-        `[ListRepository] Failed to get ListItemEntityTypeFullName for "${listTitle}". Response:`,
-        json,
-      );
       throw new Error(
         `Danh sách "${listTitle}" không trả về ListItemEntityTypeFullName. Danh sách này có thể chưa tồn tại hoặc chưa được cấu hình đúng.`,
       );

@@ -17,12 +17,11 @@ describe("TSS routes", () => {
       "assets",
       "supportCategories",
       "slaPolicies",
-      "staffSkills",
-      "supportOrganization",
+      "admHub",
       "importReconciliation",
     ]);
     expect(routeKeys).toContain("ticketIntake");
-    expect(routeKeys).toContain("supportOrganization");
+    expect(routeKeys).toContain("admHub");
     expect(routeKeys).not.toContain("ticketDetail");
   });
 
@@ -42,12 +41,13 @@ describe("TSS routes", () => {
       ]),
     ).toEqual([
       ["platform", ["dashboard", "tickets", "ticketDetail", "ticketIntake", "onCall"]],
-      ["adm", ["staffSkills", "supportOrganization"]],
+      ["adm", ["admHub"]],
       ["mdm", ["supportProjects", "assets", "supportCategories", "importReconciliation"]],
       ["sla", ["slaPolicies"]],
       ["frm", []],
     ]);
   });
+
 
   it("rejects duplicate route keys and paths when module routes are combined", () => {
     expect(() =>

@@ -1,0 +1,61 @@
+import type { TicketSeverity } from "@features/supportCore";
+
+import type { SlaCalendarType } from "./ISlaPolicy";
+
+export const SLA_POLICY_LIFECYCLE_STATUSES = ["Draft", "Published", "Archived"] as const;
+export type SlaPolicyLifecycleStatus = (typeof SLA_POLICY_LIFECYCLE_STATUSES)[number];
+
+export interface ISlaPolicyAdministrationRecord {
+  id: number;
+  code: string;
+  name: string;
+  severity: TicketSeverity;
+  calendarType: SlaCalendarType;
+  businessCalendarId?: number;
+  responseMinutes: number;
+  onsiteMinutes?: number;
+  workaroundMinutes?: number;
+  resolutionMinutes?: number;
+  updateMinutes?: number;
+  effectiveFrom: string;
+  effectiveTo?: string;
+  priority: number;
+  isDefault: boolean;
+  version: number;
+  status: SlaPolicyLifecycleStatus;
+}
+
+export type ISlaPolicyDraftInput = Omit<
+  ISlaPolicyAdministrationRecord,
+  "id" | "version" | "status"
+> & {
+  /** Status is selectable when deriving an immutable published version. */
+  status?: SlaPolicyLifecycleStatus;
+};
+
+export type SlaPublishIntent =
+  | "CreateNewCode"
+  | "CreateNewVersion"
+  | "UpdateDraft";
+
+export interface ISlaPublishCommand {
+  intent: SlaPublishIntent;
+  draft: ISlaPolicyDraftInput;
+  sourcePolicyId?: number;
+}
+
+export const SLA_WARNING_ACTIONS = ["Warn", "EscalateL1", "EscalateL2", "EscalateL3", "Leadership"] as const;
+export type SlaWarningAction = (typeof SLA_WARNING_ACTIONS)[number];
+export const SLA_WARNING_MILESTONES = ["Response", "Onsite", "Workaround", "Resolution"] as const;
+export type SlaWarningMilestone = (typeof SLA_WARNING_MILESTONES)[number];
+
+export interface ISlaWarningPolicyDefinition {
+  id: number;
+  slaDefinitionId: number;
+  milestone: SlaWarningMilestone;
+  thresholdPercent?: number;
+  thresholdMinutes?: number;
+  action: SlaWarningAction;
+  recipients: readonly string[];
+  isActive: boolean;
+}

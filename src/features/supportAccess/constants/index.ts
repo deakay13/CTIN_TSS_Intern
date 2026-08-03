@@ -1,0 +1,52 @@
+export const SYSTEM_ADMIN_SET_CODE = 'ADM_SYS_ADMIN';
+export const ADM_COORDINATOR_SET_CODE = 'ADM_COORDINATOR';
+export const ADM_TEAM_LEAD_SET_CODE = 'ADM_TEAM_LEAD';
+
+export const PERMISSION_ACTION_CODES = {
+  TICKET_READ: 'ticket.read',
+  TICKET_CREATE: 'ticket.create',
+  TICKET_ASSIGN: 'ticket.assign',
+  ADM_MANAGE_ROLES: 'adm.manage_roles',
+  ADM_PERMISSION_VIEW: 'adm.permission.view',
+  ADM_EMPLOYEE_READ: 'adm.employee.read',
+  ADM_EMPLOYEE_SYNC: 'adm.employee.sync',
+  ADM_TEAM_MANAGE: 'adm.team.manage',
+  ADM_ROUTING_MANAGE: 'adm.routing.manage',
+  ADM_ROUTING_EVALUATE: 'adm.routing.evaluate',
+} as const;
+
+export const ADM_PERMISSION_ACTION_CODES = [
+  PERMISSION_ACTION_CODES.ADM_EMPLOYEE_READ,
+  PERMISSION_ACTION_CODES.ADM_EMPLOYEE_SYNC,
+  PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE,
+  PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE,
+  PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE,
+  PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES,
+  PERMISSION_ACTION_CODES.ADM_PERMISSION_VIEW,
+] as const;
+
+export const DATA_SCOPE_TYPES = {
+  ALL: 'All',
+  REGION: 'Region',
+  TEAM: 'Team',
+  PROJECT: 'Project',
+  CUSTOMER: 'Customer',
+  OWN: 'Own',
+  ASSIGNED: 'Assigned',
+  PARTICIPATING: 'Participating',
+} as const;
+
+export type DataScopeType = typeof DATA_SCOPE_TYPES[keyof typeof DATA_SCOPE_TYPES];
+
+export const KEYED_DATA_SCOPE_TYPES = [
+  DATA_SCOPE_TYPES.REGION,
+  DATA_SCOPE_TYPES.TEAM,
+  DATA_SCOPE_TYPES.PROJECT,
+  DATA_SCOPE_TYPES.CUSTOMER,
+] as const;
+
+export const DYNAMIC_DATA_SCOPE_TYPES = [
+  DATA_SCOPE_TYPES.OWN,
+  DATA_SCOPE_TYPES.ASSIGNED,
+  DATA_SCOPE_TYPES.PARTICIPATING,
+] as const;

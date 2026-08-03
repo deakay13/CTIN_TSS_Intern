@@ -9,11 +9,11 @@ import {
 } from "@features/tickets";
 
 import { useMockAdmRuntime } from "./modules/useMockAdmRuntime";
-import { useMockFrmRuntime } from "./modules/useMockFrmRuntime";
+import { useFrmRuntime } from "./modules/useFrmRuntime";
+import { useHybridSlaRuntime } from "./modules/useHybridSlaRuntime";
 import { useMockMdmRuntime } from "./modules/useMockMdmRuntime";
 import { useMockPlatformRuntime } from "./modules/useMockPlatformRuntime";
-import { useMockSlaRuntime } from "./modules/useMockSlaRuntime";
-import type { IMockTssRuntimeOptions } from "./useMockTssRuntime";
+import type { IHybridTssRuntimeOptions } from "./useHybridTssRuntime";
 
 /**
  * SharePoint composition for the canonical TKT command path. Cross-feature
@@ -22,12 +22,12 @@ import type { IMockTssRuntimeOptions } from "./useMockTssRuntime";
 export const useSharePointTssRuntime = (
   context: WebPartContext,
   currentUser: ICurrentUser,
-  options: IMockTssRuntimeOptions,
+  options: IHybridTssRuntimeOptions,
 ) => {
   const adm = useMockAdmRuntime(currentUser);
   const mdm = useMockMdmRuntime();
-  const sla = useMockSlaRuntime();
-  const frm = useMockFrmRuntime();
+  const sla = useHybridSlaRuntime(context);
+  const frm = useFrmRuntime(context, currentUser);
   const mockPlatform = useMockPlatformRuntime(currentUser, options, adm, mdm, sla);
   const canonicalTicketCommands = React.useMemo(() => {
     const dependencies = createTicketDependencyAdapters();

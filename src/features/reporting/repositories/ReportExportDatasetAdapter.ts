@@ -1,0 +1,255 @@
+import type {
+  IReportCustomerProjectMetrics,
+  IReportSlaTimelineMetrics,
+  IReportWorkloadRow,
+} from "../domain/models/ReportDetailModels";
+import type {
+  IReportExportColumn,
+  IReportExportDataset,
+  IReportExportDatasetPort,
+  IReportExportRequest,
+  ReportExportCell,
+} from "../domain/models/ReportExport";
+import type { IReportFilterOptionSnapshot } from "../domain/models/ReportFilterOptions";
+import type { IReportMetrics } from "../domain/models/ReportMetrics";
+import type { IReportQuery } from "../domain/models/ReportQuery";
+import type { ReportType } from "../domain/models/ReportSavedView";
+import type { ReportDashboardLoadResult } from "../services/ReportDashboardService";
+import type ReportDashboardService from "../services/ReportDashboardService";
+import type ReportCustomerProjectService from "../services/ReportCustomerProjectService";
+import type ReportFilterOptionService from "../services/ReportFilterOptionService";
+import type ReportSlaTimelineService from "../services/ReportSlaTimelineService";
+import type ReportWorkloadService from "../services/ReportWorkloadService";
+
+export interface IReportExportDatasetAdapterServices {
+  readonly dashboard: Pick<ReportDashboardService, "load">;
+  readonly filterOptions: Pick<ReportFilterOptionService, "load">;
+  readonly workload: Pick<ReportWorkloadService, "load">;
+  readonly customerProject: Pick<ReportCustomerProjectService, "load">;
+  readonly slaTimeline: Pick<ReportSlaTimelineService, "load">;
+}
+
+type ExportDatasetRequest = Pick<IReportExportRequest, "reportType" | "query">;
+type MutableExportRow = Record<string, ReportExportCell>;
+
+const DASHBOARD_METRICS: readonly {
+  readonly key: keyof IReportMetrics;
+  readonly label: string;
+}[] = [
+  { key: "new", label: "New" },
+  { key: "open", label: "Open" },
+  { key: "inProgress", label: "In Progress" },
+  { key: "waiting", label: "Waiting" },
+  { key: "resolved", label: "Resolved" },
+  { key: "closed", label: "Closed" },
+  { key: "critical", label: "Critical" },
+  { key: "unassigned", label: "Unassigned" },
+  { key: "atRisk", label: "At Risk" },
+  { key: "breached", label: "Breached" },
+];
+
+const DASHBOARD_COLUMNS: readonly IReportExportColumn[] = [
+  { key: "metric", label: "Chỉ số" },
+  { key: "value", label: "Giá trị" },
+];
+
+const WORKLOAD_COLUMNS: readonly IReportExportColumn[] = [
+  { key: "groupKind", label: "Loại nhóm" },
+  { key: "groupKey", label: "Mã nhóm" },
+  { key: "groupLabel", label: "Tên nhóm" },
+  { key: "assigned", label: "Đã phân công" },
+  { key: "inProgress", label: "Đang xử lý" },
+  { key: "waiting", label: "Đang chờ" },
+  { key: "overdue", label: "Quá hạn" },
+  { key: "closed", label: "Đã đóng" },
+  { key: "worklogDurationMinutes", label: "Thời lượng worklog (phút)" },
+];
+
+const CUSTOMER_COLUMNS: readonly IReportExportColumn[] = [
+  { key: "grain", label: "Cấp dữ liệu" },
+  { key: "customerCode", label: "Mã khách hàng" },
+  { key: "projectCode", label: "Mã dự án" },
+  { key: "ticketVolume", label: "Số lượng phiếu" },
+  { key: "slaMetCount", label: "SLA đạt" },
+  { key: "slaBreachedCount", label: "SLA vi phạm" },
+  { key: "slaNotConfiguredCount", label: "Chưa cấu hình SLA" },
+  { key: "responseTimeMinutes", label: "Thời gian phản hồi (phút)" },
+  { key: "resolutionTimeMinutes", label: "Thời gian xử lý (phút)" },
+];
+
+const SLA_COLUMNS: readonly IReportExportColumn[] = [
+  { key: "severityKey", label: "Mức độ" },
+  { key: "slaDefinitionKey", label: "Định nghĩa SLA" },
+  { key: "ticketCount", label: "Số phiếu" },
+  { key: "warningCount", label: "Số cảnh báo" },
+  { key: "breachCount", label: "Số vi phạm" },
+  { key: "pauseCount", label: "Số lần tạm dừng" },
+  { key: "resumeCount", label: "Số lần tiếp tục" },
+  { key: "escalationCount", label: "Số lần chuyển cấp" },
+];
+
+const abortError = (): Error => {
+  const error = new Error("Aborted");
+  error.name = "AbortError";
+  return error;
+};
+
+const throwIfAborted = (signal?: AbortSignal): void => {
+  if (signal?.aborted) throw abortError();
+};
+
+const numberOrNull = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
+const stringOrNull = (value: unknown): string | null =>
+  typeof value === "string" && value.length > 0 ? value : null;
+
+const frozenDataset = (
+  columns: readonly IReportExportColumn[],
+  rows: readonly MutableExportRow[],
+): IReportExportDataset => Object.freeze({
+  columns: Object.freeze(columns.map((column) => Object.freeze({ ...column }))),
+  rows: Object.freeze(rows.map((row) => Object.freeze({ ...row }))),
+});
+
+export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
+  private readonly prepared = new WeakMap<
+  IReportQuery,
+  Map<ReportType, IReportExportDataset>
+  >();
+  private readonly attempts = new WeakMap<IReportQuery, Map<ReportType, object>>();
+
+  public constructor(private readonly services: IReportExportDatasetAdapterServices) {}
+
+  public async count(request: ExportDatasetRequest, signal?: AbortSignal): Promise<number> {
+    const attempt = {};
+    this.deletePrepared(request);
+    this.setAttempt(request, attempt);
+    try {
+      throwIfAborted(signal);
+      const options = await this.services.filterOptions.load(signal);
+      throwIfAborted(signal);
+      const dataset = await this.createDataset(request, options, signal);
+      throwIfAborted(signal);
+      if (!this.isCurrentAttempt(request, attempt)) {
+        throw new Error("REPORT_EXPORT_DATA_UNAVAILABLE");
+      }
+      const byReportType = this.prepared.get(request.query) ?? new Map<ReportType, IReportExportDataset>();
+      byReportType.set(request.reportType, dataset);
+      this.prepared.set(request.query, byReportType);
+      this.clearAttempt(request, attempt);
+      return dataset.rows.length;
+    } catch (error) {
+      if (this.isCurrentAttempt(request, attempt)) {
+        this.deletePrepared(request);
+        this.clearAttempt(request, attempt);
+      }
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      throw new Error("REPORT_EXPORT_DATA_UNAVAILABLE");
+    }
+  }
+
+  public async load(request: ExportDatasetRequest, signal?: AbortSignal): Promise<IReportExportDataset> {
+    const byReportType = this.prepared.get(request.query);
+    const dataset = byReportType?.get(request.reportType);
+    if (!dataset) throw new Error("REPORT_EXPORT_NOT_PREPARED");
+
+    this.deletePrepared(request);
+    throwIfAborted(signal);
+    return dataset;
+  }
+
+  private async createDataset(
+    request: ExportDatasetRequest,
+    options: IReportFilterOptionSnapshot,
+    signal?: AbortSignal,
+  ): Promise<IReportExportDataset> {
+    switch (request.reportType) {
+      case "Dashboard":
+        return this.dashboardDataset(await this.services.dashboard.load(request.query, signal));
+      case "Workload":
+        return this.workloadDataset(await this.services.workload.load(request.query, options, signal));
+      case "Customer":
+        return this.customerDataset(await this.services.customerProject.load(request.query, options, signal));
+      case "SLA":
+        return this.slaDataset(await this.services.slaTimeline.load(request.query, options, signal));
+    }
+  }
+
+  private dashboardDataset(result: ReportDashboardLoadResult): IReportExportDataset {
+    if (result.state !== "ready") throw new Error("REPORT_EXPORT_DATA_UNAVAILABLE");
+    return frozenDataset(DASHBOARD_COLUMNS, DASHBOARD_METRICS.map(({ key, label }) => ({
+      metric: label,
+      value: numberOrNull(result.metrics[key]),
+    })));
+  }
+
+  private workloadDataset(rows: readonly IReportWorkloadRow[]): IReportExportDataset {
+    return frozenDataset(WORKLOAD_COLUMNS, rows.map((row) => ({
+      groupKind: stringOrNull(row.groupKind),
+      groupKey: stringOrNull(row.groupKey),
+      groupLabel: stringOrNull(row.groupLabel),
+      assigned: numberOrNull(row.assigned),
+      inProgress: numberOrNull(row.inProgress),
+      waiting: numberOrNull(row.waiting),
+      overdue: row.overdue?.kind === "count" ? numberOrNull(row.overdue.value) : null,
+      closed: numberOrNull(row.closed),
+      worklogDurationMinutes: row.worklogDuration?.kind === "minutes"
+        ? numberOrNull(row.worklogDuration.value)
+        : null,
+    })));
+  }
+
+  private customerDataset(rows: readonly IReportCustomerProjectMetrics[]): IReportExportDataset {
+    return frozenDataset(CUSTOMER_COLUMNS, rows.map((row) => ({
+      grain: stringOrNull(row.grain),
+      customerCode: stringOrNull(row.customerCode),
+      projectCode: stringOrNull(row.projectCode),
+      ticketVolume: numberOrNull(row.ticketVolume),
+      slaMetCount: numberOrNull(row.slaMetCount),
+      slaBreachedCount: numberOrNull(row.slaBreachedCount),
+      slaNotConfiguredCount: numberOrNull(row.slaNotConfiguredCount),
+      responseTimeMinutes: numberOrNull(row.responseTimeMinutes),
+      resolutionTimeMinutes: numberOrNull(row.resolutionTimeMinutes),
+    })));
+  }
+
+  private slaDataset(rows: readonly IReportSlaTimelineMetrics[]): IReportExportDataset {
+    return frozenDataset(SLA_COLUMNS, rows.map((row) => ({
+      severityKey: stringOrNull(row.severityKey),
+      slaDefinitionKey: stringOrNull(row.slaDefinitionKey),
+      ticketCount: numberOrNull(row.ticketCount),
+      warningCount: numberOrNull(row.warningCount),
+      breachCount: numberOrNull(row.breachCount),
+      pauseCount: numberOrNull(row.pauseCount),
+      resumeCount: numberOrNull(row.resumeCount),
+      escalationCount: numberOrNull(row.escalationCount),
+    })));
+  }
+
+  private deletePrepared(request: ExportDatasetRequest): void {
+    const byReportType = this.prepared.get(request.query);
+    if (!byReportType) return;
+    byReportType.delete(request.reportType);
+    if (byReportType.size === 0) this.prepared.delete(request.query);
+  }
+
+  private setAttempt(request: ExportDatasetRequest, attempt: object): void {
+    const byReportType = this.attempts.get(request.query) ?? new Map<ReportType, object>();
+    byReportType.set(request.reportType, attempt);
+    this.attempts.set(request.query, byReportType);
+  }
+
+  private isCurrentAttempt(request: ExportDatasetRequest, attempt: object): boolean {
+    return this.attempts.get(request.query)?.get(request.reportType) === attempt;
+  }
+
+  private clearAttempt(request: ExportDatasetRequest, attempt: object): void {
+    const byReportType = this.attempts.get(request.query);
+    if (!byReportType || byReportType.get(request.reportType) !== attempt) return;
+    byReportType.delete(request.reportType);
+    if (byReportType.size === 0) this.attempts.delete(request.query);
+  }
+}
+
+export default ReportExportDatasetAdapter;

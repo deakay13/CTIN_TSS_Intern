@@ -1,0 +1,166 @@
+import { mapEmailTemplateItem } from
+  "@features/dynamicForms/repositories/mappers/emailTemplateMapper";
+import { mapFormFieldItem } from
+  "@features/dynamicForms/repositories/mappers/formFieldMapper";
+import { mapFormResponseItem } from
+  "@features/dynamicForms/repositories/mappers/formResponseMapper";
+import { mapFormTemplateItem } from
+  "@features/dynamicForms/repositories/mappers/formTemplateMapper";
+import { serializeEmailTemplate } from
+  "@features/dynamicForms/repositories/serializers/emailTemplateSerializer";
+import { serializeFormField } from
+  "@features/dynamicForms/repositories/serializers/formFieldSerializer";
+import { serializeFormResponse } from
+  "@features/dynamicForms/repositories/serializers/formResponseSerializer";
+import { serializeFormTemplate } from
+  "@features/dynamicForms/repositories/serializers/formTemplateSerializer";
+
+describe("FRM SharePoint mapping", () => {
+  it("maps VersionForm and optional Effective period", () => {
+    const template = mapFormTemplateItem({
+      Title: "Đóng yêu cầu",
+      TemplateCode: "CLOSE-DEFAULT",
+      VersionForm: 1,
+      TemplateCodeVersionKey: "CLOSE-DEFAULT_1",
+      Action: "Close",
+      ScopeType: "Default",
+      ScopeValueKey: null,
+      Priority: 100,
+      Status: "Draft",
+      EffectiveFrom: null,
+      EffectiveTo: "2026-08-01T00:00:00Z",
+    });
+
+    expect(template).toMatchObject({
+      templateCode: "CLOSE-DEFAULT",
+      version: 1,
+      effectiveFrom: undefined,
+      effectiveTo: "2026-08-01T00:00:00.000Z",
+    });
+    expect(serializeFormTemplate(template)).toMatchObject({
+      VersionForm: 1,
+      TemplateCodeVersionKey: "CLOSE-DEFAULT_1",
+      EffectiveFrom: null,
+      EffectiveTo: "2026-08-01T00:00:00.000Z",
+    });
+  });
+
+  it("rejects a Form Template whose version key does not match its fields", () => {
+    expect(() => mapFormTemplateItem({
+      Title: "Đóng yêu cầu",
+      TemplateCode: "CLOSE-DEFAULT",
+      VersionForm: 2,
+      TemplateCodeVersionKey: "CLOSE-DEFAULT_1",
+      Action: "Close",
+      ScopeType: "Default",
+      ScopeValueKey: null,
+      Priority: 100,
+      Status: "Draft",
+      EffectiveFrom: null,
+      EffectiveTo: null,
+    })).toThrow("TemplateCodeVersionKey");
+  });
+
+  it("maps SharePoint Ack to the domain Acknowledgement type", () => {
+    const email = mapEmailTemplateItem({
+      TemplateType: "Ack",
+      ScopeType: "Project",
+      ScopeValueKey: "PRJ-01",
+      Priority: 10,
+      Status: "Published",
+      Subject: "Đã nhận {{TicketNumber}}",
+      Body: "Nội dung {{Summary}}",
+    });
+
+    expect(email.templateType).toBe("Acknowledgement");
+    expect(serializeEmailTemplate(email)).toMatchObject({
+      TemplateType: "Ack",
+    });
+    expect(serializeEmailTemplate(email)).not.toHaveProperty("VersionEmail");
+    expect(serializeEmailTemplate(email)).not.toHaveProperty(
+      "EmailTemplateVersionKey",
+    );
+  });
+
+  it("unwraps the SharePoint Rich Text wrapper around an email body", () => {
+    const email = mapEmailTemplateItem({
+      TemplateType: "Ack",
+      ScopeType: "Default",
+      ScopeValueKey: null,
+      Priority: 100,
+      Status: "Draft",
+      Subject: "Xác nhận {{TicketNumber}}",
+      Body: '<div class="ExternalClassF8BBED0562734B7EB488CEB79C3D6C3B">Email kiểm thử FRM&#58; &#123;&#123;Summary&#125;&#125;</div>',
+    });
+
+    expect(email.body).toBe("Email kiểm thử FRM: {{Summary}}");
+  });
+
+  it("stores extended field options in OptionsJson", () => {
+    const payload = serializeFormField({
+      fieldCode: "RootCause",
+      label: "Nguyên nhân",
+      type: "MultipleLines",
+      required: true,
+      displayOrder: 1,
+      helpText: "Mô tả nguyên nhân",
+      validation: { minLength: 5 },
+    }, 20);
+    expect(payload.TemplateIdId).toBe(20);
+    expect(mapFormFieldItem(payload)).toMatchObject({
+      fieldCode: "RootCause",
+      helpText: "Mô tả nguyên nhân",
+      validation: { minLength: 5 },
+    });
+  });
+
+  it("maps OptionsJson returned through the SharePoint Rich Text wrapper", () => {
+    expect(mapFormFieldItem({
+      FieldCode: "Field1",
+      FieldLabel: "Trường 1",
+      FieldType: "SingleLine",
+      IsRequired: false,
+      DisplayOrder: 1,
+      OptionsJson: '<div class="ExternalClass1B0D77399C43488F8491331E88073B14">&#123;&#125;</div>',
+    })).toMatchObject({
+      fieldCode: "Field1",
+      label: "Trường 1",
+      type: "SingleLine",
+    });
+  });
+
+  it("pins Form Response to TemplateCode and Version", () => {
+    const payload = serializeFormResponse({
+      id: "local",
+      ticketId: 9,
+      templateCode: "CLOSE-DEFAULT",
+      version: 1,
+      answers: { RootCause: "Network" },
+      responseSummary: "Nguyên nhân: Network",
+      submittedAt: "2026-07-30T00:00:00Z",
+    });
+    const response = mapFormResponseItem({
+      Id: 41,
+      Created: "2026-07-30T00:00:00Z",
+      TicketId: 9,
+      ...payload,
+    });
+    expect(response).toMatchObject({
+      id: "41",
+      templateCode: "CLOSE-DEFAULT",
+      version: 1,
+      answers: { RootCause: "Network" },
+    });
+  });
+
+  it("rejects invalid JSON instead of silently returning empty values", () => {
+    expect(() => mapFormFieldItem({
+      FieldCode: "Cause",
+      FieldLabel: "Cause",
+      FieldType: "MultipleLines",
+      IsRequired: false,
+      DisplayOrder: 1,
+      OptionsJson: "{broken",
+    })).toThrow("JSON hợp lệ");
+  });
+});

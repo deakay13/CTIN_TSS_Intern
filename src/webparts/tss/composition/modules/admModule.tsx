@@ -1,9 +1,9 @@
 import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { AdmRouteKey } from "@core/config/tssRoutes/modules/admRoutes";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
-import { StaffSkillsPage } from "@features/staffSkills";
-import { SupportOrganizationPage } from "@features/supportOrganization";
+import { AdmHubPage } from "@features/supportOrganization";
 import type { ITssPageModule } from "../combineTssPageModules";
 
 /**
@@ -12,25 +12,14 @@ import type { ITssPageModule } from "../combineTssPageModules";
  */
 export const useAdmPageModule = (
   runtime: TssRuntime,
+  context?: WebPartContext,
 ): ITssPageModule<AdmRouteKey> =>
   React.useMemo(
     () => ({
       key: "adm",
       pages: {
-        staffSkills: (
-          <StaffSkillsPage dataSource={runtime.adm.staffSkillDataSource} />
-        ),
-        supportOrganization: (
-          <SupportOrganizationPage
-            actor={runtime.adm.access}
-            repository={runtime.adm.supportOrganizationRepository}
-          />
-        ),
+        admHub: <AdmHubPage runtime={runtime} context={context} />,
       },
     }),
-    [
-      runtime.adm.access,
-      runtime.adm.staffSkillDataSource,
-      runtime.adm.supportOrganizationRepository,
-    ],
+    [runtime, context],
   );

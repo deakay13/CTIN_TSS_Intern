@@ -1,5 +1,36 @@
-.page { display: grid; gap: 16px; }
-.header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
-.header h1, .header p { margin: 0; }
-.header p { margin-top: 4px; color: #605e5c; }
-.actions { flex: 0 0 auto; }
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  background: #ffffff;
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+.header p {
+  margin: 4px 0 0 0;
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.actions {
+  flex: 0 0 auto;
+}

@@ -1,0 +1,167 @@
+import type {
+  IReportDrilldownRow,
+  IReportEscalationRecord,
+  IReportSlaDefinitionVersion,
+  IReportSlaTimelineEventRecord,
+  IReportTicketSlaDetail,
+  IReportTicketSlaReference,
+  IReportWorklogRecord,
+  ReportSlaTimelineEventType,
+} from "../domain/models/ReportDetailModels";
+import type { ReportSlaStatus, ReportTicketStatus } from "../domain/models/ReportFacts";
+import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
+
+const SLA_STATUSES: readonly ReportSlaStatus[] = ["On Track", "At Risk", "Breached", "Met"];
+const TIMELINE_EVENT_TYPES: readonly ReportSlaTimelineEventType[] = ["WARN", "BREACH", "PAUSE", "RESUME"];
+const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+export class ReportDetailSharePointMapper {
+  public mapDrilldown(
+    row: Record<string, unknown>,
+    state?: { readonly status?: ReportTicketStatus; readonly slaStatus?: ReportSlaStatus },
+  ): IReportDrilldownRow {
+    const customer = this.record(row.CustomerId);
+    const project = this.record(row.ProjectId);
+    const severity = this.record(row.SeverityId);
+    this.positiveId(customer.Id);
+    this.positiveId(project.Id);
+    this.positiveId(severity.Id);
+    const assignee = row.PrimaryAssignee;
+    let assigneeEmail: string | undefined;
+    if (assignee !== undefined && assignee !== null) {
+      const person = this.record(assignee);
+      this.positiveId(person.Id);
+      assigneeEmail = this.requiredEmail(person.EMail);
+    }
+    this.requiredInstant(row.Created);
+    this.optionalInstant(row.ClosedAt);
+    return {
+      ticketId: this.positiveId(row.Id),
+      ticketCode: this.requiredText(row.TicketCode),
+      status: state?.status ?? this.ticketStatus(row.Status),
+      severityCode: this.requiredText(severity.SeverityCode),
+      customerCode: this.requiredText(customer.CustomerCode),
+      projectCode: this.requiredText(project.ProjectCode),
+      assigneeEmail,
+      slaStatus: state?.slaStatus ?? this.optionalChoice(row.SlaStatus, SLA_STATUSES),
+    };
+  }
+
+  public mapSlaDetail(row: Record<string, unknown>): IReportTicketSlaDetail {
+    return {
+      ticketSlaId: this.positiveId(row.Id),
+      ticketId: this.positiveId(this.record(row.TicketId).Id),
+      slaStatus: this.choice(row.SlaStatus, SLA_STATUSES),
+      responseMinutesActual: this.optionalFiniteNumber(row.ResponseMinutesActual),
+      resolutionMinutesActual: this.optionalFiniteNumber(row.ResolutionMinutesActual),
+      responseDueAt: this.optionalInstant(row.ResponseDueAt),
+      resolutionDueAt: this.optionalInstant(row.ResolutionDueAt),
+    };
+  }
+
+  public mapWorklog(row: Record<string, unknown>): IReportWorklogRecord {
+    return {
+      ticketId: this.positiveId(this.record(row.TicketId).Id),
+      durationMinutes: this.optionalFiniteNumber(row.DurationMinutes),
+    };
+  }
+
+  public mapTicketSlaReference(row: Record<string, unknown>): IReportTicketSlaReference {
+    return {
+      ticketSlaId: this.positiveId(row.Id),
+      ticketId: this.lookupId(row, "TicketId"),
+      slaDefinitionId: this.lookupId(row, "SLADefinitionId"),
+    };
+  }
+
+  public mapSlaDefinitionVersion(row: Record<string, unknown>): IReportSlaDefinitionVersion {
+    return {
+      slaDefinitionId: this.positiveId(row.Id),
+      slaCodeVersion: this.requiredText(row.SlaCodeVersion),
+    };
+  }
+
+  public mapSlaTimelineEvent(row: Record<string, unknown>): IReportSlaTimelineEventRecord {
+    return {
+      id: this.positiveId(row.Id),
+      ticketId: this.lookupId(row, "TicketId"),
+      ticketSlaId: this.lookupId(row, "TicketSLAId"),
+      eventType: this.choice(row.EventType, TIMELINE_EVENT_TYPES),
+      occurredAt: this.requiredInstant(row.OccurredAt),
+    };
+  }
+
+  public mapEscalation(row: Record<string, unknown>): IReportEscalationRecord {
+    this.choice(row.ActivityType, ["Escalate"] as const);
+    return {
+      id: this.positiveId(row.Id),
+      ticketId: this.lookupId(row, "TicketId"),
+      occurredAt: this.requiredInstant(row.OccurredAt),
+    };
+  }
+
+  private positiveId(value: unknown): number {
+    if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) this.fail();
+    return value;
+  }
+
+  private requiredText(value: unknown): string {
+    if (typeof value !== "string" || value.trim().length === 0) this.fail();
+    return value;
+  }
+
+  private requiredEmail(value: unknown): string {
+    const email = this.requiredText(value);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) this.fail();
+    return email;
+  }
+
+  private requiredInstant(value: unknown): string {
+    if (typeof value !== "string" || !UTC_INSTANT.test(value) || !Number.isFinite(Date.parse(value)) || new Date(Date.parse(value)).toISOString() !== value) this.fail();
+    return value;
+  }
+
+  private optionalInstant(value: unknown): string | undefined {
+    return value === undefined || value === null ? undefined : this.requiredInstant(value);
+  }
+
+  private choice<T extends string>(value: unknown, choices: readonly T[]): T {
+    if (typeof value !== "string" || choices.indexOf(value as T) === -1) this.fail();
+    return value as T;
+  }
+
+  private ticketStatus(value: unknown): ReportTicketStatus {
+    const status = mapSharePointTicketStatus(value);
+    if (!status) this.fail();
+    return status;
+  }
+
+  private optionalChoice<T extends string>(value: unknown, choices: readonly T[]): T | undefined {
+    return value === undefined || value === null ? undefined : this.choice(value, choices);
+  }
+
+  private optionalFiniteNumber(value: unknown): number | undefined {
+    if (value === undefined || value === null) return undefined;
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) this.fail();
+    return value;
+  }
+
+  private record(value: unknown): Record<string, unknown> {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) this.fail();
+    return value as Record<string, unknown>;
+  }
+
+  private lookupId(row: Record<string, unknown>, field: string): number {
+    const expanded = row[field];
+    if (typeof expanded === "object" && expanded !== null && !Array.isArray(expanded)) {
+      return this.positiveId((expanded as Record<string, unknown>).Id);
+    }
+    return this.positiveId(row[`${field}Id`]);
+  }
+
+  private fail(): never {
+    throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+  }
+}
+
+export default ReportDetailSharePointMapper;
