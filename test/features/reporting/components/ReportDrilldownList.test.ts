@@ -1,0 +1,174 @@
+import { DefaultButton, DetailsList, PrimaryButton, initializeIcons } from "@fluentui/react";
+import * as React from "react";
+import { act, create } from "react-test-renderer";
+
+jest.mock("@fluentui/react", () => {
+  const actual = jest.requireActual("@fluentui/react");
+  const ReactRuntime = require("react");
+  return {
+    ...actual,
+    DetailsList: ({ columns, items }: { columns: Array<{ key: string; onRender?: (item: unknown) => unknown }>; items: unknown[] }) =>
+      ReactRuntime.createElement("div", { "data-fluent-details-list": true }, columns.map((column) =>
+        column.onRender ? ReactRuntime.createElement("span", { key: column.key }, column.onRender(items[0])) : null)),
+  };
+});
+
+import ReportDrilldownList from "../../../../src/features/reporting/components/phase2/ReportDrilldownList";
+import { ticket } from "../helpers/reportPhase2Fixtures";
+
+initializeIcons(undefined, { disableWarnings: true });
+
+if (typeof globalThis.window === "undefined") {
+  Object.assign(globalThis, {
+    window: {
+      innerHeight: 768,
+      innerWidth: 1025,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      clearTimeout,
+      setTimeout,
+    },
+  });
+}
+
+describe("ReportDrilldownList", () => {
+  it("opens the selected ticket by its ID from the desktop table", () => {
+    const onOpenTicket = jest.fn();
+    const renderer = create(React.createElement(ReportDrilldownList, {
+      state: { kind: "ready", population: { kind: "Metric", metric: "breached" }, page: { rows: [ticket({ ticketId: 42 })] } },
+      layoutMode: "desktop",
+      onOpenTicket,
+      onNext: jest.fn(),
+      onPrevious: jest.fn(),
+      onRetry: jest.fn(),
+      onClose: jest.fn(),
+    }));
+    const openButton = renderer.root.findAllByType(PrimaryButton)
+      .find((button) => button.props.text === "Mở phiếu")!;
+
+    openButton.props.onClick();
+
+    expect(renderer.root.findByType(DetailsList)).toBeDefined();
+    expect(JSON.stringify(renderer.toJSON())).toContain("Nghiêm trọng");
+    expect(onOpenTicket).toHaveBeenCalledWith(42);
+  });
+
+  it("uses semantic cards instead of table columns in mobile mode", () => {
+    const renderer = create(React.createElement(ReportDrilldownList, {
+      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket()] } },
+      layoutMode: "mobile",
+      onOpenTicket: jest.fn(),
+      onNext: jest.fn(),
+      onPrevious: jest.fn(),
+      onRetry: jest.fn(),
+      onClose: jest.fn(),
+    }));
+
+    expect(renderer.root.findAllByType(DetailsList)).toHaveLength(0);
+    expect(renderer.root.findByProps({ "data-layout": "phase2-mobile" })).toBeDefined();
+    expect(renderer.root.findAllByProps({ "data-report-row": "drilldown-card" })).toHaveLength(1);
+    expect(JSON.stringify(renderer.toJSON())).toContain("Đang xử lý");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("In Progress");
+  });
+
+  it("keeps the horizontal table region keyboard reachable and disables Previous on page one", () => {
+    const onPrevious = jest.fn();
+    const renderer = create(React.createElement(ReportDrilldownList, {
+      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket()], nextLink: "opaque-next" } },
+      layoutMode: "tablet",
+      canPrevious: false,
+      onOpenTicket: jest.fn(),
+      onNext: jest.fn(),
+      onPrevious,
+      onRetry: jest.fn(),
+      onClose: jest.fn(),
+    }));
+    const previous = renderer.root.findAllByType(require("@fluentui/react").DefaultButton)
+      .find((button) => button.props.text === "Trang trước")!;
+    const table = renderer.root.findByProps({ "data-report-region": "drilldown-table" });
+
+    previous.props.onClick();
+
+    expect(previous.props.disabled).toBe(true);
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(table.props).toMatchObject({ tabIndex: 0, "aria-label": "Danh sách phiếu, có thể cuộn ngang" });
+  });
+
+  it("focuses the mobile result only after a user retry finishes", () => {
+    const focus = jest.fn();
+    const onRetry = jest.fn();
+    const population = { kind: "Metric", metric: "open" } as const;
+    const common = {
+      layoutMode: "mobile" as const,
+      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry, onClose: jest.fn(),
+    };
+    const renderer = create(React.createElement(ReportDrilldownList, {
+      ...common,
+      state: { kind: "error", population, message: "REPORT_DETAIL_QUERY_FAILED" },
+    }), {
+      createNodeMock: (element) => element.props["data-focus-target"] === "drilldown-mobile" ? { focus } : {},
+    });
+
+    act(() => undefined);
+    expect(focus).not.toHaveBeenCalled();
+    act(() => { renderer.root.findByType(DefaultButton).props.onClick(); });
+    act(() => { renderer.update(React.createElement(ReportDrilldownList, { ...common, state: { kind: "loading", population } })); });
+    expect(focus).not.toHaveBeenCalled();
+    act(() => { renderer.update(React.createElement(ReportDrilldownList, {
+      ...common,
+      state: { kind: "ready", population, page: { rows: [ticket()] } },
+    })); });
+
+    expect(renderer.root.findByProps({ "data-focus-target": "drilldown-mobile" }).props.tabIndex).toBe(-1);
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["open", "next", "retry"] as const)("focuses the empty result after a user %s transition", (transition) => {
+    const focus = jest.fn();
+    const population = { kind: "Metric", metric: "open" } as const;
+    const common = {
+      layoutMode: "desktop" as const,
+      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry: jest.fn(), onClose: jest.fn(),
+    };
+    const initialState = transition === "open"
+      ? { kind: "closed" as const }
+      : transition === "next"
+        ? { kind: "ready" as const, population, page: { rows: [ticket()], nextLink: "opaque-next" } }
+        : { kind: "error" as const, population, message: "REPORT_DETAIL_QUERY_FAILED" };
+    const renderer = create(React.createElement(ReportDrilldownList, {
+      ...common,
+      focusRequestVersion: 0,
+      state: initialState,
+    }), {
+      createNodeMock: (element) => element.props["data-focus-target"] === "drilldown-empty" ? { focus } : {},
+    });
+    act(() => undefined);
+
+    if (transition === "next") {
+      act(() => { renderer.root.findAllByType(PrimaryButton).find((button) => button.props.text === "Trang sau")!.props.onClick(); });
+    } else if (transition === "retry") {
+      act(() => { renderer.root.findAllByType(DefaultButton).find((button) => button.props.text === "Thử lại danh sách")!.props.onClick(); });
+    }
+    act(() => { renderer.update(React.createElement(ReportDrilldownList, {
+      ...common,
+      focusRequestVersion: transition === "open" ? 1 : 0,
+      state: { kind: "loading", population },
+    })); });
+    expect(focus).not.toHaveBeenCalled();
+    act(() => { renderer.update(React.createElement(ReportDrilldownList, {
+      ...common,
+      focusRequestVersion: transition === "open" ? 1 : 0,
+      state: { kind: "empty", population },
+    })); });
+
+    expect(renderer.root.findByProps({ "data-focus-target": "drilldown-empty" }).props.tabIndex).toBe(-1);
+    expect(focus).toHaveBeenCalledTimes(1);
+    act(() => { renderer.update(React.createElement(ReportDrilldownList, {
+      ...common,
+      focusRequestVersion: transition === "open" ? 1 : 0,
+      state: { kind: "ready", population, page: { rows: [ticket()] } },
+    })); });
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+});

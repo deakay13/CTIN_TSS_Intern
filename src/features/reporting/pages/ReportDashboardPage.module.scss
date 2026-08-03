@@ -1,0 +1,327 @@
+.page {
+  display: grid;
+  gap: 24px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.header {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.header h1,
+.description,
+.sectionTitle {
+  margin: 0;
+}
+
+.filterPanel {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.filterPanel .sectionTitle {
+  margin-bottom: 0;
+}
+
+.filterGrid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.filterGroup {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.filterGroup :global(.ms-Dropdown-container),
+.filterGroup :global(.ms-DatePicker),
+.dateRange > * {
+  min-width: 0;
+}
+
+.filterPanel :global(.ms-Label),
+.filterLegend {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.filterLegend {
+  color: #323130;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.dateRange {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.filterActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.applyAction,
+.applyAction :global(.ms-Button),
+.filterActions :global(.ms-Button) {
+  min-height: 44px;
+}
+
+.description {
+  color: #605e5c;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+
+.toolbar {
+  align-items: center;
+  background: #f3f2f1;
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+
+.period {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.period span,
+.kpiLabel {
+  color: #605e5c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.statusBadge {
+  border: 1px solid #c7e0f4;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  padding: 1px 10px;
+  white-space: nowrap;
+}
+
+.status_loading,
+.status_calculating {
+  background: #eff6fc;
+  border-color: #c7e0f4;
+  color: #004578;
+}
+
+.status_ready {
+  background: #f1faf1;
+  border-color: #92c353;
+  color: #0b6a0b;
+}
+
+.status_empty,
+.status_stale {
+  background: #fff4ce;
+  border-color: #ffb900;
+  color: #6a4b00;
+}
+
+.status_error {
+  background: #fde7e9;
+  border-color: #f1707b;
+  color: #a4262c;
+}
+
+.action :global(.ms-Button) {
+  min-height: 44px;
+}
+
+.retryAction {
+  min-height: 44px;
+}
+
+.sectionTitle {
+  color: #323130;
+  font-size: 18px;
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+
+.kpiGrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kpiItem {
+  min-width: 0;
+}
+
+.kpiCard {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.kpiAction {
+  appearance: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  min-height: 44px;
+  text-align: left;
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+  width: 100%;
+}
+
+.kpiAction:hover {
+  border-color: #8a8886;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  transform: translateY(-1px);
+}
+
+.kpiAction:focus-visible,
+.phase3FocusShell:focus-visible {
+  outline: 2px solid #0078d4;
+  outline-offset: 2px;
+}
+
+.reportRegions {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.reportRegion,
+.phase3FocusShell {
+  min-width: 0;
+}
+
+.phasePlaceholder {
+  background: #f3f2f1;
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+  color: #605e5c;
+  padding: 16px;
+}
+
+.kpiValue {
+  color: #323130;
+  font-size: 28px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1025px) {
+  .reportRegions {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .filterGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .timeFilterGroup {
+    grid-column: span 2;
+  }
+
+  .dateRange {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpiGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .filterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .timeFilterGroup {
+    grid-column: span 2;
+  }
+
+  .dateRange {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .header,
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .action,
+  .action :global(.ms-Button) {
+    width: 100%;
+  }
+
+  .filterGrid,
+  .dateRange {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filterActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .applyAction,
+  .applyAction :global(.ms-Button),
+  .filterActions :global(.ms-Button) {
+    width: 100%;
+  }
+
+  .kpiGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page * {
+    scroll-behavior: auto;
+  }
+
+  .kpiAction {
+    transition: none;
+  }
+}

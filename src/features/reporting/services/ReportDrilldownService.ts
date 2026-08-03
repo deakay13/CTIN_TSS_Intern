@@ -1,0 +1,102 @@
+import type {
+  IReportDrilldownRow,
+  IReportPage,
+  IReportPageRequest,
+  IReportSlaRiskRow,
+  ReportDrilldownPopulation,
+} from "../domain/models/ReportDetailModels";
+import type { IReportFilterOptionSnapshot } from "../domain/models/ReportFilterOptions";
+import type { IReportQuery } from "../domain/models/ReportQuery";
+import { REPORT_MAX_TICKETS } from "../config/reportSharePointSchema";
+import ReportDetailRequestPolicy from "../domain/policies/ReportDetailRequestPolicy";
+import type { IReportDetailReadService } from "./interfaces/IReportDetailReadService";
+import ReportFilterOptionService from "./ReportFilterOptionService";
+import ReportQueryService, { isSupportedUtcIsoInstant } from "./ReportQueryService";
+
+export interface IReportDrilldownRequest {
+  readonly query: IReportQuery;
+  readonly options: IReportFilterOptionSnapshot;
+  readonly population: ReportDrilldownPopulation;
+  readonly page: IReportPageRequest;
+  readonly signal?: AbortSignal;
+}
+
+export class ReportDrilldownService {
+  private readonly requestPolicy = new ReportDetailRequestPolicy();
+
+  public constructor(
+    private readonly detailReader: Pick<IReportDetailReadService, "loadDrilldown" | "loadSlaRisk">,
+    private readonly queryService: ReportQueryService,
+    private readonly optionService: ReportFilterOptionService,
+  ) {}
+
+  public async loadPage(request: IReportDrilldownRequest): Promise<IReportPage<IReportDrilldownRow>> {
+    const normalized = this.requestPolicy.normalize({
+      query: this.queryService.normalize(request.query),
+      population: request.population,
+      page: request.page,
+    });
+    const resolvedFilter = this.optionService.resolve(normalized.query.filter, request.options);
+
+    try {
+      return await this.detailReader.loadDrilldown({
+        query: normalized.query,
+        resolvedFilter,
+        population: normalized.population,
+        page: normalized.page,
+        signal: request.signal,
+      });
+    } catch (error) {
+      this.rethrowSafe(error);
+    }
+  }
+
+  public async loadSlaRisk(
+    query: IReportQuery,
+    options: IReportFilterOptionSnapshot,
+    asOfUtc: string,
+    signal?: AbortSignal,
+  ): Promise<readonly IReportSlaRiskRow[]> {
+    const normalizedQuery = this.queryService.normalize(query);
+    if (!isSupportedUtcIsoInstant(asOfUtc)) throw new Error("REPORT_DETAIL_REQUEST_INVALID");
+    const resolvedFilter = this.optionService.resolve(normalizedQuery.filter, options);
+
+    try {
+      const rows: IReportSlaRiskRow[] = [];
+      const seenContinuations = new Set<string>();
+      let nextLink: string | undefined;
+      do {
+        const result = await this.detailReader.loadSlaRisk({
+          query: normalizedQuery,
+          resolvedFilter,
+          asOfUtc,
+          page: { pageSize: 200, ...(nextLink ? { nextLink } : {}) },
+          signal,
+        });
+        this.assertSlaRiskPage(result);
+        rows.push(...result.rows);
+        if (rows.length > REPORT_MAX_TICKETS) throw new Error("REPORT_DETAIL_BUDGET_EXCEEDED");
+        nextLink = result.nextLink;
+        if (nextLink && seenContinuations.has(nextLink)) throw new Error("REPORT_DETAIL_CONTINUATION_INVALID");
+        if (nextLink) seenContinuations.add(nextLink);
+      } while (nextLink);
+      return rows;
+    } catch (error) {
+      this.rethrowSafe(error);
+    }
+  }
+
+  private rethrowSafe(error: unknown): never {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    throw new Error("REPORT_DETAIL_QUERY_FAILED");
+  }
+
+  private assertSlaRiskPage(page: IReportPage<IReportSlaRiskRow>): void {
+    if (!page || !Array.isArray(page.rows) || page.rows.length > 200 ||
+      (page.nextLink !== undefined && (typeof page.nextLink !== "string" || page.nextLink.length === 0 || page.rows.length === 0))) {
+      throw new Error("REPORT_DETAIL_QUERY_FAILED");
+    }
+  }
+}
+
+export default ReportDrilldownService;

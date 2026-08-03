@@ -1,0 +1,125 @@
+import type { IReportWorkloadRow } from "../models/ReportDetailModels";
+import type { ReportSlaStatus, ReportTicketStatus } from "../models/ReportFacts";
+
+export interface IReportWorkloadTicket {
+  readonly ticketId: number;
+  readonly status: ReportTicketStatus;
+  readonly teamKey?: string;
+  readonly teamLabel?: string;
+  readonly assigneeEmail?: string;
+  readonly assigneeLabel?: string;
+}
+
+export interface IReportWorkloadTicketSla {
+  readonly ticketId: number;
+  readonly slaStatus: ReportSlaStatus;
+}
+
+export interface IReportWorklogDuration {
+  readonly ticketId: number;
+  readonly durationMinutes?: number;
+}
+
+export interface IReportWorkloadInput {
+  readonly tickets: readonly IReportWorkloadTicket[];
+  readonly ticketSla: readonly IReportWorkloadTicketSla[];
+  readonly worklogs: readonly IReportWorklogDuration[];
+}
+
+interface IWorkloadGroup {
+  readonly groupKind: IReportWorkloadRow["groupKind"];
+  readonly groupKey: string;
+  readonly groupLabel: string;
+  readonly ticketIds: Set<number>;
+}
+
+const normalizeKey = (value: string | undefined): string | undefined => {
+  const normalized = value?.trim();
+  return normalized ? normalized : undefined;
+};
+
+const normalizeEmail = (value: string | undefined): string | undefined => {
+  const normalized = normalizeKey(value);
+  return normalized?.toLowerCase();
+};
+
+const isTicketId = (value: number): boolean => Number.isInteger(value) && value > 0;
+
+export class ReportWorkloadPolicy {
+  public calculate(input: IReportWorkloadInput): readonly IReportWorkloadRow[] {
+    const groups = new Map<string, IWorkloadGroup>();
+    const ticketsById = new Map<number, IReportWorkloadTicket>();
+
+    input.tickets.forEach((ticket) => {
+      if (!isTicketId(ticket.ticketId)) return;
+      if (!ticketsById.has(ticket.ticketId)) ticketsById.set(ticket.ticketId, ticket);
+      this.addGroup(groups, "SupportTeam", normalizeKey(ticket.teamKey), normalizeKey(ticket.teamLabel), ticket.ticketId);
+      this.addGroup(groups, "Engineer", normalizeEmail(ticket.assigneeEmail), normalizeKey(ticket.assigneeLabel), ticket.ticketId);
+    });
+
+    const worklogsByTicketId = new Map<number, IReportWorklogDuration[]>();
+    input.worklogs.forEach((worklog) => {
+      if (!ticketsById.has(worklog.ticketId)) return;
+      const values = worklogsByTicketId.get(worklog.ticketId) ?? [];
+      values.push(worklog);
+      worklogsByTicketId.set(worklog.ticketId, values);
+    });
+
+    return Array.from(groups.values())
+      .map((group) => this.toRow(group, ticketsById, worklogsByTicketId))
+      .sort((left, right) => left.groupKind === right.groupKind
+        ? left.groupKey.localeCompare(right.groupKey)
+        : left.groupKind === "SupportTeam" ? -1 : 1);
+  }
+
+  private addGroup(
+    groups: Map<string, IWorkloadGroup>,
+    groupKind: IReportWorkloadRow["groupKind"],
+    groupKey: string | undefined,
+    groupLabel: string | undefined,
+    ticketId: number,
+  ): void {
+    if (!groupKey) return;
+    const key = `${groupKind}:${groupKey}`;
+    const group = groups.get(key) ?? {
+      groupKind,
+      groupKey,
+      groupLabel: groupLabel ?? groupKey,
+      ticketIds: new Set<number>(),
+    };
+    group.ticketIds.add(ticketId);
+    groups.set(key, group);
+  }
+
+  private toRow(
+    group: IWorkloadGroup,
+    ticketsById: ReadonlyMap<number, IReportWorkloadTicket>,
+    worklogsByTicketId: ReadonlyMap<number, readonly IReportWorklogDuration[]>,
+  ): IReportWorkloadRow {
+    const tickets = Array.from(group.ticketIds)
+      .map((ticketId) => ticketsById.get(ticketId))
+      .filter((ticket): ticket is IReportWorkloadTicket => ticket !== undefined);
+    const worklogs = tickets.reduce<IReportWorklogDuration[]>((values, ticket) => {
+      values.push(...(worklogsByTicketId.get(ticket.ticketId) ?? []));
+      return values;
+    }, []);
+    const durationAvailable = worklogs.length > 0 &&
+      worklogs.every((worklog) => Number.isFinite(worklog.durationMinutes) && (worklog.durationMinutes as number) >= 0);
+
+    return {
+      groupKind: group.groupKind,
+      groupKey: group.groupKey,
+      groupLabel: group.groupLabel,
+      assigned: tickets.length,
+      inProgress: tickets.filter((ticket) => ticket.status === "In Progress").length,
+      waiting: tickets.filter((ticket) => ticket.status === "Waiting").length,
+      overdue: { kind: "unavailable" },
+      closed: tickets.filter((ticket) => ticket.status === "Closed").length,
+      worklogDuration: durationAvailable
+        ? { kind: "minutes", value: worklogs.reduce((sum, worklog) => sum + (worklog.durationMinutes as number), 0) }
+        : { kind: "unavailable" },
+    };
+  }
+}
+
+export default ReportWorkloadPolicy;

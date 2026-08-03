@@ -1,0 +1,97 @@
+import type * as ExcelJSModule from "exceljs";
+
+import type { IReportExportDataset } from "../../../../src/features/reporting/domain/models/ReportExport";
+import ReportExcelWriter from "../../../../src/features/reporting/services/ReportExcelWriter";
+
+const ExcelJS = require("exceljs/dist/exceljs.min.js") as typeof ExcelJSModule;
+
+const dataset: IReportExportDataset = {
+  columns: [
+    { key: "value", label: "Giá trị" },
+    { key: "url", label: "URL" },
+    { key: "enabled", label: "Enabled" },
+    { key: "count", label: "Count" },
+  ],
+  rows: [{ value: "normal", url: "https://ctin.vn/report", enabled: true, count: 12.5 }],
+};
+
+const datasetWith = (value: string): IReportExportDataset => ({
+  columns: [{ key: "value", label: "Giá trị" }],
+  rows: [{ value }],
+});
+
+describe("ReportExcelWriter", () => {
+  it("creates a readable xlsx workbook without formulas or links", async () => {
+    const excel = new ReportExcelWriter(() => new Date("2026-08-01T00:00:00.000Z"));
+
+    const artifact = await excel.write("Workload", dataset);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(artifact.bytes as unknown as ArrayBuffer);
+    const sheet = workbook.worksheets[0];
+
+    expect(artifact.fileName).toBe("rep-workload-20260801.xlsx");
+    expect(artifact.mimeType).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    expect(workbook.worksheets).toHaveLength(1);
+    expect(sheet.name).toBe("Workload");
+    expect(sheet.getCell("A1").value).toBe("Giá trị");
+    expect(sheet.getCell("A2").type).not.toBe(ExcelJS.ValueType.Formula);
+    expect(sheet.getCell("A2").hyperlink).toBeUndefined();
+    expect(sheet.getCell("B2").value).toBe("https://ctin.vn/report");
+    expect(sheet.getCell("B2").hyperlink).toBeUndefined();
+    expect(sheet.getCell("C2").value).toBe(true);
+    expect(sheet.getCell("D2").value).toBe(12.5);
+    expect(sheet.views).toEqual(expect.arrayContaining([expect.objectContaining({ state: "frozen", ySplit: 1 })]));
+  });
+
+  it.each(["=1+1", "+cmd", "-2+3", "@SUM(A1)"])(
+    "writes formula-leading value %s as plain text",
+    async (dangerous) => {
+      const excel = new ReportExcelWriter(() => new Date("2026-08-01T00:00:00.000Z"));
+      const artifact = await excel.write("Dashboard", datasetWith(dangerous));
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(artifact.bytes as unknown as ArrayBuffer);
+      const cell = workbook.worksheets[0].getCell("A2");
+
+      expect(cell.value).toBe(`'${dangerous}`);
+      expect(cell.type).not.toBe(ExcelJS.ValueType.Formula);
+    },
+  );
+
+  it.each([
+    ["tab", "\t=1+1", "'\t=1+1"],
+    ["carriage return", "\r=1+1", "'\n=1+1"],
+    ["line feed", "\n=1+1", "'\n=1+1"],
+    ["spaces", "  +cmd", "'  +cmd"],
+    ["form feed", "\f@SUM(A1)", "'@SUM(A1)"],
+    ["vertical tab", "\v-2+3", "'-2+3"],
+  ])("writes a formula marker after leading %s as plain text", async (_caseName, dangerous, expectedRoundTrip) => {
+    const excel = new ReportExcelWriter(() => new Date("2026-08-01T00:00:00.000Z"));
+    const artifact = await excel.write("Dashboard", datasetWith(dangerous));
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(artifact.bytes as unknown as ArrayBuffer);
+    const cell = workbook.worksheets[0].getCell("A2");
+
+    expect(cell.value).toBe(expectedRoundTrip);
+    expect(cell.type).not.toBe(ExcelJS.ValueType.Formula);
+    expect(cell.hyperlink).toBeUndefined();
+  });
+
+  it.each([
+    ["missing", {}],
+    ["undefined", { value: undefined }],
+    ["infinite", { value: Number.POSITIVE_INFINITY }],
+  ])("rejects a %s cell before creating a workbook", async (_caseName, row) => {
+    const excel = new ReportExcelWriter(() => new Date("2026-08-01T00:00:00.000Z"));
+
+    await expect(excel.write("Dashboard", {
+      columns: [{ key: "value", label: "Giá trị" }],
+      rows: [row],
+    } as unknown as IReportExportDataset)).rejects.toThrow("INVALID_REPORT_EXPORT_DATASET");
+  });
+
+  it("rejects an invalid runtime report type with a safe code", async () => {
+    const excel = new ReportExcelWriter(() => new Date("2026-08-01T00:00:00.000Z"));
+
+    await expect(excel.write("Other" as never, dataset)).rejects.toThrow("INVALID_REPORT_EXPORT_TYPE");
+  });
+});

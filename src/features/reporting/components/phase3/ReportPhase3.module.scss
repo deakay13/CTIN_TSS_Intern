@@ -1,0 +1,76 @@
+.panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.exportSection {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.heading {
+  color: #323130;
+  font-size: 18px;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.exportActions,
+.dialogActions {
+  margin-top: 4px;
+}
+
+.exportActions :global(.ms-Button),
+.dialogActions :global(.ms-Button) {
+  min-height: 44px;
+}
+
+.confirmationSummary {
+  margin: 0 0 16px;
+}
+
+.confirmationDetails {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.confirmationDetails div {
+  display: grid;
+  gap: 2px;
+}
+
+.confirmationDetails dt {
+  color: #605e5c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.confirmationDetails dd {
+  margin: 0;
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .exportSection {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 768px) {
+  .exportSection {
+    padding: 12px;
+  }
+
+  .exportActions,
+  .dialogActions,
+  .exportActions :global(.ms-Button),
+  .dialogActions :global(.ms-Button) {
+    width: 100%;
+  }
+}

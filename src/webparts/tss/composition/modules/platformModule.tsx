@@ -1,9 +1,14 @@
 import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { PlatformRouteKey } from "@core/config/tssRoutes/modules/platformRoutes";
 import type { ICurrentUser } from "@core/models";
 import { OnCallPage } from "@features/onCall";
-import { OperationsDashboardPage } from "@features/operationsDashboard";
+import {
+  createReportServices,
+  createUnavailableReportRuntimeAccess,
+  ReportDashboardPage,
+} from "@features/reporting";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/TicketCreateRoutePage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
@@ -11,10 +16,19 @@ import { TicketIntakeRoutePage } from "@features/tickets/pages/intakePage/Ticket
 import type { ITssPageModule } from "../combineTssPageModules";
 
 export const usePlatformPageModule = (
+  context: WebPartContext,
   currentUser: ICurrentUser,
   runtime: TssRuntime,
 ): ITssPageModule<PlatformRouteKey> => {
   const { adm, mdm, platform, sla } = runtime;
+  const reportRuntimeAccess = React.useMemo(
+    () => createUnavailableReportRuntimeAccess(currentUser.email),
+    [currentUser.email],
+  );
+  const reporting = React.useMemo(
+    () => createReportServices(context, reportRuntimeAccess),
+    [context, reportRuntimeAccess],
+  );
   const triageOptions = React.useMemo(
     () =>
       sla.slaPolicies
@@ -48,9 +62,10 @@ export const usePlatformPageModule = (
       key: "platform",
       pages: {
         dashboard: (
-          <OperationsDashboardPage
-            access={adm.access}
-            dataSource={platform.operationsDashboardDataSource}
+          <ReportDashboardPage
+            access={reportRuntimeAccess.savedViews}
+            services={reporting}
+            buildOwnerEmail={currentUser.email}
           />
         ),
         tickets: (
@@ -150,11 +165,12 @@ export const usePlatformPageModule = (
       mdm.assets,
       mdm.supportCategories,
       mdm.supportProjects,
-      platform.operationsDashboardDataSource,
       platform.operationsRuntime,
       platform.ticketCommands,
       platform.ticketDataSource,
       platform.ticketIntakeDataSource,
+      reporting,
+      reportRuntimeAccess.savedViews,
       triageOptions,
     ],
   );

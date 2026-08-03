@@ -1,0 +1,418 @@
+import {
+  REPORT_DETAIL_PAGE_SIZE,
+} from "../config/reportDetailSharePointSchema";
+import type {
+  IReportDetailContext,
+  IReportCustomerProjectMetrics,
+  IReportDrilldownRow,
+  IReportPage,
+  IReportPageRequest,
+  IReportSlaRiskRow,
+  IReportSlaTimelineMetrics,
+  ReportDrilldownPopulation,
+} from "../domain/models/ReportDetailModels";
+import type { IReportQuery } from "../domain/models/ReportQuery";
+import type { IResolvedReportFilter } from "../domain/models/ReportFilterOptions";
+import ReportMetricPopulationPolicy from "../domain/policies/ReportMetricPopulationPolicy";
+import ReportStateReconstructor from "../domain/policies/ReportStateReconstructor";
+import ReportDetailContinuationPolicy from "../domain/policies/ReportDetailContinuationPolicy";
+import ReportWorkBudget from "../domain/policies/ReportWorkBudget";
+import ReportCustomerSlaPolicy from "../domain/policies/ReportCustomerSlaPolicy";
+import ReportQueryService from "./ReportQueryService";
+import type { IReportRepository, IReportSourceData } from "../repositories/interfaces/IReportRepository";
+import type { IReportDetailRepository } from "../repositories/interfaces/IReportDetailRepository";
+import type { IReportDetailReadService } from "./interfaces/IReportDetailReadService";
+
+type ISourceRepository = Pick<IReportRepository, "loadSourceData">;
+
+export class ReportDetailReadService implements Pick<IReportDetailReadService, "loadDrilldown" | "loadSlaRisk" | "loadCustomerProject" | "loadSlaTimeline"> {
+  private readonly queryService = new ReportQueryService();
+  private readonly reconstructor = new ReportStateReconstructor();
+  private readonly populationPolicy = new ReportMetricPopulationPolicy();
+  private readonly continuationPolicy = new ReportDetailContinuationPolicy();
+  private readonly customerSlaPolicy = new ReportCustomerSlaPolicy();
+  private readonly sourceRepository: ISourceRepository;
+
+  public constructor(
+    private readonly dataRepository: IReportDetailRepository,
+    sourceRepository: ISourceRepository,
+  ) {
+    this.sourceRepository = sourceRepository;
+  }
+
+  public async loadDrilldown(request: IReportDetailContext & {
+    readonly population: ReportDrilldownPopulation;
+    readonly page: IReportPageRequest;
+  }): Promise<IReportPage<IReportDrilldownRow>> {
+    const normalizedQuery = this.queryService.normalize(request.query);
+    const page = this.validatePage(request.page);
+    const population = this.normalizePopulation(request.population);
+    const key = this.continuationPolicy.requestKey(normalizedQuery, request.resolvedFilter);
+    const offset = this.continuationPolicy.resolve(page.nextLink, key, population);
+    const budget = new ReportWorkBudget(undefined, request.signal);
+    const buildStartedAt = new Date().toISOString();
+    const source = await this.loadSource(
+      normalizedQuery,
+      request.resolvedFilter,
+      budget,
+      buildStartedAt,
+      request.signal,
+    );
+    const cutoff = this.reconstruct(normalizedQuery, source, buildStartedAt);
+    const ids = this.selectPopulationIds(
+      normalizedQuery,
+      population,
+      source,
+      cutoff,
+      buildStartedAt,
+    );
+    const exactRows = population.kind === "CustomerProject"
+      ? (await this.hydrateDrilldownRows(ids, cutoff, budget, request.signal))
+        .filter((row) => this.matchesCustomerProject(row, population))
+      : undefined;
+    const total = exactRows?.length ?? ids.length;
+    const result = exactRows
+      ? exactRows.slice(offset, offset + page.pageSize)
+      : await this.hydrateDrilldownRows(
+        ids.slice(offset, offset + page.pageSize),
+        cutoff,
+        budget,
+        request.signal,
+      );
+    const nextOffset = offset + result.length;
+    return {
+      rows: result,
+      nextLink: nextOffset < total
+        ? this.continuationPolicy.create(key, population, nextOffset)
+        : undefined,
+    };
+  }
+
+  public async loadSlaRisk(request: IReportDetailContext & {
+    readonly asOfUtc: string;
+    readonly page: IReportPageRequest;
+  }): Promise<IReportPage<IReportSlaRiskRow>> {
+    const normalizedQuery = this.queryService.normalize(request.query);
+    const asOfUtc = this.assertUtcInstant(request.asOfUtc);
+    const page = this.validatePage(request.page);
+    const key = this.continuationPolicy.requestKey(normalizedQuery, request.resolvedFilter);
+    const offset = this.continuationPolicy.resolve(page.nextLink, key, "SlaRisk");
+    const budget = new ReportWorkBudget(undefined, request.signal);
+    const buildStartedAt = new Date().toISOString();
+    const source = await this.loadSource(
+      normalizedQuery,
+      request.resolvedFilter,
+      budget,
+      buildStartedAt,
+      request.signal,
+    );
+    const cutoff = this.reconstruct(normalizedQuery, source, buildStartedAt);
+    const riskIds = source.tickets
+      .map((ticket) => ticket.id)
+      .filter((id) => {
+        const status = cutoff.slaStatusByTicketId.get(id);
+        return status === "At Risk" || status === "Breached";
+      })
+      .sort((left, right) => left - right);
+    const [ticketRows, slaRows] = await Promise.all([
+      this.dataRepository.loadTicketRows(riskIds, budget, request.signal),
+      this.dataRepository.loadSlaRows(riskIds, budget, request.signal),
+    ]);
+    const ticketsById = new Map(ticketRows.map((row) => [row.ticketId, row]));
+    const slaByTicketId = new Map(slaRows.map((row) => [row.ticketId, row]));
+    const results = riskIds.map((id) => {
+      const ticket = ticketsById.get(id);
+      const sla = slaByTicketId.get(id);
+      const slaStatus = cutoff.slaStatusByTicketId.get(id);
+      if (!ticket || !sla || (slaStatus !== "At Risk" && slaStatus !== "Breached")) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+      return {
+        ...ticket,
+        status: cutoff.ticketStatusByTicketId.get(id),
+        slaStatus,
+        resolutionDueAt: sla.resolutionDueAt,
+        remainingMinutes: sla.resolutionDueAt === undefined
+          ? undefined
+          : Math.trunc((Date.parse(sla.resolutionDueAt) - Date.parse(asOfUtc)) / 60000),
+      };
+    });
+    results.sort((left, right) => {
+      const due = this.compareOptionalInstant(left.resolutionDueAt, right.resolutionDueAt);
+      if (due !== 0) return due;
+      const severity = this.compareCodePoints(left.severityCode, right.severityCode);
+      if (severity !== 0) return severity;
+      const project = this.compareCodePoints(left.projectCode, right.projectCode);
+      return project !== 0 ? project : left.ticketId - right.ticketId;
+    });
+    const rows = results.slice(offset, offset + page.pageSize);
+    const nextOffset = offset + rows.length;
+    return {
+      rows,
+      nextLink: nextOffset < results.length
+        ? this.continuationPolicy.create(key, "SlaRisk", nextOffset)
+        : undefined,
+    };
+  }
+
+  public async loadCustomerProject(request: IReportDetailContext): Promise<readonly IReportCustomerProjectMetrics[]> {
+    const normalizedQuery = this.queryService.normalize(request.query);
+    const budget = new ReportWorkBudget(undefined, request.signal);
+    const source = await this.loadSource(
+      normalizedQuery,
+      request.resolvedFilter,
+      budget,
+      new Date().toISOString(),
+      request.signal,
+    );
+    const ticketIds = source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
+    if (ticketIds.length === 0) return [];
+    const [ticketRows, slaRows] = await Promise.all([
+      this.dataRepository.loadTicketRows(ticketIds, budget, request.signal),
+      this.dataRepository.loadSlaRows(ticketIds, budget, request.signal),
+    ]);
+    const ticketRowsById = this.indexUnique(ticketRows, (row) => row.ticketId);
+    const slaRowsByTicketId = this.indexUnique(slaRows, (row) => row.ticketId);
+    this.assertExactKeys(ticketRowsById, ticketIds);
+    this.assertSubsetKeys(slaRowsByTicketId, ticketIds);
+
+    return this.customerSlaPolicy.customerProject({
+      tickets: source.tickets.map((ticket) => {
+        const row = ticketRowsById.get(ticket.id);
+        if (!row) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+        return {
+          ticketId: ticket.id,
+          customerCode: row.customerCode,
+          projectCode: row.projectCode,
+          ticketType: ticket.ticketType,
+          severityKey: ticket.severityCode,
+        };
+      }),
+      ticketSla: slaRows.map((row) => ({
+        ticketId: row.ticketId,
+        status: row.slaStatus,
+        responseTimeMinutes: row.responseMinutesActual,
+        resolutionTimeMinutes: row.resolutionMinutesActual,
+      })),
+    });
+  }
+
+  public async loadSlaTimeline(request: IReportDetailContext): Promise<readonly IReportSlaTimelineMetrics[]> {
+    const normalizedQuery = this.queryService.normalize(request.query);
+    const budget = new ReportWorkBudget(undefined, request.signal);
+    const source = await this.loadSource(
+      normalizedQuery,
+      request.resolvedFilter,
+      budget,
+      new Date().toISOString(),
+      request.signal,
+    );
+    const ticketIds = source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
+    if (ticketIds.length === 0) return [];
+    const timeline = await this.dataRepository.loadSlaTimelineSource({
+      ticketIds,
+      fromInclusiveUtc: normalizedQuery.dateRange.fromInclusive,
+      toExclusiveUtc: normalizedQuery.dateRange.toExclusive,
+      budget,
+      signal: request.signal,
+    });
+    const ticketsById = this.indexUnique(source.tickets, (ticket) => ticket.id);
+    const ticketSlaById = this.indexUnique(timeline.ticketSla, (row) => row.ticketSlaId);
+    const ticketSlaByTicketId = this.indexUnique(timeline.ticketSla, (row) => row.ticketId);
+    const definitionsById = this.indexUnique(timeline.slaDefinitions, (row) => row.slaDefinitionId);
+    this.assertSubsetKeys(ticketSlaByTicketId, ticketIds);
+
+    const resolveDimensions = (ticketId: number, ticketSlaId?: number) => {
+      const ticket = ticketsById.get(ticketId);
+      const ticketSla = ticketSlaId === undefined
+        ? ticketSlaByTicketId.get(ticketId)
+        : ticketSlaById.get(ticketSlaId);
+      if (!ticket || !ticketSla || ticketSla.ticketId !== ticketId) {
+        throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+      }
+      const definition = definitionsById.get(ticketSla.slaDefinitionId);
+      if (!definition) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+      return {
+        severityKey: ticket.severityCode,
+        slaDefinitionKey: definition.slaCodeVersion,
+      };
+    };
+
+    return this.customerSlaPolicy.timeline(
+      timeline.events.map((event) => ({
+        id: event.id,
+        ticketId: event.ticketId,
+        eventType: event.eventType,
+        ...resolveDimensions(event.ticketId, event.ticketSlaId),
+      })),
+      timeline.escalations.map((escalation) => ({
+        ticketId: escalation.ticketId,
+        ...resolveDimensions(escalation.ticketId),
+      })),
+    );
+  }
+
+  private async loadSource(
+    query: IReportQuery,
+    filter: IResolvedReportFilter,
+    budget: ReportWorkBudget,
+    buildStartedAt: string,
+    signal?: AbortSignal,
+  ): Promise<IReportSourceData> {
+    try {
+      return await this.sourceRepository.loadSourceData({
+        fromInclusiveUtc: query.dateRange.fromInclusive,
+        toExclusiveUtc: query.dateRange.toExclusive,
+        buildStartedAtUtc: buildStartedAt,
+        filter,
+        budget,
+        signal,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      if (error instanceof Error && /REPORT_(TICKET_BUDGET_EXCEEDED|RELATED_BUDGET_EXCEEDED|TIMEOUT)/.test(error.message)) {
+        throw new Error("REPORT_DETAIL_BUDGET_EXCEEDED");
+      }
+      throw new Error("REPORT_DETAIL_SOURCE_UNAVAILABLE");
+    }
+  }
+
+  private reconstruct(query: IReportQuery, source: IReportSourceData, buildStartedAt: string) {
+    return this.reconstructor.reconstructCutoffState({
+      ...source,
+      cutoff: query.dateRange.toExclusive,
+      buildStartedAt,
+    });
+  }
+
+  private selectPopulationIds(
+    query: IReportQuery,
+    population: ReportDrilldownPopulation,
+    source: IReportSourceData,
+    cutoff: ReturnType<ReportStateReconstructor["reconstructCutoffState"]>,
+    buildStartedAt: string,
+  ): readonly number[] {
+    const input = {
+      tickets: source.tickets,
+      statusActivities: source.statusActivities,
+      slaEvents: source.slaEvents,
+      cutoffState: cutoff,
+      fromInclusive: "",
+      toExclusive: "",
+      buildStartedAt,
+    };
+    if (population.kind === "Metric") {
+      return this.populationPolicy.selectTicketIds(population.metric, {
+        ...input,
+        fromInclusive: query.dateRange.fromInclusive,
+        toExclusive: query.dateRange.toExclusive,
+      });
+    }
+    if (population.kind === "WorkloadEngineer") {
+      return source.tickets
+        .filter((ticket) => ticket.primaryAssigneeEmail?.trim().toLowerCase() === population.assigneeEmail)
+        .map((ticket) => ticket.id)
+        .sort((left, right) => left - right);
+    }
+    return source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
+  }
+
+  private async hydrateDrilldownRows(
+    ids: readonly number[],
+    cutoff: ReturnType<ReportStateReconstructor["reconstructCutoffState"]>,
+    budget: ReportWorkBudget,
+    signal?: AbortSignal,
+  ): Promise<IReportDrilldownRow[]> {
+    const rows = await this.dataRepository.loadTicketRows(ids, budget, signal);
+    const rowById = new Map(rows.map((row) => [row.ticketId, row]));
+    return ids.map((id) => {
+      const row = rowById.get(id);
+      if (!row) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+      return {
+        ...row,
+        status: cutoff.ticketStatusByTicketId.get(id),
+        slaStatus: cutoff.slaStatusByTicketId.get(id),
+      };
+    }).sort((left, right) => left.ticketId - right.ticketId);
+  }
+
+  private validatePage(page: IReportPageRequest): IReportPageRequest {
+    if (!page || !Number.isInteger(page.pageSize) || page.pageSize < 1 || page.pageSize > REPORT_DETAIL_PAGE_SIZE || (page.nextLink !== undefined && (typeof page.nextLink !== "string" || page.nextLink.trim().length === 0))) {
+      throw new Error("REPORT_DETAIL_REQUEST_INVALID");
+    }
+    return page;
+  }
+
+  private normalizePopulation(population: ReportDrilldownPopulation): ReportDrilldownPopulation {
+    if (!population || typeof population !== "object") throw new Error("REPORT_DETAIL_REQUEST_INVALID");
+    if (population.kind === "Metric") return population;
+    if (population.kind === "WorkloadEngineer" && typeof population.assigneeEmail === "string" && population.assigneeEmail.trim().length > 0) return { ...population, assigneeEmail: population.assigneeEmail.trim().toLowerCase() };
+    if (population.kind === "CustomerProject") {
+      const customerCode = this.normalizeOptionalCode(population.customerCode);
+      const projectCode = this.normalizeOptionalCode(population.projectCode);
+      if (!customerCode && !projectCode) throw new Error("REPORT_DETAIL_REQUEST_INVALID");
+      return {
+        kind: "CustomerProject",
+        ...(customerCode ? { customerCode } : {}),
+        ...(projectCode ? { projectCode } : {}),
+      };
+    }
+    throw new Error("REPORT_DETAIL_REQUEST_INVALID");
+  }
+
+  private normalizeOptionalCode(value: unknown): string | undefined {
+    if (value === undefined) return undefined;
+    if (typeof value !== "string" || value.trim().length === 0) {
+      throw new Error("REPORT_DETAIL_REQUEST_INVALID");
+    }
+    return value.trim();
+  }
+
+  private matchesCustomerProject(
+    row: IReportDrilldownRow,
+    population: Extract<ReportDrilldownPopulation, { readonly kind: "CustomerProject" }>,
+  ): boolean {
+    return (population.customerCode === undefined || row.customerCode === population.customerCode) &&
+      (population.projectCode === undefined || row.projectCode === population.projectCode);
+  }
+
+  private assertUtcInstant(value: unknown): string {
+    if (typeof value !== "string" || !Number.isFinite(Date.parse(value)) || new Date(Date.parse(value)).toISOString() !== value) throw new Error("REPORT_DETAIL_REQUEST_INVALID");
+    return value;
+  }
+
+  private compareOptionalInstant(left: string | undefined, right: string | undefined): number {
+    if (left === undefined) return right === undefined ? 0 : 1;
+    if (right === undefined) return -1;
+    return Date.parse(left) - Date.parse(right);
+  }
+
+  private compareCodePoints(left: string, right: string): number {
+    return left < right ? -1 : left > right ? 1 : 0;
+  }
+
+  private indexUnique<T>(rows: readonly T[], key: (row: T) => number): Map<number, T> {
+    const result = new Map<number, T>();
+    rows.forEach((row) => {
+      const id = key(row);
+      if (!Number.isInteger(id) || id <= 0 || result.has(id)) {
+        throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+      }
+      result.set(id, row);
+    });
+    return result;
+  }
+
+  private assertExactKeys<T>(rows: ReadonlyMap<number, T>, ids: readonly number[]): void {
+    if (rows.size !== new Set(ids).size || ids.some((id) => !rows.has(id))) {
+      throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+    }
+  }
+
+  private assertSubsetKeys<T>(rows: ReadonlyMap<number, T>, ids: readonly number[]): void {
+    const allowed = new Set(ids);
+    rows.forEach((_row, id) => {
+      if (!allowed.has(id)) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+    });
+  }
+}
+
+export default ReportDetailReadService;

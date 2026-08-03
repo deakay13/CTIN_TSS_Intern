@@ -1,5 +1,11 @@
 # REP Phase 0 Contract Foundation Implementation Plan
 
+> [!CAUTION]
+> **Superseded on 2026-07-31. Do not execute this plan.** It implements a
+> mock-only boundary that is no longer approved. After review of
+> [`REP Phase 0 — SharePoint On-Demand Summary Design`](../specs/2026-07-31-rep-phase-0-sharepoint-on-demand-summary-design.md),
+> generate a new implementation plan.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the REP-owned contracts, policies, services, deterministic fixtures, mock adapters, and reusable tests that let REP-1 through REP-3 develop independently of production ADM/TKT/SLA/MDM/FRM integrations.

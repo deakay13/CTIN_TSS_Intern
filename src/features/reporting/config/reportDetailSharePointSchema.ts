@@ -1,0 +1,66 @@
+import {
+  ENV_TSS_SLA_DEFINITIONS_LIST_TITLE,
+  ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE,
+  ENV_TSS_TICKET_SLA_EVENTS_LIST_TITLE,
+  ENV_TSS_TICKET_SLA_LIST_TITLE,
+  ENV_TSS_TICKETS_LIST_TITLE,
+} from "@config/EnvConfig";
+
+export const REPORT_DETAIL_LISTS = {
+  slaDefinitions: ENV_TSS_SLA_DEFINITIONS_LIST_TITLE,
+  tickets: ENV_TSS_TICKETS_LIST_TITLE,
+  ticketActivities: ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE,
+  ticketSlaEvents: ENV_TSS_TICKET_SLA_EVENTS_LIST_TITLE,
+  ticketSla: ENV_TSS_TICKET_SLA_LIST_TITLE,
+} as const;
+
+export const REPORT_DETAIL_TICKET_FIELDS = {
+  id: "Id",
+  ticketCode: "TicketCode",
+  status: "Status",
+  customer: "CustomerId",
+  project: "ProjectId",
+  assignedTeam: "AssignedTeamId",
+  primaryAssignee: "PrimaryAssignee",
+  severity: "SeverityId",
+  created: "Created",
+  closedAt: "ClosedAt",
+  ticketType: "TicketType",
+} as const;
+
+export const REPORT_DETAIL_SLA_FIELDS = {
+  id: "Id",
+  ticket: "TicketId",
+  definition: "SLADefinitionId",
+  status: "SlaStatus",
+  responseMinutesActual: "ResponseMinutesActual",
+  resolutionMinutesActual: "ResolutionMinutesActual",
+  responseDueAt: "ResponseDueAt",
+  resolutionDueAt: "ResolutionDueAt",
+} as const;
+
+export const REPORT_DETAIL_SLA_DEFINITION_FIELDS = {
+  id: "Id",
+  codeVersion: "SlaCodeVersion",
+} as const;
+
+// These internal names are confirmed by the existing REP-0 source schema.
+export const REPORT_DETAIL_ACTIVITY_FIELDS = {
+  id: "Id",
+  ticket: "TicketId",
+  activityType: "ActivityType",
+  durationMinutes: "DurationMinutes",
+  occurredAt: "OccurredAt",
+  previousValueJson: "PreviousValueJson",
+  newValueJson: "NewValueJson",
+} as const;
+
+export const REPORT_DETAIL_SLA_EVENT_FIELDS = {
+  id: "Id",
+  ticket: "TicketId",
+  ticketSla: "TicketSLAId",
+  eventType: "EventType",
+  occurredAt: "OccurredAt",
+} as const;
+
+export const REPORT_DETAIL_PAGE_SIZE = 200;
