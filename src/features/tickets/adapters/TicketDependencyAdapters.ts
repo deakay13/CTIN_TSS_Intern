@@ -13,6 +13,8 @@ import {
   MockTicketNotificationGateway,
   MockTicketRoutingGateway,
   MockTicketSlaGateway,
+  MockTicketClosureFormGateway,
+  MockIntakeTicketSourceGateway,
 } from "./mock/MockTicketGateways";
 import type { ITicketActor, ITicketReadModel } from "../contracts/ITicketContracts";
 
@@ -67,8 +69,8 @@ export function createTicketDependencyAdapters(overrides: ITicketDependencyOverr
     masterData: overrides.masterData || new MockTicketMasterDataGateway(),
     routing: overrides.routing || new MockTicketRoutingGateway(),
     sla: overrides.sla || new MockTicketSlaGateway(),
-    closureForm: overrides.closureForm || new NotConfiguredClosureFormGateway(),
-    intake: overrides.intake || new NotConfiguredIntakeGateway(),
+    closureForm: overrides.closureForm || new MockTicketClosureFormGateway(),
+    intake: overrides.intake || new MockIntakeTicketSourceGateway(),
     notification: overrides.notification || new MockTicketNotificationGateway(),
   };
 }

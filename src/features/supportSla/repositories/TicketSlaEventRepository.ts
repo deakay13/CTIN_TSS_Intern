@@ -27,7 +27,7 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     this.ensurePositiveId(ticketId, "TicketId");
     const lookupField = TICKET_SLA_EVENT_FIELDS.ticketSlaLookup;
     const items = await this.getAllItems<ITicketSlaEventItem>(this.listTitle(), {
-      select: ["Id", "Title", `${lookupField}/Id`, `${lookupField}/Title`, TICKET_SLA_EVENT_FIELDS.eventType, "Created"],
+      select: ["Id", "Title", `${lookupField}/Id`, `${lookupField}/Title`, TICKET_SLA_EVENT_FIELDS.ticketLookup, TICKET_SLA_EVENT_FIELDS.eventType, TICKET_SLA_EVENT_FIELDS.occurredAt, "Created"],
       expand: [lookupField],
       filter: `${lookupField}Id eq ${ticketSlaId}`,
       orderBy: [{ field: "Created", ascending: false }],
@@ -41,14 +41,18 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     const escapedKey = event.eventKey.replace(/'/g, "''");
     const existing = await this.getItems<ITicketSlaEventItem>(this.listTitle(), {
       select: ["Id"],
-      filter: `Title eq '${escapedKey}'`,
+      filter: `${TICKET_SLA_EVENT_FIELDS.idempotencyKey} eq '${escapedKey}'`,
       top: 1,
     });
     if (existing.items.length) return { ...event, id: Number(existing.items[0].Id) };
     const created = await this.addItem<{ Id?: number }>(this.listTitle(), {
       Title: event.eventKey,
       [`${TICKET_SLA_EVENT_FIELDS.ticketSlaLookup}Id`]: event.ticketSlaId,
-      [TICKET_SLA_EVENT_FIELDS.eventType]: event.type,
+      [`${TICKET_SLA_EVENT_FIELDS.ticketLookup}Id`]: event.ticketId,
+      [TICKET_SLA_EVENT_FIELDS.eventType]: this.toSharePointType(event.type),
+      [TICKET_SLA_EVENT_FIELDS.occurredAt]: event.occurredAt.toISOString(),
+      [TICKET_SLA_EVENT_FIELDS.idempotencyKey]: event.eventKey,
+      [TICKET_SLA_EVENT_FIELDS.newValueJson]: JSON.stringify({ type: event.type, state: event.state, detail: event.detail, actor: event.actor }),
     });
     return { ...event, id: created.Id };
   }
@@ -65,7 +69,7 @@ export default class TicketSlaEventRepository extends ListRepository implements 
       ticketCode: ticketCode || String(ticketId),
       projectId: 0,
       type: String(item[TICKET_SLA_EVENT_FIELDS.eventType]) as TicketSlaEventType,
-      occurredAt: new Date(String(item.Created)),
+      occurredAt: new Date(String(item[TICKET_SLA_EVENT_FIELDS.occurredAt] || item.Created)),
       actor: "SharePoint",
       state: "OnTrack",
     };
@@ -80,5 +84,14 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     if (!Number.isInteger(value) || (value || 0) <= 0) {
       throw new Error(`${field} must be a positive integer.`);
     }
+  }
+
+  private toSharePointType(type: TicketSlaEventType): "START" | "WARN" | "PAUSE" | "RESUME" | "BREACH" | "MET" {
+    if (type === "SLA_STARTED" || type === "FIRST_RESPONSE_RECORDED" || type === "TICKET_RESOLVED") return "START";
+    if (type === "SLA_BREACHED") return "BREACH";
+    if (type === "SLA_MET") return "MET";
+    if (type === "SLA_RESUMED") return "RESUME";
+    if (type.indexOf("PAUSE") >= 0) return "PAUSE";
+    return "WARN";
   }
 }

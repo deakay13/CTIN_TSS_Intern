@@ -79,6 +79,8 @@ export {
   MockTicketNotificationGateway,
   MockTicketRoutingGateway,
   MockTicketSlaGateway,
+  MockTicketClosureFormGateway,
+  MockIntakeTicketSourceGateway,
 } from "./adapters/mock/MockTicketGateways";
 export {
   DependencyNotConfiguredError,

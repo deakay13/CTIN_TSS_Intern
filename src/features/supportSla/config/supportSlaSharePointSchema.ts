@@ -33,6 +33,9 @@ export const PROJECT_SLA_MAPPING_FIELDS = {
   projectLookup: "ProjectId",
   severityLookup: "SeverityId",
   slaDefinitionLookup: "SlaDefinitionId",
+  priority: "Priority",
+  effectiveFrom: "EffectiveFrom",
+  effectiveTo: "EffectiveTo",
 } as const;
 
 export const TICKET_SLA_FIELDS = {
@@ -48,7 +51,12 @@ export const TICKET_SLA_FIELDS = {
 
 export const TICKET_SLA_EVENT_FIELDS = {
   ticketSlaLookup: "TicketSLAId",
+  ticketLookup: "TicketId",
   eventType: "EventType",
+  occurredAt: "OccurredAt",
+  idempotencyKey: "IdempotencyKey",
+  previousValueJson: "PreviousValueJson",
+  newValueJson: "NewValueJson",
 } as const;
 
 export const SLA_NOTIFICATION_LOG_FIELDS = {
@@ -57,18 +65,17 @@ export const SLA_NOTIFICATION_LOG_FIELDS = {
 } as const;
 
 /**
- * Read-only schema evidence from `.agent/chema/tss-sharepoint-schema-current.json`
- * (captured 2026-07-30). Production adapters may only use these fields until
- * the SharePoint owner refreshes and approves a newer inspection result.
+ * P0 SharePoint schema baseline confirmed by the system owner on 2026-08-03.
+ * Runtime smoke testing remains mandatory before enabling production writes.
  */
 export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
   definitions: ["SlaCode", "VersionSLA", "SlaCodeVersion", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes"],
   warnings: ["ThresholdPercent", "ActionType"],
   calendars: ["TimeZoneId"],
   calendarDays: ["Date"],
-  mappings: ["ProjectId", "SeverityId", "SlaDefinitionId"],
+  mappings: ["ProjectId", "SeverityId", "SlaDefinitionId", "Priority", "EffectiveFrom", "EffectiveTo"],
   ticketSla: ["TicketId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
-  ticketSlaEvents: ["TicketSLAId", "EventType"],
+  ticketSlaEvents: ["TicketSLAId", "TicketId", "EventType", "OccurredAt", "IdempotencyKey", "PreviousValueJson", "NewValueJson"],
   notificationLogs: ["EntityKey", "Channel"],
 } as const;
 
@@ -85,7 +92,7 @@ export const SLA_CONFIRMED_SHAREPOINT_SCHEMA_FIELDS = [
 ] as const;
 
 export const SLA_SHAREPOINT_SCHEMA_STATUS = {
-  schemaBaselineDate: "2026-07-30",
+  schemaBaselineDate: "2026-08-03",
   ownerConfirmedCriticalFieldsAdded: true,
   phaseOneSchemaGateComplete: true,
   requiresRuntimeLookupValidationBeforeProductionWrites: true,

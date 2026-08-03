@@ -18,13 +18,18 @@ import type {
   ITicketReadModel,
 } from "../contracts/ITicketContracts";
 import { evaluateTktTransition } from "./policies/TicketTransitionPolicy";
+import type { ITicketClosureFormGateway, IIntakeTicketSourceGateway } from "../contracts/ITicketDependencyGateways";
 
 export interface ITicketCommandStore {
   getById(id: number): Promise<ITicketReadModel | undefined>;
   create(ticket: ITicketReadModel): Promise<ITicketReadModel>;
   update(id: number, changes: Partial<ITicketReadModel>, expectedVersion?: string): Promise<ITicketReadModel>;
   list?(): Promise<readonly ITicketReadModel[]>;
-  appendActivity?(activity: { ticketId: number; type: string; actorId: string; occurredAt: Date; content?: string; durationMinutes?: number }): Promise<void>;
+  assignPrimaryAssignee?(ticketId: number, participantLogin: string): Promise<void>;
+  appendActivity?(activity: {
+    ticketId: number; type: string; actorId: string; occurredAt: Date;
+    content?: string; durationMinutes?: number; previousValueJson?: string; newValueJson?: string;
+  }): Promise<void>;
 }
 
 export class TicketCommandService implements ITicketCommandService {
@@ -35,6 +40,8 @@ export class TicketCommandService implements ITicketCommandService {
     private readonly sla: ITicketSlaGateway,
     private readonly notifications: ITicketNotificationGateway,
     private readonly now: () => Date = () => new Date(),
+    private readonly closureForm?: ITicketClosureFormGateway,
+    private readonly intake?: IIntakeTicketSourceGateway,
   ) {}
 
   private readonly idempotentCreates = new Map<string, ITicketReadModel>();
@@ -45,6 +52,7 @@ export class TicketCommandService implements ITicketCommandService {
       if (existing) return { ok: true, value: existing, code: "DuplicateRequest" };
     }
     if (!command.subject.trim() || !command.description.trim()) return this.failure("ValidationFailed", "Subject and description are required.");
+    if (this.intake && !(await this.intake.isConfirmed(command.source))) return this.failure("ValidationFailed", "Intake source is not confirmed.");
     if (!(await this.access.canCreate(command.actor))) return this.failure("Forbidden", "Actor cannot create a ticket.");
     const snapshot = await this.masterData.validateAndSnapshot(command);
     const createdAt = command.occurredAt || this.now();
@@ -66,6 +74,7 @@ export class TicketCommandService implements ITicketCommandService {
     const created = await this.store.create(ticket);
     if (command.idempotencyKey) this.idempotentCreates.set(command.idempotencyKey, created);
     await this.sla.start(created);
+    await this.appendActivity(created.id, "Created", command, undefined, created);
     await this.notifications.notify({ ticketId: created.id, type: "Created", actorId: command.actor.userId });
     return { ok: true, value: created };
   }
@@ -74,12 +83,26 @@ export class TicketCommandService implements ITicketCommandService {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot update this ticket.");
-    const decision = evaluateTktTransition({ current: current.status, target: command.status, waitingReason: command.waitingReason });
+    const decision = evaluateTktTransition({
+      current: current.status,
+      target: command.status,
+      waitingReason: command.waitingReason,
+      hasAssignedTeam: !!current.assignedTeamId,
+      hasPrimaryAssignee: !!current.primaryAssigneeId,
+      hasResolutionSummary: !!current.resolutionSummary,
+    });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Transition is not allowed.");
     if (command.expectedVersion && command.expectedVersion !== current.version) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const updated = await this.store.update(command.ticketId, { status: command.status, waitingReason: command.waitingReason, version: String(Number(current.version || "0") + 1) }, command.expectedVersion);
+    const updated = await this.store.update(command.ticketId, {
+      status: command.status,
+      waitingReason: command.status === "Waiting" ? command.waitingReason : undefined,
+      firstResponseAt: command.status === "InProgress" && !current.firstResponseAt ? command.occurredAt : current.firstResponseAt,
+      version: this.nextVersion(current),
+    }, command.expectedVersion);
     if (command.status === "Waiting" && command.waitingReason) await this.sla.pause(updated.id, command.waitingReason, command.occurredAt);
     if (current.status === "Waiting" && command.status === "InProgress") await this.sla.resume(updated.id, command.occurredAt);
+    if (command.status === "InProgress" && !current.firstResponseAt) await this.sla.signalMilestone(updated.id, "FirstResponse", command.occurredAt);
+    await this.appendActivity(updated.id, "Status", command, current, updated, command.reason);
     await this.notifications.notify({ ticketId: updated.id, type: "StatusChanged", actorId: command.actor.userId });
     return { ok: true, value: updated };
   }
@@ -90,7 +113,14 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot assign this ticket.");
     if (!command.teamId || !command.assigneeId.trim()) return this.failure("ValidationFailed", "Team and assignee are required.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const updated = await this.store.update(command.ticketId, { status: "Assigned", version: this.nextVersion(current) });
+    if (this.store.assignPrimaryAssignee) await this.store.assignPrimaryAssignee(command.ticketId, command.assigneeId.trim());
+    const updated = await this.store.update(command.ticketId, {
+      status: "Assigned",
+      assignedTeamId: command.teamId,
+      primaryAssigneeId: command.assigneeId.trim(),
+      version: this.nextVersion(current),
+    }, command.expectedVersion);
+    await this.appendActivity(updated.id, "Assign", command, current, updated);
     await this.notifications.notify({ ticketId: updated.id, type: "Assigned", actorId: command.actor.userId });
     return { ok: true, value: updated };
   }
@@ -102,8 +132,19 @@ export class TicketCommandService implements ITicketCommandService {
     const decision = evaluateTktTransition({ current: current.status, target: "Resolved", hasResolutionSummary: !!command.resolutionSummary.trim() });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Resolution is not allowed.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const updated = await this.store.update(command.ticketId, { status: "Resolved", version: this.nextVersion(current) });
+    if (this.closureForm && command.closureFormResponseId !== undefined) {
+      const form = await this.closureForm.validate(command.ticketId, command.closureFormResponseId);
+      if (!form.valid) return this.failure("ValidationFailed", "Closure form response is invalid.");
+    }
+    const updated = await this.store.update(command.ticketId, {
+      status: "Resolved",
+      resolutionSummary: command.resolutionSummary.trim(),
+      closureFormResponseId: command.closureFormResponseId,
+      resolvedAt: command.occurredAt,
+      version: this.nextVersion(current),
+    }, command.expectedVersion);
     await this.sla.signalMilestone(updated.id, "Resolved", command.occurredAt);
+    await this.appendActivity(updated.id, "Resolve", command, current, updated, command.resolutionSummary.trim());
     await this.notifications.notify({ ticketId: updated.id, type: "Resolved", actorId: command.actor.userId });
     return { ok: true, value: updated };
   }
@@ -123,8 +164,11 @@ export class TicketCommandService implements ITicketCommandService {
     if (current.status !== "Resolved" && current.status !== "PendingApproval") return this.failure("TransitionConflict", "Only resolved tickets can be closed.");
     if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot close this ticket.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const updated = await this.store.update(command.ticketId, { status: "Closed", version: this.nextVersion(current) });
+    const decision = evaluateTktTransition({ current: current.status, target: "Closed", hasResolutionSummary: !!current.resolutionSummary });
+    if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Closure is not allowed.");
+    const updated = await this.store.update(command.ticketId, { status: "Closed", closedAt: command.occurredAt, version: this.nextVersion(current) }, command.expectedVersion);
     await this.sla.signalMilestone(updated.id, "Closed", command.occurredAt);
+    await this.appendActivity(updated.id, "Close", command, current, updated, command.reason);
     await this.notifications.notify({ ticketId: updated.id, type: "Closed", actorId: command.actor.userId });
     return { ok: true, value: updated };
   }
@@ -134,7 +178,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!command.content.trim() || command.durationMinutes < 0) return this.failure("ValidationFailed", "Worklog content and duration are required.");
     if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot add worklog.");
-    if (this.store.appendActivity) await this.store.appendActivity({ ticketId: current.id, type: "Worklog", actorId: command.actor.userId, occurredAt: command.occurredAt, content: command.content.trim(), durationMinutes: command.durationMinutes });
+    await this.appendActivity(current.id, "Worklog", command, undefined, undefined, command.content.trim(), command.durationMinutes);
     await this.notifications.notify({ ticketId: current.id, type: "Worklog", actorId: command.actor.userId });
     return { ok: true, value: current };
   }
@@ -143,8 +187,13 @@ export class TicketCommandService implements ITicketCommandService {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot record milestone.");
+    const field = this.milestoneField(command.milestone);
+    const updated = field && !current[field]
+      ? await this.store.update(current.id, { [field]: command.occurredAt, version: this.nextVersion(current) }, command.expectedVersion)
+      : current;
     await this.sla.signalMilestone(current.id, command.milestone, command.occurredAt);
-    return { ok: true, value: current };
+    await this.appendActivity(current.id, command.milestone, command, current, updated);
+    return { ok: true, value: updated };
   }
 
   public async reopen(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -167,6 +216,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot update this ticket.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const updated = status ? await this.store.update(command.ticketId, { status, version: this.nextVersion(current) }) : current;
+    await this.appendActivity(updated.id, eventType, command, current, updated, command.reason);
     await this.notifications.notify({ ticketId: updated.id, type: eventType, actorId: command.actor.userId });
     return { ok: true, value: updated };
   }
@@ -177,13 +227,47 @@ export class TicketCommandService implements ITicketCommandService {
     if (current.status !== "PendingApproval") return this.failure("TransitionConflict", "Ticket is not pending approval.");
     if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot approve this ticket.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const updated = await this.store.update(command.ticketId, { status: approved ? "Closed" : "InProgress", version: this.nextVersion(current) });
+    const updated = await this.store.update(command.ticketId, {
+      status: approved ? "Closed" : "InProgress",
+      closedAt: approved ? command.occurredAt : current.closedAt,
+      version: this.nextVersion(current),
+    }, command.expectedVersion);
+    if (approved) await this.sla.signalMilestone(updated.id, "Closed", command.occurredAt);
+    await this.appendActivity(updated.id, approved ? "Approval" : "RejectApproval", command, current, updated, command.reason);
     await this.notifications.notify({ ticketId: updated.id, type: approved ? "Approved" : "Rejected", actorId: command.actor.userId });
     return { ok: true, value: updated };
   }
 
   private isVersionValid(current: ITicketReadModel, expected?: string): boolean {
     return !expected || expected === current.version;
+  }
+
+  private milestoneField(milestone: IMilestoneCommand["milestone"]): "firstResponseAt" | "onsiteAt" | "workaroundAt" | "resolvedAt" | "closedAt" {
+    switch (milestone) {
+      case "FirstResponse": return "firstResponseAt";
+      case "Onsite": return "onsiteAt";
+      case "Workaround": return "workaroundAt";
+      case "Resolved": return "resolvedAt";
+      case "Closed": return "closedAt";
+    }
+  }
+
+  private async appendActivity(
+    ticketId: number,
+    type: string,
+    command: { actor: { userId: string }; occurredAt: Date },
+    previous?: ITicketReadModel,
+    next?: ITicketReadModel,
+    content?: string,
+    durationMinutes?: number,
+  ): Promise<void> {
+    if (!this.store.appendActivity) return;
+    await this.store.appendActivity({
+      ticketId, type, actorId: command.actor.userId, occurredAt: command.occurredAt,
+      content, durationMinutes,
+      previousValueJson: previous ? JSON.stringify(previous) : undefined,
+      newValueJson: next ? JSON.stringify(next) : undefined,
+    });
   }
 
   private nextVersion(current: ITicketReadModel): string {

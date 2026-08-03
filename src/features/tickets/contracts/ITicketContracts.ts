@@ -115,6 +115,15 @@ export interface ITicketReadModel {
   readonly projectId: number;
   readonly deviceId?: number;
   readonly severityId?: number;
+  readonly assignedTeamId?: number;
+  readonly primaryAssigneeId?: string;
+  readonly resolutionSummary?: string;
+  readonly closureFormResponseId?: number;
+  readonly firstResponseAt?: Date;
+  readonly onsiteAt?: Date;
+  readonly workaroundAt?: Date;
+  readonly resolvedAt?: Date;
+  readonly closedAt?: Date;
   readonly createdAt: Date;
   readonly version?: string;
 }
@@ -127,6 +136,10 @@ export interface ITicketQueryService {
 
 export interface ITicketQueryInput {
   readonly status?: TktStatus;
+  readonly customerId?: number;
+  readonly projectId?: number;
+  readonly assignedTeamId?: number;
+  readonly assigneeId?: string;
   readonly pageSize?: number;
   readonly page?: number;
 }

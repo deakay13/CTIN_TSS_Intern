@@ -4,7 +4,9 @@ export type TicketListItem = Record<string, unknown>;
 
 export const TICKET_SELECT_FIELDS = [
   "Id", "TicketCode", "Subject", "Description", "Channel", "Status", "WaitingReason",
-  "RequesterId", "CustomerId", "ProjectId", "DeviceId", "SeverityId", "Created", "Modified",
+  "RequesterEmail", "CustomerId", "ProjectId", "DeviceId", "SeverityId", "AssignedTeamId",
+  "ResolutionSummary", "FirstResponseAt", "OnsiteAt", "WorkaroundAt", "ResolvedAt", "ClosedAt",
+  "Created", "Modified",
 ] as const;
 
 export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
@@ -12,7 +14,7 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const ticketCode = requiredText(item.TicketCode);
   const subject = requiredText(item.Subject);
   const status = requiredText(item.Status) as TktStatus;
-  const requester = toNumber(item.RequesterId);
+  const requester = optionalText(item.RequesterEmail);
   const customer = toNumber(item.CustomerId);
   const project = toNumber(item.ProjectId);
   if (!id || !ticketCode || !subject || !status || !requester || !customer || !project) {
@@ -26,11 +28,18 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     source: optionalText(item.Channel),
     status,
     waitingReason: optionalText(item.WaitingReason) as TktWaitingReason | undefined,
-    requesterId: String(requester),
+    requesterId: requester,
     customerId: customer,
     projectId: project,
     deviceId: toNumber(item.DeviceId),
     severityId: toNumber(item.SeverityId),
+    assignedTeamId: toNumber(item.AssignedTeamId),
+    resolutionSummary: optionalText(item.ResolutionSummary),
+    firstResponseAt: toDate(item.FirstResponseAt),
+    onsiteAt: toDate(item.OnsiteAt),
+    workaroundAt: toDate(item.WorkaroundAt),
+    resolvedAt: toDate(item.ResolvedAt),
+    closedAt: toDate(item.ClosedAt),
     createdAt: new Date(requiredText(item.Created) || new Date().toISOString()),
     version: optionalText(item["@odata.etag"]) || metadataEtag(item),
   };
@@ -44,4 +53,10 @@ function metadataEtag(item: TicketListItem): string | undefined {
 function requiredText(value: unknown): string | undefined { return typeof value === "string" && value.trim() ? value : undefined; }
 function optionalText(value: unknown): string | undefined { return requiredText(value); }
 function toNumber(value: unknown): number | undefined { return typeof value === "number" ? value : undefined; }
+function toDate(value: unknown): Date | undefined {
+  const text = optionalText(value);
+  if (!text) return undefined;
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
 
