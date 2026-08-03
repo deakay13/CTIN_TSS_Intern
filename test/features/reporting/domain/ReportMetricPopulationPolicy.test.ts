@@ -1,6 +1,7 @@
 import type { IReportMetricCalculationInput } from "../../../../src/features/reporting/domain/policies/ReportMetricPolicy";
 import ReportMetricPopulationPolicy from "../../../../src/features/reporting/domain/policies/ReportMetricPopulationPolicy";
 import type { IReportCutoffState } from "../../../../src/features/reporting/domain/policies/ReportStateReconstructor";
+import type { ReportSlaStatus, ReportTicketStatus } from "../../../../src/features/reporting/domain/models/ReportFacts";
 
 const cutoffState = (): IReportCutoffState => ({
   ticketStatusByTicketId: new Map([[1, "In Progress"], [2, "Waiting"], [3, "Closed"]]),
@@ -36,5 +37,57 @@ describe("ReportMetricPopulationPolicy", () => {
   ] as const)("selects the hand-derived %s membership", (metric, expectedIds) => {
     expect(new ReportMetricPopulationPolicy().selectTicketIds(metric, input))
       .toEqual(expectedIds);
+  });
+
+  it("keeps Resolved in Open subsets, uses Primary Assignee for Unassigned, and ignores missing SLA for At Risk", () => {
+    const inputWithResolvedTickets: IReportMetricCalculationInput = {
+      ...input,
+      tickets: [
+        ...input.tickets,
+        {
+          id: 4,
+          ticketCode: "TKT-4",
+          createdAt: "2026-07-05T00:00:00.000Z",
+          currentStatus: "Resolved",
+          customerId: 11,
+          projectId: 21,
+          assignedTeamId: 31,
+          ticketType: "Incident",
+          severityCode: "Critical",
+        },
+        {
+          id: 5,
+          ticketCode: "TKT-5",
+          createdAt: "2026-07-06T00:00:00.000Z",
+          currentStatus: "Resolved",
+          customerId: 11,
+          projectId: 21,
+          ticketType: "Incident",
+          severityCode: "Normal",
+          primaryAssigneeEmail: "owner@ctin.vn",
+        },
+      ],
+      cutoffState: {
+        ticketStatusByTicketId: new Map<number, ReportTicketStatus>([
+          [1, "In Progress"],
+          [2, "Waiting"],
+          [3, "Closed"],
+          [4, "Resolved"],
+          [5, "Resolved"],
+        ]),
+        slaStatusByTicketId: new Map<number, ReportSlaStatus>([
+          [1, "At Risk"],
+          [2, "On Track"],
+          [3, "Breached"],
+          [4, "At Risk"],
+        ]),
+      },
+    };
+    const policy = new ReportMetricPopulationPolicy();
+
+    expect(policy.selectTicketIds("open", inputWithResolvedTickets)).toEqual([1, 2, 4, 5]);
+    expect(policy.selectTicketIds("critical", inputWithResolvedTickets)).toEqual([1, 4]);
+    expect(policy.selectTicketIds("unassigned", inputWithResolvedTickets)).toEqual([1, 4]);
+    expect(policy.selectTicketIds("atRisk", inputWithResolvedTickets)).toEqual([1, 4]);
   });
 });

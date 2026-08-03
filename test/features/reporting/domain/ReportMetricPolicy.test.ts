@@ -181,6 +181,46 @@ describe("ReportMetricPolicy", () => {
     expect(result).toMatchObject({ open: 1, waiting: 1 });
   });
 
+  it("keeps Resolved in current Open KPIs and excludes tickets without SLA from At Risk", () => {
+    const policy = new ReportMetricPolicy();
+    const result = policy.calculate({
+      tickets: [
+        ticket(1, {
+          currentStatus: "Resolved",
+          severityCode: "Critical",
+          assignedTeamId: 31,
+          primaryAssigneeEmail: undefined,
+        }),
+        ticket(2, {
+          currentStatus: "In Progress",
+          primaryAssigneeEmail: "owner@ctin.vn",
+        }),
+      ],
+      statusActivities: [activity(1)],
+      slaEvents: [sla(1, { eventType: "WARN" })],
+      cutoffState: cutoffState(
+        [[1, "Resolved"], [2, "In Progress"]],
+        [[1, "At Risk"]],
+      ),
+      fromInclusive: "2026-07-01T00:00:00.000Z",
+      toExclusive: "2026-08-01T00:00:00.000Z",
+      buildStartedAt: "2026-08-03T00:00:00.000Z",
+    });
+
+    expect(result).toEqual({
+      new: 2,
+      open: 2,
+      inProgress: 1,
+      waiting: 0,
+      resolved: 1,
+      closed: 0,
+      critical: 1,
+      unassigned: 1,
+      atRisk: 1,
+      breached: 0,
+    });
+  });
+
   it.each([
     ["a malformed ticket outside the cutoff snapshot", {
       tickets: [ticket(0, { createdAt: "2026-08-02T00:00:00.000Z", ticketCode: " " })] as unknown as IReportTicketFact[],

@@ -112,6 +112,14 @@ export class SharePointReportRepository
       },
       signal,
     );
+    console.log(
+      "[TSS_REPORT_DASHBOARD_SUMMARY_FETCH]",
+      JSON.stringify({
+        cacheKey,
+        itemCount: result.items.length,
+        items: result.items,
+      }, null, 2),
+    );
     if (result.items.length > 1) {
       throw new Error("REPORT_SUMMARY_CACHE_KEY_NOT_UNIQUE");
     }

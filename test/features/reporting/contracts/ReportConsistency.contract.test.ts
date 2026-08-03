@@ -68,7 +68,7 @@ const expectedResolvedFilter: IResolvedReportFilter = {
 
 const expectedMetricIds: Readonly<Record<ReportMetricKey, readonly number[]>> = {
   new: [1, 2, 3, 4, 5, 6, 7],
-  open: [1, 2, 3, 6, 7],
+  open: [1, 2, 3, 4, 6, 7],
   inProgress: [2],
   waiting: [3],
   resolved: [4],
