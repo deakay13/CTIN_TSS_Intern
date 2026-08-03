@@ -10,6 +10,7 @@ import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaMappingFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
+import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../pages/SlaManagementPage.module.scss";
 
 export const SlaMappingsSection: React.FC<{
@@ -18,10 +19,22 @@ export const SlaMappingsSection: React.FC<{
   const toast = useToast();
   const [seed, setSeed] = React.useState<ISlaProjectSlaMapping>();
   const [formOpen, setFormOpen] = React.useState(false);
+  const [searchText, setSearchText] = React.useState("");
+  const [selectedSeverity, setSelectedSeverity] = React.useState("all");
   const today = new Date().toISOString().slice(0, 10);
   const effectiveMappings = vm.mappings.filter((mapping) =>
     mapping.effectiveFrom <= today &&
     (!mapping.effectiveTo || mapping.effectiveTo >= today));
+  const filteredMappings = React.useMemo(() => {
+    const query = searchText.trim().toLowerCase();
+    return vm.mappings.filter((mapping) => {
+      const policy = vm.policies.find((item) => item.id === mapping.slaDefinitionId);
+      const matchesSeverity = selectedSeverity === "all" || mapping.severity === selectedSeverity;
+      const haystack = [mapping.projectId, mapping.severity, policy?.code, policy?.version].join(" ").toLowerCase();
+      return matchesSeverity && (!query || haystack.indexOf(query) >= 0);
+    });
+  }, [searchText, selectedSeverity, vm.mappings, vm.policies]);
+  const severities = React.useMemo(() => Array.from(new Set(vm.mappings.map((item) => item.severity))).sort(), [vm.mappings]);
 
   const columns = React.useMemo<Column<ISlaProjectSlaMapping>[]>(() => [
     {
@@ -72,17 +85,17 @@ export const SlaMappingsSection: React.FC<{
       title: "Thao tác",
       sticky: "right",
       right: 0,
-      width: "120px",
+      width: "64px",
+      align: "center",
       render: (mapping) => vm.canManageCatalog ? (
-        <ActionButton
-          iconName="Edit"
-          label="Chỉnh sửa"
-          onClick={() => {
-            setSeed(mapping);
-            setFormOpen(true);
-          }}
-          size="small"
-          variant="ghost"
+        <SlaOverflowActions
+          ariaLabel={`Thao tác với mapping ${mapping.projectId}`}
+          actions={[{
+            key: "edit",
+            text: "Chỉnh sửa",
+            iconName: "Edit",
+            onClick: () => { setSeed(mapping); setFormOpen(true); },
+          }]}
         />
       ) : null,
     },
@@ -107,30 +120,33 @@ export const SlaMappingsSection: React.FC<{
         },
       ]} />
       <div className={styles.sectionToolbar}>
-        <div className={styles.previewCard}>
-          <small>Resolver preview · Project 1 / Critical</small>
-          <strong>
-            {vm.preview(1, "Critical").policy?.code || "SLA Not Configured"}
-          </strong>
+        <div className={styles.catalogFilters}>
+          <select aria-label="Lọc theo severity" value={selectedSeverity} onChange={(event) => setSelectedSeverity(event.target.value)}>
+            <option value="all">Tất cả severity</option>
+            {severities.map((severity) => <option key={severity} value={severity}>{severity}</option>)}
+          </select>
         </div>
-        {vm.canManageCatalog && (
-          <ActionButton
-            iconName="Add"
-            label="Tạo mapping"
-            onClick={() => {
-              setSeed(undefined);
-              setFormOpen(true);
-            }}
-            variant="full"
-          />
-        )}
+        <div className={styles.catalogActions}>
+          <input className={styles.catalogSearch} aria-label="Tìm kiếm Project Mapping" placeholder="Tìm kiếm mapping..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          {vm.canManageCatalog && (
+            <ActionButton
+              iconName="Add"
+              label="Tạo mapping"
+              onClick={() => {
+                setSeed(undefined);
+                setFormOpen(true);
+              }}
+              variant="full"
+            />
+          )}
+        </div>
       </div>
 
       <DataTable
         columns={columns}
         emptyDescription="Tạo mapping Project + Severity để resolver chọn SLA."
         emptyTitle="Chưa có Project Mapping"
-        items={[...vm.mappings]}
+        items={[...filteredMappings]}
       />
 
       <SlaMappingFlow

@@ -10,6 +10,7 @@ import type { IBusinessCalendar } from "../../models/IBusinessCalendar";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { BusinessCalendarFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
+import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../pages/SlaManagementPage.module.scss";
 
 export const SlaCalendarsSection: React.FC<{
@@ -18,6 +19,16 @@ export const SlaCalendarsSection: React.FC<{
   const toast = useToast();
   const [seed, setSeed] = React.useState<IBusinessCalendar>();
   const [formOpen, setFormOpen] = React.useState(false);
+  const [searchText, setSearchText] = React.useState("");
+  const [selectedStatus, setSelectedStatus] = React.useState("all");
+  const filteredCalendars = React.useMemo(() => {
+    const query = searchText.trim().toLowerCase();
+    return vm.calendars.filter((calendar) => {
+      const matchesStatus = selectedStatus === "all" || (selectedStatus === "active" ? calendar.isActive : !calendar.isActive);
+      const haystack = [calendar.code, calendar.name, calendar.timeZone].join(" ").toLowerCase();
+      return matchesStatus && (!query || haystack.indexOf(query) >= 0);
+    });
+  }, [searchText, selectedStatus, vm.calendars]);
 
   const columns = React.useMemo<Column<IBusinessCalendar>[]>(() => [
     {
@@ -62,17 +73,17 @@ export const SlaCalendarsSection: React.FC<{
       title: "Thao tác",
       sticky: "right",
       right: 0,
-      width: "120px",
+      width: "64px",
+      align: "center",
       render: (calendar) => vm.canManageCatalog ? (
-        <ActionButton
-          iconName="Edit"
-          label="Chỉnh sửa"
-          onClick={() => {
-            setSeed(calendar);
-            setFormOpen(true);
-          }}
-          size="small"
-          variant="ghost"
+        <SlaOverflowActions
+          ariaLabel={`Thao tác với ${calendar.code}`}
+          actions={[{
+            key: "edit",
+            text: "Chỉnh sửa",
+            iconName: "Edit",
+            onClick: () => { setSeed(calendar); setFormOpen(true); },
+          }]}
         />
       ) : null,
     },
@@ -100,27 +111,34 @@ export const SlaCalendarsSection: React.FC<{
         },
       ]} />
       <div className={styles.sectionToolbar}>
-        <span>
-          Calendar active là điều kiện của policy BusinessHours.
-        </span>
-        {vm.canManageCatalog && (
-          <ActionButton
-            iconName="Add"
-            label="Thêm calendar"
-            onClick={() => {
-              setSeed(undefined);
-              setFormOpen(true);
-            }}
-            variant="full"
-          />
-        )}
+        <div className={styles.catalogFilters}>
+          <select aria-label="Lọc trạng thái calendar" value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)}>
+            <option value="all">Tất cả trạng thái</option>
+            <option value="active">Đang hoạt động</option>
+            <option value="inactive">Ngừng hoạt động</option>
+          </select>
+        </div>
+        <div className={styles.catalogActions}>
+          <input className={styles.catalogSearch} aria-label="Tìm kiếm Business Calendar" placeholder="Tìm kiếm calendar..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          {vm.canManageCatalog && (
+            <ActionButton
+              iconName="Add"
+              label="Thêm calendar"
+              onClick={() => {
+                setSeed(undefined);
+                setFormOpen(true);
+              }}
+              variant="full"
+            />
+          )}
+        </div>
       </div>
 
       <DataTable
         columns={columns}
         emptyDescription="Tạo calendar trước khi publish policy BusinessHours."
         emptyTitle="Chưa có Business Calendar"
-        items={[...vm.calendars]}
+        items={[...filteredCalendars]}
       />
 
       <BusinessCalendarFlow

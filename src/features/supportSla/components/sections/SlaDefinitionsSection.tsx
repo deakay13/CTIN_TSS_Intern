@@ -10,6 +10,7 @@ import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdmi
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaDefinitionFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
+import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../pages/SlaManagementPage.module.scss";
 
 export const SlaDefinitionsSection: React.FC<{
@@ -103,23 +104,22 @@ export const SlaDefinitionsSection: React.FC<{
       title: "Thao tác",
       sticky: "right",
       right: 0,
-      width: "210px",
-      render: (policy) => (
-        <div className={styles.compactActions}>
-          {vm.canManageCatalog && policy.status !== "Archived" && (
-            <ActionButton
-              iconName="BranchFork2"
-              label="Cập nhật"
-              onClick={() => {
-                setSeed(policy);
-                setFormOpen(true);
-              }}
-              size="small"
-              variant="ghost"
-            />
-          )}
-        </div>
-      ),
+      width: "64px",
+      align: "center",
+      render: (policy) => vm.canManageCatalog && policy.status !== "Archived" ? (
+        <SlaOverflowActions
+          ariaLabel={`Thao tác với ${policy.code}`}
+          actions={[{
+            key: "update",
+            text: "Cập nhật",
+            iconName: "BranchFork2",
+            onClick: () => {
+              setSeed(policy);
+              setFormOpen(true);
+            },
+          }]}
+        />
+      ) : null,
     },
   ], [vm.canManageCatalog]);
 
@@ -158,9 +158,6 @@ export const SlaDefinitionsSection: React.FC<{
         </div>
         <div className={styles.definitionsActions}>
           <input aria-label="Tìm kiếm SLA" placeholder="Tìm kiếm SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
-        <span>
-          Published version là immutable; cập nhật Published sẽ tạo version mới.
-        </span>
         {vm.canManageCatalog && (
           <ActionButton
             iconName="Add"
