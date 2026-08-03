@@ -4,10 +4,11 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import { useIsMobile } from "@core/hooks";
 import EditButton from "@core/ui/buttons/EditButton";
 import { PageState } from "@core/ui/page/PageState";
-import { PaginationControls, usePagination } from "@core/ui/pagination";
+import { usePagination } from "@core/ui/pagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
+import { TicketQueuePagination } from "./TicketQueuePagination";
 import styles from "./TicketQueue.module.scss";
 
 export interface ITicketQueueProps {
@@ -65,7 +66,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   onRetry = () => undefined,
 }) => {
   const isMobile = useIsMobile(768);
-  const pagination = usePagination(items as ITicketQueueItem[], 10);
+  const pagination = usePagination(items as ITicketQueueItem[], 20);
 
   const columns = React.useMemo<Column<ITicketQueueItem>[]>(
     () => [
@@ -169,8 +170,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           items={pagination.paginatedItems}
           onRowClick={onOpenTicket}
         />
-        <PaginationControls
-          className={styles.paginationShell}
+        <TicketQueuePagination
           currentPage={pagination.currentPage}
           onPageChange={pagination.setCurrentPage}
           onPageSizeChange={pagination.setPageSize}
@@ -178,7 +178,6 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           pageSizeOptions={[10, 20, 50, 100]}
           totalItems={items.length}
           totalPages={pagination.totalPages}
-          unit="phiếu"
         />
       </div>
     );
@@ -207,8 +206,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           </button>
         ))}
       </div>
-      <PaginationControls
-        className={styles.paginationShell}
+      <TicketQueuePagination
         currentPage={pagination.currentPage}
         onPageChange={pagination.setCurrentPage}
         onPageSizeChange={pagination.setPageSize}
@@ -216,7 +214,6 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         pageSizeOptions={[10, 20, 50]}
         totalItems={items.length}
         totalPages={pagination.totalPages}
-        unit="phiếu"
       />
     </div>
   );
