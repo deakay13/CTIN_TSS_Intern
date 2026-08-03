@@ -1,35 +1,75 @@
-import { SUPPORT_REGIONS } from "@features/supportCore";
-
 import type { ISupportCatalogManagement, ISupportProjectDraft } from "../models/ISupportCatalogManagement";
 import type { ISupportProject } from "../models/ISupportProject";
-
-const normalizeRequiredText = (value: string, label: string): string => {
-  const normalized = value.trim();
-  if (!normalized) throw new Error(`${label} is required.`);
-  return normalized;
-};
 
 export default class SupportProjectService {
   public constructor(private readonly catalog: ISupportCatalogManagement) {}
 
   public async save(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
-    const project = this.normalize(draft);
+    const project = this.normalize(draft, id);
+
+    // Rule 4: Điều kiện kích hoạt Dự án (isActive = true)
+    if (project.isActive !== false) {
+      // 1. Kiểm tra Khách hàng phải ở trạng thái Active
+      const categories = await this.catalog.listCategories();
+      const customer = categories.find((c) => String(c.id) === project.customerName || c.name === project.customerName || c.code === project.customerName);
+      if (customer && customer.isActive === false) {
+        throw new Error(`Không thể kích hoạt Dự án vì Khách hàng "${customer.name}" đang ở trạng thái Ngưng áp dụng (Inactive). Vui lòng kích hoạt Khách hàng trước!`);
+      }
+    }
+
     const projects = await this.catalog.listProjects();
-    const duplicate = projects.find((item) => item.id !== id && item.code === project.code);
-    if (duplicate) throw new Error("Support project code already exists.");
+    const duplicate = projects.find((item) => item.id !== id && item.code.toLowerCase() === project.code.toLowerCase());
+    if (duplicate) {
+      throw new Error(`Mã Dự án "${project.code}" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!`);
+    }
     return this.catalog.saveProject(project, id);
   }
 
-  private normalize(draft: ISupportProjectDraft): ISupportProjectDraft {
-    const code = normalizeRequiredText(draft.code, "Support project code").toUpperCase();
-    const customerName = normalizeRequiredText(draft.customerName, "Customer name");
-    if (SUPPORT_REGIONS.indexOf(draft.owningRegion) < 0) throw new Error("Support region is invalid.");
-    if (draft.customerServiceEndAt <= draft.customerServiceStartAt) {
-      throw new Error("Customer service end must be after its start.");
+  private normalize(draft: ISupportProjectDraft, id?: number): ISupportProjectDraft {
+    const code = draft.code.trim().toUpperCase();
+    const projectName = draft.projectName ? draft.projectName.trim() : code;
+    const customerName = draft.customerName.trim();
+
+    if (!code) {
+      throw new Error("Vui lòng nhập Mã Dự án.");
     }
-    if (draft.vendorServiceStartAt && draft.vendorServiceEndAt && draft.vendorServiceEndAt <= draft.vendorServiceStartAt) {
-      throw new Error("Vendor service end must be after its start.");
+    if (!/^[A-Z0-9_-]{3,30}$/i.test(code)) {
+      throw new Error("Mã Dự án chỉ được chứa chữ cái, chữ số, dấu gạch ngang (từ 3 đến 30 ký tự).");
     }
-    return { ...draft, code, customerName };
+    if (!projectName || projectName.length < 2 || projectName.length > 250) {
+      throw new Error("Vui lòng nhập Tên Dự án (từ 2 đến 250 ký tự).");
+    }
+    if (!customerName) {
+      throw new Error("Vui lòng chọn Khách hàng sở hữu dự án.");
+    }
+    if (!draft.owningRegion || !draft.owningRegion.trim()) {
+      throw new Error("Vui lòng chọn Khu vực áp dụng.");
+    }
+    if (!draft.customerServiceStartAt || isNaN(draft.customerServiceStartAt.getTime())) {
+      throw new Error("Vui lòng chọn ngày bắt đầu dịch vụ.");
+    }
+    if (!draft.customerServiceEndAt || isNaN(draft.customerServiceEndAt.getTime())) {
+      throw new Error("Vui lòng chọn ngày kết thúc dịch vụ.");
+    }
+    if (draft.customerServiceEndAt.getTime() < draft.customerServiceStartAt.getTime()) {
+      throw new Error("Ngày kết thúc dịch vụ không thể trước ngày bắt đầu.");
+    }
+    if (draft.slaPolicy !== undefined && draft.slaPolicy !== null && !draft.slaPolicy.trim()) {
+      throw new Error("Vui lòng chọn Quy định SLA áp dụng.");
+    }
+    if (draft.supportTeam !== undefined && draft.supportTeam !== null && !draft.supportTeam.trim()) {
+      throw new Error("Vui lòng chọn Nhóm hỗ trợ phụ trách.");
+    }
+    if (draft.vendorServiceStartAt && draft.vendorServiceEndAt && draft.vendorServiceEndAt.getTime() < draft.vendorServiceStartAt.getTime()) {
+      throw new Error("Thời hạn bảo hành Hãng kết thúc không được trước ngày bắt đầu.");
+    }
+
+    return {
+      ...draft,
+      code,
+      projectName,
+      customerName,
+      owningRegion: draft.owningRegion,
+    };
   }
 }

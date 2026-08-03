@@ -1,0 +1,256 @@
+import * as React from "react";
+import {
+  DefaultButton,
+  PrimaryButton,
+  TextField,
+} from "@fluentui/react";
+import type { IFormFieldDefinition } from "../../models/formField";
+import type { IFrmFinding } from "../../models/frmFinding";
+import type { IFormTemplateVersion } from "../../models/formTemplate";
+import styles from "./FormTemplateDesigner.module.scss";
+import mainStyles from "../DynamicForms.module.scss";
+import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
+import {
+  getFormScopeLabel,
+  getTemplateStatusLabel,
+} from "../frmUiLabels";
+import { FormTemplateFieldEditor } from "./FormTemplateFieldEditor";
+import { FormTemplateFieldList } from "./FormTemplateFieldList";
+
+const getStatusClassName = (status: IFormTemplateVersion["status"]): string => {
+  switch (status) {
+    case "Published":
+      return `${styles.templateStatus} ${styles.templateStatusPublished}`;
+    case "Archived":
+      return `${styles.templateStatus} ${styles.templateStatusArchived}`;
+    default:
+      return `${styles.templateStatus} ${styles.templateStatusDraft}`;
+  }
+};
+
+const createField = (displayOrder: number): IFormFieldDefinition => ({
+  fieldCode: `Field${displayOrder}`,
+  label: `Trường ${displayOrder}`,
+  type: "SingleLine",
+  required: false,
+  displayOrder,
+});
+
+export interface IFormTemplateDesignerProps {
+  template: IFormTemplateVersion;
+  fields: readonly IFormFieldDefinition[];
+  findings?: readonly IFrmFinding[];
+  isSaving?: boolean;
+  canCreateNextDraft?: boolean;
+  canPublish?: boolean;
+  canArchive?: boolean;
+  onFieldsChange(fields: readonly IFormFieldDefinition[]): void;
+  onTemplateChange?(changes: Partial<IFormTemplateVersion>): void;
+  onSave(): void;
+  onCancel(): void;
+  onEmailTemplates(): void;
+  onPreview(): void;
+  onPublish(): void;
+  onCreateNextDraft(): void;
+  onArchive?(): void;
+}
+
+export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
+  template,
+  fields,
+  findings = [],
+  isSaving,
+  canCreateNextDraft = true,
+  canPublish = true,
+  canArchive = false,
+  onFieldsChange,
+  onTemplateChange,
+  onSave,
+  onCancel,
+  onEmailTemplates,
+  onPreview,
+  onPublish,
+  onCreateNextDraft,
+  onArchive,
+}) => {
+  const [selectedIndex, setSelectedIndex] = React.useState(0);
+
+  React.useEffect(() => {
+    if (fields.length === 0) {
+      setSelectedIndex(0);
+    } else if (selectedIndex >= fields.length) {
+      setSelectedIndex(fields.length - 1);
+    }
+  }, [fields.length, selectedIndex]);
+
+  const updateField = (
+    index: number,
+    changes: Partial<IFormFieldDefinition>,
+  ): void => {
+    onFieldsChange(fields.map((field, fieldIndex) =>
+      fieldIndex === index ? { ...field, ...changes } : field,
+    ));
+  };
+
+  const moveSelectedField = (offset: -1 | 1): void => {
+    const targetIndex = selectedIndex + offset;
+    if (targetIndex < 0 || targetIndex >= fields.length) return;
+    const reordered = [...fields];
+    [reordered[selectedIndex], reordered[targetIndex]] =
+      [reordered[targetIndex], reordered[selectedIndex]];
+    onFieldsChange(reordered.map((field, index) => ({
+      ...field,
+      displayOrder: index + 1,
+    })));
+    setSelectedIndex(targetIndex);
+  };
+
+  const addField = (): void => {
+    const nextIndex = fields.length;
+    onFieldsChange([...fields, createField(nextIndex + 1)]);
+    setSelectedIndex(nextIndex);
+  };
+
+  const selectedField = fields[selectedIndex];
+  const getFindingMessage = (fieldCode: string): string | undefined =>
+    findings.find((finding) =>
+      finding.severity === "blocking" && finding.fieldCode === fieldCode)?.message;
+  const toLocalInput = (value: string | undefined): string => {
+    if (!value) return "";
+    const date = new Date(value);
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 16);
+  };
+  const toIso = (value: string): string | undefined =>
+    value ? new Date(value).toISOString() : undefined;
+
+  return (
+    <FrmManagementLayout
+      activeArea="designer"
+      onTemplates={onCancel}
+      onDesigner={() => undefined}
+      onEmailTemplates={onEmailTemplates}
+      onPreview={onPreview}
+    >
+      <section aria-labelledby="frm-designer-title">
+        <div className={mainStyles.header}>
+          <div>
+            <h1 id="frm-designer-title">{template.templateCode} v{template.version}</h1>
+            <div className={styles.templateContext}>
+              <span>
+                {getFormScopeLabel(template.scope.type)}
+                {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
+              </span>
+              <span className={getStatusClassName(template.status)}>
+                {getTemplateStatusLabel(template.status)}
+              </span>
+            </div>
+          </div>
+          <div className={mainStyles.actions}>
+            <DefaultButton text="Hủy" onClick={onCancel} disabled={isSaving} />
+            <DefaultButton text="Xem trước" onClick={onPreview} disabled={isSaving} />
+            {template.status === "Draft" && (
+              <DefaultButton
+                text="Lưu bản nháp"
+                onClick={onSave}
+                disabled={isSaving}
+              />
+            )}
+            {template.status === "Draft" && canPublish && (
+              <PrimaryButton
+                text="Phát hành mẫu"
+                onClick={onPublish}
+                disabled={isSaving}
+              />
+            )}
+            {(template.status === "Published" ||
+              template.status === "Archived") &&
+              canCreateNextDraft && (
+              <PrimaryButton
+                text="Tạo phiên bản nháp mới"
+                onClick={onCreateNextDraft}
+                disabled={isSaving}
+              />
+            )}
+            {template.status === "Published" && canArchive && (
+              <DefaultButton
+                text="Lưu trữ"
+                onClick={() => onArchive?.()}
+                disabled={isSaving}
+              />
+            )}
+          </div>
+        </div>
+
+        {template.status === "Draft" && (
+          <div className={styles.effectivePeriodCard}>
+            <div className={styles.effectivePeriodHeader}>
+              <h2>Thời hạn hiệu lực</h2>
+              <p>Để trống nếu mẫu không có giới hạn thời gian áp dụng.</p>
+            </div>
+            <div className={styles.effectivePeriodGrid}>
+              <TextField
+                label="Hiệu lực từ"
+                type="datetime-local"
+                value={toLocalInput(template.effectiveFrom)}
+                errorMessage={getFindingMessage("EffectiveFrom")}
+                onChange={(_event, value) => onTemplateChange?.({
+                  effectiveFrom: toIso(value || ""),
+                })}
+              />
+              <TextField
+                label="Hiệu lực đến"
+                type="datetime-local"
+                value={toLocalInput(template.effectiveTo)}
+                errorMessage={getFindingMessage("EffectiveTo")}
+                onChange={(_event, value) => onTemplateChange?.({
+                  effectiveTo: toIso(value || ""),
+                })}
+              />
+            </div>
+          </div>
+        )}
+
+        <div className={styles.designerWorkspace}>
+          <div className={styles.fieldListCard}>
+            <div className={styles.fieldListHeader}>
+              <h2>Danh sách trường</h2>
+            </div>
+            {fields.length > 0 ? (
+              <FormTemplateFieldList
+                fields={fields}
+                selectedIndex={selectedIndex}
+                onSelect={setSelectedIndex}
+              />
+            ) : (
+              <p role="status">Mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
+            )}
+            {template.status === "Draft" && (
+              <DefaultButton
+                text="Thêm trường"
+                iconProps={{ iconName: "Add" }}
+                onClick={addField}
+              />
+            )}
+          </div>
+
+          {selectedField ? (
+            <FormTemplateFieldEditor
+              field={selectedField}
+              index={selectedIndex}
+              total={fields.length}
+              disabled={template.status !== "Draft"}
+              onChange={(changes) => updateField(selectedIndex, changes)}
+              onMoveUp={() => moveSelectedField(-1)}
+              onMoveDown={() => moveSelectedField(1)}
+            />
+          ) : (
+            <div className={styles.emptyWorkspaceMessage}>
+              <p>Chọn một trường từ danh sách bên trái hoặc bấm "Thêm trường" để bắt đầu thiết kế.</p>
+            </div>
+          )}
+        </div>
+      </section>
+    </FrmManagementLayout>
+  );
+};

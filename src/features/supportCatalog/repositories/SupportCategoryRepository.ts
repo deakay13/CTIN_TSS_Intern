@@ -1,55 +1,102 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import { ENV_TSS_CUSTOMERS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 
-import type { ISupportCategory, ISupportCategoryRepository } from "../models/ISupportCategory";
+import type { ISupportCategory } from "../models/ISupportCategory";
+import type { ISupportCategoryDraft } from "../models/ISupportCatalogManagement";
 
-const CATEGORY_FIELDS = { id: "Id", code: "Code", name: "Title", isActive: "IsActive" } as const;
+const CATEGORY_FIELDS = {
+  id: "Id",
+  code: "CustomerCode",
+  name: "CustomerName",
+  region: "Region",
+  serviceGroup: "ServiceGroup",
+  isActive: "IsActive",
+} as const;
+
 type ICategoryItem = Record<string, string | number | boolean | undefined>;
 
-export default class SupportCategoryRepository
-  extends ListRepository
-  implements ISupportCategoryRepository
-{
-  public constructor(
-    context: WebPartContext,
-    private readonly listTitle?: string,
-  ) {
+export default class SupportCategoryRepository extends ListRepository {
+  public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
-  }
-
-  public async existsByCode(code: string): Promise<boolean> {
-    const items = await this.getItems<ICategoryItem>(this.getConfiguredListTitle(), {
-      select: [CATEGORY_FIELDS.id],
-      filter: `${CATEGORY_FIELDS.code} eq '${code.replace(/'/g, "''")}'`,
-      top: 1,
-    });
-    return items.items.length > 0;
   }
 
   public async getAll(): Promise<ISupportCategory[]> {
     const items = await this.getAllItems<ICategoryItem>(this.getConfiguredListTitle(), {
       select: Object.values(CATEGORY_FIELDS),
-      orderBy: [{ field: CATEGORY_FIELDS.name, ascending: true }],
+      orderBy: [{ field: CATEGORY_FIELDS.code, ascending: true }],
     });
     return items.map((item) => this.mapCategory(item));
   }
 
-  private getConfiguredListTitle(): string {
-    if (!this.listTitle) {
-      throw new Error("Support category SharePoint List is unavailable.");
+  public async getServiceGroupChoices(): Promise<string[]> {
+    try {
+      const choices = await this.getFieldChoices(this.getConfiguredListTitle(), CATEGORY_FIELDS.serviceGroup);
+      return choices && choices.length > 0 ? choices : ["Warranty", "Post-project", "Support"];
+    } catch {
+      return ["Warranty", "Post-project", "Support"];
     }
-    return this.listTitle;
+  }
+
+  public async getRegionChoices(): Promise<string[]> {
+    try {
+      const choices = await this.getFieldChoices(this.getConfiguredListTitle(), CATEGORY_FIELDS.region);
+      return choices && choices.length > 0 ? choices : ["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"];
+    } catch {
+      return ["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"];
+    }
+  }
+
+  public async create(draft: ISupportCategoryDraft): Promise<ISupportCategory> {
+    const payload = {
+      Title: draft.name || draft.code,
+      [CATEGORY_FIELDS.code]: draft.code,
+      [CATEGORY_FIELDS.name]: draft.name,
+      [CATEGORY_FIELDS.region]: draft.region || "Toàn quốc",
+      [CATEGORY_FIELDS.serviceGroup]: draft.serviceGroup || "Warranty",
+      [CATEGORY_FIELDS.isActive]: draft.isActive,
+    };
+    const created = await this.addItem<ICategoryItem>(this.getConfiguredListTitle(), payload);
+    const itemId = typeof created.Id === "number" ? created.Id : Number(created.Id);
+    const fullCat = !isNaN(itemId) && itemId > 0 ? await this.getById(itemId) : undefined;
+    return fullCat || this.mapCategory(created);
+  }
+
+  public async getById(id: number): Promise<ISupportCategory | undefined> {
+    const item = await this.getItemById<ICategoryItem>(this.getConfiguredListTitle(), id);
+    return item ? this.mapCategory(item) : undefined;
+  }
+
+  public async update(id: number, draft: ISupportCategoryDraft): Promise<ISupportCategory> {
+    const payload = {
+      Title: draft.name || draft.code,
+      [CATEGORY_FIELDS.code]: draft.code,
+      [CATEGORY_FIELDS.name]: draft.name,
+      [CATEGORY_FIELDS.region]: draft.region || "Toàn quốc",
+      [CATEGORY_FIELDS.serviceGroup]: draft.serviceGroup || "Warranty",
+      [CATEGORY_FIELDS.isActive]: draft.isActive,
+    };
+    await this.updateItem(this.getConfiguredListTitle(), id, payload);
+    const updated = await this.getById(id);
+    return updated || { id, ...draft };
+  }
+
+  private getConfiguredListTitle(): string {
+    if (!ENV_TSS_CUSTOMERS_LIST_TITLE) {
+      throw new Error("TSS_CUSTOMERS_LIST_TITLE is not configured.");
+    }
+    return ENV_TSS_CUSTOMERS_LIST_TITLE;
   }
 
   private mapCategory(item: ICategoryItem): ISupportCategory {
-    const id = item[CATEGORY_FIELDS.id];
-    const code = item[CATEGORY_FIELDS.code];
-    const name = item[CATEGORY_FIELDS.name];
-    if (typeof id !== "number" || typeof code !== "string" || typeof name !== "string") {
-      throw new Error("Support category item is incomplete.");
-    }
-    return { id, code, name, isActive: item[CATEGORY_FIELDS.isActive] === true };
+    const id = typeof item[CATEGORY_FIELDS.id] === "number" ? (item[CATEGORY_FIELDS.id] as number) : 0;
+    const code = typeof item[CATEGORY_FIELDS.code] === "string" ? (item[CATEGORY_FIELDS.code] as string) : "";
+    const name = typeof item[CATEGORY_FIELDS.name] === "string" ? (item[CATEGORY_FIELDS.name] as string) : "";
+    const region = typeof item[CATEGORY_FIELDS.region] === "string" ? (item[CATEGORY_FIELDS.region] as string) : "Toàn quốc";
+    const serviceGroup = typeof item[CATEGORY_FIELDS.serviceGroup] === "string" ? (item[CATEGORY_FIELDS.serviceGroup] as string) : "Warranty";
+    const isActive = item[CATEGORY_FIELDS.isActive] !== false;
+
+    return { id, code, name, region, serviceGroup, isActive };
   }
 }

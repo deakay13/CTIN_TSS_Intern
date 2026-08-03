@@ -1,0 +1,248 @@
+import type { IFrmAuthorizationPort } from "../contracts/IFrmAuthorizationPort";
+import type { IFrmRuntimeCapabilities } from "../contracts/IFrmRuntimeCapabilities";
+import type { IFrmScopeCatalogPort } from "../contracts/IFrmScopeCatalogPort";
+import type { IFormTemplateRepository } from "../contracts/IFormTemplateRepository";
+import type { IFormFieldDefinition } from "../models/formField";
+import type { IFrmFinding } from "../models/frmFinding";
+import { hasBlockingFindings } from "../models/frmFinding";
+import type {
+  IFormTemplateDraftInput,
+  IFormTemplateVersion,
+} from "../models/formTemplate";
+import { validateFieldDefinitions } from "./policies/fieldConfigurationPolicy";
+import {
+  assertDraftEditable,
+  getBlockingFindingMessage,
+  validateTemplateDraft,
+} from "./policies/templateLifecyclePolicy";
+import {
+  createInitialFormTemplateDraft,
+  getFormTemplateFamily,
+  normalizeFormTemplateDraft,
+  planNextFormTemplateDraft,
+} from "./policies/templateVersionPolicy";
+
+export default class FormTemplateLifecycleService {
+  public constructor(
+    private readonly templates: IFormTemplateRepository,
+    private readonly authorization: IFrmAuthorizationPort,
+    private readonly scopes: IFrmScopeCatalogPort,
+    private readonly capabilities: IFrmRuntimeCapabilities,
+  ) {}
+
+  public async list(signal?: AbortSignal): Promise<readonly IFormTemplateVersion[]> {
+    this.require("ViewTemplates");
+    return this.templates.list(signal);
+  }
+
+  public async get(
+    templateCode: string,
+    version: number,
+    signal?: AbortSignal,
+  ): Promise<IFormTemplateVersion | undefined> {
+    this.require("ViewTemplates");
+    return this.templates.get(templateCode, version, signal);
+  }
+
+  public get canCreateIndependentVersions(): boolean {
+    return this.capabilities.canCreateIndependentFormVersions;
+  }
+
+  public canPublish(
+    draft: IFormTemplateVersion | undefined,
+    fields: readonly IFormFieldDefinition[],
+  ): boolean {
+    if (!this.authorization.can("PublishTemplates")) return false;
+    if (!this.capabilities.canPublishTemplates) return false;
+    if (!draft || draft.status !== "Draft") return false;
+    if (!fields) return false;
+    const findings = this.getPublishFindings(draft, fields);
+    if (hasBlockingFindings(findings)) return false;
+    return true;
+  }
+
+  public canArchive(template: IFormTemplateVersion | undefined): boolean {
+    return !!template
+      && template.status === "Published"
+      && this.authorization.can("ManageTemplates");
+  }
+
+  public getCreateFamilyFindings(
+    input: IFormTemplateDraftInput,
+  ): readonly IFrmFinding[] {
+    return validateTemplateDraft(createInitialFormTemplateDraft(input));
+  }
+
+  public getDraftFindings(
+    draft: IFormTemplateVersion,
+  ): readonly IFrmFinding[] {
+    return validateTemplateDraft(normalizeFormTemplateDraft(draft));
+  }
+
+  public getPublishFindings(
+    draft: IFormTemplateVersion,
+    fields: readonly IFormFieldDefinition[],
+  ): readonly IFrmFinding[] {
+    return [
+      ...this.getDraftFindings(draft),
+      ...validateFieldDefinitions(fields).map((message, index) => ({
+        code: `INVALID_FIELD_DEFINITION_${index + 1}`,
+        severity: "blocking" as const,
+        message,
+      })),
+    ];
+  }
+
+  public async createNewFamily(
+    input: IFormTemplateDraftInput,
+  ): Promise<IFormTemplateVersion> {
+    this.require("ManageTemplates");
+    const draft = createInitialFormTemplateDraft(input);
+    this.assertValidDraft(draft);
+    if (getFormTemplateFamily(
+      await this.templates.listByTemplateCode(draft.templateCode),
+      draft.templateCode,
+    ).length) {
+      throw new Error(
+        `Mã mẫu '${draft.templateCode}' đã tồn tại. Hãy tạo phiên bản nháp tiếp theo từ mẫu hiện có.`,
+      );
+    }
+    await this.assertActiveScope(draft);
+    return this.templates.saveDraft(draft);
+  }
+
+  public async updateExistingDraft(
+    draft: IFormTemplateVersion,
+  ): Promise<IFormTemplateVersion> {
+    this.require("ManageTemplates");
+    const normalized = normalizeFormTemplateDraft(draft);
+    const stored = await this.requireTemplate(
+      normalized.templateCode,
+      normalized.version,
+    );
+    assertDraftEditable(stored);
+    this.assertValidDraft(normalized);
+    await this.assertActiveScope(normalized);
+    return this.templates.saveDraft(normalized);
+  }
+
+  public async createNextDraft(
+    templateCode: string,
+  ): Promise<IFormTemplateVersion> {
+    this.require("ManageTemplates");
+    const versions = await this.templates.listByTemplateCode(templateCode);
+    const plan = planNextFormTemplateDraft(versions, templateCode);
+    if (plan.reused) return plan.draft;
+    if (!this.capabilities.canCreateIndependentFormVersions) {
+      throw new Error(
+        "Cấu hình SharePoint hiện tại chỉ hỗ trợ một phiên bản cho mỗi mã mẫu. " +
+        "Không thể tạo phiên bản mới cho tới khi khóa dữ liệu được điều chỉnh.",
+      );
+    }
+    this.assertValidDraft(plan.draft);
+    await this.assertActiveScope(plan.draft);
+    const saved = await this.templates.saveDraft(plan.draft);
+    if (!plan.source) return saved;
+    const fields = await this.templates.getFields(
+      plan.source.templateCode,
+      plan.source.version,
+    );
+    await this.templates.saveFields(saved.templateCode, saved.version, fields);
+    return saved;
+  }
+
+  public async publish(
+    templateCode: string,
+    version: number,
+  ): Promise<IFormTemplateVersion> {
+    this.require("PublishTemplates");
+    if (!this.capabilities.canPublishTemplates) {
+      throw new Error("Cấu hình môi trường hiện tại không cho phép phát hành mẫu.");
+    }
+    const draft = await this.requireTemplate(templateCode, version);
+    assertDraftEditable(draft);
+    const fields = await this.templates.getFields(templateCode, version);
+    const findings = this.getPublishFindings(draft, fields);
+    if (hasBlockingFindings(findings)) {
+      throw new Error(getBlockingFindingMessage(findings));
+    }
+    const family = await this.templates.listByTemplateCode(templateCode);
+    const previousPublished = family.find((candidate) =>
+      candidate.status === "Published" && candidate.version !== version);
+
+    if (previousPublished) {
+      await this.templates.setStatus(
+        previousPublished.templateCode,
+        previousPublished.version,
+        "Archived",
+      );
+    }
+
+    try {
+      return await this.templates.setStatus(templateCode, version, "Published");
+    } catch (error) {
+      if (previousPublished) {
+        try {
+          await this.templates.setStatus(
+            previousPublished.templateCode,
+            previousPublished.version,
+            "Published",
+          );
+        } catch {
+          throw new Error(
+            "Phát hành thất bại và không thể phục hồi phiên bản Đã phát hành trước. Cần đối soát trạng thái trên SharePoint.",
+          );
+        }
+      }
+      throw error;
+    }
+  }
+
+  public async archive(
+    templateCode: string,
+    version: number,
+  ): Promise<IFormTemplateVersion> {
+    this.require("ManageTemplates");
+    const template = await this.requireTemplate(templateCode, version);
+    if (template.status === "Archived") return template;
+    return this.templates.setStatus(templateCode, version, "Archived");
+  }
+
+  private require(permission: Parameters<IFrmAuthorizationPort["can"]>[0]): void {
+    if (!this.authorization.can(permission)) {
+      throw new Error(`Cần quyền '${permission}' để thực hiện thao tác này.`);
+    }
+  }
+
+  private async requireTemplate(
+    templateCode: string,
+    version: number,
+  ): Promise<IFormTemplateVersion> {
+    const template = await this.templates.get(templateCode, version);
+    if (!template) throw new Error(`Không tìm thấy mẫu '${templateCode}' v${version}.`);
+    return template;
+  }
+
+  private assertValidDraft(draft: IFormTemplateVersion): void {
+    const findings = this.getDraftFindings(draft);
+    if (hasBlockingFindings(findings)) {
+      throw new Error(getBlockingFindingMessage(findings));
+    }
+  }
+
+  private async assertActiveScope(
+    draft: IFormTemplateVersion,
+  ): Promise<void> {
+    if (
+      draft.scope.type !== "Default" &&
+      !await this.scopes.isActiveScopeKey(
+        draft.scope.type,
+        draft.scope.valueKey || "",
+      )
+    ) {
+      throw new Error(
+        `Giá trị phạm vi ${draft.scope.type} '${draft.scope.valueKey}' không hoạt động.`,
+      );
+    }
+  }
+}

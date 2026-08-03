@@ -1,0 +1,217 @@
+import * as React from "react";
+import {
+  DefaultButton,
+  Dropdown,
+  PrimaryButton,
+  TextField,
+} from "@fluentui/react";
+import {
+  type EmailTemplateType,
+  type IEmailTemplate,
+} from "../../models/emailTemplate";
+import {
+  hasBlockingFindings,
+  type IFrmFinding,
+} from "../../models/frmFinding";
+import { type IFormTemplateScope } from "../../models/formTemplate";
+import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
+import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
+import { TemplatePreview } from "../TemplatePreview/TemplatePreview";
+import styles from "./EmailTemplateEditor.module.scss";
+import mainStyles from "../DynamicForms.module.scss";
+import { getTemplateStatusLabel } from "../frmUiLabels";
+import { EmailTemplateStartDraft } from "./EmailTemplateStartDraft";
+import { EmailVariablePicker } from "./EmailVariablePicker";
+import { EmailTemplateMetadataCard } from "./EmailTemplateMetadataCard";
+
+export interface IEmailPreviewSampleOption {
+  key: string;
+  text: string;
+}
+
+export interface IEmailTemplateEditorProps {
+  templates: readonly IEmailTemplate[];
+  selected?: IEmailTemplate;
+  preview?: IEmailTemplatePreview;
+  findings?: readonly IFrmFinding[];
+  focusPreviewFindings?: boolean;
+  previewSamples: readonly IEmailPreviewSampleOption[];
+  selectedPreviewSampleKey: string;
+  isSaving?: boolean;
+  canPublish?: boolean;
+  canArchive?: boolean;
+  onTemplates(): void;
+  onSelect(template: IEmailTemplate): void;
+  onStartDraft(
+    templateType: EmailTemplateType,
+    scope: IFormTemplateScope,
+  ): void;
+  onArchive(): void;
+  onPreviewSampleChange(key: string): void;
+  onChange(changes: Partial<IEmailTemplate>): void;
+  onSave(): void;
+  onPreview(): void;
+  onPublish(): void;
+}
+
+export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
+  templates,
+  selected,
+  preview,
+  findings = [],
+  focusPreviewFindings,
+  previewSamples,
+  selectedPreviewSampleKey,
+  isSaving,
+  canPublish = true,
+  canArchive = false,
+  onTemplates,
+  onSelect,
+  onStartDraft,
+  onArchive,
+  onPreviewSampleChange,
+  onChange,
+  onSave,
+  onPreview,
+  onPublish,
+}) => {
+  const [isStartingDraft, setIsStartingDraft] = React.useState(false);
+  const [isVariablesExpanded, setIsVariablesExpanded] = React.useState(false);
+
+  const isDraft = selected?.status === "Draft";
+  const hasBlockingValidation = hasBlockingFindings(findings);
+  const errorFor = (fieldCode: string): string | undefined => findings
+    .find((finding) => finding.fieldCode === fieldCode)?.message;
+
+  return (
+    <FrmManagementLayout
+      activeArea="email"
+      onTemplates={onTemplates}
+      onEmailTemplates={() => undefined}
+    >
+      <section aria-labelledby="email-template-title" className={styles.container}>
+        <div className={mainStyles.header}>
+          <div>
+            <h1 id="email-template-title">Mẫu email</h1>
+            <p>Thiết lập nội dung thông báo email tự động khi xử lý yêu cầu hỗ trợ.</p>
+          </div>
+          <PrimaryButton
+            text="Thêm mẫu email"
+            iconProps={{ iconName: "Add" }}
+            aria-expanded={isStartingDraft}
+            aria-controls="frm-email-start-draft"
+            onClick={() => setIsStartingDraft(true)}
+            disabled={isSaving}
+          />
+        </div>
+
+        {isStartingDraft && (
+          <EmailTemplateStartDraft
+            onStart={(templateType, scope) => {
+              onStartDraft(templateType, scope);
+              setIsStartingDraft(false);
+            }}
+            onCancel={() => setIsStartingDraft(false)}
+          />
+        )}
+
+        <div className={styles.emailFullWidthLayout}>
+          <EmailTemplateMetadataCard
+            templates={templates}
+            selected={selected}
+            findings={findings}
+            isDraft={isDraft}
+            isVariablesExpanded={isVariablesExpanded}
+            onSelect={onSelect}
+            onChange={onChange}
+            onToggleVariables={() => setIsVariablesExpanded((current) => !current)}
+          />
+
+          {isVariablesExpanded && <EmailVariablePicker />}
+
+          <div className={styles.contentEditorCard}>
+            <div className={styles.contentEditorHeader}>
+              <h2>Soạn nội dung</h2>
+              <p>Chỉ dùng văn bản thường và các biến được phép.</p>
+            </div>
+
+            {!isDraft && selected && (
+              <p className={styles.readOnlyNotice} role="status">
+                Mẫu {getTemplateStatusLabel(selected.status).toLocaleLowerCase("vi")} chỉ dùng để xem trước và không thể chỉnh sửa.
+              </p>
+            )}
+
+            <TextField
+              label="Tiêu đề email"
+              value={selected?.subject || ""}
+              disabled={!isDraft}
+              errorMessage={errorFor("Subject")}
+              placeholder="Nhập tiêu đề email (ví dụ: Xác nhận tiếp nhận {{TicketNumber}})"
+              onChange={(_event, value) => onChange({ subject: value || "" })}
+            />
+
+            <TextField
+              label="Nội dung email"
+              multiline
+              rows={8}
+              value={selected?.body || ""}
+              disabled={!isDraft}
+              errorMessage={errorFor("Body")}
+              placeholder="Nhập nội dung mẫu email..."
+              onChange={(_event, value) => onChange({ body: value || "" })}
+            />
+
+            <div className={styles.actionToolbar}>
+              <div className={styles.previewControls} aria-label="Xem trước email">
+                <Dropdown
+                  label="Dữ liệu xem trước"
+                  options={[...previewSamples]}
+                  selectedKey={selectedPreviewSampleKey}
+                  onChange={(_event, option) =>
+                    option && onPreviewSampleChange(String(option.key))}
+                />
+                <DefaultButton text="Xem trước" onClick={onPreview} disabled={!selected} />
+              </div>
+
+              <div className={styles.primaryActionGroup} aria-label="Thao tác mẫu email">
+                {isDraft && (
+                  <DefaultButton
+                    text="Lưu bản nháp"
+                    onClick={onSave}
+                    disabled={isSaving}
+                  />
+                )}
+                {isDraft && canPublish && (
+                  <PrimaryButton
+                    text="Phát hành"
+                    onClick={onPublish}
+                    disabled={isSaving || hasBlockingValidation}
+                  />
+                )}
+                {selected?.status === "Published" && canArchive && (
+                  <DefaultButton
+                    text="Lưu trữ"
+                    onClick={onArchive}
+                    disabled={isSaving}
+                  />
+                )}
+              </div>
+            </div>
+
+            {isDraft && hasBlockingValidation && (
+              <p className={styles.unsavedChangesNotice} role="status">
+                Thay đổi chưa được lưu. Hãy sửa các trường được đánh dấu trước khi lưu bản nháp hoặc phát hành.
+              </p>
+            )}
+
+            <TemplatePreview
+              title="Xem trước email"
+              preview={preview}
+              focusOnBlockingFindings={focusPreviewFindings}
+            />
+          </div>
+        </div>
+      </section>
+    </FrmManagementLayout>
+  );
+};

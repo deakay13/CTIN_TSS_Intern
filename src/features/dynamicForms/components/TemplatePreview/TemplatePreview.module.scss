@@ -1,0 +1,96 @@
+@import "../styles/frmTokens";
+@import "../styles/frmMixins";
+
+.previewCard {
+  @include frm-card;
+  box-sizing: border-box;
+  display: grid;
+  gap: $frm-spacing-md;
+  margin-top: $frm-spacing-lg;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  width: 100%;
+  word-break: break-word;
+
+  p, h3 {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
+.previewHeading {
+  @include frm-heading-section;
+}
+
+.previewMessagePart {
+  display: grid;
+  gap: $frm-spacing-xs;
+  min-width: 0;
+}
+
+.previewMessageLabel {
+  color: $frm-color-text-secondary;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.previewSubject,
+.previewBody {
+  color: $frm-color-text-primary;
+  line-height: 1.5;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.previewSubject {
+  font-weight: 600;
+}
+
+.findingsList {
+  color: $frm-color-error-text;
+  margin: 0;
+  padding-left: $frm-spacing-xl;
+}
+
+.blockingFindings,
+.warningFindings {
+  border-left: 4px solid;
+  border-radius: $frm-border-radius-sm;
+  box-sizing: border-box;
+  margin-top: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: $frm-spacing-sm $frm-spacing-md;
+  word-break: break-word;
+}
+
+.blockingFindings {
+  background: $frm-color-error-bg;
+  border-color: $frm-color-error-border;
+  color: $frm-color-error-text;
+}
+
+.warningFindings {
+  background: $frm-color-status-draft-bg;
+  border-color: $frm-color-text-secondary;
+  color: $frm-color-text-primary;
+}
+
+.blockingFindings h3,
+.warningFindings h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 $frm-spacing-xs 0;
+}
+
+.blockingFindings ul,
+.warningFindings ul {
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding-left: $frm-spacing-xl;
+  word-break: break-word;
+}

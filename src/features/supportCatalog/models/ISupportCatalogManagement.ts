@@ -1,4 +1,5 @@
 import type { IAsset } from "./IAsset";
+import type { IDeviceReplacement, IDeviceReplacementDraft } from "./IDeviceReplacement";
 import type { ISupportCategory } from "./ISupportCategory";
 import type { ISupportProject } from "./ISupportProject";
 
@@ -13,4 +14,8 @@ export interface ISupportCatalogManagement {
   saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset>;
   listCategories(): Promise<readonly ISupportCategory[]>;
   saveCategory(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory>;
+  listDeviceReplacements?(): Promise<readonly IDeviceReplacement[]>;
+  saveDeviceReplacement?(draft: IDeviceReplacementDraft): Promise<IDeviceReplacement>;
+  getTicketOptions?(): Promise<{ value: string; label: string; id?: number }[]>;
 }
+

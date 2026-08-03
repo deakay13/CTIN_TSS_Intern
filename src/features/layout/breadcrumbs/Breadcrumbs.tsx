@@ -5,6 +5,7 @@ import styles from "./Breadcrumbs.module.scss";
 
 const pageIcons: { [key: string]: string } = {
   "Trang chủ": "Home",
+  adm: "Shield",
   dashboard: "DataBarVertical",
   detail: "Document",
   list: "List",
@@ -23,6 +24,7 @@ const pageIcons: { [key: string]: string } = {
 };
 
 const displayNameMap: Record<string, string> = {
+  adm: "Quản trị hệ thống",
   create: "Tạo mới",
   edit: "Chỉnh sửa",
   attachments: "Tệp đính kèm",

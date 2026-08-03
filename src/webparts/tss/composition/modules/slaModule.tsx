@@ -19,15 +19,13 @@ export const useSlaPageModule = (
         slaPolicies: (
           <SlaManagementPage
             actor={runtime.adm.access}
-            catalog={runtime.sla.slaPolicyCatalog}
-            projects={runtime.mdm.supportProjects}
+            dataSource={runtime.sla.slaAdministrationDataSource}
           />
         ),
       },
     }),
     [
       runtime.adm.access,
-      runtime.mdm.supportProjects,
-      runtime.sla.slaPolicyCatalog,
+      runtime.sla.slaAdministrationDataSource,
     ],
   );

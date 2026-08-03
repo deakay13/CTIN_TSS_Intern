@@ -1,0 +1,163 @@
+.context {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-base);
+  border-radius: 8px;
+  background: var(--color-surface-muted);
+}
+
+.context span {
+  color: var(--color-primary-600);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.context p {
+  margin: 4px 0 0;
+  color: var(--color-neutral-600);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.stepper button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-neutral-600);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stepper button > span {
+  display: grid;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  margin-right: 7px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-600);
+}
+
+.stepper li[data-active="true"] button {
+  border-color: var(--color-primary-200);
+  background: var(--color-primary-50);
+  color: var(--color-primary-700);
+}
+
+.stepper li[data-active="true"] button > span,
+.stepper li[data-complete="true"] button > span {
+  background: var(--color-primary-600);
+  color: var(--color-surface-base);
+}
+
+.stepper button:focus-visible {
+  outline: 3px solid rgba(var(--color-primary-600-rgb), .2);
+  outline-offset: 2px;
+}
+
+.stepper button:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+
+.body {
+  min-height: 300px;
+}
+
+.reviewGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.reviewGrid > div {
+  padding: 13px;
+  border: 1px solid var(--color-border-base);
+  border-radius: 8px;
+  background: var(--color-surface-muted);
+}
+
+.reviewGrid dt {
+  color: var(--color-neutral-500);
+  font-size: 11px;
+}
+
+.reviewGrid dd {
+  margin: 5px 0 0;
+  color: var(--color-neutral-800);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.footerActions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 768px) {
+  .stepper {
+    grid-template-columns: repeat(4, minmax(64px, 1fr));
+    overflow-x: auto;
+  }
+
+  .stepper button {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    text-align: center;
+  }
+
+  .stepper button > span {
+    margin: 0;
+  }
+
+  .reviewGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .footer {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .footerActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stepper button {
+    transition: none;
+  }
+}

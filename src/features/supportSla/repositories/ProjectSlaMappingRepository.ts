@@ -1,0 +1,68 @@
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+
+import {
+  ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE,
+  ENV_TSS_PROJECTS_LIST_TITLE,
+  ENV_TSS_SEVERITY_LIST_TITLE,
+  ENV_TSS_TARGET_SITE_URL,
+} from "@config/EnvConfig";
+import ListRepository from "@core/repositories/ListRepository";
+
+import type { ISlaProjectMappingAdministrationRepository } from "../integration/SharePointSlaAdministrationDataSource";
+import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
+
+type IMappingItem = Record<string, number | string | boolean | { Id: number; SeverityCode?: string; Level?: string } | undefined>;
+
+/** Uses verified lookup internal names from TSS_ProjectSLAMappings. */
+export default class ProjectSlaMappingRepository
+extends ListRepository
+implements ISlaProjectMappingAdministrationRepository {
+  public constructor(context: WebPartContext) { super(context, ENV_TSS_TARGET_SITE_URL); }
+
+  public async getAll(): Promise<readonly ISlaProjectSlaMapping[]> {
+    const items = await this.getAllItems<IMappingItem>(this.listTitle(), { select: ["Id", "ProjectId/Id", "SeverityId/SeverityCode", "SeverityId/Level", "SlaDefinitionId/Id"], expand: ["ProjectId", "SeverityId", "SlaDefinitionId"], top: 200 });
+    return items.map((item) => ({ id: Number(item.Id), projectId: this.lookupId(item.ProjectId), severity: this.severity(item.SeverityId), slaDefinitionId: this.lookupId(item.SlaDefinitionId), priority: 100, effectiveFrom: "1970-01-01", isDefault: false }));
+  }
+
+  public async save(
+    mapping: ISlaProjectSlaMapping,
+  ): Promise<ISlaProjectSlaMapping> {
+    if (mapping.projectId <= 0 || mapping.slaDefinitionId <= 0 || mapping.priority <= 0) throw new Error("Project, SLA definition and priority are required.");
+    const values = {
+      ProjectIdId: await this.resolveProjectId(mapping.projectId),
+      SeverityIdId: await this.resolveSeverityId(mapping.severity),
+      SlaDefinitionIdId: mapping.slaDefinitionId,
+    };
+    if (mapping.id > 0) {
+      await this.updateItem(this.listTitle(), mapping.id, values);
+      return { ...mapping };
+    }
+    const created = await this.addItem<{ Id?: number }>(
+      this.listTitle(),
+      values,
+    );
+    if (!created.Id) {
+      throw new Error("SharePoint did not return the SLA mapping ID.");
+    }
+    return { ...mapping, id: created.Id };
+  }
+
+  private listTitle(): string { if (!ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE) throw new Error("TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE is not configured."); return ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE; }
+  private async resolveProjectId(projectId: number): Promise<number> {
+    if (!ENV_TSS_PROJECTS_LIST_TITLE) {
+      throw new Error("TSS_PROJECTS_LIST_TITLE is not configured.");
+    }
+    const project = await this.getItemById<Record<string, number>>(
+      ENV_TSS_PROJECTS_LIST_TITLE,
+      projectId,
+      { select: ["Id"] },
+    );
+    if (!project || project.Id !== projectId) {
+      throw new Error(`Project #${projectId} could not be resolved.`);
+    }
+    return projectId;
+  }
+  private async resolveSeverityId(level: string): Promise<number> { if (!ENV_TSS_SEVERITY_LIST_TITLE) throw new Error("TSS_SEVERITY_LIST_TITLE is not configured."); const result = await this.getItems<Record<string, number | string>>(ENV_TSS_SEVERITY_LIST_TITLE, { select: ["Id", "Level"], filter: `Level eq '${level.replace(/'/g, "''")}'`, top: 2 }); if (result.items.length !== 1 || typeof result.items[0].Id !== "number") throw new Error("Severity lookup could not be resolved."); return result.items[0].Id; }
+  private lookupId(value: IMappingItem[string]): number { return typeof value === "object" && value && "Id" in value ? Number(value.Id) : 0; }
+  private severity(value: IMappingItem[string]): "Critical" | "High" | "Medium" | "Low" { const level = typeof value === "object" && value && "Level" in value ? value.Level : undefined; if (level === "Critical" || level === "High" || level === "Medium" || level === "Low") return level; throw new Error("Project SLA mapping has invalid SeverityId lookup."); }
+}

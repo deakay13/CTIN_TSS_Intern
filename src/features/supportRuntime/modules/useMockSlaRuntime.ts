@@ -3,16 +3,33 @@ import * as React from "react";
 import {
   createMockSlaPolicyCatalog,
   getMockBusinessCalendars,
+  MockSlaAdministrationDataSource,
   MockSlaCalendarProvider,
 } from "@features/supportMock";
+import type {
+  ISlaAdministrationDataSource,
+  ISlaPolicy,
+  ISlaPolicyCatalog,
+} from "@features/supportSla";
 import { useMockSlaPolicySnapshot } from "../useMockSlaPolicySnapshot";
+
+export interface ISlaRuntime {
+  slaCalendarProvider: MockSlaCalendarProvider;
+  slaAdministrationDataSource: ISlaAdministrationDataSource;
+  slaPolicies: readonly ISlaPolicy[];
+  slaPolicyCatalog: ISlaPolicyCatalog;
+}
 
 /**
  * Owner: feature/sla-management.
  * AI scope: compose SLA mock dependencies here; do not extend the root runtime.
  */
-export const useMockSlaRuntime = () => {
+export const useMockSlaRuntime = (): ISlaRuntime => {
   const slaPolicyCatalog = React.useMemo(createMockSlaPolicyCatalog, []);
+  const slaAdministrationDataSource = React.useMemo(
+    () => new MockSlaAdministrationDataSource(slaPolicyCatalog),
+    [slaPolicyCatalog],
+  );
   const slaPolicies = useMockSlaPolicySnapshot(slaPolicyCatalog);
   const slaCalendarProvider = React.useMemo(
     () => new MockSlaCalendarProvider(getMockBusinessCalendars()),
@@ -21,6 +38,7 @@ export const useMockSlaRuntime = () => {
 
   return {
     slaCalendarProvider,
+    slaAdministrationDataSource,
     slaPolicies,
     slaPolicyCatalog,
   };

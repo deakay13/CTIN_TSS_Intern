@@ -1,0 +1,64 @@
+@import "./frmTokens";
+
+// Card Container Boundary Mixin
+@mixin frm-card {
+  background: $frm-color-bg-white;
+  border: 1px solid $frm-color-border-neutral;
+  border-radius: $frm-border-radius-md;
+  min-width: 0;
+  padding: $frm-spacing-lg;
+}
+
+// Focus Visible Indicator Mixin (Accessibility)
+@mixin frm-focus-ring {
+  outline: 2px solid $frm-color-brand-primary;
+  outline-offset: 2px;
+}
+
+// Touch Target Minimum Mixin
+@mixin frm-touch-target {
+  min-height: $frm-touch-target-min;
+}
+
+// Action Row Layout Mixin
+@mixin frm-action-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-md;
+  min-width: 0;
+}
+
+// Page / Section Heading Mixin
+@mixin frm-heading-page {
+  color: $frm-color-text-primary;
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 $frm-spacing-xs 0;
+}
+
+@mixin frm-heading-section {
+  color: $frm-color-text-primary;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 $frm-spacing-sm 0;
+}
+
+// Responsive Breakpoint Mixins
+@mixin frm-mobile {
+  @media (max-width: #{$frm-breakpoint-mobile-max}) {
+    @content;
+  }
+}
+
+@mixin frm-tablet {
+  @media (min-width: #{$frm-breakpoint-tablet-min}) and (max-width: #{$frm-breakpoint-tablet-max}) {
+    @content;
+  }
+}
+
+@mixin frm-desktop {
+  @media (min-width: #{$frm-breakpoint-desktop-min}) {
+    @content;
+  }
+}

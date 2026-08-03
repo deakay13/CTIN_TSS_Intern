@@ -42,10 +42,21 @@ File này áp dụng cho toàn bộ repository.
 - Khi đổi tên biến môi trường, cập nhật toàn bộ nơi sử dụng tương ứng.
 - Không sửa trực tiếp `src/config/EnvConfig.ts`; chỉnh file môi trường rồi để Gulp sinh lại file này.
 
+## Excel và spreadsheet
+
+- Trước mọi tác vụ đọc, tạo hoặc chỉnh sửa Excel/CSV/TSV, đọc và tuân theo `.docs/spreadsheets/README.md`.
+- Đặt toàn bộ builder, workbook trung gian, log, preview và artifact kiểm tra dưới `.docs/spreadsheets/tasks/<task-id>/`; không tạo workspace Excel tại `outputs/` hoặc `.tmp/` ở repository root.
+- Nếu công cụ spreadsheet bắt buộc tạo `outputs/<thread-id>/`, chạy công cụ từ thư mục `work/` của task để đường dẫn đó vẫn nằm dưới `.docs/spreadsheets/`.
+- Workbook tại đường dẫn người dùng chỉ định là bản bàn giao chính; không tự ý đổi tên hoặc di chuyển workbook đó.
+- Chỉ dùng `node_modules` dạng junction tạm trong task khi cần và phải gỡ junction sau khi hoàn tất; không sao chép dependency vào `.docs/`.
+
 ## SharePoint
 
 - Xác minh internal field name thay vì suy ra từ display name.
 - Xác minh payload cho lookup, person, date và choice trước khi ghi dữ liệu.
+- Khi đọc cột Lookup hoặc User/Person, bắt buộc chọn thuộc tính con trong `$select` (vd: `Field/Id`, `Field/Title`) và khai báo `$expand=Field` để tránh lỗi 400 Bad Request. Khi đọc KHÔNG dùng `ensureUser`.
+- Khi ghi (create/update) cột User/Person từ Email/UPN, bắt buộc gọi `ensureUser(email)` lấy Site User ID dạng số nguyên để ghi vào `FieldNameId`.
+- Khi phân giải Họ và tên nhân viên HRM, luôn ưu tiên cột `Title` của `LST_Employees` (chứa tiếng Việt có dấu) trước `Account.Title` (User Profile không dấu).
 - Với list lớn, tránh truy vấn không giới hạn và không dùng toán tử OData `ne`.
 - Không đặt `$top >= 5000`; dùng kích thước trang nhỏ hơn và đi tiếp bằng `nextLink`.
 
@@ -62,6 +73,7 @@ File này áp dụng cho toàn bộ repository.
 
 ## Quy tắc Git
 
+- Không tự ý sửa `.gitignore`; chỉ được sửa file này khi người dùng yêu cầu trực tiếp trong yêu cầu hiện tại.
 - Không tự động chạy `git add`, `git commit`, `git push`, tạo tag, merge, rebase hoặc tạo Pull Request.
 - Chỉ thực hiện các thao tác Git làm thay đổi trạng thái repository khi người dùng yêu cầu rõ ràng trong yêu cầu hiện tại.
 - Các skill, bao gồm `superpowers`, chỉ được đề xuất bước commit hoặc bàn giao; không được tự thực hiện.

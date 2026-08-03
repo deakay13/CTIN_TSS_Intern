@@ -1,0 +1,125 @@
+import SupportProjectService from "@features/supportCatalog/services/SupportProjectService";
+import type { ISupportCatalogManagement } from "@features/supportCatalog/models/ISupportCatalogManagement";
+
+const mockCatalog = (existingProjects: any[] = []): jest.Mocked<ISupportCatalogManagement> => ({
+  listProjects: jest.fn().mockResolvedValue(existingProjects),
+  saveProject: jest.fn().mockImplementation(async (draft, id) => ({ ...draft, id: id ?? 200 })),
+  listAssets: jest.fn().mockResolvedValue([]),
+  saveAsset: jest.fn(),
+  listCategories: jest.fn().mockResolvedValue([]),
+  saveCategory: jest.fn(),
+});
+
+describe("SupportProjectService (TSS_Projects Validation)", () => {
+  const validStart = new Date("2026-01-01");
+  const validEnd = new Date("2026-12-31");
+
+  it("throws error when code is empty", async () => {
+    const service = new SupportProjectService(mockCatalog());
+    await expect(service.save({
+      code: "  ",
+      projectName: "Dự án VNPT",
+      customerName: "Tập đoàn VNPT",
+      owningRegion: "North",
+      customerServiceStartAt: validStart,
+      customerServiceEndAt: validEnd,
+      isActive: true,
+    })).rejects.toThrow("Vui lòng nhập Mã Dự án.");
+  });
+
+  it("throws error when code has invalid format or length < 3", async () => {
+    const service = new SupportProjectService(mockCatalog());
+    await expect(service.save({
+      code: "DA",
+      projectName: "Dự án VNPT",
+      customerName: "Tập đoàn VNPT",
+      owningRegion: "North",
+      customerServiceStartAt: validStart,
+      customerServiceEndAt: validEnd,
+      isActive: true,
+    })).rejects.toThrow("Mã Dự án chỉ được chứa chữ cái, chữ số, dấu gạch ngang (từ 3 đến 30 ký tự).");
+  });
+
+  it("throws error when customerName is empty", async () => {
+    const service = new SupportProjectService(mockCatalog());
+    await expect(service.save({
+      code: "DA-VNPT-2026",
+      projectName: "Dự án VNPT",
+      customerName: "  ",
+      owningRegion: "North",
+      customerServiceStartAt: validStart,
+      customerServiceEndAt: validEnd,
+      isActive: true,
+    })).rejects.toThrow("Vui lòng chọn Khách hàng sở hữu dự án.");
+  });
+
+  it("throws error when customerServiceEndAt is before customerServiceStartAt", async () => {
+    const service = new SupportProjectService(mockCatalog());
+    await expect(service.save({
+      code: "DA-VNPT-2026",
+      projectName: "Dự án VNPT",
+      customerName: "Tập đoàn VNPT",
+      owningRegion: "North",
+      customerServiceStartAt: new Date("2026-12-31"),
+      customerServiceEndAt: new Date("2026-01-01"),
+      isActive: true,
+    })).rejects.toThrow("Ngày kết thúc dịch vụ không thể trước ngày bắt đầu.");
+  });
+
+  it("throws error when code is duplicate (case-insensitive)", async () => {
+    const existing = [{ id: 10, code: "DA-VNPT-2026", projectName: "Dự án VNPT", customerName: "VNPT", owningRegion: "North", customerServiceStartAt: validStart, customerServiceEndAt: validEnd, isActive: true }];
+    const service = new SupportProjectService(mockCatalog(existing));
+
+    await expect(service.save({
+      code: "da-vnpt-2026",
+      projectName: "Dự án VNPT Mới",
+      customerName: "Tập đoàn VNPT",
+      owningRegion: "North",
+      customerServiceStartAt: validStart,
+      customerServiceEndAt: validEnd,
+      isActive: true,
+    })).rejects.toThrow('Mã Dự án "DA-VNPT-2026" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!');
+  });
+
+  it("throws error when activating project with an inactive customer (Rule 4)", async () => {
+    const catalog = mockCatalog();
+    catalog.listCategories.mockResolvedValue([
+      { id: 1, code: "KH-VNPT", name: "VNPT Inactive", region: "North", serviceGroup: "Warranty", isActive: false },
+    ]);
+    const service = new SupportProjectService(catalog);
+
+    await expect(service.save({
+      code: "DA-VNPT-2026",
+      projectName: "Dự án VNPT",
+      customerName: "1",
+      owningRegion: "North",
+      customerServiceStartAt: validStart,
+      customerServiceEndAt: validEnd,
+      isActive: true,
+    })).rejects.toThrow('Không thể kích hoạt Dự án vì Khách hàng "VNPT Inactive" đang ở trạng thái Ngưng áp dụng (Inactive). Vui lòng kích hoạt Khách hàng trước!');
+  });
+
+  it("saves project successfully when all fields are valid", async () => {
+    const service = new SupportProjectService(mockCatalog());
+    const result = await service.save({
+      code: " da-mobifone-2026 ",
+      projectName: " Dự án Bảo trì Mobifone ",
+      customerName: " Mobifone ",
+      owningRegion: "North",
+      customerServiceStartAt: validStart,
+      customerServiceEndAt: validEnd,
+      isActive: true,
+    });
+
+    expect(result).toEqual({
+      id: 200,
+      code: "DA-MOBIFONE-2026",
+      projectName: "Dự án Bảo trì Mobifone",
+      customerName: "Mobifone",
+      owningRegion: "North",
+      customerServiceStartAt: validStart,
+      customerServiceEndAt: validEnd,
+      isActive: true,
+    });
+  });
+});

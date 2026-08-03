@@ -7,12 +7,43 @@ export default class SupportCategoryManagementService {
   public async save(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory> {
     const code = draft.code.trim().toUpperCase();
     const name = draft.name.trim();
-    if (!code) throw new Error("Support category code is required.");
-    if (!name) throw new Error("Support category name is required.");
-    const categories = await this.catalog.listCategories();
-    if (categories.some((category) => category.id !== id && category.code === code)) {
-      throw new Error("Support category code already exists.");
+
+    if (!code) {
+      throw new Error("Vui lòng nhập Mã Khách hàng.");
     }
-    return this.catalog.saveCategory({ ...draft, code, name }, id);
+    if (!/^[A-Z0-9_-]{3,20}$/i.test(code)) {
+      throw new Error("Mã Khách hàng chỉ được chứa chữ cái, chữ số, dấu gạch ngang (từ 3 đến 20 ký tự).");
+    }
+    if (!name) {
+      throw new Error("Vui lòng nhập Tên Khách hàng.");
+    }
+    if (name.length < 2 || name.length > 200) {
+      throw new Error("Tên Khách hàng phải từ 2 đến 200 ký tự.");
+    }
+    if (!draft.region || !draft.region.trim()) {
+      throw new Error("Vui lòng chọn Khu vực hợp lệ.");
+    }
+    if (!draft.serviceGroup || !draft.serviceGroup.trim()) {
+      throw new Error("Vui lòng chọn Nhóm dịch vụ hợp lệ.");
+    }
+
+    const categories = await this.catalog.listCategories();
+    if (categories.some((category) => category.id !== id && category.code.toLowerCase() === code.toLowerCase())) {
+      throw new Error(`Mã Khách hàng "${code}" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!`);
+    }
+
+    const isActive = id === undefined ? (draft.isActive !== undefined ? draft.isActive : true) : draft.isActive;
+
+    return this.catalog.saveCategory(
+      {
+        ...draft,
+        code,
+        name,
+        region: draft.region.trim(),
+        serviceGroup: draft.serviceGroup.trim(),
+        isActive,
+      },
+      id
+    );
   }
 }
