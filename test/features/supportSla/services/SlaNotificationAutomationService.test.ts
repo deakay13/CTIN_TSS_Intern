@@ -48,6 +48,32 @@ const aggregate = () => new TicketSlaLifecycleService().start({
 });
 
 describe("SlaNotificationAutomationService", () => {
+  it("resolves recipients from the escalation action when the BA warning row has no recipient column", () => {
+    const lifecycle = new TicketSlaLifecycleService();
+    const current = aggregate();
+    const readModel = lifecycle.toReadModel(current, new Date("2026-07-30T01:25:00.000Z"));
+    const result = new SlaNotificationAutomationService().evaluate({
+      aggregate: current,
+      readModel,
+      rules: [{
+        id: 13,
+        slaDefinitionId: 1,
+        milestone: "Response",
+        thresholdPercent: 80,
+        action: "EscalateL2",
+        recipients: [],
+        isActive: true,
+      }],
+      recipients: { l2: ["l2@example.test"] },
+      asOf: new Date("2026-07-30T01:25:00.000Z"),
+    });
+
+    expect(result.candidates[0]).toEqual(expect.objectContaining({
+      action: "EscalateL2",
+      recipients: ["l2@example.test"],
+    }));
+  });
+
   it("creates candidates only for reached thresholds and resolves/deduplicates recipients", () => {
     const lifecycle = new TicketSlaLifecycleService();
     const current = aggregate();

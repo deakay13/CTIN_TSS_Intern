@@ -8,6 +8,7 @@ import DataTable, {
 
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
+import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { SlaDefinitionFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
@@ -52,19 +53,19 @@ export const SlaDefinitionsSection: React.FC<{
     },
     {
       id: "severity",
-      title: "Severity",
+      title: "Mức độ",
       width: "130px",
       render: (policy) => policy.severity,
     },
     {
       id: "response",
-      title: "Response",
+      title: "Thời gian phản hồi",
       width: "120px",
       render: (policy) => `${policy.responseMinutes}m`,
     },
     {
       id: "resolution",
-      title: "Resolution",
+      title: "Thời gian xử lý",
       width: "130px",
       render: (policy) => policy.resolutionMinutes
         ? `${policy.resolutionMinutes}m`
@@ -81,10 +82,10 @@ export const SlaDefinitionsSection: React.FC<{
     },
     {
       id: "version",
-      title: "Version",
+      title: "Phiên bản",
       width: "90px",
       sortAccessor: (policy) => policy.version,
-      render: (policy) => `v${policy.version}`,
+      render: (policy) => policy.version,
     },
     {
       id: "status",
@@ -95,7 +96,7 @@ export const SlaDefinitionsSection: React.FC<{
           className={styles.statusBadge}
           data-status={policy.status}
         >
-          {policy.status}
+          {slaCatalogStatusLabel(policy.status)}
         </span>
       ),
     },
@@ -106,7 +107,11 @@ export const SlaDefinitionsSection: React.FC<{
       right: 0,
       width: "64px",
       align: "center",
-      render: (policy) => vm.canManageCatalog && policy.status !== "Archived" ? (
+      render: (policy) => !vm.canManageCatalog ? (
+        <span title="Bạn chỉ có quyền xem">Chỉ xem</span>
+      ) : policy.status === "Archived" ? (
+        <span title="Phiên bản đã lưu trữ không thể chỉnh sửa">Đã lưu trữ</span>
+      ) : (
         <SlaOverflowActions
           ariaLabel={`Thao tác với ${policy.code}`}
           actions={[{
@@ -119,7 +124,7 @@ export const SlaDefinitionsSection: React.FC<{
             },
           }]}
         />
-      ) : null,
+      ),
     },
   ], [vm.canManageCatalog]);
 

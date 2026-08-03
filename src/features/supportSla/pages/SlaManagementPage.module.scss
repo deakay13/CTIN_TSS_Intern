@@ -39,7 +39,7 @@
   min-width: 0;
   min-height: calc(100dvh - 150px);
   margin: 0;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid var(--sla-border);
   border-radius: 10px;
   background: var(--sla-surface);
@@ -56,10 +56,8 @@
 
 .content {
   min-width: 0;
-  height: 620px;
   min-height: 620px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: visible;
   padding: 22px 24px 30px;
   background: var(--sla-surface);
 }
@@ -974,7 +972,6 @@
 
 @media (max-width: 1024px) {
   .content {
-    height: 580px;
     min-height: 580px;
     padding: 20px;
   }

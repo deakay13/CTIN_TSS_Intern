@@ -17,23 +17,23 @@ export const SLA_SECTION_META: Record<
 > = {
   definitions: {
     label: "Định nghĩa SLA",
-    description: "Quản lý policy, version và vòng đời publish.",
+    description: "Thiết lập định nghĩa, phiên bản và vòng đời phát hành SLA.",
   },
   mappings: {
     label: "Ánh xạ dự án",
-    description: "Ánh xạ Project + Severity tới SLA Published.",
+    description: "Ánh xạ dự án và mức độ sự cố tới SLA đã phát hành.",
   },
   calendars: {
     label: "Lịch làm việc",
-    description: "Thiết lập timezone, giờ làm việc và ngày nghỉ.",
+    description: "Thiết lập múi giờ, giờ làm việc và ngày nghỉ.",
   },
   warnings: {
     label: "Chính sách cảnh báo",
-    description: "Cấu hình warning, escalation và delivery outbox.",
+    description: "Cấu hình ngưỡng cảnh báo, leo thang và nhật ký gửi thông báo.",
   },
   events: {
     label: "Sự kiện SLA",
-    description: "Theo dõi snapshot, pause/resume và audit event.",
+    description: "Theo dõi bản chụp, tạm dừng/tiếp tục và lịch sử SLA.",
   },
 };
 

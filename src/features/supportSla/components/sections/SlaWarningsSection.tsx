@@ -10,6 +10,7 @@ import DataTable, {
 import type { ISlaNotificationOutboxRecord } from "../../models/ISlaNotification";
 import type { ISlaWarningPolicyDefinition } from "../../models/ISlaPolicyAdministration";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
+import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { SlaWarningFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
@@ -85,13 +86,13 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "milestone",
-      title: "Milestone",
+      title: "Mốc SLA",
       width: "140px",
       render: (warning) => warning.milestone,
     },
     {
       id: "threshold",
-      title: "Threshold",
+      title: "Ngưỡng cảnh báo",
       width: "110px",
       render: (warning) => warning.thresholdPercent
         ? `${warning.thresholdPercent}%`
@@ -99,13 +100,13 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "action",
-      title: "Action",
+      title: "Hành động",
       width: "130px",
       render: (warning) => warning.action,
     },
     {
       id: "recipients",
-      title: "Recipients",
+      title: "Người nhận",
       width: "220px",
       wrapText: true,
       render: (warning) => warning.recipients.length
@@ -116,7 +117,9 @@ export const SlaWarningsSection: React.FC<{
       id: "status",
       title: "Trạng thái",
       width: "100px",
-      render: (warning) => warning.isActive ? "Active" : "Inactive",
+      render: (warning) => slaCatalogStatusLabel(
+        warning.isActive ? "Active" : "Inactive",
+      ),
     },
     {
       id: "actions",
@@ -135,7 +138,7 @@ export const SlaWarningsSection: React.FC<{
             onClick: () => { setSeed(warning); setFormOpen(true); },
           }]}
         />
-      ) : null,
+      ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
     },
   ], [vm.canManageCatalog, vm.policies]);
 
@@ -150,25 +153,25 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "action",
-      title: "Action",
+      title: "Hành động",
       width: "150px",
       render: (log) => log.action,
     },
     {
       id: "target",
-      title: "Milestone",
+      title: "Mốc SLA",
       width: "140px",
       render: (log) => log.target,
     },
     {
       id: "channel",
-      title: "Channel",
+      title: "Kênh gửi",
       width: "120px",
       render: (log) => log.channel,
     },
     {
       id: "key",
-      title: "Idempotency",
+      title: "Khóa chống trùng",
       width: "190px",
       render: (log) => (
         <code title={log.idempotencyKey}>
@@ -180,14 +183,14 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "recipients",
-      title: "Recipients",
+      title: "Người nhận",
       width: "200px",
       wrapText: true,
       render: (log) => log.recipients.join(", "),
     },
     {
       id: "status",
-      title: "Status",
+      title: "Trạng thái gửi",
       width: "130px",
       render: (log) => (
         <div className={styles.cellStack}>
@@ -198,13 +201,13 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "retry",
-      title: "Retry",
+      title: "Số lần thử lại",
       width: "80px",
       render: (log) => `${log.retryCount}/${log.maxRetries}`,
     },
     {
       id: "next",
-      title: "Next attempt",
+      title: "Lần gửi tiếp theo",
       width: "170px",
       render: (log) => log.nextAttemptAt?.toLocaleString() || "—",
     },
@@ -247,11 +250,17 @@ export const SlaWarningsSection: React.FC<{
             ? await vm.failNotification(command.key)
             : await vm.replayNotification(command.key);
       if (success) {
-        toast.success("Cập nhật notification thành công.");
+        toast.success(command.kind === "evaluate"
+          ? "Đã đánh giá notification outbox."
+          : command.kind === "sent"
+            ? "Đã đánh dấu notification là Sent."
+            : command.kind === "fail"
+              ? "Đã đánh dấu notification là Failed."
+              : "Đã đưa notification dead-letter vào hàng đợi lại.");
         if (command.kind === "evaluate") setShowNotificationLog(true);
         setCommand(undefined);
       } else {
-        toast.error(vm.error || "Không thể cập nhật notification.");
+        toast.error(vm.error || "Không thể thực hiện thao tác notification đã chọn.");
       }
     } finally {
       setIsRunningCommand(false);
@@ -356,8 +365,10 @@ export const SlaWarningsSection: React.FC<{
         onCancel={() => setFormOpen(false)}
         onSave={async (warning) => {
           const saved = await vm.saveWarning(warning);
-          if (saved) toast.success("Lưu Warning Policy thành công.");
-          else toast.error(vm.error || "Không thể lưu warning.");
+          if (saved) toast.success(seed
+            ? "Cập nhật chính sách cảnh báo thành công."
+            : "Tạo chính sách cảnh báo thành công.");
+          else toast.error(vm.error || "Không thể lưu chính sách cảnh báo. Kiểm tra SLA Published và ngưỡng cảnh báo.");
           return saved;
         }}
         open={formOpen}

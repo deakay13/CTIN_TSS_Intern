@@ -47,6 +47,26 @@ describe("SlaPolicyAdministrationRepository", () => {
     }));
   });
 
+  it("keeps a valid Major severity returned by the shared severity catalog", async () => {
+    const repository = new SlaPolicyAdministrationRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([{
+      Id: 13,
+      SlaCode: "SLA-MAJOR",
+      VersionSLA: 1,
+      SeverityId: { Id: 4, Level: "Major", SeverityCode: "SVRT-04" },
+      CalendarId: { Id: 7 },
+      ResponseMinutes: 30,
+      ResolutionMinutes: 480,
+      Status: "Published",
+      Created: "2026-07-30T08:00:00Z",
+    }]);
+
+    const result = await repository.getAll();
+
+    expect(result).toHaveLength(1);
+    expect(result[0].severity).toBe("Major");
+  });
+
   it("publishes a new immutable item with the composite version key", async () => {
     const repository = new SlaPolicyAdministrationRepository({} as never);
     jest.spyOn(repository, "getItems")

@@ -25,46 +25,50 @@ export const SlaMappingsSection: React.FC<{
   const effectiveMappings = vm.mappings.filter((mapping) =>
     mapping.effectiveFrom <= today &&
     (!mapping.effectiveTo || mapping.effectiveTo >= today));
+  const projectLabel = React.useCallback((projectId: number): string => {
+    const project = vm.projects.find((item) => item.id === projectId);
+    return project ? `${project.code} · ${project.name}` : `Project #${projectId}`;
+  }, [vm.projects]);
   const filteredMappings = React.useMemo(() => {
     const query = searchText.trim().toLowerCase();
     return vm.mappings.filter((mapping) => {
       const policy = vm.policies.find((item) => item.id === mapping.slaDefinitionId);
       const matchesSeverity = selectedSeverity === "all" || mapping.severity === selectedSeverity;
-      const haystack = [mapping.projectId, mapping.severity, policy?.code, policy?.version].join(" ").toLowerCase();
+      const haystack = [projectLabel(mapping.projectId), mapping.projectId, mapping.severity, policy?.code, policy?.version].join(" ").toLowerCase();
       return matchesSeverity && (!query || haystack.indexOf(query) >= 0);
     });
-  }, [searchText, selectedSeverity, vm.mappings, vm.policies]);
+  }, [projectLabel, searchText, selectedSeverity, vm.mappings, vm.policies]);
   const severities = React.useMemo(() => Array.from(new Set(vm.mappings.map((item) => item.severity))).sort(), [vm.mappings]);
 
   const columns = React.useMemo<Column<ISlaProjectSlaMapping>[]>(() => [
     {
       id: "project",
-      title: "Project",
+      title: "Dự án",
       width: "100px",
       sortAccessor: (mapping) => mapping.projectId,
-      render: (mapping) => mapping.projectId,
+       render: (mapping) => projectLabel(mapping.projectId),
     },
     {
       id: "severity",
-      title: "Severity",
+      title: "Mức độ",
       width: "110px",
       render: (mapping) => mapping.severity,
     },
     {
       id: "sla",
-      title: "SLA snapshot",
+      title: "Bản chụp SLA",
       width: "170px",
       render: (mapping) => {
         const policy = vm.policies.find((item) =>
           item.id === mapping.slaDefinitionId);
         return policy
-          ? `${policy.code} · v${policy.version}`
+          ? `${policy.code} · ${policy.version}`
           : mapping.slaDefinitionId;
       },
     },
     {
       id: "priority",
-      title: "Priority",
+      title: "Độ ưu tiên",
       width: "90px",
       sortAccessor: (mapping) => mapping.priority,
       render: (mapping) => mapping.priority,
@@ -97,9 +101,9 @@ export const SlaMappingsSection: React.FC<{
             onClick: () => { setSeed(mapping); setFormOpen(true); },
           }]}
         />
-      ) : null,
+      ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
     },
-  ], [vm.canManageCatalog, vm.policies]);
+  ], [projectLabel, vm.canManageCatalog, vm.policies]);
 
   return (
     <>
@@ -153,12 +157,15 @@ export const SlaMappingsSection: React.FC<{
         onCancel={() => setFormOpen(false)}
         onSave={async (mapping) => {
           const saved = await vm.saveMapping(mapping);
-          if (saved) toast.success("Lưu Project Mapping thành công.");
-          else toast.error(vm.error || "Không thể lưu mapping.");
+          if (saved) toast.success(mapping.id > 0
+            ? "Cập nhật ánh xạ dự án thành công."
+            : "Tạo ánh xạ dự án thành công.");
+          else toast.error(vm.error || "Không thể lưu ánh xạ dự án. Kiểm tra SLA Published, Project và khoảng hiệu lực.");
           return saved;
         }}
         open={formOpen}
         policies={vm.policies}
+        projects={vm.projects}
         seed={seed}
       />
     </>

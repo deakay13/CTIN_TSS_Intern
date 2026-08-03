@@ -8,6 +8,7 @@ import DataTable, {
 
 import type { IBusinessCalendar } from "../../models/IBusinessCalendar";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
+import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { BusinessCalendarFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
@@ -33,20 +34,20 @@ export const SlaCalendarsSection: React.FC<{
   const columns = React.useMemo<Column<IBusinessCalendar>[]>(() => [
     {
       id: "code",
-      title: "Mã calendar",
+      title: "Mã lịch làm việc",
       width: "160px",
       sortAccessor: (calendar) => calendar.code,
       render: (calendar) => <strong>{calendar.code}</strong>,
     },
     {
       id: "name",
-      title: "Tên business",
+      title: "Tên lịch làm việc",
       width: "220px",
       render: (calendar) => calendar.name,
     },
     {
       id: "timezone",
-      title: "Timezone",
+      title: "Múi giờ",
       width: "170px",
       render: (calendar) => calendar.timeZone,
     },
@@ -54,7 +55,7 @@ export const SlaCalendarsSection: React.FC<{
       id: "periods",
       title: "Giờ làm việc",
       width: "130px",
-      render: (calendar) => `${calendar.workingPeriods.length} period`,
+      render: (calendar) => `${calendar.workingPeriods.length} khung giờ`,
     },
     {
       id: "holidays",
@@ -66,7 +67,9 @@ export const SlaCalendarsSection: React.FC<{
       id: "status",
       title: "Trạng thái",
       width: "110px",
-      render: (calendar) => calendar.isActive ? "Active" : "Inactive",
+      render: (calendar) => slaCatalogStatusLabel(
+        calendar.isActive ? "Active" : "Inactive",
+      ),
     },
     {
       id: "actions",
@@ -85,7 +88,7 @@ export const SlaCalendarsSection: React.FC<{
             onClick: () => { setSeed(calendar); setFormOpen(true); },
           }]}
         />
-      ) : null,
+      ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
     },
   ], [vm.canManageCatalog]);
 
@@ -145,8 +148,10 @@ export const SlaCalendarsSection: React.FC<{
         onCancel={() => setFormOpen(false)}
         onSave={async (calendar) => {
           const saved = await vm.saveCalendar(calendar);
-          if (saved) toast.success("Lưu Business Calendar thành công.");
-          else toast.error(vm.error || "Không thể lưu calendar.");
+          if (saved) toast.success(calendar.id > 0
+            ? "Cập nhật lịch làm việc thành công."
+            : "Tạo lịch làm việc thành công.");
+          else toast.error(vm.error || "Không thể lưu lịch làm việc. Kiểm tra mã lịch, múi giờ và giờ làm việc.");
           return saved;
         }}
         open={formOpen}

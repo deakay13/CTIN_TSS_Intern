@@ -6,6 +6,7 @@ import type { ISupportAccess } from "@features/supportAccess";
 
 import {
   SlaSectionNavigation,
+  SLA_SECTION_META,
   type SlaSection,
 } from "../components/layout/SlaSectionNavigation";
 import {
@@ -74,6 +75,12 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
           id={`sla-panel-${active}`}
           role="tabpanel"
         >
+          <header className={styles.sectionHeader}>
+            <div>
+              <h2>{SLA_SECTION_META[active].label}</h2>
+              <p>{SLA_SECTION_META[active].description}</p>
+            </div>
+          </header>
           {active === "definitions" && <SlaDefinitionsSection vm={vm} />}
           {active === "mappings" && <SlaMappingsSection vm={vm} />}
           {active === "calendars" && <SlaCalendarsSection vm={vm} />}

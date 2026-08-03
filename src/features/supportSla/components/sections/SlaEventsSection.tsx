@@ -60,6 +60,7 @@ export const SlaEventsSection: React.FC<{
   // Recalculate flow open/close state — lifted here for the same reason
   const [showRecalculation, setShowRecalculation] = React.useState(false);
   const [hiddenColumns, setHiddenColumns] = React.useState<string[]>([]);
+  const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
   const eventColumns = React.useMemo(() => [
     ["ticket", "Ticket"], ["project", "Project"], ["severity", "Severity"],
     ["snapshot", "SLA snapshot"], ["created", "CreatedAt"], ["response", "Response due"],
@@ -167,12 +168,12 @@ export const SlaEventsSection: React.FC<{
                                     <thead>
                                       <tr>
                                         {isColumnVisible("ticket") && <th scope="col">Ticket</th>}
-                                        {isColumnVisible("project") && <th scope="col">Project</th>}
-                                        {isColumnVisible("severity") && <th scope="col">Severity</th>}
-                                        {isColumnVisible("snapshot") && <th scope="col">SLA snapshot</th>}
-                                        {isColumnVisible("created") && <th scope="col">CreatedAt</th>}
-                                        {isColumnVisible("response") && <th scope="col">Response due</th>}
-                                        {isColumnVisible("resolution") && <th scope="col">Resolution due</th>}
+                                        {isColumnVisible("project") && <th scope="col">Dự án</th>}
+                                        {isColumnVisible("severity") && <th scope="col">Mức độ</th>}
+                                        {isColumnVisible("snapshot") && <th scope="col">Bản chụp SLA</th>}
+                                        {isColumnVisible("created") && <th scope="col">Thời điểm tạo</th>}
+                                        {isColumnVisible("response") && <th scope="col">Hạn phản hồi</th>}
+                                        {isColumnVisible("resolution") && <th scope="col">Hạn xử lý</th>}
                                         {isColumnVisible("status") && <th scope="col">Trạng thái</th>}
                                         <th scope="col" className={styles.ticketTableAction}>Thao tác</th>
                                       </tr>
@@ -183,8 +184,8 @@ export const SlaEventsSection: React.FC<{
                                         {isColumnVisible("project") && <td>{vm.ticketSla.snapshot.projectId || "—"}</td>}
                                         {isColumnVisible("severity") && <td>{vm.ticketSla.snapshot.severity}</td>}
                                         {isColumnVisible("snapshot") && <td>
-                                          {vm.ticketSlaReadModel.policyCode || "Not configured"}
-                                          <small>v{vm.ticketSlaReadModel.policyVersion || "—"}</small>
+                                          {vm.ticketSlaReadModel.policyCode || "Chưa cấu hình"}
+                                          <small>Phiên bản {vm.ticketSlaReadModel.policyVersion || "—"}</small>
                                         </td>}
                                         {isColumnVisible("created") && <td>{vm.ticketSla.snapshot.createdAt.toLocaleString()}</td>}
                                         {isColumnVisible("response") && <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "response")?.dueAt.toLocaleString() || "—"}</td>}
@@ -221,9 +222,9 @@ export const SlaEventsSection: React.FC<{
                 <div className={styles.slaEventPanelFooter}>
                   <ActionButton iconName="Cancel" label="Đóng" onClick={() => setActivePage(undefined)} variant="ghost" />
                   <div className={styles.slaEventPanelFooterActions}>
-                    <ActionButton iconName="Play" label="Chạy SLA monitor" onClick={() => runTicketCommand(vm.monitorTicket, "SLA monitor đã cập nhật trạng thái.")} variant="ghost" />
-                    <ActionButton disabled={!!vm.ticketSla.snapshot.actuals.firstResponseAt} iconName="CheckMark" label={vm.ticketSla.snapshot.actuals.firstResponseAt ? "First response đã ghi" : "Ghi first response"} onClick={() => runTicketCommand(vm.recordFirstResponse, "Đã ghi first response.")} variant="ghost" />
-                    <ActionButton disabled={!!vm.ticketSla.snapshot.actuals.resolvedAt} iconName="Completed" label={vm.ticketSla.snapshot.actuals.resolvedAt ? "Ticket đã resolved" : "Resolve ticket"} onClick={() => runTicketCommand(vm.resolveTicket, "Đã ghi resolved milestone.")} variant="full" />
+                    <ActionButton disabled={!vm.canOperateSla || isResolved} iconName="Play" label="Chạy SLA monitor" onClick={() => runTicketCommand(vm.monitorTicket, "SLA monitor đã cập nhật trạng thái.")} variant="ghost" />
+                    <ActionButton disabled={!vm.canOperateSla || isResolved || !!vm.ticketSla.snapshot.actuals.firstResponseAt} iconName="CheckMark" label={vm.ticketSla.snapshot.actuals.firstResponseAt ? "Đã ghi phản hồi đầu tiên" : "Ghi phản hồi đầu tiên"} onClick={() => runTicketCommand(vm.recordFirstResponse, "Đã ghi phản hồi đầu tiên.")} variant="ghost" />
+                    <ActionButton disabled={!vm.canOperateSla || !!vm.ticketSla.snapshot.actuals.resolvedAt} iconName="Completed" label={vm.ticketSla.snapshot.actuals.resolvedAt ? "Ticket đã hoàn tất" : "Hoàn tất Ticket"} onClick={() => runTicketCommand(vm.resolveTicket, "Đã ghi mốc hoàn tất Ticket.")} variant="full" />
                   </div>
                 </div>
               )}

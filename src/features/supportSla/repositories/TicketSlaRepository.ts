@@ -59,7 +59,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
       [TICKET_SLA_FIELDS.onsiteDueAt]: clocks?.onsite?.dueAt.toISOString(),
       [TICKET_SLA_FIELDS.workaroundDueAt]: clocks?.workaround?.dueAt.toISOString(),
       [TICKET_SLA_FIELDS.resolutionDueAt]: clocks?.resolution?.dueAt.toISOString(),
-      [TICKET_SLA_FIELDS.status]: snapshot.state,
+      [TICKET_SLA_FIELDS.status]: this.toSharePointStatus(snapshot.state),
       [TICKET_SLA_FIELDS.responseMinutesActual]: snapshot.actuals.responseMinutesActual,
       [TICKET_SLA_FIELDS.resolutionMinutesActual]: snapshot.actuals.resolutionMinutesActual,
     };
@@ -76,7 +76,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
   }
 
   private map(item: ITicketSlaItem, ticketId: number): ITicketSlaSnapshot {
-    const state = String(item[TICKET_SLA_FIELDS.status]) as TicketSlaLifecycleState;
+    const state = this.fromSharePointStatus(item[TICKET_SLA_FIELDS.status]);
     return {
       id: Number(item.Id),
       ticketId,
@@ -96,6 +96,31 @@ export default class TicketSlaRepository extends ListRepository implements ITick
 
   private number(value: ITicketSlaItem[string]): number | undefined {
     return typeof value === "number" ? value : undefined;
+  }
+
+  /** SharePoint uses the BA display choices; domain code uses stable identifiers. */
+  private fromSharePointStatus(value: ITicketSlaItem[string]): TicketSlaLifecycleState {
+    switch (value) {
+      case "On Track": return "OnTrack";
+      case "At Risk": return "AtRisk";
+      case "Breached": return "Breached";
+      case "Met": return "Met";
+      default: throw new Error("Ticket SLA has an invalid SlaStatus.");
+    }
+  }
+
+  private toSharePointStatus(
+    state: TicketSlaLifecycleState,
+  ): "On Track" | "At Risk" | "Breached" | "Met" | undefined {
+    switch (state) {
+      case "OnTrack": return "On Track";
+      case "AtRisk": return "At Risk";
+      case "Breached": return "Breached";
+      case "Met": return "Met";
+      // Warning is an outbox threshold, while Pause is represented by events.
+      // Neither is a SlaStatus choice in the BA-approved SharePoint schema.
+      default: return undefined;
+    }
   }
 
   private listTitle(): string {

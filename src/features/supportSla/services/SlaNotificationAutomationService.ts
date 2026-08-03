@@ -44,7 +44,11 @@ export default class SlaNotificationAutomationService {
           return;
         }
         if (targetReadModel.actualAt || !this.thresholdReached(rule, targetReadModel.targetMinutes, targetReadModel.remainingMinutes)) return;
-        const recipients = this.resolveRecipients(rule.recipients, input.recipients);
+        const recipients = this.resolveRecipients(
+          rule.recipients,
+          rule.action,
+          input.recipients,
+        );
         if (!recipients.length) {
           issues.push({ warningRuleId: rule.id, code: "MISSING_RECIPIENT", message: `Warning rule ${rule.id} resolved no recipients.` });
           return;
@@ -170,7 +174,11 @@ export default class SlaNotificationAutomationService {
     return remainingMinutes <= (rule.thresholdMinutes || 0);
   }
 
-  private resolveRecipients(tokens: readonly string[], context: ISlaRecipientContext): readonly string[] {
+  private resolveRecipients(
+    tokens: readonly string[],
+    action: ISlaWarningPolicyDefinition["action"],
+    context: ISlaRecipientContext,
+  ): readonly string[] {
     const aliases: Readonly<Record<string, readonly string[]>> = {
       Assignee: context.assignee ? [context.assignee] : [],
       "Team Lead": context.teamLead ? [context.teamLead] : [],
@@ -179,10 +187,32 @@ export default class SlaNotificationAutomationService {
       L3: context.l3 || [],
       Leadership: context.leadership || [],
     };
-    return Array.from(new Set(tokens.reduce<string[]>((items, token) => {
+    const configuredTokens = tokens.length
+      ? tokens
+      : this.defaultRecipientTokens(action, context);
+    return Array.from(new Set(configuredTokens.reduce<string[]>((items, token) => {
       const resolved = aliases[token] || (token.indexOf("@") > 0 ? [token] : []);
       return [...items, ...resolved.map((value) => value.trim().toLowerCase()).filter(Boolean)];
     }, [])));
+  }
+
+  /**
+   * TSS_SLAWarnings stores the escalation action, not a recipient column.
+   * Resolve the receiver from the Ticket/ADM workflow as specified by BA.
+   */
+  private defaultRecipientTokens(
+    action: ISlaWarningPolicyDefinition["action"],
+    context: ISlaRecipientContext,
+  ): readonly string[] {
+    switch (action) {
+      case "EscalateL1": return ["L1"];
+      case "EscalateL2": return ["L2"];
+      case "EscalateL3": return ["L3"];
+      case "Leadership": return ["Leadership"];
+      case "Warn":
+      default:
+        return context.assignee ? ["Assignee"] : ["Team Lead"];
+    }
   }
 
   private addBusinessMinutes(startAt: Date, minutes: number, calendar: ISlaNextActionInput["calendar"]): Date {

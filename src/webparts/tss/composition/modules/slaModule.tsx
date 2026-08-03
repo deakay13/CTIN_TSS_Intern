@@ -2,7 +2,8 @@ import * as React from "react";
 
 import type { SlaRouteKey } from "@core/config/tssRoutes/modules/slaRoutes";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
-import { SlaManagementPage } from "@features/supportSla";
+import { SlaManagementPage, toSlaSupportAccess } from "@features/supportSla";
+import { useAdmAccess } from "@features/supportAccess/ui";
 import type { ITssPageModule } from "../combineTssPageModules";
 
 /**
@@ -11,21 +12,24 @@ import type { ITssPageModule } from "../combineTssPageModules";
  */
 export const useSlaPageModule = (
   runtime: TssRuntime,
-): ITssPageModule<SlaRouteKey> =>
-  React.useMemo(
+): ITssPageModule<SlaRouteKey> => {
+  const { access } = useAdmAccess();
+  const slaAccess = React.useMemo(() => toSlaSupportAccess(access), [access]);
+  return React.useMemo(
     () => ({
       key: "sla",
       pages: {
         slaPolicies: (
           <SlaManagementPage
-            actor={runtime.adm.access}
+            actor={slaAccess}
             dataSource={runtime.sla.slaAdministrationDataSource}
           />
         ),
       },
     }),
     [
-      runtime.adm.access,
+      slaAccess,
       runtime.sla.slaAdministrationDataSource,
     ],
   );
+};
