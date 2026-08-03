@@ -17,7 +17,6 @@ import {
   type ITicketScopeProjectOption,
   type ITicketScopeValues,
 } from "./TicketScopeFields";
-import { TicketAttachmentNotice } from "./TicketAttachmentNotice";
 import { validateTicketForm, type TicketFormErrors, type TicketFormField } from "./TicketFormValidation";
 import styles from "./TicketForm.module.scss";
 
@@ -170,7 +169,6 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         ticketTypes={ticketTypeOptions}
         values={{ severityId: values.severityId, priority: values.priority, ticketType: values.ticketType }}
       />
-      <TicketAttachmentNotice />
       <div className={styles.actions}>
         <ActionButton
           buttonType="submit"

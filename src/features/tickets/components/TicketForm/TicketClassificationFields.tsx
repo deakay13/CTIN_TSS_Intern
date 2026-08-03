@@ -41,24 +41,24 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
     <div className={styles.grid}>
       <DropdownField
         className={styles.selectField}
-        disabled={disabled}
+        disabled={disabled || severities.length === 0}
         error={errors.severityId}
         label="Severity"
         onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
         options={severities.map((severity) => ({ value: String(severity.id), label: severity.label || severity.code }))}
-        placeholder="Chọn Severity"
+        placeholder={severities.length > 0 ? "Chọn Severity" : "Chưa có Severity khả dụng"}
         required
         searchable
         value={values.severityId === undefined ? "" : String(values.severityId)}
       />
       <DropdownField
         className={styles.selectField}
-        disabled={disabled}
+        disabled={disabled || priorities.length === 0}
         error={errors.priority}
         label="Priority"
         onChange={(value) => onChange("priority", value || undefined)}
         options={[...priorities]}
-        placeholder="Chọn Priority"
+        placeholder={priorities.length > 0 ? "Chọn Priority" : "Chưa có Priority khả dụng"}
         required
         value={values.priority || ""}
       />
@@ -74,5 +74,10 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
         value={values.ticketType || ""}
       />
     </div>
+    {(severities.length === 0 || priorities.length === 0) && (
+      <div className={styles.serialNotice}>
+        <span className={styles.fieldError}>Severity và Priority chưa được inject từ catalog/configuration đã xác nhận; không dùng giá trị giả để mở form.</span>
+      </div>
+    )}
   </fieldset>
 );

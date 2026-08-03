@@ -170,6 +170,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           onRowClick={onOpenTicket}
         />
         <PaginationControls
+          className={styles.paginationShell}
           currentPage={pagination.currentPage}
           onPageChange={pagination.setCurrentPage}
           onPageSizeChange={pagination.setPageSize}
@@ -207,6 +208,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         ))}
       </div>
       <PaginationControls
+        className={styles.paginationShell}
         currentPage={pagination.currentPage}
         onPageChange={pagination.setCurrentPage}
         onPageSizeChange={pagination.setPageSize}

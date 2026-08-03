@@ -1,6 +1,8 @@
 import * as React from "react";
 
-import { ConfirmDialog } from "@core/ui/fields";
+import { ActionButton } from "@core/ui/buttons";
+import { ConfirmDialog, DropdownField } from "@core/ui/fields";
+import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TicketStatus } from "@features/supportCore";
 
 import type { ITicket } from "../../models/ITicket";
@@ -50,196 +52,140 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   const [closureEvidence, setClosureEvidence] = React.useState(ticket.closureEvidence || "");
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = React.useState(false);
 
-  React.useEffect(() => {
-    setNextStatus(availableStatuses[0]);
-  }, [availableStatuses]);
-
+  React.useEffect(() => setNextStatus(availableStatuses[0]), [availableStatuses]);
   React.useEffect(() => {
     if (!triageOptions.some((option) => option.key === triageOptionKey)) {
       setTriageOptionKey(triageOptions[0]?.key || "");
     }
   }, [triageOptionKey, triageOptions]);
-
   React.useEffect(() => {
     if (!categoryOptions.some((category) => category.id === categoryId)) setCategoryId(undefined);
   }, [categoryId, categoryOptions]);
 
   const selectedTriageOption = triageOptions.find((option) => option.key === triageOptionKey);
-  const availableAssets = assetOptions.filter(
-    (asset) => asset.supportProjectId === selectedTriageOption?.supportProjectId,
-  );
+  const availableAssets = assetOptions.filter((asset) => asset.supportProjectId === selectedTriageOption?.supportProjectId);
 
   React.useEffect(() => {
     if (!availableAssets.some((asset) => asset.id === assetId)) setAssetId(undefined);
   }, [assetId, availableAssets]);
 
-  const execute = (callback: () => Promise<void> | void): void => {
-    void callback();
-  };
+  const execute = (callback: () => Promise<void> | void): void => { void callback(); };
 
   return (
-    <section className={styles.actions} aria-label="Thao tác yêu cầu hỗ trợ">
+    <section className={styles.actions} aria-label="Thao tác phiếu yêu cầu">
       <h2>Thao tác</h2>
+
       {onTriage && (
         <fieldset>
           <legend>Phân loại</legend>
-          <label>
-            Dự án và mức độ xử lý
-            <select
-              aria-label="Dự án và mức độ xử lý"
-              value={triageOptionKey}
-              onChange={(event) => setTriageOptionKey(event.target.value)}
-              disabled={isExecuting || triageOptions.length === 0}
-            >
-              {triageOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-            </select>
-          </label>
-          <label>
-            Danh mục hỗ trợ
-            <select
-              aria-label="Danh mục hỗ trợ"
-              value={categoryId === undefined ? "" : String(categoryId)}
-              onChange={(event) => setCategoryId(event.target.value ? Number(event.target.value) : undefined)}
-              disabled={isExecuting || categoryOptions.length === 0}
-            >
-              <option value="" disabled>Chọn danh mục hỗ trợ</option>
-              {categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
-            </select>
-          </label>
-          {availableAssets.length > 0 && (
-            <label>
-              Tài sản liên quan
-              <select
-                aria-label="Tài sản liên quan"
-                value={assetId === undefined ? "" : String(assetId)}
-                onChange={(event) => setAssetId(event.target.value ? Number(event.target.value) : undefined)}
+          {triageOptions.length === 0 ? (
+            <InlineAlert type="warning" message="Chưa có SLA policy đang hiệu lực có SeverityId để phân loại Ticket. Không thể hiển thị dự án và mức độ xử lý hợp lệ." />
+          ) : (
+            <>
+              <DropdownField
                 disabled={isExecuting}
-              >
-                <option value="">Không gắn tài sản</option>
-                {availableAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.label}</option>)}
-              </select>
-            </label>
+                label="Dự án và mức độ xử lý"
+                onChange={setTriageOptionKey}
+                options={triageOptions.map((option) => ({ key: option.key, value: option.key, label: option.label }))}
+                required
+                value={triageOptionKey}
+              />
+              <DropdownField
+                disabled={isExecuting || categoryOptions.length === 0}
+                label="Danh mục hỗ trợ"
+                onChange={(value) => setCategoryId(value ? Number(value) : undefined)}
+                options={categoryOptions.map((category) => ({ value: String(category.id), label: category.label }))}
+                placeholder={categoryOptions.length > 0 ? "Chọn danh mục hỗ trợ" : "Chưa có danh mục khả dụng"}
+                required
+                value={categoryId === undefined ? "" : String(categoryId)}
+              />
+              {availableAssets.length > 0 && (
+                <DropdownField
+                  disabled={isExecuting}
+                  label="Tài sản liên quan"
+                  onChange={(value) => setAssetId(value ? Number(value) : undefined)}
+                  options={[{ value: "", label: "Không gắn tài sản" }, ...availableAssets.map((asset) => ({ value: String(asset.id), label: asset.label }))]}
+                  value={assetId === undefined ? "" : String(assetId)}
+                />
+              )}
+              <ActionButton
+                disabled={isExecuting || !selectedTriageOption || categoryId === undefined}
+                iconName="Tag"
+                label="Phân loại"
+                onClick={() => selectedTriageOption && categoryId !== undefined && execute(() => onTriage({
+                  severityId: selectedTriageOption.severityId,
+                  severity: selectedTriageOption.severity,
+                  supportProjectId: selectedTriageOption.supportProjectId,
+                  categoryId,
+                  assetId,
+                }))}
+                variant="full"
+              />
+            </>
           )}
-          <button
-            type="button"
-            disabled={isExecuting || !selectedTriageOption || categoryId === undefined}
-            aria-label="Phân loại yêu cầu"
-            onClick={() => selectedTriageOption && categoryId !== undefined && execute(() => onTriage({
-              severityId: selectedTriageOption.severityId,
-              severity: selectedTriageOption.severity,
-              supportProjectId: selectedTriageOption.supportProjectId,
-              categoryId,
-              assetId,
-            }))}
-          >
-            Phân loại
-          </button>
         </fieldset>
       )}
+
       {onAssign && (
         <fieldset>
           <legend>Phân công</legend>
-          <label>
-            Email người xử lý
-            <input
-              aria-label="Email người xử lý"
-              type="email"
-              value={assigneeEmail}
-              onChange={(event) => setAssigneeEmail(event.target.value)}
-              disabled={isExecuting}
-            />
+          <label className={styles.field}>
+            <span>Email người xử lý</span>
+            <input aria-label="Email người xử lý" disabled={isExecuting} onChange={(event) => setAssigneeEmail(event.target.value)} type="email" value={assigneeEmail} />
           </label>
-          <button
-            type="button"
-            aria-label="Gán người xử lý"
-            disabled={isExecuting || !hasText(assigneeEmail)}
-            onClick={() => execute(() => onAssign(assigneeEmail.trim()))}
-          >
-            Gán xử lý
-          </button>
+          <ActionButton disabled={isExecuting || !hasText(assigneeEmail)} iconName="Contact" label="Gán xử lý" onClick={() => execute(() => onAssign(assigneeEmail.trim()))} variant="full" />
         </fieldset>
       )}
+
       {onChangeStatus && availableStatuses.length > 0 && (
         <fieldset>
           <legend>Trạng thái</legend>
-          <label>
-            Trạng thái tiếp theo
-            <select
-              aria-label="Trạng thái tiếp theo"
-              value={nextStatus || ""}
-              onChange={(event) => setNextStatus(event.target.value as TicketStatus)}
-              disabled={isExecuting}
-            >
-              {availableStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
-            </select>
-          </label>
-          <button
-            type="button"
-            aria-label="Cập nhật trạng thái"
-            disabled={isExecuting || !nextStatus}
-            onClick={() => nextStatus && execute(() => onChangeStatus(nextStatus))}
-          >
-            Cập nhật trạng thái
-          </button>
+          <DropdownField
+            disabled={isExecuting}
+            label="Trạng thái tiếp theo"
+            onChange={(value) => setNextStatus(value as TicketStatus)}
+            options={availableStatuses.map((status) => ({ value: status, label: status }))}
+            value={nextStatus || ""}
+          />
+          <ActionButton disabled={isExecuting || !nextStatus} iconName="Sync" label="Cập nhật trạng thái" onClick={() => nextStatus && execute(() => onChangeStatus(nextStatus))} variant="full" />
         </fieldset>
       )}
+
       {onResolve && (
         <fieldset>
           <legend>Hoàn tất xử lý</legend>
-          <label>
-            Tóm tắt xử lý
-            <textarea
-              aria-label="Tóm tắt xử lý"
-              value={resolutionSummary}
-              onChange={(event) => setResolutionSummary(event.target.value)}
-              disabled={isExecuting}
-            />
+          <label className={styles.field}>
+            <span>Tóm tắt xử lý</span>
+            <textarea aria-label="Tóm tắt xử lý" disabled={isExecuting} onChange={(event) => setResolutionSummary(event.target.value)} value={resolutionSummary} />
           </label>
-          <button
-            type="button"
-            aria-label="Hoàn tất xử lý"
-            disabled={isExecuting || !hasText(resolutionSummary)}
-            onClick={() => execute(() => onResolve(resolutionSummary.trim()))}
-          >
-            Hoàn tất xử lý
-          </button>
+          <ActionButton disabled={isExecuting || !hasText(resolutionSummary)} iconName="Completed" label="Hoàn tất xử lý" onClick={() => execute(() => onResolve(resolutionSummary.trim()))} variant="full" />
         </fieldset>
       )}
+
       {onClose && (
         <fieldset>
           <legend>Đóng yêu cầu</legend>
-          <label>
-            Bằng chứng đóng yêu cầu
-            <textarea
-              aria-label="Bằng chứng đóng yêu cầu"
-              value={closureEvidence}
-              onChange={(event) => setClosureEvidence(event.target.value)}
-              disabled={isExecuting}
-            />
+          <label className={styles.field}>
+            <span>Bằng chứng đóng yêu cầu</span>
+            <textarea aria-label="Bằng chứng đóng yêu cầu" disabled={isExecuting} onChange={(event) => setClosureEvidence(event.target.value)} value={closureEvidence} />
           </label>
-          <button
-            type="button"
-            aria-label="Đóng yêu cầu"
-            disabled={isExecuting || !hasText(closureEvidence)}
-            onClick={() => setIsCloseConfirmOpen(true)}
-          >
-            Đóng yêu cầu
-          </button>
+          <ActionButton disabled={isExecuting || !hasText(closureEvidence)} iconName="Lock" label="Đóng yêu cầu" onClick={() => setIsCloseConfirmOpen(true)} variant="full" />
         </fieldset>
       )}
+
       {onClose && (
         <ConfirmDialog
-          open={isCloseConfirmOpen}
-          title={`Đóng Ticket ${ticket.ticketNumber}?`}
-          subText="Resolution Summary và Dynamic Closure Form phải được hoàn thành trước khi đóng Ticket."
-          confirmLabel="Đóng Ticket"
           cancelLabel="Hủy"
           confirmDisabled={isExecuting || !hasText(closureEvidence)}
+          confirmLabel="Đóng Ticket"
           onCancel={() => setIsCloseConfirmOpen(false)}
           onConfirm={() => {
             setIsCloseConfirmOpen(false);
             execute(() => onClose(closureEvidence.trim()));
           }}
+          open={isCloseConfirmOpen}
+          subText="Resolution Summary và Dynamic Closure Form phải được hoàn thành trước khi đóng Ticket."
+          title={`Đóng Ticket ${ticket.ticketNumber}?`}
         />
       )}
     </section>

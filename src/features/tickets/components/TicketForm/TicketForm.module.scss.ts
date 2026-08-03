@@ -1,22 +1,21 @@
 
 require("./TicketForm.module.css");
 const styles = {
-  form: 'form_9638b43d',
-  section: 'section_9638b43d',
-  grid: 'grid_9638b43d',
-  fullWidth: 'fullWidth_9638b43d',
-  field: 'field_9638b43d',
-  fieldLabel: 'fieldLabel_9638b43d',
-  textInput: 'textInput_9638b43d',
-  textArea: 'textArea_9638b43d',
-  hasError: 'hasError_9638b43d',
-  fieldError: 'fieldError_9638b43d',
-  selectField: 'selectField_9638b43d',
-  helper: 'helper_9638b43d',
-  validationSummary: 'validationSummary_9638b43d',
-  serialNotice: 'serialNotice_9638b43d',
-  attachmentNotice: 'attachmentNotice_9638b43d',
-  actions: 'actions_9638b43d'
+  form: 'form_cd1e17aa',
+  section: 'section_cd1e17aa',
+  grid: 'grid_cd1e17aa',
+  fullWidth: 'fullWidth_cd1e17aa',
+  field: 'field_cd1e17aa',
+  fieldLabel: 'fieldLabel_cd1e17aa',
+  textInput: 'textInput_cd1e17aa',
+  textArea: 'textArea_cd1e17aa',
+  hasError: 'hasError_cd1e17aa',
+  fieldError: 'fieldError_cd1e17aa',
+  selectField: 'selectField_cd1e17aa',
+  helper: 'helper_cd1e17aa',
+  validationSummary: 'validationSummary_cd1e17aa',
+  serialNotice: 'serialNotice_cd1e17aa',
+  actions: 'actions_cd1e17aa'
 };
 
 export default styles;

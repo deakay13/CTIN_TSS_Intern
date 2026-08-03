@@ -45,6 +45,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     () => devices.filter((device) => values.supportProjectId === undefined || device.supportProjectId === undefined || device.supportProjectId === values.supportProjectId),
     [devices, values.supportProjectId],
   );
+  const hasCustomerCatalog = customers.length > 0;
 
   return (
     <fieldset className={styles.section} disabled={disabled}>
@@ -53,12 +54,12 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
       <div className={styles.grid}>
         <DropdownField
           className={styles.selectField}
-          disabled={disabled}
+          disabled={disabled || !hasCustomerCatalog}
           error={errors.customerId}
           label="Customer"
           onChange={(value) => onChange("customerId", value ? Number(value) : undefined)}
           options={customers.map((customer) => ({ value: String(customer.id), label: customer.label }))}
-          placeholder="Chọn Customer"
+          placeholder={hasCustomerCatalog ? "Chọn Customer" : "Chưa có dữ liệu Customer"}
           required
           searchable
           value={values.customerId === undefined ? "" : String(values.customerId)}
@@ -99,6 +100,11 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
           {errors.serial && <span className={styles.fieldError}>{errors.serial}</span>}
         </label>
       </div>
+      {!hasCustomerCatalog && (
+        <div className={styles.serialNotice}>
+          <InlineAlert type="warning" message="Danh mục Customer chưa được inject từ HTKT/MDM. Không thể chọn hoặc tạo Ticket đúng scope cho đến khi consumer port được cung cấp." />
+        </div>
+      )}
       {values.serial.trim() && (
         <div className={styles.serialNotice}>
           <InlineAlert type="info" message="Serial đã được ghi nhận để tra cứu. Tự động phân giải Device/Customer/Project chỉ được bật khi serial resolver thật được inject." />
