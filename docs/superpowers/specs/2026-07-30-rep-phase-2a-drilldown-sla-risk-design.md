@@ -48,13 +48,19 @@ No chart type, ranking formula or new route may be invented.
 
 ## 4. Prerequisites
 
-- REP-0 provides `IReportQuery`, `ReportMetricKey`,
-  `ReportDrilldownPopulation`,
-  `IReportPageRequest`, `IReportPage<IReportDrilldownRow>`,
-  `IReportSlaRiskRow` and `IReportReadRepository`.
+- REP-0/1 provides `IReportQuery`, the closed REP-2 read models and
+  `IReportDetailRepository`.
 - REP-1 supplies the applied query snapshot, KPI click seam and
   `ReportWidgetFrame`.
 - Existing Ticket detail routing/policy remains the detail destination.
+
+### Runtime rules
+
+- Runtime reads real SharePoint through REP-owned repositories.
+- Every operation receives the normalized REP-1 `IReportQuery`.
+- Test fixtures stub SharePoint only; no mock runtime is composed.
+- Missing BA aggregate/ratio semantics are represented as unavailable values,
+  not guessed numeric results.
 
 REP-2A must not import Ticket repository/model internals to fill missing REP
 fields.
@@ -66,8 +72,13 @@ fields.
 - A trigger identifies one existing `ReportMetricKey`.
 - The trigger passes the exact immutable `IReportQuery` used by the visible KPI.
 - REP-2A wraps the metric as
-  `{ kind: "DashboardMetric", metric }`; the repository receives that closed
+  `{ kind: "Metric", metric }`; the repository receives that closed
   population, query and page request.
+- The approved runtime population union is canonical across REP-0/2:
+  `Metric`, `WorkloadEngineer` with normalized `assigneeEmail`, and
+  `CustomerProject` with normalized `customerCode` and/or `projectCode`.
+  Earlier descriptor spellings remain design history only and do not add BA
+  semantics.
 - `totalCount`, when returned, equals the source KPI population for the same
   metric/query.
 - The UI displays a Ticket list and next/previous paging controls supported by
@@ -95,8 +106,13 @@ Rules:
 - Do not load current SLA Definition and recalculate the Ticket.
 - At Risk, Breached and Critical have text/icon/status emphasis in addition to
   color.
-- Population and sort implementation are blocked by `BA-OPEN-05`; fixtures may
-  supply explicit rows/order solely to exercise UI.
+- Membership uses the reconstructed cutoff Ticket SLA state and includes only
+  `At Risk` and `Breached` rows inside the exact resolved REP-1 query.
+- The bounded repository page size is `1..200` and continuation tokens remain
+  bound to the normalized query, resolved scope and SLA Risk population.
+- Ordering is the replaceable `TECH-MIN` sequence: stored resolution due instant
+  ascending, Severity code, Project code, then Ticket ID. BA may replace this
+  technical order without changing membership semantics.
 - The UI does not add priority scores, recommendations or escalation actions.
 
 ### 5.3 Overdue wording
@@ -116,7 +132,7 @@ deadline without a BA rule. Workload `overdue` remains `BA-OPEN-06`.
 - Workload aggregation: REP-2B.
 - Customer/Project and SLA timeline aggregation: REP-2C.
 - Export/Saved View: REP-3.
-- SharePoint/OData mapping and production sort: REP-4.
+- Additional SharePoint/OData mappings beyond the verified REP-2 sources: REP-4.
 - Infinite scroll; BA requires pagination, not a specific scroll interaction.
 - Client-side loading of all pages to calculate totals.
 
@@ -126,7 +142,7 @@ deadline without a BA rule. Workload `overdue` remains `BA-OPEN-06`.
 KPI card / existing report trigger
   → useReportDrilldownVM.open(population, query)
     → ReportDrilldownService.loadPage(query, population, page)
-      → IReportReadRepository.loadDrilldown(...)
+      → IReportDetailRepository.loadDrilldown(...)
 
 ReportDashboardSnapshot.slaRisk
   → ReportSlaRiskWidget
@@ -235,7 +251,7 @@ SLA Risk:
 Dashboard query
   → source Ticket SLA snapshot/status
   → scoped SLA Risk rows
-  → BA-approved ordering (blocked by BA-OPEN-05)
+  → replaceable TECH-MIN order (due, Severity, Project, Ticket ID)
   → widget/card/table
 ```
 
@@ -288,9 +304,12 @@ or custom sorting controls; they must not be added.
 
 ### Domain/service
 
-- Each metric drill-down count matches KPI for the same fixture/query.
-- Open includes Resolved and excludes Closed/Cancelled/Soft Deleted.
-- Critical/Unassigned/At Risk/Breached do not silently gain Open intersection.
+- `ReportMetricPopulationPolicy` is the authoritative REP-1-aligned membership
+  implementation; `ReportMetricPolicy` counts those returned ID sets.
+- Hand-derived fixtures cover every metric membership independently of summary
+  count calculation.
+- Snapshot metrics use the same reconstructed cutoff Open intersection;
+  `new`, `resolved`, `closed` and `breached` retain their period predicates.
 - Unassigned fixture population is not treated as a production
   Team/Assignee predicate.
 - Same query object reaches every page request.
@@ -325,8 +344,8 @@ or custom sorting controls; they must not be added.
 | --- | --- | --- |
 | `BA-OPEN-01` | Mock `DrilldownRead`/`SlaRiskRead` capabilities with BA actors | Production action mapping |
 | `BA-OPEN-03` | Same mock query/timezone as KPI | Production time-field formula |
-| `BA-OPEN-04` | Literal contract values | Adding/removing Open intersection |
-| `BA-OPEN-05` | Explicit fixture rows/order | Production SLA Risk membership/comparator |
+| `BA-OPEN-04` | Shared `ReportMetricPopulationPolicy` keeps REP-1 KPI and drill-down membership aligned | Divergent KPI/drill-down predicates |
+| `BA-OPEN-05` | Reconstructed At Risk/Breached membership and replaceable `TECH-MIN` deterministic order | Treating the technical order as a final BA priority rule |
 | `BA-OPEN-13` | Fixture-provided Unassigned population | Production Team/Assignee predicate |
 | `BA-OPEN-14` | Preserve resolved query timezone | Choosing tenant/user precedence |
 | `BA-OPEN-15` | Reuse applied Dashboard period | Choosing a separate direct-entry default |

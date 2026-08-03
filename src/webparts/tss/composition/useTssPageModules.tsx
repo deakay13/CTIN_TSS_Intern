@@ -20,7 +20,7 @@ export const useTssPageModules = (
 ) => {
   const runtime = useTssRuntime(context, currentUser);
   const modules = [
-    usePlatformPageModule(currentUser, runtime),
+    usePlatformPageModule(context, currentUser, runtime),
     useAdmPageModule(runtime, context),
     useMdmPageModule(runtime, context),
     useSlaPageModule(runtime),

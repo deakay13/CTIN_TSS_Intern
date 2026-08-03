@@ -1,0 +1,323 @@
+import type { IReportMetrics } from "../../../../src/features/reporting/domain/models/ReportMetrics";
+import type {
+  IReportCustomerProjectMetrics,
+  IReportSlaTimelineMetrics,
+  IReportWorkloadRow,
+} from "../../../../src/features/reporting/domain/models/ReportDetailModels";
+import type { IReportExportColumn } from "../../../../src/features/reporting/domain/models/ReportExport";
+import type { IReportSummaryRecord } from "../../../../src/features/reporting/domain/models/ReportSummary";
+import ReportExportDatasetAdapter, {
+  type IReportExportDatasetAdapterServices,
+} from "../../../../src/features/reporting/repositories/ReportExportDatasetAdapter";
+import { options, query } from "../helpers/reportPhase2Fixtures";
+
+const metrics: IReportMetrics = {
+  new: 1,
+  open: 2,
+  inProgress: 3,
+  waiting: 4,
+  resolved: 5,
+  closed: 6,
+  critical: 7,
+  unassigned: 8,
+  atRisk: 9,
+  breached: 10,
+};
+
+const record: IReportSummaryRecord = {
+  id: 8,
+  etag: '"2"',
+  cacheKey: `REP1:${"a".repeat(64)}`,
+  periodKey: "2026-07",
+  buildStatus: "Ready",
+  envelope: {
+    schemaVersion: 1,
+    query,
+    result: {
+      generatedAt: "2026-08-01T03:00:00.000Z",
+      sourceCounts: { tickets: 20, relatedRows: 30 },
+      metrics,
+    },
+  },
+};
+
+const workloadRows: readonly IReportWorkloadRow[] = [
+  {
+    groupKind: "Engineer" as const,
+    groupKey: "engineer@ctin.vn",
+    groupLabel: "Nguyễn Văn A",
+    assigned: 5,
+    inProgress: 2,
+    waiting: 1,
+    overdue: { kind: "unavailable" as const },
+    closed: 2,
+    worklogDuration: { kind: "minutes" as const, value: 90 },
+  },
+  {
+    groupKind: "SupportTeam" as const,
+    groupKey: "31",
+    groupLabel: "Đội L1",
+    assigned: 3,
+    inProgress: 1,
+    waiting: 1,
+    overdue: { kind: "count" as const, value: 1 },
+    closed: 0,
+    worklogDuration: { kind: "unavailable" as const },
+  },
+];
+
+const customerRows: readonly IReportCustomerProjectMetrics[] = [{
+  grain: "CustomerProject" as const,
+  customerCode: "CUS-A",
+  projectCode: "PRJ-A",
+  ticketVolume: 4,
+  slaMetCount: 2,
+  slaBreachedCount: 1,
+  slaNotConfiguredCount: 1,
+  responseTimeMinutes: undefined,
+  resolutionTimeMinutes: 45,
+  topTicketTypes: [],
+  topRootCauses: [],
+}];
+
+const timelineRows: readonly IReportSlaTimelineMetrics[] = [{
+  severityKey: "Critical",
+  slaDefinitionKey: "SLA-01:v1",
+  ticketCount: 3,
+  warningCount: 2,
+  breachCount: 1,
+  pauseCount: 1,
+  resumeCount: 1,
+  escalationCount: 1,
+}];
+
+type MockServices = {
+  [TKey in keyof IReportExportDatasetAdapterServices]: jest.Mocked<
+  IReportExportDatasetAdapterServices[TKey]
+  >;
+};
+
+const createServices = (): MockServices => ({
+  dashboard: {
+    load: jest.fn().mockResolvedValue({ state: "ready", metrics, record }),
+  },
+  filterOptions: {
+    load: jest.fn().mockResolvedValue(options),
+  },
+  workload: {
+    load: jest.fn().mockResolvedValue(workloadRows),
+  },
+  customerProject: {
+    load: jest.fn().mockResolvedValue(customerRows),
+  },
+  slaTimeline: {
+    load: jest.fn().mockResolvedValue(timelineRows),
+  },
+});
+
+describe("ReportExportDatasetAdapter", () => {
+  it("reuses and consumes the exact prepared Workload dataset", async () => {
+    const services = createServices();
+    const adapter = new ReportExportDatasetAdapter(services);
+
+    await expect(adapter.count({ reportType: "Workload", query })).resolves.toBe(2);
+    const dataset = await adapter.load({ reportType: "Workload", query });
+
+    expect(services.filterOptions.load).toHaveBeenCalledTimes(1);
+    expect(services.workload.load).toHaveBeenCalledTimes(1);
+    expect(dataset.columns.map((column: IReportExportColumn) => column.key)).toEqual([
+      "groupKind", "groupKey", "groupLabel", "assigned", "inProgress",
+      "waiting", "overdue", "closed", "worklogDurationMinutes",
+    ]);
+    expect(dataset.rows).toEqual([
+      {
+        groupKind: "Engineer", groupKey: "engineer@ctin.vn", groupLabel: "Nguyễn Văn A",
+        assigned: 5, inProgress: 2, waiting: 1, overdue: null, closed: 2,
+        worklogDurationMinutes: 90,
+      },
+      {
+        groupKind: "SupportTeam", groupKey: "31", groupLabel: "Đội L1",
+        assigned: 3, inProgress: 1, waiting: 1, overdue: 1, closed: 0,
+        worklogDurationMinutes: null,
+      },
+    ]);
+    expect(Object.isFrozen(dataset)).toBe(true);
+    expect(Object.isFrozen(dataset.columns)).toBe(true);
+    expect(dataset.columns.every(Object.isFrozen)).toBe(true);
+    expect(Object.isFrozen(dataset.rows)).toBe(true);
+    expect(dataset.rows.every(Object.isFrozen)).toBe(true);
+
+    await expect(adapter.load({ reportType: "Workload", query }))
+      .rejects.toThrow("REPORT_EXPORT_NOT_PREPARED");
+  });
+
+  it("keys prepared datasets by the exact query object and report type", async () => {
+    const services = createServices();
+    const adapter = new ReportExportDatasetAdapter(services);
+    const equalQuery = {
+      ...query,
+      dateRange: { ...query.dateRange },
+      scope: { ...query.scope },
+      filter: { ...query.filter },
+    };
+
+    await adapter.count({ reportType: "Workload", query });
+
+    await expect(adapter.load({ reportType: "Workload", query: equalQuery }))
+      .rejects.toThrow("REPORT_EXPORT_NOT_PREPARED");
+    await expect(adapter.load({ reportType: "Dashboard", query }))
+      .rejects.toThrow("REPORT_EXPORT_NOT_PREPARED");
+    await expect(adapter.load({ reportType: "Workload", query })).resolves
+      .toHaveProperty("rows", expect.any(Array));
+  });
+
+  it("uses stable Dashboard metric order and preserves a missing metric as null", async () => {
+    const services = createServices();
+    const incompleteMetrics = { ...metrics, open: undefined } as unknown as IReportMetrics;
+    services.dashboard.load.mockResolvedValueOnce({
+      state: "ready",
+      metrics: incompleteMetrics,
+      record: { ...record, envelope: { ...record.envelope, result: { ...record.envelope.result!, metrics: incompleteMetrics } } },
+    });
+    const adapter = new ReportExportDatasetAdapter(services);
+
+    await expect(adapter.count({ reportType: "Dashboard", query })).resolves.toBe(10);
+    const dataset = await adapter.load({ reportType: "Dashboard", query });
+
+    expect(dataset.columns).toEqual([
+      { key: "metric", label: "Chỉ số" },
+      { key: "value", label: "Giá trị" },
+    ]);
+    expect(dataset.rows).toEqual([
+      { metric: "New", value: 1 },
+      { metric: "Open", value: null },
+      { metric: "In Progress", value: 3 },
+      { metric: "Waiting", value: 4 },
+      { metric: "Resolved", value: 5 },
+      { metric: "Closed", value: 6 },
+      { metric: "Critical", value: 7 },
+      { metric: "Unassigned", value: 8 },
+      { metric: "At Risk", value: 9 },
+      { metric: "Breached", value: 10 },
+    ]);
+  });
+
+  it("loads options and only the matching service once for every closed report type", async () => {
+    const services = createServices();
+    const adapter = new ReportExportDatasetAdapter(services);
+
+    await expect(adapter.count({ reportType: "Dashboard", query })).resolves.toBe(10);
+    await expect(adapter.count({ reportType: "Workload", query })).resolves.toBe(2);
+    await expect(adapter.count({ reportType: "Customer", query })).resolves.toBe(1);
+    await expect(adapter.count({ reportType: "SLA", query })).resolves.toBe(1);
+
+    expect(services.filterOptions.load).toHaveBeenCalledTimes(4);
+    expect(services.dashboard.load).toHaveBeenCalledTimes(1);
+    expect(services.workload.load).toHaveBeenCalledTimes(1);
+    expect(services.customerProject.load).toHaveBeenCalledTimes(1);
+    expect(services.slaTimeline.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses closed Customer and SLA projections without manufacturing missing values", async () => {
+    const adapter = new ReportExportDatasetAdapter(createServices());
+
+    await adapter.count({ reportType: "Customer", query });
+    const customer = await adapter.load({ reportType: "Customer", query });
+    expect(customer.rows).toEqual([{
+      grain: "CustomerProject",
+      customerCode: "CUS-A",
+      projectCode: "PRJ-A",
+      ticketVolume: 4,
+      slaMetCount: 2,
+      slaBreachedCount: 1,
+      slaNotConfiguredCount: 1,
+      responseTimeMinutes: null,
+      resolutionTimeMinutes: 45,
+    }]);
+
+    await adapter.count({ reportType: "SLA", query });
+    const timeline = await adapter.load({ reportType: "SLA", query });
+    expect(timeline.rows).toEqual(timelineRows);
+  });
+
+  it("maps non-ready Dashboard and failed Lane A results to a safe unavailable error", async () => {
+    const services = createServices();
+    const adapter = new ReportExportDatasetAdapter(services);
+    services.dashboard.load.mockResolvedValueOnce({ state: "empty" });
+
+    await expect(adapter.count({ reportType: "Dashboard", query }))
+      .rejects.toThrow("REPORT_EXPORT_DATA_UNAVAILABLE");
+    await expect(adapter.load({ reportType: "Dashboard", query }))
+      .rejects.toThrow("REPORT_EXPORT_NOT_PREPARED");
+
+    services.customerProject.load.mockRejectedValueOnce(
+      new Error("REPORT_CUSTOMER_PROJECT_QUERY_FAILED"),
+    );
+    await expect(adapter.count({ reportType: "Customer", query }))
+      .rejects.toThrow("REPORT_EXPORT_DATA_UNAVAILABLE");
+
+    services.slaTimeline.load.mockRejectedValueOnce(
+      new Error("REPORT_SLA_TIMELINE_QUERY_FAILED"),
+    );
+    await expect(adapter.count({ reportType: "SLA", query }))
+      .rejects.toThrow("REPORT_EXPORT_DATA_UNAVAILABLE");
+  });
+
+  it("clears a previous prepared dataset when replacement count aborts or fails", async () => {
+    const services = createServices();
+    const adapter = new ReportExportDatasetAdapter(services);
+    await adapter.count({ reportType: "Dashboard", query });
+    await adapter.count({ reportType: "Workload", query });
+    const abortError = new Error("Aborted");
+    abortError.name = "AbortError";
+    services.workload.load.mockRejectedValueOnce(abortError);
+
+    await expect(adapter.count({ reportType: "Workload", query }))
+      .rejects.toMatchObject({ name: "AbortError" });
+    await expect(adapter.load({ reportType: "Workload", query }))
+      .rejects.toThrow("REPORT_EXPORT_NOT_PREPARED");
+    await expect(adapter.load({ reportType: "Dashboard", query })).resolves
+      .toHaveProperty("rows", expect.any(Array));
+
+    await adapter.count({ reportType: "Workload", query });
+    services.filterOptions.load.mockRejectedValueOnce(new Error("tenant details"));
+    await expect(adapter.count({ reportType: "Workload", query }))
+      .rejects.toThrow("REPORT_EXPORT_DATA_UNAVAILABLE");
+    await expect(adapter.load({ reportType: "Workload", query }))
+      .rejects.toThrow("REPORT_EXPORT_NOT_PREPARED");
+  });
+
+  it("consumes the exact prepared dataset when load is aborted", async () => {
+    const adapter = new ReportExportDatasetAdapter(createServices());
+    await adapter.count({ reportType: "Workload", query });
+
+    await expect(adapter.load(
+      { reportType: "Workload", query },
+      { aborted: true } as AbortSignal,
+    ))
+      .rejects.toMatchObject({ name: "AbortError" });
+    await expect(adapter.load({ reportType: "Workload", query }))
+      .rejects.toThrow("REPORT_EXPORT_NOT_PREPARED");
+  });
+
+  it("does not let an older failed count delete a newer prepared dataset", async () => {
+    const services = createServices();
+    let rejectOlder!: (reason: Error) => void;
+    const olderRows = new Promise<readonly IReportWorkloadRow[]>((_resolve, reject) => {
+      rejectOlder = reject;
+    });
+    services.workload.load
+      .mockImplementationOnce(() => olderRows)
+      .mockResolvedValueOnce(workloadRows);
+    const adapter = new ReportExportDatasetAdapter(services);
+
+    const olderCount = adapter.count({ reportType: "Workload", query });
+    const newerCount = adapter.count({ reportType: "Workload", query });
+    await expect(newerCount).resolves.toBe(2);
+    rejectOlder(new Error("older source failed"));
+    await expect(olderCount).rejects.toThrow("REPORT_EXPORT_DATA_UNAVAILABLE");
+
+    await expect(adapter.load({ reportType: "Workload", query })).resolves
+      .toHaveProperty("rows", expect.any(Array));
+  });
+});

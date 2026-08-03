@@ -1,0 +1,97 @@
+import { Dropdown, MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
+import * as React from "react";
+
+import type { ReportExportFormat } from "../../domain/models/ReportExport";
+import type { ReportType } from "../../domain/models/ReportSavedView";
+import type { IReportExportVM } from "../../viewmodels/useReportExportVM";
+import ReportExportConfirmDialog, {
+  getReportPhase3LayoutMode,
+  useReportPhase3ViewportWidth,
+} from "./ReportExportConfirmDialog";
+import styles from "./ReportPhase3.module.scss";
+
+export interface IReportExportActionProps {
+  readonly format: ReportExportFormat;
+  readonly reportType: ReportType;
+  readonly vm: IReportExportVM;
+  readonly viewportWidth?: number;
+  onFormatChange(format: ReportExportFormat): void;
+}
+
+const EXPORT_FORMAT_OPTIONS = [
+  { key: "csv", text: "CSV (.csv)" },
+  { key: "xlsx", text: "Excel (.xlsx)" },
+];
+
+const getStatusMessage = (vm: IReportExportVM): string | undefined => {
+  switch (vm.state) {
+    case "counting": return "Đang kiểm tra số dòng dữ liệu...";
+    case "exporting": return "Đang tạo tệp xuất...";
+    case "ready": return "Tệp xuất đã sẵn sàng để tải xuống.";
+    case "limit": return "Dữ liệu vượt giới hạn xuất đồng bộ. Vui lòng thu hẹp bộ lọc và thử lại.";
+    case "error": return vm.error || "Không thể xuất báo cáo. Vui lòng thử lại.";
+    default: return undefined;
+  }
+};
+
+export const ReportExportAction: React.FC<IReportExportActionProps> = ({
+  format,
+  reportType,
+  vm,
+  viewportWidth,
+  onFormatChange,
+}) => {
+  const layoutMode = getReportPhase3LayoutMode(useReportPhase3ViewportWidth(viewportWidth));
+  const isBusy = vm.state === "counting" || vm.state === "exporting";
+  const statusMessage = getStatusMessage(vm);
+  return (
+    <section className={styles.exportSection} aria-labelledby="report-export-title">
+      <h2 className={styles.heading} id="report-export-title">Xuất báo cáo</h2>
+      <Dropdown
+        ariaLabel="Định dạng tệp xuất"
+        disabled={isBusy}
+        label="Định dạng tệp"
+        onChange={(_event, option) => {
+          if (option && (option.key === "csv" || option.key === "xlsx")) onFormatChange(option.key);
+        }}
+        options={EXPORT_FORMAT_OPTIONS}
+        selectedKey={format}
+      />
+      <Stack
+        className={styles.exportActions}
+        data-layout="report-export-action"
+        data-layout-mode={layoutMode}
+        data-responsive-actions="export"
+        horizontal={layoutMode !== "mobile"}
+        tokens={{ childrenGap: 8 }}
+        wrap={layoutMode === "tablet"}
+      >
+        <PrimaryButton
+          disabled={isBusy}
+          onClick={() => { void vm.prepare(); }}
+          text={vm.state === "counting" ? "Đang kiểm tra..." : "Xuất"}
+        />
+      </Stack>
+      {statusMessage && (
+        <MessageBar
+          messageBarType={vm.state === "error" ? MessageBarType.error : MessageBarType.info}
+          role={vm.state === "error" ? "alert" : "status"}
+        >
+          {statusMessage}
+        </MessageBar>
+      )}
+      <ReportExportConfirmDialog
+        isExporting={vm.state === "exporting"}
+        isOpen={vm.state === "confirm" || vm.state === "exporting"}
+        format={format}
+        onCancel={vm.cancel}
+        onConfirm={() => { void vm.confirm(); }}
+        rowCount={vm.rowCount || 0}
+        reportType={reportType}
+        viewportWidth={viewportWidth}
+      />
+    </section>
+  );
+};
+
+export default ReportExportAction;

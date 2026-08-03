@@ -1,0 +1,99 @@
+import { DefaultButton, MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
+import * as React from "react";
+
+import type { IReportSavedView } from "../../domain/models/ReportSavedView";
+import type { IReportSavedViewsVM } from "../../viewmodels/useReportSavedViewsVM";
+import ReportSavedViewForm, { type ReportSavedViewLayoutMode } from "./ReportSavedViewForm";
+
+export interface IReportSavedViewsPanelProps {
+  readonly vm: IReportSavedViewsVM;
+  readonly viewportWidth?: number;
+}
+
+const isOwner = (view: IReportSavedView, principalEmail: string): boolean =>
+  view.ownerEmail.trim().toLowerCase() === principalEmail.trim().toLowerCase();
+
+export const getReportSavedViewLayoutMode = (viewportWidth: number): ReportSavedViewLayoutMode => {
+  if (viewportWidth <= 768) return "mobile";
+  if (viewportWidth <= 1024) return "tablet";
+  return "desktop";
+};
+
+const getWindowWidth = (): number => typeof window !== "undefined" &&
+  Number.isFinite(window.innerWidth) ? window.innerWidth : 1025;
+
+const useViewportWidth = (override?: number): number => {
+  const [windowWidth, setWindowWidth] = React.useState(getWindowWidth);
+  React.useEffect(() => {
+    if (override !== undefined || typeof window === "undefined") return undefined;
+    const update = (): void => setWindowWidth(getWindowWidth());
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [override]);
+  return override === undefined ? windowWidth : override;
+};
+
+export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ vm, viewportWidth }) => {
+  const editing = vm.isFormOpen;
+  const isSaving = vm.isSaving;
+  const layoutMode = getReportSavedViewLayoutMode(useViewportWidth(viewportWidth));
+  return (
+    <section
+      aria-labelledby="report-saved-views-title"
+      data-layout="report-saved-views-panel"
+      data-layout-mode={layoutMode}
+      role="region"
+    >
+      <Stack
+        data-responsive-actions="header"
+        horizontal={layoutMode !== "mobile"}
+        horizontalAlign="space-between"
+        tokens={{ childrenGap: 8 }}
+        verticalAlign="center"
+        wrap={layoutMode === "tablet"}
+      >
+        <h2 id="report-saved-views-title">Bộ lọc đã lưu</h2>
+        <PrimaryButton disabled={isSaving} onClick={vm.beginCreate} text="Tạo bộ lọc" />
+      </Stack>
+      {vm.error && (
+        <MessageBar messageBarType={MessageBarType.error} role="alert">{vm.error}</MessageBar>
+      )}
+      {editing && (
+        <ReportSavedViewForm
+          canShare={vm.canShare}
+          draft={vm.draft}
+          isSaving={isSaving}
+          layoutMode={layoutMode}
+          onCancel={vm.cancelEdit}
+          onChange={vm.updateDraft}
+          onSave={() => { void vm.save(); }}
+        />
+      )}
+      {vm.state === "loading" && <MessageBar role="status">Đang tải bộ lọc đã lưu...</MessageBar>}
+      {vm.state === "empty" && <MessageBar role="status">Chưa có bộ lọc đã lưu.</MessageBar>}
+      <Stack as="ul" tokens={{ childrenGap: 8 }}>
+        {vm.views.map((view) => {
+          const owner = isOwner(view, vm.principalEmail);
+          return (
+            <li key={view.id}>
+              <Stack
+                data-responsive-actions="row"
+                horizontal={layoutMode !== "mobile"}
+                tokens={{ childrenGap: 8 }}
+                verticalAlign="center"
+                wrap={layoutMode === "tablet"}
+              >
+                <span>{view.viewName}</span>
+                <DefaultButton disabled={isSaving} onClick={() => { void vm.open(view); }} text="Mở" />
+                {owner && <DefaultButton disabled={isSaving} onClick={() => vm.beginEdit(view)} text="Sửa" />}
+                {owner && vm.canShare && <DefaultButton disabled={isSaving} onClick={() => vm.beginEdit(view)} text="Chia sẻ" />}
+              </Stack>
+            </li>
+          );
+        })}
+      </Stack>
+    </section>
+  );
+};
+
+export default ReportSavedViewsPanel;

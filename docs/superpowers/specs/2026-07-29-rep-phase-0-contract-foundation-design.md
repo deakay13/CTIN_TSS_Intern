@@ -1,8 +1,15 @@
 # REP Phase 0 — Contract Foundation Design Spec
 
+> [!IMPORTANT]
+> **Superseded on 2026-07-31.** Thiết kế mock-only trong tài liệu này không còn
+> là thiết kế REP-0 hiện hành. Nguồn thiết kế được duyệt mới là
+> [`REP Phase 0 — SharePoint On-Demand Summary Design`](./2026-07-31-rep-phase-0-sharepoint-on-demand-summary-design.md).
+> Giữ file này làm lịch sử audit; không dùng implementation plan cũ để triển
+> khai.
+
 > **Date:** 2026-07-29<br>
-> **Design status:** BA-locked audit draft; awaiting user review<br>
-> **Execution status:** Existing implementation plan is paused until this audit is approved and the plan is regenerated<br>
+> **Design status:** Superseded<br>
+> **Execution status:** Do not implement; regenerate the plan from the 2026-07-31 design<br>
 > **Authority:** BA-locked
 > **Module:** REP — Dashboard và Báo cáo
 
@@ -517,18 +524,17 @@ export interface IReportDrilldownRow {
 
 export type ReportDrilldownPopulation =
   | {
-      readonly kind: "DashboardMetric";
+      readonly kind: "Metric";
       readonly metric: ReportMetricKey;
     }
   | {
       readonly kind: "WorkloadEngineer";
-      readonly engineerKey: string;
+      readonly assigneeEmail: string;
     }
   | {
       readonly kind: "CustomerProject";
-      readonly customerCode: string;
+      readonly customerCode?: string;
       readonly projectCode?: string;
-      readonly severityKey?: string;
     };
 ```
 
@@ -539,6 +545,11 @@ yêu cầu; giá trị ratio dùng miền `[0, 1]` và UI format phần trăm.
 `ReportDrilldownPopulation` là closed `TECH-MIN` descriptor cho ba drill-down
 đã được BA nêu: KPI, Engineer và Customer/Project. Nó không chấp nhận raw
 OData/filter expression và không tự tạo thêm drill-down khác.
+
+Tài liệu này là snapshot lịch sử của boundary mock-first và đã bị superseded
+bởi design REP-0 ngày 2026-07-31. Nó không phải authority cho runtime REP-2;
+population canonical được định nghĩa bởi `ReportDetailModels.ts` và contract
+REP-2A/plan ba lane hiện hành.
 
 `NotConfigured` là display bucket bắt buộc của Customer/Project report khi
 thiếu SLA; design không tự thêm nó thành một SLA Status filter option vì BA

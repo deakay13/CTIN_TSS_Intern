@@ -1,0 +1,143 @@
+import type { ReportSlaStatus, ReportTicketStatus } from "./ReportFacts";
+import type { IResolvedReportFilter } from "./ReportFilterOptions";
+import type { IReportMetrics } from "./ReportMetrics";
+import type { IReportQuery } from "./ReportQuery";
+
+export type ReportMetricKey = keyof IReportMetrics;
+
+export type ReportDrilldownPopulation =
+  | { readonly kind: "Metric"; readonly metric: ReportMetricKey }
+  | { readonly kind: "WorkloadEngineer"; readonly assigneeEmail: string }
+  | { readonly kind: "CustomerProject"; readonly customerCode?: string; readonly projectCode?: string };
+
+export interface IReportPageRequest {
+  readonly pageSize: number;
+  readonly nextLink?: string;
+}
+
+export interface IReportPage<T> {
+  readonly rows: readonly T[];
+  readonly nextLink?: string;
+}
+
+export interface IReportDrilldownRow {
+  readonly ticketId: number;
+  readonly ticketCode: string;
+  readonly status: ReportTicketStatus;
+  readonly severityCode: string;
+  readonly customerCode: string;
+  readonly projectCode: string;
+  readonly assigneeEmail?: string;
+  readonly slaStatus?: ReportSlaStatus;
+}
+
+export interface IReportSlaRiskRow extends IReportDrilldownRow {
+  readonly slaStatus: "At Risk" | "Breached";
+  readonly resolutionDueAt?: string;
+  readonly remainingMinutes?: number;
+}
+
+export interface IReportTicketSlaDetail {
+  readonly ticketSlaId: number;
+  readonly ticketId: number;
+  readonly slaStatus: ReportSlaStatus;
+  readonly responseMinutesActual?: number;
+  readonly resolutionMinutesActual?: number;
+  readonly responseDueAt?: string;
+  readonly resolutionDueAt?: string;
+}
+
+export interface IReportWorklogRecord {
+  readonly ticketId: number;
+  readonly durationMinutes?: number;
+}
+
+export type ReportSlaTimelineEventType = "WARN" | "BREACH" | "PAUSE" | "RESUME";
+
+export interface IReportSlaTimelineEventRecord {
+  readonly id: number;
+  readonly ticketId: number;
+  readonly ticketSlaId: number;
+  readonly eventType: ReportSlaTimelineEventType;
+  readonly occurredAt: string;
+}
+
+export interface IReportTicketSlaReference {
+  readonly ticketSlaId: number;
+  readonly ticketId: number;
+  readonly slaDefinitionId: number;
+}
+
+export interface IReportSlaDefinitionVersion {
+  readonly slaDefinitionId: number;
+  readonly slaCodeVersion: string;
+}
+
+export interface IReportEscalationRecord {
+  readonly id: number;
+  readonly ticketId: number;
+  readonly occurredAt: string;
+}
+
+export interface IReportSlaTimelineSourceData {
+  readonly events: readonly IReportSlaTimelineEventRecord[];
+  readonly ticketSla: readonly IReportTicketSlaReference[];
+  readonly slaDefinitions: readonly IReportSlaDefinitionVersion[];
+  readonly escalations: readonly IReportEscalationRecord[];
+}
+
+export type ReportDurationValue =
+  | { readonly kind: "minutes"; readonly value: number }
+  | { readonly kind: "unavailable" };
+
+export type ReportCountValue =
+  | { readonly kind: "count"; readonly value: number }
+  | { readonly kind: "unavailable" };
+
+export interface IReportWorkloadRow {
+  readonly groupKind: "SupportTeam" | "Engineer";
+  readonly groupKey: string;
+  readonly groupLabel: string;
+  readonly assigned: number;
+  readonly inProgress: number;
+  readonly waiting: number;
+  readonly overdue: ReportCountValue;
+  readonly closed: number;
+  readonly worklogDuration: ReportDurationValue;
+}
+
+export interface IReportDimensionCount {
+  readonly key: string;
+  readonly count: number;
+}
+
+export interface IReportCustomerProjectMetrics {
+  readonly grain: "Customer" | "Project" | "CustomerProject";
+  readonly customerCode?: string;
+  readonly projectCode?: string;
+  readonly ticketVolume: number;
+  readonly slaMetCount: number;
+  readonly slaBreachedCount: number;
+  readonly slaNotConfiguredCount: number;
+  readonly responseTimeMinutes?: number;
+  readonly resolutionTimeMinutes?: number;
+  readonly topTicketTypes: readonly IReportDimensionCount[];
+  readonly topRootCauses: readonly IReportDimensionCount[];
+}
+
+export interface IReportSlaTimelineMetrics {
+  readonly severityKey: string;
+  readonly slaDefinitionKey: string;
+  readonly ticketCount: number;
+  readonly warningCount: number;
+  readonly breachCount: number;
+  readonly pauseCount: number;
+  readonly resumeCount: number;
+  readonly escalationCount: number;
+}
+
+export interface IReportDetailContext {
+  readonly query: IReportQuery;
+  readonly resolvedFilter: IResolvedReportFilter;
+  readonly signal?: AbortSignal;
+}

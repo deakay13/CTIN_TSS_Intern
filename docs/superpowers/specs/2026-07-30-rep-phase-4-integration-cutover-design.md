@@ -1,9 +1,11 @@
 # REP Phase 4 — Integration, Performance, Security And Cutover Design Spec
 
 > **Date:** 2026-07-30<br>
-> **Design status:** Draft for user review<br>
-> **Execution status:** Blocked until this design, the audited REP-0 contract
-> and the applicable source-module contracts are approved<br>
+> **Design status:** Historical baseline; rebaselined by
+> `2026-08-01-rep-2-3-4-three-lane-delivery-design.md`<br>
+> **Execution status:** Superseded for current-state tracking; use the Lane C
+> Task 8 report and retained Phase 4 evidence. Signed-in tenant timing and
+> manual tenant acceptance remain open.<br>
 > **Authority:** BA-locked<br>
 > **Module:** REP — Dashboard và Báo cáo
 
@@ -70,13 +72,12 @@ No other numeric REP response-time target may be invented.
 The implementation plan must begin by rechecking these facts because they may
 change before execution:
 
-- `createTssRuntimeFactory` accepts `mock` and rejects `sharepoint` until the
-  complete TSS SharePoint runtime is available.
-- `useTssPageModules` receives `WebPartContext` but currently does not pass it
-  to `useTssRuntime`.
-- `platformModule.tsx` binds the existing Operations Dashboard route to the
-  legacy `operationsDashboardDataSource`.
-- `useMockPlatformRuntime` creates the legacy dashboard mock data source.
+- `platformModule.tsx` already binds `ReportDashboardPage` at `/`.
+- `SharePointReportRepository` and REP-1 filters already use real SharePoint.
+- REP-4A verifies the summary/detail/Saved View/export adapters.
+- REP-4B proves query bounds and response-time evidence.
+- REP-4C proves denial and cross-report identities.
+- REP-4D verifies the unique production binding; it does not create another cutover.
 - `ListRepository` supports first-page query and continuation through
   `nextLink`.
 - `MAX_SHAREPOINT_PAGE_SIZE` is currently `5000`; REP production queries must
