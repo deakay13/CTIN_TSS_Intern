@@ -1,0 +1,149 @@
+.sidebarContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebarCard {
+  background: #ffffff;
+  border: 1px solid #e1dfdd;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 1.6px 3.6px 0 rgba(0, 0, 0, 0.04);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f3f2f1;
+}
+
+.headerTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.headerIconWrapper {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.redWrapper {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.blueWrapper {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.purpleWrapper {
+  background: #faf5ff;
+  color: #9333ea;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #201f1e;
+}
+
+.countBadge {
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.alertsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toggleAlertsBtn {
+  background: transparent;
+  border: none;
+  color: #0078d4;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+  text-align: left;
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: #004578;
+    text-decoration: underline;
+  }
+}
+
+.emptyAlert {
+  margin: 0;
+  font-size: 13px;
+  color: #8a8886;
+}
+
+.statsList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.statItem {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.statLabelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.statName {
+  font-weight: 500;
+  color: #323130;
+}
+
+.statCount {
+  color: #605e5c;
+  font-size: 12px;
+}
+
+.progressBarBg {
+  width: 100%;
+  height: 8px;
+  background: #f3f2f1;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progressBarFill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.4s ease;
+}

@@ -5,7 +5,7 @@ import type { ICurrentUser } from "@core/models";
 import { OnCallPage } from "@features/onCall";
 import { OperationsDashboardPage } from "@features/operationsDashboard";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
-import { ListPage } from "@features/tickets/pages/listPage/ListPage";
+import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/TicketCreateRoutePage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import { TicketIntakeRoutePage } from "@features/tickets/pages/intakePage/TicketIntakeRoutePage";
 import type { ITssPageModule } from "../combineTssPageModules";
@@ -54,10 +54,10 @@ export const usePlatformPageModule = (
           />
         ),
         tickets: (
-          <ListPage access={adm.access} dataSource={platform.ticketDataSource} />
+          <TicketIntakeRoutePage />
         ),
         ticketIntake: (
-          <TicketIntakeRoutePage
+          <TicketCreateRoutePage
             dataSource={platform.ticketIntakeDataSource}
             initialValues={{
               summary: "",

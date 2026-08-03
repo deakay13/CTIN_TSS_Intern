@@ -1,0 +1,28 @@
+.actionHeaderGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dashboardGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  row-gap: 4px;
+  column-gap: 24px;
+
+  @media (min-width: 1025px) {
+    grid-template-columns: 2.2fr 1fr;
+  }
+}
+
+.mainColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sideColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
