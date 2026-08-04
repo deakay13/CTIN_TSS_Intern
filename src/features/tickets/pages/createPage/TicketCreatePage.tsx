@@ -13,14 +13,14 @@ export interface ITicketCreationDataSource {
   createTicket(values: ITicketFormValues): Promise<ITicket>;
 }
 
-export interface ITicketIntakePageProps {
+export interface ITicketCreatePageProps {
   dataSource: ITicketCreationDataSource;
   initialValues: ITicketFormValues;
   supportProjects: readonly ITicketSupportProjectOption[];
   onCreated(ticket: ITicket): void;
 }
 
-export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
+export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
   dataSource,
   initialValues,
   supportProjects,
@@ -54,3 +54,5 @@ export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
     </PageLayout>
   );
 };
+
+export default TicketCreatePage;

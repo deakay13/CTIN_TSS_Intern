@@ -27,8 +27,18 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     this.ensurePositiveId(ticketId, "TicketId");
     const lookupField = TICKET_SLA_EVENT_FIELDS.ticketSlaLookup;
     const items = await this.getAllItems<ITicketSlaEventItem>(this.listTitle(), {
-      select: ["Id", "Title", `${lookupField}/Id`, `${lookupField}/Title`, TICKET_SLA_EVENT_FIELDS.ticketLookup, TICKET_SLA_EVENT_FIELDS.eventType, TICKET_SLA_EVENT_FIELDS.occurredAt, "Created"],
-      expand: [lookupField],
+      select: [
+        "Id",
+        "Title",
+        `${lookupField}/Id`,
+        `${lookupField}/Title`,
+        `${TICKET_SLA_EVENT_FIELDS.ticketLookup}/Id`,
+        TICKET_SLA_EVENT_FIELDS.occurredAt,
+        "Author/Title",
+        TICKET_SLA_EVENT_FIELDS.eventType,
+        "Created",
+      ],
+      expand: [lookupField, "Author"],
       filter: `${lookupField}Id eq ${ticketSlaId}`,
       orderBy: [{ field: "Created", ascending: false }],
       top: 200,
@@ -61,6 +71,7 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     const lookup = item[TICKET_SLA_EVENT_FIELDS.ticketSlaLookup];
     const ticketSlaId = typeof lookup === "object" ? lookup.Id : undefined;
     const ticketCode = typeof lookup === "object" ? lookup.Title : undefined;
+    const author = item.Author;
     return {
       id: Number(item.Id),
       eventKey: String(item.Title),
@@ -70,7 +81,9 @@ export default class TicketSlaEventRepository extends ListRepository implements 
       projectId: 0,
       type: String(item[TICKET_SLA_EVENT_FIELDS.eventType]) as TicketSlaEventType,
       occurredAt: new Date(String(item[TICKET_SLA_EVENT_FIELDS.occurredAt] || item.Created)),
-      actor: "SharePoint",
+      actor: typeof author === "object" && author.Title
+        ? author.Title
+        : "System",
       state: "OnTrack",
     };
   }

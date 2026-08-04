@@ -5,6 +5,7 @@ import { PageLayout } from "@core/ui/page/PageLayout";
 import DataTable, { Column } from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DropdownField from "@core/ui/fields/DropdownField";
+import DateField from "@core/ui/DateField/DateField";
 
 import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
 import type { IAssetRmaCase, IAssetRmaEvent, AssetRmaStatus } from "../../assets";
@@ -58,6 +59,20 @@ const ReadOnlyAssets: React.FC<{
   const { isMobile, isTablet } = useResponsiveLayout();
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
+  const [startDate, setStartDate] = React.useState("");
+  const [endDate, setEndDate] = React.useState("");
+
+  const parseDateFilter = (val?: string): Date | null => {
+    if (!val || !val.trim()) return null;
+    if (val.includes("/")) {
+      const parts = val.split("/").map(Number);
+      if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+        return new Date(parts[2], parts[1] - 1, parts[0]);
+      }
+    }
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? null : d;
+  };
 
   const totalCount = assets.length;
   const operatingCount = assets.filter((a) => a.status === "Operating").length;
@@ -75,9 +90,19 @@ const ReadOnlyAssets: React.FC<{
         (asset.partNumber && asset.partNumber.toLowerCase().includes(term));
 
       const matchStatus = selectedStatus === "all" ? true : asset.status === selectedStatus;
-      return matchSearch && matchStatus;
+
+      const filterStart = parseDateFilter(startDate);
+      const filterEnd = parseDateFilter(endDate);
+
+      const assetStart = asset.warrantyStartAt ? new Date(asset.warrantyStartAt) : null;
+      const assetEnd = asset.warrantyEndAt ? new Date(asset.warrantyEndAt) : null;
+
+      const matchStartDate = !filterStart || (assetEnd ? assetEnd >= filterStart : true);
+      const matchEndDate = !filterEnd || (assetStart ? assetStart <= new Date(filterEnd.getFullYear(), filterEnd.getMonth(), filterEnd.getDate(), 23, 59, 59) : true);
+
+      return matchSearch && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [assets, searchTerm, selectedStatus]);
+  }, [assets, searchTerm, selectedStatus, startDate, endDate]);
 
   // Exact column titles & 12 fields mapping matching TSS_Devices
   const columns: Column<IAsset>[] = [
@@ -248,11 +273,11 @@ const ReadOnlyAssets: React.FC<{
             boxSizing: "border-box",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 240px", minWidth: isMobile ? "100%" : "220px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 280px", minWidth: isMobile ? "100%" : "260px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
-              placeholder="Tra cứu Serial Number (S/N), P/N..."
+              placeholder="Mã thiết bị, tên thiết bị, Serial Number (S/N) và Part Number (P/N)"
             />
           </div>
           <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
@@ -263,7 +288,93 @@ const ReadOnlyAssets: React.FC<{
               onChange={setSelectedStatus}
             />
           </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
+            <DateField
+              label="Từ ngày"
+              value={startDate}
+              onChange={setStartDate}
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
+            <DateField
+              label="Đến ngày"
+              value={endDate}
+              onChange={setEndDate}
+            />
+          </div>
         </div>
+
+        {/* Active Filter Tags Bar */}
+        {(!!searchTerm.trim() || selectedStatus !== "all" || !!startDate || !!endDate) && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
+              marginBottom: "16px",
+              padding: "8px 12px",
+              backgroundColor: "#faf9f8",
+              borderRadius: "8px",
+              border: "1px solid #f3f2f1",
+              fontSize: "13px",
+            }}
+          >
+            <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
+
+            {searchTerm.trim() && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Từ khóa: <strong>"{searchTerm}"</strong>
+                <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ khóa">✕</button>
+              </span>
+            )}
+
+            {selectedStatus !== "all" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Trạng thái: <strong>{STATUS_LABELS[selectedStatus as AssetStatus] || selectedStatus}</strong>
+                <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
+              </span>
+            )}
+
+            {startDate && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Từ ngày: <strong>{startDate}</strong>
+                <button onClick={() => setStartDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ ngày">✕</button>
+              </span>
+            )}
+
+            {endDate && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Đến ngày: <strong>{endDate}</strong>
+                <button onClick={() => setEndDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa đến ngày">✕</button>
+              </span>
+            )}
+
+            <button
+              onClick={() => {
+                setSearchTerm("");
+                setSelectedStatus("all");
+                setStartDate("");
+                setEndDate("");
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "4px 12px",
+                borderRadius: "16px",
+                border: "1px solid #fde7e9",
+                backgroundColor: "#fdf2f2",
+                color: "#d13438",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+                marginLeft: "auto",
+              }}
+            >
+              Xóa tất cả
+            </button>
+          </div>
+        )}
 
         <DataTable
           items={filteredAssets}
@@ -300,7 +411,7 @@ export const AssetsPage: React.FC<IAssetsPageProps> = ({
   onTransitionRma,
   catalog,
 }) => (
-  <PageLayout title="Quản lý Thiết bị & Tài sản" description="Danh mục master data thiết bị, serial number và lịch sử bảo hành thay thế.">
+  <PageLayout title="Thiết bị & Tài sản" description="Danh mục master data thiết bị, serial number và lịch sử bảo hành thay thế.">
     {catalog ? (
       <AssetCatalogManager catalog={catalog} />
     ) : (

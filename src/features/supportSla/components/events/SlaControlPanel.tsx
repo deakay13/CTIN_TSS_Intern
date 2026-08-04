@@ -9,7 +9,12 @@ import {
 import { useToast } from "@core/ui/Toast";
 
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
-import { slaStateLabel } from "../SlaUiLabels";
+import {
+  slaPauseStatusLabel,
+  slaRoleLabel,
+  slaStateLabel,
+  slaWaitingStatusLabel,
+} from "../SlaUiLabels";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import formStyles from "../forms/SlaForms.module.scss";
@@ -50,10 +55,12 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
   const [recalculationStep, setRecalculationStep] = React.useState(0);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const pause = vm.ticketSla.snapshot.activePause;
-  const canApprove = vm.commandActor.role === "TeamLead" ||
-    vm.commandActor.role === "SlaAdmin";
+  const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
+  const canApprove = vm.canOperateSla && (vm.commandActor.role === "TeamLead" ||
+    vm.commandActor.role === "SlaAdmin");
 
   const requestPause = async (): Promise<void> => {
+    if (isResolved) return;
     const detail = `${pauseReason}${expectedResumeAt
       ? ` · Expected resume: ${expectedResumeAt}`
       : ""}`;
@@ -92,6 +99,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
   };
 
   const recalculate = async (): Promise<void> => {
+    if (isResolved) return;
     setIsSubmitting(true);
     try {
       if (await vm.recalculateSla(recalculationReason)) {
@@ -132,36 +140,41 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         <div className={styles.slaInfoItem}>
           <span className={styles.slaInfoLabel}>Quyền hiện tại</span>
           <span className={`${styles.slaInfoBadge} ${styles.slaInfoBadgeRole}`}>
-            {vm.commandActor.role}
+            {slaRoleLabel(vm.commandActor.role)}
           </span>
         </div>
         <div className={styles.slaInfoItem}>
-          <span className={styles.slaInfoLabel}>Pause workflow</span>
+          <span className={styles.slaInfoLabel}>Quy trình tạm dừng</span>
           <span
             className={styles.slaInfoBadge}
             data-pause={pause?.status ?? "none"}
           >
-            {pause?.status ?? "Không có yêu cầu"}
+            {slaPauseStatusLabel(pause?.status)}
           </span>
         </div>
         <div className={styles.slaInfoItem} style={{ borderRight: "none" }}>
-          <span className={styles.slaInfoLabel}>Policy snapshot</span>
+          <span className={styles.slaInfoLabel}>Bản chụp chính sách</span>
           <span className={styles.slaInfoValue}>
-            {vm.ticketSlaReadModel.policyCode || "Not configured"}
-            {" · "}v{vm.ticketSlaReadModel.policyVersion || "—"}
+            {vm.ticketSlaReadModel.policyCode || "Chưa cấu hình"}
+            {" · "}{vm.ticketSlaReadModel.policyVersion || "—"}
           </span>
         </div>
       </div>
 
       {/* ── Pause request form ── */}
       <div className={styles.slaControlBody}>
+        {isResolved && (
+          <div className={styles.pauseSummary}>
+            Ticket đã hoàn tất; SLA Event chỉ còn ở chế độ xem lịch sử.
+          </div>
+        )}
         {!pause && (
           <div className={formStyles.formGrid}>
             <DropdownField
               label="Trạng thái chờ"
               options={[
-                { value: "WaitingCustomer", label: "Waiting customer" },
-                { value: "ApprovedHold", label: "Approved hold" },
+                { value: "WaitingCustomer", label: slaWaitingStatusLabel("WaitingCustomer") },
+                { value: "ApprovedHold", label: slaWaitingStatusLabel("ApprovedHold") },
               ]}
               value={waitingStatus}
               onChange={(value) => onWaitingStatusChange(
@@ -194,7 +207,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
             </div>
             <div>
               <small>Trạng thái chờ</small>
-              <strong>{pause.ticketStatus}</strong>
+              <strong>{slaWaitingStatusLabel(pause.ticketStatus)}</strong>
             </div>
             <div>
               <small>Lý do</small>
@@ -243,7 +256,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
               type="button"
               onClick={() => setDecision("resume")}
             >
-              ▶ Resume SLA
+              ▶ Tiếp tục SLA
             </button>
           </div>
         )}
@@ -251,8 +264,8 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         {/* ── Action row: Gửi pause + Recalculate ── */}
         <div className={styles.slaActionRow}>
           {!pause && (
-            <ActionButton
-              disabled={!pauseReason.trim()}
+              <ActionButton
+              disabled={!vm.canOperateSla || isResolved || !pauseReason.trim()}
               iconName="Pause"
               label="Gửi yêu cầu pause"
               onClick={() => { void requestPause(); }}
@@ -261,8 +274,9 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
           )}
           {canApprove && (
             <ActionButton
+              disabled={isResolved}
               iconName="Refresh"
-              label="Recalculate SLA"
+              label="Tính lại SLA"
               onClick={() => onShowRecalculationChange(true)}
               variant="ghost"
             />
@@ -288,14 +302,14 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
           { id: "confirm", label: "Xác nhận" },
         ]}
         submitLabel="Xác nhận & ghi audit"
-        title="Recalculate Ticket SLA"
+        title="Tính lại SLA cho Ticket"
       >
         {recalculationStep === 0 && (
           <SlaReviewGrid items={[
             { label: "Ticket", value: vm.ticketSlaReadModel.ticketCode },
             {
               label: "Policy hiện tại",
-              value: `${vm.ticketSlaReadModel.policyCode || "—"} · v${vm.ticketSlaReadModel.policyVersion || "—"}`,
+              value: `${vm.ticketSlaReadModel.policyCode || "—"} · ${vm.ticketSlaReadModel.policyVersion || "—"}`,
             },
             {
               label: "Trạng thái",
@@ -313,9 +327,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
             <strong>
               {vm.preview(
                 vm.ticketSla.snapshot.projectId,
-                vm.ticketSla.snapshot.severity === "Major"
-                  ? "High"
-                  : vm.ticketSla.snapshot.severity,
+                vm.ticketSla.snapshot.severity,
               ).policy?.code || "SLA Not Configured"}
             </strong>
             <span>

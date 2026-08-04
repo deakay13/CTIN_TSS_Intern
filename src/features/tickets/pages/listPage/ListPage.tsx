@@ -26,3 +26,5 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource })
     />
   );
 };
+
+export default ListPage;

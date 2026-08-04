@@ -7,10 +7,15 @@ import {
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import {
+  TICKET_SEVERITIES,
+  type TicketSeverity,
+} from "@features/supportCore";
 
 import type { ISlaProjectMappingAdministrationRepository } from "../integration/SharePointSlaAdministrationDataSource";
 import { PROJECT_SLA_MAPPING_FIELDS } from "../config/supportSlaSharePointSchema";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
+import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
 
 type IMappingItem = Record<string, number | string | boolean | { Id: number; SeverityCode?: string; Level?: string } | undefined>;
 
@@ -74,5 +79,37 @@ implements ISlaProjectMappingAdministrationRepository {
   }
   private async resolveSeverityId(level: string): Promise<number> { if (!ENV_TSS_SEVERITY_LIST_TITLE) throw new Error("TSS_SEVERITY_LIST_TITLE is not configured."); const result = await this.getItems<Record<string, number | string>>(ENV_TSS_SEVERITY_LIST_TITLE, { select: ["Id", "Level"], filter: `Level eq '${level.replace(/'/g, "''")}'`, top: 2 }); if (result.items.length !== 1 || typeof result.items[0].Id !== "number") throw new Error("Severity lookup could not be resolved."); return result.items[0].Id; }
   private lookupId(value: IMappingItem[string]): number { return typeof value === "object" && value && "Id" in value ? Number(value.Id) : 0; }
-  private severity(value: IMappingItem[string]): "Critical" | "High" | "Medium" | "Low" { const level = typeof value === "object" && value && "Level" in value ? value.Level : undefined; if (level === "Critical" || level === "High" || level === "Medium" || level === "Low") return level; throw new Error("Project SLA mapping has invalid SeverityId lookup."); }
+  private severity(value: IMappingItem[string]): TicketSeverity {
+    const level = typeof value === "object" && value && "Level" in value
+      ? value.Level
+      : undefined;
+    if (
+      typeof level === "string" &&
+      TICKET_SEVERITIES.indexOf(level as TicketSeverity) >= 0
+    ) {
+      return level as TicketSeverity;
+    }
+    throw new Error("Project SLA mapping has invalid SeverityId lookup.");
+  }
+
+  /** Read-only project catalog used by the SLA mapping form. */
+  public async getProjectOptions(): Promise<readonly ISlaProjectOption[]> {
+    const items = await this.getAllItems<Record<string, number | string | boolean | undefined>>(
+      ENV_TSS_PROJECTS_LIST_TITLE,
+      {
+        select: ["Id", "ProjectCode", "ProjectName", "Status"],
+        orderBy: [{ field: "ProjectCode", ascending: true }],
+        top: 200,
+      },
+    );
+    return items.reduce<ISlaProjectOption[]>((projects, item) => {
+      const id = Number(item.Id);
+      const code = typeof item.ProjectCode === "string" ? item.ProjectCode.trim() : "";
+      const name = typeof item.ProjectName === "string" ? item.ProjectName.trim() : "";
+      const isActive = item.Status === true || item.Status === "Đang áp dụng" || item.Status === "Active";
+      if (!Number.isInteger(id) || id <= 0 || !code || !isActive) return projects;
+      projects.push({ id, code, name: name || code });
+      return projects;
+    }, []);
+  }
 }

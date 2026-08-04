@@ -1,5 +1,6 @@
 import * as React from "react";
 import { act, create } from "react-test-renderer";
+import { MemoryRouter } from "react-router-dom";
 
 import { AssetsPage } from "@features/supportCatalog/pages/AssetsPage";
 import type { ISupportCatalogManagement } from "@features/supportCatalog/models/ISupportCatalogManagement";
@@ -9,13 +10,13 @@ const catalog: jest.Mocked<ISupportCatalogManagement> = {
   saveProject: jest.fn(),
   listAssets: jest.fn().mockResolvedValue([]),
   saveAsset: jest.fn().mockImplementation(async (draft) => ({ ...draft, id: 11 })),
-  listCategories: jest.fn(), saveCategory: jest.fn(),
+  listCategories: jest.fn().mockResolvedValue([]), saveCategory: jest.fn(),
 };
 
 describe("AssetsPage", () => {
   it("saves an asset only after an explicit support project selection", async () => {
     let renderer: ReturnType<typeof create>;
-    await act(async () => { renderer = create(React.createElement(AssetsPage, { catalog })); });
+    await act(async () => { renderer = create(React.createElement(MemoryRouter, null, React.createElement(AssetsPage, { catalog }))); });
     expect(renderer!.root.findByProps({ "data-asset-project": "" }).props.value).toBe("");
 
     act(() => { renderer!.root.findAllByType("input")[0].props.onChange({ target: { value: "asset-n-02" } }); });

@@ -9,6 +9,7 @@ import CustomTextField from "@core/ui/fields/CustomTextField";
 import Textarea from "@core/ui/fields/Textarea";
 import EditButton from "@core/ui/buttons/EditButton";
 import ActionButton from "@core/ui/buttons/ActionButton";
+import DateField from "@core/ui/DateField/DateField";
 import Modal from "@core/ui/Modal/Modal";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
@@ -278,10 +279,23 @@ const parseExcelDate = (val: any): Date => {
   // Filters state
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedProjectId, setSelectedProjectId] = React.useState("");
-  const [selectedType, setSelectedType] = React.useState("");
   const [selectedTechGroup, setSelectedTechGroup] = React.useState("");
   const [selectedVendor, setSelectedVendor] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
+  const [startDate, setStartDate] = React.useState("");
+  const [endDate, setEndDate] = React.useState("");
+
+  const parseDateFilter = (val?: string): Date | null => {
+    if (!val || !val.trim()) return null;
+    if (val.includes("/")) {
+      const parts = val.split("/").map(Number);
+      if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+        return new Date(parts[2], parts[1] - 1, parts[0]);
+      }
+    }
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? null : d;
+  };
 
   const [categories, setCategories] = React.useState<readonly ISupportCategory[]>([]);
 
@@ -348,8 +362,26 @@ const parseExcelDate = (val: any): Date => {
       setFormError("Vui lòng nhập đầy đủ mã, tên thiết bị, dự án, loại, số serial number, hãng và part number.");
       return;
     }
-    setFormError(undefined);
     const isEditMode = !!editingId;
+    const startObj = parseDateFilter(draft.warrantyStartAt);
+    const endObj = parseDateFilter(draft.warrantyEndAt);
+    const todayObj = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+
+    if (startObj && startObj < todayObj && !isEditMode) {
+      setFormError("Ngày bắt đầu bảo hành phải từ ngày hiện tại trở đi.");
+      return;
+    }
+
+    if (startObj && endObj) {
+      if (startObj > endObj) {
+        setFormError("Ngày bắt đầu bảo hành không được lớn hơn ngày kết thúc bảo hành.");
+        return;
+      }
+      if (endObj < startObj) {
+        setFormError("Ngày hết hạn bảo hành không được nhỏ hơn ngày bắt đầu bảo hành.");
+        return;
+      }
+    }
     try {
       const saved = await vm.save(
         {
@@ -361,8 +393,8 @@ const parseExcelDate = (val: any): Date => {
           vendorName: draft.vendorName.trim(),
           partNumber: draft.partNumber.trim(),
           installationLocation: draft.installationLocation.trim() || undefined,
-          warrantyStartAt: draft.warrantyStartAt ? new Date(`${draft.warrantyStartAt}T00:00:00.000Z`) : undefined,
-          warrantyEndAt: draft.warrantyEndAt ? new Date(`${draft.warrantyEndAt}T00:00:00.000Z`) : undefined,
+          warrantyStartAt: parseDateFilter(draft.warrantyStartAt) || undefined,
+          warrantyEndAt: parseDateFilter(draft.warrantyEndAt) || undefined,
           supportProjectId: draft.supportProjectId,
           status: draft.status,
         },
@@ -417,8 +449,8 @@ const parseExcelDate = (val: any): Date => {
       vendorName: matchedVendor,
       partNumber: asset.partNumber || "",
       installationLocation: asset.installationLocation || "",
-      warrantyStartAt: toDateValue(asset.warrantyStartAt),
-      warrantyEndAt: toDateValue(asset.warrantyEndAt),
+      warrantyStartAt: asset.warrantyStartAt ? formatDateDisplay(asset.warrantyStartAt) : "",
+      warrantyEndAt: asset.warrantyEndAt ? formatDateDisplay(asset.warrantyEndAt) : "",
       supportProjectId: asset.supportProjectId,
       status: asset.status,
     });
@@ -430,7 +462,7 @@ const parseExcelDate = (val: any): Date => {
   const openRmaModal = (asset: IAsset): void => {
     setRmaTargetAsset(asset);
     setNewSerial("");
-    setReplacementAt(toDateValue(new Date()));
+    setReplacementAt(formatDateDisplay(new Date()));
     setRmaCaseNo("");
     setTicketId("");
     setTicketSearchInput("");
@@ -654,16 +686,79 @@ const parseExcelDate = (val: any): Date => {
         (asset.partNumber && asset.partNumber.toLowerCase().includes(term));
 
       const matchProject = !selectedProjectId || asset.supportProjectId === Number(selectedProjectId);
-      const matchType = !selectedType || asset.assetType === selectedType;
       const matchTechGroup = !selectedTechGroup || asset.techGroup === selectedTechGroup;
       const matchVendor = !selectedVendor || asset.vendorName === selectedVendor;
       const matchStatus = selectedStatus === "all" ? true : asset.status === selectedStatus;
 
-      return matchSearch && matchProject && matchType && matchTechGroup && matchVendor && matchStatus;
+      const filterStart = parseDateFilter(startDate);
+      const filterEnd = parseDateFilter(endDate);
+      const filterEndDay = filterEnd ? new Date(filterEnd.getFullYear(), filterEnd.getMonth(), filterEnd.getDate(), 23, 59, 59) : null;
+
+      const assetStart = asset.warrantyStartAt ? new Date(asset.warrantyStartAt) : null;
+      const assetEnd = asset.warrantyEndAt ? new Date(asset.warrantyEndAt) : null;
+      const assetDate = assetStart || assetEnd;
+
+      const matchStartDate = !filterStart || (assetDate ? assetDate >= filterStart : true);
+      const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
+
+      return matchSearch && matchProject && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [vm.records, debouncedSearchTerm, selectedProjectId, selectedType, selectedTechGroup, selectedVendor, selectedStatus]);
+  }, [vm.records, debouncedSearchTerm, selectedProjectId, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate]);
 
   const assetPagination = usePagination(filteredAssets, 10);
+
+  // RMA Replacement History Filter State & Pagination
+  const [rmaSearchTerm, setRmaSearchTerm] = React.useState("");
+  const [rmaStartDate, setRmaStartDate] = React.useState("");
+  const [rmaEndDate, setRmaEndDate] = React.useState("");
+
+  const debouncedRmaSearchTerm = useDebounce(rmaSearchTerm, 300);
+
+  const filteredRmaHistory = React.useMemo(() => {
+    return rmaHistory.filter((item) => {
+      const term = debouncedRmaSearchTerm.trim().toLowerCase();
+      const matchedAsset = vm.records.find((a: IAsset) => a.id === item.oldDeviceId);
+      const code = (item.assetCode && item.assetCode !== "TB") ? item.assetCode : matchedAsset?.assetCode || item.assetCode || "";
+      const oldSerial = (item.oldSerialNumber && item.oldSerialNumber !== "-") ? item.oldSerialNumber : matchedAsset?.serialNumber || item.oldSerialNumber || "";
+
+      let ticketDisplay = item.ticketId || "";
+      if (item.ticketId) {
+        const rawId = item.ticketId.replace("Ticket #", "").trim();
+        const found = ticketOptions.find(
+          (t) =>
+            t.value === rawId ||
+            (t as any).id === Number(rawId) ||
+            (t as any).ticketCode === item.ticketId ||
+            (t as any).ticketCode === rawId ||
+            t.label.includes(rawId)
+        );
+        if (found) {
+          ticketDisplay = `${(found as any).ticketCode || ""} ${found.label} ${item.ticketId}`;
+        }
+      }
+
+      const matchSearch =
+        !term ||
+        code.toLowerCase().includes(term) ||
+        oldSerial.toLowerCase().includes(term) ||
+        item.newSerial.toLowerCase().includes(term) ||
+        (item.rmaCaseNo && item.rmaCaseNo.toLowerCase().includes(term)) ||
+        (ticketDisplay && ticketDisplay.toLowerCase().includes(term)) ||
+        (item.note && item.note.toLowerCase().includes(term));
+
+      const filterStart = parseDateFilter(rmaStartDate);
+      const filterEnd = parseDateFilter(rmaEndDate);
+
+      const replaceDate = parseDateFilter(item.replacementAt);
+
+      const matchStartDate = !filterStart || (replaceDate ? replaceDate >= filterStart : true);
+      const matchEndDate = !filterEnd || (replaceDate ? replaceDate <= new Date(filterEnd.getFullYear(), filterEnd.getMonth(), filterEnd.getDate(), 23, 59, 59) : true);
+
+      return matchSearch && matchStartDate && matchEndDate;
+    });
+  }, [rmaHistory, debouncedRmaSearchTerm, rmaStartDate, rmaEndDate, vm.records, ticketOptions]);
+
+  const rmaPagination = usePagination(filteredRmaHistory, 10);
 
   const exactSnLookupAsset = React.useMemo(() => {
     const term = debouncedSearchTerm.trim().toLowerCase();
@@ -809,16 +904,42 @@ const parseExcelDate = (val: any): Date => {
       render: (item) => (
         <div className="asset-table-actions-container" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", whiteSpace: "nowrap" }}>
           <EditButton onClick={() => edit(item)} title="Chỉnh sửa thông tin thiết bị" />
-          <div style={{ display: "inline-block", whiteSpace: "nowrap" }}>
-            <ActionButton
-              variant="ghost"
-              size="small"
-              iconName="Refresh"
-              label="Đổi S/N"
-              title="Đổi Serial Number (RMA)"
-              onClick={() => openRmaModal(item)}
-            />
-          </div>
+          <button
+            type="button"
+            onClick={() => openRmaModal(item)}
+            title="Đổi Serial Number / Bảo hành RMA"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "32px",
+              height: "32px",
+              borderRadius: "6px",
+              border: "1px solid #c7e0f4",
+              backgroundColor: "#eff6fc",
+              color: "#0078d4",
+              cursor: "pointer",
+              transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+              boxShadow: "0 1px 2px rgba(0, 120, 212, 0.08)",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = "#0078d4";
+              e.currentTarget.style.color = "#ffffff";
+              e.currentTarget.style.borderColor = "#0078d4";
+              e.currentTarget.style.boxShadow = "0 3px 8px rgba(0, 120, 212, 0.25)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = "#eff6fc";
+              e.currentTarget.style.color = "#0078d4";
+              e.currentTarget.style.borderColor = "#c7e0f4";
+              e.currentTarget.style.boxShadow = "0 1px 2px rgba(0, 120, 212, 0.08)";
+            }}
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+              <path d="M13.5 8A5.5 5.5 0 1 1 8 2.5c1.8 0 3.4.87 4.4 2.22" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <path d="M13 2v3h-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
         </div>
       ),
     },
@@ -1043,7 +1164,6 @@ const parseExcelDate = (val: any): Date => {
         >
           <div>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Thiết bị & Tài sản kỹ thuật</h3>
-            <span style={{ fontSize: "13px", color: "#605e5c" }}>Quản lý Mã Thiết bị, Tên Thiết bị, Loại, Nhóm công nghệ, Hãng, Part Number, Serial Number, Vị trí thiết bị và Thời hạn hỗ trợ</span>
           </div>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <ActionButton
@@ -1082,8 +1202,8 @@ const parseExcelDate = (val: any): Date => {
           style={{
             display: "flex",
             flexDirection: isMobile ? "column" : "row",
-            flexWrap: "wrap",
-            gap: "12px",
+            flexWrap: isMobile ? "wrap" : "nowrap",
+            gap: "6px",
             marginBottom: "16px",
             alignItems: isMobile ? "stretch" : "flex-end",
             width: "100%",
@@ -1091,14 +1211,14 @@ const parseExcelDate = (val: any): Date => {
             boxSizing: "border-box",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 240px", minWidth: isMobile ? "100%" : "220px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1.8 1 140px", minWidth: isMobile ? "100%" : "130px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
-              placeholder="Tra cứu Serial Number (S/N), P/N..."
+              placeholder="Mã thiết bị, tên thiết bị, Serial Number (S/N) và Part Number (P/N)"
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 110px", minWidth: isMobile ? "100%" : "100px" }}>
             <DropdownField
               label="Dự án / Hợp đồng"
               value={selectedProjectId}
@@ -1106,18 +1226,8 @@ const parseExcelDate = (val: any): Date => {
               onChange={setSelectedProjectId}
             />
           </div>
-          {uniqueTypes.length > 0 && (
-            <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
-              <DropdownField
-                label="Loại"
-                value={selectedType}
-                options={typeOptions}
-                onChange={setSelectedType}
-              />
-            </div>
-          )}
           {uniqueTechGroups.length > 0 && (
-            <div style={{ flex: isMobile ? "1 1 100%" : "0 1 170px", minWidth: isMobile ? "100%" : "150px" }}>
+            <div style={{ flex: isMobile ? "1 1 100%" : "1 1 105px", minWidth: isMobile ? "100%" : "95px" }}>
               <DropdownField
                 label="Nhóm công nghệ"
                 value={selectedTechGroup}
@@ -1127,7 +1237,7 @@ const parseExcelDate = (val: any): Date => {
             </div>
           )}
           {uniqueVendors.length > 0 && (
-            <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
+            <div style={{ flex: isMobile ? "1 1 100%" : "1 1 95px", minWidth: isMobile ? "100%" : "85px" }}>
               <DropdownField
                 label="Hãng"
                 value={selectedVendor}
@@ -1136,7 +1246,7 @@ const parseExcelDate = (val: any): Date => {
               />
             </div>
           )}
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 170px", minWidth: isMobile ? "100%" : "150px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 105px", minWidth: isMobile ? "100%" : "95px" }}>
             <DropdownField
               label="Trạng thái"
               value={selectedStatus}
@@ -1144,7 +1254,117 @@ const parseExcelDate = (val: any): Date => {
               onChange={setSelectedStatus}
             />
           </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 130px", minWidth: isMobile ? "100%" : "125px" }}>
+            <DateField
+              label="Từ ngày"
+              value={startDate}
+              onChange={setStartDate}
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 130px", minWidth: isMobile ? "100%" : "125px" }}>
+            <DateField
+              label="Đến ngày"
+              value={endDate}
+              onChange={setEndDate}
+            />
+          </div>
         </div>
+
+        {/* Active Filter Tags Bar */}
+        {(!!searchTerm.trim() || !!selectedProjectId || !!selectedTechGroup || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate) && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
+              marginBottom: "16px",
+              padding: "8px 12px",
+              backgroundColor: "#faf9f8",
+              borderRadius: "8px",
+              border: "1px solid #f3f2f1",
+              fontSize: "13px",
+            }}
+          >
+            <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
+
+            {searchTerm.trim() && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Từ khóa: <strong>"{searchTerm}"</strong>
+                <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ khóa">✕</button>
+              </span>
+            )}
+
+            {selectedProjectId && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Dự án: <strong>{projectMap.get(selectedProjectId) || selectedProjectId}</strong>
+                <button onClick={() => setSelectedProjectId("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa dự án">✕</button>
+              </span>
+            )}
+
+            {selectedTechGroup && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Công nghệ: <strong>{selectedTechGroup}</strong>
+                <button onClick={() => setSelectedTechGroup("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa nhóm công nghệ">✕</button>
+              </span>
+            )}
+
+            {selectedVendor && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Hãng: <strong>{selectedVendor}</strong>
+                <button onClick={() => setSelectedVendor("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa hãng">✕</button>
+              </span>
+            )}
+
+            {selectedStatus !== "all" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Trạng thái: <strong>{STATUS_LABELS[selectedStatus as AssetStatus] || selectedStatus}</strong>
+                <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
+              </span>
+            )}
+
+            {startDate && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Từ ngày: <strong>{startDate}</strong>
+                <button onClick={() => setStartDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ ngày">✕</button>
+              </span>
+            )}
+
+            {endDate && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Đến ngày: <strong>{endDate}</strong>
+                <button onClick={() => setEndDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa đến ngày">✕</button>
+              </span>
+            )}
+
+            <button
+              onClick={() => {
+                setSearchTerm("");
+                setSelectedProjectId("");
+                setSelectedTechGroup("");
+                setSelectedVendor("");
+                setSelectedStatus("all");
+                setStartDate("");
+                setEndDate("");
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "4px 12px",
+                borderRadius: "16px",
+                border: "1px solid #fde7e9",
+                backgroundColor: "#fdf2f2",
+                color: "#d13438",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+                marginLeft: "auto",
+              }}
+            >
+              Xóa tất cả
+            </button>
+          </div>
+        )}
 
         {/* Quick Master Data Result Banner */}
         {exactSnLookupAsset && (
@@ -1218,18 +1438,147 @@ const parseExcelDate = (val: any): Date => {
             width: "100%",
             maxWidth: "100%",
             boxSizing: "border-box",
-            marginTop: "8px",
+            marginTop: "16px",
             overflow: "hidden",
           }}
         >
-          <h4 style={{ margin: 0, marginBottom: "12px", fontSize: "15px", fontWeight: 600, color: "#323130" }}>
-            Lịch sử Thay thế Serial Number / RMA ({rmaHistory.length})
-          </h4>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: isMobile ? "column" : "row",
+              justifyContent: "space-between",
+              alignItems: isMobile ? "flex-start" : "center",
+              marginBottom: "16px",
+              gap: "8px",
+            }}
+          >
+            <div>
+              <h4 style={{ margin: 0, fontSize: "15px", fontWeight: 600, color: "#323130" }}>
+                Lịch sử Thay thế Serial Number / RMA ({filteredRmaHistory.length} / {rmaHistory.length})
+              </h4>
+              <span style={{ fontSize: "12px", color: "#605e5c" }}>
+                Nhật ký ghi nhận lịch sử đổi Serial Number và liên kết Ticket hỗ trợ
+              </span>
+            </div>
+          </div>
+
+          {/* RMA Filter Toolbar */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: isMobile ? "column" : "row",
+              flexWrap: "wrap",
+              gap: "12px",
+              marginBottom: "16px",
+              alignItems: isMobile ? "stretch" : "flex-end",
+              width: "100%",
+              maxWidth: "100%",
+              boxSizing: "border-box",
+            }}
+          >
+            <div style={{ flex: isMobile ? "1 1 100%" : "1 1 280px", minWidth: isMobile ? "100%" : "260px" }}>
+              <SearchBox
+                value={rmaSearchTerm}
+                onChange={setRmaSearchTerm}
+                placeholder="Mã thiết bị, Serial cũ, Serial mới, mã RMA hoặc Ticket"
+              />
+            </div>
+            <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
+              <DateField
+                label="Từ ngày"
+                value={rmaStartDate}
+                onChange={setRmaStartDate}
+              />
+            </div>
+            <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
+              <DateField
+                label="Đến ngày"
+                value={rmaEndDate}
+                onChange={setRmaEndDate}
+              />
+            </div>
+          </div>
+
+          {/* RMA Active Filter Tags */}
+          {(!!rmaSearchTerm.trim() || !!rmaStartDate || !!rmaEndDate) && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "8px",
+                marginBottom: "16px",
+                padding: "8px 12px",
+                backgroundColor: "#faf9f8",
+                borderRadius: "8px",
+                border: "1px solid #f3f2f1",
+                fontSize: "13px",
+              }}
+            >
+              <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc RMA theo:</span>
+
+              {rmaSearchTerm.trim() && (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                  Từ khóa: <strong>"{rmaSearchTerm}"</strong>
+                  <button onClick={() => setRmaSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ khóa">✕</button>
+                </span>
+              )}
+
+              {rmaStartDate && (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                  Từ ngày: <strong>{rmaStartDate}</strong>
+                  <button onClick={() => setRmaStartDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ ngày">✕</button>
+                </span>
+              )}
+
+              {rmaEndDate && (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                  Đến ngày: <strong>{rmaEndDate}</strong>
+                  <button onClick={() => setRmaEndDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa đến ngày">✕</button>
+                </span>
+              )}
+
+              <button
+                onClick={() => {
+                  setRmaSearchTerm("");
+                  setRmaStartDate("");
+                  setRmaEndDate("");
+                }}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "4px 12px",
+                  borderRadius: "16px",
+                  border: "1px solid #fde7e9",
+                  backgroundColor: "#fdf2f2",
+                  color: "#d13438",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  marginLeft: "auto",
+                }}
+              >
+                Xóa tất cả
+              </button>
+            </div>
+          )}
+
           <DataTable
-            items={rmaHistory}
+            items={rmaPagination.paginatedItems}
             columns={rmaColumns}
-            emptyTitle="Chưa có lịch sử RMA"
-            emptyDescription="Chưa có lượt đổi Serial Number nào."
+            emptyTitle="Không tìm thấy lịch sử RMA"
+            emptyDescription="Chưa có lượt đổi Serial Number nào phù hợp với điều kiện tìm kiếm."
+          />
+
+          <PaginationControls
+            currentPage={rmaPagination.currentPage}
+            totalPages={rmaPagination.totalPages}
+            pageSize={rmaPagination.pageSize}
+            totalItems={filteredRmaHistory.length}
+            pageSizeOptions={[10, 20, 50]}
+            onPageChange={rmaPagination.setCurrentPage}
+            onPageSizeChange={rmaPagination.setPageSize}
+            unit="lượt thay thế"
           />
         </div>
       )}
@@ -1334,16 +1683,16 @@ const parseExcelDate = (val: any): Date => {
               placeholder="VD: Đột đài Hà Nội - RACK 02"
               onChange={(val) => setDraft((curr) => ({ ...curr, installationLocation: val }))}
             />
-            <CustomTextField
+            <DateField
               label="Ngày bắt đầu bảo hành"
-              type="date"
               value={draft.warrantyStartAt}
+              minDate={editingId ? undefined : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())}
               onChange={(val) => setDraft((curr) => ({ ...curr, warrantyStartAt: val }))}
             />
-            <CustomTextField
+            <DateField
               label="Ngày hết hạn bảo hành"
-              type="date"
               value={draft.warrantyEndAt}
+              minDate={parseDateFilter(draft.warrantyStartAt) || new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())}
               onChange={(val) => setDraft((curr) => ({ ...curr, warrantyEndAt: val }))}
             />
             <DropdownField
@@ -1406,10 +1755,9 @@ const parseExcelDate = (val: any): Date => {
                   placeholder="Nhập S/N thiết bị thay thế mới..."
                   onChange={setNewSerial}
                 />
-                <CustomTextField
-                  label="Ngày thay thế (ReplacementAt)"
+                <DateField
+                  label="Ngày thay thế"
                   required
-                  type="date"
                   value={replacementAt}
                   onChange={setReplacementAt}
                 />

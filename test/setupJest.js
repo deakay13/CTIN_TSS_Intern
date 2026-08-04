@@ -37,7 +37,7 @@ if (typeof global.document === "undefined") {
   global.document = {
     documentElement: { style: {}, getAttribute: () => null },
     head,
-    body: { appendChild: () => undefined },
+    body: { appendChild: () => undefined, getAttribute: () => null },
     createElement,
     createTextNode: (text) => ({ textContent: text }),
   };
