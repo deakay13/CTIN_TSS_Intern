@@ -74,15 +74,18 @@ export const SlaMappingsSection: React.FC<{
       render: (mapping) => mapping.priority,
     },
     {
-      id: "effective",
-      title: "Hiệu lực",
-      width: "170px",
-      render: (mapping) => (
-        <div className={styles.cellStack}>
-          <span>{mapping.effectiveFrom}</span>
-          <small>{mapping.effectiveTo || "Không giới hạn"}</small>
-        </div>
-      ),
+      id: "effectiveFrom",
+      title: "Hiệu lực từ",
+      width: "120px",
+      sortAccessor: (mapping) => mapping.effectiveFrom,
+      render: (mapping) => mapping.effectiveFrom,
+    },
+    {
+      id: "effectiveTo",
+      title: "Hiệu lực đến",
+      width: "120px",
+      sortAccessor: (mapping) => mapping.effectiveTo || "9999-12-31",
+      render: (mapping) => mapping.effectiveTo || "Không giới hạn",
     },
     {
       id: "actions",
