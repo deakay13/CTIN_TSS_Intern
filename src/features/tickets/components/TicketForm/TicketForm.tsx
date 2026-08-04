@@ -142,6 +142,12 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
       });
     }
 
+    if (devices.length === 0) {
+      void catalogAdapter.loadDevices(0).then((loaded) => {
+        if (isMounted && loaded.length > 0) setDevices(loaded);
+      });
+    }
+
     if (severities.length === 0) {
       void catalogAdapter.loadSeverities().then((loaded) => {
         if (isMounted && loaded.length > 0) setSeverities(loaded);
@@ -168,11 +174,11 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   // Load devices when supportProjectId changes
   const activeProjectId = values.supportProjectId ?? values.projectId;
   React.useEffect(() => {
-    if (!catalogAdapter || !activeProjectId) return;
+    if (!catalogAdapter) return;
     let isMounted = true;
 
-    void catalogAdapter.loadDevices(activeProjectId).then((loaded) => {
-      if (isMounted) setDevices(loaded);
+    void catalogAdapter.loadDevices(activeProjectId || 0).then((loaded) => {
+      if (isMounted && loaded.length > 0) setDevices(loaded);
     });
 
     return () => {
@@ -227,6 +233,22 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         deviceId: devId,
         ...(devSerial ? { serial: devSerial } : {}),
         ...(autoProjId ? { supportProjectId: autoProjId, projectId: autoProjId } : {}),
+      }));
+      return;
+    }
+    if (field === "serial") {
+      const serialVal = (value as string) || "";
+      const foundDev = devices.find((d) => (d.serial || d.serialNumber) === serialVal);
+      const autoDevId = foundDev?.id;
+      const autoProjId = foundDev?.supportProjectId;
+      const foundProj = autoProjId ? projects.find((p) => p.id === autoProjId) : undefined;
+      const autoCustId = foundProj?.customerId;
+      setValues((current) => ({
+        ...current,
+        serial: serialVal,
+        ...(autoDevId ? { deviceId: autoDevId } : {}),
+        ...(autoProjId ? { supportProjectId: autoProjId, projectId: autoProjId } : {}),
+        ...(autoCustId ? { customerId: autoCustId } : {}),
       }));
       return;
     }

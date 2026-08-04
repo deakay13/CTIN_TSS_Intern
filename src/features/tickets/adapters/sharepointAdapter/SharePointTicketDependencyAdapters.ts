@@ -42,12 +42,28 @@ export class SharePointTicketMasterDataGateway
     priority: string;
     ticketType: string;
   }): Promise<IMasterDataSnapshot> {
-    const customer = await this.getItemById<any>("TSS_Customers", input.customerId).catch(() => undefined);
-    const project = await this.getItemById<any>("TSS_Projects", input.projectId).catch(() => undefined);
+    let customer: any = undefined;
+    try {
+      customer = await this.getItemById<any>("TSS_Customers", input.customerId);
+    } catch {
+      customer = undefined;
+    }
+
+    let project: any = undefined;
+    try {
+      project = await this.getItemById<any>("TSS_Projects", input.projectId);
+    } catch {
+      project = undefined;
+    }
+
     let device: any = undefined;
 
     if (input.deviceId) {
-      device = await this.getItemById<any>("TSS_Devices", input.deviceId).catch(() => undefined);
+      try {
+        device = await this.getItemById<any>("TSS_Devices", input.deviceId);
+      } catch {
+        device = undefined;
+      }
     }
 
     return {
@@ -59,7 +75,7 @@ export class SharePointTicketMasterDataGateway
       projectCode: project?.ProjectCode || project?.Title,
       projectName: project?.ProjectName || project?.Title,
       deviceCode: device?.DeviceCode || device?.Title,
-      serialNumber: device?.SerialNumber,
+      serialNumber: device?.SerialNumberNormalized || device?.SerialNumber,
     };
   }
 }

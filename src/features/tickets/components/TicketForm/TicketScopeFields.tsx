@@ -46,6 +46,27 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     () => devices.filter((device) => values.supportProjectId === undefined || device.supportProjectId === undefined || device.supportProjectId === values.supportProjectId),
     [devices, values.supportProjectId],
   );
+  const serialOptions = React.useMemo(() => {
+    const uniqueSerials = new Map<string, string>();
+    visibleDevices.forEach((device) => {
+      const sn = (device.serial || device.serialNumber || "").trim();
+      if (sn && !uniqueSerials.has(sn)) {
+        uniqueSerials.set(sn, sn);
+      }
+    });
+    return Array.from(uniqueSerials.entries()).map(([sn, label]) => ({
+      value: sn,
+      label,
+    }));
+  }, [visibleDevices]);
+
+  const serialOptionsWithCurrent = React.useMemo(() => {
+    if (!values.serial || serialOptions.some((opt) => opt.value === values.serial)) {
+      return serialOptions;
+    }
+    return [{ value: values.serial, label: values.serial }, ...serialOptions];
+  }, [serialOptions, values.serial]);
+
   const hasCustomerCatalog = customers.length > 0;
 
   return (
@@ -88,27 +109,21 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
           searchable
           value={values.deviceId === undefined ? "" : String(values.deviceId)}
         />
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Serial Number</span>
-          <input
-            aria-invalid={Boolean(errors.serial)}
-            aria-label="Serial Number"
-            className={`${styles.textInput} ${errors.serial ? styles.hasError : ""}`}
-            disabled={disabled}
-            onChange={(event) => onChange("serial", event.target.value)}
-            value={values.serial}
-          />
-          {errors.serial && <span className={styles.fieldError}>{errors.serial}</span>}
-        </label>
+        <DropdownField
+          className={styles.selectField}
+          disabled={disabled}
+          error={errors.serial}
+          label="Serial Number"
+          onChange={(value) => onChange("serial", value || "")}
+          options={serialOptionsWithCurrent}
+          placeholder="Chọn Serial Number"
+          searchable
+          value={values.serial || ""}
+        />
       </div>
       {!hasCustomerCatalog && (
         <div className={styles.serialNotice}>
           <InlineAlert type="warning" message="Danh mục Customer chưa được inject từ HTKT/MDM. Không thể chọn hoặc tạo Ticket đúng scope cho đến khi consumer port được cung cấp." />
-        </div>
-      )}
-      {values.serial.trim() && (
-        <div className={styles.serialNotice}>
-          <InlineAlert type="info" message="Serial đã được ghi nhận để tra cứu. Tự động phân giải Device/Customer/Project chỉ được bật khi serial resolver thật được inject." />
         </div>
       )}
     </fieldset>

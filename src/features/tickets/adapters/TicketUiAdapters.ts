@@ -251,7 +251,7 @@ export class TicketCatalogAdapter {
       .filter((d) => d.isActive !== false)
       .map((d) => ({
         id: d.id,
-        label: `${d.code} (${d.serialNumber})`,
+        label: d.code,
         serial: d.serialNumber,
         serialNumber: d.serialNumber,
         supportProjectId: d.projectId,

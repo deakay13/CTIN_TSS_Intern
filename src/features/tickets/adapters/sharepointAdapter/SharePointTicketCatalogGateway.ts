@@ -84,11 +84,17 @@ export class SharePointTicketCatalogGateway
       })
       .map((item) => {
         const itemProjId = item.ProjectId?.Id ?? item.ProjectIdId ?? projectId;
+        const rawSerial =
+          typeof item.SerialNumberNormalized === "string" && item.SerialNumberNormalized.trim()
+            ? item.SerialNumberNormalized.trim()
+            : typeof item.SerialNumber === "string"
+              ? item.SerialNumber.trim()
+              : "";
         return {
           id: typeof item.Id === "number" ? item.Id : 0,
           projectId: typeof itemProjId === "number" ? itemProjId : projectId,
           code: typeof item.DeviceCode === "string" ? item.DeviceCode : String(item.Id),
-          serialNumber: typeof item.SerialNumber === "string" ? item.SerialNumber : "",
+          serialNumber: rawSerial,
           isActive: item.IsActive !== false && item.Status !== "Ngưng sử dụng",
         };
       });
@@ -101,15 +107,16 @@ export class SharePointTicketCatalogGateway
     const listTitle = ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices";
     const sanitized = serialNumber.trim().replace(/'/g, "''");
     const items = await this.getAllItems<any>(listTitle, {
-      filter: `SerialNumber eq '${sanitized}'`,
+      filter: `SerialNumberNormalized eq '${sanitized}' or SerialNumber eq '${sanitized}'`,
     });
 
     if (items.length === 0) return undefined;
     const item = items[0];
+    const resolvedSerial = item.SerialNumberNormalized || item.SerialNumber || serialNumber;
     return {
       id: item.Id,
       projectId: item.ProjectId?.Id ?? item.ProjectIdId ?? 0,
-      serialNumber: item.SerialNumber || serialNumber,
+      serialNumber: resolvedSerial,
     };
   }
 
