@@ -15,6 +15,7 @@ import * as React from "react";
 import type { IReportSlaRiskRow } from "../../domain/models/ReportDetailModels";
 import type { IReportSlaRiskState } from "../../viewmodels/useReportDrilldownVM";
 import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
+import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import styles from "./ReportPhase2.module.scss";
 
 export interface IReportSlaRiskWidgetProps {
@@ -33,12 +34,12 @@ const formatSlaStatus = (status: IReportSlaRiskRow["slaStatus"]): string => stat
   : "Có nguy cơ vi phạm SLA";
 
 const formatRemaining = (remainingMinutes: number | undefined): string =>
-  remainingMinutes === undefined ? "N/A" : `${remainingMinutes.toLocaleString("vi-VN")} phút`;
+  remainingMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : `${remainingMinutes.toLocaleString("vi-VN")} phút`;
 
 export const formatSlaDeadline = (value: string | undefined): string => {
-  if (!value) return "N/A";
+  if (!value) return REPORT_UNAVAILABLE_DISPLAY;
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "N/A" : new Intl.DateTimeFormat("vi-VN", {
+  return Number.isNaN(date.getTime()) ? REPORT_UNAVAILABLE_DISPLAY : new Intl.DateTimeFormat("vi-VN", {
     day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
     timeZone: "Asia/Ho_Chi_Minh",
   }).format(date);

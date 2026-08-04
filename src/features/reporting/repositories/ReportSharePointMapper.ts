@@ -56,6 +56,10 @@ export class ReportSharePointMapper {
       row.ClosedAt,
       "TSS_Tickets.ClosedAt",
     );
+    const resolvedAt = this.optionalIsoDate(
+      row.ResolvedAt,
+      "TSS_Tickets.ResolvedAt",
+    );
 
     const assignee = row.PrimaryAssignee;
     const primaryAssigneeEmail =
@@ -79,6 +83,7 @@ export class ReportSharePointMapper {
         row.Created,
         "TSS_Tickets.Created",
       ),
+      resolvedAt,
       closedAt,
       currentStatus: this.requiredTicketStatus(
         row.Status,

@@ -85,7 +85,7 @@ Each workload row contains only:
 | Assigned | Distinct Ticket population assigned to the row group within the effective query |
 | In Progress | Distinct Ticket with standard TKT status `In Progress` |
 | Waiting | Distinct Ticket with standard TKT status `Waiting` |
-| Overdue | `BA-OPEN-06`; no independent formula may be invented |
+| Overdue | Distinct Ticket whose SLA state at `toExclusive` is `Breached` and whose Ticket state at `toExclusive` is not `Closed`, `Cancelled` or `Soft Deleted`; `Resolved` remains eligible |
 | Closed | Distinct Ticket with standard TKT status `Closed` |
 | Worklog duration | Preserve available `TSS_TicketActivities.DurationMinutes` facts for the BA-approved aggregate; missing duration is never converted to `0` |
 
@@ -104,6 +104,13 @@ missing activity invalidates the entire group without BA confirmation.
 
 All Ticket counts are distinct Ticket counts. Multiple Activity rows must not
 duplicate Ticket counts.
+
+Overdue reconstructs stored Ticket SLA/status facts at the report cutoff; it
+does not recalculate an SLA or create a new SLA state. It is intentionally
+different from the Dashboard `Breached` KPI, which counts a stored `BREACH`
+event inside the period even when the Ticket later closes. A Ticket without a
+Ticket SLA is not overdue. A Ticket SLA whose cutoff history cannot be
+reconstructed fails the Workload read safely rather than becoming `0`.
 
 ## 7. In Scope
 
@@ -317,7 +324,7 @@ No row contains edit/assign actions.
 | --- | --- | --- |
 | `BA-OPEN-01` | Mock `WorkloadRead` with BA actors | Production action mapping |
 | `BA-OPEN-03` | Mock query/time basis | Production Ticket/Activity period predicates |
-| `BA-OPEN-06` | Preserve explicit incomplete duration state; fixture-provided overdue | Final overdue formula and incomplete aggregate formula |
+| `BA-OPEN-06` (partial) | Overdue formula above is closed; preserve explicit incomplete duration state | Worklog aggregate operator and incomplete-duration completeness rule |
 | `BA-OPEN-10` | Inject mock threshold/outcome | Production summary/background threshold |
 | `BA-OPEN-12` | REP-owned stable keys | Internal field and lookup/person mapping |
 | `BA-OPEN-14` | Preserve resolved query timezone | Choosing tenant/user precedence |
@@ -348,5 +355,5 @@ The implementation plan must split:
 7. security/performance/responsive verification.
 
 Every task must include BA Trace and full TDD steps.
-`BA-OPEN-01/03/06/10/12/14/15`
-steps must stop before production decisions.
+`BA-OPEN-01/03/10/12/14/15`, plus the Worklog portion of `BA-OPEN-06`,
+must stop before production decisions.

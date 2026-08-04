@@ -146,10 +146,10 @@ export const DataScopeCatalogPicker: React.FC<IDataScopeCatalogPickerProps> = ({
           color: "#1d4ed8",
           border: "1px solid #bfdbfe",
           borderRadius: "6px",
-          padding: "3px 8px 3px 10px",
+          padding: "4px 8px 4px 10px",
           fontSize: "12px",
           fontWeight: 600,
-          margin: "2px 4px 2px 0",
+          margin: "2px 4px",
           boxShadow: "0 1px 2px rgba(0, 120, 212, 0.08)",
         }}
       >
@@ -264,13 +264,24 @@ export const DataScopeCatalogPicker: React.FC<IDataScopeCatalogPickerProps> = ({
     <div className="adm-data-scope-catalog-picker">
       <style>{`
         .adm-data-scope-catalog-picker .ms-BasePicker-text {
-          min-height: 38px;
+          min-height: 40px;
           border: 1px solid #cbd5e1;
           border-radius: 6px;
-          padding-right: 32px !important;
+          padding: 5px 34px 5px 10px !important;
           background-color: #f8fafc;
           transition: all 0.15s ease-in-out;
           cursor: pointer;
+          align-items: center;
+        }
+        .adm-data-scope-catalog-picker .ms-BasePicker-items {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px;
+        }
+        .adm-data-scope-catalog-picker .ms-BasePicker-input {
+          height: 28px !important;
+          padding: 0 4px !important;
         }
         .adm-data-scope-catalog-picker .ms-BasePicker-text:hover {
           background-color: #ffffff;

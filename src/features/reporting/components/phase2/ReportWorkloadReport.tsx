@@ -12,6 +12,7 @@ import * as React from "react";
 import type { IReportWorkloadRow } from "../../domain/models/ReportDetailModels";
 import type { IReportWorkloadState } from "../../viewmodels/useReportWorkloadVM";
 import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
+import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import styles from "./ReportPhase2.module.scss";
 
 export interface IReportWorkloadReportProps {
@@ -24,11 +25,11 @@ export interface IReportWorkloadReportProps {
 
 const count = (value: IReportWorkloadRow["overdue"]): string => value.kind === "count"
   ? String(value.value)
-  : "N/A";
+  : REPORT_UNAVAILABLE_DISPLAY;
 
 const duration = (row: IReportWorkloadRow): string => row.worklogDuration.kind === "minutes"
   ? `${row.worklogDuration.value} phút`
-  : "N/A";
+  : REPORT_UNAVAILABLE_DISPLAY;
 
 const WorkloadCard: React.FC<{ readonly row: IReportWorkloadRow; readonly onOpenEngineer?: (row: IReportWorkloadRow) => void }> = ({ row, onOpenEngineer }) => (
   <li className={styles.card} data-report-row="workload-card">
@@ -82,6 +83,21 @@ export const ReportWorkloadReport: React.FC<IReportWorkloadReportProps> = ({
 
   const teams = state.rows.filter((row) => row.groupKind === "SupportTeam");
   const engineers = state.rows.filter((row) => row.groupKind === "Engineer");
+
+  console.log(
+    "[REP_WORKLOAD_REPORT_RENDER]",
+    JSON.stringify(
+      {
+        totalRows: state.rows.length,
+        teamsCount: teams.length,
+        teams,
+        engineersCount: engineers.length,
+        engineers,
+      },
+      null,
+      2
+    )
+  );
   const renderRows = (rows: readonly IReportWorkloadRow[]) => {
     if (rows.length === 0) return <p>Không có nhóm phù hợp.</p>;
     return layoutMode === "mobile"

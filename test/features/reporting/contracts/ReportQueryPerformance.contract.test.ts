@@ -128,7 +128,7 @@ const sourceRows = (
         AssignedTeamId: { Id: 31 },
         TicketType: "Incident",
         Created: "2026-07-01T00:00:00.000Z",
-        SeverityId: { Id: 1, SeverityCode: "Major" },
+        SeverityId: { Id: 1, SeverityCode: "Major", Level: "2" },
         PrimaryAssignee: { Id: 41, EMail: "owner@example.com" },
       }] };
     case "TSS_TicketSLA":
@@ -136,12 +136,13 @@ const sourceRows = (
         Id: 1,
         TicketId: { Id: 1 },
         SLADefinitionId: { Id: 101 },
+        Created: "2026-07-01T00:00:00.000Z",
         SlaStatus: "At Risk",
         ResponseMinutesActual: 15,
         ResolutionMinutesActual: 45,
       }] };
     case "TSS_SLADefinitions":
-      return { items: [{ Id: 101, SlaCodeVersion: "SLA-01:v2" }] };
+      return { items: [{ Id: 101, SlaCodeVersion: "SLA-01:v2", SeverityId: { Id: 1, SeverityCode: "Major" } }] };
     case "TSS_TicketSLAEvents":
       return { items: [{
         Id: 1,
@@ -150,6 +151,8 @@ const sourceRows = (
         EventType: "WARN",
         OccurredAt: "2026-07-15T00:00:00.000Z",
       }] };
+    case "TSS_NotificationLogs":
+      return { items: [{ Id: 2, TicketId: { Id: 1 }, TicketSLAId: { Id: 1 }, SourceModule: "SLA", Status: "Sent", ActionType: "EscalateL1", SentAt: "2026-07-16T00:00:00.000Z" }] };
     case "TSS_TicketActivities":
       if (options?.filter?.indexOf("ActivityType eq 'Worklog'") !== -1) {
         return { items: [{ Id: 1, TicketId: { Id: 1 }, ActivityType: "Worklog", DurationMinutes: 15 }] };
@@ -359,11 +362,11 @@ const queryCases: ReadonlyArray<{
         ],
       },
       {
-        listTitle: "TSS_TicketActivities",
+        listTitle: "TSS_NotificationLogs",
         allOf: [
-          `OccurredAt ge '${detailQuery.dateRange.fromInclusive}'`,
-          `OccurredAt lt '${detailQuery.dateRange.toExclusive}'`,
-          "ActivityType eq 'Escalate'",
+          `SentAt ge '${detailQuery.dateRange.fromInclusive}'`,
+          `SentAt lt '${detailQuery.dateRange.toExclusive}'`,
+          "SourceModule eq 'SLA'",
           "TicketId/Id eq 1",
         ],
       },

@@ -223,6 +223,7 @@ describe("SharePointReportRepository", () => {
         "AssignedTeamId/Id",
         "TicketType",
         "Created",
+        "ResolvedAt",
         "ClosedAt",
         "SeverityId/Id",
         "SeverityId/SeverityCode",

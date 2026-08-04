@@ -1,4 +1,4 @@
-import type { IReportCustomerProjectMetrics, IReportDimensionCount, IReportSlaTimelineMetrics } from "../models/ReportDetailModels";
+import type { IReportCustomerProjectMetrics, IReportDimensionCount, IReportSlaTimelineEventMetric, IReportSlaTimelineMetrics } from "../models/ReportDetailModels";
 import type { ReportSlaStatus, ReportTicketType } from "../models/ReportFacts";
 
 export interface ICustomerProjectTicket {
@@ -16,26 +16,43 @@ export interface ICustomerProjectSla {
   readonly resolutionTimeMinutes?: number;
 }
 
-export interface ISlaTimelineEvent {
-  readonly id: number;
+export interface ISlaTimelineTicketSla {
+  readonly ticketSlaId: number;
   readonly ticketId: number;
   readonly severityKey: string;
   readonly slaDefinitionKey: string;
+  readonly startedAt: string;
+  readonly terminalAt?: string;
+}
+
+export interface ISlaTimelineEvent {
+  readonly id: number;
+  readonly ticketSlaId: number;
+  readonly occurredAt: string;
   readonly eventType: "WARN" | "BREACH" | "PAUSE" | "RESUME";
 }
 
 export interface ISlaEscalation {
-  readonly ticketId: number;
-  readonly severityKey: string;
-  readonly slaDefinitionKey: string;
+  readonly id: number;
+  readonly ticketSlaId: number;
+  readonly occurredAt: string;
 }
+
+export interface ISlaTimelineInput {
+  readonly fromInclusiveUtc: string;
+  readonly toExclusiveUtc: string;
+  readonly cutoverAtUtc?: string;
+  readonly ticketSla: readonly ISlaTimelineTicketSla[];
+  readonly events: readonly ISlaTimelineEvent[];
+  readonly escalations: readonly ISlaEscalation[];
+}
+
+const HCM_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 const dimensionCounts = (values: readonly string[]): readonly IReportDimensionCount[] => Array.from(values.reduce((counts, value) => {
   counts.set(value, (counts.get(value) ?? 0) + 1);
   return counts;
-}, new Map<string, number>()).entries())
-  .map(([key, count]) => ({ key, count }))
-  .sort((left, right) => right.count - left.count || left.key.localeCompare(right.key));
+}, new Map<string, number>()).entries()).map(([key, count]) => ({ key, count })).sort((left, right) => right.count - left.count || left.key.localeCompare(right.key));
 
 const singleActual = (values: readonly (number | undefined)[]): number | undefined => {
   if (values.length !== 1) return undefined;
@@ -43,52 +60,64 @@ const singleActual = (values: readonly (number | undefined)[]): number | undefin
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 };
 
+const instant = (value: string): number => {
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed) || new Date(parsed).toISOString() !== value) throw new Error("REPORT_SLA_TIMELINE_INVALID");
+  return parsed;
+};
+
+const dayBuckets = (fromInclusiveUtc: string, toExclusiveUtc: string): readonly { readonly day: string; readonly start: number; readonly end: number }[] => {
+  const from = instant(fromInclusiveUtc); const to = instant(toExclusiveUtc);
+  if (from >= to) throw new Error("REPORT_SLA_TIMELINE_INVALID");
+  const local = new Date(from + HCM_OFFSET_MS);
+  let start = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - HCM_OFFSET_MS;
+  const result: Array<{ day: string; start: number; end: number }> = [];
+  while (start < to) {
+    const date = new Date(start + HCM_OFFSET_MS);
+    result.push({ day: date.toISOString().slice(0, 10), start, end: start + 24 * 60 * 60 * 1000 });
+    start += 24 * 60 * 60 * 1000;
+  }
+  return result;
+};
+
+const metric = (eventIds: readonly number[], affected: ReadonlySet<number>, denominator: number, availability: "available" | "unavailable"): IReportSlaTimelineEventMetric => ({
+  eventCount: availability === "available" ? eventIds.length : 0,
+  affectedTicketSlaCount: availability === "available" ? affected.size : 0,
+  rate: availability === "available" ? (denominator === 0 ? null : affected.size / denominator) : null,
+  availability,
+});
+
 export class ReportCustomerSlaPolicy {
   public customerProject(input: { readonly tickets: readonly ICustomerProjectTicket[]; readonly ticketSla: readonly ICustomerProjectSla[] }): readonly IReportCustomerProjectMetrics[] {
     const slaByTicketId = new Map(input.ticketSla.map((sla) => [sla.ticketId, sla]));
     const groups = new Map<string, ICustomerProjectTicket[]>();
-    input.tickets.forEach((ticket) => {
-      const key = `${ticket.customerCode}\u0000${ticket.projectCode}`;
-      const rows = groups.get(key) ?? [];
-      rows.push(ticket);
-      groups.set(key, rows);
-    });
+    input.tickets.forEach((ticket) => { const key = `${ticket.customerCode}\u0000${ticket.projectCode}`; const rows = groups.get(key) ?? []; rows.push(ticket); groups.set(key, rows); });
     return Array.from(groups.values()).map((tickets) => {
       const slas = tickets.map((ticket) => slaByTicketId.get(ticket.ticketId));
-      return {
-        grain: "CustomerProject" as const,
-        customerCode: tickets[0].customerCode,
-        projectCode: tickets[0].projectCode,
-        ticketVolume: tickets.length,
-        slaMetCount: slas.filter((sla) => sla?.status === "Met").length,
-        slaBreachedCount: slas.filter((sla) => sla?.status === "Breached").length,
-        slaNotConfiguredCount: slas.filter((sla) => sla === undefined).length,
-        responseTimeMinutes: singleActual(slas.map((sla) => sla?.responseTimeMinutes)),
-        resolutionTimeMinutes: singleActual(slas.map((sla) => sla?.resolutionTimeMinutes)),
-        topTicketTypes: dimensionCounts(tickets.map((ticket) => ticket.ticketType)),
-        topRootCauses: [],
-      };
+      return { grain: "CustomerProject" as const, customerCode: tickets[0].customerCode, projectCode: tickets[0].projectCode, ticketVolume: tickets.length, slaMetCount: slas.filter((sla) => sla?.status === "Met").length, slaBreachedCount: slas.filter((sla) => sla?.status === "Breached").length, slaNotConfiguredCount: slas.filter((sla) => sla === undefined).length, responseTimeMinutes: singleActual(slas.map((sla) => sla?.responseTimeMinutes)), resolutionTimeMinutes: singleActual(slas.map((sla) => sla?.resolutionTimeMinutes)), topTicketTypes: dimensionCounts(tickets.map((ticket) => ticket.ticketType)), topRootCauses: [] };
     }).sort((left, right) => `${left.customerCode}\u0000${left.projectCode}`.localeCompare(`${right.customerCode}\u0000${right.projectCode}`));
   }
 
-  public timeline(events: readonly ISlaTimelineEvent[], escalations: readonly ISlaEscalation[]): readonly IReportSlaTimelineMetrics[] {
-    const groups = new Map<string, { severityKey: string; slaDefinitionKey: string; ticketIds: Set<number>; warningCount: number; breachCount: number; pauseCount: number; resumeCount: number; escalationCount: number }>();
-    const ensure = (severityKey: string, slaDefinitionKey: string) => {
-      const key = `${severityKey}\u0000${slaDefinitionKey}`;
-      const group = groups.get(key) ?? { severityKey, slaDefinitionKey, ticketIds: new Set<number>(), warningCount: 0, breachCount: 0, pauseCount: 0, resumeCount: 0, escalationCount: 0 };
-      groups.set(key, group);
-      return group;
-    };
-    events.forEach((event) => {
-      const group = ensure(event.severityKey, event.slaDefinitionKey);
-      group.ticketIds.add(event.ticketId);
-      if (event.eventType === "WARN") group.warningCount += 1;
-      if (event.eventType === "BREACH") group.breachCount += 1;
-      if (event.eventType === "PAUSE") group.pauseCount += 1;
-      if (event.eventType === "RESUME") group.resumeCount += 1;
+  public timeline(input: ISlaTimelineInput): readonly IReportSlaTimelineMetrics[] {
+    const cutover = input.cutoverAtUtc ? instant(input.cutoverAtUtc) : undefined;
+    const rows: IReportSlaTimelineMetrics[] = [];
+    dayBuckets(input.fromInclusiveUtc, input.toExclusiveUtc).forEach((bucket) => {
+      const eligible = input.ticketSla.filter((item) => instant(item.startedAt) < bucket.end && (!item.terminalAt || instant(item.terminalAt) >= bucket.start));
+      const byDimensions = new Map<string, ISlaTimelineTicketSla[]>();
+      eligible.forEach((item) => { const key = `${item.severityKey}\u0000${item.slaDefinitionKey}`; const group = byDimensions.get(key) ?? []; group.push(item); byDimensions.set(key, group); });
+      byDimensions.forEach((ticketSla, key) => {
+        const [severityKey, slaDefinitionKey] = key.split("\u0000");
+        const ids = new Set(ticketSla.map((item) => item.ticketSlaId));
+        const inBucket = <T extends { readonly ticketSlaId: number; readonly occurredAt: string }>(items: readonly T[]) => items.filter((item) => ids.has(item.ticketSlaId) && instant(item.occurredAt) >= bucket.start && instant(item.occurredAt) < bucket.end);
+        const events = inBucket(input.events);
+        const byType = (eventType: ISlaTimelineEvent["eventType"]) => events.filter((event) => event.eventType === eventType);
+        const escalationAvailability = cutover !== undefined && bucket.start >= cutover ? "available" as const : "unavailable" as const;
+        const eventMetric = (eventType: ISlaTimelineEvent["eventType"]) => { const values = byType(eventType); return metric(values.map((event) => event.id), new Set(values.map((event) => event.ticketSlaId)), ids.size, "available"); };
+        const escalations = inBucket(input.escalations);
+        rows.push({ day: bucket.day, bucketStartUtc: new Date(bucket.start).toISOString(), bucketEndUtc: new Date(bucket.end).toISOString(), severityKey, slaDefinitionKey, eligibleTicketSlaCount: ids.size, warning: eventMetric("WARN"), breach: eventMetric("BREACH"), pause: eventMetric("PAUSE"), resume: eventMetric("RESUME"), escalation: metric(escalations.map((event) => event.id), new Set(escalations.map((event) => event.ticketSlaId)), ids.size, escalationAvailability) });
+      });
     });
-    escalations.forEach((escalation) => { const group = ensure(escalation.severityKey, escalation.slaDefinitionKey); group.ticketIds.add(escalation.ticketId); group.escalationCount += 1; });
-    return Array.from(groups.values()).map((group) => ({ ...group, ticketCount: group.ticketIds.size })).map(({ ticketIds, ...row }) => row).sort((left, right) => `${left.severityKey}\u0000${left.slaDefinitionKey}`.localeCompare(`${right.severityKey}\u0000${right.slaDefinitionKey}`));
+    return rows.sort((left, right) => `${left.day}\u0000${left.severityKey}\u0000${left.slaDefinitionKey}`.localeCompare(`${right.day}\u0000${right.severityKey}\u0000${right.slaDefinitionKey}`));
   }
 }
 

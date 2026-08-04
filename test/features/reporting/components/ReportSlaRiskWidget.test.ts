@@ -92,7 +92,8 @@ describe("ReportSlaRiskWidget", () => {
     const table = renderer.root.findByProps({ "data-fluent-details-list": true });
 
     expect(table.props["data-column-names"]).toContain("Thời gian còn lại");
-    expect(JSON.stringify(renderer.toJSON())).toContain("N/A");
+    expect(JSON.stringify(renderer.toJSON())).toContain("—");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("N/A");
   });
 
   it("does not steal focus on autonomous ready and focuses after retry reaches ready", () => {

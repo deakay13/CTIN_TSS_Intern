@@ -324,6 +324,7 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
       tickets: [{
         ticketId: 1,
         status: "Assigned",
+        statusAtCutoff: "Assigned",
         teamKey: "31",
         teamLabel: "Đội L1",
       }],
@@ -374,42 +375,19 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
     expect(result.artifact).toBe(artifact);
   });
 
-  it("derives SLA Timeline only from stored WARN/BREACH/PAUSE/RESUME and escalation rows", () => {
+  it("derives SLA Timeline only from stored WARN/BREACH/PAUSE/RESUME and sent SLA escalation rows", () => {
     const policy = new ReportCustomerSlaPolicy();
-    const events = (["WARN", "BREACH", "PAUSE", "RESUME"] as const).map((eventType, index) => ({
-      id: index + 1,
-      ticketId: 1,
-      severityKey: "Critical",
-      slaDefinitionKey: "SLA-01:v2",
-      eventType,
-    }));
-
-    expect(policy.timeline(events, [{
-      ticketId: 1,
-      severityKey: "Critical",
-      slaDefinitionKey: "SLA-01:v2",
-    }])).toEqual([expect.objectContaining({
-      warningCount: 1,
-      breachCount: 1,
-      pauseCount: 1,
-      resumeCount: 1,
-      escalationCount: 1,
-    })]);
+    const events = (["WARN", "BREACH", "PAUSE", "RESUME"] as const).map((eventType, index) => ({ id: index + 1, ticketSlaId: 1, occurredAt: "2026-07-30T01:00:00.000Z", eventType }));
+    expect(policy.timeline({ fromInclusiveUtc: "2026-07-29T17:00:00.000Z", toExclusiveUtc: "2026-07-30T17:00:00.000Z", cutoverAtUtc: "2026-07-29T17:00:00.000Z", ticketSla: [{ ticketSlaId: 1, ticketId: 1, severityKey: "Critical", slaDefinitionKey: "SLA-01:v2", startedAt: "2026-07-29T16:00:00.000Z" }], events, escalations: [{ id: 5, ticketSlaId: 1, occurredAt: "2026-07-30T01:00:00.000Z" }] })).toEqual([expect.objectContaining({ warning: expect.objectContaining({ eventCount: 1, rate: 1 }), breach: expect.objectContaining({ eventCount: 1 }), pause: expect.objectContaining({ eventCount: 1 }), resume: expect.objectContaining({ eventCount: 1 }), escalation: expect.objectContaining({ eventCount: 1, availability: "available" }) })]);
   });
 
   it("keeps the stored SLA definition version stable when current definition metadata changes", () => {
     const policy = new ReportCustomerSlaPolicy();
-    const storedEvent = [{
-      id: 1,
-      ticketId: 1,
-      severityKey: "Critical",
-      slaDefinitionKey: "SLA-01:v2",
-      eventType: "WARN" as const,
-    }];
-    const before = policy.timeline(storedEvent, []);
+    const input = { fromInclusiveUtc: "2026-07-29T17:00:00.000Z", toExclusiveUtc: "2026-07-30T17:00:00.000Z", ticketSla: [{ ticketSlaId: 1, ticketId: 1, severityKey: "Critical", slaDefinitionKey: "SLA-01:v2", startedAt: "2026-07-29T16:00:00.000Z" }], events: [{ id: 1, ticketSlaId: 1, occurredAt: "2026-07-30T01:00:00.000Z", eventType: "WARN" as const }], escalations: [] as readonly { readonly id: number; readonly ticketSlaId: number; readonly occurredAt: string }[] };
+    const before = policy.timeline(input);
     const currentDefinition = { slaDefinitionKey: "SLA-01:v99", warningMinutes: 5 };
     currentDefinition.warningMinutes = 1;
-    const after = policy.timeline(storedEvent, []);
+    const after = policy.timeline(input);
 
     expect(after).toEqual(before);
     expect(after[0].slaDefinitionKey).toBe("SLA-01:v2");

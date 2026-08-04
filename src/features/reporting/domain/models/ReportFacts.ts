@@ -18,6 +18,7 @@ export interface IReportTicketFact {
   readonly id: number;
   readonly ticketCode: string;
   readonly createdAt: string;
+  readonly resolvedAt?: string;
   readonly closedAt?: string;
   readonly currentStatus: ReportTicketStatus;
   readonly customerId: number;

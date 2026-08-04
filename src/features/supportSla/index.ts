@@ -22,6 +22,7 @@ export {
   InMemoryTicketSlaRepository,
 } from "./repositories/InMemoryTicketSlaRepositories";
 export { default as InMemorySlaNotificationRepository } from "./repositories/InMemorySlaNotificationRepository";
+export { default as SharePointSlaNotificationRepository } from "./repositories/SharePointSlaNotificationRepository";
 export { default as InMemoryBusinessCalendarRepository } from "./repositories/InMemoryBusinessCalendarRepository";
 export { default as TicketSlaProjectionService } from "./services/TicketSlaProjectionService";
 export { default as SlaMonitoringService } from "./services/SlaMonitoringService";

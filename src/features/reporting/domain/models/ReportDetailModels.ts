@@ -67,16 +67,19 @@ export interface IReportTicketSlaReference {
   readonly ticketSlaId: number;
   readonly ticketId: number;
   readonly slaDefinitionId: number;
+  readonly startedAt: string;
 }
 
 export interface IReportSlaDefinitionVersion {
   readonly slaDefinitionId: number;
   readonly slaCodeVersion: string;
+  readonly severityKey: string;
 }
 
 export interface IReportEscalationRecord {
   readonly id: number;
   readonly ticketId: number;
+  readonly ticketSlaId: number;
   readonly occurredAt: string;
 }
 
@@ -126,15 +129,25 @@ export interface IReportCustomerProjectMetrics {
   readonly topRootCauses: readonly IReportDimensionCount[];
 }
 
+export interface IReportSlaTimelineEventMetric {
+  readonly eventCount: number;
+  readonly affectedTicketSlaCount: number;
+  readonly rate: number | null;
+  readonly availability: "available" | "unavailable";
+}
+
 export interface IReportSlaTimelineMetrics {
+  readonly day: string;
+  readonly bucketStartUtc: string;
+  readonly bucketEndUtc: string;
   readonly severityKey: string;
   readonly slaDefinitionKey: string;
-  readonly ticketCount: number;
-  readonly warningCount: number;
-  readonly breachCount: number;
-  readonly pauseCount: number;
-  readonly resumeCount: number;
-  readonly escalationCount: number;
+  readonly eligibleTicketSlaCount: number;
+  readonly warning: IReportSlaTimelineEventMetric;
+  readonly breach: IReportSlaTimelineEventMetric;
+  readonly pause: IReportSlaTimelineEventMetric;
+  readonly resume: IReportSlaTimelineEventMetric;
+  readonly escalation: IReportSlaTimelineEventMetric;
 }
 
 export interface IReportDetailContext {

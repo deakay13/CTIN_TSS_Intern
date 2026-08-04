@@ -18,3 +18,11 @@ export interface IReportDetailRepository {
     readonly signal?: AbortSignal;
   }): Promise<IReportSlaTimelineSourceData>;
 }
+
+export interface IReportSlaRiskTicketRow extends IReportDrilldownRow {
+  readonly severityLevel: number;
+}
+
+export interface IReportSlaRiskDetailRepository {
+  loadSlaRiskTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportSlaRiskTicketRow[]>;
+}

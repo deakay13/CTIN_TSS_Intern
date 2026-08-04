@@ -29,13 +29,24 @@ const row: IReportWorkloadRow = {
 };
 
 describe("ReportWorkloadReport", () => {
-  it("renders only the six workload metrics with unavailable values as N/A", () => {
+  it("renders an available overdue count while using an em dash for unavailable Worklog duration", () => {
+    const renderer = create(React.createElement(ReportWorkloadReport, {
+      state: { kind: "ready", rows: [{ ...row, overdue: { kind: "count", value: 1 } }] },
+      layoutMode: "desktop", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
+    }));
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("1");
+    expect(JSON.stringify(renderer.toJSON())).toContain("—");
+  });
+
+  it("renders only the six workload metrics with unavailable values as an em dash", () => {
     const renderer = create(React.createElement(ReportWorkloadReport, {
       state: { kind: "ready", rows: [row] }, layoutMode: "desktop", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
     }));
 
     expect(renderer.root.findByType(DetailsList)).toBeDefined();
-    expect(JSON.stringify(renderer.toJSON())).toContain("N/A");
+    expect(JSON.stringify(renderer.toJSON())).toContain("—");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("N/A");
     expect(JSON.stringify(renderer.toJSON())).not.toContain("Điểm nhân sự");
   });
 

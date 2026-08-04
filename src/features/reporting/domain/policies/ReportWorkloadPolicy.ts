@@ -4,6 +4,7 @@ import type { ReportSlaStatus, ReportTicketStatus } from "../models/ReportFacts"
 export interface IReportWorkloadTicket {
   readonly ticketId: number;
   readonly status: ReportTicketStatus;
+  readonly statusAtCutoff: ReportTicketStatus;
   readonly teamKey?: string;
   readonly teamLabel?: string;
   readonly assigneeEmail?: string;
@@ -44,6 +45,10 @@ const normalizeEmail = (value: string | undefined): string | undefined => {
 };
 
 const isTicketId = (value: number): boolean => Number.isInteger(value) && value > 0;
+const OVERDUE_TERMINAL_STATUSES: readonly ReportTicketStatus[] = ["Closed", "Cancelled", "Soft Deleted"];
+
+const isOverdueActive = (status: ReportTicketStatus): boolean =>
+  OVERDUE_TERMINAL_STATUSES.indexOf(status) === -1;
 
 export class ReportWorkloadPolicy {
   public calculate(input: IReportWorkloadInput): readonly IReportWorkloadRow[] {
@@ -64,9 +69,14 @@ export class ReportWorkloadPolicy {
       values.push(worklog);
       worklogsByTicketId.set(worklog.ticketId, values);
     });
+    const slaStatusByTicketId = new Map<number, ReportSlaStatus>();
+    input.ticketSla.forEach((ticketSla) => {
+      if (!ticketsById.has(ticketSla.ticketId) || slaStatusByTicketId.has(ticketSla.ticketId)) return;
+      slaStatusByTicketId.set(ticketSla.ticketId, ticketSla.slaStatus);
+    });
 
     return Array.from(groups.values())
-      .map((group) => this.toRow(group, ticketsById, worklogsByTicketId))
+      .map((group) => this.toRow(group, ticketsById, worklogsByTicketId, slaStatusByTicketId))
       .sort((left, right) => left.groupKind === right.groupKind
         ? left.groupKey.localeCompare(right.groupKey)
         : left.groupKind === "SupportTeam" ? -1 : 1);
@@ -95,6 +105,7 @@ export class ReportWorkloadPolicy {
     group: IWorkloadGroup,
     ticketsById: ReadonlyMap<number, IReportWorkloadTicket>,
     worklogsByTicketId: ReadonlyMap<number, readonly IReportWorklogDuration[]>,
+    slaStatusByTicketId: ReadonlyMap<number, ReportSlaStatus>,
   ): IReportWorkloadRow {
     const tickets = Array.from(group.ticketIds)
       .map((ticketId) => ticketsById.get(ticketId))
@@ -113,7 +124,12 @@ export class ReportWorkloadPolicy {
       assigned: tickets.length,
       inProgress: tickets.filter((ticket) => ticket.status === "In Progress").length,
       waiting: tickets.filter((ticket) => ticket.status === "Waiting").length,
-      overdue: { kind: "unavailable" },
+      overdue: {
+        kind: "count",
+        value: tickets.filter((ticket) =>
+          isOverdueActive(ticket.statusAtCutoff) && slaStatusByTicketId.get(ticket.ticketId) === "Breached",
+        ).length,
+      },
       closed: tickets.filter((ticket) => ticket.status === "Closed").length,
       worklogDuration: durationAvailable
         ? { kind: "minutes", value: worklogs.reduce((sum, worklog) => sum + (worklog.durationMinutes as number), 0) }

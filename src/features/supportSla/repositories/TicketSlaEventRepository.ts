@@ -16,6 +16,8 @@ import type {
 interface ILookupValue { Id: number; Title?: string; }
 type ITicketSlaEventItem = Record<string, string | number | ILookupValue | undefined>;
 
+type SharePointTimelineEventType = "START" | "WARN" | "PAUSE" | "RESUME" | "BREACH" | "MET";
+
 /** Append-only SharePoint event adapter with event-key idempotency. */
 export default class TicketSlaEventRepository extends ListRepository implements ITicketSlaEventRepository {
   public constructor(context: WebPartContext) {
@@ -32,11 +34,12 @@ export default class TicketSlaEventRepository extends ListRepository implements 
         "Title",
         `${lookupField}/Id`,
         `${lookupField}/Title`,
+        `${TICKET_SLA_EVENT_FIELDS.ticketLookup}/Id`,
         "Author/Title",
         TICKET_SLA_EVENT_FIELDS.eventType,
-        "Created",
+        TICKET_SLA_EVENT_FIELDS.occurredAt,
       ],
-      expand: [lookupField, "Author"],
+      expand: [lookupField, TICKET_SLA_EVENT_FIELDS.ticketLookup, "Author"],
       filter: `${lookupField}Id eq ${ticketSlaId}`,
       orderBy: [{ field: "Created", ascending: false }],
       top: 200,
@@ -46,6 +49,11 @@ export default class TicketSlaEventRepository extends ListRepository implements 
 
   public async append(event: ITicketSlaEvent): Promise<ITicketSlaEvent> {
     this.ensurePositiveId(event.ticketSlaId, "TicketSLAId");
+    this.ensurePositiveId(event.ticketId, "TicketId");
+    const eventType = this.toSharePointEventType(event.type);
+    // The lifecycle retains audit-only events that have no physical timeline
+    // representation. They must not be coerced into a misleading SLA event.
+    if (!eventType) return event;
     const escapedKey = event.eventKey.replace(/'/g, "''");
     const existing = await this.getItems<ITicketSlaEventItem>(this.listTitle(), {
       select: ["Id"],
@@ -56,7 +64,9 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     const created = await this.addItem<{ Id?: number }>(this.listTitle(), {
       Title: event.eventKey,
       [`${TICKET_SLA_EVENT_FIELDS.ticketSlaLookup}Id`]: event.ticketSlaId,
-      [TICKET_SLA_EVENT_FIELDS.eventType]: event.type,
+      [`${TICKET_SLA_EVENT_FIELDS.ticketLookup}Id`]: event.ticketId,
+      [TICKET_SLA_EVENT_FIELDS.eventType]: eventType,
+      [TICKET_SLA_EVENT_FIELDS.occurredAt]: event.occurredAt.toISOString(),
     });
     return { ...event, id: created.Id };
   }
@@ -70,11 +80,13 @@ export default class TicketSlaEventRepository extends ListRepository implements 
       id: Number(item.Id),
       eventKey: String(item.Title),
       ticketSlaId,
-      ticketId,
+      ticketId: typeof item[TICKET_SLA_EVENT_FIELDS.ticketLookup] === "object"
+        ? Number((item[TICKET_SLA_EVENT_FIELDS.ticketLookup] as ILookupValue).Id)
+        : ticketId,
       ticketCode: ticketCode || String(ticketId),
       projectId: 0,
-      type: String(item[TICKET_SLA_EVENT_FIELDS.eventType]) as TicketSlaEventType,
-      occurredAt: new Date(String(item.Created)),
+      type: this.fromSharePointEventType(item[TICKET_SLA_EVENT_FIELDS.eventType]),
+      occurredAt: new Date(String(item[TICKET_SLA_EVENT_FIELDS.occurredAt])),
       actor: typeof author === "object" && author.Title
         ? author.Title
         : "System",
@@ -90,6 +102,31 @@ export default class TicketSlaEventRepository extends ListRepository implements 
   private ensurePositiveId(value: number | undefined, field: string): asserts value is number {
     if (!Number.isInteger(value) || (value || 0) <= 0) {
       throw new Error(`${field} must be a positive integer.`);
+    }
+  }
+
+  private toSharePointEventType(type: TicketSlaEventType): SharePointTimelineEventType | undefined {
+    switch (type) {
+      case "SLA_STARTED": return "START";
+      case "SLA_WARNING":
+      case "SLA_AT_RISK": return "WARN";
+      case "SLA_PAUSED": return "PAUSE";
+      case "SLA_RESUMED": return "RESUME";
+      case "SLA_BREACHED": return "BREACH";
+      case "SLA_MET": return "MET";
+      default: return undefined;
+    }
+  }
+
+  private fromSharePointEventType(value: ITicketSlaEventItem[string]): TicketSlaEventType {
+    switch (value) {
+      case "START": return "SLA_STARTED";
+      case "WARN": return "SLA_WARNING";
+      case "PAUSE": return "SLA_PAUSED";
+      case "RESUME": return "SLA_RESUMED";
+      case "BREACH": return "SLA_BREACHED";
+      case "MET": return "SLA_MET";
+      default: throw new Error("Ticket SLA event has an invalid EventType.");
     }
   }
 }

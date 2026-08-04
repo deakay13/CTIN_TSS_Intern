@@ -16,24 +16,25 @@ import * as React from "react";
 import { DetailsList } from "@fluentui/react";
 import { act, create } from "react-test-renderer";
 import ReportSlaTimelineReport from "../../../../src/features/reporting/components/phase2/ReportSlaTimelineReport";
+import type { IReportSlaTimelineMetrics } from "../../../../src/features/reporting/domain/models/ReportDetailModels";
 
-const row = { severityKey: "Critical", slaDefinitionKey: "SLA-01:v1", ticketCount: 1, warningCount: 1, breachCount: 1, pauseCount: 0, resumeCount: 0, escalationCount: 0 };
+const row: IReportSlaTimelineMetrics = { day: "2026-07-30", bucketStartUtc: "2026-07-29T17:00:00.000Z", bucketEndUtc: "2026-07-30T17:00:00.000Z", severityKey: "Critical", slaDefinitionKey: "SLA-01:v1", eligibleTicketSlaCount: 1, warning: { eventCount: 1, affectedTicketSlaCount: 1, rate: 1, availability: "available" }, breach: { eventCount: 1, affectedTicketSlaCount: 1, rate: 1, availability: "available" }, pause: { eventCount: 0, affectedTicketSlaCount: 0, rate: 0, availability: "available" }, resume: { eventCount: 0, affectedTicketSlaCount: 0, rate: 0, availability: "available" }, escalation: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" } };
 
-it("uses SLA timeline cards on mobile without a ratio", () => {
+it("uses SLA timeline cards on mobile with distinct counts and rate", () => {
   const renderer = create(React.createElement(ReportSlaTimelineReport, { layoutMode: "mobile", onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row] } }));
   expect(renderer.root.findAllByProps({ "data-report-row": "sla-timeline-card" })).toHaveLength(1);
-  expect(JSON.stringify(renderer.toJSON())).not.toContain("ratio");
+  expect(JSON.stringify(renderer.toJSON())).toContain("100.0%");
   expect(JSON.stringify(renderer.toJSON())).toContain("Nghiêm trọng");
   const rendered = JSON.stringify(renderer.toJSON());
-  ["Phiếu: ", "Cảnh báo: ", "Vi phạm: ", "Tạm dừng: ", "Tiếp tục: ", "Chuyển cấp: "]
+  ["SLA đủ điều kiện: ", "Cảnh báo: ", "Vi phạm: ", "Tạm dừng: ", "Tiếp tục: ", "Chuyển cấp: "]
     .forEach((label) => expect(rendered).toContain(label));
 });
 
-it.each(["tablet", "desktop"] as const)("renders every SLA timeline count in %s table mode", (layoutMode) => {
+it.each(["tablet", "desktop"] as const)("renders every SLA timeline metric in %s table mode", (layoutMode) => {
   const renderer = create(React.createElement(ReportSlaTimelineReport, { layoutMode, onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row] } }));
   const details = renderer.root.findByType(DetailsList);
   expect(details.props.ariaLabelForGrid).toBe("Chỉ số diễn biến SLA");
-  expect(details.props.columns.map((column: { name: string }) => column.name)).toEqual(expect.arrayContaining(["Mức độ", "Bản chụp SLA", "Phiếu", "Cảnh báo", "Vi phạm", "Tạm dừng", "Tiếp tục", "Chuyển cấp"]));
+  expect(details.props.columns.map((column: { name: string }) => column.name)).toEqual(expect.arrayContaining(["Ngày", "Mức độ", "Bản chụp SLA", "SLA đủ điều kiện", "Cảnh báo", "Vi phạm", "Tạm dừng", "Tiếp tục", "Chuyển cấp"]));
 });
 
 it("wires export and retry actions", () => {

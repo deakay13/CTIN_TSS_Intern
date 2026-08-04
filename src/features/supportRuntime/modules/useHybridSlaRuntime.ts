@@ -10,11 +10,11 @@ import {
 } from "@features/supportMock";
 import {
   BusinessCalendarRepository,
-  InMemorySlaNotificationRepository,
   ProjectSlaMappingRepository,
   SharePointSlaAdministrationDataSource,
   SlaPolicyAdministrationRepository,
   SlaWarningPolicyRepository,
+  SharePointSlaNotificationRepository,
 } from "@features/supportSla";
 import { useMockSlaPolicySnapshot } from "../useMockSlaPolicySnapshot";
 import type { ISlaRuntime } from "./useMockSlaRuntime";
@@ -51,7 +51,7 @@ export const useHybridSlaRuntime = (
         policies,
         mappings,
       ),
-      notifications: new InMemorySlaNotificationRepository(),
+      notifications: new SharePointSlaNotificationRepository(context),
     });
   }, [context, mockDataSource]);
 

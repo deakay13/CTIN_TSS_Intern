@@ -82,14 +82,17 @@ const customerRows: readonly IReportCustomerProjectMetrics[] = [{
 }];
 
 const timelineRows: readonly IReportSlaTimelineMetrics[] = [{
+  day: "2026-07-30",
+  bucketStartUtc: "2026-07-29T17:00:00.000Z",
+  bucketEndUtc: "2026-07-30T17:00:00.000Z",
   severityKey: "Critical",
   slaDefinitionKey: "SLA-01:v1",
-  ticketCount: 3,
-  warningCount: 2,
-  breachCount: 1,
-  pauseCount: 1,
-  resumeCount: 1,
-  escalationCount: 1,
+  eligibleTicketSlaCount: 3,
+  warning: { eventCount: 2, affectedTicketSlaCount: 1, rate: 1 / 3, availability: "available" },
+  breach: { eventCount: 1, affectedTicketSlaCount: 1, rate: 1 / 3, availability: "available" },
+  pause: { eventCount: 1, affectedTicketSlaCount: 1, rate: 1 / 3, availability: "available" },
+  resume: { eventCount: 1, affectedTicketSlaCount: 1, rate: 1 / 3, availability: "available" },
+  escalation: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" },
 }];
 
 type MockServices = {
@@ -266,7 +269,11 @@ describe("ReportExportDatasetAdapter", () => {
 
     await adapter.count({ reportType: "SLA", query });
     const timeline = await adapter.load({ reportType: "SLA", query });
-    expect(timeline.rows).toEqual(timelineRows);
+    expect(timeline.rows).toEqual([expect.objectContaining({
+      day: "2026-07-30", eligibleTicketSlaCount: 3,
+      warningEventCount: 2, warningAffectedTicketSlaCount: 1, warningRate: 1 / 3,
+      escalationEventCount: 0, escalationAffectedTicketSlaCount: 0, escalationRate: null,
+    })]);
   });
 
   it("maps non-ready Dashboard and failed Lane A results to a safe unavailable error", async () => {

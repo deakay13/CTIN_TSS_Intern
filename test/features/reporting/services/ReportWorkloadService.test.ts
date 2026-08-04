@@ -35,6 +35,9 @@ describe("ReportWorkloadService", () => {
 
     repository.loadWorkload.mockRejectedValueOnce(new Error("tenant details"));
     await expect(service.load(query, options)).rejects.toThrow("REPORT_WORKLOAD_QUERY_FAILED");
+
+    repository.loadWorkload.mockRejectedValueOnce(new Error("REPORT_SLA_HISTORY_MISSING"));
+    await expect(service.load(query, options)).rejects.toThrow("REPORT_WORKLOAD_QUERY_FAILED");
   });
 
   it("maps query normalization and option-resolution failures to the same safe error", async () => {

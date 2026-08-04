@@ -12,7 +12,7 @@ import {
   SearchBox,
 } from "@fluentui/react";
 import { Modal, ModalPrimaryButton, ModalButton } from "@core/ui/Modal";
-import { PermissionSet, PrincipalType } from "../../domain/models";
+import { PermissionAssignment, PermissionSet, PrincipalType } from "../../domain/models";
 import { DataScopeConfigValidator } from "../../domain/policies/DataScopeConfigValidator";
 import type {
   IDataScopeCatalogOption,
@@ -34,6 +34,7 @@ export interface IPrincipalSuggestion {
 }
 
 export interface CreateAssignmentParams {
+  id?: number | string;
   principalKey: string;
   principalType: PrincipalType;
   permissionSetId: number | string;
@@ -43,6 +44,7 @@ export interface CreateAssignmentParams {
 
 export interface ICreateAssignmentDialogProps {
   isOpen: boolean;
+  editingAssignment?: PermissionAssignment | null;
   permissionSets: PermissionSet[];
   userSuggestions?: IPrincipalSuggestion[];
   teamSuggestions: IPrincipalSuggestion[];
@@ -92,6 +94,7 @@ const SCOPE_PICKER_COPY: Record<KeyedDataScopeType, { label: string; helperText:
 
 export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   isOpen,
+  editingAssignment,
   permissionSets,
   userSuggestions,
   teamSuggestions,
@@ -114,6 +117,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   const [isSuggestionsOpen, setIsSuggestionsOpen] = React.useState<boolean>(false);
   const [teamSearchText, setTeamSearchText] = React.useState<string>("");
   const [isEditingUser, setIsEditingUser] = React.useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
 
   const effectiveUserSuggestions = React.useMemo(() => {
     return userSuggestions && userSuggestions.length > 0 ? userSuggestions : MOCK_USER_SUGGESTIONS;
@@ -169,13 +173,44 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
 
   React.useEffect(() => {
     if (isOpen) {
-      setPrincipalType("User");
-      setPrincipalKey("");
-      const initialSets = effectivePermissionSets;
-      setSelectedSetKey(initialSets.length > 0 ? initialSets[0].permissionSetCode || initialSets[0].id : "");
-      setSelectedScopeType("All");
-      setSelectedScopeOptions([]);
-      setDataScopeJson('{"scopeType":"All"}');
+      if (editingAssignment) {
+        setPrincipalType(editingAssignment.principalType);
+        setPrincipalKey(editingAssignment.principalKey);
+        setSelectedSetKey(
+          editingAssignment.permissionSetCode || editingAssignment.permissionSetId
+        );
+        const rawJson = editingAssignment.dataScopeJson || '{"scopeType":"All"}';
+        setDataScopeJson(rawJson);
+        try {
+          const parsed = JSON.parse(rawJson);
+          if (parsed && typeof parsed.scopeType === "string") {
+            setSelectedScopeType(parsed.scopeType);
+            if (Array.isArray(parsed.keys)) {
+              setSelectedScopeOptions(
+                parsed.keys
+                  .filter((k: unknown): k is string => typeof k === "string" && k.trim().length > 0)
+                  .map((k: string) => ({ key: k.trim(), label: k.trim() }))
+              );
+            } else {
+              setSelectedScopeOptions([]);
+            }
+          } else {
+            setSelectedScopeType("All");
+            setSelectedScopeOptions([]);
+          }
+        } catch {
+          setSelectedScopeType("All");
+          setSelectedScopeOptions([]);
+        }
+      } else {
+        setPrincipalType("User");
+        setPrincipalKey("");
+        const initialSets = effectivePermissionSets;
+        setSelectedSetKey(initialSets.length > 0 ? initialSets[0].permissionSetCode || initialSets[0].id : "");
+        setSelectedScopeType("All");
+        setSelectedScopeOptions([]);
+        setDataScopeJson('{"scopeType":"All"}');
+      }
       setIsAdvancedJsonOpen(false);
       setValidationError(null);
       setFieldErrors({});
@@ -183,7 +218,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       setTeamSearchText("");
       setIsEditingUser(false);
     }
-  }, [isOpen, effectivePermissionSets]);
+  }, [isOpen, editingAssignment, effectivePermissionSets]);
 
   const handleScopeTypeChange = (newType: string) => {
     setSelectedScopeType(newType);
@@ -409,46 +444,54 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       setValidationError((validation as { issue: { message: string } }).issue.message);
       return;
     }
-    let formattedScopeJson = JSON.stringify(validation.config);
-    if (REQUIRES_KEYS.includes(validation.config.scopeType)) {
-      const resolution = await dataScopeCatalogProvider.resolveKeys(
-        validation.config.scopeType as KeyedDataScopeType,
-        validation.config.keys || [],
-      );
-      if (resolution.unavailableKeys.length > 0) {
-        setValidationError(`${resolution.unavailableKeys.join(", ")} không còn khả dụng.`);
-        return;
+    try {
+      setIsSubmitting(true);
+      let formattedScopeJson = JSON.stringify(validation.config);
+      if (REQUIRES_KEYS.includes(validation.config.scopeType)) {
+        const resolution = await dataScopeCatalogProvider.resolveKeys(
+          validation.config.scopeType as KeyedDataScopeType,
+          validation.config.keys || [],
+        );
+        if (resolution.unavailableKeys.length > 0) {
+          setValidationError(`${resolution.unavailableKeys.join(", ")} không còn khả dụng.`);
+          return;
+        }
+        formattedScopeJson = JSON.stringify({
+          scopeType: validation.config.scopeType,
+          keys: resolution.items.map((item) => item.key),
+        });
       }
-      formattedScopeJson = JSON.stringify({
-        scopeType: validation.config.scopeType,
-        keys: resolution.items.map((item) => item.key),
+
+      const result = await onSave({
+        id: editingAssignment?.id,
+        principalKey: trimmedKey,
+        principalType,
+        permissionSetId: setId,
+        permissionSetCode: setCode,
+        dataScopeJson: formattedScopeJson,
       });
-    }
 
-    const result = await onSave({
-      principalKey: trimmedKey,
-      principalType,
-      permissionSetId: setId,
-      permissionSetCode: setCode,
-      dataScopeJson: formattedScopeJson,
-    });
-
-    if (result.success === true) {
-      onDismiss();
-    } else {
-      setValidationError(result.message);
+      if (result.success === true) {
+        onDismiss();
+      } else {
+        setValidationError(result.message);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
+  const isEditing = Boolean(editingAssignment);
+  const isSaving = isLoading || isSubmitting;
   const isTeamSelectionBlocked =
-    principalType === "SupportTeam" && teamSuggestionState === "loading";
+    !isEditing && principalType === "SupportTeam" && teamSuggestionState === "loading";
 
   const modalFooter = (
     <Stack className="adm-data-scope-footer" horizontal horizontalAlign="end" tokens={{ childrenGap: 10 }}>
       <ModalButton
         variant="ghost"
         onClick={onDismiss}
-        disabled={isLoading}
+        disabled={isSaving}
         style={{
           borderRadius: "6px",
           height: "36px",
@@ -464,8 +507,8 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       </ModalButton>
       <ModalPrimaryButton
         onClick={handleSave}
-        loading={isLoading}
-        disabled={isLoading || isTeamSelectionBlocked}
+        loading={isSaving}
+        disabled={isSaving || isTeamSelectionBlocked}
         style={{
           borderRadius: "6px",
           height: "36px",
@@ -476,7 +519,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
           boxShadow: "0 2px 6px rgba(0, 120, 212, 0.25)",
         }}
       >
-        Lưu Gán quyền
+        {isEditing ? "Cập nhật" : "Lưu Gán quyền"}
       </ModalPrimaryButton>
     </Stack>
   );
@@ -485,7 +528,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onDismiss}
-      title="Tạo Gán phân quyền Mới"
+      title={isEditing ? "Chỉnh sửa Gán Phân quyền" : "Tạo Gán phân quyền Mới"}
       headerIcon="Lock"
       size="medium"
       footer={modalFooter}

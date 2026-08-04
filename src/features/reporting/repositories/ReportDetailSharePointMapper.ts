@@ -47,6 +47,14 @@ export class ReportDetailSharePointMapper {
     };
   }
 
+  public mapSlaRiskTicket(row: Record<string, unknown>): IReportDrilldownRow & { readonly severityLevel: number } {
+    const severity = this.record(row.SeverityId);
+    return {
+      ...this.mapDrilldown(row),
+      severityLevel: this.positiveSeverityLevel(severity.Level),
+    };
+  }
+
   public mapSlaDetail(row: Record<string, unknown>): IReportTicketSlaDetail {
     return {
       ticketSlaId: this.positiveId(row.Id),
@@ -71,6 +79,7 @@ export class ReportDetailSharePointMapper {
       ticketSlaId: this.positiveId(row.Id),
       ticketId: this.lookupId(row, "TicketId"),
       slaDefinitionId: this.lookupId(row, "SLADefinitionId"),
+      startedAt: this.requiredInstant(row.Created),
     };
   }
 
@@ -78,6 +87,7 @@ export class ReportDetailSharePointMapper {
     return {
       slaDefinitionId: this.positiveId(row.Id),
       slaCodeVersion: this.requiredText(row.SlaCodeVersion),
+      severityKey: this.requiredText(this.record(row.SeverityId).SeverityCode),
     };
   }
 
@@ -92,11 +102,15 @@ export class ReportDetailSharePointMapper {
   }
 
   public mapEscalation(row: Record<string, unknown>): IReportEscalationRecord {
-    this.choice(row.ActivityType, ["Escalate"] as const);
+    this.choice(row.SourceModule, ["SLA"] as const);
+    this.choice(row.Status, ["Sent"] as const);
+    const action = this.requiredText(row.ActionType);
+    if (!/^Escalate(?:L1|L2|L3)?$/.test(action)) this.fail();
     return {
       id: this.positiveId(row.Id),
       ticketId: this.lookupId(row, "TicketId"),
-      occurredAt: this.requiredInstant(row.OccurredAt),
+      ticketSlaId: this.lookupId(row, "TicketSLAId"),
+      occurredAt: this.requiredInstant(row.SentAt),
     };
   }
 
@@ -144,6 +158,14 @@ export class ReportDetailSharePointMapper {
     if (value === undefined || value === null) return undefined;
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0) this.fail();
     return value;
+  }
+
+  private positiveSeverityLevel(value: unknown): number {
+    const normalized = this.requiredText(value).trim();
+    if (!/^[1-9]\d*$/.test(normalized)) this.fail();
+    const level = Number(normalized);
+    if (!Number.isSafeInteger(level)) this.fail();
+    return level;
   }
 
   private record(value: unknown): Record<string, unknown> {

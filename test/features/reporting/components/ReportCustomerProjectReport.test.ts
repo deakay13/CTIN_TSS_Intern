@@ -22,12 +22,13 @@ const row: IReportCustomerProjectMetrics = { grain: "CustomerProject", customerC
 const customerOnly: IReportCustomerProjectMetrics = { ...row, grain: "Customer", projectCode: undefined };
 const projectOnly: IReportCustomerProjectMetrics = { ...row, grain: "Project", customerCode: undefined };
 
-it("uses Vietnamese customer/project cards on mobile and preserves N/A", () => {
+it("uses Vietnamese customer/project cards on mobile and shows unavailable values as an em dash", () => {
   const renderer = create(React.createElement(ReportCustomerProjectReport, { layoutMode: "mobile", onDrilldown: jest.fn(), onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row, customerOnly, projectOnly] } }));
   expect(renderer.root.findAllByProps({ "data-report-row": "customer-project-card" })).toHaveLength(3);
   expect(JSON.stringify(renderer.toJSON())).toContain("Chưa cấu hình");
   expect(JSON.stringify(renderer.toJSON())).toContain("Thời gian phản hồi");
-  expect(JSON.stringify(renderer.toJSON())).toContain("N/A");
+  expect(JSON.stringify(renderer.toJSON())).toContain("—");
+  expect(JSON.stringify(renderer.toJSON())).not.toContain("N/A");
   expect(JSON.stringify(renderer.toJSON())).toContain("Loại phiếu: ");
   expect(JSON.stringify(renderer.toJSON())).toContain("Incident: 1");
   expect(JSON.stringify(renderer.toJSON())).toContain("Nguyên nhân gốc: ");

@@ -55,6 +55,7 @@ describe("Ticket SLA SharePoint persistence", () => {
     expect(addItem).toHaveBeenCalledWith("TSS_TicketSLA", expect.objectContaining({
       Title: "TSS-99",
       TicketIdId: 99,
+      SLADefinitionIdId: 1,
       ResponseDueAt: "2026-07-30T00:30:00.000Z",
       OnsiteDueAt: "2026-07-30T01:00:00.000Z",
       WorkaroundDueAt: "2026-07-30T02:00:00.000Z",
@@ -79,7 +80,9 @@ describe("Ticket SLA SharePoint persistence", () => {
     expect(addItem).toHaveBeenCalledWith("TSS_TicketSLAEvents", {
       Title: event.eventKey,
       TicketSLAIdId: 44,
-      EventType: "SLA_STARTED",
+      TicketIdId: 99,
+      EventType: "START",
+      OccurredAt: "2026-07-30T00:00:00.000Z",
     });
     expect(saved.id).toBe(55);
   });
@@ -91,7 +94,7 @@ describe("Ticket SLA SharePoint persistence", () => {
     await repository.getByTicketSlaId(44, 99);
 
     expect(getAllItems).toHaveBeenCalledWith("TSS_TicketSLAEvents", expect.objectContaining({
-      expand: ["TicketSLAId", "Author"],
+      expand: ["TicketSLAId", "TicketId", "Author"],
       filter: "TicketSLAIdId eq 44",
       top: 200,
     }));

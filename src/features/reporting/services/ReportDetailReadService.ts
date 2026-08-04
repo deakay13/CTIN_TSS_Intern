@@ -1,6 +1,7 @@
 import {
   REPORT_DETAIL_PAGE_SIZE,
 } from "../config/reportDetailSharePointSchema";
+import { ENV_TSS_SLA_NOTIFICATION_OUTBOX_CUTOVER_AT } from "@config/EnvConfig";
 import type {
   IReportDetailContext,
   IReportCustomerProjectMetrics,
@@ -19,9 +20,10 @@ import ReportStateReconstructor from "../domain/policies/ReportStateReconstructo
 import ReportDetailContinuationPolicy from "../domain/policies/ReportDetailContinuationPolicy";
 import ReportWorkBudget from "../domain/policies/ReportWorkBudget";
 import ReportCustomerSlaPolicy from "../domain/policies/ReportCustomerSlaPolicy";
+import ReportSlaRiskPriorityPolicy from "../domain/policies/ReportSlaRiskPriorityPolicy";
 import ReportQueryService from "./ReportQueryService";
 import type { IReportRepository, IReportSourceData } from "../repositories/interfaces/IReportRepository";
-import type { IReportDetailRepository } from "../repositories/interfaces/IReportDetailRepository";
+import type { IReportDetailRepository, IReportSlaRiskDetailRepository } from "../repositories/interfaces/IReportDetailRepository";
 import type { IReportDetailReadService } from "./interfaces/IReportDetailReadService";
 
 type ISourceRepository = Pick<IReportRepository, "loadSourceData">;
@@ -32,10 +34,11 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
   private readonly populationPolicy = new ReportMetricPopulationPolicy();
   private readonly continuationPolicy = new ReportDetailContinuationPolicy();
   private readonly customerSlaPolicy = new ReportCustomerSlaPolicy();
+  private readonly slaRiskPriorityPolicy = new ReportSlaRiskPriorityPolicy();
   private readonly sourceRepository: ISourceRepository;
 
   public constructor(
-    private readonly dataRepository: IReportDetailRepository,
+    private readonly dataRepository: IReportDetailRepository & IReportSlaRiskDetailRepository,
     sourceRepository: ISourceRepository,
   ) {
     this.sourceRepository = sourceRepository;
@@ -118,7 +121,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       })
       .sort((left, right) => left - right);
     const [ticketRows, slaRows] = await Promise.all([
-      this.dataRepository.loadTicketRows(riskIds, budget, request.signal),
+      this.dataRepository.loadSlaRiskTicketRows(riskIds, budget, request.signal),
       this.dataRepository.loadSlaRows(riskIds, budget, request.signal),
     ]);
     const ticketsById = new Map(ticketRows.map((row) => [row.ticketId, row]));
@@ -133,20 +136,12 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         status: cutoff.ticketStatusByTicketId.get(id),
         slaStatus,
         resolutionDueAt: sla.resolutionDueAt,
-        remainingMinutes: sla.resolutionDueAt === undefined
-          ? undefined
-          : Math.trunc((Date.parse(sla.resolutionDueAt) - Date.parse(asOfUtc)) / 60000),
+        remainingMinutes: this.slaRiskPriorityPolicy.remainingMinutes(sla.resolutionDueAt, asOfUtc),
       };
     });
-    results.sort((left, right) => {
-      const due = this.compareOptionalInstant(left.resolutionDueAt, right.resolutionDueAt);
-      if (due !== 0) return due;
-      const severity = this.compareCodePoints(left.severityCode, right.severityCode);
-      if (severity !== 0) return severity;
-      const project = this.compareCodePoints(left.projectCode, right.projectCode);
-      return project !== 0 ? project : left.ticketId - right.ticketId;
-    });
-    const rows = results.slice(offset, offset + page.pageSize);
+    results.sort((left, right) => this.slaRiskPriorityPolicy.compare(left, right));
+    const rows = results.slice(offset, offset + page.pageSize)
+      .map(({ severityLevel: _severityLevel, ...row }) => row);
     const nextOffset = offset + rows.length;
     return {
       rows,
@@ -236,23 +231,47 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       const definition = definitionsById.get(ticketSla.slaDefinitionId);
       if (!definition) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
       return {
-        severityKey: ticket.severityCode,
+        severityKey: definition.severityKey,
         slaDefinitionKey: definition.slaCodeVersion,
       };
     };
 
-    return this.customerSlaPolicy.timeline(
-      timeline.events.map((event) => ({
-        id: event.id,
-        ticketId: event.ticketId,
-        eventType: event.eventType,
-        ...resolveDimensions(event.ticketId, event.ticketSlaId),
-      })),
-      timeline.escalations.map((escalation) => ({
-        ticketId: escalation.ticketId,
-        ...resolveDimensions(escalation.ticketId),
-      })),
-    );
+    const ticketSla = timeline.ticketSla.flatMap((snapshot) => {
+      const ticket = ticketsById.get(snapshot.ticketId);
+      const dimensions = resolveDimensions(snapshot.ticketId, snapshot.ticketSlaId);
+      if (!ticket) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+      const terminalAt = ticket.currentStatus === "Resolved"
+        ? ticket.resolvedAt
+        : ticket.currentStatus === "Closed" || ticket.currentStatus === "Cancelled" || ticket.currentStatus === "Soft Deleted"
+          ? ticket.closedAt
+          : undefined;
+      // A terminal state without its transition timestamp cannot safely enter a
+      // historical denominator. Fail closed until the Ticket source exposes it.
+      if ((ticket.currentStatus === "Cancelled" || ticket.currentStatus === "Soft Deleted") && !terminalAt) return [];
+      return [{ ticketSlaId: snapshot.ticketSlaId, ticketId: snapshot.ticketId, startedAt: snapshot.startedAt, terminalAt, ...dimensions }];
+    });
+    return this.customerSlaPolicy.timeline({
+      fromInclusiveUtc: normalizedQuery.dateRange.fromInclusive,
+      toExclusiveUtc: normalizedQuery.dateRange.toExclusive,
+      cutoverAtUtc: this.slaNotificationCutoverAt(),
+      ticketSla,
+      events: timeline.events.map((event) => ({ id: event.id, ticketSlaId: event.ticketSlaId, occurredAt: event.occurredAt, eventType: event.eventType })),
+      escalations: timeline.escalations.map((event) => ({ id: event.id, ticketSlaId: event.ticketSlaId, occurredAt: event.occurredAt })),
+    });
+  }
+
+  private slaNotificationCutoverAt(): string | undefined {
+    const raw = typeof ENV_TSS_SLA_NOTIFICATION_OUTBOX_CUTOVER_AT === "string"
+      ? ENV_TSS_SLA_NOTIFICATION_OUTBOX_CUTOVER_AT.trim()
+      : "";
+    if (!raw || raw === "disabled") return undefined;
+    const parsed = Date.parse(raw);
+    if (!Number.isFinite(parsed) || new Date(parsed).toISOString() !== raw) throw new Error("REPORT_SLA_TIMELINE_CUTOVER_INVALID");
+    const local = new Date(parsed + 7 * 60 * 60 * 1000);
+    if (local.getUTCHours() !== 0 || local.getUTCMinutes() !== 0 || local.getUTCSeconds() !== 0 || local.getUTCMilliseconds() !== 0) {
+      throw new Error("REPORT_SLA_TIMELINE_CUTOVER_INVALID");
+    }
+    return raw;
   }
 
   private async loadSource(
@@ -384,16 +403,6 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
   private assertUtcInstant(value: unknown): string {
     if (typeof value !== "string" || !Number.isFinite(Date.parse(value)) || new Date(Date.parse(value)).toISOString() !== value) throw new Error("REPORT_DETAIL_REQUEST_INVALID");
     return value;
-  }
-
-  private compareOptionalInstant(left: string | undefined, right: string | undefined): number {
-    if (left === undefined) return right === undefined ? 0 : 1;
-    if (right === undefined) return -1;
-    return Date.parse(left) - Date.parse(right);
-  }
-
-  private compareCodePoints(left: string, right: string): number {
-    return left < right ? -1 : left > right ? 1 : 0;
   }
 
   private indexUnique<T>(rows: readonly T[], key: (row: T) => number): Map<number, T> {

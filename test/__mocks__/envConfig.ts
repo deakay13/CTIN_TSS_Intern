@@ -58,5 +58,6 @@ export const ENV_TSS_INTAKE_REQUESTS_LIST_TITLE = "TSS_IntakeRequests";
 export const ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE = "TSS_IntakeAttachments";
 export const ENV_TSS_INTEGRATION_LOGS_LIST_TITLE = "TSS_IntegrationLogs";
 export const ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE = "TSS_NotificationLogs";
+export const ENV_TSS_SLA_NOTIFICATION_OUTBOX_CUTOVER_AT = "";
 export const ENV_TSS_REPORT_SAVED_VIEWS_LIST_TITLE = "TSS_ReportSavedViews";
 export const ENV_TSS_REPORT_SUMMARY_LIST_TITLE = "TSS_ReportSummary";

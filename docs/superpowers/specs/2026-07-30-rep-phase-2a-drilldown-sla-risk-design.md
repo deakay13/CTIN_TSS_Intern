@@ -110,9 +110,14 @@ Rules:
   `At Risk` and `Breached` rows inside the exact resolved REP-1 query.
 - The bounded repository page size is `1..200` and continuation tokens remain
   bound to the normalized query, resolved scope and SLA Risk population.
-- Ordering is the replaceable `TECH-MIN` sequence: stored resolution due instant
-  ascending, Severity code, Project code, then Ticket ID. BA may replace this
-  technical order without changing membership semantics.
+- Remaining time is `max(0, trunc((ResolutionDueAt - asOfUtc) / 60,000))`.
+  A missing snapshot deadline remains unavailable (`N/A`) and sorts last.
+- The BA-approved priority sequence is remaining time ascending, numeric
+  `TSS_Severity.Level` ascending, Project code ascending, then Ticket ID.
+  `Level` must be a positive integer; malformed catalog data fails safely
+  instead of falling back to Severity code ordering.
+- `ProjectCode` is a deterministic tie-break only. `TSS_ProjectSLAMappings.Priority`
+  selects an SLA mapping and does not prioritize SLA Risk tickets.
 - The UI does not add priority scores, recommendations or escalation actions.
 
 ### 5.3 Overdue wording
@@ -120,7 +125,8 @@ Rules:
 BA names “SLA Risk và Overdue” but does not define an independent Overdue
 formula in REP. REP-2A may display a `Breached` SLA state supplied by the
 contract. It must not create a second overdue calculation from current time or
-deadline without a BA rule. Workload `overdue` remains `BA-OPEN-06`.
+deadline without a BA rule. Workload `overdue` follows its separate closed
+`BA-OPEN-06` cutoff rule; Worklog aggregation remains open.
 
 ## 6. Out Of Scope
 
@@ -251,7 +257,7 @@ SLA Risk:
 Dashboard query
   → source Ticket SLA snapshot/status
   → scoped SLA Risk rows
-  → replaceable TECH-MIN order (due, Severity, Project, Ticket ID)
+  → remaining time, Severity Level, Project, Ticket ID priority
   → widget/card/table
 ```
 
@@ -345,7 +351,7 @@ or custom sorting controls; they must not be added.
 | `BA-OPEN-01` | Mock `DrilldownRead`/`SlaRiskRead` capabilities with BA actors | Production action mapping |
 | `BA-OPEN-03` | Same mock query/timezone as KPI | Production time-field formula |
 | `BA-OPEN-04` | Shared `ReportMetricPopulationPolicy` keeps REP-1 KPI and drill-down membership aligned | Divergent KPI/drill-down predicates |
-| `BA-OPEN-05` | Reconstructed At Risk/Breached membership and replaceable `TECH-MIN` deterministic order | Treating the technical order as a final BA priority rule |
+| `BA-OPEN-05` (closed) | Reconstructed At Risk/Breached membership; remaining time, numeric Severity Level, Project and Ticket ID priority | No additional Overdue state/formula; Workload uses its separate closed `BA-OPEN-06` cutoff rule and keeps Worklog aggregation open |
 | `BA-OPEN-13` | Fixture-provided Unassigned population | Production Team/Assignee predicate |
 | `BA-OPEN-14` | Preserve resolved query timezone | Choosing tenant/user precedence |
 | `BA-OPEN-15` | Reuse applied Dashboard period | Choosing a separate direct-entry default |

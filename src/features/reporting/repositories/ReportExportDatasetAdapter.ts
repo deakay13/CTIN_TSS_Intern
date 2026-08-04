@@ -90,14 +90,25 @@ const CUSTOMER_COLUMNS: readonly IReportExportColumn[] = [
 ];
 
 const SLA_COLUMNS: readonly IReportExportColumn[] = [
+  { key: "day", label: "Ngày" },
   { key: "severityKey", label: "Mức độ" },
   { key: "slaDefinitionKey", label: "Định nghĩa SLA" },
-  { key: "ticketCount", label: "Số phiếu" },
-  { key: "warningCount", label: "Số cảnh báo" },
-  { key: "breachCount", label: "Số vi phạm" },
-  { key: "pauseCount", label: "Số lần tạm dừng" },
-  { key: "resumeCount", label: "Số lần tiếp tục" },
-  { key: "escalationCount", label: "Số lần chuyển cấp" },
+  { key: "eligibleTicketSlaCount", label: "SLA đủ điều kiện" },
+  { key: "warningEventCount", label: "Cảnh báo - số event" },
+  { key: "warningAffectedTicketSlaCount", label: "Cảnh báo - SLA ảnh hưởng" },
+  { key: "warningRate", label: "Cảnh báo - tỷ lệ" },
+  { key: "breachEventCount", label: "Vi phạm - số event" },
+  { key: "breachAffectedTicketSlaCount", label: "Vi phạm - SLA ảnh hưởng" },
+  { key: "breachRate", label: "Vi phạm - tỷ lệ" },
+  { key: "pauseEventCount", label: "Tạm dừng - số event" },
+  { key: "pauseAffectedTicketSlaCount", label: "Tạm dừng - SLA ảnh hưởng" },
+  { key: "pauseRate", label: "Tạm dừng - tỷ lệ" },
+  { key: "resumeEventCount", label: "Tiếp tục - số event" },
+  { key: "resumeAffectedTicketSlaCount", label: "Tiếp tục - SLA ảnh hưởng" },
+  { key: "resumeRate", label: "Tiếp tục - tỷ lệ" },
+  { key: "escalationEventCount", label: "Chuyển cấp - số event" },
+  { key: "escalationAffectedTicketSlaCount", label: "Chuyển cấp - SLA ảnh hưởng" },
+  { key: "escalationRate", label: "Chuyển cấp - tỷ lệ" },
 ];
 
 const abortError = (): Error => {
@@ -262,14 +273,25 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
 
   private slaDataset(rows: readonly IReportSlaTimelineMetrics[]): IReportExportDataset {
     return frozenDataset(SLA_COLUMNS, rows.map((row) => ({
+      day: stringOrNull(row.day),
       severityKey: stringOrNull(row.severityKey),
       slaDefinitionKey: stringOrNull(row.slaDefinitionKey),
-      ticketCount: numberOrNull(row.ticketCount),
-      warningCount: numberOrNull(row.warningCount),
-      breachCount: numberOrNull(row.breachCount),
-      pauseCount: numberOrNull(row.pauseCount),
-      resumeCount: numberOrNull(row.resumeCount),
-      escalationCount: numberOrNull(row.escalationCount),
+      eligibleTicketSlaCount: numberOrNull(row.eligibleTicketSlaCount),
+      warningEventCount: numberOrNull(row.warning.eventCount),
+      warningAffectedTicketSlaCount: numberOrNull(row.warning.affectedTicketSlaCount),
+      warningRate: row.warning.availability === "available" ? numberOrNull(row.warning.rate) : null,
+      breachEventCount: numberOrNull(row.breach.eventCount),
+      breachAffectedTicketSlaCount: numberOrNull(row.breach.affectedTicketSlaCount),
+      breachRate: row.breach.availability === "available" ? numberOrNull(row.breach.rate) : null,
+      pauseEventCount: numberOrNull(row.pause.eventCount),
+      pauseAffectedTicketSlaCount: numberOrNull(row.pause.affectedTicketSlaCount),
+      pauseRate: row.pause.availability === "available" ? numberOrNull(row.pause.rate) : null,
+      resumeEventCount: numberOrNull(row.resume.eventCount),
+      resumeAffectedTicketSlaCount: numberOrNull(row.resume.affectedTicketSlaCount),
+      resumeRate: row.resume.availability === "available" ? numberOrNull(row.resume.rate) : null,
+      escalationEventCount: numberOrNull(row.escalation.eventCount),
+      escalationAffectedTicketSlaCount: numberOrNull(row.escalation.affectedTicketSlaCount),
+      escalationRate: row.escalation.availability === "available" ? numberOrNull(row.escalation.rate) : null,
     })));
   }
 

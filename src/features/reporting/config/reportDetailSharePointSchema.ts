@@ -1,5 +1,6 @@
 import {
   ENV_TSS_SLA_DEFINITIONS_LIST_TITLE,
+  ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE,
   ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE,
   ENV_TSS_TICKET_SLA_EVENTS_LIST_TITLE,
   ENV_TSS_TICKET_SLA_LIST_TITLE,
@@ -8,6 +9,7 @@ import {
 
 export const REPORT_DETAIL_LISTS = {
   slaDefinitions: ENV_TSS_SLA_DEFINITIONS_LIST_TITLE,
+  notificationLogs: ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE,
   tickets: ENV_TSS_TICKETS_LIST_TITLE,
   ticketActivities: ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE,
   ticketSlaEvents: ENV_TSS_TICKET_SLA_EVENTS_LIST_TITLE,
@@ -24,6 +26,7 @@ export const REPORT_DETAIL_TICKET_FIELDS = {
   primaryAssignee: "PrimaryAssignee",
   severity: "SeverityId",
   created: "Created",
+  resolvedAt: "ResolvedAt",
   closedAt: "ClosedAt",
   ticketType: "TicketType",
 } as const;
@@ -42,6 +45,7 @@ export const REPORT_DETAIL_SLA_FIELDS = {
 export const REPORT_DETAIL_SLA_DEFINITION_FIELDS = {
   id: "Id",
   codeVersion: "SlaCodeVersion",
+  severity: "SeverityId",
 } as const;
 
 // These internal names are confirmed by the existing REP-0 source schema.
@@ -61,6 +65,16 @@ export const REPORT_DETAIL_SLA_EVENT_FIELDS = {
   ticketSla: "TicketSLAId",
   eventType: "EventType",
   occurredAt: "OccurredAt",
+} as const;
+
+export const REPORT_DETAIL_NOTIFICATION_FIELDS = {
+  id: "Id",
+  sourceModule: "SourceModule",
+  ticket: "TicketId",
+  ticketSla: "TicketSLAId",
+  actionType: "ActionType",
+  status: "Status",
+  sentAt: "SentAt",
 } as const;
 
 export const REPORT_DETAIL_PAGE_SIZE = 200;

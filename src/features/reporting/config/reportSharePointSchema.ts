@@ -34,6 +34,7 @@ export const REPORT_TICKET_FIELDS = {
   assignedTeam: "AssignedTeamId",
   ticketType: "TicketType",
   created: "Created",
+  resolvedAt: "ResolvedAt",
   closedAt: "ClosedAt",
   severity: "SeverityId",
   primaryAssignee: "PrimaryAssignee",

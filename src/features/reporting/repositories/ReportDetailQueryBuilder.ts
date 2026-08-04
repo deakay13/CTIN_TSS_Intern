@@ -1,6 +1,7 @@
 import type { IResolvedReportFilter } from "../domain/models/ReportFilterOptions";
 import {
   REPORT_DETAIL_ACTIVITY_FIELDS,
+  REPORT_DETAIL_NOTIFICATION_FIELDS,
   REPORT_DETAIL_SLA_DEFINITION_FIELDS,
   REPORT_DETAIL_SLA_EVENT_FIELDS,
   REPORT_DETAIL_SLA_FIELDS,
@@ -61,21 +62,23 @@ export class ReportDetailQueryBuilder {
     ].join(" and ");
   }
 
-  public escalations(
+  public slaEscalations(
     ticketIds: readonly number[],
     fromInclusiveUtc: string,
     toExclusiveUtc: string,
   ): string {
     this.assertUtcRange(fromInclusiveUtc, toExclusiveUtc);
     const tickets = this.numericGroup(
-      `${REPORT_DETAIL_ACTIVITY_FIELDS.ticket}/Id`,
+      `${REPORT_DETAIL_NOTIFICATION_FIELDS.ticket}/Id`,
       ticketIds,
     );
     if (!tickets) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
     return [
-      `${REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt} ge '${fromInclusiveUtc}'`,
-      `${REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt} lt '${toExclusiveUtc}'`,
-      `${REPORT_DETAIL_ACTIVITY_FIELDS.activityType} eq 'Escalate'`,
+      `${REPORT_DETAIL_NOTIFICATION_FIELDS.sourceModule} eq 'SLA'`,
+      `${REPORT_DETAIL_NOTIFICATION_FIELDS.status} eq 'Sent'`,
+      this.textGroup(REPORT_DETAIL_NOTIFICATION_FIELDS.actionType, ["EscalateL1", "EscalateL2", "EscalateL3"]),
+      `${REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt} ge '${fromInclusiveUtc}'`,
+      `${REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt} lt '${toExclusiveUtc}'`,
       tickets,
     ].join(" and ");
   }

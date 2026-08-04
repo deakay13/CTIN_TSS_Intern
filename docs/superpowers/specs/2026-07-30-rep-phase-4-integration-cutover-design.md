@@ -625,10 +625,10 @@ changes. It documents the reversible code binding only.
 | `BA-OPEN-02` Saved View actions/duplicate semantics | Adapter seam only | Owner-index query evidence | Owner/share negative tests | `STOP` Saved View production mutation/share |
 | `BA-OPEN-03` metric time basis | Source dates mapped | `STOP` final metric clauses | Fixture identities only where approved | `STOP` affected production reports |
 | `BA-OPEN-04` subset semantics | Map facts only | `STOP` Critical/Unassigned/AtRisk/Breached clauses | No invented Open intersection | `STOP` affected KPI production binding |
-| `BA-OPEN-05` SLA Risk population/order | Map fields only | `STOP` final membership/order | Fixture rows/order not treated as BA | `STOP` production behavior |
-| `BA-OPEN-06` workload overdue/missing duration | Preserve source values | `STOP` final aggregate | Missing remains unavailable | `STOP` affected workload behavior |
+| `BA-OPEN-05` (closed) SLA Risk population/order | Map Ticket SLA snapshot/status and `SeverityId/Level` | Reconstruct only `At Risk`/`Breached`; sort remaining time, Level, Project, Ticket ID | Test zero-clamped remaining time and deterministic pagination | `GO` production behavior; no independent Overdue formula |
+| `BA-OPEN-06` (partial) workload overdue/missing duration | Map Ticket SLA snapshot/events and Ticket status activities | `GO` distinct active `Breached` count at `toExclusive`; `STOP` Worklog aggregate/completeness rule | Missing duration remains unavailable | `GO` Overdue; `STOP` Worklog behavior |
 | `BA-OPEN-07` time aggregate/Top | Preserve source values | `STOP` final aggregate/order | Missing remains unavailable | `STOP` affected Customer/Project behavior |
-| `BA-OPEN-08` timeline ratio/bucket | Map events only | `STOP` ratio/bucket query | Event preservation only | `STOP` affected ratio/timeline behavior |
+| `BA-OPEN-08` (closed) timeline ratio/bucket | Map SLA event, TicketSLA snapshot, SLA Definition version và SLA notification outbox | `GO` daily bucket `Asia/Ho_Chi_Minh`; distinct TicketSLA numerator/eligible denominator | Pre/giao cắt outbox cutover: escalation unavailable, không là `0` | `GO` sau schema inspection, outbox runtime và cutover đầu ngày |
 | `BA-OPEN-09` PDF path | Port unbound | Not applicable | Disabled-path test | CSV/Excel only; `STOP` PDF |
 | `BA-OPEN-10` limits/background | Injected seam | No production number | Unavailable-path test | `STOP` background/limit binding |
 | `BA-OPEN-11` SharedScope encoding | Opaque string only | Verified indexed field only | Cannot grant scope by itself | `STOP` shared selector/encoding |

@@ -37,6 +37,7 @@ export const PROJECT_SLA_MAPPING_FIELDS = {
 
 export const TICKET_SLA_FIELDS = {
   ticketLookup: "TicketId",
+  definitionLookup: "SLADefinitionId",
   responseDueAt: "ResponseDueAt",
   onsiteDueAt: "OnsiteDueAt",
   workaroundDueAt: "WorkaroundDueAt",
@@ -48,12 +49,30 @@ export const TICKET_SLA_FIELDS = {
 
 export const TICKET_SLA_EVENT_FIELDS = {
   ticketSlaLookup: "TicketSLAId",
+  ticketLookup: "TicketId",
   eventType: "EventType",
+  occurredAt: "OccurredAt",
 } as const;
 
 export const SLA_NOTIFICATION_LOG_FIELDS = {
   entityKey: "EntityKey",
   channel: "Channel",
+  sourceModule: "SourceModule",
+  idempotencyKey: "IdempotencyKey",
+  ticketLookup: "TicketId",
+  ticketSlaLookup: "TicketSLAId",
+  projectLookup: "ProjectId",
+  slaDefinitionLookup: "SLADefinitionId",
+  warningRuleLookup: "WarningRuleId",
+  target: "Target",
+  actionType: "ActionType",
+  status: "Status",
+  recipientsJson: "RecipientsJson",
+  retryCount: "RetryCount",
+  maxRetries: "MaxRetries",
+  nextAttemptAt: "NextAttemptAt",
+  sentAt: "SentAt",
+  lastError: "LastError",
 } as const;
 
 /**
@@ -67,9 +86,9 @@ export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
   calendars: ["TimeZoneId"],
   calendarDays: ["Date"],
   mappings: ["ProjectId", "SeverityId", "SlaDefinitionId"],
-  ticketSla: ["TicketId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
-  ticketSlaEvents: ["TicketSLAId", "EventType"],
-  notificationLogs: ["EntityKey", "Channel"],
+  ticketSla: ["TicketId", "SLADefinitionId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
+  ticketSlaEvents: ["TicketSLAId", "TicketId", "EventType", "OccurredAt"],
+  notificationLogs: ["EntityKey", "Channel", "SourceModule", "IdempotencyKey", "TicketId", "TicketSLAId", "ProjectId", "SLADefinitionId", "WarningRuleId", "Target", "ActionType", "Status", "RecipientsJson", "RetryCount", "MaxRetries", "NextAttemptAt", "SentAt", "LastError"],
 } as const;
 
 /** Critical fields confirmed by the 2026-07-30 schema checklist. */

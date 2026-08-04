@@ -42,6 +42,7 @@ const TICKET_SELECT = [
   `${REPORT_TICKET_FIELDS.assignedTeam}/Id`,
   REPORT_TICKET_FIELDS.ticketType,
   REPORT_TICKET_FIELDS.created,
+  REPORT_TICKET_FIELDS.resolvedAt,
   REPORT_TICKET_FIELDS.closedAt,
   `${REPORT_TICKET_FIELDS.severity}/Id`,
   `${REPORT_TICKET_FIELDS.severity}/SeverityCode`,

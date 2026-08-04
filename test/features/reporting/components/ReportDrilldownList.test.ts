@@ -71,6 +71,17 @@ describe("ReportDrilldownList", () => {
     expect(JSON.stringify(renderer.toJSON())).not.toContain("In Progress");
   });
 
+  it("shows an em dash when a ticket has no SLA status", () => {
+    const renderer = create(React.createElement(ReportDrilldownList, {
+      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket({ slaStatus: undefined })] } },
+      layoutMode: "desktop",
+      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry: jest.fn(), onClose: jest.fn(),
+    }));
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("—");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("N/A");
+  });
+
   it("keeps the horizontal table region keyboard reachable and disables Previous on page one", () => {
     const onPrevious = jest.fn();
     const renderer = create(React.createElement(ReportDrilldownList, {

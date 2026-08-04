@@ -15,6 +15,7 @@ import * as React from "react";
 import type { IReportDrilldownRow } from "../../domain/models/ReportDetailModels";
 import type { ReportTicketStatus } from "../../domain/models/ReportFacts";
 import type { IReportDrilldownState } from "../../viewmodels/useReportDrilldownVM";
+import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import styles from "./ReportPhase2.module.scss";
 
 export type ReportPhase2LayoutMode = "mobile" | "tablet" | "desktop";
@@ -33,7 +34,7 @@ export interface IReportDrilldownListProps {
 
 const publicErrorMessage = (): string => "Không thể tải danh sách phiếu. Vui lòng thử lại.";
 
-const renderStatus = (value: string | undefined): string => value || "N/A";
+const renderStatus = (value: string | undefined): string => value || REPORT_UNAVAILABLE_DISPLAY;
 
 const TICKET_STATUS_LABELS: Readonly<Record<ReportTicketStatus, string>> = {
   New: "Mới",
