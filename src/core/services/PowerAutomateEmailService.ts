@@ -32,13 +32,16 @@ export interface IEmailNotificationPayload {
 }
 
 export class PowerAutomateEmailService {
-  private context: WebPartContext;
+  private context?: WebPartContext;
 
-  constructor(context: WebPartContext) {
+  constructor(context?: WebPartContext) {
     this.context = context;
   }
 
-  public async sendEmail(
+  /**
+   * Static helper cho phép gửi mail trực tiếp tới Webhook cấu hình trong biến môi trường (.env).
+   */
+  public static async sendDirectEmail(
     payload: IEmailNotificationPayload,
   ): Promise<boolean> {
     if (ENV_DISABLE_NOTIFICATIONS) {
@@ -47,31 +50,20 @@ export class PowerAutomateEmailService {
     }
 
     if (!ENV_POWER_AUTOMATE_FLOW_URL) {
-      logger.warn("ENV_POWER_AUTOMATE_FLOW_URL not configured — skipping");
+      logger.warn("ENV_POWER_AUTOMATE_FLOW_URL not configured in .env — skipping email");
       return false;
     }
 
-    logger.log("Sending email", {
+    logger.log("Sending direct email via Power Automate Webhook", {
       To: `${payload.receiver.name} <${payload.receiver.email}>`,
-      CC: payload.cc?.map((c) => `${c.name} <${c.email}>`) || [],
       Subject: payload.subject,
     });
 
     try {
-      if (!this.context.aadTokenProviderFactory) {
-        logger.error("aadTokenProviderFactory not available");
-        return false;
-      }
-
-      const tokenProvider: AadTokenProvider =
-        await this.context.aadTokenProviderFactory.getTokenProvider();
-      const token = await tokenProvider.getToken(POWER_AUTOMATE_RESOURCE);
-
       const response = await fetch(ENV_POWER_AUTOMATE_FLOW_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(payload),
       });
@@ -88,6 +80,12 @@ export class PowerAutomateEmailService {
       logger.error("Exception sending email:", error);
       return false;
     }
+  }
+
+  public async sendEmail(
+    payload: IEmailNotificationPayload,
+  ): Promise<boolean> {
+    return PowerAutomateEmailService.sendDirectEmail(payload);
   }
 }
 

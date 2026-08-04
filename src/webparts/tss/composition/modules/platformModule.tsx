@@ -12,9 +12,10 @@ import {
   type IReportRuntimeAccess,
 } from "@features/reporting";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
-import { ListPage } from "@features/tickets/pages/listPage/ListPage";
+import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/TicketCreateRoutePage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
-import { TicketIntakeRoutePage } from "@features/tickets/pages/intakePage/TicketIntakeRoutePage";
+import { ListPage } from "@features/tickets/pages/listPage/ListPage";
+import { IntakeRoutePage } from "@features/intakeRequest";
 import type { ITssPageModule } from "../combineTssPageModules";
 import { ReportRuntimeAccessResolver } from "../reporting/ReportRuntimeAccessResolver";
 
@@ -112,11 +113,14 @@ export const usePlatformPageModule = (
         dashboard: (
           <ReportDashboardRoute context={context} currentUser={currentUser} />
         ),
+        intakeRequest: (
+          <IntakeRoutePage />
+        ),
         tickets: (
           <ListPage access={adm.access} dataSource={platform.ticketDataSource} />
         ),
         ticketIntake: (
-          <TicketIntakeRoutePage
+          <TicketCreateRoutePage
             dataSource={platform.ticketIntakeDataSource}
             initialValues={{
               summary: "",

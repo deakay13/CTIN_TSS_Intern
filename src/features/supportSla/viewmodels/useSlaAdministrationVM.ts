@@ -1,10 +1,12 @@
 import * as React from "react";
 
 import type { ISupportAccess } from "@features/supportAccess";
+import type { TicketSeverity } from "@features/supportCore";
 
 import type { IBusinessCalendar } from "../models/IBusinessCalendar";
 import type { ISlaAdministrationDataSource } from "../models/ISlaAdministrationDataSource";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
+import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
@@ -76,6 +78,8 @@ export const useSlaAdministrationVM = (
     React.useState<readonly IBusinessCalendar[]>([]);
   const [mappings, setMappings] =
     React.useState<readonly ISlaProjectSlaMapping[]>([]);
+  const [projects, setProjects] =
+    React.useState<readonly ISlaProjectOption[]>([]);
   const [ticketSla, setTicketSla] =
     React.useState<ITicketSlaAggregate>(EMPTY_TICKET_SLA);
   const [notificationLogs, setNotificationLogs] =
@@ -89,13 +93,19 @@ export const useSlaAdministrationVM = (
     let disposed = false;
     setIsLoading(true);
     setError(undefined);
-    dataSource.load()
-      .then((snapshot) => {
+    Promise.all([
+      dataSource.load(),
+      dataSource.getProjectOptions
+        ? dataSource.getProjectOptions()
+        : Promise.resolve([]),
+    ])
+      .then(([snapshot, projectOptions]) => {
         if (disposed) return;
         setPolicies(snapshot.policies);
         setWarnings(snapshot.warnings);
         setCalendars(snapshot.calendars);
         setMappings(snapshot.mappings);
+        setProjects(projectOptions);
         setTicketSla(snapshot.ticketSla);
         setNotificationLogs(snapshot.notificationLogs);
         setIsLoading(false);
@@ -111,6 +121,7 @@ export const useSlaAdministrationVM = (
   }, [dataSource]);
 
   const canManageCatalog = commandActor.role === "SlaAdmin";
+  const canOperateSla = !!access?.isActive;
   const requireCatalogAdmin = React.useCallback(() => {
     if (!canManageCatalog) {
       throw new Error("Actor is not authorized to manage the SLA catalog.");
@@ -218,7 +229,7 @@ export const useSlaAdministrationVM = (
 
   const preview = React.useCallback((
     projectId: number,
-    severity: "Critical" | "High" | "Medium" | "Low",
+    severity: TicketSeverity,
   ) => resolverRef.current!.resolve(
     projectId,
     severity,
@@ -231,6 +242,9 @@ export const useSlaAdministrationVM = (
     candidate: ITicketSlaAggregate,
   ): Promise<boolean> => {
     try {
+      if (!canOperateSla) {
+        throw new Error("Bạn không có quyền ADM để thao tác SLA.");
+      }
       const saved = await dataSource.saveTicketSla(candidate);
       setTicketSla(saved);
       setError(undefined);
@@ -239,7 +253,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể lưu Ticket SLA."));
       return false;
     }
-  }, [dataSource]);
+  }, [canOperateSla, dataSource]);
 
   const monitorTicket = React.useCallback(async (): Promise<boolean> =>
     persistTicket(lifecycleRef.current!.evaluate(
@@ -330,6 +344,9 @@ export const useSlaAdministrationVM = (
 
   const evaluateNotifications = React.useCallback(async (): Promise<boolean> => {
     try {
+      if (!canOperateSla) {
+        throw new Error("Bạn không có quyền ADM để đánh giá SLA notification.");
+      }
       const startedAt = ticketSla.snapshot.projection?.startedAt;
       if (!startedAt) throw new Error("Ticket SLA is not configured.");
       const asOf = new Date(startedAt.getTime() + 16 * 60 * 1000);
@@ -352,7 +369,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể evaluate SLA notifications."));
       return false;
     }
-  }, [dataSource, ticketSla, warnings]);
+  }, [canOperateSla, dataSource, ticketSla, warnings]);
 
   const updateNotification = React.useCallback(async (
     key: string,
@@ -412,6 +429,7 @@ export const useSlaAdministrationVM = (
     warnings,
     calendars,
     mappings,
+    projects,
     ticketSla,
     ticketSlaReadModel,
     notificationLogs,
@@ -419,6 +437,7 @@ export const useSlaAdministrationVM = (
     nextSlaActionAt,
     commandActor,
     canManageCatalog,
+    canOperateSla,
     isLoading,
     error,
     publish,

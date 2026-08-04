@@ -15,7 +15,7 @@ import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import styles from "./SlaForms.module.scss";
 
 const TODAY = (): string => new Date().toISOString().slice(0, 10);
-const SEVERITY_OPTIONS = ["Critical", "High", "Medium", "Low"]
+const SEVERITY_OPTIONS = ["Critical", "Major", "High", "Medium", "Low"]
   .map((value) => ({ value, label: value }));
 const STATUS_OPTIONS = SLA_POLICY_LIFECYCLE_STATUSES
   .map((value) => ({ value, label: value }));

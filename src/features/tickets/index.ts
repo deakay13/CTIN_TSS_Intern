@@ -9,6 +9,8 @@ export { default as TicketNumberService } from "./services/TicketNumberService";
 export { default as TicketContextResolutionService } from "./services/TicketContextResolutionService";
 export { default as TicketEventRepository } from "./repositories/TicketEventRepository";
 export { default as TicketRepository } from "./repositories/TicketRepository";
+export { TicketCreatePage } from "./pages/createPage/TicketCreatePage";
+export { TicketCreateRoutePage } from "./pages/createPage/TicketCreateRoutePage";
 export type {
   IAssignTicketCommand,
   IChangeTicketStatusCommand,

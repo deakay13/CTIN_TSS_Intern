@@ -10,6 +10,7 @@ import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaMappingFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
+import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../pages/SlaManagementPage.module.scss";
 
 export const SlaMappingsSection: React.FC<{
@@ -18,40 +19,56 @@ export const SlaMappingsSection: React.FC<{
   const toast = useToast();
   const [seed, setSeed] = React.useState<ISlaProjectSlaMapping>();
   const [formOpen, setFormOpen] = React.useState(false);
+  const [searchText, setSearchText] = React.useState("");
+  const [selectedSeverity, setSelectedSeverity] = React.useState("all");
   const today = new Date().toISOString().slice(0, 10);
   const effectiveMappings = vm.mappings.filter((mapping) =>
     mapping.effectiveFrom <= today &&
     (!mapping.effectiveTo || mapping.effectiveTo >= today));
+  const projectLabel = React.useCallback((projectId: number): string => {
+    const project = vm.projects.find((item) => item.id === projectId);
+    return project ? `${project.code} · ${project.name}` : `Project #${projectId}`;
+  }, [vm.projects]);
+  const filteredMappings = React.useMemo(() => {
+    const query = searchText.trim().toLowerCase();
+    return vm.mappings.filter((mapping) => {
+      const policy = vm.policies.find((item) => item.id === mapping.slaDefinitionId);
+      const matchesSeverity = selectedSeverity === "all" || mapping.severity === selectedSeverity;
+      const haystack = [projectLabel(mapping.projectId), mapping.projectId, mapping.severity, policy?.code, policy?.version].join(" ").toLowerCase();
+      return matchesSeverity && (!query || haystack.indexOf(query) >= 0);
+    });
+  }, [projectLabel, searchText, selectedSeverity, vm.mappings, vm.policies]);
+  const severities = React.useMemo(() => Array.from(new Set(vm.mappings.map((item) => item.severity))).sort(), [vm.mappings]);
 
   const columns = React.useMemo<Column<ISlaProjectSlaMapping>[]>(() => [
     {
       id: "project",
-      title: "Project",
+      title: "Dự án",
       width: "100px",
       sortAccessor: (mapping) => mapping.projectId,
-      render: (mapping) => mapping.projectId,
+       render: (mapping) => projectLabel(mapping.projectId),
     },
     {
       id: "severity",
-      title: "Severity",
+      title: "Mức độ",
       width: "110px",
       render: (mapping) => mapping.severity,
     },
     {
       id: "sla",
-      title: "SLA snapshot",
+      title: "Bản chụp SLA",
       width: "170px",
       render: (mapping) => {
         const policy = vm.policies.find((item) =>
           item.id === mapping.slaDefinitionId);
         return policy
-          ? `${policy.code} · v${policy.version}`
+          ? `${policy.code} · ${policy.version}`
           : mapping.slaDefinitionId;
       },
     },
     {
       id: "priority",
-      title: "Priority",
+      title: "Độ ưu tiên",
       width: "90px",
       sortAccessor: (mapping) => mapping.priority,
       render: (mapping) => mapping.priority,
@@ -72,21 +89,21 @@ export const SlaMappingsSection: React.FC<{
       title: "Thao tác",
       sticky: "right",
       right: 0,
-      width: "120px",
+      width: "64px",
+      align: "center",
       render: (mapping) => vm.canManageCatalog ? (
-        <ActionButton
-          iconName="Edit"
-          label="Chỉnh sửa"
-          onClick={() => {
-            setSeed(mapping);
-            setFormOpen(true);
-          }}
-          size="small"
-          variant="ghost"
+        <SlaOverflowActions
+          ariaLabel={`Thao tác với mapping ${mapping.projectId}`}
+          actions={[{
+            key: "edit",
+            text: "Chỉnh sửa",
+            iconName: "Edit",
+            onClick: () => { setSeed(mapping); setFormOpen(true); },
+          }]}
         />
-      ) : null,
+      ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
     },
-  ], [vm.canManageCatalog, vm.policies]);
+  ], [projectLabel, vm.canManageCatalog, vm.policies]);
 
   return (
     <>
@@ -107,42 +124,48 @@ export const SlaMappingsSection: React.FC<{
         },
       ]} />
       <div className={styles.sectionToolbar}>
-        <div className={styles.previewCard}>
-          <small>Resolver preview · Project 1 / Critical</small>
-          <strong>
-            {vm.preview(1, "Critical").policy?.code || "SLA Not Configured"}
-          </strong>
+        <div className={styles.catalogFilters}>
+          <select aria-label="Lọc theo severity" value={selectedSeverity} onChange={(event) => setSelectedSeverity(event.target.value)}>
+            <option value="all">Tất cả severity</option>
+            {severities.map((severity) => <option key={severity} value={severity}>{severity}</option>)}
+          </select>
         </div>
-        {vm.canManageCatalog && (
-          <ActionButton
-            iconName="Add"
-            label="Tạo mapping"
-            onClick={() => {
-              setSeed(undefined);
-              setFormOpen(true);
-            }}
-            variant="full"
-          />
-        )}
+        <div className={styles.catalogActions}>
+          <input className={styles.catalogSearch} aria-label="Tìm kiếm Project Mapping" placeholder="Tìm kiếm mapping..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          {vm.canManageCatalog && (
+            <ActionButton
+              iconName="Add"
+              label="Tạo mapping"
+              onClick={() => {
+                setSeed(undefined);
+                setFormOpen(true);
+              }}
+              variant="full"
+            />
+          )}
+        </div>
       </div>
 
       <DataTable
         columns={columns}
         emptyDescription="Tạo mapping Project + Severity để resolver chọn SLA."
         emptyTitle="Chưa có Project Mapping"
-        items={[...vm.mappings]}
+        items={[...filteredMappings]}
       />
 
       <SlaMappingFlow
         onCancel={() => setFormOpen(false)}
         onSave={async (mapping) => {
           const saved = await vm.saveMapping(mapping);
-          if (saved) toast.success("Lưu Project Mapping thành công.");
-          else toast.error(vm.error || "Không thể lưu mapping.");
+          if (saved) toast.success(mapping.id > 0
+            ? "Cập nhật ánh xạ dự án thành công."
+            : "Tạo ánh xạ dự án thành công.");
+          else toast.error(vm.error || "Không thể lưu ánh xạ dự án. Kiểm tra SLA Published, Project và khoảng hiệu lực.");
           return saved;
         }}
         open={formOpen}
         policies={vm.policies}
+        projects={vm.projects}
         seed={seed}
       />
     </>

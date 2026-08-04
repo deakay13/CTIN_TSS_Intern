@@ -8,8 +8,10 @@ import DataTable, {
 
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
+import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { SlaDefinitionFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
+import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../pages/SlaManagementPage.module.scss";
 
 export const SlaDefinitionsSection: React.FC<{
@@ -51,19 +53,19 @@ export const SlaDefinitionsSection: React.FC<{
     },
     {
       id: "severity",
-      title: "Severity",
+      title: "Mức độ",
       width: "130px",
       render: (policy) => policy.severity,
     },
     {
       id: "response",
-      title: "Response",
+      title: "Thời gian phản hồi",
       width: "120px",
       render: (policy) => `${policy.responseMinutes}m`,
     },
     {
       id: "resolution",
-      title: "Resolution",
+      title: "Thời gian xử lý",
       width: "130px",
       render: (policy) => policy.resolutionMinutes
         ? `${policy.resolutionMinutes}m`
@@ -80,10 +82,10 @@ export const SlaDefinitionsSection: React.FC<{
     },
     {
       id: "version",
-      title: "Version",
+      title: "Phiên bản",
       width: "90px",
       sortAccessor: (policy) => policy.version,
-      render: (policy) => `v${policy.version}`,
+      render: (policy) => policy.version,
     },
     {
       id: "status",
@@ -94,7 +96,7 @@ export const SlaDefinitionsSection: React.FC<{
           className={styles.statusBadge}
           data-status={policy.status}
         >
-          {policy.status}
+          {slaCatalogStatusLabel(policy.status)}
         </span>
       ),
     },
@@ -103,22 +105,25 @@ export const SlaDefinitionsSection: React.FC<{
       title: "Thao tác",
       sticky: "right",
       right: 0,
-      width: "210px",
-      render: (policy) => (
-        <div className={styles.compactActions}>
-          {vm.canManageCatalog && policy.status !== "Archived" && (
-            <ActionButton
-              iconName="BranchFork2"
-              label="Cập nhật"
-              onClick={() => {
-                setSeed(policy);
-                setFormOpen(true);
-              }}
-              size="small"
-              variant="ghost"
-            />
-          )}
-        </div>
+      width: "64px",
+      align: "center",
+      render: (policy) => !vm.canManageCatalog ? (
+        <span title="Bạn chỉ có quyền xem">Chỉ xem</span>
+      ) : policy.status === "Archived" ? (
+        <span title="Phiên bản đã lưu trữ không thể chỉnh sửa">Đã lưu trữ</span>
+      ) : (
+        <SlaOverflowActions
+          ariaLabel={`Thao tác với ${policy.code}`}
+          actions={[{
+            key: "update",
+            text: "Cập nhật",
+            iconName: "BranchFork2",
+            onClick: () => {
+              setSeed(policy);
+              setFormOpen(true);
+            },
+          }]}
+        />
       ),
     },
   ], [vm.canManageCatalog]);
@@ -158,9 +163,6 @@ export const SlaDefinitionsSection: React.FC<{
         </div>
         <div className={styles.definitionsActions}>
           <input aria-label="Tìm kiếm SLA" placeholder="Tìm kiếm SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
-        <span>
-          Published version là immutable; cập nhật Published sẽ tạo version mới.
-        </span>
         {vm.canManageCatalog && (
           <ActionButton
             iconName="Add"

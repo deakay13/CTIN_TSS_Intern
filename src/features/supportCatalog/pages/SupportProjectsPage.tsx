@@ -7,6 +7,7 @@ import DataTable, { Column } from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DropdownField from "@core/ui/fields/DropdownField";
 import CustomTextField from "@core/ui/fields/CustomTextField";
+import DateField from "@core/ui/DateField/DateField";
 import EditButton from "@core/ui/buttons/EditButton";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
@@ -14,7 +15,7 @@ import Modal from "@core/ui/Modal/Modal";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
-import { SUPPORT_REGIONS, formatRegionDisplay, type SupportRegion } from "@features/supportCore";
+import { SUPPORT_REGIONS, formatRegionDisplay, isRegionMatch, type SupportRegion } from "@features/supportCore";
 import type { ISupportCategory } from "../models/ISupportCategory";
 import type { ISupportProject } from "../models/ISupportProject";
 import type { ISupportCatalogManagement, ISupportProjectDraft } from "../models/ISupportCatalogManagement";
@@ -52,6 +53,18 @@ const EMPTY_DRAFT: IProjectFormValues = {
   isActive: false,
 };
 
+const parseDateFilter = (val?: string): Date | null => {
+  if (!val || !val.trim()) return null;
+  if (val.includes("/")) {
+    const parts = val.split("/").map(Number);
+    if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+      return new Date(parts[2], parts[1] - 1, parts[0]);
+    }
+  }
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? null : d;
+};
+
 const toDateValue = (date: Date | string | undefined): string => {
   if (!date) return "";
   const d = typeof date === "string" ? new Date(date) : date;
@@ -81,7 +94,10 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
   const { isMobile, isTablet } = useResponsiveLayout();
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedRegion, setSelectedRegion] = React.useState("");
+  const [selectedSla, setSelectedSla] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
+  const [startDate, setStartDate] = React.useState("");
+  const [endDate, setEndDate] = React.useState("");
 
   const totalCount = projects.length;
   const activeCount = projects.filter((p) => p.isActive).length;
@@ -96,7 +112,12 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
         (project.projectName && project.projectName.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (project.supportTeam && project.supportTeam.toLowerCase().includes(searchTerm.toLowerCase()));
 
-      const matchRegion = !selectedRegion || project.owningRegion === selectedRegion;
+      const matchRegion = isRegionMatch(project.owningRegion, selectedRegion);
+
+      const matchSla =
+        !selectedSla ||
+        (project.slaPolicy && project.slaPolicy.toLowerCase().includes(selectedSla.toLowerCase())) ||
+        (!project.slaPolicy && "sla standard 24/7".toLowerCase().includes(selectedSla.toLowerCase()));
 
       const matchStatus =
         selectedStatus === "all"
@@ -105,9 +126,18 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
           ? project.isActive
           : !project.isActive;
 
-      return matchSearch && matchRegion && matchStatus;
+      const filterStart = parseDateFilter(startDate);
+      const filterEnd = parseDateFilter(endDate);
+
+      const projectStart = project.customerServiceStartAt ? new Date(project.customerServiceStartAt) : null;
+      const projectEnd = project.customerServiceEndAt ? new Date(project.customerServiceEndAt) : null;
+
+      const matchStartDate = !filterStart || (projectEnd ? projectEnd >= filterStart : true);
+      const matchEndDate = !filterEnd || (projectStart ? projectStart <= new Date(filterEnd.getFullYear(), filterEnd.getMonth(), filterEnd.getDate(), 23, 59, 59) : true);
+
+      return matchSearch && matchRegion && matchSla && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [projects, searchTerm, selectedRegion, selectedStatus]);
+  }, [projects, searchTerm, selectedRegion, selectedSla, selectedStatus, startDate, endDate]);
 
   const columns: Column<ISupportProject>[] = [
     {
@@ -198,7 +228,7 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
 
   const regionOptions = [
     { value: "", label: "Tất cả khu vực" },
-    ...SUPPORT_REGIONS.map((r) => ({ value: r, label: r })),
+    ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r) })),
   ];
 
   const statusOptions = [
@@ -209,7 +239,7 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
 
   return (
     <PageLayout
-      title="Dự án & Hợp đồng Hỗ trợ"
+      title="Dự án / Hợp đồng"
       description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
     >
       {/* Summary Cards Grid */}
@@ -266,14 +296,14 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
             boxSizing: "border-box",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 240px", minWidth: isMobile ? "100%" : "220px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 280px", minWidth: isMobile ? "100%" : "260px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
-              placeholder="Tìm theo mã dự án, tên dự án, KH..."
+              placeholder="Mã dự án, tên dự án, khách hàng, nhóm hỗ trợ"
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
             <DropdownField
               label="Khu vực"
               value={selectedRegion}
@@ -281,7 +311,7 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
               onChange={setSelectedRegion}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
             <DropdownField
               label="Trạng thái"
               value={selectedStatus}
@@ -290,6 +320,66 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
             />
           </div>
         </div>
+
+        {/* Active Filter Tags */}
+        {(!!searchTerm.trim() || !!selectedRegion || selectedStatus !== "all") && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
+              marginBottom: "16px",
+              padding: "8px 12px",
+              backgroundColor: "#faf9f8",
+              borderRadius: "8px",
+              border: "1px solid #f3f2f1",
+              fontSize: "13px",
+            }}
+          >
+            <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
+            
+            {searchTerm.trim() && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Từ khóa: <strong>"{searchTerm}"</strong>
+                <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ khóa">✕</button>
+              </span>
+            )}
+
+            {selectedRegion && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Khu vực: <strong>{formatRegionDisplay(selectedRegion)}</strong>
+                <button onClick={() => setSelectedRegion("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa khu vực">✕</button>
+              </span>
+            )}
+
+            {selectedStatus !== "all" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Trạng thái: <strong>{selectedStatus === "active" ? "Đang áp dụng" : "Ngưng áp dụng"}</strong>
+                <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
+              </span>
+            )}
+
+            <button
+              onClick={() => { setSearchTerm(""); setSelectedRegion(""); setSelectedStatus("all"); }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "4px 12px",
+                borderRadius: "16px",
+                border: "1px solid #fde7e9",
+                backgroundColor: "#fdf2f2",
+                color: "#d13438",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+                marginLeft: "auto",
+              }}
+            >
+              Xóa tất cả
+            </button>
+          </div>
+        )}
 
         <DataTable
           items={filteredProjects}
@@ -487,7 +577,10 @@ const parseExcelDate = (val: any): Date => {
   // Filters state
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedRegion, setSelectedRegion] = React.useState("");
+  const [selectedSla, setSelectedSla] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
+  const [startDate, setStartDate] = React.useState("");
+  const [endDate, setEndDate] = React.useState("");
 
   const totalCount = vm.records.length;
   const activeCount = vm.records.filter((p) => p.isActive).length;
@@ -504,6 +597,25 @@ const parseExcelDate = (val: any): Date => {
       setFormError("Vui lòng chọn Quy định SLA và Nhóm hỗ trợ khi tạo mới dự án.");
       return;
     }
+    const startObj = parseDateFilter(draft.customerServiceStartAt);
+    const endObj = parseDateFilter(draft.customerServiceEndAt);
+    const todayObj = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+
+    if (startObj && startObj < todayObj && !isEditMode) {
+      setFormError("Ngày bắt đầu thời hạn Service phải từ ngày hiện tại trở đi.");
+      return;
+    }
+
+    if (startObj && endObj) {
+      if (startObj > endObj) {
+        setFormError("Thời hạn Service: Ngày bắt đầu không được lớn hơn ngày kết thúc.");
+        return;
+      }
+      if (endObj < startObj) {
+        setFormError("Thời hạn Service: Ngày kết thúc không được nhỏ hơn ngày bắt đầu.");
+        return;
+      }
+    }
     setFormError(undefined);
     try {
       const saved = await vm.save(
@@ -512,8 +624,8 @@ const parseExcelDate = (val: any): Date => {
           projectName: draft.projectName.trim() || draft.code.trim(),
           customerName: draft.customerName.trim(),
           owningRegion: draft.owningRegion,
-          customerServiceStartAt: new Date(`${draft.customerServiceStartAt}T00:00:00.000Z`),
-          customerServiceEndAt: new Date(`${draft.customerServiceEndAt}T00:00:00.000Z`),
+          customerServiceStartAt: parseDateFilter(draft.customerServiceStartAt) || new Date(),
+          customerServiceEndAt: parseDateFilter(draft.customerServiceEndAt) || new Date(),
           slaPolicy: draft.slaPolicy.trim() || undefined,
           supportTeam: draft.supportTeam.trim() || undefined,
           isActive: draft.isActive,
@@ -601,8 +713,8 @@ const parseExcelDate = (val: any): Date => {
       projectName: project.projectName || project.code,
       customerName: matchedCustomerId,
       owningRegion: project.owningRegion,
-      customerServiceStartAt: toDateValue(project.customerServiceStartAt),
-      customerServiceEndAt: toDateValue(project.customerServiceEndAt),
+      customerServiceStartAt: formatDateDisplay(project.customerServiceStartAt),
+      customerServiceEndAt: formatDateDisplay(project.customerServiceEndAt),
       slaPolicy: matchedSlaVal,
       supportTeam: matchedTeamVal,
       isActive: project.isActive,
@@ -632,7 +744,12 @@ const parseExcelDate = (val: any): Date => {
         (project.projectName && project.projectName.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
         (project.supportTeam && project.supportTeam.toLowerCase().includes(debouncedSearchTerm.toLowerCase()));
 
-      const matchRegion = !selectedRegion || project.owningRegion === selectedRegion;
+      const matchRegion = isRegionMatch(project.owningRegion, selectedRegion);
+
+      const matchSla =
+        !selectedSla ||
+        (project.slaPolicy && project.slaPolicy.toLowerCase().includes(selectedSla.toLowerCase())) ||
+        (!project.slaPolicy && "sla standard 24/7".toLowerCase().includes(selectedSla.toLowerCase()));
 
       const matchStatus =
         selectedStatus === "all"
@@ -641,9 +758,20 @@ const parseExcelDate = (val: any): Date => {
           ? project.isActive
           : !project.isActive;
 
-      return matchSearch && matchRegion && matchStatus;
+      const filterStart = parseDateFilter(startDate);
+      const filterEnd = parseDateFilter(endDate);
+      const filterEndDay = filterEnd ? new Date(filterEnd.getFullYear(), filterEnd.getMonth(), filterEnd.getDate(), 23, 59, 59) : null;
+
+      const projectStart = project.customerServiceStartAt ? new Date(project.customerServiceStartAt) : null;
+      const projectEnd = project.customerServiceEndAt ? new Date(project.customerServiceEndAt) : null;
+      const projectDate = projectStart || projectEnd;
+
+      const matchStartDate = !filterStart || (projectDate ? projectDate >= filterStart : true);
+      const matchEndDate = !filterEndDay || (projectDate ? projectDate <= filterEndDay : true);
+
+      return matchSearch && matchRegion && matchSla && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [vm.records, debouncedSearchTerm, selectedRegion, selectedStatus]);
+  }, [vm.records, debouncedSearchTerm, selectedRegion, selectedSla, selectedStatus, startDate, endDate]);
 
   const projectPagination = usePagination(filteredProjects, 10);
 
@@ -785,7 +913,7 @@ const parseExcelDate = (val: any): Date => {
 
   const regionOptions = [
     { value: "", label: "Tất cả khu vực" },
-    ...dynamicRegions.map((r) => ({ value: r, label: r })),
+    ...dynamicRegions.map((r) => ({ value: r, label: formatRegionDisplay(r) })),
   ];
 
   const statusOptions = [
@@ -859,6 +987,36 @@ const parseExcelDate = (val: any): Date => {
     return [{ value: "", label: "Chọn quy định SLA" }, ...opts];
   }, [dynamicSlaOptions, draft.slaPolicy]);
 
+  const slaOptions = React.useMemo(() => {
+    const opts = dynamicSlaOptions.map((o) => ({ value: o.value || o.label, label: o.label }));
+    if (opts.length === 0) {
+      return [
+        { value: "", label: "Tất cả SLA" },
+        { value: "SLA Standard 24/7", label: "SLA Standard 24/7" },
+        { value: "SLA Standard", label: "SLA Standard" },
+        { value: "SLA Premium 8x5", label: "SLA Premium 8x5" },
+      ];
+    }
+    return [{ value: "", label: "Tất cả SLA" }, ...opts];
+  }, [dynamicSlaOptions]);
+
+  const hasActiveFilters =
+    !!searchTerm.trim() ||
+    !!selectedRegion ||
+    !!selectedSla ||
+    selectedStatus !== "all" ||
+    !!startDate ||
+    !!endDate;
+
+  const handleClearAllFilters = () => {
+    setSearchTerm("");
+    setSelectedRegion("");
+    setSelectedSla("");
+    setSelectedStatus("all");
+    setStartDate("");
+    setEndDate("");
+  };
+
   // Cho phép tích chọn "Kích hoạt dự án" khi ở chế độ Chỉnh sửa hoặc khi đã có Khách hàng
   const canActivateProject = Boolean(
     editingId || (draft.customerName && draft.customerName.trim() !== "")
@@ -866,7 +1024,7 @@ const parseExcelDate = (val: any): Date => {
 
   return (
     <PageLayout
-      title="Dự án & Hợp đồng Hỗ trợ"
+      title="Dự án / Hợp đồng"
       description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
     >
       {/* Summary Cards Grid */}
@@ -931,7 +1089,6 @@ const parseExcelDate = (val: any): Date => {
         >
           <div>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án Hỗ trợ Kỹ thuật</h3>
-            <span style={{ fontSize: "13px", color: "#605e5c" }}>Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng và Nhóm hỗ trợ</span>
           </div>
 
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -967,28 +1124,29 @@ const parseExcelDate = (val: any): Date => {
           onImportConfirm={handleImportProjects}
         />
 
-        {/* Filter toolbar */}
+        {/* Filter Toolbar */}
         <div
           style={{
             display: "flex",
             flexDirection: isMobile ? "column" : "row",
-            flexWrap: "wrap",
-            gap: "12px",
+            flexWrap: isMobile ? "wrap" : "nowrap",
+            gap: "8px",
             marginBottom: "16px",
             alignItems: isMobile ? "stretch" : "flex-end",
             width: "100%",
             maxWidth: "100%",
             boxSizing: "border-box",
+            overflowX: "auto",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 240px", minWidth: isMobile ? "100%" : "220px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "2 1 200px", minWidth: isMobile ? "100%" : "170px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
-              placeholder="Tìm theo mã dự án, tên dự án, KH..."
+              placeholder="Mã dự án, tên dự án, khách hàng, nhóm hỗ trợ"
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 125px", minWidth: isMobile ? "100%" : "110px" }}>
             <DropdownField
               label="Khu vực"
               value={selectedRegion}
@@ -996,7 +1154,15 @@ const parseExcelDate = (val: any): Date => {
               onChange={setSelectedRegion}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 135px", minWidth: isMobile ? "100%" : "115px" }}>
+            <DropdownField
+              label="SLA áp dụng"
+              value={selectedSla}
+              options={slaOptions}
+              onChange={setSelectedSla}
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 125px", minWidth: isMobile ? "100%" : "110px" }}>
             <DropdownField
               label="Trạng thái"
               value={selectedStatus}
@@ -1004,7 +1170,102 @@ const parseExcelDate = (val: any): Date => {
               onChange={setSelectedStatus}
             />
           </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 160px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DateField
+              label="Từ ngày"
+              value={startDate}
+              onChange={setStartDate}
+            />
+          </div>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 160px", minWidth: isMobile ? "100%" : "160px" }}>
+            <DateField
+              label="Đến ngày"
+              value={endDate}
+              onChange={setEndDate}
+            />
+          </div>
         </div>
+
+        {/* Active Filter Tags Bar */}
+        {hasActiveFilters && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
+              marginBottom: "16px",
+              padding: "8px 12px",
+              backgroundColor: "#faf9f8",
+              borderRadius: "8px",
+              border: "1px solid #f3f2f1",
+              fontSize: "13px",
+            }}
+          >
+            <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
+
+            {searchTerm.trim() && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Từ khóa: <strong>"{searchTerm}"</strong>
+                <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ khóa">✕</button>
+              </span>
+            )}
+
+            {selectedRegion && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Khu vực: <strong>{formatRegionDisplay(selectedRegion)}</strong>
+                <button onClick={() => setSelectedRegion("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa khu vực">✕</button>
+              </span>
+            )}
+
+            {selectedSla && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                SLA: <strong>{selectedSla}</strong>
+                <button onClick={() => setSelectedSla("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa SLA">✕</button>
+              </span>
+            )}
+
+            {selectedStatus !== "all" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Trạng thái: <strong>{selectedStatus === "active" ? "Đang áp dụng" : "Ngưng áp dụng"}</strong>
+                <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
+              </span>
+            )}
+
+            {startDate && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Từ ngày: <strong>{startDate}</strong>
+                <button onClick={() => setStartDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ ngày">✕</button>
+              </span>
+            )}
+
+            {endDate && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+                Đến ngày: <strong>{endDate}</strong>
+                <button onClick={() => setEndDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa đến ngày">✕</button>
+              </span>
+            )}
+
+            <button
+              onClick={handleClearAllFilters}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "4px 12px",
+                borderRadius: "16px",
+                border: "1px solid #fde7e9",
+                backgroundColor: "#fdf2f2",
+                color: "#d13438",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+                marginLeft: "auto",
+              }}
+            >
+              Xóa tất cả
+            </button>
+          </div>
+        )}
 
         {/* DataTable */}
         <DataTable
@@ -1094,18 +1355,18 @@ const parseExcelDate = (val: any): Date => {
               options={regionFormOptions}
               onChange={(val) => setDraft((curr) => ({ ...curr, owningRegion: val as SupportRegion }))}
             />
-            <CustomTextField
+            <DateField
               label="Thời hạn Service (Bắt đầu)"
               required
-              type="date"
               value={draft.customerServiceStartAt}
+              minDate={editingId ? undefined : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())}
               onChange={(val) => setDraft((curr) => ({ ...curr, customerServiceStartAt: val }))}
             />
-            <CustomTextField
+            <DateField
               label="Thời hạn Service (Kết thúc)"
               required
-              type="date"
               value={draft.customerServiceEndAt}
+              minDate={parseDateFilter(draft.customerServiceStartAt) || new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())}
               onChange={(val) => setDraft((curr) => ({ ...curr, customerServiceEndAt: val }))}
             />
             <DropdownField

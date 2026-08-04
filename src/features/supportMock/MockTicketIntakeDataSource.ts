@@ -1,4 +1,4 @@
-import type { ITicketCreationDataSource } from "@features/tickets/pages/intakePage/TicketIntakePage";
+import type { ITicketCreationDataSource } from "@features/tickets/pages/createPage/TicketCreatePage";
 import type { ITicketFormValues } from "@features/tickets/components/TicketForm/TicketForm";
 import TicketNumberService from "@features/tickets/services/TicketNumberService";
 import TicketCatalogValidationService from "@features/tickets/services/TicketCatalogValidationService";

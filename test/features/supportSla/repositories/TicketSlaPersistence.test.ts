@@ -59,7 +59,7 @@ describe("Ticket SLA SharePoint persistence", () => {
       OnsiteDueAt: "2026-07-30T01:00:00.000Z",
       WorkaroundDueAt: "2026-07-30T02:00:00.000Z",
       ResolutionDueAt: "2026-07-30T08:00:00.000Z",
-      SlaStatus: "OnTrack",
+      SlaStatus: "On Track",
     }));
     expect(saved.id).toBe(44);
   });
@@ -91,7 +91,7 @@ describe("Ticket SLA SharePoint persistence", () => {
     await repository.getByTicketSlaId(44, 99);
 
     expect(getAllItems).toHaveBeenCalledWith("TSS_TicketSLAEvents", expect.objectContaining({
-      expand: ["TicketSLAId"],
+      expand: ["TicketSLAId", "Author"],
       filter: "TicketSLAIdId eq 44",
       top: 200,
     }));
