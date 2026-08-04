@@ -28,7 +28,6 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     source: optionalText(item.Channel),
     status,
     waitingReason: optionalText(item.WaitingReason) as TktWaitingReason | undefined,
-    requesterId: requester,
     requesterEmail: requester,
     requesterName: optionalText(item.RequesterName),
     customerId: customer,

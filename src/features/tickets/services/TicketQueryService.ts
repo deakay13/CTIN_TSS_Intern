@@ -9,7 +9,7 @@ export class TicketQueryService implements ITicketQueryService {
   }
 
   public async getMyTickets(actor: ITicketActor, input?: ITicketQueryInput): Promise<ITicketQueryPage> {
-    return this.page((await this.store.list?.() || []).filter((item) => item.requesterId === actor.userId), input);
+    return this.page((await this.store.list?.() || []).filter((item) => item.requesterEmail?.toLowerCase() === actor.email.toLowerCase()), input);
   }
 
   public async getTeamQueue(_actor: ITicketActor, teamId?: number, input?: ITicketQueryInput): Promise<ITicketQueryPage> {

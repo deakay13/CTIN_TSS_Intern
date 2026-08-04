@@ -63,7 +63,6 @@ export class TicketCommandService implements ITicketCommandService {
       description: command.description.trim(),
       source: command.source,
       status: "New",
-      requesterId: command.requesterId,
       requesterEmail: command.requesterEmail,
       requesterName: command.requesterName,
       customerId: snapshot.customerId,

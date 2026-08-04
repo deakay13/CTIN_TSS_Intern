@@ -45,7 +45,6 @@ export interface ICreateTicketCommand extends ITicketCommandMeta {
   readonly subject: string;
   readonly description: string;
   readonly source: string;
-  readonly requesterId: string;
   readonly requesterEmail: string;
   readonly requesterName: string;
   readonly customerId: number;
@@ -121,7 +120,6 @@ export interface ITicketReadModel {
   readonly source?: string;
   readonly status: TktStatus;
   readonly waitingReason?: TktWaitingReason;
-  readonly requesterId: string;
   readonly requesterEmail?: string;
   readonly requesterName?: string;
   readonly customerId: number;
