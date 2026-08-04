@@ -205,6 +205,7 @@ export const usePlatformPageModule = (
     [
       adm.access,
       assetOptions,
+      context,
       currentUser.email,
       mdm.assets,
       mdm.supportCategories,

@@ -25,11 +25,11 @@ export interface ICreateReportPhase2ServicesOptions {
   readonly query: ReportQueryService;
   readonly filterOptions: ReportFilterOptionService;
   readonly assertAllowed?: (action: ReportPermissionActionCode) => Promise<void>;
-  readonly getDataScope?: (
+  readonly getDataScope: (
     action: "report.kpi.view" | "report.sla_risk.view" | "report.workload.view" | "report.customer_project.view" | "report.sla_timeline.view",
     query: Parameters<ReportQueryService["normalize"]>[0],
     options: Parameters<ReportFilterOptionService["resolve"]>[1],
-  ) => IReportDataScopeQuery;
+  ) => IReportDataScopeQuery | Promise<IReportDataScopeQuery>;
 }
 
 export const createReportPhase2Services = ({
@@ -45,11 +45,11 @@ export const createReportPhase2Services = ({
   const workloadReader = new ReportWorkloadReadService(dataRepository, sourceRepository);
   const drilldown = new ReportDrilldownService(detailReader, query, filterOptions, getDataScope);
   const workload = new ReportWorkloadService(workloadReader, query, filterOptions,
-    (queryValue, options) => getDataScope?.("report.workload.view", queryValue, options) || { all: true, customerIds: [], projectIds: [], teamIds: [] });
+    async (queryValue, options) => getDataScope("report.workload.view", queryValue, options));
   const customerProject = new ReportCustomerProjectService(detailReader, query, filterOptions,
-    (queryValue, options) => getDataScope?.("report.customer_project.view", queryValue, options) || { all: true, customerIds: [], projectIds: [], teamIds: [] });
+    async (queryValue, options) => getDataScope("report.customer_project.view", queryValue, options));
   const slaTimeline = new ReportSlaTimelineService(detailReader, query, filterOptions,
-    (queryValue, options) => getDataScope?.("report.sla_timeline.view", queryValue, options) || { all: true, customerIds: [], projectIds: [], teamIds: [] });
+    async (queryValue, options) => getDataScope("report.sla_timeline.view", queryValue, options));
   return {
     drilldown: {
       loadPage: async (request) => {
@@ -65,21 +65,21 @@ export const createReportPhase2Services = ({
       },
     },
     workload: {
-      load: async (queryValue, options, signal) => {
+      load: async (queryValue, options, signal, authorizedDataScope) => {
         await assertAllowed("report.workload.view");
-        return workload.load(queryValue, options, signal);
+        return workload.load(queryValue, options, signal, authorizedDataScope);
       },
     },
     customerProject: {
-      load: async (queryValue, options, signal) => {
+      load: async (queryValue, options, signal, authorizedDataScope) => {
         await assertAllowed("report.customer_project.view");
-        return customerProject.load(queryValue, options, signal);
+        return customerProject.load(queryValue, options, signal, authorizedDataScope);
       },
     },
     slaTimeline: {
-      load: async (queryValue, options, signal) => {
+      load: async (queryValue, options, signal, authorizedDataScope) => {
         await assertAllowed("report.sla_timeline.view");
-        return slaTimeline.load(queryValue, options, signal);
+        return slaTimeline.load(queryValue, options, signal, authorizedDataScope);
       },
     },
   };

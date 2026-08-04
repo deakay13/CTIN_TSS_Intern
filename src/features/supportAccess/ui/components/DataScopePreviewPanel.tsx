@@ -183,27 +183,80 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
       onRender: (item: IDataScopePreviewTicket) => formatTeamRegionText(item.regionKey),
     },
     { key: 'projectKey', name: 'Dự án', fieldName: 'projectKey', minWidth: 110, maxWidth: 140 },
-    { key: 'createdByEmail', name: 'Người tạo', fieldName: 'createdByEmail', minWidth: 150 },
+    {
+      key: 'userRoleRelation',
+      name: 'Tài khoản liên quan',
+      minWidth: 210,
+      onRender: (item: IDataScopePreviewTicket) => {
+        const userEmail = (testUserEmail || defaultUserForAssignment || '').trim().toLowerCase();
+        const createdBy = (item.createdByEmail || '').trim().toLowerCase();
+        const assignee = (item.primaryAssigneeEmail || '').trim().toLowerCase();
+        const participants = (item.participantEmails || []).map((e) => e.trim().toLowerCase());
+
+        let relationLabel = `Người tạo: ${item.createdByEmail}`;
+        if (userEmail && createdBy === userEmail) {
+          relationLabel = `Người tạo: ${item.createdByEmail}`;
+        } else if (userEmail && assignee === userEmail) {
+          relationLabel = `Xử lý chính: ${item.primaryAssigneeEmail}`;
+        } else if (userEmail && participants.includes(userEmail)) {
+          relationLabel = `Tham gia: ${item.participantEmails.join(', ')}`;
+        }
+
+        console.log(
+          '[DATA_SCOPE_DEBUG] DataScopePreviewPanel column userRoleRelation render:',
+          JSON.stringify({
+            ticketNumber: item.ticketNumber,
+            userEmail,
+            relationLabel,
+            createdByEmail: item.createdByEmail,
+            primaryAssigneeEmail: item.primaryAssigneeEmail,
+            participantEmails: item.participantEmails,
+          })
+        );
+
+        return (
+          <span style={{ fontSize: '13px', color: '#334155', fontWeight: 500 }}>
+            {relationLabel}
+          </span>
+        );
+      },
+    },
   ];
 
-  const renderTicketCard = (ticket: IDataScopePreviewTicket): JSX.Element => (
-    <div
-      key={String(ticket.id)}
-      style={{
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
-        padding: '12px',
-        background: '#ffffff',
-      }}
-    >
-      <Stack tokens={{ childrenGap: 6 }}>
-        <Text style={{ fontWeight: 600 }}>{ticket.ticketNumber}</Text>
-        <Text variant="small">Khu vực: {formatTeamRegionText(ticket.regionKey) || '—'}</Text>
-        <Text variant="small">Dự án: {ticket.projectKey || '—'}</Text>
-        <Text variant="small">Người tạo: {ticket.createdByEmail || '—'}</Text>
-      </Stack>
-    </div>
-  );
+  const renderTicketCard = (ticket: IDataScopePreviewTicket): JSX.Element => {
+    const userEmail = (testUserEmail || defaultUserForAssignment || '').trim().toLowerCase();
+    const createdBy = (ticket.createdByEmail || '').trim().toLowerCase();
+    const assignee = (ticket.primaryAssigneeEmail || '').trim().toLowerCase();
+    const participants = (ticket.participantEmails || []).map((e) => e.trim().toLowerCase());
+
+    let relationLabel = `Người tạo: ${ticket.createdByEmail}`;
+    if (userEmail && createdBy === userEmail) {
+      relationLabel = `Người tạo: ${ticket.createdByEmail}`;
+    } else if (userEmail && assignee === userEmail) {
+      relationLabel = `Xử lý chính: ${ticket.primaryAssigneeEmail}`;
+    } else if (userEmail && participants.includes(userEmail)) {
+      relationLabel = `Tham gia: ${ticket.participantEmails.join(', ')}`;
+    }
+
+    return (
+      <div
+        key={String(ticket.id)}
+        style={{
+          border: '1px solid #e2e8f0',
+          borderRadius: '8px',
+          padding: '12px',
+          background: '#ffffff',
+        }}
+      >
+        <Stack tokens={{ childrenGap: 6 }}>
+          <Text style={{ fontWeight: 600 }}>{ticket.ticketNumber}</Text>
+          <Text variant="small">Khu vực: {formatTeamRegionText(ticket.regionKey) || '—'}</Text>
+          <Text variant="small">Dự án: {ticket.projectKey || '—'}</Text>
+          <Text variant="small">{relationLabel}</Text>
+        </Stack>
+      </div>
+    );
+  };
 
   return (
     <Panel

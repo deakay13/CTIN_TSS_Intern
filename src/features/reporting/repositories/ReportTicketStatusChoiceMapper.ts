@@ -67,18 +67,14 @@ export const mapSharePointTicketStatus = (value: unknown): ReportTicketStatus | 
     else if (typeof rec.Label === "string") raw = rec.Label.trim();
   }
 
-  if (!raw) return "New";
+  if (!raw) return undefined;
 
-  if (SHAREPOINT_TO_DOMAIN_STATUS[raw]) {
-    return SHAREPOINT_TO_DOMAIN_STATUS[raw];
-  }
-
+  if (SHAREPOINT_TO_DOMAIN_STATUS[raw]) return SHAREPOINT_TO_DOMAIN_STATUS[raw];
   if (VALID_DOMAIN_STATUSES.indexOf(raw as ReportTicketStatus) >= 0) {
     return raw as ReportTicketStatus;
   }
-
-  console.warn(`[TSS_UNKNOWN_TICKET_STATUS_FALLBACK] Unknown ticket status '${raw}', defaulting to 'New'`);
-  return "New";
+  console.warn(`[TSS_UNKNOWN_TICKET_STATUS] Unknown ticket status '${raw}'.`);
+  return undefined;
 };
 
 export const mapDomainTicketStatusToSharePoint = (value: unknown): string | undefined =>

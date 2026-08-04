@@ -92,10 +92,16 @@ export const DataScopeCatalogPicker: React.FC<IDataScopeCatalogPickerProps> = ({
     }
   }, [helperText, provider, scopeType, selectedOptions]);
 
-  const handleResolveSuggestions = React.useCallback(
-    (keyword: string): Promise<ITag[]> => search(keyword),
-    [search],
-  );
+  const handleResolveSuggestions = React.useCallback((keyword: string): Promise<ITag[]> => {
+    if (keyword.trim().length < 2) {
+      controllerRef.current?.abort();
+      continuationTokenRef.current = undefined;
+      setErrorMessage(undefined);
+      setHint('Nhập ít nhất 2 ký tự để tìm theo tên hoặc mã đội.');
+      return Promise.resolve([]);
+    }
+    return search(keyword);
+  }, [search]);
 
   const handleEmptyResolveSuggestions = React.useCallback((): Promise<ITag[]> => {
     return search('');

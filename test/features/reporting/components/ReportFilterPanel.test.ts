@@ -17,6 +17,11 @@ import type { IReportFilterOptionSnapshot } from "../../../../src/features/repor
 import type { IReportDashboardVM } from "../../../../src/features/reporting/viewmodels/useReportDashboardVM";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
 
+const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
+if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
+  Object.assign(testDocument.body, { getAttribute: () => null });
+}
+
 initializeIcons(undefined, { disableWarnings: true });
 setResponsiveMode(ResponsiveMode.large);
 
@@ -28,6 +33,20 @@ if (typeof globalThis.window === "undefined") {
     },
   });
 }
+const testWindow = globalThis.window as unknown as {
+  FabricConfig?: unknown;
+  setTimeout?: unknown;
+  clearTimeout?: unknown;
+  addEventListener?: unknown;
+  removeEventListener?: unknown;
+};
+Object.assign(testWindow, {
+  FabricConfig: { disableFocusRects: true },
+  setTimeout: (callback: () => void) => { callback(); return 0; },
+  clearTimeout: () => undefined,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+});
 
 const query = new ReportQueryService().createDefaultQuery(
   new Date("2026-07-31T10:00:00.000Z"),

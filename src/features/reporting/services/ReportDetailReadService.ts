@@ -261,7 +261,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     budget: ReportWorkBudget,
     buildStartedAt: string,
     signal?: AbortSignal,
-    dataScope: IReportDataScopeQuery = { all: true, customerIds: [], projectIds: [], teamIds: [] },
+    dataScope: IReportDataScopeQuery = { all: true, customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [] },
   ): Promise<IReportSourceData> {
     try {
       return await this.sourceRepository.loadSourceData({

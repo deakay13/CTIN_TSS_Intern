@@ -10,6 +10,7 @@ jest.mock('@fluentui/react', () => {
   return {
     TagPicker: component('tag-picker'),
     ActionButton: component('action-button'),
+    Icon: component('icon'),
     MessageBar: component('message-bar'),
     MessageBarType: { error: 1 },
     Text: component('text'),

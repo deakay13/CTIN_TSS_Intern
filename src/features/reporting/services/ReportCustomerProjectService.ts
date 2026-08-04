@@ -7,9 +7,9 @@ import ReportQueryService from "./ReportQueryService";
 import type { IReportDataScopeQuery } from "../domain/policies/ReportDataScopeQueryPolicy";
 
 export class ReportCustomerProjectService {
-  public constructor(private readonly detailReader: Pick<IReportDetailReadService, "loadCustomerProject">, private readonly queryService: ReportQueryService, private readonly optionService: ReportFilterOptionService, private readonly dataScopeProvider?: (query: IReportQuery, options: IReportFilterOptionSnapshot) => IReportDataScopeQuery) {}
-  public async load(query: IReportQuery, options: IReportFilterOptionSnapshot, signal?: AbortSignal): Promise<readonly IReportCustomerProjectMetrics[]> {
-    try { const normalized = this.queryService.normalize(query); return await this.detailReader.loadCustomerProject({ query: normalized, resolvedFilter: this.optionService.resolve(normalized.filter, options), dataScope: this.dataScopeProvider?.(normalized, options), signal }); }
+  public constructor(private readonly detailReader: Pick<IReportDetailReadService, "loadCustomerProject">, private readonly queryService: ReportQueryService, private readonly optionService: ReportFilterOptionService, private readonly dataScopeProvider?: (query: IReportQuery, options: IReportFilterOptionSnapshot) => IReportDataScopeQuery | Promise<IReportDataScopeQuery>) {}
+  public async load(query: IReportQuery, options: IReportFilterOptionSnapshot, signal?: AbortSignal, authorizedDataScope?: IReportDataScopeQuery): Promise<readonly IReportCustomerProjectMetrics[]> {
+    try { const normalized = this.queryService.normalize(query); return await this.detailReader.loadCustomerProject({ query: normalized, resolvedFilter: this.optionService.resolve(normalized.filter, options), dataScope: authorizedDataScope || (this.dataScopeProvider ? await this.dataScopeProvider(normalized, options) : undefined), signal }); }
     catch (error) { if (error instanceof Error && error.name === "AbortError") throw error; throw new Error("REPORT_CUSTOMER_PROJECT_QUERY_FAILED"); }
   }
 }

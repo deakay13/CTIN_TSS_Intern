@@ -25,7 +25,12 @@ const getWindowWidth = (): number => typeof window !== "undefined" &&
 const useViewportWidth = (override?: number): number => {
   const [windowWidth, setWindowWidth] = React.useState(getWindowWidth);
   React.useEffect(() => {
-    if (override !== undefined || typeof window === "undefined") return undefined;
+    if (
+      override !== undefined ||
+      typeof window === "undefined" ||
+      typeof window.addEventListener !== "function" ||
+      typeof window.removeEventListener !== "function"
+    ) return undefined;
     const update = (): void => setWindowWidth(getWindowWidth());
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
@@ -64,6 +69,7 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
           draft={vm.draft}
           isSaving={isSaving}
           layoutMode={layoutMode}
+          sharedScopes={vm.sharedScopes}
           onCancel={vm.cancelEdit}
           onChange={vm.updateDraft}
           onSave={() => { void vm.save(); }}

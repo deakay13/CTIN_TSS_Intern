@@ -100,7 +100,12 @@ const getWindowWidth = (): number => typeof window !== "undefined" && Number.isF
 const useViewportWidth = (override?: number): number => {
   const [windowWidth, setWindowWidth] = React.useState(getWindowWidth);
   React.useEffect(() => {
-    if (override !== undefined || typeof window === "undefined") return undefined;
+    if (
+      override !== undefined ||
+      typeof window === "undefined" ||
+      typeof window.addEventListener !== "function" ||
+      typeof window.removeEventListener !== "function"
+    ) return undefined;
     const update = (): void => setWindowWidth(getWindowWidth());
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);

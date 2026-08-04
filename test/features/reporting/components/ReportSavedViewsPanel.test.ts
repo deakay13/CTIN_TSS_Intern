@@ -1,10 +1,17 @@
-import { DefaultButton, PrimaryButton, Stack, TextField, initializeIcons } from "@fluentui/react";
+import { DefaultButton, Dropdown, PrimaryButton, Stack, TextField, initializeIcons } from "@fluentui/react";
 import * as React from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 
 import type { IReportSavedView } from "../../../../src/features/reporting/domain/models/ReportSavedView";
 import ReportSavedViewsPanel from "../../../../src/features/reporting/components/phase3/ReportSavedViewsPanel";
 import type { IReportSavedViewsVM } from "../../../../src/features/reporting/viewmodels/useReportSavedViewsVM";
+
+const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
+if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
+  Object.assign(testDocument.body, { getAttribute: () => null });
+}
+const testWindow = globalThis.window as unknown as { FabricConfig?: unknown } | undefined;
+if (testWindow) Object.assign(testWindow, { FabricConfig: { disableFocusRects: true } });
 
 initializeIcons(undefined, { disableWarnings: true });
 
@@ -25,6 +32,7 @@ const createVM = (overrides: Partial<IReportSavedViewsVM> = {}): IReportSavedVie
   isSaving: false,
   error: undefined,
   canShare: true,
+  sharedScopes: ["rep:v1:TKT_TEAM_LEAD:Team:token"],
   principalEmail: "owner@ctin.vn",
   beginCreate: jest.fn(),
   beginEdit: jest.fn(),
@@ -67,6 +75,9 @@ describe("ReportSavedViewsPanel", () => {
     });
     const renderer = renderPanel(vm);
     const name = renderer.root.findAllByType(TextField).find((field) => field.props.label === "Tên bộ lọc")!;
+    expect(renderer.root.findByType(Dropdown).props.options).toEqual([
+      { key: "rep:v1:TKT_TEAM_LEAD:Team:token", text: "rep:v1:TKT_TEAM_LEAD:Team:token" },
+    ]);
     const save = renderer.root.findAllByType(PrimaryButton).find((button) => button.props.text === "Lưu bộ lọc")!;
     const form = renderer.root.findByProps({ "data-layout": "report-saved-view-form" });
 

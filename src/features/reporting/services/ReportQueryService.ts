@@ -37,7 +37,7 @@ export function isSupportedUtcIsoInstant(value: unknown): value is string {
   if (typeof value !== "string" || !UTC_ISO_INSTANT_PATTERN.test(value)) return false;
 
   const date = new Date(value);
-  return Number.isFinite(date.getTime());
+  return Number.isFinite(date.getTime()) && date.toISOString() === value;
 }
 
 export class ReportQueryService {
@@ -69,6 +69,7 @@ export class ReportQueryService {
     if (!this.isRecord(query)) {
       this.throwInvalid();
     }
+    if (Object.prototype.hasOwnProperty.call(query, "scope")) this.throwInvalid();
 
     return {
       dateRange: this.normalizeDateRange(query.dateRange),

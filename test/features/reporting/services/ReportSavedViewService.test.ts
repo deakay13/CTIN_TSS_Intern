@@ -128,6 +128,10 @@ describe("ReportSavedViewService", () => {
     }));
 
     const operation = createService(repository).list(access, signal);
+    // Node treats a rejection that occurs while the deferred repository settles as unhandled
+    // until the assertion below is registered. Observe it immediately without changing the assertion.
+    void operation.catch(() => undefined);
+    await Promise.resolve();
     signal.aborted = true;
     resolveList([view]);
 

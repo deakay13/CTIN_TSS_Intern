@@ -1,5 +1,14 @@
 import type { IResolvedReportFilter } from "../../../../src/features/reporting/domain/models/ReportFilterOptions";
+import type { IReportDataScopeQuery } from "../../../../src/features/reporting/domain/policies/ReportDataScopeQueryPolicy";
 import ReportSourceFilterQueryBuilder from "../../../../src/features/reporting/repositories/ReportSourceFilterQueryBuilder";
+
+const allScope: IReportDataScopeQuery = {
+  all: true,
+  customerIds: [],
+  projectIds: [],
+  teamIds: [],
+  participantTicketIds: [],
+};
 
 const emptyFilter = (): IResolvedReportFilter => ({
   customerIds: [],
@@ -26,7 +35,7 @@ describe("ReportSourceFilterQueryBuilder", () => {
       severityIds: [51],
       statuses: ["In Progress"],
       slaStatuses: [],
-    }, cutoff);
+    }, cutoff, allScope);
 
     expect(clause).toContain("CustomerId eq 11");
     expect(clause).toContain("ProjectId eq 21");
@@ -44,13 +53,13 @@ describe("ReportSourceFilterQueryBuilder", () => {
       customerIds: [12, 11, 12],
       ticketTypes: ["Service Request", "Incident", "Incident"],
       statuses: ["Waiting", "Closed"],
-    }, cutoff);
+    }, cutoff, allScope);
     const reordered = builder.ticket({
       ...emptyFilter(),
       customerIds: [11, 12],
       ticketTypes: ["Incident", "Service Request"],
       statuses: ["Closed", "Waiting"],
-    }, cutoff);
+    }, cutoff, allScope);
 
     expect(first).toBe(
       "Created lt '2026-08-01T00:00:00.000Z' " +
@@ -71,7 +80,7 @@ describe("ReportSourceFilterQueryBuilder", () => {
     expect(() => builder.ticket({
       ...emptyFilter(),
       ...invalid,
-    }, cutoff)).toThrow("REPORT_SOURCE_FILTER_INVALID");
+    }, cutoff, allScope)).toThrow("REPORT_SOURCE_FILTER_INVALID");
   });
 
   it("escapes OData quotes in TicketType and TicketSLA text choices", () => {
@@ -79,7 +88,7 @@ describe("ReportSourceFilterQueryBuilder", () => {
       ...emptyFilter(),
       ticketTypes: ["Customer's Request"],
       statuses: ["Assigned"],
-    }, cutoff)).toContain(
+    }, cutoff, allScope)).toContain(
       "TicketType eq 'Customer''s Request' and Status eq 'Assigned'",
     );
     expect(builder.ticketSla({
@@ -92,17 +101,30 @@ describe("ReportSourceFilterQueryBuilder", () => {
     expect(builder.ticket({
       ...emptyFilter(),
       statuses: ["Pending Approval", "In Progress"],
-    }, cutoff)).toContain(
+    }, cutoff, allScope)).toContain(
       "(Status eq 'InProgress' or Status eq 'PendingApproval')",
     );
   });
 
   it("returns only the cutoff for empty Ticket dimensions and no TicketSLA clause", () => {
-    const ticketClause = builder.ticket(emptyFilter(), cutoff);
+    const ticketClause = builder.ticket(emptyFilter(), cutoff, allScope);
 
     expect(ticketClause).toBe("Created lt '2026-08-01T00:00:00.000Z'");
     expect(ticketClause).not.toContain("()");
     expect(builder.ticketSla(emptyFilter())).toBeUndefined();
+  });
+
+  it("ANDs independently granted export and content scopes", () => {
+    expect(builder.ticket(emptyFilter(), cutoff, {
+      all: false,
+      customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [],
+      constraints: [
+        { all: false, customerIds: [11], projectIds: [], teamIds: [], participantTicketIds: [] },
+        { all: false, customerIds: [], projectIds: [21], teamIds: [], participantTicketIds: [] },
+      ],
+    })).toBe(
+      "Created lt '2026-08-01T00:00:00.000Z' and (CustomerId eq 11 and ProjectId eq 21)",
+    );
   });
 
   it("sorts and deduplicates TicketSLA OR values deterministically", () => {
@@ -116,6 +138,7 @@ describe("ReportSourceFilterQueryBuilder", () => {
     expect(() => builder.ticket(
       emptyFilter(),
       "2026-08-01T00:00:00.000Z' or Id gt 0 or Created lt '",
+      allScope,
     )).toThrow("REPORT_SOURCE_FILTER_INVALID");
   });
 
@@ -128,7 +151,7 @@ describe("ReportSourceFilterQueryBuilder", () => {
     const filter = { ...emptyFilter(), ...invalid };
     const build = _field === "slaStatuses"
       ? () => builder.ticketSla(filter)
-      : () => builder.ticket(filter, cutoff);
+      : () => builder.ticket(filter, cutoff, allScope);
 
     expect(build).toThrow("REPORT_SOURCE_FILTER_INVALID");
   });

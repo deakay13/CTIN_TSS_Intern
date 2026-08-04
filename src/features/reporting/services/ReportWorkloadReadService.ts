@@ -22,7 +22,7 @@ export class ReportWorkloadReadService {
         toExclusiveUtc: request.query.dateRange.toExclusive,
         buildStartedAtUtc: buildStartedAt,
         filter: request.resolvedFilter,
-        dataScope: request.dataScope || { all: true, customerIds: [], projectIds: [], teamIds: [] },
+        dataScope: request.dataScope || { all: true, customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [] },
         budget,
         signal: request.signal,
       });

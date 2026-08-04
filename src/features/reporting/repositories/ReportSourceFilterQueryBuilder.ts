@@ -4,7 +4,10 @@ import {
   REPORT_TICKET_SLA_FIELDS,
 } from "../config/reportSharePointSchema";
 import { mapDomainTicketStatusToSharePoint } from "./ReportTicketStatusChoiceMapper";
-import type { IReportDataScopeQuery } from "../domain/policies/ReportDataScopeQueryPolicy";
+import type {
+  IReportDataScopeClause,
+  IReportDataScopeQuery,
+} from "../domain/policies/ReportDataScopeQueryPolicy";
 
 export class ReportSourceFilterQueryBuilder {
   public ticket(
@@ -90,26 +93,50 @@ export class ReportSourceFilterQueryBuilder {
   }
 
   private dataScopeGroup(dataScope: IReportDataScopeQuery): string | undefined {
+    if (!dataScope || typeof dataScope !== "object") {
+      throw new Error("REPORT_SOURCE_FILTER_INVALID");
+    }
+    if (dataScope.all) {
+      if (dataScope.constraints && dataScope.constraints.length > 0) {
+        throw new Error("REPORT_SOURCE_FILTER_INVALID");
+      }
+      return undefined;
+    }
+    const constraints = dataScope.constraints && dataScope.constraints.length > 0
+      ? dataScope.constraints
+      : [dataScope];
+    const groups = constraints.map((constraint) => this.dataScopeClauseGroup(constraint));
+    return groups.length === 1 ? groups[0] : `(${groups.join(" and ")})`;
+  }
+
+  private dataScopeClauseGroup(dataScope: IReportDataScopeClause): string {
     if (
       !dataScope ||
       typeof dataScope !== "object" ||
       !Array.isArray(dataScope.customerIds) ||
       !Array.isArray(dataScope.projectIds) ||
-      !Array.isArray(dataScope.teamIds)
+      !Array.isArray(dataScope.teamIds) ||
+      !Array.isArray(dataScope.participantTicketIds)
     ) {
       throw new Error("REPORT_SOURCE_FILTER_INVALID");
     }
-    if (dataScope.all) return undefined;
+    if (dataScope.all) throw new Error("REPORT_SOURCE_FILTER_INVALID");
     const scopeClauses = [
       this.numericGroup(REPORT_TICKET_FIELDS.customer, dataScope.customerIds),
       this.numericGroup(REPORT_TICKET_FIELDS.project, dataScope.projectIds),
       this.numericGroup(REPORT_TICKET_FIELDS.assignedTeam, dataScope.teamIds),
+      this.numericGroup(REPORT_TICKET_FIELDS.id, dataScope.participantTicketIds),
+      dataScope.createdByEmail
+        ? `${REPORT_TICKET_FIELDS.author}/EMail eq '${this.escapeText(dataScope.createdByEmail)}'`
+        : undefined,
       dataScope.assignedEmail
         ? `${REPORT_TICKET_FIELDS.primaryAssignee}/EMail eq '${this.escapeText(dataScope.assignedEmail)}'`
         : undefined,
     ].filter((clause): clause is string => clause !== undefined);
     if (scopeClauses.length === 0) throw new Error("REPORT_SOURCE_FILTER_INVALID");
-    return this.group(scopeClauses);
+    const group = this.group(scopeClauses);
+    if (!group) throw new Error("REPORT_SOURCE_FILTER_INVALID");
+    return group;
   }
 
   private escapeText(value: string): string {

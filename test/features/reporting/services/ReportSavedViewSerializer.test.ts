@@ -22,7 +22,6 @@ const query: IReportQuery = {
     toExclusive: "2026-07-30T17:00:00.000Z",
     timeZone: "Asia/Ho_Chi_Minh",
   },
-  scope: { all: true },
   filter: emptyFilter(),
 };
 

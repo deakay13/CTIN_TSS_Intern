@@ -16,6 +16,10 @@ import type { IReportQuery } from "../domain/models/ReportQuery";
 import type { ReportType } from "../domain/models/ReportSavedView";
 import type { ReportDashboardLoadResult } from "../services/ReportDashboardService";
 import type ReportDashboardService from "../services/ReportDashboardService";
+import type {
+  IReportAuthorizedRebuildScope,
+} from "../services/ReportRebuildService";
+import type ReportRebuildService from "../services/ReportRebuildService";
 import type ReportCustomerProjectService from "../services/ReportCustomerProjectService";
 import type ReportFilterOptionService from "../services/ReportFilterOptionService";
 import type ReportSlaTimelineService from "../services/ReportSlaTimelineService";
@@ -23,10 +27,18 @@ import type ReportWorkloadService from "../services/ReportWorkloadService";
 
 export interface IReportExportDatasetAdapterServices {
   readonly dashboard: Pick<ReportDashboardService, "load">;
+  readonly dashboardRebuild?: Pick<ReportRebuildService, "rebuildAuthorized">;
   readonly filterOptions: Pick<ReportFilterOptionService, "load">;
   readonly workload: Pick<ReportWorkloadService, "load">;
   readonly customerProject: Pick<ReportCustomerProjectService, "load">;
   readonly slaTimeline: Pick<ReportSlaTimelineService, "load">;
+  readonly getExportScope?: (
+    reportType: ReportType,
+    query: IReportQuery,
+    options: IReportFilterOptionSnapshot,
+    signal?: AbortSignal,
+  ) => Promise<IReportAuthorizedRebuildScope>;
+  readonly buildOwnerEmail?: string;
 }
 
 type ExportDatasetRequest = Pick<IReportExportRequest, "reportType" | "query">;
@@ -164,16 +176,50 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
     options: IReportFilterOptionSnapshot,
     signal?: AbortSignal,
   ): Promise<IReportExportDataset> {
+    const authorizedScope = this.services.getExportScope
+      ? await this.services.getExportScope(request.reportType, request.query, options, signal)
+      : undefined;
     switch (request.reportType) {
       case "Dashboard":
-        return this.dashboardDataset(await this.services.dashboard.load(request.query, signal));
+        return this.dashboardDataset(await this.loadDashboard(request.query, signal, authorizedScope));
       case "Workload":
-        return this.workloadDataset(await this.services.workload.load(request.query, options, signal));
+        return this.workloadDataset(await this.services.workload.load(
+          request.query,
+          options,
+          signal,
+          authorizedScope?.dataScope,
+        ));
       case "Customer":
-        return this.customerDataset(await this.services.customerProject.load(request.query, options, signal));
+        return this.customerDataset(await this.services.customerProject.load(
+          request.query,
+          options,
+          signal,
+          authorizedScope?.dataScope,
+        ));
       case "SLA":
-        return this.slaDataset(await this.services.slaTimeline.load(request.query, options, signal));
+        return this.slaDataset(await this.services.slaTimeline.load(
+          request.query,
+          options,
+          signal,
+          authorizedScope?.dataScope,
+        ));
     }
+  }
+
+  private async loadDashboard(
+    query: IReportQuery,
+    signal: AbortSignal | undefined,
+    authorizedScope: IReportAuthorizedRebuildScope | undefined,
+  ): Promise<ReportDashboardLoadResult> {
+    if (!authorizedScope) return this.services.dashboard.load(query, signal);
+    if (!this.services.dashboardRebuild || !this.services.buildOwnerEmail) {
+      throw new Error("REPORT_EXPORT_DATA_UNAVAILABLE");
+    }
+    return this.services.dashboardRebuild.rebuildAuthorized({
+      query,
+      buildOwnerEmail: this.services.buildOwnerEmail,
+      signal,
+    }, authorizedScope);
   }
 
   private dashboardDataset(result: ReportDashboardLoadResult): IReportExportDataset {

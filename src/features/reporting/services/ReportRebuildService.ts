@@ -16,7 +16,9 @@ import ReportQueryService from "./ReportQueryService";
 import ReportSummarySerializer from "./ReportSummarySerializer";
 import ReportWorkBudget from "../domain/policies/ReportWorkBudget";
 import type { IReportRuntimeAccess } from "./ReportServiceBundle";
-import ReportDataScopeQueryPolicy from "../domain/policies/ReportDataScopeQueryPolicy";
+import ReportDataScopeQueryPolicy, {
+  type IReportDataScopeQuery,
+} from "../domain/policies/ReportDataScopeQueryPolicy";
 
 export type ReportRebuildProgressStage =
   | "validate-query"
@@ -36,9 +38,15 @@ export interface IReportRebuildRequest {
   readonly onProgress?: (stage: ReportRebuildProgressStage) => void;
 }
 
+/** Internal-only input produced after report/export authorization succeeds. */
+export interface IReportAuthorizedRebuildScope {
+  readonly dataScope: IReportDataScopeQuery;
+  readonly scopeFingerprint: string;
+}
+
 export class ReportRebuildService {
   private readonly cacheInterpreter: ReportCacheRecordInterpreter;
-  private readonly dataScopePolicy = new ReportDataScopeQueryPolicy();
+  private readonly dataScopePolicy: ReportDataScopeQueryPolicy;
 
   public constructor(
     private readonly repository: IReportRepository,
@@ -49,12 +57,31 @@ export class ReportRebuildService {
     private readonly serializer: ReportSummarySerializer,
     private readonly now: () => Date = () => new Date(),
     private readonly runtimeAccess?: Pick<IReportRuntimeAccess, "assertAllowed" | "snapshot">,
+    dataScopePolicy?: ReportDataScopeQueryPolicy,
   ) {
     this.cacheInterpreter = new ReportCacheRecordInterpreter(serializer);
+    this.dataScopePolicy = dataScopePolicy || new ReportDataScopeQueryPolicy();
   }
 
   public async rebuild(
     request: IReportRebuildRequest,
+  ): Promise<ReportDashboardLoadResult> {
+    return this.rebuildWithScope(request);
+  }
+
+  public async rebuildAuthorized(
+    request: IReportRebuildRequest,
+    authorizedScope: IReportAuthorizedRebuildScope,
+  ): Promise<ReportDashboardLoadResult> {
+    if (!authorizedScope || !authorizedScope.scopeFingerprint.trim()) {
+      throw new Error("REPORT_DATA_SCOPE_INVALID");
+    }
+    return this.rebuildWithScope(request, authorizedScope);
+  }
+
+  private async rebuildWithScope(
+    request: IReportRebuildRequest,
+    authorizedScope?: IReportAuthorizedRebuildScope,
   ): Promise<ReportDashboardLoadResult> {
     await this.runtimeAccess?.assertAllowed("report.kpi.view");
     this.progress(request, "validate-query");
@@ -75,18 +102,18 @@ export class ReportRebuildService {
       query.filter,
       optionSnapshot,
     );
-    const dataScope = this.runtimeAccess
-      ? this.dataScopePolicy.resolve({
+    const dataScope = authorizedScope?.dataScope || (this.runtimeAccess
+      ? await this.dataScopePolicy.resolve({
         action: "report.kpi.view",
         query,
         scope: this.runtimeAccess.snapshot.decisions["report.kpi.view"].scope,
-      }, optionSnapshot)
-      : { all: true, customerIds: [], projectIds: [], teamIds: [] };
+      }, optionSnapshot, request.signal)
+      : { all: true, customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [] });
     const cacheKey = await this.queryService.createCacheKey(
       query,
       undefined,
       1,
-      this.runtimeAccess?.snapshot.decisions["report.kpi.view"].scope.fingerprint,
+      authorizedScope?.scopeFingerprint || this.runtimeAccess?.snapshot.decisions["report.kpi.view"].scope.fingerprint,
     );
     const periodKey = this.createPeriodKey(query.dateRange.toExclusive);
 

@@ -26,6 +26,13 @@ initializeIcons(undefined, { disableWarnings: true });
 if (typeof globalThis.window === "undefined") {
   Object.assign(globalThis, { window: { clearTimeout, setTimeout } });
 }
+Object.assign(globalThis.window as unknown as Record<string, unknown>, {
+  FabricConfig: { disableFocusRects: true },
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+  setTimeout: (callback: () => void) => { callback(); return 0; },
+  clearTimeout: () => undefined,
+});
 
 describe("ReportSlaRiskWidget", () => {
   it("shows a safe local error and retries only the SLA Risk request", () => {

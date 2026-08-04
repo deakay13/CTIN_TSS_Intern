@@ -22,7 +22,6 @@ const query: IReportQuery = freezeFixture(new ReportQueryService().normalize({
     toExclusive: "2026-07-31T17:00:00.000Z",
     timeZone: "Asia/Ho_Chi_Minh",
   },
-  scope: { all: true },
   filter: {
     regionKeys: [" North ", "North"],
     customerCodes: ["CUS-N"],

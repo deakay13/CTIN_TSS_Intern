@@ -47,6 +47,7 @@ const TICKET_SELECT = [
   `${REPORT_TICKET_FIELDS.severity}/SeverityCode`,
   `${REPORT_TICKET_FIELDS.primaryAssignee}/Id`,
   `${REPORT_TICKET_FIELDS.primaryAssignee}/EMail`,
+  `${REPORT_TICKET_FIELDS.author}/EMail`,
 ];
 
 const TICKET_SLA_SELECT = [
@@ -194,6 +195,7 @@ export class SharePointReportRepository
           REPORT_TICKET_FIELDS.assignedTeam,
           REPORT_TICKET_FIELDS.severity,
           REPORT_TICKET_FIELDS.primaryAssignee,
+          REPORT_TICKET_FIELDS.author,
         ],
         filter: this.filterQueryBuilder.ticket(
           request.filter,

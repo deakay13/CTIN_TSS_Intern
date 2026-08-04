@@ -105,7 +105,6 @@ describe("REP-4C current-scope security evidence", () => {
     });
 
     expect(serializer.restore(persisted, reportContractFixtures.optionSnapshot)).toMatchObject({
-      scope: { all: true },
       filter: { projectCodes: [] },
     });
   });

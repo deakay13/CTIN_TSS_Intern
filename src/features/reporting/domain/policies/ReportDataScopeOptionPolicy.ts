@@ -12,6 +12,10 @@ export class ReportDataScopeOptionPolicy {
     scope: IReportEffectiveDataScope,
   ): IReportFilterOptionSnapshot {
     if (scope.all) return snapshot;
+    // Dynamic scopes are resolved against Tickets at query time. There is no
+    // safe master-data projection for them, so do not disclose unrestricted
+    // filter values while still allowing the scoped default query.
+    if (scope.own || scope.assigned || scope.participating) return this.emptySnapshot();
     const regions = keyed(scope.regions);
     const customers = keyed(scope.customers);
     const projects = keyed(scope.projects);
@@ -50,6 +54,13 @@ export class ReportDataScopeOptionPolicy {
     scope: IReportEffectiveDataScope,
   ): Partial<IReportFilterOptionSnapshot> {
     if (scope.all) return partial;
+    if (scope.own || scope.assigned || scope.participating) {
+      const result: MutablePartial<IReportFilterOptionSnapshot> = {};
+      Object.keys(partial).forEach((field) => {
+        (result as Record<string, unknown>)[field] = [];
+      });
+      return result;
+    }
     const blank: IReportFilterOptionSnapshot = {
       regions: partial.regions || [], customers: partial.customers || [], projects: partial.projects || [],
       teams: partial.teams || [], assignees: partial.assignees || [], ticketTypes: partial.ticketTypes || [],
@@ -61,6 +72,13 @@ export class ReportDataScopeOptionPolicy {
       if (field in partial) result[field] = restricted[field] as never;
     });
     return result;
+  }
+
+  private emptySnapshot(): IReportFilterOptionSnapshot {
+    return {
+      regions: [], customers: [], projects: [], teams: [], assignees: [],
+      ticketTypes: [], severities: [], statuses: [], slaStatuses: [],
+    };
   }
 }
 

@@ -82,6 +82,35 @@ describe("TSS permission migration manifest", () => {
     );
   });
 
+  test("grants exactly the REP actions defined for each actor permission set", () => {
+    expect(migration.MANIFEST.expectedRepActorMatrix).toEqual({
+      ADM_SYS_ADMIN: [
+        "report.view", "report.kpi.view", "report.drill_down", "report.sla_risk.view",
+        "report.workload.view", "report.customer_project.view", "report.sla_timeline.view",
+        "report.export", "report.saved_view.manage", "report.saved_view.share",
+      ],
+      TKT_TEAM_LEAD: [
+        "report.view", "report.kpi.view", "report.drill_down", "report.sla_risk.view",
+        "report.workload.view", "report.sla_timeline.view", "report.export",
+        "report.saved_view.manage", "report.saved_view.share",
+      ],
+      TKT_DISPATCHER: [
+        "report.view", "report.drill_down", "report.workload.view", "report.customer_project.view",
+        "report.export", "report.saved_view.manage", "report.saved_view.share",
+      ],
+      TKT_SUPPORT_ENGINEER: ["report.view", "report.sla_risk.view", "report.saved_view.manage"],
+      MDM_PROJECT_OWNER: ["report.view", "report.customer_project.view", "report.saved_view.manage"],
+      REP_LEADERSHIP_VIEWER: [
+        "report.view", "report.kpi.view", "report.customer_project.view", "report.sla_timeline.view",
+        "report.export", "report.saved_view.manage",
+      ],
+    });
+    expect(migration.MANIFEST.permissionSets.find((set: any) => set.code === "ADM_COORDINATOR").actions)
+      .not.toContain("report.view");
+    expect(migration.MANIFEST.permissionSets.find((set: any) => set.code === "ADM_TEAM_LEAD").actions)
+      .not.toContain("report.view");
+  });
+
   test("rejects duplicate action codes during manifest validation", () => {
     const manifest = clone(migration.MANIFEST);
     manifest.actions.push({ ...manifest.actions[0] });

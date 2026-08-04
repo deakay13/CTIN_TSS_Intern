@@ -7,6 +7,7 @@ import type { IReportFilter } from "../../../../src/features/reporting/domain/mo
 import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 import ReportMetricPolicy from "../../../../src/features/reporting/domain/policies/ReportMetricPolicy";
 import ReportWorkBudget from "../../../../src/features/reporting/domain/policies/ReportWorkBudget";
+import type { IReportDataScopeQuery } from "../../../../src/features/reporting/domain/policies/ReportDataScopeQueryPolicy";
 
 jest.mock("@core/helper/httpHelper", () => ({
   fetchWithRetryAndTimeout: jest.fn(),
@@ -39,7 +40,6 @@ const query = {
     toExclusive: "2026-07-31T17:00:00.000Z",
     timeZone: "Asia/Ho_Chi_Minh" as const,
   },
-  scope: { all: true as const },
   filter: emptyFilter,
 };
 
@@ -110,7 +110,7 @@ const sourceRequest = () => ({
   toExclusiveUtc: "2026-07-31T17:00:00.000Z",
   buildStartedAtUtc: "2026-07-31T18:00:00.000Z",
   filter: resolvedFilter(),
-  dataScope: { all: true, customerIds: [], projectIds: [], teamIds: [] },
+  dataScope: { all: true, customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [] } as IReportDataScopeQuery,
   budget: new ReportWorkBudget(),
 });
 
@@ -228,6 +228,7 @@ describe("SharePointReportRepository", () => {
         "SeverityId/SeverityCode",
         "PrimaryAssignee/Id",
         "PrimaryAssignee/EMail",
+        "Author/EMail",
       ],
       expand: [
         "CustomerId",
@@ -235,6 +236,7 @@ describe("SharePointReportRepository", () => {
         "AssignedTeamId",
         "SeverityId",
         "PrimaryAssignee",
+        "Author",
       ],
       filter: "Created lt '2026-07-31T17:00:00.000Z'",
       orderBy: [{ field: "Created", ascending: true }, { field: "Id", ascending: true }],

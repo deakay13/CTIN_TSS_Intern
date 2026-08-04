@@ -11,18 +11,26 @@ export class ReportWorkloadService {
     private readonly detailReader: Pick<IReportDetailReadService, "loadWorkload">,
     private readonly queryService: ReportQueryService,
     private readonly optionService: ReportFilterOptionService,
-    private readonly dataScopeProvider?: (query: IReportQuery, options: IReportFilterOptionSnapshot) => IReportDataScopeQuery,
+    private readonly dataScopeProvider?: (query: IReportQuery, options: IReportFilterOptionSnapshot) => IReportDataScopeQuery | Promise<IReportDataScopeQuery>,
   ) {}
 
   public async load(
     query: IReportQuery,
     options: IReportFilterOptionSnapshot,
     signal?: AbortSignal,
+    authorizedDataScope?: IReportDataScopeQuery,
   ): Promise<readonly IReportWorkloadRow[]> {
     try {
       const normalizedQuery = this.queryService.normalize(query);
       const resolvedFilter = this.optionService.resolve(normalizedQuery.filter, options);
-      return await this.detailReader.loadWorkload({ query: normalizedQuery, resolvedFilter, dataScope: this.dataScopeProvider?.(normalizedQuery, options), signal });
+      return await this.detailReader.loadWorkload({
+        query: normalizedQuery,
+        resolvedFilter,
+        dataScope: authorizedDataScope || (this.dataScopeProvider
+          ? await this.dataScopeProvider(normalizedQuery, options)
+          : undefined),
+        signal,
+      });
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") throw error;
       throw new Error("REPORT_WORKLOAD_QUERY_FAILED");

@@ -58,7 +58,6 @@ const detailQuery: IReportQuery = {
     toExclusive: "2026-08-01T00:00:00.000Z",
     timeZone: "Asia/Ho_Chi_Minh" as const,
   },
-  scope: { all: true as const },
   filter: {
     regionKeys: [], customerCodes: [], projectCodes: [], teamKeys: [], assigneeEmails: [],
     ticketTypeKeys: [], severityKeys: [], statusKeys: [], slaStatusKeys: [],
@@ -210,6 +209,7 @@ const queryCases: ReadonlyArray<{
       toExclusiveUtc: sourceToUtc,
       buildStartedAtUtc: sourceBuildStartedAtUtc,
       filter: narrowedFilter,
+      dataScope: { all: true, customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [] },
       budget: new ReportWorkBudget(),
     }),
     requiresOrder: true,

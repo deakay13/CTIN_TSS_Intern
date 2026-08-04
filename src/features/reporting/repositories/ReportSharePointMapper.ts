@@ -276,6 +276,9 @@ export class ReportSharePointMapper {
       if (!this.isRecord(parsed)) {
         throw new Error("invalid");
       }
+      if (typeof parsed.status !== "string" || parsed.status.trim().length === 0) {
+        throw new Error("invalid");
+      }
       return this.requiredTicketStatus(
         parsed.status,
         context,

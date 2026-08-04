@@ -18,7 +18,7 @@ export type ReportDataScopeProvider = (
   action: "report.kpi.view" | "report.sla_risk.view" | "report.workload.view" | "report.customer_project.view",
   query: IReportQuery,
   options: IReportFilterOptionSnapshot,
-) => IReportDataScopeQuery;
+) => IReportDataScopeQuery | Promise<IReportDataScopeQuery>;
 
 export interface IReportDrilldownRequest {
   readonly query: IReportQuery;
@@ -52,12 +52,12 @@ export class ReportDrilldownService {
         resolvedFilter,
         population: normalized.population,
       page: normalized.page,
-      dataScope: this.dataScopeProvider?.(
+      dataScope: this.dataScopeProvider ? await this.dataScopeProvider(
         normalized.population.kind === "Metric" ? "report.kpi.view" :
           normalized.population.kind === "WorkloadEngineer" ? "report.workload.view" : "report.customer_project.view",
         normalized.query,
         request.options,
-      ),
+      ) : undefined,
         signal: request.signal,
       });
     } catch (error) {
@@ -85,7 +85,9 @@ export class ReportDrilldownService {
           resolvedFilter,
           asOfUtc,
           page: { pageSize: 200, ...(nextLink ? { nextLink } : {}) },
-          dataScope: this.dataScopeProvider?.("report.sla_risk.view", normalizedQuery, options),
+          dataScope: this.dataScopeProvider
+            ? await this.dataScopeProvider("report.sla_risk.view", normalizedQuery, options)
+            : undefined,
           signal,
         });
         this.assertSlaRiskPage(result);

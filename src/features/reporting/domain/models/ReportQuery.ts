@@ -21,6 +21,4 @@ export interface IReportFilter {
 export interface IReportQuery {
   readonly dateRange: IReportDateRange;
   readonly filter: IReportFilter;
-  /** Unknown caller fields are ignored during normalization; authorization scope is internal only. */
-  readonly [unknownField: string]: unknown;
 }

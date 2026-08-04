@@ -1,10 +1,13 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import ReportMetricPolicy from "./domain/policies/ReportMetricPolicy";
-import ReportDataScopeQueryPolicy from "./domain/policies/ReportDataScopeQueryPolicy";
+import ReportDataScopeQueryPolicy, {
+  intersectReportDataScopes,
+} from "./domain/policies/ReportDataScopeQueryPolicy";
 import ReportStateReconstructor from "./domain/policies/ReportStateReconstructor";
 import ReportExportDatasetAdapter from "./repositories/ReportExportDatasetAdapter";
 import ReportFilterOptionRepository from "./repositories/ReportFilterOptionRepository";
+import ReportParticipantScopeRepository from "./repositories/ReportParticipantScopeRepository";
 import SharePointReportRepository from "./repositories/SharePointReportRepository";
 import { createReportPhase2Services } from "./services/createReportPhase2Services";
 import { createReportPhase3Services } from "./services/createReportPhase3Services";
@@ -18,6 +21,10 @@ import type {
   IReportServices,
 } from "./services/ReportServiceBundle";
 import { REPORT_PERMISSION_ACTION_CODES } from "./constants";
+import type { ReportPermissionActionCode } from "./constants";
+import type { IReportFilterOptionSnapshot } from "./domain/models/ReportFilterOptions";
+import type { IReportQuery } from "./domain/models/ReportQuery";
+import type { ReportType } from "./domain/models/ReportSavedView";
 
 export { ReportDashboardPage } from "./pages/ReportDashboardPage";
 export { REPORT_FILTER_OPTION_LOAD_GROUPS } from "./domain/models/ReportFilterOptions";
@@ -58,6 +65,7 @@ interface IReportCoreServices {
   readonly rebuild: ReportRebuildService;
   readonly query: ReportQueryService;
   readonly filterOptions: ReportFilterOptionService;
+  readonly dataScopePolicy: ReportDataScopeQueryPolicy;
 }
 
 const createReportCoreServices = (
@@ -71,6 +79,9 @@ const createReportCoreServices = (
   );
   const query = new ReportQueryService();
   const serializer = new ReportSummarySerializer();
+  const dataScopePolicy = new ReportDataScopeQueryPolicy(
+    new ReportParticipantScopeRepository(context),
+  );
 
   return {
     dashboard: new ReportDashboardService(repository, query, undefined, runtimeAccess),
@@ -83,10 +94,19 @@ const createReportCoreServices = (
       serializer,
       undefined,
       runtimeAccess,
+      dataScopePolicy,
     ),
     query,
     filterOptions: optionService,
+    dataScopePolicy,
   };
+};
+
+const getReportTypeAction = (reportType: ReportType): ReportPermissionActionCode => {
+  if (reportType === "Workload") return REPORT_PERMISSION_ACTION_CODES.workloadView;
+  if (reportType === "Customer") return REPORT_PERMISSION_ACTION_CODES.customerProjectView;
+  if (reportType === "SLA") return REPORT_PERMISSION_ACTION_CODES.slaTimelineView;
+  return REPORT_PERMISSION_ACTION_CODES.kpiView;
 };
 
 export function createReportServices(
@@ -94,14 +114,33 @@ export function createReportServices(
   runtimeAccess: IReportRuntimeAccess,
 ): IReportServices {
   const core = createReportCoreServices(context, runtimeAccess);
-  const dataScopePolicy = new ReportDataScopeQueryPolicy();
+
+  const resolveExportScope = async (
+    reportType: ReportType,
+    query: IReportQuery,
+    options: IReportFilterOptionSnapshot,
+    signal?: AbortSignal,
+  ) => {
+    const contentAction = getReportTypeAction(reportType);
+    await runtimeAccess.assertExportAllowed();
+    await runtimeAccess.assertAllowed(contentAction);
+    const contentScope = runtimeAccess.snapshot.decisions[contentAction].scope;
+    const exportScope = runtimeAccess.snapshot.decisions[REPORT_PERMISSION_ACTION_CODES.export].scope;
+    return {
+      dataScope: intersectReportDataScopes(
+        await core.dataScopePolicy.resolve({ action: contentAction, query, scope: contentScope }, options, signal),
+        await core.dataScopePolicy.resolve({ action: REPORT_PERMISSION_ACTION_CODES.export, query, scope: exportScope }, options, signal),
+      ),
+      scopeFingerprint: `report-export:v1:${[contentScope.fingerprint, exportScope.fingerprint].sort().join(":")}`,
+    };
+  };
 
   const phase2 = createReportPhase2Services({
     context,
     query: core.query,
     filterOptions: core.filterOptions,
     assertAllowed: (action) => runtimeAccess.assertAllowed(action),
-    getDataScope: (action, query, options) => dataScopePolicy.resolve({
+    getDataScope: (action, query, options) => core.dataScopePolicy.resolve({
       action,
       query,
       scope: runtimeAccess.snapshot.decisions[action].scope,
@@ -109,10 +148,13 @@ export function createReportServices(
   });
   const dataset = new ReportExportDatasetAdapter({
     dashboard: core.dashboard,
+    dashboardRebuild: core.rebuild,
     filterOptions: core.filterOptions,
     workload: phase2.workload,
     customerProject: phase2.customerProject,
     slaTimeline: phase2.slaTimeline,
+    getExportScope: resolveExportScope,
+    buildOwnerEmail: runtimeAccess.snapshot.principalEmail,
   });
   const phase3 = createReportPhase3Services({
     context,
@@ -123,12 +165,7 @@ export function createReportServices(
     maximumSynchronousRows: runtimeAccess.maximumSynchronousRows,
     assertSavedViewAllowed: (action) => runtimeAccess.assertAllowed(action),
     canManageSavedViews: () => runtimeAccess.can(REPORT_PERMISSION_ACTION_CODES.savedViewManage),
-    assertReportTypeAllowed: (reportType) => {
-      if (reportType === "Workload") return runtimeAccess.assertAllowed(REPORT_PERMISSION_ACTION_CODES.workloadView);
-      if (reportType === "Customer") return runtimeAccess.assertAllowed(REPORT_PERMISSION_ACTION_CODES.customerProjectView);
-      if (reportType === "SLA") return runtimeAccess.assertAllowed(REPORT_PERMISSION_ACTION_CODES.slaTimelineView);
-      return runtimeAccess.assertAllowed(REPORT_PERMISSION_ACTION_CODES.kpiView);
-    },
+    assertReportTypeAllowed: (reportType) => runtimeAccess.assertAllowed(getReportTypeAction(reportType)),
   });
 
   return {

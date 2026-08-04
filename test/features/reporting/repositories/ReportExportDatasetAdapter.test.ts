@@ -9,6 +9,7 @@ import type { IReportSummaryRecord } from "../../../../src/features/reporting/do
 import ReportExportDatasetAdapter, {
   type IReportExportDatasetAdapterServices,
 } from "../../../../src/features/reporting/repositories/ReportExportDatasetAdapter";
+import type { IReportAuthorizedRebuildScope } from "../../../../src/features/reporting/services/ReportRebuildService";
 import { options, query } from "../helpers/reportPhase2Fixtures";
 
 const metrics: IReportMetrics = {
@@ -215,6 +216,35 @@ describe("ReportExportDatasetAdapter", () => {
     expect(services.workload.load).toHaveBeenCalledTimes(1);
     expect(services.customerProject.load).toHaveBeenCalledTimes(1);
     expect(services.slaTimeline.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes the already intersected export/content scope to the source service", async () => {
+    const authorizedScope: IReportAuthorizedRebuildScope = {
+      dataScope: {
+        all: false,
+        customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [],
+        constraints: [
+          { all: false, customerIds: [11], projectIds: [], teamIds: [], participantTicketIds: [] },
+          { all: false, customerIds: [], projectIds: [21], teamIds: [], participantTicketIds: [] },
+        ],
+      },
+      scopeFingerprint: "report-export:v1:content:export",
+    };
+    const services = {
+      ...createServices(),
+      getExportScope: jest.fn().mockResolvedValue(authorizedScope),
+    };
+    const adapter = new ReportExportDatasetAdapter(services);
+
+    await adapter.count({ reportType: "Workload", query });
+
+    expect(services.getExportScope).toHaveBeenCalledWith("Workload", query, options, undefined);
+    expect(services.workload.load).toHaveBeenCalledWith(
+      query,
+      options,
+      undefined,
+      authorizedScope.dataScope,
+    );
   });
 
   it("uses closed Customer and SLA projections without manufacturing missing values", async () => {

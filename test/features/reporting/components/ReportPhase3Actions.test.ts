@@ -33,6 +33,13 @@ if (typeof globalThis.window === "undefined") {
     },
   });
 }
+Object.assign(globalThis.window as unknown as Record<string, unknown>, {
+  FabricConfig: { disableFocusRects: true },
+  addEventListener: jest.fn(),
+  removeEventListener: jest.fn(),
+  setTimeout: (callback: () => void) => { callback(); return 0; },
+  clearTimeout: () => undefined,
+});
 
 const textContent = (value: unknown): string => {
   if (typeof value === "string" || typeof value === "number") return String(value);

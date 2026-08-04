@@ -37,7 +37,7 @@ if (typeof global.document === "undefined") {
   global.document = {
     documentElement: { style: {}, getAttribute: () => null },
     head,
-    body: { appendChild: () => undefined },
+    body: { appendChild: () => undefined, getAttribute: () => null },
     createElement,
     createTextNode: (text) => ({ textContent: text }),
   };
@@ -51,6 +51,23 @@ if (typeof global.window === "undefined") {
     requestAnimationFrame: (callback) => setTimeout(callback, 0),
     cancelAnimationFrame: (handle) => clearTimeout(handle),
   };
+}
+
+if (typeof global.document.body.getAttribute !== "function") {
+  global.document.body.getAttribute = () => null;
+}
+
+if (typeof global.window.addEventListener !== "function") {
+  global.window.addEventListener = () => undefined;
+}
+if (typeof global.window.removeEventListener !== "function") {
+  global.window.removeEventListener = () => undefined;
+}
+if (typeof global.window.setTimeout !== "function") {
+  global.window.setTimeout = setTimeout;
+}
+if (typeof global.window.clearTimeout !== "function") {
+  global.window.clearTimeout = clearTimeout;
 }
 
 if (typeof global.navigator === "undefined") {

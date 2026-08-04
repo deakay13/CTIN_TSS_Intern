@@ -1,4 +1,4 @@
-import { DefaultButton, PrimaryButton, Stack, TextField } from "@fluentui/react";
+import { DefaultButton, Dropdown, PrimaryButton, Stack, TextField } from "@fluentui/react";
 import * as React from "react";
 
 import type { IReportSavedViewFormDraft } from "../../viewmodels/useReportSavedViewsVM";
@@ -6,6 +6,7 @@ import type { IReportSavedViewFormDraft } from "../../viewmodels/useReportSavedV
 export interface IReportSavedViewFormProps {
   readonly draft: IReportSavedViewFormDraft;
   readonly canShare: boolean;
+  readonly sharedScopes: readonly string[];
   readonly isSaving: boolean;
   readonly layoutMode: ReportSavedViewLayoutMode;
   onCancel(): void;
@@ -18,6 +19,7 @@ export type ReportSavedViewLayoutMode = "mobile" | "tablet" | "desktop";
 export const ReportSavedViewForm: React.FC<IReportSavedViewFormProps> = ({
   draft,
   canShare,
+  sharedScopes,
   isSaving,
   layoutMode,
   onCancel,
@@ -39,10 +41,12 @@ export const ReportSavedViewForm: React.FC<IReportSavedViewFormProps> = ({
       value={draft.viewName}
     />
     {canShare && (
-      <TextField
+      <Dropdown
         label="Phạm vi chia sẻ"
-        onChange={(_event, value) => onChange({ sharedScope: value || undefined })}
-        value={draft.sharedScope || ""}
+        onChange={(_event, option) => onChange({ sharedScope: option ? String(option.key) : undefined })}
+        options={sharedScopes.map((scope) => ({ key: scope, text: scope }))}
+        placeholder="Chỉ phạm vi bạn được cấp"
+        selectedKey={draft.sharedScope}
       />
     )}
     <Stack

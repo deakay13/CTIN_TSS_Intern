@@ -29,9 +29,31 @@ export class DataScopeManagerViewModel {
 
   public getFilteredTickets(): IDataScopePreviewTicket[] {
     if (!this.canSimulate()) return [];
-    return this.mockTickets.filter((ticket) =>
+    const filtered = this.mockTickets.filter((ticket) =>
       TicketDataScopeFilterEngine.matchesTicket(ticket, this.getNormalizedTestUserEmail(), this.effectiveScope)
     );
+    console.log(
+      '[DATA_SCOPE_DEBUG] DataScopeManagerViewModel.getFilteredTickets:',
+      JSON.stringify(
+        {
+          testUserEmail: this.getNormalizedTestUserEmail(),
+          effectiveScope: this.effectiveScope,
+          rawMockTickets: this.mockTickets,
+          filteredTickets: filtered.map((t) => ({
+            id: t.id,
+            ticketNumber: t.ticketNumber,
+            createdByEmail: t.createdByEmail,
+            primaryAssigneeEmail: t.primaryAssigneeEmail,
+            participantEmails: t.participantEmails,
+            regionKey: t.regionKey,
+            projectKey: t.projectKey,
+          })),
+        },
+        null,
+        2
+      )
+    );
+    return filtered;
   }
 
   public getLogicalFilterDescription(): string {

@@ -21,7 +21,6 @@ const baseQuery: IReportQuery = {
     toExclusive: "2026-07-30T17:00:00.000Z",
     timeZone: "Asia/Ho_Chi_Minh",
   },
-  scope: { all: true },
   filter: emptyFilter,
 };
 
@@ -49,7 +48,7 @@ describe("ReportQueryService", () => {
         statusKeys: ["Open", "Assigned", "Open"],
       },
     })).toEqual({
-      ...baseQuery,
+      dateRange: baseQuery.dateRange,
       filter: {
         ...emptyFilter,
         regionKeys: ["North", "South"],
@@ -70,7 +69,7 @@ describe("ReportQueryService", () => {
       schemaVersion: 1,
       query: {
         dateRange: baseQuery.dateRange,
-        scope: { all: true },
+        scopeFingerprint: "all",
         filter: { ...emptyFilter, regionKeys: ["North", "South"] },
       },
     });

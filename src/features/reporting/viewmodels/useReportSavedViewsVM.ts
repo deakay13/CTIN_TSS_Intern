@@ -38,6 +38,7 @@ export interface IReportSavedViewsVM {
   readonly isFormOpen: boolean;
   readonly error?: string;
   readonly canShare: boolean;
+  readonly sharedScopes: readonly string[];
   readonly principalEmail: string;
   beginCreate(): void;
   beginEdit(view: IReportSavedView): void;
@@ -288,6 +289,9 @@ export const useReportSavedViewsVM = ({
     isFormOpen,
     error: actionError || listError,
     canShare: access.canShare,
+    sharedScopes: access.canShare
+      ? Array.from(new Set(access.visibleSharedScopes)).sort()
+      : [],
     principalEmail: access.principalEmail,
     beginCreate,
     beginEdit,
