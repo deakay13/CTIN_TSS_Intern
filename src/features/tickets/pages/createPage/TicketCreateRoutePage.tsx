@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import type { IIntakeRequest } from "../../models/IIntakeRequest";
+import type { IIntakeRequest } from "@features/intakeRequest";
 import { TicketCreatePage, type ITicketCreatePageProps } from "./TicketCreatePage";
 
 /** Wrapper điều hướng sau khi khởi tạo ticket thành công tại /tickets/new, tự động điền thông tin từ Intake Request nếu có. */

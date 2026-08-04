@@ -1,0 +1,255 @@
+import * as React from "react";
+
+import { useDebounce } from "@core/hooks/useDebounce";
+import { useIsMobile } from "@core/hooks/useIsMobile";
+import type { TicketSeverity, TicketSource } from "@features/supportCore";
+
+import type {
+  IIntakeConvertPayload,
+  IIntakeFilter,
+  IIntakeIntegrationLog,
+  IIntakeRejectPayload,
+  IIntakeRequest,
+  IntakeRequestStatus,
+  IQuickIntakePayload,
+} from "../models/IIntakeRequest";
+import IntakeRepository from "../repositories/IntakeRepository";
+import IntakeService, { type IIntakeNotificationSummary } from "../services/IntakeService";
+
+export interface IUseIntakeVMOptions {
+  service?: IntakeService;
+}
+
+export function useIntakeVM(options?: IUseIntakeVMOptions) {
+  const service = React.useMemo(
+    () => options?.service ?? new IntakeService(new IntakeRepository()),
+    [options?.service],
+  );
+
+  const isMobile = useIsMobile();
+
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [error, setError] = React.useState<string>();
+  const [requests, setRequests] = React.useState<readonly IIntakeRequest[]>([]);
+  const [allRawRequests, setAllRawRequests] = React.useState<readonly IIntakeRequest[]>([]);
+  const [integrationLogs, setIntegrationLogs] = React.useState<readonly IIntakeIntegrationLog[]>([]);
+  const [summary, setSummary] = React.useState<IIntakeNotificationSummary>({
+    totalNew: 0,
+    criticalCount: 0,
+    activeAlerts: [],
+    activeNotifications: [],
+  });
+
+  const [selectedStatus, setSelectedStatus] = React.useState<IntakeRequestStatus | "All">("All");
+  const [selectedSource, setSelectedSource] = React.useState<TicketSource | "All">("All");
+  const [selectedSeverity, setSelectedSeverity] = React.useState<TicketSeverity | "All">("All");
+  const [fromDate, setFromDate] = React.useState<string | undefined>(undefined);
+  const [toDate, setToDate] = React.useState<string | undefined>(undefined);
+  const [searchKeyword, setSearchKeyword] = React.useState("");
+  const debouncedKeyword = useDebounce(searchKeyword, 300);
+
+  // Detail Drawer state
+  const [selectedItem, setSelectedItem] = React.useState<IIntakeRequest | undefined>(undefined);
+  const [isDetailOpen, setIsDetailOpen] = React.useState(false);
+
+  // Modals state
+  const [isSubmissionOpen, setIsSubmissionOpen] = React.useState(false);
+  const [isConvertOpen, setIsConvertOpen] = React.useState(false);
+  const [targetConvertItem, setTargetConvertItem] = React.useState<IIntakeRequest | undefined>(undefined);
+  const [isRejectOpen, setIsRejectOpen] = React.useState(false);
+  const [targetRejectItem, setTargetRejectItem] = React.useState<IIntakeRequest | undefined>(undefined);
+  const [isIntegrationOpen, setIsIntegrationOpen] = React.useState(false);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(6);
+
+  const totalPages = React.useMemo(() => {
+    return Math.max(1, Math.ceil(requests.length / pageSize));
+  }, [requests.length, pageSize]);
+
+  // Reset page when filter changes
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedStatus, selectedSource, selectedSeverity, debouncedKeyword, fromDate, toDate]);
+
+  const paginatedRequests = React.useMemo(() => {
+    const activePage = Math.min(currentPage, totalPages);
+    const start = (activePage - 1) * pageSize;
+    return requests.slice(start, start + pageSize);
+  }, [requests, currentPage, totalPages, pageSize]);
+
+  const loadData = React.useCallback(async () => {
+    setIsLoading(true);
+    setError(undefined);
+    try {
+      const filter: IIntakeFilter = {
+        status: selectedStatus,
+        source: selectedSource,
+        severity: selectedSeverity,
+        keyword: debouncedKeyword,
+        fromDate,
+        toDate,
+      };
+      const [data, rawData, notifSummary, logs] = await Promise.all([
+        service.fetchIntakeRequests(filter),
+        service.fetchIntakeRequests({ status: "All" }),
+        service.getNotificationSummary(),
+        service.fetchIntegrationLogs(),
+      ]);
+      setRequests(data);
+      setAllRawRequests(rawData);
+      setSummary(notifSummary);
+      setIntegrationLogs(logs);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể tải danh sách tiếp nhận.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [service, selectedStatus, selectedSource, selectedSeverity, debouncedKeyword, fromDate, toDate]);
+
+  React.useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  // Calculate status counts for Tab labels
+  const statusCounts = React.useMemo(() => {
+    const all = allRawRequests.length;
+    const newCount = allRawRequests.filter((r) => r.status === "New").length;
+    const processingCount = allRawRequests.filter((r) => r.status === "Processing" || r.status === "Acknowledged").length;
+    const convertedCount = allRawRequests.filter((r) => r.status === "Converted").length;
+    const rejectedCount = allRawRequests.filter((r) => r.status === "Rejected").length;
+    const duplicateCount = allRawRequests.filter((r) => r.status === "Duplicate").length;
+    return {
+      all,
+      new: newCount,
+      processing: processingCount,
+      converted: convertedCount,
+      rejected: rejectedCount,
+      duplicate: duplicateCount,
+    };
+  }, [allRawRequests]);
+
+  const openDetail = (item: IIntakeRequest) => {
+    setSelectedItem(item);
+    setIsDetailOpen(true);
+  };
+
+  const closeDetail = () => {
+    setIsDetailOpen(false);
+    setSelectedItem(undefined);
+  };
+
+  const openConvertModal = (item: IIntakeRequest) => {
+    setTargetConvertItem(item);
+    setIsConvertOpen(true);
+  };
+
+  const closeConvertModal = () => {
+    setIsConvertOpen(false);
+    setTargetConvertItem(undefined);
+  };
+
+  const openRejectModal = (item: IIntakeRequest) => {
+    setTargetRejectItem(item);
+    setIsRejectOpen(true);
+  };
+
+  const closeRejectModal = () => {
+    setIsRejectOpen(false);
+    setTargetRejectItem(undefined);
+  };
+
+  const submitQuickIntake = async (payload: IQuickIntakePayload) => {
+    await service.submitQuickIntake(payload);
+    void loadData();
+  };
+
+  const convertIntake = async (payload: IIntakeConvertPayload) => {
+    await service.convertIntakeToTicket(payload);
+    void loadData();
+  };
+
+  const rejectIntake = async (payload: IIntakeRejectPayload) => {
+    await service.rejectIntakeRequest(payload);
+    void loadData();
+  };
+
+  const retrySync = async (channelId: number) => {
+    await service.retryIntegrationSync(channelId);
+    void loadData();
+  };
+
+  const resetFilters = () => {
+    setSelectedStatus("All");
+    setSelectedSource("All");
+    setSelectedSeverity("All");
+    setFromDate(undefined);
+    setToDate(undefined);
+    setSearchKeyword("");
+    setCurrentPage(1);
+  };
+
+  const acknowledge = async (id: number) => {
+    try {
+      await service.acknowledgeRequest(id);
+      void loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Lỗi xác nhận.");
+    }
+  };
+
+  return {
+    isMobile,
+    isLoading,
+    error,
+    requests,
+    allRawRequests,
+    paginatedRequests,
+    totalItems: requests.length,
+    currentPage,
+    totalPages,
+    pageSize,
+    setCurrentPage,
+    setPageSize,
+    summary,
+    integrationLogs,
+    selectedStatus,
+    setSelectedStatus,
+    statusCounts,
+    selectedSource,
+    setSelectedSource,
+    selectedSeverity,
+    setSelectedSeverity,
+    fromDate,
+    setFromDate,
+    toDate,
+    setToDate,
+    searchKeyword,
+    setSearchKeyword,
+    resetFilters,
+    selectedItem,
+    isDetailOpen,
+    openDetail,
+    closeDetail,
+    // Modals & Actions
+    isSubmissionOpen,
+    setIsSubmissionOpen,
+    isConvertOpen,
+    targetConvertItem,
+    openConvertModal,
+    closeConvertModal,
+    isRejectOpen,
+    targetRejectItem,
+    openRejectModal,
+    closeRejectModal,
+    isIntegrationOpen,
+    setIsIntegrationOpen,
+    submitQuickIntake,
+    convertIntake,
+    rejectIntake,
+    retrySync,
+    acknowledge,
+    refresh: loadData,
+  };
+}

@@ -180,7 +180,7 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
 
   return (
     <PageLayout
-      title="Danh mục Hỗ trợ"
+      title="Danh mục Khách hàng"
       description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái."
     >
       {/* Summary Cards Grid */}
@@ -621,7 +621,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
 
   return (
     <PageLayout
-      title="Danh mục Hỗ trợ"
+      title="Danh mục Khách hàng"
       description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái."
     >
       {/* Summary Cards Grid */}
@@ -683,7 +683,6 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
         >
           <div>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Khách hàng & Nhóm dịch vụ</h3>
-            <span style={{ fontSize: "13px", color: "#605e5c" }}>Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái</span>
           </div>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <ActionButton

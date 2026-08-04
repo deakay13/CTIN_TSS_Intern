@@ -239,7 +239,7 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
 
   return (
     <PageLayout
-      title="Dự án & Hợp đồng Hỗ trợ"
+      title="Dự án / Hợp đồng"
       description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
     >
       {/* Summary Cards Grid */}
@@ -1024,7 +1024,7 @@ const parseExcelDate = (val: any): Date => {
 
   return (
     <PageLayout
-      title="Dự án & Hợp đồng Hỗ trợ"
+      title="Dự án / Hợp đồng"
       description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
     >
       {/* Summary Cards Grid */}
@@ -1089,7 +1089,6 @@ const parseExcelDate = (val: any): Date => {
         >
           <div>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án Hỗ trợ Kỹ thuật</h3>
-            <span style={{ fontSize: "13px", color: "#605e5c" }}>Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng và Nhóm hỗ trợ</span>
           </div>
 
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
