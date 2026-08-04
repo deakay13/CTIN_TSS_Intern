@@ -22,9 +22,23 @@ export class MockTicketCatalogGateway implements ITicketCatalogGateway {
   public async getProjects(customerId: number) { return [{ id: 2, customerId, code: "PRJ-2", name: "Project 2", isActive: true }]; }
   public async getDevices(projectId: number) { return [{ id: 3, projectId, code: "DEV-3", serialNumber: "SN-3", isActive: true }]; }
   public async resolveDeviceBySerial(serialNumber: string) { return serialNumber === "SN-3" ? { id: 3, projectId: 2, serialNumber } : undefined; }
-  public async getSeverities() { return ["Low", "Medium", "High", "Critical"]; }
-  public async getPriorities() { return ["P1", "P2", "P3", "P4"]; }
-  public async getTicketTypes() { return ["Incident", "ServiceRequest", "Problem"]; }
+  public async getSeverities() { return [
+    { id: 1, code: "LOW", level: "Low", isActive: true },
+    { id: 2, code: "MEDIUM", level: "Medium", isActive: true },
+    { id: 3, code: "HIGH", level: "High", isActive: true },
+    { id: 4, code: "CRITICAL", level: "Critical", isActive: true },
+  ]; }
+  public async getPriorities() { return [
+    { code: "P1", name: "P1", sortOrder: 1, isActive: true },
+    { code: "P2", name: "P2", sortOrder: 2, isActive: true },
+    { code: "P3", name: "P3", sortOrder: 3, isActive: true },
+    { code: "P4", name: "P4", sortOrder: 4, isActive: true },
+  ]; }
+  public async getTicketTypes() { return [
+    { code: "Incident", name: "Incident", sortOrder: 1, isActive: true },
+    { code: "ServiceRequest", name: "Service Request", sortOrder: 2, isActive: true },
+    { code: "Problem", name: "Problem", sortOrder: 3, isActive: true },
+  ]; }
 }
 
 export class MockTicketParticipantGateway implements ITicketParticipantGateway {

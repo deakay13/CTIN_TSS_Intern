@@ -1,13 +1,34 @@
 import type { ITicketActor, ITicketReadModel, TicketPriority } from "./ITicketContracts";
 
+export interface ITicketSeverityOption {
+  readonly id: number;
+  readonly code: string;
+  readonly level: string;
+  readonly isActive: boolean;
+}
+
+export interface ITicketPriorityOption {
+  readonly code: string;
+  readonly name: string;
+  readonly sortOrder: number;
+  readonly isActive: boolean;
+}
+
+export interface ITicketTypeOption {
+  readonly code: string;
+  readonly name: string;
+  readonly sortOrder: number;
+  readonly isActive: boolean;
+}
+
 export interface ITicketCatalogGateway {
   getCustomers(): Promise<readonly { id: number; code: string; name: string; isActive: boolean }[]>;
   getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; isActive: boolean }[]>;
   getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; serialNumber: string; isActive: boolean }[]>;
   resolveDeviceBySerial(serialNumber: string): Promise<{ id: number; projectId: number; serialNumber: string } | undefined>;
-  getSeverities(): Promise<readonly string[]>;
-  getPriorities(): Promise<readonly TicketPriority[]>;
-  getTicketTypes(): Promise<readonly string[]>;
+  getSeverities(): Promise<readonly ITicketSeverityOption[]>;
+  getPriorities(): Promise<readonly ITicketPriorityOption[]>;
+  getTicketTypes(): Promise<readonly ITicketTypeOption[]>;
 }
 
 export interface ITicketParticipantGateway {
