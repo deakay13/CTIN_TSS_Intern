@@ -33,24 +33,28 @@ jest.mock("@features/reporting", () => ({
 }));
 
 jest.mock("@features/onCall", () => ({ OnCallPage: () => null }));
+jest.mock("@features/intakeRequest", () => ({ IntakeRoutePage: () => null }));
 jest.mock("@features/tickets/pages/listPage/ListPage", () => ({ ListPage: () => null }));
 jest.mock("@features/tickets/pages/detailPage/TicketDetailRoutePage", () => ({
   TicketDetailRoutePage: () => null,
 }));
-jest.mock("@features/tickets/pages/intakePage/TicketIntakeRoutePage", () => ({
-  TicketIntakeRoutePage: () => null,
+jest.mock("@features/tickets/pages/createPage/TicketCreateRoutePage", () => ({
+  TicketCreateRoutePage: () => null,
 }));
 
 import { ReportDashboardPage } from "@features/reporting";
 import { OnCallPage } from "@features/onCall";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
-import { TicketIntakeRoutePage } from "@features/tickets/pages/intakePage/TicketIntakeRoutePage";
+import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/TicketCreateRoutePage";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { usePlatformPageModule } from "../../../../src/webparts/tss/composition/modules/platformModule";
 
 describe("usePlatformPageModule", () => {
   const createFixture = () => {
     const scopedTicketDataSource = { marker: "scoped-ticket-data-source" };
+    const ticketQueueAdapter = { marker: "ticket-queue-adapter" };
+    const ticketCreateAdapter = { marker: "ticket-create-adapter" };
+    const ticketDetailAdapter = { marker: "ticket-detail-adapter" };
     const ticketDataSource = {
       forAccess: jest.fn(() => scopedTicketDataSource),
     };
@@ -76,6 +80,9 @@ describe("usePlatformPageModule", () => {
         ticketCommands: {},
         ticketDataSource,
         ticketIntakeDataSource,
+        ticketQueueAdapter,
+        ticketCreateAdapter,
+        ticketDetailAdapter,
       },
     } as any;
 
@@ -85,6 +92,9 @@ describe("usePlatformPageModule", () => {
       ticketDataSource,
       scopedTicketDataSource,
       ticketIntakeDataSource,
+      ticketQueueAdapter,
+      ticketCreateAdapter,
+      ticketDetailAdapter,
       onCallRotations,
       saveOnCallRotation,
     };
@@ -127,17 +137,16 @@ describe("usePlatformPageModule", () => {
     );
     expect((module.pages.dashboard as React.ReactElement).props.dataSource).toBeUndefined();
     expect((module.pages.tickets as React.ReactElement).type).toBe(ListPage);
-    expect((module.pages.tickets as React.ReactElement).props.dataSource).toBe(fixture.ticketDataSource);
+    expect((module.pages.tickets as React.ReactElement).props.dataSource).toBe(fixture.ticketQueueAdapter);
 
     const intake = module.pages.ticketIntake as React.ReactElement;
-    expect(intake.type).toBe(TicketIntakeRoutePage);
-    expect(intake.props.dataSource).toBe(fixture.ticketIntakeDataSource);
+    expect(intake.type).toBe(TicketCreateRoutePage);
+    expect(intake.props.dataSource).toBe(fixture.ticketCreateAdapter);
     expect(intake.props.initialValues.requesterEmail).toBe(currentUser.email);
 
     const detail = module.pages.ticketDetail as React.ReactElement;
     expect(detail.type).toBe(TicketDetailRoutePage);
-    expect(fixture.ticketDataSource.forAccess).toHaveBeenCalledWith(fixture.access);
-    expect(detail.props.dataSource).toBe(fixture.scopedTicketDataSource);
+    expect(detail.props.dataSource).toBe(fixture.ticketDetailAdapter);
     expect(detail.props.workflowActionFactory).toEqual(expect.any(Function));
     expect(detail.props.rmaOpenActionFactory).toEqual(expect.any(Function));
 

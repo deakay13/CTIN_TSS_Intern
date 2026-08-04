@@ -10,6 +10,11 @@ import {
   SharePointTicketActivityQuery,
   SharePointTicketSlaReadGateway,
   SharePointTicketWorkflowCapabilities,
+  SharePointTicketAccessGateway,
+  SharePointTicketMasterDataGateway,
+  SharePointTicketRoutingGateway,
+  SharePointTicketSlaGateway,
+  SharePointTicketNotificationGateway,
   TicketCreateAdapter,
   TicketQueueAdapter,
   TicketDetailAdapter,
@@ -47,7 +52,13 @@ export const useSharePointTssRuntime = (
   );
 
   const canonicalTicketCommands = React.useMemo(() => {
-    const dependencies = createTicketDependencyAdapters();
+    const dependencies = createTicketDependencyAdapters({
+      access: new SharePointTicketAccessGateway(),
+      masterData: new SharePointTicketMasterDataGateway(context),
+      routing: new SharePointTicketRoutingGateway(context),
+      sla: new SharePointTicketSlaGateway(context),
+      notification: new SharePointTicketNotificationGateway(context),
+    });
     return new TicketCommandService(
       sharePointTicketStore,
       dependencies.access,
@@ -55,7 +66,7 @@ export const useSharePointTssRuntime = (
       dependencies.sla,
       dependencies.notification,
     );
-  }, [sharePointTicketStore]);
+  }, [sharePointTicketStore, context]);
 
   const queryService = React.useMemo(
     () => new TicketQueryService(sharePointTicketStore),
@@ -79,10 +90,13 @@ export const useSharePointTssRuntime = (
     [],
   );
 
-  const canonicalActor = React.useMemo(
-    () => createTicketActor(currentUser.email || "user@ctin.vn", currentUser.email || "user@ctin.vn", ["Agent"]),
-    [currentUser.email],
-  );
+  const canonicalActor = React.useMemo(() => {
+    const accessAny = adm.access as any;
+    const roles = adm.access?.roles && adm.access.roles.length > 0
+      ? adm.access.roles
+      : [accessAny?.systemRole || "User"];
+    return createTicketActor(currentUser.email || "user@ctin.vn", currentUser.email || "user@ctin.vn", roles);
+  }, [currentUser.email, adm.access]);
 
   const ticketUiRuntime: ITicketUiRuntime = React.useMemo(
     () => ({

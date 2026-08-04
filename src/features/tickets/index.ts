@@ -146,3 +146,10 @@ export { SharePointTicketCatalogGateway } from "./adapters/sharepointAdapter/Sha
 export { SharePointTicketActivityQuery } from "./adapters/sharepointAdapter/SharePointTicketActivityQuery";
 export { SharePointTicketSlaReadGateway } from "./adapters/sharepointAdapter/SharePointTicketSlaReadGateway";
 export { SharePointTicketWorkflowCapabilities } from "./adapters/sharepointAdapter/SharePointTicketWorkflowCapabilities";
+export {
+  SharePointTicketAccessGateway,
+  SharePointTicketMasterDataGateway,
+  SharePointTicketRoutingGateway,
+  SharePointTicketSlaGateway,
+  SharePointTicketNotificationGateway,
+} from "./adapters/sharepointAdapter/SharePointTicketDependencyAdapters";

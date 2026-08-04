@@ -14,6 +14,7 @@ import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/Ticket
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { IntakeRoutePage } from "@features/intakeRequest";
+import type { IAsset, ISupportCategory, ISupportProject } from "@features/supportCatalog";
 import type { ITssPageModule } from "../combineTssPageModules";
 
 export const usePlatformPageModule = (
@@ -35,8 +36,8 @@ export const usePlatformPageModule = (
       sla.slaPolicies
         .filter((policy) => policy.isActive && policy.severityId !== undefined)
         .map((policy) => {
-          const project = (mdm.supportProjects as any[]).find(
-            (candidate: any) => candidate.id === policy.supportProjectId,
+          const project = (mdm.supportProjects as ISupportProject[]).find(
+            (candidate) => candidate.id === policy.supportProjectId,
           );
           return {
             key: `${policy.supportProjectId}:${policy.severityId}`,
@@ -50,7 +51,7 @@ export const usePlatformPageModule = (
   );
   const assetOptions = React.useMemo(
     () =>
-      (mdm.assets as any[]).map((asset: any) => ({
+      (mdm.assets as IAsset[]).map((asset) => ({
         id: asset.id,
         label: `${asset.assetCode} · ${asset.serialNumber}`,
         supportProjectId: asset.supportProjectId,
@@ -89,9 +90,9 @@ export const usePlatformPageModule = (
               severity: "Medium",
               supportProjectId: undefined,
             }}
-            supportProjects={(mdm.supportProjects as any[])
-              .filter((project: any) => project.isActive)
-              .map((project: any) => ({
+            supportProjects={(mdm.supportProjects as ISupportProject[])
+              .filter((project) => project.isActive)
+              .map((project) => ({
                 id: project.id,
                 label: `${project.code} · ${project.customerName}`,
               }))}
@@ -102,9 +103,9 @@ export const usePlatformPageModule = (
             dataSource={detailDataSource}
             workflowActionFactory={(ticketId) => ({
               triageOptions,
-              categoryOptions: (mdm.supportCategories as any[])
-                .filter((category: any) => category.isActive)
-                .map((category: any) => ({
+              categoryOptions: (mdm.supportCategories as ISupportCategory[])
+                .filter((category) => category.isActive)
+                .map((category) => ({
                   id: category.id,
                   label: `${category.code} · ${category.name}`,
                 })),
@@ -142,7 +143,7 @@ export const usePlatformPageModule = (
             })}
             rmaOpenActionFactory={() => ({
               getOriginalSerialNumber: (assetId) =>
-                (mdm.assets as any[]).find((asset: any) => asset.id === assetId)?.serialNumber,
+                (mdm.assets as IAsset[]).find((asset) => asset.id === assetId)?.serialNumber,
               onOpen: (
                 ticketId,
                 assetId,

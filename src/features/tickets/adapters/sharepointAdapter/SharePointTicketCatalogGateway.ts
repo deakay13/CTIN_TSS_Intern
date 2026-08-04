@@ -154,23 +154,15 @@ export class SharePointTicketCatalogGateway
         orderBy: [{ field: "Level", ascending: true }],
       });
 
-      if (items.length > 0) {
-        return items.map((item) => ({
-          id: item.Id,
-          code: item.SeverityCode || String(item.Id),
-          level: item.Level || item.SeverityName || "Normal",
-          isActive: item.IsActive !== false,
-        }));
-      }
+      return items.map((item) => ({
+        id: item.Id,
+        code: item.SeverityCode || String(item.Id),
+        level: item.Level || item.SeverityName || "Normal",
+        isActive: item.IsActive !== false,
+      }));
     } catch {
-      // fallback if list not initialized
+      return [];
     }
-
-    return [
-      { id: 1, code: "S1", level: "Critical", isActive: true },
-      { id: 2, code: "S2", level: "Major", isActive: true },
-      { id: 3, code: "S3", level: "Minor", isActive: true },
-    ];
   }
 
   public async getPriorities(): Promise<readonly ITicketPriorityOption[]> {
