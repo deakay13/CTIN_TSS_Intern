@@ -2,7 +2,23 @@ import * as React from "react";
 import { act, create } from "react-test-renderer";
 
 import type { ITicket } from "@features/tickets";
-import { TicketIntakeRoutePage } from "@features/tickets/pages/intakePage/TicketIntakeRoutePage";
+import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/TicketCreateRoutePage";
+const TicketIntakeRoutePage = TicketCreateRoutePage;
+
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}));
+
+jest.mock("@core/ui/buttons", () => ({ ActionButton: () => null }));
+jest.mock("@core/ui/fields", () => ({ DropdownField: () => null }));
+jest.mock("@core/ui/InlineAlert", () => {
+  const ReactRenderer = require("react");
+  return {
+    InlineAlert: ({ message }: { message?: string }) => message
+      ? ReactRenderer.createElement("div", { role: "alert" }, ReactRenderer.createElement("span", null, message))
+      : null,
+  };
+});
 
 const navigate = jest.fn();
 jest.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
@@ -31,6 +47,7 @@ describe("TicketIntakeRoutePage", () => {
         supportProjectId: 10,
         severityId: 2,
         priority: "P2",
+        ticketType: "Incident",
         severity: "Medium",
       },
       supportCustomers: [{ id: 20, label: "Customer A" }],

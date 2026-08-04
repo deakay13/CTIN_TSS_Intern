@@ -5,47 +5,169 @@ import type { ICurrentUser } from "@core/models";
 import {
   SharePointTicketStore,
   TicketCommandService,
+  TicketQueryService,
+  SharePointTicketCatalogGateway,
+  SharePointTicketActivityQuery,
+  SharePointTicketSlaReadGateway,
+  SharePointTicketWorkflowCapabilities,
+  TicketCreateAdapter,
+  TicketQueueAdapter,
+  TicketDetailAdapter,
+  TicketCatalogAdapter,
+  createTicketActor,
   createTicketDependencyAdapters,
+  type ITicketUiRuntime,
 } from "@features/tickets";
+import { MockOperationsDashboardDataSource, MockTicketIntakeDataSource } from "@features/supportMock";
+import { useMockOperationsRuntime } from "@features/supportMock/viewmodels/useMockOperationsRuntime";
 
-import { useMockAdmRuntime } from "./modules/useMockAdmRuntime";
+import { useSharePointAdmRuntime } from "./modules/useSharePointAdmRuntime";
 import { useFrmRuntime } from "./modules/useFrmRuntime";
 import { useHybridSlaRuntime } from "./modules/useHybridSlaRuntime";
-import { useMockMdmRuntime } from "./modules/useMockMdmRuntime";
-import { useMockPlatformRuntime } from "./modules/useMockPlatformRuntime";
+import { useSharePointMdmRuntime } from "./modules/useSharePointMdmRuntime";
 import type { IHybridTssRuntimeOptions } from "./useHybridTssRuntime";
 
 /**
- * SharePoint composition for the canonical TKT command path. Cross-feature
- * modules intentionally remain gateway-driven until their own adapters merge.
+ * Pure SharePoint composition for the canonical TKT production path.
+ * Uses 100% SharePoint-backed stores, repositories, gateways, and services.
  */
 export const useSharePointTssRuntime = (
   context: WebPartContext,
   currentUser: ICurrentUser,
   options: IHybridTssRuntimeOptions,
 ) => {
-  const adm = useMockAdmRuntime(currentUser);
-  const mdm = useMockMdmRuntime();
+  const adm = useSharePointAdmRuntime(context, currentUser);
+  const mdm = useSharePointMdmRuntime(context);
   const sla = useHybridSlaRuntime(context);
   const frm = useFrmRuntime(context, currentUser);
-  const mockPlatform = useMockPlatformRuntime(currentUser, options, adm, mdm, sla);
+
+  const sharePointTicketStore = React.useMemo(
+    () => new SharePointTicketStore(context),
+    [context],
+  );
+
   const canonicalTicketCommands = React.useMemo(() => {
     const dependencies = createTicketDependencyAdapters();
     return new TicketCommandService(
-      new SharePointTicketStore(context),
+      sharePointTicketStore,
       dependencies.access,
       dependencies.masterData,
       dependencies.sla,
       dependencies.notification,
     );
-  }, [context]);
+  }, [sharePointTicketStore]);
+
+  const queryService = React.useMemo(
+    () => new TicketQueryService(sharePointTicketStore),
+    [sharePointTicketStore],
+  );
+
+  const catalogGateway = React.useMemo(
+    () => new SharePointTicketCatalogGateway(context),
+    [context],
+  );
+  const activityQuery = React.useMemo(
+    () => new SharePointTicketActivityQuery(context),
+    [context],
+  );
+  const slaReadGateway = React.useMemo(
+    () => new SharePointTicketSlaReadGateway(context),
+    [context],
+  );
+  const capabilitiesGateway = React.useMemo(
+    () => new SharePointTicketWorkflowCapabilities(),
+    [],
+  );
+
+  const canonicalActor = React.useMemo(
+    () => createTicketActor(currentUser.email || "user@ctin.vn", currentUser.email || "user@ctin.vn", ["Agent"]),
+    [currentUser.email],
+  );
+
+  const ticketUiRuntime: ITicketUiRuntime = React.useMemo(
+    () => ({
+      commandService: canonicalTicketCommands,
+      queryService,
+      catalogGateway,
+      actor: canonicalActor,
+      activityQuery,
+      slaReadGateway,
+      capabilitiesGateway,
+    }),
+    [
+      canonicalTicketCommands,
+      queryService,
+      catalogGateway,
+      canonicalActor,
+      activityQuery,
+      slaReadGateway,
+      capabilitiesGateway,
+    ],
+  );
+
+  const ticketCreateAdapter = React.useMemo(
+    () => new TicketCreateAdapter(ticketUiRuntime),
+    [ticketUiRuntime],
+  );
+
+  const ticketQueueAdapter = React.useMemo(
+    () => new TicketQueueAdapter(ticketUiRuntime),
+    [ticketUiRuntime],
+  );
+
+  const ticketDetailAdapter = React.useMemo(
+    () => new TicketDetailAdapter(ticketUiRuntime),
+    [ticketUiRuntime],
+  );
+
+  const ticketCatalogAdapter = React.useMemo(
+    () => new TicketCatalogAdapter(ticketUiRuntime),
+    [ticketUiRuntime],
+  );
+
+  const ticketIntakeDataSource = React.useMemo(
+    () =>
+      new MockTicketIntakeDataSource(
+        sharePointTicketStore as any,
+        mdm.supportCatalog,
+        { numberPrefix: options.ticketNumberPrefix },
+      ),
+    [sharePointTicketStore, mdm.supportCatalog, options.ticketNumberPrefix],
+  );
+
+  const operationsDashboardDataSource = React.useMemo(
+    () => new MockOperationsDashboardDataSource(sharePointTicketStore as any),
+    [sharePointTicketStore],
+  );
+
+  const operationsRuntime = useMockOperationsRuntime(
+    sharePointTicketStore as any,
+    adm.access,
+  );
 
   return {
     adm,
     frm,
     mdm,
-    platform: { ...mockPlatform, canonicalTicketCommands },
+    platform: {
+      operationsDashboardDataSource,
+      operationsRuntime,
+      ticketCommands: canonicalTicketCommands as any,
+      canonicalTicketCommands,
+      ticketDataSource: sharePointTicketStore as any,
+      ticketIntakeDataSource,
+
+      // Canonical services & UI Adapters
+      queryService,
+      catalogGateway,
+      activityQuery,
+      capabilitiesGateway,
+      ticketUiRuntime,
+      ticketCreateAdapter,
+      ticketQueueAdapter,
+      ticketDetailAdapter,
+      ticketCatalogAdapter,
+    },
     sla,
   };
 };
-

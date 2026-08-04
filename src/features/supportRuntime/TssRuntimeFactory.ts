@@ -5,7 +5,7 @@ export type TssDataSource = "mock" | "sharepoint";
 
 export interface ITssRuntimeFactory {
   readonly dataSource: TssDataSource;
-  readonly useRuntime: typeof useHybridTssRuntime;
+  readonly useRuntime: typeof useHybridTssRuntime | typeof useSharePointTssRuntime;
 }
 
 export class TssDataSourceConfigurationError extends Error {

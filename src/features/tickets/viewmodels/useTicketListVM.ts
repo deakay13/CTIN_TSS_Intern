@@ -13,12 +13,22 @@ import type { ITicket } from "../models/ITicket";
 export type TicketQueueKind = "active" | "all";
 
 export interface ITicketQueueItem extends ITicket {
-  slaState: SlaState;
-  slaElapsedPercent: number;
+  slaState?: SlaState;
+  slaElapsedPercent?: number;
 }
 
 export interface ITicketQueueDataSource {
-  loadQueue(access: ISupportAccess): Promise<readonly ITicketQueueItem[]>;
+  loadQueue(
+    access?: ISupportAccess,
+    queueKind?: TicketQueueKind,
+    options?: {
+      teamId?: number;
+      search?: string;
+      status?: string;
+      page?: number;
+      pageSize?: number;
+    },
+  ): Promise<readonly ITicketQueueItem[]>;
 }
 
 export interface IUseTicketListVMOptions {
@@ -40,7 +50,8 @@ const INITIAL_STATE: ITicketListState = {
 const isActiveTicket = (ticket: ITicket): boolean =>
   ticket.status !== "Closed" && ticket.status !== "Cancelled";
 
-const getSlaPriority = (state: SlaState): number => {
+const getSlaPriority = (state?: SlaState): number => {
+  if (!state) return 0;
   switch (state) {
     case "Breached":
       return 4;
@@ -51,13 +62,15 @@ const getSlaPriority = (state: SlaState): number => {
     case "OnTrack":
     case "Paused":
       return 1;
+    default:
+      return 0;
   }
 };
 
 const compareBySlaRisk = (left: ITicketQueueItem, right: ITicketQueueItem): number => {
   const priorityDifference = getSlaPriority(right.slaState) - getSlaPriority(left.slaState);
   if (priorityDifference !== 0) return priorityDifference;
-  return right.slaElapsedPercent - left.slaElapsedPercent;
+  return (right.slaElapsedPercent ?? 0) - (left.slaElapsedPercent ?? 0);
 };
 
 const filterAndSortQueue = (
@@ -66,7 +79,7 @@ const filterAndSortQueue = (
   queue: TicketQueueKind,
 ): readonly ITicketQueueItem[] =>
   items
-    .filter((ticket) => canAccessSupportRegion(access, ticket.region))
+    .filter((ticket) => !ticket.region || canAccessSupportRegion(access, ticket.region))
     .filter((ticket) => queue !== "active" || isActiveTicket(ticket))
     .slice()
     .sort(compareBySlaRisk);

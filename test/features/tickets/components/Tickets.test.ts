@@ -42,7 +42,7 @@ describe("Tickets", () => {
     });
 
     expect(renderer.root.findByProps({ "data-ticket-summary": "TSS-0012" }).children).toContain("Không truy cập được hệ thống");
-    renderer.root.findAllByType("button").find((button) => button.children.includes("All Tickets"))?.props.onClick();
+    renderer.root.findAllByType("button").find((button) => button.children.includes("Tất cả phiếu"))?.props.onClick();
     expect(onQueueChange).toHaveBeenCalledWith("all");
   });
 });

@@ -17,7 +17,8 @@ jest.mock("@core/ui/InlineAlert", () => {
 });
 
 import type { ITicket } from "@features/tickets";
-import { TicketIntakePage } from "@features/tickets/pages/intakePage/TicketIntakePage";
+import { TicketCreatePage } from "@features/tickets/pages/createPage/TicketCreatePage";
+const TicketIntakePage = TicketCreatePage;
 
 const createdTicket: ITicket = {
   id: 8,

@@ -127,3 +127,22 @@ export type {
   ISlaStateInput,
 } from "./models/ISlaClock";
 export type { IBusinessHoursSlaCalendarOptions } from "./services/BusinessHoursSlaCalendar";
+export {
+  TicketCreateAdapter,
+  TicketQueueAdapter,
+  TicketDetailAdapter,
+  TicketCatalogAdapter,
+  mapReadModelToTicket,
+  mapReadModelToQueueItem,
+  mapCanonicalStatusToUiStatus,
+  mapCatalogSeverities,
+  mapCatalogPriorities,
+  mapCatalogTicketTypes,
+  getWorkflowCapabilities,
+  type ITicketUiRuntime,
+  type ITicketWorkflowCapabilitiesGateway,
+} from "./adapters/TicketUiAdapters";
+export { SharePointTicketCatalogGateway } from "./adapters/sharepointAdapter/SharePointTicketCatalogGateway";
+export { SharePointTicketActivityQuery } from "./adapters/sharepointAdapter/SharePointTicketActivityQuery";
+export { SharePointTicketSlaReadGateway } from "./adapters/sharepointAdapter/SharePointTicketSlaReadGateway";
+export { SharePointTicketWorkflowCapabilities } from "./adapters/sharepointAdapter/SharePointTicketWorkflowCapabilities";

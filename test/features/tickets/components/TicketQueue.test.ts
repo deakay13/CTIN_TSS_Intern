@@ -41,8 +41,8 @@ describe("TicketQueue", () => {
     const error = create(React.createElement(TicketQueue, { isLoading: false, error: "Không thể tải", items: [], onOpenTicket: jest.fn() }));
     const empty = create(React.createElement(TicketQueue, { isLoading: false, items: [], onOpenTicket: jest.fn() }));
 
-    expect(loading.root.findByProps({ role: "status" }).findByType("p").children).toContain("Đang tải yêu cầu hỗ trợ...");
+    expect(loading.root.findByProps({ role: "status" }).findByType("p").children).toContain("Đang tải danh sách phiếu yêu cầu...");
     expect(error.root.findByProps({ role: "alert" }).findByType("p").children).toContain("Không thể tải");
-    expect(empty.root.findByProps({ role: "status" }).findByType("p").children).toContain("Không có yêu cầu phù hợp.");
+    expect(empty.root.findByProps({ role: "status" }).findByType("p").children).toContain("Hiện chưa có phiếu yêu cầu nào trong danh sách.");
   });
 });

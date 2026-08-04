@@ -35,8 +35,8 @@ export const usePlatformPageModule = (
       sla.slaPolicies
         .filter((policy) => policy.isActive && policy.severityId !== undefined)
         .map((policy) => {
-          const project = mdm.supportProjects.find(
-            (candidate) => candidate.id === policy.supportProjectId,
+          const project = (mdm.supportProjects as any[]).find(
+            (candidate: any) => candidate.id === policy.supportProjectId,
           );
           return {
             key: `${policy.supportProjectId}:${policy.severityId}`,
@@ -50,13 +50,17 @@ export const usePlatformPageModule = (
   );
   const assetOptions = React.useMemo(
     () =>
-      mdm.assets.map((asset) => ({
+      (mdm.assets as any[]).map((asset: any) => ({
         id: asset.id,
         label: `${asset.assetCode} · ${asset.serialNumber}`,
         supportProjectId: asset.supportProjectId,
       })),
     [mdm.assets],
   );
+
+  const queueDataSource = platform.ticketQueueAdapter;
+  const createDataSource = platform.ticketCreateAdapter;
+  const detailDataSource = platform.ticketDetailAdapter;
 
   return React.useMemo(
     () => ({
@@ -73,11 +77,11 @@ export const usePlatformPageModule = (
           <IntakeRoutePage />
         ),
         tickets: (
-          <ListPage access={adm.access} dataSource={platform.ticketDataSource} />
+          <ListPage access={adm.access} dataSource={queueDataSource} />
         ),
         ticketIntake: (
           <TicketCreateRoutePage
-            dataSource={platform.ticketIntakeDataSource}
+            dataSource={createDataSource}
             initialValues={{
               summary: "",
               requesterEmail: currentUser.email,
@@ -85,9 +89,9 @@ export const usePlatformPageModule = (
               severity: "Medium",
               supportProjectId: undefined,
             }}
-            supportProjects={mdm.supportProjects
-              .filter((project) => project.isActive)
-              .map((project) => ({
+            supportProjects={(mdm.supportProjects as any[])
+              .filter((project: any) => project.isActive)
+              .map((project: any) => ({
                 id: project.id,
                 label: `${project.code} · ${project.customerName}`,
               }))}
@@ -95,12 +99,12 @@ export const usePlatformPageModule = (
         ),
         ticketDetail: (
           <TicketDetailRoutePage
-            dataSource={platform.ticketDataSource.forAccess(adm.access)}
+            dataSource={detailDataSource}
             workflowActionFactory={(ticketId) => ({
               triageOptions,
-              categoryOptions: mdm.supportCategories
-                .filter((category) => category.isActive)
-                .map((category) => ({
+              categoryOptions: (mdm.supportCategories as any[])
+                .filter((category: any) => category.isActive)
+                .map((category: any) => ({
                   id: category.id,
                   label: `${category.code} · ${category.name}`,
                 })),
@@ -138,7 +142,7 @@ export const usePlatformPageModule = (
             })}
             rmaOpenActionFactory={() => ({
               getOriginalSerialNumber: (assetId) =>
-                mdm.assets.find((asset) => asset.id === assetId)?.serialNumber,
+                (mdm.assets as any[]).find((asset: any) => asset.id === assetId)?.serialNumber,
               onOpen: (
                 ticketId,
                 assetId,
@@ -165,14 +169,15 @@ export const usePlatformPageModule = (
     [
       adm.access,
       assetOptions,
+      createDataSource,
       currentUser.email,
+      detailDataSource,
       mdm.assets,
       mdm.supportCategories,
       mdm.supportProjects,
       platform.operationsRuntime,
       platform.ticketCommands,
-      platform.ticketDataSource,
-      platform.ticketIntakeDataSource,
+      queueDataSource,
       reporting,
       reportRuntimeAccess.savedViews,
       triageOptions,
