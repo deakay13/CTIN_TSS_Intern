@@ -1,9 +1,26 @@
 import * as React from "react";
 
+import { useAdmAccess } from "@features/supportAccess/ui";
 import type { SlaRouteKey } from "@core/config/tssRoutes/modules/slaRoutes";
+import {
+  SlaManagementPage,
+  toSlaSupportAccess,
+  type ISlaAdministrationDataSource,
+} from "@features/supportSla";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
-import { SlaManagementPage } from "@features/supportSla";
 import type { ITssPageModule } from "../combineTssPageModules";
+
+interface ISlaPoliciesRouteProps {
+  dataSource: ISlaAdministrationDataSource;
+}
+
+/** Rendered below AdmAccessProvider, so it receives live ADM access. */
+const SlaPoliciesRoute: React.FC<ISlaPoliciesRouteProps> = ({ dataSource }) => {
+  const { access } = useAdmAccess();
+  const slaAccess = React.useMemo(() => toSlaSupportAccess(access), [access]);
+
+  return <SlaManagementPage actor={slaAccess} dataSource={dataSource} />;
+};
 
 /**
  * Owner: feature/sla-management.
@@ -17,8 +34,7 @@ export const useSlaPageModule = (
       key: "sla",
       pages: {
         slaPolicies: (
-          <SlaManagementPage
-            actor={runtime.adm.access}
+          <SlaPoliciesRoute
             dataSource={runtime.sla.slaAdministrationDataSource}
           />
         ),

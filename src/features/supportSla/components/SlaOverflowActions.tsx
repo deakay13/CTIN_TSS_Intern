@@ -31,7 +31,10 @@ export const SlaOverflowActions: React.FC<{
       ariaLabel={ariaLabel}
       className={styles.overflowActionButton}
       iconProps={{ iconName: "MoreVertical" }}
-      menuIconProps={{ hidden: true }}
+      menuIconProps={{
+        hidden: true,
+        styles: { root: { display: "none" } },
+      }}
       menuProps={{ items }}
       title={ariaLabel}
     />

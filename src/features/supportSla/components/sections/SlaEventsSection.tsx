@@ -1,5 +1,4 @@
 import * as React from "react";
-import { IconButton, type IContextualMenuItem } from "@fluentui/react";
 import { ActionButton, ViewButton } from "@core/ui/buttons";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
 import { Modal } from "@core/ui/Modal";
@@ -59,18 +58,7 @@ export const SlaEventsSection: React.FC<{
   const [expectedResumeAt, setExpectedResumeAt] = React.useState("");
   // Recalculate flow open/close state — lifted here for the same reason
   const [showRecalculation, setShowRecalculation] = React.useState(false);
-  const [hiddenColumns, setHiddenColumns] = React.useState<string[]>([]);
   const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
-  const eventColumns = React.useMemo(() => [
-    ["ticket", "Ticket"], ["project", "Project"], ["severity", "Severity"],
-    ["snapshot", "SLA snapshot"], ["created", "CreatedAt"], ["response", "Response due"],
-    ["resolution", "Resolution due"], ["status", "Trạng thái"],
-  ] as const, []);
-  const columnMenuItems = React.useMemo<IContextualMenuItem[]>(() => eventColumns.map(([id, text]) => ({
-    key: id, text, canCheck: true, isChecked: !hiddenColumns.includes(id),
-    onClick: () => setHiddenColumns((current) => current.includes(id) ? current.filter((columnId) => columnId !== id) : [...current, id]),
-  })), [eventColumns, hiddenColumns]);
-  const isColumnVisible = (id: string): boolean => !hiddenColumns.includes(id);
 
   const eventTypes = React.useMemo(() =>
     Array.from(new Set(vm.ticketSlaReadModel.events.map((event) =>
@@ -164,33 +152,33 @@ export const SlaEventsSection: React.FC<{
               </div>
                                 <div className={styles.ticketTableWrap}>
                                   <table className={styles.ticketTable}>
-                                    <caption>Thông tin ticket và SLA <IconButton ariaLabel="Chọn cột hiển thị" iconProps={{ iconName: "ColumnOptions" }} menuIconProps={{ hidden: true }} menuProps={{ items: columnMenuItems }} title="Chọn cột hiển thị" /></caption>
+                                    <caption>Thông tin ticket và SLA</caption>
                                     <thead>
                                       <tr>
-                                        {isColumnVisible("ticket") && <th scope="col">Ticket</th>}
-                                        {isColumnVisible("project") && <th scope="col">Dự án</th>}
-                                        {isColumnVisible("severity") && <th scope="col">Mức độ</th>}
-                                        {isColumnVisible("snapshot") && <th scope="col">Bản chụp SLA</th>}
-                                        {isColumnVisible("created") && <th scope="col">Thời điểm tạo</th>}
-                                        {isColumnVisible("response") && <th scope="col">Hạn phản hồi</th>}
-                                        {isColumnVisible("resolution") && <th scope="col">Hạn xử lý</th>}
-                                        {isColumnVisible("status") && <th scope="col">Trạng thái</th>}
+                                        <th scope="col">Ticket</th>
+                                        <th scope="col">Dự án</th>
+                                        <th scope="col">Mức độ</th>
+                                        <th scope="col">Bản chụp SLA</th>
+                                        <th scope="col">Thời điểm tạo</th>
+                                        <th scope="col">Hạn phản hồi</th>
+                                        <th scope="col">Hạn xử lý</th>
+                                        <th scope="col">Trạng thái</th>
                                         <th scope="col" className={styles.ticketTableAction}>Thao tác</th>
                                       </tr>
                                     </thead>
                                     <tbody>
                                       <tr>
-                                        {isColumnVisible("ticket") && <td><strong>{vm.ticketSlaReadModel.ticketCode}</strong></td>}
-                                        {isColumnVisible("project") && <td>{vm.ticketSla.snapshot.projectId || "—"}</td>}
-                                        {isColumnVisible("severity") && <td>{vm.ticketSla.snapshot.severity}</td>}
-                                        {isColumnVisible("snapshot") && <td>
+                                        <td><strong>{vm.ticketSlaReadModel.ticketCode}</strong></td>
+                                        <td>{vm.ticketSla.snapshot.projectId || "—"}</td>
+                                        <td>{vm.ticketSla.snapshot.severity}</td>
+                                        <td>
                                           {vm.ticketSlaReadModel.policyCode || "Chưa cấu hình"}
                                           <small>Phiên bản {vm.ticketSlaReadModel.policyVersion || "—"}</small>
-                                        </td>}
-                                        {isColumnVisible("created") && <td>{vm.ticketSla.snapshot.createdAt.toLocaleString()}</td>}
-                                        {isColumnVisible("response") && <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "response")?.dueAt.toLocaleString() || "—"}</td>}
-                                        {isColumnVisible("resolution") && <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "resolution")?.dueAt.toLocaleString() || "—"}</td>}
-                                        {isColumnVisible("status") && <td><span className={styles.statusPill}>{slaStateLabel(vm.ticketSlaReadModel.state)}</span></td>}
+                                        </td>
+                                        <td>{vm.ticketSla.snapshot.createdAt.toLocaleString()}</td>
+                                        <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "response")?.dueAt.toLocaleString() || "—"}</td>
+                                        <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "resolution")?.dueAt.toLocaleString() || "—"}</td>
+                                        <td><span className={styles.statusPill}>{slaStateLabel(vm.ticketSlaReadModel.state)}</span></td>
                                           <td className={styles.ticketTableAction}>
                                             <SlaOverflowActions
                                               ariaLabel={`Thao tác với ${vm.ticketSlaReadModel.ticketCode}`}
