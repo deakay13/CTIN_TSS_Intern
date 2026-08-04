@@ -17,10 +17,6 @@ const MILESTONE_OPTIONS = [
 const ACTION_OPTIONS = [
   "Warn", "EscalateL1", "EscalateL2", "EscalateL3", "Leadership",
 ].map((value) => ({ value, label: value }));
-const THRESHOLD_MODE_OPTIONS = [
-  { value: "percent", label: "Phần trăm thời gian" },
-  { value: "minutes", label: "Số phút còn lại" },
-];
 
 const emptyWarning = (): ISlaWarningPolicyDefinition => ({
   id: 0,
@@ -40,7 +36,6 @@ export const SlaWarningFlow: React.FC<{
   onSave: (warning: ISlaWarningPolicyDefinition) => Promise<boolean>;
 }> = ({ open, seed, policies, onCancel, onSave }) => {
   const [step, setStep] = React.useState(0);
-  const [mode, setMode] = React.useState<"percent" | "minutes">("percent");
   const [warning, setWarning] =
     React.useState<ISlaWarningPolicyDefinition>(emptyWarning);
   const [isDirty, setIsDirty] = React.useState(false);
@@ -50,7 +45,6 @@ export const SlaWarningFlow: React.FC<{
     if (!open) return;
     const next = seed ? { ...seed } : emptyWarning();
     setWarning(next);
-    setMode(next.thresholdMinutes !== undefined ? "minutes" : "percent");
     setStep(0);
     setIsDirty(false);
   }, [open, seed]);
@@ -66,10 +60,8 @@ export const SlaWarningFlow: React.FC<{
     recipients: [],
   };
   const valid = candidate.slaDefinitionId > 0 &&
-    (mode === "percent"
-      ? (candidate.thresholdPercent || 0) > 0 &&
-        (candidate.thresholdPercent || 0) < 100
-      : (candidate.thresholdMinutes || 0) > 0);
+    (candidate.thresholdPercent || 0) > 0 &&
+    (candidate.thresholdPercent || 0) < 100;
 
   const submit = async (): Promise<void> => {
     setIsSubmitting(true);
@@ -107,12 +99,13 @@ export const SlaWarningFlow: React.FC<{
       {step === 0 && (
         <div className={styles.formGrid}>
           <DropdownField
+            disabled={!!seed}
             label="SLA Published"
             options={policies
               .filter((item) => item.status === "Published")
               .map((item) => ({
                 value: String(item.id),
-                label: `${item.code} · v${item.version}`,
+                label: `${item.code} · ${item.version}`,
               }))}
             required
             searchable
@@ -124,6 +117,7 @@ export const SlaWarningFlow: React.FC<{
             })}
           />
           <DropdownField
+            disabled={!!seed}
             label="Milestone"
             options={MILESTONE_OPTIONS}
             required
@@ -137,40 +131,15 @@ export const SlaWarningFlow: React.FC<{
 
       {step === 1 && (
         <div className={styles.formGrid}>
-          <DropdownField
-            label="Loại ngưỡng"
-            options={THRESHOLD_MODE_OPTIONS}
-            value={mode}
-            onChange={(value) => {
-              const next = value as typeof mode;
-              setMode(next);
-              updateWarning({
-                thresholdPercent: next === "percent" ? 70 : undefined,
-                thresholdMinutes: next === "minutes" ? 30 : undefined,
-              });
-            }}
+          <CustomTextField
+            label="Ngưỡng cảnh báo (%)"
+            required
+            type="number"
+            value={String(warning.thresholdPercent || "")}
+            onChange={(value) => updateWarning({
+              thresholdPercent: Number(value),
+            })}
           />
-          {mode === "percent" ? (
-            <CustomTextField
-              label="Ngưỡng (%)"
-              required
-              type="number"
-              value={String(warning.thresholdPercent || "")}
-              onChange={(value) => updateWarning({
-                thresholdPercent: Number(value),
-              })}
-            />
-          ) : (
-            <CustomTextField
-              label="Số phút còn lại"
-              required
-              type="number"
-              value={String(warning.thresholdMinutes || "")}
-              onChange={(value) => updateWarning({
-                thresholdMinutes: Number(value),
-              })}
-            />
-          )}
           <DropdownField
             label="Action"
             options={ACTION_OPTIONS}

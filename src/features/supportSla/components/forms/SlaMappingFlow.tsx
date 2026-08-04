@@ -4,13 +4,14 @@ import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
 
 import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
+import type { ISlaProjectOption } from "../../models/ISlaProjectCatalog";
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import styles from "./SlaForms.module.scss";
 
 const TODAY = (): string => new Date().toISOString().slice(0, 10);
-const SEVERITY_OPTIONS = ["Critical", "High", "Medium", "Low"]
+const SEVERITY_OPTIONS = ["Critical", "Major", "High", "Medium", "Low"]
   .map((value) => ({ value, label: value }));
 
 const emptyMapping = (): ISlaProjectSlaMapping => ({
@@ -27,9 +28,10 @@ export const SlaMappingFlow: React.FC<{
   open: boolean;
   seed?: ISlaProjectSlaMapping;
   policies: readonly ISlaPolicyAdministrationRecord[];
+  projects: readonly ISlaProjectOption[];
   onCancel: () => void;
   onSave: (mapping: ISlaProjectSlaMapping) => Promise<boolean>;
-}> = ({ open, seed, policies, onCancel, onSave }) => {
+}> = ({ open, seed, policies, projects, onCancel, onSave }) => {
   const [step, setStep] = React.useState(0);
   const [mapping, setMapping] = React.useState<ISlaProjectSlaMapping>(
     emptyMapping,
@@ -42,6 +44,10 @@ export const SlaMappingFlow: React.FC<{
     (!policy.effectiveTo || policy.effectiveTo >= TODAY()));
   const selected = published.find((policy) =>
     policy.id === mapping.slaDefinitionId);
+  const eligiblePolicies = published.filter((policy) =>
+    policy.severity === mapping.severity);
+  const selectedProject = projects.find((project) =>
+    project.id === mapping.projectId);
 
   React.useEffect(() => {
     if (!open) return;
@@ -61,11 +67,12 @@ export const SlaMappingFlow: React.FC<{
     mapping.effectiveTo < mapping.effectiveFrom
     ? "Ngày kết thúc phải sau ngày bắt đầu."
     : undefined;
-  const canContinue = mapping.projectId > 0 &&
-    mapping.slaDefinitionId > 0 &&
+  const hasScope = mapping.projectId > 0 && !!mapping.severity;
+  const hasRule = mapping.slaDefinitionId > 0 &&
     mapping.priority > 0 &&
     !!mapping.effectiveFrom &&
     !rangeError;
+  const canContinue = step === 0 ? hasScope : hasScope && hasRule;
 
   const submit = async (): Promise<void> => {
     setIsSubmitting(true);
@@ -102,22 +109,29 @@ export const SlaMappingFlow: React.FC<{
     >
       {step === 0 && (
         <div className={styles.formGrid}>
-          <CustomTextField
-            label="Project ID"
+          <DropdownField
+            disabled={!!seed}
+            label="Dự án"
+            options={projects.map((project) => ({
+              value: String(project.id),
+              label: `${project.code} · ${project.name}`,
+            }))}
             required
-            type="number"
+            searchable
             value={mapping.projectId ? String(mapping.projectId) : ""}
             onChange={(value) => updateMapping({
               projectId: Number(value),
             })}
           />
           <DropdownField
+            disabled={!!seed}
             label="Severity"
             options={SEVERITY_OPTIONS}
             required
             value={mapping.severity}
             onChange={(value) => updateMapping({
               severity: value as ISlaProjectSlaMapping["severity"],
+              slaDefinitionId: 0,
             })}
           />
         </div>
@@ -127,9 +141,9 @@ export const SlaMappingFlow: React.FC<{
         <div className={styles.formGrid}>
           <DropdownField
             label="SLA Published"
-            options={published.map((policy) => ({
+            options={eligiblePolicies.map((policy) => ({
               value: String(policy.id),
-              label: `${policy.code} · v${policy.version} · ${policy.severity}`,
+              label: `${policy.code} · ${policy.version} · ${policy.severity}`,
             }))}
             required
             searchable
@@ -181,11 +195,13 @@ export const SlaMappingFlow: React.FC<{
       {step === 2 && (
         <div className={styles.previewBox}>
           <span>
-            Project {mapping.projectId || "—"} / {mapping.severity}
+            {selectedProject
+              ? `${selectedProject.code} · ${selectedProject.name}`
+              : "Chưa chọn dự án"} / {mapping.severity}
           </span>
           <strong>
             {selected
-              ? `${selected.code} · v${selected.version}`
+              ? `${selected.code} · ${selected.version}`
               : "SLA Not Configured"}
           </strong>
           <small>
@@ -199,12 +215,14 @@ export const SlaMappingFlow: React.FC<{
         <SlaReviewGrid items={[
           {
             label: "Project / Severity",
-            value: `${mapping.projectId} / ${mapping.severity}`,
+            value: `${selectedProject
+              ? selectedProject.code
+              : mapping.projectId} / ${mapping.severity}`,
           },
           {
             label: "SLA snapshot",
             value: selected
-              ? `${selected.code} · v${selected.version}`
+              ? `${selected.code} · ${selected.version}`
               : "Chưa chọn",
           },
           { label: "Priority", value: mapping.priority },

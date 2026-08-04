@@ -1,5 +1,6 @@
 import * as React from "react";
 import { act, create } from "react-test-renderer";
+import { MemoryRouter } from "react-router-dom";
 
 import { SupportProjectsPage } from "@features/supportCatalog/pages/SupportProjectsPage";
 import type { ISupportCatalogManagement } from "@features/supportCatalog/models/ISupportCatalogManagement";
@@ -13,7 +14,7 @@ const catalog: jest.Mocked<ISupportCatalogManagement> = {
 describe("SupportProjectsPage", () => {
   it("requires an explicit region and saves the selected support project", async () => {
     let renderer: ReturnType<typeof create>;
-    await act(async () => { renderer = create(React.createElement(SupportProjectsPage, { catalog })); });
+    await act(async () => { renderer = create(React.createElement(MemoryRouter, null, React.createElement(SupportProjectsPage, { catalog }))); });
 
     expect(renderer!.root.findByProps({ "data-project-region": "" }).props.value).toBe("");
     const inputs = renderer!.root.findAllByType("input");

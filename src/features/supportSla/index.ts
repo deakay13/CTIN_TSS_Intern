@@ -41,6 +41,7 @@ export {
   type ISlaTicketAdministrationWorkspace,
   type ISlaWarningPolicyRepository,
 } from "./integration/SharePointSlaAdministrationDataSource";
+export { toSlaSupportAccess } from "./integration/SlaAdmAccessAdapter";
 export { SLA_CONFIRMED_SHAREPOINT_SCHEMA_FIELDS, SLA_SHAREPOINT_SCHEMA_STATUS, SLA_VERIFIED_SHAREPOINT_FIELDS } from "./config/supportSlaSharePointSchema";
 export { SlaPoliciesPage } from "./pages/SlaPoliciesPage";
 export { SlaManagementPage } from "./pages/SlaManagementPage";
@@ -125,6 +126,7 @@ export {
   type TicketSlaLifecycleState,
 } from "./models/ITicketSlaLifecycle";
 export type { ISlaProjectSlaMapping, ISlaResolutionResult } from "./models/ISlaMapping";
+export type { ISlaProjectOption } from "./models/ISlaProjectCatalog";
 export {
   SLA_POLICY_LIFECYCLE_STATUSES,
   SLA_WARNING_ACTIONS,

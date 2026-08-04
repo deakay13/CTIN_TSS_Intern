@@ -1,0 +1,174 @@
+.filterCard {
+  background: #ffffff;
+  border: 1px solid #e1dfdd;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 4px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+}
+
+.tabHeaderRow {
+  margin-bottom: 14px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #f3f2f1;
+  width: 100%;
+
+  :global(div[class*="tabs"]) {
+    gap: 4px !important;
+  }
+
+  :global(button[class*="tab"]) {
+    padding: 0 6px !important;
+    font-size: 12.5px !important;
+    height: 36px !important;
+  }
+
+  :global(span[class*="label"]) {
+    max-width: 180px !important;
+  }
+}
+
+.filterToolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: flex-end;
+  width: 100%;
+
+  @media (max-width: 900px) {
+    flex-wrap: wrap;
+  }
+}
+
+.searchCol {
+  flex: 2 1 180px;
+  min-width: 130px;
+}
+
+.selectCol {
+  flex: 1 1 130px;
+  min-width: 110px;
+}
+
+.dateCol {
+  flex: 1 1 125px;
+  min-width: 105px;
+}
+
+.secondaryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #f3f2f1;
+}
+
+/* Active Filter Chips */
+.activeChipsRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chipsLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: #605e5c;
+}
+
+.chipTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 12px;
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.chipRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin-left: 2px;
+  color: #1e40af;
+  font-size: 10px;
+  cursor: pointer;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: #dbeafe;
+    color: #1e3a8a;
+  }
+}
+
+.clearAllChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 14px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+  }
+}
+
+.toolbarPager {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+
+  :global(div[class*="pager"]) {
+    margin-top: 0 !important;
+    gap: 8px !important;
+  }
+
+  :global(button[class*="button"]) {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  :global(span[class*="info"]) {
+    min-width: 70px !important;
+    font-size: 12px !important;
+  }
+}
+
+.mobile {
+  padding: 12px;
+
+  .filterToolbar {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .secondaryRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

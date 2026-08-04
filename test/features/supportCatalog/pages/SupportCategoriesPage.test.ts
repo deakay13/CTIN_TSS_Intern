@@ -1,5 +1,6 @@
 import * as React from "react";
 import { act, create } from "react-test-renderer";
+import { MemoryRouter } from "react-router-dom";
 
 import { SupportCategoriesPage } from "@features/supportCatalog/pages/SupportCategoriesPage";
 import type { ISupportCatalogManagement } from "@features/supportCatalog/models/ISupportCatalogManagement";
@@ -14,7 +15,7 @@ const catalog: jest.Mocked<ISupportCatalogManagement> = {
 describe("SupportCategoriesPage", () => {
   it("loads categories and saves a new category through the management contract", async () => {
     let renderer: ReturnType<typeof create>;
-    await act(async () => { renderer = create(React.createElement(SupportCategoriesPage, { catalog })); });
+    await act(async () => { renderer = create(React.createElement(MemoryRouter, null, React.createElement(SupportCategoriesPage, { catalog }))); });
 
     expect(renderer!.root.findByProps({ "data-catalog-code": "NETWORK" }).children).toContain("Hạ tầng mạng");
     const inputs = renderer!.root.findAllByType("input");

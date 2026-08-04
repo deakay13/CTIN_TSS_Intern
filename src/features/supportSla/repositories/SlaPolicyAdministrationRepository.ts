@@ -6,7 +6,10 @@ import {
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
-import type { TicketSeverity } from "@features/supportCore";
+import {
+  TICKET_SEVERITIES,
+  type TicketSeverity,
+} from "@features/supportCore";
 
 import type { ISlaPolicyAdministrationRepository } from "../integration/SharePointSlaAdministrationDataSource";
 import type {
@@ -382,12 +385,10 @@ implements ISlaPolicyAdministrationRepository {
       ? value.Level || value.SeverityCode || value.Title
       : undefined;
     if (
-      code === "Critical" ||
-      code === "High" ||
-      code === "Medium" ||
-      code === "Low"
+      typeof code === "string" &&
+      TICKET_SEVERITIES.indexOf(code as TicketSeverity) >= 0
     ) {
-      return code;
+      return code as TicketSeverity;
     }
     throw new Error("SLA definition has an invalid SeverityId lookup.");
   }

@@ -18,7 +18,7 @@ import type { ITicket } from "../../models/ITicket";
 
 export interface ITicketCreationDataSource { createTicket(values: ITicketFormValues): Promise<ITicket>; }
 
-export interface ITicketIntakePageProps {
+export interface ITicketCreatePageProps {
   dataSource: ITicketCreationDataSource;
   initialValues: ITicketFormValues;
   supportProjects: readonly ITicketSupportProjectOption[];
@@ -30,8 +30,12 @@ export interface ITicketIntakePageProps {
   onCreated(ticket: ITicket): void;
 }
 
+<<<<<<< HEAD:src/features/tickets/pages/intakePage/TicketIntakePage.tsx
 /** Route-level submit presentation. Persistence remains behind the injected TKT data source. */
 export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
+=======
+export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
+>>>>>>> bac3e33e478563b7b73996dc3db1429450bc7df2:src/features/tickets/pages/createPage/TicketCreatePage.tsx
   dataSource,
   initialValues,
   supportProjects,
@@ -79,3 +83,5 @@ export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
     </PageLayout>
   );
 };
+
+export default TicketCreatePage;
