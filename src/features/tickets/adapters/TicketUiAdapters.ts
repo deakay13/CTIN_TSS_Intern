@@ -128,7 +128,8 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (values.customerId === undefined || values.customerId === null) {
       throw new Error("Vui lòng chọn Customer.");
     }
-    if (values.supportProjectId === undefined || values.supportProjectId === null) {
+    const projectId = values.supportProjectId ?? values.projectId;
+    if (projectId === undefined || projectId === null) {
       throw new Error("Vui lòng chọn Project.");
     }
     if (values.severityId === undefined || values.severityId === null) {
@@ -174,7 +175,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       requesterEmail: values.requesterEmail?.trim() || "",
       requesterName: values.requesterName?.trim() || "",
       customerId: values.customerId,
-      projectId: values.supportProjectId,
+      projectId: projectId,
       deviceId: values.deviceId,
       serialNumber: values.serial,
       severityId: values.severityId,
@@ -251,6 +252,7 @@ export class TicketCatalogAdapter {
       .map((d) => ({
         id: d.id,
         label: `${d.code} (${d.serialNumber})`,
+        serial: d.serialNumber,
         serialNumber: d.serialNumber,
         supportProjectId: d.projectId,
       }));

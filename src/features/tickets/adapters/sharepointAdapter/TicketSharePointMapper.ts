@@ -11,13 +11,13 @@ export const TICKET_SELECT_FIELDS = [
 
 export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const id = toNumber(item.Id);
-  const ticketCode = requiredText(item.TicketCode);
+  const ticketCode = requiredText(item.TicketCode) || (id ? `TKT-${id}` : undefined);
   const subject = requiredText(item.Subject);
   const status = requiredText(item.Status) as TktStatus;
   const requester = optionalText(item.RequesterEmail);
-  const customer = toNumber(item.CustomerId);
-  const project = toNumber(item.ProjectId);
-  if (!id || !ticketCode || !subject || !status || !requester || !customer || !project) {
+  const customer = toNumber(item.CustomerId) ?? toNumber(item.CustomerIdId) ?? 0;
+  const project = toNumber(item.ProjectId) ?? toNumber(item.ProjectIdId) ?? toNumber(item.SupportProjectId) ?? 0;
+  if (!id || !ticketCode || !subject || !status) {
     throw new Error("Ticket item is missing a required canonical field.");
   }
   return {
@@ -25,15 +25,15 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     ticketCode,
     subject,
     description: optionalText(item.Description),
-    source: optionalText(item.Channel),
+    source: optionalText(item.Channel) || optionalText(item.Source),
     status,
     waitingReason: optionalText(item.WaitingReason) as TktWaitingReason | undefined,
-    requesterEmail: requester,
+    requesterEmail: requester || "",
     requesterName: optionalText(item.RequesterName),
     customerId: customer,
     projectId: project,
-    deviceId: toNumber(item.DeviceId),
-    severityId: toNumber(item.SeverityId),
+    deviceId: toNumber(item.DeviceId) ?? toNumber(item.DeviceIdId) ?? toNumber(item.AssetId),
+    severityId: toNumber(item.SeverityId) ?? toNumber(item.SeverityIdId),
     priority: optionalText(item.Priority),
     ticketType: optionalText(item.TicketType),
     serialNumber: optionalText(item.SerialNumber),
@@ -56,7 +56,17 @@ function metadataEtag(item: TicketListItem): string | undefined {
 
 function requiredText(value: unknown): string | undefined { return typeof value === "string" && value.trim() ? value : undefined; }
 function optionalText(value: unknown): string | undefined { return requiredText(value); }
-function toNumber(value: unknown): number | undefined { return typeof value === "number" ? value : undefined; }
+function toNumber(value: unknown): number | undefined {
+  if (typeof value === "number") return value;
+  if (value && typeof value === "object" && "Id" in (value as object)) {
+    const id = (value as { Id?: unknown }).Id;
+    if (typeof id === "number") return id;
+  }
+  if (typeof value === "string" && value.trim() && !isNaN(Number(value))) {
+    return Number(value);
+  }
+  return undefined;
+}
 function toDate(value: unknown): Date | undefined {
   const text = optionalText(value);
   if (!text) return undefined;

@@ -1,21 +1,17 @@
 import type { ITicketReadModel } from "../../contracts/ITicketContracts";
 
 export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, unknown> {
-  return {
+  const payload: Record<string, unknown> = {
     TicketCode: ticket.ticketCode,
     Subject: ticket.subject,
     Description: ticket.description || "",
     Channel: ticket.source || "Manual",
     Status: ticket.status,
-    RequesterEmail: ticket.requesterEmail,
-    RequesterName: ticket.requesterName,
-    CustomerId: ticket.customerId,
-    ProjectId: ticket.projectId,
-    DeviceId: ticket.deviceId,
-    SeverityId: ticket.severityId,
-    Priority: ticket.priority,
-    TicketType: ticket.ticketType,
-    SerialNumber: ticket.serialNumber,
+    RequesterEmail: ticket.requesterEmail || "",
+    RequesterName: ticket.requesterName || "",
+    Priority: ticket.priority || "",
+    TicketType: ticket.ticketType || "",
+    SerialNumber: ticket.serialNumber || "",
     AssignedTeamId: ticket.assignedTeamId,
     ResolutionSummary: ticket.resolutionSummary,
     FirstResponseAt: toIso(ticket.firstResponseAt),
@@ -24,6 +20,27 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
     ResolvedAt: toIso(ticket.resolvedAt),
     ClosedAt: toIso(ticket.closedAt),
   };
+
+  if (ticket.customerId !== undefined) {
+    payload.CustomerId = ticket.customerId;
+    payload.CustomerIdId = ticket.customerId;
+  }
+  if (ticket.projectId !== undefined) {
+    payload.ProjectId = ticket.projectId;
+    payload.ProjectIdId = ticket.projectId;
+    payload.SupportProjectId = ticket.projectId;
+  }
+  if (ticket.deviceId !== undefined) {
+    payload.DeviceId = ticket.deviceId;
+    payload.DeviceIdId = ticket.deviceId;
+    payload.AssetId = ticket.deviceId;
+  }
+  if (ticket.severityId !== undefined) {
+    payload.SeverityId = ticket.severityId;
+    payload.SeverityIdId = ticket.severityId;
+  }
+
+  return payload;
 }
 
 export function serializeTicketUpdate(changes: Partial<ITicketReadModel>): Record<string, unknown> {

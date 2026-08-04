@@ -4,6 +4,7 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { useToast } from "@core/ui/Toast";
 
+import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import {
   TicketForm,
   type ITicketCustomerOption,
@@ -20,8 +21,9 @@ export interface ITicketCreationDataSource { createTicket(values: ITicketFormVal
 
 export interface ITicketCreatePageProps {
   dataSource: ITicketCreationDataSource;
+  catalogAdapter?: TicketCatalogAdapter;
   initialValues: ITicketFormValues;
-  supportProjects: readonly ITicketSupportProjectOption[];
+  supportProjects?: readonly ITicketSupportProjectOption[];
   supportCustomers?: readonly ITicketCustomerOption[];
   supportDevices?: readonly ITicketDeviceOption[];
   severityOptions?: readonly ITicketSeverityOption[];
@@ -33,6 +35,7 @@ export interface ITicketCreatePageProps {
 /** Route-level submit presentation. Persistence remains behind the injected TKT data source. */
 export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
   dataSource,
+  catalogAdapter,
   initialValues,
   supportProjects,
   supportCustomers,
@@ -66,6 +69,7 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
     <PageLayout title="Tạo phiếu yêu cầu" description="Ghi nhận yêu cầu HTKT mới để đội vận hành phân loại.">
       <InlineAlert type="error" message={error} />
       <TicketForm
+        catalogAdapter={catalogAdapter}
         initialValues={initialValues}
         isSubmitting={isSubmitting}
         onSubmit={submit}

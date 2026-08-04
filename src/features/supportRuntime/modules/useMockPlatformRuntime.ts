@@ -68,7 +68,9 @@ export const useMockPlatformRuntime = (
   );
 
   const canonicalTicketCommands = React.useMemo(() => {
-    const dependencies = createTicketDependencyAdapters();
+    const dependencies = createTicketDependencyAdapters({
+      catalog: catalogGateway,
+    });
     return new TicketCommandService(
       ticketStore,
       dependencies.access,
@@ -76,7 +78,7 @@ export const useMockPlatformRuntime = (
       dependencies.sla,
       dependencies.notification,
     );
-  }, [ticketStore]);
+  }, [ticketStore, catalogGateway]);
 
   const queryService = React.useMemo(
     () => new TicketQueryService(ticketStore),

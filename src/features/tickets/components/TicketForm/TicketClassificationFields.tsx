@@ -41,25 +41,26 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
     <div className={styles.grid}>
       <DropdownField
         className={styles.selectField}
-        disabled={disabled || severities.length === 0}
+        disabled={disabled}
         error={errors.severityId}
         label="Severity"
         onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
         options={severities.map((severity) => ({ value: String(severity.id), label: severity.label || severity.code }))}
-        placeholder={severities.length > 0 ? "Chọn Severity" : "Chưa có Severity khả dụng"}
+        placeholder="Chọn Severity"
         required
         searchable
         value={values.severityId === undefined ? "" : String(values.severityId)}
       />
       <DropdownField
         className={styles.selectField}
-        disabled={disabled || priorities.length === 0}
+        disabled={disabled}
         error={errors.priority}
         label="Priority"
         onChange={(value) => onChange("priority", value || undefined)}
         options={[...priorities]}
-        placeholder={priorities.length > 0 ? "Chọn Priority" : "Chưa có Priority khả dụng"}
+        placeholder="Chọn Priority"
         required
+        searchable
         value={values.priority || ""}
       />
       <DropdownField
@@ -71,13 +72,9 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
         options={[...ticketTypes]}
         placeholder="Chọn loại phiếu"
         required
+        searchable
         value={values.ticketType || ""}
       />
     </div>
-    {(severities.length === 0 || priorities.length === 0) && (
-      <div className={styles.serialNotice}>
-        <span className={styles.fieldError}>Severity và Priority chưa được inject từ catalog/configuration đã xác nhận; không dùng giá trị giả để mở form.</span>
-      </div>
-    )}
   </fieldset>
 );

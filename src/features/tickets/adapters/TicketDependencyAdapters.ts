@@ -6,6 +6,7 @@ import type {
   ITicketNotificationGateway,
   ITicketRoutingGateway,
   ITicketSlaGateway,
+  ITicketCatalogGateway,
 } from "../contracts/ITicketDependencyGateways";
 import {
   MockTicketAccessGateway,
@@ -15,6 +16,7 @@ import {
   MockTicketSlaGateway,
   MockTicketClosureFormGateway,
   MockIntakeTicketSourceGateway,
+  MockTicketCatalogGateway,
 } from "./mock/MockTicketGateways";
 import type { ITicketActor, ITicketReadModel } from "../contracts/ITicketContracts";
 
@@ -47,6 +49,7 @@ export interface ITicketDependencyAdapters {
   readonly closureForm: ITicketClosureFormGateway;
   readonly intake: IIntakeTicketSourceGateway;
   readonly notification: ITicketNotificationGateway;
+  readonly catalog: ITicketCatalogGateway;
 }
 
 export interface ITicketDependencyOverrides {
@@ -57,11 +60,12 @@ export interface ITicketDependencyOverrides {
   readonly closureForm?: ITicketClosureFormGateway;
   readonly intake?: IIntakeTicketSourceGateway;
   readonly notification?: ITicketNotificationGateway;
+  readonly catalog?: ITicketCatalogGateway;
 }
 
 /**
  * Composition boundary for TKT dependencies. Replace only these fields when
- * ADM/MDM/SLA/FRM/INT/Notification adapters are merged.
+ * ADM/MDM/SLA/FRM/INT/Notification/Catalog adapters are merged.
  */
 export function createTicketDependencyAdapters(overrides: ITicketDependencyOverrides = {}): ITicketDependencyAdapters {
   return {
@@ -72,6 +76,7 @@ export function createTicketDependencyAdapters(overrides: ITicketDependencyOverr
     closureForm: overrides.closureForm || new MockTicketClosureFormGateway(),
     intake: overrides.intake || new MockIntakeTicketSourceGateway(),
     notification: overrides.notification || new MockTicketNotificationGateway(),
+    catalog: overrides.catalog || new MockTicketCatalogGateway(),
   };
 }
 
@@ -86,7 +91,8 @@ export type TicketDependencyGateway =
   | ITicketSlaGateway
   | ITicketClosureFormGateway
   | IIntakeTicketSourceGateway
-  | ITicketNotificationGateway;
+  | ITicketNotificationGateway
+  | ITicketCatalogGateway;
 
 export type TicketDependencyContext = {
   readonly ticket?: ITicketReadModel;

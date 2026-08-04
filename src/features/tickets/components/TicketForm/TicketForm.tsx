@@ -3,6 +3,7 @@ import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { type TicketSeverity, type TicketSource } from "@features/supportCore";
+import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import {
   TicketClassificationFields,
   type ITicketPriorityOption,
@@ -35,6 +36,7 @@ export interface ITicketFormValues {
   source: TicketSource;
   ticketType?: string;
   customerId?: number;
+  projectId?: number;
   supportProjectId?: number;
   deviceId?: number;
   serial?: string;
@@ -48,12 +50,13 @@ export type ITicketSupportProjectOption = ITicketScopeProjectOption;
 
 export interface ITicketFormProps {
   initialValues: ITicketFormValues;
-  supportProjects: readonly ITicketSupportProjectOption[];
+  supportProjects?: readonly ITicketSupportProjectOption[];
   supportCustomers?: readonly ITicketCustomerOption[];
   supportDevices?: readonly ITicketDeviceOption[];
   severityOptions?: readonly ITicketSeverityOption[];
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
+  catalogAdapter?: TicketCatalogAdapter;
   isSubmitting?: boolean;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
 }
@@ -61,16 +64,18 @@ export interface ITicketFormProps {
 const DEFAULT_TICKET_TYPES: readonly ITicketTypeOption[] = [
   { value: "Incident", label: "Sự cố (Incident)" },
   { value: "ServiceRequest", label: "Yêu cầu dịch vụ (Service Request)" },
+  { value: "Maintenance", label: "Bảo trì (Maintenance)" },
 ];
 
 export const TicketForm: React.FC<ITicketFormProps> = ({
   initialValues,
-  supportProjects,
+  supportProjects = [],
   supportCustomers = [],
   supportDevices = [],
   severityOptions = [],
   priorityOptions = [],
-  ticketTypeOptions = DEFAULT_TICKET_TYPES,
+  ticketTypeOptions,
+  catalogAdapter,
   isSubmitting,
   onSubmit,
 }) => {
@@ -80,8 +85,100 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     requesterName: initialValues.requesterName || "",
     serial: initialValues.serial || "",
     ticketType: initialValues.ticketType || "",
+    supportProjectId: initialValues.supportProjectId ?? initialValues.projectId,
+    projectId: initialValues.projectId ?? initialValues.supportProjectId,
   }));
   const [errors, setErrors] = React.useState<TicketFormErrors>({});
+
+  // Dynamic catalog state if catalogAdapter is supplied
+  const [customers, setCustomers] = React.useState<readonly ITicketCustomerOption[]>(supportCustomers);
+  const [projects, setProjects] = React.useState<readonly ITicketSupportProjectOption[]>(supportProjects);
+  const [devices, setDevices] = React.useState<readonly ITicketDeviceOption[]>(supportDevices);
+  const [severities, setSeverities] = React.useState<readonly ITicketSeverityOption[]>(severityOptions);
+  const [priorities, setPriorities] = React.useState<readonly ITicketPriorityOption[]>(priorityOptions);
+  const [ticketTypes, setTicketTypes] = React.useState<readonly ITicketTypeOption[]>(
+    ticketTypeOptions || DEFAULT_TICKET_TYPES,
+  );
+
+  // Sync prop changes
+  React.useEffect(() => {
+    if (supportCustomers.length > 0) setCustomers(supportCustomers);
+  }, [supportCustomers]);
+
+  React.useEffect(() => {
+    if (supportProjects.length > 0) setProjects(supportProjects);
+  }, [supportProjects]);
+
+  React.useEffect(() => {
+    if (supportDevices.length > 0) setDevices(supportDevices);
+  }, [supportDevices]);
+
+  React.useEffect(() => {
+    if (severityOptions.length > 0) setSeverities(severityOptions);
+  }, [severityOptions]);
+
+  React.useEffect(() => {
+    if (priorityOptions.length > 0) setPriorities(priorityOptions);
+  }, [priorityOptions]);
+
+  React.useEffect(() => {
+    if (ticketTypeOptions && ticketTypeOptions.length > 0) setTicketTypes(ticketTypeOptions);
+  }, [ticketTypeOptions]);
+
+  // Load catalog options if missing and catalogAdapter is provided
+  React.useEffect(() => {
+    if (!catalogAdapter) return;
+    let isMounted = true;
+
+    if (customers.length === 0) {
+      void catalogAdapter.loadCustomers().then((loaded) => {
+        if (isMounted && loaded.length > 0) setCustomers(loaded);
+      });
+    }
+
+    if (projects.length === 0) {
+      void catalogAdapter.loadProjects(0).then((loaded) => {
+        if (isMounted && loaded.length > 0) setProjects(loaded);
+      });
+    }
+
+    if (severities.length === 0) {
+      void catalogAdapter.loadSeverities().then((loaded) => {
+        if (isMounted && loaded.length > 0) setSeverities(loaded);
+      });
+    }
+
+    if (priorities.length === 0) {
+      void catalogAdapter.loadPriorities().then((loaded) => {
+        if (isMounted && loaded.length > 0) setPriorities(loaded);
+      });
+    }
+
+    if (!ticketTypeOptions || ticketTypeOptions.length === 0) {
+      void catalogAdapter.loadTicketTypes().then((loaded) => {
+        if (isMounted && loaded.length > 0) setTicketTypes(loaded);
+      });
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [catalogAdapter]);
+
+  // Load devices when supportProjectId changes
+  const activeProjectId = values.supportProjectId ?? values.projectId;
+  React.useEffect(() => {
+    if (!catalogAdapter || !activeProjectId) return;
+    let isMounted = true;
+
+    void catalogAdapter.loadDevices(activeProjectId).then((loaded) => {
+      if (isMounted) setDevices(loaded);
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [catalogAdapter, activeProjectId]);
 
   const update = <TKey extends TicketFormField>(key: TKey, value: ITicketFormValues[TKey]): void => {
     setValues((current) => ({ ...current, [key]: value }));
@@ -95,25 +192,45 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
 
   const handleScopeChange = (field: keyof ITicketScopeValues, value: number | string | undefined): void => {
     if (field === "customerId") {
+      const custId = value as number | undefined;
       setValues((current) => ({
         ...current,
-        customerId: value as number | undefined,
+        customerId: custId,
         supportProjectId: undefined,
+        projectId: undefined,
         deviceId: undefined,
         serial: "",
       }));
       return;
     }
-    if (field === "supportProjectId") {
+    if (field === "supportProjectId" || field === "projectId") {
+      const projId = value as number | undefined;
+      const foundProj = projects.find((p) => p.id === projId);
+      const autoCustId = foundProj?.customerId;
       setValues((current) => ({
         ...current,
-        supportProjectId: value as number | undefined,
+        supportProjectId: projId,
+        projectId: projId,
+        ...(autoCustId ? { customerId: autoCustId } : {}),
         deviceId: undefined,
         serial: "",
       }));
       return;
     }
-    update(field, value as ITicketFormValues[typeof field]);
+    if (field === "deviceId") {
+      const devId = value as number | undefined;
+      const foundDev = devices.find((d) => d.id === devId);
+      const autoProjId = foundDev?.supportProjectId;
+      const devSerial = foundDev?.serial || foundDev?.serialNumber;
+      setValues((current) => ({
+        ...current,
+        deviceId: devId,
+        ...(devSerial ? { serial: devSerial } : {}),
+        ...(autoProjId ? { supportProjectId: autoProjId, projectId: autoProjId } : {}),
+      }));
+      return;
+    }
+    update(field as TicketFormField, value as ITicketFormValues[TicketFormField]);
   };
 
   const submit = (): void => {
@@ -121,8 +238,11 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
     const { severity: _legacySeverity, requesterName, ...createValues } = values;
+    const projId = values.supportProjectId ?? values.projectId;
     void onSubmit({
       ...createValues,
+      supportProjectId: projId,
+      projectId: projId,
       ...(requesterName?.trim() ? { requesterName: requesterName.trim() } : {}),
     });
   };
@@ -150,15 +270,15 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         values={requestValues}
       />
       <TicketScopeFields
-        customers={supportCustomers}
-        devices={supportDevices}
+        customers={customers}
+        devices={devices}
         disabled={isSubmitting}
         errors={errors}
         onChange={handleScopeChange}
-        projects={supportProjects}
+        projects={projects}
         values={{
           customerId: values.customerId,
-          supportProjectId: values.supportProjectId,
+          supportProjectId: values.supportProjectId ?? values.projectId,
           deviceId: values.deviceId,
           serial: values.serial || "",
         }}
@@ -167,9 +287,9 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         disabled={isSubmitting}
         errors={errors}
         onChange={(field, value) => update(field, value as ITicketFormValues[typeof field])}
-        priorities={priorityOptions}
-        severities={severityOptions}
-        ticketTypes={ticketTypeOptions}
+        priorities={priorities}
+        severities={severities}
+        ticketTypes={ticketTypes}
         values={{ severityId: values.severityId, priority: values.priority, ticketType: values.ticketType }}
       />
       <div className={styles.actions}>

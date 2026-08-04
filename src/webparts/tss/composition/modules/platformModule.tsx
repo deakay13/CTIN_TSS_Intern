@@ -82,20 +82,22 @@ export const usePlatformPageModule = (
         ),
         ticketIntake: (
           <TicketCreateRoutePage
+            catalogAdapter={platform.ticketCatalogAdapter}
             dataSource={createDataSource}
             initialValues={{
               summary: "",
-              requesterEmail: currentUser.email,
+              description: "",
+              requesterName: currentUser.displayName || "",
+              requesterEmail: currentUser.email || "",
               source: "Portal",
-              severity: "Medium",
+              customerId: undefined,
               supportProjectId: undefined,
+              deviceId: undefined,
+              serial: "",
+              severityId: undefined,
+              priority: undefined,
+              ticketType: undefined,
             }}
-            supportProjects={(mdm.supportProjects as ISupportProject[])
-              .filter((project) => project.isActive)
-              .map((project) => ({
-                id: project.id,
-                label: `${project.code} · ${project.customerName}`,
-              }))}
           />
         ),
         ticketDetail: (

@@ -6,11 +6,12 @@ import styles from "./TicketForm.module.scss";
 
 export interface ITicketCustomerOption { id: number; label: string; }
 export interface ITicketScopeProjectOption { id: number; label: string; customerId?: number; }
-export interface ITicketDeviceOption { id: number; label: string; serial?: string; supportProjectId?: number; }
+export interface ITicketDeviceOption { id: number; label: string; serial?: string; serialNumber?: string; supportProjectId?: number; }
 
 export interface ITicketScopeValues {
   customerId?: number;
   supportProjectId?: number;
+  projectId?: number;
   deviceId?: number;
   serial: string;
 }
@@ -54,19 +55,19 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
       <div className={styles.grid}>
         <DropdownField
           className={styles.selectField}
-          disabled={disabled || !hasCustomerCatalog}
+          disabled={disabled}
           error={errors.customerId}
           label="Customer"
           onChange={(value) => onChange("customerId", value ? Number(value) : undefined)}
           options={customers.map((customer) => ({ value: String(customer.id), label: customer.label }))}
-          placeholder={hasCustomerCatalog ? "Chọn Customer" : "Chưa có dữ liệu Customer"}
+          placeholder="Chọn Customer"
           required
           searchable
           value={values.customerId === undefined ? "" : String(values.customerId)}
         />
         <DropdownField
           className={styles.selectField}
-          disabled={disabled || values.customerId === undefined}
+          disabled={disabled}
           error={errors.supportProjectId}
           label="Project"
           onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
@@ -78,7 +79,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
         />
         <DropdownField
           className={styles.selectField}
-          disabled={disabled || values.supportProjectId === undefined}
+          disabled={disabled}
           error={errors.deviceId}
           label="Thiết bị"
           onChange={(value) => onChange("deviceId", value ? Number(value) : undefined)}
