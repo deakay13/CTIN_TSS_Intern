@@ -25,7 +25,12 @@ export class TicketQueryService implements ITicketQueryService {
       (input?.customerId === undefined || item.customerId === input.customerId) &&
       (input?.projectId === undefined || item.projectId === input.projectId) &&
       (input?.assignedTeamId === undefined || item.assignedTeamId === input.assignedTeamId) &&
-      (input?.assigneeId === undefined || item.primaryAssigneeId === input.assigneeId),
+      (input?.assigneeId === undefined || item.primaryAssigneeId === input.assigneeId) &&
+      (input?.priority === undefined || item.priority === input.priority) &&
+      (input?.ticketType === undefined || item.ticketType === input.ticketType) &&
+      (input?.search === undefined || `${item.ticketCode} ${item.subject} ${item.description || ""}`.toLowerCase().includes(input.search.toLowerCase())) &&
+      (input?.createdFrom === undefined || item.createdAt >= input.createdFrom) &&
+      (input?.createdTo === undefined || item.createdAt <= input.createdTo),
     );
     const start = (page - 1) * pageSize;
     return { items: filtered.slice(start, start + pageSize), page, pageSize, hasNextPage: start + pageSize < filtered.length };

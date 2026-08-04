@@ -51,7 +51,7 @@ export class TicketCommandService implements ITicketCommandService {
       const existing = this.idempotentCreates.get(command.idempotencyKey);
       if (existing) return { ok: true, value: existing, code: "DuplicateRequest" };
     }
-    if (!command.subject.trim() || !command.description.trim()) return this.failure("ValidationFailed", "Subject and description are required.");
+    if (!command.subject.trim() || !command.description.trim() || !command.requesterEmail.trim() || !command.requesterName.trim() || !command.ticketType.trim() || !command.priority.trim()) return this.failure("ValidationFailed", "Subject, requester, ticket type and priority are required.");
     if (this.intake && !(await this.intake.isConfirmed(command.source))) return this.failure("ValidationFailed", "Intake source is not confirmed.");
     if (!(await this.access.canCreate(command.actor))) return this.failure("Forbidden", "Actor cannot create a ticket.");
     const snapshot = await this.masterData.validateAndSnapshot(command);
@@ -64,10 +64,18 @@ export class TicketCommandService implements ITicketCommandService {
       source: command.source,
       status: "New",
       requesterId: command.requesterId,
+      requesterEmail: command.requesterEmail,
+      requesterName: command.requesterName,
       customerId: snapshot.customerId,
       projectId: snapshot.projectId,
       deviceId: snapshot.deviceId,
       severityId: command.severityId,
+      priority: command.priority,
+      ticketType: command.ticketType,
+      serialNumber: command.serialNumber || snapshot.serialNumber,
+      customerSnapshot: { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName },
+      projectSnapshot: { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName },
+      deviceSnapshot: snapshot.deviceId ? { id: snapshot.deviceId, code: snapshot.deviceCode, serialNumber: snapshot.serialNumber } : undefined,
       createdAt,
       version: "1",
     };
@@ -161,7 +169,7 @@ export class TicketCommandService implements ITicketCommandService {
   public async close(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
-    if (current.status !== "Resolved" && current.status !== "PendingApproval") return this.failure("TransitionConflict", "Only resolved tickets can be closed.");
+    if (current.status !== "Resolved") return this.failure("TransitionConflict", "Only resolved tickets can be closed directly; pending approval must be approved first.");
     if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot close this ticket.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const decision = evaluateTktTransition({ current: current.status, target: "Closed", hasResolutionSummary: !!current.resolutionSummary });
@@ -214,6 +222,10 @@ export class TicketCommandService implements ITicketCommandService {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot update this ticket.");
+    if (status) {
+      const decision = evaluateTktTransition({ current: current.status, target: status, hasAssignedTeam: !!current.assignedTeamId, hasPrimaryAssignee: !!current.primaryAssigneeId });
+      if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Transition is not allowed.");
+    }
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const updated = status ? await this.store.update(command.ticketId, { status, version: this.nextVersion(current) }) : current;
     await this.appendActivity(updated.id, eventType, command, current, updated, command.reason);

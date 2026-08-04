@@ -50,6 +50,12 @@ export {
   type ITicketReadModel,
   type TktStatus,
   type TktWaitingReason,
+  type TicketPriority,
+  type ITicketCustomerSnapshot,
+  type ITicketProjectSnapshot,
+  type ITicketDeviceSnapshot,
+  type ITicketSlaSnapshot,
+  type ITicketWorkflowCapabilities,
 } from "./contracts/ITicketContracts";
 export type {
   IIntakeTicketSourceGateway,
@@ -60,6 +66,12 @@ export type {
   ITicketRoutingGateway,
   ITicketSlaGateway,
   IMasterDataSnapshot,
+  ITicketCatalogGateway,
+  ITicketParticipantGateway,
+  ITicketActivityQuery,
+  ITicketApprovalQuery,
+  ITicketSlaReadGateway,
+  ITicketNotificationReadModel,
 } from "./contracts/ITicketDependencyGateways";
 export {
   canTransitionTktStatus,
@@ -81,6 +93,13 @@ export {
   MockTicketSlaGateway,
   MockTicketClosureFormGateway,
   MockIntakeTicketSourceGateway,
+  MockTicketCatalogGateway,
+  MockTicketParticipantGateway,
+  MockTicketActivityQuery,
+  MockTicketApprovalQuery,
+  MockTicketSlaReadGateway,
+  MockTicketNotificationReadModel,
+  MockTicketWorkflowCapabilities,
 } from "./adapters/mock/MockTicketGateways";
 export {
   DependencyNotConfiguredError,

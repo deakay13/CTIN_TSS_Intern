@@ -7,8 +7,54 @@ import type {
   ITicketRoutingGateway,
   ITicketSlaGateway,
   IMasterDataSnapshot,
+  ITicketCatalogGateway,
+  ITicketParticipantGateway,
+  ITicketActivityQuery,
+  ITicketApprovalQuery,
+  ITicketSlaReadGateway,
+  ITicketNotificationReadModel,
+  ITicketWorkflowCapabilities,
 } from "../../contracts/ITicketDependencyGateways";
 import type { ITicketActor, ITicketReadModel } from "../../contracts/ITicketContracts";
+
+export class MockTicketCatalogGateway implements ITicketCatalogGateway {
+  public async getCustomers() { return [{ id: 1, code: "CUS-1", name: "Customer 1", isActive: true }]; }
+  public async getProjects(customerId: number) { return [{ id: 2, customerId, code: "PRJ-2", name: "Project 2", isActive: true }]; }
+  public async getDevices(projectId: number) { return [{ id: 3, projectId, code: "DEV-3", serialNumber: "SN-3", isActive: true }]; }
+  public async resolveDeviceBySerial(serialNumber: string) { return serialNumber === "SN-3" ? { id: 3, projectId: 2, serialNumber } : undefined; }
+  public async getSeverities() { return ["Low", "Medium", "High", "Critical"]; }
+  public async getPriorities() { return ["P1", "P2", "P3", "P4"]; }
+  public async getTicketTypes() { return ["Incident", "ServiceRequest", "Problem"]; }
+}
+
+export class MockTicketParticipantGateway implements ITicketParticipantGateway {
+  public readonly items: Array<{ id: number; ticketId: number; login: string; role: "Assignee" | "Collaborator" | "Approver"; isActive: boolean }> = [];
+  public async list(ticketId: number) { return this.items.filter((item) => item.ticketId === ticketId); }
+  public async assign(ticketId: number, login: string, role: "Assignee" | "Collaborator" | "Approver") { this.items.push({ id: this.items.length + 1, ticketId, login, role, isActive: true }); }
+  public async deactivate(participantId: number) { const item = this.items.find((candidate) => candidate.id === participantId); if (item) item.isActive = false; }
+}
+
+export class MockTicketActivityQuery implements ITicketActivityQuery {
+  public readonly items: Array<{ id?: number; ticketId: number; type: string; actorId: string; occurredAt: Date; content?: string }> = [];
+  public async list(ticketId: number) { return this.items.filter((item) => item.ticketId === ticketId); }
+}
+
+export class MockTicketApprovalQuery implements ITicketApprovalQuery {
+  public async getPending(ticketId: number) { return { required: true, approverIds: [`approver-${ticketId}`] }; }
+}
+
+export class MockTicketSlaReadGateway implements ITicketSlaReadGateway {
+  public async get(_ticketId: number) { return { state: "OnTrack" as const }; }
+}
+
+export class MockTicketNotificationReadModel implements ITicketNotificationReadModel {
+  public readonly items: Array<{ ticketId: number; type: string; channel: "Email" | "Teams"; status: "Pending" | "Sent" | "Failed"; retryCount: number; error?: string }> = [];
+  public async list(ticketId: number) { return this.items.filter((item) => item.ticketId === ticketId); }
+}
+
+export class MockTicketWorkflowCapabilities implements ITicketWorkflowCapabilities {
+  public async get(actor: ITicketActor, ticket: ITicketReadModel) { return { canAssign: actor.roles.includes("Agent") || actor.roles.includes("TeamLead"), canWork: ticket.status === "InProgress", canWait: ticket.status === "InProgress", canResolve: ticket.status === "InProgress", canApprove: ticket.status === "PendingApproval", canReject: ticket.status === "PendingApproval", canClose: ticket.status === "Resolved", canReopen: ticket.status === "Closed", canCancel: ticket.status !== "Closed" && ticket.status !== "Cancelled", canEscalate: ticket.status !== "Closed" && ticket.status !== "Cancelled" }; }
+}
 
 export class MockTicketMasterDataGateway implements ITicketMasterDataGateway {
   public readonly inactiveProjects = new Set<number>();
@@ -19,6 +65,8 @@ export class MockTicketMasterDataGateway implements ITicketMasterDataGateway {
     projectId: number;
     deviceId?: number;
     severityId: number;
+    priority: string;
+    ticketType: string;
   }): Promise<IMasterDataSnapshot> {
     if (input.customerId <= 0 || input.projectId <= 0 || input.severityId <= 0) throw new Error("Master data identifiers must be positive.");
     if (this.inactiveCustomers.has(input.customerId) || this.inactiveProjects.has(input.projectId)) throw new Error("Master data is inactive.");
@@ -27,6 +75,9 @@ export class MockTicketMasterDataGateway implements ITicketMasterDataGateway {
       ...input,
       customerCode: `CUS-${input.customerId}`,
       projectCode: `PRJ-${input.projectId}`,
+      projectName: `Project ${input.projectId}`,
+      customerName: `Customer ${input.customerId}`,
+      deviceCode: input.deviceId ? `DEV-${input.deviceId}` : undefined,
       serialNumber: input.deviceId ? `SN-${input.deviceId}` : undefined,
     };
   }

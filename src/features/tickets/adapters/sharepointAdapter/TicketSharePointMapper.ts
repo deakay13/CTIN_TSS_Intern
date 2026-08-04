@@ -5,7 +5,7 @@ export type TicketListItem = Record<string, unknown>;
 export const TICKET_SELECT_FIELDS = [
   "Id", "TicketCode", "Subject", "Description", "Channel", "Status", "WaitingReason",
   "RequesterEmail", "CustomerId", "ProjectId", "DeviceId", "SeverityId", "AssignedTeamId",
-  "ResolutionSummary", "FirstResponseAt", "OnsiteAt", "WorkaroundAt", "ResolvedAt", "ClosedAt",
+  "RequesterName", "Priority", "TicketType", "SerialNumber", "ResolutionSummary", "FirstResponseAt", "OnsiteAt", "WorkaroundAt", "ResolvedAt", "ClosedAt",
   "Created", "Modified",
 ] as const;
 
@@ -29,10 +29,15 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     status,
     waitingReason: optionalText(item.WaitingReason) as TktWaitingReason | undefined,
     requesterId: requester,
+    requesterEmail: requester,
+    requesterName: optionalText(item.RequesterName),
     customerId: customer,
     projectId: project,
     deviceId: toNumber(item.DeviceId),
     severityId: toNumber(item.SeverityId),
+    priority: optionalText(item.Priority),
+    ticketType: optionalText(item.TicketType),
+    serialNumber: optionalText(item.SerialNumber),
     assignedTeamId: toNumber(item.AssignedTeamId),
     resolutionSummary: optionalText(item.ResolutionSummary),
     firstResponseAt: toDate(item.FirstResponseAt),

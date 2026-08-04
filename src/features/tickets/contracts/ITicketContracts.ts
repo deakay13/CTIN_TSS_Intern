@@ -21,6 +21,13 @@ export const TKT_WAITING_REASONS = [
 
 export type TktWaitingReason = (typeof TKT_WAITING_REASONS)[number];
 
+export type TicketPriority = string;
+
+export interface ITicketCustomerSnapshot { readonly id: number; readonly code?: string; readonly name?: string; }
+export interface ITicketProjectSnapshot { readonly id: number; readonly code?: string; readonly name?: string; }
+export interface ITicketDeviceSnapshot { readonly id?: number; readonly code?: string; readonly serialNumber?: string; readonly name?: string; }
+export interface ITicketSlaSnapshot { readonly policyCode?: string; readonly policyVersion?: number; readonly state?: string; readonly responseDueAt?: Date; readonly onsiteDueAt?: Date; readonly workaroundDueAt?: Date; readonly resolutionDueAt?: Date; }
+
 export interface ITicketActor {
   readonly userId: string;
   readonly email: string;
@@ -39,11 +46,15 @@ export interface ICreateTicketCommand extends ITicketCommandMeta {
   readonly description: string;
   readonly source: string;
   readonly requesterId: string;
+  readonly requesterEmail: string;
+  readonly requesterName: string;
   readonly customerId: number;
   readonly projectId: number;
   readonly deviceId?: number;
   readonly severityId: number;
-  readonly ticketType?: string;
+  readonly ticketType: string;
+  readonly priority: TicketPriority;
+  readonly serialNumber?: string;
   readonly idempotencyKey?: string;
 }
 
@@ -111,10 +122,19 @@ export interface ITicketReadModel {
   readonly status: TktStatus;
   readonly waitingReason?: TktWaitingReason;
   readonly requesterId: string;
+  readonly requesterEmail?: string;
+  readonly requesterName?: string;
   readonly customerId: number;
   readonly projectId: number;
   readonly deviceId?: number;
   readonly severityId?: number;
+  readonly priority?: TicketPriority;
+  readonly ticketType?: string;
+  readonly serialNumber?: string;
+  readonly customerSnapshot?: ITicketCustomerSnapshot;
+  readonly projectSnapshot?: ITicketProjectSnapshot;
+  readonly deviceSnapshot?: ITicketDeviceSnapshot;
+  readonly slaSnapshot?: ITicketSlaSnapshot;
   readonly assignedTeamId?: number;
   readonly primaryAssigneeId?: string;
   readonly resolutionSummary?: string;
@@ -140,8 +160,27 @@ export interface ITicketQueryInput {
   readonly projectId?: number;
   readonly assignedTeamId?: number;
   readonly assigneeId?: string;
+  readonly search?: string;
+  readonly priority?: TicketPriority;
+  readonly ticketType?: string;
+  readonly slaState?: string;
+  readonly createdFrom?: Date;
+  readonly createdTo?: Date;
   readonly pageSize?: number;
   readonly page?: number;
+}
+
+export interface ITicketWorkflowCapabilities {
+  readonly canAssign: boolean;
+  readonly canWork: boolean;
+  readonly canWait: boolean;
+  readonly canResolve: boolean;
+  readonly canApprove: boolean;
+  readonly canReject: boolean;
+  readonly canClose: boolean;
+  readonly canReopen: boolean;
+  readonly canCancel: boolean;
+  readonly canEscalate: boolean;
 }
 
 export interface ITicketQueryPage {
