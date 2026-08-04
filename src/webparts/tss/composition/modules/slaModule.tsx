@@ -11,8 +11,8 @@ import type { ITssPageModule } from "../combineTssPageModules";
  */
 export const useSlaPageModule = (
   runtime: TssRuntime,
-): ITssPageModule<SlaRouteKey> =>
-  React.useMemo(
+): ITssPageModule<SlaRouteKey> => {
+  return React.useMemo(
     () => ({
       key: "sla",
       pages: {
@@ -25,7 +25,7 @@ export const useSlaPageModule = (
       },
     }),
     [
-      runtime.adm.access,
       runtime.sla.slaAdministrationDataSource,
     ],
   );
+};

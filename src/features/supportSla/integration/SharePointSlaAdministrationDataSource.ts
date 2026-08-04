@@ -5,6 +5,7 @@ import type {
   ISlaRecalculationCatalog,
 } from "../models/ISlaAdministrationDataSource";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
+import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
@@ -47,6 +48,7 @@ export interface ISlaWarningPolicyRepository {
 
 export interface ISlaProjectMappingAdministrationRepository {
   getAll(): Promise<readonly ISlaProjectSlaMapping[]>;
+  getProjectOptions(): Promise<readonly ISlaProjectOption[]>;
   save(mapping: ISlaProjectSlaMapping): Promise<ISlaProjectSlaMapping>;
 }
 
@@ -154,6 +156,10 @@ implements ISlaAdministrationDataSource {
     mapping: ISlaProjectSlaMapping,
   ): Promise<ISlaProjectSlaMapping> {
     return this.repositories.mappings.save(mapping);
+  }
+
+  public getProjectOptions(): Promise<readonly ISlaProjectOption[]> {
+    return this.repositories.mappings.getProjectOptions();
   }
 
   public saveTicketSla(

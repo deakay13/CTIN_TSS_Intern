@@ -14,6 +14,18 @@ const mapping: ISlaProjectSlaMapping = {
 };
 
 describe("ProjectSlaMappingRepository", () => {
+  it("loads only active projects for the SLA mapping selector", async () => {
+    const repository = new ProjectSlaMappingRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      { Id: 8, ProjectCode: "PRJ-08", ProjectName: "Triển khai A", Status: "Đang áp dụng" },
+      { Id: 9, ProjectCode: "PRJ-09", ProjectName: "Ngừng", Status: "Ngừng áp dụng" },
+    ]);
+
+    await expect(repository.getProjectOptions()).resolves.toEqual([
+      { id: 8, code: "PRJ-08", name: "Triển khai A" },
+    ]);
+  });
+
   it("maps verified project, severity and SLA lookups", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
     jest.spyOn(repository, "getItemById").mockResolvedValue({ Id: 8 });
@@ -32,6 +44,20 @@ describe("ProjectSlaMappingRepository", () => {
       severity: "High",
       slaDefinitionId: 21,
     }));
+  });
+
+  it("maps Major from the shared severity catalog", async () => {
+    const repository = new ProjectSlaMappingRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([{
+      Id: 6,
+      ProjectId: { Id: 8 },
+      SeverityId: { Id: 4, Level: "Major", SeverityCode: "SVRT-04" },
+      SlaDefinitionId: { Id: 22 },
+    }]);
+
+    await expect(repository.getAll()).resolves.toEqual([
+      expect.objectContaining({ severity: "Major" }),
+    ]);
   });
 
   it("resolves severity before adding a mapping", async () => {

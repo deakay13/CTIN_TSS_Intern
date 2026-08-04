@@ -1,5 +1,6 @@
 import type { IBusinessCalendar } from "./IBusinessCalendar";
 import type { ISlaProjectSlaMapping } from "./ISlaMapping";
+import type { ISlaProjectOption } from "./ISlaProjectCatalog";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
@@ -48,6 +49,7 @@ export interface ISlaAdministrationDataSource {
   saveMapping(
     mapping: ISlaProjectSlaMapping,
   ): Promise<ISlaProjectSlaMapping>;
+  getProjectOptions?(): Promise<readonly ISlaProjectOption[]>;
   saveTicketSla(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate>;
   getRecalculationCatalog(): Promise<ISlaRecalculationCatalog>;
   getNotificationRecipients(): Promise<ISlaRecipientContext>;

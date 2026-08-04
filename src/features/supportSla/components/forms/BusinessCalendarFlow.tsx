@@ -144,6 +144,7 @@ export const BusinessCalendarFlow: React.FC<{
       {step === 0 && (
         <div className={styles.formGrid}>
           <CustomTextField
+            disabled={!!seed}
             label="Mã calendar"
             required
             value={calendar.code}

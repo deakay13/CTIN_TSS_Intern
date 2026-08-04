@@ -39,7 +39,7 @@
   min-width: 0;
   min-height: calc(100dvh - 150px);
   margin: 0;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid var(--sla-border);
   border-radius: 10px;
   background: var(--sla-surface);
@@ -56,6 +56,8 @@
 
 .content {
   min-width: 0;
+  min-height: 620px;
+  overflow: visible;
   padding: 22px 24px 30px;
   background: var(--sla-surface);
 }
@@ -346,6 +348,81 @@
 .definitionsToolbar .definitionsActions button {
   min-height: 34px;
   padding: 5px 12px;
+}
+
+.catalogFilters {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+}
+
+.catalogFilters input,
+.catalogFilters select {
+  box-sizing: border-box;
+  height: 34px;
+  border: 1px solid var(--sla-border);
+  border-radius: 5px;
+  background: #fff;
+  color: #173e5d;
+  font-size: 12px;
+  padding: 0 9px;
+}
+
+.catalogActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eventFilters {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-right: auto;
+}
+
+.eventFilters > * {
+  min-width: 170px;
+  margin: 0;
+}
+
+.eventFilters select {
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--sla-border);
+  border-radius: 5px;
+  background: #fff;
+  color: #173e5d;
+  font-size: 12px;
+}
+
+.catalogSearch {
+  box-sizing: border-box;
+  width: 220px;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--sla-border);
+  border-radius: 5px;
+  background: #fff;
+  color: #173e5d;
+  font-size: 12px;
+}
+
+.catalogFilters input {
+  width: 220px;
+}
+
+.automationHeader > .catalogFilters {
+  display: flex;
+}
+
+.overflowActionButton {
+  width: 44px;
+  height: 44px;
+  border-radius: 5px;
 }
 
 .eventPageHeader h3 {
@@ -895,6 +972,7 @@
 
 @media (max-width: 1024px) {
   .content {
+    min-height: 580px;
     padding: 20px;
   }
 
@@ -920,6 +998,9 @@
   }
 
   .content {
+    height: auto;
+    min-height: 0;
+    overflow-y: visible;
     padding: 16px 14px 22px;
   }
 
@@ -1029,9 +1110,36 @@
     width: 100%;
   }
 
+  .catalogFilters {
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .catalogActions {
+    width: 100%;
+  }
+
+  .eventFilters {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .eventFilters > * {
+    width: 100%;
+  }
+
   .definitionsFilters select,
   .definitionsActions input,
-  .definitionsActions button {
+  .definitionsActions button,
+  .catalogFilters input,
+  .catalogFilters select {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .catalogSearch,
+  .catalogActions button {
     flex: 1 1 0;
     width: auto;
   }
