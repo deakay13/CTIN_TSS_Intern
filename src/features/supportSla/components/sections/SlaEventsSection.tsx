@@ -121,89 +121,87 @@ export const SlaEventsSection: React.FC<{
           id="sla-event-overview"
           role="tabpanel"
         >
-          {!activePage && (
-            <section className={styles.eventPagePanel}>
-              <div className={styles.sectionToolbar}>
-                <div className={styles.eventFilters}>
-                  <select
-                    aria-label="Lọc trạng thái sự kiện"
-                    value={state}
-                    onChange={(event) => setState(event.target.value as typeof state)}
-                  >
-                    <option value="All">Tất cả trạng thái</option>
-                    {FILTER_STATES.map((item) => <option key={item} value={item}>{slaStateLabel(item)}</option>)}
-                  </select>
-                  <select
-                    aria-label="Lọc loại sự kiện"
-                    value={eventType}
-                    onChange={(event) => setEventType(event.target.value)}
-                  >
-                    <option value="All">Tất cả sự kiện</option>
-                    {eventTypes.map((item) => <option key={item} value={item}>{item}</option>)}
-                  </select>
-                </div>
-                <div className={styles.catalogActions}>
-                  <SearchBox
-                    placeholder="Tìm ticket, actor, chi tiết..."
-                    value={keyword}
-                    onChange={setKeyword}
-                  />
-                </div>
+          <section className={styles.eventPagePanel}>
+            <div className={styles.sectionToolbar}>
+              <div className={styles.eventFilters}>
+                <select
+                  aria-label="Lọc trạng thái sự kiện"
+                  value={state}
+                  onChange={(event) => setState(event.target.value as typeof state)}
+                >
+                  <option value="All">Tất cả trạng thái</option>
+                  {FILTER_STATES.map((item) => <option key={item} value={item}>{slaStateLabel(item)}</option>)}
+                </select>
+                <select
+                  aria-label="Lọc loại sự kiện"
+                  value={eventType}
+                  onChange={(event) => setEventType(event.target.value)}
+                >
+                  <option value="All">Tất cả sự kiện</option>
+                  {eventTypes.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
               </div>
-                                <div className={styles.ticketTableWrap}>
-                                  <table className={styles.ticketTable}>
-                                    <caption>Thông tin ticket và SLA</caption>
-                                    <thead>
-                                      <tr>
-                                        <th scope="col">Ticket</th>
-                                        <th scope="col">Dự án</th>
-                                        <th scope="col">Mức độ</th>
-                                        <th scope="col">Bản chụp SLA</th>
-                                        <th scope="col">Thời điểm tạo</th>
-                                        <th scope="col">Hạn phản hồi</th>
-                                        <th scope="col">Hạn xử lý</th>
-                                        <th scope="col">Trạng thái</th>
-                                        <th scope="col" className={styles.ticketTableAction}>Thao tác</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      <tr>
-                                        <td><strong>{vm.ticketSlaReadModel.ticketCode}</strong></td>
-                                        <td>{vm.ticketSla.snapshot.projectId || "—"}</td>
-                                        <td>{vm.ticketSla.snapshot.severity}</td>
-                                        <td>
-                                          {vm.ticketSlaReadModel.policyCode || "Chưa cấu hình"}
-                                          <small>Phiên bản {vm.ticketSlaReadModel.policyVersion || "—"}</small>
-                                        </td>
-                                        <td>{vm.ticketSla.snapshot.createdAt.toLocaleString()}</td>
-                                        <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "response")?.dueAt.toLocaleString() || "—"}</td>
-                                        <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "resolution")?.dueAt.toLocaleString() || "—"}</td>
-                                        <td><span className={styles.statusPill}>{slaStateLabel(vm.ticketSlaReadModel.state)}</span></td>
-                                          <td className={styles.ticketTableAction}>
-                                            <SlaOverflowActions
-                                              ariaLabel={`Thao tác với ${vm.ticketSlaReadModel.ticketCode}`}
-                                              actions={[
-                                                {
-                                                  key: "controls",
-                                                  text: "Điều khiển SLA",
-                                                  iconName: "Settings",
-                                                  onClick: () => setActivePage("controls"),
-                                                },
-                                                {
-                                                  key: "history",
-                                                  text: "Lịch sử sự kiện",
-                                                  iconName: "History",
-                                                  onClick: () => setActivePage("history"),
-                                                },
-                                              ]}
-                                            />
-                                          </td>
-                                      </tr>
-                                    </tbody>
-                                  </table>
-                                </div>
-            </section>
-          )}
+              <div className={styles.catalogActions}>
+                <SearchBox
+                  placeholder="Tìm ticket, actor, chi tiết..."
+                  value={keyword}
+                  onChange={setKeyword}
+                />
+              </div>
+            </div>
+            <div className={styles.ticketTableWrap}>
+              <table className={styles.ticketTable}>
+                <caption>Thông tin ticket và SLA</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Ticket</th>
+                    <th scope="col">Dự án</th>
+                    <th scope="col">Mức độ</th>
+                    <th scope="col">Bản chụp SLA</th>
+                    <th scope="col">Thời điểm tạo</th>
+                    <th scope="col">Hạn phản hồi</th>
+                    <th scope="col">Hạn xử lý</th>
+                    <th scope="col">Trạng thái</th>
+                    <th scope="col" className={styles.ticketTableAction}>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>{vm.ticketSlaReadModel.ticketCode}</strong></td>
+                    <td>{vm.ticketSla.snapshot.projectId || "—"}</td>
+                    <td>{vm.ticketSla.snapshot.severity}</td>
+                    <td>
+                      {vm.ticketSlaReadModel.policyCode || "Chưa cấu hình"}
+                      <small>Phiên bản {vm.ticketSlaReadModel.policyVersion || "—"}</small>
+                    </td>
+                    <td>{vm.ticketSla.snapshot.createdAt.toLocaleString()}</td>
+                    <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "response")?.dueAt.toLocaleString() || "—"}</td>
+                    <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "resolution")?.dueAt.toLocaleString() || "—"}</td>
+                    <td><span className={styles.statusPill}>{slaStateLabel(vm.ticketSlaReadModel.state)}</span></td>
+                      <td className={styles.ticketTableAction}>
+                        <SlaOverflowActions
+                          ariaLabel={`Thao tác với ${vm.ticketSlaReadModel.ticketCode}`}
+                          actions={[
+                            {
+                              key: "controls",
+                              text: "Điều khiển SLA",
+                              iconName: "Settings",
+                              onClick: () => setActivePage("controls"),
+                            },
+                            {
+                              key: "history",
+                              text: "Lịch sử sự kiện",
+                              iconName: "History",
+                              onClick: () => setActivePage("history"),
+                            },
+                          ]}
+                        />
+                      </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
 
           <SidePanel
               footer={(
