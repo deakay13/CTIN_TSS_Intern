@@ -30,12 +30,8 @@ export interface ITicketCreatePageProps {
   onCreated(ticket: ITicket): void;
 }
 
-<<<<<<< HEAD:src/features/tickets/pages/intakePage/TicketIntakePage.tsx
 /** Route-level submit presentation. Persistence remains behind the injected TKT data source. */
-export const TicketIntakePage: React.FC<ITicketIntakePageProps> = ({
-=======
 export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
->>>>>>> bac3e33e478563b7b73996dc3db1429450bc7df2:src/features/tickets/pages/createPage/TicketCreatePage.tsx
   dataSource,
   initialValues,
   supportProjects,
