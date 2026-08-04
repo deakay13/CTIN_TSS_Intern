@@ -91,7 +91,7 @@ describe("useReportSavedViewsVM", () => {
     await act(async () => { await hook.getResult().open(view); });
 
     expect(services.savedViews.restore).toHaveBeenCalledWith(view, options);
-    expect(onRestore).toHaveBeenCalledWith(expect.objectContaining({ scope: { all: true } }));
+    expect(onRestore).toHaveBeenCalledWith(expect.objectContaining({ filter: query.filter }));
   });
 
   it("retains the submitted form after a save error and blocks a second submit", async () => {

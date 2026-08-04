@@ -13,6 +13,7 @@ import type {
 } from "../domain/models/ReportDetailModels";
 import type { IReportQuery } from "../domain/models/ReportQuery";
 import type { IResolvedReportFilter } from "../domain/models/ReportFilterOptions";
+import type { IReportDataScopeQuery } from "../domain/policies/ReportDataScopeQueryPolicy";
 import ReportMetricPopulationPolicy from "../domain/policies/ReportMetricPopulationPolicy";
 import ReportStateReconstructor from "../domain/policies/ReportStateReconstructor";
 import ReportDetailContinuationPolicy from "../domain/policies/ReportDetailContinuationPolicy";
@@ -57,6 +58,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       buildStartedAt,
       request.signal,
+      request.dataScope,
     );
     const cutoff = this.reconstruct(normalizedQuery, source, buildStartedAt);
     const ids = this.selectPopulationIds(
@@ -105,6 +107,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       buildStartedAt,
       request.signal,
+      request.dataScope,
     );
     const cutoff = this.reconstruct(normalizedQuery, source, buildStartedAt);
     const riskIds = source.tickets
@@ -162,6 +165,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       new Date().toISOString(),
       request.signal,
+      request.dataScope,
     );
     const ticketIds = source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
     if (ticketIds.length === 0) return [];
@@ -204,6 +208,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       new Date().toISOString(),
       request.signal,
+      request.dataScope,
     );
     const ticketIds = source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
     if (ticketIds.length === 0) return [];
@@ -256,6 +261,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     budget: ReportWorkBudget,
     buildStartedAt: string,
     signal?: AbortSignal,
+    dataScope: IReportDataScopeQuery = { all: true, customerIds: [], projectIds: [], teamIds: [] },
   ): Promise<IReportSourceData> {
     try {
       return await this.sourceRepository.loadSourceData({
@@ -263,6 +269,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         toExclusiveUtc: query.dateRange.toExclusive,
         buildStartedAtUtc: buildStartedAt,
         filter,
+        dataScope,
         budget,
         signal,
       });

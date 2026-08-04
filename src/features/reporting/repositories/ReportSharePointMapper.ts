@@ -44,7 +44,7 @@ const BUILD_STATUSES: readonly ReportBuildStatus[] = [
 ];
 
 const UTC_ISO_INSTANT_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 
 export class ReportSharePointMapper {
   public mapTicket(row: Record<string, unknown>): IReportTicketFact {
@@ -333,10 +333,10 @@ export class ReportSharePointMapper {
       throw new Error(`${field} is invalid.`);
     }
     const date = new Date(value);
-    if (!Number.isFinite(date.getTime()) || date.toISOString() !== value) {
+    if (!Number.isFinite(date.getTime())) {
       throw new Error(`${field} is invalid.`);
     }
-    return value;
+    return date.toISOString();
   }
 
   private optionalIsoDate(
@@ -392,6 +392,10 @@ export class ReportSharePointMapper {
   ): ReportTicketStatus {
     const status = mapSharePointTicketStatus(value);
     if (!status) {
+      console.error(
+        "[TSS_INVALID_TICKET_STATUS]",
+        JSON.stringify({ field, rawValue: value, valueType: typeof value }, null, 2),
+      );
       throw new Error(`${field} is invalid.`);
     }
     return status;

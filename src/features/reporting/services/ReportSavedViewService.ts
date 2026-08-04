@@ -18,12 +18,18 @@ type SavedViewServiceErrorCode =
   | "SAVED_VIEW_CONFLICT"
   | "SAVED_VIEW_NOT_FOUND";
 
+export type ReportSavedViewPermissionAssertion = (
+  action: "report.saved_view.manage" | "report.saved_view.share",
+) => void | Promise<void>;
+
 export class ReportSavedViewService {
   private readonly policy = new ReportSavedViewPolicy();
 
   public constructor(
     private readonly repository: IReportSavedViewRepository,
     private readonly serializer: ReportSavedViewSerializer,
+    private readonly assertAllowed?: ReportSavedViewPermissionAssertion,
+    private readonly canManage?: () => boolean,
   ) {}
 
   public async list(
@@ -31,6 +37,7 @@ export class ReportSavedViewService {
     signal?: AbortSignal,
   ): Promise<readonly IReportSavedView[]> {
     try {
+      await this.assertAllowed?.("report.saved_view.manage");
       this.throwIfAborted(signal);
       const views = await this.repository.listVisible(access, signal);
       this.throwIfAborted(signal);
@@ -46,6 +53,8 @@ export class ReportSavedViewService {
     signal?: AbortSignal,
   ): Promise<IReportSavedView> {
     try {
+      await this.assertAllowed?.("report.saved_view.manage");
+      if (draft.sharedScope) await this.assertAllowed?.("report.saved_view.share");
       // Authorization is deliberately first: an unapproved shared scope must never reach a repository call.
       this.policy.assertCanSave(draft, access);
       this.throwIfAborted(signal);
@@ -68,6 +77,8 @@ export class ReportSavedViewService {
     signal?: AbortSignal,
   ): Promise<IReportSavedView> {
     try {
+      await this.assertAllowed?.("report.saved_view.manage");
+      if (draft.sharedScope) await this.assertAllowed?.("report.saved_view.share");
       // Both ownership and share authorization complete before duplicate lookup or mutation.
       this.policy.assertCanUpdate(view, access.principalEmail);
       this.policy.assertCanSave(draft, access);
@@ -92,6 +103,7 @@ export class ReportSavedViewService {
 
   public restore(view: IReportSavedView, options: IReportFilterOptionSnapshot): IReportQuery {
     try {
+      if (this.canManage && !this.canManage()) throw new Error("FORBIDDEN");
       return this.serializer.restore(view.filterJson, options);
     } catch (error) {
       this.rethrowSafe(error, "INVALID_SAVED_VIEW");

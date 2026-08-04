@@ -198,13 +198,27 @@ export class SharePointReportRepository
         filter: this.filterQueryBuilder.ticket(
           request.filter,
           request.toExclusiveUtc,
+          request.dataScope,
         ),
         orderBy: [
           { field: REPORT_TICKET_FIELDS.created, ascending: true },
           { field: REPORT_TICKET_FIELDS.id, ascending: true },
         ],
       },
-      (row) => this.mapper.mapTicket(row),
+      (row) => {
+        try {
+          return this.mapper.mapTicket(row);
+        } catch (error) {
+          console.error(
+            "[TSS_REPORT_TICKET_ROW_MAP_ERROR]",
+            JSON.stringify({
+              error: error instanceof Error ? error.message : String(error),
+              row,
+            }, null, 2),
+          );
+          throw error;
+        }
+      },
       request.budget,
       "tickets",
       request.signal,

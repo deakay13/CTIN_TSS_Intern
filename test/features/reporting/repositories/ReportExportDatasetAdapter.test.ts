@@ -157,7 +157,6 @@ describe("ReportExportDatasetAdapter", () => {
     const equalQuery = {
       ...query,
       dateRange: { ...query.dateRange },
-      scope: { ...query.scope },
       filter: { ...query.filter },
     };
 

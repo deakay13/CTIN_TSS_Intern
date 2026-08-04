@@ -32,6 +32,7 @@ export interface IUseReportDrilldownVMOptions {
   readonly options: IReportFilterOptionSnapshot;
   readonly asOfUtc?: string;
   readonly pageSize?: number;
+  readonly loadSlaRisk?: boolean;
 }
 
 export interface IReportDrilldownVM {
@@ -71,6 +72,7 @@ export const useReportDrilldownVM = ({
   options,
   asOfUtc = query.dateRange.toExclusive,
   pageSize = 50,
+  loadSlaRisk: shouldLoadSlaRisk = true,
 }: IUseReportDrilldownVMOptions): IReportDrilldownVM => {
   const contextRef = React.useRef<IReportDrilldownContext>({
     services, query, options, asOfUtc, pageSize,
@@ -200,8 +202,8 @@ export const useReportDrilldownVM = ({
     contextRef.current = { services, query, options, asOfUtc, pageSize };
     contextRevisionRef.current += 1;
     close();
-    void loadSlaRisk();
-  }, [close, loadSlaRisk, services, queryKey, options, asOfUtc, pageSize]);
+    if (shouldLoadSlaRisk) void loadSlaRisk();
+  }, [close, loadSlaRisk, shouldLoadSlaRisk, services, queryKey, options, asOfUtc, pageSize]);
 
   React.useEffect(() => () => {
     mountedRef.current = false;

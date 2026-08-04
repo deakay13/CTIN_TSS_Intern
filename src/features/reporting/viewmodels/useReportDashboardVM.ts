@@ -28,6 +28,7 @@ export interface IReportDashboardServices {
 export interface IUseReportDashboardVMOptions {
   readonly services: IReportDashboardServices;
   readonly buildOwnerEmail: string;
+  readonly canLoadKpi?: boolean;
   readonly now?: () => Date;
 }
 
@@ -141,6 +142,7 @@ const mergeOptionErrors = (
 export const useReportDashboardVM = ({
   services,
   buildOwnerEmail,
+  canLoadKpi = true,
   now = () => new Date(),
 }: IUseReportDashboardVMOptions): IReportDashboardVM => {
   const servicesRef = React.useRef(services);
@@ -188,6 +190,20 @@ export const useReportDashboardVM = ({
     resultQuery: IReportQuery,
   ): void => {
     const generatedAt = result.record?.envelope.result?.generatedAt;
+    console.log(
+      "[TSS_REPORT_DASHBOARD_LOAD_RESULT]",
+      JSON.stringify(
+        {
+          state: result.state,
+          resultQuery,
+          generatedAt,
+          metrics: "metrics" in result ? result.metrics : undefined,
+          error: "error" in result ? result.error : undefined,
+        },
+        null,
+        2,
+      ),
+    );
     switch (result.state) {
       case "ready":
         setState({
@@ -297,6 +313,10 @@ export const useReportDashboardVM = ({
   }, []);
 
   const reload = React.useCallback(async (): Promise<void> => {
+    if (!canLoadKpi) {
+      setState({ displayedQuery: appliedQueryRef.current, state: "empty", canCancel: false });
+      return;
+    }
     invalidateRebuild();
     const generation = ++loadGenerationRef.current;
     dashboardControllerRef.current?.abort();
@@ -324,7 +344,7 @@ export const useReportDashboardVM = ({
       if (dashboardControllerRef.current === controller) dashboardControllerRef.current = undefined;
       clearController(controller);
     }
-  }, [applyResult, clearController, createController, handleLoadError, invalidateRebuild, setState]);
+  }, [applyResult, canLoadKpi, clearController, createController, handleLoadError, invalidateRebuild, setState]);
 
   const retryOptions = React.useCallback(async (): Promise<void> => {
     const groups = optionsRef.current
@@ -426,6 +446,10 @@ export const useReportDashboardVM = ({
         setDraftQuery(normalized);
         setAppliedQuery(normalized);
       }
+      if (!canLoadKpi) {
+        setState({ displayedQuery: normalized, state: "empty", canCancel: false });
+        return;
+      }
       controller = createController();
       dashboardControllerRef.current = controller;
       setState({
@@ -448,7 +472,7 @@ export const useReportDashboardVM = ({
       }
       if (generation === loadGenerationRef.current && mountedRef.current) setIsApplying(false);
     }
-  }, [applyResult, clearController, createController, handleLoadError, invalidateRebuild, setState]);
+  }, [applyResult, canLoadKpi, clearController, createController, handleLoadError, invalidateRebuild, setState]);
 
   const apply = React.useCallback((): Promise<void> =>
     applyQuery(draftQueryRef.current), [applyQuery]);
@@ -457,6 +481,7 @@ export const useReportDashboardVM = ({
     applyQuery(query), [applyQuery]);
 
   const rebuild = React.useCallback(async (): Promise<void> => {
+    if (!canLoadKpi) return;
     if (stateRef.current.state === "calculating" || stateRef.current.state === "loading") return;
     const generation = ++rebuildGenerationRef.current;
     const rebuildQuery = appliedQueryRef.current;
@@ -523,7 +548,7 @@ export const useReportDashboardVM = ({
       if (rebuildControllerRef.current === controller) rebuildControllerRef.current = undefined;
       clearController(controller);
     }
-  }, [applyResult, clearController, createController, restoreAfterCancel, setState]);
+  }, [applyResult, canLoadKpi, clearController, createController, restoreAfterCancel, setState]);
 
   const cancel = React.useCallback((): void => {
     rebuildControllerRef.current?.abort();
@@ -553,7 +578,7 @@ export const useReportDashboardVM = ({
     isApplying,
     isLoadingOptions,
     ...state,
-    canRebuild: state.state !== "loading" && state.state !== "calculating",
+    canRebuild: canLoadKpi && state.state !== "loading" && state.state !== "calculating",
     canCancel: state.canCancel,
     updateDraftDateRange,
     updateDraftFilter,

@@ -24,7 +24,7 @@ describe("ReportServiceBundle", () => {
     const access = createUnavailableReportRuntimeAccess("reporter@ctin.vn");
 
     await expect(access.assertExportAllowed()).rejects.toThrow(
-      "REPORT_EXPORT_PERMISSION_UNAVAILABLE",
+      "REPORT_PERMISSION_DENIED",
     );
     expect(access.maximumSynchronousRows).toBeUndefined();
   });

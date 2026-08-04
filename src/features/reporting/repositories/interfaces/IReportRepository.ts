@@ -6,6 +6,7 @@ import type {
 } from "../../domain/models/ReportFacts";
 import type { IResolvedReportFilter } from "../../domain/models/ReportFilterOptions";
 import type { IReportQuery } from "../../domain/models/ReportQuery";
+import type { IReportDataScopeQuery } from "../../domain/policies/ReportDataScopeQueryPolicy";
 import type {
   IReportSummaryEnvelope,
   IReportSummaryRecord,
@@ -42,6 +43,7 @@ export interface ILoadReportSourceRequest {
   readonly toExclusiveUtc: string;
   readonly buildStartedAtUtc: string;
   readonly filter: IResolvedReportFilter;
+  readonly dataScope: IReportDataScopeQuery;
   readonly budget: IReportWorkBudgetPort;
   readonly signal?: AbortSignal;
 }

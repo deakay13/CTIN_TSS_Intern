@@ -105,7 +105,6 @@ describe("ReportExportService", () => {
     expect(Object.isFrozen(preparation.request)).toBe(true);
     expect(Object.isFrozen(preparation.request.query)).toBe(true);
     expect(Object.isFrozen(preparation.request.query.dateRange)).toBe(true);
-    expect(Object.isFrozen(preparation.request.query.scope)).toBe(true);
     expect(Object.isFrozen(preparation.request.query.filter)).toBe(true);
     Object.values(preparation.request.query.filter).forEach((values) => {
       expect(Object.isFrozen(values)).toBe(true);

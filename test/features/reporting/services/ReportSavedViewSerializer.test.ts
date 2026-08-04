@@ -125,7 +125,6 @@ describe("ReportSavedViewSerializer", () => {
 
     expect(serializer.restore(persisted, snapshot)).toEqual({
       dateRange: query.dateRange,
-      scope: { all: true },
       filter: {
         ...emptyFilter(),
         customerCodes: ["CUS-A"],

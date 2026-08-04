@@ -1,4 +1,3 @@
-import type { IReportAccess } from "../../../../../src/features/reporting/domain/models/ReportAccess";
 import type { IReportFilterOptionSnapshot } from "../../../../../src/features/reporting/domain/models/ReportFilterOptions";
 import type { IReportQuery } from "../../../../../src/features/reporting/domain/models/ReportQuery";
 import type {
@@ -49,11 +48,8 @@ const optionSnapshot: IReportFilterOptionSnapshot = freezeFixture({
   slaStatuses: [{ key: "On Track", label: "On Track" }],
 });
 
-const access: IReportAccess = freezeFixture({
+const access = freezeFixture({
   email: "owner@example.com",
-  displayName: "Nguyễn Văn An",
-  scope: { all: true },
-  canRebuild: true,
 });
 
 const validEnvelope: IReportSummaryEnvelope = freezeFixture({

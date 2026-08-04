@@ -15,6 +15,8 @@ import ReportFilterOptionService from "./ReportFilterOptionService";
 import ReportQueryService from "./ReportQueryService";
 import ReportSummarySerializer from "./ReportSummarySerializer";
 import ReportWorkBudget from "../domain/policies/ReportWorkBudget";
+import type { IReportRuntimeAccess } from "./ReportServiceBundle";
+import ReportDataScopeQueryPolicy from "../domain/policies/ReportDataScopeQueryPolicy";
 
 export type ReportRebuildProgressStage =
   | "validate-query"
@@ -36,6 +38,7 @@ export interface IReportRebuildRequest {
 
 export class ReportRebuildService {
   private readonly cacheInterpreter: ReportCacheRecordInterpreter;
+  private readonly dataScopePolicy = new ReportDataScopeQueryPolicy();
 
   public constructor(
     private readonly repository: IReportRepository,
@@ -45,6 +48,7 @@ export class ReportRebuildService {
     private readonly metricPolicy: ReportMetricPolicy,
     private readonly serializer: ReportSummarySerializer,
     private readonly now: () => Date = () => new Date(),
+    private readonly runtimeAccess?: Pick<IReportRuntimeAccess, "assertAllowed" | "snapshot">,
   ) {
     this.cacheInterpreter = new ReportCacheRecordInterpreter(serializer);
   }
@@ -52,6 +56,7 @@ export class ReportRebuildService {
   public async rebuild(
     request: IReportRebuildRequest,
   ): Promise<ReportDashboardLoadResult> {
+    await this.runtimeAccess?.assertAllowed("report.kpi.view");
     this.progress(request, "validate-query");
     const query = this.queryService.normalize(request.query);
     const buildStartedAt = this.requireNow();
@@ -70,7 +75,19 @@ export class ReportRebuildService {
       query.filter,
       optionSnapshot,
     );
-    const cacheKey = await this.queryService.createCacheKey(query);
+    const dataScope = this.runtimeAccess
+      ? this.dataScopePolicy.resolve({
+        action: "report.kpi.view",
+        query,
+        scope: this.runtimeAccess.snapshot.decisions["report.kpi.view"].scope,
+      }, optionSnapshot)
+      : { all: true, customerIds: [], projectIds: [], teamIds: [] };
+    const cacheKey = await this.queryService.createCacheKey(
+      query,
+      undefined,
+      1,
+      this.runtimeAccess?.snapshot.decisions["report.kpi.view"].scope.fingerprint,
+    );
     const periodKey = this.createPeriodKey(query.dateRange.toExclusive);
 
     this.progress(request, "acquire-lease");
@@ -100,6 +117,7 @@ export class ReportRebuildService {
         toExclusiveUtc: query.dateRange.toExclusive,
         buildStartedAtUtc,
         filter: resolvedFilter,
+        dataScope,
         budget,
         signal: request.signal,
       });

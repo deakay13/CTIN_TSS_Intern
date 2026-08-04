@@ -17,8 +17,8 @@ import styles from "./ReportPhase2.module.scss";
 export interface IReportWorkloadReportProps {
   readonly state: IReportWorkloadState;
   readonly layoutMode: ReportPhase2LayoutMode;
-  onExport(): void;
-  onOpenEngineer(row: IReportWorkloadRow): void;
+  onExport?(): void;
+  onOpenEngineer?(row: IReportWorkloadRow): void;
   onRetry(): void;
 }
 
@@ -30,7 +30,7 @@ const duration = (row: IReportWorkloadRow): string => row.worklogDuration.kind =
   ? `${row.worklogDuration.value} phút`
   : "N/A";
 
-const WorkloadCard: React.FC<{ readonly row: IReportWorkloadRow; readonly onOpenEngineer: (row: IReportWorkloadRow) => void }> = ({ row, onOpenEngineer }) => (
+const WorkloadCard: React.FC<{ readonly row: IReportWorkloadRow; readonly onOpenEngineer?: (row: IReportWorkloadRow) => void }> = ({ row, onOpenEngineer }) => (
   <li className={styles.card} data-report-row="workload-card">
     <strong className={styles.cardTitle}>{row.groupLabel}</strong>
     <dl className={styles.fieldGrid}>
@@ -41,11 +41,11 @@ const WorkloadCard: React.FC<{ readonly row: IReportWorkloadRow; readonly onOpen
       <div><dt>Đã đóng</dt><dd>{row.closed}</dd></div>
       <div><dt>Thời lượng nhật ký công việc</dt><dd>{duration(row)}</dd></div>
     </dl>
-    {row.groupKind === "Engineer" && <PrimaryButton className={styles.workloadAction} onClick={() => onOpenEngineer(row)} text="Xem phiếu" />}
+    {row.groupKind === "Engineer" && onOpenEngineer && <PrimaryButton className={styles.workloadAction} onClick={() => onOpenEngineer(row)} text="Xem phiếu" />}
   </li>
 );
 
-const WorkloadTable: React.FC<{ readonly rows: readonly IReportWorkloadRow[]; readonly onOpenEngineer: (row: IReportWorkloadRow) => void }> = ({ rows, onOpenEngineer }) => {
+const WorkloadTable: React.FC<{ readonly rows: readonly IReportWorkloadRow[]; readonly onOpenEngineer?: (row: IReportWorkloadRow) => void }> = ({ rows, onOpenEngineer }) => {
   const columns = [
     { key: "group", name: "Nhóm", fieldName: "groupLabel", minWidth: 120, isResizable: true },
     { key: "assigned", name: "Đã phân công", fieldName: "assigned", minWidth: 70 },
@@ -54,12 +54,12 @@ const WorkloadTable: React.FC<{ readonly rows: readonly IReportWorkloadRow[]; re
     { key: "overdue", name: "Quá hạn", minWidth: 70, onRender: (row: IReportWorkloadRow) => count(row.overdue) },
     { key: "closed", name: "Đã đóng", fieldName: "closed", minWidth: 70 },
     { key: "duration", name: "Thời lượng nhật ký công việc", minWidth: 150, onRender: duration },
-    {
+    ...(onOpenEngineer ? [{
       key: "drilldown", name: "Chi tiết", minWidth: 95,
       onRender: (row: IReportWorkloadRow) => row.groupKind === "Engineer"
         ? <DefaultButton className={styles.workloadAction} onClick={() => onOpenEngineer(row)} text="Xem phiếu" />
         : null,
-    },
+    }] : []),
   ];
   return <div className={styles.tableRegion} role="region" aria-label="Báo cáo khối lượng công việc">
     <DetailsList columns={columns} items={[...rows]} selectionMode={SelectionMode.none} />
@@ -91,13 +91,13 @@ export const ReportWorkloadReport: React.FC<IReportWorkloadReportProps> = ({
 
   return <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
     <div className={styles.actions}>
-      <DefaultButton
+      {onExport && <DefaultButton
         aria-label="Xuất báo cáo khối lượng công việc"
         className={styles.actionButton}
         iconProps={{ iconName: "Download" }}
         onClick={onExport}
         text="Xuất khối lượng công việc"
-      />
+      />}
     </div>
     <section aria-labelledby="report-workload-teams"><h3 id="report-workload-teams">Đội hỗ trợ</h3>{renderRows(teams)}</section>
     <section aria-labelledby="report-workload-engineers"><h3 id="report-workload-engineers">Kỹ sư</h3>{renderRows(engineers)}</section>

@@ -23,6 +23,10 @@ import type { IReportSavedViewAccess, ReportType } from "../domain/models/Report
 import ReportTicketNavigationPolicy from "../domain/policies/ReportTicketNavigationPolicy";
 import type { IReportServices } from "../services/ReportServiceBundle";
 import {
+  createUnavailableReportRuntimeAccess,
+  type IReportRuntimeAccess,
+} from "../services/ReportServiceBundle";
+import {
   useReportDashboardVM,
   type IReportDashboardVM,
 } from "../viewmodels/useReportDashboardVM";
@@ -34,6 +38,7 @@ const ticketNavigationPolicy = new ReportTicketNavigationPolicy();
 export interface IReportDashboardPageProps {
   readonly services: IReportServices;
   readonly access: IReportSavedViewAccess;
+  readonly capabilities?: IReportRuntimeAccess;
   readonly buildOwnerEmail: string;
   readonly now?: () => Date;
 }
@@ -223,7 +228,11 @@ interface IPhase3Selection {
 }
 
 export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) => {
-  const vm = useReportDashboardVM(props);
+  const capabilities = props.capabilities || createUnavailableReportRuntimeAccess(props.access.principalEmail);
+  const vm = useReportDashboardVM({
+    ...props,
+    canLoadKpi: capabilities.can("report.kpi.view"),
+  });
   const navigate = useNavigate();
   const phase2Ref = React.useRef<IReportPhase2PanelHandle>(null);
   const phase3FocusRef = React.useRef<HTMLDivElement>(null);
@@ -256,8 +265,9 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
   }, [exportFocusVersion]);
 
   const openMetric = React.useCallback((metric: ReportMetricKey): void => {
+    if (!capabilities.can("report.drill_down")) return;
     void phase2Ref.current?.openMetric(metric);
-  }, []);
+  }, [capabilities]);
   const openTicket = React.useCallback((ticketId: number): void => {
     const path = ticketNavigationPolicy.path(ticketId);
     if (path) navigate(path);
@@ -288,6 +298,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
 
   const phase2 = (
     <ReportPhase2Panel
+      capabilities={capabilities}
       onOpenTicket={openTicket}
       onRequestExport={requestExport}
       options={vm.options}
@@ -305,6 +316,8 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
     >
       <ReportPhase3Actions
         access={props.access}
+        canExport={capabilities.can("report.export")}
+        capabilities={capabilities}
         exportQuery={effectivePhase3Selection.query}
         onDownload={download}
         onRestore={restore}
@@ -315,7 +328,14 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
       />
     </div>
   );
-  return <ReportDashboardView vm={vm} phase2={phase2} phase3={phase3} onMetricSelect={openMetric} />;
+  return <ReportDashboardView
+    vm={vm}
+    phase2={phase2}
+    phase3={phase3}
+    onMetricSelect={capabilities.can("report.kpi.view") && capabilities.can("report.drill_down")
+      ? openMetric
+      : undefined}
+  />;
 };
 
 export default ReportDashboardPage;

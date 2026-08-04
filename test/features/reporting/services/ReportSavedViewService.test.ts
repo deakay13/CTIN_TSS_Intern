@@ -141,6 +141,6 @@ describe("ReportSavedViewService", () => {
       filter: query.filter,
     }) }, options);
 
-    expect(restored).toEqual(expect.objectContaining({ scope: { all: true } }));
+    expect(restored).toEqual(expect.objectContaining({ filter: query.filter }));
   });
 });

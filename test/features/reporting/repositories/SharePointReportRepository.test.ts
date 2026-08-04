@@ -110,6 +110,7 @@ const sourceRequest = () => ({
   toExclusiveUtc: "2026-07-31T17:00:00.000Z",
   buildStartedAtUtc: "2026-07-31T18:00:00.000Z",
   filter: resolvedFilter(),
+  dataScope: { all: true, customerIds: [], projectIds: [], teamIds: [] },
   budget: new ReportWorkBudget(),
 });
 

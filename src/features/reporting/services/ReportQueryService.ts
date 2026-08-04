@@ -37,7 +37,7 @@ export function isSupportedUtcIsoInstant(value: unknown): value is string {
   if (typeof value !== "string" || !UTC_ISO_INSTANT_PATTERN.test(value)) return false;
 
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) && date.toISOString() === value;
+  return Number.isFinite(date.getTime());
 }
 
 export class ReportQueryService {
@@ -61,19 +61,17 @@ export class ReportQueryService {
         toExclusive: new Date(completedDayEndLocal.getTime() - UTC_PLUS_SEVEN_MS).toISOString(),
         timeZone: REPORT_TIME_ZONE,
       },
-      scope: { all: true },
       filter: this.createEmptyFilter(),
     });
   }
 
   public normalize(query: IReportQuery): IReportQuery {
-    if (!this.isRecord(query) || !this.isRecord(query.scope) || query.scope.all !== true) {
+    if (!this.isRecord(query)) {
       this.throwInvalid();
     }
 
     return {
       dateRange: this.normalizeDateRange(query.dateRange),
-      scope: { all: true },
       filter: this.normalizeFilter(query.filter),
     };
   }
@@ -82,6 +80,7 @@ export class ReportQueryService {
     query: IReportQuery,
     hashProvider: IReportHashProvider = new BrowserSha256HashProvider(),
     schemaVersion = 1,
+    scopeFingerprint = "all",
   ): Promise<string> {
     if (!Number.isInteger(schemaVersion) || schemaVersion <= 0 || !hashProvider ||
       typeof hashProvider.sha256Hex !== "function") {
@@ -89,7 +88,12 @@ export class ReportQueryService {
     }
 
     const normalized = this.normalize(query);
-    const hash = await hashProvider.sha256Hex(this.createCanonicalPayload(normalized, schemaVersion));
+    if (typeof scopeFingerprint !== "string" || scopeFingerprint.trim().length === 0) this.throwInvalid();
+    const hash = await hashProvider.sha256Hex(this.createCanonicalPayload(
+      normalized,
+      schemaVersion,
+      scopeFingerprint.trim(),
+    ));
     if (!/^[a-f0-9]{64}$/i.test(hash)) this.throwInvalid();
 
     return `REP${schemaVersion}:${hash.toLowerCase()}`;
@@ -129,7 +133,11 @@ export class ReportQueryService {
     return normalized as IReportFilter;
   }
 
-  private createCanonicalPayload(query: IReportQuery, schemaVersion: number): string {
+  private createCanonicalPayload(
+    query: IReportQuery,
+    schemaVersion: number,
+    scopeFingerprint: string,
+  ): string {
     return JSON.stringify({
       schemaVersion,
       query: {
@@ -138,7 +146,7 @@ export class ReportQueryService {
           toExclusive: query.dateRange.toExclusive,
           timeZone: query.dateRange.timeZone,
         },
-        scope: { all: true },
+        scopeFingerprint,
         filter: {
           regionKeys: query.filter.regionKeys,
           customerCodes: query.filter.customerCodes,

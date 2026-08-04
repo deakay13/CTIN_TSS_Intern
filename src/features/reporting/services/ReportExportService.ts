@@ -5,6 +5,7 @@ import type {
   IReportExportWriter,
 } from "../domain/models/ReportExport";
 import ReportQueryService from "./ReportQueryService";
+import type { ReportType } from "../domain/models/ReportSavedView";
 
 export type ReportExportPreparation =
   | { readonly kind: "confirm"; readonly rowCount: number; readonly request: IReportExportRequest }
@@ -40,7 +41,6 @@ const cloneRequest = (request: IReportExportRequest): IReportExportRequest => ({
   format: request.format,
   query: {
     dateRange: { ...request.query.dateRange },
-    scope: { all: true },
     filter: {
       regionKeys: [...request.query.filter.regionKeys],
       customerCodes: [...request.query.filter.customerCodes],
@@ -59,7 +59,6 @@ const freezeRequest = (request: IReportExportRequest): IReportExportRequest => {
   Object.values(request.query.filter).forEach((values) => Object.freeze(values));
   Object.freeze(request.query.filter);
   Object.freeze(request.query.dateRange);
-  Object.freeze(request.query.scope);
   Object.freeze(request.query);
   return Object.freeze(request);
 };
@@ -76,6 +75,7 @@ export class ReportExportService {
     private readonly assertExportAllowed: ReportExportPermissionAssertion,
     private readonly maximumSynchronousRows: number | undefined,
     private readonly queryService: Pick<ReportQueryService, "normalize"> = new ReportQueryService(),
+    private readonly assertReportTypeAllowed?: (reportType: ReportType) => void | Promise<void>,
   ) {
     if (maximumSynchronousRows !== undefined &&
       (!Number.isInteger(maximumSynchronousRows) || maximumSynchronousRows <= 0)) {
@@ -85,6 +85,7 @@ export class ReportExportService {
 
   public async prepare(request: IReportExportRequest, signal?: AbortSignal): Promise<ReportExportPreparation> {
     await this.assertExportAllowed("report.export");
+    await this.assertReportTypeAllowed?.(request.reportType);
     throwIfAborted(signal);
     if (this.maximumSynchronousRows === undefined) throw new Error("REPORT_EXPORT_LIMIT_UNAVAILABLE");
 

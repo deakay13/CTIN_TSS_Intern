@@ -304,7 +304,7 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
     expect(dashboardMetrics[metric]).toBe(expectedMetricIds[metric].length);
   });
 
-  it("restores a Saved View to its stored sanitized intent and current all scope", () => {
+  it("restores a Saved View to its stored sanitized intent", () => {
     const optionRepository = createOptionRepository();
     const serializer = new ReportSavedViewSerializer(
       new ReportQueryService(),
@@ -317,7 +317,6 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
     );
 
     expect(restored).toEqual(query);
-    expect(restored.scope).toEqual({ all: true });
   });
 
   it("keeps prepared export count, adapter dataset rows, and artifact row count identical", async () => {

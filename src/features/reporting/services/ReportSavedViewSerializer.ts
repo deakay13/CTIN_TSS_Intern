@@ -66,7 +66,6 @@ export class ReportSavedViewSerializer {
     try {
       normalized = this.queryService.normalize({
         dateRange: envelope.dateRange,
-        scope: { all: true },
         filter: sanitized,
       });
     } catch (_error) {

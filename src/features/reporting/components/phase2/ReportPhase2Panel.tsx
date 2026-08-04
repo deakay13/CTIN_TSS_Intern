@@ -5,6 +5,7 @@ import type { IReportCustomerProjectMetrics, ReportDrilldownPopulation, ReportMe
 import type { IReportQuery } from "../../domain/models/ReportQuery";
 import type { ReportType } from "../../domain/models/ReportSavedView";
 import type { IReportPhase2Services } from "../../services/createReportPhase2Services";
+import type { IReportRuntimeAccess } from "../../services/ReportServiceBundle";
 import { useReportCustomerProjectVM } from "../../viewmodels/useReportCustomerProjectVM";
 import {
   useReportDrilldownVM,
@@ -26,6 +27,7 @@ export interface IReportPhase2PanelProps {
   readonly query: IReportQuery;
   readonly options: IReportFilterOptionSnapshot;
   readonly services: IReportPhase2Services;
+  readonly capabilities?: Pick<IReportRuntimeAccess, "can">;
   onOpenTicket(ticketId: number): void;
   onRequestExport?(reportType: ReportType, query: IReportQuery): void;
   readonly metricSelection?: ReportMetricKey;
@@ -36,6 +38,7 @@ export interface IReportPhase2PanelProps {
 
 export interface IReportPhase2PanelHandle {
   openMetric(metric: ReportMetricKey): Promise<void>;
+  open(population: ReportDrilldownPopulation): Promise<void>;
 }
 
 const REPORT_METRIC_LABELS: Readonly<Record<ReportMetricKey, string>> = {
@@ -105,74 +108,51 @@ const useViewportWidth = (override?: number): number => {
   return override === undefined ? windowWidth : override;
 };
 
-export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IReportPhase2PanelProps>(({
-  query,
-  options,
-  services,
-  onOpenTicket,
-  onRequestExport,
-  metricSelection,
-  viewportWidth,
-  drilldownState,
-  slaRiskState,
+interface IReportDrilldownAndSlaRiskRegionProps {
+  readonly query: IReportQuery;
+  readonly options: IReportFilterOptionSnapshot;
+  readonly services: IReportPhase2Services;
+  readonly capabilities: Pick<IReportRuntimeAccess, "can">;
+  readonly layoutMode: ReportPhase2LayoutMode;
+  readonly onOpenTicket: (ticketId: number) => void;
+  readonly drilldownState?: IReportDrilldownState;
+  readonly slaRiskState?: IReportSlaRiskState;
+}
+
+const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandle, IReportDrilldownAndSlaRiskRegionProps>(({
+  query, options, services, capabilities, layoutMode, onOpenTicket, drilldownState, slaRiskState,
 }, ref) => {
-  const vm = useReportDrilldownVM({ query, options, services });
-  const [selectedMetric, setSelectedMetric] = React.useState<ReportMetricKey | undefined>(metricSelection);
+  const canDrilldown = capabilities.can("report.drill_down");
+  const canSlaRisk = capabilities.can("report.sla_risk.view");
+  const vm = useReportDrilldownVM({ query, options, services, loadSlaRisk: canSlaRisk });
+  const [selectedMetric, setSelectedMetric] = React.useState<ReportMetricKey | undefined>();
   const [focusRequestVersion, setFocusRequestVersion] = React.useState(0);
-  const openNonMetric = React.useCallback((population: ReportDrilldownPopulation): void => {
-    setSelectedMetric(undefined);
-    setFocusRequestVersion((version) => version + 1);
-    void vm.open(population);
-  }, [vm.open]);
-  const openWorkloadEngineer = React.useCallback((_workloadQuery: IReportQuery, population: ReportDrilldownPopulation): void => {
-    openNonMetric(population);
-  }, [openNonMetric]);
-  const workload = useReportWorkloadVM({
-    service: services.workload,
-    query,
-    options,
-    onOpenEngineer: openWorkloadEngineer,
-  });
-  const customerProject = useReportCustomerProjectVM({ service: services.customerProject, query, options });
-  const slaTimeline = useReportSlaTimelineVM({ service: services.slaTimeline, query, options });
-  const openMetric = React.useCallback((metric: ReportMetricKey): Promise<void> => {
+  const openMetric = React.useCallback(async (metric: ReportMetricKey): Promise<void> => {
+    if (!canDrilldown) return;
     setSelectedMetric(metric);
     setFocusRequestVersion((version) => version + 1);
-    return vm.open({ kind: "Metric", metric });
-  }, [vm.open]);
-  const layoutMode = getReportPhase2LayoutMode(useViewportWidth(viewportWidth));
+    await vm.open({ kind: "Metric", metric });
+  }, [canDrilldown, vm.open]);
+  const open = React.useCallback(async (population: ReportDrilldownPopulation): Promise<void> => {
+    if (!canDrilldown) return;
+    if (population.kind === "Metric") {
+      await openMetric(population.metric);
+      return;
+    }
+    setSelectedMetric(undefined);
+    setFocusRequestVersion((version) => version + 1);
+    await vm.open(population);
+  }, [canDrilldown, openMetric, vm.open]);
+  React.useImperativeHandle(ref, () => ({ openMetric, open }), [open, openMetric]);
   const activeDrilldownState = drilldownState || vm.state;
   const activeSlaRiskState = slaRiskState || vm.slaRiskState;
-  const openCustomerProject = React.useCallback((row: IReportCustomerProjectMetrics): void => {
-    if (!row.customerCode && !row.projectCode) return;
-    openNonMetric({
-      kind: "CustomerProject",
-      ...(row.customerCode ? { customerCode: row.customerCode } : {}),
-      ...(row.projectCode ? { projectCode: row.projectCode } : {}),
-    });
-  }, [openNonMetric]);
-
-  React.useImperativeHandle(ref, () => ({ openMetric }), [openMetric]);
-  React.useEffect(() => {
-    if (metricSelection) {
-      setSelectedMetric(metricSelection);
-      void vm.open({ kind: "Metric", metric: metricSelection });
-    }
-  }, [metricSelection, vm.open]);
-
-  return (
-    <section
-      aria-label="Chi tiết báo cáo"
-      className={styles.panel}
-      data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}
-      data-layout-mode={layoutMode}
-      data-report-region="phase2"
-    >
+  return <>
+    {canDrilldown && (
       <section className={styles.region} data-report-region="drilldown" aria-labelledby="report-drilldown-title">
         <h2 className={styles.heading} id="report-drilldown-title">Danh sách phiếu</h2>
         <p className={styles.contextSummary}>
           {selectedMetric && <><strong>Nguồn chỉ số: {REPORT_METRIC_LABELS[selectedMetric]}. </strong></>}
-          Kỳ báo cáo: {formatReportInstant(query.dateRange.fromInclusive)} đến {formatReportInstant(query.dateRange.toExclusive)}. 
+          Kỳ báo cáo: {formatReportInstant(query.dateRange.fromInclusive)} đến {formatReportInstant(query.dateRange.toExclusive)}.
           Bộ lọc: {describeFilter(query, options)}. Múi giờ: Asia/Ho_Chi_Minh (GMT+7).
         </p>
         <ReportDrilldownList
@@ -187,28 +167,127 @@ export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IRep
           state={activeDrilldownState}
         />
       </section>
+    )}
+    {canSlaRisk && (
       <section className={styles.region} data-report-region="sla-risk" aria-labelledby="report-sla-risk-title">
         <h2 className={styles.heading} id="report-sla-risk-title">Nguy cơ vi phạm SLA</h2>
         <ReportSlaRiskWidget layoutMode={layoutMode} onOpenTicket={onOpenTicket} onRetry={() => { void vm.retrySlaRisk(); }} state={activeSlaRiskState} />
       </section>
-      <section className={styles.region} data-report-region="workload" aria-labelledby="report-workload-title">
-        <h2 className={styles.heading} id="report-workload-title">Khối lượng công việc</h2>
-        <ReportWorkloadReport
-          layoutMode={layoutMode}
-          onExport={() => { onRequestExport?.("Workload", query); }}
-          onOpenEngineer={workload.openEngineer}
-          onRetry={() => { void workload.retry(); }}
-          state={workload.state}
-        />
-      </section>
-      <section className={styles.region} data-report-region="customer-project" aria-labelledby="report-customer-project-title">
-        <h2 className={styles.heading} id="report-customer-project-title">Khách hàng và dự án</h2>
-        <ReportCustomerProjectReport layoutMode={layoutMode} onDrilldown={openCustomerProject} onExport={() => { onRequestExport?.("Customer", query); }} onRetry={() => { void customerProject.retry(); }} state={customerProject.state} />
-      </section>
-      <section className={styles.region} data-report-region="sla-timeline" aria-labelledby="report-sla-timeline-title">
-        <h2 className={styles.heading} id="report-sla-timeline-title">Diễn biến SLA</h2>
-        <ReportSlaTimelineReport layoutMode={layoutMode} onExport={() => { onRequestExport?.("SLA", query); }} onRetry={() => { void slaTimeline.retry(); }} state={slaTimeline.state} />
-      </section>
+    )}
+  </>;
+});
+
+const ReportWorkloadRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "options" | "services" | "onRequestExport"> & {
+  readonly capabilities: Pick<IReportRuntimeAccess, "can">;
+  readonly layoutMode: ReportPhase2LayoutMode;
+  readonly onOpenEngineer: (query: IReportQuery, population: ReportDrilldownPopulation) => void;
+}> = ({ query, options, services, capabilities, layoutMode, onRequestExport, onOpenEngineer }) => {
+  const workload = useReportWorkloadVM({ service: services.workload, query, options, onOpenEngineer });
+  return capabilities.can("report.workload.view") ? (
+    <section className={styles.region} data-report-region="workload" aria-labelledby="report-workload-title">
+      <h2 className={styles.heading} id="report-workload-title">Khối lượng công việc</h2>
+      <ReportWorkloadReport
+        layoutMode={layoutMode}
+        onExport={capabilities.can("report.export") ? () => { onRequestExport?.("Workload", query); } : undefined}
+        onOpenEngineer={capabilities.can("report.drill_down") ? workload.openEngineer : undefined}
+        onRetry={() => { void workload.retry(); }}
+        state={workload.state}
+      />
+    </section>
+  ) : null;
+};
+
+const ReportCustomerProjectRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "options" | "services" | "onRequestExport"> & {
+  readonly capabilities: Pick<IReportRuntimeAccess, "can">;
+  readonly layoutMode: ReportPhase2LayoutMode;
+  readonly onOpen: (row: IReportCustomerProjectMetrics) => void;
+}> = ({ query, options, services, capabilities, layoutMode, onRequestExport, onOpen }) => {
+  const customerProject = useReportCustomerProjectVM({ service: services.customerProject, query, options });
+  return capabilities.can("report.customer_project.view") ? (
+    <section className={styles.region} data-report-region="customer-project" aria-labelledby="report-customer-project-title">
+      <h2 className={styles.heading} id="report-customer-project-title">Khách hàng và dự án</h2>
+      <ReportCustomerProjectReport
+        layoutMode={layoutMode}
+        onDrilldown={capabilities.can("report.drill_down") ? onOpen : undefined}
+        onExport={capabilities.can("report.export") ? () => { onRequestExport?.("Customer", query); } : undefined}
+        onRetry={() => { void customerProject.retry(); }}
+        state={customerProject.state}
+      />
+    </section>
+  ) : null;
+};
+
+const ReportSlaTimelineRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "options" | "services" | "onRequestExport"> & {
+  readonly capabilities: Pick<IReportRuntimeAccess, "can">;
+  readonly layoutMode: ReportPhase2LayoutMode;
+}> = ({ query, options, services, capabilities, layoutMode, onRequestExport }) => {
+  const slaTimeline = useReportSlaTimelineVM({ service: services.slaTimeline, query, options });
+  return capabilities.can("report.sla_timeline.view") ? (
+    <section className={styles.region} data-report-region="sla-timeline" aria-labelledby="report-sla-timeline-title">
+      <h2 className={styles.heading} id="report-sla-timeline-title">Diễn biến SLA</h2>
+      <ReportSlaTimelineReport layoutMode={layoutMode} onExport={capabilities.can("report.export") ? () => { onRequestExport?.("SLA", query); } : undefined} onRetry={() => { void slaTimeline.retry(); }} state={slaTimeline.state} />
+    </section>
+  ) : null;
+};
+
+export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IReportPhase2PanelProps>(({
+  query,
+  options,
+  services,
+  capabilities,
+  onOpenTicket,
+  onRequestExport,
+  metricSelection,
+  viewportWidth,
+  drilldownState,
+  slaRiskState,
+}, ref) => {
+  const reportCapabilities = capabilities || { can: () => true };
+  const drilldownRef = React.useRef<IReportPhase2PanelHandle>(null);
+  const openNonMetric = React.useCallback((population: ReportDrilldownPopulation): void => {
+    if (!reportCapabilities.can("report.drill_down")) return;
+    void drilldownRef.current?.open(population);
+  }, [reportCapabilities]);
+  const openWorkloadEngineer = React.useCallback((_workloadQuery: IReportQuery, population: ReportDrilldownPopulation): void => {
+    openNonMetric(population);
+  }, [openNonMetric]);
+  const openMetric = React.useCallback((metric: ReportMetricKey): Promise<void> => {
+    return drilldownRef.current?.openMetric(metric) || Promise.resolve();
+  }, []);
+  const open = React.useCallback((population: ReportDrilldownPopulation): Promise<void> => {
+    return drilldownRef.current?.open(population) || Promise.resolve();
+  }, []);
+  const layoutMode = getReportPhase2LayoutMode(useViewportWidth(viewportWidth));
+  const openCustomerProject = React.useCallback((row: IReportCustomerProjectMetrics): void => {
+    if (!row.customerCode && !row.projectCode) return;
+    openNonMetric({
+      kind: "CustomerProject",
+      ...(row.customerCode ? { customerCode: row.customerCode } : {}),
+      ...(row.projectCode ? { projectCode: row.projectCode } : {}),
+    });
+  }, [openNonMetric]);
+
+  React.useImperativeHandle(ref, () => ({ openMetric, open }), [open, openMetric]);
+  React.useEffect(() => {
+    if (metricSelection) {
+      void openMetric(metricSelection);
+    }
+  }, [metricSelection, openMetric]);
+
+  return (
+    <section
+      aria-label="Chi tiết báo cáo"
+      className={styles.panel}
+      data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}
+      data-layout-mode={layoutMode}
+      data-report-region="phase2"
+    >
+      {(reportCapabilities.can("report.drill_down") || reportCapabilities.can("report.sla_risk.view")) && (
+        <ReportDrilldownAndSlaRiskRegion ref={drilldownRef} capabilities={reportCapabilities} drilldownState={drilldownState} layoutMode={layoutMode} onOpenTicket={onOpenTicket} options={options} query={query} services={services} slaRiskState={slaRiskState} />
+      )}
+      {reportCapabilities.can("report.workload.view") && <ReportWorkloadRegion capabilities={reportCapabilities} layoutMode={layoutMode} onOpenEngineer={openWorkloadEngineer} onRequestExport={onRequestExport} options={options} query={query} services={services} />}
+      {reportCapabilities.can("report.customer_project.view") && <ReportCustomerProjectRegion capabilities={reportCapabilities} layoutMode={layoutMode} onOpen={openCustomerProject} onRequestExport={onRequestExport} options={options} query={query} services={services} />}
+      {reportCapabilities.can("report.sla_timeline.view") && <ReportSlaTimelineRegion capabilities={reportCapabilities} layoutMode={layoutMode} onRequestExport={onRequestExport} options={options} query={query} services={services} />}
     </section>
   );
 });

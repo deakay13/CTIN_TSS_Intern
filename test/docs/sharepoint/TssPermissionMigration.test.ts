@@ -51,7 +51,7 @@ const errorJson = (status: number, body: any, headers: Record<string, string> = 
 });
 
 describe("TSS permission migration manifest", () => {
-  test("defines 68 unique actions, 7 canonical sets, valid aliases, and 184 canonical mappings", () => {
+  test("defines the REP action matrix, valid aliases, and canonical mappings", () => {
     const actionCodes = migration.MANIFEST.actions.map((action: any) => action.code);
     const setCodes = migration.MANIFEST.permissionSets.map((set: any) => set.code);
     const setCodeSet = new Set(setCodes);
@@ -61,6 +61,8 @@ describe("TSS permission migration manifest", () => {
     expect(actionCodeSet.size).toBe(68);
     expect(setCodes).toEqual([
       "ADM_SYS_ADMIN",
+      "ADM_COORDINATOR",
+      "ADM_TEAM_LEAD",
       "TKT_DISPATCHER",
       "TKT_TEAM_LEAD",
       "TKT_SUPPORT_ENGINEER",
@@ -68,7 +70,7 @@ describe("TSS permission migration manifest", () => {
       "INT_PROCESSOR",
       "REP_LEADERSHIP_VIEWER"
     ]);
-    expect(setCodeSet.size).toBe(7);
+    expect(setCodeSet.size).toBe(9);
     expect(migration.MANIFEST.permissionSetAliases.every((alias: any) => setCodeSet.has(alias.canonical))).toBe(true);
     expect(
       migration.MANIFEST.permissionSets.every((set: any) =>
@@ -76,7 +78,7 @@ describe("TSS permission migration manifest", () => {
       )
     ).toBe(true);
     expect(migration.MANIFEST.permissionSets.reduce((total: number, set: any) => total + set.actions.length, 0)).toBe(
-      184
+      137
     );
   });
 
@@ -100,12 +102,12 @@ describe("TSS permission migration planner", () => {
     });
 
     expect(plan.summary.actionsToCreate).toBe(68);
-    expect(plan.summary.setsToCreate).toBe(7);
+    expect(plan.summary.setsToCreate).toBe(9);
     expect(plan.summary.mappingsToCreate).toBe(0);
     expect(plan.warnings.some((message: string) => message.includes("Cannot create mapping"))).toBe(true);
   });
 
-  test("plans all 184 canonical mappings after actions and sets have IDs", () => {
+  test("plans all canonical mappings after actions and sets have IDs", () => {
     const state = makeCurrentStateFromManifest();
     state.mappings = [];
 
@@ -113,7 +115,7 @@ describe("TSS permission migration planner", () => {
 
     expect(plan.summary.actionsToCreate).toBe(0);
     expect(plan.summary.setsToCreate).toBe(0);
-    expect(plan.summary.mappingsToCreate).toBe(184);
+    expect(plan.summary.mappingsToCreate).toBe(137);
   });
 
   test("plans zero writes for a current state that matches the manifest", () => {
@@ -152,7 +154,7 @@ describe("TSS permission migration planner", () => {
     const plan = migration.buildMigrationPlan(migration.MANIFEST, state);
 
     expect(plan.summary.aliasSetsDetected).toBe(1);
-    expect(plan.mappingsToCreate.filter((mapping: any) => mapping.permissionSetCode === "TL_L2")).toHaveLength(30);
+    expect(plan.mappingsToCreate.filter((mapping: any) => mapping.permissionSetCode === "TL_L2")).toHaveLength(33);
   });
 
   test("reports extra mappings without pruning them", () => {

@@ -2,6 +2,7 @@ import type { ReportSlaStatus, ReportTicketStatus } from "./ReportFacts";
 import type { IResolvedReportFilter } from "./ReportFilterOptions";
 import type { IReportMetrics } from "./ReportMetrics";
 import type { IReportQuery } from "./ReportQuery";
+import type { IReportDataScopeQuery } from "../policies/ReportDataScopeQueryPolicy";
 
 export type ReportMetricKey = keyof IReportMetrics;
 
@@ -139,5 +140,6 @@ export interface IReportSlaTimelineMetrics {
 export interface IReportDetailContext {
   readonly query: IReportQuery;
   readonly resolvedFilter: IResolvedReportFilter;
+  readonly dataScope?: IReportDataScopeQuery;
   readonly signal?: AbortSignal;
 }
