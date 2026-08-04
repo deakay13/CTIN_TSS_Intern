@@ -7,8 +7,8 @@ import { useAdmPageModule } from "./modules/admModule";
 import { useFrmPageModule } from "./modules/frmModule";
 import { useMdmPageModule } from "./modules/mdmModule";
 import { usePlatformPageModule } from "./modules/platformModule";
-import { ROUTES } from "../routing/routes";
 import { useSlaPageModule } from "./modules/slaModule";
+import { ROUTES } from "../routing/routes";
 
 /**
  * Stable composition registry. Feature branches must only edit their owned

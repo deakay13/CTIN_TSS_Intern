@@ -33,6 +33,85 @@ export {
   type TicketContextIssue,
 } from "./services/TicketContextResolutionService";
 export type { ITicketCommands } from "./models/ITicketCommands";
+export {
+  TKT_STATUSES,
+  TKT_WAITING_REASONS,
+  type IChangeTicketStatusCommand as ICanonicalChangeTicketStatusCommand,
+  type ICreateTicketCommand,
+  type IAssignTicketCommand as ICanonicalAssignTicketCommand,
+  type IApprovalCommand,
+  type ITicketActionCommand,
+  type IMilestoneCommand,
+  type IWorklogCommand,
+  type IResolveTicketCommand as ICanonicalResolveTicketCommand,
+  type ITicketActor,
+  type ITicketCommandMeta,
+  type ITicketCommandResult,
+  type ITicketCommandService,
+  type ITicketQueryService,
+  type ITicketReadModel,
+  type TktStatus,
+  type TktWaitingReason,
+  type TicketPriority,
+  type ITicketCustomerSnapshot,
+  type ITicketProjectSnapshot,
+  type ITicketDeviceSnapshot,
+  type ITicketSlaSnapshot,
+  type ITicketWorkflowCapabilities,
+} from "./contracts/ITicketContracts";
+export type {
+  IIntakeTicketSourceGateway,
+  ITicketAccessGateway,
+  ITicketClosureFormGateway,
+  ITicketMasterDataGateway,
+  ITicketNotificationGateway,
+  ITicketRoutingGateway,
+  ITicketSlaGateway,
+  IMasterDataSnapshot,
+  ITicketCatalogGateway,
+  ITicketParticipantGateway,
+  ITicketActivityQuery,
+  ITicketApprovalQuery,
+  ITicketSlaReadGateway,
+  ITicketNotificationReadModel,
+} from "./contracts/ITicketDependencyGateways";
+export {
+  canTransitionTktStatus,
+  evaluateTktTransition,
+  getAllowedTktTransitions,
+  type ITransitionCheck,
+  type ITransitionDecision,
+} from "./services/policies/TicketTransitionPolicy";
+export { TicketCommandService, type ITicketCommandStore } from "./services/TicketCommandService";
+export { TicketQueryService } from "./services/TicketQueryService";
+export { default as MockTicketStore } from "./adapters/mock/MockTicketStore";
+export { default as SharePointTicketStore } from "./adapters/sharepointAdapter/SharePointTicketStore";
+export { default as SharePointTicketParticipantRepository, type TicketParticipantRole } from "./adapters/sharepointAdapter/SharePointTicketParticipantRepository";
+export {
+  MockTicketAccessGateway,
+  MockTicketMasterDataGateway,
+  MockTicketNotificationGateway,
+  MockTicketRoutingGateway,
+  MockTicketSlaGateway,
+  MockTicketClosureFormGateway,
+  MockIntakeTicketSourceGateway,
+  MockTicketCatalogGateway,
+  MockTicketParticipantGateway,
+  MockTicketActivityQuery,
+  MockTicketApprovalQuery,
+  MockTicketSlaReadGateway,
+  MockTicketNotificationReadModel,
+  MockTicketWorkflowCapabilities,
+} from "./adapters/mock/MockTicketGateways";
+export {
+  DependencyNotConfiguredError,
+  NotConfiguredClosureFormGateway,
+  NotConfiguredIntakeGateway,
+  createTicketActor,
+  createTicketDependencyAdapters,
+  type ITicketDependencyAdapters,
+  type ITicketDependencyOverrides,
+} from "./adapters/TicketDependencyAdapters";
 export type {
   ITicketAssetOption,
   ITicketCategoryOption,

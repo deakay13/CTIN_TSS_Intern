@@ -13,6 +13,7 @@ import {
 } from "@features/supportCore";
 
 import type { ISlaProjectMappingAdministrationRepository } from "../integration/SharePointSlaAdministrationDataSource";
+import { PROJECT_SLA_MAPPING_FIELDS } from "../config/supportSlaSharePointSchema";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
 import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
 
@@ -25,8 +26,14 @@ implements ISlaProjectMappingAdministrationRepository {
   public constructor(context: WebPartContext) { super(context, ENV_TSS_TARGET_SITE_URL); }
 
   public async getAll(): Promise<readonly ISlaProjectSlaMapping[]> {
-    const items = await this.getAllItems<IMappingItem>(this.listTitle(), { select: ["Id", "ProjectId/Id", "SeverityId/SeverityCode", "SeverityId/Level", "SlaDefinitionId/Id"], expand: ["ProjectId", "SeverityId", "SlaDefinitionId"], top: 200 });
-    return items.map((item) => ({ id: Number(item.Id), projectId: this.lookupId(item.ProjectId), severity: this.severity(item.SeverityId), slaDefinitionId: this.lookupId(item.SlaDefinitionId), priority: 100, effectiveFrom: "1970-01-01", isDefault: false }));
+    const fields = PROJECT_SLA_MAPPING_FIELDS;
+    const items = await this.getAllItems<IMappingItem>(this.listTitle(), { select: ["Id", `${fields.projectLookup}/Id`, `${fields.severityLookup}/SeverityCode`, `${fields.severityLookup}/Level`, `${fields.slaDefinitionLookup}/Id`, fields.priority, fields.effectiveFrom, fields.effectiveTo], expand: [fields.projectLookup, fields.severityLookup, fields.slaDefinitionLookup], top: 200 });
+    return items.map((item) => ({
+      id: Number(item.Id), projectId: this.lookupId(item[fields.projectLookup]), severity: this.severity(item[fields.severityLookup]),
+      slaDefinitionId: this.lookupId(item[fields.slaDefinitionLookup]), priority: Number(item[fields.priority]) || 100,
+      effectiveFrom: String(item[fields.effectiveFrom] || "1970-01-01"),
+      effectiveTo: item[fields.effectiveTo] ? String(item[fields.effectiveTo]) : undefined, isDefault: false,
+    }));
   }
 
   public async save(
@@ -34,9 +41,12 @@ implements ISlaProjectMappingAdministrationRepository {
   ): Promise<ISlaProjectSlaMapping> {
     if (mapping.projectId <= 0 || mapping.slaDefinitionId <= 0 || mapping.priority <= 0) throw new Error("Project, SLA definition and priority are required.");
     const values = {
-      ProjectIdId: await this.resolveProjectId(mapping.projectId),
-      SeverityIdId: await this.resolveSeverityId(mapping.severity),
-      SlaDefinitionIdId: mapping.slaDefinitionId,
+      [`${PROJECT_SLA_MAPPING_FIELDS.projectLookup}Id`]: await this.resolveProjectId(mapping.projectId),
+      [`${PROJECT_SLA_MAPPING_FIELDS.severityLookup}Id`]: await this.resolveSeverityId(mapping.severity),
+      [`${PROJECT_SLA_MAPPING_FIELDS.slaDefinitionLookup}Id`]: mapping.slaDefinitionId,
+      [PROJECT_SLA_MAPPING_FIELDS.priority]: mapping.priority,
+      [PROJECT_SLA_MAPPING_FIELDS.effectiveFrom]: mapping.effectiveFrom,
+      [PROJECT_SLA_MAPPING_FIELDS.effectiveTo]: mapping.effectiveTo,
     };
     if (mapping.id > 0) {
       await this.updateItem(this.listTitle(), mapping.id, values);

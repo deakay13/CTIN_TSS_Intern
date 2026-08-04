@@ -1,0 +1,204 @@
+export const TKT_STATUSES = [
+  "New",
+  "Triage",
+  "Assigned",
+  "InProgress",
+  "Waiting",
+  "Resolved",
+  "PendingApproval",
+  "Closed",
+  "Cancelled",
+] as const;
+
+export type TktStatus = (typeof TKT_STATUSES)[number];
+
+export const TKT_WAITING_REASONS = [
+  "Customer",
+  "Vendor",
+  "ApprovedHold",
+  "InternalBlocker",
+] as const;
+
+export type TktWaitingReason = (typeof TKT_WAITING_REASONS)[number];
+
+export type TicketPriority = string;
+
+export interface ITicketCustomerSnapshot { readonly id: number; readonly code?: string; readonly name?: string; }
+export interface ITicketProjectSnapshot { readonly id: number; readonly code?: string; readonly name?: string; }
+export interface ITicketDeviceSnapshot { readonly id?: number; readonly code?: string; readonly serialNumber?: string; readonly name?: string; }
+export interface ITicketSlaSnapshot { readonly policyCode?: string; readonly policyVersion?: number; readonly state?: string; readonly responseDueAt?: Date; readonly onsiteDueAt?: Date; readonly workaroundDueAt?: Date; readonly resolutionDueAt?: Date; }
+
+export interface ITicketActor {
+  readonly userId: string;
+  readonly email: string;
+  readonly roles: readonly string[];
+}
+
+export interface ITicketCommandMeta {
+  readonly actor: ITicketActor;
+  readonly occurredAt: Date;
+  readonly correlationId: string;
+  readonly expectedVersion?: string;
+}
+
+export interface ICreateTicketCommand extends ITicketCommandMeta {
+  readonly subject: string;
+  readonly description: string;
+  readonly source: string;
+  readonly requesterEmail: string;
+  readonly requesterName: string;
+  readonly customerId: number;
+  readonly projectId: number;
+  readonly deviceId?: number;
+  readonly severityId: number;
+  readonly ticketType: string;
+  readonly priority: TicketPriority;
+  readonly serialNumber?: string;
+  readonly idempotencyKey?: string;
+}
+
+export interface IChangeTicketStatusCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly status: TktStatus;
+  readonly waitingReason?: TktWaitingReason;
+  readonly reason?: string;
+}
+
+export interface IAssignTicketCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly teamId: number;
+  readonly assigneeId: string;
+}
+
+export interface IResolveTicketCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly resolutionSummary: string;
+  readonly closureFormResponseId?: number;
+}
+
+export interface IApprovalCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly reason?: string;
+}
+
+export interface ITicketActionCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly reason?: string;
+}
+
+export interface IWorklogCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly content: string;
+  readonly durationMinutes: number;
+}
+
+export interface IMilestoneCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly milestone: "FirstResponse" | "Onsite" | "Workaround" | "Resolved" | "Closed";
+}
+
+export interface ITicketCommandResult<T> {
+  readonly ok: boolean;
+  readonly value?: T;
+  readonly code?:
+    | "ValidationFailed"
+    | "Forbidden"
+    | "NotFound"
+    | "TransitionConflict"
+    | "ConcurrencyConflict"
+    | "DuplicateRequest"
+    | "DependencyUnavailable"
+    | "NotConfigured";
+  readonly message?: string;
+}
+
+export interface ITicketReadModel {
+  readonly id: number;
+  readonly ticketCode: string;
+  readonly subject: string;
+  readonly description?: string;
+  readonly source?: string;
+  readonly status: TktStatus;
+  readonly waitingReason?: TktWaitingReason;
+  readonly requesterEmail?: string;
+  readonly requesterName?: string;
+  readonly customerId: number;
+  readonly projectId: number;
+  readonly deviceId?: number;
+  readonly severityId?: number;
+  readonly priority?: TicketPriority;
+  readonly ticketType?: string;
+  readonly serialNumber?: string;
+  readonly customerSnapshot?: ITicketCustomerSnapshot;
+  readonly projectSnapshot?: ITicketProjectSnapshot;
+  readonly deviceSnapshot?: ITicketDeviceSnapshot;
+  readonly slaSnapshot?: ITicketSlaSnapshot;
+  readonly assignedTeamId?: number;
+  readonly primaryAssigneeId?: string;
+  readonly resolutionSummary?: string;
+  readonly closureFormResponseId?: number;
+  readonly firstResponseAt?: Date;
+  readonly onsiteAt?: Date;
+  readonly workaroundAt?: Date;
+  readonly resolvedAt?: Date;
+  readonly closedAt?: Date;
+  readonly createdAt: Date;
+  readonly version?: string;
+}
+
+export interface ITicketQueryService {
+  getDetail(ticketId: number): Promise<ITicketReadModel | undefined>;
+  getMyTickets(actor: ITicketActor, input?: ITicketQueryInput): Promise<ITicketQueryPage>;
+  getTeamQueue(actor: ITicketActor, teamId?: number, input?: ITicketQueryInput): Promise<ITicketQueryPage>;
+}
+
+export interface ITicketQueryInput {
+  readonly status?: TktStatus;
+  readonly customerId?: number;
+  readonly projectId?: number;
+  readonly assignedTeamId?: number;
+  readonly assigneeId?: string;
+  readonly search?: string;
+  readonly priority?: TicketPriority;
+  readonly ticketType?: string;
+  readonly slaState?: string;
+  readonly createdFrom?: Date;
+  readonly createdTo?: Date;
+  readonly pageSize?: number;
+  readonly page?: number;
+}
+
+export interface ITicketWorkflowCapabilities {
+  readonly canAssign: boolean;
+  readonly canWork: boolean;
+  readonly canWait: boolean;
+  readonly canResolve: boolean;
+  readonly canApprove: boolean;
+  readonly canReject: boolean;
+  readonly canClose: boolean;
+  readonly canReopen: boolean;
+  readonly canCancel: boolean;
+  readonly canEscalate: boolean;
+}
+
+export interface ITicketQueryPage {
+  readonly items: readonly ITicketReadModel[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly hasNextPage: boolean;
+}
+
+export interface ITicketCommandService {
+  create(command: ICreateTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  changeStatus(command: IChangeTicketStatusCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  assign(command: IAssignTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  resolve(command: IResolveTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  approveResolution(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  rejectResolution(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  close(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  recordWorklog(command: IWorklogCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  recordMilestone(command: IMilestoneCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  reopen(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  escalate(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  cancel(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+}

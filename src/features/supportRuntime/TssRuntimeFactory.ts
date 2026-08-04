@@ -1,5 +1,5 @@
 import { useHybridTssRuntime } from "./useHybridTssRuntime";
-import { useSlaHybridTssRuntime } from "./useSlaHybridTssRuntime";
+import { useSharePointTssRuntime } from "./useSharePointTssRuntime";
 
 export type TssDataSource = "mock" | "sharepoint";
 
@@ -21,20 +21,20 @@ const mockRuntimeFactory: ITssRuntimeFactory = {
   useRuntime: useHybridTssRuntime,
 };
 
-const sharepointRuntimeFactory: ITssRuntimeFactory = {
+const sharePointRuntimeFactory: ITssRuntimeFactory = {
   dataSource: "sharepoint",
-  useRuntime: useSlaHybridTssRuntime,
+  useRuntime: useSharePointTssRuntime,
 };
 
 const normalizeDataSource = (dataSource: string): string => dataSource.trim().toLowerCase();
 
-/** Selects the runtime explicitly. */
+/** Selects the runtime explicitly while preserving the shared composition surface. */
 export const createTssRuntimeFactory = (dataSource: string): ITssRuntimeFactory => {
   switch (normalizeDataSource(dataSource)) {
     case "mock":
       return mockRuntimeFactory;
     case "sharepoint":
-      return sharepointRuntimeFactory;
+      return sharePointRuntimeFactory;
     default:
       throw new TssDataSourceConfigurationError(
         `Unsupported TSS data source '${dataSource}'. Supported values are: mock, sharepoint.`,

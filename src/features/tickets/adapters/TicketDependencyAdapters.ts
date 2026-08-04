@@ -1,0 +1,94 @@
+import type {
+  IIntakeTicketSourceGateway,
+  ITicketAccessGateway,
+  ITicketClosureFormGateway,
+  ITicketMasterDataGateway,
+  ITicketNotificationGateway,
+  ITicketRoutingGateway,
+  ITicketSlaGateway,
+} from "../contracts/ITicketDependencyGateways";
+import {
+  MockTicketAccessGateway,
+  MockTicketMasterDataGateway,
+  MockTicketNotificationGateway,
+  MockTicketRoutingGateway,
+  MockTicketSlaGateway,
+  MockTicketClosureFormGateway,
+  MockIntakeTicketSourceGateway,
+} from "./mock/MockTicketGateways";
+import type { ITicketActor, ITicketReadModel } from "../contracts/ITicketContracts";
+
+export class DependencyNotConfiguredError extends Error {
+  public readonly code = "NotConfigured";
+
+  public constructor(dependency: string) {
+    super(`${dependency} adapter is not configured.`);
+    this.name = "DependencyNotConfiguredError";
+  }
+}
+
+export class NotConfiguredClosureFormGateway implements ITicketClosureFormGateway {
+  public async validate(_ticketId: number, _responseId?: number): Promise<{ valid: boolean; responseId?: number }> {
+    throw new DependencyNotConfiguredError("FRM");
+  }
+}
+
+export class NotConfiguredIntakeGateway implements IIntakeTicketSourceGateway {
+  public async isConfirmed(_sourceId: string): Promise<boolean> {
+    throw new DependencyNotConfiguredError("INT");
+  }
+}
+
+export interface ITicketDependencyAdapters {
+  readonly access: ITicketAccessGateway;
+  readonly masterData: ITicketMasterDataGateway;
+  readonly routing: ITicketRoutingGateway;
+  readonly sla: ITicketSlaGateway;
+  readonly closureForm: ITicketClosureFormGateway;
+  readonly intake: IIntakeTicketSourceGateway;
+  readonly notification: ITicketNotificationGateway;
+}
+
+export interface ITicketDependencyOverrides {
+  readonly access?: ITicketAccessGateway;
+  readonly masterData?: ITicketMasterDataGateway;
+  readonly routing?: ITicketRoutingGateway;
+  readonly sla?: ITicketSlaGateway;
+  readonly closureForm?: ITicketClosureFormGateway;
+  readonly intake?: IIntakeTicketSourceGateway;
+  readonly notification?: ITicketNotificationGateway;
+}
+
+/**
+ * Composition boundary for TKT dependencies. Replace only these fields when
+ * ADM/MDM/SLA/FRM/INT/Notification adapters are merged.
+ */
+export function createTicketDependencyAdapters(overrides: ITicketDependencyOverrides = {}): ITicketDependencyAdapters {
+  return {
+    access: overrides.access || new MockTicketAccessGateway(),
+    masterData: overrides.masterData || new MockTicketMasterDataGateway(),
+    routing: overrides.routing || new MockTicketRoutingGateway(),
+    sla: overrides.sla || new MockTicketSlaGateway(),
+    closureForm: overrides.closureForm || new MockTicketClosureFormGateway(),
+    intake: overrides.intake || new MockIntakeTicketSourceGateway(),
+    notification: overrides.notification || new MockTicketNotificationGateway(),
+  };
+}
+
+export function createTicketActor(userId: string, email: string, roles: readonly string[] = []): ITicketActor {
+  return { userId, email, roles };
+}
+
+export type TicketDependencyGateway =
+  | ITicketAccessGateway
+  | ITicketMasterDataGateway
+  | ITicketRoutingGateway
+  | ITicketSlaGateway
+  | ITicketClosureFormGateway
+  | IIntakeTicketSourceGateway
+  | ITicketNotificationGateway;
+
+export type TicketDependencyContext = {
+  readonly ticket?: ITicketReadModel;
+};
+
