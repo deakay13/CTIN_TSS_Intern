@@ -30,7 +30,8 @@ const badgeClassByTone: Record<BadgeTone, string> = {
   neutral: styles.badgeNeutral,
 };
 
-const getStatusTone = (status: string): BadgeTone => {
+const getStatusTone = (status: string | undefined | null): BadgeTone => {
+  if (!status) return "neutral";
   const normalized = status.toLocaleLowerCase("vi");
   if (/(resolve|close|giải quyết|đóng)/.test(normalized)) return "success";
   if (/(progress|assign|xử lý)/.test(normalized)) return "info";
@@ -39,7 +40,8 @@ const getStatusTone = (status: string): BadgeTone => {
   return "neutral";
 };
 
-const getSlaTone = (slaState: string): BadgeTone => {
+const getSlaTone = (slaState: string | undefined | null): BadgeTone => {
+  if (!slaState) return "neutral";
   const normalized = slaState.toLocaleLowerCase("vi");
   if (/(breach|quá hạn|vi phạm)/.test(normalized)) return "danger";
   if (/(risk|warning|sắp)/.test(normalized)) return "warning";
@@ -112,18 +114,18 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         id: "slaState",
         title: "SLA",
         width: "150px",
-        sortAccessor: (ticket) => ticket.slaState,
+        sortAccessor: (ticket) => ticket.slaState || "",
         render: (ticket) => (
-          <Badge label={ticket.slaState} tone={getSlaTone(ticket.slaState)} iconName="Clock" />
+          <Badge label={ticket.slaState || "Mới tạo"} tone={getSlaTone(ticket.slaState)} iconName="Clock" />
         ),
       },
       {
         id: "status",
         title: "Trạng thái",
         width: "150px",
-        sortAccessor: (ticket) => ticket.status,
+        sortAccessor: (ticket) => ticket.status || "",
         render: (ticket) => (
-          <Badge label={ticket.status} tone={getStatusTone(ticket.status)} iconName="CircleFill" />
+          <Badge label={ticket.status || "Mới"} tone={getStatusTone(ticket.status)} iconName="CircleFill" />
         ),
       },
       {
@@ -196,12 +198,12 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           >
             <span className={styles.cardHeader}>
               <strong>{ticket.ticketNumber}</strong>
-              <Badge label={ticket.status} tone={getStatusTone(ticket.status)} iconName="CircleFill" />
+              <Badge label={ticket.status || "Mới"} tone={getStatusTone(ticket.status)} iconName="CircleFill" />
             </span>
             <span className={styles.summary}>{ticket.summary}</span>
             <span className={styles.cardMeta}>
               <span>{ticket.assigneeEmail || "Chưa gán chuyên viên"}</span>
-              <Badge label={`SLA: ${ticket.slaState}`} tone={getSlaTone(ticket.slaState)} iconName="Clock" />
+              <Badge label={`SLA: ${ticket.slaState || "Mới tạo"}`} tone={getSlaTone(ticket.slaState)} iconName="Clock" />
             </span>
           </button>
         ))}

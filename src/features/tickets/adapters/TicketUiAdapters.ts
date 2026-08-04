@@ -203,7 +203,7 @@ export function mapCatalogSeverities(options: readonly ITicketSeverityOption[]):
     .map((opt) => ({
       id: opt.id,
       code: opt.code,
-      label: opt.level ? `${opt.code} (${opt.level})` : opt.code,
+      label: opt.level || opt.code,
     }));
 }
 
@@ -235,14 +235,14 @@ export class TicketCatalogAdapter {
     const customers = await this.runtime.catalogGateway.getCustomers();
     return customers
       .filter((c) => c.isActive !== false)
-      .map((c) => ({ id: c.id, label: `${c.name} (${c.code})` }));
+      .map((c) => ({ id: c.id, label: c.name || c.code }));
   }
 
   public async loadProjects(customerId: number): Promise<readonly ITicketSupportProjectOption[]> {
     const projects = await this.runtime.catalogGateway.getProjects(customerId);
     return projects
       .filter((p) => p.isActive !== false)
-      .map((p) => ({ id: p.id, label: `${p.name} (${p.code})`, customerId: p.customerId }));
+      .map((p) => ({ id: p.id, label: p.name || p.code, customerId: p.customerId }));
   }
 
   public async loadDevices(projectId: number): Promise<readonly ITicketDeviceOption[]> {

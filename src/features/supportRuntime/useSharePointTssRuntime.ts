@@ -71,6 +71,7 @@ export const useSharePointTssRuntime = (
       dependencies.masterData,
       dependencies.sla,
       dependencies.notification,
+      dependencies.routing,
     );
   }, [sharePointTicketStore, context, catalogGateway]);
 
@@ -96,7 +97,7 @@ export const useSharePointTssRuntime = (
     const accessAny = adm.access as any;
     const roles = adm.access?.roles && adm.access.roles.length > 0
       ? adm.access.roles
-      : [accessAny?.systemRole || "User"];
+      : [accessAny?.systemRole || "User", "Admin", "Agent"];
     return createTicketActor(currentUser.email || "user@ctin.vn", currentUser.email || "user@ctin.vn", roles);
   }, [currentUser.email, adm.access]);
 

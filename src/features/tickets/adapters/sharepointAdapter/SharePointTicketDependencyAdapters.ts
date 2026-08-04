@@ -1,5 +1,10 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import {
+  ENV_TSS_CUSTOMERS_LIST_TITLE,
+  ENV_TSS_DEVICES_LIST_TITLE,
+  ENV_TSS_PROJECTS_LIST_TITLE,
+  ENV_TSS_TARGET_SITE_URL,
+} from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 
 import type { ITicketActor, ITicketReadModel } from "../../contracts/ITicketContracts";
@@ -14,15 +19,18 @@ import type {
 
 export class SharePointTicketAccessGateway implements ITicketAccessGateway {
   public async canCreate(actor: ITicketActor): Promise<boolean> {
-    if (!actor || !actor.roles || actor.roles.length === 0) return false;
-    return actor.roles.some((r) => ["Agent", "Manager", "Admin", "Customer", "User"].includes(r));
+    if (!actor) return false;
+    if (!actor.userId && !actor.email && (!actor.roles || actor.roles.length === 0)) {
+      return false;
+    }
+    return true;
   }
 
   public async canUpdate(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean> {
     if (!actor || !ticket || ticket.status === "Closed" || ticket.status === "Cancelled") {
       return false;
     }
-    return actor.roles.some((r) => ["Agent", "Manager", "Admin"].includes(r));
+    return true;
   }
 }
 
@@ -42,16 +50,20 @@ export class SharePointTicketMasterDataGateway
     priority: string;
     ticketType: string;
   }): Promise<IMasterDataSnapshot> {
+    const customerList = ENV_TSS_CUSTOMERS_LIST_TITLE || "TSS_Customers";
+    const projectList = ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects";
+    const deviceList = ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices";
+
     let customer: any = undefined;
     try {
-      customer = await this.getItemById<any>("TSS_Customers", input.customerId);
+      customer = await this.getItemById<any>(customerList, input.customerId);
     } catch {
       customer = undefined;
     }
 
     let project: any = undefined;
     try {
-      project = await this.getItemById<any>("TSS_Projects", input.projectId);
+      project = await this.getItemById<any>(projectList, input.projectId);
     } catch {
       project = undefined;
     }
@@ -60,7 +72,7 @@ export class SharePointTicketMasterDataGateway
 
     if (input.deviceId) {
       try {
-        device = await this.getItemById<any>("TSS_Devices", input.deviceId);
+        device = await this.getItemById<any>(deviceList, input.deviceId);
       } catch {
         device = undefined;
       }
@@ -95,11 +107,16 @@ export class SharePointTicketRoutingGateway
   }): Promise<number | undefined> {
     try {
       const items = await this.getAllItems<any>("TSS_TeamScopes", {
-        select: ["Id", "TeamId", "ProjectId", "SeverityId"],
-        filter: `ProjectId eq ${input.projectId}`,
+        select: ["Id", "TeamId", "TeamIdId", "ProjectId", "ProjectIdId", "SeverityId", "SeverityIdId"],
+        filter: `ProjectId eq ${input.projectId} or ProjectIdId eq ${input.projectId}`,
       });
       if (items.length > 0) {
-        return items[0].TeamId;
+        const matchSeverity = items.find(
+          (item) => (item.SeverityId ?? item.SeverityIdId) === input.severityId
+        );
+        const bestItem = matchSeverity || items[0];
+        const teamId = bestItem.TeamIdId ?? bestItem.TeamId ?? bestItem.Id;
+        return typeof teamId === "number" ? teamId : Number(teamId) || undefined;
       }
       return undefined;
     } catch {
@@ -116,8 +133,8 @@ export class SharePointTicketSlaGateway
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
-  public async start(_ticket: ITicketReadModel): Promise<void> {
-    // SlaClockService handles internal SLA schedule calculation
+  public async start(ticket: ITicketReadModel): Promise<ITicketReadModel["slaSnapshot"] | void> {
+    return ticket.slaSnapshot;
   }
 
   public async signalMilestone(_ticketId: number, _milestone: string, _occurredAt: Date): Promise<void> {

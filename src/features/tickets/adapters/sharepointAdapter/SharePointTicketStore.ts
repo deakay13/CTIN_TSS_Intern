@@ -6,7 +6,7 @@ import ListRepository from "@core/repositories/ListRepository";
 
 import type { ITicketReadModel } from "../../contracts/ITicketContracts";
 import type { ITicketCommandStore } from "../../services/TicketCommandService";
-import { mapSharePointTicket, TICKET_SELECT_FIELDS, type TicketListItem } from "./TicketSharePointMapper";
+import { mapSharePointTicket, TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, STANDARD_TICKET_SELECT_FIELDS, type TicketListItem } from "./TicketSharePointMapper";
 import { serializeTicketCreate, serializeTicketUpdate } from "./TicketSharePointSerializer";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 
@@ -19,14 +19,18 @@ export default class SharePointTicketStore extends ListRepository implements ITi
   }
 
   public async getById(id: number): Promise<ITicketReadModel | undefined> {
-    const item = await this.getItemById<TicketListItem>(this.listTitle(), id, { select: TICKET_SELECT_FIELDS.slice() });
+    const item = await this.getItemById<TicketListItem>(this.listTitle(), id, {
+      select: TICKET_SELECT_FIELDS.slice(),
+      expand: TICKET_EXPAND_FIELDS.slice(),
+    });
     if (!item) return undefined;
     const ticket = mapSharePointTicket(item);
     return { ...ticket, primaryAssigneeId: await this.participants.getPrimary(id) };
   }
 
   public async create(ticket: ITicketReadModel): Promise<ITicketReadModel> {
-    const item = await this.addItem<TicketListItem>(this.listTitle(), serializeTicketCreate(ticket));
+    const payload = serializeTicketCreate(ticket);
+    const item = await this.addItem<TicketListItem>(this.listTitle(), payload);
     const id = this.toNumber(item.Id);
     if (!id) throw new Error("SharePoint did not return the new Ticket item id.");
     const created = await this.getById(id);
@@ -43,26 +47,61 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     return updated;
   }
 
+  public async exists(ticketNumber: string): Promise<boolean> {
+    try {
+      const sanitized = ticketNumber.replace(/'/g, "''");
+      const result = await this.getItems<TicketListItem>(this.listTitle(), {
+        filter: `TicketCode eq '${sanitized}'`,
+        select: ["Id"],
+        top: 1,
+      });
+      return result.items.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
   public assignPrimaryAssignee(ticketId: number, participantLogin: string): Promise<void> {
     return this.participants.assignPrimary(ticketId, participantLogin);
   }
 
   public async list(): Promise<readonly ITicketReadModel[]> {
-    const result = await this.getItems<TicketListItem>(this.listTitle(), { select: TICKET_SELECT_FIELDS.slice(), top: 100, orderBy: [{ field: "Id", ascending: false }] });
+    const result = await this.getItems<TicketListItem>(this.listTitle(), {
+      select: TICKET_SELECT_FIELDS.slice(),
+      expand: TICKET_EXPAND_FIELDS.slice(),
+      top: 100,
+      orderBy: [{ field: "Id", ascending: false }],
+    });
     return result.items.map(mapSharePointTicket);
   }
 
   public async appendActivity(activity: { ticketId: number; type: string; actorId: string; occurredAt: Date; content?: string; durationMinutes?: number; previousValueJson?: string; newValueJson?: string }): Promise<void> {
-    if (!ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE) throw new Error("TSS_TICKET_ACTIVITIES_LIST_TITLE is not configured.");
-    await this.addItem(ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, {
-      TicketId: activity.ticketId,
-      ActivityType: this.activityType(activity.type),
-      OccurredAt: activity.occurredAt.toISOString(),
-      Content: activity.content || `${activity.type} by ${activity.actorId}`,
-      DurationMinutes: activity.durationMinutes,
-      PreviousValueJson: activity.previousValueJson,
-      NewValueJson: activity.newValueJson,
-    });
+    if (!ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE) return;
+    try {
+      await this.addItem(ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, {
+        TicketIdId: activity.ticketId,
+        ActivityType: this.activityType(activity.type),
+        OccurredAt: activity.occurredAt.toISOString(),
+        Content: activity.content || `${activity.type} by ${activity.actorId}`,
+        DurationMinutes: activity.durationMinutes,
+        PreviousValueJson: activity.previousValueJson,
+        NewValueJson: activity.newValueJson,
+      });
+    } catch {
+      try {
+        await this.addItem(ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, {
+          TicketId: activity.ticketId,
+          ActivityType: this.activityType(activity.type),
+          OccurredAt: activity.occurredAt.toISOString(),
+          Content: activity.content || `${activity.type} by ${activity.actorId}`,
+          DurationMinutes: activity.durationMinutes,
+          PreviousValueJson: activity.previousValueJson,
+          NewValueJson: activity.newValueJson,
+        });
+      } catch {
+        // Activity log failure must not block primary ticket creation
+      }
+    }
   }
 
   private listTitle(): string {

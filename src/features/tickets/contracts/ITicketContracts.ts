@@ -188,8 +188,19 @@ export interface ITicketQueryPage {
   readonly hasNextPage: boolean;
 }
 
+export interface ITriageTicketCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly severityId: number;
+  readonly ticketType: string;
+  readonly categoryId?: number;
+  readonly technology?: string;
+  readonly assignedTeamId?: number;
+  readonly reason?: string;
+}
+
 export interface ITicketCommandService {
   create(command: ICreateTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   changeStatus(command: IChangeTicketStatusCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   assign(command: IAssignTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   resolve(command: IResolveTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;

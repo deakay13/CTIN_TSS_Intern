@@ -2,10 +2,30 @@ import type { ITicketReadModel, TktStatus, TktWaitingReason } from "../../contra
 
 export type TicketListItem = Record<string, unknown>;
 
+export const TICKET_EXPAND_FIELDS = [
+  "CustomerId",
+  "ProjectId",
+  "DeviceId",
+  "SeverityId",
+  "AssignedTeamId",
+] as const;
+
+export const STANDARD_TICKET_SELECT_FIELDS = [
+  "Id", "TicketCode", "Subject", "Description", "Channel", "Status", "WaitingReason",
+  "RequesterEmail", "CustomerIdId", "ProjectIdId", "DeviceIdId", "SeverityIdId", "AssignedTeamIdId",
+  "CustomerId/Id", "CustomerId/Title", "ProjectId/Id", "ProjectId/Title", "DeviceId/Id", "DeviceId/Title", "SeverityId/Id", "SeverityId/Title", "AssignedTeamId/Id", "AssignedTeamId/Title",
+  "RequesterName", "Priority", "TicketType", "SerialNumber", "ResolutionSummary",
+  "FirstResponseAt", "OnsiteAt", "WorkaroundAt", "ResolvedAt", "ClosedAt",
+  "Created", "Modified",
+] as const;
+
 export const TICKET_SELECT_FIELDS = [
   "Id", "TicketCode", "Subject", "Description", "Channel", "Status", "WaitingReason",
-  "RequesterEmail", "CustomerId", "ProjectId", "DeviceId", "SeverityId", "AssignedTeamId",
-  "RequesterName", "Priority", "TicketType", "SerialNumber", "ResolutionSummary", "FirstResponseAt", "OnsiteAt", "WorkaroundAt", "ResolvedAt", "ClosedAt",
+  "RequesterEmail", "CustomerIdId", "ProjectIdId", "DeviceIdId", "SeverityIdId", "AssignedTeamIdId",
+  "CustomerId/Id", "CustomerId/Title", "ProjectId/Id", "ProjectId/Title", "DeviceId/Id", "DeviceId/Title", "SeverityId/Id", "SeverityId/Title", "AssignedTeamId/Id", "AssignedTeamId/Title",
+  "RequesterName", "Priority", "TicketType", "SerialNumber", "ResolutionSummary",
+  "FirstResponseAt", "OnsiteAt", "WorkaroundAt", "ResolvedAt", "ClosedAt",
+  "CustomerSnapshotJson", "ProjectSnapshotJson", "DeviceSnapshotJson", "SlaSnapshotJson",
   "Created", "Modified",
 ] as const;
 
@@ -44,9 +64,23 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     workaroundAt: toDate(item.WorkaroundAt),
     resolvedAt: toDate(item.ResolvedAt),
     closedAt: toDate(item.ClosedAt),
+    customerSnapshot: parseJson(item.CustomerSnapshotJson),
+    projectSnapshot: parseJson(item.ProjectSnapshotJson),
+    deviceSnapshot: parseJson(item.DeviceSnapshotJson),
+    slaSnapshot: parseJson(item.SlaSnapshotJson),
     createdAt: new Date(requiredText(item.Created) || new Date().toISOString()),
     version: optionalText(item["@odata.etag"]) || metadataEtag(item),
   };
+}
+
+function parseJson<T>(value: unknown): T | undefined {
+  const text = optionalText(value);
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return undefined;
+  }
 }
 
 function metadataEtag(item: TicketListItem): string | undefined {

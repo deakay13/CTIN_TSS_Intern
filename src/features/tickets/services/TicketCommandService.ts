@@ -2,6 +2,7 @@ import type {
   ITicketAccessGateway,
   ITicketMasterDataGateway,
   ITicketNotificationGateway,
+  ITicketRoutingGateway,
   ITicketSlaGateway,
 } from "../contracts/ITicketDependencyGateways";
 import type {
@@ -10,15 +11,18 @@ import type {
   IApprovalCommand,
   ITicketActionCommand,
   ICreateTicketCommand,
+  ITriageTicketCommand,
   IMilestoneCommand,
   IResolveTicketCommand,
   IWorklogCommand,
   ITicketCommandResult,
   ITicketCommandService,
   ITicketReadModel,
+  TktStatus,
 } from "../contracts/ITicketContracts";
 import { evaluateTktTransition } from "./policies/TicketTransitionPolicy";
 import type { ITicketClosureFormGateway, IIntakeTicketSourceGateway } from "../contracts/ITicketDependencyGateways";
+import TicketNumberService from "./TicketNumberService";
 
 export interface ITicketCommandStore {
   getById(id: number): Promise<ITicketReadModel | undefined>;
@@ -39,9 +43,11 @@ export class TicketCommandService implements ITicketCommandService {
     private readonly masterData: ITicketMasterDataGateway,
     private readonly sla: ITicketSlaGateway,
     private readonly notifications: ITicketNotificationGateway,
+    private readonly routing?: ITicketRoutingGateway,
     private readonly now: () => Date = () => new Date(),
     private readonly closureForm?: ITicketClosureFormGateway,
     private readonly intake?: IIntakeTicketSourceGateway,
+    private readonly numberService?: TicketNumberService,
   ) {}
 
   private readonly idempotentCreates = new Map<string, ITicketReadModel>();
@@ -57,9 +63,29 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.access.canCreate(command.actor))) return this.failure("Forbidden", "Actor cannot create a ticket.");
     const snapshot = await this.masterData.validateAndSnapshot(command);
     const createdAt = command.occurredAt || this.now();
+
+    let ticketCode = `TKT-${createdAt.getTime()}`;
+    const allocator =
+      this.numberService ||
+      (this.store && typeof (this.store as any).exists === "function"
+        ? new TicketNumberService(this.store as any)
+        : undefined);
+
+    if (allocator) {
+      try {
+        ticketCode = await allocator.allocate({
+          prefix: "TKT",
+          occurredAt: createdAt,
+          initialSequence: 1,
+        });
+      } catch {
+        ticketCode = `TKT-${createdAt.getTime()}`;
+      }
+    }
+
     const ticket: ITicketReadModel = {
       id: 0,
-      ticketCode: `TKT-${createdAt.getTime()}`,
+      ticketCode,
       subject: command.subject.trim(),
       description: command.description.trim(),
       source: command.source,
@@ -81,10 +107,51 @@ export class TicketCommandService implements ITicketCommandService {
     };
     const created = await this.store.create(ticket);
     if (command.idempotencyKey) this.idempotentCreates.set(command.idempotencyKey, created);
-    await this.sla.start(created);
-    await this.appendActivity(created.id, "Created", command, undefined, created);
-    await this.notifications.notify({ ticketId: created.id, type: "Created", actorId: command.actor.userId });
-    return { ok: true, value: created };
+
+    const slaSnapshotResult = await this.sla.start(created);
+    let finalTicket = created;
+    if (slaSnapshotResult) {
+      try {
+        finalTicket = await this.store.update(created.id, { slaSnapshot: slaSnapshotResult }, created.version);
+      } catch {
+        finalTicket = { ...created, slaSnapshot: slaSnapshotResult };
+      }
+    }
+
+    await this.appendActivity(finalTicket.id, "Created", command, undefined, finalTicket);
+    await this.notifications.notify({ ticketId: finalTicket.id, type: "Created", actorId: command.actor.userId });
+    return { ok: true, value: finalTicket };
+  }
+
+  public async triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const current = await this.store.getById(command.ticketId);
+    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot update this ticket.");
+    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+
+    let teamId = command.assignedTeamId ?? current.assignedTeamId;
+    if (!teamId && this.routing) {
+      teamId = await this.routing.suggestTeam({
+        projectId: current.projectId,
+        severityId: command.severityId,
+        ticketType: command.ticketType,
+      });
+    }
+
+    const targetStatus: TktStatus = teamId ? "Assigned" : "Triage";
+
+    const updated = await this.store.update(command.ticketId, {
+      status: targetStatus,
+      severityId: command.severityId,
+      ticketType: command.ticketType,
+      assignedTeamId: teamId,
+      version: this.nextVersion(current),
+    }, command.expectedVersion);
+
+    await this.appendActivity(updated.id, "Triage", command, current, updated, command.reason || `Triaged: Severity ${command.severityId}, Type ${command.ticketType}`);
+    await this.notifications.notify({ ticketId: updated.id, type: "Triaged", actorId: command.actor.userId });
+
+    return { ok: true, value: updated };
   }
 
   public async changeStatus(command: IChangeTicketStatusCommand): Promise<ITicketCommandResult<ITicketReadModel>> {

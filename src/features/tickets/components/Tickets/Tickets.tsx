@@ -25,7 +25,8 @@ export interface ITicketsProps {
   onRetry?(): void;
 }
 
-const includesAny = (value: string, candidates: readonly string[]): boolean => {
+const includesAny = (value: string | undefined | null, candidates: readonly string[]): boolean => {
+  if (!value) return false;
   const normalized = value.toLocaleLowerCase("vi");
   return candidates.some((candidate) => normalized.includes(candidate));
 };

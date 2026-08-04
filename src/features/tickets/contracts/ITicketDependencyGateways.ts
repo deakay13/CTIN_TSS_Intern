@@ -86,7 +86,7 @@ export interface ITicketRoutingGateway {
 }
 
 export interface ITicketSlaGateway {
-  start(ticket: ITicketReadModel): Promise<void>;
+  start(ticket: ITicketReadModel): Promise<ITicketReadModel["slaSnapshot"] | void>;
   signalMilestone(ticketId: number, milestone: string, occurredAt: Date): Promise<void>;
   pause(ticketId: number, reason: string, occurredAt: Date): Promise<void>;
   resume(ticketId: number, occurredAt: Date): Promise<void>;
