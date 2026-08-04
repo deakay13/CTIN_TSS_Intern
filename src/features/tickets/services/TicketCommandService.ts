@@ -51,7 +51,8 @@ export class TicketCommandService implements ITicketCommandService {
       const existing = this.idempotentCreates.get(command.idempotencyKey);
       if (existing) return { ok: true, value: existing, code: "DuplicateRequest" };
     }
-    if (!command.subject.trim() || !command.description.trim() || !command.requesterEmail.trim() || !command.requesterName.trim() || !command.ticketType.trim() || !command.priority.trim()) return this.failure("ValidationFailed", "Subject, requester, ticket type and priority are required.");
+    const hasRequester = command.requesterEmail?.trim() || command.requesterName?.trim();
+    if (!command.subject.trim() || !command.description.trim() || !hasRequester || !command.ticketType.trim() || !command.priority.trim()) return this.failure("ValidationFailed", "Subject, requester (email or name), ticket type and priority are required.");
     if (this.intake && !(await this.intake.isConfirmed(command.source))) return this.failure("ValidationFailed", "Intake source is not confirmed.");
     if (!(await this.access.canCreate(command.actor))) return this.failure("Forbidden", "Actor cannot create a ticket.");
     const snapshot = await this.masterData.validateAndSnapshot(command);
