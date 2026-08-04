@@ -31,28 +31,33 @@ export const TICKET_SELECT_FIELDS = [
 
 export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const id = toNumber(item.Id);
-  const ticketCode = requiredText(item.TicketCode) || (id ? `TKT-${id}` : undefined);
-  const subject = requiredText(item.Subject);
-  const status = requiredText(item.Status) as TktStatus;
-  const requester = optionalText(item.RequesterEmail);
-  const customer = toNumber(item.CustomerId) ?? toNumber(item.CustomerIdId) ?? 0;
-  const project = toNumber(item.ProjectId) ?? toNumber(item.ProjectIdId) ?? toNumber(item.SupportProjectId) ?? 0;
-  if (!id || !ticketCode || !subject || !status) {
-    throw new Error("Ticket item is missing a required canonical field.");
+  if (!id) {
+    throw new Error("Ticket item is missing a required ID.");
   }
+  const ticketCode = requiredText(item.TicketCode) || `TKT-${id}`;
+  const rawSubject = requiredText(item.Subject) || requiredText(item.Title) || `Phiếu #${id}`;
+  const status = (requiredText(item.Status) || "New") as TktStatus;
+  const requester = optionalText(item.RequesterEmail);
+  const customerIdVal = toNumber(item.CustomerId) ?? toNumber(item.CustomerIdId) ?? 0;
+  const projectIdVal = toNumber(item.ProjectId) ?? toNumber(item.ProjectIdId) ?? toNumber(item.SupportProjectId) ?? 0;
+  const deviceIdVal = toNumber(item.DeviceId) ?? toNumber(item.DeviceIdId) ?? toNumber(item.AssetId);
+
+  const customerObj = getLookupObj(item.CustomerId);
+  const projectObj = getLookupObj(item.ProjectId);
+  const deviceObj = getLookupObj(item.DeviceId);
   return {
     id,
     ticketCode,
-    subject,
-    description: optionalText(item.Description),
+    subject: cleanHtmlText(rawSubject) || rawSubject,
+    description: cleanHtmlText(optionalText(item.Description)),
     source: optionalText(item.Channel) || optionalText(item.Source),
     status,
     waitingReason: optionalText(item.WaitingReason) as TktWaitingReason | undefined,
     requesterEmail: requester || "",
     requesterName: optionalText(item.RequesterName),
-    customerId: customer,
-    projectId: project,
-    deviceId: toNumber(item.DeviceId) ?? toNumber(item.DeviceIdId) ?? toNumber(item.AssetId),
+    customerId: customerIdVal,
+    projectId: projectIdVal,
+    deviceId: deviceIdVal,
     severityId: toNumber(item.SeverityId) ?? toNumber(item.SeverityIdId),
     priority: optionalText(item.Priority),
     ticketType: optionalText(item.TicketType),
@@ -64,13 +69,43 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     workaroundAt: toDate(item.WorkaroundAt),
     resolvedAt: toDate(item.ResolvedAt),
     closedAt: toDate(item.ClosedAt),
-    customerSnapshot: parseJson(item.CustomerSnapshotJson),
-    projectSnapshot: parseJson(item.ProjectSnapshotJson),
-    deviceSnapshot: parseJson(item.DeviceSnapshotJson),
+    customerSnapshot: parseJson(item.CustomerSnapshotJson) || (customerIdVal ? { id: customerIdVal, name: customerObj?.Title || `Khách hàng #${customerIdVal}` } : undefined),
+    projectSnapshot: parseJson(item.ProjectSnapshotJson) || (projectIdVal ? { id: projectIdVal, name: projectObj?.Title || `Dự án #${projectIdVal}` } : undefined),
+    deviceSnapshot: parseJson(item.DeviceSnapshotJson) || (deviceIdVal ? { id: deviceIdVal, name: deviceObj?.Title || `Thiết bị #${deviceIdVal}`, serialNumber: optionalText(item.SerialNumber) } : undefined),
     slaSnapshot: parseJson(item.SlaSnapshotJson),
     createdAt: new Date(requiredText(item.Created) || new Date().toISOString()),
     version: optionalText(item["@odata.etag"]) || metadataEtag(item),
   };
+}
+
+function cleanHtmlText(html?: string): string | undefined {
+  if (!html || typeof html !== "string") return undefined;
+  if (!/<[a-z][\s\S]*>/i.test(html)) {
+    const trimmed = html.trim();
+    return trimmed || undefined;
+  }
+  const withNewlines = html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<\/div>/gi, "\n")
+    .replace(/<\/li>/gi, "\n");
+  const stripped = withNewlines.replace(/<[^>]+>/g, "");
+  const decoded = stripped
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+  const result = decoded.replace(/\n\s*\n/g, "\n").trim();
+  return result || undefined;
+}
+
+function getLookupObj(value: unknown): { Id?: number; Title?: string } | undefined {
+  if (value && typeof value === "object") {
+    return value as { Id?: number; Title?: string };
+  }
+  return undefined;
 }
 
 function parseJson<T>(value: unknown): T | undefined {

@@ -1,13 +1,15 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { IconButton } from "@fluentui/react/lib/Button";
+import { ContextualMenuItemType, DirectionalHint } from "@fluentui/react/lib/ContextualMenu";
 
 import { useIsMobile } from "@core/hooks";
-import EditButton from "@core/ui/buttons/EditButton";
 import { PageState } from "@core/ui/page/PageState";
 import { usePagination } from "@core/ui/pagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
+import type { TicketActionType } from "../TicketActionPanel/TicketActionPanel";
 import { TicketQueuePagination } from "./TicketQueuePagination";
 import styles from "./TicketQueue.module.scss";
 
@@ -17,6 +19,7 @@ export interface ITicketQueueProps {
   items: readonly ITicketQueueItem[];
   hasActiveSearch?: boolean;
   onOpenTicket(ticket: ITicketQueueItem): void;
+  onActionTicket?(ticket: ITicketQueueItem, action?: TicketActionType): void;
   onRetry?(): void;
 }
 
@@ -65,6 +68,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   items,
   hasActiveSearch = false,
   onOpenTicket,
+  onActionTicket,
   onRetry = () => undefined,
 }) => {
   const isMobile = useIsMobile(768);
@@ -135,14 +139,60 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         align: "center",
         sticky: "right",
         render: (ticket) => (
-          <EditButton
-            onClick={() => onOpenTicket(ticket)}
-            title="Mở chi tiết phiếu yêu cầu"
+          <IconButton
+            ariaLabel={`Thao tác cho phiếu ${ticket.ticketNumber}`}
+            iconProps={{ iconName: "Edit" }}
+            menuProps={{
+              directionalHint: DirectionalHint.bottomRightEdge,
+              items: [
+                {
+                  key: "triage",
+                  text: "Phân loại (Triage)",
+                  iconProps: { iconName: "Tag" },
+                  onClick: () => onActionTicket?.(ticket, "triage"),
+                },
+                {
+                  key: "assign",
+                  text: "Phân công chuyên viên",
+                  iconProps: { iconName: "Contact" },
+                  onClick: () => onActionTicket?.(ticket, "assign"),
+                },
+                {
+                  key: "status",
+                  text: "Cập nhật trạng thái",
+                  iconProps: { iconName: "Sync" },
+                  onClick: () => onActionTicket?.(ticket, "status"),
+                },
+                {
+                  key: "resolve",
+                  text: "Hoàn tất xử lý",
+                  iconProps: { iconName: "Completed" },
+                  onClick: () => onActionTicket?.(ticket, "resolve"),
+                },
+                {
+                  key: "close",
+                  text: "Đóng phiếu yêu cầu",
+                  iconProps: { iconName: "Lock" },
+                  onClick: () => onActionTicket?.(ticket, "close"),
+                },
+                {
+                  key: "div1",
+                  itemType: ContextualMenuItemType.Divider,
+                },
+                {
+                  key: "detail",
+                  text: "Xem chi tiết đầy đủ",
+                  iconProps: { iconName: "NavigateExternalInline" },
+                  onClick: () => onOpenTicket(ticket),
+                },
+              ],
+            }}
+            title="Thao tác nhanh"
           />
         ),
       },
     ],
-    [onOpenTicket],
+    [onOpenTicket, onActionTicket],
   );
 
   if (isLoading) {

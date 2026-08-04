@@ -78,7 +78,50 @@ export const usePlatformPageModule = (
           <IntakeRoutePage />
         ),
         tickets: (
-          <ListPage access={adm.access} dataSource={queueDataSource} />
+          <ListPage
+            access={adm.access}
+            dataSource={queueDataSource}
+            actionPanelProps={{
+              triageOptions,
+              categoryOptions: (mdm.supportCategories as ISupportCategory[])
+                .filter((category) => category.isActive)
+                .map((category) => ({
+                  id: category.id,
+                  label: `${category.code} · ${category.name}`,
+                })),
+              assetOptions,
+              onTriage: (ticketId, selection) =>
+                platform.ticketCommands.triage({
+                  ticketId,
+                  actor: adm.access,
+                  ...selection,
+                }),
+              onAssign: (ticketId, assigneeEmail) =>
+                platform.ticketCommands.assign({
+                  ticketId,
+                  actor: adm.access,
+                  assigneeEmail,
+                }),
+              onChangeStatus: (ticketId, status) =>
+                platform.ticketCommands.changeStatus({
+                  ticketId,
+                  actor: adm.access,
+                  status,
+                }),
+              onResolve: (ticketId, resolutionSummary) =>
+                platform.ticketCommands.resolve({
+                  ticketId,
+                  actor: adm.access,
+                  resolutionSummary,
+                }),
+              onCloseTicket: (ticketId, closureEvidence) =>
+                platform.ticketCommands.close({
+                  ticketId,
+                  actor: adm.access,
+                  closureEvidence,
+                }),
+            }}
+          />
         ),
         ticketIntake: (
           <TicketCreateRoutePage

@@ -12,6 +12,7 @@ import type {
   TicketQueueKind,
 } from "../../viewmodels/useTicketListVM";
 import { TicketQueue } from "../TicketQueue/TicketQueue";
+import { TicketActionPanel, type ITicketActionPanelProps, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
 import styles from "./Tickets.module.scss";
 
 export interface ITicketsProps {
@@ -19,6 +20,7 @@ export interface ITicketsProps {
   isLoading: boolean;
   error?: string;
   items: readonly ITicketQueueItem[];
+  actionPanelProps?: Omit<ITicketActionPanelProps, "isOpen" | "onClose" | "ticket" | "onNavigateToDetail">;
   onQueueChange(queue: TicketQueueKind): void;
   onOpenTicket(ticket: ITicketQueueItem): void;
   onCreateTicket(): void;
@@ -43,6 +45,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
   isLoading,
   error,
   items,
+  actionPanelProps,
   onQueueChange,
   onOpenTicket,
   onCreateTicket,
@@ -51,6 +54,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const [searchTerm, setSearchTerm] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = React.useState(false);
+  const [activeActionState, setActiveActionState] = React.useState<{ ticket: ITicketQueueItem; action?: TicketActionType } | undefined>();
 
   const metrics = React.useMemo(
     () => ({
@@ -183,10 +187,24 @@ export const Tickets: React.FC<ITicketsProps> = ({
             isLoading={isLoading}
             items={visibleItems}
             onOpenTicket={onOpenTicket}
+            onActionTicket={(ticket, action) => setActiveActionState({ ticket, action })}
             onRetry={onRetry}
           />
         </div>
       </section>
+
+      <TicketActionPanel
+        isOpen={Boolean(activeActionState)}
+        onClose={() => setActiveActionState(undefined)}
+        ticket={activeActionState?.ticket}
+        initialAction={activeActionState?.action}
+        onNavigateToDetail={(ticketId) => {
+          const target = activeActionState?.ticket;
+          setActiveActionState(undefined);
+          if (target) onOpenTicket(target);
+        }}
+        {...actionPanelProps}
+      />
 
       <SidePanel
         headerIcon="Filter"

@@ -80,14 +80,12 @@ implements ISlaWarningPolicyRepository {
 
   private map(item: IWarningItem): ISlaWarningPolicyDefinition {
     const lookup = item.SlaDefinitionId;
-    if (!lookup || typeof lookup !== "object" || lookup.Id <= 0) {
-      throw new Error("Warning policy has an invalid SlaDefinitionId.");
-    }
+    const slaDefId = (lookup && typeof lookup === "object" && typeof lookup.Id === "number" && lookup.Id > 0) ? lookup.Id : 0;
     return {
-      id: this.requiredNumber(item.Id, "Id"),
-      slaDefinitionId: lookup.Id,
+      id: this.optionalNumber(item.Id) || 0,
+      slaDefinitionId: slaDefId,
       milestone: this.milestone(item.MilestoneType),
-      thresholdPercent: this.optionalNumber(item.ThresholdPercent),
+      thresholdPercent: this.optionalNumber(item.ThresholdPercent) || 80,
       action: this.fromSharePointAction(item.ActionType),
       recipients: [],
       isActive: true,
@@ -108,29 +106,26 @@ implements ISlaWarningPolicyRepository {
   }
 
   private milestone(value: IWarningItem[string]): SlaWarningMilestone {
-    if (
-      value === "Response" ||
-      value === "Onsite" ||
-      value === "Workaround" ||
-      value === "Resolution"
-    ) {
-      return value;
+    if (typeof value === "string") {
+      const normalized = value.trim();
+      if (normalized === "Response" || normalized === "FirstResponse") return "Response";
+      if (normalized === "Onsite") return "Onsite";
+      if (normalized === "Workaround") return "Workaround";
+      if (normalized === "Resolution" || normalized === "Resolved") return "Resolution";
     }
-    throw new Error("Warning policy has an invalid MilestoneType.");
+    return "Resolution";
   }
 
-  private fromSharePointAction(value: IWarningItem[string]):
-  SlaWarningAction {
-    if (value === "L2") return "EscalateL2";
-    if (value === "L3") return "EscalateL3";
-    if (
-      value === "Warn" ||
-      value === "EscalateL1" ||
-      value === "Leadership"
-    ) {
-      return value;
+  private fromSharePointAction(value: IWarningItem[string]): SlaWarningAction {
+    if (typeof value === "string") {
+      const normalized = value.trim();
+      if (normalized === "L2" || normalized === "EscalateL2") return "EscalateL2";
+      if (normalized === "L3" || normalized === "EscalateL3") return "EscalateL3";
+      if (normalized === "L1" || normalized === "EscalateL1") return "EscalateL1";
+      if (normalized === "Leadership") return "Leadership";
+      if (normalized === "Warn" || normalized === "Warning" || normalized === "Email") return "Warn";
     }
-    throw new Error("Warning policy has an invalid ActionType.");
+    return "Warn";
   }
 
   private toSharePointAction(action: SlaWarningAction): string {

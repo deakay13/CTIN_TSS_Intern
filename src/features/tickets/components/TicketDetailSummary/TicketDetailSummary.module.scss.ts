@@ -1,11 +1,14 @@
 
 require("./TicketDetailSummary.module.css");
 const styles = {
-  summary: 'summary_57396e62',
-  header: 'header_57396e62',
-  eyebrow: 'eyebrow_57396e62',
-  status: 'status_57396e62',
-  item: 'item_57396e62'
+  summary: 'summary_9fcc55ef',
+  header: 'header_9fcc55ef',
+  eyebrow: 'eyebrow_9fcc55ef',
+  subject: 'subject_9fcc55ef',
+  status: 'status_9fcc55ef',
+  item: 'item_9fcc55ef',
+  descriptionBlock: 'descriptionBlock_9fcc55ef',
+  descriptionText: 'descriptionText_9fcc55ef'
 };
 
 export default styles;
