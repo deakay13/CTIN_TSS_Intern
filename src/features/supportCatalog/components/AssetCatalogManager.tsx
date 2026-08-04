@@ -1164,7 +1164,6 @@ const parseExcelDate = (val: any): Date => {
         >
           <div>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Thiết bị & Tài sản kỹ thuật</h3>
-            <span style={{ fontSize: "13px", color: "#605e5c" }}>Quản lý Mã Thiết bị, Tên Thiết bị, Loại, Nhóm công nghệ, Hãng, Part Number, Serial Number, Vị trí thiết bị và Thời hạn hỗ trợ</span>
           </div>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <ActionButton

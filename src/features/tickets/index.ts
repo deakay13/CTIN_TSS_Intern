@@ -9,14 +9,8 @@ export { default as TicketNumberService } from "./services/TicketNumberService";
 export { default as TicketContextResolutionService } from "./services/TicketContextResolutionService";
 export { default as TicketEventRepository } from "./repositories/TicketEventRepository";
 export { default as TicketRepository } from "./repositories/TicketRepository";
-export { default as TicketIntakeRepository } from "./repositories/TicketIntakeRepository";
-export { default as TicketIntakeService } from "./services/TicketIntakeService";
-export { useTicketIntakeVM } from "./viewmodels/useTicketIntakeVM";
-export { TicketIntakePage } from "./pages/intakePage/TicketIntakePage";
-export { TicketIntakeRoutePage } from "./pages/intakePage/TicketIntakeRoutePage";
 export { TicketCreatePage } from "./pages/createPage/TicketCreatePage";
 export { TicketCreateRoutePage } from "./pages/createPage/TicketCreateRoutePage";
-export type { IIntakeAttachment, IIntakeFilter, IIntakeRequest } from "./models/IIntakeRequest";
 export type {
   IAssignTicketCommand,
   IChangeTicketStatusCommand,

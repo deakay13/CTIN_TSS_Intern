@@ -1,10 +1,10 @@
 
 require("./ListPage.module.css");
 const styles = {
-  actionHeaderGroup: 'actionHeaderGroup_aa3f6913',
-  dashboardGrid: 'dashboardGrid_aa3f6913',
-  mainColumn: 'mainColumn_aa3f6913',
-  sideColumn: 'sideColumn_aa3f6913'
+  actionHeaderGroup: 'actionHeaderGroup_6acaefac',
+  dashboardGrid: 'dashboardGrid_6acaefac',
+  mainColumn: 'mainColumn_6acaefac',
+  sideColumn: 'sideColumn_6acaefac'
 };
 
 export default styles;
