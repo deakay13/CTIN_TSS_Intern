@@ -14,11 +14,6 @@ export interface IUseTicketFormCatalogOptions {
   activeProjectId?: number;
 }
 
-const DEFAULT_TICKET_TYPES: readonly ITicketTypeOption[] = [
-  { value: "Incident", label: "Sự cố (Incident)" },
-  { value: "ServiceRequest", label: "Yêu cầu dịch vụ (Service Request)" },
-  { value: "Maintenance", label: "Bảo trì (Maintenance)" },
-];
 
 export const useTicketFormCatalog = ({
   catalogAdapter,
@@ -35,9 +30,13 @@ export const useTicketFormCatalog = ({
   const [devices, setDevices] = React.useState<readonly ITicketDeviceOption[]>(supportDevices);
   const [severities, setSeverities] = React.useState<readonly ITicketSeverityOption[]>(severityOptions);
   const [priorities, setPriorities] = React.useState<readonly ITicketPriorityOption[]>(priorityOptions);
+  // Không dùng fallback hardcode: nếu có catalogAdapter thì khởi tạo rỗng, chờ load từ SharePoint
   const [ticketTypes, setTicketTypes] = React.useState<readonly ITicketTypeOption[]>(
-    ticketTypeOptions || DEFAULT_TICKET_TYPES,
+    ticketTypeOptions ?? [],
   );
+
+
+  const [supportTeams, setSupportTeams] = React.useState<readonly { value: string; label: string }[]>([]);
 
   const [isLoadingProjects, setIsLoadingProjects] = React.useState(false);
   const [isLoadingDevices, setIsLoadingDevices] = React.useState(false);
@@ -98,23 +97,21 @@ export const useTicketFormCatalog = ({
       });
     }
 
-    if (severities.length === 0) {
-      void catalogAdapter.loadSeverities().then((loaded) => {
-        if (isMounted && loaded.length > 0) setSeverities(loaded);
-      });
-    }
+    void catalogAdapter.loadSeverities().then((loaded) => {
+      if (isMounted && loaded.length > 0) setSeverities(loaded);
+    });
 
-    if (priorities.length === 0) {
-      void catalogAdapter.loadPriorities().then((loaded) => {
-        if (isMounted && loaded.length > 0) setPriorities(loaded);
-      });
-    }
+    void catalogAdapter.loadPriorities().then((loaded) => {
+      if (isMounted && loaded.length > 0) setPriorities(loaded);
+    });
 
-    if (!ticketTypeOptions || ticketTypeOptions.length === 0) {
-      void catalogAdapter.loadTicketTypes().then((loaded) => {
-        if (isMounted && loaded.length > 0) setTicketTypes(loaded);
-      });
-    }
+    void catalogAdapter.loadTicketTypes().then((loaded) => {
+      if (isMounted && loaded.length > 0) setTicketTypes(loaded);
+    });
+
+    void catalogAdapter.loadSupportTeams().then((loaded) => {
+      if (isMounted && loaded.length > 0) setSupportTeams(loaded);
+    });
 
     return () => {
       isMounted = false;
@@ -146,7 +143,9 @@ export const useTicketFormCatalog = ({
     severities,
     priorities,
     ticketTypes,
+    supportTeams,
     isLoadingProjects,
     isLoadingDevices,
   };
 };
+

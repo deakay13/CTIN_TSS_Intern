@@ -82,6 +82,7 @@ export const usePlatformPageModule = (
             access={adm.access}
             dataSource={queueDataSource}
             actionPanelProps={{
+              catalogAdapter: platform.ticketCatalogAdapter,
               triageOptions,
               categoryOptions: (mdm.supportCategories as ISupportCategory[])
                 .filter((category) => category.isActive)
@@ -222,6 +223,7 @@ export const usePlatformPageModule = (
       mdm.supportCategories,
       mdm.supportProjects,
       platform.operationsRuntime,
+      platform.ticketCatalogAdapter,
       platform.ticketCommands,
       queueDataSource,
       reporting,

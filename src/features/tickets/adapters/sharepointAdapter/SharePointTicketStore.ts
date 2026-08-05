@@ -39,9 +39,9 @@ export default class SharePointTicketStore extends ListRepository implements ITi
   }
 
   public async update(id: number, changes: Partial<ITicketReadModel>, expectedVersion?: string): Promise<ITicketReadModel> {
-    if (!expectedVersion) throw new Error("Expected ETag is required for SharePoint ticket update.");
+    const versionToUse = expectedVersion || "*";
     const payload = serializeTicketUpdate(changes);
-    await this.updateWithEtag(id, payload, expectedVersion);
+    await this.updateWithEtag(id, payload, versionToUse);
     const updated = await this.getById(id);
     if (!updated) throw new Error(`Ticket #${id} was not found after update.`);
     return updated;

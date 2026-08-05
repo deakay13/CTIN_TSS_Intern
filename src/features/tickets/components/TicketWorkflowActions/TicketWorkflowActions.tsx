@@ -98,12 +98,12 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         categoryOptions={categoryOptions}
         initialAction={activeAction}
         isOpen={Boolean(activeAction)}
-        onAssign={onAssign ? (_, assigneeEmail) => onAssign(assigneeEmail) : undefined}
+        onAssign={onAssign ? (_: number | string, assigneeEmail: string) => onAssign(assigneeEmail) : undefined}
         onClose={() => setActiveAction(undefined)}
-        onCloseTicket={onClose ? (_, closureEvidence) => onClose(closureEvidence) : undefined}
-        onChangeStatus={onChangeStatus ? (_, status) => onChangeStatus(status) : undefined}
-        onResolve={onResolve ? (_, summary) => onResolve(summary) : undefined}
-        onTriage={onTriage ? (_, selection) => onTriage(selection) : undefined}
+        onCloseTicket={onClose ? (_: number | string, closureEvidence: string) => onClose(closureEvidence) : undefined}
+        onChangeStatus={onChangeStatus ? (_: number | string, status: TicketStatus) => onChangeStatus(status) : undefined}
+        onResolve={onResolve ? (_: number | string, summary: string) => onResolve(summary) : undefined}
+        onTriage={onTriage ? (_: number | string, selection: ITicketTriageSelection) => onTriage(selection) : undefined}
         ticket={ticket}
         triageOptions={triageOptions}
       />

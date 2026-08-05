@@ -4,6 +4,7 @@ import {
   ENV_TSS_DEVICES_LIST_TITLE,
   ENV_TSS_PROJECTS_LIST_TITLE,
   ENV_TSS_SEVERITY_LIST_TITLE,
+  ENV_TSS_SUPPORT_TEAMS_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
   ENV_TSS_TICKETS_LIST_TITLE,
 } from "@config/EnvConfig";
@@ -18,8 +19,7 @@ import type {
 
 export class SharePointTicketCatalogGateway
   extends ListRepository
-  implements ITicketCatalogGateway
-{
+  implements ITicketCatalogGateway {
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
@@ -153,4 +153,21 @@ export class SharePointTicketCatalogGateway
       isActive: true,
     }));
   }
+
+  public async getSupportTeams(): Promise<readonly { value: string; label: string }[]> {
+    const listTitle = ENV_TSS_SUPPORT_TEAMS_LIST_TITLE || "TSS_SupportTeams";
+    const items = await this.getAllItems<any>(listTitle);
+    return items
+      .filter((item) => item.Status === "Active" || item.Status === "Hoạt động" || item.IsActive !== false)
+      .map((item) => {
+        const code = item.TeamCode || item.Title || String(item.Id);
+        const name = item.TeamName || item.Title || code;
+        return {
+          value: String(code),
+          label: `${name} (${code})`,
+        };
+      });
+  }
 }
+
+

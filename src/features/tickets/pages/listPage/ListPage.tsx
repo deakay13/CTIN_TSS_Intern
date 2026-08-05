@@ -22,31 +22,31 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
     return {
       ...actionPanelProps,
       onTriage: actionPanelProps.onTriage
-        ? async (ticketId: number, selection: any) => {
+        ? async (ticketId: number | string, selection: any) => {
             await actionPanelProps.onTriage!(ticketId, selection);
             void vm.reload();
           }
         : undefined,
       onAssign: actionPanelProps.onAssign
-        ? async (ticketId: number, assigneeEmail: string) => {
+        ? async (ticketId: number | string, assigneeEmail: string) => {
             await actionPanelProps.onAssign!(ticketId, assigneeEmail);
             void vm.reload();
           }
         : undefined,
       onChangeStatus: actionPanelProps.onChangeStatus
-        ? async (ticketId: number, status: any) => {
+        ? async (ticketId: number | string, status: any) => {
             await actionPanelProps.onChangeStatus!(ticketId, status);
             void vm.reload();
           }
         : undefined,
       onResolve: actionPanelProps.onResolve
-        ? async (ticketId: number, summary: string) => {
-            await actionPanelProps.onResolve!(ticketId, summary);
+        ? async (ticketId: number | string, summary: string, rootCauseCode?: string) => {
+            await actionPanelProps.onResolve!(ticketId, summary, rootCauseCode || "");
             void vm.reload();
           }
         : undefined,
       onCloseTicket: actionPanelProps.onCloseTicket
-        ? async (ticketId: number, evidence: string) => {
+        ? async (ticketId: number | string, evidence: string) => {
             await actionPanelProps.onCloseTicket!(ticketId, evidence);
             void vm.reload();
           }

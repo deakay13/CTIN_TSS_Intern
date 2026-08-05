@@ -260,10 +260,14 @@ export const Tickets: React.FC<ITicketsProps> = ({
         onClose={() => setActiveActionState(undefined)}
         ticket={activeActionState?.ticket}
         initialAction={activeActionState?.action}
-        onNavigateToDetail={(ticketId) => {
+        onNavigateToDetail={(ticketId: number | string) => {
           const target = activeActionState?.ticket;
           setActiveActionState(undefined);
           if (target) onOpenTicket(target);
+        }}
+        onEditTicket={(ticket) => {
+          setActiveActionState(undefined);
+          onOpenTicket(ticket);
         }}
         {...actionPanelProps}
       />

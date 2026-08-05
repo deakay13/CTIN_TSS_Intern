@@ -1,0 +1,90 @@
+import * as React from "react";
+import { Icon } from "@fluentui/react/lib/Icon";
+import styles from "./TicketActionPanel.module.scss";
+
+export interface ITeamMemberWorkload {
+  userId: number | string;
+  userName: string;
+  userEmail?: string;
+  activeTicketCount: number;
+  waitingTicketCount?: number;
+  slaRiskCount?: number;
+  totalOpenTickets?: number;
+  teamId?: number | string;
+  supportTeamId?: number | string;
+  isActive?: boolean;
+}
+
+export interface ITicketMemberWorkloadCardProps {
+  members: readonly ITeamMemberWorkload[];
+  selectedPrimaryAssigneeId?: number | string;
+  onSelectMember?(userId: number | string): void;
+}
+
+export const TicketMemberWorkloadCard: React.FC<ITicketMemberWorkloadCardProps> = ({
+  members,
+  selectedPrimaryAssigneeId,
+  onSelectMember,
+}) => {
+  const activeMembers = React.useMemo(() => members.filter((m) => m.isActive !== false), [members]);
+
+  const selectedMember = React.useMemo(
+    () => activeMembers.find((m) => String(m.userId) === String(selectedPrimaryAssigneeId)),
+    [activeMembers, selectedPrimaryAssigneeId]
+  );
+
+  if (activeMembers.length === 0) return null;
+
+  return (
+    <div className={styles.workloadContainer}>
+      <label className={styles.fieldLabel}>Tải công việc Chuyên viên (Workload)</label>
+      <div className={styles.workloadGrid}>
+        {activeMembers.map((member) => {
+          const isSelected = String(member.userId) === String(selectedPrimaryAssigneeId);
+          return (
+            <div
+              key={member.userId}
+              className={`${styles.workloadCard} ${isSelected ? styles.workloadCardSelected : ""}`}
+              onClick={() => onSelectMember?.(member.userId)}
+              tabIndex={0}
+              role="button"
+            >
+              <div className={styles.memberAvatar}>
+                <Icon iconName="Contact" />
+              </div>
+              <div className={styles.memberInfo}>
+                <strong className={styles.memberName}>{member.userName}</strong>
+                <span className={styles.memberTickets}>
+                  {member.activeTicketCount} Ticket đang xử lý
+                  {member.slaRiskCount ? ` · ${member.slaRiskCount} rủi ro SLA` : ""}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {selectedMember && (
+        <div className={styles.selectedWorkloadSummary}>
+          <div className={styles.summaryTitle}>
+            <Icon iconName="UserGauge" /> Khối lượng công việc hiện tại của <strong>{selectedMember.userName}</strong>:
+          </div>
+          <div className={styles.summaryMetrics}>
+            <div className={styles.metricItem}>
+              <span>Đang xử lý:</span> <strong>{selectedMember.activeTicketCount}</strong>
+            </div>
+            <div className={styles.metricItem}>
+              <span>Waiting:</span> <strong>{selectedMember.waitingTicketCount ?? 0}</strong>
+            </div>
+            <div className={styles.metricItem}>
+              <span>Rủi ro SLA:</span> <strong className={selectedMember.slaRiskCount ? styles.textWarning : ""}>{selectedMember.slaRiskCount ?? 0}</strong>
+            </div>
+            <div className={styles.metricItem}>
+              <span>Tổng Ticket mở:</span> <strong>{selectedMember.totalOpenTickets ?? selectedMember.activeTicketCount + (selectedMember.waitingTicketCount ?? 0)}</strong>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

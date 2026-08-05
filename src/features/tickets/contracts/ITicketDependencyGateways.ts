@@ -29,6 +29,7 @@ export interface ITicketCatalogGateway {
   getSeverities(): Promise<readonly ITicketSeverityOption[]>;
   getPriorities(): Promise<readonly ITicketPriorityOption[]>;
   getTicketTypes(): Promise<readonly ITicketTypeOption[]>;
+  getSupportTeams?(): Promise<readonly { value: string; label: string }[]>;
 }
 
 export interface ITicketParticipantGateway {

@@ -276,6 +276,13 @@ export class TicketCatalogAdapter {
     const types = await this.runtime.catalogGateway.getTicketTypes();
     return mapCatalogTicketTypes(types);
   }
+
+  public async loadSupportTeams(): Promise<readonly { value: string; label: string }[]> {
+    if (this.runtime.catalogGateway.getSupportTeams) {
+      return this.runtime.catalogGateway.getSupportTeams();
+    }
+    return [];
+  }
 }
 
 /** Adapter for Ticket Queue UI */
