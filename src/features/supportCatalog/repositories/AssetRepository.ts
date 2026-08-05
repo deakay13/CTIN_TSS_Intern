@@ -262,25 +262,11 @@ export default class AssetRepository extends ListRepository {
 
   public async getTicketOptions(): Promise<{ value: string; label: string; id: number; ticketCode: string }[]> {
     try {
-      let items: any[] = [];
       const listTitle = ENV_TSS_TICKETS_LIST_TITLE || "TSS_Tickets";
-      try {
-        items = await this.getAllItems<any>(listTitle, {
-          select: ["Id", "TicketCode", "TicketNumber", "Summary"],
-          orderBy: [{ field: "Id", ascending: false }],
-        });
-      } catch {
-        try {
-          items = await this.getAllItems<any>(listTitle, {
-            orderBy: [{ field: "Id", ascending: false }],
-          });
-        } catch {
-          items = await this.getAllItems<any>(listTitle);
-        }
-      }
+      const items = await this.getAllItems<any>(listTitle);
       if (items && items.length > 0) {
         return items.map((item) => {
-          const code = item.TicketCode || item.TicketNumber || (typeof item.Id === "number" ? `TSS-${item.Id}` : "");
+          const code = item.TicketCode || item.TicketNumber || item.Title || (typeof item.Id === "number" ? `TSS-${item.Id}` : "");
           const summary = item.Summary ? ` - ${item.Summary}` : "";
           return {
             value: String(item.Id),
@@ -300,46 +286,9 @@ export default class AssetRepository extends ListRepository {
     const listTitle = ENV_TSS_DEVICE_REPLACEMENTS_LIST_TITLE || "TSS_DeviceReplacements";
     let items: any[] = [];
     try {
-      items = await this.getAllItems<any>(listTitle, {
-        select: [
-          "Id",
-          "OldDeviceId/DeviceCode",
-          "OldDeviceId/AssetCode",
-          "OldDeviceId/SerialNumberNormalized",
-          "OldDeviceId/SerialNumber",
-          "OldDeviceId/Title",
-          "OldDeviceIdId",
-          "TicketId/TicketCode",
-          "TicketId/TicketNumber",
-          "TicketIdId",
-          "NewSerial",
-          "ReplacementAt",
-          "RmaCaseNo",
-          "Note",
-        ],
-        expand: ["OldDeviceId", "TicketId"],
-        orderBy: [{ field: "Created", ascending: false }],
-      });
+      items = await this.getAllItems<any>(listTitle);
     } catch {
-      try {
-        items = await this.getAllItems<any>(listTitle, {
-          expand: ["OldDeviceId", "TicketId"],
-          orderBy: [{ field: "Created", ascending: false }],
-        });
-      } catch {
-        try {
-          items = await this.getAllItems<any>(listTitle, {
-            expand: ["OldDeviceId"],
-            orderBy: [{ field: "Created", ascending: false }],
-          });
-        } catch {
-          try {
-            items = await this.getAllItems<any>(listTitle);
-          } catch {
-            items = [];
-          }
-        }
-      }
+      items = [];
     }
 
     return items.map((item) => {

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Icon } from "@fluentui/react/lib/Icon";
 
 import ActionButton from "@core/ui/buttons/ActionButton";
 import CustomTextField from "@core/ui/fields/CustomTextField";
@@ -40,14 +41,52 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
 }) => {
   const [source, setSource] = React.useState<TicketSource>("Hotline");
   const [senderName, setSenderName] = React.useState("");
-  const [senderPhone, setSenderPhone] = React.useState("");
   const [senderEmail, setSenderEmail] = React.useState("");
   const [subject, setSubject] = React.useState("");
   const [content, setContent] = React.useState("");
   const [severity, setSeverity] = React.useState<TicketSeverity>("Medium");
+  const [sourceReferenceUrl, setSourceReferenceUrl] = React.useState("");
+  const [attachments, setAttachments] = React.useState<{ fileName: string; fileUrl: string; isImage?: boolean }[]>([]);
+  const [isDragging, setIsDragging] = React.useState(false);
+
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string>();
+
+  const handleProcessFiles = (files: File[]) => {
+    const newAtts = files.map((f) => {
+      const isImg = f.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name);
+      return {
+        fileName: f.name,
+        fileUrl: URL.createObjectURL(f),
+        isImage: isImg,
+      };
+    });
+    setAttachments((prev) => [...prev, ...newAtts]);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleProcessFiles(Array.from(e.dataTransfer.files));
+    }
+  };
+
+  const handleRemoveAttachment = (index: number) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  };
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -55,6 +94,10 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
 
     if (!senderName.trim()) {
       setErrorMsg("Vui lòng nhập Họ tên người gọi/người gửi.");
+      return;
+    }
+    if (senderEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail.trim())) {
+      setErrorMsg("Email người gửi không đúng định dạng (Ví dụ: name@company.com).");
       return;
     }
     if (!subject.trim()) {
@@ -71,19 +114,21 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
       await onSubmit({
         source,
         senderName: senderName.trim(),
-        senderPhone: senderPhone.trim() || undefined,
         senderEmail: senderEmail.trim() || undefined,
         subject: subject.trim(),
         content: content.trim(),
         severity,
+        sourceReferenceUrl: sourceReferenceUrl.trim() || undefined,
+        attachments: attachments.length > 0 ? attachments : undefined,
       });
 
       setSenderName("");
-      setSenderPhone("");
       setSenderEmail("");
       setSubject("");
       setContent("");
       setSeverity("Medium");
+      setSourceReferenceUrl("");
+      setAttachments([]);
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Không thể tạo tiếp nhận.");
@@ -94,13 +139,6 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
 
   const footer = (
     <div className={styles.modalFooter}>
-      <ActionButton
-        iconName="Cancel"
-        label="Hủy bỏ"
-        variant="ghost"
-        onClick={onClose}
-        disabled={isSubmitting}
-      />
       <ActionButton
         iconName="CheckMark"
         label={isSubmitting ? "Đang ghi nhận..." : "Ghi nhận Yêu cầu"}
@@ -144,19 +182,13 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
           />
         </div>
 
-        <div className={styles.rowThreeCols}>
+        <div className={styles.rowTwoCols}>
           <CustomTextField
             label="Họ và tên người gọi / người gửi"
             value={senderName}
             onChange={(val: string) => setSenderName(val)}
             placeholder="Ví dụ: Nguyễn Văn A (EVN)"
             required
-          />
-          <CustomTextField
-            label="Số điện thoại liên hệ"
-            value={senderPhone}
-            onChange={(val: string) => setSenderPhone(val)}
-            placeholder="090x xxx xxx"
           />
           <CustomTextField
             label="Email người gửi"
@@ -181,6 +213,98 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
           placeholder="Nhập chi tiết thông tin phản ánh từ khách hàng qua cuộc gọi Hotline hoặc tin nhắn Chat..."
           rows={4}
         />
+
+        <CustomTextField
+          label="Đường dẫn liên kết tham chiếu (SourceReferenceUrl)"
+          value={sourceReferenceUrl}
+          onChange={(val: string) => setSourceReferenceUrl(val)}
+          placeholder="https://chat.zalo.me/... hoặc https://teams.microsoft.com/..."
+        />
+
+        {/* Drag & Drop File Upload Zone (Phong cách MDM Excel Import) */}
+        <div style={{ marginTop: "12px" }}>
+          <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#323130", marginBottom: "6px" }}>
+            Tệp đính kèm / Ảnh màn hình sự cố (TSS_IntakeAttachments)
+          </label>
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onClick={() => fileInputRef.current?.click()}
+            style={{
+              background: isDragging ? "#deecf9" : "#f8f9fa",
+              border: isDragging ? "2px dashed #0078d4" : "1px dashed #0078d4",
+              borderRadius: "8px",
+              padding: "16px",
+              textAlign: "center",
+              cursor: "pointer",
+              transition: "all 0.2s ease-in-out",
+            }}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,.pdf,.docx,.xlsx,.txt,.log,.png,.jpg,.jpeg,.gif,.webp"
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                  handleProcessFiles(Array.from(e.target.files));
+                }
+              }}
+              style={{ display: "none" }}
+            />
+            <Icon
+              iconName="CloudUpload"
+              style={{ fontSize: isDragging ? 32 : 26, color: "#0078d4", marginBottom: "6px" }}
+            />
+            <div style={{ fontSize: "14px", fontWeight: 600, color: "#323130", marginBottom: "2px" }}>
+              {isDragging ? "Thả tập tin/hình ảnh vào đây" : "Kéo thả hoặc Bấm vào đây để đính kèm Tệp / Ảnh sự cố"}
+            </div>
+            <div style={{ fontSize: "12px", color: "#605e5c" }}>
+              Hỗ trợ tệp ảnh (.png, .jpg), tài liệu (.pdf, .docx, .xlsx, .txt, .log) - Tối đa 25MB/tệp
+            </div>
+          </div>
+
+          {/* Danh sách tệp đã đính kèm */}
+          {attachments.length > 0 && (
+            <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "6px" }}>
+              <span style={{ fontSize: "12px", fontWeight: 600, color: "#605e5c" }}>
+                Tệp/Hình ảnh đã đính kèm ({attachments.length}):
+              </span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                {attachments.map((att, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      background: "#eff6ff",
+                      border: "1px solid #bfdbfe",
+                      borderRadius: "6px",
+                      padding: "4px 8px",
+                      fontSize: "12px",
+                      color: "#1e40af",
+                    }}
+                  >
+                    <Icon iconName={att.isImage ? "FileImage" : "Attach"} style={{ fontSize: "14px", color: "#2563eb" }} />
+                    <span style={{ maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {att.fileName}
+                    </span>
+                    <Icon
+                      iconName="Cancel"
+                      style={{ fontSize: "11px", color: "#ef4444", cursor: "pointer", marginLeft: "4px" }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveAttachment(idx);
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </form>
     </Modal>
   );

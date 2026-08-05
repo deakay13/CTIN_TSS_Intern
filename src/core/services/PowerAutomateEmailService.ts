@@ -1,5 +1,4 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import type { AadTokenProvider } from "@microsoft/sp-http";
 import {
   ENV_POWER_AUTOMATE_FLOW_URL,
   ENV_DISABLE_NOTIFICATIONS,
@@ -8,29 +7,31 @@ import { createLogger } from "@core/helper";
 
 const logger = createLogger("PowerAutomateEmailService");
 
-const POWER_AUTOMATE_RESOURCE = "https://service.flow.microsoft.com/";
-
 export interface IEmailNotificationPayload {
   receiver: {
     email: string;
     name: string;
   };
-  cc?: {
+  cc?: Array<{
     email: string;
     name: string;
-  }[];
+  }>;
   sender?: {
     email: string;
     name: string;
   };
   subject: string;
   emailContent: string;
-  attachments?: {
+  attachments?: Array<{
     fileName: string;
     fileContent: string;
-  }[];
+  }>;
 }
 
+/**
+ * Core service cho phép gửi email thông báo qua Power Automate Webhook.
+ * Đã chuẩn hóa theo tài liệu .docs/API Email Powerautomate.txt
+ */
 export class PowerAutomateEmailService {
   private context?: WebPartContext;
 
@@ -39,7 +40,7 @@ export class PowerAutomateEmailService {
   }
 
   /**
-   * Static helper cho phép gửi mail trực tiếp tới Webhook cấu hình trong biến môi trường (.env).
+   * Send email notification via Power Automate Webhook configured in .env
    */
   public static async sendDirectEmail(
     payload: IEmailNotificationPayload,
@@ -54,9 +55,24 @@ export class PowerAutomateEmailService {
       return false;
     }
 
+    // Chuẩn hóa danh sách nhiều email nếu được phân tách bằng dấu phẩy (,) hoặc chấm phẩy (;)
+    const sanitizedEmail = payload.receiver.email
+      .split(/[,;]/)
+      .map((e) => e.trim())
+      .filter(Boolean)
+      .join("; ");
+
+    const formattedPayload: IEmailNotificationPayload = {
+      ...payload,
+      receiver: {
+        ...payload.receiver,
+        email: sanitizedEmail,
+      },
+    };
+
     logger.log("Sending direct email via Power Automate Webhook", {
-      To: `${payload.receiver.name} <${payload.receiver.email}>`,
-      Subject: payload.subject,
+      To: `${formattedPayload.receiver.name} <${formattedPayload.receiver.email}>`,
+      Subject: formattedPayload.subject,
     });
 
     try {
@@ -65,7 +81,7 @@ export class PowerAutomateEmailService {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(formattedPayload),
       });
 
       if (!response.ok) {
@@ -86,6 +102,13 @@ export class PowerAutomateEmailService {
     payload: IEmailNotificationPayload,
   ): Promise<boolean> {
     return PowerAutomateEmailService.sendDirectEmail(payload);
+  }
+
+  /**
+   * Build claims string from email (for SharePoint user identification)
+   */
+  public static buildClaims(email: string, existingClaims?: string): string {
+    return existingClaims ?? `i:0#.f|membership|${email.toLowerCase()}`;
   }
 }
 

@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import { useDebounce } from "@core/hooks/useDebounce";
 import { useIsMobile } from "@core/hooks/useIsMobile";
@@ -17,13 +18,14 @@ import IntakeRepository from "../repositories/IntakeRepository";
 import IntakeService, { type IIntakeNotificationSummary } from "../services/IntakeService";
 
 export interface IUseIntakeVMOptions {
+  context?: WebPartContext;
   service?: IntakeService;
 }
 
 export function useIntakeVM(options?: IUseIntakeVMOptions) {
   const service = React.useMemo(
-    () => options?.service ?? new IntakeService(new IntakeRepository()),
-    [options?.service],
+    () => options?.service ?? new IntakeService(new IntakeRepository(options?.context)),
+    [options?.service, options?.context],
   );
 
   const isMobile = useIsMobile();
@@ -115,11 +117,11 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
   // Calculate status counts for Tab labels
   const statusCounts = React.useMemo(() => {
     const all = allRawRequests.length;
-    const newCount = allRawRequests.filter((r) => r.status === "New").length;
-    const processingCount = allRawRequests.filter((r) => r.status === "Processing" || r.status === "Acknowledged").length;
-    const convertedCount = allRawRequests.filter((r) => r.status === "Converted").length;
-    const rejectedCount = allRawRequests.filter((r) => r.status === "Rejected").length;
-    const duplicateCount = allRawRequests.filter((r) => r.status === "Duplicate").length;
+    const newCount = allRawRequests.filter((r) => /new|mới/i.test(r.status)).length;
+    const processingCount = allRawRequests.filter((r) => /processing|acknowledged|inreview|in_review|đang xử lý/i.test(r.status)).length;
+    const convertedCount = allRawRequests.filter((r) => /converted|confirm|ticket/i.test(r.status)).length;
+    const rejectedCount = allRawRequests.filter((r) => /reject|từ chối/i.test(r.status)).length;
+    const duplicateCount = allRawRequests.filter((r) => /duplicate|trùng lặp/i.test(r.status)).length;
     return {
       all,
       new: newCount,

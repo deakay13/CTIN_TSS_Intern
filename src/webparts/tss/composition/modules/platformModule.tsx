@@ -70,7 +70,7 @@ export const usePlatformPageModule = (
           />
         ),
         intakeRequest: (
-          <IntakeRoutePage />
+          <IntakeRoutePage context={context} />
         ),
         tickets: (
           <ListPage access={adm.access} dataSource={platform.ticketDataSource} />
