@@ -36,7 +36,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
     : undefined;
 
   return (
-    <PageLayout title={vm.ticket.ticketNumber} description={vm.ticket.summary}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <InlineAlert type="error" message={vm.error} />
       <TicketDetailSummary ticket={vm.ticket} />
       {workflowActions && <TicketWorkflowActions
@@ -59,6 +59,6 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
         ticketId={vm.ticket.id}
       />}
       <TicketTimeline events={vm.events} />
-    </PageLayout>
+    </div>
   );
 };

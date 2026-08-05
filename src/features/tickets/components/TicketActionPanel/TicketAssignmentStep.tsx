@@ -99,8 +99,8 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
                 !vm.values.assignedTeamId
                   ? "Vui lòng chọn nhóm xử lý trước..."
                   : primaryAssigneeOptions.length === 0
-                  ? "Không có chuyên viên khả dụng"
-                  : "Chọn chuyên viên xử lý chính..."
+                    ? "Không có chuyên viên khả dụng"
+                    : "Chọn chuyên viên xử lý chính..."
               }
               required
               searchable
@@ -148,9 +148,8 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
                     return (
                       <label
                         key={member.userId}
-                        className={`${styles.collaboratorCheckItem} ${
-                          isChecked ? styles.collaboratorChecked : ""
-                        }`}
+                        className={`${styles.collaboratorCheckItem} ${isChecked ? styles.collaboratorChecked : ""
+                          }`}
                       >
                         <input
                           type="checkbox"
