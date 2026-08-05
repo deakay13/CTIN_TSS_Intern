@@ -34,6 +34,11 @@ interface IReportDimensionDropdownProps {
 
 const UTC_PLUS_SEVEN_MS = 7 * 60 * 60 * 1000;
 
+const isSameCalendarDate = (left: Date, right: Date): boolean =>
+  left.getUTCFullYear() === right.getUTCFullYear() &&
+  left.getUTCMonth() === right.getUTCMonth() &&
+  left.getUTCDate() === right.getUTCDate();
+
 const DATE_PICKER_STRINGS: IDatePickerStrings = {
   months: [
     "Tháng Một", "Tháng Hai", "Tháng Ba", "Tháng Tư", "Tháng Năm", "Tháng Sáu",
@@ -70,7 +75,11 @@ const queryInstantToCalendarDate = (value: string, isExclusiveEnd = false): Date
   if (!Number.isFinite(instant)) return undefined;
   const localParts = new Date(instant + UTC_PLUS_SEVEN_MS);
   const isExactMidnight = localParts.getUTCHours() === 0 && localParts.getUTCMinutes() === 0 && localParts.getUTCSeconds() === 0;
-  const day = (isExclusiveEnd && isExactMidnight) ? localParts.getUTCDate() - 1 : localParts.getUTCDate();
+  const currentLocalDate = new Date(Date.now() + UTC_PLUS_SEVEN_MS);
+  const isCurrentLocalDay = isSameCalendarDate(localParts, currentLocalDate);
+  const day = (isExclusiveEnd && isExactMidnight && !isCurrentLocalDay)
+    ? localParts.getUTCDate() - 1
+    : localParts.getUTCDate();
   return new Date(
     localParts.getUTCFullYear(),
     localParts.getUTCMonth(),

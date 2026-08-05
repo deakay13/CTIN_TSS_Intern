@@ -189,7 +189,9 @@ describe("ReportDashboardPage", () => {
     const renderer = create(React.createElement(ReportDashboardView, { vm: createVM() }));
 
     expect(renderer.root.findByType("h1").children).toContain("Tổng quan báo cáo");
-    expect(textContent(renderer)).toContain("Từ 01/07/2026 đến trước 31/07/2026");
+    expect(textContent(renderer)).toContain("Từ 02/07/2026 đến 31/07/2026");
+    expect(textContent(renderer)).toContain("Dữ liệu đến");
+    expect(textContent(renderer)).toContain("31/07/2026 15:20");
     expect(renderer.root.findAll((node) => node.props["data-metric"] !== undefined))
       .toHaveLength(10);
     expect(renderer.root.findByProps({ "data-metric": "breached" }).findByType("strong").children)
@@ -227,8 +229,8 @@ describe("ReportDashboardPage", () => {
       }),
     }));
 
-    expect(textContent(renderer)).toContain("Từ 01/06/2026 đến trước 30/06/2026");
-    expect(textContent(renderer)).not.toContain("Từ 15/06/2026 đến trước 15/07/2026");
+    expect(textContent(renderer)).toContain("Từ 01/06/2026 đến 29/06/2026");
+    expect(textContent(renderer)).not.toContain("Từ 15/06/2026 đến 14/07/2026");
     expect(textContent(renderer)).not.toContain("Từ 10/06/2026");
   });
 

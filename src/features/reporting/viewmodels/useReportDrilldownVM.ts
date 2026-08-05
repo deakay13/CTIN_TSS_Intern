@@ -149,6 +149,17 @@ export const useReportDrilldownVM = ({
       setSlaRiskState(rows.length === 0 ? { kind: "empty" } : { kind: "ready", rows });
     } catch (error) {
       if (generation === slaGenerationRef.current && !controller.signal.aborted && !isAbort(error) && mountedRef.current) {
+        console.error("[useReportDrilldownVM:SlaRiskError]", JSON.stringify({
+          tag: "useReportDrilldownVM:SlaRiskError",
+          timestamp: new Date().toISOString(),
+          error: error instanceof Error ? {
+            name: error.name,
+            message: error.message,
+            stack: error.stack,
+          } : String(error),
+          asOfUtc: context.asOfUtc,
+          query: context.query,
+        }, null, 2));
         setSlaRiskState({ kind: "error", message: safeMessage(error) });
       }
     } finally {

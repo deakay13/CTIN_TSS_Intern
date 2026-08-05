@@ -7,7 +7,7 @@ describe("ReportDetailQueryBuilder", () => {
       resolvedFilter,
       query.dateRange.toExclusive,
     );
-    expect(filter).toContain("Created lt '2026-07-31T17:00:00.000Z'");
+    expect(filter).toContain(`Created lt '${query.dateRange.toExclusive}'`);
     expect(filter).not.toContain(" ne ");
   });
 

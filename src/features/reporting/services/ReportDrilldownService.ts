@@ -105,6 +105,16 @@ export class ReportDrilldownService {
 
   private rethrowSafe(error: unknown): never {
     if (error instanceof Error && error.name === "AbortError") throw error;
+    console.error("[ReportDrilldownService:Error]", JSON.stringify({
+      tag: "ReportDrilldownService:Error",
+      timestamp: new Date().toISOString(),
+      error: error instanceof Error ? {
+        name: error.name,
+        message: error.message,
+        stack: error.stack,
+        ...(error as unknown as Record<string, unknown>),
+      } : String(error),
+    }, null, 2));
     throw new Error("REPORT_DETAIL_QUERY_FAILED");
   }
 

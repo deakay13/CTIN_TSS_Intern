@@ -47,18 +47,18 @@ export class ReportQueryService {
     }
 
     const localNow = new Date(now.getTime() + UTC_PLUS_SEVEN_MS);
-    const completedDayEndLocal = new Date(Date.UTC(
+    const currentDayStartLocal = new Date(Date.UTC(
       localNow.getUTCFullYear(),
       localNow.getUTCMonth(),
       localNow.getUTCDate(),
     ));
-    const completedDayStartLocal = new Date(completedDayEndLocal.getTime());
-    completedDayStartLocal.setUTCDate(completedDayStartLocal.getUTCDate() - 30);
+    const firstIncludedDayStartLocal = new Date(currentDayStartLocal.getTime());
+    firstIncludedDayStartLocal.setUTCDate(firstIncludedDayStartLocal.getUTCDate() - 29);
 
     return this.normalize({
       dateRange: {
-        fromInclusive: new Date(completedDayStartLocal.getTime() - UTC_PLUS_SEVEN_MS).toISOString(),
-        toExclusive: new Date(completedDayEndLocal.getTime() - UTC_PLUS_SEVEN_MS).toISOString(),
+        fromInclusive: new Date(firstIncludedDayStartLocal.getTime() - UTC_PLUS_SEVEN_MS).toISOString(),
+        toExclusive: now.toISOString(),
         timeZone: REPORT_TIME_ZONE,
       },
       filter: this.createEmptyFilter(),

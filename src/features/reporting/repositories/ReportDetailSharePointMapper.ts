@@ -168,11 +168,18 @@ export class ReportDetailSharePointMapper {
   }
 
   private positiveSeverityLevel(value: unknown): number {
-    const normalized = this.requiredText(value).trim();
-    if (!/^[1-9]\d*$/.test(normalized)) this.fail();
-    const level = Number(normalized);
-    if (!Number.isSafeInteger(level)) this.fail();
-    return level;
+    if (typeof value === "number" && Number.isInteger(value) && value > 0 && Number.isSafeInteger(value)) {
+      return value;
+    }
+    if (typeof value === "string") {
+      const normalized = value.trim();
+      if (/^[1-9]\d*$/.test(normalized)) {
+        const level = Number(normalized);
+        if (Number.isSafeInteger(level)) return level;
+      }
+    }
+    console.warn("[positiveSeverityLevel Fallback] Invalid or missing Level value:", value);
+    return 99;
   }
 
   private record(value: unknown): Record<string, unknown> {

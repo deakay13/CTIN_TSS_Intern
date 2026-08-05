@@ -193,11 +193,11 @@ describe("ReportFilterPanel", () => {
 
     expect(vm.updateDraftDateRange).toHaveBeenNthCalledWith(1, {
       fromInclusive: "2026-06-14T17:00:00.000Z",
-      toExclusive: "2026-07-30T17:00:00.000Z",
+      toExclusive: "2026-07-31T10:00:00.000Z",
       timeZone: "Asia/Ho_Chi_Minh",
     });
     expect(vm.updateDraftDateRange).toHaveBeenNthCalledWith(2, {
-      fromInclusive: "2026-06-30T17:00:00.000Z",
+      fromInclusive: "2026-07-01T17:00:00.000Z",
       toExclusive: "2026-07-16T17:00:00.000Z",
       timeZone: "Asia/Ho_Chi_Minh",
     });

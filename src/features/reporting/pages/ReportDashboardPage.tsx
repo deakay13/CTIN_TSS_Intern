@@ -62,8 +62,21 @@ const formatReportDate = (value: string): string | undefined => {
 
 const formatAppliedPeriod = (dateRange: IReportDateRange): string => {
   const from = formatReportDate(dateRange.fromInclusive);
-  const to = formatReportDate(dateRange.toExclusive);
-  return from && to ? `Từ ${from} đến trước ${to}` : "Kỳ báo cáo đã áp dụng";
+  const toInstant = Date.parse(dateRange.toExclusive);
+  if (!from || !Number.isFinite(toInstant)) return "Kỳ báo cáo đã áp dụng";
+
+  const localTo = new Date(toInstant + UTC_PLUS_SEVEN_MS);
+  const isExactLocalMidnight = localTo.getUTCHours() === 0 &&
+    localTo.getUTCMinutes() === 0 && localTo.getUTCSeconds() === 0;
+  const currentLocal = new Date(Date.now() + UTC_PLUS_SEVEN_MS);
+  const isCurrentLocalDay = localTo.getUTCFullYear() === currentLocal.getUTCFullYear() &&
+    localTo.getUTCMonth() === currentLocal.getUTCMonth() &&
+    localTo.getUTCDate() === currentLocal.getUTCDate();
+  const displayedTo = formatReportDate(new Date(
+    isExactLocalMidnight && !isCurrentLocalDay ? toInstant - 1 : toInstant,
+  ).toISOString());
+
+  return displayedTo ? `Từ ${from} đến ${displayedTo}` : "Kỳ báo cáo đã áp dụng";
 };
 
 const formatGeneratedAt = (value: string): string => {
@@ -146,6 +159,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         <div className={styles.period}>
           <span>Kỳ báo cáo</span>
           <strong>{formatAppliedPeriod(vm.displayedQuery.dateRange)}</strong>
+          {vm.generatedAt && <span>Dữ liệu đến {formatGeneratedAt(vm.generatedAt)}</span>}
         </div>
         <ReportBuildStatus state={vm.state} />
       </div>
