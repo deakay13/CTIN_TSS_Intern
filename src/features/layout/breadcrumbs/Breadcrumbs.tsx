@@ -21,6 +21,7 @@ const pageIcons: { [key: string]: string } = {
   weekly: "CalendarWorkWeek",
   export: "ExcelDocument",
   plans: "TaskManager",
+  "sla-policies": "Timer",
 };
 
 const displayNameMap: Record<string, string> = {
@@ -36,6 +37,7 @@ const displayNameMap: Record<string, string> = {
   weekly: "Báo cáo tuần",
   export: "Xuất báo cáo",
   plans: "Kế hoạch",
+  "sla-policies": "Chính sách SLA",
 };
 
 const getPageIcon = (pageName: string): string => {
