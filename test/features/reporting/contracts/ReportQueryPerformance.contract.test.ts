@@ -90,7 +90,9 @@ type DetailReader = IReportDetailReadService & QueryRepository;
 const createDetailRepository = (): DetailReader => {
   const data = new SharePointReportDetailRepository({} as never);
   const source = { loadSourceData: async () => detailSource };
-  const detail = new ReportDetailReadService(data, source);
+  const detail = new ReportDetailReadService(data, source, {
+    loadByTicketIds: async () => [],
+  });
   const workload = new ReportWorkloadReadService(data, source);
   const repository = Object.assign(detail, { loadWorkload: workload.loadWorkload.bind(workload) }) as unknown as DetailReader;
   (repository as any).getItems = data.getItems.bind(data);

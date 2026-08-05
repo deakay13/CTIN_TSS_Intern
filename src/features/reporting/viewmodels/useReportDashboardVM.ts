@@ -286,6 +286,12 @@ export const useReportDashboardVM = ({
     error: unknown,
     previous: IReportDashboardState,
   ): void => {
+    console.log("[TSS_REPORT_DASHBOARD_ERROR]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      error: error instanceof Error ? error.message : String(error),
+      name: error instanceof Error ? error.name : undefined,
+      stack: error instanceof Error ? error.stack : undefined,
+    }, null, 2));
     if (error instanceof Error && error.name === "AbortError") {
       restoreAfterCancel(previous);
     } else if (previous.metrics) {
@@ -415,9 +421,15 @@ export const useReportDashboardVM = ({
   }, []);
 
   const applyQuery = React.useCallback(async (candidate: IReportQuery): Promise<void> => {
-    let normalized: IReportQuery;
+    const normalized = servicesRef.current.query.normalize(candidate);
+    // eslint-disable-next-line no-console
+    console.log("[TSS_REPORT_FILTER_APPLY_DEBUG]", JSON.stringify({
+      rawQuery: candidate,
+      normalizedQuery: normalized,
+    }, null, 2));
+
+
     try {
-      normalized = servicesRef.current.query.normalize(candidate);
       if (!optionsRef.current) {
         const nextErrors = createOptionErrors(REPORT_FILTER_OPTION_LOAD_GROUPS);
         optionErrorsRef.current = nextErrors;
@@ -524,6 +536,12 @@ export const useReportDashboardVM = ({
         applyResult(result, rebuildQuery);
       }
     } catch (error) {
+      console.log("[TSS_REPORT_REBUILD_ERROR]", JSON.stringify({
+        timestamp: new Date().toISOString(),
+        error: error instanceof Error ? error.message : String(error),
+        name: error instanceof Error ? error.name : undefined,
+        stack: error instanceof Error ? error.stack : undefined,
+      }, null, 2));
       if (!isCurrentRebuild()) return;
       if (error instanceof Error && error.name === "AbortError") {
         restoreAfterCancel(previous);

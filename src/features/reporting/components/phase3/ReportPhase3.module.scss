@@ -56,6 +56,122 @@
   margin: 0;
 }
 
+.printPreviewRoot {
+  inset: 0;
+  position: fixed;
+  z-index: 200001;
+}
+
+.printPreviewBackdrop {
+  background: rgba(0, 0, 0, 0.52);
+  inset: 0;
+  position: absolute;
+}
+
+.printPreviewDialog {
+  inset: 24px;
+  overflow: auto;
+  position: absolute;
+}
+
+.printPreviewActions {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  border-radius: 6px 6px 0 0;
+  display: grid;
+  gap: 8px;
+  margin: 0 auto;
+  max-width: 1240px;
+  padding: 12px 16px;
+}
+
+.printPreviewActions :global(.ms-Button) {
+  min-height: 44px;
+}
+
+.printPreviewError {
+  color: #a4262c;
+  margin: 0;
+}
+
+.printDocument {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  margin: 0 auto 24px;
+  max-width: 1240px;
+  padding: 24px;
+}
+
+.printHeader h1,
+.printHeader h2 {
+  color: #323130;
+}
+
+.printHeader h1 {
+  font-size: 24px;
+  margin: 0 0 16px;
+}
+
+.printHeader h2 {
+  font-size: 16px;
+  margin: 20px 0 8px;
+}
+
+.printMetadata,
+.printFilters {
+  display: grid;
+  gap: 8px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.printMetadata div,
+.printFilters div {
+  min-width: 0;
+}
+
+.printMetadata dt,
+.printFilters dt {
+  color: #605e5c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.printMetadata dd,
+.printFilters dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.printEmptyState {
+  border: 1px solid #edebe9;
+  margin: 20px 0 0;
+  padding: 16px;
+}
+
+.printTableWrap {
+  margin-top: 20px;
+  overflow-x: auto;
+}
+
+.printTable {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.printTable th,
+.printTable td {
+  border: 1px solid #c8c6c4;
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.printTable th {
+  background: #f3f2f1;
+  font-weight: 600;
+}
+
 @media (min-width: 769px) and (max-width: 1024px) {
   .exportSection {
     padding: 14px;
@@ -72,5 +188,120 @@
   .exportActions :global(.ms-Button),
   .dialogActions :global(.ms-Button) {
     width: 100%;
+  }
+
+  .printPreviewDialog {
+    inset: 8px;
+  }
+
+  .printPreviewActions,
+  .printDocument {
+    padding: 12px;
+  }
+
+  .printMetadata,
+  .printFilters {
+    grid-template-columns: 1fr;
+  }
+
+  .printTableWrap {
+    overflow: visible;
+  }
+
+  .printTable,
+  .printTable tbody,
+  .printTable tr,
+  .printTable td {
+    display: block;
+    width: 100%;
+  }
+
+  .printTable thead {
+    border: 0;
+    clip: rect(0 0 0 0);
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    width: 1px;
+  }
+
+  .printTable tr {
+    border: 1px solid #c8c6c4;
+    margin-bottom: 12px;
+  }
+
+  .printTable td {
+    border-width: 0 0 1px;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(112px, 40%) 1fr;
+  }
+
+  .printTable td::before {
+    color: #605e5c;
+    content: attr(data-label);
+    font-weight: 600;
+  }
+}
+
+@media print {
+  :global(body[data-report-print-active]) > :not([data-report-print-root]) {
+    display: none !important;
+  }
+
+  .printPreviewRoot,
+  .printPreviewDialog {
+    inset: auto;
+    overflow: visible;
+    position: static;
+  }
+
+  .printPreviewBackdrop,
+  .printPreviewActions {
+    display: none;
+  }
+
+  .printDocument {
+    border: 0;
+    margin: 0;
+    max-width: none;
+    padding: 0;
+  }
+
+  .printTableWrap {
+    overflow: visible;
+  }
+
+  .printTable thead {
+    display: table-header-group;
+  }
+
+  .printTable {
+    display: table;
+  }
+
+  .printTable tbody {
+    display: table-row-group;
+  }
+
+  .printTable tr {
+    display: table-row;
+  }
+
+  .printTable td,
+  .printTable th {
+    display: table-cell;
+    width: auto;
+  }
+
+  .printTable td::before {
+    display: none;
+  }
+
+  .printTable tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

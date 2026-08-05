@@ -158,7 +158,7 @@ describe("ReportFilterPanel", () => {
     ]);
     expect(renderer.root.findAllByType(DatePicker).map((control) => control.props.label)).toEqual([
       "Từ ngày",
-      "Đến trước ngày",
+      "Đến ngày",
     ]);
     expect(renderer.root.findByProps({ "data-layout": "report-filter-panel" }).props.role)
       .toBe("region");
@@ -198,10 +198,11 @@ describe("ReportFilterPanel", () => {
     });
     expect(vm.updateDraftDateRange).toHaveBeenNthCalledWith(2, {
       fromInclusive: "2026-06-30T17:00:00.000Z",
-      toExclusive: "2026-07-15T17:00:00.000Z",
+      toExclusive: "2026-07-16T17:00:00.000Z",
       timeZone: "Asia/Ho_Chi_Minh",
     });
   });
+
 
   it("disables Apply and announces an invalid date range next to the filters", () => {
     const renderer = renderPanel(createVM({

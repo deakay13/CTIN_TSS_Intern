@@ -13,6 +13,7 @@ import {
 import * as React from "react";
 
 import type { IReportSlaRiskRow } from "../../domain/models/ReportDetailModels";
+import ReportSlaRiskPresentationPolicy from "../../domain/policies/ReportSlaRiskPresentationPolicy";
 import type { IReportSlaRiskState } from "../../viewmodels/useReportDrilldownVM";
 import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
@@ -35,6 +36,12 @@ const formatSlaStatus = (status: IReportSlaRiskRow["slaStatus"]): string => stat
 
 const formatRemaining = (remainingMinutes: number | undefined): string =>
   remainingMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : `${remainingMinutes.toLocaleString("vi-VN")} phút`;
+
+const presentationPolicy = new ReportSlaRiskPresentationPolicy();
+
+const formatAssignee = (row: IReportSlaRiskRow): string => presentationPolicy.isUnassigned(row)
+  ? "Chưa phân công"
+  : row.assigneeEmail!.trim();
 
 export const formatSlaDeadline = (value: string | undefined): string => {
   if (!value) return REPORT_UNAVAILABLE_DISPLAY;
@@ -62,6 +69,8 @@ const SlaRiskRow: React.FC<{ readonly row: IReportSlaRiskRow; readonly onOpenTic
       <div><dt>Dự án</dt><dd>{row.projectCode}</dd></div>
       <div><dt>Thời gian còn lại</dt><dd>{formatRemaining(row.remainingMinutes)}</dd></div>
       <div><dt>Hạn xử lý</dt><dd>{formatSlaDeadline(row.resolutionDueAt)}</dd></div>
+      <div><dt>Người xử lý</dt><dd>{formatAssignee(row)}</dd></div>
+      <div><dt>Gợi ý</dt><dd>{presentationPolicy.guidance(row)}</dd></div>
     </dl>
     <PrimaryButton aria-label={`Mở phiếu ${row.ticketCode}`} className={styles.actionButton} data-ticket-action={row.ticketId} onClick={() => onOpenTicket(row.ticketId)} text="Mở phiếu" />
   </li>
@@ -96,6 +105,7 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
     );
   }
 
+  const summary = presentationPolicy.summarize(state.rows);
   const columns: IColumn[] = [
     { key: "ticket", name: "Mã phiếu", fieldName: "ticketCode", minWidth: 104, isResizable: true },
     {
@@ -106,6 +116,8 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
     { key: "project", name: "Dự án", fieldName: "projectCode", minWidth: 90, isResizable: true },
     { key: "remaining", name: "Thời gian còn lại", minWidth: 125, onRender: (row: IReportSlaRiskRow) => formatRemaining(row.remainingMinutes) },
     { key: "deadline", name: "Hạn xử lý", minWidth: 135, onRender: (row: IReportSlaRiskRow) => formatSlaDeadline(row.resolutionDueAt) },
+    { key: "assignee", name: "Người xử lý", minWidth: 150, onRender: (row: IReportSlaRiskRow) => formatAssignee(row) },
+    { key: "guidance", name: "Gợi ý", minWidth: 205, onRender: (row: IReportSlaRiskRow) => presentationPolicy.guidance(row) },
     {
       key: "action", name: "Thao tác", minWidth: 110,
       onRender: (row: IReportSlaRiskRow) => <PrimaryButton aria-label={`Mở phiếu ${row.ticketCode}`} className={styles.actionButton} data-ticket-action={row.ticketId} onClick={() => onOpenTicket(row.ticketId)} text="Mở phiếu" />,
@@ -114,6 +126,28 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
 
   return (
     <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
+      <div aria-label="Tóm tắt nguy cơ vi phạm SLA" className={styles.slaRiskSummary} role="group">
+        <div aria-label={`Đã vi phạm SLA: ${summary.breached}`} className={`${styles.slaRiskSummaryCard} ${styles.slaRiskSummaryBreached}`} data-sla-risk-summary="breached" data-summary-count={summary.breached}>
+          <Icon aria-hidden iconName="Warning" />
+          <span className={styles.slaRiskSummaryValue}>{summary.breached}</span>
+          <span className={styles.slaRiskSummaryLabel}>Đã vi phạm SLA</span>
+        </div>
+        <div aria-label={`Có nguy cơ: ${summary.atRisk}`} className={`${styles.slaRiskSummaryCard} ${styles.slaRiskSummaryRisk}`} data-sla-risk-summary="at-risk" data-summary-count={summary.atRisk}>
+          <Icon aria-hidden iconName="Warning" />
+          <span className={styles.slaRiskSummaryValue}>{summary.atRisk}</span>
+          <span className={styles.slaRiskSummaryLabel}>Có nguy cơ</span>
+        </div>
+        <div aria-label={`Nghiêm trọng: ${summary.critical}`} className={`${styles.slaRiskSummaryCard} ${styles.slaRiskSummaryCritical}`} data-sla-risk-summary="critical" data-summary-count={summary.critical}>
+          <Icon aria-hidden iconName="Warning" />
+          <span className={styles.slaRiskSummaryValue}>{summary.critical}</span>
+          <span className={styles.slaRiskSummaryLabel}>Nghiêm trọng</span>
+        </div>
+        <div aria-label={`Chưa phân công: ${summary.unassigned}`} className={`${styles.slaRiskSummaryCard} ${styles.slaRiskSummaryUnassigned}`} data-sla-risk-summary="unassigned" data-summary-count={summary.unassigned}>
+          <Icon aria-hidden iconName="Contact" />
+          <span className={styles.slaRiskSummaryValue}>{summary.unassigned}</span>
+          <span className={styles.slaRiskSummaryLabel}>Chưa phân công</span>
+        </div>
+      </div>
       {layoutMode === "mobile" ? (
         <ul aria-label="Danh sách phiếu có nguy cơ vi phạm SLA" className={styles.cardList} data-focus-target="sla-risk-mobile" ref={focusTargetRef as React.RefObject<HTMLUListElement>} tabIndex={-1}>
           {state.rows.map((row) => <SlaRiskRow key={row.ticketId} onOpenTicket={onOpenTicket} row={row} />)}

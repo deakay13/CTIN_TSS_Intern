@@ -1,5 +1,6 @@
 import type {
   IReportCustomerProjectMetrics,
+  IReportDimensionCount,
   IReportSlaTimelineMetrics,
   IReportWorkloadRow,
 } from "../domain/models/ReportDetailModels";
@@ -85,8 +86,10 @@ const CUSTOMER_COLUMNS: readonly IReportExportColumn[] = [
   { key: "slaMetCount", label: "SLA đạt" },
   { key: "slaBreachedCount", label: "SLA vi phạm" },
   { key: "slaNotConfiguredCount", label: "Chưa cấu hình SLA" },
-  { key: "responseTimeMinutes", label: "Thời gian phản hồi (phút)" },
-  { key: "resolutionTimeMinutes", label: "Thời gian xử lý (phút)" },
+  { key: "responseTimeMinutes", label: "Thời gian phản hồi trung bình (phút)" },
+  { key: "resolutionTimeMinutes", label: "Thời gian giải quyết trung bình (phút)" },
+  { key: "topTicketTypes", label: "Loại phiếu hàng đầu" },
+  { key: "topRootCauses", label: "Nguyên nhân gốc hàng đầu" },
 ];
 
 const SLA_COLUMNS: readonly IReportExportColumn[] = [
@@ -126,6 +129,11 @@ const numberOrNull = (value: unknown): number | null =>
 
 const stringOrNull = (value: unknown): string | null =>
   typeof value === "string" && value.length > 0 ? value : null;
+
+const dimensionsOrNull = (values: readonly IReportDimensionCount[]): string | null =>
+  values.length === 0
+    ? null
+    : values.map((value) => `${value.key}: ${value.count}`).join("; ");
 
 const frozenDataset = (
   columns: readonly IReportExportColumn[],
@@ -268,6 +276,8 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
       slaNotConfiguredCount: numberOrNull(row.slaNotConfiguredCount),
       responseTimeMinutes: numberOrNull(row.responseTimeMinutes),
       resolutionTimeMinutes: numberOrNull(row.resolutionTimeMinutes),
+      topTicketTypes: dimensionsOrNull(row.topTicketTypes),
+      topRootCauses: dimensionsOrNull(row.topRootCauses),
     })));
   }
 

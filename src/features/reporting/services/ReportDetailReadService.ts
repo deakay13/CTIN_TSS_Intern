@@ -214,6 +214,18 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       signal: request.signal,
     });
+    // eslint-disable-next-line no-console
+    console.log("[SLA Timeline Detail Debug] Timeline Source Data:", JSON.stringify({
+      ticketSlaCount: timeline.ticketSla.length,
+      ticketSla: timeline.ticketSla,
+      slaDefinitionsCount: timeline.slaDefinitions.length,
+      slaDefinitions: timeline.slaDefinitions,
+      eventsCount: timeline.events.length,
+      events: timeline.events,
+      escalationsCount: timeline.escalations.length,
+      escalations: timeline.escalations,
+    }, null, 2));
+
     const ticketsById = this.indexUnique(source.tickets, (ticket) => ticket.id);
     const ticketSlaById = this.indexUnique(timeline.ticketSla, (row) => row.ticketSlaId);
     const ticketSlaByTicketId = this.indexUnique(timeline.ticketSla, (row) => row.ticketId);
@@ -250,7 +262,11 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       if ((ticket.currentStatus === "Cancelled" || ticket.currentStatus === "Soft Deleted") && !terminalAt) return [];
       return [{ ticketSlaId: snapshot.ticketSlaId, ticketId: snapshot.ticketId, startedAt: snapshot.startedAt, terminalAt, ...dimensions }];
     });
-    return this.customerSlaPolicy.timeline({
+
+    // eslint-disable-next-line no-console
+    console.log("[SLA Timeline Detail Debug] Mapped Denominator ticketSla:", JSON.stringify(ticketSla, null, 2));
+
+    const result = this.customerSlaPolicy.timeline({
       fromInclusiveUtc: normalizedQuery.dateRange.fromInclusive,
       toExclusiveUtc: normalizedQuery.dateRange.toExclusive,
       cutoverAtUtc: this.slaNotificationCutoverAt(),
@@ -258,6 +274,11 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       events: timeline.events.map((event) => ({ id: event.id, ticketSlaId: event.ticketSlaId, occurredAt: event.occurredAt, eventType: event.eventType })),
       escalations: timeline.escalations.map((event) => ({ id: event.id, ticketSlaId: event.ticketSlaId, occurredAt: event.occurredAt })),
     });
+
+    // eslint-disable-next-line no-console
+    console.log("[SLA Timeline Detail Debug] Final Computed Timeline Result:", JSON.stringify(result, null, 2));
+    return result;
+
   }
 
   private slaNotificationCutoverAt(): string | undefined {
@@ -293,12 +314,15 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         signal,
       });
     } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error("[TSS_REPORT_DETAIL_READ_ERROR]", error);
       if (error instanceof Error && error.name === "AbortError") throw error;
       if (error instanceof Error && /REPORT_(TICKET_BUDGET_EXCEEDED|RELATED_BUDGET_EXCEEDED|TIMEOUT)/.test(error.message)) {
         throw new Error("REPORT_DETAIL_BUDGET_EXCEEDED");
       }
       throw new Error("REPORT_DETAIL_SOURCE_UNAVAILABLE");
     }
+
   }
 
   private reconstruct(query: IReportQuery, source: IReportSourceData, buildStartedAt: string) {

@@ -67,20 +67,14 @@ const request = {
     },
   },
   resolvedFilter,
+  groupOptions: {
+    teams: [{ id: 31, key: "team-l1", label: "Đội L1" }],
+    assignees: [{ id: 41, key: "engineer@ctin.vn", label: "Nguyễn Văn A", teamIds: [31] }],
+  },
 };
 
 describe("ReportWorkloadReadService", () => {
-  let consoleLog: jest.SpyInstance;
-
-  beforeEach(() => {
-    consoleLog = jest.spyOn(console, "log").mockImplementation();
-  });
-
-  afterEach(() => {
-    consoleLog.mockRestore();
-  });
-
-  it("counts a Breached ticket that was active at cutoff even when it closed afterwards", async () => {
+  it("counts a Breached ticket that was active at cutoff, uses option labels, and reads Worklogs for the selected period", async () => {
     const loadSourceData = jest.fn().mockResolvedValue(source({
       tickets: [ticket({ currentStatus: "Closed" })],
       statusActivities: [statusActivity()],
@@ -91,11 +85,39 @@ describe("ReportWorkloadReadService", () => {
     const rows = await service.loadWorkload(request);
 
     expect(rows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ groupKind: "SupportTeam", overdue: { kind: "count", value: 1 } }),
-      expect.objectContaining({ groupKind: "Engineer", overdue: { kind: "count", value: 1 } }),
+      expect.objectContaining({ groupKind: "SupportTeam", groupLabel: "Đội L1", overdue: { kind: "count", value: 1 } }),
+      expect.objectContaining({ groupKind: "Engineer", groupLabel: "Nguyễn Văn A", overdue: { kind: "count", value: 1 } }),
     ]));
     expect(loadSourceData).toHaveBeenCalledTimes(1);
     expect(loadWorklogs).toHaveBeenCalledTimes(1);
+    expect(loadWorklogs).toHaveBeenCalledWith(expect.objectContaining({
+      ticketIds: [1],
+      fromInclusiveUtc: "2026-07-01T00:00:00.000Z",
+      toExclusiveUtc: cutoff,
+    }));
+  });
+
+  it("uses stable identifiers when an option snapshot has no matching label and does not log raw Workload data", async () => {
+    const consoleLog = jest.spyOn(console, "log").mockImplementation();
+    const service = new ReportWorkloadReadService(
+      { loadWorklogs: jest.fn().mockResolvedValue([]) },
+      { loadSourceData: jest.fn().mockResolvedValue(source()) },
+    );
+
+    try {
+      const rows = await service.loadWorkload({
+        ...request,
+        groupOptions: { teams: [], assignees: [] },
+      });
+
+      expect(rows).toEqual(expect.arrayContaining([
+        expect.objectContaining({ groupKind: "SupportTeam", groupLabel: "31" }),
+        expect.objectContaining({ groupKind: "Engineer", groupLabel: "engineer@ctin.vn" }),
+      ]));
+      expect(consoleLog).not.toHaveBeenCalled();
+    } finally {
+      consoleLog.mockRestore();
+    }
   });
 
   it.each([

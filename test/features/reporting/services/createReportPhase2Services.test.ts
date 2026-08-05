@@ -8,9 +8,14 @@ jest.mock("../../../../src/features/reporting/repositories/SharePointReportRepos
   __esModule: true,
   default: jest.fn(),
 }));
+jest.mock("../../../../src/features/reporting/repositories/SharePointReportRootCauseRepository", () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
 
 import ReportFilterOptionService from "../../../../src/features/reporting/services/ReportFilterOptionService";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
+import SharePointReportRootCauseRepository from "../../../../src/features/reporting/repositories/SharePointReportRootCauseRepository";
 import { createReportPhase2Services } from "../../../../src/features/reporting/services/createReportPhase2Services";
 
 it("creates capability-gated phase-two service entry points", () => {
@@ -28,4 +33,5 @@ it("creates capability-gated phase-two service entry points", () => {
   expect(typeof bundle.workload.load).toBe("function");
   expect(typeof bundle.customerProject.load).toBe("function");
   expect(typeof bundle.slaTimeline.load).toBe("function");
+  expect(SharePointReportRootCauseRepository).toHaveBeenCalledWith(expect.any(Object));
 });

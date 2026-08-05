@@ -105,7 +105,8 @@ const idsFromFilter = (options: IListQueryOptions): number[] =>
 const createRepository = (reportSource: IReportSourceData = source, sourceOverride?: { loadSourceData: jest.Mock }) => {
   const data = new SharePointReportDetailRepository({} as never);
   const sourceRepository = sourceOverride ?? { loadSourceData: jest.fn().mockResolvedValue(reportSource) };
-  const detail = new ReportDetailReadService(data, sourceRepository);
+  const rootCauseRepository = { loadByTicketIds: jest.fn().mockResolvedValue([]) };
+  const detail = new ReportDetailReadService(data, sourceRepository, rootCauseRepository);
   const workload = new ReportWorkloadReadService(data, sourceRepository);
   const aggregate = Object.assign(detail, { loadWorkload: workload.loadWorkload.bind(workload) }) as typeof detail & Pick<ReportWorkloadReadService, "loadWorkload"> & Pick<SharePointReportDetailRepository,
     "getItems" | "getItemsByUrl" | "getAllItems" | "addItem" | "updateItem" | "deleteItem" | "uploadAttachment" | "deleteAttachment" | "ensureUser">;
@@ -270,15 +271,25 @@ describe("SharePointReportDetailRepository", () => {
     });
     const getAllItems = jest.spyOn(repository, "getAllItems");
 
-    const rows = await repository.loadWorkload({ query, resolvedFilter });
+    const rows = await repository.loadWorkload({
+      query,
+      resolvedFilter,
+      groupOptions: { teams: [], assignees: [] },
+    });
 
     const activityCall = getItems.mock.calls[0];
     const options = activityCall[1] as IListQueryOptions;
     expect(activityCall[0]).toBe("TSS_TicketActivities");
     expect(options).toMatchObject({ top: 200 });
-    expect(options.select).toContain("DurationMinutes");
+    expect(options.select).toEqual(expect.arrayContaining(["DurationMinutes", "OccurredAt"]));
     expect(options.filter).toContain("ActivityType eq 'Worklog'");
+    expect(options.filter).toContain(`OccurredAt ge '${query.dateRange.fromInclusive}'`);
+    expect(options.filter).toContain(`OccurredAt lt '${query.dateRange.toExclusive}'`);
     expect(options.filter).not.toContain(" ne ");
+    expect(options.orderBy).toEqual([
+      { field: "OccurredAt", ascending: true },
+      { field: "Id", ascending: true },
+    ]);
     expect(getItemsByUrl).toHaveBeenCalledWith("opaque-worklog-next", undefined);
     expect(getAllItems).not.toHaveBeenCalled();
     expect(rows).toEqual(expect.arrayContaining([expect.objectContaining({
@@ -294,17 +305,29 @@ describe("SharePointReportDetailRepository", () => {
       }),
     });
     jest.spyOn(relatedBudgetRepository, "getItems").mockResolvedValue({ items: [{ TicketId: { Id: 1 }, ActivityType: "Worklog", DurationMinutes: 1 }] });
-    await expect(relatedBudgetRepository.loadWorkload({ query, resolvedFilter })).rejects.toThrow("REPORT_DETAIL_BUDGET_EXCEEDED");
+    await expect(relatedBudgetRepository.loadWorkload({
+      query,
+      resolvedFilter,
+      groupOptions: { teams: [], assignees: [] },
+    })).rejects.toThrow("REPORT_DETAIL_BUDGET_EXCEEDED");
 
     const failureRepository = createRepository({ ...source, tickets: [ticketFact(1)] });
     jest.spyOn(failureRepository, "getItems").mockRejectedValue(new Error("tenant Worklog details"));
-    await expect(failureRepository.loadWorkload({ query, resolvedFilter })).rejects.toThrow("REPORT_DETAIL_SOURCE_UNAVAILABLE");
+    await expect(failureRepository.loadWorkload({
+      query,
+      resolvedFilter,
+      groupOptions: { teams: [], assignees: [] },
+    })).rejects.toThrow("REPORT_DETAIL_SOURCE_UNAVAILABLE");
 
     const abortRepository = createRepository({ ...source, tickets: [ticketFact(1)] });
     const abort = new Error("Aborted");
     abort.name = "AbortError";
     jest.spyOn(abortRepository, "getItems").mockRejectedValue(abort);
-    await expect(abortRepository.loadWorkload({ query, resolvedFilter })).rejects.toBe(abort);
+    await expect(abortRepository.loadWorkload({
+      query,
+      resolvedFilter,
+      groupOptions: { teams: [], assignees: [] },
+    })).rejects.toBe(abort);
   });
 
   it("loads Customer/Project metrics from scoped Ticket and stored Ticket SLA rows", async () => {

@@ -31,6 +31,10 @@ describe("ReportWorkloadService", () => {
     expect(repository.loadWorkload).toHaveBeenCalledWith(expect.objectContaining({
       query: expect.objectContaining({ filter: expect.objectContaining({ assigneeEmails: ["engineer@ctin.vn"] }) }),
       resolvedFilter: { ...resolvedFilter, assigneeIds: [41] },
+      groupOptions: {
+        teams: options.teams,
+        assignees: options.assignees,
+      },
     }));
 
     repository.loadWorkload.mockRejectedValueOnce(new Error("tenant details"));

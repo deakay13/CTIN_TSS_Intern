@@ -9,6 +9,11 @@ import type {
   IReportWorkloadRow,
   ReportDrilldownPopulation,
 } from "../../domain/models/ReportDetailModels";
+import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
+
+export interface IReportWorkloadContext extends IReportDetailContext {
+  readonly groupOptions?: Pick<IReportFilterOptionSnapshot, "teams" | "assignees">;
+}
 
 /** Application boundary exposed to report feature services. */
 export interface IReportDetailReadService {
@@ -20,7 +25,7 @@ export interface IReportDetailReadService {
     readonly asOfUtc: string;
     readonly page: IReportPageRequest;
   }): Promise<IReportPage<IReportSlaRiskRow>>;
-  loadWorkload(request: IReportDetailContext): Promise<readonly IReportWorkloadRow[]>;
+  loadWorkload(request: IReportWorkloadContext): Promise<readonly IReportWorkloadRow[]>;
   loadCustomerProject(request: IReportDetailContext): Promise<readonly IReportCustomerProjectMetrics[]>;
   loadSlaTimeline(request: IReportDetailContext): Promise<readonly IReportSlaTimelineMetrics[]>;
 }

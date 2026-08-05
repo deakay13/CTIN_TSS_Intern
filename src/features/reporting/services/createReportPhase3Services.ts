@@ -60,6 +60,7 @@ export const createReportPhase3Services = ({
       maximumSynchronousRows,
       query,
       assertReportTypeAllowed,
+      clock,
     ),
   };
 };

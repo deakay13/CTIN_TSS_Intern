@@ -67,6 +67,7 @@ const WORKLOG_SELECT = [
   `${REPORT_DETAIL_ACTIVITY_FIELDS.ticket}/Id`,
   REPORT_DETAIL_ACTIVITY_FIELDS.activityType,
   REPORT_DETAIL_ACTIVITY_FIELDS.durationMinutes,
+  REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt,
 ];
 
 const TIMELINE_TICKET_SLA_SELECT = [
@@ -138,18 +139,29 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     return rows.map((row) => this.mapper.mapSlaDetail(row));
   }
 
-  public async loadWorklogs(ticketIds: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportWorklogRecord[]> {
+  public async loadWorklogs(request: {
+    readonly ticketIds: readonly number[];
+    readonly fromInclusiveUtc: string;
+    readonly toExclusiveUtc: string;
+    readonly budget: IReportWorkBudgetPort;
+    readonly signal?: AbortSignal;
+  }): Promise<readonly IReportWorklogRecord[]> {
     const results: IReportWorklogRecord[] = [];
-    for (const idsPage of this.chunks(ticketIds)) {
-      const filter = `${REPORT_DETAIL_ACTIVITY_FIELDS.activityType} eq 'Worklog' and (${idsPage
-        .map((id) => `${REPORT_DETAIL_ACTIVITY_FIELDS.ticket}/Id eq ${id}`).join(" or ")})`;
+    for (const idsPage of this.chunks(request.ticketIds)) {
       const rows = await this.readAllPages(REPORT_DETAIL_LISTS.ticketActivities, {
-          select: WORKLOG_SELECT,
-          expand: [REPORT_DETAIL_ACTIVITY_FIELDS.ticket],
-          filter,
-          orderBy: [{ field: REPORT_DETAIL_ACTIVITY_FIELDS.id, ascending: true }],
-          top: REPORT_DETAIL_PAGE_SIZE,
-        }, budget, "related", signal);
+        select: WORKLOG_SELECT,
+        expand: [REPORT_DETAIL_ACTIVITY_FIELDS.ticket],
+        filter: this.queryBuilder.worklogs(
+          idsPage,
+          request.fromInclusiveUtc,
+          request.toExclusiveUtc,
+        ),
+        orderBy: [
+          { field: REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt, ascending: true },
+          { field: REPORT_DETAIL_ACTIVITY_FIELDS.id, ascending: true },
+        ],
+        top: REPORT_DETAIL_PAGE_SIZE,
+      }, request.budget, "related", request.signal);
       rows.forEach((row) => results.push(this.mapper.mapWorklog(row)));
     }
     return results;

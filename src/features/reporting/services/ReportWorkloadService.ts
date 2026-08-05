@@ -26,6 +26,10 @@ export class ReportWorkloadService {
       return await this.detailReader.loadWorkload({
         query: normalizedQuery,
         resolvedFilter,
+        groupOptions: {
+          teams: options.teams,
+          assignees: options.assignees,
+        },
         dataScope: authorizedDataScope || (this.dataScopeProvider
           ? await this.dataScopeProvider(normalizedQuery, options)
           : undefined),

@@ -44,6 +44,7 @@ const formatRowCount = (rowCount: number): string => rowCount.toLocaleString("vi
 const FORMAT_LABELS: Readonly<Record<ReportExportFormat, string>> = {
   csv: "CSV (.csv)",
   xlsx: "Excel (.xlsx)",
+  print: "PDF (In/Lưu PDF)",
 };
 
 const REPORT_TYPE_LABELS: Readonly<Record<ReportType, string>> = {
@@ -69,7 +70,7 @@ export const ReportExportConfirmDialog: React.FC<IReportExportConfirmDialogProps
   return (
     <Dialog
       dialogContentProps={{
-        subText: "Tệp xuất chỉ bao gồm phạm vi dữ liệu hiện tại.",
+        subText: "Nội dung xuất chỉ bao gồm phạm vi dữ liệu hiện tại.",
         title: "Xác nhận xuất báo cáo",
         type: DialogType.normal,
       }}
@@ -82,7 +83,7 @@ export const ReportExportConfirmDialog: React.FC<IReportExportConfirmDialogProps
         Báo cáo có {formatRowCount(rowCount)} dòng.
       </p>
       <dl className={styles.confirmationDetails}>
-        <div><dt>Định dạng tệp</dt><dd>{FORMAT_LABELS[format]}</dd></div>
+        <div><dt>Định dạng</dt><dd>{FORMAT_LABELS[format]}</dd></div>
         <div><dt>Loại báo cáo</dt><dd>{REPORT_TYPE_LABELS[reportType]}</dd></div>
       </dl>
       <Stack
@@ -97,7 +98,7 @@ export const ReportExportConfirmDialog: React.FC<IReportExportConfirmDialogProps
           autoFocus
           disabled={!canAct}
           onClick={onConfirm}
-          text={isExporting ? "Đang xuất..." : "Xuất"}
+          text={isExporting ? "Đang xuất..." : format === "print" ? "Xem trước" : "Xuất"}
         />
         <DefaultButton disabled={!canAct} onClick={onCancel} text="Hủy" />
       </Stack>

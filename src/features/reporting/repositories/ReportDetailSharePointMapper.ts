@@ -70,7 +70,7 @@ export class ReportDetailSharePointMapper {
   public mapWorklog(row: Record<string, unknown>): IReportWorklogRecord {
     return {
       ticketId: this.positiveId(this.record(row.TicketId).Id),
-      durationMinutes: this.optionalFiniteNumber(row.DurationMinutes),
+      durationMinutes: this.optionalWorklogDuration(row.DurationMinutes),
     };
   }
 
@@ -131,8 +131,10 @@ export class ReportDetailSharePointMapper {
   }
 
   private requiredInstant(value: unknown): string {
-    if (typeof value !== "string" || !UTC_INSTANT.test(value) || !Number.isFinite(Date.parse(value)) || new Date(Date.parse(value)).toISOString() !== value) this.fail();
-    return value;
+    if (typeof value !== "string" || value.trim().length === 0) this.fail();
+    const parsed = Date.parse(value);
+    if (!Number.isFinite(parsed)) this.fail();
+    return new Date(parsed).toISOString();
   }
 
   private optionalInstant(value: unknown): string | undefined {
@@ -158,6 +160,11 @@ export class ReportDetailSharePointMapper {
     if (value === undefined || value === null) return undefined;
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0) this.fail();
     return value;
+  }
+
+  private optionalWorklogDuration(value: unknown): number | undefined {
+    if (value === undefined || value === null) return undefined;
+    return typeof value === "number" && Number.isFinite(value) ? value : undefined;
   }
 
   private positiveSeverityLevel(value: unknown): number {

@@ -62,6 +62,25 @@ export class ReportDetailQueryBuilder {
     ].join(" and ");
   }
 
+  public worklogs(
+    ticketIds: readonly number[],
+    fromInclusiveUtc: string,
+    toExclusiveUtc: string,
+  ): string {
+    this.assertUtcRange(fromInclusiveUtc, toExclusiveUtc);
+    const tickets = this.numericGroup(
+      `${REPORT_DETAIL_ACTIVITY_FIELDS.ticket}/Id`,
+      ticketIds,
+    );
+    if (!tickets) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+    return [
+      `${REPORT_DETAIL_ACTIVITY_FIELDS.activityType} eq 'Worklog'`,
+      `${REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt} ge '${fromInclusiveUtc}'`,
+      `${REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt} lt '${toExclusiveUtc}'`,
+      tickets,
+    ].join(" and ");
+  }
+
   public slaEscalations(
     ticketIds: readonly number[],
     fromInclusiveUtc: string,

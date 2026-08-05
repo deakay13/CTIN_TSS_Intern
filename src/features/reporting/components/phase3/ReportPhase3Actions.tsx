@@ -31,16 +31,17 @@ const ReportExportRegion: React.FC<{
   readonly exportQuery: IReportQuery;
   readonly reportType: ReportType;
   readonly services: IReportPhase3Services;
+  readonly options: IReportFilterOptionSnapshot;
   readonly viewportWidth?: number;
   readonly onDownload: (artifact: IReportExportArtifact) => void;
-}> = ({ exportQuery, reportType, services, viewportWidth, onDownload }) => {
-  const [format, setFormat] = React.useState<"csv" | "xlsx">("csv");
+}> = ({ exportQuery, reportType, services, options, viewportWidth, onDownload }) => {
+  const [format, setFormat] = React.useState<"csv" | "xlsx" | "print">("csv");
   const exportRequest = React.useMemo(
     () => ({ format, query: exportQuery, reportType }),
     [exportQuery, format, reportType],
   );
   const exportVm = useReportExportVM({ onArtifact: onDownload, request: exportRequest, service: services.export });
-  return <ReportExportAction format={format} onFormatChange={setFormat} reportType={reportType} viewportWidth={viewportWidth} vm={exportVm} />;
+  return <ReportExportAction format={format} onFormatChange={setFormat} options={options} reportType={reportType} viewportWidth={viewportWidth} vm={exportVm} />;
 };
 
 const actionForReportType = (reportType: ReportType): "report.kpi.view" | "report.workload.view" | "report.customer_project.view" | "report.sla_timeline.view" => {
@@ -77,7 +78,7 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
   return (
     <section className={styles.panel} aria-label="Thao tác báo cáo" data-report-region="phase3">
       <ReportSavedViewsPanel viewportWidth={viewportWidth} vm={savedViews} />
-      {canExportReport && <ReportExportRegion exportQuery={exportQuery} onDownload={onDownload} reportType={reportType} services={services} viewportWidth={viewportWidth} />}
+      {canExportReport && <ReportExportRegion exportQuery={exportQuery} onDownload={onDownload} options={options} reportType={reportType} services={services} viewportWidth={viewportWidth} />}
     </section>
   );
 };

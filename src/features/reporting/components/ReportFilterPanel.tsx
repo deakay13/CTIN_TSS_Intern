@@ -65,20 +65,28 @@ const toggleSelectedKey = (
   return selectedKeys.indexOf(key) >= 0 ? selectedKeys : selectedKeys.concat(key);
 };
 
-const queryInstantToCalendarDate = (value: string): Date | undefined => {
+const queryInstantToCalendarDate = (value: string, isExclusiveEnd = false): Date | undefined => {
   const instant = Date.parse(value);
   if (!Number.isFinite(instant)) return undefined;
   const localParts = new Date(instant + UTC_PLUS_SEVEN_MS);
+  const isExactMidnight = localParts.getUTCHours() === 0 && localParts.getUTCMinutes() === 0 && localParts.getUTCSeconds() === 0;
+  const day = (isExclusiveEnd && isExactMidnight) ? localParts.getUTCDate() - 1 : localParts.getUTCDate();
   return new Date(
     localParts.getUTCFullYear(),
     localParts.getUTCMonth(),
-    localParts.getUTCDate(),
+    day,
   );
 };
 
-const calendarDateToQueryInstant = (date: Date): string => new Date(
-  Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - UTC_PLUS_SEVEN_MS,
-).toISOString();
+const calendarDateToQueryInstant = (date: Date, isExclusiveEnd = false): string => {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const day = isExclusiveEnd ? date.getDate() + 1 : date.getDate();
+  const endOfDayInstant = Date.UTC(year, month, day) - UTC_PLUS_SEVEN_MS;
+  const nowInstant = Date.now();
+  const finalInstant = isExclusiveEnd ? Math.min(endOfDayInstant, nowInstant) : endOfDayInstant;
+  return new Date(finalInstant).toISOString();
+};
 
 const formatCalendarDate = (date?: Date): string => {
   if (!date) return "";
@@ -148,13 +156,24 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
     : (optionSnapshot?.assignees || []);
 
   const updateFilter = (field: keyof IReportFilter, keys: readonly string[]): void => {
+    // eslint-disable-next-line no-console
+    console.log("[TSS_REPORT_FILTER_PANEL_DEBUG] Filter Field Updated:", JSON.stringify({ field, keys }, null, 2));
     vm.updateDraftFilter({ ...filter, [field]: keys });
   };
   const updateDate = (field: "fromInclusive" | "toExclusive", date: Date | null | undefined): void => {
     if (!date) return;
+    const isExclusiveEnd = field === "toExclusive";
+    const instantConverted = calendarDateToQueryInstant(date, isExclusiveEnd);
+    // eslint-disable-next-line no-console
+    console.log("[TSS_REPORT_FILTER_PANEL_DEBUG] Date Range Updated:", JSON.stringify({
+      field,
+      pickedDate: date.toISOString(),
+      formattedCalendar: formatCalendarDate(date),
+      instantConverted,
+    }, null, 2));
     vm.updateDraftDateRange({
       ...dateRange,
-      [field]: calendarDateToQueryInstant(date),
+      [field]: instantConverted,
     });
   };
 
@@ -208,17 +227,17 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
               pickerAriaLabel="Chọn ngày bắt đầu"
               placeholder="dd/mm/yyyy"
               strings={DATE_PICKER_STRINGS}
-              value={queryInstantToCalendarDate(dateRange.fromInclusive)}
+              value={queryInstantToCalendarDate(dateRange.fromInclusive, false)}
             />
             <DatePicker
               firstDayOfWeek={DayOfWeek.Monday}
               formatDate={formatCalendarDate}
-              label="Đến trước ngày"
+              label="Đến ngày"
               onSelectDate={(date) => updateDate("toExclusive", date)}
               pickerAriaLabel="Chọn ngày kết thúc"
               placeholder="dd/mm/yyyy"
               strings={DATE_PICKER_STRINGS}
-              value={queryInstantToCalendarDate(dateRange.toExclusive)}
+              value={queryInstantToCalendarDate(dateRange.toExclusive, true)}
             />
           </div>
           {dateRangeError && (

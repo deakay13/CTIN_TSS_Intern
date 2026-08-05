@@ -28,6 +28,7 @@ import type { ReportType } from "./domain/models/ReportSavedView";
 
 export { ReportDashboardPage } from "./pages/ReportDashboardPage";
 export { REPORT_FILTER_OPTION_LOAD_GROUPS } from "./domain/models/ReportFilterOptions";
+export { parseReportExportSynchronousRowLimit } from "./services/ReportExportLimitParser";
 export type { IReportAccess } from "./domain/models/ReportAccess";
 export type {
   IReportDimensionOption,

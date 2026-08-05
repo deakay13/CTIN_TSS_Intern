@@ -275,23 +275,43 @@ export class ReportSharePointMapper {
   ): ReportTicketStatus {
     const context = `TSS_TicketActivities.${field}`;
     try {
-      const parsed: unknown = JSON.parse(
-        this.requiredString(value, context),
-      );
-      if (!this.isRecord(parsed)) {
-        throw new Error("invalid");
+      let rawStatus: unknown = value;
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (trimmed.startsWith("{") || trimmed.startsWith('"')) {
+          try {
+            const parsed: unknown = JSON.parse(trimmed);
+            if (this.isRecord(parsed) && typeof parsed.status === "string") {
+              rawStatus = parsed.status;
+            } else if (typeof parsed === "string") {
+              rawStatus = parsed;
+            } else {
+              rawStatus = trimmed;
+            }
+          } catch (_e) {
+            rawStatus = trimmed;
+          }
+        } else {
+          rawStatus = trimmed;
+        }
+      } else if (this.isRecord(value)) {
+        if (typeof value.status === "string") rawStatus = value.status;
+        else if (typeof value.Value === "string") rawStatus = value.Value;
       }
-      if (typeof parsed.status !== "string" || parsed.status.trim().length === 0) {
-        throw new Error("invalid");
+      const mapped = mapSharePointTicketStatus(rawStatus);
+      if (!mapped && field === "PreviousValueJson") {
+        return "New";
       }
-      return this.requiredTicketStatus(
-        parsed.status,
-        context,
-      );
+      return this.requiredTicketStatus(rawStatus, context);
     } catch (error) {
+      if (field === "PreviousValueJson") {
+        return "New";
+      }
+      console.error(`[TSS_PARSE_STATUS_JSON_ERROR] ${context}`, { value, error });
       throw new Error(`${context} is invalid.`);
     }
   }
+
 
   private requiredLookupId(
     row: Record<string, unknown>,

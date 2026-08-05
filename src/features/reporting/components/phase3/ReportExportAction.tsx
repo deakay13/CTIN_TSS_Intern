@@ -2,6 +2,7 @@ import { Dropdown, MessageBar, MessageBarType, PrimaryButton, Stack } from "@flu
 import * as React from "react";
 
 import type { ReportExportFormat } from "../../domain/models/ReportExport";
+import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
 import type { ReportType } from "../../domain/models/ReportSavedView";
 import type { IReportExportVM } from "../../viewmodels/useReportExportVM";
 import ReportExportConfirmDialog, {
@@ -9,11 +10,13 @@ import ReportExportConfirmDialog, {
   useReportPhase3ViewportWidth,
 } from "./ReportExportConfirmDialog";
 import styles from "./ReportPhase3.module.scss";
+import ReportPrintPreview from "./ReportPrintPreview";
 
 export interface IReportExportActionProps {
   readonly format: ReportExportFormat;
   readonly reportType: ReportType;
   readonly vm: IReportExportVM;
+  readonly options: IReportFilterOptionSnapshot;
   readonly viewportWidth?: number;
   onFormatChange(format: ReportExportFormat): void;
 }
@@ -21,13 +24,15 @@ export interface IReportExportActionProps {
 const EXPORT_FORMAT_OPTIONS = [
   { key: "csv", text: "CSV (.csv)" },
   { key: "xlsx", text: "Excel (.xlsx)" },
+  { key: "print", text: "PDF (In/Lưu PDF)" },
 ];
 
 const getStatusMessage = (vm: IReportExportVM): string | undefined => {
   switch (vm.state) {
     case "counting": return "Đang kiểm tra số dòng dữ liệu...";
-    case "exporting": return "Đang tạo tệp xuất...";
+    case "exporting": return "Đang chuẩn bị nội dung xuất...";
     case "ready": return "Tệp xuất đã sẵn sàng để tải xuống.";
+    case "print-ready": return "Bản xem trước đã sẵn sàng.";
     case "limit": return "Dữ liệu vượt giới hạn xuất đồng bộ. Vui lòng thu hẹp bộ lọc và thử lại.";
     case "error": return vm.error || "Không thể xuất báo cáo. Vui lòng thử lại.";
     default: return undefined;
@@ -38,6 +43,7 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
   format,
   reportType,
   vm,
+  options,
   viewportWidth,
   onFormatChange,
 }) => {
@@ -50,9 +56,9 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
       <Dropdown
         ariaLabel="Định dạng tệp xuất"
         disabled={isBusy}
-        label="Định dạng tệp"
+        label="Định dạng xuất"
         onChange={(_event, option) => {
-          if (option && (option.key === "csv" || option.key === "xlsx")) onFormatChange(option.key);
+          if (option && (option.key === "csv" || option.key === "xlsx" || option.key === "print")) onFormatChange(option.key);
         }}
         options={EXPORT_FORMAT_OPTIONS}
         selectedKey={format}
@@ -90,6 +96,9 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
         reportType={reportType}
         viewportWidth={viewportWidth}
       />
+      {vm.state === "print-ready" && vm.printPayload && (
+        <ReportPrintPreview onClose={vm.dismissPrint} options={options} payload={vm.printPayload} />
+      )}
     </section>
   );
 };

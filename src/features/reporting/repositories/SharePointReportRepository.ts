@@ -9,6 +9,7 @@ import {
   REPORT_LISTS,
   REPORT_LEASE_MS,
   REPORT_PAGE_SIZE,
+  REPORT_SOURCE_ID_CHUNK_SIZE,
   REPORT_SLA_EVENT_FIELDS,
   REPORT_SUMMARY_FIELDS,
   REPORT_TICKET_FIELDS,
@@ -186,7 +187,116 @@ export class SharePointReportRepository
   ): Promise<IReportSourceData> {
     this.assertSourceRequest(request);
 
-    const tickets = await this.readPages(
+    // Build a bounded candidate union before hydrating report facts.  The old
+    // query read every Ticket created before the cutoff, then filtered related
+    // lists in the browser.  A reporting period instead needs only tickets
+    // created in it, still-active snapshots, and tickets changed in it.
+    const [periodTickets, snapshotTickets, statusCandidateRows, slaCandidateRows] = await Promise.all([
+      this.readTicketPages(
+        this.filterQueryBuilder.ticketCreatedInPeriod(
+          request.filter,
+          request.fromInclusiveUtc,
+          request.toExclusiveUtc,
+          request.dataScope,
+        ), request),
+      this.readTicketPages(
+        this.filterQueryBuilder.ticketCurrentSnapshot(
+          request.filter,
+          request.toExclusiveUtc,
+          request.dataScope,
+        ), request),
+      this.readPages(
+        REPORT_LISTS.ticketActivities,
+        {
+          select: [REPORT_ACTIVITY_FIELDS.id, `${REPORT_ACTIVITY_FIELDS.ticketId}/Id`],
+          expand: [REPORT_ACTIVITY_FIELDS.ticketId],
+          filter: `${REPORT_ACTIVITY_FIELDS.occurredAt} ge '${request.fromInclusiveUtc}' and ` +
+            `${REPORT_ACTIVITY_FIELDS.occurredAt} le '${request.buildStartedAtUtc}' and ` +
+            `${REPORT_ACTIVITY_FIELDS.activityType} eq 'Status'`,
+          orderBy: [
+            { field: REPORT_ACTIVITY_FIELDS.occurredAt, ascending: true },
+            { field: REPORT_ACTIVITY_FIELDS.id, ascending: true },
+          ],
+        },
+        (row) => this.readLookupId(row, REPORT_ACTIVITY_FIELDS.ticketId),
+        request.budget, "related", request.signal,
+      ),
+      this.readPages(
+        REPORT_LISTS.ticketSlaEvents,
+        {
+          select: [REPORT_SLA_EVENT_FIELDS.id, `${REPORT_SLA_EVENT_FIELDS.ticketId}/Id`],
+          expand: [REPORT_SLA_EVENT_FIELDS.ticketId],
+          filter: `${REPORT_SLA_EVENT_FIELDS.occurredAt} ge '${request.fromInclusiveUtc}' and ` +
+            `${REPORT_SLA_EVENT_FIELDS.occurredAt} lt '${request.toExclusiveUtc}'`,
+          orderBy: [
+            { field: REPORT_SLA_EVENT_FIELDS.occurredAt, ascending: true },
+            { field: REPORT_SLA_EVENT_FIELDS.id, ascending: true },
+          ],
+        },
+        (row) => this.readLookupId(row, REPORT_SLA_EVENT_FIELDS.ticketId),
+        request.budget, "related", request.signal,
+      ),
+    ]);
+    const candidateIds = Array.from(new Set([
+      ...periodTickets.map((ticket) => ticket.id),
+      ...snapshotTickets.map((ticket) => ticket.id),
+      ...statusCandidateRows,
+      ...slaCandidateRows,
+    ])).sort((left, right) => left - right);
+    const tickets = await this.readTicketsByIds(candidateIds, request);
+    const ticketIds = new Set(tickets.map((ticket) => ticket.id));
+
+    const ticketSla = await this.readRelatedByTicketIds(
+      REPORT_LISTS.ticketSla,
+      TICKET_SLA_SELECT,
+      [REPORT_TICKET_SLA_FIELDS.ticketId],
+      (ids) => this.filterQueryBuilder.ticketSlaByTicketIds(request.filter, ids),
+      [{ field: REPORT_TICKET_SLA_FIELDS.id, ascending: true }],
+      (row) => this.mapper.mapTicketSla(row), Array.from(ticketIds), request,
+    );
+    const effectiveTicketIds = request.filter.slaStatuses.length === 0
+      ? ticketIds
+      : new Set(ticketSla.filter((row) => ticketIds.has(row.ticketId)).map((row) => row.ticketId));
+    const effectiveTicketSla = ticketSla.filter((row) => effectiveTicketIds.has(row.ticketId));
+    this.assertOneTicketSlaPerTicket(effectiveTicketSla);
+
+    const [slaEvents, statusActivities] = await Promise.all([
+      this.readRelatedByTicketIds(
+        REPORT_LISTS.ticketSlaEvents, SLA_EVENT_SELECT,
+        [REPORT_SLA_EVENT_FIELDS.ticketId, REPORT_SLA_EVENT_FIELDS.ticketSlaId],
+        (ids) => this.filterQueryBuilder.slaEventsByTicketIds(ids, request.buildStartedAtUtc),
+        [
+          { field: REPORT_SLA_EVENT_FIELDS.occurredAt, ascending: true },
+          { field: REPORT_SLA_EVENT_FIELDS.id, ascending: true },
+        ],
+        (row) => this.mapper.mapSlaEvent(row), Array.from(effectiveTicketIds), request,
+      ),
+      this.readRelatedByTicketIds(
+        REPORT_LISTS.ticketActivities, ACTIVITY_SELECT,
+        [REPORT_ACTIVITY_FIELDS.ticketId],
+        (ids) => this.filterQueryBuilder.statusActivitiesByTicketIds(
+          ids, request.fromInclusiveUtc, request.buildStartedAtUtc),
+        [
+          { field: REPORT_ACTIVITY_FIELDS.occurredAt, ascending: true },
+          { field: REPORT_ACTIVITY_FIELDS.id, ascending: true },
+        ],
+        (row) => this.mapper.mapStatusActivity(row), Array.from(effectiveTicketIds), request,
+      ),
+    ]);
+
+    return {
+      tickets: tickets.filter((row) => effectiveTicketIds.has(row.id)),
+      ticketSla: effectiveTicketSla,
+      slaEvents: slaEvents.filter((row) => effectiveTicketIds.has(row.ticketId)),
+      statusActivities: statusActivities.filter((row) => effectiveTicketIds.has(row.ticketId)),
+    };
+  }
+
+  private async readTicketPages(
+    filter: string,
+    request: ILoadReportSourceRequest,
+  ): Promise<IReportSourceData["tickets"]> {
+    return this.readPages(
       REPORT_LISTS.tickets,
       {
         select: TICKET_SELECT,
@@ -198,11 +308,7 @@ export class SharePointReportRepository
           REPORT_TICKET_FIELDS.primaryAssignee,
           REPORT_TICKET_FIELDS.author,
         ],
-        filter: this.filterQueryBuilder.ticket(
-          request.filter,
-          request.toExclusiveUtc,
-          request.dataScope,
-        ),
+        filter,
         orderBy: [
           { field: REPORT_TICKET_FIELDS.created, ascending: true },
           { field: REPORT_TICKET_FIELDS.id, ascending: true },
@@ -226,90 +332,63 @@ export class SharePointReportRepository
       "tickets",
       request.signal,
     );
+  }
 
-    const ticketSla = await this.readPages(
-      REPORT_LISTS.ticketSla,
-      {
-        select: TICKET_SLA_SELECT,
-        expand: [REPORT_TICKET_SLA_FIELDS.ticketId],
-        filter: this.filterQueryBuilder.ticketSla(request.filter) ??
-          `${REPORT_TICKET_SLA_FIELDS.id} gt 0`,
-        orderBy: [
-          { field: REPORT_TICKET_SLA_FIELDS.id, ascending: true },
-        ],
-      },
-      (row) => this.mapper.mapTicketSla(row),
-      request.budget,
-      "related",
-      request.signal,
-    );
-    const ticketIds = new Set(tickets.map((ticket) => ticket.id));
-    const effectiveTicketIds = request.filter.slaStatuses.length === 0
-      ? ticketIds
-      : new Set(
-        ticketSla
-          .filter((row) => ticketIds.has(row.ticketId))
-          .map((row) => row.ticketId),
-      );
-    const effectiveTicketSla = ticketSla.filter(
-      (row) => effectiveTicketIds.has(row.ticketId),
-    );
-    this.assertOneTicketSlaPerTicket(effectiveTicketSla);
+  private async readTicketsByIds(
+    ids: readonly number[], request: ILoadReportSourceRequest,
+  ): Promise<IReportSourceData["tickets"]> {
+    const rows: IReportSourceData["tickets"][number][] = [];
+    for (const pageIds of this.chunkIds(ids)) {
+      rows.push(...await this.readTicketPages(
+        this.filterQueryBuilder.ticketByIds(request.filter, pageIds, request.dataScope), request));
+    }
+    return rows;
+  }
 
-    const slaEvents = await this.readPages(
-      REPORT_LISTS.ticketSlaEvents,
-      {
-        select: SLA_EVENT_SELECT,
-        expand: [
-          REPORT_SLA_EVENT_FIELDS.ticketId,
-          REPORT_SLA_EVENT_FIELDS.ticketSlaId,
-        ],
-        filter: `${REPORT_SLA_EVENT_FIELDS.occurredAt} lt '${request.buildStartedAtUtc}'`,
-        orderBy: [
-          {
-            field: REPORT_SLA_EVENT_FIELDS.occurredAt,
-            ascending: true,
-          },
-          { field: REPORT_SLA_EVENT_FIELDS.id, ascending: true },
-        ],
-      },
-      (row) => this.mapper.mapSlaEvent(row),
-      request.budget,
-      "related",
-      request.signal,
-    );
+  private async readRelatedByTicketIds<T>(
+    listTitle: string, select: string[], expand: string[],
+    filter: (ids: readonly number[]) => string,
+    orderBy: Array<{ field: string; ascending: boolean }>,
+    map: (row: Record<string, unknown>) => T,
+    ticketIds: readonly number[],
+    request: ILoadReportSourceRequest,
+  ): Promise<T[]> {
+    const rows: T[] = [];
+    for (const ids of this.chunkIds(ticketIds)) {
+      rows.push(...await this.readPages(
+        listTitle,
+        { select, expand, filter: filter(ids), orderBy },
+        map,
+        request.budget,
+        "related",
+        request.signal,
+      ));
+    }
+    return rows;
+  }
 
-    const statusActivities = await this.readPages(
-      REPORT_LISTS.ticketActivities,
-      {
-        select: ACTIVITY_SELECT,
-        expand: [REPORT_ACTIVITY_FIELDS.ticketId],
-        filter:
-          `${REPORT_ACTIVITY_FIELDS.occurredAt} ge '${request.fromInclusiveUtc}' ` +
-          `and ${REPORT_ACTIVITY_FIELDS.occurredAt} le '${request.buildStartedAtUtc}' ` +
-          `and ${REPORT_ACTIVITY_FIELDS.activityType} eq 'Status'`,
-        orderBy: [
-          {
-            field: REPORT_ACTIVITY_FIELDS.occurredAt,
-            ascending: true,
-          },
-          { field: REPORT_ACTIVITY_FIELDS.id, ascending: true },
-        ],
-      },
-      (row) => this.mapper.mapStatusActivity(row),
-      request.budget,
-      "related",
-      request.signal,
-    );
+  private chunkIds(ids: readonly number[]): readonly number[][] {
+    const normalized = Array.from(new Set(ids));
+    normalized.forEach((id) => {
+      if (!Number.isInteger(id) || id <= 0) throw new Error("REPORT_SOURCE_FILTER_INVALID");
+    });
+    normalized.sort((left, right) => left - right);
+    const chunks: number[][] = [];
+    for (let index = 0; index < normalized.length; index += REPORT_SOURCE_ID_CHUNK_SIZE) {
+      chunks.push(normalized.slice(index, index + REPORT_SOURCE_ID_CHUNK_SIZE));
+    }
+    return chunks;
+  }
 
-    return {
-      tickets: tickets.filter((row) => effectiveTicketIds.has(row.id)),
-      ticketSla: effectiveTicketSla,
-      slaEvents: slaEvents.filter((row) => effectiveTicketIds.has(row.ticketId)),
-      statusActivities: statusActivities.filter(
-        (row) => effectiveTicketIds.has(row.ticketId),
-      ),
-    };
+  private readLookupId(row: Record<string, unknown>, field: string): number {
+    const lookup = row[field];
+    const id = typeof lookup === "object" && lookup !== null
+      ? (lookup as { Id?: unknown }).Id
+      : row[`${field}Id`];
+    if (!Number.isInteger(id) || (id as number) <= 0) {
+      throw new Error("REPORT_SOURCE_ROW_INVALID");
+    }
+    return id as number;
   }
 
   public async commitReady(

@@ -2,6 +2,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import SharePointReportDetailRepository from "../repositories/SharePointReportDetailRepository";
 import SharePointReportRepository from "../repositories/SharePointReportRepository";
+import SharePointReportRootCauseRepository from "../repositories/SharePointReportRootCauseRepository";
 import ReportCustomerProjectService from "./ReportCustomerProjectService";
 import ReportDrilldownService from "./ReportDrilldownService";
 import ReportFilterOptionService from "./ReportFilterOptionService";
@@ -42,6 +43,7 @@ export const createReportPhase2Services = ({
   const dataRepository = new SharePointReportDetailRepository(context);
   const sourceRepository = new SharePointReportRepository(context);
   const detailReader = new ReportDetailReadService(dataRepository, sourceRepository);
+
   const workloadReader = new ReportWorkloadReadService(dataRepository, sourceRepository);
   const drilldown = new ReportDrilldownService(detailReader, query, filterOptions, getDataScope);
   const workload = new ReportWorkloadService(workloadReader, query, filterOptions,

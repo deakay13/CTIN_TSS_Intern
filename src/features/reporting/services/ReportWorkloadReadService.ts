@@ -1,9 +1,10 @@
-import type { IReportDetailContext, IReportWorkloadRow } from "../domain/models/ReportDetailModels";
+import type { IReportWorkloadRow } from "../domain/models/ReportDetailModels";
 import ReportStateReconstructor from "../domain/policies/ReportStateReconstructor";
 import ReportWorkloadPolicy from "../domain/policies/ReportWorkloadPolicy";
 import ReportWorkBudget from "../domain/policies/ReportWorkBudget";
 import type { IReportRepository } from "../repositories/interfaces/IReportRepository";
 import type { IReportDetailRepository } from "../repositories/interfaces/IReportDetailRepository";
+import type { IReportWorkloadContext } from "./interfaces/IReportDetailReadService";
 
 export class ReportWorkloadReadService {
   private readonly workloadPolicy = new ReportWorkloadPolicy();
@@ -14,7 +15,7 @@ export class ReportWorkloadReadService {
     private readonly sourceRepository: Pick<IReportRepository, "loadSourceData">,
   ) {}
 
-  public async loadWorkload(request: IReportDetailContext): Promise<readonly IReportWorkloadRow[]> {
+  public async loadWorkload(request: IReportWorkloadContext): Promise<readonly IReportWorkloadRow[]> {
     const budget = new ReportWorkBudget(undefined, request.signal);
     const buildStartedAt = new Date().toISOString();
     let source;
@@ -43,38 +44,39 @@ export class ReportWorkloadReadService {
       cutoff: request.query.dateRange.toExclusive,
       buildStartedAt,
     });
-    const worklogs = await this.dataRepository.loadWorklogs(source.tickets.map((ticket) => ticket.id), budget, request.signal);
+    const worklogs = await this.dataRepository.loadWorklogs({
+      ticketIds: source.tickets.map((ticket) => ticket.id),
+      fromInclusiveUtc: request.query.dateRange.fromInclusive,
+      toExclusiveUtc: request.query.dateRange.toExclusive,
+      budget,
+      signal: request.signal,
+    });
 
-    console.log(
-      "[REP_WORKLOAD_RAW_DATA]",
-      JSON.stringify(
-        {
-          query: request.query,
-          resolvedFilter: request.resolvedFilter,
-          ticketsCount: source.tickets.length,
-          tickets: source.tickets,
-          ticketSlaCount: source.ticketSla.length,
-          ticketSla: source.ticketSla,
-          worklogsCount: worklogs.length,
-          worklogs,
-        },
-        null,
-        2
-      )
-    );
+    const groupOptions = request.groupOptions ?? { teams: [], assignees: [] };
+    const teamLabelById = new Map(groupOptions.teams.map((team) => [team.id, team.label]));
+    const assigneeLabelByEmail = new Map(groupOptions.assignees.map((assignee) => [
+      assignee.key.trim().toLowerCase(),
+      assignee.label,
+    ]));
 
     const calculatedRows = this.workloadPolicy.calculate({
+      fromInclusiveUtc: request.query.dateRange.fromInclusive,
+      toExclusiveUtc: request.query.dateRange.toExclusive,
       tickets: source.tickets.map((ticket) => {
         const statusAtCutoff = cutoffState.ticketStatusByTicketId.get(ticket.id);
         if (statusAtCutoff === undefined) throw new Error("REPORT_STATE_SCHEMA_INVALID");
         return {
           ticketId: ticket.id,
-          status: ticket.currentStatus,
           statusAtCutoff,
+          closedAt: ticket.closedAt,
           teamKey: ticket.assignedTeamId === undefined ? undefined : String(ticket.assignedTeamId),
-          teamLabel: ticket.assignedTeamId === undefined ? undefined : `Đội ${ticket.assignedTeamId}`,
+          teamLabel: ticket.assignedTeamId === undefined
+            ? undefined
+            : teamLabelById.get(ticket.assignedTeamId) ?? String(ticket.assignedTeamId),
           assigneeEmail: ticket.primaryAssigneeEmail,
-          assigneeLabel: ticket.primaryAssigneeEmail,
+          assigneeLabel: ticket.primaryAssigneeEmail === undefined
+            ? undefined
+            : assigneeLabelByEmail.get(ticket.primaryAssigneeEmail.trim().toLowerCase()) ?? ticket.primaryAssigneeEmail.trim().toLowerCase(),
         };
       }),
       ticketSla: source.ticketSla.map((ticketSla) => {
@@ -84,18 +86,6 @@ export class ReportWorkloadReadService {
       }),
       worklogs,
     });
-
-    console.log(
-      "[REP_WORKLOAD_CALCULATED_ROWS]",
-      JSON.stringify(
-        {
-          rowCount: calculatedRows.length,
-          rows: calculatedRows,
-        },
-        null,
-        2
-      )
-    );
 
     return calculatedRows;
   }

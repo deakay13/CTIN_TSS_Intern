@@ -56,8 +56,8 @@ create charts or introduce employee performance scoring.
 - Runtime reads real SharePoint through REP-owned repositories.
 - Every operation receives the normalized REP-1 `IReportQuery`.
 - Test fixtures stub SharePoint only; no mock runtime is composed.
-- Missing BA aggregate/ratio semantics are represented as unavailable values,
-  not guessed numeric results.
+- Workload aggregate, completeness and period semantics below are BA-approved;
+  other unresolved REP aggregates remain unavailable rather than guessed.
 
 ## 5. Locked Workload Dimensions
 
@@ -83,24 +83,23 @@ Each workload row contains only:
 | Metric | BA-literal behavior |
 | --- | --- |
 | Assigned | Distinct Ticket population assigned to the row group within the effective query |
-| In Progress | Distinct Ticket with standard TKT status `In Progress` |
-| Waiting | Distinct Ticket with standard TKT status `Waiting` |
+| In Progress | Distinct Ticket whose reconstructed Ticket state at `toExclusive` is standard TKT status `In Progress` |
+| Waiting | Distinct Ticket whose reconstructed Ticket state at `toExclusive` is standard TKT status `Waiting` |
 | Overdue | Distinct Ticket whose SLA state at `toExclusive` is `Breached` and whose Ticket state at `toExclusive` is not `Closed`, `Cancelled` or `Soft Deleted`; `Resolved` remains eligible |
-| Closed | Distinct Ticket with standard TKT status `Closed` |
-| Worklog duration | Preserve available `TSS_TicketActivities.DurationMinutes` facts for the BA-approved aggregate; missing duration is never converted to `0` |
+| Closed | Distinct Ticket whose `ClosedAt` is in `[fromInclusive, toExclusive)` |
+| Worklog duration | Sum `DurationMinutes` for `ActivityType = Worklog` whose `OccurredAt` is in `[fromInclusive, toExclusive)`; no Worklog is `0`, while a missing, negative or invalid duration makes the group unavailable |
 
 The UI distinguishes:
 
 ```typescript
 export type ReportDurationValue =
   | { readonly kind: "value"; readonly minutes: number }
-  | { readonly kind: "not-available" };
+  | { readonly kind: "unavailable" };
 ```
 
-This representation is `TECH-MIN` to preserve the BA rule “duration thiếu hiển
-thị N/A”. Aggregate operator and the condition that produces `not-available`
-are `BA-OPEN-06`; a model must not select sum/average or decide whether one
-missing activity invalidates the entire group without BA confirmation.
+This representation preserves the unavailable domain state. The approved UI
+presentation for every unavailable REP value is an em dash (`—`), not a
+numeric zero and not the literal `N/A`.
 
 All Ticket counts are distinct Ticket counts. Multiple Activity rows must not
 duplicate Ticket counts.
@@ -124,7 +123,7 @@ reconstructed fails the Workload read safely rather than becoming `0`.
   client “workload score”.
 - Engineer row drill-down to scoped Ticket list through REP-2A.
 - Independent loading/empty/error/retry.
-- `N/A` for missing duration.
+- `—` for unavailable values.
 - Repository-driven aggregation or summary adapter; no full Ticket/Activity
   collection fallback.
 
@@ -255,7 +254,7 @@ changing Workload membership or adding a BA rule.
 
 - Separate Support Team and Engineer sections from the same result.
 - Rows contain group label and the six locked metrics.
-- `N/A` is literal for unavailable Worklog duration.
+- `—` is literal for unavailable Worklog duration.
 - Engineer rows expose drill-down where the REP-2A contract is ready.
 - Desktop/tablet may use `DataTable`.
 - Mobile uses stacked cards with the same metrics.
@@ -267,8 +266,9 @@ No row contains edit/assign actions.
 | Case | Behavior |
 | --- | --- |
 | No rows | Empty state |
-| Activity duration missing | `N/A`; never `0` |
-| Ticket has multiple Worklogs | Count Ticket once; duration follows the BA-approved aggregate/completeness rule |
+| Activity duration missing, negative or invalid | The whole group duration is unavailable and renders `—`; never `0` |
+| Ticket has multiple Worklogs | Count Ticket once; sum all valid selected Worklog durations |
+| Group has no selected Worklog | Duration is `0` |
 | Repository fails | Workload local error/retry; dashboard remains available |
 | Engineer outside scope | Option/row absent; drill-down returns none/deny |
 | Data above direct-query threshold | Use approved summary/background path; never full scan |
@@ -281,7 +281,9 @@ No row contains edit/assign actions.
 - Ticket and Activity data must be filtered consistently.
 - Group labels do not grant access.
 - Engineer drill-down reuses the same query and only narrows it.
-- Activity query selects only fields needed for Worklog duration and grouping.
+- Activity query selects only fields needed for Worklog duration and grouping,
+  filters `OccurredAt` with the half-open report period, and orders by
+  `OccurredAt`, then Activity ID.
 - No `$top >= 5000`, OData `ne` on large lists or client all-page aggregation.
 - Production thresholds and source mapping are REP-4 gates.
 
@@ -308,7 +310,7 @@ No row contains edit/assign actions.
 ### UI
 
 - Exactly six BA metrics per row.
-- `N/A` renders for unavailable duration.
+- `—` renders for every unavailable REP value.
 - No assignment/edit action.
 - Both group sections render.
 
@@ -323,8 +325,8 @@ No row contains edit/assign actions.
 | Gate | Allowed | STOP |
 | --- | --- | --- |
 | `BA-OPEN-01` | Mock `WorkloadRead` with BA actors | Production action mapping |
-| `BA-OPEN-03` | Mock query/time basis | Production Ticket/Activity period predicates |
-| `BA-OPEN-06` (partial) | Overdue formula above is closed; preserve explicit incomplete duration state | Worklog aggregate operator and incomplete-duration completeness rule |
+| `BA-OPEN-03` (partial) | Workload uses cutoff state for In Progress/Waiting/Overdue, `ClosedAt` for Closed and `OccurredAt` for Worklog | Production time basis for other REP metrics/reports |
+| `BA-OPEN-06` (closed) | Overdue formula, Worklog `SUM`, no-Worklog `0`, and group-unavailable rule are approved | — |
 | `BA-OPEN-10` | Inject mock threshold/outcome | Production summary/background threshold |
 | `BA-OPEN-12` | REP-owned stable keys | Internal field and lookup/person mapping |
 | `BA-OPEN-14` | Preserve resolved query timezone | Choosing tenant/user precedence |
@@ -355,5 +357,5 @@ The implementation plan must split:
 7. security/performance/responsive verification.
 
 Every task must include BA Trace and full TDD steps.
-`BA-OPEN-01/03/10/12/14/15`, plus the Worklog portion of `BA-OPEN-06`,
-must stop before production decisions.
+`BA-OPEN-01/10/12/14/15` must stop before production decisions. The
+`BA-OPEN-03` and `BA-OPEN-06` decisions above are closed for REP-2B only.

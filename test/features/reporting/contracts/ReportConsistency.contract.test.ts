@@ -178,7 +178,7 @@ const createDetailRepository = (
       receivedFilters.push(request.filter);
       return filterSource(unfilteredSource, request.filter);
     },
-  });
+  }, { loadByTicketIds: async () => [] });
   jest.spyOn(data, "getItems").mockImplementation(async (_listTitle, options: IListQueryOptions) => ({
     items: idsFromFilter(options).map(ticketRow),
   }));
@@ -321,9 +321,10 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
 
   it("keeps prepared export count, adapter dataset rows, and artifact row count identical", async () => {
     const workloadRows = new ReportWorkloadPolicy().calculate({
+      fromInclusiveUtc: "2026-07-01T00:00:00.000Z",
+      toExclusiveUtc: "2026-08-01T00:00:00.000Z",
       tickets: [{
         ticketId: 1,
-        status: "Assigned",
         statusAtCutoff: "Assigned",
         teamKey: "31",
         teamLabel: "Đội L1",
@@ -371,7 +372,7 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
     expect(preparation.rowCount).toBe(1);
     expect(result.rowCount).toBe(preparation.rowCount);
     expect(writtenDataset?.rows).toHaveLength(result.rowCount);
-    expect(writtenDataset?.rows[0].worklogDurationMinutes).toBeNull();
+    expect(writtenDataset?.rows[0].worklogDurationMinutes).toBe(0);
     expect(result.artifact).toBe(artifact);
   });
 
@@ -403,6 +404,7 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
         severityKey: "Critical",
       }],
       ticketSla: [],
+      rootCauseResponses: [],
     });
 
     expect(rows[0]).toMatchObject({

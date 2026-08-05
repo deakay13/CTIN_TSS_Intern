@@ -32,6 +32,54 @@
   overflow-x: auto;
 }
 
+.slaRiskSummary {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.slaRiskSummaryCard {
+  align-items: center;
+  border: 1px solid #c7e0f4;
+  border-radius: 6px;
+  color: #004578;
+  display: grid;
+  gap: 4px 8px;
+  grid-template-columns: auto auto 1fr;
+  min-width: 0;
+  padding: 12px;
+}
+
+.slaRiskSummaryValue {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.slaRiskSummaryLabel {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.slaRiskSummaryRisk {
+  background: #fff4ce;
+  border-color: #ffb900;
+  color: #6a4b00;
+}
+
+.slaRiskSummaryBreached,
+.slaRiskSummaryCritical {
+  background: #fff1f2;
+  border-color: #f1707b;
+  color: #a4262c;
+}
+
+.slaRiskSummaryUnassigned {
+  background: #eff6ff;
+}
+
 .cardList {
   display: grid;
   gap: 12px;
@@ -133,6 +181,10 @@
 }
 
 @media (min-width: 1025px) {
+  .slaRiskSummary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .fieldGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

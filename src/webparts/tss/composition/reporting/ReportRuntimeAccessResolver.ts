@@ -1,9 +1,10 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
+import { ENV_TSS_DATA_SOURCE, ENV_TSS_REPORT_EXPORT_SYNC_ROW_LIMIT } from "@config/EnvConfig";
 import {
   REPORT_PERMISSION_ACTION_CODE_LIST,
   createReportRuntimeAccess,
+  parseReportExportSynchronousRowLimit,
   type IReportAuthorizationDecision,
   type IReportAuthorizationSnapshot,
   type IReportDataScopeGrant,
@@ -166,7 +167,11 @@ export class ReportRuntimeAccessResolver {
     const visibleSharedScopes = snapshot.decisions["report.saved_view.share"].allowed
       ? await this.sharedScopeToken.createMany(shareGrants)
       : [];
-    return createReportRuntimeAccess(snapshot, visibleSharedScopes);
+    return createReportRuntimeAccess(
+      snapshot,
+      visibleSharedScopes,
+      parseReportExportSynchronousRowLimit(ENV_TSS_REPORT_EXPORT_SYNC_ROW_LIMIT),
+    );
   }
 }
 

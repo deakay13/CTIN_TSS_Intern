@@ -47,6 +47,7 @@ export const createUnavailableReportRuntimeAccess = (
 export const createReportRuntimeAccess = (
   snapshot: IReportAuthorizationSnapshot,
   visibleSharedScopes: readonly string[] = [],
+  maximumSynchronousRows?: number,
 ): IReportRuntimeAccess => {
   const principalEmail = snapshot.principalEmail.trim().toLowerCase();
   if (principalEmail.length === 0) throw new Error("SAVED_VIEW_REQUEST_INVALID");
@@ -61,7 +62,7 @@ export const createReportRuntimeAccess = (
       canShare: can("report.saved_view.share"),
       visibleSharedScopes: Array.from(new Set(visibleSharedScopes)).sort(),
     },
-    maximumSynchronousRows: undefined,
+    maximumSynchronousRows,
     can,
     assertAllowed,
     assertExportAllowed: () => assertAllowed("report.export"),

@@ -76,6 +76,62 @@ describe("ReportExportService", () => {
     expect(csvWriter.write).not.toHaveBeenCalled();
   });
 
+  it("creates an immutable print payload at 1,000 rows and refuses 1,001 rows", async () => {
+    const { datasetPort, csvWriter, excelWriter, assertExportAllowed } = createDependencies();
+    datasetPort.count.mockResolvedValue(1000);
+    const service = new ReportExportService(
+      datasetPort,
+      csvWriter,
+      excelWriter,
+      assertExportAllowed,
+      1000,
+      new ReportQueryService(),
+      undefined,
+      () => new Date("2026-08-01T10:00:00.000Z"),
+    );
+    const preparation = await service.prepare({ ...request, format: "print" });
+    if (preparation.kind !== "confirm") throw new Error("expected confirmation");
+
+    const result = await service.export(preparation.request);
+    expect(result).toMatchObject({
+      kind: "print-ready",
+      rowCount: 1000,
+      payload: { generatedAtIso: "2026-08-01T10:00:00.000Z", reportType: "Dashboard", rowCount: 1000 },
+    });
+    if (result.kind !== "print-ready") throw new Error("expected print payload");
+    expect(result.payload.dataset.columns).toEqual(dataset.columns);
+    expect(Object.isFrozen(result.payload)).toBe(true);
+    expect(Object.isFrozen(result.payload.dataset)).toBe(true);
+    expect(csvWriter.write).not.toHaveBeenCalled();
+    expect(excelWriter.write).not.toHaveBeenCalled();
+
+    datasetPort.count.mockResolvedValue(1001);
+    await expect(service.prepare({ ...request, format: "print" })).resolves.toEqual({
+      kind: "narrow-filter-required", rowCount: 1001, maximumSynchronousRows: 1000,
+    });
+    expect(datasetPort.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the same projected column order for CSV, Excel and print before serialization", async () => {
+    const { datasetPort, csvWriter, excelWriter, assertExportAllowed } = createDependencies();
+    const service = new ReportExportService(datasetPort, csvWriter, excelWriter, assertExportAllowed, 1000);
+    const csvPreparation = await service.prepare({ ...request, format: "csv" });
+    if (csvPreparation.kind !== "confirm") throw new Error("expected confirmation");
+    await service.export(csvPreparation.request);
+    const excelPreparation = await service.prepare({ ...request, format: "xlsx" });
+    if (excelPreparation.kind !== "confirm") throw new Error("expected confirmation");
+    await service.export(excelPreparation.request);
+    const printPreparation = await service.prepare({ ...request, format: "print" });
+    if (printPreparation.kind !== "confirm") throw new Error("expected confirmation");
+    const print = await service.export(printPreparation.request);
+    if (print.kind !== "print-ready") throw new Error("expected print payload");
+
+    expect(csvWriter.write.mock.calls[0][1].columns.map((column) => column.key))
+      .toEqual(excelWriter.write.mock.calls[0][1].columns.map((column) => column.key));
+    expect(print.payload.dataset.columns.map((column) => column.key))
+      .toEqual(csvWriter.write.mock.calls[0][1].columns.map((column) => column.key));
+  });
+
   it("refuses unprepared or changed export requests without loading a partial artifact", async () => {
     const { datasetPort, csvWriter, excelWriter, assertExportAllowed } = createDependencies();
     const service = new ReportExportService(datasetPort, csvWriter, excelWriter, assertExportAllowed, 500);

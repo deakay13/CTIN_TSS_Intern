@@ -265,6 +265,8 @@ describe("ReportExportDatasetAdapter", () => {
       slaNotConfiguredCount: 1,
       responseTimeMinutes: null,
       resolutionTimeMinutes: 45,
+      topTicketTypes: null,
+      topRootCauses: null,
     }]);
 
     await adapter.count({ reportType: "SLA", query });

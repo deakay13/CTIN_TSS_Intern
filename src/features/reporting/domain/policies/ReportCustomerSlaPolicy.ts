@@ -1,5 +1,6 @@
 import type { IReportCustomerProjectMetrics, IReportDimensionCount, IReportSlaTimelineEventMetric, IReportSlaTimelineMetrics } from "../models/ReportDetailModels";
 import type { ReportSlaStatus, ReportTicketType } from "../models/ReportFacts";
+import type { IReportRootCauseResponse } from "../models/ReportRootCause";
 
 export interface ICustomerProjectTicket {
   readonly ticketId: number;
@@ -49,20 +50,45 @@ export interface ISlaTimelineInput {
 
 const HCM_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+const REPORT_TOP_DIMENSION_LIMIT = 5;
+
+const compareText = (left: string, right: string): number => left === right ? 0 : left < right ? -1 : 1;
+
 const dimensionCounts = (values: readonly string[]): readonly IReportDimensionCount[] => Array.from(values.reduce((counts, value) => {
   counts.set(value, (counts.get(value) ?? 0) + 1);
   return counts;
-}, new Map<string, number>()).entries()).map(([key, count]) => ({ key, count })).sort((left, right) => right.count - left.count || left.key.localeCompare(right.key));
+}, new Map<string, number>()).entries())
+  .map(([key, count]) => ({ key, count }))
+  .sort((left, right) => right.count - left.count || compareText(left.key, right.key))
+  .slice(0, REPORT_TOP_DIMENSION_LIMIT);
 
-const singleActual = (values: readonly (number | undefined)[]): number | undefined => {
-  if (values.length !== 1) return undefined;
-  const value = values[0];
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+const averageActual = (values: readonly (number | undefined)[]): number | undefined => {
+  const validValues = values.filter((value): value is number =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0,
+  );
+  if (validValues.length === 0) return undefined;
+  const average = validValues.reduce((total, value) => total + value, 0) / validValues.length;
+  return Math.round(average * 10) / 10;
+};
+
+const latestRootCauseByTicketId = (
+  responses: readonly IReportRootCauseResponse[],
+): ReadonlyMap<number, IReportRootCauseResponse> => {
+  const latest = new Map<number, IReportRootCauseResponse>();
+  responses.forEach((response) => {
+    const existing = latest.get(response.ticketId);
+    if (!existing || response.submittedAt > existing.submittedAt || (
+      response.submittedAt === existing.submittedAt && response.responseId > existing.responseId
+    )) {
+      latest.set(response.ticketId, response);
+    }
+  });
+  return latest;
 };
 
 const instant = (value: string): number => {
   const parsed = Date.parse(value);
-  if (!Number.isFinite(parsed) || new Date(parsed).toISOString() !== value) throw new Error("REPORT_SLA_TIMELINE_INVALID");
+  if (!Number.isFinite(parsed)) throw new Error("REPORT_SLA_TIMELINE_INVALID");
   return parsed;
 };
 
@@ -88,13 +114,19 @@ const metric = (eventIds: readonly number[], affected: ReadonlySet<number>, deno
 });
 
 export class ReportCustomerSlaPolicy {
-  public customerProject(input: { readonly tickets: readonly ICustomerProjectTicket[]; readonly ticketSla: readonly ICustomerProjectSla[] }): readonly IReportCustomerProjectMetrics[] {
+  public customerProject(input: {
+    readonly tickets: readonly ICustomerProjectTicket[];
+    readonly ticketSla: readonly ICustomerProjectSla[];
+    readonly rootCauseResponses?: readonly IReportRootCauseResponse[];
+  }): readonly IReportCustomerProjectMetrics[] {
     const slaByTicketId = new Map(input.ticketSla.map((sla) => [sla.ticketId, sla]));
+    const rootCauseByTicketId = latestRootCauseByTicketId(input.rootCauseResponses ?? []);
+
     const groups = new Map<string, ICustomerProjectTicket[]>();
     input.tickets.forEach((ticket) => { const key = `${ticket.customerCode}\u0000${ticket.projectCode}`; const rows = groups.get(key) ?? []; rows.push(ticket); groups.set(key, rows); });
     return Array.from(groups.values()).map((tickets) => {
       const slas = tickets.map((ticket) => slaByTicketId.get(ticket.ticketId));
-      return { grain: "CustomerProject" as const, customerCode: tickets[0].customerCode, projectCode: tickets[0].projectCode, ticketVolume: tickets.length, slaMetCount: slas.filter((sla) => sla?.status === "Met").length, slaBreachedCount: slas.filter((sla) => sla?.status === "Breached").length, slaNotConfiguredCount: slas.filter((sla) => sla === undefined).length, responseTimeMinutes: singleActual(slas.map((sla) => sla?.responseTimeMinutes)), resolutionTimeMinutes: singleActual(slas.map((sla) => sla?.resolutionTimeMinutes)), topTicketTypes: dimensionCounts(tickets.map((ticket) => ticket.ticketType)), topRootCauses: [] };
+      return { grain: "CustomerProject" as const, customerCode: tickets[0].customerCode, projectCode: tickets[0].projectCode, ticketVolume: tickets.length, slaMetCount: slas.filter((sla) => sla?.status === "Met").length, slaBreachedCount: slas.filter((sla) => sla?.status === "Breached").length, slaNotConfiguredCount: slas.filter((sla) => sla === undefined).length, responseTimeMinutes: averageActual(slas.map((sla) => sla?.responseTimeMinutes)), resolutionTimeMinutes: averageActual(slas.map((sla) => sla?.resolutionTimeMinutes)), topTicketTypes: dimensionCounts(tickets.map((ticket) => ticket.ticketType)), topRootCauses: dimensionCounts(tickets.map((ticket) => rootCauseByTicketId.get(ticket.ticketId)?.category).filter((category): category is string => category !== undefined)) };
     }).sort((left, right) => `${left.customerCode}\u0000${left.projectCode}`.localeCompare(`${right.customerCode}\u0000${right.projectCode}`));
   }
 

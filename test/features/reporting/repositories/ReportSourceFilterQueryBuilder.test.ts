@@ -114,6 +114,26 @@ describe("ReportSourceFilterQueryBuilder", () => {
     expect(builder.ticketSla(emptyFilter())).toBeUndefined();
   });
 
+  it("builds an indexed period candidate and bounded related Ticket lookup clauses", () => {
+    expect(builder.ticketCreatedInPeriod(
+      emptyFilter(),
+      "2026-07-01T00:00:00.000Z",
+      cutoff,
+      allScope,
+    )).toBe("Created ge '2026-07-01T00:00:00.000Z' and Created lt '2026-08-01T00:00:00.000Z'");
+    expect(builder.ticketSlaByTicketIds(emptyFilter(), [2, 1, 2]))
+      .toBe("(TicketId/Id eq 1 or TicketId/Id eq 2)");
+    expect(builder.statusActivitiesByTicketIds([1], "2026-07-01T00:00:00.000Z", cutoff))
+      .toContain("TicketId/Id eq 1");
+    expect(builder.slaEventsByTicketIds([1], cutoff)).toBe("TicketId/Id eq 1 and OccurredAt lt '2026-08-01T00:00:00.000Z'");
+  });
+
+  it("uses enumerated active statuses instead of a non-indexed not-equal snapshot filter", () => {
+    const clause = builder.ticketCurrentSnapshot(emptyFilter(), cutoff, allScope);
+    expect(clause).toContain("Status eq 'InProgress'");
+    expect(clause).not.toContain(" ne ");
+  });
+
   it("ANDs independently granted export and content scopes", () => {
     expect(builder.ticket(emptyFilter(), cutoff, {
       all: false,

@@ -72,6 +72,8 @@ export const REPORT_ACTIVITY_FIELDS = {
 } as const;
 
 export const REPORT_PAGE_SIZE = 500;
+/** Keeps OData URL length and lookup predicates bounded for related report facts. */
+export const REPORT_SOURCE_ID_CHUNK_SIZE = 50;
 export const REPORT_PARTICIPANT_SCOPE_MAX_TICKET_IDS = 100;
 export const REPORT_MAX_TICKETS = 5000;
 export const REPORT_MAX_RELATED_ROWS = 25000;

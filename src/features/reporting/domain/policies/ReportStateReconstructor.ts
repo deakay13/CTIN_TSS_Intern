@@ -113,6 +113,7 @@ export class ReportStateReconstructor {
         return byOccurredAt !== 0 ? byOccurredAt : right.id - left.id;
       });
 
+
     reversals.forEach((activity) => {
       if (activity.newStatus !== state) throw new Error("REPORT_STATE_CHAIN_INVALID");
       state = activity.previousStatus;
