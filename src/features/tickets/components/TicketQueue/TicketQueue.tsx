@@ -62,6 +62,24 @@ const Badge: React.FC<{ label: string; tone: BadgeTone; iconName: string }> = ({
   </span>
 );
 
+const getSlaLabel = (slaState: string | undefined | null): string => {
+  if (!slaState) return "Mới tạo";
+  switch (slaState) {
+    case "Breached":
+      return "Đã quá SLA";
+    case "AtRisk":
+      return "Sắp vi phạm";
+    case "Warning":
+      return "Cảnh báo SLA";
+    case "Paused":
+      return "Tạm dừng SLA";
+    case "OnTrack":
+      return "An toàn";
+    default:
+      return slaState;
+  }
+};
+
 export const TicketQueue: React.FC<ITicketQueueProps> = ({
   isLoading,
   error,
@@ -72,7 +90,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   onRetry = () => undefined,
 }) => {
   const isMobile = useIsMobile(768);
-  const pagination = usePagination(items as ITicketQueueItem[], 20);
+  const pagination = usePagination(items as ITicketQueueItem[], 5);
 
   const columns = React.useMemo<Column<ITicketQueueItem>[]>(
     () => [
@@ -98,20 +116,44 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
       {
         id: "summary",
         title: "Tiêu đề yêu cầu hỗ trợ",
-        width: "360px",
+        width: "320px",
         wrapText: true,
         sortAccessor: (ticket) => ticket.summary,
-        render: (ticket) => <span className={styles.summary} data-ticket-summary={ticket.ticketNumber}>{ticket.summary}</span>,
+        render: (ticket) => (
+          <span className={styles.summary} data-ticket-summary={ticket.ticketNumber}>
+            {ticket.summary}
+          </span>
+        ),
+      },
+      {
+        id: "scope",
+        title: "Khách hàng / Dự án",
+        width: "180px",
+        sortAccessor: (ticket) => ticket.customerSnapshot?.name || ticket.projectSnapshot?.name || "",
+        render: (ticket) => {
+          const customerName = ticket.customerSnapshot?.name || (ticket.customerId ? `KH #${ticket.customerId}` : "");
+          const projectName = ticket.projectSnapshot?.name || (ticket.supportProjectId ? `Dự án #${ticket.supportProjectId}` : "");
+          if (!customerName && !projectName) return <span className={styles.assigneeEmpty}>Chưa xác định</span>;
+          return (
+            <span className={styles.assignee}>
+              {customerName ? <strong>{customerName}</strong> : null}
+              {customerName && projectName ? " · " : ""}
+              {projectName}
+            </span>
+          );
+        },
       },
       {
         id: "assignee",
         title: "Người xử lý",
-        width: "200px",
+        width: "180px",
         sortAccessor: (ticket) => ticket.assigneeEmail || "",
         render: (ticket) => (
-          <span className={ticket.assigneeEmail ? styles.assignee : styles.assigneeEmpty}>
-            {ticket.assigneeEmail || "Chưa gán chuyên viên"}
-          </span>
+          ticket.assigneeEmail ? (
+            <span className={styles.assignee}>{ticket.assigneeEmail}</span>
+          ) : (
+            <Badge label="Chưa phân công" tone="warning" iconName="Contact" />
+          )
         ),
       },
       {
@@ -120,13 +162,13 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         width: "150px",
         sortAccessor: (ticket) => ticket.slaState || "",
         render: (ticket) => (
-          <Badge label={ticket.slaState || "Mới tạo"} tone={getSlaTone(ticket.slaState)} iconName="Clock" />
+          <Badge label={getSlaLabel(ticket.slaState)} tone={getSlaTone(ticket.slaState)} iconName="Clock" />
         ),
       },
       {
         id: "status",
         title: "Trạng thái",
-        width: "150px",
+        width: "140px",
         sortAccessor: (ticket) => ticket.status || "",
         render: (ticket) => (
           <Badge label={ticket.status || "Mới"} tone={getStatusTone(ticket.status)} iconName="CircleFill" />
@@ -227,7 +269,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           onPageChange={pagination.setCurrentPage}
           onPageSizeChange={pagination.setPageSize}
           pageSize={pagination.pageSize}
-          pageSizeOptions={[10, 20, 50, 100]}
+          pageSizeOptions={[5, 10, 20, 50]}
           totalItems={items.length}
           totalPages={pagination.totalPages}
         />
@@ -263,7 +305,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         onPageChange={pagination.setCurrentPage}
         onPageSizeChange={pagination.setPageSize}
         pageSize={pagination.pageSize}
-        pageSizeOptions={[10, 20, 50]}
+        pageSizeOptions={[5, 10, 20, 50]}
         totalItems={items.length}
         totalPages={pagination.totalPages}
       />

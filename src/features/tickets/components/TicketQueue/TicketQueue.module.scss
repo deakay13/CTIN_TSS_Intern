@@ -1,4 +1,14 @@
-.queue { display: grid; gap: 16px; }
+.queue {
+  display: grid;
+  gap: 16px;
+}
+
+.queue :global([class*="tableWrapper"]) {
+  overscroll-behavior: auto !important;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+
 .mobileCards { display: grid; gap: 12px; }
 
 .ticketLink {

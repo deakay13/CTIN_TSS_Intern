@@ -60,6 +60,9 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
       isLoading={vm.isLoading}
       error={vm.error}
       items={vm.items}
+      counts={vm.counts}
+      canCreateTicket={vm.canCreateTicket}
+      lastRefreshedAt={vm.lastRefreshedAt}
       actionPanelProps={panelPropsWithReload}
       onQueueChange={vm.setQueue}
       onOpenTicket={(ticket) => navigate(`/tickets/${ticket.id}`, {
