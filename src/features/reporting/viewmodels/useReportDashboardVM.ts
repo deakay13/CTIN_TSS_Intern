@@ -422,10 +422,15 @@ export const useReportDashboardVM = ({
 
   const applyQuery = React.useCallback(async (candidate: IReportQuery): Promise<void> => {
     const normalized = servicesRef.current.query.normalize(candidate);
+    const regionBacOption = optionsRef.current?.regions.find(
+      (r) => r.key === "Bắc" || r.label === "Bắc" || candidate.filter.regionKeys.indexOf(r.key) !== -1,
+    );
     // eslint-disable-next-line no-console
-    console.log("[TSS_REPORT_FILTER_APPLY_DEBUG]", JSON.stringify({
+    console.log("[TSS_REP_TRACE_1_FILTER_INPUT]", JSON.stringify({
       rawQuery: candidate,
       normalizedQuery: normalized,
+      regionBacOptionSnapshot: regionBacOption || null,
+      allRegionKeysInSnapshot: optionsRef.current?.regions.map((r) => r.key) || [],
     }, null, 2));
 
 

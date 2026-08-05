@@ -70,12 +70,14 @@ const createServices = (): IReportPhase3Services => {
 const renderActions = (
   viewportWidth?: number,
   queries: { readonly savedViewsQuery?: typeof query; readonly exportQuery?: typeof query } = {},
+  autoPrepareToken?: number,
 ): { readonly renderer: ReactTestRenderer; readonly services: IReportPhase3Services } => {
   const services = createServices();
   return {
     services,
     renderer: create(React.createElement(ReportPhase3Actions, {
       access,
+      autoPrepareToken,
       onDownload: jest.fn(),
       onRestore: jest.fn(),
       options: {
@@ -116,6 +118,18 @@ describe("ReportPhase3Actions", () => {
       format: "xlsx",
       reportType: "Dashboard",
     });
+  });
+
+  it("starts the shared export preparation when a report-detail shortcut is activated", async () => {
+    const { renderer, services } = renderActions(undefined, {}, 1);
+
+    await act(async () => { await Promise.resolve(); });
+
+    expect(services.export.prepare).toHaveBeenCalledWith(
+      expect.objectContaining({ reportType: "Dashboard" }),
+      expect.anything(),
+    );
+    renderer.unmount();
   });
 
   it("selects the print-friendly PDF option for the existing confirmation flow", async () => {

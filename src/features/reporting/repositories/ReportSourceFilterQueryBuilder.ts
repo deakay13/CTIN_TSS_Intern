@@ -46,10 +46,22 @@ export class ReportSourceFilterQueryBuilder {
     if (Date.parse(fromInclusiveUtc) >= Date.parse(toExclusiveUtc)) {
       throw new Error("REPORT_SOURCE_FILTER_INVALID");
     }
-    return this.ticketClauses(filter, dataScope, [
+    const odataFilter = this.ticketClauses(filter, dataScope, [
       `${REPORT_TICKET_FIELDS.created} ge '${fromInclusiveUtc}'`,
       `${REPORT_TICKET_FIELDS.created} lt '${toExclusiveUtc}'`,
     ]).join(" and ");
+
+    // eslint-disable-next-line no-console
+    console.log("[TSS_REP_TRACE_3_ODATA_QUERY]", JSON.stringify({
+      context: "ticketCreatedInPeriod",
+      filterCustomerIds: filter.customerIds,
+      filterProjectIds: filter.projectIds,
+      fromInclusiveUtc,
+      toExclusiveUtc,
+      generatedODataFilter: odataFilter,
+    }, null, 2));
+
+    return odataFilter;
   }
 
   /**

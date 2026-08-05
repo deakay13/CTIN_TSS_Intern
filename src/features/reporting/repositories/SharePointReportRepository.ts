@@ -116,7 +116,7 @@ export class SharePointReportRepository
       signal,
     );
     console.log(
-      "[TSS_REPORT_DASHBOARD_SUMMARY_FETCH]",
+      "[TSS_REP_TRACE_4_SP_RESPONSE]",
       JSON.stringify({
         cacheKey,
         itemCount: result.items.length,

@@ -83,7 +83,7 @@ export class ReportFilterOptionPolicy {
       assigneeIds.length === 0
     ) this.throwInvalid();
 
-    return Object.freeze({
+    const resolvedResult = Object.freeze({
       customerIds: this.freezeNumbers(customerIds),
       projectIds: this.freezeNumbers(projectIds),
       teamIds: this.freezeNumbers(teamIds),
@@ -93,6 +93,19 @@ export class ReportFilterOptionPolicy {
       statuses: this.freezeStrings(selected.statusKeys),
       slaStatuses: this.freezeStrings(selected.slaStatusKeys),
     });
+
+    // eslint-disable-next-line no-console
+    console.log("[TSS_REP_TRACE_2_RESOLVED_FILTER]", JSON.stringify({
+      inputRegionKeys: selected.regionKeys,
+      selectedRegionCustomerIds,
+      selectedCustomerCodes: selected.customerCodes,
+      finalResolvedCustomerIds: resolvedResult.customerIds,
+      finalResolvedProjectIds: resolvedResult.projectIds,
+      finalResolvedTeamIds: resolvedResult.teamIds,
+      finalResolvedAssigneeIds: resolvedResult.assigneeIds,
+    }, null, 2));
+
+    return resolvedResult;
   }
 
   private validateSnapshot(value: IReportFilterOptionSnapshot): IReportFilterOptionSnapshot {

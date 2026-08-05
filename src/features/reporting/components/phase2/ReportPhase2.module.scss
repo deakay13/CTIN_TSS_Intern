@@ -6,23 +6,26 @@
 
 .region {
   background: #ffffff;
-  border: 1px solid #edebe9;
-  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   min-width: 0;
-  padding: 16px;
+  padding: 20px;
 }
 
 .heading {
-  color: #323130;
+  color: #0f172a;
   font-size: 18px;
+  font-weight: 600;
   line-height: 1.4;
   margin: 0 0 12px;
 }
 
 .contextSummary {
-  color: #605e5c;
+  color: #64748b;
+  font-size: 14px;
   line-height: 1.5;
-  margin: 0 0 12px;
+  margin: 0 0 16px;
   overflow-wrap: anywhere;
 }
 
@@ -41,43 +44,47 @@
 
 .slaRiskSummaryCard {
   align-items: center;
-  border: 1px solid #c7e0f4;
-  border-radius: 6px;
-  color: #004578;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  color: #1e40af;
   display: grid;
   gap: 4px 8px;
   grid-template-columns: auto auto 1fr;
   min-width: 0;
-  padding: 12px;
+  padding: 12px 14px;
 }
 
 .slaRiskSummaryValue {
+  color: #0f172a;
   font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
 }
 
 .slaRiskSummaryLabel {
+  color: #475569;
   font-size: 13px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .slaRiskSummaryRisk {
-  background: #fff4ce;
-  border-color: #ffb900;
-  color: #6a4b00;
+  background: #fef3c7;
+  border-color: #fde047;
+  color: #854d0e;
 }
 
 .slaRiskSummaryBreached,
 .slaRiskSummaryCritical {
-  background: #fff1f2;
-  border-color: #f1707b;
-  color: #a4262c;
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
 }
 
 .slaRiskSummaryUnassigned {
-  background: #eff6ff;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #475569;
 }
 
 .cardList {
@@ -89,15 +96,23 @@
 }
 
 .card {
-  border: 1px solid #edebe9;
-  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
   display: grid;
   gap: 12px;
   min-width: 0;
-  padding: 12px;
+  padding: 14px;
+
+  &:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  }
 }
 
 .cardTitle {
+  color: #0f172a;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -114,45 +129,46 @@
 }
 
 .fieldGrid dt {
-  color: #605e5c;
+  color: #64748b;
   font-size: 12px;
   font-weight: 600;
 }
 
 .fieldGrid dd {
+  color: #1e293b;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 .badge {
-  background: #eff6ff;
-  border: 1px solid #c7e0f4;
-  border-radius: 999px;
-  color: #004578;
+  background: #dbeafe;
+  border: 1px solid #93c5fd;
+  border-radius: 9999px;
+  color: #1e40af;
   display: inline-flex;
   font-size: 12px;
   font-weight: 600;
-  line-height: 20px;
-  padding: 1px 10px;
+  line-height: 18px;
+  padding: 2px 10px;
   white-space: nowrap;
 }
 
 .badgeRisk {
-  background: #fff4ce;
-  border-color: #ffb900;
-  color: #6a4b00;
+  background: #fef3c7;
+  border-color: #fde047;
+  color: #854d0e;
 }
 
 .badgeBreached {
-  background: #fff1f2;
-  border-color: #f1707b;
-  color: #a4262c;
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
 }
 
 .badgeCritical {
-  background: #fff1f2;
-  border-color: #e11d48;
-  color: #a4262c;
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #991b1b;
   gap: 4px;
 }
 
@@ -163,21 +179,24 @@
 .actionButton,
 .actionButton :global(.ms-Button),
 .actions :global(.ms-Button) {
-  min-height: 44px;
+  min-height: 40px;
 }
 
 .workloadAction,
 .workloadAction :global(.ms-Button) {
-  min-height: 44px;
+  min-height: 40px;
 }
 
 .actions :global(.ms-Button--default) {
   background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  border-color: #cbd5e1;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .actions :global(.ms-Button--default:hover) {
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+  background-color: #f8fafc;
+  border-color: #94a3b8;
 }
 
 @media (min-width: 1025px) {
@@ -198,7 +217,7 @@
 
 @media (max-width: 768px) {
   .region {
-    padding: 12px;
+    padding: 16px;
   }
 
   .actions,
@@ -208,3 +227,4 @@
     width: 100%;
   }
 }
+

@@ -6,17 +6,19 @@
 
 .exportSection {
   background: #ffffff;
-  border: 1px solid #edebe9;
-  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   display: grid;
   gap: 12px;
   min-width: 0;
-  padding: 16px;
+  padding: 20px;
 }
 
 .heading {
-  color: #323130;
+  color: #0f172a;
   font-size: 18px;
+  font-weight: 600;
   line-height: 1.4;
   margin: 0;
 }

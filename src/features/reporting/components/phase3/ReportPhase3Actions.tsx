@@ -21,6 +21,8 @@ export interface IReportPhase3ActionsProps {
   /** Compatibility seam for direct component tests; the dashboard always supplies this map. */
   readonly capabilities?: Pick<IReportRuntimeAccess, "can">;
   readonly canExport?: boolean;
+  /** Incremented by a report-detail export shortcut to start the shared export flow. */
+  readonly autoPrepareToken?: number;
   readonly viewportWidth?: number;
   readonly reportType?: ReportType;
   onRestore(query: IReportQuery): void;
@@ -33,14 +35,19 @@ const ReportExportRegion: React.FC<{
   readonly services: IReportPhase3Services;
   readonly options: IReportFilterOptionSnapshot;
   readonly viewportWidth?: number;
+  readonly autoPrepareToken?: number;
   readonly onDownload: (artifact: IReportExportArtifact) => void;
-}> = ({ exportQuery, reportType, services, options, viewportWidth, onDownload }) => {
+}> = ({ exportQuery, reportType, services, options, autoPrepareToken, viewportWidth, onDownload }) => {
   const [format, setFormat] = React.useState<"csv" | "xlsx" | "print">("csv");
   const exportRequest = React.useMemo(
     () => ({ format, query: exportQuery, reportType }),
     [exportQuery, format, reportType],
   );
   const exportVm = useReportExportVM({ onArtifact: onDownload, request: exportRequest, service: services.export });
+  React.useEffect(() => {
+    if (autoPrepareToken === undefined || autoPrepareToken <= 0) return;
+    void exportVm.prepare();
+  }, [autoPrepareToken, exportVm.prepare]);
   return <ReportExportAction format={format} onFormatChange={setFormat} options={options} reportType={reportType} viewportWidth={viewportWidth} vm={exportVm} />;
 };
 
@@ -58,6 +65,7 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
   access,
   capabilities,
   canExport,
+  autoPrepareToken,
   services,
   viewportWidth,
   reportType = "Dashboard",
@@ -78,7 +86,7 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
   return (
     <section className={styles.panel} aria-label="Thao tác báo cáo" data-report-region="phase3">
       <ReportSavedViewsPanel viewportWidth={viewportWidth} vm={savedViews} />
-      {canExportReport && <ReportExportRegion exportQuery={exportQuery} onDownload={onDownload} options={options} reportType={reportType} services={services} viewportWidth={viewportWidth} />}
+      {canExportReport && <ReportExportRegion autoPrepareToken={autoPrepareToken} exportQuery={exportQuery} onDownload={onDownload} options={options} reportType={reportType} services={services} viewportWidth={viewportWidth} />}
     </section>
   );
 };

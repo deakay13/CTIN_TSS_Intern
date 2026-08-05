@@ -330,6 +330,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
     >
       <ReportPhase3Actions
         access={props.access}
+        autoPrepareToken={exportFocusVersion}
         canExport={capabilities.can("report.export")}
         capabilities={capabilities}
         exportQuery={effectivePhase3Selection.query}
