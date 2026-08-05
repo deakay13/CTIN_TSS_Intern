@@ -2,7 +2,6 @@ import {
   DefaultButton,
   MessageBar,
   MessageBarType,
-  ProgressIndicator,
 } from "@fluentui/react";
 import { saveAs } from "file-saver";
 import * as React from "react";
@@ -11,10 +10,12 @@ import { useNavigate } from "react-router-dom";
 import ReportBuildStatus from "../components/ReportBuildStatus";
 import ReportFilterPanel from "../components/ReportFilterPanel";
 import ReportKpiGrid from "../components/ReportKpiGrid";
+import ReportKpiGridSkeleton from "../components/ReportKpiGridSkeleton";
 import ReportRebuildAction from "../components/ReportRebuildAction";
 import ReportPhase2Panel, {
   type IReportPhase2PanelHandle,
 } from "../components/phase2/ReportPhase2Panel";
+import ReportPhase2Skeleton from "../components/phase2/ReportPhase2Skeleton";
 import ReportPhase3Actions from "../components/phase3/ReportPhase3Actions";
 import type { IReportExportArtifact } from "../domain/models/ReportExport";
 import type { ReportMetricKey } from "../domain/models/ReportDetailModels";
@@ -140,39 +141,36 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
 
   return (
     <section className={styles.page} aria-labelledby="report-dashboard-title">
-      <header className={styles.header}>
-        <div>
-          <h1 id="report-dashboard-title">Tổng quan báo cáo</h1>
-          <p className={styles.description}>
-            Tổng hợp số liệu theo kỳ và bộ lọc đã áp dụng (UTC+7).
-          </p>
+      <header className={styles.unifiedHeaderCard}>
+        <div className={styles.headerRow}>
+          <div>
+            <h1 id="report-dashboard-title">Tổng quan báo cáo</h1>
+            <p className={styles.description}>
+              Tổng hợp số liệu theo kỳ và bộ lọc đã áp dụng (UTC+7).
+            </p>
+          </div>
+          <ReportRebuildAction
+            canCancel={vm.canCancel}
+            canRebuild={vm.canRebuild}
+            onRebuild={() => { void vm.rebuild(); }}
+            onCancel={vm.cancel}
+          />
         </div>
-        <ReportRebuildAction
-          canCancel={vm.canCancel}
-          canRebuild={vm.canRebuild}
-          onRebuild={() => { void vm.rebuild(); }}
-          onCancel={vm.cancel}
-        />
-      </header>
 
-      <div className={styles.toolbar} data-layout="responsive-toolbar">
-        <div className={styles.period}>
-          <span>Kỳ báo cáo</span>
-          <strong>{formatAppliedPeriod(vm.displayedQuery.dateRange)}</strong>
-          {vm.generatedAt && <span>Dữ liệu đến {formatGeneratedAt(vm.generatedAt)}</span>}
+        <div className={styles.toolbarRow} data-layout="responsive-toolbar">
+          <div className={styles.period}>
+            <span>Kỳ báo cáo</span>
+            <strong>{formatAppliedPeriod(vm.displayedQuery.dateRange)}</strong>
+            {vm.generatedAt && <span>Dữ liệu đến {formatGeneratedAt(vm.generatedAt)}</span>}
+          </div>
+          <ReportBuildStatus state={vm.state} />
         </div>
-        <ReportBuildStatus state={vm.state} />
-      </div>
+      </header>
 
       <ReportFilterPanel vm={vm} />
 
       {isBuilding && (
-        <ProgressIndicator
-          label={vm.progressLabel || "Đang tính báo cáo..."}
-          description={vm.canCancel
-            ? "Bạn có thể hủy nếu không muốn tiếp tục chờ."
-            : "Vui lòng chờ lượt tính hiện tại hoàn tất."}
-        />
+        <ReportKpiGridSkeleton />
       )}
 
       {vm.state === "stale" && (
@@ -202,7 +200,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       )}
 
       {vm.state === "loading" && !vm.metrics && (
-        <ProgressIndicator label="Đang tải báo cáo..." />
+        <ReportKpiGridSkeleton />
       )}
 
       {vm.metrics && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} />}
@@ -211,21 +209,19 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         <div className={styles.reportRegions}>
           {phase2 !== undefined && (
             <section
-              aria-labelledby="report-phase2-title"
+              aria-label="Khu vực báo cáo chi tiết"
               className={styles.reportRegion}
               data-report-shell-region="phase2"
             >
-              <h2 className={styles.sectionTitle} id="report-phase2-title">Báo cáo chi tiết</h2>
               {phase2}
             </section>
           )}
           {phase3 !== undefined && (
             <section
-              aria-labelledby="report-phase3-title"
+              aria-label="Khu vực thao tác báo cáo"
               className={styles.reportRegion}
               data-report-shell-region="phase3"
             >
-              <h2 className={styles.sectionTitle} id="report-phase3-title">Thao tác báo cáo</h2>
               {phase3}
             </section>
           )}
@@ -301,11 +297,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
     return (
       <ReportDashboardView
         vm={vm}
-        phase2={(
-          <div className={styles.phasePlaceholder} role="status">
-            Đang chuẩn bị dữ liệu chi tiết và thao tác báo cáo...
-          </div>
-        )}
+        phase2={<ReportPhase2Skeleton />}
       />
     );
   }
