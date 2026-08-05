@@ -302,11 +302,24 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
     };
 
     const page =
-      queueKind === "active"
+      (queueKind as string) === "my_tickets"
         ? await this.runtime.queryService.getMyTickets(this.runtime.actor, queryInput)
         : await this.runtime.queryService.getTeamQueue(this.runtime.actor, options?.teamId, queryInput);
 
-    return page.items.map(mapReadModelToQueueItem);
+    let items = page.items.map(mapReadModelToQueueItem);
+
+    if ((queueKind as string) === "sla_risk") {
+      items = items.filter(
+        (item) =>
+          item.slaState === "AtRisk" ||
+          item.slaState === "Breached" ||
+          item.slaState === "Warning",
+      );
+    } else if ((queueKind as string) === "pending_approval") {
+      items = items.filter((item) => (item.status as string) === "PendingApproval" || item.status === "Resolved");
+    }
+
+    return items;
   }
 }
 

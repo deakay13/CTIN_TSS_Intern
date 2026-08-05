@@ -10,7 +10,12 @@ import type { SlaState } from "@features/supportCore";
 
 import type { ITicket } from "../models/ITicket";
 
-export type TicketQueueKind = "active" | "all";
+export type TicketQueueKind =
+  | "my_tickets"
+  | "active"
+  | "sla_risk"
+  | "pending_approval"
+  | "all";
 
 export interface ITicketQueueItem extends ITicket {
   slaState?: SlaState;
@@ -36,19 +41,37 @@ export interface IUseTicketListVMOptions {
   dataSource: ITicketQueueDataSource;
 }
 
+export interface ITicketQueueCounts {
+  myTickets: number;
+  teamQueue: number;
+  slaRisk: number;
+  pendingApproval: number;
+  all: number;
+  total: number;
+  newItems: number;
+  inProgress: number;
+  atRisk: number;
+  breached: number;
+}
+
 interface ITicketListState {
   isLoading: boolean;
   error?: string;
   items: readonly ITicketQueueItem[];
+  allItems: readonly ITicketQueueItem[];
 }
 
 const INITIAL_STATE: ITicketListState = {
   isLoading: true,
   items: [],
+  allItems: [],
 };
 
 const isActiveTicket = (ticket: ITicket): boolean =>
   ticket.status !== "Closed" && ticket.status !== "Cancelled";
+
+const isSlaRiskTicket = (ticket: ITicketQueueItem): boolean =>
+  ticket.slaState === "AtRisk" || ticket.slaState === "Breached" || ticket.slaState === "Warning";
 
 const getSlaPriority = (state?: SlaState): number => {
   if (!state) return 0;
@@ -80,7 +103,24 @@ const filterAndSortQueue = (
 ): readonly ITicketQueueItem[] =>
   items
     .filter((ticket) => !ticket.region || canAccessSupportRegion(access, ticket.region))
-    .filter((ticket) => queue !== "active" || isActiveTicket(ticket))
+    .filter((ticket) => {
+      switch (queue) {
+        case "active":
+          return isActiveTicket(ticket);
+        case "sla_risk":
+          return isSlaRiskTicket(ticket);
+        case "pending_approval":
+          return (ticket.status as string) === "PendingApproval" || ticket.status === "Resolved";
+        case "my_tickets":
+          return (
+            ticket.requesterEmail?.toLowerCase() === access.email.toLowerCase() ||
+            ticket.assigneeEmail?.toLowerCase() === access.email.toLowerCase()
+          );
+        case "all":
+        default:
+          return true;
+      }
+    })
     .slice()
     .sort(compareBySlaRisk);
 
@@ -98,6 +138,7 @@ export const useTicketListVM = ({
   dataSource,
 }: IUseTicketListVMOptions) => {
   const [queue, setQueue] = React.useState<TicketQueueKind>("active");
+  const [lastRefreshedAt, setLastRefreshedAt] = React.useState<Date>(() => new Date());
   const [state, setState] = React.useState<ITicketListState>(INITIAL_STATE);
   const accessScopeKey = getAccessScopeKey(access);
   const accessRef = React.useRef(access);
@@ -110,15 +151,21 @@ export const useTicketListVM = ({
     setState((current) => ({ ...current, isLoading: true, error: undefined }));
     try {
       const scopedAccess = accessRef.current;
-      const tickets = await dataSource.loadQueue(scopedAccess);
+      const [tickets, allTickets] = await Promise.all([
+        dataSource.loadQueue(scopedAccess, queue),
+        dataSource.loadQueue(scopedAccess, "all"),
+      ]);
+      setLastRefreshedAt(new Date());
       setState({
         isLoading: false,
         items: filterAndSortQueue(scopedAccess, tickets, queue),
+        allItems: allTickets.filter((t) => !t.region || canAccessSupportRegion(scopedAccess, t.region)),
       });
     } catch (error) {
       setState({
         isLoading: false,
         items: [],
+        allItems: [],
         error: error instanceof Error ? error.message : "Không thể tải danh sách yêu cầu hỗ trợ.",
       });
     }
@@ -128,9 +175,35 @@ export const useTicketListVM = ({
     void reload();
   }, [reload]);
 
+  const counts = React.useMemo<ITicketQueueCounts>(() => {
+    const list = state.allItems.length > 0 ? state.allItems : state.items;
+    const userEmail = access.email.toLowerCase();
+    return {
+      myTickets: list.filter(
+        (t) =>
+          t.requesterEmail?.toLowerCase() === userEmail ||
+          t.assigneeEmail?.toLowerCase() === userEmail,
+      ).length,
+      teamQueue: list.filter(isActiveTicket).length,
+      slaRisk: list.filter(isSlaRiskTicket).length,
+      pendingApproval: list.filter((t) => (t.status as string) === "PendingApproval" || t.status === "Resolved").length,
+      all: list.length,
+      total: list.length,
+      newItems: list.filter((t) => t.status === "New" || t.status === "Triaged").length,
+      inProgress: list.filter((t) => t.status === "InProgress" || t.status === "Assigned").length,
+      atRisk: list.filter((t) => t.slaState === "AtRisk" || t.slaState === "Warning").length,
+      breached: list.filter((t) => t.slaState === "Breached").length,
+    };
+  }, [state.allItems, state.items, access.email]);
+
   const canPerformAction = React.useCallback(
     (ticket: ITicket, action: SupportAction): boolean =>
       canAccessSupportRegion(access, ticket.region) && canPerformSupportAction(access, action),
+    [access],
+  );
+
+  const canCreateTicket = React.useMemo(
+    () => canPerformSupportAction(access, "CreateTicket"),
     [access],
   );
 
@@ -138,7 +211,10 @@ export const useTicketListVM = ({
     ...state,
     queue,
     setQueue,
+    counts,
+    lastRefreshedAt,
     reload,
     canPerformAction,
+    canCreateTicket,
   };
 };

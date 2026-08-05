@@ -2,17 +2,20 @@ import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
 import { DropdownField } from "@core/ui/fields";
-import { InlineAlert } from "@core/ui/InlineAlert";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { SidePanel } from "@core/ui/SidePanel";
 import { SearchBox } from "@core/ui/SearchBox";
 
 import type {
+  ITicketQueueCounts,
   ITicketQueueItem,
   TicketQueueKind,
 } from "../../viewmodels/useTicketListVM";
 import { TicketQueue } from "../TicketQueue/TicketQueue";
 import { TicketActionPanel, type ITicketActionPanelProps, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
+import { TicketMetrics } from "./TicketMetrics";
+import { TicketQueueTabs } from "./TicketQueueTabs";
+import { TicketFilterChips, type ITicketFilterChipItem } from "./TicketFilterChips";
 import styles from "./Tickets.module.scss";
 
 export interface ITicketsProps {
@@ -20,6 +23,9 @@ export interface ITicketsProps {
   isLoading: boolean;
   error?: string;
   items: readonly ITicketQueueItem[];
+  counts?: ITicketQueueCounts;
+  canCreateTicket?: boolean;
+  lastRefreshedAt?: Date;
   actionPanelProps?: Omit<ITicketActionPanelProps, "isOpen" | "onClose" | "ticket" | "onNavigateToDetail">;
   onQueueChange(queue: TicketQueueKind): void;
   onOpenTicket(ticket: ITicketQueueItem): void;
@@ -33,18 +39,14 @@ const includesAny = (value: string | undefined | null, candidates: readonly stri
   return candidates.some((candidate) => normalized.includes(candidate));
 };
 
-const metricClassByTone = {
-  info: styles.metricInfo,
-  neutral: styles.metricNeutral,
-  primary: styles.metricPrimary,
-  danger: styles.metricDanger,
-};
-
 export const Tickets: React.FC<ITicketsProps> = ({
   queue,
   isLoading,
   error,
   items,
+  counts,
+  canCreateTicket = true,
+  lastRefreshedAt,
   actionPanelProps,
   onQueueChange,
   onOpenTicket,
@@ -53,24 +55,39 @@ export const Tickets: React.FC<ITicketsProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
+  const [slaFilter, setSlaFilter] = React.useState("all");
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = React.useState(false);
   const [activeActionState, setActiveActionState] = React.useState<{ ticket: ITicketQueueItem; action?: TicketActionType } | undefined>();
 
-  const metrics = React.useMemo(
-    () => ({
+  const metrics = React.useMemo(() => {
+    if (counts) {
+      return {
+        total: counts.total,
+        newItems: counts.newItems,
+        inProgress: counts.inProgress,
+        atRisk: counts.atRisk,
+        breached: counts.breached,
+      };
+    }
+    return {
       total: items.length,
-      newItems: items.filter((ticket) =>
-        includesAny(ticket.status, ["new", "open", "mới"]),
-      ).length,
-      inProgress: items.filter((ticket) =>
-        includesAny(ticket.status, ["progress", "assign", "xử lý"]),
-      ).length,
-      slaRisk: items.filter((ticket) =>
-        includesAny(ticket.slaState, ["breach", "at risk", "warning", "quá hạn", "vi phạm", "sắp"]),
-      ).length,
-    }),
-    [items],
-  );
+      newItems: items.filter((ticket) => includesAny(ticket.status, ["new", "open", "mới"])).length,
+      inProgress: items.filter((ticket) => includesAny(ticket.status, ["progress", "assign", "xử lý"])).length,
+      atRisk: items.filter((ticket) => ticket.slaState === "AtRisk" || ticket.slaState === "Warning").length,
+      breached: items.filter((ticket) => ticket.slaState === "Breached").length,
+    };
+  }, [counts, items]);
+
+  const queueCounts = React.useMemo(() => {
+    if (counts) return counts;
+    return {
+      myTickets: items.filter((t) => includesAny(t.status, ["new", "open"])).length,
+      teamQueue: items.filter((t) => t.status !== "Closed" && t.status !== "Cancelled").length,
+      slaRisk: items.filter((t) => t.slaState === "AtRisk" || t.slaState === "Breached" || t.slaState === "Warning").length,
+      pendingApproval: items.filter((t) => (t.status as string) === "PendingApproval" || t.status === "Resolved").length,
+      all: items.length,
+    };
+  }, [counts, items]);
 
   const visibleItems = React.useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLocaleLowerCase("vi");
@@ -78,23 +95,26 @@ export const Tickets: React.FC<ITicketsProps> = ({
     return items.filter((ticket) => {
       const matchesSearch =
         !normalizedSearch ||
-        `${ticket.ticketNumber} ${ticket.summary} ${ticket.assigneeEmail || ""}`
+        `${ticket.ticketNumber} ${ticket.summary} ${ticket.requesterName || ""} ${ticket.requesterEmail || ""} ${ticket.serialNumber || ""} ${ticket.assigneeEmail || ""}`
           .toLocaleLowerCase("vi")
           .includes(normalizedSearch);
 
-      if (statusFilter === "all") return matchesSearch;
-
       const matchesStatus =
+        statusFilter === "all" ||
         (statusFilter === "new" && includesAny(ticket.status, ["new", "open", "mới"])) ||
-        (statusFilter === "in_progress" &&
-          includesAny(ticket.status, ["progress", "assign", "xử lý"])) ||
-        (statusFilter === "pending" && includesAny(ticket.status, ["pend", "hold", "chờ"])) ||
-        (statusFilter === "resolved" &&
-          includesAny(ticket.status, ["resolve", "close", "giải quyết", "đóng"]));
+        (statusFilter === "in_progress" && includesAny(ticket.status, ["progress", "assign", "xử lý"])) ||
+        (statusFilter === "pending" && ((ticket.status as string) === "PendingApproval" || includesAny(ticket.status, ["pend", "hold", "chờ"]))) ||
+        (statusFilter === "resolved" && includesAny(ticket.status, ["resolve", "close", "giải quyết", "đóng"]));
 
-      return matchesSearch && matchesStatus;
+      const matchesSla =
+        slaFilter === "all" ||
+        (slaFilter === "at_risk" && (ticket.slaState === "AtRisk" || ticket.slaState === "Warning")) ||
+        (slaFilter === "breached" && ticket.slaState === "Breached") ||
+        (slaFilter === "on_track" && ticket.slaState === "OnTrack");
+
+      return matchesSearch && matchesStatus && matchesSla;
     });
-  }, [items, searchTerm, statusFilter]);
+  }, [items, searchTerm, statusFilter, slaFilter]);
 
   const statusOptions = React.useMemo(
     () => [
@@ -107,59 +127,103 @@ export const Tickets: React.FC<ITicketsProps> = ({
     [],
   );
 
+  const slaOptions = React.useMemo(
+    () => [
+      { value: "all", label: "Tất cả SLA" },
+      { value: "on_track", label: "An toàn (On Track)" },
+      { value: "at_risk", label: "Sắp vi phạm (At Risk)" },
+      { value: "breached", label: "Đã quá hạn (Breached)" },
+    ],
+    [],
+  );
+
+  const chips = React.useMemo<ITicketFilterChipItem[]>(() => {
+    const list: ITicketFilterChipItem[] = [];
+    if (searchTerm.trim()) {
+      list.push({ id: "search", label: `Từ khóa: "${searchTerm}"`, onRemove: () => setSearchTerm("") });
+    }
+    if (statusFilter !== "all") {
+      const opt = statusOptions.find((o) => o.value === statusFilter);
+      list.push({ id: "status", label: `Trạng thái: ${opt?.label || statusFilter}`, onRemove: () => setStatusFilter("all") });
+    }
+    if (slaFilter !== "all") {
+      const opt = slaOptions.find((o) => o.value === slaFilter);
+      list.push({ id: "sla", label: `SLA: ${opt?.label || slaFilter}`, onRemove: () => setSlaFilter("all") });
+    }
+    return list;
+  }, [searchTerm, statusFilter, slaFilter, statusOptions, slaOptions]);
+
+  const clearAllFilters = () => {
+    setSearchTerm("");
+    setStatusFilter("all");
+    setSlaFilter("all");
+  };
+
+  const handleMetricSelect = (metric: "all" | "new" | "in_progress" | "at_risk" | "breached") => {
+    switch (metric) {
+      case "all":
+        onQueueChange("all");
+        break;
+      case "new":
+        onQueueChange("active");
+        setStatusFilter("new");
+        break;
+      case "in_progress":
+        onQueueChange("active");
+        setStatusFilter("in_progress");
+        break;
+      case "at_risk":
+        onQueueChange("sla_risk");
+        setSlaFilter("at_risk");
+        break;
+      case "breached":
+        onQueueChange("sla_risk");
+        setSlaFilter("breached");
+        break;
+    }
+  };
+
   return (
     <PageLayout
       title="Phiếu yêu cầu"
       description="Theo dõi và xử lý các phiếu yêu cầu hỗ trợ kỹ thuật theo phạm vi được cấp."
       actions={(
-        <ActionButton
-          aria-label="Tạo phiếu yêu cầu"
-          iconName="Add"
-          label="Tạo phiếu yêu cầu"
-          onClick={onCreateTicket}
-          size="medium"
-          variant="full"
-        />
+        <div className={styles.headerActions}>
+          {lastRefreshedAt && (
+            <span className={styles.lastRefreshed}>
+              Cập nhật: {lastRefreshedAt.toLocaleTimeString("vi-VN")}
+            </span>
+          )}
+          <ActionButton
+            aria-label="Tải lại danh sách"
+            iconName="Refresh"
+            label="Làm mới"
+            onClick={onRetry}
+            variant="ghost"
+          />
+          {canCreateTicket && (
+            <ActionButton
+              aria-label="Tạo phiếu yêu cầu"
+              iconName="Add"
+              label="Tạo phiếu yêu cầu"
+              onClick={onCreateTicket}
+              size="medium"
+              variant="full"
+            />
+          )}
+        </div>
       )}
     >
-      <section className={styles.metrics} aria-label="Tổng quan phiếu yêu cầu">
-        <MetricCard label="Tổng phiếu" value={metrics.total} tone="info" />
-        <MetricCard label="Mới" value={metrics.newItems} tone="neutral" />
-        <MetricCard label="Đang xử lý" value={metrics.inProgress} tone="primary" />
-        <MetricCard label="Có rủi ro / quá SLA" value={metrics.slaRisk} tone="danger" />
-      </section>
+      <TicketMetrics metrics={metrics} onSelectMetric={handleMetricSelect} />
 
       <section className={styles.content} aria-label="Danh sách phiếu yêu cầu">
-        <div className={styles.queueNavigation} role="tablist" aria-label="Chọn hàng đợi">
-          <button
-            aria-controls="ticket-queue-panel"
-            aria-selected={queue === "active"}
-            className={queue === "active" ? styles.queueActive : styles.queueTab}
-            id="team-queue-tab"
-            onClick={() => onQueueChange("active")}
-            role="tab"
-            type="button"
-          >
-            Hàng đợi nhóm
-          </button>
-          <button
-            aria-controls="ticket-queue-panel"
-            aria-selected={queue === "all"}
-            className={queue === "all" ? styles.queueActive : styles.queueTab}
-            id="all-tickets-tab"
-            onClick={() => onQueueChange("all")}
-            role="tab"
-            type="button"
-          >
-            Tất cả phiếu
-          </button>
-        </div>
+        <TicketQueueTabs queue={queue} counts={queueCounts} onQueueChange={onQueueChange} />
 
         <div className={styles.toolbar}>
           <SearchBox
             value={searchTerm}
             onChange={setSearchTerm}
-            placeholder="Tìm theo mã, tiêu đề hoặc người xử lý"
+            placeholder="Tìm theo mã phiếu, tiêu đề, người yêu cầu, serial..."
           />
           <DropdownField
             label="Trạng thái"
@@ -176,14 +240,12 @@ export const Tickets: React.FC<ITicketsProps> = ({
           />
         </div>
 
-        <div
-          aria-labelledby={queue === "active" ? "team-queue-tab" : "all-tickets-tab"}
-          id="ticket-queue-panel"
-          role="tabpanel"
-        >
+        <TicketFilterChips chips={chips} onClearAll={clearAllFilters} />
+
+        <div aria-labelledby={`${queue}-tab`} id="ticket-queue-panel" role="tabpanel">
           <TicketQueue
             error={error}
-            hasActiveSearch={Boolean(searchTerm.trim()) || statusFilter !== "all"}
+            hasActiveSearch={chips.length > 0}
             isLoading={isLoading}
             items={visibleItems}
             onOpenTicket={onOpenTicket}
@@ -210,41 +272,24 @@ export const Tickets: React.FC<ITicketsProps> = ({
         headerIcon="Filter"
         isOpen={isMoreFiltersOpen}
         onClose={() => setIsMoreFiltersOpen(false)}
-        title="Bộ lọc thêm"
+        title="Bộ lọc nâng cao"
         width="medium"
       >
         <div className={styles.filterPanel}>
-          <InlineAlert
-            type="info"
-            message="Bộ lọc theo SLA, mức ưu tiên, loại phiếu, khách hàng, dự án, người xử lý và thời gian sẽ được bật khi data source đã hỗ trợ truy vấn phân trang phía máy chủ."
+          <DropdownField
+            label="Tình trạng SLA"
+            options={slaOptions}
+            value={slaFilter}
+            onChange={setSlaFilter}
           />
           <DropdownField
-            disabled
-            label="Trạng thái SLA"
-            options={[]}
-            onChange={() => undefined}
-            placeholder="Chưa sẵn sàng kết nối"
-          />
-          <DropdownField
-            disabled
-            label="Mức ưu tiên / Loại phiếu"
-            options={[]}
-            onChange={() => undefined}
-            placeholder="Chưa sẵn sàng kết nối"
+            label="Trạng thái xử lý"
+            options={statusOptions}
+            value={statusFilter}
+            onChange={setStatusFilter}
           />
         </div>
       </SidePanel>
     </PageLayout>
   );
 };
-
-const MetricCard: React.FC<{
-  label: string;
-  value: number;
-  tone: "info" | "neutral" | "primary" | "danger";
-}> = ({ label, value, tone }) => (
-  <article className={`${styles.metricCard} ${metricClassByTone[tone]}`}>
-    <span>{label}</span>
-    <strong>{value}</strong>
-  </article>
-);
