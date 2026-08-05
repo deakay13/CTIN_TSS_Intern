@@ -192,9 +192,19 @@ const getQuickPresets = (): readonly IQuickPresetOption[] => {
       key: "last30Days",
       label: "30 ngày qua",
       getRange: () => {
-        const toInstant = Date.now();
-        const fromInstant = toInstant - 30 * 24 * 60 * 60 * 1000;
-        return { fromInclusive: new Date(fromInstant).toISOString(), toExclusive: new Date(toInstant).toISOString(), timeZone };
+        const localNow = new Date(now.getTime() + UTC_PLUS_SEVEN_MS);
+        const currentDayStartLocal = new Date(Date.UTC(
+          localNow.getUTCFullYear(),
+          localNow.getUTCMonth(),
+          localNow.getUTCDate(),
+        ));
+        const firstIncludedDayStartLocal = new Date(currentDayStartLocal.getTime());
+        firstIncludedDayStartLocal.setUTCDate(firstIncludedDayStartLocal.getUTCDate() - 29);
+        return {
+          fromInclusive: new Date(firstIncludedDayStartLocal.getTime() - UTC_PLUS_SEVEN_MS).toISOString(),
+          toExclusive: now.toISOString(),
+          timeZone,
+        };
       },
     },
   ];
@@ -202,7 +212,7 @@ const getQuickPresets = (): readonly IQuickPresetOption[] => {
 
 export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => {
   const [isAdvancedExpanded, setIsAdvancedExpanded] = React.useState<boolean>(false);
-  const [activePresetKey, setActivePresetKey] = React.useState<QuickDatePresetKey | null>("thisMonth");
+  const [activePresetKey, setActivePresetKey] = React.useState<QuickDatePresetKey | null>("last30Days");
 
   const filter = vm.draftQuery.filter;
   const dateRange = vm.draftQuery.dateRange;
@@ -264,10 +274,10 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
   };
 
   const handleReset = (): void => {
-    const thisMonthPreset = getQuickPresets().find((preset) => preset.key === "thisMonth");
-    setActivePresetKey("thisMonth");
-    const defaultDateRange = thisMonthPreset
-      ? thisMonthPreset.getRange()
+    const last30DaysPreset = getQuickPresets().find((preset) => preset.key === "last30Days");
+    setActivePresetKey("last30Days");
+    const defaultDateRange = last30DaysPreset
+      ? last30DaysPreset.getRange()
       : dateRange;
     vm.updateDraftDateRange(defaultDateRange);
     vm.updateDraftFilter({
@@ -531,6 +541,7 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
           </DefaultButton>
 
           <DefaultButton
+            className={styles.clearFilterAction}
             iconProps={{ iconName: "ClearFilter" }}
             onClick={handleReset}
             text="Xóa bộ lọc"

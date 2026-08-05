@@ -16,6 +16,7 @@ import type { IReportDrilldownRow } from "../../domain/models/ReportDetailModels
 import type { ReportTicketStatus } from "../../domain/models/ReportFacts";
 import type { IReportDrilldownState } from "../../viewmodels/useReportDrilldownVM";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
+import { EmptyState } from "@core";
 import styles from "./ReportPhase2.module.scss";
 
 export type ReportPhase2LayoutMode = "mobile" | "tablet" | "desktop";
@@ -125,12 +126,24 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
 
   if (state.kind !== "ready") {
     if (state.kind === "closed") {
-      return <MessageBar messageBarType={MessageBarType.info} role="status">Chọn một chỉ số để xem danh sách phiếu.</MessageBar>;
+      return (
+        <EmptyState
+          description="Nhấp vào bất kỳ con số chỉ số hoặc ô bảng biểu nào phía trên để xem danh sách chi tiết các phiếu."
+          iconName="Touch"
+          title="Chọn một chỉ số để xem danh sách phiếu"
+        />
+      );
     }
     if (state.kind === "loading") return <ProgressIndicator aria-label="Đang tải danh sách phiếu" label="Đang tải danh sách phiếu" />;
-    if (state.kind === "empty") return <div data-focus-target="drilldown-empty" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
-      <MessageBar role="status">Không có phiếu phù hợp với chỉ số đã chọn.</MessageBar>
-    </div>;
+    if (state.kind === "empty") return (
+      <div data-focus-target="drilldown-empty" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
+        <EmptyState
+          description="Không tìm thấy dữ liệu phiếu nào thỏa mãn chỉ số hoặc bộ lọc hiện tại."
+          iconName="Table"
+          title="Không có phiếu phù hợp"
+        />
+      </div>
+    );
     return <div data-focus-target="drilldown-error" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
       <MessageBar actions={<DefaultButton onClick={() => requestFocus(onRetry)} text="Thử lại danh sách" />} messageBarType={MessageBarType.error} role="alert">
         {publicErrorMessage()}

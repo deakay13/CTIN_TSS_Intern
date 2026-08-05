@@ -1,5 +1,6 @@
 import {
   DefaultButton,
+  Icon,
   MessageBar,
   MessageBarType,
 } from "@fluentui/react";
@@ -8,6 +9,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 
 import ReportBuildStatus from "../components/ReportBuildStatus";
+import ReportEmptyState from "../components/ReportEmptyState";
 import ReportFilterPanel from "../components/ReportFilterPanel";
 import ReportKpiGrid from "../components/ReportKpiGrid";
 import ReportKpiGridSkeleton from "../components/ReportKpiGridSkeleton";
@@ -146,7 +148,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
           <div>
             <h1 id="report-dashboard-title">Tổng quan báo cáo</h1>
             <p className={styles.description}>
-              Tổng hợp số liệu theo kỳ và bộ lọc đã áp dụng (UTC+7).
+              Tổng hợp số liệu theo kỳ và bộ lọc đã áp dụng.
             </p>
           </div>
           <ReportRebuildAction
@@ -161,7 +163,12 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
           <div className={styles.period}>
             <span>Kỳ báo cáo</span>
             <strong>{formatAppliedPeriod(vm.displayedQuery.dateRange)}</strong>
-            {vm.generatedAt && <span>Dữ liệu đến {formatGeneratedAt(vm.generatedAt)}</span>}
+            {vm.generatedAt && (
+              <span className={styles.timestampBadge} data-report-timestamp="true">
+                <Icon iconName="Clock" className={styles.timestampIcon} aria-hidden="true" />
+                Số liệu chốt lúc: {formatGeneratedAt(vm.generatedAt)}
+              </span>
+            )}
           </div>
           <ReportBuildStatus state={vm.state} />
         </div>
@@ -191,12 +198,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       )}
 
       {vm.state === "empty" && (
-        <MessageBar
-          messageBarType={MessageBarType.info}
-          actions={<DefaultButton className={styles.retryAction} text="Thử lại" onClick={() => { void vm.reload(); }} />}
-        >
-          Chưa có kết quả báo cáo cho bộ lọc này. Hãy tính lại để tạo số liệu.
-        </MessageBar>
+        <ReportEmptyState />
       )}
 
       {vm.state === "loading" && !vm.metrics && (

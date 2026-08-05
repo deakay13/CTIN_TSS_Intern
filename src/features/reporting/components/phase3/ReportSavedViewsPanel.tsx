@@ -1,6 +1,8 @@
 import { DefaultButton, MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
 import * as React from "react";
 
+import { EmptyState } from "@core";
+
 import type { IReportSavedView } from "../../domain/models/ReportSavedView";
 import type { IReportSavedViewsVM } from "../../viewmodels/useReportSavedViewsVM";
 import ReportSavedViewForm, { type ReportSavedViewLayoutMode } from "./ReportSavedViewForm";
@@ -76,7 +78,14 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
         />
       )}
       {vm.state === "loading" && <MessageBar role="status">Đang tải bộ lọc đã lưu...</MessageBar>}
-      {vm.state === "empty" && <MessageBar role="status">Chưa có bộ lọc đã lưu.</MessageBar>}
+      {vm.state === "empty" && (
+        <EmptyState
+          compact
+          description="Hãy tạo bộ lọc mới để lưu lại các tiêu chí tìm kiếm thường dùng."
+          iconName="Filter"
+          title="Chưa có bộ lọc đã lưu"
+        />
+      )}
       <Stack as="ul" tokens={{ childrenGap: 8 }}>
         {vm.views.map((view) => {
           const owner = isOwner(view, vm.principalEmail);

@@ -138,8 +138,27 @@
     color: #64748b;
     font-size: 12px;
     font-weight: 400;
-    text-transform: none;
+    line-height: 18px;
   }
+}
+
+.timestampBadge {
+  align-items: center;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  color: #1e40af;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 500;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 3px 10px;
+  width: fit-content;
+}
+
+.timestampIcon {
+  font-size: 12px;
 }
 
 .statusBadge {
@@ -385,6 +404,37 @@
   &:hover {
     background-color: #f8fafc;
     color: #0f172a;
+  }
+}
+
+.clearFilterAction,
+.clearFilterAction:global(.ms-Button) {
+  background-color: #ffffff;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+
+  :global(.ms-Button-icon) {
+    color: #dc2626;
+  }
+
+  &:hover {
+    background-color: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+
+    :global(.ms-Button-icon) {
+      color: #b91c1c;
+    }
+  }
+
+  &:active {
+    background-color: #fee2e2;
+    border-color: #f87171;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #ef4444;
+    outline-offset: 2px;
   }
 }
 
