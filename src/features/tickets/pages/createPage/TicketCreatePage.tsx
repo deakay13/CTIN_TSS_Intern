@@ -54,7 +54,8 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
     setError(undefined);
     try {
       const ticket = await dataSource.createTicket(values);
-      toast.success("Đã tạo phiếu yêu cầu.");
+      const code = ticket.ticketNumber || `#${ticket.id}`;
+      toast.success(`Tạo phiếu yêu cầu thành công (Mã phiếu: ${code}).`);
       onCreated(ticket);
     } catch (submissionError) {
       const message = submissionError instanceof Error ? submissionError.message : "Không thể tạo phiếu yêu cầu.";
@@ -62,6 +63,12 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
       toast.error(message);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleCancel = () => {
+    if (window.confirm("Bạn có thay đổi chưa được lưu. Bạn có chắc muốn rời khỏi trang tạo phiếu?")) {
+      window.history.back();
     }
   };
 
@@ -73,6 +80,7 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
         initialValues={initialValues}
         isSubmitting={isSubmitting}
         onSubmit={submit}
+        onCancel={handleCancel}
         priorityOptions={priorityOptions}
         severityOptions={severityOptions}
         supportCustomers={supportCustomers}

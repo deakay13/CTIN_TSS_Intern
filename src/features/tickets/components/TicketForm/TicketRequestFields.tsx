@@ -75,7 +75,9 @@ export const TicketRequestFields: React.FC<ITicketRequestFieldsProps> = ({
       </label>
 
       <label className={styles.field}>
-        <span className={styles.fieldLabel}>Email người yêu cầu</span>
+        <span className={styles.fieldLabel}>
+          Email người yêu cầu {values.source === "Email" && <b aria-hidden="true">*</b>}
+        </span>
         <input
           aria-describedby={errors.requesterEmail ? "ticket-requester-email-error" : undefined}
           aria-invalid={Boolean(errors.requesterEmail)}

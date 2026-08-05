@@ -2,11 +2,23 @@ import * as React from "react";
 
 import { DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
+import { TicketScopeOverrideAlert } from "./TicketScopeOverrideAlert";
 import styles from "./TicketForm.module.scss";
 
 export interface ITicketCustomerOption { id: number; label: string; }
-export interface ITicketScopeProjectOption { id: number; label: string; customerId?: number; }
-export interface ITicketDeviceOption { id: number; label: string; serial?: string; serialNumber?: string; supportProjectId?: number; }
+export interface ITicketScopeProjectOption {
+  id: number;
+  label: string;
+  customerId?: number;
+  isActive?: boolean;
+}
+export interface ITicketDeviceOption {
+  id: number;
+  label: string;
+  serial?: string;
+  serialNumber?: string;
+  supportProjectId?: number;
+}
 
 export interface ITicketScopeValues {
   customerId?: number;
@@ -14,6 +26,8 @@ export interface ITicketScopeValues {
   projectId?: number;
   deviceId?: number;
   serial: string;
+  isOverride?: boolean;
+  overrideReason?: string;
 }
 
 export type TicketScopeField = keyof ITicketScopeValues;
@@ -25,17 +39,22 @@ export interface ITicketScopeFieldsProps {
   projects: readonly ITicketScopeProjectOption[];
   devices: readonly ITicketDeviceOption[];
   disabled?: boolean;
-  onChange(field: TicketScopeField, value: number | string | undefined): void;
+  isLoadingProjects?: boolean;
+  isLoadingDevices?: boolean;
+  canOverrideScope?: boolean;
+  onChange(field: TicketScopeField, value: number | string | boolean | undefined): void;
 }
 
-/** Scope fields only display catalog data supplied by the caller; they do not resolve serials themselves. */
 export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   values,
   errors,
   customers,
   projects,
   devices,
-  disabled,
+  disabled = false,
+  isLoadingProjects = false,
+  isLoadingDevices = false,
+  canOverrideScope = true,
   onChange,
 }) => {
   const visibleProjects = React.useMemo(
@@ -46,6 +65,14 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     () => devices.filter((device) => values.supportProjectId === undefined || device.supportProjectId === undefined || device.supportProjectId === values.supportProjectId),
     [devices, values.supportProjectId],
   );
+
+  const selectedProject = React.useMemo(
+    () => projects.find((p) => p.id === (values.supportProjectId ?? values.projectId)),
+    [projects, values.supportProjectId, values.projectId],
+  );
+
+  const isProjectActive = selectedProject?.isActive !== false;
+
   const serialOptions = React.useMemo(() => {
     const uniqueSerials = new Map<string, string>();
     visibleDevices.forEach((device) => {
@@ -60,11 +87,17 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     }));
   }, [visibleDevices]);
 
+  const isSerialNotInMasterData = Boolean(
+    values.serial &&
+    values.serial.trim() &&
+    !serialOptions.some((opt) => opt.value.toLowerCase() === values.serial.trim().toLowerCase()),
+  );
+
   const serialOptionsWithCurrent = React.useMemo(() => {
     if (!values.serial || serialOptions.some((opt) => opt.value === values.serial)) {
       return serialOptions;
     }
-    return [{ value: values.serial, label: values.serial }, ...serialOptions];
+    return [{ value: values.serial, label: `${values.serial} (Tùy chỉnh)` }, ...serialOptions];
   }, [serialOptions, values.serial]);
 
   const hasCustomerCatalog = customers.length > 0;
@@ -72,58 +105,88 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   return (
     <fieldset className={styles.section} disabled={disabled}>
       <legend>Phạm vi hỗ trợ</legend>
-      <p className={styles.helper}>Customer và Project là bắt buộc. Khi thay đổi phạm vi, thiết bị và serial sẽ được xoá để tránh gửi sai scope.</p>
+      <p className={styles.helper}>
+        Chọn Khách hàng và Dự án hỗ trợ. Khi thay đổi Khách hàng hoặc Dự án, các thông tin Thiết bị và Serial Number tương ứng sẽ được tự động reset để đảm bảo tính nhất quán.
+      </p>
+
       <div className={styles.grid}>
         <DropdownField
           className={styles.selectField}
           disabled={disabled}
           error={errors.customerId}
-          label="Customer"
+          label="Khách hàng"
           onChange={(value) => onChange("customerId", value ? Number(value) : undefined)}
           options={customers.map((customer) => ({ value: String(customer.id), label: customer.label }))}
-          placeholder="Chọn Customer"
+          placeholder="Chọn Khách hàng..."
           required
           searchable
           value={values.customerId === undefined ? "" : String(values.customerId)}
         />
+
         <DropdownField
           className={styles.selectField}
-          disabled={disabled}
+          disabled={disabled || values.customerId === undefined || isLoadingProjects}
           error={errors.supportProjectId}
-          label="Project"
+          label={isLoadingProjects ? "Dự án (Đang tải...)" : "Dự án"}
           onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
-          options={visibleProjects.map((project) => ({ value: String(project.id), label: project.label }))}
-          placeholder="Chọn Project"
+          options={visibleProjects.map((project) => ({
+            value: String(project.id),
+            label: `${project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
+          }))}
+          placeholder={values.customerId === undefined ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
           required
           searchable
           value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
         />
+
         <DropdownField
           className={styles.selectField}
-          disabled={disabled}
+          disabled={disabled || values.supportProjectId === undefined || isLoadingDevices}
           error={errors.deviceId}
-          label="Thiết bị"
+          label={isLoadingDevices ? "Thiết bị (Đang tải...)" : "Thiết bị"}
           onChange={(value) => onChange("deviceId", value ? Number(value) : undefined)}
           options={visibleDevices.map((device) => ({ value: String(device.id), label: device.label }))}
-          placeholder="Không bắt buộc"
+          placeholder={values.supportProjectId === undefined ? "Vui lòng chọn Dự án trước" : "Không bắt buộc"}
           searchable
           value={values.deviceId === undefined ? "" : String(values.deviceId)}
         />
+
         <DropdownField
           className={styles.selectField}
-          disabled={disabled}
+          disabled={disabled || values.supportProjectId === undefined}
           error={errors.serial}
-          label="Serial Number"
+          label="Số serial (Serial Number)"
           onChange={(value) => onChange("serial", value || "")}
           options={serialOptionsWithCurrent}
-          placeholder="Chọn Serial Number"
+          placeholder="Chọn hoặc nhập Serial Number..."
           searchable
           value={values.serial || ""}
         />
       </div>
+
+      {isSerialNotInMasterData && (
+        <div className={styles.noticeMargin}>
+          <InlineAlert
+            type="warning"
+            message="Không tìm thấy thiết bị theo Serial Number này trong danh mục Master Data của Dự án. Hệ thống vẫn cho phép bạn giữ giá trị này nếu đã được xác minh."
+          />
+        </div>
+      )}
+
+      <TicketScopeOverrideAlert
+        canOverrideScope={canOverrideScope}
+        disabled={disabled}
+        isOverride={values.isOverride}
+        isProjectActive={isProjectActive}
+        isProjectSelected={Boolean(selectedProject)}
+        onChange={(field, val) => onChange(field, val)}
+        overrideError={errors.overrideReason}
+        overrideReason={values.overrideReason}
+      />
+
       {!hasCustomerCatalog && (
-        <div className={styles.serialNotice}>
-          <InlineAlert type="warning" message="Danh mục Customer chưa được inject từ HTKT/MDM. Không thể chọn hoặc tạo Ticket đúng scope cho đến khi consumer port được cung cấp." />
+        <div className={styles.noticeMargin}>
+          <InlineAlert type="warning" message="Danh mục Khách hàng đang được nạp từ SharePoint backend." />
         </div>
       )}
     </fieldset>
