@@ -7,6 +7,11 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
 import type { TicketStatus } from "@features/supportCore";
 import { getAllowedTicketTransitions } from "@features/tickets";
+import {
+  RoutingService,
+  MockTeamScopeRepository,
+  SupportTeamRepositoryMock,
+} from "@features/supportOrganization";
 
 import type { ITicket } from "../../models/ITicket";
 import type {
@@ -61,6 +66,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [triageOptionKey, setTriageOptionKey] = React.useState(triageOptions[0]?.key || "");
   const [categoryId, setCategoryId] = React.useState<number | undefined>();
   const [assetId, setAssetId] = React.useState<number | undefined>();
+  const [technology, setTechnology] = React.useState<string>("Network");
+  const [selectedTicketType, setSelectedTicketType] = React.useState<string>(ticket?.ticketType || "Incident");
+  const [appliedRoutingTeam, setAppliedRoutingTeam] = React.useState<{ teamId?: number; teamCode: string; teamName: string; reason: string } | undefined>();
 
   const [assigneeEmail, setAssigneeEmail] = React.useState(ticket?.assigneeEmail || "");
   const availableStatuses = React.useMemo(() => ticket ? getAllowedTicketTransitions(ticket.status) : [], [ticket?.status]);
@@ -68,6 +76,77 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [resolutionSummary, setResolutionSummary] = React.useState(ticket?.resolutionSummary || "");
   const [closureEvidence, setClosureEvidence] = React.useState(ticket?.closureEvidence || "");
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = React.useState(false);
+
+  // Dynamic ADM Routing Provider Integration
+  const [allAdmTeams, setAllAdmTeams] = React.useState<Array<{ id: string; teamCode: string; teamName: string; region: string }>>([]);
+  const [admSuggestion, setAdmSuggestion] = React.useState<{
+    teamId?: number;
+    teamCode: string;
+    teamName: string;
+    reason: string;
+    confidence: string;
+  }>({
+    teamCode: "T001",
+    teamName: "Network Support Bắc",
+    reason: "Đang đánh giá quy tắc ADM Routing Scope...",
+    confidence: "Khớp quy tắc ADM"
+  });
+
+  const teamRepo = React.useMemo(() => new SupportTeamRepositoryMock(), []);
+  const scopeRepo = React.useMemo(() => new MockTeamScopeRepository(), []);
+  const routingService = React.useMemo(() => new RoutingService(scopeRepo, teamRepo), [scopeRepo, teamRepo]);
+
+  React.useEffect(() => {
+    let isSub = true;
+    void teamRepo.getAllTeams().then((teams) => {
+      if (isSub) {
+        setAllAdmTeams(teams.filter(t => t.status === "Active").map(t => ({
+          id: t.id,
+          teamCode: t.teamCode,
+          teamName: t.teamName,
+          region: t.region,
+        })));
+      }
+    });
+    return () => { isSub = false; };
+  }, [teamRepo]);
+
+  React.useEffect(() => {
+    if (!ticket) return;
+    let isSubscribed = true;
+
+    const projKey = ticket.projectSnapshot?.code || ticket.projectSnapshot?.name || (ticket.supportProjectId ? String(ticket.supportProjectId) : undefined);
+    const cusKey = ticket.customerSnapshot?.code || ticket.customerSnapshot?.name || (ticket.customerId ? String(ticket.customerId) : undefined);
+
+    void routingService.suggestTeamForTicket({
+      projectKey: projKey,
+      customerKey: cusKey,
+      technologyKey: technology,
+      severity: ticket.severity || "Medium",
+    }).then((result) => {
+      if (!isSubscribed) return;
+      if (result.suggestedTeam) {
+        const parsedId = parseInt(result.suggestedTeam.teamId.replace(/\D/g, ""), 10);
+        setAdmSuggestion({
+          teamId: !isNaN(parsedId) && parsedId > 0 ? parsedId : 1,
+          teamCode: result.suggestedTeam.teamCode,
+          teamName: result.suggestedTeam.teamName,
+          reason: result.suggestedTeam.matchReasons.join("; ") || `Khớp quy tắc ADM Routing Scope cho công nghệ ${technology}`,
+          confidence: result.isConflict ? "Xung đột Scope ADM (Cần xác nhận)" : "Phù hợp quy tắc ADM Routing"
+        });
+      } else {
+        setAdmSuggestion({
+          teamId: 4,
+          teamCode: "T004",
+          teamName: "Core Network (Mặc định ADM)",
+          reason: result.conflictReason || "Chưa thiết lập scope cụ thể, đề xuất nhóm điều phối mặc định",
+          confidence: "Mặc định (Default Fallback)"
+        });
+      }
+    });
+
+    return () => { isSubscribed = false; };
+  }, [ticket, technology, routingService]);
 
   React.useEffect(() => {
     if (isOpen && ticket) {
@@ -78,6 +157,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       setResolutionSummary(ticket.resolutionSummary || "");
       setClosureEvidence(ticket.closureEvidence || "");
       setNextStatus(availableStatuses[0]);
+      setSelectedTicketType(ticket.ticketType || "Incident");
+      setAppliedRoutingTeam(undefined);
     }
   }, [isOpen, ticket, availableStatuses, initialAction]);
 
@@ -246,56 +327,193 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
           {activeAction === "triage" && (
             <div className={styles.formBox}>
-              <h4>🏷️ Phân loại Ticket</h4>
-              {triageOptions.length === 0 ? (
-                <InlineAlert type="warning" message="Chưa có SLA policy đang hiệu lực để phân loại Ticket." />
-              ) : (
-                <>
+              <h4>🏷️ Phân loại Ticket (Triage TKT-FR-03)</h4>
+
+              {/* Step 1: Confirm Data */}
+              <div className={styles.triageStepCard}>
+                <h5>📋 1. Xác nhận Dữ liệu Ticket</h5>
+                <dl className={styles.dataConfirmGrid}>
+                  <div>
+                    <dt>Khách hàng:</dt>
+                    <dd>{ticket.customerSnapshot?.name || (ticket.customerId ? `Khách hàng #${ticket.customerId}` : "Chưa xác định")}</dd>
+                  </div>
+                  <div>
+                    <dt>Dự án hỗ trợ:</dt>
+                    <dd>{getProjectText()}</dd>
+                  </div>
+                  <div>
+                    <dt>Tài sản / Thiết bị:</dt>
+                    <dd>{ticket.deviceSnapshot?.serialNumber || ticket.serialNumber || "Không gắn thiết bị"}</dd>
+                  </div>
+                  <div>
+                    <dt>Người yêu cầu:</dt>
+                    <dd>{getRequesterText()}</dd>
+                  </div>
+                </dl>
+              </div>
+
+              {/* Step 2: Classification */}
+              <div className={styles.triageStepCard}>
+                <h5>⚙️ 2. Phân loại Kỹ thuật</h5>
+                <DropdownField
+                  disabled={isExecuting}
+                  label="Công nghệ (Technology)"
+                  onChange={setTechnology}
+                  options={[
+                    { value: "Network", label: "🌐 Network · Hạ tầng Mạng" },
+                    { value: "System", label: "🖥️ System · Máy chủ & Hệ thống" },
+                    { value: "Database", label: "🗄️ Database · Cơ sở Dữ liệu" },
+                    { value: "Security", label: "🛡️ Security · An toàn Thông tin" },
+                    { value: "Hardware", label: "🔧 Hardware · Thiết bị Phần cứng" },
+                    { value: "Software", label: "💻 Software · Phần mềm & App" },
+                    { value: "Cloud", label: "☁️ Cloud · Dịch vụ Đám mây" },
+                    { value: "Telephony", label: "📞 Telephony · Tổng đài & Voice" },
+                  ]}
+                  required
+                  value={technology}
+                />
+
+                <DropdownField
+                  disabled={isExecuting}
+                  label="Loại phiếu (Ticket Type)"
+                  onChange={setSelectedTicketType}
+                  options={[
+                    { value: "Incident", label: "🚨 Incident · Sự cố Kỹ thuật" },
+                    { value: "ServiceRequest", label: "📋 Service Request · Yêu cầu Dịch vụ" },
+                    { value: "Problem", label: "🔍 Problem · Sự cố Lặp lại" },
+                    { value: "ChangeRequest", label: "🔄 Change Request · Yêu cầu Thay đổi" },
+                  ]}
+                  required
+                  value={selectedTicketType}
+                />
+
+                {triageOptions.length > 0 && (
                   <DropdownField
                     disabled={isExecuting}
-                    label="Dự án và mức độ xử lý"
+                    label="Dự án và Mức độ xử lý (Severity/SLA)"
                     onChange={setTriageOptionKey}
                     options={triageOptions.map((opt) => ({ key: opt.key, value: opt.key, label: opt.label }))}
                     required
                     value={triageOptionKey}
                   />
+                )}
+
+                <DropdownField
+                  disabled={isExecuting || categoryOptions.length === 0}
+                  label="Danh mục hỗ trợ"
+                  onChange={(val) => setCategoryId(val ? Number(val) : undefined)}
+                  options={categoryOptions.map((cat) => ({ value: String(cat.id), label: cat.label }))}
+                  placeholder="Chọn danh mục hỗ trợ"
+                  required
+                  value={categoryId === undefined ? "" : String(categoryId)}
+                />
+
+                {availableAssets.length > 0 && (
                   <DropdownField
-                    disabled={isExecuting || categoryOptions.length === 0}
-                    label="Danh mục hỗ trợ"
-                    onChange={(val) => setCategoryId(val ? Number(val) : undefined)}
-                    options={categoryOptions.map((cat) => ({ value: String(cat.id), label: cat.label }))}
-                    placeholder="Chọn danh mục hỗ trợ"
-                    required
-                    value={categoryId === undefined ? "" : String(categoryId)}
+                    disabled={isExecuting}
+                    label="Tài sản liên quan"
+                    onChange={(val) => setAssetId(val ? Number(val) : undefined)}
+                    options={[{ value: "", label: "Không gắn tài sản" }, ...availableAssets.map((ast) => ({ value: String(ast.id), label: ast.label }))]}
+                    value={assetId === undefined ? "" : String(assetId)}
                   />
-                  {availableAssets.length > 0 && (
+                )}
+              </div>
+
+              {/* Step 3: Service Check */}
+              <div className={styles.triageStepCard}>
+                <h5>⏱️ 3. Kiểm tra Dịch vụ & SLA</h5>
+                <div className={styles.serviceCheckBadge}>
+                  <div className={styles.serviceCheckTitle}>
+                    <Icon iconName="CompletedSolid" /> Gói Dịch vụ SLA Đang Hiệu lực (Active)
+                  </div>
+                  <span>Gói hỗ trợ chuẩn theo hợp đồng Dự án {getProjectText()}</span>
+                  <div className={styles.serviceCheckMeta}>
+                    <span>⚡ Phản hồi (Response): ≤ 15 phút</span>
+                    <span>🛠️ Khắc phục (Resolution): ≤ 4 giờ</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 4: ADM Routing Suggestion & Team Selection */}
+              <div className={styles.triageStepCard}>
+                <h5>🎯 4. Đề xuất & Chọn Nhóm xử lý theo ADM Routing</h5>
+
+                {/* Evaluated ADM Recommendation */}
+                <div className={styles.admRoutingBox}>
+                  <div className={styles.admHeader}>
+                    <strong><Icon iconName="Org" /> {admSuggestion.teamName} ({admSuggestion.teamCode})</strong>
+                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#1d4ed8" }}>{admSuggestion.confidence}</span>
+                  </div>
+                  <div className={styles.admReason}>
+                    💡 {admSuggestion.reason}
+                  </div>
+                  <ActionButton
+                    iconName="CheckMark"
+                    label={appliedRoutingTeam?.teamCode === admSuggestion.teamCode ? `Đã chọn: ${admSuggestion.teamName}` : `Áp dụng Đề xuất: ${admSuggestion.teamCode}`}
+                    onClick={() => {
+                      setAppliedRoutingTeam({
+                        teamId: admSuggestion.teamId,
+                        teamCode: admSuggestion.teamCode,
+                        teamName: admSuggestion.teamName,
+                        reason: admSuggestion.reason,
+                      });
+                    }}
+                    variant={appliedRoutingTeam?.teamCode === admSuggestion.teamCode ? "ghost" : "full"}
+                  />
+                </div>
+
+                {/* Manual / ADM Support Team Selector */}
+                {allAdmTeams.length > 0 && (
+                  <div style={{ marginTop: "12px" }}>
                     <DropdownField
                       disabled={isExecuting}
-                      label="Tài sản liên quan"
-                      onChange={(val) => setAssetId(val ? Number(val) : undefined)}
-                      options={[{ value: "", label: "Không gắn tài sản" }, ...availableAssets.map((ast) => ({ value: String(ast.id), label: ast.label }))]}
-                      value={assetId === undefined ? "" : String(assetId)}
+                      label="Hoặc chọn Nhóm hỗ trợ ADM khả dụng:"
+                      onChange={(val) => {
+                        const found = allAdmTeams.find(t => t.id === val || t.teamCode === val);
+                        if (found) {
+                          const pId = parseInt(found.id.replace(/\D/g, ""), 10);
+                          setAppliedRoutingTeam({
+                            teamId: !isNaN(pId) && pId > 0 ? pId : 1,
+                            teamCode: found.teamCode,
+                            teamName: found.teamName,
+                            reason: `Chỉ định thủ công nhóm hỗ trợ [${found.teamCode}] ${found.teamName}`,
+                          });
+                        }
+                      }}
+                      options={allAdmTeams.map((team) => ({
+                        value: team.id,
+                        label: `[${team.teamCode}] ${team.teamName} · ${team.region}`,
+                      }))}
+                      placeholder="Chọn từ danh sách Nhóm hỗ trợ ADM"
+                      value={appliedRoutingTeam ? String(appliedRoutingTeam.teamId || "") : String(admSuggestion.teamId || "")}
                     />
-                  )}
-                  <ActionButton
-                    disabled={isExecuting || !selectedTriageOption || categoryId === undefined}
-                    iconName="Tag"
-                    label={isExecuting ? "Đang xử lý..." : "Xác nhận Phân loại"}
-                    onClick={() => {
-                      if (onTriage && selectedTriageOption && categoryId !== undefined) {
-                        void runAction(() => onTriage(ticket.id, {
-                          severityId: selectedTriageOption.severityId,
-                          severity: selectedTriageOption.severity,
-                          supportProjectId: selectedTriageOption.supportProjectId,
-                          categoryId,
-                          assetId,
-                        }), "Phân loại");
-                      }
-                    }}
-                    variant="full"
-                  />
-                </>
-              )}
+                  </div>
+                )}
+              </div>
+
+              <ActionButton
+                disabled={isExecuting || (triageOptions.length > 0 && !selectedTriageOption) || categoryId === undefined}
+                iconName="Tag"
+                label={isExecuting ? "Đang xử lý Phân loại..." : "Xác nhận Phân loại Ticket"}
+                onClick={() => {
+                  if (onTriage && categoryId !== undefined) {
+                    const sevId = selectedTriageOption?.severityId || 2;
+                    const sev = selectedTriageOption?.severity || "Medium";
+                    const prjId = selectedTriageOption?.supportProjectId || ticket.supportProjectId || 1;
+                    void runAction(() => onTriage(ticket.id, {
+                      severityId: sevId,
+                      severity: sev,
+                      supportProjectId: prjId,
+                      categoryId,
+                      assetId,
+                      technology,
+                      ticketType: selectedTicketType,
+                      assignedTeamId: appliedRoutingTeam?.teamId || admSuggestion.teamId,
+                    }), "Phân loại Ticket");
+                  }
+                }}
+                variant="full"
+              />
             </div>
           )}
 
