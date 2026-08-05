@@ -119,7 +119,7 @@ export const IntakeRejectModal: React.FC<IIntakeRejectModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Xử Lý Từ Chối / Trùng Lặp Yêu Cầu ${item.requestNumber}`}
+      title={`Từ Chối Yêu Cầu ${item.requestNumber}`}
       headerIcon="Delete"
       size="medium"
       footer={footer}

@@ -103,7 +103,7 @@ export const IntakeConvertModal: React.FC<IIntakeConvertModalProps> = ({
       />
       <ActionButton
         iconName="Ticket"
-        label={isSubmitting ? "Đang chuyển đổi..." : "Tạo Phiếu HTKT Ngay"}
+        label={isSubmitting ? "Đang tạo Ticket..." : "Tạo Ticket"}
         variant="full"
         onClick={() => void handleSubmit()}
         disabled={isSubmitting}
@@ -115,7 +115,7 @@ export const IntakeConvertModal: React.FC<IIntakeConvertModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Chuyển Đổi Yêu Cầu ${item.requestNumber} Thành Phiếu HTKT`}
+      title={`Tạo Ticket Từ Yêu Cầu ${item.requestNumber}`}
       headerIcon="Ticket"
       size="large"
       footer={footer}

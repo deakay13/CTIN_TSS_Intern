@@ -1,23 +1,25 @@
 
 require("./IntakeDetailModal.module.css");
 const styles = {
-  detailContainer: 'detailContainer_ca4d12e1',
-  alertSection: 'alertSection_ca4d12e1',
-  metaBox: 'metaBox_ca4d12e1',
-  metaItem: 'metaItem_ca4d12e1',
-  metaLabel: 'metaLabel_ca4d12e1',
-  metaValue: 'metaValue_ca4d12e1',
-  section: 'section_ca4d12e1',
-  sectionTitle: 'sectionTitle_ca4d12e1',
-  infoRow: 'infoRow_ca4d12e1',
-  icon: 'icon_ca4d12e1',
-  subject: 'subject_ca4d12e1',
-  contentBody: 'contentBody_ca4d12e1',
-  attachmentList: 'attachmentList_ca4d12e1',
-  attachmentItem: 'attachmentItem_ca4d12e1',
-  attIcon: 'attIcon_ca4d12e1',
-  footerButtons: 'footerButtons_ca4d12e1',
-  acknowledgeBtn: 'acknowledgeBtn_ca4d12e1'
+  detailContainer: 'detailContainer_63492610',
+  alertSection: 'alertSection_63492610',
+  metaBox: 'metaBox_63492610',
+  metaItem: 'metaItem_63492610',
+  metaLabel: 'metaLabel_63492610',
+  metaValue: 'metaValue_63492610',
+  section: 'section_63492610',
+  sectionTitle: 'sectionTitle_63492610',
+  infoRow: 'infoRow_63492610',
+  icon: 'icon_63492610',
+  fieldBlock: 'fieldBlock_63492610',
+  fieldSubLabel: 'fieldSubLabel_63492610',
+  subject: 'subject_63492610',
+  contentBody: 'contentBody_63492610',
+  attachmentList: 'attachmentList_63492610',
+  attachmentItem: 'attachmentItem_63492610',
+  attIcon: 'attIcon_63492610',
+  footerButtons: 'footerButtons_63492610',
+  acknowledgeBtn: 'acknowledgeBtn_63492610'
 };
 
 export default styles;

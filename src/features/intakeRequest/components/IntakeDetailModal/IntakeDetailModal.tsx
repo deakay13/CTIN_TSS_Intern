@@ -2,13 +2,11 @@ import * as React from "react";
 import { Icon } from "@fluentui/react";
 
 import ActionButton from "@core/ui/buttons/ActionButton";
-import InlineAlert from "@core/ui/InlineAlert/InlineAlert";
+import InlineAlert, { type InlineAlertType } from "@core/ui/InlineAlert/InlineAlert";
 import SidePanel from "@core/ui/SidePanel/SidePanel";
 
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import styles from "./IntakeDetailModal.module.scss";
-
-import { PowerAutomateEmailService } from "@core/services/PowerAutomateEmailService";
 
 export interface IIntakeDetailModalProps {
   isOpen: boolean;
@@ -29,75 +27,14 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   onOpenReject,
   onAcknowledge,
 }) => {
-  const [isSendingMail, setIsSendingMail] = React.useState(false);
-  const [mailStatusMsg, setMailStatusMsg] = React.useState<{ type: "success" | "error"; text: string }>();
-
   if (!item) return null;
-
-  const handleSendTestMail = async () => {
-    if (!item) return;
-    setIsSendingMail(true);
-    setMailStatusMsg(undefined);
-    try {
-      const ok = await PowerAutomateEmailService.sendDirectEmail({
-        receiver: {
-          email: item.senderEmail || "support@ctin.com.vn",
-          name: item.senderName,
-        },
-        subject: `[CTIN-TSS] Tiếp nhận Yêu cầu ${item.requestNumber}: ${item.subject}`,
-        emailContent: `
-          <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; padding: 16px; border: 1px solid #e1dfdd; border-radius: 8px;">
-            <h3 style="color: #0078d4; margin-top: 0;">Kính gửi ${item.senderName},</h3>
-            <p>Hệ thống hỗ trợ kỹ thuật CTIN-TSS đã ghi nhận thành công yêu cầu hỗ trợ của Quý khách:</p>
-            <table style="border-collapse: collapse; width: 100%; margin: 12px 0;">
-              <tr><td style="padding: 6px; border: 1px solid #ddd; background: #f9f9f9;">Mã Yêu cầu:</td><td style="padding: 6px; border: 1px solid #ddd;"><strong>${item.requestNumber}</strong></td></tr>
-              <tr><td style="padding: 6px; border: 1px solid #ddd; background: #f9f9f9;">Tiêu đề:</td><td style="padding: 6px; border: 1px solid #ddd;">${item.subject}</td></tr>
-              <tr><td style="padding: 6px; border: 1px solid #ddd; background: #f9f9f9;">Thời gian gửi:</td><td style="padding: 6px; border: 1px solid #ddd;">${new Date(item.receivedAt).toLocaleString("vi-VN")}</td></tr>
-            </table>
-            <p>Kỹ thuật viên sẽ kiểm tra và phản hồi trong thời gian sớm nhất theo cam kết SLA.</p>
-            <br/>
-            <p style="font-size: 12px; color: #666;">Trân trọng,<br/><strong>Bộ phận Vận hành & HTKT CTIN-TSS</strong></p>
-          </div>
-        `,
-      });
-      if (ok) {
-        setMailStatusMsg({ type: "success", text: `Đã gửi mail tự động thành công tới ${item.senderEmail || "người gửi"}!` });
-      } else {
-        setMailStatusMsg({ type: "error", text: "Gửi mail thất bại. Vui lòng kiểm tra lại kết nối Webhook." });
-      }
-    } catch (err) {
-      setMailStatusMsg({ type: "error", text: err instanceof Error ? err.message : "Lỗi gửi mail." });
-    } finally {
-      setIsSendingMail(false);
-    }
-  };
 
   const footerActions = (
     <div className={styles.footerButtons}>
-      <ActionButton
-        iconName="Mail"
-        label={isSendingMail ? "Đang gửi mail..." : "Gửi Mail Thử"}
-        variant="ghost"
-        onClick={() => void handleSendTestMail()}
-        disabled={isSendingMail}
-      />
-
-      {onOpenConvert && item.status !== "Converted" && item.status !== "Rejected" && (
+      {onCreateTicket && item.status !== "Converted" && item.status !== "Rejected" && (
         <ActionButton
           iconName="Ticket"
-          label="Chuyển đổi Ticket"
-          variant="full"
-          onClick={() => {
-            onOpenConvert(item);
-            onClose();
-          }}
-        />
-      )}
-
-      {onCreateTicket && !onOpenConvert && (
-        <ActionButton
-          iconName="Add"
-          label="Tạo phiếu"
+          label="Tạo Ticket"
           variant="full"
           onClick={() => {
             onCreateTicket(item);
@@ -106,10 +43,10 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         />
       )}
 
-      {onOpenReject && item.status !== "Converted" && item.status !== "Rejected" && (
+      {onOpenReject && item.status !== "Converted" && item.status !== "Rejected" && item.status !== "Duplicate" && (
         <ActionButton
           iconName="Delete"
-          label="Từ chối / Trùng lặp"
+          label="Từ chối"
           variant="ghost"
           onClick={() => {
             onOpenReject(item);
@@ -121,7 +58,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
       {item.status === "New" && onAcknowledge && (
         <ActionButton
           iconName="CheckMark"
-          label="Xác nhận phiếu"
+          label="Xác nhận"
           variant="ghost"
           className={styles.acknowledgeBtn}
           onClick={() => {
@@ -143,20 +80,14 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
       footer={footerActions}
     >
       <div className={styles.detailContainer}>
-        {mailStatusMsg && (
-          <div className={styles.alertSection}>
-            <InlineAlert
-              type={mailStatusMsg.type}
-              message={mailStatusMsg.text}
-            />
-          </div>
-        )}
-
         {item.status === "Converted" && (
           <div className={styles.alertSection}>
             <InlineAlert
               type="success"
-              message={`Yêu cầu này đã được chuyển đổi thành Phiếu HTKT chính thức (${item.convertedTicketId || "TK-2026-xxx"}).`}
+              message={`Yêu cầu này đã được chuyển đổi thành Phiếu HTKT chính thức [${
+                item.convertedTicketId ||
+                (item.confirmedTicketId ? `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}` : "TK-2026-001")
+              }].`}
             />
           </div>
         )}
@@ -165,7 +96,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <div className={styles.alertSection}>
             <InlineAlert
               type="warning"
-              message={`Yêu cầu bị đánh dấu Trùng lặp với Phiếu gốc ${item.masterTicketNumber ? `[${item.masterTicketNumber}]` : ""}. Lý do: ${item.rejectReason || "Phiếu trùng"}`}
+              message={`Yêu cầu bị đánh dấu Trùng lặp với Phiếu gốc ${item.masterTicketNumber ? `[${item.masterTicketNumber}]` : ""}. Lý do: ${(item.rejectReason || item.rejectionReason || "Phiếu trùng").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}`}
             />
           </div>
         )}
@@ -174,16 +105,23 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <div className={styles.alertSection}>
             <InlineAlert
               type="error"
-              message={`Yêu cầu đã bị từ chối tiếp nhận. Lý do: ${item.rejectReason || "Không tiếp nhận"}`}
+              message={`Yêu cầu đã bị từ chối tiếp nhận. Lý do: ${(item.rejectReason || item.rejectionReason || "Không tiếp nhận").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}`}
             />
           </div>
         )}
 
         {item.alerts && item.alerts.length > 0 && (
           <div className={styles.alertSection}>
-            {item.alerts.map((alert, idx) => (
-              <InlineAlert key={idx} type="warning" message={alert} />
-            ))}
+            {item.alerts.map((alert, idx) => {
+              const val = String(item.level || item.severityCode || item.severity || "").trim();
+              let alertType: InlineAlertType = "warning";
+              if (/critical|svrt-04|svrt4/i.test(val)) alertType = "error";
+              else if (/high|svrt-03|svrt3/i.test(val)) alertType = "warning";
+              else if (/medium|svrt-02|svrt2/i.test(val)) alertType = "info";
+              else if (/low|svrt-01|svrt1/i.test(val)) alertType = "success";
+
+              return <InlineAlert key={idx} type={alertType} message={alert} />;
+            })}
           </div>
         )}
 
@@ -194,7 +132,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           </div>
           <div className={styles.metaItem}>
             <span className={styles.metaLabel}>Mức độ:</span>
-            <span className={styles.metaValue}>{item.severity || "Medium"}</span>
+            <span className={styles.metaValue}>{item.level || item.severity || "Medium"}</span>
           </div>
           <div className={styles.metaItem}>
             <span className={styles.metaLabel}>Thời gian gửi:</span>
@@ -216,35 +154,176 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
             <Icon iconName="Mail" className={styles.icon} />
             <a href={`mailto:${item.senderEmail}`}>{item.senderEmail}</a>
           </div>
-          {item.senderPhone && (
-            <div className={styles.infoRow}>
-              <Icon iconName="Phone" className={styles.icon} />
-              <a href={`tel:${item.senderPhone}`}>{item.senderPhone}</a>
-            </div>
-          )}
         </div>
 
         <div className={styles.section}>
-          <h4 className={styles.sectionTitle}>Nội dung yêu cầu</h4>
-          <h3 className={styles.subject}>{item.subject}</h3>
-          <div className={styles.contentBody}>{item.content}</div>
+          <h4 className={styles.sectionTitle}>Nội dung yêu cầu tiếp nhận</h4>
+          
+          <div className={styles.fieldBlock}>
+            <span className={styles.fieldSubLabel}>Tiêu đề (Subject):</span>
+            <h3 className={styles.subject}>{item.subject}</h3>
+          </div>
+
+          <div className={styles.fieldBlock}>
+            <span className={styles.fieldSubLabel}>Nội dung chi tiết gốc (BodyOriginal):</span>
+            <div className={styles.contentBody}>
+              {(item.content || item.bodyOriginal || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() || "Chưa có nội dung ghi nhận."}
+            </div>
+          </div>
         </div>
 
-        {item.attachments && item.attachments.length > 0 && (
-          <div className={styles.section}>
-            <h4 className={styles.sectionTitle}>Tệp đính kèm ({item.attachments.length})</h4>
-            <ul className={styles.attachmentList}>
-              {item.attachments.map((att) => (
-                <li key={att.id} className={styles.attachmentItem}>
-                  <Icon iconName="Attach" className={styles.attIcon} />
-                  <a href={att.fileUrl} target="_blank" rel="noopener noreferrer">
-                    {att.fileName}
-                  </a>
-                </li>
-              ))}
-            </ul>
+        <div className={styles.section}>
+          <h4 className={styles.sectionTitle}>Thông tin Hệ thống & Tích hợp (Metadata)</h4>
+          <div className={styles.infoRow}>
+            <Icon iconName="Tag" className={styles.icon} />
+            <span>ID Tin nhắn / Email gốc (SourceMessageId): {item.sourceMessageId ? <code>{item.sourceMessageId}</code> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
-        )}
+          <div className={styles.infoRow}>
+            <Icon iconName="Fingerprint" className={styles.icon} />
+            <span>Mã Băm Nội Dung (ContentHash): {item.contentHash ? <code>{item.contentHash}</code> : <em style={{ color: "#a19f9d" }}>Chưa tạo hash (N/A)</em>}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="Org" className={styles.icon} />
+            <span>Mã Khách Hàng Gợi Ý (SuggestedCustomerId): {item.suggestedCustomerId ? <strong>#{item.suggestedCustomerId}</strong> : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="ProjectCollection" className={styles.icon} />
+            <span>Mã Dự Án Gợi Ý (SuggestedProjectId): {item.suggestedProjectId ? <strong>#{item.suggestedProjectId}</strong> : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="Devices3" className={styles.icon} />
+            <span>Số Serial Thiết Bị (SuggestedSerial): {item.suggestedSerial ? <strong>{item.suggestedSerial}</strong> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="Ticket" className={styles.icon} />
+            <span>Mã Ticket Đã Chuyển Đổi (ConfirmedTicketId): {item.confirmedTicketId ? <strong>#{item.confirmedTicketId}</strong> : <em style={{ color: "#a19f9d" }}>Chưa chuyển đổi Ticket</em>}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="Warning" className={styles.icon} />
+            <span>ID Mức Ưu Tiên (SeverityId): {item.severityId ? <strong>#{item.severityId}</strong> : <em style={{ color: "#a19f9d" }}>Mặc định ({item.severity || "Medium"})</em>}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="Link" className={styles.icon} />
+            <span>Đường Dẫn Nguồn (SourceReferenceUrl): {item.sourceReferenceUrl ? <a href={item.sourceReferenceUrl} target="_blank" rel="noopener noreferrer">Mở liên kết gốc</a> : <em style={{ color: "#a19f9d" }}>Chưa có liên kết</em>}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="Edit" className={styles.icon} />
+            <span>Ghi Chú (Note): {(item.note || item.notes) ? (item.note || item.notes) : <em style={{ color: "#a19f9d" }}>Không có ghi chú</em>}</span>
+          </div>
+        </div>
+
+        {(() => {
+          const allAtts = item.attachments || [];
+          const imageAtts = allAtts.filter(
+            (att) => /\.(png|jpe?g|gif|webp|svg)$/i.test(att.fileName) || att.fileUrl.startsWith("blob:") || (att.fileType && att.fileType.startsWith("image/"))
+          );
+          const docAtts = allAtts.filter(
+            (att) => !imageAtts.includes(att)
+          );
+
+          return (
+            <>
+              {/* Thư viện Hình ảnh Đính kèm - Luôn hiển thị */}
+              <div className={styles.section}>
+                <h4 className={styles.sectionTitle}>📷 Hình ảnh màn hình sự cố đính kèm ({imageAtts.length})</h4>
+                {imageAtts.length > 0 ? (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: "10px", marginTop: "8px" }}>
+                    {imageAtts.map((att) => (
+                      <div
+                        key={att.id}
+                        style={{
+                          border: "1px solid #e1dfdd",
+                          borderRadius: "8px",
+                          overflow: "hidden",
+                          background: "#faf9f8",
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          padding: "6px",
+                          boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                        }}
+                      >
+                        <a href={att.fileUrl} target="_blank" rel="noopener noreferrer" style={{ display: "block", width: "100%", textAlign: "center" }}>
+                          <img
+                            src={att.fileUrl}
+                            alt={att.fileName}
+                            style={{
+                              width: "100%",
+                              height: "90px",
+                              objectFit: "cover",
+                              borderRadius: "4px",
+                              border: "1px solid #f3f2f1",
+                            }}
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = "none";
+                            }}
+                          />
+                        </a>
+                        <span
+                          title={att.fileName}
+                          style={{
+                            fontSize: "11px",
+                            fontWeight: 600,
+                            color: "#323130",
+                            marginTop: "6px",
+                            maxWidth: "100%",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {att.fileName}
+                        </span>
+                        <a
+                          href={att.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ fontSize: "11px", color: "#0078d4", textDecoration: "none", marginTop: "2px" }}
+                        >
+                          Phóng to 🔍
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ background: "#f8f9fa", border: "1px dashed #d2d0ce", borderRadius: "6px", padding: "12px", textAlign: "center", marginTop: "8px" }}>
+                    <Icon iconName="FileImage" style={{ fontSize: "20px", color: "#a19f9d", marginBottom: "4px" }} />
+                    <div style={{ fontSize: "12px", color: "#605e5c" }}>Chưa có ảnh chụp màn hình sự cố nào được đính kèm cho yêu cầu này.</div>
+                  </div>
+                )}
+              </div>
+
+              {/* Danh sách Tập tin Tài liệu Đính kèm - Luôn hiển thị */}
+              <div className={styles.section}>
+                <h4 className={styles.sectionTitle}>📎 Tập tin tài liệu đính kèm ({docAtts.length})</h4>
+                {docAtts.length > 0 ? (
+                  <ul className={styles.attachmentList}>
+                    {docAtts.map((att) => {
+                      const isPdf = /\.pdf$/i.test(att.fileName);
+                      const isExcel = /\.(xlsx|xls|csv)$/i.test(att.fileName);
+                      const isWord = /\.(docx|doc)$/i.test(att.fileName);
+                      const iconName = isPdf ? "PDF" : isExcel ? "ExcelDocument" : isWord ? "WordDocument" : "Attach";
+
+                      return (
+                        <li key={att.id} className={styles.attachmentItem}>
+                          <Icon iconName={iconName} className={styles.attIcon} />
+                          <a href={att.fileUrl} target="_blank" rel="noopener noreferrer">
+                            {att.fileName}
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <div style={{ background: "#f8f9fa", border: "1px dashed #d2d0ce", borderRadius: "6px", padding: "12px", textAlign: "center", marginTop: "8px" }}>
+                    <Icon iconName="Attach" style={{ fontSize: "20px", color: "#a19f9d", marginBottom: "4px" }} />
+                    <div style={{ fontSize: "12px", color: "#605e5c" }}>Chưa có tập tin tài liệu đính kèm (.pdf, .docx, .xlsx...).</div>
+                  </div>
+                )}
+              </div>
+            </>
+          );
+        })()}
       </div>
     </SidePanel>
   );
