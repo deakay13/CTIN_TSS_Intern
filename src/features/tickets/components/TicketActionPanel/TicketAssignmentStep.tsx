@@ -247,7 +247,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
               </div>
               <div className={styles.confirmRow}>
                 <dt>Trạng thái sau thao tác:</dt>
-                <dd style={{ color: "#0078d4" }}>Assigned (Đã phân công)</dd>
+                <dd style={{ color: "#0078d4" }}>Đã phân công</dd>
               </div>
             </dl>
 

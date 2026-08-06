@@ -1,22 +1,25 @@
 
 require("./TicketQueue.module.css");
 const styles = {
-  queue: 'queue_aec0888c',
-  mobileCards: 'mobileCards_aec0888c',
-  ticketLink: 'ticketLink_aec0888c',
-  ticketCard: 'ticketCard_aec0888c',
-  summary: 'summary_aec0888c',
-  assignee: 'assignee_aec0888c',
-  assigneeEmpty: 'assigneeEmpty_aec0888c',
-  badge: 'badge_aec0888c',
-  badgeSuccess: 'badgeSuccess_aec0888c',
-  badgeInfo: 'badgeInfo_aec0888c',
-  badgeWarning: 'badgeWarning_aec0888c',
-  badgeDanger: 'badgeDanger_aec0888c',
-  badgeNeutral: 'badgeNeutral_aec0888c',
-  cardHeader: 'cardHeader_aec0888c',
-  cardMeta: 'cardMeta_aec0888c',
-  paginationShell: 'paginationShell_aec0888c'
+  queue: 'queue_c3e24fbb',
+  mobileCards: 'mobileCards_c3e24fbb',
+  ticketLink: 'ticketLink_c3e24fbb',
+  ticketCard: 'ticketCard_c3e24fbb',
+  summary: 'summary_c3e24fbb',
+  assignee: 'assignee_c3e24fbb',
+  assigneeEmpty: 'assigneeEmpty_c3e24fbb',
+  badge: 'badge_c3e24fbb',
+  badgeSuccess: 'badgeSuccess_c3e24fbb',
+  badgeInfo: 'badgeInfo_c3e24fbb',
+  badgePrimary: 'badgePrimary_c3e24fbb',
+  badgeWarning: 'badgeWarning_c3e24fbb',
+  badgeDanger: 'badgeDanger_c3e24fbb',
+  badgePurple: 'badgePurple_c3e24fbb',
+  badgeClosed: 'badgeClosed_c3e24fbb',
+  badgeNeutral: 'badgeNeutral_c3e24fbb',
+  cardHeader: 'cardHeader_c3e24fbb',
+  cardMeta: 'cardMeta_c3e24fbb',
+  paginationShell: 'paginationShell_c3e24fbb'
 };
 
 export default styles;

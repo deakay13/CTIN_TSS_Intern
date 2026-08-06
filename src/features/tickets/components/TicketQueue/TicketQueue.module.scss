@@ -49,8 +49,11 @@
 .badge :global(.ms-Icon) { font-size: 10px; }
 .badgeSuccess { background: #dff6dd; border-color: #b7dfb5; color: #107c41; }
 .badgeInfo { background: #e6f2fb; border-color: #b9d8ef; color: #005a9e; }
+.badgePrimary { background: #deecf9; border-color: #91c7ed; color: #004578; }
 .badgeWarning { background: #fff4ce; border-color: #f1d78a; color: #8a6100; }
 .badgeDanger { background: #fde7e9; border-color: #efb6bb; color: #a80000; }
+.badgePurple { background: #f3e8ff; border-color: #d8b4fe; color: #6b21a8; }
+.badgeClosed { background: #e5e7eb; border-color: #9ca3af; color: #374151; }
 .badgeNeutral { background: #f3f2f1; border-color: #d2d0ce; color: #424242; }
 
 .ticketCard {

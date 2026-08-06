@@ -10,6 +10,7 @@ import DataTable, { type Column } from "@core/ui/table/DataTable";
 
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
 import type { TicketActionType } from "../TicketActionPanel/TicketActionPanel";
+import { getTicketStatusPresentation, type TicketStatusTone } from "../ticketStatusPresentation";
 import { TicketQueuePagination } from "./TicketQueuePagination";
 import styles from "./TicketQueue.module.scss";
 
@@ -23,7 +24,7 @@ export interface ITicketQueueProps {
   onRetry?(): void;
 }
 
-type BadgeTone = "success" | "info" | "warning" | "danger" | "neutral";
+type BadgeTone = TicketStatusTone;
 
 const badgeClassByTone: Record<BadgeTone, string> = {
   success: styles.badgeSuccess,
@@ -31,16 +32,9 @@ const badgeClassByTone: Record<BadgeTone, string> = {
   warning: styles.badgeWarning,
   danger: styles.badgeDanger,
   neutral: styles.badgeNeutral,
-};
-
-const getStatusTone = (status: string | undefined | null): BadgeTone => {
-  if (!status) return "neutral";
-  const normalized = status.toLocaleLowerCase("vi");
-  if (/(resolve|close|giải quyết|đóng)/.test(normalized)) return "success";
-  if (/(progress|assign|xử lý)/.test(normalized)) return "info";
-  if (/(pend|hold|chờ)/.test(normalized)) return "warning";
-  if (/(cancel|escalat|hủy|chuyển cấp)/.test(normalized)) return "danger";
-  return "neutral";
+  primary: styles.badgePrimary,
+  purple: styles.badgePurple,
+  closed: styles.badgeClosed,
 };
 
 const getSlaTone = (slaState: string | undefined | null, configurationError?: string): BadgeTone => {
@@ -68,9 +62,9 @@ const getSlaLabel = (slaState: string | undefined | null, configurationError?: s
   if (!slaState) return "Mới tạo";
   switch (slaState) {
     case "Breached":
-      return "Đã quá SLA";
+      return "Đã hết hạn";
     case "AtRisk":
-      return "Sắp vi phạm";
+      return "Sắp quá hạn";
     case "Warning":
       return "Cảnh báo SLA";
     case "Paused":
@@ -178,9 +172,10 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         title: "Trạng thái",
         width: "140px",
         sortAccessor: (ticket) => ticket.status || "",
-        render: (ticket) => (
-          <Badge label={ticket.status || "Mới"} tone={getStatusTone(ticket.status)} iconName="CircleFill" />
-        ),
+        render: (ticket) => {
+          const presentation = getTicketStatusPresentation(ticket.status);
+          return <Badge label={presentation.label} tone={presentation.tone} iconName="CircleFill" />;
+        },
       },
       {
         id: "actions",
@@ -325,7 +320,11 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           >
             <span className={styles.cardHeader}>
               <strong>{ticket.ticketNumber}</strong>
-              <Badge label={ticket.status || "Mới"} tone={getStatusTone(ticket.status)} iconName="CircleFill" />
+              <Badge
+                label={getTicketStatusPresentation(ticket.status).label}
+                tone={getTicketStatusPresentation(ticket.status).tone}
+                iconName="CircleFill"
+              />
             </span>
             <span className={styles.summary}>{ticket.summary}</span>
             <span className={styles.cardMeta}>

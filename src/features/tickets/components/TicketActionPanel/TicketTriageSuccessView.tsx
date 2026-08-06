@@ -24,7 +24,7 @@ export const TicketTriageSuccessView: React.FC<ITicketTriageSuccessViewProps> = 
 
       <h4 className={styles.successTitle}>Phân loại Ticket thành công</h4>
       <p className={styles.successSubtitle}>
-        Ticket <strong>{ticketNumber}</strong> đã được xác nhận phân loại thành công. Trạng thái hiện tại: <strong>Triage (Đã phân loại)</strong>.
+        Ticket <strong>{ticketNumber}</strong> đã được xác nhận phân loại thành công. Trạng thái hiện tại: <strong>Đã phân loại</strong>.
       </p>
 
       <div className={styles.successActions}>

@@ -31,6 +31,7 @@ jest.mock("@core/ui/table/DataTable", () => {
 });
 
 import { TicketQueue } from "@features/tickets/components/TicketQueue/TicketQueue";
+import { getTicketStatusPresentation } from "@features/tickets/components/ticketStatusPresentation";
 import type { ITicketQueueItem } from "@features/tickets/viewmodels/useTicketListVM";
 
 const ticket: ITicketQueueItem = {
@@ -59,6 +60,32 @@ describe("TicketQueue", () => {
     expect(renderer.root.findByProps({ "data-ticket-summary": "TSS-0001" }).children).toContain("Mất kết nối");
     renderer.root.findByProps({ "data-item-id": 1 }).props.onClick();
     expect(onOpenTicket).toHaveBeenCalledWith(ticket);
+  });
+
+  it("renders canonical Ticket statuses with Vietnamese labels", () => {
+    const renderer = create(
+      React.createElement(TicketQueue, {
+        isLoading: false,
+        items: [
+          { ...ticket, id: 1, status: "New" },
+          { ...ticket, id: 2, status: "Assigned" },
+          { ...ticket, id: 3, status: "PendingApproval" as ITicketQueueItem["status"] },
+          { ...ticket, id: 4, status: "Resolved" },
+          { ...ticket, id: 5, status: "Closed" },
+        ],
+        onOpenTicket: jest.fn(),
+      }),
+    );
+
+    const labels = renderer.root.findAllByType("span").flatMap((node) => node.children);
+    expect(labels).toEqual(expect.arrayContaining([
+      "Mới",
+      "Đã phân công",
+      "Chờ phê duyệt",
+      "Đã xử lý",
+      "Đã đóng",
+    ]));
+    expect(getTicketStatusPresentation("Cancelled")).toEqual({ label: "Đã hủy", tone: "danger" });
   });
 
   it("shows an SLA configuration failure on the affected ticket instead of a healthy SLA state", () => {

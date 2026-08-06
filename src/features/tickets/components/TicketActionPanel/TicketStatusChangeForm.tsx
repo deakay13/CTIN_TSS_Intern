@@ -6,6 +6,7 @@ import type { ITicket } from "../../models/ITicket";
 import { TKT_WAITING_REASONS } from "../../contracts/ITicketContracts";
 import { getAllowedTktTransitions } from "../../services/policies/TicketTransitionPolicy";
 import styles from "./TicketActionPanel.module.scss";
+import { getTicketStatusLabel, getWaitingReasonLabel } from "../ticketStatusPresentation";
 
 export interface ITicketStatusChangeFormProps {
   ticket: ITicket;
@@ -55,7 +56,7 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
         disabled={isSubmitting}
         label="Trạng thái tiếp theo"
         onChange={(val) => setNextStatus(val as TktStatus)}
-        options={allowedTransitions.map((st) => ({ value: st, label: st }))}
+        options={allowedTransitions.map((st) => ({ value: st, label: getTicketStatusLabel(st) }))}
         placeholder="Chọn trạng thái mới..."
         required
         value={nextStatus}
@@ -76,7 +77,7 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
           disabled={isSubmitting}
           label="Lý do chờ"
           onChange={(value) => setWaitingReason(value || "")}
-          options={TKT_WAITING_REASONS.map((reason) => ({ value: reason, label: reason }))}
+          options={TKT_WAITING_REASONS.map((reason) => ({ value: reason, label: getWaitingReasonLabel(reason) }))}
           placeholder="Chọn lý do chờ..."
           required
           value={waitingReason}

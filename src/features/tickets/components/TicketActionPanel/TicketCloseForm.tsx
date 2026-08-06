@@ -65,7 +65,7 @@ export const TicketCloseForm: React.FC<ITicketCloseFormProps> = ({
       <ConfirmDialog
         open={showConfirm}
         title="Xác nhận đóng phiếu"
-        subText={`Bạn có chắc muốn đóng phiếu yêu cầu ${ticket.ticketNumber || `#${ticket.id}`}? Hành động này sẽ chuyển phiếu sang trạng thái Closed.`}
+        subText={`Bạn có chắc muốn đóng phiếu yêu cầu ${ticket.ticketNumber || `#${ticket.id}`}? Hành động này sẽ chuyển phiếu sang trạng thái Đã đóng.`}
         onConfirm={() => void handleSubmit()}
         onCancel={() => setShowConfirm(false)}
       />

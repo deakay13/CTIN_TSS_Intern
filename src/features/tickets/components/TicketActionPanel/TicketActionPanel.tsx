@@ -29,6 +29,7 @@ import { TicketReasonActionForm } from "./TicketReasonActionForm";
 import { TicketWorklogForm } from "./TicketWorklogForm";
 import { TicketMilestoneForm, type TicketManualMilestone } from "./TicketMilestoneForm";
 import styles from "./TicketActionPanel.module.scss";
+import { getTicketStatusLabel } from "../ticketStatusPresentation";
 
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
@@ -299,7 +300,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       <div className={styles.ticketMeta}>
         <h3>{ticket.ticketNumber || `#${ticket.id}`}</h3>
         <span>
-          Trạng thái: <strong>{currentStatusStr}</strong>
+          Trạng thái: <strong>{getTicketStatusLabel(currentStatusStr)}</strong>
         </span>
       </div>
       <p className={styles.ticketSubject}>{ticket.summary}</p>

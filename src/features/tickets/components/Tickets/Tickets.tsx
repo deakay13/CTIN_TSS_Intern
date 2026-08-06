@@ -199,9 +199,9 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const slaOptions = React.useMemo(
     () => [
       { value: "all", label: "Tất cả SLA" },
-      { value: "on_track", label: "An toàn (On Track)" },
-      { value: "at_risk", label: "Sắp vi phạm (At Risk)" },
-      { value: "breached", label: "Đã quá hạn (Breached)" },
+      { value: "on_track", label: "An toàn" },
+      { value: "at_risk", label: "Sắp quá hạn" },
+      { value: "breached", label: "Đã hết hạn" },
     ],
     [],
   );
@@ -391,7 +391,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
       <TicketActionPanel
         isOpen={Boolean(activeActionState)}
         onClose={() => setActiveActionState(undefined)}
-        ticket={activeActionState?.ticket}
+        ticket={activeActionState?.ticket ?? null}
         initialAction={activeActionState?.action}
         onNavigateToDetail={(ticketId: number | string) => {
           const target = activeActionState?.ticket;

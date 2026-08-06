@@ -30,8 +30,8 @@ export const TicketMetrics: React.FC<ITicketMetricsProps> = ({
     <MetricCard label="Tổng phiếu" value={metrics.total} tone="info" onClick={() => onSelectMetric("all")} />
     <MetricCard label="Mới" value={metrics.newItems} tone="neutral" onClick={() => onSelectMetric("new")} />
     <MetricCard label="Đang xử lý" value={metrics.inProgress} tone="primary" onClick={() => onSelectMetric("in_progress")} />
-    <MetricCard label="Sắp vi phạm SLA" value={metrics.atRisk} tone="warning" onClick={() => onSelectMetric("at_risk")} />
-    <MetricCard label="Đã quá SLA" value={metrics.breached} tone="danger" onClick={() => onSelectMetric("breached")} />
+    <MetricCard label="Sắp quá hạn" value={metrics.atRisk} tone="warning" onClick={() => onSelectMetric("at_risk")} />
+    <MetricCard label="Đã hết hạn" value={metrics.breached} tone="danger" onClick={() => onSelectMetric("breached")} />
   </section>
 );
 
