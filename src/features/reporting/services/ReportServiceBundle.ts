@@ -6,7 +6,7 @@ import {
   createDeniedReportScope,
   type IReportAuthorizationSnapshot,
 } from "../domain/models/ReportAuthorization";
-import type { IReportSavedViewAccess } from "../domain/models/ReportSavedView";
+import type { IReportSavedViewAccess, IReportSavedViewShareOption } from "../domain/models/ReportSavedView";
 import type { IReportDashboardServices } from "../viewmodels/useReportDashboardVM";
 import type { IReportPhase2Services } from "./createReportPhase2Services";
 import type { IReportPhase3Services } from "./createReportPhase3Services";
@@ -48,6 +48,7 @@ export const createReportRuntimeAccess = (
   snapshot: IReportAuthorizationSnapshot,
   visibleSharedScopes: readonly string[] = [],
   maximumSynchronousRows?: number,
+  sharedScopeOptions: readonly IReportSavedViewShareOption[] = [],
 ): IReportRuntimeAccess => {
   const principalEmail = snapshot.principalEmail.trim().toLowerCase();
   if (principalEmail.length === 0) throw new Error("SAVED_VIEW_REQUEST_INVALID");
@@ -55,12 +56,37 @@ export const createReportRuntimeAccess = (
   const assertAllowed = async (action: ReportPermissionActionCode): Promise<void> => {
     if (!can(action)) throw new Error("REPORT_PERMISSION_DENIED");
   };
+
+  const normalizedVisibleSharedScopes = Array.from(new Set(visibleSharedScopes)).sort();
+  const scopeSet = new Set(normalizedVisibleSharedScopes);
+  const canShare = can("report.saved_view.share");
+
+  const normalizedOptions = canShare
+    ? sharedScopeOptions.filter((option) =>
+        option &&
+        typeof option.key === "string" &&
+        option.key.trim().length > 0 &&
+        typeof option.text === "string" &&
+        option.text.trim().length > 0 &&
+        scopeSet.has(option.key)
+      )
+    : [];
+
+  const uniqueOptions = new Map<string, IReportSavedViewShareOption>();
+  normalizedOptions.forEach(option => {
+    if (!uniqueOptions.has(option.key)) {
+      uniqueOptions.set(option.key, option);
+    }
+  });
+  const sanitizedOptions = Array.from(uniqueOptions.values()).sort((a, b) => a.text.localeCompare(b.text, "vi"));
+
   return {
     snapshot: { ...snapshot, principalEmail },
     savedViews: {
       principalEmail,
-      canShare: can("report.saved_view.share"),
-      visibleSharedScopes: Array.from(new Set(visibleSharedScopes)).sort(),
+      canShare,
+      visibleSharedScopes: normalizedVisibleSharedScopes,
+      sharedScopeOptions: sanitizedOptions,
     },
     maximumSynchronousRows,
     can,

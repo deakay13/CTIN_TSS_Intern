@@ -1,6 +1,7 @@
-import { DefaultButton, Dialog, DialogType, PrimaryButton, Stack } from "@fluentui/react";
+import { DefaultButton, PrimaryButton, Stack } from "@fluentui/react";
 import * as React from "react";
 
+import { Modal } from "@core/ui";
 import type { ReportExportFormat } from "../../domain/models/ReportExport";
 import type { ReportType } from "../../domain/models/ReportSavedView";
 import styles from "./ReportPhase3.module.scss";
@@ -66,19 +67,39 @@ export const ReportExportConfirmDialog: React.FC<IReportExportConfirmDialogProps
 }) => {
   const layoutMode = getReportPhase3LayoutMode(useReportPhase3ViewportWidth(viewportWidth));
   const canAct = !isExporting;
-  if (!isOpen) return null;
+
   return (
-    <Dialog
-      dialogContentProps={{
-        subText: "Nội dung xuất chỉ bao gồm phạm vi dữ liệu hiện tại.",
-        title: "Xác nhận xuất báo cáo",
-        type: DialogType.normal,
-      }}
-      hidden={!isOpen}
-      minWidth={320}
-      modalProps={{ isBlocking: isExporting }}
-      onDismiss={() => { if (canAct) onCancel(); }}
+    <Modal
+      closeOnEscape={canAct}
+      closeOnOverlayClick={canAct}
+      isOpen={isOpen}
+      minWidth="320px"
+      onClose={() => { if (canAct) onCancel(); }}
+      showCloseButton={canAct}
+      size="small"
+      title="Xác nhận xuất báo cáo"
+      footer={
+        <Stack
+          className={styles.dialogActions}
+          data-layout-mode={layoutMode}
+          data-responsive-actions="export-confirm"
+          horizontal={layoutMode !== "mobile"}
+          tokens={{ childrenGap: 8 }}
+          wrap={layoutMode === "tablet"}
+        >
+          <PrimaryButton
+            autoFocus
+            disabled={!canAct}
+            onClick={onConfirm}
+            text={isExporting ? "Đang xuất..." : format === "print" ? "Xem trước" : "Xuất"}
+          />
+          <DefaultButton disabled={!canAct} onClick={onCancel} text="Hủy" />
+        </Stack>
+      }
     >
+      <p style={{ color: "#64748b", fontSize: "14px", margin: "0 0 12px 0" }}>
+        Nội dung xuất chỉ bao gồm phạm vi dữ liệu hiện tại.
+      </p>
       <p className={styles.confirmationSummary}>
         Báo cáo có {formatRowCount(rowCount)} dòng.
       </p>
@@ -86,24 +107,9 @@ export const ReportExportConfirmDialog: React.FC<IReportExportConfirmDialogProps
         <div><dt>Định dạng</dt><dd>{FORMAT_LABELS[format]}</dd></div>
         <div><dt>Loại báo cáo</dt><dd>{REPORT_TYPE_LABELS[reportType]}</dd></div>
       </dl>
-      <Stack
-        className={styles.dialogActions}
-        data-layout-mode={layoutMode}
-        data-responsive-actions="export-confirm"
-        horizontal={layoutMode !== "mobile"}
-        tokens={{ childrenGap: 8 }}
-        wrap={layoutMode === "tablet"}
-      >
-        <PrimaryButton
-          autoFocus
-          disabled={!canAct}
-          onClick={onConfirm}
-          text={isExporting ? "Đang xuất..." : format === "print" ? "Xem trước" : "Xuất"}
-        />
-        <DefaultButton disabled={!canAct} onClick={onCancel} text="Hủy" />
-      </Stack>
-    </Dialog>
+    </Modal>
   );
 };
 
 export default ReportExportConfirmDialog;
+

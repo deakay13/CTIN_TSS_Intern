@@ -1,12 +1,18 @@
-import { DefaultButton, Dropdown, PrimaryButton, Stack, TextField } from "@fluentui/react";
+import { DefaultButton, Dropdown, MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
 import * as React from "react";
 
+import { CustomTextField } from "@core";
+
+import type { IReportSavedViewShareOption } from "../../domain/models/ReportSavedView";
 import type { IReportSavedViewFormDraft } from "../../viewmodels/useReportSavedViewsVM";
+import styles from "./ReportPhase3.module.scss";
+
+const PERSONAL_SCOPE_KEY = "__personal__";
 
 export interface IReportSavedViewFormProps {
   readonly draft: IReportSavedViewFormDraft;
   readonly canShare: boolean;
-  readonly sharedScopes: readonly string[];
+  readonly sharedScopeOptions: readonly IReportSavedViewShareOption[];
   readonly isSaving: boolean;
   readonly layoutMode: ReportSavedViewLayoutMode;
   onCancel(): void;
@@ -19,48 +25,85 @@ export type ReportSavedViewLayoutMode = "mobile" | "tablet" | "desktop";
 export const ReportSavedViewForm: React.FC<IReportSavedViewFormProps> = ({
   draft,
   canShare,
-  sharedScopes,
+  sharedScopeOptions,
   isSaving,
   layoutMode,
   onCancel,
   onChange,
   onSave,
-}) => (
-  <form
-    aria-label="Lưu bộ lọc báo cáo"
-    data-layout="report-saved-view-form"
-    onSubmit={(event) => {
-      event.preventDefault();
-      if (!isSaving) onSave();
-    }}
-  >
-    <TextField
-      label="Tên bộ lọc"
-      onChange={(_event, value) => onChange({ viewName: value || "" })}
-      required
-      value={draft.viewName}
-    />
-    {canShare && (
-      <Dropdown
-        label="Phạm vi chia sẻ"
-        onChange={(_event, option) => onChange({ sharedScope: option ? String(option.key) : undefined })}
-        options={sharedScopes.map((scope) => ({ key: scope, text: scope }))}
-        placeholder="Chỉ phạm vi bạn được cấp"
-        selectedKey={draft.sharedScope}
-      />
-    )}
-    <Stack
-      aria-live="polite"
-      data-layout="report-saved-view-form-actions"
-      data-responsive-actions="form"
-      horizontal={layoutMode !== "mobile"}
-      tokens={{ childrenGap: 8 }}
-      wrap={layoutMode === "tablet"}
+}) => {
+  const isStaleSharedScope = !!draft.sharedScope && !sharedScopeOptions.some(
+    (option) => option.key === draft.sharedScope,
+  );
+
+  const dropdownOptions = [
+    { key: PERSONAL_SCOPE_KEY, text: "Chỉ mình tôi" },
+    ...sharedScopeOptions,
+  ];
+
+  if (isStaleSharedScope) {
+    dropdownOptions.push({
+      key: draft.sharedScope!,
+      text: "Phạm vi chia sẻ cũ không còn khả dụng",
+      disabled: true,
+    } as any);
+  }
+
+  return (
+    <form
+      aria-label="Lưu bộ lọc báo cáo"
+      className={styles.formCard}
+      data-layout="report-saved-view-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!isSaving && !isStaleSharedScope) onSave();
+      }}
     >
-      <PrimaryButton disabled={isSaving} text={isSaving ? "Đang lưu..." : "Lưu bộ lọc"} type="submit" />
-      <DefaultButton disabled={isSaving} onClick={onCancel} text="Hủy" type="button" />
-    </Stack>
-  </form>
-);
+      <CustomTextField
+        disabled={isSaving}
+        label="Tên bộ lọc"
+        onChange={(value) => onChange({ viewName: value })}
+        placeholder="Nhập tên bộ lọc (ví dụ: Công việc SLA quá hạn)..."
+        required
+        value={draft.viewName}
+      />
+      {canShare && (
+        <Stack tokens={{ childrenGap: 4 }} styles={{ root: { marginTop: 12, marginBottom: 12 } }}>
+          <Dropdown
+            label="Phạm vi chia sẻ"
+            onChange={(_event, option) => {
+              const key = option ? String(option.key) : PERSONAL_SCOPE_KEY;
+              onChange({ sharedScope: key === PERSONAL_SCOPE_KEY ? undefined : key });
+            }}
+            options={dropdownOptions}
+            selectedKey={draft.sharedScope || PERSONAL_SCOPE_KEY}
+          />
+          {isStaleSharedScope && (
+            <MessageBar messageBarType={MessageBarType.warning} styles={{ root: { marginTop: 8 } }}>
+              Phạm vi chia sẻ cũ không còn hiệu lực. Hãy chọn phạm vi khác hoặc “Chỉ mình tôi”.
+            </MessageBar>
+          )}
+        </Stack>
+      )}
+      <Stack
+        aria-live="polite"
+        data-layout="report-saved-view-form-actions"
+        data-responsive-actions="form"
+        horizontal={layoutMode !== "mobile"}
+        styles={{ root: { marginTop: 16 } }}
+        tokens={{ childrenGap: 8 }}
+        wrap={layoutMode === "tablet"}
+      >
+        <PrimaryButton
+          className={styles.primaryActionButton}
+          disabled={isSaving || isStaleSharedScope}
+          text={isSaving ? "Đang lưu..." : "Lưu bộ lọc"}
+          type="submit"
+        />
+        <DefaultButton disabled={isSaving} onClick={onCancel} text="Hủy" type="button" />
+      </Stack>
+    </form>
+  );
+};
 
 export default ReportSavedViewForm;

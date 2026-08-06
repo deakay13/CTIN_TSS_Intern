@@ -32,7 +32,7 @@ const createVM = (overrides: Partial<IReportSavedViewsVM> = {}): IReportSavedVie
   isSaving: false,
   error: undefined,
   canShare: true,
-  sharedScopes: ["rep:v1:TKT_TEAM_LEAD:Team:token"],
+  sharedScopeOptions: [{ key: "rep:v1:TKT_TEAM_LEAD:Team:token", text: "Đội HTKT: L1 · Tập quyền TKT_TEAM_LEAD" }],
   principalEmail: "owner@ctin.vn",
   beginCreate: jest.fn(),
   beginEdit: jest.fn(),
@@ -76,7 +76,8 @@ describe("ReportSavedViewsPanel", () => {
     const renderer = renderPanel(vm);
     const name = renderer.root.findAllByType(TextField).find((field) => field.props.label === "Tên bộ lọc")!;
     expect(renderer.root.findByType(Dropdown).props.options).toEqual([
-      { key: "rep:v1:TKT_TEAM_LEAD:Team:token", text: "rep:v1:TKT_TEAM_LEAD:Team:token" },
+      { key: "__personal__", text: "Chỉ mình tôi" },
+      { key: "rep:v1:TKT_TEAM_LEAD:Team:token", text: "Đội HTKT: L1 · Tập quyền TKT_TEAM_LEAD" },
     ]);
     const save = renderer.root.findAllByType(PrimaryButton).find((button) => button.props.text === "Lưu bộ lọc")!;
     const form = renderer.root.findByProps({ "data-layout": "report-saved-view-form" });
@@ -118,5 +119,21 @@ describe("ReportSavedViewsPanel", () => {
     expect(renderer.root.findByProps({ "data-layout-mode": "desktop" })).toBeDefined();
     expect(actions).toHaveLength(4);
     expect(actions.every((stack) => stack.props.horizontal === true && stack.props.wrap === false)).toBe(true);
+  });
+
+  it("shows stale token warning and disables save when draft.sharedScope is unknown", () => {
+    const vm = createVM({
+      isFormOpen: true,
+      draft: { viewName: "Báo cáo", reportType: "Dashboard", sharedScope: "stale-token" },
+    });
+    const renderer = renderPanel(vm);
+    
+    const dropdown = renderer.root.findByType(Dropdown);
+    expect(dropdown.props.options).toEqual(expect.arrayContaining([
+      { key: "stale-token", text: "Phạm vi chia sẻ cũ không còn khả dụng", disabled: true }
+    ]));
+    
+    const saveButton = renderer.root.findAllByType(PrimaryButton).find((button) => button.props.text === "Lưu bộ lọc" || button.props.text === "Đang lưu...")!;
+    expect(saveButton.props.disabled).toBe(true);
   });
 });

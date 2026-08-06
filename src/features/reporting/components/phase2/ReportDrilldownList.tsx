@@ -86,6 +86,7 @@ const DrilldownCard: React.FC<{
       aria-label={`Mở phiếu ${row.ticketCode}`}
       className={styles.actionButton}
       data-ticket-action={row.ticketId}
+      iconProps={{ iconName: "OpenInNewWindow" }}
       onClick={() => onOpenTicket(row.ticketId)}
       text="Mở phiếu"
     />
@@ -168,6 +169,7 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
           aria-label={`Mở phiếu ${row.ticketCode}`}
           className={styles.actionButton}
           data-ticket-action={row.ticketId}
+          iconProps={{ iconName: "OpenInNewWindow" }}
           onClick={() => onOpenTicket(row.ticketId)}
           text="Mở phiếu"
         />

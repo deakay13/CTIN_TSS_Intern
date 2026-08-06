@@ -176,6 +176,16 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
 
       <ReportFilterPanel vm={vm} />
 
+      {phase3 !== undefined && (
+        <section
+          aria-label="Thao tác bộ lọc và xuất báo cáo"
+          className={styles.reportRegion}
+          data-report-shell-region="phase3"
+        >
+          {phase3}
+        </section>
+      )}
+
       {isBuilding && (
         <ReportKpiGridSkeleton />
       )}
@@ -207,26 +217,15 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
 
       {vm.metrics && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} />}
 
-      {(phase2 !== undefined || phase3 !== undefined) && (
+      {phase2 !== undefined && (
         <div className={styles.reportRegions}>
-          {phase2 !== undefined && (
-            <section
-              aria-label="Khu vực báo cáo chi tiết"
-              className={styles.reportRegion}
-              data-report-shell-region="phase2"
-            >
-              {phase2}
-            </section>
-          )}
-          {phase3 !== undefined && (
-            <section
-              aria-label="Khu vực thao tác báo cáo"
-              className={styles.reportRegion}
-              data-report-shell-region="phase3"
-            >
-              {phase3}
-            </section>
-          )}
+          <section
+            aria-label="Khu vực báo cáo chi tiết"
+            className={styles.reportRegion}
+            data-report-shell-region="phase2"
+          >
+            {phase2}
+          </section>
         </div>
       )}
     </section>
@@ -254,6 +253,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
     reportType: "Dashboard",
   });
   const [exportFocusVersion, setExportFocusVersion] = React.useState(0);
+  const [isExporting, setIsExporting] = React.useState(false);
   const effectivePhase3Selection: IPhase3Selection =
     phase3Selection.displayedQueryIdentity === vm.displayedQuery
       ? phase3Selection
@@ -273,7 +273,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
   }, [phase3Selection.displayedQueryIdentity, vm.displayedQuery]);
 
   React.useEffect(() => {
-    if (exportFocusVersion > 0) phase3FocusRef.current?.focus();
+    if (exportFocusVersion > 0) phase3FocusRef.current?.focus({ preventScroll: true });
   }, [exportFocusVersion]);
 
   const openMetric = React.useCallback((metric: ReportMetricKey): void => {
@@ -307,6 +307,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
   const phase2 = (
     <ReportPhase2Panel
       capabilities={capabilities}
+      isExporting={isExporting}
       onOpenTicket={openTicket}
       onRequestExport={requestExport}
       options={vm.options}
@@ -329,6 +330,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
         capabilities={capabilities}
         exportQuery={effectivePhase3Selection.query}
         onDownload={download}
+        onExportBusyChange={setIsExporting}
         onRestore={restore}
         options={vm.options}
         reportType={effectivePhase3Selection.reportType}

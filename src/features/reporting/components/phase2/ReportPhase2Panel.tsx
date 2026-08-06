@@ -28,6 +28,7 @@ export interface IReportPhase2PanelProps {
   readonly options: IReportFilterOptionSnapshot;
   readonly services: IReportPhase2Services;
   readonly capabilities?: Pick<IReportRuntimeAccess, "can">;
+  readonly isExporting?: boolean;
   onOpenTicket(ticketId: number): void;
   onRequestExport?(reportType: ReportType, query: IReportQuery): void;
   readonly metricSelection?: ReportMetricKey;
@@ -155,11 +156,11 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
     {canDrilldown && (
       <section className={styles.region} data-report-region="drilldown" aria-labelledby="report-drilldown-title">
         <h2 className={styles.heading} id="report-drilldown-title">Danh sách phiếu</h2>
-        <p className={styles.contextSummary}>
-          {selectedMetric && <><strong>Nguồn chỉ số: {REPORT_METRIC_LABELS[selectedMetric]}. </strong></>}
-          Kỳ báo cáo: {formatReportInstant(query.dateRange.fromInclusive)} đến {formatReportInstant(query.dateRange.toExclusive)}.
-          Bộ lọc: {describeFilter(query, options)}. Múi giờ: Asia/Ho_Chi_Minh (GMT+7).
-        </p>
+        {selectedMetric && (
+          <p className={styles.contextSummary}>
+            <strong>Nguồn chỉ số: {REPORT_METRIC_LABELS[selectedMetric]}.</strong>
+          </p>
+        )}
         <ReportDrilldownList
           canPrevious={vm.canPrevious}
           focusRequestVersion={focusRequestVersion}
@@ -182,16 +183,17 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
   </>;
 });
 
-const ReportWorkloadRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "options" | "services" | "onRequestExport"> & {
+const ReportWorkloadRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "options" | "services" | "onRequestExport" | "isExporting"> & {
   readonly capabilities: Pick<IReportRuntimeAccess, "can">;
   readonly layoutMode: ReportPhase2LayoutMode;
   readonly onOpenEngineer: (query: IReportQuery, population: ReportDrilldownPopulation) => void;
-}> = ({ query, options, services, capabilities, layoutMode, onRequestExport, onOpenEngineer }) => {
+}> = ({ query, options, services, capabilities, layoutMode, isExporting, onRequestExport, onOpenEngineer }) => {
   const workload = useReportWorkloadVM({ service: services.workload, query, options, onOpenEngineer });
   return capabilities.can("report.workload.view") ? (
     <section className={styles.region} data-report-region="workload" aria-labelledby="report-workload-title">
       <h2 className={styles.heading} id="report-workload-title">Khối lượng công việc</h2>
       <ReportWorkloadReport
+        isExporting={isExporting}
         layoutMode={layoutMode}
         onExport={capabilities.can("report.export") ? () => { onRequestExport?.("Workload", query); } : undefined}
         onOpenEngineer={capabilities.can("report.drill_down") ? workload.openEngineer : undefined}
@@ -202,16 +204,17 @@ const ReportWorkloadRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "op
   ) : null;
 };
 
-const ReportCustomerProjectRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "options" | "services" | "onRequestExport"> & {
+const ReportCustomerProjectRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "options" | "services" | "onRequestExport" | "isExporting"> & {
   readonly capabilities: Pick<IReportRuntimeAccess, "can">;
   readonly layoutMode: ReportPhase2LayoutMode;
   readonly onOpen: (row: IReportCustomerProjectMetrics) => void;
-}> = ({ query, options, services, capabilities, layoutMode, onRequestExport, onOpen }) => {
+}> = ({ query, options, services, capabilities, layoutMode, isExporting, onRequestExport, onOpen }) => {
   const customerProject = useReportCustomerProjectVM({ service: services.customerProject, query, options });
   return capabilities.can("report.customer_project.view") ? (
     <section className={styles.region} data-report-region="customer-project" aria-labelledby="report-customer-project-title">
       <h2 className={styles.heading} id="report-customer-project-title">Khách hàng và dự án</h2>
       <ReportCustomerProjectReport
+        isExporting={isExporting}
         layoutMode={layoutMode}
         onDrilldown={capabilities.can("report.drill_down") ? onOpen : undefined}
         onExport={capabilities.can("report.export") ? () => { onRequestExport?.("Customer", query); } : undefined}
@@ -222,15 +225,15 @@ const ReportCustomerProjectRegion: React.FC<Pick<IReportPhase2PanelProps, "query
   ) : null;
 };
 
-const ReportSlaTimelineRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "options" | "services" | "onRequestExport"> & {
+const ReportSlaTimelineRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "options" | "services" | "onRequestExport" | "isExporting"> & {
   readonly capabilities: Pick<IReportRuntimeAccess, "can">;
   readonly layoutMode: ReportPhase2LayoutMode;
-}> = ({ query, options, services, capabilities, layoutMode, onRequestExport }) => {
+}> = ({ query, options, services, capabilities, layoutMode, isExporting, onRequestExport }) => {
   const slaTimeline = useReportSlaTimelineVM({ service: services.slaTimeline, query, options });
   return capabilities.can("report.sla_timeline.view") ? (
     <section className={styles.region} data-report-region="sla-timeline" aria-labelledby="report-sla-timeline-title">
       <h2 className={styles.heading} id="report-sla-timeline-title">Diễn biến SLA</h2>
-      <ReportSlaTimelineReport layoutMode={layoutMode} onExport={capabilities.can("report.export") ? () => { onRequestExport?.("SLA", query); } : undefined} onRetry={() => { void slaTimeline.retry(); }} state={slaTimeline.state} />
+      <ReportSlaTimelineReport isExporting={isExporting} layoutMode={layoutMode} onExport={capabilities.can("report.export") ? () => { onRequestExport?.("SLA", query); } : undefined} onRetry={() => { void slaTimeline.retry(); }} state={slaTimeline.state} />
     </section>
   ) : null;
 };
@@ -240,6 +243,7 @@ export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IRep
   options,
   services,
   capabilities,
+  isExporting,
   onOpenTicket,
   onRequestExport,
   metricSelection,
@@ -290,9 +294,9 @@ export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IRep
       {(reportCapabilities.can("report.drill_down") || reportCapabilities.can("report.sla_risk.view")) && (
         <ReportDrilldownAndSlaRiskRegion ref={drilldownRef} capabilities={reportCapabilities} drilldownState={drilldownState} layoutMode={layoutMode} onOpenTicket={onOpenTicket} options={options} query={query} services={services} slaRiskState={slaRiskState} />
       )}
-      {reportCapabilities.can("report.workload.view") && <ReportWorkloadRegion capabilities={reportCapabilities} layoutMode={layoutMode} onOpenEngineer={openWorkloadEngineer} onRequestExport={onRequestExport} options={options} query={query} services={services} />}
-      {reportCapabilities.can("report.customer_project.view") && <ReportCustomerProjectRegion capabilities={reportCapabilities} layoutMode={layoutMode} onOpen={openCustomerProject} onRequestExport={onRequestExport} options={options} query={query} services={services} />}
-      {reportCapabilities.can("report.sla_timeline.view") && <ReportSlaTimelineRegion capabilities={reportCapabilities} layoutMode={layoutMode} onRequestExport={onRequestExport} options={options} query={query} services={services} />}
+      {reportCapabilities.can("report.workload.view") && <ReportWorkloadRegion capabilities={reportCapabilities} isExporting={isExporting} layoutMode={layoutMode} onOpenEngineer={openWorkloadEngineer} onRequestExport={onRequestExport} options={options} query={query} services={services} />}
+      {reportCapabilities.can("report.customer_project.view") && <ReportCustomerProjectRegion capabilities={reportCapabilities} isExporting={isExporting} layoutMode={layoutMode} onOpen={openCustomerProject} onRequestExport={onRequestExport} options={options} query={query} services={services} />}
+      {reportCapabilities.can("report.sla_timeline.view") && <ReportSlaTimelineRegion capabilities={reportCapabilities} isExporting={isExporting} layoutMode={layoutMode} onRequestExport={onRequestExport} options={options} query={query} services={services} />}
     </section>
   );
 });

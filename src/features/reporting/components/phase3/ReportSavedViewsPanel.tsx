@@ -1,11 +1,12 @@
 import { DefaultButton, MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
 import * as React from "react";
 
-import { EmptyState } from "@core";
+import { EmptyState, Modal } from "@core";
 
 import type { IReportSavedView } from "../../domain/models/ReportSavedView";
 import type { IReportSavedViewsVM } from "../../viewmodels/useReportSavedViewsVM";
 import ReportSavedViewForm, { type ReportSavedViewLayoutMode } from "./ReportSavedViewForm";
+import styles from "./ReportPhase3.module.scss";
 
 export interface IReportSavedViewsPanelProps {
   readonly vm: IReportSavedViewsVM;
@@ -47,6 +48,7 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
   return (
     <section
       aria-labelledby="report-saved-views-title"
+      className={styles.exportSection}
       data-layout="report-saved-views-panel"
       data-layout-mode={layoutMode}
       role="region"
@@ -59,24 +61,31 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
         verticalAlign="center"
         wrap={layoutMode === "tablet"}
       >
-        <h2 id="report-saved-views-title">Bộ lọc đã lưu</h2>
-        <PrimaryButton disabled={isSaving} onClick={vm.beginCreate} text="Tạo bộ lọc" />
+        <h2 id="report-saved-views-title" className={styles.heading}>Bộ lọc đã lưu</h2>
+        <PrimaryButton className={styles.primaryActionButton} disabled={isSaving} iconProps={{ iconName: "Add" }} onClick={vm.beginCreate} text="Tạo bộ lọc" />
       </Stack>
       {vm.error && (
         <MessageBar messageBarType={MessageBarType.error} role="alert">{vm.error}</MessageBar>
       )}
-      {editing && (
+      <Modal
+        isOpen={editing}
+        onClose={vm.cancelEdit}
+        title={vm.editingView ? "Sửa bộ lọc" : "Tạo bộ lọc"}
+        size="medium"
+        closeOnOverlayClick={!isSaving}
+        closeOnEscape={!isSaving}
+      >
         <ReportSavedViewForm
           canShare={vm.canShare}
           draft={vm.draft}
           isSaving={isSaving}
           layoutMode={layoutMode}
-          sharedScopes={vm.sharedScopes}
+          sharedScopeOptions={vm.sharedScopeOptions}
           onCancel={vm.cancelEdit}
           onChange={vm.updateDraft}
           onSave={() => { void vm.save(); }}
         />
-      )}
+      </Modal>
       {vm.state === "loading" && <MessageBar role="status">Đang tải bộ lọc đã lưu...</MessageBar>}
       {vm.state === "empty" && (
         <EmptyState
@@ -86,22 +95,29 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
           title="Chưa có bộ lọc đã lưu"
         />
       )}
-      <Stack as="ul" tokens={{ childrenGap: 8 }}>
+      <Stack as="ul" className={styles.savedViewsList} tokens={{ childrenGap: 8 }}>
         {vm.views.map((view) => {
           const owner = isOwner(view, vm.principalEmail);
+          const isShared = !!view.sharedScope;
           return (
-            <li key={view.id}>
+            <li key={view.id} className={styles.savedViewItemCard}>
               <Stack
                 data-responsive-actions="row"
                 horizontal={layoutMode !== "mobile"}
+                horizontalAlign="space-between"
                 tokens={{ childrenGap: 8 }}
                 verticalAlign="center"
                 wrap={layoutMode === "tablet"}
               >
-                <span>{view.viewName}</span>
-                <DefaultButton disabled={isSaving} onClick={() => { void vm.open(view); }} text="Mở" />
-                {owner && <DefaultButton disabled={isSaving} onClick={() => vm.beginEdit(view)} text="Sửa" />}
-                {owner && vm.canShare && <DefaultButton disabled={isSaving} onClick={() => vm.beginEdit(view)} text="Chia sẻ" />}
+                <Stack horizontal tokens={{ childrenGap: 8 }} verticalAlign="center">
+                  <span className={styles.savedViewItemName}>{view.viewName}</span>
+                  {isShared && <span className={styles.sharedBadge}>Đã chia sẻ</span>}
+                </Stack>
+                <Stack horizontal tokens={{ childrenGap: 6 }} verticalAlign="center">
+                  <DefaultButton disabled={isSaving} onClick={() => { void vm.open(view); }} text="Mở" />
+                  {owner && <DefaultButton disabled={isSaving} onClick={() => vm.beginEdit(view)} text="Sửa" />}
+                  {owner && vm.canShare && <DefaultButton disabled={isSaving} onClick={() => vm.beginEdit(view)} text="Chia sẻ" />}
+                </Stack>
               </Stack>
             </li>
           );

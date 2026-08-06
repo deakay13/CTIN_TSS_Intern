@@ -177,6 +177,19 @@ export class ReportDetailSharePointMapper {
         const level = Number(normalized);
         if (Number.isSafeInteger(level)) return level;
       }
+      
+      const namedLevels: Record<string, number> = {
+        "critical": 1,
+        "high": 2,
+        "medium": 3,
+        "normal": 4,
+        "low": 5,
+      };
+      
+      const namedLevel = namedLevels[normalized.toLowerCase()];
+      if (namedLevel !== undefined) {
+        return namedLevel;
+      }
     }
     console.warn("[positiveSeverityLevel Fallback] Invalid or missing Level value:", value);
     return 99;

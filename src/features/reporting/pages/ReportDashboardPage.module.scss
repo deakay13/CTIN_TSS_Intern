@@ -584,9 +584,6 @@
 }
 
 @media (min-width: 1025px) {
-  .reportRegions {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
   .filterGrid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -615,6 +612,26 @@
 }
 
 @media (max-width: 768px) {
+  .page {
+    padding: 12px;
+  }
+
+  .unifiedHeaderCard {
+    padding: 16px 14px;
+  }
+
+  .headerRow {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .toolbarRow {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
   .header,
   .toolbar {
     align-items: stretch;
@@ -623,6 +640,7 @@
 
   .action,
   .action :global(.ms-Button) {
+    min-height: 44px;
     width: 100%;
   }
 

@@ -1,13 +1,10 @@
 import {
   DefaultButton,
-  DetailsList,
   Icon,
-  type IColumn,
   MessageBar,
   MessageBarType,
   PrimaryButton,
   ProgressIndicator,
-  SelectionMode,
   Stack,
 } from "@fluentui/react";
 import * as React from "react";
@@ -18,6 +15,8 @@ import type { IReportSlaRiskState } from "../../viewmodels/useReportDrilldownVM"
 import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import styles from "./ReportPhase2.module.scss";
+import DataTable, { type Column } from "@core/ui/table/DataTable";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 
 export interface IReportSlaRiskWidgetProps {
   readonly state: IReportSlaRiskState;
@@ -70,13 +69,14 @@ const SlaRiskRow: React.FC<{ readonly row: IReportSlaRiskRow; readonly onOpenTic
       <div><dt>Thời gian còn lại</dt><dd>{formatRemaining(row.remainingMinutes)}</dd></div>
       <div><dt>Hạn xử lý</dt><dd>{formatSlaDeadline(row.resolutionDueAt)}</dd></div>
       <div><dt>Người xử lý</dt><dd>{formatAssignee(row)}</dd></div>
-      <div><dt>Gợi ý</dt><dd>{presentationPolicy.guidance(row)}</dd></div>
     </dl>
-    <PrimaryButton aria-label={`Mở phiếu ${row.ticketCode}`} className={styles.actionButton} data-ticket-action={row.ticketId} onClick={() => onOpenTicket(row.ticketId)} text="Mở phiếu" />
+    <PrimaryButton aria-label={`Mở phiếu ${row.ticketCode}`} className={styles.actionButton} data-ticket-action={row.ticketId} iconProps={{ iconName: "OpenInNewWindow" }} onClick={() => onOpenTicket(row.ticketId)} text="Mở phiếu" />
   </li>
 );
 
 export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state, layoutMode, onOpenTicket, onRetry }) => {
+  const reportRows = state.kind === "ready" ? [...state.rows] : [];
+  const pagination = usePagination(reportRows, 25, [state]);
   const focusTargetRef = React.useRef<HTMLElement | null>(null);
   const focusIntentRef = React.useRef(false);
   React.useEffect(() => {
@@ -106,21 +106,20 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
   }
 
   const summary = presentationPolicy.summarize(state.rows);
-  const columns: IColumn[] = [
-    { key: "ticket", name: "Mã phiếu", fieldName: "ticketCode", minWidth: 104, isResizable: true },
+  const columns: Column<IReportSlaRiskRow>[] = [
+    { id: "ticket", title: "Mã phiếu", width: "110px", render: (row) => row.ticketCode },
     {
-      key: "sla", name: "Trạng thái SLA", minWidth: 110,
-      onRender: (row: IReportSlaRiskRow) => <span className={`${styles.badge} ${row.slaStatus === "Breached" ? styles.badgeBreached : styles.badgeRisk}`}>{formatSlaStatus(row.slaStatus)}</span>,
+      id: "sla", title: "Trạng thái SLA", width: "120px",
+      render: (row) => <span className={`${styles.badge} ${row.slaStatus === "Breached" ? styles.badgeBreached : styles.badgeRisk}`}>{formatSlaStatus(row.slaStatus)}</span>,
     },
-    { key: "severity", name: "Mức độ", minWidth: 85, onRender: (row: IReportSlaRiskRow) => renderSeverity(row.severityCode) },
-    { key: "project", name: "Dự án", fieldName: "projectCode", minWidth: 90, isResizable: true },
-    { key: "remaining", name: "Thời gian còn lại", minWidth: 125, onRender: (row: IReportSlaRiskRow) => formatRemaining(row.remainingMinutes) },
-    { key: "deadline", name: "Hạn xử lý", minWidth: 135, onRender: (row: IReportSlaRiskRow) => formatSlaDeadline(row.resolutionDueAt) },
-    { key: "assignee", name: "Người xử lý", minWidth: 150, onRender: (row: IReportSlaRiskRow) => formatAssignee(row) },
-    { key: "guidance", name: "Gợi ý", minWidth: 205, onRender: (row: IReportSlaRiskRow) => presentationPolicy.guidance(row) },
+    { id: "severity", title: "Mức độ", width: "100px", render: (row) => renderSeverity(row.severityCode) },
+    { id: "project", title: "Dự án", width: "100px", render: (row) => row.projectCode },
+    { id: "remaining", title: "Thời gian còn lại", width: "140px", render: (row) => formatRemaining(row.remainingMinutes) },
+    { id: "deadline", title: "Hạn xử lý", width: "150px", render: (row) => formatSlaDeadline(row.resolutionDueAt) },
+    { id: "assignee", title: "Người xử lý", width: "160px", render: (row) => formatAssignee(row) },
     {
-      key: "action", name: "Thao tác", minWidth: 110,
-      onRender: (row: IReportSlaRiskRow) => <PrimaryButton aria-label={`Mở phiếu ${row.ticketCode}`} className={styles.actionButton} data-ticket-action={row.ticketId} onClick={() => onOpenTicket(row.ticketId)} text="Mở phiếu" />,
+      id: "action", title: "Thao tác", width: "120px",
+      render: (row) => <PrimaryButton aria-label={`Mở phiếu ${row.ticketCode}`} className={styles.actionButton} data-ticket-action={row.ticketId} iconProps={{ iconName: "OpenInNewWindow" }} onClick={() => onOpenTicket(row.ticketId)} text="Mở phiếu" />,
     },
   ];
 
@@ -149,9 +148,12 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
         </div>
       </div>
       {layoutMode === "mobile" ? (
-        <ul aria-label="Danh sách phiếu có nguy cơ vi phạm SLA" className={styles.cardList} data-focus-target="sla-risk-mobile" ref={focusTargetRef as React.RefObject<HTMLUListElement>} tabIndex={-1}>
-          {state.rows.map((row) => <SlaRiskRow key={row.ticketId} onOpenTicket={onOpenTicket} row={row} />)}
-        </ul>
+        <>
+          <ul aria-label="Danh sách phiếu có nguy cơ vi phạm SLA" className={styles.cardList} data-focus-target="sla-risk-mobile" ref={focusTargetRef as React.RefObject<HTMLUListElement>} tabIndex={-1}>
+            {pagination.paginatedItems.map((row) => <SlaRiskRow key={row.ticketId} onOpenTicket={onOpenTicket} row={row} />)}
+          </ul>
+          <PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="phiếu" />
+        </>
       ) : (
         <div
           aria-label="Danh sách phiếu có nguy cơ vi phạm SLA, có thể cuộn ngang"
@@ -161,7 +163,8 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
           role="region"
           tabIndex={0}
         >
-          <DetailsList columns={columns} items={[...state.rows]} selectionMode={SelectionMode.none} />
+          <DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" />
+          <PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="phiếu" />
         </div>
       )}
     </div>

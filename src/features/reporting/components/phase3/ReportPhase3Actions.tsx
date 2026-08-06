@@ -25,6 +25,7 @@ export interface IReportPhase3ActionsProps {
   readonly autoPrepareToken?: number;
   readonly viewportWidth?: number;
   readonly reportType?: ReportType;
+  readonly onExportBusyChange?: (isBusy: boolean) => void;
   onRestore(query: IReportQuery): void;
   onDownload(artifact: IReportExportArtifact): void;
 }
@@ -36,8 +37,9 @@ const ReportExportRegion: React.FC<{
   readonly options: IReportFilterOptionSnapshot;
   readonly viewportWidth?: number;
   readonly autoPrepareToken?: number;
+  readonly onExportBusyChange?: (isBusy: boolean) => void;
   readonly onDownload: (artifact: IReportExportArtifact) => void;
-}> = ({ exportQuery, reportType, services, options, autoPrepareToken, viewportWidth, onDownload }) => {
+}> = ({ exportQuery, reportType, services, options, autoPrepareToken, viewportWidth, onExportBusyChange, onDownload }) => {
   const [format, setFormat] = React.useState<"csv" | "xlsx" | "print">("csv");
   const exportRequest = React.useMemo(
     () => ({ format, query: exportQuery, reportType }),
@@ -48,6 +50,10 @@ const ReportExportRegion: React.FC<{
     if (autoPrepareToken === undefined || autoPrepareToken <= 0) return;
     void exportVm.prepare();
   }, [autoPrepareToken, exportVm.prepare]);
+  React.useEffect(() => {
+    const isBusy = exportVm.state === "counting" || exportVm.state === "exporting";
+    onExportBusyChange?.(isBusy);
+  }, [exportVm.state, onExportBusyChange]);
   return <ReportExportAction format={format} onFormatChange={setFormat} options={options} reportType={reportType} viewportWidth={viewportWidth} vm={exportVm} />;
 };
 
@@ -69,6 +75,7 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
   services,
   viewportWidth,
   reportType = "Dashboard",
+  onExportBusyChange,
   onRestore,
   onDownload,
 }) => {
@@ -86,7 +93,7 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
   return (
     <section className={styles.panel} aria-label="Thao tác báo cáo" data-report-region="phase3">
       <ReportSavedViewsPanel viewportWidth={viewportWidth} vm={savedViews} />
-      {canExportReport && <ReportExportRegion autoPrepareToken={autoPrepareToken} exportQuery={exportQuery} onDownload={onDownload} options={options} reportType={reportType} services={services} viewportWidth={viewportWidth} />}
+      {canExportReport && <ReportExportRegion autoPrepareToken={autoPrepareToken} exportQuery={exportQuery} onDownload={onDownload} onExportBusyChange={onExportBusyChange} options={options} reportType={reportType} services={services} viewportWidth={viewportWidth} />}
     </section>
   );
 };

@@ -11,6 +11,8 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   min-width: 0;
   padding: 20px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .heading {
@@ -174,12 +176,82 @@
 
 .actions {
   margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.exportHeader {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 12px;
 }
 
 .actionButton,
-.actionButton :global(.ms-Button),
+.actionButton:global(.ms-Button),
+.actionButton:global(.ms-Button--primary) {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background-color: #0078d4;
+  border: 1px solid #0078d4;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 120, 212, 0.2);
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  :global(.ms-Button-flexContainer) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :global(.ms-Button-icon) {
+    color: #ffffff;
+    font-size: 13px;
+    margin-right: 6px;
+    height: 13px;
+    line-height: 13px;
+  }
+
+  :global(.ms-Button-label) {
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: #005a9e;
+    border-color: #005a9e;
+    box-shadow: 0 3px 6px rgba(0, 120, 212, 0.25);
+    transform: translateY(-1px);
+
+    :global(.ms-Button-icon),
+    :global(.ms-Button-label) {
+      color: #ffffff !important;
+    }
+  }
+
+  &:active:not(:disabled) {
+    background-color: #004578;
+    border-color: #004578;
+    box-shadow: 0 1px 2px rgba(0, 120, 212, 0.2);
+    transform: translateY(0);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0078d4;
+    outline-offset: 2px;
+  }
+}
+
 .actions :global(.ms-Button) {
-  min-height: 40px;
+  min-height: 36px;
+  border-radius: 6px;
 }
 
 .workloadAction,
@@ -187,16 +259,62 @@
   min-height: 40px;
 }
 
-.actions :global(.ms-Button--default) {
-  background: #ffffff;
-  border-color: #cbd5e1;
+.primaryExportButton,
+.primaryExportButton:global(.ms-Button),
+.primaryExportButton:global(.ms-Button--primary) {
+  background-color: #1e40af;
+  border: 1px solid #1e40af;
   border-radius: 6px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 2px rgba(30, 64, 175, 0.2);
+  color: #ffffff;
+  font-weight: 600;
+  min-height: 38px;
+  transition: all 150ms ease;
+
+  &:hover:not(:disabled) {
+    background-color: #1d4ed8;
+    border-color: #1d4ed8;
+    box-shadow: 0 4px 8px rgba(30, 64, 175, 0.25);
+    transform: translateY(-1px);
+  }
+
+  &:disabled,
+  &:global(.is-disabled) {
+    background-color: #1e40af !important;
+    border-color: #1e40af !important;
+    color: #ffffff !important;
+    opacity: 0.85;
+
+    :global(.ms-Button-label) {
+      color: #ffffff !important;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
 }
 
-.actions :global(.ms-Button--default:hover) {
-  background-color: #f8fafc;
-  border-color: #94a3b8;
+.buttonSpinner {
+  margin-right: 6px;
+  :global(.ms-Spinner-circle) {
+    border-top-color: #ffffff !important;
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinningIcon {
+  animation: spin 1s linear infinite;
+  display: inline-block;
 }
 
 @media (min-width: 1025px) {
@@ -263,4 +381,109 @@
   }
 }
 
+/* --- Chart Section Styles --- */
+.chartSection {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  margin-bottom: 24px;
+}
 
+.chartHeader {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.chartTitle {
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.chartDescription {
+  color: #475569;
+  font-size: 14px;
+  margin: 0;
+}
+
+.chartControls {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.chartControl {
+  min-width: 150px;
+}
+
+.chartAccessibleSummary {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.customerProjectCharts {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 24px;
+  min-width: 0;
+  width: 100%;
+}
+
+.customerProjectChartSlot {
+  min-width: 0;
+}
+
+.chartCanvas {
+  width: 100%;
+  min-width: 0;
+}
+
+.chartNotice {
+  color: #64748b;
+  font-size: 13px;
+  font-style: italic;
+  margin-top: 8px;
+}
+
+@media (min-width: 1025px) {
+  .chartHeader {
+    flex-direction: row;
+  }
+}
+
+@media (max-width: 1024px) {
+  .chartHeader {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 768px) {
+  .chartControls {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  .chartControl {
+    width: 100%;
+
+    :global(.ms-Dropdown-title) {
+      min-height: 44px;
+      line-height: 42px;
+    }
+  }
+
+  .customerProjectCharts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

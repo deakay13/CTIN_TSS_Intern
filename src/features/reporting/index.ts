@@ -24,7 +24,7 @@ import { REPORT_PERMISSION_ACTION_CODES } from "./constants";
 import type { ReportPermissionActionCode } from "./constants";
 import type { IReportFilterOptionSnapshot } from "./domain/models/ReportFilterOptions";
 import type { IReportQuery } from "./domain/models/ReportQuery";
-import type { ReportType } from "./domain/models/ReportSavedView";
+import type { ReportType, IReportSavedViewShareOption } from "./domain/models/ReportSavedView";
 
 export { ReportDashboardPage } from "./pages/ReportDashboardPage";
 export { REPORT_FILTER_OPTION_LOAD_GROUPS } from "./domain/models/ReportFilterOptions";
@@ -60,6 +60,7 @@ export type {
   IReportRuntimeAccess,
   IReportServices,
 } from "./services/ReportServiceBundle";
+export type { IReportSavedViewShareOption } from "./domain/models/ReportSavedView";
 
 interface IReportCoreServices {
   readonly dashboard: ReportDashboardService;

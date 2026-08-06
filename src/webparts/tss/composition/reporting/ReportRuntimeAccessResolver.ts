@@ -13,6 +13,7 @@ import {
   type ReportPermissionActionCode,
 } from "@features/reporting";
 import { ReportSharedScopeToken } from "@features/reporting/services/ReportSharedScopeToken";
+import { ReportSharedScopeOptionFactory } from "@features/reporting/services/ReportSharedScopeOptionFactory";
 import {
   AuthorizationService,
 } from "@features/supportAccess/services";
@@ -121,6 +122,7 @@ export class ReportRuntimeAccessResolver {
   private readonly authorizationService: AuthorizationService;
   private readonly teamMembershipProvider: SupportOrganizationTeamMembershipProvider;
   private readonly sharedScopeToken = new ReportSharedScopeToken();
+  private readonly sharedScopeOptionFactory = new ReportSharedScopeOptionFactory(this.sharedScopeToken);
 
   public constructor(context: WebPartContext) {
     const isSharePointLive = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "sharepoint";
@@ -164,13 +166,16 @@ export class ReportRuntimeAccessResolver {
     }
     const snapshot: IReportAuthorizationSnapshot = { principalEmail, decisions };
     const shareGrants = snapshot.decisions["report.saved_view.share"].scope.grants;
-    const visibleSharedScopes = snapshot.decisions["report.saved_view.share"].allowed
-      ? await this.sharedScopeToken.createMany(shareGrants)
+    console.log("DEBUG: snapshot.decisions['report.saved_view.share'].scope.grants =", JSON.stringify(shareGrants, null, 2));
+    const sharedScopeOptions = snapshot.decisions["report.saved_view.share"].allowed
+      ? await this.sharedScopeOptionFactory.createMany(shareGrants)
       : [];
+    const visibleSharedScopes = sharedScopeOptions.map((option) => option.key);
     return createReportRuntimeAccess(
       snapshot,
       visibleSharedScopes,
       parseReportExportSynchronousRowLimit(ENV_TSS_REPORT_EXPORT_SYNC_ROW_LIMIT),
+      sharedScopeOptions,
     );
   }
 }

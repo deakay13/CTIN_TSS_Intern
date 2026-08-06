@@ -370,6 +370,11 @@ export const useReportDashboardVM = ({
         ? { ...(optionsRef.current ?? EMPTY_OPTION_SNAPSHOT), ...result.options }
         : undefined;
       const nextErrors = mergeOptionErrors(optionErrorsRef.current, groups, result.errors);
+      
+      if (Object.keys(result.errors || {}).length > 0) {
+        console.error("FILTER_OPTION_LOAD_RESULT", JSON.stringify({ groups, errors: result.errors, nextErrors }, null, 2));
+      }
+
       optionsRef.current = snapshot;
       optionErrorsRef.current = nextErrors;
       if (mountedRef.current) {
@@ -391,6 +396,12 @@ export const useReportDashboardVM = ({
           groups,
           failedGroups,
         );
+        
+        console.error("FILTER_OPTION_LOAD_EXCEPTION", JSON.stringify({ 
+          error: error instanceof Error ? { message: error.message, stack: error.stack } : error, 
+          failedGroups 
+        }, null, 2));
+
         optionErrorsRef.current = nextErrors;
         setOptionErrors(nextErrors);
       }

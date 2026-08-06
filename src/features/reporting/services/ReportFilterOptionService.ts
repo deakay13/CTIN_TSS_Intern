@@ -37,6 +37,7 @@ export class ReportFilterOptionService {
         return { group, options: await this.repository.loadGroup(group, signal) } as const;
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") throw error;
+        console.error(`[loadSettled] error for group ${group}:`, error);
         return { group, error: "REPORT_FILTER_OPTION_SOURCE_INVALID" } as const;
       }
     }));

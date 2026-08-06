@@ -1,6 +1,7 @@
 import { DefaultButton, type IButton, PrimaryButton, Stack } from "@fluentui/react";
 import * as React from "react";
-import { createPortal } from "react-dom";
+
+import Modal from "@core/ui/Modal/Modal";
 
 import type { IReportPrintPayload } from "../../domain/models/ReportExport";
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
@@ -91,19 +92,11 @@ export const ReportPrintPreview: React.FC<IReportPrintPreviewProps> = ({ payload
     if (typeof document === "undefined") return undefined;
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     printButtonRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
       cleanupPrintFlag();
       previousFocusRef.current?.focus();
     };
-  }, [cleanupPrintFlag, close]);
+  }, [cleanupPrintFlag]);
 
   React.useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -127,65 +120,69 @@ export const ReportPrintPreview: React.FC<IReportPrintPreviewProps> = ({ payload
     }
   }, [cleanupPrintFlag]);
 
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className={styles.printPreviewRoot} data-report-print-root="true">
+  const footerContent = (
+    <Stack horizontal horizontalAlign="space-between" verticalAlign="center" style={{ width: "100%" }}>
+      {printError ? <p className={styles.printPreviewError} role="alert">{printError}</p> : <div />}
+      <Stack horizontal tokens={{ childrenGap: 8 }}>
+        <PrimaryButton componentRef={printButtonRef} onClick={print} text="In hoặc lưu PDF" iconProps={{ iconName: "Print" }} />
+        <DefaultButton onClick={close} text="Đóng" />
+      </Stack>
+    </Stack>
+  );
+
+  return (
+    <>
       <style>{`@page { size: A4 ${orientation}; margin: 12mm; }`}</style>
-      <div className={styles.printPreviewBackdrop} />
-      <section
-        aria-labelledby="report-print-preview-title"
-        aria-modal="true"
-        className={styles.printPreviewDialog}
-        role="dialog"
+      <Modal
+        isOpen={true}
+        onClose={close}
+        title={`Báo cáo ${REPORT_TYPE_LABELS[payload.reportType]}`}
+        headerIcon="ReportDocument"
+        size="xlarge"
+        footer={footerContent}
+        className={styles.printModalContent}
       >
-        <div className={styles.printPreviewActions}>
-          <Stack horizontal tokens={{ childrenGap: 8 }} wrap>
-            <PrimaryButton componentRef={printButtonRef} onClick={print} text="In hoặc lưu PDF" />
-            <DefaultButton onClick={close} text="Đóng" />
-          </Stack>
-          {printError && <p className={styles.printPreviewError} role="alert">{printError}</p>}
-        </div>
         <article className={styles.printDocument}>
-          <header className={styles.printHeader}>
-            <h1 id="report-print-preview-title">Báo cáo {REPORT_TYPE_LABELS[payload.reportType]}</h1>
+          <header className={styles.printHeaderCard}>
             <dl className={styles.printMetadata}>
-              <div><dt>Kỳ báo cáo</dt><dd>{payload.query.dateRange.fromInclusive} đến {payload.query.dateRange.toExclusive}</dd></div>
-              <div><dt>Múi giờ</dt><dd>{payload.query.dateRange.timeZone}</dd></div>
+              <div><dt>Kỳ báo cáo</dt><dd>{displayDateTime(payload.query.dateRange.fromInclusive)} đến {displayDateTime(payload.query.dateRange.toExclusive)}</dd></div>
               <div><dt>Thời điểm tạo</dt><dd>{displayDateTime(payload.generatedAtIso)}</dd></div>
               <div><dt>Số dòng</dt><dd>{payload.rowCount.toLocaleString("vi-VN")}</dd></div>
             </dl>
-            <section aria-label="Bộ lọc đã áp dụng">
-              <h2>Bộ lọc đã áp dụng</h2>
-              {filters.length === 0 ? <p>Không có bộ lọc bổ sung.</p> : (
-                <dl className={styles.printFilters}>
-                  {filters.map((filter) => <div key={filter.label}><dt>{filter.label}</dt><dd>{filter.value}</dd></div>)}
-                </dl>
-              )}
-            </section>
           </header>
+          <section aria-label="Bộ lọc đã áp dụng" className={styles.printFiltersCard}>
+            <h2>Bộ lọc đã áp dụng</h2>
+            {filters.length === 0 ? <p className={styles.printEmptyFilter}>Không có bộ lọc bổ sung.</p> : (
+              <dl className={styles.printFilters}>
+                {filters.map((filter) => <div className={styles.filterBadge} key={filter.label}><dt>{filter.label}:</dt><dd>{filter.value}</dd></div>)}
+              </dl>
+            )}
+          </section>
           {payload.dataset.rows.length === 0 ? (
             <p className={styles.printEmptyState}>Không có dữ liệu phù hợp với bộ lọc hiện tại.</p>
           ) : (
-            <div className={styles.printTableWrap}>
-              <table className={styles.printTable}>
-                <thead><tr>{payload.dataset.columns.map((column) => <th key={column.key} scope="col">{column.label}</th>)}</tr></thead>
-                <tbody>
-                  {payload.dataset.rows.map((row, index) => (
-                    <tr key={index}>
-                      {payload.dataset.columns.map((column) => (
-                        <td data-label={column.label} key={column.key}>{displayCell(row[column.key])}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className={styles.printTableCard}>
+              <div className={styles.printTableWrap}>
+                <table className={styles.printTable}>
+                  <thead><tr>{payload.dataset.columns.map((column) => <th key={column.key} scope="col">{column.label}</th>)}</tr></thead>
+                  <tbody>
+                    {payload.dataset.rows.map((row, index) => (
+                      <tr key={index}>
+                        {payload.dataset.columns.map((column) => (
+                          <td data-label={column.label} key={column.key}>{displayCell(row[column.key])}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </article>
-      </section>
-    </div>,
-    document.body,
+      </Modal>
+    </>
   );
 };
 
 export default ReportPrintPreview;
+

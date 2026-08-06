@@ -1,5 +1,7 @@
-import { Dropdown, MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
+import { Icon, MessageBar, MessageBarType, PrimaryButton, Spinner, SpinnerSize, Stack } from "@fluentui/react";
 import * as React from "react";
+
+import { DropdownField } from "@core";
 
 import type { ReportExportFormat } from "../../domain/models/ReportExport";
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
@@ -22,14 +24,14 @@ export interface IReportExportActionProps {
 }
 
 const EXPORT_FORMAT_OPTIONS = [
-  { key: "csv", text: "CSV (.csv)" },
-  { key: "xlsx", text: "Excel (.xlsx)" },
-  { key: "print", text: "PDF (In/Lưu PDF)" },
+  { value: "csv", label: "CSV (.csv)" },
+  { value: "xlsx", label: "Excel (.xlsx)" },
+  { value: "print", label: "PDF (In/Lưu PDF)" },
 ];
 
 const getStatusMessage = (vm: IReportExportVM): string | undefined => {
   switch (vm.state) {
-    case "counting": return "Đang kiểm tra số dòng dữ liệu...";
+    case "counting": return undefined;
     case "exporting": return "Đang chuẩn bị nội dung xuất...";
     case "ready": return "Tệp xuất đã sẵn sàng để tải xuống.";
     case "print-ready": return "Bản xem trước đã sẵn sàng.";
@@ -53,15 +55,14 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
   return (
     <section className={styles.exportSection} aria-labelledby="report-export-title">
       <h2 className={styles.heading} id="report-export-title">Xuất báo cáo</h2>
-      <Dropdown
-        ariaLabel="Định dạng tệp xuất"
+      <DropdownField
         disabled={isBusy}
         label="Định dạng xuất"
-        onChange={(_event, option) => {
-          if (option && (option.key === "csv" || option.key === "xlsx" || option.key === "print")) onFormatChange(option.key);
+        onChange={(val) => {
+          if (val === "csv" || val === "xlsx" || val === "print") onFormatChange(val);
         }}
         options={EXPORT_FORMAT_OPTIONS}
-        selectedKey={format}
+        value={format}
       />
       <Stack
         className={styles.exportActions}
@@ -73,9 +74,17 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
         wrap={layoutMode === "tablet"}
       >
         <PrimaryButton
+          className={styles.primaryActionButton}
           disabled={isBusy}
+          onRenderIcon={() => (
+            isBusy ? (
+              <Spinner size={SpinnerSize.xSmall} className={styles.buttonSpinner} />
+            ) : (
+              <Icon iconName="Download" />
+            )
+          )}
           onClick={() => { void vm.prepare(); }}
-          text={vm.state === "counting" ? "Đang kiểm tra..." : "Xuất"}
+          text={vm.state === "counting" ? "Đang kiểm tra..." : vm.state === "exporting" ? "Đang xuất..." : "Xuất báo cáo"}
         />
       </Stack>
       {statusMessage && (

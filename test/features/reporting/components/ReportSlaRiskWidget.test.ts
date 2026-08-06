@@ -97,7 +97,7 @@ describe("ReportSlaRiskWidget", () => {
     expect(JSON.stringify(renderer.toJSON())).not.toContain("N/A");
   });
 
-  it("summarizes the current SLA Risk rows and presents assignee guidance", () => {
+  it("summarizes the current SLA Risk rows and presents assignee information", () => {
     const renderer = create(React.createElement(ReportSlaRiskWidget, {
       state: {
         kind: "ready",
@@ -121,15 +121,14 @@ describe("ReportSlaRiskWidget", () => {
     expect(renderer.root.findAllByProps({ "data-sla-risk-summary": "critical" })[0].props["data-summary-count"]).toBe(2);
     expect(renderer.root.findAllByProps({ "data-sla-risk-summary": "unassigned" })[0].props["data-summary-count"]).toBe(2);
     expect(table.props["data-column-names"]).toContain("Người xử lý");
-    expect(table.props["data-column-names"]).toContain("Gợi ý");
+    expect(table.props["data-column-names"]).not.toContain("Gợi ý");
     expect(snapshot).toContain("Chưa phân công");
-    expect(snapshot).toContain("Cần phân công");
     expect(breachedCard.type).toBe("div");
     expect(breachedCard.props.onClick).toBeUndefined();
     expect(breachedCard.props.tabIndex).toBeUndefined();
   });
 
-  it("shows assignee and guidance fields in a mobile card", () => {
+  it("shows assignee field in a mobile card", () => {
     const renderer = create(React.createElement(ReportSlaRiskWidget, {
       state: { kind: "ready", rows: [{ ...ticket({ assigneeEmail: " " }), slaStatus: "At Risk" as const }] },
       layoutMode: "mobile",
@@ -139,9 +138,8 @@ describe("ReportSlaRiskWidget", () => {
     const snapshot = JSON.stringify(renderer.toJSON());
 
     expect(snapshot).toContain("Người xử lý");
-    expect(snapshot).toContain("Gợi ý");
+    expect(snapshot).not.toContain("Gợi ý");
     expect(snapshot).toContain("Chưa phân công");
-    expect(snapshot).toContain("Cần phân công");
   });
 
   it("does not steal focus on autonomous ready and focuses after retry reaches ready", () => {
