@@ -13,10 +13,13 @@ export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors 
   // The current live snapshot still marks TSS_Tickets.RequesterEmail as
   // required. Keep the domain type permissive, but do not allow a create
   // request that SharePoint cannot persist without migration.
-  if (!values.requesterEmail.trim()) {
+  if (!values.requesterEmail.trim() && !values.requesterName?.trim()) {
     errors.requesterEmail = "Theo cấu hình SharePoint hiện tại, cần nhập email người yêu cầu.";
-  } else if (!REQUESTER_EMAIL_PATTERN.test(values.requesterEmail.trim())) {
+  } else if (values.requesterEmail.trim() && !REQUESTER_EMAIL_PATTERN.test(values.requesterEmail.trim())) {
     errors.requesterEmail = "Email người yêu cầu không đúng định dạng.";
+  }
+  if (values.source === "Email" && !values.requesterEmail.trim()) {
+    errors.requesterEmail = "Email channel requires requester email.";
   }
   if (!values.source) errors.source = "Vui lòng chọn kênh tiếp nhận.";
   if (values.customerId === undefined) errors.customerId = "Vui lòng chọn Customer.";

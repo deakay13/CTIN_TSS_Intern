@@ -51,6 +51,27 @@ describe("TicketCommandService", () => {
     expect(sla.calls).toContain("start:1");
   });
 
+  it("allows requester name when email is unavailable", async () => {
+    const { service } = createService();
+    const result = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-name-only", subject: "A", description: "B", source: "Manual",
+      requesterName: "Walk-in requester", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
+    });
+    expect(result.ok).toBe(true);
+    expect(result.value?.requesterEmail).toBeUndefined();
+    expect(result.value?.requesterName).toBe("Walk-in requester");
+  });
+
+  it("requires email for Email channel", async () => {
+    const { service } = createService();
+    const result = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-email-channel", subject: "A", description: "B", source: "Email",
+      requesterName: "Requester", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe("EmailChannelRequiresRequesterEmail");
+  });
+
   it("rejects a stale status update", async () => {
     const { service } = createService();
     const created = await service.create({

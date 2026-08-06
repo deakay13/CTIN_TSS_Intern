@@ -67,11 +67,21 @@ export class TicketCommandService implements ITicketCommandService {
       const existing = this.idempotentCreates.get(command.idempotencyKey);
       if (existing) return { ok: true, value: existing, code: "DuplicateRequest" };
     }
-    if (!command.subject.trim() || !command.description.trim() || !command.requesterEmail.trim() || !command.ticketType.trim() || !command.priority.trim()) return this.failure("ValidationFailed", "Subject, requester email, ticket type and priority are required.");
+    const requesterEmail = command.requesterEmail?.trim().toLowerCase() || "";
+    const requesterName = command.requesterName?.trim() || "";
+    if (!command.subject.trim() || !command.description.trim() || !command.ticketType.trim() || !command.priority.trim()) return this.failure("ValidationFailed", "Subject, ticket type and priority are required.");
+    if (!requesterEmail && !requesterName) return this.failure("RequesterRequired", "Requester email or requester name is required.");
+    if (requesterEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requesterEmail)) return this.failure("RequesterEmailInvalid", "Requester email is invalid.");
+    if (command.source === "Email" && !requesterEmail) return this.failure("EmailChannelRequiresRequesterEmail", "Email channel requires requester email.");
     if (!TKT_CHANNELS.includes(command.source as (typeof TKT_CHANNELS)[number])) return this.failure("ValidationFailed", `Channel '${command.source}' is not configured for TKT.`);
     if (this.intake && !(await this.intake.isConfirmed(command.source))) return this.failure("ValidationFailed", "Intake source is not confirmed.");
     if (!(await this.access.canCreate(command.actor))) return this.failure("Forbidden", "Actor cannot create a ticket.");
-    const snapshot = await this.masterData.validateAndSnapshot(command);
+    let snapshot;
+    try {
+      snapshot = await this.masterData.validateAndSnapshot(command);
+    } catch (error) {
+      return this.failure(this.classifyMasterDataError(error), error instanceof Error ? error.message : "Master data validation failed.");
+    }
     const createdAt = command.occurredAt || this.now();
 
     const allocator = this.numberService || (this.store.exists
@@ -86,7 +96,7 @@ export class TicketCommandService implements ITicketCommandService {
         initialSequence: 1,
       });
     } catch (error) {
-      return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Unable to allocate a unique TicketCode.");
+      return this.failure("TicketCodeAllocationFailed", error instanceof Error ? error.message : "Unable to allocate a unique TicketCode.");
     }
 
     const draftTicket: ITicketReadModel = {
@@ -97,8 +107,8 @@ export class TicketCommandService implements ITicketCommandService {
       source: command.source,
       status: "New",
       approvalStatus: "NotRequired",
-      requesterEmail: command.requesterEmail,
-      requesterName: command.requesterName,
+      requesterEmail: requesterEmail || undefined,
+      requesterName: requesterName || undefined,
       customerId: snapshot.customerId,
       projectId: snapshot.projectId,
       deviceId: snapshot.deviceId,
@@ -124,7 +134,7 @@ export class TicketCommandService implements ITicketCommandService {
     try {
       preparedSlaSnapshot = await slaValidator.validateConfiguration(draftTicket);
     } catch (error) {
-      return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Unable to resolve SLA configuration.");
+      return this.failure("SlaNotConfigured", error instanceof Error ? error.message : "Unable to resolve SLA configuration.");
     }
 
     const ticket: ITicketReadModel = { ...draftTicket, slaSnapshot: preparedSlaSnapshot };
@@ -154,6 +164,20 @@ export class TicketCommandService implements ITicketCommandService {
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.access.canUpdate(command.actor, current))) return this.failure("Forbidden", "Actor cannot update this ticket.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!Number.isInteger(command.severityId) || command.severityId <= 0) return this.failure("SeverityNotFound", "A valid active severity is required.");
+    if (!command.ticketType.trim()) return this.failure("ValidationFailed", "Ticket type is required for triage.");
+    try {
+      await this.masterData.validateAndSnapshot({
+        customerId: current.customerId,
+        projectId: current.projectId,
+        deviceId: current.deviceId,
+        severityId: command.severityId,
+        priority: command.priority || current.priority || "",
+        ticketType: command.ticketType.trim(),
+      });
+    } catch (error) {
+      return this.failure(this.classifyMasterDataError(error), error instanceof Error ? error.message : "Triage master data validation failed.");
+    }
 
     let teamId = command.assignedTeamId ?? current.assignedTeamId;
     if (!teamId && this.routing) {
@@ -161,6 +185,7 @@ export class TicketCommandService implements ITicketCommandService {
         projectId: current.projectId,
         severityId: command.severityId,
         ticketType: command.ticketType,
+        technology: command.technology,
       });
     }
 
@@ -324,6 +349,15 @@ export class TicketCommandService implements ITicketCommandService {
   public async cancel(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     if (!command.reason || !command.reason.trim()) return this.failure("ValidationFailed", "Cancellation reason is required.");
     return this.action(command, "Cancelled", "Cancelled");
+  }
+
+  private classifyMasterDataError(error: unknown): "MasterDataNotFound" | "MasterDataInactive" | "DeviceProjectMismatch" | "SeverityNotFound" | "ValidationFailed" {
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (message.includes("severity")) return "SeverityNotFound";
+    if (message.includes("does not belong") || message.includes("mismatch")) return "DeviceProjectMismatch";
+    if (message.includes("inactive") || message.includes("operating") || message.includes("active status") || message.includes("service period")) return "MasterDataInactive";
+    if (message.includes("not found") || message.includes("not configured")) return "MasterDataNotFound";
+    return "ValidationFailed";
   }
 
   private async action(command: ITicketActionCommand, status: "InProgress" | "Cancelled" | undefined, eventType: string): Promise<ITicketCommandResult<ITicketReadModel>> {

@@ -99,7 +99,7 @@ export interface ITicketAccessGateway {
 }
 
 export interface ITicketRoutingGateway {
-  suggestTeam(input: { projectId: number; severityId: number; ticketType?: string }): Promise<number | undefined>;
+  suggestTeam(input: { projectId: number; severityId: number; ticketType?: string; technology?: string }): Promise<number | undefined>;
 }
 
 export interface ITicketSlaGateway {

@@ -22,7 +22,7 @@ export class SharePointTicketRoutingGateway extends ListRepository implements IT
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
-  public async suggestTeam(input: { projectId: number; severityId: number; ticketType?: string }): Promise<number | undefined> {
+  public async suggestTeam(input: { projectId: number; severityId: number; ticketType?: string; technology?: string }): Promise<number | undefined> {
     const scopesList = this.requiredList(ENV_TSS_TEAM_SCOPES_LIST_TITLE, "TSS_TEAM_SCOPES_LIST_TITLE");
     const projectsList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
     const severityList = this.requiredList(ENV_TSS_SEVERITY_LIST_TITLE, "TSS_SEVERITY_LIST_TITLE");

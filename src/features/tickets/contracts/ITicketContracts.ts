@@ -60,8 +60,8 @@ export interface ICreateTicketCommand extends ITicketCommandMeta {
   readonly subject: string;
   readonly description: string;
   readonly source: string;
-  readonly requesterEmail: string;
-  readonly requesterName: string;
+  readonly requesterEmail?: string;
+  readonly requesterName?: string;
   readonly customerId: number;
   readonly projectId: number;
   readonly deviceId?: number;
@@ -126,7 +126,16 @@ export interface ITicketCommandResult<T> {
     | "ConcurrencyConflict"
     | "DuplicateRequest"
     | "DependencyUnavailable"
-    | "NotConfigured";
+    | "NotConfigured"
+    | "RequesterRequired"
+    | "RequesterEmailInvalid"
+    | "EmailChannelRequiresRequesterEmail"
+    | "MasterDataNotFound"
+    | "MasterDataInactive"
+    | "DeviceProjectMismatch"
+    | "SeverityNotFound"
+    | "SlaNotConfigured"
+    | "TicketCodeAllocationFailed";
   readonly message?: string;
 }
 

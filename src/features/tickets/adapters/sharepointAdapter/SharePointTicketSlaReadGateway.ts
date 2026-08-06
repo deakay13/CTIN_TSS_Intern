@@ -84,6 +84,10 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
   private state(value: unknown): string {
     if (value === "On Track") return "OnTrack";
     if (value === "At Risk") return "AtRisk";
+    if (value === "Warning") return "Warning";
+    if (value === "Paused") return "Paused";
+    if (value === "Not Started") return "NotStarted";
+    if (value === "Not Configured") return "NotConfigured";
     if (value === "Breached") return "Breached";
     if (value === "Met") return "Met";
     throw new Error(`TSS_TicketSLA has invalid SlaStatus '${String(value)}'.`);
