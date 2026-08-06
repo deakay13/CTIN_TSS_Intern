@@ -23,6 +23,21 @@
   margin: 0 0 12px;
 }
 
+.subHeading {
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0 0 12px;
+}
+
+.sectionDivider {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin: 24px 0;
+  width: 100%;
+}
+
 .contextSummary {
   color: #64748b;
   font-size: 14px;
@@ -369,6 +384,10 @@
       width: 100%;
     }
   }
+
+  .sectionDivider {
+    margin: 16px 0;
+  }
 }
 
 .tableRegion,
@@ -447,7 +466,7 @@
 }
 
 .chartControl {
-  min-width: 150px;
+  min-width: 220px;
 }
 
 .chartAccessibleSummary {

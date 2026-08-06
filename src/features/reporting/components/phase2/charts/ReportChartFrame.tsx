@@ -3,7 +3,7 @@ import styles from "../ReportPhase2.module.scss";
 
 export interface IReportChartFrameProps {
   readonly id: string;
-  readonly title: string;
+  readonly title?: string;
   readonly description: string;
   readonly accessibleSummary: string;
   readonly controls?: React.ReactNode;
@@ -19,12 +19,14 @@ export const ReportChartFrame: React.FC<IReportChartFrameProps> = ({
   children,
 }) => {
   return (
-    <section className={styles.chartSection} aria-labelledby={`${id}-title`}>
+    <section className={styles.chartSection} aria-labelledby={title ? `${id}-title` : undefined}>
       <div className={styles.chartHeader}>
         <div>
-          <h3 id={`${id}-title`} className={styles.chartTitle}>
-            {title}
-          </h3>
+          {title && (
+            <h3 id={`${id}-title`} className={styles.chartTitle}>
+              {title}
+            </h3>
+          )}
           <p className={styles.chartDescription}>{description}</p>
         </div>
         {controls && <div className={styles.chartControls}>{controls}</div>}

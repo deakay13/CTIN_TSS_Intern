@@ -1,7 +1,9 @@
 import * as React from "react";
 import ReactApexChart from "react-apexcharts";
 import type { ApexOptions } from "apexcharts";
-import { Dropdown, IDropdownOption, MessageBar } from "@fluentui/react";
+import { MessageBar } from "@fluentui/react";
+import { DropdownField } from "@core/ui";
+import type { IDropdownOption } from "@core/models";
 import { ReportChartFrame } from "./ReportChartFrame";
 import { REPORT_CHART_COLORS } from "./ReportChartPalette";
 import { buildSlaTimelineGroups, buildSlaTimelineSeries, formatReportChartDay } from "./ReportChartData";
@@ -97,15 +99,13 @@ export const ReportSlaTimelineChart: React.FC<IReportSlaTimelineChartProps> = ({
 
   const dropdownOptions: IDropdownOption[] = React.useMemo(() => {
     return groups.map((g) => ({
-      key: g.key,
-      text: g.label,
+      value: g.key,
+      label: g.label,
     }));
   }, [groups]);
 
-  const onChangeGroup = React.useCallback((_: unknown, option?: IDropdownOption) => {
-    if (option) {
-      setSelectedKey(option.key as string);
-    }
+  const onChangeGroup = React.useCallback((val: string) => {
+    setSelectedKey(val);
   }, []);
 
   const uniqueDaysCount = activeGroup ? new Set(activeGroup.rows.map((r) => r.day)).size : 0;
@@ -119,11 +119,13 @@ export const ReportSlaTimelineChart: React.FC<IReportSlaTimelineChartProps> = ({
 
   const controls = (
     <div className={styles.chartControl}>
-      <Dropdown
+      <DropdownField
         label="Nhóm SLA"
-        selectedKey={selectedKey}
+        value={selectedKey}
         options={dropdownOptions}
         onChange={onChangeGroup}
+        searchable={groups.length > 5}
+        searchPlaceholder="Tìm kiếm..."
       />
     </div>
   );
@@ -131,7 +133,6 @@ export const ReportSlaTimelineChart: React.FC<IReportSlaTimelineChartProps> = ({
   return (
     <ReportChartFrame
       id="sla-timeline-chart"
-      title="Diễn biến SLA"
       description="Tỷ lệ các sự kiện SLA phát sinh theo ngày."
       accessibleSummary={accessibleSummary}
       controls={controls}
