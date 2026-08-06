@@ -212,10 +212,10 @@ export const SlaDefinitionFlow: React.FC<{
 
       {step === 1 && (
         <div className={styles.formGrid}>
-          <CustomTextField label="First response (phút)" required type="number" value={String(draft.responseMinutes)} onChange={(value) => updateDraft({ responseMinutes: Number(value) })} />
-          <CustomTextField label="Resolution (phút)" required type="number" value={String(draft.resolutionMinutes || "")} onChange={(value) => updateDraft({ resolutionMinutes: Number(value) })} />
-          <CustomTextField label="Onsite (phút)" type="number" value={String(draft.onsiteMinutes || "")} onChange={(value) => updateDraft({ onsiteMinutes: Number(value) || undefined })} />
-          <CustomTextField label="Workaround (phút)" type="number" value={String(draft.workaroundMinutes || "")} onChange={(value) => updateDraft({ workaroundMinutes: Number(value) || undefined })} />
+          <CustomTextField label="Phản hồi đầu tiên (phút)" required type="number" value={String(draft.responseMinutes)} onChange={(value) => updateDraft({ responseMinutes: Number(value) })} />
+          <CustomTextField label="Xử lý hoàn tất (phút)" required type="number" value={String(draft.resolutionMinutes || "")} onChange={(value) => updateDraft({ resolutionMinutes: Number(value) })} />
+          <CustomTextField label="Làm trực tiếp (phút)" type="number" value={String(draft.onsiteMinutes || "")} onChange={(value) => updateDraft({ onsiteMinutes: Number(value) || undefined })} />
+          <CustomTextField label="Khắc phục tạm thời (phút)" type="number" value={String(draft.workaroundMinutes || "")} onChange={(value) => updateDraft({ workaroundMinutes: Number(value) || undefined })} />
           <CustomTextField label="Chu kỳ cập nhật (phút)" type="number" value={String(draft.updateMinutes || "")} onChange={(value) => updateDraft({ updateMinutes: Number(value) || undefined })} />
         </div>
       )}
@@ -259,21 +259,21 @@ export const SlaDefinitionFlow: React.FC<{
             value: draft.isDefault ? "Có" : "Không",
           },
           {
-            label: "First response",
+            label: "Phản hồi đầu tiên",
             value: `${draft.responseMinutes} phút`,
           },
           {
-            label: "Resolution",
+            label: "Xử lý hoàn tất",
             value: `${draft.resolutionMinutes} phút`,
           },
           {
-            label: "Onsite",
+            label: "Làm trực tiếp",
             value: draft.onsiteMinutes
               ? `${draft.onsiteMinutes} phút`
               : "Không áp dụng",
           },
           {
-            label: "Workaround",
+            label: "Khắc phục tạm thời",
             value: draft.workaroundMinutes
               ? `${draft.workaroundMinutes} phút`
               : "Không áp dụng",

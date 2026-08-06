@@ -47,8 +47,8 @@ export const TicketMilestoneForm: React.FC<ITicketMilestoneFormProps> = ({
         label="Milestone cần ghi nhận"
         onChange={(value) => setMilestone(value as TicketManualMilestone)}
         options={[
-          { value: "Onsite", label: "Onsite" },
-          { value: "Workaround", label: "Workaround" },
+          { value: "Onsite", label: "Làm trực tiếp" },
+          { value: "Workaround", label: "Khắc phục tạm thời" },
         ]}
         placeholder="Chọn milestone..."
         required

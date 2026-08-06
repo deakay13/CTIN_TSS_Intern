@@ -50,8 +50,8 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
           </div>
           <p className={styles.badgeSub}>Gói hỗ trợ theo hợp đồng {sourceProjectCode || "—"} ({slaName || "—"})</p>
           <div className={styles.slaTimes}>
-            <span><Icon iconName="Timer" /> Phản hồi (Response): <strong>{firstResponseTarget || "—"}</strong></span>
-            <span><Icon iconName="Wrench" /> Khắc phục (Resolution): <strong>{resolutionTarget || "—"}</strong></span>
+            <span><Icon iconName="Timer" /> Phản hồi đầu tiên: <strong>{firstResponseTarget || "—"}</strong></span>
+            <span><Icon iconName="Wrench" /> Xử lý hoàn tất: <strong>{resolutionTarget || "—"}</strong></span>
           </div>
         </div>
       )}
@@ -63,8 +63,8 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
             message="SLA hiện tại khác với gói SLA snapshot lúc khởi tạo Ticket. Hệ thống sẽ áp dụng theo cấu hình SLA hợp đồng mới nhất."
           />
           <div className={styles.slaTimes} style={{ marginTop: "10px" }}>
-            <span><Icon iconName="Timer" /> Phản hồi mới: <strong>{firstResponseTarget || "—"}</strong></span>
-            <span><Icon iconName="Wrench" /> Khắc phục mới: <strong>{resolutionTarget || "—"}</strong></span>
+            <span><Icon iconName="Timer" /> Phản hồi đầu tiên mới: <strong>{firstResponseTarget || "—"}</strong></span>
+            <span><Icon iconName="Wrench" /> Xử lý hoàn tất mới: <strong>{resolutionTarget || "—"}</strong></span>
           </div>
         </div>
       )}
