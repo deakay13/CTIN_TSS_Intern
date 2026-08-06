@@ -2,6 +2,7 @@ import type { ReportSlaStatus, ReportTicketStatus } from "./ReportFacts";
 import type { IResolvedReportFilter } from "./ReportFilterOptions";
 import type { IReportMetrics } from "./ReportMetrics";
 import type { IReportQuery } from "./ReportQuery";
+import type { IReportDataScopeQuery } from "../policies/ReportDataScopeQueryPolicy";
 
 export type ReportMetricKey = keyof IReportMetrics;
 
@@ -18,6 +19,10 @@ export interface IReportPageRequest {
 export interface IReportPage<T> {
   readonly rows: readonly T[];
   readonly nextLink?: string;
+}
+
+export interface IReportCountedPage<T> extends IReportPage<T> {
+  readonly totalItems?: number;
 }
 
 export interface IReportDrilldownRow {
@@ -66,16 +71,19 @@ export interface IReportTicketSlaReference {
   readonly ticketSlaId: number;
   readonly ticketId: number;
   readonly slaDefinitionId: number;
+  readonly startedAt: string;
 }
 
 export interface IReportSlaDefinitionVersion {
   readonly slaDefinitionId: number;
   readonly slaCodeVersion: string;
+  readonly severityKey: string;
 }
 
 export interface IReportEscalationRecord {
   readonly id: number;
   readonly ticketId: number;
+  readonly ticketSlaId: number;
   readonly occurredAt: string;
 }
 
@@ -125,19 +133,30 @@ export interface IReportCustomerProjectMetrics {
   readonly topRootCauses: readonly IReportDimensionCount[];
 }
 
+export interface IReportSlaTimelineEventMetric {
+  readonly eventCount: number;
+  readonly affectedTicketSlaCount: number;
+  readonly rate: number | null;
+  readonly availability: "available" | "unavailable";
+}
+
 export interface IReportSlaTimelineMetrics {
+  readonly day: string;
+  readonly bucketStartUtc: string;
+  readonly bucketEndUtc: string;
   readonly severityKey: string;
   readonly slaDefinitionKey: string;
-  readonly ticketCount: number;
-  readonly warningCount: number;
-  readonly breachCount: number;
-  readonly pauseCount: number;
-  readonly resumeCount: number;
-  readonly escalationCount: number;
+  readonly eligibleTicketSlaCount: number;
+  readonly warning: IReportSlaTimelineEventMetric;
+  readonly breach: IReportSlaTimelineEventMetric;
+  readonly pause: IReportSlaTimelineEventMetric;
+  readonly resume: IReportSlaTimelineEventMetric;
+  readonly escalation: IReportSlaTimelineEventMetric;
 }
 
 export interface IReportDetailContext {
   readonly query: IReportQuery;
   readonly resolvedFilter: IResolvedReportFilter;
+  readonly dataScope?: IReportDataScopeQuery;
   readonly signal?: AbortSignal;
 }

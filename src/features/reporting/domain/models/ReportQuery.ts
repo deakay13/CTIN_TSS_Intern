@@ -20,6 +20,5 @@ export interface IReportFilter {
 
 export interface IReportQuery {
   readonly dateRange: IReportDateRange;
-  readonly scope: { readonly all: true };
   readonly filter: IReportFilter;
 }

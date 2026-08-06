@@ -1,0 +1,401 @@
+import {
+  TicketCreateAdapter,
+  TicketQueueAdapter,
+  TicketDetailAdapter,
+  TicketCatalogAdapter,
+  mapReadModelToTicket,
+  mapReadModelToQueueItem,
+  mapCanonicalStatusToUiStatus,
+  mapCatalogSeverities,
+  mapCatalogPriorities,
+  mapCatalogTicketTypes,
+  getWorkflowCapabilities,
+  type ITicketUiRuntime,
+} from "@features/tickets/adapters/TicketUiAdapters";
+import type { ITicketReadModel, ICreateTicketCommand, ITicketCommandResult, ITicketQueryInput } from "@features/tickets/contracts/ITicketContracts";
+import type { ITicketSeverityOption, ITicketPriorityOption, ITicketTypeOption } from "@features/tickets/contracts/ITicketDependencyGateways";
+
+const mockActor = {
+  userId: "user-101",
+  email: "agent@ctin.vn",
+  roles: ["Agent"],
+};
+
+const sampleReadModel: ITicketReadModel = {
+  id: 100,
+  ticketCode: "TKT-2026-00100",
+  subject: "Router connectivity issue",
+  description: "Unable to connect to gateway",
+  source: "Portal",
+  status: "New",
+  requesterEmail: "user@customer.vn",
+  requesterName: "Customer User",
+  customerId: 10,
+  projectId: 20,
+  deviceId: 30,
+  severityId: 2,
+  priority: "P2",
+  ticketType: "Incident",
+  createdAt: new Date("2026-08-04T10:00:00Z"),
+};
+
+describe("TicketUiAdapters", () => {
+  describe("mapCanonicalStatusToUiStatus", () => {
+    it("maps canonical statuses to legacy UI TicketStatus tokens accurately", () => {
+      expect(mapCanonicalStatusToUiStatus("New")).toBe("New");
+      expect(mapCanonicalStatusToUiStatus("Triage")).toBe("Triage");
+      expect(mapCanonicalStatusToUiStatus("Assigned")).toBe("Assigned");
+      expect(mapCanonicalStatusToUiStatus("InProgress")).toBe("InProgress");
+      expect(mapCanonicalStatusToUiStatus("Waiting")).toBe("Waiting");
+      expect(mapCanonicalStatusToUiStatus("Resolved")).toBe("Resolved");
+      expect(mapCanonicalStatusToUiStatus("PendingApproval")).toBe("PendingApproval");
+      expect(mapCanonicalStatusToUiStatus("Closed")).toBe("Closed");
+      expect(mapCanonicalStatusToUiStatus("Cancelled")).toBe("Cancelled");
+    });
+  });
+
+  describe("mapReadModelToTicket & mapReadModelToQueueItem", () => {
+    it("maps ITicketReadModel without inserting fake default region or SLA", () => {
+      const ticket = mapReadModelToTicket(sampleReadModel);
+      expect(ticket.id).toBe(100);
+      expect(ticket.ticketNumber).toBe("TKT-2026-00100");
+      expect(ticket.summary).toBe("Router connectivity issue");
+      expect(ticket.region).toBeUndefined();
+      expect(ticket.requesterEmail).toBe("user@customer.vn");
+      expect(ticket.severityId).toBe(2);
+      expect(ticket.supportProjectId).toBe(20);
+      expect(ticket.assetId).toBe(30);
+    });
+
+    it("maps ITicketReadModel to ITicketQueueItem leaving missing SLA fields undefined", () => {
+      const queueItem = mapReadModelToQueueItem(sampleReadModel);
+      expect(queueItem.id).toBe(100);
+      expect(queueItem.slaState).toBeUndefined();
+      expect(queueItem.slaElapsedPercent).toBeUndefined();
+    });
+
+    it("preserves slaSnapshot state when available", () => {
+      const readModelWithSla: ITicketReadModel = {
+        ...sampleReadModel,
+        slaSnapshot: {
+          state: "AtRisk",
+          policyCode: "POL-01",
+        },
+      };
+      const queueItem = mapReadModelToQueueItem(readModelWithSla);
+      expect(queueItem.slaState).toBe("AtRisk");
+    });
+  });
+
+  describe("TicketCreateAdapter", () => {
+    it("validates required inputs before attempting creation", async () => {
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      };
+      const adapter = new TicketCreateAdapter(runtime);
+
+      await expect(
+        adapter.createTicket({
+          summary: "Router issue",
+          description: "Details",
+          source: "Portal",
+          requesterEmail: "test@test.vn",
+          customerId: undefined,
+          supportProjectId: 20,
+          serial: "",
+          severityId: 2,
+          priority: "P2",
+          ticketType: "Incident",
+        }),
+      ).rejects.toThrow("Vui lòng chọn Customer.");
+    });
+
+    it("uses injected idGenerator for deterministic correlationId and idempotencyKey", async () => {
+      let passedCommand: ICreateTicketCommand | undefined;
+      const mockCommandService = {
+        create: jest.fn().mockImplementation((cmd: ICreateTicketCommand) => {
+          passedCommand = cmd;
+          return Promise.resolve<ITicketCommandResult<ITicketReadModel>>({
+            ok: true,
+            value: sampleReadModel,
+          });
+        }),
+      } as any;
+
+      const runtime: ITicketUiRuntime = {
+        commandService: mockCommandService,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        idGenerator: () => ({
+          correlationId: "fixed-corr-123",
+          idempotencyKey: "fixed-idemp-456",
+        }),
+      };
+
+      const adapter = new TicketCreateAdapter(runtime);
+      await adapter.createTicket({
+        summary: "Router issue",
+        description: "Details here",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        requesterName: "Customer User",
+        customerId: 10,
+        supportProjectId: 20,
+        deviceId: 30,
+        serial: "SN-9999",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+      });
+
+      expect(passedCommand?.correlationId).toBe("fixed-corr-123");
+      expect(passedCommand?.idempotencyKey).toBe("fixed-idemp-456");
+    });
+
+    it("reuses the idempotency identity when the same payload is retried", async () => {
+      const commands: ICreateTicketCommand[] = [];
+      const idGenerator = jest.fn()
+        .mockReturnValueOnce({ correlationId: "retry-corr", idempotencyKey: "retry-idemp" })
+        .mockReturnValueOnce({ correlationId: "wrong-corr", idempotencyKey: "wrong-idemp" });
+      const runtime: ITicketUiRuntime = {
+        commandService: {
+          create: jest.fn().mockImplementation((command: ICreateTicketCommand) => {
+            commands.push(command);
+            return Promise.resolve({ ok: false, code: "DependencyUnavailable", message: "SLA failed" });
+          }),
+        } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        idGenerator,
+      };
+      const adapter = new TicketCreateAdapter(runtime);
+      const values = { summary: "Retry", description: "Same payload", source: "Portal" as const, requesterEmail: "user@customer.vn", customerId: 10, supportProjectId: 20, serial: "", severityId: 2, priority: "P2", ticketType: "Incident" };
+      await expect(adapter.createTicket(values)).rejects.toThrow("SLA failed");
+      await expect(adapter.createTicket(values)).rejects.toThrow("SLA failed");
+      expect(idGenerator).toHaveBeenCalledTimes(1);
+      expect(commands.map((command) => command.idempotencyKey)).toEqual(["retry-idemp", "retry-idemp"]);
+    });
+
+    it("throws appropriate UI error on command failure", async () => {
+      const mockCommandService = {
+        create: jest.fn().mockResolvedValue({
+          ok: false,
+          code: "DuplicateRequest",
+          message: "Request has already been created.",
+        }),
+      } as any;
+
+      const runtime: ITicketUiRuntime = {
+        commandService: mockCommandService,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      };
+
+      const adapter = new TicketCreateAdapter(runtime);
+      await expect(
+        adapter.createTicket({
+          summary: "Duplicate Test",
+          description: "Description",
+          source: "Portal",
+          requesterEmail: "user@customer.vn",
+          customerId: 10,
+          supportProjectId: 20,
+          serial: "",
+          severityId: 2,
+          priority: "P1",
+          ticketType: "Incident",
+        }),
+      ).rejects.toThrow("Request has already been created.");
+    });
+  });
+
+  describe("TicketCatalogAdapter Facade", () => {
+    it("loads active options from catalogGateway", async () => {
+      const mockCatalogGateway = {
+        getCustomers: jest.fn().mockResolvedValue([
+          { id: 1, code: "C1", name: "Cust 1", isActive: true },
+          { id: 2, code: "C2", name: "Cust 2", isActive: false },
+        ]),
+        getProjects: jest.fn().mockResolvedValue([
+          { id: 10, customerId: 1, code: "P10", name: "Proj 10", isActive: true },
+        ]),
+        getDevices: jest.fn().mockResolvedValue([
+          { id: 100, projectId: 10, code: "D100", serialNumber: "SN100", isActive: true },
+        ]),
+        resolveDeviceBySerial: jest.fn().mockResolvedValue({ id: 100, projectId: 10, serialNumber: "SN100" }),
+        getSeverities: jest.fn().mockResolvedValue([{ id: 1, code: "S1", level: "Critical", isActive: true }]),
+        getPriorities: jest.fn().mockResolvedValue([{ code: "P1", name: "Urgent", sortOrder: 1, isActive: true }]),
+        getTicketTypes: jest.fn().mockResolvedValue([{ code: "Incident", name: "Sự cố", sortOrder: 1, isActive: true }]),
+      };
+
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {} as any,
+        catalogGateway: mockCatalogGateway as any,
+        actor: mockActor,
+      };
+
+      const adapter = new TicketCatalogAdapter(runtime);
+      const customers = await adapter.loadCustomers();
+      expect(customers).toHaveLength(1);
+      expect(customers[0].id).toBe(1);
+
+      const projects = await adapter.loadProjects(1);
+      expect(projects).toHaveLength(1);
+
+      const devices = await adapter.loadDevices(10);
+      expect(devices).toHaveLength(1);
+
+      const resolved = await adapter.resolveSerial("SN100");
+      expect(resolved?.id).toBe(100);
+    });
+  });
+
+  describe("TicketQueueAdapter", () => {
+    it("passes query parameters to queryService getTeamQueue or getMyTickets", async () => {
+      let passedInput: ITicketQueryInput | undefined;
+      let passedTeamId: number | undefined;
+      const mockQueryService = {
+        getTeamQueue: jest.fn().mockImplementation((_actor, teamId, input) => {
+          passedTeamId = teamId;
+          passedInput = input;
+          return Promise.resolve({ items: [sampleReadModel], page: 1, pageSize: 20, hasNextPage: false });
+        }),
+      } as any;
+
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: mockQueryService,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      };
+
+      const adapter = new TicketQueueAdapter(runtime);
+      const createdFrom = new Date("2026-08-01T00:00:00.000Z");
+      const createdTo = new Date("2026-08-06T23:59:59.999Z");
+      const queue = await adapter.loadQueue(undefined, "all", {
+        teamId: 5,
+        search: "Router",
+        status: "New",
+        priority: "P2",
+        ticketType: "Incident",
+        assigneeId: "engineer@ctin.vn",
+        requesterEmail: "requester@ctin.vn",
+        createdFrom,
+        createdTo,
+        page: 1,
+        pageSize: 10,
+      });
+
+      expect(queue).toHaveLength(1);
+      expect(passedTeamId).toBe(5);
+      expect(passedInput?.search).toBe("Router");
+      expect(passedInput?.status).toBe("New");
+      expect(passedInput?.priority).toBe("P2");
+      expect(passedInput?.ticketType).toBe("Incident");
+      expect(passedInput?.assigneeId).toBe("engineer@ctin.vn");
+      expect(passedInput?.requesterEmail).toBe("requester@ctin.vn");
+      expect(passedInput?.createdFrom).toBe(createdFrom);
+      expect(passedInput?.createdTo).toBe(createdTo);
+    });
+
+    it("keeps the queue available and exposes an SLA configuration failure on the affected Ticket", async () => {
+      const mockQueryService = {
+        getTeamQueue: jest.fn().mockResolvedValue({
+          items: [sampleReadModel],
+          page: 1,
+          pageSize: 20,
+          hasNextPage: false,
+        }),
+      } as any;
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: mockQueryService,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        slaReadGateway: {
+          get: jest.fn().mockRejectedValue(new Error("SLA Definition #10 is not Published.")),
+        } as any,
+      };
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+      try {
+        const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
+
+        expect(queue).toHaveLength(1);
+        expect(queue[0].slaConfigurationError).toBe("SLA Definition #10 is not Published.");
+        expect(errorSpy).toHaveBeenCalledWith(
+          "[TKT_SLA_CONFIGURATION] Ticket #100: SLA Definition #10 is not Published.",
+        );
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+  });
+
+  describe("TicketDetailAdapter Activity Query", () => {
+    it("loads activity records from ITicketActivityQuery and maps to ITicketEvent", async () => {
+      const mockActivityQuery = {
+        list: jest.fn().mockResolvedValue([
+          { id: 1, type: "StatusChanged", actorId: "agent@ctin.vn", occurredAt: new Date("2026-08-04T11:00:00Z"), content: "Status updated to InProgress" },
+        ]),
+      };
+
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        activityQuery: mockActivityQuery,
+      };
+
+      const adapter = new TicketDetailAdapter(runtime);
+      const events = await adapter.loadEvents(100);
+      expect(events).toHaveLength(1);
+      expect(events[0].actor.email).toBe("agent@ctin.vn");
+      expect(events[0].changes.content).toBe("Status updated to InProgress");
+    });
+  });
+
+  describe("getWorkflowCapabilities (Fail-Closed Security)", () => {
+    it("returns fail-closed false object when capabilities gateway is absent", async () => {
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      };
+
+      const caps = await getWorkflowCapabilities(runtime, sampleReadModel);
+      expect(caps.canAssign).toBe(false);
+      expect(caps.canResolve).toBe(false);
+      expect(caps.canClose).toBe(false);
+    });
+
+    it("queries capabilities gateway dynamically per ticket", async () => {
+      const mockCapabilitiesGateway = {
+        get: jest.fn().mockResolvedValue({ canAssign: true, canResolve: true }),
+      };
+
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        capabilitiesGateway: mockCapabilitiesGateway,
+      };
+
+      const caps = await getWorkflowCapabilities(runtime, sampleReadModel);
+      expect(caps.canAssign).toBe(true);
+      expect(caps.canResolve).toBe(true);
+      expect(caps.canClose).toBe(false);
+      expect(mockCapabilitiesGateway.get).toHaveBeenCalledWith(mockActor, sampleReadModel);
+    });
+  });
+});

@@ -5,7 +5,10 @@ jest.mock("@core/helper/httpHelper", () => ({
 }));
 
 import {
+  createReportRuntimeAccess,
   createReportServices,
+  REPORT_PERMISSION_ACTION_CODE_LIST,
+  type IReportEffectiveDataScope,
   type IReportRuntimeAccess,
 } from "../../../src/features/reporting";
 import * as reportingBoundary from "../../../src/features/reporting";
@@ -14,6 +17,28 @@ import SharePointReportRepository from "../../../src/features/reporting/reposito
 import ReportDashboardService from "../../../src/features/reporting/services/ReportDashboardService";
 import ReportFilterOptionService from "../../../src/features/reporting/services/ReportFilterOptionService";
 import ReportRebuildService from "../../../src/features/reporting/services/ReportRebuildService";
+
+const createRuntimeAccess = (
+  maximumSynchronousRows: number,
+  assertExportAllowed?: jest.Mock,
+): IReportRuntimeAccess => {
+  const scope: IReportEffectiveDataScope = {
+    actorEmail: "reporter@ctin.vn", all: true, regions: [], customers: [], projects: [], teams: [],
+    own: false, assigned: false, participating: false, grants: [], fingerprint: "all",
+  };
+  const runtimeAccess = createReportRuntimeAccess({
+    principalEmail: "reporter@ctin.vn",
+    decisions: REPORT_PERMISSION_ACTION_CODE_LIST.reduce((decisions, action) => {
+      decisions[action] = { action, allowed: true, scope };
+      return decisions;
+    }, {} as any),
+  });
+  return {
+    ...runtimeAccess,
+    maximumSynchronousRows,
+    ...(assertExportAllowed ? { assertExportAllowed } : {}),
+  };
+};
 
 describe("reporting feature boundary", () => {
   it("does not expose concrete repository and core service implementations", () => {
@@ -24,11 +49,7 @@ describe("reporting feature boundary", () => {
   });
   it("builds one real SharePoint-backed service bundle for the supplied context and runtime access", () => {
     const context = { marker: "report-context" } as unknown as WebPartContext;
-    const runtimeAccess: IReportRuntimeAccess = {
-      savedViews: { principalEmail: "reporter@ctin.vn", canShare: false, visibleSharedScopes: [] },
-      maximumSynchronousRows: 250,
-      assertExportAllowed: jest.fn(),
-    };
+    const runtimeAccess = createRuntimeAccess(250);
 
     const services = createReportServices(context, runtimeAccess);
 
@@ -51,15 +72,7 @@ describe("reporting feature boundary", () => {
     const assertExportAllowed = jest.fn().mockRejectedValue(
       new Error("REPORT_EXPORT_PERMISSION_UNAVAILABLE"),
     );
-    const runtimeAccess: IReportRuntimeAccess = {
-      savedViews: {
-        principalEmail: "reporter@ctin.vn",
-        canShare: false,
-        visibleSharedScopes: [],
-      },
-      maximumSynchronousRows: 250,
-      assertExportAllowed,
-    };
+    const runtimeAccess = createRuntimeAccess(250, assertExportAllowed);
 
     const services = createReportServices(context, runtimeAccess);
 
@@ -69,10 +82,10 @@ describe("reporting feature boundary", () => {
     expect(services.phase2.slaTimeline).toBeDefined();
     expect(services.phase3.savedViews).toBeDefined();
     expect(services.phase3.export).toBeDefined();
-    expect((services.phase2.drilldown as any).queryService).toBe(services.query);
-    expect((services.phase2.workload as any).optionService).toBe(services.filterOptions);
-    expect((services.phase2.customerProject as any).optionService).toBe(services.filterOptions);
-    expect((services.phase2.slaTimeline as any).optionService).toBe(services.filterOptions);
+    expect(services.phase2.drilldown.loadPage).toEqual(expect.any(Function));
+    expect(services.phase2.workload.load).toEqual(expect.any(Function));
+    expect(services.phase2.customerProject.load).toEqual(expect.any(Function));
+    expect(services.phase2.slaTimeline.load).toEqual(expect.any(Function));
 
     const dataset = (services.phase3.export as any).dataset;
     expect(dataset.services.dashboard).toBe(services.dashboard);

@@ -27,6 +27,11 @@ implements ISlaTicketAdministrationWorkspace {
     return (await this.mockDataSource.load()).ticketSla;
   }
 
+  public async loadAll(): Promise<readonly ITicketSlaAggregate[]> {
+    const snapshot = await this.mockDataSource.load();
+    return snapshot.ticketSlas || [snapshot.ticketSla];
+  }
+
   public save(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate> {
     return this.mockDataSource.saveTicketSla(aggregate);
   }

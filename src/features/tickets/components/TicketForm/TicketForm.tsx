@@ -1,81 +1,258 @@
 import * as React from "react";
 
-import { TICKET_SEVERITIES, TICKET_SOURCES, type TicketSeverity, type TicketSource } from "@features/supportCore";
+import { ActionButton } from "@core/ui/buttons";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
+import { TicketAttachmentField } from "./TicketAttachmentField";
+import {
+  TicketClassificationFields,
+  type ITicketPriorityOption,
+  type ITicketSeverityOption,
+  type ITicketTypeOption,
+} from "./TicketClassificationFields";
+import { TicketConfirmDialog } from "./TicketConfirmDialog";
+import { TicketRequestFields, type ITicketRequestValues } from "./TicketRequestFields";
+import {
+  TicketScopeFields,
+  type ITicketCustomerOption,
+  type ITicketDeviceOption,
+  type ITicketScopeProjectOption,
+} from "./TicketScopeFields";
+import { TicketSystemResolutionCard } from "./TicketSystemResolutionCard";
+import { useTicketFormVM, type ITicketFormValues } from "../../viewmodels/useTicketFormVM";
+import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
 import styles from "./TicketForm.module.scss";
 
-export interface ITicketFormValues {
-  summary: string;
-  requesterEmail: string;
-  source: TicketSource;
-  severity: TicketSeverity;
-  supportProjectId: number | undefined;
-}
+export type { ITicketCustomerOption, ITicketDeviceOption } from "./TicketScopeFields";
+export type {
+  ITicketPriorityOption,
+  ITicketSeverityOption,
+  ITicketTypeOption,
+} from "./TicketClassificationFields";
+export type { ITicketFormValues } from "../../viewmodels/useTicketFormVM";
 
-export interface ITicketSupportProjectOption {
-  id: number;
-  label: string;
-}
+export type ITicketSupportProjectOption = ITicketScopeProjectOption;
 
 export interface ITicketFormProps {
   initialValues: ITicketFormValues;
-  supportProjects: readonly ITicketSupportProjectOption[];
+  supportProjects?: readonly ITicketSupportProjectOption[];
+  supportCustomers?: readonly ITicketCustomerOption[];
+  supportDevices?: readonly ITicketDeviceOption[];
+  severityOptions?: readonly ITicketSeverityOption[];
+  priorityOptions?: readonly ITicketPriorityOption[];
+  ticketTypeOptions?: readonly ITicketTypeOption[];
+  catalogAdapter?: TicketCatalogAdapter;
   isSubmitting?: boolean;
+  canOverrideScope?: boolean;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
+  onCancel?(): void;
 }
 
 export const TicketForm: React.FC<ITicketFormProps> = ({
   initialValues,
-  supportProjects,
-  isSubmitting,
+  supportProjects = [],
+  supportCustomers = [],
+  supportDevices = [],
+  severityOptions = [],
+  priorityOptions = [],
+  ticketTypeOptions,
+  catalogAdapter,
+  isSubmitting: externalIsSubmitting = false,
+  canOverrideScope = true,
   onSubmit,
+  onCancel,
 }) => {
-  const [values, setValues] = React.useState<ITicketFormValues>(initialValues);
+  const [activeCustomerId, setActiveCustomerId] = React.useState<number | undefined>(initialValues.customerId);
+  const [activeProjectId, setActiveProjectId] = React.useState<number | undefined>(
+    initialValues.supportProjectId ?? initialValues.projectId,
+  );
 
-  const update = <TKey extends keyof ITicketFormValues>(key: TKey, value: ITicketFormValues[TKey]): void => {
-    setValues((current) => ({ ...current, [key]: value }));
+  const catalog = useTicketFormCatalog({
+    catalogAdapter,
+    supportCustomers,
+    supportProjects,
+    supportDevices,
+    severityOptions,
+    priorityOptions,
+    ticketTypeOptions,
+    activeCustomerId,
+    activeProjectId,
+  });
+
+  const resolveSlaConfiguration = React.useCallback(
+    (projectId: number, severityId: number) => {
+      if (!catalogAdapter) return Promise.reject(new Error("SLA configuration gateway is not configured for Ticket creation."));
+      return catalogAdapter.resolveSlaConfiguration(projectId, severityId);
+    },
+    [catalogAdapter],
+  );
+
+  const vm = useTicketFormVM({
+    initialValues,
+    supportCustomers: catalog.customers,
+    supportProjects: catalog.projects,
+    supportDevices: catalog.devices,
+    severityOptions: catalog.severities,
+    priorityOptions: catalog.priorities,
+    ticketTypeOptions: catalog.ticketTypes,
+    resolveSlaConfiguration,
+    onSubmit,
+    onCancel,
+  });
+
+  const isSubmitting = externalIsSubmitting || vm.isSubmitting;
+
+  const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
+    if (field === "customerId") {
+      setActiveCustomerId(value as number | undefined);
+      setActiveProjectId(undefined);
+    } else if (field === "supportProjectId" || field === "projectId") {
+      setActiveProjectId(value as number | undefined);
+    }
+    vm.handleScopeChange(field, value);
   };
 
+  const requestValues: ITicketRequestValues = {
+    summary: vm.values.summary,
+    description: vm.values.description || "",
+    requesterName: vm.values.requesterName || "",
+    requesterEmail: vm.values.requesterEmail,
+    source: vm.values.source,
+  };
+
+  const severityConfigurationMessage = React.useMemo(() => {
+    if (!activeProjectId || catalog.isLoadingSeverities || catalog.severities.length > 0) return undefined;
+    const issue = catalog.severityConfigurationIssues[0];
+    return issue ? formatSeverityConfigurationIssue(issue.code) : "Dự án chưa có cấu hình SLA Published theo mức độ nghiêm trọng.";
+  }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
+
+  const severityConfigurationWarning = React.useMemo(() => {
+    if (!activeProjectId || catalog.isLoadingSeverities || catalog.severities.length === 0) return undefined;
+    const issue = catalog.severityConfigurationIssues[0];
+    return issue ? `Một số Severity chưa khả dụng: ${formatSeverityConfigurationIssue(issue.code)}` : undefined;
+  }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
+
   return (
-    <form
-      className={styles.form}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void onSubmit(values);
-      }}
-    >
-      <label>
-        Tóm tắt
-        <input value={values.summary} onChange={(event) => update("summary", event.target.value)} required />
-      </label>
-      <label>
-        Email người yêu cầu
-        <input value={values.requesterEmail} onChange={(event) => update("requesterEmail", event.target.value)} required type="email" />
-      </label>
-      <label>
-        Kênh tiếp nhận
-        <select value={values.source} onChange={(event) => update("source", event.target.value as TicketSource)}>
-          {TICKET_SOURCES.map((source) => <option key={source} value={source}>{source}</option>)}
-        </select>
-      </label>
-      <label>
-        Mức độ ảnh hưởng
-        <select value={values.severity} onChange={(event) => update("severity", event.target.value as TicketSeverity)}>
-          {TICKET_SEVERITIES.map((severity) => <option key={severity} value={severity}>{severity}</option>)}
-        </select>
-      </label>
-      <label>
-        Dự án hỗ trợ
-        <select
-          aria-label="Dự án hỗ trợ"
-          value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
-          onChange={(event) => update("supportProjectId", event.target.value ? Number(event.target.value) : undefined)}
-          required
-        >
-          <option value="" disabled>Chọn dự án hỗ trợ</option>
-          {supportProjects.map((project) => <option key={project.id} value={project.id}>{project.label}</option>)}
-        </select>
-      </label>
-      <button type="submit" disabled={isSubmitting || values.supportProjectId === undefined}>{isSubmitting ? "Đang lưu..." : "Lưu yêu cầu"}</button>
+    <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>
+      {Object.keys(vm.errors).length > 0 && (
+        <div className={styles.validationSummary} role="alert" aria-live="assertive">
+          <InlineAlert type="error" message="Vui lòng kiểm tra lại các thông tin bắt buộc còn thiếu." />
+          <ul>{Object.values(vm.errors).filter(Boolean).map((message) => <li key={message}>{message}</li>)}</ul>
+        </div>
+      )}
+
+      {vm.submitError && (
+        <InlineAlert type="error" message={vm.submitError} />
+      )}
+
+      {catalog.error && (
+        <div className={styles.noticeMargin}>
+          <InlineAlert type="error" message={`Không thể tải danh mục Ticket: ${catalog.error}`} />
+          <ActionButton
+            iconName="Refresh"
+            label="Tải lại danh mục"
+            onClick={catalog.retry}
+            variant="ghost"
+          />
+        </div>
+      )}
+
+      {/* Nhóm 1: Thông tin yêu cầu & Đính kèm */}
+      <TicketRequestFields
+        disabled={isSubmitting}
+        errors={vm.errors}
+        onChange={(field, value) => vm.updateField(field, value)}
+        values={requestValues}
+      />
+
+      <TicketAttachmentField
+        disabled={isSubmitting}
+        attachments={vm.values.attachments || []}
+        onChangeAttachments={(attachments) => vm.updateField("attachments", attachments)}
+      />
+
+      {/* Nhóm 2: Phạm vi hỗ trợ */}
+      <TicketScopeFields
+        customers={catalog.customers}
+        devices={catalog.devices}
+        disabled={isSubmitting}
+        errors={vm.errors}
+        isLoadingProjects={catalog.isLoadingProjects}
+        isLoadingDevices={catalog.isLoadingDevices}
+        canOverrideScope={canOverrideScope}
+        onChange={handleScopeChange}
+        projects={catalog.projects}
+        values={{
+          customerId: vm.values.customerId,
+          supportProjectId: vm.values.supportProjectId ?? vm.values.projectId,
+          deviceId: vm.values.deviceId,
+          serial: vm.values.serial || "",
+          isOverride: vm.values.isOverride,
+          overrideReason: vm.values.overrideReason,
+        }}
+      />
+
+      {/* Nhóm 3: Phân loại & Mức độ */}
+      <TicketClassificationFields
+        disabled={isSubmitting}
+        errors={vm.errors}
+        onChange={(field, value) => vm.updateField(field, value)}
+        priorities={catalog.priorities}
+        severities={catalog.severities}
+        severityConfigurationMessage={severityConfigurationMessage}
+        severityConfigurationWarning={severityConfigurationWarning}
+        severityDisabled={!activeProjectId}
+        severityLoading={catalog.isLoadingSeverities}
+        ticketTypes={catalog.ticketTypes}
+        values={{ severityId: vm.values.severityId, priority: vm.values.priority, ticketType: vm.values.ticketType }}
+      />
+
+      {/* Nhóm 4: Kết quả Hệ thống Xác định */}
+      <TicketSystemResolutionCard resolution={vm.resolution} />
+
+      {/* Action bar */}
+      <div className={styles.actions}>
+        {onCancel && (
+          <ActionButton
+            disabled={isSubmitting}
+            iconName="Cancel"
+            label="Hủy bỏ"
+            onClick={onCancel}
+            variant="ghost"
+          />
+        )}
+        <ActionButton
+          buttonType="submit"
+          disabled={isSubmitting}
+          iconName="Add"
+          label={isSubmitting ? "Đang xử lý..." : "Tạo phiếu yêu cầu"}
+          loading={isSubmitting}
+          onClick={vm.initiateSubmit}
+          size="medium"
+          variant="full"
+        />
+      </div>
+
+      {/* Dialog xác nhận trước khi tạo phiếu */}
+      <TicketConfirmDialog
+        isOpen={vm.isConfirmDialogOpen}
+        isSubmitting={isSubmitting}
+        summary={vm.confirmSummary}
+        onCancel={vm.cancelConfirm}
+        onConfirm={() => void vm.confirmAndSubmit()}
+      />
     </form>
   );
 };
+
+function formatSeverityConfigurationIssue(code: string): string {
+  switch (code) {
+    case "NotEffective": return "Cấu hình SLA của dự án chưa có hiệu lực tại thời điểm hiện tại.";
+    case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Published.";
+    case "SeverityMismatch": return "Severity của mapping không khớp với SLA Definition.";
+    case "PriorityConflict": return "Có nhiều SLA cùng mức ưu tiên cho Project và Severity này.";
+    case "MissingCalendar": return "SLA Definition chưa được cấu hình lịch làm việc.";
+    case "NoMapping":
+    default: return "Dự án chưa có cấu hình SLA Published theo mức độ nghiêm trọng.";
+  }
+}

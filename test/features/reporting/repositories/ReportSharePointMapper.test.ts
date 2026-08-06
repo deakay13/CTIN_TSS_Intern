@@ -161,7 +161,7 @@ describe("ReportSharePointMapper", () => {
     expect(() => mapper.mapTicket({
       Id: 7,
       TicketCode: "TKT-007",
-      Status: "In Progress",
+      Status: "UnexpectedStatus",
       Created: "2026-07-01T01:02:03.000Z",
       SeverityId: { Id: 4, SeverityCode: "Critical" },
     })).toThrow("TSS_Tickets.Status");
@@ -192,7 +192,6 @@ describe("ReportSharePointMapper", () => {
             toExclusive: "2026-07-31T17:00:00.000Z",
             timeZone: "Asia/Ho_Chi_Minh",
           },
-          scope: { all: true },
           filter: {
             regionKeys: [],
             customerCodes: [],

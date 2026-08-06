@@ -67,9 +67,14 @@ export const SlaCalendarsSection: React.FC<{
       id: "status",
       title: "Trạng thái",
       width: "110px",
-      render: (calendar) => slaCatalogStatusLabel(
-        calendar.isActive ? "Active" : "Inactive",
-      ),
+      render: (calendar) => {
+        const status = calendar.isActive ? "Active" : "Inactive";
+        return (
+          <span className={styles.statusBadge} data-status={status}>
+            {slaCatalogStatusLabel(status)}
+          </span>
+        );
+      },
     },
     {
       id: "actions",

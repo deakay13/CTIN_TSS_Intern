@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toTicketUserMessage } from "./ticketUserMessage";
 
 import type { ITicket } from "../models/ITicket";
 import type { ITicketEvent } from "../models/ITicketEvent";
@@ -6,6 +7,7 @@ import type { ITicketEvent } from "../models/ITicketEvent";
 export interface ITicketDetailDataSource {
   loadTicket(ticketId: number): Promise<ITicket | undefined>;
   loadEvents(ticketId: number): Promise<readonly ITicketEvent[]>;
+  loadWorkflowCapabilities?(ticketId: number): Promise<Readonly<Record<string, boolean>> | undefined>;
 }
 
 export interface IUseTicketDetailVMOptions {
@@ -19,6 +21,7 @@ interface ITicketDetailState {
   error?: string;
   ticket?: ITicket;
   events: readonly ITicketEvent[];
+  capabilities?: Readonly<Record<string, boolean>>;
 }
 
 const INITIAL_STATE: ITicketDetailState = {
@@ -36,21 +39,23 @@ export const useTicketDetailVM = ({
   const reload = React.useCallback(async (): Promise<void> => {
     setState((current) => ({ ...current, isLoading: true, error: undefined }));
     try {
-      const [ticket, events] = await Promise.all([
+      const [ticket, events, capabilities] = await Promise.all([
         dataSource.loadTicket(ticketId),
         dataSource.loadEvents(ticketId),
+        dataSource.loadWorkflowCapabilities ? dataSource.loadWorkflowCapabilities(ticketId) : Promise.resolve(undefined),
       ]);
       setState((current) => ({
         ...current,
         isLoading: false,
         ticket,
         events,
+        capabilities,
       }));
     } catch (error) {
       setState((current) => ({
         ...current,
         isLoading: false,
-        error: error instanceof Error ? error.message : "Không thể tải yêu cầu hỗ trợ.",
+        error: toTicketUserMessage(error, "Không thể tải yêu cầu hỗ trợ."),
       }));
     }
   }, [dataSource, ticketId]);
@@ -66,9 +71,11 @@ export const useTicketDetailVM = ({
         await command();
         await reload();
       } catch (error) {
+        const commandError = toTicketUserMessage(error, "Không thể thực hiện thao tác.");
+        await reload();
         setState((current) => ({
           ...current,
-          error: error instanceof Error ? error.message : "Không thể thực hiện thao tác.",
+          error: commandError,
         }));
       } finally {
         setState((current) => ({ ...current, isRunningCommand: false }));

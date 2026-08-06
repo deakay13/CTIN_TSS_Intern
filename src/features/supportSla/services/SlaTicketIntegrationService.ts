@@ -42,6 +42,16 @@ export default class SlaTicketIntegrationService {
     );
   }
 
+  public async recordMilestone(
+    aggregate: ITicketSlaAggregate,
+    milestone: Parameters<TicketSlaLifecycleService["recordMilestone"]>[1],
+    occurredAt: Date,
+    actor: string,
+    calendar?: Parameters<TicketSlaLifecycleService["recordMilestone"]>[4],
+  ): Promise<ITicketSlaAggregate> {
+    return this.persist(this.lifecycle.recordMilestone(aggregate, milestone, occurredAt, actor, calendar));
+  }
+
   public async evaluate(
     aggregate: ITicketSlaAggregate,
     asOf: Date,

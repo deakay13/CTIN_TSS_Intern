@@ -10,6 +10,7 @@ export { default as SlaResolverService } from "./services/SlaResolverService";
 export { default as TicketSlaLifecycleService } from "./services/TicketSlaLifecycleService";
 export { default as SlaControlWorkflowService } from "./services/SlaControlWorkflowService";
 export { default as SlaNotificationAutomationService } from "./services/SlaNotificationAutomationService";
+export { default as createSlaProjectionCalendar } from "./services/SlaProjectionCalendarFactory";
 export { default as SlaPolicyRepository } from "./repositories/SlaPolicyRepository";
 export { default as SlaPolicyAdministrationRepository } from "./repositories/SlaPolicyAdministrationRepository";
 export { default as SlaWarningPolicyRepository } from "./repositories/SlaWarningPolicyRepository";
@@ -22,11 +23,15 @@ export {
   InMemoryTicketSlaRepository,
 } from "./repositories/InMemoryTicketSlaRepositories";
 export { default as InMemorySlaNotificationRepository } from "./repositories/InMemorySlaNotificationRepository";
+export { default as SharePointSlaNotificationRepository } from "./repositories/SharePointSlaNotificationRepository";
 export { default as InMemoryBusinessCalendarRepository } from "./repositories/InMemoryBusinessCalendarRepository";
 export { default as TicketSlaProjectionService } from "./services/TicketSlaProjectionService";
 export { default as SlaMonitoringService } from "./services/SlaMonitoringService";
 export { default as SlaReportingReadModelService } from "./services/SlaReportingReadModelService";
 export { default as SlaTicketIntegrationService } from "./services/SlaTicketIntegrationService";
+export { default as SlaTicketResolutionFacade } from "./services/SlaTicketResolutionFacade";
+export { default as SlaTicketGatewayAdapter } from "./services/SlaTicketGatewayAdapter";
+export type { ISlaGatewayTicket, ISlaGatewaySnapshot } from "./services/SlaTicketGatewayAdapter";
 export {
   createSlaFeaturePersistence,
   type ISlaFeatureFactoryOptions,
@@ -141,6 +146,11 @@ export {
   type SlaWarningMilestone,
 } from "./models/ISlaPolicyAdministration";
 export type { ISlaMonitoringResult, ISlaTargetMonitoringResult } from "./services/SlaMonitoringService";
+export {
+  default as SlaNotificationOutboxProcessor,
+  type ISlaNotificationDispatchResult,
+  type ISlaNotificationTransport,
+} from "./services/SlaNotificationOutboxProcessor";
 export type {
   ISlaExportPlan,
   ISlaKpiSummary,

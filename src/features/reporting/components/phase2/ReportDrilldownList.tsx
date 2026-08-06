@@ -1,13 +1,10 @@
 import {
   DefaultButton,
-  DetailsList,
   Icon,
-  type IColumn,
   MessageBar,
   MessageBarType,
   PrimaryButton,
   ProgressIndicator,
-  SelectionMode,
   Stack,
 } from "@fluentui/react";
 import * as React from "react";
@@ -15,6 +12,10 @@ import * as React from "react";
 import type { IReportDrilldownRow } from "../../domain/models/ReportDetailModels";
 import type { ReportTicketStatus } from "../../domain/models/ReportFacts";
 import type { IReportDrilldownState } from "../../viewmodels/useReportDrilldownVM";
+import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
+import { EmptyState } from "@core";
+import { PaginationControls } from "@core/ui/pagination";
+import DataTable, { type Column } from "@core/ui/table/DataTable";
 import styles from "./ReportPhase2.module.scss";
 
 export type ReportPhase2LayoutMode = "mobile" | "tablet" | "desktop";
@@ -23,7 +24,11 @@ export interface IReportDrilldownListProps {
   readonly state: IReportDrilldownState;
   readonly layoutMode: ReportPhase2LayoutMode;
   readonly canPrevious?: boolean;
+  readonly currentPage?: number;
   readonly focusRequestVersion?: number;
+  readonly pageSize?: number;
+  readonly totalItems?: number;
+  onPageSizeChange?(pageSize: number): void;
   onOpenTicket(ticketId: number): void;
   onNext(): void;
   onPrevious(): void;
@@ -33,7 +38,7 @@ export interface IReportDrilldownListProps {
 
 const publicErrorMessage = (): string => "Không thể tải danh sách phiếu. Vui lòng thử lại.";
 
-const renderStatus = (value: string | undefined): string => value || "N/A";
+const renderStatus = (value: string | undefined): string => value || REPORT_UNAVAILABLE_DISPLAY;
 
 const TICKET_STATUS_LABELS: Readonly<Record<ReportTicketStatus, string>> = {
   New: "Mới",
@@ -58,6 +63,17 @@ const renderSlaStatus = (value: string | undefined): string => {
   return renderStatus(value);
 };
 
+const renderSlaBadge = (value: string | undefined): React.ReactNode => {
+  if (!value || value === "unavailable") {
+    return REPORT_UNAVAILABLE_DISPLAY;
+  }
+  const text = renderSlaStatus(value);
+  if (text === REPORT_UNAVAILABLE_DISPLAY) {
+    return REPORT_UNAVAILABLE_DISPLAY;
+  }
+  return <span className={styles.badge}>{text}</span>;
+};
+
 const renderSeverity = (severityCode: string): React.ReactNode => severityCode === "Critical" ? (
   <span className={`${styles.badge} ${styles.badgeCritical}`} data-severity="critical">
     <Icon aria-hidden iconName="Warning" /> Nghiêm trọng
@@ -71,7 +87,7 @@ const DrilldownCard: React.FC<{
   <li className={styles.card} data-report-row="drilldown-card">
     <Stack horizontal horizontalAlign="space-between" verticalAlign="center" wrap>
       <strong className={styles.cardTitle}>{row.ticketCode}</strong>
-      <span className={styles.badge}>{renderSlaStatus(row.slaStatus)}</span>
+      {renderSlaBadge(row.slaStatus)}
     </Stack>
     <dl className={styles.fieldGrid}>
       <div><dt>Trạng thái</dt><dd>{renderTicketStatus(row.status)}</dd></div>
@@ -84,6 +100,7 @@ const DrilldownCard: React.FC<{
       aria-label={`Mở phiếu ${row.ticketCode}`}
       className={styles.actionButton}
       data-ticket-action={row.ticketId}
+      iconProps={{ iconName: "OpenInNewWindow" }}
       onClick={() => onOpenTicket(row.ticketId)}
       text="Mở phiếu"
     />
@@ -94,7 +111,11 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
   state,
   layoutMode,
   canPrevious = false,
+  currentPage = 1,
   focusRequestVersion = 0,
+  pageSize = 50,
+  totalItems,
+  onPageSizeChange,
   onOpenTicket,
   onNext,
   onPrevious,
@@ -124,12 +145,24 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
 
   if (state.kind !== "ready") {
     if (state.kind === "closed") {
-      return <MessageBar messageBarType={MessageBarType.info} role="status">Chọn một chỉ số để xem danh sách phiếu.</MessageBar>;
+      return (
+        <EmptyState
+          description="Nhấp vào bất kỳ con số chỉ số hoặc ô bảng biểu nào phía trên để xem danh sách chi tiết các phiếu."
+          iconName="Touch"
+          title="Chọn một chỉ số để xem danh sách phiếu"
+        />
+      );
     }
     if (state.kind === "loading") return <ProgressIndicator aria-label="Đang tải danh sách phiếu" label="Đang tải danh sách phiếu" />;
-    if (state.kind === "empty") return <div data-focus-target="drilldown-empty" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
-      <MessageBar role="status">Không có phiếu phù hợp với chỉ số đã chọn.</MessageBar>
-    </div>;
+    if (state.kind === "empty") return (
+      <div data-focus-target="drilldown-empty" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
+        <EmptyState
+          description="Không tìm thấy dữ liệu phiếu nào thỏa mãn chỉ số hoặc bộ lọc hiện tại."
+          iconName="Table"
+          title="Không có phiếu phù hợp"
+        />
+      </div>
+    );
     return <div data-focus-target="drilldown-error" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
       <MessageBar actions={<DefaultButton onClick={() => requestFocus(onRetry)} text="Thử lại danh sách" />} messageBarType={MessageBarType.error} role="alert">
         {publicErrorMessage()}
@@ -137,23 +170,25 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
     </div>;
   }
 
-  const columns: IColumn[] = [
-    { key: "ticketCode", name: "Mã phiếu", fieldName: "ticketCode", minWidth: 104, isResizable: true },
-    { key: "status", name: "Trạng thái", minWidth: 110, isResizable: true, onRender: (row: IReportDrilldownRow) => renderTicketStatus(row.status) },
-    { key: "severity", name: "Mức độ", minWidth: 80, isResizable: true, onRender: (row: IReportDrilldownRow) => renderSeverity(row.severityCode) },
-    { key: "customer", name: "Khách hàng", fieldName: "customerCode", minWidth: 100, isResizable: true },
-    { key: "project", name: "Dự án", fieldName: "projectCode", minWidth: 90, isResizable: true },
+  const columns: Column<IReportDrilldownRow>[] = [
+    { id: "ticketCode", title: "Mã phiếu", width: "150px", render: (row) => row.ticketCode, sortAccessor: (row) => row.ticketCode },
+    { id: "status", title: "Trạng thái", width: "110px", render: (row) => renderTicketStatus(row.status), sortAccessor: (row) => row.status },
+    { id: "severity", title: "Mức độ", width: "140px", render: (row) => renderSeverity(row.severityCode), sortAccessor: (row) => row.severityCode },
+    { id: "customer", title: "Khách hàng", width: "100px", render: (row) => row.customerCode, sortAccessor: (row) => row.customerCode },
+    { id: "project", title: "Dự án", width: "110px", render: (row) => row.projectCode, sortAccessor: (row) => row.projectCode },
     {
-      key: "sla", name: "SLA", minWidth: 90,
-      onRender: (row: IReportDrilldownRow) => <span className={styles.badge}>{renderSlaStatus(row.slaStatus)}</span>,
+      id: "sla", title: "SLA", width: "140px",
+      render: (row) => renderSlaBadge(row.slaStatus),
+      sortAccessor: (row) => row.slaStatus,
     },
     {
-      key: "action", name: "Thao tác", minWidth: 110,
-      onRender: (row: IReportDrilldownRow) => (
+      id: "action", title: "Thao tác", width: "120px", sticky: "right",
+      render: (row) => (
         <PrimaryButton
           aria-label={`Mở phiếu ${row.ticketCode}`}
           className={styles.actionButton}
           data-ticket-action={row.ticketId}
+          iconProps={{ iconName: "OpenInNewWindow" }}
           onClick={() => onOpenTicket(row.ticketId)}
           text="Mở phiếu"
         />
@@ -176,12 +211,23 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
           role="region"
           tabIndex={0}
         >
-          <DetailsList columns={columns} items={[...state.page.rows]} selectionMode={SelectionMode.none} />
+          <DataTable columns={columns} items={[...state.page.rows]} scrollMode="page" />
         </div>
       )}
+      <PaginationControls
+        canNext={Boolean(state.page.nextLink)}
+        canPrevious={canPrevious}
+        currentPage={currentPage}
+        mode="cursor"
+        onNext={() => requestFocus(onNext)}
+        onPrevious={() => { if (canPrevious) requestFocus(onPrevious); }}
+        pageItemCount={state.page.rows.length}
+        pageSize={pageSize}
+        totalItems={totalItems ?? state.page.totalItems ?? ((currentPage - 1) * pageSize + state.page.rows.length)}
+        onPageSizeChange={(nextPageSize) => onPageSizeChange?.(nextPageSize)}
+        unit="phiếu"
+      />
       <Stack className={styles.actions} horizontal={layoutMode !== "mobile"} tokens={{ childrenGap: 8 }} wrap>
-        <DefaultButton disabled={!canPrevious} onClick={() => { if (canPrevious) requestFocus(onPrevious); }} text="Trang trước" />
-        <PrimaryButton disabled={!state.page.nextLink} onClick={() => requestFocus(onNext)} text="Trang sau" />
         <DefaultButton onClick={onClose} text="Đóng danh sách" />
       </Stack>
     </div>

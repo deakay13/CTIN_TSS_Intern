@@ -6,3 +6,5 @@ export { SharePointPermissionSetRepository } from './SharePointPermissionSetRepo
 export { SharePointPermissionSetActionRepository } from './SharePointPermissionSetActionRepository';
 export { SharePointPermissionAssignmentRepository } from './SharePointPermissionAssignmentRepository';
 export { SharePointDataScopeCatalogSearchProvider } from './SharePointDataScopeCatalogSearchProvider';
+export { SharePointDataScopePreviewRepository } from './SharePointDataScopePreviewRepository';
+export { DataScopePreviewQueryBuilder } from './DataScopePreviewQueryBuilder';

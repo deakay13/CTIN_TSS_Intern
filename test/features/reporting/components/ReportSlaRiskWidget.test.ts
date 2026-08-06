@@ -26,6 +26,13 @@ initializeIcons(undefined, { disableWarnings: true });
 if (typeof globalThis.window === "undefined") {
   Object.assign(globalThis, { window: { clearTimeout, setTimeout } });
 }
+Object.assign(globalThis.window as unknown as Record<string, unknown>, {
+  FabricConfig: { disableFocusRects: true },
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+  setTimeout: (callback: () => void) => { callback(); return 0; },
+  clearTimeout: () => undefined,
+});
 
 describe("ReportSlaRiskWidget", () => {
   it("shows a safe local error and retries only the SLA Risk request", () => {
@@ -43,6 +50,7 @@ describe("ReportSlaRiskWidget", () => {
 
     expect(JSON.stringify(renderer.toJSON())).toContain("Không thể tải dữ liệu nguy cơ vi phạm SLA.");
     expect(JSON.stringify(renderer.toJSON())).not.toContain("sharepoint.com");
+    expect(renderer.root.findAllByProps({ "data-sla-risk-summary": "breached" })).toHaveLength(0);
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -85,7 +93,53 @@ describe("ReportSlaRiskWidget", () => {
     const table = renderer.root.findByProps({ "data-fluent-details-list": true });
 
     expect(table.props["data-column-names"]).toContain("Thời gian còn lại");
-    expect(JSON.stringify(renderer.toJSON())).toContain("N/A");
+    expect(JSON.stringify(renderer.toJSON())).toContain("—");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("N/A");
+  });
+
+  it("summarizes the current SLA Risk rows and presents assignee information", () => {
+    const renderer = create(React.createElement(ReportSlaRiskWidget, {
+      state: {
+        kind: "ready",
+        rows: [
+          { ...ticket({ ticketId: 1, severityCode: "Critical", assigneeEmail: undefined }), slaStatus: "Breached" as const },
+          { ...ticket({ ticketId: 2, severityCode: "Critical", assigneeEmail: "   " }), slaStatus: "At Risk" as const },
+          { ...ticket({ ticketId: 3, severityCode: "High", assigneeEmail: "owner@ctin.vn" }), slaStatus: "At Risk" as const },
+        ],
+      },
+      layoutMode: "desktop",
+      onOpenTicket: jest.fn(),
+      onRetry: jest.fn(),
+    }));
+    const table = renderer.root.findByProps({ "data-fluent-details-list": true });
+    const snapshot = JSON.stringify(renderer.toJSON());
+
+    const breachedCard = renderer.root.findAllByProps({ "data-sla-risk-summary": "breached" })[0];
+
+    expect(breachedCard.props["data-summary-count"]).toBe(1);
+    expect(renderer.root.findAllByProps({ "data-sla-risk-summary": "at-risk" })[0].props["data-summary-count"]).toBe(2);
+    expect(renderer.root.findAllByProps({ "data-sla-risk-summary": "critical" })[0].props["data-summary-count"]).toBe(2);
+    expect(renderer.root.findAllByProps({ "data-sla-risk-summary": "unassigned" })[0].props["data-summary-count"]).toBe(2);
+    expect(table.props["data-column-names"]).toContain("Người xử lý");
+    expect(table.props["data-column-names"]).not.toContain("Gợi ý");
+    expect(snapshot).toContain("Chưa phân công");
+    expect(breachedCard.type).toBe("div");
+    expect(breachedCard.props.onClick).toBeUndefined();
+    expect(breachedCard.props.tabIndex).toBeUndefined();
+  });
+
+  it("shows assignee field in a mobile card", () => {
+    const renderer = create(React.createElement(ReportSlaRiskWidget, {
+      state: { kind: "ready", rows: [{ ...ticket({ assigneeEmail: " " }), slaStatus: "At Risk" as const }] },
+      layoutMode: "mobile",
+      onOpenTicket: jest.fn(),
+      onRetry: jest.fn(),
+    }));
+    const snapshot = JSON.stringify(renderer.toJSON());
+
+    expect(snapshot).toContain("Người xử lý");
+    expect(snapshot).not.toContain("Gợi ý");
+    expect(snapshot).toContain("Chưa phân công");
   });
 
   it("does not steal focus on autonomous ready and focuses after retry reaches ready", () => {

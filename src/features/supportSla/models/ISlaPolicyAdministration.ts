@@ -9,6 +9,8 @@ export interface ISlaPolicyAdministrationRecord {
   id: number;
   code: string;
   name: string;
+  /** Existing TSS_Severity lookup selected by this immutable SLA version. */
+  severityId?: number;
   severity: TicketSeverity;
   calendarType: SlaCalendarType;
   businessCalendarId?: number;

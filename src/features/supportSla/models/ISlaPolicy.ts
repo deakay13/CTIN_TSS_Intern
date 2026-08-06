@@ -21,6 +21,10 @@ export interface ISlaPolicy {
   riskPercent: number;
   version: number;
   isActive: boolean;
+  /** Resolution metadata from the Project + Severity mapping. */
+  priority?: number;
+  effectiveFrom?: string;
+  effectiveTo?: string;
 }
 
 export type ISlaPolicyDefinition = Omit<ISlaPolicy, "id" | "version" | "isActive">;

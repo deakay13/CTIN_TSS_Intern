@@ -1,0 +1,481 @@
+import {
+  SlaTicketIntegrationService,
+  type ISlaPolicyAdministrationRepository,
+  type ISlaProjectMappingAdministrationRepository,
+  type ISlaRecalculationCatalog,
+  type ISlaRecipientContext,
+  type ISlaTicketAdministrationWorkspace,
+  type ITicketSlaAggregate,
+  type ITicketSlaEventRepository,
+  type ITicketSlaEvent,
+  type ITicketSlaRepository,
+  type ITicketSlaSnapshot,
+  type ITicketSla,
+  type ISlaPauseRecord,
+  TICKET_SLA_TARGETS,
+  TICKET_SLA_LIFECYCLE_STATES,
+  type TicketSlaLifecycleState,
+  type ISlaPolicyAdministrationRecord,
+  type IBusinessCalendar,
+  type IBusinessCalendarRepository,
+} from "@features/supportSla";
+import type {
+  ISlaTicketReader,
+  ISlaTicketRecord,
+} from "./SharePointSlaTicketReader";
+import { buildSlaCodeVersion } from "@features/supportSla";
+
+const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
+  snapshot: {
+    ticketId: 0,
+    ticketCode: "",
+    projectId: 0,
+    severity: "Medium",
+    state: "NotConfigured",
+    actuals: {},
+    pauseHistory: [],
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+  },
+  events: [],
+};
+
+/**
+ * Runtime integration joining Ticket-owned data with SLA-owned persistence.
+ * Reads never create a Ticket SLA; only explicit commands persist changes.
+ */
+export default class SharePointSlaTicketAdministrationWorkspace
+implements ISlaTicketAdministrationWorkspace {
+  private readonly integration: SlaTicketIntegrationService;
+
+  public constructor(
+    private readonly tickets: ISlaTicketReader,
+    private readonly ticketSlas: ITicketSlaRepository & {
+      getAll(): Promise<readonly ITicketSlaSnapshot[]>;
+    },
+    private readonly ticketSlaEvents: ITicketSlaEventRepository,
+    private readonly policies: ISlaPolicyAdministrationRepository,
+    private readonly mappings: ISlaProjectMappingAdministrationRepository,
+    private readonly calendars?: IBusinessCalendarRepository,
+  ) {
+    this.integration = new SlaTicketIntegrationService(ticketSlas, ticketSlaEvents);
+  }
+
+  public async load(): Promise<ITicketSlaAggregate> {
+    const items = await this.loadAll();
+    return items[0] || EMPTY_TICKET_SLA;
+  }
+
+  public async loadByTicketId(ticketId: number): Promise<ITicketSlaAggregate | undefined> {
+    const [ticket, stored, policies] = await Promise.all([
+      this.tickets.getById(ticketId),
+      this.ticketSlas.getByTicketId(ticketId),
+      this.policies.getAll(),
+    ]);
+    const source = stored || (ticket?.sla ? this.fromTicket(ticket) : undefined);
+    if (!source) return undefined;
+    const snapshot = await this.hydrate(source, ticket, policies);
+    const events = snapshot.id
+      ? await this.ticketSlaEvents.getByTicketSlaId(snapshot.id, ticketId)
+      : [];
+    const restoredSnapshot = this.restoreWorkflowState(snapshot, events);
+    return {
+      snapshot: restoredSnapshot,
+      events: events.map((event) => ({
+        ...event,
+        ticketCode: restoredSnapshot.ticketCode,
+        projectId: restoredSnapshot.projectId,
+        projectCode: restoredSnapshot.projectCode,
+        projectName: restoredSnapshot.projectName,
+      })),
+    };
+  }
+
+  public async loadAll(): Promise<readonly ITicketSlaAggregate[]> {
+    const [tickets, snapshots, policies, allEvents] = await Promise.all([
+      this.tickets.getAll(),
+      this.ticketSlas.getAll(),
+      this.policies.getAll(),
+      this.ticketSlaEvents.getAll ? this.ticketSlaEvents.getAll() : Promise.resolve(undefined),
+    ]);
+    const ticketsById = new Map<number, ISlaTicketRecord>(
+      tickets.map((ticket) => [ticket.id, ticket]),
+    );
+    const snapshotsByTicketId = new Map<number, ITicketSlaSnapshot>(
+      snapshots.map((snapshot) => [snapshot.ticketId, snapshot]),
+    );
+    const ticketIds = new Set<number>(snapshots.map((snapshot) => snapshot.ticketId));
+    tickets.forEach((ticket) => {
+      if (ticket.sla) ticketIds.add(ticket.id);
+    });
+
+    const aggregates = await Promise.all(Array.from(ticketIds).map(async (ticketId) => {
+      const ticket = ticketsById.get(ticketId);
+      const stored = snapshotsByTicketId.get(ticketId) || (ticket ? this.fromTicket(ticket) : undefined);
+      if (!stored) return undefined;
+      const snapshot = await this.hydrate(stored, ticket, policies);
+      const events = snapshot.id
+        ? allEvents
+          ? allEvents.filter((event: ITicketSlaEvent) => event.ticketSlaId === snapshot.id)
+          : await this.ticketSlaEvents.getByTicketSlaId(snapshot.id, snapshot.ticketId)
+        : [];
+      const restoredSnapshot = this.restoreWorkflowState(snapshot, events);
+      return {
+        snapshot: restoredSnapshot,
+        events: events.map((event: ITicketSlaEvent) => ({
+          ...event,
+          ticketCode: restoredSnapshot.ticketCode,
+          projectId: restoredSnapshot.projectId,
+          projectCode: restoredSnapshot.projectCode,
+          projectName: restoredSnapshot.projectName,
+        })),
+      };
+    }));
+    return aggregates.filter((item) => !!item) as ITicketSlaAggregate[];
+  }
+
+  public async save(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate> {
+    const saved = await this.integration.persistAggregate(aggregate);
+    if (saved.snapshot.projection) {
+      await this.tickets.updateSla(
+        saved.snapshot.ticketId,
+        saved.snapshot.projection,
+        {
+          firstResponseAt: saved.snapshot.actuals.firstResponseAt,
+          onsiteAt: saved.snapshot.actuals.onsiteAt,
+          workaroundAt: saved.snapshot.actuals.workaroundAt,
+          resolvedAt: saved.snapshot.actuals.resolvedAt,
+          closedAt: saved.snapshot.actuals.closedAt,
+        },
+      );
+    }
+    return saved;
+  }
+
+  public async getRecalculationCatalog(): Promise<ISlaRecalculationCatalog> {
+    const [policies, mappings] = await Promise.all([
+      this.policies.getAll(),
+      this.mappings.getAll(),
+    ]);
+    return { policies, mappings };
+  }
+
+  public async getNotificationRecipients(): Promise<ISlaRecipientContext> {
+    return { l1: [], l2: [], l3: [], leadership: [] };
+  }
+
+  private async hydrate(
+    stored: ITicketSlaSnapshot,
+    ticket: ISlaTicketRecord | undefined,
+    policies: readonly ISlaPolicyAdministrationRecord[],
+  ): Promise<ITicketSlaSnapshot> {
+    const hydrated = !ticket ? stored : {
+      ...stored,
+      ticketCode: ticket.ticketCode,
+      projectId: ticket.projectId,
+      projectCode: ticket.projectCode || stored.projectCode,
+      projectName: ticket.projectName || stored.projectName,
+      severity: ticket.severity || stored.severity,
+      policyId: ticket.sla?.policy.id || stored.policyId,
+      projection: ticket.sla || stored.projection,
+      state: ticket.sla?.pauseReason ? "Paused" : stored.state,
+      actuals: {
+        ...stored.actuals,
+        firstResponseAt: ticket.firstResponseAt || stored.actuals.firstResponseAt,
+        onsiteAt: ticket.onsiteAt || stored.actuals.onsiteAt,
+        workaroundAt: ticket.workaroundAt || stored.actuals.workaroundAt,
+        resolvedAt: ticket.resolvedAt || stored.actuals.resolvedAt,
+        closedAt: ticket.closedAt || stored.actuals.closedAt,
+      },
+      createdAt: ticket.sla?.startedAt || stored.createdAt,
+    };
+    if (!hydrated.policyId) return hydrated;
+    const policy = policies.find((candidate) => candidate.id === hydrated.policyId);
+    if (!policy) return hydrated;
+    const businessCalendar = policy.businessCalendarId && this.calendars
+      ? await this.calendars.getById(policy.businessCalendarId)
+      : undefined;
+    const projection = this.applyPersistedDueAt(
+      hydrated.projection || this.rehydrateProjection(hydrated, policy, businessCalendar),
+      hydrated.persistedDueAt,
+    );
+    return {
+      ...hydrated,
+      projection,
+      calendarSnapshot: businessCalendar && !hydrated.calendarSnapshot
+        ? this.calendarSnapshot(businessCalendar)
+        : hydrated.calendarSnapshot,
+    };
+  }
+
+  /**
+   * Rebuilds transient pause workflow state from the immutable event audit.
+   * TSS_TicketSLA stores the timer snapshot, while pause requester/decision
+   * metadata lives in TSS_TicketSLAEvents and must survive a page refresh.
+   */
+  private restoreWorkflowState(
+    snapshot: ITicketSlaSnapshot,
+    events: readonly { occurredAt: Date; newValueJson?: string }[],
+  ): ITicketSlaSnapshot {
+    let restored = snapshot;
+    const ordered = [...events].sort((left, right) =>
+      left.occurredAt.getTime() - right.occurredAt.getTime());
+
+    ordered.forEach((event) => {
+      const audit = this.parseAuditSnapshot(event.newValueJson);
+      if (!audit) return;
+      const hasActivePause = Object.prototype.hasOwnProperty.call(audit, "activePause");
+      const nextState = this.parseLifecycleState(audit.state);
+      const nextPauseHistory = Array.isArray(audit.pauseHistory)
+        ? audit.pauseHistory
+          .map((item) => this.parsePauseRecord(item))
+          .filter((item): item is ISlaPauseRecord => !!item)
+        : restored.pauseHistory;
+      const nextActivePause = hasActivePause
+        ? this.parsePauseRecord(audit.activePause)
+        : restored.activePause;
+      const nextActuals = this.parseActuals(audit.actuals);
+      const hasPauseReason = Object.prototype.hasOwnProperty.call(audit, "pauseReason");
+      const pauseReason = typeof audit.pauseReason === "string"
+        ? audit.pauseReason as NonNullable<ITicketSlaSnapshot["projection"]>["pauseReason"]
+        : undefined;
+      restored = {
+        ...restored,
+        ...(nextState ? { state: nextState } : {}),
+        ...(hasActivePause ? { activePause: nextActivePause } : {}),
+        projection: restored.projection && hasPauseReason
+          ? { ...restored.projection, pauseReason }
+          : restored.projection,
+        pauseHistory: nextPauseHistory,
+        actuals: nextActuals ? { ...restored.actuals, ...nextActuals } : restored.actuals,
+        updatedAt: event.occurredAt > restored.updatedAt ? event.occurredAt : restored.updatedAt,
+      };
+    });
+    return restored;
+  }
+
+  private parseAuditSnapshot(value?: string): Record<string, unknown> | undefined {
+    if (!value) return undefined;
+    try {
+      const parsed: unknown = this.parseJsonNote(value);
+      if (!parsed || typeof parsed !== "object") return undefined;
+      const record = parsed as Record<string, unknown>;
+      if (record.snapshot && typeof record.snapshot === "object") {
+        return record.snapshot as Record<string, unknown>;
+      }
+      return record;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** SharePoint Note fields may return JSON inside a rich-text HTML wrapper. */
+  private parseJsonNote(value: string): unknown {
+    const candidates = [
+      value.trim(),
+      value
+        .replace(/<[^>]*>/g, "")
+        .replace(/&quot;/g, '"')
+        .replace(/&#34;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&apos;/g, "'")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&amp;/g, "&")
+        .trim(),
+    ];
+    for (const candidate of candidates) {
+      try {
+        return JSON.parse(candidate);
+      } catch (_error) {
+        const start = candidate.indexOf("{");
+        const end = candidate.lastIndexOf("}");
+        if (start >= 0 && end > start) {
+          try {
+            return JSON.parse(candidate.slice(start, end + 1));
+          } catch (_nestedError) {
+            // Try the next representation.
+          }
+        }
+      }
+    }
+    return undefined;
+  }
+
+  private parseLifecycleState(value: unknown): TicketSlaLifecycleState | undefined {
+    return typeof value === "string" &&
+      (TICKET_SLA_LIFECYCLE_STATES as readonly string[]).includes(value)
+      ? value as TicketSlaLifecycleState
+      : undefined;
+  }
+
+  private parseActuals(value: unknown): ITicketSlaSnapshot["actuals"] | undefined {
+    if (!value || typeof value !== "object") return undefined;
+    const source = value as Record<string, unknown>;
+    const result: ITicketSlaSnapshot["actuals"] = {};
+    const firstResponseAt = this.parseDate(source.firstResponseAt);
+    const onsiteAt = this.parseDate(source.onsiteAt);
+    const workaroundAt = this.parseDate(source.workaroundAt);
+    const resolvedAt = this.parseDate(source.resolvedAt);
+    if (firstResponseAt) result.firstResponseAt = firstResponseAt;
+    if (onsiteAt) result.onsiteAt = onsiteAt;
+    if (workaroundAt) result.workaroundAt = workaroundAt;
+    if (resolvedAt) result.resolvedAt = resolvedAt;
+    if (typeof source.responseMinutesActual === "number") {
+      result.responseMinutesActual = source.responseMinutesActual;
+    }
+    if (typeof source.resolutionMinutesActual === "number") {
+      result.resolutionMinutesActual = source.resolutionMinutesActual;
+    }
+    return Object.keys(result).length ? result : undefined;
+  }
+
+  private parsePauseRecord(value: unknown): ISlaPauseRecord | undefined {
+    if (!value || typeof value !== "object") return undefined;
+    const source = value as Record<string, unknown>;
+    const requestedBy = source.requestedBy;
+    if (typeof source.requestKey !== "string" ||
+      typeof source.status !== "string" ||
+      typeof source.ticketStatus !== "string" ||
+      typeof source.reason !== "string" ||
+      !requestedBy || typeof requestedBy !== "object") {
+      return undefined;
+    }
+    const actor = requestedBy as Record<string, unknown>;
+    if (typeof actor.id !== "string" || typeof actor.displayName !== "string" ||
+      typeof actor.role !== "string") return undefined;
+    const requestedAt = this.parseDate(source.requestedAt);
+    if (!requestedAt) return undefined;
+    return {
+      requestKey: source.requestKey,
+      status: source.status as ISlaPauseRecord["status"],
+      ticketStatus: source.ticketStatus as ISlaPauseRecord["ticketStatus"],
+      reason: source.reason,
+      requestedBy: {
+        id: actor.id,
+        displayName: actor.displayName,
+        role: actor.role as ISlaPauseRecord["requestedBy"]["role"],
+      },
+      requestedAt,
+      decidedBy: this.parseActor(source.decidedBy),
+      decidedAt: this.parseDate(source.decidedAt),
+      decisionNote: typeof source.decisionNote === "string" ? source.decisionNote : undefined,
+      pausedAt: this.parseDate(source.pausedAt),
+      resumedBy: this.parseActor(source.resumedBy),
+      resumedAt: this.parseDate(source.resumedAt),
+    };
+  }
+
+  private parseActor(value: unknown): ISlaPauseRecord["requestedBy"] | undefined {
+    if (!value || typeof value !== "object") return undefined;
+    const actor = value as Record<string, unknown>;
+    if (typeof actor.id !== "string" || typeof actor.displayName !== "string" ||
+      typeof actor.role !== "string") return undefined;
+    return {
+      id: actor.id,
+      displayName: actor.displayName,
+      role: actor.role as ISlaPauseRecord["requestedBy"]["role"],
+    };
+  }
+
+  private parseDate(value: unknown): Date | undefined {
+    if (value instanceof Date) return value;
+    if (typeof value !== "string" && typeof value !== "number") return undefined;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? undefined : date;
+  }
+
+  private rehydrateProjection(
+    snapshot: ITicketSlaSnapshot,
+    policy: ISlaPolicyAdministrationRecord,
+    businessCalendar?: IBusinessCalendar,
+  ): ITicketSla {
+    const startedAt = snapshot.createdAt;
+    const targetMinutes: Partial<Record<typeof TICKET_SLA_TARGETS[number], number | undefined>> = {
+      response: policy.responseMinutes,
+      onsite: policy.onsiteMinutes,
+      workaround: policy.workaroundMinutes,
+      resolution: policy.resolutionMinutes,
+      update: policy.updateMinutes,
+    };
+    const clocks = TICKET_SLA_TARGETS.reduce<ITicketSla["clocks"]>((result, target) => {
+      const minutes = targetMinutes[target];
+      if (typeof minutes === "number" && minutes > 0) {
+        result[target] = {
+          target,
+          targetMinutes: minutes,
+          dueAt: snapshot.persistedDueAt?.[target] ||
+            new Date(startedAt.getTime() + minutes * 60 * 1000),
+          clock: { startedAt, pausedMinutes: 0 },
+        };
+      }
+      return result;
+    }, {});
+    return {
+      policy: {
+        id: policy.id,
+        code: policy.code,
+        version: policy.version,
+        warningPercent: 70,
+        riskPercent: 90,
+      },
+      calendarType: policy.calendarType,
+      startedAt,
+      clocks,
+    };
+  }
+
+  private applyPersistedDueAt(
+    projection: ITicketSla,
+    dueAt: ITicketSlaSnapshot["persistedDueAt"],
+  ): ITicketSla {
+    if (!dueAt) return projection;
+    const clocks = Object.keys(projection.clocks).reduce<ITicketSla["clocks"]>((result, key) => {
+      const target = key as keyof ITicketSla["clocks"];
+      const clock = projection.clocks[target];
+      if (clock) result[target] = { ...clock, dueAt: dueAt[target] || clock.dueAt };
+      return result;
+    }, {});
+    return { ...projection, clocks };
+  }
+
+  private calendarSnapshot(calendar: IBusinessCalendar): NonNullable<ITicketSlaSnapshot["calendarSnapshot"]> {
+    return {
+      id: calendar.id,
+      code: calendar.code,
+      name: calendar.name,
+      timeZone: calendar.timeZone,
+      workingPeriods: calendar.workingPeriods.map((period) => ({ ...period })),
+      holidays: calendar.holidays.map((holiday) => ({ ...holiday })),
+      specialWorkdays: (calendar.specialWorkdays || []).map((holiday) => ({ ...holiday })),
+    };
+  }
+
+  private fromTicket(ticket: ISlaTicketRecord): ITicketSlaSnapshot {
+    if (!ticket.sla) throw new Error(`Ticket #${ticket.id} has no SLA snapshot.`);
+    const isCompleted = ticket.status === "Resolved" || ticket.status === "Closed";
+    return {
+      ticketId: ticket.id,
+      ticketCode: ticket.ticketCode,
+      policyId: ticket.sla.policy.id,
+      policyCode: ticket.sla.policy.code,
+      policyVersion: ticket.sla.policy.version,
+      slaCodeVersion: buildSlaCodeVersion(ticket.sla.policy.code, ticket.sla.policy.version),
+      projectId: ticket.projectId,
+      projectCode: ticket.projectCode,
+      projectName: ticket.projectName,
+      severity: ticket.severity || "Medium",
+      state: isCompleted ? "Met" : "OnTrack",
+      projection: ticket.sla,
+      actuals: {
+        firstResponseAt: ticket.firstResponseAt,
+        onsiteAt: ticket.onsiteAt,
+        workaroundAt: ticket.workaroundAt,
+        resolvedAt: ticket.resolvedAt,
+      },
+      pauseHistory: [],
+      createdAt: ticket.createdAt,
+      updatedAt: ticket.sla.startedAt,
+    };
+  }
+}

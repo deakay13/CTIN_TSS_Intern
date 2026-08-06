@@ -105,7 +105,6 @@ describe("REP-4C current-scope security evidence", () => {
     });
 
     expect(serializer.restore(persisted, reportContractFixtures.optionSnapshot)).toMatchObject({
-      scope: { all: true },
       filter: { projectCodes: [] },
     });
   });
@@ -178,7 +177,11 @@ describe("REP-4C current-scope security evidence", () => {
 
   it("rejects a malformed opaque continuation before reading the detail source", async () => {
     const source = { loadSourceData: jest.fn() };
-    const repository = new ReportDetailReadService(new SharePointReportDetailRepository({} as never), source);
+    const repository = new ReportDetailReadService(
+      new SharePointReportDetailRepository({} as never),
+      source,
+      { loadByTicketIds: jest.fn() },
+    );
 
     await expect(repository.loadDrilldown({
       query: reportContractFixtures.query,

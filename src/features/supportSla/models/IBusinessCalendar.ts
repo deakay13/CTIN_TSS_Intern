@@ -28,6 +28,8 @@ export interface IBusinessCalendar {
   timeZone: string;
   workingPeriods: readonly IBusinessWorkingPeriod[];
   holidays: readonly IBusinessCalendarHoliday[];
+  /** Dates marked SpecialWorkday in TSS_BusinessCalendarDays. */
+  specialWorkdays?: readonly IBusinessCalendarHoliday[];
   isActive: boolean;
 }
 

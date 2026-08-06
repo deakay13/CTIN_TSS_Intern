@@ -146,15 +146,22 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
     const resolvedRole = typeof rawRole === 'string' && rawRole.trim() !== '' ? rawRole : TSS_ROLES.SUPPORT_AGENT;
 
     console.log(
-      '[SharePointTssEmployeeRepository] mapToTssEmployee',
-      JSON.stringify({
-        id: item.Id || item.ID,
-        employeeKey: item.EmployeeKey,
-        rawTssRoleProperty: item.TssRole,
-        rawRoleProperty: item.Role,
-        extractedRole: rawRole,
-        resolvedRole,
-      })
+      '[TSS_ROLE_DEBUG] SharePointTssEmployeeRepository.mapToTssEmployee:',
+      JSON.stringify(
+        {
+          id: item.Id || item.ID,
+          employeeKey: item.EmployeeKey,
+          title: item.Title,
+          fullName: item.FullName,
+          rawItemTssRole: item.TssRole,
+          rawItemRole: item.Role,
+          extractedRole: rawRole,
+          resolvedRole,
+          rawKeysInItem: Object.keys(item),
+        },
+        null,
+        2
+      )
     );
 
     return {

@@ -1,3 +1,13 @@
+// react-test-renderer cannot reconcile a ReactDOM portal. Keep portal content
+// in the renderer tree while running unit tests; production still uses portals.
+jest.mock("react-dom", () => {
+  const actual = jest.requireActual("react-dom");
+  return {
+    ...actual,
+    createPortal: (children) => children,
+  };
+});
+
 if (typeof global.document === "undefined") {
   const createElement = (tagName) => {
     const childNodes = [];
@@ -53,6 +63,52 @@ if (typeof global.window === "undefined") {
   };
 }
 
+if (typeof global.document.body.getAttribute !== "function") {
+  global.document.body.getAttribute = () => null;
+}
+
+if (typeof global.window.addEventListener !== "function") {
+  global.window.addEventListener = () => undefined;
+}
+if (typeof global.window.removeEventListener !== "function") {
+  global.window.removeEventListener = () => undefined;
+}
+if (typeof global.window.setTimeout !== "function") {
+  global.window.setTimeout = setTimeout;
+}
+if (typeof global.window.clearTimeout !== "function") {
+  global.window.clearTimeout = clearTimeout;
+}
+
 if (typeof global.navigator === "undefined") {
   global.navigator = global.window.navigator;
+}
+
+if (typeof global.window.matchMedia !== "function") {
+  global.window.matchMedia = (query) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  });
+}
+
+if (typeof global.ResizeObserver === "undefined") {
+  global.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
+if (typeof global.window.scrollTo !== "function") {
+  global.window.scrollTo = () => undefined;
+}
+
+if (typeof global.Element !== "undefined" && typeof global.Element.prototype.scrollIntoView !== "function") {
+  global.Element.prototype.scrollIntoView = () => undefined;
 }

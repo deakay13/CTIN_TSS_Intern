@@ -14,7 +14,7 @@ const TICKET_STATUSES: readonly ReportTicketStatus[] = [
 ];
 const SLA_EVENT_TYPES = ["START", "WARN", "PAUSE", "RESUME", "BREACH", "MET"];
 const TICKET_TYPES: readonly ReportTicketType[] = ["Incident", "Service Request"];
-const UTC_ISO_INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const UTC_ISO_INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 
 export interface IReportCutoffStateInput {
   readonly tickets: readonly IReportTicketFact[];
@@ -113,6 +113,7 @@ export class ReportStateReconstructor {
         return byOccurredAt !== 0 ? byOccurredAt : right.id - left.id;
       });
 
+
     reversals.forEach((activity) => {
       if (activity.newStatus !== state) throw new Error("REPORT_STATE_CHAIN_INVALID");
       state = activity.previousStatus;
@@ -163,7 +164,7 @@ export function parseReportUtcInstant(value: unknown): number {
 function isSupportedUtcInstant(value: unknown): value is string {
   if (typeof value !== "string" || !UTC_ISO_INSTANT_PATTERN.test(value)) return false;
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) && date.toISOString() === value;
+  return Number.isFinite(date.getTime());
 }
 
 function isTicketStatus(value: unknown): value is ReportTicketStatus {

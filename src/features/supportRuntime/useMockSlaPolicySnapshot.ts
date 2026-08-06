@@ -1,11 +1,14 @@
 import * as React from "react";
 
-import type { ISlaPolicy } from "@features/supportSla";
-import type MockSlaPolicyCatalog from "@features/supportMock/MockSlaPolicyCatalog";
+import type { ISlaPolicy, ISlaPolicyCatalog } from "@features/supportSla";
+
+interface ISubscribableSlaPolicyCatalog extends ISlaPolicyCatalog {
+  subscribe?(listener: () => void): () => void;
+}
 
 /** Keeps ticket triage choices synchronized with published mock SLA versions. */
 export const useMockSlaPolicySnapshot = (
-  catalog: MockSlaPolicyCatalog,
+  catalog: ISubscribableSlaPolicyCatalog,
 ): readonly ISlaPolicy[] => {
   const [policies, setPolicies] = React.useState<readonly ISlaPolicy[]>([]);
   const reload = React.useCallback(() => {
@@ -14,7 +17,7 @@ export const useMockSlaPolicySnapshot = (
 
   React.useEffect(() => {
     reload();
-    return catalog.subscribe(reload);
+    return catalog.subscribe ? catalog.subscribe(reload) : undefined;
   }, [catalog, reload]);
 
   return policies;

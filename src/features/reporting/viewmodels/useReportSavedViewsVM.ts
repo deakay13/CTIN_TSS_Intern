@@ -6,6 +6,7 @@ import type {
   IReportSavedView,
   IReportSavedViewAccess,
   IReportSavedViewDraft,
+  IReportSavedViewShareOption,
   ReportType,
 } from "../domain/models/ReportSavedView";
 import type ReportSavedViewService from "../services/ReportSavedViewService";
@@ -38,6 +39,7 @@ export interface IReportSavedViewsVM {
   readonly isFormOpen: boolean;
   readonly error?: string;
   readonly canShare: boolean;
+  readonly sharedScopeOptions: readonly IReportSavedViewShareOption[];
   readonly principalEmail: string;
   beginCreate(): void;
   beginEdit(view: IReportSavedView): void;
@@ -68,11 +70,50 @@ const safeErrorMessage = (error: unknown, fallback: string): string => {
   return SAVED_VIEW_ERROR_MESSAGES[error.message] || fallback;
 };
 
-const createAccessLoadKey = (access: IReportSavedViewAccess): string => JSON.stringify([
-  access.principalEmail.trim().toLowerCase(),
-  access.canShare === true,
-  Array.from(new Set(access.visibleSharedScopes)).sort(),
-]);
+const createFallbackSharedScopeOption = (token: string): IReportSavedViewShareOption => {
+  try {
+    const parts = token.split(":");
+    if (parts.length === 5 && parts[0] === "rep" && parts[1] === "v1") {
+      const permissionSetCode = parts[2];
+      const scopeType = parts[3];
+      let scopeText = scopeType;
+      switch (scopeType) {
+        case "All": scopeText = "Toàn hệ thống"; break;
+        case "Region": scopeText = "Khu vực"; break;
+        case "Customer": scopeText = "Khách hàng"; break;
+        case "Project": scopeText = "Dự án"; break;
+        case "Team": scopeText = "Đội HTKT"; break;
+        case "Own": scopeText = "Ticket do tôi tạo"; break;
+        case "Assigned": scopeText = "Ticket được giao cho tôi"; break;
+        case "Participating": scopeText = "Ticket tôi tham gia"; break;
+      }
+      return {
+        key: token,
+        text: `${scopeText} · Tập quyền ${permissionSetCode}`,
+      };
+    }
+  } catch (e) {
+    // ignore
+  }
+  return {
+    key: token,
+    text: "Phạm vi chia sẻ hiện có",
+  };
+};
+
+const createAccessLoadKey = (access: IReportSavedViewAccess): string => {
+  const normalizedVisibleSharedScopes = Array.from(new Set(access.visibleSharedScopes)).sort();
+  const normalizedOptions = (access.sharedScopeOptions || [])
+    .map(opt => [opt.key, opt.text])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+  
+  return JSON.stringify([
+    access.principalEmail.trim().toLowerCase(),
+    access.canShare === true,
+    normalizedVisibleSharedScopes,
+    normalizedOptions,
+  ]);
+};
 
 export const useReportSavedViewsVM = ({
   services,
@@ -279,6 +320,29 @@ export const useReportSavedViewsVM = ({
     };
   }, [accessLoadKey, invalidateSave, reload, savedViewsService]);
 
+  const resolvedSharedScopeOptions = React.useMemo(() => {
+    if (!access.canShare) return [];
+    
+    const existingOptions = new Map(
+      (access.sharedScopeOptions || []).map(opt => [opt.key, opt])
+    );
+    
+    const resolved = access.visibleSharedScopes.map(token => {
+      return existingOptions.get(token) || createFallbackSharedScopeOption(token);
+    });
+    
+    const uniqueResolved = new Map<string, IReportSavedViewShareOption>();
+    resolved.forEach(opt => {
+      if (!uniqueResolved.has(opt.key)) {
+        uniqueResolved.set(opt.key, opt);
+      }
+    });
+    
+    return Array.from(uniqueResolved.values()).sort(
+      (a, b) => a.text.localeCompare(b.text, "vi") || a.key.localeCompare(b.key)
+    );
+  }, [access.canShare, access.visibleSharedScopes, access.sharedScopeOptions]);
+
   return {
     state,
     isSaving,
@@ -288,6 +352,7 @@ export const useReportSavedViewsVM = ({
     isFormOpen,
     error: actionError || listError,
     canShare: access.canShare,
+    sharedScopeOptions: resolvedSharedScopeOptions,
     principalEmail: access.principalEmail,
     beginCreate,
     beginEdit,

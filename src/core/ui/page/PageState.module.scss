@@ -1,4 +1,52 @@
-.state { display: grid; gap: 8px; padding: 16px; border-radius: 8px; }
-.state p { margin: 0; }
-.loading, .empty { color: #605e5c; background: #f8f9fa; }
-.error { color: #a4262c; background: #fde7e9; }
+.state {
+  align-items: center;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin: 0 auto;
+  min-height: 360px;
+  padding: 24px 32px;
+  width: 100%;
+}
+
+.state p {
+  font-size: 14px;
+  line-height: 20px;
+  margin: 0;
+}
+
+.stateIcon {
+  font-size: 20px;
+}
+
+.loading,
+.empty {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.actionButton {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #334155;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  transition: all 150ms ease;
+
+  &:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+  }
+}

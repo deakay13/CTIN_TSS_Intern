@@ -41,6 +41,7 @@ export type ReportCachedResult =
 export class ReportCacheRecordInterpreter {
   public constructor(
     private readonly serializer: ReportSummarySerializer,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   public interpret(
@@ -58,6 +59,14 @@ export class ReportCacheRecordInterpreter {
         : { state: "invalid", error: "CACHE_INVALID", record };
     }
     if (record.buildStatus === "Calculating") {
+      const nowMs = this.now().getTime();
+      const isLeaseExpired = record.buildLeaseUntil !== undefined &&
+        Date.parse(record.buildLeaseUntil) <= nowMs;
+      if (isLeaseExpired) {
+        return result
+          ? { state: "failed-stale", metrics: result.metrics, error: "REPORT_LEASE_EXPIRED", record }
+          : { state: "empty", error: "REPORT_LEASE_EXPIRED", record };
+      }
       return result
         ? { state: "calculating", metrics: result.metrics, record }
         : { state: "calculating", record };

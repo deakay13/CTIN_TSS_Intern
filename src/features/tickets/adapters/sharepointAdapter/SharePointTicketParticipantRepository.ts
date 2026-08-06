@@ -1,0 +1,99 @@
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+
+import { ENV_TSS_TARGET_SITE_URL, ENV_TSS_TICKET_PARTICIPANTS_LIST_TITLE } from "@config/EnvConfig";
+import ListRepository from "@core/repositories/ListRepository";
+
+export type TicketParticipantRole = "Assignee" | "Collaborator" | "Approver";
+interface IParticipantRow { Id?: number; Role?: string; IsActive?: boolean; ParticipantId?: { EMail?: string }; }
+
+/** TKT-owned participant persistence; no hard delete to preserve assignment audit. */
+export default class SharePointTicketParticipantRepository extends ListRepository {
+  public constructor(context: WebPartContext) { super(context, ENV_TSS_TARGET_SITE_URL); }
+
+  public async add(input: { ticketId: number; participantLogin: string; role: TicketParticipantRole }): Promise<void> {
+    const listTitle = this.listTitle();
+    const participantId = await this.ensureUser(input.participantLogin);
+    const participantKey = `${input.ticketId}:${participantId}:${input.role}`;
+    const existing = await this.getItems<{ Id?: number; IsActive?: boolean }>(listTitle, {
+      select: ["Id", "IsActive"],
+      filter: `ParticipantKey eq '${participantKey.replace(/'/g, "''")}'`,
+      top: 2,
+    });
+    if (existing.items.length > 1) throw new Error(`Duplicate TicketParticipant rows exist for ${participantKey}.`);
+    if (existing.items[0]?.Id) {
+      await this.updateItem(listTitle, existing.items[0].Id, { IsActive: true });
+      return;
+    }
+    await this.addItem(listTitle, {
+      TicketIdId: input.ticketId,
+      ParticipantIdId: participantId,
+      Role: input.role,
+      IsActive: true,
+      ParticipantKey: participantKey,
+    });
+  }
+
+  public async assignPrimary(ticketId: number, participantLogin: string): Promise<void> {
+    const listTitle = this.listTitle();
+    const current = await this.getItems<{ Id?: number; ParticipantId?: { EMail?: string } }>(listTitle, {
+      select: ["Id", "ParticipantId/EMail"],
+      expand: ["ParticipantId"],
+      filter: `TicketIdId eq ${ticketId} and Role eq 'Assignee' and IsActive eq 1`,
+      top: 200,
+    });
+    const normalized = participantLogin.trim().toLowerCase();
+    const active = current.items.find((item) => item.ParticipantId?.EMail?.toLowerCase() === normalized);
+    if (active) return;
+    await Promise.all(current.items.filter((item) => item.Id).map((item) => this.updateItem(listTitle, item.Id as number, { IsActive: false })));
+    await this.add({ ticketId, participantLogin, role: "Assignee" });
+  }
+
+  public async getPrimary(ticketId: number): Promise<string | undefined> {
+    const items = await this.getItems<{ ParticipantId?: { EMail?: string } }>(this.listTitle(), {
+      select: ["ParticipantId/EMail"], expand: ["ParticipantId"],
+      filter: `TicketIdId eq ${ticketId} and Role eq 'Assignee' and IsActive eq 1`, top: 2,
+    });
+    if (items.items.length > 1) throw new Error(`Ticket #${ticketId} has more than one active primary assignee.`);
+    return items.items[0]?.ParticipantId?.EMail;
+  }
+
+  public async list(ticketId: number): Promise<readonly { id: number; login: string; role: TicketParticipantRole; isActive: boolean }[]> {
+    const items = await this.getAllItems<IParticipantRow>(this.listTitle(), {
+      select: ["Id", "Role", "IsActive", "ParticipantId/EMail"],
+      expand: ["ParticipantId"],
+      filter: `TicketIdId eq ${ticketId}`,
+      top: 200,
+    });
+    return items.map((item) => ({
+      id: this.requiredId(item.Id),
+      login: this.requiredText(item.ParticipantId?.EMail),
+      role: this.requiredRole(item.Role),
+      isActive: item.IsActive === true,
+    }));
+  }
+
+  public async deactivate(participantId: number): Promise<void> {
+    await this.updateItem(this.listTitle(), participantId, { IsActive: false });
+  }
+
+  private listTitle(): string {
+    if (!ENV_TSS_TICKET_PARTICIPANTS_LIST_TITLE) throw new Error("TSS_TICKET_PARTICIPANTS_LIST_TITLE is not configured.");
+    return ENV_TSS_TICKET_PARTICIPANTS_LIST_TITLE;
+  }
+
+  private requiredId(value: unknown): number {
+    const id = typeof value === "number" ? value : Number(value);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Ticket participant is missing Id.");
+    return id;
+  }
+
+  private requiredText(value: unknown): string {
+    if (typeof value !== "string" || !value.trim()) throw new Error("Ticket participant is missing user email.");
+    return value.trim();
+  }
+
+  private requiredRole(value: unknown): TicketParticipantRole {
+    if (value === "Assignee" || value === "Collaborator" || value === "Approver") return value;
+    throw new Error(`Ticket participant has invalid Role '${String(value)}'.`);
+  }
+}

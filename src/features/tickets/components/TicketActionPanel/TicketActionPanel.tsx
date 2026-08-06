@@ -1,0 +1,535 @@
+import * as React from "react";
+
+import { ActionButton } from "@core/ui/buttons";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import { SidePanel } from "@core/ui/SidePanel";
+import type { TktStatus } from "../../contracts/ITicketContracts";
+
+import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
+import type { ITicket } from "../../models/ITicket";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
+import type {
+  ITicketAssetOption,
+  ITicketCategoryOption,
+  ITicketTriageOption,
+  ITicketTriageSelection,
+} from "../../models/ITicketTriage";
+import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
+import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
+import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
+import type { ITeamMemberWorkload } from "./TicketMemberWorkloadCard";
+import { TicketStepperHeader } from "./TicketStepperHeader";
+import { TicketTriageStep } from "./TicketTriageStep";
+import { TicketAssignmentStep } from "./TicketAssignmentStep";
+import { TicketActionMenu } from "./TicketActionMenu";
+import { TicketStatusChangeForm } from "./TicketStatusChangeForm";
+import { TicketResolveForm } from "./TicketResolveForm";
+import { TicketCloseForm } from "./TicketCloseForm";
+import { TicketReasonActionForm } from "./TicketReasonActionForm";
+import { TicketWorklogForm } from "./TicketWorklogForm";
+import { TicketMilestoneForm, type TicketManualMilestone } from "./TicketMilestoneForm";
+import styles from "./TicketActionPanel.module.scss";
+import { getTicketStatusLabel } from "../ticketStatusPresentation";
+
+const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
+const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
+
+export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "close" | "approve" | "reject" | "reopen" | "cancel" | "worklog" | "milestone";
+
+export interface ITicketActionPanelProps {
+  isOpen: boolean;
+  ticket: ITicket | null;
+  initialAction?: TicketActionType;
+  catalogAdapter?: TicketCatalogAdapter;
+  severities?: readonly { id: number; code: string; label?: string }[];
+  technologies?: readonly ITicketCategoryOption[];
+  ticketTypes?: readonly ITicketTriageOption[];
+  triageOptions?: readonly ITicketTriageOption[];
+  categoryOptions?: readonly ITicketCategoryOption[];
+  priorityOptions?: readonly { value: string; label: string }[];
+  assetOptions?: readonly ITicketAssetOption[];
+  assets?: readonly ITicketAssetOption[];
+  availableTeams?: readonly { value: string; label: string }[];
+  teamMembers?: readonly ITeamMemberWorkload[];
+  canTriage?: boolean;
+  canAssign?: boolean;
+  canChangeStatus?: boolean;
+  canResolve?: boolean;
+  canClose?: boolean;
+  canApprove?: boolean;
+  canReject?: boolean;
+  canReopen?: boolean;
+  canCancel?: boolean;
+  canWorklog?: boolean;
+  canMilestone?: boolean;
+  canOverrideSla?: boolean;
+  onClose(): void;
+  onNavigateToDetail?(ticketId: number | string): void;
+  onTriage?(ticketId: number | string, selection: ITicketTriageSelection): Promise<void> | void;
+  onSubmitTriage?(ticketId: number | string, values: ITriageFormValues, expectedVersion?: string): Promise<void> | void;
+  onAssign?(ticketId: number | string, assigneeEmail: string): Promise<void> | void;
+  onSubmitAssignment?(ticketId: number | string, values: IAssignmentFormValues, expectedVersion?: string): Promise<void> | void;
+  onChangeStatus?(ticketId: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
+  onStatusChange?(ticketId: number | string, nextStatus: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
+  onResolve?(ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string): Promise<void> | void;
+  onCloseTicket?(ticketId: number | string, closureNote: string, expectedVersion?: string): Promise<void> | void;
+  onApprove?(ticketId: number | string, note?: string, expectedVersion?: string): Promise<void> | void;
+  onReject?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
+  onReopen?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
+  onCancel?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
+  onWorklog?(ticketId: number | string, content: string, durationMinutes: number, expectedVersion?: string): Promise<void> | void;
+  onMilestone?(ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
+}
+
+export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
+  isOpen,
+  ticket,
+  initialAction = "menu",
+  catalogAdapter,
+  severities = [],
+  technologies = [],
+  ticketTypes = [],
+  triageOptions = [],
+  categoryOptions = [],
+  priorityOptions = [],
+  availableTeams = [],
+  teamMembers = [],
+  canTriage = true,
+  canAssign = true,
+  canChangeStatus = true,
+  canResolve = true,
+  canClose = true,
+  canApprove = false,
+  canReject = false,
+  canReopen = false,
+  canCancel = false,
+  canWorklog = true,
+  canMilestone = true,
+  // No persisted TKT override contract exists in the current SharePoint
+  // snapshot; fail closed until a real capability is injected.
+  canOverrideSla = false,
+  onClose,
+  onTriage,
+  onSubmitTriage,
+  onAssign,
+  onSubmitAssignment,
+  onChangeStatus,
+  onStatusChange,
+  onResolve,
+  onCloseTicket,
+  onApprove,
+  onReject,
+  onReopen,
+  onCancel,
+  onWorklog,
+  onMilestone,
+}) => {
+  const [activeAction, setActiveAction] = React.useState<TicketActionType>(initialAction);
+  const [currentWizardStep, setCurrentWizardStep] = React.useState<1 | 2>(1);
+  const [error, setError] = React.useState<string | undefined>();
+  const [successMessage, setSuccessMessage] = React.useState<string | undefined>();
+  const [closeAfterSuccess, setCloseAfterSuccess] = React.useState(false);
+
+  const catalogMode = activeAction === "triage"
+    ? "triage"
+    : activeAction === "assign"
+      ? "assignment"
+      : "idle";
+
+  // Load catalog từ SharePoint backend qua catalogAdapter — xử lý async và sync prop tự động
+  const catalog = useTicketFormCatalog({
+    catalogAdapter,
+    includeTeamMembers: true,
+    severityOptions: severities,
+    priorityOptions,
+    activeProjectId: ticket?.supportProjectId,
+    mode: catalogMode,
+  });
+
+  // Effective severities come only from the current Project SLA coverage.
+  const effectiveSeverities = React.useMemo(() => {
+    return catalog.severities;
+  }, [catalog.severities]);
+
+  // Effective categories: prop → categoryOptions
+  const effectiveCategoryOptions = technologies.length > 0 ? technologies : categoryOptions;
+
+  // Effective ticket types: prop → adapter (Incident/Service Request/etc.) → ticket snapshot
+  // KHÔNG dùng triageOptions (SLA policies) làm ticket types
+  const effectiveTicketTypes = React.useMemo<readonly ITicketTriageOption[]>(() => {
+    if (ticketTypes.length > 0) return ticketTypes;
+    if (catalog.ticketTypes.length > 0 && ticket?.severityId && ticket.severity && ticket.supportProjectId !== undefined) {
+      return catalog.ticketTypes.map((t) => ({
+        key: t.value,
+        label: t.label,
+        severityId: ticket.severityId,
+        severity: ticket.severity,
+        supportProjectId: ticket.supportProjectId,
+      }));
+    }
+    if (ticket?.ticketType && ticket.severityId && ticket.severity && ticket.supportProjectId !== undefined) {
+      return [{ key: ticket.ticketType, label: ticket.ticketType, severityId: ticket.severityId, severity: ticket.severity, supportProjectId: ticket.supportProjectId }];
+    }
+    return [];
+  }, [ticketTypes, catalog.ticketTypes, ticket?.ticketType, ticket?.severityId, ticket?.severity, ticket?.supportProjectId]);
+
+  // Effective priorities: adapter → prop → ticket snapshot
+  const effectivePriorityOptions = React.useMemo(() => {
+    if (catalog.priorities.length > 0) return catalog.priorities;
+    if (priorityOptions.length > 0) return priorityOptions;
+    if (ticket?.priority) return [{ value: ticket.priority, label: ticket.priority }];
+    return [];
+  }, [catalog.priorities, priorityOptions, ticket?.priority]);
+
+  // Effective available teams: prop → loaded from SharePoint adapter
+  const effectiveAvailableTeams = React.useMemo(() => {
+    if (availableTeams.length > 0) return availableTeams;
+    if (catalog.supportTeams.length > 0) return catalog.supportTeams;
+    return [];
+  }, [availableTeams, catalog.supportTeams]);
+  const effectiveTeamMembers = catalog.teamMembers.length > 0 ? catalog.teamMembers : teamMembers;
+
+
+
+  React.useEffect(() => {
+    setActiveAction(initialAction);
+    setCurrentWizardStep(initialAction === "assign" ? 2 : 1);
+    setError(undefined);
+    setSuccessMessage(undefined);
+    setCloseAfterSuccess(false);
+  }, [initialAction, isOpen, ticket?.id]);
+
+  React.useEffect(() => {
+    if (!successMessage) return undefined;
+    const messageTimeoutId = setTimeout(() => {
+      setSuccessMessage(undefined);
+    }, SUCCESS_MESSAGE_TIMEOUT_MS);
+    const closeTimeoutId = closeAfterSuccess
+      ? setTimeout(onClose, ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS)
+      : undefined;
+    return () => {
+      clearTimeout(messageTimeoutId);
+      if (closeTimeoutId !== undefined) clearTimeout(closeTimeoutId);
+    };
+  }, [closeAfterSuccess, onClose, successMessage]);
+
+  if (!ticket) return null;
+
+  const currentStatusStr = (ticket.status as string) || "New";
+  const allows = (capability: string): boolean =>
+    !ticket.workflowCapabilities || ticket.workflowCapabilities[capability] === true;
+  const isNewStatus = currentStatusStr === "New";
+  const isAssigned = currentStatusStr === "Assigned" || currentStatusStr === "InProgress";
+  const effectiveCanTriage = canTriage && allows("canTriage") && (currentStatusStr === "New" || currentStatusStr === "Triage");
+  const effectiveCanAssign = canAssign && allows("canAssign") && currentStatusStr === "Triage";
+  const effectiveCanResolve = canResolve && allows("canResolve") && currentStatusStr === "InProgress";
+  const effectiveCanClose = canClose && allows("canClose") && currentStatusStr === "Resolved";
+  const effectiveCanWorklog = canWorklog && allows("canWorklog") && currentStatusStr === "InProgress";
+  const effectiveCanMilestone = canMilestone && allows("canMilestone") && currentStatusStr === "InProgress";
+
+  const panelTitle =
+    activeAction === "triage" || activeAction === "assign"
+      ? `Phân loại & Phân công ${ticket.ticketNumber || `#${ticket.id}`}`
+      : `Thao tác Ticket ${ticket.ticketNumber || `#${ticket.id}`}`;
+
+  // Handler: Triage submit — điều phối lời gọi callback sang parent
+  const handleTriageSubmit = async (values: ITriageFormValues): Promise<void> => {
+    setError(undefined);
+    try {
+      if (onSubmitTriage) {
+        await onSubmitTriage(ticket.id, values, ticket.version);
+      } else if (onTriage) {
+        if (!values.severityId || !values.severity || !ticket.supportProjectId) {
+          throw new Error("Không thể phân loại Ticket khi thiếu Project hoặc Severity hợp lệ.");
+        }
+        await onTriage(ticket.id, {
+          severityId: values.severityId,
+          severity: values.severity,
+          supportProjectId: ticket.supportProjectId,
+          categoryId: Number(values.categoryCode) || 0,
+          technology: values.technology,
+          ticketType: values.ticketType,
+          assignedTeamId: Number(values.selectedTeamCode) || undefined,
+        });
+      }
+      setSuccessMessage("Đã hoàn tất phân loại Ticket.");
+      if (canAssign && allows("canAssign")) {
+        setCurrentWizardStep(2);
+        setActiveAction("assign");
+      }
+    } catch (err) {
+      setError(toTicketUserMessage(err, "Không thể lưu kết quả phân loại."));
+      throw err;
+    }
+  };
+
+  // Handler: Assignment submit — điều phối lời gọi callback sang parent
+  const handleAssignmentSubmit = async (values: IAssignmentFormValues): Promise<void> => {
+    setError(undefined);
+    try {
+      if (onSubmitAssignment) {
+        await onSubmitAssignment(ticket.id, values, ticket.version);
+      } else if (onAssign) {
+        await onAssign(ticket.id, String(values.primaryAssigneeId));
+      }
+      setSuccessMessage("Đã phân công chuyên viên xử lý thành công.");
+      setCloseAfterSuccess(true);
+    } catch (err) {
+      setError(toTicketUserMessage(err, "Không thể phân công chuyên viên."));
+      throw err;
+    }
+  };
+
+  const handleBack = (): void => {
+    setError(undefined);
+    setSuccessMessage(undefined);
+    if (initialAction === "menu") {
+      setActiveAction("menu");
+      return;
+    }
+    onClose();
+  };
+
+  const customerDisplay = ticket.customerSnapshot?.name || ticket.customerSnapshot?.code || "Chưa xác định";
+  const projectDisplay = ticket.projectSnapshot?.name || ticket.projectSnapshot?.code || "Chưa gán";
+  const primaryAssigneeDisplay = ticket.assigneeEmail || "Chưa gán";
+
+  return (
+    <SidePanel isOpen={isOpen} title={panelTitle} onClose={onClose} width="wide">
+      {/* Thông tin tóm tắt Ticket */}
+      <div className={styles.ticketMeta}>
+        <h3>{ticket.ticketNumber || `#${ticket.id}`}</h3>
+        <span>
+          Trạng thái: <strong>{getTicketStatusLabel(currentStatusStr)}</strong>
+        </span>
+      </div>
+      <p className={styles.ticketSubject}>{ticket.summary}</p>
+      <dl className={styles.gridInfo}>
+        <div>
+          <dt>Người yêu cầu:</dt>
+          <dd>{ticket.requesterName || ticket.requesterEmail || "Chưa xác định"}</dd>
+        </div>
+        <div>
+          <dt>Khách hàng / Dự án:</dt>
+          <dd>{customerDisplay} / {projectDisplay}</dd>
+        </div>
+        <div>
+          <dt>Người xử lý chính:</dt>
+          <dd>{primaryAssigneeDisplay}</dd>
+        </div>
+        <div>
+          <dt>Mức độ (Severity):</dt>
+          <dd>{ticket.severity || `Mức ${ticket.severityId || "chưa chọn"}`}</dd>
+        </div>
+      </dl>
+
+      {error && <InlineAlert type="error" message={error} />}
+      {catalog.error && (
+        <div>
+          <InlineAlert type="error" message={`Không thể tải catalog SharePoint: ${catalog.error}`} />
+          <ActionButton iconName="Refresh" label="Thử lại tải dữ liệu" onClick={catalog.retry} variant="ghost" />
+        </div>
+      )}
+      {successMessage && <InlineAlert type="success" message={successMessage} />}
+
+      {/* Stepper điều hướng Phân loại → Phân công */}
+      {(activeAction === "triage" || activeAction === "assign") && (
+        <TicketStepperHeader
+          currentStep={currentWizardStep}
+          canNavigateToStep2={canAssign && (currentStatusStr === "Triage" || currentWizardStep === 2)}
+          onSelectStep={(step) => {
+            setCurrentWizardStep(step);
+            setActiveAction(step === 1 ? "triage" : "assign");
+          }}
+        />
+      )}
+
+      {/* Menu thao tác chính */}
+      {activeAction === "menu" && (
+        <TicketActionMenu
+          isNewStatus={isNewStatus}
+          isAssigned={isAssigned}
+          canTriage={effectiveCanTriage}
+          canAssign={effectiveCanAssign}
+          canChangeStatus={canChangeStatus && (allows("canWork") || allows("canWait"))}
+          canResolve={effectiveCanResolve}
+          canClose={effectiveCanClose}
+          canApprove={(canApprove || ticket.workflowCapabilities?.canApprove === true) && allows("canApprove")}
+          canReject={(canReject || ticket.workflowCapabilities?.canReject === true) && allows("canReject")}
+          canReopen={(canReopen || ticket.workflowCapabilities?.canReopen === true) && allows("canReopen")}
+          canCancel={(canCancel || ticket.workflowCapabilities?.canCancel === true) && allows("canCancel")}
+          canWorklog={effectiveCanWorklog}
+          canMilestone={effectiveCanMilestone}
+          onSelectAction={(action) => {
+            if (action === "triage") setCurrentWizardStep(1);
+            if (action === "assign") setCurrentWizardStep(2);
+            setActiveAction(action);
+          }}
+        />
+      )}
+
+      {/* Bước 1: Phân loại Ticket */}
+      {activeAction === "triage" && (
+        <TicketTriageStep
+          availableTeams={effectiveAvailableTeams}
+          canAssign={canAssign && allows("canAssign")}
+          canOverrideSla={canOverrideSla}
+          onClose={onClose}
+          onContinueToAssign={() => {
+            setCurrentWizardStep(2);
+            setActiveAction("assign");
+          }}
+          // Return the Promise so the Triage VM waits for SharePoint persistence
+          // before marking the step successful or moving to Assignment.
+          onSubmitTriage={handleTriageSubmit}
+          priorityOptions={effectivePriorityOptions}
+          resolveSlaConfiguration={catalogAdapter
+            ? (projectId, severityId) => catalogAdapter.resolveSlaConfiguration(projectId, severityId)
+            : undefined}
+          severities={effectiveSeverities}
+          slaConfigurationError={catalog.severities.length === 0
+            ? formatSlaConfigurationIssue(catalog.severityConfigurationIssues[0]?.code)
+            : undefined}
+          technologies={effectiveCategoryOptions}
+          ticket={ticket}
+          ticketTypes={effectiveTicketTypes}
+        />
+      )}
+
+      {/* Bước 2: Phân công Chuyên viên */}
+      {activeAction === "assign" && (
+        <TicketAssignmentStep
+          availableTeams={effectiveAvailableTeams}
+          proposedTeamId={ticket.assignedTeamId}
+          onBackToTriage={() => {
+            setCurrentWizardStep(1);
+            setActiveAction("triage");
+          }}
+          onSubmitAssignment={handleAssignmentSubmit}
+          teamMembers={effectiveTeamMembers}
+          ticket={ticket}
+        />
+      )}
+
+
+      {/* Nghiệp vụ: Cập nhật Trạng thái */}
+      {activeAction === "status" && (
+        <TicketStatusChangeForm
+          ticket={ticket}
+          onBack={handleBack}
+          onChangeStatus={onChangeStatus}
+          onStatusChange={onStatusChange}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          onError={setError}
+        />
+      )}
+
+      {/* Nghiệp vụ: Hoàn tất Xử lý */}
+      {activeAction === "resolve" && (
+        <TicketResolveForm
+          ticket={ticket}
+          onBack={handleBack}
+          onResolve={onResolve}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          onError={setError}
+        />
+      )}
+
+      {/* Nghiệp vụ: Đóng Phiếu Yêu cầu */}
+      {activeAction === "close" && (
+        <TicketCloseForm
+          ticket={ticket}
+          onBack={handleBack}
+          onCloseTicket={onCloseTicket}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          onError={setError}
+        />
+      )}
+
+      {activeAction === "approve" && onApprove && (
+        <TicketReasonActionForm
+          onBack={handleBack}
+          onError={setError}
+          onSubmit={(ticketId, note, expectedVersion) => onApprove(ticketId, note, expectedVersion)}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          placeholder="Nhập ghi chú phê duyệt (nếu có)..."
+          reasonRequired={false}
+          submitLabel="Phê duyệt đóng phiếu"
+          ticket={ticket}
+          title="Phê duyệt và đóng phiếu"
+        />
+      )}
+
+      {activeAction === "reject" && onReject && (
+        <TicketReasonActionForm
+          onBack={handleBack}
+          onError={setError}
+          onSubmit={(ticketId, reason, expectedVersion) => onReject(ticketId, reason, expectedVersion)}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          placeholder="Nhập lý do từ chối..."
+          submitLabel="Từ chối phê duyệt"
+          ticket={ticket}
+          title="Từ chối phê duyệt"
+        />
+      )}
+
+      {activeAction === "reopen" && onReopen && (
+        <TicketReasonActionForm
+          onBack={handleBack}
+          onError={setError}
+          onSubmit={(ticketId, reason, expectedVersion) => onReopen(ticketId, reason, expectedVersion)}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          placeholder="Nhập lý do mở lại Ticket..."
+          submitLabel="Mở lại Ticket"
+          ticket={ticket}
+          title="Mở lại Ticket"
+        />
+      )}
+
+      {activeAction === "cancel" && onCancel && (
+        <TicketReasonActionForm
+          onBack={handleBack}
+          onError={setError}
+          onSubmit={(ticketId, reason, expectedVersion) => onCancel(ticketId, reason, expectedVersion)}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          placeholder="Nhập lý do hủy Ticket..."
+          submitLabel="Hủy Ticket"
+          ticket={ticket}
+          title="Hủy Ticket"
+        />
+      )}
+
+      {activeAction === "worklog" && onWorklog && (
+        <TicketWorklogForm
+          onBack={handleBack}
+          onError={setError}
+          onSubmit={(ticketId, content, durationMinutes, expectedVersion) => onWorklog(ticketId, content, durationMinutes, expectedVersion)}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          ticket={ticket}
+        />
+      )}
+
+      {activeAction === "milestone" && onMilestone && (
+        <TicketMilestoneForm
+          onBack={handleBack}
+          onError={setError}
+          onSubmit={(ticketId, milestone, expectedVersion) => onMilestone(ticketId, milestone, expectedVersion)}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          ticket={ticket}
+        />
+      )}
+    </SidePanel>
+  );
+};
+
+function formatSlaConfigurationIssue(code?: string): string {
+  switch (code) {
+    case "NotEffective": return "Cấu hình SLA của dự án chưa có hiệu lực tại thời điểm hiện tại.";
+    case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Published.";
+    case "SeverityMismatch": return "Severity của mapping không khớp với SLA Definition.";
+    case "PriorityConflict": return "Có nhiều SLA cùng mức ưu tiên cho Project và Severity này.";
+    case "MissingCalendar": return "SLA Definition chưa được cấu hình lịch làm việc.";
+    case "NoMapping":
+    default: return "Dự án chưa có cấu hình SLA Published theo mức độ nghiêm trọng.";
+  }
+}

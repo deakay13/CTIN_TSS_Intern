@@ -38,6 +38,8 @@ const displayNameMap: Record<string, string> = {
   export: "Xuất báo cáo",
   plans: "Kế hoạch",
   "sla-policies": "Chính sách SLA",
+  tickets: "Phiếu yêu cầu",
+  new: "Tạo phiếu yêu cầu",
 };
 
 const getPageIcon = (pageName: string): string => {

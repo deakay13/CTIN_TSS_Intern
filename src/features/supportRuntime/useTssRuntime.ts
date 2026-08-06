@@ -8,14 +8,11 @@ import {
 } from "@config/EnvConfig";
 import type { ICurrentUser } from "@core/models";
 
-import { normalizeFrmRuntimeMode } from "./modules/frmRuntimeEnvironment";
 import { createTssRuntimeFactory } from "./TssRuntimeFactory";
+import { normalizeFrmRuntimeMode } from "./modules/frmRuntimeEnvironment";
 
 /** Resolves the configured TSS runtime before composing a route page. */
-export const useTssRuntime = (
-  context: WebPartContext,
-  currentUser: ICurrentUser,
-) => {
+export const useTssRuntime = (context: WebPartContext, currentUser: ICurrentUser) => {
   normalizeFrmRuntimeMode(ENV_TSS_FRM_DATA_SOURCE);
   const runtimeFactory = React.useMemo(
     () => createTssRuntimeFactory(ENV_TSS_DATA_SOURCE),

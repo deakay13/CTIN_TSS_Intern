@@ -1,0 +1,171 @@
+import type {
+  IIntakeTicketSourceGateway,
+  ITicketClosureFormGateway,
+  ITicketAccessGateway,
+  ITicketMasterDataGateway,
+  ITicketNotificationGateway,
+  ITicketRoutingGateway,
+  ITicketSlaGateway,
+  IMasterDataSnapshot,
+  ITicketCatalogGateway,
+  ITicketParticipantGateway,
+  ITicketActivityQuery,
+  ITicketApprovalQuery,
+  ITicketSlaReadGateway,
+  ITicketNotificationReadModel,
+  ITicketWorkflowCapabilities,
+} from "../../contracts/ITicketDependencyGateways";
+import type { ITicketActor, ITicketReadModel } from "../../contracts/ITicketContracts";
+
+export class MockTicketCatalogGateway implements ITicketCatalogGateway {
+  public async getCustomers() { return [{ id: 1, code: "CUS-1", name: "Customer 1", isActive: true }]; }
+  public async getProjects(customerId: number) { return [{ id: 2, customerId, code: "PRJ-2", name: "Project 2", isActive: true }]; }
+  public async getDevices(projectId: number) { return [{ id: 3, projectId, code: "DEV-3", serialNumber: "SN-3", isActive: true }]; }
+  public async resolveDeviceBySerial(serialNumber: string) { return serialNumber === "SN-3" ? { id: 3, projectId: 2, serialNumber } : undefined; }
+  public async getSeverities() { return [
+    { id: 1, code: "LOW", level: "Low", isActive: true },
+    { id: 2, code: "MEDIUM", level: "Medium", isActive: true },
+    { id: 3, code: "HIGH", level: "High", isActive: true },
+    { id: 4, code: "CRITICAL", level: "Critical", isActive: true },
+  ]; }
+  public async getPriorities() { return [
+    { code: "P1", name: "P1", sortOrder: 1, isActive: true },
+    { code: "P2", name: "P2", sortOrder: 2, isActive: true },
+    { code: "P3", name: "P3", sortOrder: 3, isActive: true },
+    { code: "P4", name: "P4", sortOrder: 4, isActive: true },
+  ]; }
+  public async getTicketTypes() { return [
+    { code: "Incident", name: "Incident", sortOrder: 1, isActive: true },
+    { code: "ServiceRequest", name: "Service Request", sortOrder: 2, isActive: true },
+    { code: "Problem", name: "Problem", sortOrder: 3, isActive: true },
+  ]; }
+}
+
+export class MockTicketParticipantGateway implements ITicketParticipantGateway {
+  public readonly items: Array<{ id: number; ticketId: number; login: string; role: "Assignee" | "Collaborator" | "Approver"; isActive: boolean }> = [];
+  public async list(ticketId: number) { return this.items.filter((item) => item.ticketId === ticketId); }
+  public async assign(ticketId: number, login: string, role: "Assignee" | "Collaborator" | "Approver") { this.items.push({ id: this.items.length + 1, ticketId, login, role, isActive: true }); }
+  public async deactivate(participantId: number) { const item = this.items.find((candidate) => candidate.id === participantId); if (item) item.isActive = false; }
+}
+
+export class MockTicketActivityQuery implements ITicketActivityQuery {
+  public readonly items: Array<{ id?: number; ticketId: number; type: string; actorId: string; occurredAt: Date; content?: string }> = [];
+  public async list(ticketId: number) { return this.items.filter((item) => item.ticketId === ticketId); }
+}
+
+export class MockTicketApprovalQuery implements ITicketApprovalQuery {
+  public async getPending(ticketId: number) { return { required: true, approverIds: [`approver-${ticketId}`] }; }
+}
+
+export class MockTicketSlaReadGateway implements ITicketSlaReadGateway {
+  public async get(_ticketId: number) { return { state: "OnTrack" as const }; }
+}
+
+export class MockTicketNotificationReadModel implements ITicketNotificationReadModel {
+  public readonly items: Array<{ ticketId: number; type: string; channel: "Email" | "Teams"; status: "Pending" | "Sent" | "Failed"; retryCount: number; error?: string }> = [];
+  public async list(ticketId: number) { return this.items.filter((item) => item.ticketId === ticketId); }
+}
+
+export class MockTicketWorkflowCapabilities implements ITicketWorkflowCapabilities {
+  public async get(actor: ITicketActor, ticket: ITicketReadModel) { return { canAssign: actor.roles.includes("Agent") || actor.roles.includes("TeamLead"), canWork: ticket.status === "InProgress", canWait: ticket.status === "InProgress", canResolve: ticket.status === "InProgress", canApprove: ticket.status === "PendingApproval", canReject: ticket.status === "PendingApproval", canClose: ticket.status === "Resolved", canReopen: ticket.status === "Closed", canCancel: ticket.status !== "Closed" && ticket.status !== "Cancelled", canEscalate: ticket.status !== "Closed" && ticket.status !== "Cancelled" }; }
+}
+
+export class MockTicketMasterDataGateway implements ITicketMasterDataGateway {
+  public readonly inactiveProjects = new Set<number>();
+  public readonly inactiveCustomers = new Set<number>();
+  public readonly deviceProjects = new Map<number, number>();
+  public async validateAndSnapshot(input: {
+    customerId: number;
+    projectId: number;
+    deviceId?: number;
+    severityId: number;
+    priority: string;
+    ticketType: string;
+  }): Promise<IMasterDataSnapshot> {
+    if (input.customerId <= 0 || input.projectId <= 0 || input.severityId <= 0) throw new Error("Master data identifiers must be positive.");
+    if (this.inactiveCustomers.has(input.customerId) || this.inactiveProjects.has(input.projectId)) throw new Error("Master data is inactive.");
+    if (input.deviceId !== undefined && this.deviceProjects.get(input.deviceId) !== input.projectId) throw new Error("Device does not belong to project.");
+    return {
+      ...input,
+      customerCode: `CUS-${input.customerId}`,
+      projectCode: `PRJ-${input.projectId}`,
+      projectName: `Project ${input.projectId}`,
+      customerName: `Customer ${input.customerId}`,
+      deviceCode: input.deviceId ? `DEV-${input.deviceId}` : undefined,
+      serialNumber: input.deviceId ? `SN-${input.deviceId}` : undefined,
+    };
+  }
+}
+
+export class MockTicketAccessGateway implements ITicketAccessGateway {
+  public readonly deniedUsers = new Set<string>();
+  public async canCreate(actor: ITicketActor): Promise<boolean> {
+    return actor.userId.trim().length > 0 && !this.deniedUsers.has(actor.userId);
+  }
+
+  public async canUpdate(actor: ITicketActor, _ticket: ITicketReadModel): Promise<boolean> {
+    return actor.userId.trim().length > 0 && !this.deniedUsers.has(actor.userId) && !actor.roles.includes("Viewer");
+  }
+}
+
+export class MockTicketRoutingGateway implements ITicketRoutingGateway {
+  public async suggestTeam(input: { projectId: number; severityId?: number; ticketType?: string; technology?: string }): Promise<number | undefined> {
+    return input.projectId > 0 ? 1 : undefined;
+  }
+}
+
+export class MockTicketSlaGateway implements ITicketSlaGateway {
+  public readonly calls: string[] = [];
+  public readonly states = new Map<number, string>();
+
+  public async validateConfiguration(_ticket: ITicketReadModel): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
+    return { policyCode: "TEST-SLA", slaCodeVersion: "1", policyVersion: 1, state: "OnTrack" };
+  }
+
+  public async start(ticket: ITicketReadModel): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
+    this.calls.push(`start:${ticket.id}`);
+    this.states.set(ticket.id, "OnTrack");
+    return this.validateConfiguration(ticket);
+  }
+
+  public async signalMilestone(ticketId: number, milestone: string): Promise<void> {
+    this.calls.push(`milestone:${ticketId}:${milestone}`);
+  }
+
+  public async pause(ticketId: number, reason: string): Promise<void> {
+    this.calls.push(`pause:${ticketId}:${reason}`);
+    this.states.set(ticketId, "Paused");
+  }
+
+  public async resume(ticketId: number): Promise<void> {
+    this.calls.push(`resume:${ticketId}`);
+    this.states.set(ticketId, "OnTrack");
+  }
+}
+
+export class MockTicketNotificationGateway implements ITicketNotificationGateway {
+  public readonly events: Array<{ ticketId: number; type: string; actorId: string }> = [];
+  public failNext = false;
+  public readonly outbox: Array<{ ticketId: number; type: string; actorId: string; status: "Sent" | "Failed" }> = [];
+
+  public async notify(event: { ticketId: number; type: string; actorId: string }): Promise<void> {
+    if (this.failNext) { this.failNext = false; this.outbox.push({ ...event, status: "Failed" }); throw new Error("Mock notification transport failed."); }
+    this.events.push(event);
+    this.outbox.push({ ...event, status: "Sent" });
+  }
+}
+
+export class MockTicketClosureFormGateway implements ITicketClosureFormGateway {
+  public readonly submitted = new Map<number, number>();
+  public async validate(ticketId: number, responseId?: number): Promise<{ valid: boolean; responseId?: number }> {
+    if (ticketId > 0 && responseId && responseId > 0) this.submitted.set(ticketId, responseId);
+    return { valid: ticketId > 0 && !!responseId && responseId > 0, responseId };
+  }
+}
+
+export class MockIntakeTicketSourceGateway implements IIntakeTicketSourceGateway {
+  public readonly statuses = new Map<string, string>();
+  public async isConfirmed(sourceId: string): Promise<boolean> { return sourceId === "Manual" || sourceId === "Portal" || this.statuses.get(sourceId) === "Confirmed"; }
+  public confirm(sourceId: string): void { this.statuses.set(sourceId, "Confirmed"); }
+}
+

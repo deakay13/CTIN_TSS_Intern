@@ -27,14 +27,17 @@ const buttonStyles: Record<string, React.CSSProperties> = {
     primary: {
         background: "linear-gradient(135deg, #006aad 0%, #004a7a 100%)",
         color: "#ffffff",
+        border: "1px solid transparent",
     },
     secondary: {
-        background: "#64748b",
-        color: "#ffffff",
+        background: "#ffffff",
+        color: "#334155",
+        border: "1px solid #cbd5e1",
     },
     danger: {
         background: "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
         color: "#ffffff",
+        border: "1px solid transparent",
     },
     ghost: {
         background: "transparent",
@@ -54,6 +57,7 @@ export const ModalButton: React.FC<IModalButtonProps> = ({
     children,
     disabled,
     style,
+    className,
     ...props
 }) => {
     const variantStyle = buttonStyles[variant] || buttonStyles.secondary;
@@ -61,8 +65,19 @@ export const ModalButton: React.FC<IModalButtonProps> = ({
     return (
         <button type="button"
             {...props}
+            className={className}
             disabled={disabled || loading}
             style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "8px 16px",
+                borderRadius: "6px",
+                fontSize: "14px",
+                fontWeight: 500,
+                minHeight: "36px",
+                transition: "all 0.2s ease",
+                boxSizing: "border-box",
                 ...variantStyle,
                 opacity: disabled || loading ? 0.6 : 1,
                 cursor: disabled || loading ? "not-allowed" : "pointer",

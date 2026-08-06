@@ -1,7 +1,8 @@
 
 require("./TicketWorkflowActions.module.css");
 const styles = {
-  actions: 'actions_231ff6df'
+  actions: 'actions_dad687ea',
+  field: 'field_dad687ea'
 };
 
 export default styles;

@@ -304,6 +304,44 @@ export default class SlaControlWorkflowService {
     if (aggregate.events.some((current) => current.eventKey === event.eventKey)) {
       return { snapshot, events: aggregate.events };
     }
-    return { snapshot, events: [...aggregate.events, event] };
+    return {
+      snapshot,
+      events: [...aggregate.events, {
+        ...event,
+        previousValueJson: event.previousValueJson || this.auditSnapshot(aggregate.snapshot),
+        newValueJson: event.newValueJson || this.auditEvent(event, snapshot),
+      }],
+    };
+  }
+
+  private auditEvent(event: ITicketSlaEvent, snapshot: ITicketSlaSnapshot): string {
+    return JSON.stringify({
+      event: {
+        type: event.type,
+        actor: event.actor,
+        state: event.state,
+        target: event.target,
+        detail: event.detail,
+      },
+      snapshot: JSON.parse(this.auditSnapshot(snapshot)),
+    });
+  }
+
+  private auditSnapshot(snapshot: ITicketSlaSnapshot): string {
+    return JSON.stringify({
+      state: snapshot.state,
+      policyId: snapshot.projection?.policy.id,
+      policyVersion: snapshot.projection?.policy.version,
+      pauseReason: snapshot.projection?.pauseReason || null,
+      activePause: snapshot.activePause || null,
+      pauseHistory: snapshot.pauseHistory,
+      actuals: snapshot.actuals,
+      lastRecalculation: snapshot.lastRecalculation,
+      dueAt: Object.keys(snapshot.projection?.clocks || {}).reduce<Record<string, string>>((result, key) => {
+        const clock = snapshot.projection?.clocks[key as keyof NonNullable<ITicketSlaSnapshot["projection"]>["clocks"]];
+        if (clock) result[key] = clock.dueAt.toISOString();
+        return result;
+      }, {}),
+    });
   }
 }

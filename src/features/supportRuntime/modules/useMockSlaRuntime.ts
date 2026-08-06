@@ -11,6 +11,7 @@ import type {
   ISlaPolicy,
   ISlaPolicyCatalog,
 } from "@features/supportSla";
+import type { SlaTicketGatewayAdapter, SlaTicketResolutionFacade } from "@features/supportSla";
 import { useMockSlaPolicySnapshot } from "../useMockSlaPolicySnapshot";
 
 export interface ISlaRuntime {
@@ -18,6 +19,8 @@ export interface ISlaRuntime {
   slaAdministrationDataSource: ISlaAdministrationDataSource;
   slaPolicies: readonly ISlaPolicy[];
   slaPolicyCatalog: ISlaPolicyCatalog;
+  slaTicketFacade?: SlaTicketResolutionFacade;
+  slaTicketGateway?: SlaTicketGatewayAdapter;
 }
 
 /**

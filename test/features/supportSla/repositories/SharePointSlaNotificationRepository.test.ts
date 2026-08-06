@@ -1,0 +1,62 @@
+import {
+  SharePointSlaNotificationRepository,
+  type ISlaNotificationOutboxRecord,
+} from "@features/supportSla";
+
+const record = (): ISlaNotificationOutboxRecord => ({
+  idempotencyKey: "sla:1:2:3:response:EscalateL1:Email",
+  ticketSlaId: 11,
+  ticketId: 10,
+  ticketCode: "TSS-10",
+  projectId: 12,
+  policyId: 13,
+  policyVersion: 2,
+  warningRuleId: 14,
+  target: "response",
+  action: "EscalateL1",
+  channel: "Email",
+  recipients: ["lead@example.test"],
+  status: "Pending",
+  retryCount: 0,
+  maxRetries: 5,
+  nextAttemptAt: new Date("2026-07-30T00:00:00.000Z"),
+  createdAt: new Date("2026-07-30T00:00:00.000Z"),
+  updatedAt: new Date("2026-07-30T00:00:00.000Z"),
+});
+
+describe("SharePointSlaNotificationRepository", () => {
+  it("writes the SLA contract and uses a unique idempotency lookup before append", async () => {
+    const repository = new SharePointSlaNotificationRepository({} as never);
+    jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
+    const add = jest.spyOn(repository, "addItem").mockResolvedValue({ Id: 25 });
+
+    await expect(repository.appendIfAbsent(record())).resolves.toMatchObject({ created: true, record: { id: 25 } });
+    expect(add).toHaveBeenCalledWith("TSS_NotificationLogs", expect.objectContaining({
+      SourceModule: "SLA", IdempotencyKey: record().idempotencyKey,
+      TicketIdId: 10, TicketSLAIdId: 11, ProjectIdId: 12,
+      SLADefinitionIdId: 13, WarningRuleIdId: 14,
+      ActionType: "EscalateL1", Status: "Pending",
+      RecipientsJson: JSON.stringify(["lead@example.test"]),
+    }));
+  });
+
+  it("uses the SourceModule, Status and NextAttemptAt indexes for a bounded due query", async () => {
+    const repository = new SharePointSlaNotificationRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
+
+    await repository.getDue(new Date("2026-07-30T01:00:00.000Z"), 100);
+
+    expect(getItems).toHaveBeenCalledWith("TSS_NotificationLogs", expect.objectContaining({
+      filter: expect.stringContaining("SourceModule eq 'SLA' and (Status eq 'Pending' or Status eq 'Failed') and NextAttemptAt le '2026-07-30T01:00:00.000Z'"),
+      top: 100,
+      orderBy: [{ field: "NextAttemptAt", ascending: true }, { field: "Id", ascending: true }],
+    }));
+  });
+
+  it("fails closed when a shared notification row is malformed", async () => {
+    const repository = new SharePointSlaNotificationRepository({} as never);
+    jest.spyOn(repository, "getItems").mockResolvedValue({ items: [{ Id: 1, SourceModule: "SLA", RecipientsJson: "not-json" }] });
+
+    await expect(repository.getDue(new Date("2026-07-30T01:00:00.000Z"), 1)).rejects.toThrow("SLA_NOTIFICATION_OUTBOX_INVALID");
+  });
+});

@@ -30,6 +30,8 @@ type DataTableProps<T> = {
   emptyTitle?: string;
   emptyDescription?: string;
   wrapperStyle?: React.CSSProperties;
+  /** Controls whether vertical wheel scrolling chains to the containing page. */
+  scrollMode?: "contained" | "page";
   groupBy?: (item: T) => string;
   onRowClick?: (item: T) => void;
   onContextMenu?: (e: React.MouseEvent, item: T) => void;
@@ -169,6 +171,7 @@ function DataTable<T>({
   emptyTitle = "No data",
   emptyDescription = "Try adjusting your filter or search keyword.",
   wrapperStyle,
+  scrollMode = "contained",
   groupBy,
   onRowClick,
   onContextMenu,
@@ -407,6 +410,10 @@ function DataTable<T>({
     return keys;
   }, [groupedItems, sortGroups]);
 
+  const scrollStyle: React.CSSProperties = scrollMode === "page"
+    ? { overscrollBehaviorY: "auto" }
+    : {};
+
   // Wrap onRowClick to prevent firing after drag-scroll
   const safeRowClick = React.useCallback((item: T) => {
     if (dragState.current.didDrag) {
@@ -421,7 +428,7 @@ function DataTable<T>({
       <div
         ref={setWrapperElement}
         className={`${styles.tableWrapper} ${compact ? styles.tableWrapperCompact : ""}`}
-        style={wrapperStyle}
+        style={{ ...wrapperStyle, ...scrollStyle }}
       >
         <table className={styles.table}>
           <thead>
@@ -528,7 +535,7 @@ function DataTable<T>({
     <div
       ref={setWrapperElement}
       className={`${styles.tableWrapper} ${compact ? styles.tableWrapperCompact : ""} ${isScrolled ? styles.scrolled : ""}`}
-      style={{ ...wrapperStyle, cursor: "grab" }}
+      style={{ ...wrapperStyle, ...scrollStyle, cursor: "grab" }}
       onScroll={handleScroll}
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}

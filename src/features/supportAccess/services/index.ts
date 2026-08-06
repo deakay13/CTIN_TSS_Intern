@@ -5,3 +5,5 @@ export * from './M365GroupMembershipUnavailableProvider';
 export * from './PermissionPreviewEntityProviderRegistry';
 export * from './IDataScopeCatalogSearchProvider';
 export * from './MockDataScopeCatalogSearchProvider';
+export * from './IDataScopePreviewDataSource';
+export * from './DataScopePreviewService';

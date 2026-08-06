@@ -17,6 +17,11 @@ import type { IReportFilterOptionSnapshot } from "../../../../src/features/repor
 import type { IReportDashboardVM } from "../../../../src/features/reporting/viewmodels/useReportDashboardVM";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
 
+const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
+if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
+  Object.assign(testDocument.body, { getAttribute: () => null });
+}
+
 initializeIcons(undefined, { disableWarnings: true });
 setResponsiveMode(ResponsiveMode.large);
 
@@ -28,6 +33,20 @@ if (typeof globalThis.window === "undefined") {
     },
   });
 }
+const testWindow = globalThis.window as unknown as {
+  FabricConfig?: unknown;
+  setTimeout?: unknown;
+  clearTimeout?: unknown;
+  addEventListener?: unknown;
+  removeEventListener?: unknown;
+};
+Object.assign(testWindow, {
+  FabricConfig: { disableFocusRects: true },
+  setTimeout: (callback: () => void) => { callback(); return 0; },
+  clearTimeout: () => undefined,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+});
 
 const query = new ReportQueryService().createDefaultQuery(
   new Date("2026-07-31T10:00:00.000Z"),
@@ -139,7 +158,7 @@ describe("ReportFilterPanel", () => {
     ]);
     expect(renderer.root.findAllByType(DatePicker).map((control) => control.props.label)).toEqual([
       "Từ ngày",
-      "Đến trước ngày",
+      "Đến ngày",
     ]);
     expect(renderer.root.findByProps({ "data-layout": "report-filter-panel" }).props.role)
       .toBe("region");
@@ -174,15 +193,16 @@ describe("ReportFilterPanel", () => {
 
     expect(vm.updateDraftDateRange).toHaveBeenNthCalledWith(1, {
       fromInclusive: "2026-06-14T17:00:00.000Z",
-      toExclusive: "2026-07-30T17:00:00.000Z",
+      toExclusive: "2026-07-31T10:00:00.000Z",
       timeZone: "Asia/Ho_Chi_Minh",
     });
     expect(vm.updateDraftDateRange).toHaveBeenNthCalledWith(2, {
-      fromInclusive: "2026-06-30T17:00:00.000Z",
-      toExclusive: "2026-07-15T17:00:00.000Z",
+      fromInclusive: "2026-07-01T17:00:00.000Z",
+      toExclusive: "2026-07-16T17:00:00.000Z",
       timeZone: "Asia/Ho_Chi_Minh",
     });
   });
+
 
   it("disables Apply and announces an invalid date range next to the filters", () => {
     const renderer = renderPanel(createVM({

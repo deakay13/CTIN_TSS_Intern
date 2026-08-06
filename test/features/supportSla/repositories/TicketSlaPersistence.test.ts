@@ -73,14 +73,17 @@ describe("Ticket SLA SharePoint persistence", () => {
     const saved = await repository.append(event);
 
     expect(getItems).toHaveBeenCalledWith("TSS_TicketSLAEvents", expect.objectContaining({
-      filter: "Title eq '99:SLA_STARTED:ticket:2'",
+      filter: "IdempotencyKey eq '99:SLA_STARTED:ticket:2'",
+      select: ["Id", "IdempotencyKey"],
       top: 1,
     }));
-    expect(addItem).toHaveBeenCalledWith("TSS_TicketSLAEvents", {
+    expect(addItem).toHaveBeenCalledWith("TSS_TicketSLAEvents", expect.objectContaining({
       Title: event.eventKey,
+      TicketIdId: 99,
       TicketSLAIdId: 44,
-      EventType: "SLA_STARTED",
-    });
+      EventType: "START",
+      IdempotencyKey: event.eventKey,
+    }));
     expect(saved.id).toBe(55);
   });
 
@@ -91,7 +94,7 @@ describe("Ticket SLA SharePoint persistence", () => {
     await repository.getByTicketSlaId(44, 99);
 
     expect(getAllItems).toHaveBeenCalledWith("TSS_TicketSLAEvents", expect.objectContaining({
-      expand: ["TicketSLAId", "Author"],
+      expand: ["TicketId", "TicketSLAId", "Author"],
       filter: "TicketSLAIdId eq 44",
       top: 200,
     }));

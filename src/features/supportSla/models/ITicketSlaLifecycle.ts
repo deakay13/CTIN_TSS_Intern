@@ -26,7 +26,12 @@ export const TICKET_SLA_EVENT_TYPES = [
   "SLA_STARTED",
   "SLA_NOT_CONFIGURED",
   "FIRST_RESPONSE_RECORDED",
+  "ONSITE_RECORDED",
+  "WORKAROUND_RECORDED",
   "TICKET_RESOLVED",
+  "TICKET_CLOSED",
+  "TICKET_REOPENED",
+  "TICKET_CANCELLED",
   "SLA_WARNING",
   "SLA_AT_RISK",
   "SLA_BREACHED",
@@ -47,12 +52,16 @@ export interface ITicketSlaCalendarSnapshot {
   timeZone: string;
   workingPeriods: IBusinessCalendar["workingPeriods"];
   holidays: IBusinessCalendar["holidays"];
+  specialWorkdays?: IBusinessCalendar["specialWorkdays"];
 }
 
 export interface ITicketSlaActuals {
   firstResponseAt?: Date;
+  onsiteAt?: Date;
+  workaroundAt?: Date;
   responseMinutesActual?: number;
   resolvedAt?: Date;
+  closedAt?: Date;
   resolutionMinutesActual?: number;
 }
 
@@ -60,10 +69,20 @@ export interface ITicketSlaSnapshot {
   id?: number;
   ticketId: number;
   ticketCode: string;
+  /** Immutable SharePoint definition lookup used to rehydrate the snapshot after refresh. */
+  policyId?: number;
+  policyCode?: string;
+  policyVersion?: number;
+  slaCodeVersion?: string;
   projectId: number;
+  /** SharePoint ProjectId lookup display value (ProjectCode). */
+  projectCode?: string;
+  /** SharePoint project display name resolved from the ProjectId lookup. */
+  projectName?: string;
   severity: TicketSeverity;
   state: TicketSlaLifecycleState;
   projection?: ITicketSla;
+  persistedDueAt?: Partial<Record<TicketSlaTarget, Date>>;
   calendarSnapshot?: ITicketSlaCalendarSnapshot;
   actuals: ITicketSlaActuals;
   activePause?: ISlaPauseRecord;
@@ -81,12 +100,17 @@ export interface ITicketSlaEvent {
   ticketId: number;
   ticketCode: string;
   projectId: number;
+  projectCode?: string;
+  projectName?: string;
   type: TicketSlaEventType;
   occurredAt: Date;
   actor: string;
   target?: TicketSlaTarget;
   state: TicketSlaLifecycleState;
   detail?: string;
+  /** Immutable audit payloads persisted to TSS_TicketSLAEvents. */
+  previousValueJson?: string;
+  newValueJson?: string;
 }
 
 export interface ITicketSlaAggregate {
@@ -101,6 +125,8 @@ export interface IStartTicketSlaInput {
   severity: TicketSeverity;
   openedAt: Date;
   actor: string;
+  priority?: number;
+  ticketType?: string;
   policies: readonly ISlaPolicyAdministrationRecord[];
   mappings: readonly ISlaProjectSlaMapping[];
   projectionCalendar?: ISlaProjectionCalendar;
@@ -132,11 +158,13 @@ export interface ITicketSlaReadModel {
 }
 
 export interface ITicketSlaRepository {
+  getAll?(): Promise<readonly ITicketSlaSnapshot[]>;
   getByTicketId(ticketId: number): Promise<ITicketSlaSnapshot | undefined>;
   save(snapshot: ITicketSlaSnapshot): Promise<ITicketSlaSnapshot>;
 }
 
 export interface ITicketSlaEventRepository {
+  getAll?(): Promise<readonly ITicketSlaEvent[]>;
   getByTicketSlaId(ticketSlaId: number, ticketId: number): Promise<readonly ITicketSlaEvent[]>;
   append(event: ITicketSlaEvent): Promise<ITicketSlaEvent>;
 }

@@ -138,6 +138,7 @@ implements ISlaAdministrationDataSource {
       calendars,
       mappings: this.mappings.map((mapping) => ({ ...mapping })),
       ticketSla,
+      ticketSlas: [ticketSla],
       notificationLogs,
     };
   }

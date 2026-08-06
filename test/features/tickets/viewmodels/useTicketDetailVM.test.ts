@@ -50,4 +50,29 @@ describe("useTicketDetailVM", () => {
     expect(dataSource.loadTicket).toHaveBeenCalledTimes(2);
     expect(dataSource.loadEvents).toHaveBeenCalledTimes(2);
   });
+
+  it("reloads the latest Ticket after a concurrency conflict and retains the command error", async () => {
+    let currentTicket = createTicket({ version: '\"3\"' });
+    const dataSource: ITicketDetailDataSource = {
+      loadTicket: jest.fn().mockImplementation(async () => currentTicket),
+      loadEvents: jest.fn().mockResolvedValue([createEvent()]),
+    };
+    const hook = await renderHook(
+      () => useTicketDetailVM({ ticketId: 11, dataSource }),
+      {},
+    );
+    const command = jest.fn().mockImplementation(async () => {
+      currentTicket = createTicket({ version: '\"4\"' });
+      throw new Error("Ticket version has changed.");
+    });
+
+    await act(async () => {
+      await hook.getResult().runCommand(command);
+    });
+
+    expect(hook.getResult().ticket?.version).toBe('\"4\"');
+    expect(hook.getResult().error).toBe("Ticket version has changed.");
+    expect(dataSource.loadTicket).toHaveBeenCalledTimes(2);
+    expect(dataSource.loadEvents).toHaveBeenCalledTimes(2);
+  });
 });

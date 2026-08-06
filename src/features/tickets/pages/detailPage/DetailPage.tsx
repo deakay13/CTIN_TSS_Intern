@@ -1,15 +1,16 @@
 import * as React from "react";
 
+import { InlineAlert } from "@core/ui/InlineAlert";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import { RmaCaseOpenForm } from "@features/assets";
-import { getAllowedTicketTransitions } from "@features/tickets";
+import { getAllowedTktTransitions } from "../../services/policies/TicketTransitionPolicy";
+import type { TktStatus } from "../../contracts/ITicketContracts";
 
+import { TicketDetailSummary } from "../../components/TicketDetailSummary/TicketDetailSummary";
 import { TicketTimeline } from "../../components/TicketTimeline/TicketTimeline";
-import {
-  TicketWorkflowActions,
-  type ITicketWorkflowActionsProps,
-} from "../../components/TicketWorkflowActions/TicketWorkflowActions";
+import { TicketWorkflowActions, type ITicketWorkflowActionsProps } from "../../components/TicketWorkflowActions/TicketWorkflowActions";
+import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
 import { useTicketDetailVM, type ITicketDetailDataSource } from "../../viewmodels/useTicketDetailVM";
 
 export interface ITicketDetailPageProps {
@@ -21,57 +22,54 @@ export interface ITicketDetailPageProps {
 
 export interface IRmaOpenActions {
   getOriginalSerialNumber(assetId: number): string | undefined;
-  onOpen(
-    ticketId: number,
-    assetId: number,
-    originalSerialNumber: string,
-    vendorCaseReference?: string,
-  ): Promise<void> | void;
+  onOpen(ticketId: number, assetId: number, originalSerialNumber: string, vendorCaseReference?: string): Promise<void> | void;
 }
 
-export const DetailPage: React.FC<ITicketDetailPageProps> = ({
-  ticketId,
-  dataSource,
-  workflowActions,
-  rmaOpenActions,
-}) => {
+export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSource, workflowActions, rmaOpenActions }) => {
   const vm = useTicketDetailVM({ ticketId, dataSource });
 
-  if (vm.isLoading) return <PageState kind="loading" message="Đang tải yêu cầu hỗ trợ..." />;
-  if (vm.error) return <PageState kind="error" message={vm.error} />;
-  if (!vm.ticket) return <PageState kind="empty" message="Không tìm thấy yêu cầu hỗ trợ." />;
+  if (vm.isLoading && !vm.ticket) return <PageState kind="loading" message="Đang tải phiếu yêu cầu..." />;
+  if (vm.error && !vm.ticket) return <PageState action={{ label: "Thử lại", onClick: () => void vm.reload() }} kind="error" message={vm.error} />;
+  if (!vm.ticket) return <PageState kind="empty" message="Không tìm thấy phiếu yêu cầu." />;
+
   const rmaAssetId = vm.ticket.assetId;
   const rmaOriginalSerialNumber = rmaOpenActions && rmaAssetId !== undefined
     ? rmaOpenActions.getOriginalSerialNumber(rmaAssetId)
     : undefined;
 
   return (
-    <PageLayout title={vm.ticket.ticketNumber} description={vm.ticket.summary}>
-      <p>{vm.ticket.status} · {vm.ticket.region}</p>
-      {workflowActions && (
-        <TicketWorkflowActions
-          {...workflowActions}
-          ticket={vm.ticket}
-          availableStatuses={getAllowedTicketTransitions(vm.ticket.status)}
-          isExecuting={vm.isRunningCommand}
-          onTriage={workflowActions.onTriage && ((selection) => vm.runCommand(async () => { await workflowActions.onTriage!(selection); }))}
-          onAssign={workflowActions.onAssign && ((assigneeEmail) => vm.runCommand(async () => { await workflowActions.onAssign!(assigneeEmail); }))}
-          onChangeStatus={workflowActions.onChangeStatus && ((status) => vm.runCommand(async () => { await workflowActions.onChangeStatus!(status); }))}
-          onResolve={workflowActions.onResolve && ((resolutionSummary) => vm.runCommand(async () => { await workflowActions.onResolve!(resolutionSummary); }))}
-          onClose={workflowActions.onClose && ((closureEvidence) => vm.runCommand(async () => { await workflowActions.onClose!(closureEvidence); }))}
-        />
-      )}
-      {rmaOpenActions && rmaAssetId !== undefined && rmaOriginalSerialNumber && (
-        <RmaCaseOpenForm
-          ticketId={vm.ticket.id}
-          assetId={rmaAssetId}
-          originalSerialNumber={rmaOriginalSerialNumber}
-          onOpen={(openedTicketId, assetId, serialNumber, vendorCaseReference) => vm.runCommand(async () => {
-            await rmaOpenActions.onOpen(openedTicketId, assetId, serialNumber, vendorCaseReference);
-          })}
-        />
-      )}
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      <InlineAlert type="error" message={vm.error} />
+      <TicketDetailSummary ticket={vm.ticket} />
+      {workflowActions && <TicketWorkflowActions
+        {...workflowActions}
+        capabilities={vm.capabilities}
+        availableStatuses={getAllowedTktTransitions(vm.ticket.status as unknown as TktStatus)}
+        isExecuting={vm.isRunningCommand}
+        onAssign={workflowActions.onAssign && ((assigneeEmail) => vm.runCommand(async () => { await workflowActions.onAssign!(assigneeEmail); }))}
+        onChangeStatus={workflowActions.onChangeStatus && ((status, note, waitingReason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onChangeStatus!(status, note, waitingReason, expectedVersion || vm.ticket?.version); }))}
+        onClose={workflowActions.onClose && ((closureEvidence, expectedVersion) => vm.runCommand(async () => { await workflowActions.onClose!(closureEvidence, expectedVersion || vm.ticket?.version); }))}
+        onApprove={workflowActions.onApprove && ((note, expectedVersion) => vm.runCommand(async () => { await workflowActions.onApprove!(note, expectedVersion || vm.ticket?.version); }))}
+        onReject={workflowActions.onReject && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onReject!(reason, expectedVersion || vm.ticket?.version); }))}
+        onReopen={workflowActions.onReopen && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onReopen!(reason, expectedVersion || vm.ticket?.version); }))}
+        onCancel={workflowActions.onCancel && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onCancel!(reason, expectedVersion || vm.ticket?.version); }))}
+        onWorklog={workflowActions.onWorklog && ((content, durationMinutes, expectedVersion) => vm.runCommand(async () => { await workflowActions.onWorklog!(content, durationMinutes, expectedVersion || vm.ticket?.version); }))}
+        onMilestone={workflowActions.onMilestone && ((milestone: TicketManualMilestone, expectedVersion) => vm.runCommand(async () => { await workflowActions.onMilestone!(milestone, expectedVersion || vm.ticket?.version); }))}
+        onResolve={workflowActions.onResolve && ((resolutionSummary, rootCauseCode, expectedVersion) => vm.runCommand(async () => { await workflowActions.onResolve!(resolutionSummary, rootCauseCode, expectedVersion || vm.ticket?.version); }))}
+        onTriage={workflowActions.onTriage && ((selection) => vm.runCommand(async () => { await workflowActions.onTriage!(selection); }))}
+        onSubmitTriage={workflowActions.onSubmitTriage && ((values, expectedVersion) => vm.runCommand(async () => { await workflowActions.onSubmitTriage!(values, expectedVersion || vm.ticket?.version); }))}
+        onSubmitAssignment={workflowActions.onSubmitAssignment && ((values, expectedVersion) => vm.runCommand(async () => { await workflowActions.onSubmitAssignment!(values, expectedVersion || vm.ticket?.version); }))}
+        ticket={vm.ticket}
+      />}
+      {rmaOpenActions && rmaAssetId !== undefined && rmaOriginalSerialNumber && <RmaCaseOpenForm
+        assetId={rmaAssetId}
+        onOpen={(openedTicketId, assetId, serialNumber, vendorCaseReference) => vm.runCommand(async () => {
+          await rmaOpenActions.onOpen(openedTicketId, assetId, serialNumber, vendorCaseReference);
+        })}
+        originalSerialNumber={rmaOriginalSerialNumber}
+        ticketId={vm.ticket.id}
+      />}
       <TicketTimeline events={vm.events} />
-    </PageLayout>
+    </div>
   );
 };

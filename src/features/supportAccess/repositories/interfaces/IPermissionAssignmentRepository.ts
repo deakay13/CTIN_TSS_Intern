@@ -10,5 +10,6 @@ export interface IPermissionAssignmentRepository {
   getPreviewAssignments(principalKeys: string[]): Promise<IPermissionPreviewAssignmentLoad>;
   getAllAssignments(): Promise<PermissionAssignment[]>;
   createAssignment(assignment: Omit<PermissionAssignment, 'id'>): Promise<PermissionAssignment>;
+  updateAssignment(id: number | string, updates: Partial<PermissionAssignment>): Promise<PermissionAssignment>;
   deactivateAssignment(id: number | string): Promise<void>;
 }

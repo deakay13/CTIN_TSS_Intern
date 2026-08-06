@@ -62,7 +62,7 @@ describe("SharePointReportSavedViewRepository", () => {
 
     expect(result.map((item: { readonly id: number }) => item.id)).toEqual([9, 10]);
     expect(getItems).toHaveBeenCalledWith("TSS_ReportSavedViews", expect.objectContaining({
-      select: ["Id", "@odata.etag", "ViewName", "Owner/EMail", "ReportType", "FilterJson", "SharedScope"],
+      select: ["Id", "ViewName", "Owner/EMail", "ReportType", "FilterJson", "SharedScope"],
       expand: ["Owner"],
       filter: "(OwnerId eq 42 or SharedScope eq 'Support.Team.A')",
       orderBy: [{ field: "ViewName", ascending: true }, { field: "Id", ascending: true }],

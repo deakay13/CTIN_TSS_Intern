@@ -10,6 +10,10 @@ import ReportSlaTimelineReport from "../../../../src/features/reporting/componen
 import ReportWorkloadReport from "../../../../src/features/reporting/components/phase2/ReportWorkloadReport";
 import { options, query } from "../helpers/reportPhase2Fixtures";
 
+const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
+if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
+  Object.assign(testDocument.body, { getAttribute: () => null });
+}
 initializeIcons(undefined, { disableWarnings: true });
 
 class TestAbortSignal {
@@ -38,6 +42,20 @@ if (typeof globalThis.window === "undefined") {
     },
   });
 }
+const testWindow = globalThis.window as unknown as {
+  FabricConfig?: unknown;
+  setTimeout?: unknown;
+  clearTimeout?: unknown;
+  addEventListener?: unknown;
+  removeEventListener?: unknown;
+};
+Object.assign(testWindow, {
+  FabricConfig: { disableFocusRects: true },
+  setTimeout: (callback: () => void) => { callback(); return 0; },
+  clearTimeout: () => undefined,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+});
 
 const services: IReportPhase2Services = {
   drilldown: {
@@ -179,6 +197,32 @@ describe("ReportPhase2Panel", () => {
 
     expect(renderer.root.findByProps({ "data-layout": "phase2-desktop" })).toBeDefined();
     expect(renderer.root.findByProps({ "data-layout-mode": "desktop" })).toBeDefined();
+  });
+
+  it.each([768, 769, 1024, 1025])("does not mount or call forbidden regions at %ipx", async (viewportWidth) => {
+    jest.clearAllMocks();
+    const capabilities = { can: jest.fn().mockReturnValue(false) };
+    const renderer = create(React.createElement(ReportPhase2Panel, {
+      query,
+      options,
+      services,
+      capabilities,
+      onOpenTicket: jest.fn(),
+      viewportWidth,
+    }));
+    await act(async () => { await Promise.resolve(); });
+
+    expect(renderer.root.findAll((node) => node.props["data-report-region"] === "drilldown")).toHaveLength(0);
+    expect(renderer.root.findAll((node) => node.props["data-report-region"] === "sla-risk")).toHaveLength(0);
+    expect(renderer.root.findAll((node) => node.props["data-report-region"] === "workload")).toHaveLength(0);
+    expect(renderer.root.findAll((node) => node.props["data-report-region"] === "customer-project")).toHaveLength(0);
+    expect(renderer.root.findAll((node) => node.props["data-report-region"] === "sla-timeline")).toHaveLength(0);
+    expect(services.drilldown.loadPage).not.toHaveBeenCalled();
+    expect(services.drilldown.loadSlaRisk).not.toHaveBeenCalled();
+    expect(services.workload.load).not.toHaveBeenCalled();
+    expect(services.customerProject.load).not.toHaveBeenCalled();
+    expect(services.slaTimeline.load).not.toHaveBeenCalled();
+    renderer.unmount();
   });
 
   it("opens the requested metric and explains the applied report context", async () => {

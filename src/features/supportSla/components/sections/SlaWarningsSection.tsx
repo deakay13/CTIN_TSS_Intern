@@ -115,11 +115,16 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "status",
-      title: "Trạng thái",
+      title: "Trạng thái chính sách",
       width: "100px",
-      render: (warning) => slaCatalogStatusLabel(
-        warning.isActive ? "Active" : "Inactive",
-      ),
+      render: (warning) => {
+        const status = warning.isActive ? "Active" : "Inactive";
+        return (
+          <span className={styles.statusBadge} data-status={status}>
+            {slaCatalogStatusLabel(status)}
+          </span>
+        );
+      },
     },
     {
       id: "actions",

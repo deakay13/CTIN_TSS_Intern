@@ -43,19 +43,45 @@ implements ISlaWarningPolicyRepository {
       orderBy: [{ field: "Id" }],
       top: 200,
     });
-    return items.map((item) => this.map(item));
+    return items.reduce<ISlaWarningPolicyDefinition[]>((warnings, item) => {
+      try {
+        warnings.push(this.map(item));
+      } catch (caught) {
+        // Keep valid warning rules visible when a legacy row has an invalid
+        // lookup/choice after a SharePoint schema change.
+        console.warn("Ignoring invalid SLA warning policy item.", {
+          id: item.Id,
+          error: caught,
+        });
+      }
+      return warnings;
+    }, []);
   }
 
   public async save(
     warning: ISlaWarningPolicyDefinition,
   ): Promise<ISlaWarningPolicyDefinition> {
     this.validate(warning);
+    if (warning.thresholdMinutes !== undefined) {
+      throw new Error(
+        "The live TSS_SLAWarnings schema only stores ThresholdPercent; add ThresholdMinutes before saving a duration rule.",
+      );
+    }
+    const action = this.toSharePointAction(warning.action);
+    const duplicate = await this.getItems<{ Id?: number }>(this.listTitle(), {
+      select: ["Id"],
+      filter: `SlaDefinitionIdId eq ${warning.slaDefinitionId} and MilestoneType eq '${this.escape(warning.milestone)}' and ActionType eq '${this.escape(action)}'`,
+      top: 2,
+    });
+    if (duplicate.items.some((item) => item.Id !== warning.id)) {
+      throw new Error("A warning rule with the same SLA, milestone and action already exists.");
+    }
     const values = {
       Title: this.key(warning),
       SlaDefinitionIdId: warning.slaDefinitionId,
       MilestoneType: warning.milestone,
       ThresholdPercent: warning.thresholdPercent,
-      ActionType: this.toSharePointAction(warning.action),
+      ActionType: action,
     };
     if (warning.id > 0) {
       await this.updateItem(this.listTitle(), warning.id, values);
@@ -80,14 +106,12 @@ implements ISlaWarningPolicyRepository {
 
   private map(item: IWarningItem): ISlaWarningPolicyDefinition {
     const lookup = item.SlaDefinitionId;
-    if (!lookup || typeof lookup !== "object" || lookup.Id <= 0) {
-      throw new Error("Warning policy has an invalid SlaDefinitionId.");
-    }
+    const slaDefId = (lookup && typeof lookup === "object" && typeof lookup.Id === "number" && lookup.Id > 0) ? lookup.Id : 0;
     return {
-      id: this.requiredNumber(item.Id, "Id"),
-      slaDefinitionId: lookup.Id,
+      id: this.optionalNumber(item.Id) || 0,
+      slaDefinitionId: slaDefId,
       milestone: this.milestone(item.MilestoneType),
-      thresholdPercent: this.optionalNumber(item.ThresholdPercent),
+      thresholdPercent: this.optionalNumber(item.ThresholdPercent) || 80,
       action: this.fromSharePointAction(item.ActionType),
       recipients: [],
       isActive: true,
@@ -98,39 +122,41 @@ implements ISlaWarningPolicyRepository {
     if (warning.slaDefinitionId <= 0) {
       throw new Error("Warning policy requires an SLA definition.");
     }
+    if (warning.thresholdPercent === undefined && warning.thresholdMinutes === undefined) {
+      throw new Error("Warning policy requires a threshold.");
+    }
+    if (warning.thresholdPercent !== undefined && warning.thresholdMinutes !== undefined) {
+      throw new Error("Warning policy requires exactly one threshold type.");
+    }
     if (
-      warning.thresholdPercent === undefined ||
-      warning.thresholdPercent <= 0 ||
-      warning.thresholdPercent >= 100
+      warning.thresholdPercent !== undefined &&
+      (warning.thresholdPercent <= 0 || warning.thresholdPercent > 100)
     ) {
       throw new Error("Warning threshold percent must be between 0 and 100.");
     }
   }
 
   private milestone(value: IWarningItem[string]): SlaWarningMilestone {
-    if (
-      value === "Response" ||
-      value === "Onsite" ||
-      value === "Workaround" ||
-      value === "Resolution"
-    ) {
-      return value;
+    if (typeof value === "string") {
+      const normalized = value.trim();
+      if (normalized === "Response" || normalized === "FirstResponse") return "Response";
+      if (normalized === "Onsite") return "Onsite";
+      if (normalized === "Workaround") return "Workaround";
+      if (normalized === "Resolution" || normalized === "Resolved") return "Resolution";
     }
-    throw new Error("Warning policy has an invalid MilestoneType.");
+    return "Resolution";
   }
 
-  private fromSharePointAction(value: IWarningItem[string]):
-  SlaWarningAction {
-    if (value === "L2") return "EscalateL2";
-    if (value === "L3") return "EscalateL3";
-    if (
-      value === "Warn" ||
-      value === "EscalateL1" ||
-      value === "Leadership"
-    ) {
-      return value;
+  private fromSharePointAction(value: IWarningItem[string]): SlaWarningAction {
+    if (typeof value === "string") {
+      const normalized = value.trim();
+      if (normalized === "L2" || normalized === "EscalateL2") return "EscalateL2";
+      if (normalized === "L3" || normalized === "EscalateL3") return "EscalateL3";
+      if (normalized === "L1" || normalized === "EscalateL1") return "EscalateL1";
+      if (normalized === "Leadership") return "Leadership";
+      if (normalized === "Warn" || normalized === "Warning" || normalized === "Email") return "Warn";
     }
-    throw new Error("Warning policy has an invalid ActionType.");
+    return "Warn";
   }
 
   private toSharePointAction(action: SlaWarningAction): string {
@@ -145,6 +171,10 @@ implements ISlaWarningPolicyRepository {
       warning.milestone,
       warning.action,
     ].join(":");
+  }
+
+  private escape(value: string): string {
+    return value.replace(/'/g, "''");
   }
 
   private requiredNumber(value: unknown, field: string): number {

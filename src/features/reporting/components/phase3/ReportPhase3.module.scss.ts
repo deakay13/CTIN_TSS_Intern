@@ -1,13 +1,40 @@
 
 require("./ReportPhase3.module.css");
 const styles = {
-  panel: 'panel_4693cae6',
-  exportSection: 'exportSection_4693cae6',
-  heading: 'heading_4693cae6',
-  exportActions: 'exportActions_4693cae6',
-  dialogActions: 'dialogActions_4693cae6',
-  confirmationSummary: 'confirmationSummary_4693cae6',
-  confirmationDetails: 'confirmationDetails_4693cae6'
+  panel: 'panel_2e461c66',
+  exportSection: 'exportSection_2e461c66',
+  heading: 'heading_2e461c66',
+  exportActions: 'exportActions_2e461c66',
+  dialogActions: 'dialogActions_2e461c66',
+  primaryActionButton: 'primaryActionButton_2e461c66',
+  buttonSpinner: 'buttonSpinner_2e461c66',
+  spinningIcon: 'spinningIcon_2e461c66',
+  spin: 'spin_2e461c66',
+  confirmationSummary: 'confirmationSummary_2e461c66',
+  confirmationDetails: 'confirmationDetails_2e461c66',
+  printPreviewRoot: 'printPreviewRoot_2e461c66',
+  printPreviewBackdrop: 'printPreviewBackdrop_2e461c66',
+  printPreviewDialog: 'printPreviewDialog_2e461c66',
+  printPreviewActions: 'printPreviewActions_2e461c66',
+  printPreviewError: 'printPreviewError_2e461c66',
+  printModalContent: 'printModalContent_2e461c66',
+  printDocument: 'printDocument_2e461c66',
+  printHeaderCard: 'printHeaderCard_2e461c66',
+  printFiltersCard: 'printFiltersCard_2e461c66',
+  printTableCard: 'printTableCard_2e461c66',
+  printMetadata: 'printMetadata_2e461c66',
+  printFilters: 'printFilters_2e461c66',
+  filterBadge: 'filterBadge_2e461c66',
+  printEmptyFilter: 'printEmptyFilter_2e461c66',
+  printEmptyState: 'printEmptyState_2e461c66',
+  printTableWrap: 'printTableWrap_2e461c66',
+  printTable: 'printTable_2e461c66',
+  formCard: 'formCard_2e461c66',
+  helperText: 'helperText_2e461c66',
+  savedViewsList: 'savedViewsList_2e461c66',
+  savedViewItemCard: 'savedViewItemCard_2e461c66',
+  savedViewItemName: 'savedViewItemName_2e461c66',
+  sharedBadge: 'sharedBadge_2e461c66'
 };
 
 export default styles;

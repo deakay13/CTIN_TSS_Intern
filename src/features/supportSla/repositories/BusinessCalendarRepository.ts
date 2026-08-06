@@ -41,6 +41,8 @@ const DEFAULT_WORKING_PERIODS: readonly IBusinessWorkingPeriod[] = [
   { weekday: "Friday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
 ];
 
+const dateKey = (value: string): string => value.slice(0, 10);
+
 /** Phase 03 SharePoint adapter for the verified calendar list baseline. */
 export default class BusinessCalendarRepository
   extends ListRepository
@@ -94,12 +96,12 @@ export default class BusinessCalendarRepository
     };
     if (calendar.id > 0) {
       await this.updateItem(this.listTitle(), calendar.id, values);
-      await this.syncHolidays(calendar.id, calendar.holidays);
+      await this.syncCalendarDays(calendar.id, calendar.holidays, calendar.specialWorkdays || []);
       return this.cloneCalendar(calendar);
     }
     const created = await this.addItem<{ Id?: number }>(this.listTitle(), values);
     if (!created.Id) throw new Error("SharePoint did not return the created business calendar ID.");
-    await this.syncHolidays(created.Id, calendar.holidays);
+    await this.syncCalendarDays(created.Id, calendar.holidays, calendar.specialWorkdays || []);
     return this.cloneCalendar({ ...calendar, id: created.Id });
   }
 
@@ -120,6 +122,10 @@ export default class BusinessCalendarRepository
       holidays: days
         .filter((day) =>
           day.DayType === "Holiday" && day.CalendarId?.Id === item.Id)
+        .map((day) => this.mapHoliday(day)),
+      specialWorkdays: days
+        .filter((day) =>
+          day.DayType === "SpecialWorkday" && day.CalendarId?.Id === item.Id)
         .map((day) => this.mapHoliday(day)),
       // A missing timezone is a recoverable SharePoint data issue. Show this
       // calendar in its own section for edit, but never expose it as an SLA
@@ -147,40 +153,49 @@ export default class BusinessCalendarRepository
     });
   }
 
-  private async syncHolidays(
+  private async syncCalendarDays(
     calendarId: number,
     holidays: readonly IBusinessCalendarHoliday[],
+    specialWorkdays: readonly IBusinessCalendarHoliday[],
   ): Promise<void> {
-    const existing = (await this.getCalendarDays(calendarId))
-      .filter((day) => day.DayType === "Holiday");
-    const desired = new Map(
-      holidays.map((holiday) => [holiday.date, holiday]),
-    );
+    const existing = await this.getCalendarDays(calendarId);
+    const desired = new Map<string, {
+      holiday: IBusinessCalendarHoliday;
+      dayType: "Holiday" | "SpecialWorkday";
+    }>();
+    holidays.forEach((holiday) => desired.set(dateKey(holiday.date), {
+      holiday,
+      dayType: "Holiday",
+    }));
+    specialWorkdays.forEach((holiday) => desired.set(dateKey(holiday.date), {
+      holiday,
+      dayType: "SpecialWorkday",
+    }));
 
     await Promise.all(existing.map(async (day) => {
       const date = this.dateOnly(day.Date);
-      const holiday = desired.get(date);
-      if (!holiday) {
+      const requested = desired.get(dateKey(date));
+      if (!requested) {
         if (day.Id) await this.deleteItem(this.calendarDaysListTitle(), day.Id);
         return;
       }
       desired.delete(date);
       if (day.Id) {
         await this.updateItem(this.calendarDaysListTitle(), day.Id, {
-          Title: holiday.name,
+          Title: requested.holiday.name,
           CalendarIdId: calendarId,
-          Date: holiday.date,
-          DayType: "Holiday",
+          Date: requested.holiday.date,
+          DayType: requested.dayType,
         });
       }
     }));
 
-    await Promise.all(Array.from(desired.values()).map((holiday) =>
+    await Promise.all(Array.from(desired.values()).map(({ holiday, dayType }) =>
       this.addItem(this.calendarDaysListTitle(), {
         Title: holiday.name,
         CalendarIdId: calendarId,
         Date: holiday.date,
-        DayType: "Holiday",
+        DayType: dayType,
       })));
   }
 
@@ -202,6 +217,7 @@ export default class BusinessCalendarRepository
       ...calendar,
       workingPeriods: calendar.workingPeriods.map((period) => ({ ...period })),
       holidays: calendar.holidays.map((holiday) => ({ ...holiday })),
+      specialWorkdays: (calendar.specialWorkdays || []).map((holiday) => ({ ...holiday })),
     };
   }
 

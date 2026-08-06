@@ -11,6 +11,24 @@ import { useMockOperationsRuntime } from "@features/supportMock/viewmodels/useMo
 import type { MockAdmRuntime } from "./useMockAdmRuntime";
 import type { MockMdmRuntime } from "./useMockMdmRuntime";
 import type { MockSlaRuntime } from "./useMockSlaRuntime";
+import {
+  TicketCommandService,
+  TicketQueryService,
+  TicketCreateAdapter,
+  TicketQueueAdapter,
+  TicketDetailAdapter,
+  TicketCatalogAdapter,
+  createTicketActor,
+  createTicketDependencyAdapters,
+  type ITicketUiRuntime,
+} from "@features/tickets";
+import MockTicketStore from "@features/tickets/adapters/mock/MockTicketStore";
+import {
+  MockTicketCatalogGateway,
+  MockTicketActivityQuery,
+  MockTicketSlaReadGateway,
+  MockTicketWorkflowCapabilities,
+} from "@features/tickets/adapters/mock/MockTicketGateways";
 
 const mockTicketDataSource = new MockTicketDataSource();
 
@@ -39,6 +57,77 @@ export const useMockPlatformRuntime = (
       sla.slaPolicyCatalog,
     ],
   );
+
+  const ticketStore = React.useMemo(() => new MockTicketStore(), []);
+  const catalogGateway = React.useMemo(() => new MockTicketCatalogGateway(), []);
+  const activityQuery = React.useMemo(() => new MockTicketActivityQuery(), []);
+  const slaReadGateway = React.useMemo(() => new MockTicketSlaReadGateway(), []);
+  const capabilitiesGateway = React.useMemo(() => new MockTicketWorkflowCapabilities(), []);
+
+  const canonicalActor = React.useMemo(
+    () => createTicketActor(_currentUser.email || "user@ctin.vn", _currentUser.email || "user@ctin.vn", ["Agent"]),
+    [_currentUser.email],
+  );
+
+  const canonicalTicketCommands = React.useMemo(() => {
+    const dependencies = createTicketDependencyAdapters({
+      catalog: catalogGateway,
+    });
+    return new TicketCommandService(
+      ticketStore,
+      dependencies.access,
+      dependencies.masterData,
+      dependencies.sla,
+      dependencies.notification,
+    );
+  }, [ticketStore, catalogGateway]);
+
+  const queryService = React.useMemo(
+    () => new TicketQueryService(ticketStore),
+    [ticketStore],
+  );
+
+  const ticketUiRuntime: ITicketUiRuntime = React.useMemo(
+    () => ({
+      commandService: canonicalTicketCommands,
+      queryService,
+      catalogGateway,
+      actor: canonicalActor,
+      activityQuery,
+      slaReadGateway,
+      capabilitiesGateway,
+    }),
+    [
+      canonicalTicketCommands,
+      queryService,
+      catalogGateway,
+      canonicalActor,
+      activityQuery,
+      slaReadGateway,
+      capabilitiesGateway,
+    ],
+  );
+
+  const ticketCreateAdapter = React.useMemo(
+    () => new TicketCreateAdapter(ticketUiRuntime),
+    [ticketUiRuntime],
+  );
+
+  const ticketQueueAdapter = React.useMemo(
+    () => new TicketQueueAdapter(ticketUiRuntime),
+    [ticketUiRuntime],
+  );
+
+  const ticketDetailAdapter = React.useMemo(
+    () => new TicketDetailAdapter(ticketUiRuntime),
+    [ticketUiRuntime],
+  );
+
+  const ticketCatalogAdapter = React.useMemo(
+    () => new TicketCatalogAdapter(ticketUiRuntime),
+    [ticketUiRuntime],
+  );
+
   const ticketIntakeDataSource = React.useMemo(
     () =>
       new MockTicketIntakeDataSource(
@@ -48,10 +137,12 @@ export const useMockPlatformRuntime = (
       ),
     [mdm.supportCatalog, options.ticketNumberPrefix],
   );
+
   const operationsDashboardDataSource = React.useMemo(
     () => new MockOperationsDashboardDataSource(mockTicketDataSource),
     [],
   );
+
   const operationsRuntime = useMockOperationsRuntime(
     mockTicketDataSource,
     adm.access,
@@ -61,8 +152,20 @@ export const useMockPlatformRuntime = (
     operationsDashboardDataSource,
     operationsRuntime,
     ticketCommands,
+    canonicalTicketCommands,
     ticketDataSource: mockTicketDataSource,
     ticketIntakeDataSource,
+
+    // Canonical services & UI Adapters
+    queryService,
+    catalogGateway,
+    activityQuery,
+    capabilitiesGateway,
+    ticketUiRuntime,
+    ticketCreateAdapter,
+    ticketQueueAdapter,
+    ticketDetailAdapter,
+    ticketCatalogAdapter,
   };
 };
 

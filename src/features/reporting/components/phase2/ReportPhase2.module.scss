@@ -6,30 +6,117 @@
 
 .region {
   background: #ffffff;
-  border: 1px solid #edebe9;
-  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   min-width: 0;
-  padding: 16px;
+  padding: 20px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .heading {
-  color: #323130;
+  color: #0f172a;
   font-size: 18px;
+  font-weight: 600;
   line-height: 1.4;
   margin: 0 0 12px;
 }
 
-.contextSummary {
-  color: #605e5c;
-  line-height: 1.5;
+.subHeading {
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
   margin: 0 0 12px;
+}
+
+.sectionDivider {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin: 24px 0;
+  width: 100%;
+}
+
+.contextSummary {
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 16px;
   overflow-wrap: anywhere;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  gap: 16px;
+  min-width: 0;
+  width: 100%;
+
+  .heading {
+    margin: 0;
+  }
 }
 
 .tableRegion {
   max-width: 100%;
   min-width: 0;
   overflow-x: auto;
+}
+
+.slaRiskSummary {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.slaRiskSummaryCard {
+  align-items: center;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  color: #1e40af;
+  display: grid;
+  gap: 4px 8px;
+  grid-template-columns: auto auto 1fr;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.slaRiskSummaryValue {
+  color: #0f172a;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.slaRiskSummaryLabel {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.slaRiskSummaryRisk {
+  background: #fef3c7;
+  border-color: #fde047;
+  color: #854d0e;
+}
+
+.slaRiskSummaryBreached,
+.slaRiskSummaryCritical {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.slaRiskSummaryUnassigned {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #475569;
 }
 
 .cardList {
@@ -41,15 +128,23 @@
 }
 
 .card {
-  border: 1px solid #edebe9;
-  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
   display: grid;
   gap: 12px;
   min-width: 0;
-  padding: 12px;
+  padding: 14px;
+
+  &:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  }
 }
 
 .cardTitle {
+  color: #0f172a;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -66,73 +161,197 @@
 }
 
 .fieldGrid dt {
-  color: #605e5c;
+  color: #64748b;
   font-size: 12px;
   font-weight: 600;
 }
 
 .fieldGrid dd {
+  color: #1e293b;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 .badge {
-  background: #eff6ff;
-  border: 1px solid #c7e0f4;
-  border-radius: 999px;
-  color: #004578;
+  background: #dbeafe;
+  border: 1px solid #93c5fd;
+  border-radius: 9999px;
+  color: #1e40af;
   display: inline-flex;
   font-size: 12px;
   font-weight: 600;
-  line-height: 20px;
-  padding: 1px 10px;
+  line-height: 18px;
+  padding: 2px 10px;
   white-space: nowrap;
 }
 
 .badgeRisk {
-  background: #fff4ce;
-  border-color: #ffb900;
-  color: #6a4b00;
+  background: #fef3c7;
+  border-color: #fde047;
+  color: #854d0e;
 }
 
 .badgeBreached {
-  background: #fff1f2;
-  border-color: #f1707b;
-  color: #a4262c;
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
 }
 
 .badgeCritical {
-  background: #fff1f2;
-  border-color: #e11d48;
-  color: #a4262c;
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #991b1b;
   gap: 4px;
 }
 
 .actions {
   margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.exportHeader {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 12px;
 }
 
 .actionButton,
-.actionButton :global(.ms-Button),
+.actionButton:global(.ms-Button),
+.actionButton:global(.ms-Button--primary) {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background-color: #0078d4;
+  border: 1px solid #0078d4;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 120, 212, 0.2);
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  :global(.ms-Button-flexContainer) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :global(.ms-Button-icon) {
+    color: #ffffff;
+    font-size: 13px;
+    margin-right: 6px;
+    height: 13px;
+    line-height: 13px;
+  }
+
+  :global(.ms-Button-label) {
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: #005a9e;
+    border-color: #005a9e;
+    box-shadow: 0 3px 6px rgba(0, 120, 212, 0.25);
+    transform: translateY(-1px);
+
+    :global(.ms-Button-icon),
+    :global(.ms-Button-label) {
+      color: #ffffff !important;
+    }
+  }
+
+  &:active:not(:disabled) {
+    background-color: #004578;
+    border-color: #004578;
+    box-shadow: 0 1px 2px rgba(0, 120, 212, 0.2);
+    transform: translateY(0);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0078d4;
+    outline-offset: 2px;
+  }
+}
+
 .actions :global(.ms-Button) {
-  min-height: 44px;
+  min-height: 36px;
+  border-radius: 6px;
 }
 
 .workloadAction,
 .workloadAction :global(.ms-Button) {
-  min-height: 44px;
+  min-height: 40px;
 }
 
-.actions :global(.ms-Button--default) {
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+.primaryExportButton,
+.primaryExportButton:global(.ms-Button),
+.primaryExportButton:global(.ms-Button--primary) {
+  background-color: #1e40af;
+  border: 1px solid #1e40af;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(30, 64, 175, 0.2);
+  color: #ffffff;
+  font-weight: 600;
+  min-height: 38px;
+  transition: all 150ms ease;
+
+  &:hover:not(:disabled) {
+    background-color: #1d4ed8;
+    border-color: #1d4ed8;
+    box-shadow: 0 4px 8px rgba(30, 64, 175, 0.25);
+    transform: translateY(-1px);
+  }
+
+  &:disabled,
+  &:global(.is-disabled) {
+    background-color: #1e40af !important;
+    border-color: #1e40af !important;
+    color: #ffffff !important;
+    opacity: 0.85;
+
+    :global(.ms-Button-label) {
+      color: #ffffff !important;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
 }
 
-.actions :global(.ms-Button--default:hover) {
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+.buttonSpinner {
+  margin-right: 6px;
+  :global(.ms-Spinner-circle) {
+    border-top-color: #ffffff !important;
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinningIcon {
+  animation: spin 1s linear infinite;
+  display: inline-block;
 }
 
 @media (min-width: 1025px) {
+  .slaRiskSummary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .fieldGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -146,7 +365,7 @@
 
 @media (max-width: 768px) {
   .region {
-    padding: 12px;
+    padding: 16px;
   }
 
   .actions,
@@ -155,4 +374,193 @@
   .workloadAction :global(.ms-Button) {
     width: 100%;
   }
+
+  .sectionHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+
+    :global(.ms-Button) {
+      width: 100%;
+    }
+  }
+
+  .sectionDivider {
+    margin: 16px 0;
+  }
+}
+
+.tableRegion,
+.cardList,
+.tableRegion :global(.ms-Viewport),
+.tableRegion :global(.ms-DetailsList),
+.tableRegion :global(.ms-ScrollablePane) {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+
+  &::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-button {
+    display: none !important;
+    height: 0 !important;
+    width: 0 !important;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+    transition: background 150ms ease;
+
+    &:hover {
+      background: #1e40af;
+    }
+  }
+}
+
+/* --- Chart Section Styles --- */
+.chartSection {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  margin-bottom: 24px;
+}
+
+.chartHeader {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.chartTitle {
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.chartDescription {
+  color: #475569;
+  font-size: 14px;
+  margin: 0;
+}
+
+.chartControls {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.chartControl {
+  min-width: 220px;
+}
+
+.chartAccessibleSummary {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.customerProjectCharts {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 24px;
+  min-width: 0;
+  width: 100%;
+}
+
+.customerProjectChartSlot {
+  min-width: 0;
+}
+
+.chartCanvas {
+  width: 100%;
+  min-width: 0;
+}
+
+.chartNotice {
+  color: #64748b;
+  font-size: 13px;
+  font-style: italic;
+  margin-top: 8px;
+}
+
+@media (min-width: 1025px) {
+  .chartHeader {
+    flex-direction: row;
+  }
+}
+
+@media (max-width: 1024px) {
+  .chartHeader {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 768px) {
+  .chartControls {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  .chartControl {
+    width: 100%;
+
+    :global(.ms-Dropdown-title) {
+      min-height: 44px;
+      line-height: 42px;
+    }
+  }
+
+  .customerProjectCharts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dimensionBadgeContainer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.dimensionBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #334155;
+}
+
+.dimensionBadgeKey {
+  font-weight: 500;
+}
+
+.dimensionBadgeCount {
+  font-weight: 700;
+  color: #1e40af;
+  background: #dbeafe;
+  border-radius: 9999px;
+  padding: 0 6px;
+  font-size: 11px;
 }

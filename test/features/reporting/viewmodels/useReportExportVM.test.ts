@@ -4,6 +4,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import type {
   IReportExportArtifact,
   IReportExportRequest,
+  IReportPrintPayload,
 } from "../../../../src/features/reporting/domain/models/ReportExport";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
 import type ReportExportService from "../../../../src/features/reporting/services/ReportExportService";
@@ -46,6 +47,13 @@ const query = new ReportQueryService().createDefaultQuery(new Date("2026-08-01T1
 const request: IReportExportRequest = { reportType: "Dashboard", query, format: "csv" };
 const artifact: IReportExportArtifact = {
   fileName: "rep-dashboard-20260801.csv", mimeType: "text/csv;charset=utf-8", bytes: new Uint8Array([1]),
+};
+const printPayload: IReportPrintPayload = {
+  dataset: { columns: [], rows: [] },
+  generatedAtIso: "2026-08-01T10:00:00.000Z",
+  query,
+  reportType: "Dashboard",
+  rowCount: 0,
 };
 
 const createService = (): jest.Mocked<Pick<ReportExportService, "prepare" | "export">> => ({
@@ -136,6 +144,30 @@ describe("useReportExportVM", () => {
     await act(async () => { await hook.getResult().prepare(); });
     expect(hook.getResult()).toMatchObject({ state: "error", error: "Không thể xuất báo cáo. Vui lòng thử lại." });
     expect(hook.getResult().error).not.toContain("secret");
+  });
+
+  it("maps configured export errors safely and exposes a print preview without downloading", async () => {
+    const service = createService();
+    service.prepare
+      .mockRejectedValueOnce(new Error("REPORT_EXPORT_LIMIT_UNAVAILABLE"))
+      .mockRejectedValueOnce(new Error("REPORT_EXPORT_LOAD_FAILED"));
+    const onArtifact = jest.fn();
+    const hook = await renderExportHook(service, onArtifact);
+
+    await act(async () => { await hook.getResult().prepare(); });
+    expect(hook.getResult().error).toBe("Xuất báo cáo tạm thời chưa được cấu hình.");
+    await act(async () => { await hook.getResult().prepare(); });
+    expect(hook.getResult().error).toBe("Dữ liệu báo cáo hiện không khả dụng. Vui lòng thử lại.");
+
+    service.prepare.mockResolvedValue({ kind: "confirm", rowCount: 0, request: { ...request, format: "print" } });
+    service.export.mockResolvedValue({ kind: "print-ready", rowCount: 0, payload: printPayload });
+    await act(async () => { await hook.getResult().prepare(); });
+    await act(async () => { await hook.getResult().confirm(); });
+    expect(hook.getResult()).toMatchObject({ state: "print-ready", printPayload });
+    expect(onArtifact).not.toHaveBeenCalled();
+
+    act(() => { hook.getResult().dismissPrint(); });
+    expect(hook.getResult().state).toBe("idle");
   });
 
   it("aborts a stale export without emitting its artifact", async () => {

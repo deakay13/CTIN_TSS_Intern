@@ -8,7 +8,7 @@ describe("createTssRuntimeFactory", () => {
     expect(createTssRuntimeFactory("mock").dataSource).toBe("mock");
   });
 
-  it("activates the SLA-owned SharePoint runtime for SharePoint mode", () => {
+  it("returns the composed SharePoint runtime factory for the SharePoint data source", () => {
     expect(createTssRuntimeFactory("sharepoint").dataSource).toBe("sharepoint");
   });
 

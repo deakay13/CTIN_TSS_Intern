@@ -18,7 +18,7 @@ describe("ReportSavedView contracts", () => {
 
   it("defines only BA report types and synchronous formats", () => {
     expect(REPORT_TYPES).toEqual(["Dashboard", "Workload", "Customer", "SLA"]);
-    expect(REPORT_EXPORT_FORMATS).toEqual(["csv", "xlsx"]);
+    expect(REPORT_EXPORT_FORMATS).toEqual(["csv", "xlsx", "print"]);
   });
 
   it("provides deterministic saved-view and export fixtures", async () => {

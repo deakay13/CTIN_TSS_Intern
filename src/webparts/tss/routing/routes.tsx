@@ -72,6 +72,10 @@ export const DEFAULT_ROUTE_PATH = DEFAULT_TSS_ROUTE_PATH;
 
 export const getNavigableRoutes = (): readonly IRouteMeta[] =>
   ROUTES
-    .filter((route) => route.showInNavigation !== false)
+    // Ticket intake remains a valid deep-link and is opened by the Queue CTA.
+    // It is intentionally not a persistent sidebar destination.
+    .filter(
+      (route) => route.showInNavigation !== false && route.key !== "ticketIntake",
+    )
     .slice()
     .sort((left, right) => left.navigationOrder - right.navigationOrder);

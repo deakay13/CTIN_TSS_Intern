@@ -55,10 +55,27 @@ export class SupportOrganizationService {
     this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_EMPLOYEE_READ);
     const employees = await this.tssEmpRepo.getAll();
     const allMembers = this.teamRepo ? await this.teamRepo.getAllMembers() : [];
-    return employees.map((emp) => ({
+    const result = employees.map((emp) => ({
       ...emp,
       tssRole: EmployeeRoleResolver.resolveRole(emp, allMembers, []),
     }));
+
+    console.log(
+      '[TSS_ROLE_DEBUG] SupportOrganizationService.getAllTssEmployees resolved list:',
+      JSON.stringify(
+        result.map((e) => ({
+          id: e.id,
+          employeeId: e.employeeId,
+          displayName: e.displayName,
+          tssRole: e.tssRole,
+          status: e.status,
+        })),
+        null,
+        2
+      )
+    );
+
+    return result;
   }
 
   public async searchHrmEmployees(query: string, departmentId?: string): Promise<IHrmEmployeeSnapshot[]> {
