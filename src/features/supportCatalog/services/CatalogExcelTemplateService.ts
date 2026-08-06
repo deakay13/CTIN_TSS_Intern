@@ -80,7 +80,7 @@ export default class CatalogExcelTemplateService {
     }
   }
 
-  public static async downloadTemplate(entityType: CatalogImportEntityType, dynamicOptions?: Record<string, string[]>): Promise<void> {
+  public static async downloadTemplate(entityType: CatalogImportEntityType, dynamicOptions?: Record<string, readonly string[]>): Promise<void> {
     const template = this.getTemplate(entityType);
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet(template.title);
@@ -136,13 +136,17 @@ export default class CatalogExcelTemplateService {
     // Add Data Validations after populating the actual rows
     template.columns.forEach((col, index) => {
       const options = dynamicOptions?.[col.key] || col.options;
+      const isStrict = !!col.options; // Nếu có options tĩnh thì là bắt buộc
       if (options && options.length > 0) {
         for (let i = 2; i <= 1000; i++) {
           worksheet.getCell(i, index + 1).dataValidation = {
             type: 'list',
             allowBlank: !col.required,
             formulae: [`"${options.join(',')}"`],
-            showErrorMessage: false,
+            showErrorMessage: isStrict,
+            errorStyle: isStrict ? 'stop' : undefined,
+            errorTitle: isStrict ? 'Lỗi dữ liệu' : undefined,
+            error: isStrict ? 'Vui lòng chọn một giá trị trong danh sách.' : undefined,
           };
         }
       }

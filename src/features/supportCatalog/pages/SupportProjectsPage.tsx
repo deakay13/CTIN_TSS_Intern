@@ -24,6 +24,7 @@ import SupportProjectService from "../services/SupportProjectService";
 import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
 import { ExcelImportModal } from "../components/ExcelImportModal";
 import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService";
+import CatalogOverflowActions from "../components/CatalogOverflowActions";
 
 export interface ISupportProjectsPageProps {
   projects?: readonly ISupportProject[];
@@ -253,12 +254,12 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
   ];
 
   const regionOptions = [
-    { value: "", label: "Tất cả khu vực" },
+    { value: "", label: "Tất cả" },
     ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r) })),
   ];
 
   const statusOptions = [
-    { value: "all", label: "Tất cả trạng thái" },
+    { value: "all", label: "Tất cả" },
     { value: "active", label: "Đang áp dụng" },
     { value: "inactive", label: "Ngưng áp dụng" },
     { value: "draft", label: "Bản nháp" },
@@ -315,32 +316,35 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
           style={{
             display: "flex",
             flexDirection: isMobile ? "column" : "row",
-            flexWrap: "wrap",
-            gap: "12px",
+            flexWrap: isMobile ? "wrap" : "nowrap",
+            gap: "8px",
             marginBottom: "16px",
             alignItems: isMobile ? "stretch" : "flex-end",
             width: "100%",
             maxWidth: "100%",
             boxSizing: "border-box",
+            overflowX: "auto",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 280px", minWidth: isMobile ? "100%" : "260px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 150px", minWidth: isMobile ? "100%" : "150px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
               placeholder="Mã dự án, tên dự án, khách hàng, nhóm hỗ trợ"
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
+            <FeatureDropdownField
+              searchable
               label="Khu vực"
               value={selectedRegion}
               options={regionOptions}
               onChange={setSelectedRegion}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
+            <FeatureDropdownField
+              searchable
               label="Trạng thái"
               value={selectedStatus}
               options={statusOptions}
@@ -628,22 +632,37 @@ const parseExcelDate = (val: any): Date => {
   const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     const isEditMode = !!editingId;
-    if (!draft.code.trim() || !draft.customerName.trim() || !draft.owningRegion || !draft.customerServiceStartAt || !draft.customerServiceEndAt) {
-      setFormError("Vui lòng nhập đầy đủ Mã dự án, Khách hàng, Khu vực và Thời hạn service.");
+    if (!draft.code.trim()) {
+      setFormError("Vui lòng nhập Mã dự án.");
       return;
     }
-    if (!isEditMode && (!draft.slaPolicy.trim() || !draft.supportTeam.trim())) {
-      setFormError("Vui lòng chọn Quy định SLA và Nhóm hỗ trợ khi tạo mới dự án.");
+    if (!draft.customerName.trim()) {
+      setFormError("Vui lòng chọn Khách hàng.");
+      return;
+    }
+    if (!draft.owningRegion) {
+      setFormError("Vui lòng chọn Khu vực.");
+      return;
+    }
+    if (!draft.customerServiceStartAt) {
+      setFormError("Vui lòng chọn Thời hạn Service (Bắt đầu).");
+      return;
+    }
+    if (!draft.customerServiceEndAt) {
+      setFormError("Vui lòng chọn Thời hạn Service (Kết thúc).");
+      return;
+    }
+    if (!isEditMode && !draft.slaPolicy.trim()) {
+      setFormError("Vui lòng chọn Quy định SLA khi tạo mới dự án.");
+      return;
+    }
+    if (!isEditMode && !draft.supportTeam.trim()) {
+      setFormError("Vui lòng chọn Nhóm hỗ trợ khi tạo mới dự án.");
       return;
     }
     const startObj = parseDateFilter(draft.customerServiceStartAt);
     const endObj = parseDateFilter(draft.customerServiceEndAt);
     const todayObj = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
-
-    if (startObj && endObj && endObj <= startObj) {
-      setFormError("Thời hạn Service (Kết thúc) phải lớn hơn Thời hạn Service (Bắt đầu).");
-      return;
-    }
 
     if (startObj && startObj < todayObj && !isEditMode) {
       setFormError("Ngày bắt đầu thời hạn Service phải từ ngày hiện tại trở đi.");
@@ -651,12 +670,8 @@ const parseExcelDate = (val: any): Date => {
     }
 
     if (startObj && endObj) {
-      if (startObj > endObj) {
-        setFormError("Thời hạn Service: Ngày bắt đầu không được lớn hơn ngày kết thúc.");
-        return;
-      }
-      if (endObj < startObj) {
-        setFormError("Thời hạn Service: Ngày kết thúc không được nhỏ hơn ngày bắt đầu.");
+      if (startObj >= endObj) {
+        setFormError("Thời hạn Service: Ngày bắt đầu không được lớn hơn hoặc bằng ngày kết thúc, và ngược lại.");
         return;
       }
     }
@@ -944,7 +959,21 @@ const parseExcelDate = (val: any): Date => {
       width: "100px",
       align: "center",
       sticky: "right",
-      render: (item) => <EditButton onClick={() => edit(item)} title="Chỉnh sửa dự án" />,
+      render: (item) => (
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <CatalogOverflowActions
+            actions={[
+              {
+                key: "edit",
+                text: "Chỉnh sửa",
+                iconName: "Edit",
+                onClick: () => edit(item),
+              }
+            ]}
+            ariaLabel="Thao tác dự án"
+          />
+        </div>
+      ),
     },
   ];
 
@@ -989,12 +1018,12 @@ const parseExcelDate = (val: any): Date => {
   }, [catalog]);
 
   const regionOptions = [
-    { value: "", label: "Tất cả khu vực" },
+    { value: "", label: "Tất cả" },
     ...dynamicRegions.map((r) => ({ value: r, label: formatRegionDisplay(r) })),
   ];
 
   const statusOptions = [
-    { value: "all", label: "Tất cả trạng thái" },
+    { value: "all", label: "Tất cả" },
     { value: "active", label: "Đang áp dụng" },
     { value: "inactive", label: "Ngưng áp dụng" },
     { value: "draft", label: "Bản nháp" },
@@ -1077,13 +1106,13 @@ const parseExcelDate = (val: any): Date => {
     const opts = dynamicSlaOptions.map((o) => ({ value: o.value || o.label, label: o.label })).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
     if (opts.length === 0) {
       return [
-        { value: "", label: "Tất cả SLA" },
+        { value: "", label: "Tất cả" },
         { value: "SLA Premium 8x5", label: "SLA Premium 8x5" },
         { value: "SLA Standard", label: "SLA Standard" },
         { value: "SLA Standard 24/7", label: "SLA Standard 24/7" },
       ];
     }
-    return [{ value: "", label: "Tất cả SLA" }, ...opts];
+    return [{ value: "", label: "Tất cả" }, ...opts];
   }, [dynamicSlaOptions]);
 
   const hasActiveFilters =
@@ -1112,7 +1141,10 @@ const parseExcelDate = (val: any): Date => {
   }, [draft.customerServiceEndAt]);
 
   const canActivateProject = Boolean(
-    (editingId || (draft.customerName && draft.customerName.trim() !== "")) && !isExpired
+    draft.customerName && draft.customerName.trim() !== "" &&
+    draft.slaPolicy && draft.slaPolicy.trim() !== "" &&
+    draft.supportTeam && draft.supportTeam.trim() !== "" &&
+    !isExpired
   );
 
   return (
@@ -1236,45 +1268,48 @@ const parseExcelDate = (val: any): Date => {
             overflowX: "auto",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "2 1 200px", minWidth: isMobile ? "100%" : "170px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 150px", minWidth: isMobile ? "100%" : "150px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
               placeholder="Mã dự án, tên dự án, khách hàng, nhóm hỗ trợ"
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 125px", minWidth: isMobile ? "100%" : "110px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+            <FeatureDropdownField
+              searchable
               label="Khu vực"
               value={selectedRegion}
               options={regionOptions}
               onChange={setSelectedRegion}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 135px", minWidth: isMobile ? "100%" : "115px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+            <FeatureDropdownField
+              searchable
               label="SLA áp dụng"
               value={selectedSla}
               options={slaOptions}
               onChange={setSelectedSla}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 125px", minWidth: isMobile ? "100%" : "110px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+            <FeatureDropdownField
+              searchable
               label="Trạng thái"
               value={selectedStatus}
               options={statusOptions}
               onChange={setSelectedStatus}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 160px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
             <DateField
               label="Từ ngày"
               value={startDate}
               onChange={setStartDate}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 160px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
             <DateField
               label="Đến ngày"
               value={endDate}
@@ -1507,7 +1542,7 @@ const parseExcelDate = (val: any): Date => {
             </div>
             {!canActivateProject && (
               <span style={{ fontSize: "12px", color: "#a80000", fontStyle: "italic", marginLeft: "24px" }}>
-                *(Lưu ý: Dự án phải chưa hết hạn thời gian Service và đã chọn Khách hàng thì mới được kích hoạt)*
+                *(Lưu ý: Dự án phải chưa hết hạn thời gian Service và đã điền đầy đủ Khách hàng, Quy định SLA, Nhóm hỗ trợ thì mới được kích hoạt)*
               </span>
             )}
           </div>

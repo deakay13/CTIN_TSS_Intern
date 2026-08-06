@@ -114,12 +114,16 @@ export default class SupportProjectRepository extends ListRepository {
   public async getSlaOptions(): Promise<{ value: string; label: string }[]> {
     try {
       const items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, {
-        select: ["Id", "Title", "SlaCode"],
+        select: ["Id", "Title", "SlaCode", "Status"],
         orderBy: [{ field: "Title", ascending: true }],
       });
       if (items && items.length > 0) {
         const options = items
           .filter((item) => item.Title || item.SlaCode)
+          .filter((item) => {
+            const status = String(item.Status || "").toLowerCase();
+            return status.includes("published") || status.includes("ban hành") || status.includes("active") || status.includes("áp dụng");
+          })
           .map((item) => {
             const name = item.Title || item.SlaCode;
             return {

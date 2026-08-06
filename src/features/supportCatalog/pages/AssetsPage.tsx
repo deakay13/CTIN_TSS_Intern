@@ -4,7 +4,7 @@ import { useIsMobile } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import DataTable, { Column } from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
-import DropdownField from "@core/ui/fields/DropdownField";
+import DropdownField from "../components/FeatureDropdownFieldWithSearch";
 import DateField from "@core/ui/DateField/DateField";
 
 import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
@@ -210,7 +210,7 @@ const ReadOnlyAssets: React.FC<{
   ];
 
   const statusOptions = [
-    { value: "all", label: "Tất cả trạng thái" },
+    { value: "all", label: "Tất cả" },
     ...ASSET_STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] })),
   ];
 
