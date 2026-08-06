@@ -57,7 +57,7 @@ const WorkloadTable: React.FC<{ readonly rows: readonly IReportWorkloadRow[]; re
     { id: "overdue", title: "Quá hạn", width: "80px", render: (row) => count(row.overdue) },
     { id: "closed", title: "Đã đóng", width: "80px", render: (row) => row.closed },
     { id: "duration", title: "Thời lượng nhật ký công việc", width: "170px", render: duration },
-    ...(onOpenEngineer ? [{
+    ...(onOpenEngineer && rows.some((row) => row.groupKind === "Engineer") ? [{
       id: "drilldown", title: "Chi tiết", width: "110px", sticky: "right", render: (row: IReportWorkloadRow) => row.groupKind === "Engineer"
         ? <ViewButton variant="full" label="Xem phiếu" onClick={() => onOpenEngineer(row)} />
         : null,
@@ -67,8 +67,6 @@ const WorkloadTable: React.FC<{ readonly rows: readonly IReportWorkloadRow[]; re
     <DataTable columns={columns} items={[...rows]} scrollMode="page" />
   </div>;
 };
-
-
 
 export const ReportWorkloadReport: React.FC<IReportWorkloadReportProps> = ({
   state,
@@ -98,10 +96,20 @@ export const ReportWorkloadReport: React.FC<IReportWorkloadReportProps> = ({
       : <><WorkloadTable rows={pagination.paginatedItems} onOpenEngineer={onOpenEngineer} /><PaginationControls {...pagination} totalItems={rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="nhóm" /></>;
   };
 
-  return <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
-    <section aria-labelledby="report-workload-teams"><h3 id="report-workload-teams">Đội hỗ trợ</h3>{renderRows(teams, teamPagination)}</section>
-    <section aria-labelledby="report-workload-engineers"><h3 id="report-workload-engineers">Kỹ sư</h3><ReportWorkloadChart rows={engineers} />{renderRows(engineers, engineerPagination)}</section>
-  </div>;
+  return (
+    <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
+      <section aria-labelledby="report-workload-teams">
+        <h3 className={styles.subHeading} id="report-workload-teams">Đội hỗ trợ</h3>
+        {renderRows(teams, teamPagination)}
+      </section>
+      <hr className={styles.sectionDivider} aria-hidden="true" />
+      <section aria-labelledby="report-workload-engineers">
+        <h3 className={styles.subHeading} id="report-workload-engineers">Kỹ sư</h3>
+        <ReportWorkloadChart rows={engineers} />
+        {renderRows(engineers, engineerPagination)}
+      </section>
+    </div>
+  );
 };
 
 export default ReportWorkloadReport;
