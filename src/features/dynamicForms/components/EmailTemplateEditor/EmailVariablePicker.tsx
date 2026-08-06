@@ -1,5 +1,5 @@
 import * as React from "react";
-import { IconButton } from "@fluentui/react";
+import { Icon, IconButton } from "@fluentui/react";
 import { EMAIL_VARIABLE_WHITELIST } from "../../models/emailTemplate";
 import styles from "./EmailVariablePicker.module.scss";
 
@@ -21,7 +21,10 @@ export const EmailVariablePicker: React.FC = () => {
     <div className={styles.variablePickerCard}>
       <div className={styles.variablePickerHeader}>
         <div>
-          <h2>Biến có thể chèn</h2>
+          <h2 style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <Icon iconName="Code" style={{ color: "#0078d4" }} />
+            Biến có thể chèn
+          </h2>
           <p>Sao chép biến và dán vào tiêu đề hoặc nội dung email.</p>
         </div>
         <span aria-live="polite" className={styles.copyFeedback}>

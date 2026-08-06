@@ -13,24 +13,124 @@
 
 .filterRow {
   align-items: flex-end;
-  display: grid;
-  gap: $frm-spacing-md;
-  grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(150px, 1fr)) auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-start;
   max-width: 100%;
   min-width: 0;
   width: 100%;
 }
 
 .searchBoxWrapper {
-  min-width: 0;
+  flex: 0 1 240px;
+  max-width: 260px;
+  min-width: 180px;
 }
 
 .filterItem {
-  min-width: 0;
+  flex: 0 1 180px;
+  max-width: 200px;
+  min-width: 140px;
+
+  :global(.ms-Dropdown) {
+    width: 100%;
+  }
+
+  :global(.ms-Dropdown-title) {
+    background-color: $frm-color-bg-white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 500;
+    height: 36px;
+    line-height: 34px;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+    &:hover {
+      background-color: #f8fafc;
+      border-color: #0066cc;
+    }
+
+    &:focus {
+      border-color: #0066cc;
+      box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.15);
+    }
+  }
+
+  :global(.ms-Dropdown-caretDownWrapper) {
+    height: 34px;
+    line-height: 34px;
+    right: 10px;
+  }
+
+  :global(.ms-Dropdown-caretDown) {
+    color: #64748b;
+    font-size: 12px;
+  }
+
+  :global(.ms-Label) {
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    padding: 0;
+  }
 }
 
 .filterAction {
   flex: 0 0 auto;
+
+  :global(.ms-Button) {
+    background-color: $frm-color-bg-white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 500;
+    height: 36px;
+    padding: 0 $frm-spacing-md;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+    &:hover {
+      background-color: #f8fafc;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+  }
+
+  :global(.ms-Button-icon) {
+    color: #64748b;
+    font-size: 13px;
+  }
+}
+
+.primaryAddButton {
+  :global(.ms-Button) {
+    background-color: #0066cc;
+    border: 1px solid #0066cc;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0, 102, 204, 0.22);
+    color: $frm-color-bg-white;
+    font-size: 13px;
+    font-weight: 600;
+    height: 38px;
+    padding: 0 18px;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+    &:hover {
+      background-color: #0052a3;
+      border-color: #0052a3;
+      box-shadow: 0 4px 10px rgba(0, 102, 204, 0.32);
+      transform: translateY(-1px);
+    }
+  }
+
+  :global(.ms-Button-icon) {
+    font-size: 14px;
+    font-weight: 700;
+  }
 }
 
 .tableWrapper {
@@ -60,6 +160,24 @@
     color: $frm-color-text-secondary;
     font-size: 12px;
     font-weight: 600;
+  }
+
+  .sortHeaderButton {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    padding: 0;
+    text-align: left;
+    white-space: nowrap;
+
+    &:hover {
+      color: $frm-color-text-primary;
+      text-decoration: underline;
+    }
   }
 
   tbody tr {
@@ -114,29 +232,73 @@
 }
 
 .templateMobileCard {
-  @include frm-card;
-  display: grid;
-  gap: $frm-spacing-sm;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
 }
 
 .mobileCardHeader {
   align-items: center;
+  border-bottom: 1px solid #f1f5f9;
   display: flex;
   justify-content: space-between;
+  padding-bottom: 8px;
 }
 
-.mobileCardTitle {
+.mobileCodeBadgeGroup {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.versionBadge {
+  background-color: #f1f5f9;
+  border-radius: 10px;
+  color: #475569;
+  font-size: 11px;
   font-weight: 600;
+  padding: 1px 6px;
 }
 
-@include frm-tablet {
-  .filterRow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.mobileCardHeaderActions {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
 
-  .filterAction {
-    justify-self: start;
-  }
+.mobileCardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobileDetailGrid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.mobileDetailItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mobileDetailLabel {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.mobileDetailValue {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 @include frm-mobile {
@@ -145,11 +307,26 @@
   }
 
   .filterRow {
-    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
   }
 
+  .searchBoxWrapper,
+  .filterItem,
   .filterAction,
   .filterAction > button {
+    max-width: 100%;
     width: 100%;
+  }
+
+  .primaryAddButton {
+    margin-top: 12px;
+    width: 100%;
+
+    :global(.ms-Button) {
+      justify-content: center;
+      width: 100%;
+    }
   }
 }

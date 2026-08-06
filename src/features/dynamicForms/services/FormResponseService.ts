@@ -49,12 +49,10 @@ export default class FormResponseService {
     if (findings.length) return { findings };
 
     const response: IFormResponse = {
-      id: [
-        submission.ticketId,
-        submission.templateCode,
-        submission.version,
-        Date.now(),
-      ].join(":"),
+      // The authoritative identity is assigned by the repository after the
+      // SharePoint item is created. The production serializer does not use a
+      // client-generated timestamp as an identity.
+      id: "",
       ticketId: submission.ticketId,
       templateCode: submission.templateCode,
       version: submission.version,
@@ -65,6 +63,26 @@ export default class FormResponseService {
     return {
       response: await this.responses.create(response),
       findings: [],
+    };
+  }
+
+  public async validateStoredResponse(
+    ticketId: number,
+    responseId: number,
+    action?: import("../models/formTemplate").FormTemplateAction,
+  ): Promise<{ valid: boolean; response?: IFormResponse }> {
+    const response = (await this.responses.listByTicket(ticketId))
+      .find((candidate) => Number(candidate.id) === responseId);
+    if (!response) return { valid: false };
+    const template = await this.templates.get(response.templateCode, response.version);
+    if (!template || template.status !== "Published") return { valid: false };
+    if (action && template.action !== action) return { valid: false };
+    const fields = sortFieldDefinitions(
+      await this.templates.getFields(response.templateCode, response.version),
+    );
+    return {
+      valid: validateFormAnswers(fields, response.answers).length === 0,
+      response,
     };
   }
 

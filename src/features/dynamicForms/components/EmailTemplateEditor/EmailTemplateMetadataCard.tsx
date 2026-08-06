@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   DefaultButton,
   Dropdown,
+  Icon,
   type IDropdownOption,
   TextField,
 } from "@fluentui/react";
@@ -83,7 +84,10 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
     <div className={styles.metadataCard} aria-labelledby="email-template-metadata-title">
       <div className={styles.metadataCardHeader}>
         <div>
-          <h2 id="email-template-metadata-title">Thông tin mẫu email</h2>
+          <h2 id="email-template-metadata-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <Icon iconName="Mail" style={{ color: "#0078d4" }} />
+            Thông tin mẫu email
+          </h2>
           <p>Chọn mẫu và xác định phạm vi áp dụng trước khi soạn nội dung.</p>
         </div>
       </div>

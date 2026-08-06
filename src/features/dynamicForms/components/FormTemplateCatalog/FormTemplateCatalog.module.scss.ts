@@ -1,22 +1,31 @@
 
 require("./FormTemplateCatalog.module.css");
 const styles = {
-  catalogCard: 'catalogCard_e942a03b',
-  filterRow: 'filterRow_e942a03b',
-  searchBoxWrapper: 'searchBoxWrapper_e942a03b',
-  filterItem: 'filterItem_e942a03b',
-  filterAction: 'filterAction_e942a03b',
-  tableWrapper: 'tableWrapper_e942a03b',
-  table: 'table_e942a03b',
-  status: 'status_e942a03b',
-  statusDraft: 'statusDraft_e942a03b',
-  statusPublished: 'statusPublished_e942a03b',
-  statusArchived: 'statusArchived_e942a03b',
-  mobileCardList: 'mobileCardList_e942a03b',
-  desktopTableOnly: 'desktopTableOnly_e942a03b',
-  templateMobileCard: 'templateMobileCard_e942a03b',
-  mobileCardHeader: 'mobileCardHeader_e942a03b',
-  mobileCardTitle: 'mobileCardTitle_e942a03b'
+  catalogCard: 'catalogCard_99c60703',
+  filterRow: 'filterRow_99c60703',
+  searchBoxWrapper: 'searchBoxWrapper_99c60703',
+  filterItem: 'filterItem_99c60703',
+  filterAction: 'filterAction_99c60703',
+  primaryAddButton: 'primaryAddButton_99c60703',
+  tableWrapper: 'tableWrapper_99c60703',
+  table: 'table_99c60703',
+  sortHeaderButton: 'sortHeaderButton_99c60703',
+  status: 'status_99c60703',
+  statusDraft: 'statusDraft_99c60703',
+  statusPublished: 'statusPublished_99c60703',
+  statusArchived: 'statusArchived_99c60703',
+  mobileCardList: 'mobileCardList_99c60703',
+  desktopTableOnly: 'desktopTableOnly_99c60703',
+  templateMobileCard: 'templateMobileCard_99c60703',
+  mobileCardHeader: 'mobileCardHeader_99c60703',
+  mobileCodeBadgeGroup: 'mobileCodeBadgeGroup_99c60703',
+  versionBadge: 'versionBadge_99c60703',
+  mobileCardHeaderActions: 'mobileCardHeaderActions_99c60703',
+  mobileCardBody: 'mobileCardBody_99c60703',
+  mobileDetailGrid: 'mobileDetailGrid_99c60703',
+  mobileDetailItem: 'mobileDetailItem_99c60703',
+  mobileDetailLabel: 'mobileDetailLabel_99c60703',
+  mobileDetailValue: 'mobileDetailValue_99c60703'
 };
 
 export default styles;

@@ -27,6 +27,7 @@
 }
 
 .header {
+  align-items: flex-start;
   margin-bottom: 16px;
 }
 
@@ -419,11 +420,25 @@
 
   .header {
     align-items: flex-start;
+    gap: 16px;
   }
 
   .header h1 {
     font-size: 24px;
     overflow-wrap: anywhere;
+  }
+
+  .header > button,
+  .header > .actions,
+  .header > .actions > button {
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .header > button,
+  .header > .actions > button {
+    min-height: 44px;
   }
 
   .fieldGrid,

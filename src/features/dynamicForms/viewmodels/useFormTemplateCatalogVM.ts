@@ -18,6 +18,8 @@ export const useFormTemplateCatalogVM = ({
 }: IUseFormTemplateCatalogVMOptions) => {
   const [templates, setTemplates] = React.useState<readonly IFormTemplateVersion[]>([]);
   const [search, setSearch] = React.useState("");
+  const [pageIndex, setPageIndex] = React.useState(1);
+  const [pageSize, setPageSizeState] = React.useState(5);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string>();
@@ -48,8 +50,18 @@ export const useFormTemplateCatalogVM = ({
     void reload();
   }, [reload]);
 
+  const handleSearchChange = (newSearch: string): void => {
+    setSearch(newSearch);
+    setPageIndex(1);
+  };
+
+  const handlePageSizeChange = (newSize: number): void => {
+    setPageSizeState(newSize);
+    setPageIndex(1);
+  };
+
   const normalizedSearch = search.trim().toLowerCase();
-  const visibleTemplates = normalizedSearch
+  const filteredTemplates = normalizedSearch
     ? templates.filter((template) =>
       [
         template.templateCode,
@@ -60,6 +72,16 @@ export const useFormTemplateCatalogVM = ({
         template.status,
       ].some((value) => value.toLowerCase().includes(normalizedSearch)))
     : templates;
+
+  const totalItems = filteredTemplates.length;
+  const totalPages = Math.ceil(totalItems / pageSize) || 1;
+
+  const validPageIndex = Math.min(Math.max(1, pageIndex), totalPages);
+
+  const paginatedTemplates = filteredTemplates.slice(
+    (validPageIndex - 1) * pageSize,
+    validPageIndex * pageSize,
+  );
 
   const createFamily = React.useCallback(async (
     input: IFormTemplateDraftInput,
@@ -85,18 +107,87 @@ export const useFormTemplateCatalogVM = ({
     }
   }, [dismissMutationError, reload, service, showMutationError]);
 
+  const publishTemplate = React.useCallback(async (
+    template: IFormTemplateVersion,
+  ): Promise<boolean> => {
+    setIsSaving(true);
+    dismissMutationError();
+    try {
+      await service.publish(template.templateCode, template.version);
+      await reload();
+      return true;
+    } catch (reason) {
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể phát hành mẫu biểu mẫu. Kiểm tra cấu hình và thử lại.",
+      ));
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  }, [dismissMutationError, reload, service, showMutationError]);
+
+  const archiveTemplate = React.useCallback(async (
+    template: IFormTemplateVersion,
+  ): Promise<boolean> => {
+    setIsSaving(true);
+    dismissMutationError();
+    try {
+      await service.archive(template.templateCode, template.version);
+      await reload();
+      return true;
+    } catch (reason) {
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể lưu trữ mẫu biểu mẫu. Vui lòng thử lại.",
+      ));
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  }, [dismissMutationError, reload, service, showMutationError]);
+
+  const createNextDraft = React.useCallback(async (
+    templateCode: string,
+  ): Promise<IFormTemplateVersion | undefined> => {
+    setIsSaving(true);
+    dismissMutationError();
+    try {
+      const draft = await service.createNextDraft(templateCode);
+      await reload();
+      return draft;
+    } catch (reason) {
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể tạo bản nháp mới cho mẫu biểu mẫu.",
+      ));
+      return undefined;
+    } finally {
+      setIsSaving(false);
+    }
+  }, [dismissMutationError, reload, service, showMutationError]);
+
   return {
+    archiveTemplate,
     clearDraftFindings: () => setDraftFindings([]),
     createFamily,
+    createNextDraft,
     dismissMutationError,
     draftFindings,
     isLoading,
     isSaving,
     loadError,
     mutationError,
+    pageIndex: validPageIndex,
+    pageSize,
+    publishTemplate,
     reload,
     search,
-    setSearch,
-    templates: visibleTemplates,
+    setPageIndex,
+    setPageSize: handlePageSizeChange,
+    setSearch: handleSearchChange,
+    templates: paginatedTemplates,
+    totalItems,
+    totalPages,
   };
 };

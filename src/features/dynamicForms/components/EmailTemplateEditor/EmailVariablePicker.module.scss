@@ -99,6 +99,8 @@
   display: inline-flex;
   flex-shrink: 0;
   justify-content: center;
+  min-height: $frm-touch-target-min;
+  min-width: $frm-touch-target-min;
   padding: 2px;
 
   &:hover {

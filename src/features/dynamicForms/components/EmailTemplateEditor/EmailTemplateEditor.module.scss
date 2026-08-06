@@ -168,6 +168,11 @@
   width: 100%;
 }
 
+.contentEditorCard > :global(.ms-TextField) {
+  max-width: 100%;
+  min-width: 0;
+}
+
 .readOnlyNotice {
   background: $frm-color-bg-neutral-subtle;
   border-left: 3px solid $frm-color-border-hover;
@@ -186,6 +191,7 @@
 
 .actionToolbar {
   align-items: flex-end;
+  border-top: 1px solid $frm-color-border-neutral;
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
@@ -193,6 +199,7 @@
   justify-content: space-between;
   max-width: 100%;
   min-width: 0;
+  padding-top: $frm-spacing-md;
   width: 100%;
 }
 
@@ -229,6 +236,11 @@
   gap: $frm-spacing-sm;
   max-width: 100%;
   min-width: 0;
+}
+
+.primaryActionGroup > button,
+.previewControls > button {
+  min-height: $frm-touch-target-min;
 }
 
 .sectionHeading {

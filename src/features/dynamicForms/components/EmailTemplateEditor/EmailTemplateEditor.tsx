@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   DefaultButton,
   Dropdown,
+  Icon,
   PrimaryButton,
   TextField,
 } from "@fluentui/react";
@@ -37,6 +38,7 @@ export interface IEmailTemplateEditorProps {
   focusPreviewFindings?: boolean;
   previewSamples: readonly IEmailPreviewSampleOption[];
   selectedPreviewSampleKey: string;
+  hidePreviewSampleSelector?: boolean;
   isSaving?: boolean;
   canPublish?: boolean;
   canArchive?: boolean;
@@ -62,6 +64,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   focusPreviewFindings,
   previewSamples,
   selectedPreviewSampleKey,
+  hidePreviewSampleSelector = false,
   isSaving,
   canPublish = true,
   canArchive = false,
@@ -129,9 +132,15 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
           {isVariablesExpanded && <EmailVariablePicker />}
 
-          <div className={styles.contentEditorCard}>
+          <section
+            className={styles.contentEditorCard}
+            aria-labelledby="frm-email-content-title"
+          >
             <div className={styles.contentEditorHeader}>
-              <h2>Soạn nội dung</h2>
+              <h2 id="frm-email-content-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <Icon iconName="Edit" style={{ color: "#0078d4" }} />
+                Soạn nội dung
+              </h2>
               <p>Chỉ dùng văn bản thường và các biến được phép.</p>
             </div>
 
@@ -163,13 +172,13 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
             <div className={styles.actionToolbar}>
               <div className={styles.previewControls} aria-label="Xem trước email">
-                <Dropdown
+                {!hidePreviewSampleSelector && <Dropdown
                   label="Dữ liệu xem trước"
                   options={[...previewSamples]}
                   selectedKey={selectedPreviewSampleKey}
                   onChange={(_event, option) =>
                     option && onPreviewSampleChange(String(option.key))}
-                />
+                />}
                 <DefaultButton text="Xem trước" onClick={onPreview} disabled={!selected} />
               </div>
 
@@ -209,7 +218,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
               preview={preview}
               focusOnBlockingFindings={focusPreviewFindings}
             />
-          </div>
+          </section>
         </div>
       </section>
     </FrmManagementLayout>

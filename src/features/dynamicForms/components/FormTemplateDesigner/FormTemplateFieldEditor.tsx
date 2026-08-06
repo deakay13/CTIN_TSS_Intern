@@ -1,23 +1,10 @@
 import * as React from "react";
-import {
-  DefaultButton,
-  Dropdown,
-  type IDropdownOption,
-  TextField,
-  Toggle,
-} from "@fluentui/react";
-import {
-  FORM_FIELD_TYPES,
-  type IFormFieldDefinition,
-} from "../../models/formField";
+import { DefaultButton, Icon } from "@fluentui/react";
+import type { IFormFieldDefinition } from "../../models/formField";
 import styles from "./FormTemplateDesigner.module.scss";
-import { getFormFieldTypeLabel } from "../frmUiLabels";
+import { FieldBasicDetails } from "./FieldBasicDetails";
+import { FieldDisplayDetails } from "./FieldDisplayDetails";
 import { FieldConfigurationDetails } from "./FieldConfigurationDetails";
-
-const FIELD_TYPE_OPTIONS: IDropdownOption[] = FORM_FIELD_TYPES.map((type) => ({
-  key: type,
-  text: getFormFieldTypeLabel(type),
-}));
 
 export interface IFormTemplateFieldEditorProps {
   field: IFormFieldDefinition;
@@ -66,55 +53,42 @@ export const FormTemplateFieldEditor: React.FC<IFormTemplateFieldEditorProps> = 
       </div>
     </div>
 
+    {/* SECTION 1: BASIC DETAILS */}
     <div className={styles.fieldSectionGroup}>
-      <h3>Thông tin cơ bản</h3>
-      <div className={styles.fieldGrid}>
-        <TextField
-          label="Mã trường"
-          required
-          value={field.fieldCode}
-          onChange={(_event, value) => onChange({ fieldCode: value || "" })}
-          disabled={disabled}
-        />
-        <TextField
-          label="Nhãn hiển thị"
-          required
-          value={field.label}
-          onChange={(_event, value) => onChange({ label: value || "" })}
-          disabled={disabled}
-        />
-        <Dropdown
-          label="Kiểu dữ liệu"
-          required
-          options={FIELD_TYPE_OPTIONS}
-          selectedKey={field.type}
-          onChange={(_event, option) => option && onChange({
-            type: option.key as IFormFieldDefinition["type"],
-          })}
-          disabled={disabled}
-        />
-        <TextField
-          label="Thứ tự hiển thị"
-          value={String(field.displayOrder)}
-          readOnly
-          disabled={disabled}
-        />
-      </div>
-    </div>
-
-    <div className={styles.fieldSectionGroup}>
-      <h3>Hiển thị và kiểm tra giá trị</h3>
-      <Toggle
-        label="Bắt buộc nhập"
-        checked={field.required}
-        onChange={(_event, checked) => onChange({ required: !!checked })}
-        disabled={disabled}
-      />
-      <FieldConfigurationDetails
+      <h3>1. Thông tin cơ bản</h3>
+      <FieldBasicDetails
         field={field}
         disabled={disabled}
         onChange={onChange}
       />
     </div>
+
+    {/* SECTION 2: DISPLAY & VALUES */}
+    <div className={styles.fieldSectionGroup}>
+      <h3>2. Hiển thị và giá trị</h3>
+      <FieldDisplayDetails
+        field={field}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    </div>
+
+    {/* SECTION 3: DATA VALIDATION */}
+    {[
+      "SingleLine",
+      "MultipleLines",
+      "Choice",
+      "MultiChoice",
+      "Number",
+    ].includes(field.type) && (
+      <div className={styles.fieldSectionGroup}>
+        <h3>3. Kiểm tra dữ liệu</h3>
+        <FieldConfigurationDetails
+          field={field}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      </div>
+    )}
   </section>
 );

@@ -29,10 +29,11 @@ export const TemplatePreview: React.FC<ITemplatePreviewProps> = ({
     <section
       ref={previewRef}
       className={styles.previewCard}
+      aria-labelledby="frm-email-preview-title"
       aria-live="polite"
       tabIndex={focusOnBlockingFindings && blockingFindings.length > 0 ? -1 : undefined}
     >
-      <h2 className={styles.previewHeading}>{title}</h2>
+      <h2 className={styles.previewHeading} id="frm-email-preview-title">{title}</h2>
       {!preview && <p>Chọn dữ liệu mẫu và bấm "Xem trước" để hiển thị nội dung email.</p>}
       {preview && (
         <>

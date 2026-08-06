@@ -9,9 +9,26 @@ import {
   getTemplateStatusLabel,
 } from "../frmUiLabels";
 
+export type SortField =
+  | "templateCode"
+  | "name"
+  | "action"
+  | "scope"
+  | "version"
+  | "priority"
+  | "effectiveFrom"
+  | "status";
+
 export interface IFormTemplateCatalogResultsProps {
   templates: readonly IFormTemplateVersion[];
+  sortField?: SortField | null;
+  sortDirection?: "asc" | "desc";
+  onSort?(field: SortField): void;
   onOpen(template: IFormTemplateVersion): void;
+  onEdit?(template: IFormTemplateVersion): void;
+  onPreview?(template: IFormTemplateVersion): void;
+  onPublish?(template: IFormTemplateVersion): void;
+  onArchive?(template: IFormTemplateVersion): void;
 }
 
 const getStatusClassName = (
@@ -27,27 +44,112 @@ const getStatusClassName = (
   }
 };
 
+const formatDate = (isoStr?: string): string => {
+  if (!isoStr) return "";
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return isoStr;
+    const day = String(d.getDate()).padStart(2, "0");
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}`;
+  } catch {
+    return isoStr;
+  }
+};
+
+const formatEffectivePeriod = (effectiveFrom?: string, effectiveTo?: string): string => {
+  if (effectiveFrom && effectiveTo) {
+    return `${formatDate(effectiveFrom)} - ${formatDate(effectiveTo)}`;
+  }
+  if (effectiveFrom) {
+    return `Từ ${formatDate(effectiveFrom)}`;
+  }
+  if (effectiveTo) {
+    return `Đến ${formatDate(effectiveTo)}`;
+  }
+  return "Vô thời hạn";
+};
+
+const ColumnHeader: React.FC<{
+  field: SortField;
+  label: string;
+  width: string;
+  sortField?: SortField | null;
+  sortDirection?: "asc" | "desc";
+  onSort?(field: SortField): void;
+}> = ({ field, label, width, sortField, sortDirection, onSort }) => {
+  const isSorted = sortField === field;
+  const icon = isSorted ? (sortDirection === "asc" ? " ▲" : " ▼") : "";
+  return (
+    <th scope="col" style={{ width }}>
+      {onSort ? (
+        <button
+          type="button"
+          className={styles.sortHeaderButton}
+          onClick={() => onSort(field)}
+          aria-label={`Sắp xếp theo ${label}`}
+        >
+          {label}{icon}
+        </button>
+      ) : (
+        <span>{label}{icon}</span>
+      )}
+    </th>
+  );
+};
+
 const TemplateActionMenu: React.FC<{
   template: IFormTemplateVersion;
   onOpen(template: IFormTemplateVersion): void;
-}> = ({ template, onOpen }) => (
+  onEdit?(template: IFormTemplateVersion): void;
+  onPreview?(template: IFormTemplateVersion): void;
+  onPublish?(template: IFormTemplateVersion): void;
+  onArchive?(template: IFormTemplateVersion): void;
+}> = ({ template, onOpen, onEdit, onPreview, onPublish, onArchive }) => (
   <IconButton
     iconProps={{ iconName: "More" }}
     ariaLabel={`Thao tác khác cho mẫu ${template.templateCode}`}
     menuProps={{
       items: [
         {
-          key: "open",
-          text: template.status === "Draft" ? "Mở bản nháp" : "Xem mẫu",
-          iconProps: { iconName: "Edit" },
+          key: "view",
+          text: "Xem chi tiết",
+          iconProps: { iconName: "View" },
           onClick: () => onOpen(template),
+        },
+        {
+          key: "edit",
+          text: template.status === "Draft" ? "Cập nhật bản nháp" : "Tạo bản nháp mới",
+          iconProps: { iconName: "Edit" },
+          onClick: () => (onEdit ? onEdit(template) : onOpen(template)),
+        },
+        {
+          key: "preview",
+          text: "Xem thử mẫu",
+          iconProps: { iconName: "ViewAll" },
+          onClick: () => onPreview && onPreview(template),
+        },
+        {
+          key: "publish",
+          text: "Phát hành",
+          iconProps: { iconName: "PublishContent" },
+          disabled: template.status !== "Draft",
+          onClick: () => onPublish && onPublish(template),
+        },
+        {
+          key: "archive",
+          text: "Lưu trữ",
+          iconProps: { iconName: "Archive" },
+          disabled: template.status !== "Published",
+          onClick: () => onArchive && onArchive(template),
         },
       ],
     }}
   />
 );
 
-const TemplateName: React.FC<{
+const TemplateCodeButton: React.FC<{
   template: IFormTemplateVersion;
   onOpen(template: IFormTemplateVersion): void;
 }> = ({ template, onOpen }) => (
@@ -57,21 +159,20 @@ const TemplateName: React.FC<{
     aria-label={`Mở mẫu ${template.templateCode} phiên bản ${template.version}`}
     onClick={() => onOpen(template)}
   >
-    {template.templateCode} · {getFormActionLabel(template.action)}
+    {template.templateCode}
   </button>
-);
-
-const TemplateScopeVersion: React.FC<{ template: IFormTemplateVersion }> = ({ template }) => (
-  <>
-    {getFormScopeLabel(template.scope.type)}
-    {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
-    {" · "}v{template.version}
-  </>
 );
 
 export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsProps> = ({
   templates,
+  sortField,
+  sortDirection,
+  onSort,
   onOpen,
+  onEdit,
+  onPreview,
+  onPublish,
+  onArchive,
 }) => (
   <>
     <div className={`${styles.tableWrapper} ${styles.desktopTableOnly}`}>
@@ -79,24 +180,46 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
         <caption className={mainStyles.visuallyHidden}>Danh sách mẫu biểu mẫu</caption>
         <thead>
           <tr>
-            <th scope="col" style={{ width: "35%" }}>Mã / Thao tác</th>
-            <th scope="col" style={{ width: "35%" }}>Phạm vi · Phiên bản</th>
-            <th scope="col" style={{ width: "20%" }}>Trạng thái</th>
-            <th scope="col" style={{ width: "10%", textAlign: "center" }}>Thao tác</th>
+            <ColumnHeader field="templateCode" label="Mã biểu mẫu" width="15%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="name" label="Tên biểu mẫu" width="17%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="action" label="Giai đoạn xử lý" width="13%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="scope" label="Phạm vi" width="14%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="version" label="Phiên bản" width="7%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="priority" label="Độ ưu tiên" width="7%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="effectiveFrom" label="Thời gian hiệu lực" width="13%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="status" label="Trạng thái" width="8%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <th scope="col" style={{ width: "6%", textAlign: "center" }}>Thao tác</th>
           </tr>
         </thead>
         <tbody>
           {templates.map((template) => (
             <tr key={`${template.templateCode}-${template.version}`}>
-              <td><TemplateName template={template} onOpen={onOpen} /></td>
-              <td><TemplateScopeVersion template={template} /></td>
+              <td>
+                <TemplateCodeButton template={template} onOpen={onOpen} />
+              </td>
+              <td>{template.name || template.templateCode}</td>
+              <td>{getFormActionLabel(template.action)}</td>
+              <td>
+                {getFormScopeLabel(template.scope.type)}
+                {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
+              </td>
+              <td>v{template.version}</td>
+              <td>{template.priority}</td>
+              <td>{formatEffectivePeriod(template.effectiveFrom, template.effectiveTo)}</td>
               <td>
                 <span className={getStatusClassName(template.status)}>
                   {getTemplateStatusLabel(template.status)}
                 </span>
               </td>
               <td style={{ textAlign: "center" }}>
-                <TemplateActionMenu template={template} onOpen={onOpen} />
+                <TemplateActionMenu
+                  template={template}
+                  onOpen={onOpen}
+                  onEdit={onEdit}
+                  onPreview={onPreview}
+                  onPublish={onPublish}
+                  onArchive={onArchive}
+                />
               </td>
             </tr>
           ))}
@@ -111,19 +234,52 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
           key={`${template.templateCode}-${template.version}`}
         >
           <div className={styles.mobileCardHeader}>
-            <span className={mainStyles.templateMobileLabel}>Mã / Thao tác</span>
-            <TemplateActionMenu template={template} onOpen={onOpen} />
+            <div className={styles.mobileCodeBadgeGroup}>
+              <TemplateCodeButton template={template} onOpen={onOpen} />
+              <span className={styles.versionBadge}>v{template.version}</span>
+            </div>
+            <div className={styles.mobileCardHeaderActions}>
+              <span className={getStatusClassName(template.status)}>
+                {getTemplateStatusLabel(template.status)}
+              </span>
+              <TemplateActionMenu
+                template={template}
+                onOpen={onOpen}
+                onEdit={onEdit}
+                onPreview={onPreview}
+                onPublish={onPublish}
+                onArchive={onArchive}
+              />
+            </div>
           </div>
-          <TemplateName template={template} onOpen={onOpen} />
-          <div>
-            <span className={mainStyles.templateMobileLabel}>Phạm vi · Phiên bản</span>
-            <span><TemplateScopeVersion template={template} /></span>
-          </div>
-          <div>
-            <span className={mainStyles.templateMobileLabel}>Trạng thái</span>
-            <span className={getStatusClassName(template.status)}>
-              {getTemplateStatusLabel(template.status)}
-            </span>
+          <div className={styles.mobileCardBody}>
+            <div className={styles.mobileDetailItem}>
+              <span className={styles.mobileDetailLabel}>Tên biểu mẫu:</span>
+              <span className={styles.mobileDetailValue}>{template.name || template.templateCode}</span>
+            </div>
+            <div className={styles.mobileDetailGrid}>
+              <div className={styles.mobileDetailItem}>
+                <span className={styles.mobileDetailLabel}>Giai đoạn:</span>
+                <span className={styles.mobileDetailValue}>{getFormActionLabel(template.action)}</span>
+              </div>
+              <div className={styles.mobileDetailItem}>
+                <span className={styles.mobileDetailLabel}>Phạm vi:</span>
+                <span className={styles.mobileDetailValue}>
+                  {getFormScopeLabel(template.scope.type)}
+                  {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
+                </span>
+              </div>
+            </div>
+            <div className={styles.mobileDetailGrid}>
+              <div className={styles.mobileDetailItem}>
+                <span className={styles.mobileDetailLabel}>Ưu tiên:</span>
+                <span className={styles.mobileDetailValue}>{template.priority}</span>
+              </div>
+              <div className={styles.mobileDetailItem}>
+                <span className={styles.mobileDetailLabel}>Hiệu lực:</span>
+                <span className={styles.mobileDetailValue}>{formatEffectivePeriod(template.effectiveFrom, template.effectiveTo)}</span>
+              </div>
+            </div>
           </div>
         </article>
       ))}
