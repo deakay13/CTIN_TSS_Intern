@@ -16,6 +16,7 @@ import { useReportSlaTimelineVM } from "../../viewmodels/useReportSlaTimelineVM"
 import { useReportWorkloadVM } from "../../viewmodels/useReportWorkloadVM";
 import ReportCustomerProjectReport from "./ReportCustomerProjectReport";
 import ReportDrilldownList, { type ReportPhase2LayoutMode } from "./ReportDrilldownList";
+import { ReportSectionHeader } from "./ReportSectionHeader";
 import ReportSlaRiskWidget from "./ReportSlaRiskWidget";
 import ReportSlaTimelineReport from "./ReportSlaTimelineReport";
 import ReportWorkloadReport from "./ReportWorkloadReport";
@@ -46,46 +47,6 @@ const REPORT_METRIC_LABELS: Readonly<Record<ReportMetricKey, string>> = {
   new: "Mới", open: "Đang mở", inProgress: "Đang xử lý", waiting: "Đang chờ",
   resolved: "Đã giải quyết", closed: "Đã đóng", critical: "Nghiêm trọng",
   unassigned: "Chưa phân công", atRisk: "Có nguy cơ trễ SLA", breached: "Vi phạm SLA",
-};
-
-const formatReportInstant = (value: string): string => new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
-  timeZone: "Asia/Ho_Chi_Minh",
-}).format(new Date(value));
-
-const selectedLabels = (
-  selected: readonly string[],
-  candidates: readonly { readonly key: string; readonly label: string }[],
-): readonly string[] => selected.map((key) => candidates.find((candidate) => candidate.key === key)?.label)
-  .filter((label): label is string => label !== undefined);
-
-const describeFilter = (query: IReportQuery, options: IReportFilterOptionSnapshot): string => {
-  const selectedCount = query.filter.regionKeys.length
-    + query.filter.customerCodes.length
-    + query.filter.projectCodes.length
-    + query.filter.teamKeys.length
-    + query.filter.assigneeEmails.length
-    + query.filter.ticketTypeKeys.length
-    + query.filter.severityKeys.length
-    + query.filter.statusKeys.length
-    + query.filter.slaStatusKeys.length;
-  const labels = [
-    ...selectedLabels(query.filter.regionKeys, options.regions),
-    ...selectedLabels(query.filter.customerCodes, options.customers),
-    ...selectedLabels(query.filter.projectCodes, options.projects),
-    ...selectedLabels(query.filter.teamKeys, options.teams),
-    ...selectedLabels(query.filter.assigneeEmails, options.assignees),
-    ...selectedLabels(query.filter.ticketTypeKeys, options.ticketTypes),
-    ...selectedLabels(query.filter.severityKeys, options.severities),
-    ...selectedLabels(query.filter.statusKeys, options.statuses),
-    ...selectedLabels(query.filter.slaStatusKeys, options.slaStatuses),
-  ];
-  if (selectedCount === 0) return "Tất cả bộ lọc";
-  const unavailableCount = selectedCount - labels.length;
-  if (labels.length === 0) return `${selectedCount} giá trị đã chọn chưa có nhãn danh mục`;
-  return unavailableCount > 0
-    ? `${labels.join(", ")}, ${unavailableCount} giá trị đã chọn chưa có nhãn danh mục`
-    : labels.join(", ");
 };
 
 export const getReportPhase2LayoutMode = (viewportWidth: number): ReportPhase2LayoutMode => {
@@ -153,7 +114,7 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
   const activeDrilldownState = drilldownState || vm.state;
   const activeSlaRiskState = slaRiskState || vm.slaRiskState;
   return <>
-    {canDrilldown && (
+    {canDrilldown && activeDrilldownState.kind !== "closed" && (
       <section className={styles.region} data-report-region="drilldown" aria-labelledby="report-drilldown-title">
         <h2 className={styles.heading} id="report-drilldown-title">Danh sách phiếu</h2>
         {selectedMetric && (
@@ -163,13 +124,16 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
         )}
         <ReportDrilldownList
           canPrevious={vm.canPrevious}
+          currentPage={vm.currentPage}
           focusRequestVersion={focusRequestVersion}
           layoutMode={layoutMode}
           onClose={vm.close}
           onNext={() => { void vm.next(); }}
           onOpenTicket={onOpenTicket}
           onPrevious={() => { void vm.previous(); }}
+          onPageSizeChange={(nextPageSize) => { void vm.setPageSize(nextPageSize); }}
           onRetry={() => { void vm.retry(); }}
+          pageSize={vm.pageSize}
           state={activeDrilldownState}
         />
       </section>
@@ -191,7 +155,12 @@ const ReportWorkloadRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "op
   const workload = useReportWorkloadVM({ service: services.workload, query, options, onOpenEngineer });
   return capabilities.can("report.workload.view") ? (
     <section className={styles.region} data-report-region="workload" aria-labelledby="report-workload-title">
-      <h2 className={styles.heading} id="report-workload-title">Khối lượng công việc</h2>
+      <ReportSectionHeader
+        isExporting={isExporting}
+        onExport={capabilities.can("report.export") ? () => { onRequestExport?.("Workload", query); } : undefined}
+        title="Khối lượng công việc"
+        titleId="report-workload-title"
+      />
       <ReportWorkloadReport
         isExporting={isExporting}
         layoutMode={layoutMode}
@@ -212,7 +181,12 @@ const ReportCustomerProjectRegion: React.FC<Pick<IReportPhase2PanelProps, "query
   const customerProject = useReportCustomerProjectVM({ service: services.customerProject, query, options });
   return capabilities.can("report.customer_project.view") ? (
     <section className={styles.region} data-report-region="customer-project" aria-labelledby="report-customer-project-title">
-      <h2 className={styles.heading} id="report-customer-project-title">Khách hàng và dự án</h2>
+      <ReportSectionHeader
+        isExporting={isExporting}
+        onExport={capabilities.can("report.export") ? () => { onRequestExport?.("Customer", query); } : undefined}
+        title="Khách hàng và dự án"
+        titleId="report-customer-project-title"
+      />
       <ReportCustomerProjectReport
         isExporting={isExporting}
         layoutMode={layoutMode}
@@ -232,7 +206,12 @@ const ReportSlaTimelineRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | 
   const slaTimeline = useReportSlaTimelineVM({ service: services.slaTimeline, query, options });
   return capabilities.can("report.sla_timeline.view") ? (
     <section className={styles.region} data-report-region="sla-timeline" aria-labelledby="report-sla-timeline-title">
-      <h2 className={styles.heading} id="report-sla-timeline-title">Diễn biến SLA</h2>
+      <ReportSectionHeader
+        isExporting={isExporting}
+        onExport={capabilities.can("report.export") ? () => { onRequestExport?.("SLA", query); } : undefined}
+        title="Diễn biến SLA"
+        titleId="report-sla-timeline-title"
+      />
       <ReportSlaTimelineReport isExporting={isExporting} layoutMode={layoutMode} onExport={capabilities.can("report.export") ? () => { onRequestExport?.("SLA", query); } : undefined} onRetry={() => { void slaTimeline.retry(); }} state={slaTimeline.state} />
     </section>
   ) : null;

@@ -1,4 +1,4 @@
-import { DefaultButton, DetailsList, PrimaryButton, initializeIcons } from "@fluentui/react";
+import { DefaultButton, PrimaryButton, initializeIcons } from "@fluentui/react";
 import * as React from "react";
 import { act, create } from "react-test-renderer";
 
@@ -7,13 +7,19 @@ jest.mock("@fluentui/react", () => {
   const ReactRuntime = require("react");
   return {
     ...actual,
-    DetailsList: ({ columns, items }: { columns: Array<{ key: string; onRender?: (item: unknown) => unknown }>; items: unknown[] }) =>
-      ReactRuntime.createElement("div", { "data-fluent-details-list": true }, columns.map((column) =>
-        column.onRender ? ReactRuntime.createElement("span", { key: column.key }, column.onRender(items[0])) : null)),
   };
 });
 
+jest.mock("@core/ui/table/DataTable", () => {
+  const ReactRuntime = require("react");
+  const DataTable = ({ columns, items }: { columns: Array<{ id: string; render: (item: unknown) => unknown }>; items: unknown[] }) =>
+    ReactRuntime.createElement("div", { "data-core-data-table": true }, columns.map((column) =>
+      ReactRuntime.createElement("span", { key: column.id }, items[0] ? column.render(items[0]) : null)));
+  return { __esModule: true, default: DataTable };
+});
+
 import ReportDrilldownList from "../../../../src/features/reporting/components/phase2/ReportDrilldownList";
+import DataTable from "@core/ui/table/DataTable";
 import { ticket } from "../helpers/reportPhase2Fixtures";
 
 initializeIcons(undefined, { disableWarnings: true });
@@ -48,7 +54,7 @@ describe("ReportDrilldownList", () => {
 
     openButton.props.onClick();
 
-    expect(renderer.root.findByType(DetailsList)).toBeDefined();
+    expect(renderer.root.findByType(DataTable)).toBeDefined();
     expect(JSON.stringify(renderer.toJSON())).toContain("Nghiêm trọng");
     expect(onOpenTicket).toHaveBeenCalledWith(42);
   });
@@ -64,7 +70,7 @@ describe("ReportDrilldownList", () => {
       onClose: jest.fn(),
     }));
 
-    expect(renderer.root.findAllByType(DetailsList)).toHaveLength(0);
+    expect(renderer.root.findAllByType(DataTable)).toHaveLength(0);
     expect(renderer.root.findByProps({ "data-layout": "phase2-mobile" })).toBeDefined();
     expect(renderer.root.findAllByProps({ "data-report-row": "drilldown-card" })).toHaveLength(1);
     expect(JSON.stringify(renderer.toJSON())).toContain("Đang xử lý");
@@ -94,8 +100,7 @@ describe("ReportDrilldownList", () => {
       onRetry: jest.fn(),
       onClose: jest.fn(),
     }));
-    const previous = renderer.root.findAllByType(require("@fluentui/react").DefaultButton)
-      .find((button) => button.props.text === "Trang trước")!;
+    const previous = renderer.root.findByProps({ "aria-label": "Trang trước" });
     const table = renderer.root.findByProps({ "data-report-region": "drilldown-table" });
 
     previous.props.onClick();
@@ -103,6 +108,11 @@ describe("ReportDrilldownList", () => {
     expect(previous.props.disabled).toBe(true);
     expect(onPrevious).not.toHaveBeenCalled();
     expect(table.props).toMatchObject({ tabIndex: 0, "aria-label": "Danh sách phiếu, có thể cuộn ngang" });
+    expect(renderer.root.findByProps({ className: "paginationInfo" }).children.join(""))
+      .toBe("Hiển thị 1 - 1 / 1 phiếu");
+    expect(renderer.root.findByProps({ className: "pageIndicator" }).children.join(""))
+      .toBe("Trang 1 / 1");
+    expect(renderer.root.findByProps({ "aria-label": "Số dòng mỗi trang" }).props.value).toBe(50);
   });
 
   it("focuses the mobile result only after a user retry finishes", () => {
@@ -157,7 +167,7 @@ describe("ReportDrilldownList", () => {
     act(() => undefined);
 
     if (transition === "next") {
-      act(() => { renderer.root.findAllByType(PrimaryButton).find((button) => button.props.text === "Trang sau")!.props.onClick(); });
+      act(() => { renderer.root.findByProps({ "aria-label": "Trang sau" }).props.onClick(); });
     } else if (transition === "retry") {
       act(() => { renderer.root.findAllByType(DefaultButton).find((button) => button.props.text === "Thử lại danh sách")!.props.onClick(); });
     }

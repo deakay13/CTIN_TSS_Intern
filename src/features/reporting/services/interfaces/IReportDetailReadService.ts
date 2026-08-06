@@ -2,6 +2,7 @@ import type {
   IReportCustomerProjectMetrics,
   IReportDetailContext,
   IReportDrilldownRow,
+  IReportCountedPage,
   IReportPage,
   IReportPageRequest,
   IReportSlaRiskRow,
@@ -20,7 +21,7 @@ export interface IReportDetailReadService {
   loadDrilldown(request: IReportDetailContext & {
     readonly population: ReportDrilldownPopulation;
     readonly page: IReportPageRequest;
-  }): Promise<IReportPage<IReportDrilldownRow>>;
+  }): Promise<IReportCountedPage<IReportDrilldownRow>>;
   loadSlaRisk(request: IReportDetailContext & {
     readonly asOfUtc: string;
     readonly page: IReportPageRequest;

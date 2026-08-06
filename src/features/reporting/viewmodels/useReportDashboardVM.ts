@@ -567,14 +567,14 @@ export const useReportDashboardVM = ({
           state: "stale",
           metrics: previous.metrics,
           generatedAt: previous.generatedAt,
-          error: error instanceof Error ? error.message : "Không thể tính lại báo cáo.",
+          error: error instanceof Error ? error.message : "Không thể tính báo cáo.",
           canCancel: false,
         });
       } else {
         setState({
           displayedQuery: previous.displayedQuery,
           state: "error",
-          error: error instanceof Error ? error.message : "Không thể tính lại báo cáo.",
+          error: error instanceof Error ? error.message : "Không thể tính báo cáo.",
           canCancel: false,
         });
       }

@@ -2,7 +2,7 @@ import * as React from "react";
 
 import type {
   IReportDrilldownRow,
-  IReportPage,
+  IReportCountedPage,
   IReportSlaRiskRow,
   ReportDrilldownPopulation,
 } from "../domain/models/ReportDetailModels";
@@ -14,7 +14,7 @@ import ReportQueryService from "../services/ReportQueryService";
 export type IReportDrilldownState =
   | { readonly kind: "closed" }
   | { readonly kind: "loading"; readonly population: ReportDrilldownPopulation }
-  | { readonly kind: "ready"; readonly population: ReportDrilldownPopulation; readonly page: IReportPage<IReportDrilldownRow> }
+  | { readonly kind: "ready"; readonly population: ReportDrilldownPopulation; readonly page: IReportCountedPage<IReportDrilldownRow> }
   | { readonly kind: "empty" | "error"; readonly population: ReportDrilldownPopulation; readonly message?: string };
 
 export type IReportSlaRiskState =
@@ -39,9 +39,12 @@ export interface IReportDrilldownVM {
   readonly state: IReportDrilldownState;
   readonly slaRiskState: IReportSlaRiskState;
   readonly canPrevious: boolean;
+  readonly currentPage: number;
+  readonly pageSize: number;
   open(population: ReportDrilldownPopulation): Promise<void>;
   next(): Promise<void>;
   previous(): Promise<void>;
+  setPageSize(pageSize: number): Promise<void>;
   retry(): Promise<void>;
   retrySlaRisk(): Promise<void>;
   close(): void;
@@ -187,6 +190,14 @@ export const useReportDrilldownVM = ({
     await load(active.population, token);
   }, [load]);
 
+  const setPageSize = React.useCallback(async (nextPageSize: number): Promise<void> => {
+    if (!Number.isInteger(nextPageSize) || nextPageSize < 1 || nextPageSize > 200 || nextPageSize === contextRef.current.pageSize) return;
+    const active = activeRef.current;
+    contextRef.current = { ...contextRef.current, pageSize: nextPageSize };
+    tokenStackRef.current = [];
+    if (active) await load(active.population, undefined);
+  }, [load]);
+
   const retry = React.useCallback(async (): Promise<void> => {
     const active = activeRef.current;
     if (!active) return;
@@ -228,9 +239,12 @@ export const useReportDrilldownVM = ({
     state,
     slaRiskState,
     canPrevious: tokenStackRef.current.length > 0,
+    currentPage: tokenStackRef.current.length + 1,
+    pageSize: contextRef.current.pageSize,
     open,
     next,
     previous,
+    setPageSize,
     retry,
     retrySlaRisk: loadSlaRisk,
     close,

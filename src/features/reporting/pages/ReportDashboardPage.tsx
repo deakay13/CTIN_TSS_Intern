@@ -96,10 +96,10 @@ const errorMessage = (error: string | undefined): string => {
     return "Khối lượng dữ liệu vượt giới hạn an toàn. Vui lòng thử lại sau.";
   }
   if (error === "REPORT_REBUILD_FAILED") {
-    return "Không thể tính lại báo cáo. Vui lòng thử lại.";
+    return "Không thể tính báo cáo. Vui lòng thử lại.";
   }
   if (error === "CACHE_INVALID") {
-    return "Dữ liệu báo cáo đã lưu không hợp lệ. Vui lòng tính lại báo cáo.";
+    return "Dữ liệu báo cáo đã lưu không hợp lệ. Vui lòng tính báo cáo.";
   }
   if (error === "REPORT_CACHE_RELOAD_MISSING") {
     return "Chưa tìm thấy kết quả của lượt tính hiện tại. Vui lòng thử lại sau.";
@@ -217,7 +217,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
 
       {vm.metrics && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} />}
 
-      {phase2 !== undefined && (
+      {phase2 !== undefined && vm.state !== "empty" && (
         <div className={styles.reportRegions}>
           <section
             aria-label="Khu vực báo cáo chi tiết"

@@ -5,6 +5,7 @@ import { ENV_TSS_SLA_NOTIFICATION_OUTBOX_CUTOVER_AT } from "@config/EnvConfig";
 import type {
   IReportDetailContext,
   IReportCustomerProjectMetrics,
+  IReportCountedPage,
   IReportDrilldownRow,
   IReportPage,
   IReportPageRequest,
@@ -47,7 +48,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
   public async loadDrilldown(request: IReportDetailContext & {
     readonly population: ReportDrilldownPopulation;
     readonly page: IReportPageRequest;
-  }): Promise<IReportPage<IReportDrilldownRow>> {
+  }): Promise<IReportCountedPage<IReportDrilldownRow>> {
     const normalizedQuery = this.queryService.normalize(request.query);
     const page = this.validatePage(request.page);
     const population = this.normalizePopulation(request.population);
@@ -87,6 +88,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     const nextOffset = offset + result.length;
     return {
       rows: result,
+      totalItems: total,
       nextLink: nextOffset < total
         ? this.continuationPolicy.create(key, population, nextOffset)
         : undefined,

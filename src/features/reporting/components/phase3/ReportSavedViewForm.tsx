@@ -1,7 +1,7 @@
-import { DefaultButton, Dropdown, MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
+import { Dropdown, MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
 import * as React from "react";
 
-import { CustomTextField } from "@core";
+import { CustomTextField, ModalSecondaryButton } from "@core";
 
 import type { IReportSavedViewShareOption } from "../../domain/models/ReportSavedView";
 import type { IReportSavedViewFormDraft } from "../../viewmodels/useReportSavedViewsVM";
@@ -100,7 +100,9 @@ export const ReportSavedViewForm: React.FC<IReportSavedViewFormProps> = ({
           text={isSaving ? "Đang lưu..." : "Lưu bộ lọc"}
           type="submit"
         />
-        <DefaultButton disabled={isSaving} onClick={onCancel} text="Hủy" type="button" />
+        <ModalSecondaryButton disabled={isSaving} onClick={onCancel} type="button">
+          Hủy
+        </ModalSecondaryButton>
       </Stack>
     </form>
   );

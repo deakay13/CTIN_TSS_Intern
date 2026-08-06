@@ -11,11 +11,30 @@ export interface IReportWorkloadChartProps {
   readonly rows: readonly IReportWorkloadRow[];
 }
 
+const MAX_X_AXIS_TICKS = 10;
+
+const buildIntegerXAxisScale = (maximumValue: number): { readonly max: number; readonly tickAmount: number; readonly step: number } => {
+  if (maximumValue <= 0) return { max: 1, tickAmount: 1, step: 1 };
+
+  const roughStep = maximumValue / MAX_X_AXIS_TICKS;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(roughStep)));
+  const normalizedStep = roughStep / magnitude;
+  const niceFactor = normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10;
+  const step = Math.max(1, niceFactor * magnitude);
+  const max = Math.ceil(maximumValue / step) * step;
+
+  return { max, tickAmount: max / step, step };
+};
+
 export const ReportWorkloadChart: React.FC<IReportWorkloadChartProps> = ({ rows }) => {
   // ReportWorkloadReport passes the engineer slice to this chart. Keep the
   // mapper aligned with that contract so valid engineer rows are not dropped.
   const ranking = React.useMemo(() => buildWorkloadRanking(rows, "Engineer", "assigned", 10), [rows]);
   const hasData = ranking.points.length > 0;
+  const xAxisScale = React.useMemo(
+    () => buildIntegerXAxisScale(Math.max(0, ...ranking.points.map((point) => point.value))),
+    [ranking]
+  );
 
   const options: ApexOptions = React.useMemo(() => {
     return {
@@ -44,27 +63,28 @@ export const ReportWorkloadChart: React.FC<IReportWorkloadChartProps> = ({ rows 
       dataLabels: {
         enabled: true,
         textAnchor: "start",
-        offsetX: 5,
+        offsetX: 8,
         style: {
-          colors: ["#0f172a"],
-          fontSize: "12px",
+          colors: ["#334155"],
+          fontSize: "13px",
+          fontWeight: 600,
           fontFamily: "Segoe UI, sans-serif",
         },
         background: {
-          enabled: true,
-          foreColor: "#0f172a",
-          padding: 2,
-          borderRadius: 2,
-          borderWidth: 1,
-          borderColor: "#ffffff",
-          dropShadow: { enabled: false },
+          enabled: false,
         },
         dropShadow: { enabled: false }
       },
       xaxis: {
         categories: ranking.points.map((r) => r.displayLabel),
+        min: 0,
+        max: xAxisScale.max + xAxisScale.step,
+        tickAmount: xAxisScale.tickAmount + 1,
         labels: {
-          formatter: (value) => Math.round(Number(value)).toString(),
+          formatter: (value) => {
+            const numericValue = Number(value);
+            return numericValue > xAxisScale.max ? "" : numericValue.toString();
+          },
         },
       },
       yaxis: {
@@ -87,7 +107,7 @@ export const ReportWorkloadChart: React.FC<IReportWorkloadChartProps> = ({ rows 
         text: "Không có dữ liệu để vẽ biểu đồ",
       },
     };
-  }, [ranking]);
+  }, [ranking, xAxisScale]);
 
   const series = React.useMemo(() => {
     return [

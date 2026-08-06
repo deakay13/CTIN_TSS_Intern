@@ -60,6 +60,7 @@ export function usePagination<T>(
 }
 
 export interface IPaginationControlsProps {
+  mode?: "offset";
   currentPage: number;
   totalPages: number;
   pageSize: number;
@@ -71,8 +72,91 @@ export interface IPaginationControlsProps {
   unit?: string;
 }
 
-export const PaginationControls: React.FC<IPaginationControlsProps> = (props) => {
+export interface ICursorPaginationControlsProps {
+  mode: "cursor";
+  currentPage: number;
+  pageSize: number;
+  totalItems: number;
+  pageItemCount: number;
+  canPrevious: boolean;
+  canNext: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
+  onPageSizeChange: (size: number) => void;
+  pageSizeOptions?: number[];
+  className?: string;
+  unit?: string;
+}
+
+export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPaginationControlsProps> = (props) => {
   const isMobile = useIsMobile();
+
+  if (props.mode === "cursor") {
+    const {
+      currentPage,
+      pageSize,
+      totalItems,
+      pageItemCount,
+      canPrevious,
+      canNext,
+      onPrevious,
+      onNext,
+      onPageSizeChange,
+      pageSizeOptions = [10, 20, 50],
+      className,
+      unit = "dòng",
+    } = props;
+    const startItem = (currentPage - 1) * pageSize + 1;
+    const endItem = Math.min(startItem + pageItemCount - 1, totalItems);
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+
+    return (
+      <div className={`${styles.paginationContainer} ${className || ""}`}>
+        <div aria-live="polite" className={styles.paginationInfo}>
+          Hiển thị {startItem} - {endItem} / {totalItems} {unit}
+        </div>
+
+        <div className={styles.paginationControls}>
+          <button
+            aria-label="Trang trước"
+            className={styles.paginationButton}
+            disabled={!canPrevious}
+            onClick={onPrevious}
+            title="Trang trước"
+            type="button"
+          >
+            ‹
+          </button>
+
+          <span aria-live="polite" className={styles.pageIndicator}>Trang {currentPage} / {totalPages}</span>
+
+          <button
+            aria-label="Trang sau"
+            className={styles.paginationButton}
+            disabled={!canNext}
+            onClick={onNext}
+            title="Trang sau"
+            type="button"
+          >
+            ›
+          </button>
+        </div>
+
+        <div className={styles.pageSizeSelector}>
+          <label>Số dòng:
+            <select
+              aria-label="Số dòng mỗi trang"
+              className={styles.pageSizeSelect}
+              onChange={(event) => onPageSizeChange(Number(event.target.value))}
+              value={pageSize}
+            >
+              {Array.from(new Set([...pageSizeOptions, pageSize])).map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+        </div>
+      </div>
+    );
+  }
 
   if (isMobile) {
     return <MobilePaginationControls {...props} />;

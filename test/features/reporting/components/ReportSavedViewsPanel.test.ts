@@ -6,6 +6,8 @@ import type { IReportSavedView } from "../../../../src/features/reporting/domain
 import ReportSavedViewsPanel from "../../../../src/features/reporting/components/phase3/ReportSavedViewsPanel";
 import type { IReportSavedViewsVM } from "../../../../src/features/reporting/viewmodels/useReportSavedViewsVM";
 
+import { CustomTextField } from "../../../../src/core";
+
 const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
 if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
   Object.assign(testDocument.body, { getAttribute: () => null });
@@ -74,7 +76,7 @@ describe("ReportSavedViewsPanel", () => {
       draft: { viewName: ownerView.viewName, reportType: "Dashboard" },
     });
     const renderer = renderPanel(vm);
-    const name = renderer.root.findAllByType(TextField).find((field) => field.props.label === "Tên bộ lọc")!;
+    const name = renderer.root.findAllByType(CustomTextField).find((field) => field.props.label === "Tên bộ lọc")!;
     expect(renderer.root.findByType(Dropdown).props.options).toEqual([
       { key: "__personal__", text: "Chỉ mình tôi" },
       { key: "rep:v1:TKT_TEAM_LEAD:Team:token", text: "Đội HTKT: L1 · Tập quyền TKT_TEAM_LEAD" },
@@ -82,7 +84,7 @@ describe("ReportSavedViewsPanel", () => {
     const save = renderer.root.findAllByType(PrimaryButton).find((button) => button.props.text === "Lưu bộ lọc")!;
     const form = renderer.root.findByProps({ "data-layout": "report-saved-view-form" });
 
-    name.props.onChange(undefined, "Bộ lọc mới");
+    name.props.onChange?.("Bộ lọc mới");
     form.props.onSubmit({ preventDefault: jest.fn() });
 
     expect(name.props.required).toBe(true);

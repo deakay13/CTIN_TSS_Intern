@@ -54,25 +54,15 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
   const statusMessage = getStatusMessage(vm);
   return (
     <section className={styles.exportSection} aria-labelledby="report-export-title">
-      <h2 className={styles.heading} id="report-export-title">Xuất báo cáo</h2>
-      <DropdownField
-        disabled={isBusy}
-        label="Định dạng xuất"
-        onChange={(val) => {
-          if (val === "csv" || val === "xlsx" || val === "print") onFormatChange(val);
-        }}
-        options={EXPORT_FORMAT_OPTIONS}
-        value={format}
-      />
       <Stack
-        className={styles.exportActions}
-        data-layout="report-export-action"
-        data-layout-mode={layoutMode}
-        data-responsive-actions="export"
+        data-responsive-actions="header"
         horizontal={layoutMode !== "mobile"}
+        horizontalAlign="space-between"
         tokens={{ childrenGap: 8 }}
+        verticalAlign="center"
         wrap={layoutMode === "tablet"}
       >
+        <h2 id="report-export-title" className={styles.heading}>Xuất báo cáo</h2>
         <PrimaryButton
           className={styles.primaryActionButton}
           disabled={isBusy}
@@ -87,6 +77,15 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
           text={vm.state === "counting" ? "Đang kiểm tra..." : vm.state === "exporting" ? "Đang xuất..." : "Xuất báo cáo"}
         />
       </Stack>
+      <DropdownField
+        disabled={isBusy}
+        label="Định dạng xuất"
+        onChange={(val) => {
+          if (val === "csv" || val === "xlsx" || val === "print") onFormatChange(val);
+        }}
+        options={EXPORT_FORMAT_OPTIONS}
+        value={format}
+      />
       {statusMessage && (
         <MessageBar
           messageBarType={vm.state === "error" ? MessageBarType.error : MessageBarType.info}

@@ -31,6 +31,21 @@
   overflow-wrap: anywhere;
 }
 
+.sectionHeader {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  gap: 16px;
+  min-width: 0;
+  width: 100%;
+
+  .heading {
+    margin: 0;
+  }
+}
+
 .tableRegion {
   max-width: 100%;
   min-width: 0;
@@ -344,6 +359,16 @@
   .workloadAction :global(.ms-Button) {
     width: 100%;
   }
+
+  .sectionHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+
+    :global(.ms-Button) {
+      width: 100%;
+    }
+  }
 }
 
 .tableRegion,
@@ -486,4 +511,37 @@
   .customerProjectCharts {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.dimensionBadgeContainer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.dimensionBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #334155;
+}
+
+.dimensionBadgeKey {
+  font-weight: 500;
+}
+
+.dimensionBadgeCount {
+  font-weight: 700;
+  color: #1e40af;
+  background: #dbeafe;
+  border-radius: 9999px;
+  padding: 0 6px;
+  font-size: 11px;
 }

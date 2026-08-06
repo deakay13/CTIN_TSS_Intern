@@ -54,7 +54,6 @@ export const Modal: React.FC<IModalProps> = ({
     const [isClosing, setIsClosing] = React.useState(false);
     const [shouldRender, setShouldRender] = React.useState(isOpen);
     const modalRef = React.useRef<HTMLDivElement>(null);
-    const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
     const prevIsOpenRef = React.useRef(isOpen);
     const scrollYRef = React.useRef(0); // Store scroll position for iOS body-lock restore
 
@@ -101,19 +100,24 @@ export const Modal: React.FC<IModalProps> = ({
     // Unique ID for this modal instance
     const modalIdRef = React.useRef(`modal-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
 
-    // Create portal container
-    React.useEffect(() => {
-        const div = document.createElement("div");
-        div.id = modalIdRef.current;
-        document.body.appendChild(div);
-        setContainer(div);
+    const [container] = React.useState<HTMLDivElement | null>(() => {
+        if (typeof document !== "undefined" && document.body && typeof document.createElement === "function") {
+            const div = document.createElement("div");
+            div.id = modalIdRef.current;
+            document.body.appendChild(div);
+            return div;
+        }
+        return null;
+    });
 
+    // Clean up portal container on unmount
+    React.useEffect(() => {
         return () => {
-            if (div && div.parentNode) {
-                div.parentNode.removeChild(div);
+            if (container && container.parentNode) {
+                container.parentNode.removeChild(container);
             }
         };
-    }, []);
+    }, [container]);
 
     // Focus modal when opened
     React.useEffect(() => {

@@ -1,4 +1,4 @@
-import { DefaultButton, Icon, MessageBar, MessageBarType, PrimaryButton, ProgressIndicator, Spinner, SpinnerSize } from "@fluentui/react";
+import { DefaultButton, MessageBar, MessageBarType, ProgressIndicator } from "@fluentui/react";
 import * as React from "react";
 import type { IReportSlaTimelineEventMetric, IReportSlaTimelineMetrics } from "../../domain/models/ReportDetailModels";
 import type { IReportSlaTimelineState } from "../../viewmodels/useReportSlaTimelineVM";
@@ -33,24 +33,7 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
     { id: "resume", title: "Tiếp tục", width: "140px", render: (row) => metricText(row.resume) },
     { id: "escalation", title: "Chuyển cấp", width: "140px", render: (row) => metricText(row.escalation) },
   ];
-  const renderExportButton = () => (
-    <div className={styles.exportHeader}>
-      <PrimaryButton
-        className={styles.primaryExportButton}
-        disabled={isExporting}
-        onRenderIcon={() => (
-          isExporting ? (
-            <Spinner size={SpinnerSize.xSmall} className={styles.buttonSpinner} />
-          ) : (
-            <Icon iconName="Download" />
-          )
-        )}
-        onClick={onExport}
-        text={isExporting ? "Đang xuất..." : "Xuất báo cáo"}
-      />
-    </div>
-  );
-  if (layoutMode === "mobile") return <div>{onExport && renderExportButton()}<ReportSlaTimelineChart rows={state.rows} layoutMode={layoutMode} /><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => <li className={styles.card} data-report-row="sla-timeline-card" key={`${row.day}:${row.severityKey}:${row.slaDefinitionKey}`}><strong>{row.day} · {severityText(row.severityKey)}</strong><span>{row.slaDefinitionKey}; SLA đủ điều kiện: {row.eligibleTicketSlaCount}</span><span>Cảnh báo: {metricText(row.warning)}; Vi phạm: {metricText(row.breach)}; Tạm dừng: {metricText(row.pause)}; Tiếp tục: {metricText(row.resume)}; Chuyển cấp: {metricText(row.escalation)}</span></li>)}</ul><PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
-  return <div className={styles.tableRegion} role="region" aria-label="Chỉ số diễn biến SLA">{onExport && renderExportButton()}<ReportSlaTimelineChart rows={state.rows} layoutMode={layoutMode} /><DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" /><PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
+  if (layoutMode === "mobile") return <div><ReportSlaTimelineChart rows={state.rows} layoutMode={layoutMode} /><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => <li className={styles.card} data-report-row="sla-timeline-card" key={`${row.day}:${row.severityKey}:${row.slaDefinitionKey}`}><strong>{row.day} · {severityText(row.severityKey)}</strong><span>{row.slaDefinitionKey}; SLA đủ điều kiện: {row.eligibleTicketSlaCount}</span><span>Cảnh báo: {metricText(row.warning)}; Vi phạm: {metricText(row.breach)}; Tạm dừng: {metricText(row.pause)}; Tiếp tục: {metricText(row.resume)}; Chuyển cấp: {metricText(row.escalation)}</span></li>)}</ul><PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
+  return <div className={styles.tableRegion} role="region" aria-label="Chỉ số diễn biến SLA"><ReportSlaTimelineChart rows={state.rows} layoutMode={layoutMode} /><DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" /><PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
 };
 export default ReportSlaTimelineReport;

@@ -21,6 +21,10 @@ export interface IReportPage<T> {
   readonly nextLink?: string;
 }
 
+export interface IReportCountedPage<T> extends IReportPage<T> {
+  readonly totalItems?: number;
+}
+
 export interface IReportDrilldownRow {
   readonly ticketId: number;
   readonly ticketCode: string;

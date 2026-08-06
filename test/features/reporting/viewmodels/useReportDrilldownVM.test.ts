@@ -84,9 +84,11 @@ describe("useReportDrilldownVM", () => {
     expect(hook.getResult().canPrevious).toBe(false);
     await act(async () => { await hook.getResult().open({ kind: "Metric", metric: "open" }); });
     expect(hook.getResult().canPrevious).toBe(false);
+    expect(hook.getResult().currentPage).toBe(1);
     await act(async () => { await hook.getResult().next(); });
     expect(hook.getResult().state).toMatchObject({ kind: "ready", page: secondPage() });
     expect(hook.getResult().canPrevious).toBe(true);
+    expect(hook.getResult().currentPage).toBe(2);
 
     await act(async () => { await hook.getResult().previous(); });
     expect(loadPage).toHaveBeenNthCalledWith(3, expect.objectContaining({
@@ -94,6 +96,7 @@ describe("useReportDrilldownVM", () => {
     }));
     expect(hook.getResult().state).toMatchObject({ kind: "ready", page: firstPage() });
     expect(hook.getResult().canPrevious).toBe(false);
+    expect(hook.getResult().currentPage).toBe(1);
   });
 
   it("ignores an older response after a newer population opens", async () => {

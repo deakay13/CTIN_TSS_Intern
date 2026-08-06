@@ -71,6 +71,7 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
         isOpen={editing}
         onClose={vm.cancelEdit}
         title={vm.editingView ? "Sửa bộ lọc" : "Tạo bộ lọc"}
+        headerIcon={vm.editingView ? "Edit" : "Filter"}
         size="medium"
         closeOnOverlayClick={!isSaving}
         closeOnEscape={!isSaving}

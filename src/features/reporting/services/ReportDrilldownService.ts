@@ -1,5 +1,6 @@
 import type {
   IReportDrilldownRow,
+  IReportCountedPage,
   IReportPage,
   IReportPageRequest,
   IReportSlaRiskRow,
@@ -38,7 +39,7 @@ export class ReportDrilldownService {
     private readonly dataScopeProvider?: ReportDataScopeProvider,
   ) {}
 
-  public async loadPage(request: IReportDrilldownRequest): Promise<IReportPage<IReportDrilldownRow>> {
+  public async loadPage(request: IReportDrilldownRequest): Promise<IReportCountedPage<IReportDrilldownRow>> {
     const normalized = this.requestPolicy.normalize({
       query: this.queryService.normalize(request.query),
       population: request.population,

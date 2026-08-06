@@ -756,5 +756,13 @@
   }
 }
 
+.buttonSpinner {
+  margin-right: 6px;
+  :global(.ms-Spinner-circle) {
+    border-top-color: #ffffff !important;
+  }
+}
+
+
 
 

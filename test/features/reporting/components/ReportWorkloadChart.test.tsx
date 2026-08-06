@@ -49,6 +49,21 @@ describe("ReportWorkloadChart", () => {
     
     // 2 engineers -> height = Math.max(200, 2 * 36 + 60) = 200
     expect(charts[0].props.height).toBe(200);
+
+    const xaxis = charts[0].props.options.xaxis;
+    expect(xaxis).toMatchObject({ min: 0, max: 6, tickAmount: 6 });
+    expect(xaxis.labels.formatter("0.5")).toBe("0.5");
+    expect(xaxis.labels.formatter("5")).toBe("5");
+    expect(xaxis.labels.formatter("6")).toBe("");
+  });
+
+  it("uses a bounded whole-number scale for larger ticket counts", () => {
+    const rows = [baseWorkloadRow("eng-1", "Nguyen Van A", 37, 2)];
+    const tree = renderer.create(<ReportWorkloadChart rows={rows} />);
+    const chart = tree.root.findAllByProps({ type: "bar" })
+      .filter((node: renderer.ReactTestInstance) => (node.type as string) === "apex-chart")[0];
+
+    expect(chart.props.options.xaxis).toMatchObject({ min: 0, max: 45, tickAmount: 9 });
   });
 
   it("calculates dynamic height for many engineers", () => {

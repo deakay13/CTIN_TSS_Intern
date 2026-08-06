@@ -33,6 +33,10 @@ const formatSlaStatus = (status: IReportSlaRiskRow["slaStatus"]): string => stat
   ? "Vi phạm SLA"
   : "Có nguy cơ vi phạm SLA";
 
+const formatCompactSlaStatus = (status: IReportSlaRiskRow["slaStatus"]): string => status === "Breached"
+  ? "Vi phạm SLA"
+  : "Có nguy cơ";
+
 const formatRemaining = (remainingMinutes: number | undefined): string =>
   remainingMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : `${remainingMinutes.toLocaleString("vi-VN")} phút`;
 
@@ -51,17 +55,32 @@ export const formatSlaDeadline = (value: string | undefined): string => {
   }).format(date);
 };
 
-const renderSeverity = (severityCode: string): React.ReactNode => severityCode === "Critical" ? (
-  <span className={`${styles.badge} ${styles.badgeCritical}`} data-severity="critical">
-    <Icon aria-hidden iconName="Warning" /> Nghiêm trọng
+const renderSeverity = (severityCode: string, compact = false): React.ReactNode => severityCode === "Critical" ? (
+  <span
+    aria-label="Nghiêm trọng"
+    className={`${styles.badge} ${styles.badgeCritical}`}
+    data-severity="critical"
+    title="Nghiêm trọng"
+  >
+    {!compact && <Icon aria-hidden iconName="Warning" />} Nghiêm trọng
   </span>
 ) : <span>{severityCode}</span>;
+
+const renderSlaStatus = (status: IReportSlaRiskRow["slaStatus"], compact = false): React.ReactNode => (
+  <span
+    aria-label={formatSlaStatus(status)}
+    className={`${styles.badge} ${status === "Breached" ? styles.badgeBreached : styles.badgeRisk}`}
+    title={formatSlaStatus(status)}
+  >
+    {compact ? formatCompactSlaStatus(status) : formatSlaStatus(status)}
+  </span>
+);
 
 const SlaRiskRow: React.FC<{ readonly row: IReportSlaRiskRow; readonly onOpenTicket: (ticketId: number) => void }> = ({ row, onOpenTicket }) => (
   <li className={styles.card} data-report-row="sla-risk-card">
     <Stack horizontal horizontalAlign="space-between" verticalAlign="center" wrap>
       <strong className={styles.cardTitle}>{row.ticketCode}</strong>
-      <span className={`${styles.badge} ${row.slaStatus === "Breached" ? styles.badgeBreached : styles.badgeRisk}`}>{formatSlaStatus(row.slaStatus)}</span>
+      {renderSlaStatus(row.slaStatus)}
     </Stack>
     <dl className={styles.fieldGrid}>
       <div><dt>Mức độ</dt><dd>{renderSeverity(row.severityCode)}</dd></div>
@@ -109,16 +128,16 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
   const columns: Column<IReportSlaRiskRow>[] = [
     { id: "ticket", title: "Mã phiếu", width: "110px", render: (row) => row.ticketCode },
     {
-      id: "sla", title: "Trạng thái SLA", width: "120px",
-      render: (row) => <span className={`${styles.badge} ${row.slaStatus === "Breached" ? styles.badgeBreached : styles.badgeRisk}`}>{formatSlaStatus(row.slaStatus)}</span>,
+      id: "sla", title: "Trạng thái SLA", width: "150px",
+      render: (row) => renderSlaStatus(row.slaStatus, true),
     },
-    { id: "severity", title: "Mức độ", width: "100px", render: (row) => renderSeverity(row.severityCode) },
+    { id: "severity", title: "Mức độ", width: "120px", render: (row) => renderSeverity(row.severityCode, true) },
     { id: "project", title: "Dự án", width: "100px", render: (row) => row.projectCode },
     { id: "remaining", title: "Thời gian còn lại", width: "140px", render: (row) => formatRemaining(row.remainingMinutes) },
     { id: "deadline", title: "Hạn xử lý", width: "150px", render: (row) => formatSlaDeadline(row.resolutionDueAt) },
     { id: "assignee", title: "Người xử lý", width: "160px", render: (row) => formatAssignee(row) },
     {
-      id: "action", title: "Thao tác", width: "120px",
+      id: "action", title: "Thao tác", width: "120px", sticky: "right",
       render: (row) => <PrimaryButton aria-label={`Mở phiếu ${row.ticketCode}`} className={styles.actionButton} data-ticket-action={row.ticketId} iconProps={{ iconName: "OpenInNewWindow" }} onClick={() => onOpenTicket(row.ticketId)} text="Mở phiếu" />,
     },
   ];

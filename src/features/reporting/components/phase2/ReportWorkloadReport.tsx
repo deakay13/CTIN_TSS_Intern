@@ -1,12 +1,8 @@
 import {
   DefaultButton,
-  Icon,
   MessageBar,
   MessageBarType,
-  PrimaryButton,
   ProgressIndicator,
-  Spinner,
-  SpinnerSize,
 } from "@fluentui/react";
 import * as React from "react";
 
@@ -18,6 +14,7 @@ import styles from "./ReportPhase2.module.scss";
 import { ReportWorkloadChart } from "./charts/ReportWorkloadChart";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { PaginationControls, usePagination, type IPaginationResult } from "@core/ui/pagination";
+import { ViewButton } from "@core/ui";
 
 export interface IReportWorkloadReportProps {
   readonly state: IReportWorkloadState;
@@ -47,7 +44,7 @@ const WorkloadCard: React.FC<{ readonly row: IReportWorkloadRow; readonly onOpen
       <div><dt>Đã đóng</dt><dd>{row.closed}</dd></div>
       <div><dt>Thời lượng nhật ký công việc</dt><dd>{duration(row)}</dd></div>
     </dl>
-    {row.groupKind === "Engineer" && onOpenEngineer && <PrimaryButton className={styles.workloadAction} onClick={() => onOpenEngineer(row)} text="Xem phiếu" />}
+    {row.groupKind === "Engineer" && onOpenEngineer && <ViewButton variant="full" label="Xem phiếu" onClick={() => onOpenEngineer(row)} />}
   </li>
 );
 
@@ -61,8 +58,8 @@ const WorkloadTable: React.FC<{ readonly rows: readonly IReportWorkloadRow[]; re
     { id: "closed", title: "Đã đóng", width: "80px", render: (row) => row.closed },
     { id: "duration", title: "Thời lượng nhật ký công việc", width: "170px", render: duration },
     ...(onOpenEngineer ? [{
-      id: "drilldown", title: "Chi tiết", width: "110px", render: (row: IReportWorkloadRow) => row.groupKind === "Engineer"
-        ? <DefaultButton className={styles.workloadAction} onClick={() => onOpenEngineer(row)} text="Xem phiếu" />
+      id: "drilldown", title: "Chi tiết", width: "110px", sticky: "right", render: (row: IReportWorkloadRow) => row.groupKind === "Engineer"
+        ? <ViewButton variant="full" label="Xem phiếu" onClick={() => onOpenEngineer(row)} />
         : null,
     } as Column<IReportWorkloadRow>] : []),
   ];
@@ -102,22 +99,6 @@ export const ReportWorkloadReport: React.FC<IReportWorkloadReportProps> = ({
   };
 
   return <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
-    <div className={styles.exportHeader}>
-      {onExport && <PrimaryButton
-        aria-label="Xuất báo cáo khối lượng công việc"
-        className={styles.primaryExportButton}
-        disabled={isExporting}
-        onRenderIcon={() => (
-          isExporting ? (
-            <Spinner size={SpinnerSize.xSmall} className={styles.buttonSpinner} />
-          ) : (
-            <Icon iconName="Download" />
-          )
-        )}
-        onClick={onExport}
-        text={isExporting ? "Đang xuất..." : "Xuất khối lượng công việc"}
-      />}
-    </div>
     <section aria-labelledby="report-workload-teams"><h3 id="report-workload-teams">Đội hỗ trợ</h3>{renderRows(teams, teamPagination)}</section>
     <section aria-labelledby="report-workload-engineers"><h3 id="report-workload-engineers">Kỹ sư</h3><ReportWorkloadChart rows={engineers} />{renderRows(engineers, engineerPagination)}</section>
   </div>;
