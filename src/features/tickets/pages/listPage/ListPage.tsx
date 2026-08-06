@@ -2,17 +2,113 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { ISupportAccess } from "@features/supportAccess";
+import type { TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketTriageSelection } from "../../models/ITicketTriage";
+import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
+import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
 import { Tickets } from "../../components/Tickets/Tickets";
 import { useTicketListVM, type ITicketQueueDataSource } from "../../viewmodels/useTicketListVM";
+
+import type { ITicketActionPanelProps } from "../../components/TicketActionPanel/TicketActionPanel";
+import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
 
 export interface ITicketListPageProps {
   access: ISupportAccess;
   dataSource: ITicketQueueDataSource;
+  actionPanelProps?: Omit<ITicketActionPanelProps, "isOpen" | "onClose" | "ticket" | "onNavigateToDetail">;
 }
 
-export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource }) => {
+export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, actionPanelProps }) => {
   const navigate = useNavigate();
   const vm = useTicketListVM({ access, dataSource });
+
+  const panelPropsWithReload = React.useMemo(() => {
+    if (!actionPanelProps) return undefined;
+    return {
+      ...actionPanelProps,
+      onTriage: actionPanelProps.onTriage
+        ? async (ticketId: number | string, selection: ITicketTriageSelection) => {
+            await actionPanelProps.onTriage!(ticketId, selection);
+            void vm.reload();
+          }
+        : undefined,
+      onSubmitTriage: actionPanelProps.onSubmitTriage
+        ? async (ticketId: number | string, values: ITriageFormValues, expectedVersion?: string) => {
+            await actionPanelProps.onSubmitTriage!(ticketId, values, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onAssign: actionPanelProps.onAssign
+        ? async (ticketId: number | string, assigneeEmail: string) => {
+            await actionPanelProps.onAssign!(ticketId, assigneeEmail);
+            void vm.reload();
+          }
+        : undefined,
+      onSubmitAssignment: actionPanelProps.onSubmitAssignment
+        ? async (ticketId: number | string, values: IAssignmentFormValues, expectedVersion?: string) => {
+            await actionPanelProps.onSubmitAssignment!(ticketId, values, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onChangeStatus: actionPanelProps.onChangeStatus
+        ? async (ticketId: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string) => {
+            await actionPanelProps.onChangeStatus!(ticketId, status, note, waitingReason, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onResolve: actionPanelProps.onResolve
+        ? async (ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string) => {
+            try {
+              await actionPanelProps.onResolve!(ticketId, summary, rootCauseCode || "", expectedVersion);
+            } finally {
+              await vm.reload();
+            }
+          }
+        : undefined,
+      onCloseTicket: actionPanelProps.onCloseTicket
+        ? async (ticketId: number | string, evidence: string, expectedVersion?: string) => {
+            await actionPanelProps.onCloseTicket!(ticketId, evidence, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onApprove: actionPanelProps.onApprove
+        ? async (ticketId: number | string, note?: string, expectedVersion?: string) => {
+            await actionPanelProps.onApprove!(ticketId, note, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onReject: actionPanelProps.onReject
+        ? async (ticketId: number | string, reason: string, expectedVersion?: string) => {
+            await actionPanelProps.onReject!(ticketId, reason, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onReopen: actionPanelProps.onReopen
+        ? async (ticketId: number | string, reason: string, expectedVersion?: string) => {
+            await actionPanelProps.onReopen!(ticketId, reason, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onCancel: actionPanelProps.onCancel
+        ? async (ticketId: number | string, reason: string, expectedVersion?: string) => {
+            await actionPanelProps.onCancel!(ticketId, reason, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onWorklog: actionPanelProps.onWorklog
+        ? async (ticketId: number | string, content: string, durationMinutes: number, expectedVersion?: string) => {
+            await actionPanelProps.onWorklog!(ticketId, content, durationMinutes, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onMilestone: actionPanelProps.onMilestone
+        ? async (ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string) => {
+            await actionPanelProps.onMilestone!(ticketId, milestone, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+    };
+  }, [actionPanelProps, vm]);
 
   return (
     <Tickets
@@ -20,9 +116,17 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource })
       isLoading={vm.isLoading}
       error={vm.error}
       items={vm.items}
+      counts={vm.counts}
+      canCreateTicket={vm.canCreateTicket}
+      lastRefreshedAt={vm.lastRefreshedAt}
+      actionPanelProps={panelPropsWithReload}
       onQueueChange={vm.setQueue}
-      onOpenTicket={(ticket) => navigate(`/tickets/${ticket.id}`)}
+      onOpenTicket={(ticket) => navigate(`/tickets/${ticket.id}`, {
+        state: { breadcrumbLabel: ticket.ticketNumber },
+      })}
       onCreateTicket={() => navigate("/tickets/new")}
+      onRetry={() => void vm.reload()}
+      onServerFiltersChange={(filters) => vm.setServerFilters(filters)}
     />
   );
 };

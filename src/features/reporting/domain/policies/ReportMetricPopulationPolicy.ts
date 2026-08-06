@@ -7,8 +7,7 @@ import {
   assertReportTicketFact,
 } from "./ReportStateReconstructor";
 
-const EXCLUDED_STATUSES: readonly ReportTicketStatus[] = ["Cancelled", "Soft Deleted"];
-const OPEN_STATUSES: readonly ReportTicketStatus[] = ["New", "Triage", "Assigned", "In Progress", "Waiting", "Pending Approval"];
+const NON_OPEN_STATUSES: readonly ReportTicketStatus[] = ["Closed", "Cancelled", "Soft Deleted"];
 const METRICS: readonly ReportMetricKey[] = ["new", "open", "inProgress", "waiting", "resolved", "closed", "critical", "unassigned", "atRisk", "breached"];
 
 export class ReportMetricPopulationPolicy {
@@ -38,7 +37,7 @@ export class ReportMetricPopulationPolicy {
         if (Date.parse(ticket.createdAt) >= toExclusive) return;
         const status = input.cutoffState.ticketStatusByTicketId.get(ticket.id);
         if (!status) throw new Error("REPORT_CUTOFF_STATE_MISSING");
-        if (EXCLUDED_STATUSES.indexOf(status) !== -1 || OPEN_STATUSES.indexOf(status) === -1) return;
+        if (NON_OPEN_STATUSES.indexOf(status) !== -1) return;
         if (metric === "open") ticketIds.add(ticket.id);
         if (metric === "inProgress" && status === "In Progress") ticketIds.add(ticket.id);
         if (metric === "waiting" && status === "Waiting") ticketIds.add(ticket.id);
@@ -46,7 +45,6 @@ export class ReportMetricPopulationPolicy {
         if (metric === "unassigned" && (!ticket.primaryAssigneeEmail || ticket.primaryAssigneeEmail.trim().length === 0)) ticketIds.add(ticket.id);
         if (metric === "atRisk") {
           const slaStatus = input.cutoffState.slaStatusByTicketId.get(ticket.id);
-          if (!slaStatus) throw new Error("REPORT_CUTOFF_STATE_MISSING");
           if (slaStatus === "At Risk") ticketIds.add(ticket.id);
         }
       });

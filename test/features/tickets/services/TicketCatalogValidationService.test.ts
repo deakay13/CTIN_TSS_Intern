@@ -17,6 +17,10 @@ const createCatalog = (): jest.Mocked<ISupportCatalogManagement> => ({
   listAssets: jest.fn().mockResolvedValue([{
     id: 20,
     assetCode: "AST-20",
+    assetName: "Device 20",
+    assetType: "Router",
+    vendorName: "Cisco",
+    partNumber: "PN-20",
     serialNumber: "SN-20",
     supportProjectId: project.id,
     status: "Operating",
@@ -73,6 +77,10 @@ describe("TicketCatalogValidationService", () => {
     catalog.listAssets.mockResolvedValue([{
       id: 20,
       assetCode: "AST-20",
+      assetName: "Device 20",
+      assetType: "Router",
+      vendorName: "Cisco",
+      partNumber: "PN-20",
       serialNumber: "SN-20",
       supportProjectId: project.id,
       status: "Retired",

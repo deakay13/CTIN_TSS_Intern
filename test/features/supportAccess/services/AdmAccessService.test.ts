@@ -23,14 +23,14 @@ describe('AdmAccessService', () => {
     },
   );
 
-  it('keeps System Admin limited to RBAC preview and management', async () => {
+  it('grants System Admin the complete canonical ADM action set', async () => {
     const access = await createService().resolve('admin@ctin.vn');
 
     expect(access.canManageRoles).toBe(true);
     expect(access.canPreviewPermissions).toBe(true);
-    expect(access.canReadEmployees).toBe(false);
-    expect(access.canManageTeams).toBe(false);
-    expect(access.canEvaluateRouting).toBe(false);
+    expect(access.canReadEmployees).toBe(true);
+    expect(access.canManageTeams).toBe(true);
+    expect(access.canEvaluateRouting).toBe(true);
   });
 
   it('resolves coordinator and team lead actions from their Permission Set assignments', async () => {

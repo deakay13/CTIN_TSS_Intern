@@ -1,7 +1,10 @@
-import { Dropdown, MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
+import { Icon, MessageBar, MessageBarType, PrimaryButton, Spinner, SpinnerSize, Stack } from "@fluentui/react";
 import * as React from "react";
 
+import { DropdownField } from "@core";
+
 import type { ReportExportFormat } from "../../domain/models/ReportExport";
+import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
 import type { ReportType } from "../../domain/models/ReportSavedView";
 import type { IReportExportVM } from "../../viewmodels/useReportExportVM";
 import ReportExportConfirmDialog, {
@@ -9,25 +12,29 @@ import ReportExportConfirmDialog, {
   useReportPhase3ViewportWidth,
 } from "./ReportExportConfirmDialog";
 import styles from "./ReportPhase3.module.scss";
+import ReportPrintPreview from "./ReportPrintPreview";
 
 export interface IReportExportActionProps {
   readonly format: ReportExportFormat;
   readonly reportType: ReportType;
   readonly vm: IReportExportVM;
+  readonly options: IReportFilterOptionSnapshot;
   readonly viewportWidth?: number;
   onFormatChange(format: ReportExportFormat): void;
 }
 
 const EXPORT_FORMAT_OPTIONS = [
-  { key: "csv", text: "CSV (.csv)" },
-  { key: "xlsx", text: "Excel (.xlsx)" },
+  { value: "csv", label: "CSV (.csv)" },
+  { value: "xlsx", label: "Excel (.xlsx)" },
+  { value: "print", label: "PDF (In/Lưu PDF)" },
 ];
 
 const getStatusMessage = (vm: IReportExportVM): string | undefined => {
   switch (vm.state) {
-    case "counting": return "Đang kiểm tra số dòng dữ liệu...";
-    case "exporting": return "Đang tạo tệp xuất...";
+    case "counting": return undefined;
+    case "exporting": return "Đang chuẩn bị nội dung xuất...";
     case "ready": return "Tệp xuất đã sẵn sàng để tải xuống.";
+    case "print-ready": return "Bản xem trước đã sẵn sàng.";
     case "limit": return "Dữ liệu vượt giới hạn xuất đồng bộ. Vui lòng thu hẹp bộ lọc và thử lại.";
     case "error": return vm.error || "Không thể xuất báo cáo. Vui lòng thử lại.";
     default: return undefined;
@@ -38,6 +45,7 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
   format,
   reportType,
   vm,
+  options,
   viewportWidth,
   onFormatChange,
 }) => {
@@ -46,32 +54,38 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
   const statusMessage = getStatusMessage(vm);
   return (
     <section className={styles.exportSection} aria-labelledby="report-export-title">
-      <h2 className={styles.heading} id="report-export-title">Xuất báo cáo</h2>
-      <Dropdown
-        ariaLabel="Định dạng tệp xuất"
-        disabled={isBusy}
-        label="Định dạng tệp"
-        onChange={(_event, option) => {
-          if (option && (option.key === "csv" || option.key === "xlsx")) onFormatChange(option.key);
-        }}
-        options={EXPORT_FORMAT_OPTIONS}
-        selectedKey={format}
-      />
       <Stack
-        className={styles.exportActions}
-        data-layout="report-export-action"
-        data-layout-mode={layoutMode}
-        data-responsive-actions="export"
+        data-responsive-actions="header"
         horizontal={layoutMode !== "mobile"}
+        horizontalAlign="space-between"
         tokens={{ childrenGap: 8 }}
+        verticalAlign="center"
         wrap={layoutMode === "tablet"}
       >
+        <h2 id="report-export-title" className={styles.heading}>Xuất báo cáo</h2>
         <PrimaryButton
+          className={styles.primaryActionButton}
           disabled={isBusy}
+          onRenderIcon={() => (
+            isBusy ? (
+              <Spinner size={SpinnerSize.xSmall} className={styles.buttonSpinner} />
+            ) : (
+              <Icon iconName="Download" />
+            )
+          )}
           onClick={() => { void vm.prepare(); }}
-          text={vm.state === "counting" ? "Đang kiểm tra..." : "Xuất"}
+          text={vm.state === "counting" ? "Đang kiểm tra..." : vm.state === "exporting" ? "Đang xuất..." : "Xuất báo cáo"}
         />
       </Stack>
+      <DropdownField
+        disabled={isBusy}
+        label="Định dạng xuất"
+        onChange={(val) => {
+          if (val === "csv" || val === "xlsx" || val === "print") onFormatChange(val);
+        }}
+        options={EXPORT_FORMAT_OPTIONS}
+        value={format}
+      />
       {statusMessage && (
         <MessageBar
           messageBarType={vm.state === "error" ? MessageBarType.error : MessageBarType.info}
@@ -90,6 +104,9 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
         reportType={reportType}
         viewportWidth={viewportWidth}
       />
+      {vm.state === "print-ready" && vm.printPayload && (
+        <ReportPrintPreview onClose={vm.dismissPrint} options={options} payload={vm.printPayload} />
+      )}
     </section>
   );
 };

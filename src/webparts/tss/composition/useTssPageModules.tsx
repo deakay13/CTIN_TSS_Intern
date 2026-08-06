@@ -7,8 +7,9 @@ import { useAdmPageModule } from "./modules/admModule";
 import { useFrmPageModule } from "./modules/frmModule";
 import { useMdmPageModule } from "./modules/mdmModule";
 import { usePlatformPageModule } from "./modules/platformModule";
-import { ROUTES } from "../routing/routes";
 import { useSlaPageModule } from "./modules/slaModule";
+import { useTktPageModule } from "./modules/tktModule";
+import { ROUTES } from "../routing/routes";
 
 /**
  * Stable composition registry. Feature branches must only edit their owned
@@ -21,6 +22,7 @@ export const useTssPageModules = (
   const runtime = useTssRuntime(context, currentUser);
   const modules = [
     usePlatformPageModule(context, currentUser, runtime),
+    useTktPageModule(context, currentUser, runtime),
     useAdmPageModule(runtime, context),
     useMdmPageModule(runtime, context),
     useSlaPageModule(runtime),

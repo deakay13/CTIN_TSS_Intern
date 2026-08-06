@@ -68,7 +68,8 @@ const createServices = (): IReportSavedViewsServices => ({
 const renderSavedViewsHook = async (
   services: IReportSavedViewsServices,
   onRestore = jest.fn(),
-) => renderHook(useReportSavedViewsVM, { services, access, query, options, onRestore });
+  customAccess = access,
+) => renderHook(useReportSavedViewsVM, { services, access: customAccess, query, options, onRestore });
 
 describe("useReportSavedViewsVM", () => {
   it("opens an empty draft when creating a saved view", async () => {
@@ -91,7 +92,7 @@ describe("useReportSavedViewsVM", () => {
     await act(async () => { await hook.getResult().open(view); });
 
     expect(services.savedViews.restore).toHaveBeenCalledWith(view, options);
-    expect(onRestore).toHaveBeenCalledWith(expect.objectContaining({ scope: { all: true } }));
+    expect(onRestore).toHaveBeenCalledWith(expect.objectContaining({ filter: query.filter }));
   });
 
   it("retains the submitted form after a save error and blocks a second submit", async () => {
@@ -476,5 +477,80 @@ describe("useReportSavedViewsVM", () => {
 
     expect(firstSignal?.aborted).toBe(true);
     expect(hook.getResult()).toMatchObject({ state: "empty", views: [] });
+  });
+
+  describe("sharedScopeOptions resolution", () => {
+    it("11.1. uses runtime options when available", async () => {
+      const customAccess: IReportSavedViewAccess = {
+        principalEmail: "owner@ctin.vn",
+        canShare: true,
+        visibleSharedScopes: ["token1"],
+        sharedScopeOptions: [
+          { key: "token1", text: "Đội HTKT: TEAM_NORTH_L1 · Tập quyền TKT_TEAM_LEAD" }
+        ]
+      };
+      const hook = await renderSavedViewsHook(createServices(), undefined, customAccess);
+      expect(hook.getResult().sharedScopeOptions).toEqual([
+        { key: "token1", text: "Đội HTKT: TEAM_NORTH_L1 · Tập quyền TKT_TEAM_LEAD" }
+      ]);
+    });
+
+    it("11.2. generates a valid fallback for well-formed tokens", async () => {
+      const customAccess: IReportSavedViewAccess = {
+        principalEmail: "owner@ctin.vn",
+        canShare: true,
+        visibleSharedScopes: ["rep:v1:TKT_TEAM_LEAD:Team:hash"],
+      };
+      const hook = await renderSavedViewsHook(createServices(), undefined, customAccess);
+      expect(hook.getResult().sharedScopeOptions).toEqual([
+        { key: "rep:v1:TKT_TEAM_LEAD:Team:hash", text: "Đội HTKT · Tập quyền TKT_TEAM_LEAD" }
+      ]);
+    });
+
+    it("11.3. generates generic fallback for unknown tokens", async () => {
+      const customAccess: IReportSavedViewAccess = {
+        principalEmail: "owner@ctin.vn",
+        canShare: true,
+        visibleSharedScopes: ["invalid-token-format"],
+      };
+      const hook = await renderSavedViewsHook(createServices(), undefined, customAccess);
+      expect(hook.getResult().sharedScopeOptions).toEqual([
+        { key: "invalid-token-format", text: "Phạm vi chia sẻ hiện có" }
+      ]);
+    });
+
+    it("11.4. returns empty options when canShare is false", async () => {
+      const customAccess: IReportSavedViewAccess = {
+        principalEmail: "owner@ctin.vn",
+        canShare: false,
+        visibleSharedScopes: ["token1"],
+        sharedScopeOptions: [
+          { key: "token1", text: "Valid Option" }
+        ]
+      };
+      const hook = await renderSavedViewsHook(createServices(), undefined, customAccess);
+      expect(hook.getResult().sharedScopeOptions).toEqual([]);
+    });
+
+    it("11.5. updates options when access changes", async () => {
+      const accessA: IReportSavedViewAccess = {
+        principalEmail: "owner@ctin.vn",
+        canShare: true,
+        visibleSharedScopes: ["token1"],
+        sharedScopeOptions: [{ key: "token1", text: "Label A" }]
+      };
+      const accessB: IReportSavedViewAccess = {
+        principalEmail: "owner@ctin.vn",
+        canShare: true,
+        visibleSharedScopes: ["token1"],
+        sharedScopeOptions: [{ key: "token1", text: "Label B" }]
+      };
+      const services = createServices();
+      const hook = await renderHook(useReportSavedViewsVM, { services, access: accessA, query, options, onRestore: jest.fn() });
+      expect(hook.getResult().sharedScopeOptions[0].text).toBe("Label A");
+
+      await hook.rerender({ services, access: accessB, query, options, onRestore: jest.fn() });
+      expect(hook.getResult().sharedScopeOptions[0].text).toBe("Label B");
+    });
   });
 });

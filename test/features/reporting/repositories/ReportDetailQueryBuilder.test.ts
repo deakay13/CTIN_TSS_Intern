@@ -7,7 +7,7 @@ describe("ReportDetailQueryBuilder", () => {
       resolvedFilter,
       query.dateRange.toExclusive,
     );
-    expect(filter).toContain("Created lt '2026-07-31T17:00:00.000Z'");
+    expect(filter).toContain(`Created lt '${query.dateRange.toExclusive}'`);
     expect(filter).not.toContain(" ne ");
   });
 
@@ -32,7 +32,7 @@ describe("ReportDetailQueryBuilder", () => {
       query.dateRange.fromInclusive,
       query.dateRange.toExclusive,
     );
-    const escalations = builder.escalations(
+    const escalations = builder.slaEscalations(
       [2, 1, 2],
       query.dateRange.fromInclusive,
       query.dateRange.toExclusive,
@@ -42,7 +42,9 @@ describe("ReportDetailQueryBuilder", () => {
     expect(events).toContain(`OccurredAt lt '${query.dateRange.toExclusive}'`);
     expect(events).toContain("EventType eq 'WARN'");
     expect(events).toContain("(TicketId/Id eq 1 or TicketId/Id eq 2)");
-    expect(escalations).toContain("ActivityType eq 'Escalate'");
+    expect(escalations).toContain("SourceModule eq 'SLA'");
+    expect(escalations).toContain("Status eq 'Sent'");
+    expect(escalations).toContain("ActionType eq 'EscalateL1'");
     expect(escalations).toContain("(TicketId/Id eq 1 or TicketId/Id eq 2)");
     expect(events).not.toContain(" ne ");
     expect(escalations).not.toContain(" ne ");

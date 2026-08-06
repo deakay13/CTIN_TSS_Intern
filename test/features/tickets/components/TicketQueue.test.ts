@@ -1,7 +1,37 @@
 import * as React from "react";
 import { create } from "react-test-renderer";
 
+jest.mock("@core", () => ({
+  ListEmptyState: () => null,
+}));
+jest.mock("@fluentui/react/lib/Icon", () => ({ Icon: () => null }));
+jest.mock("@fluentui/react/lib/Button", () => {
+  const ReactRenderer = require("react");
+  return { IconButton: (props: any) => ReactRenderer.createElement("icon-button", { ...props, "data-component": "icon-button" }) };
+});
+jest.mock("@fluentui/react/lib/ContextualMenu", () => ({ ContextualMenuItemType: { Divider: 0 }, DirectionalHint: { bottomRightEdge: 0 } }));
+jest.mock("@core/ui/table/DataTable", () => {
+  const ReactRenderer = require("react");
+  return {
+    __esModule: true,
+    default: (props: any) => ReactRenderer.createElement(
+      "data-table",
+      null,
+      props.items.map((item: any) => ReactRenderer.createElement(
+        "div",
+        { key: item.id, "data-item-id": item.id, onClick: () => props.onRowClick?.(item) },
+        props.columns.map((column: any) => ReactRenderer.createElement(
+          ReactRenderer.Fragment,
+          { key: column.id },
+          column.render(item),
+        )),
+      )),
+    ),
+  };
+});
+
 import { TicketQueue } from "@features/tickets/components/TicketQueue/TicketQueue";
+import { getTicketStatusPresentation } from "@features/tickets/components/ticketStatusPresentation";
 import type { ITicketQueueItem } from "@features/tickets/viewmodels/useTicketListVM";
 
 const ticket: ITicketQueueItem = {
@@ -17,7 +47,7 @@ const ticket: ITicketQueueItem = {
 };
 
 describe("TicketQueue", () => {
-  it("renders the typed ticket summary and opens an accessible ticket", () => {
+  it("renders the typed ticket summary and opens a ticket from the data table row", () => {
     const onOpenTicket = jest.fn();
     const renderer = create(
       React.createElement(TicketQueue, {
@@ -28,8 +58,47 @@ describe("TicketQueue", () => {
     );
 
     expect(renderer.root.findByProps({ "data-ticket-summary": "TSS-0001" }).children).toContain("Mất kết nối");
-    renderer.root.findByProps({ "aria-label": "Mở yêu cầu TSS-0001" }).props.onClick();
+    renderer.root.findByProps({ "data-item-id": 1 }).props.onClick();
     expect(onOpenTicket).toHaveBeenCalledWith(ticket);
+  });
+
+  it("renders canonical Ticket statuses with Vietnamese labels", () => {
+    const renderer = create(
+      React.createElement(TicketQueue, {
+        isLoading: false,
+        items: [
+          { ...ticket, id: 1, status: "New" },
+          { ...ticket, id: 2, status: "Assigned" },
+          { ...ticket, id: 3, status: "PendingApproval" as ITicketQueueItem["status"] },
+          { ...ticket, id: 4, status: "Resolved" },
+          { ...ticket, id: 5, status: "Closed" },
+        ],
+        onOpenTicket: jest.fn(),
+      }),
+    );
+
+    const labels = renderer.root.findAllByType("span").flatMap((node) => node.children);
+    expect(labels).toEqual(expect.arrayContaining([
+      "Mới",
+      "Đã phân công",
+      "Chờ phê duyệt",
+      "Đã xử lý",
+      "Đã đóng",
+    ]));
+    expect(getTicketStatusPresentation("Cancelled")).toEqual({ label: "Đã hủy", tone: "danger" });
+  });
+
+  it("shows an SLA configuration failure on the affected ticket instead of a healthy SLA state", () => {
+    const renderer = create(
+      React.createElement(TicketQueue, {
+        isLoading: false,
+        items: [{ ...ticket, slaConfigurationError: "SLA Definition #10 is not Published." }],
+        onOpenTicket: jest.fn(),
+      }),
+    );
+
+    expect(renderer.root.findAllByProps({ title: "SLA Definition #10 is not Published." })).toHaveLength(1);
+    expect(renderer.root.findAllByType("span").some((node) => node.children.includes("Cần cấu hình SLA"))).toBe(true);
   });
 
   it("uses shared semantic states for loading, error, and empty queues", () => {
@@ -37,8 +106,37 @@ describe("TicketQueue", () => {
     const error = create(React.createElement(TicketQueue, { isLoading: false, error: "Không thể tải", items: [], onOpenTicket: jest.fn() }));
     const empty = create(React.createElement(TicketQueue, { isLoading: false, items: [], onOpenTicket: jest.fn() }));
 
-    expect(loading.root.findByProps({ role: "status" }).findByType("p").children).toContain("Đang tải yêu cầu hỗ trợ...");
+    expect(loading.root.findByProps({ role: "status" }).findByType("p").children).toContain("Đang tải danh sách phiếu yêu cầu...");
     expect(error.root.findByProps({ role: "alert" }).findByType("p").children).toContain("Không thể tải");
-    expect(empty.root.findByProps({ role: "status" }).findByType("p").children).toContain("Không có yêu cầu phù hợp.");
+    expect(empty.root.findByProps({ role: "status" }).findByType("p").children).toContain("Hiện chưa có phiếu yêu cầu nào trong danh sách.");
+  });
+
+  it("only exposes workflow actions valid for the current Ticket status", () => {
+    const assigned = create(React.createElement(TicketQueue, {
+      isLoading: false,
+      items: [{
+        ...ticket,
+        status: "Assigned",
+        workflowCapabilities: { canAssign: true, canWork: true, canClose: true },
+      }],
+      onOpenTicket: jest.fn(),
+    }));
+    const assignedKeys = assigned.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.map((item: { key: string }) => item.key);
+    expect(assignedKeys).toContain("status");
+    expect(assignedKeys).not.toContain("assign");
+    expect(assignedKeys).not.toContain("close");
+
+    const pendingApproval = create(React.createElement(TicketQueue, {
+      isLoading: false,
+      items: [{
+        ...ticket,
+        status: "PendingApproval" as ITicketQueueItem["status"],
+        workflowCapabilities: { canApprove: true, canReject: true, canClose: true },
+      }],
+      onOpenTicket: jest.fn(),
+    }));
+    const pendingKeys = pendingApproval.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.map((item: { key: string }) => item.key);
+    expect(pendingKeys).toEqual(expect.arrayContaining(["approve", "reject", "detail"]));
+    expect(pendingKeys).not.toContain("close");
   });
 });

@@ -5,6 +5,7 @@ import ListRepository from "@core/repositories/ListRepository";
 
 import {
   REPORT_DETAIL_ACTIVITY_FIELDS,
+  REPORT_DETAIL_NOTIFICATION_FIELDS,
   REPORT_DETAIL_LISTS,
   REPORT_DETAIL_PAGE_SIZE,
   REPORT_DETAIL_SLA_DEFINITION_FIELDS,
@@ -20,7 +21,7 @@ import type {
   IReportTicketSlaDetail,
   IReportWorklogRecord,
 } from "../domain/models/ReportDetailModels";
-import type { IReportDetailRepository } from "./interfaces/IReportDetailRepository";
+import type { IReportDetailRepository, IReportSlaRiskDetailRepository, IReportSlaRiskTicketRow } from "./interfaces/IReportDetailRepository";
 import type { IReportWorkBudgetPort } from "./interfaces/IReportRepository";
 
 const TICKET_SELECT = [
@@ -28,6 +29,7 @@ const TICKET_SELECT = [
   REPORT_DETAIL_TICKET_FIELDS.ticketCode,
   REPORT_DETAIL_TICKET_FIELDS.status,
   REPORT_DETAIL_TICKET_FIELDS.created,
+  REPORT_DETAIL_TICKET_FIELDS.resolvedAt,
   REPORT_DETAIL_TICKET_FIELDS.closedAt,
   `${REPORT_DETAIL_TICKET_FIELDS.customer}/Id`,
   `${REPORT_DETAIL_TICKET_FIELDS.customer}/CustomerCode`,
@@ -37,6 +39,11 @@ const TICKET_SELECT = [
   `${REPORT_DETAIL_TICKET_FIELDS.severity}/SeverityCode`,
   `${REPORT_DETAIL_TICKET_FIELDS.primaryAssignee}/Id`,
   `${REPORT_DETAIL_TICKET_FIELDS.primaryAssignee}/EMail`,
+];
+
+const SLA_RISK_TICKET_SELECT = [
+  ...TICKET_SELECT,
+  `${REPORT_DETAIL_TICKET_FIELDS.severity}/Level`,
 ];
 
 const TICKET_EXPAND = [
@@ -60,17 +67,20 @@ const WORKLOG_SELECT = [
   `${REPORT_DETAIL_ACTIVITY_FIELDS.ticket}/Id`,
   REPORT_DETAIL_ACTIVITY_FIELDS.activityType,
   REPORT_DETAIL_ACTIVITY_FIELDS.durationMinutes,
+  REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt,
 ];
 
 const TIMELINE_TICKET_SLA_SELECT = [
   REPORT_DETAIL_SLA_FIELDS.id,
   `${REPORT_DETAIL_SLA_FIELDS.ticket}/Id`,
   `${REPORT_DETAIL_SLA_FIELDS.definition}/Id`,
+  "Created",
 ];
 
 const SLA_DEFINITION_SELECT = [
   REPORT_DETAIL_SLA_DEFINITION_FIELDS.id,
   REPORT_DETAIL_SLA_DEFINITION_FIELDS.codeVersion,
+  `${REPORT_DETAIL_SLA_DEFINITION_FIELDS.severity}/SeverityCode`,
 ];
 
 const TIMELINE_EVENT_SELECT = [
@@ -82,13 +92,16 @@ const TIMELINE_EVENT_SELECT = [
 ];
 
 const ESCALATION_SELECT = [
-  REPORT_DETAIL_ACTIVITY_FIELDS.id,
-  `${REPORT_DETAIL_ACTIVITY_FIELDS.ticket}/Id`,
-  REPORT_DETAIL_ACTIVITY_FIELDS.activityType,
-  REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt,
+  REPORT_DETAIL_NOTIFICATION_FIELDS.id,
+  REPORT_DETAIL_NOTIFICATION_FIELDS.sourceModule,
+  `${REPORT_DETAIL_NOTIFICATION_FIELDS.ticket}/Id`,
+  `${REPORT_DETAIL_NOTIFICATION_FIELDS.ticketSla}/Id`,
+  REPORT_DETAIL_NOTIFICATION_FIELDS.actionType,
+  REPORT_DETAIL_NOTIFICATION_FIELDS.status,
+  REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt,
 ];
 
-export class SharePointReportDetailRepository extends ListRepository implements IReportDetailRepository {
+export class SharePointReportDetailRepository extends ListRepository implements IReportDetailRepository, IReportSlaRiskDetailRepository {
   private readonly queryBuilder = new ReportDetailQueryBuilder();
   private readonly mapper = new ReportDetailSharePointMapper();
 
@@ -106,6 +119,16 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     return rows.map((row) => this.mapper.mapDrilldown(row));
   }
 
+  public async loadSlaRiskTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportSlaRiskTicketRow[]> {
+    const rows = await this.readRowsByTicketIds(ids, budget, "tickets", REPORT_DETAIL_LISTS.tickets, {
+      select: SLA_RISK_TICKET_SELECT,
+      expand: TICKET_EXPAND,
+      filter: (pageIds) => this.queryBuilder.ticketIds(pageIds),
+      orderBy: [{ field: REPORT_DETAIL_TICKET_FIELDS.id, ascending: true }],
+    }, signal);
+    return rows.map((row) => this.mapper.mapSlaRiskTicket(row));
+  }
+
   public async loadSlaRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportTicketSlaDetail[]> {
     const rows = await this.readRowsByTicketIds(ids, budget, "related", REPORT_DETAIL_LISTS.ticketSla, {
       select: SLA_SELECT,
@@ -116,18 +139,29 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     return rows.map((row) => this.mapper.mapSlaDetail(row));
   }
 
-  public async loadWorklogs(ticketIds: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportWorklogRecord[]> {
+  public async loadWorklogs(request: {
+    readonly ticketIds: readonly number[];
+    readonly fromInclusiveUtc: string;
+    readonly toExclusiveUtc: string;
+    readonly budget: IReportWorkBudgetPort;
+    readonly signal?: AbortSignal;
+  }): Promise<readonly IReportWorklogRecord[]> {
     const results: IReportWorklogRecord[] = [];
-    for (const idsPage of this.chunks(ticketIds)) {
-      const filter = `${REPORT_DETAIL_ACTIVITY_FIELDS.activityType} eq 'Worklog' and (${idsPage
-        .map((id) => `${REPORT_DETAIL_ACTIVITY_FIELDS.ticket}/Id eq ${id}`).join(" or ")})`;
+    for (const idsPage of this.chunks(request.ticketIds)) {
       const rows = await this.readAllPages(REPORT_DETAIL_LISTS.ticketActivities, {
-          select: WORKLOG_SELECT,
-          expand: [REPORT_DETAIL_ACTIVITY_FIELDS.ticket],
-          filter,
-          orderBy: [{ field: REPORT_DETAIL_ACTIVITY_FIELDS.id, ascending: true }],
-          top: REPORT_DETAIL_PAGE_SIZE,
-        }, budget, "related", signal);
+        select: WORKLOG_SELECT,
+        expand: [REPORT_DETAIL_ACTIVITY_FIELDS.ticket],
+        filter: this.queryBuilder.worklogs(
+          idsPage,
+          request.fromInclusiveUtc,
+          request.toExclusiveUtc,
+        ),
+        orderBy: [
+          { field: REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt, ascending: true },
+          { field: REPORT_DETAIL_ACTIVITY_FIELDS.id, ascending: true },
+        ],
+        top: REPORT_DETAIL_PAGE_SIZE,
+      }, request.budget, "related", request.signal);
       rows.forEach((row) => results.push(this.mapper.mapWorklog(row)));
     }
     return results;
@@ -196,18 +230,18 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       request.ticketIds,
       request.budget,
       "related",
-      REPORT_DETAIL_LISTS.ticketActivities,
+      REPORT_DETAIL_LISTS.notificationLogs,
       {
         select: ESCALATION_SELECT,
-        expand: [REPORT_DETAIL_ACTIVITY_FIELDS.ticket],
-        filter: (pageIds) => this.queryBuilder.escalations(
+        expand: [REPORT_DETAIL_NOTIFICATION_FIELDS.ticket, REPORT_DETAIL_NOTIFICATION_FIELDS.ticketSla],
+        filter: (pageIds) => this.queryBuilder.slaEscalations(
           pageIds,
           request.fromInclusiveUtc,
           request.toExclusiveUtc,
         ),
         orderBy: [
-          { field: REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt, ascending: true },
-          { field: REPORT_DETAIL_ACTIVITY_FIELDS.id, ascending: true },
+          { field: REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt, ascending: true },
+          { field: REPORT_DETAIL_NOTIFICATION_FIELDS.id, ascending: true },
         ],
         top: REPORT_DETAIL_PAGE_SIZE,
       },
@@ -260,7 +294,7 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     for (const idsPage of this.chunks(ids)) {
       const rows = await this.readAllPages(listTitle, {
         select: SLA_DEFINITION_SELECT,
-        expand: [],
+        expand: [REPORT_DETAIL_SLA_DEFINITION_FIELDS.severity],
         filter: this.queryBuilder.slaDefinitionIds(idsPage),
         orderBy: [{ field: REPORT_DETAIL_SLA_DEFINITION_FIELDS.id, ascending: true }],
         top: idsPage.length,

@@ -5,24 +5,54 @@ import type {
   TicketStatus,
 } from "@features/supportCore";
 import type { ITicketSla } from "@features/supportSla/models/ITicketSla";
+import type {
+  ITicketCustomerSnapshot,
+  ITicketDeviceSnapshot,
+  ITicketProjectSnapshot,
+  ITicketSlaSnapshot,
+  TktApprovalStatus,
+  TktWaitingReason,
+} from "../contracts/ITicketContracts";
+import type { ISharePointAttachment } from "@core/models";
 
 export interface ITicket {
   id: number;
   ticketNumber: string;
   source: TicketSource;
   status: TicketStatus;
-  region: SupportRegion;
+  region?: SupportRegion;
   summary: string;
   requesterEmail: string;
+  requesterName?: string;
+  description?: string;
   severityId?: number;
   severity?: TicketSeverity;
   severityLevel?: string;
+  priority?: string;
+  ticketType?: string;
+  serialNumber?: string;
+  customerId?: number;
   supportProjectId?: number;
   categoryId?: number;
   assetId?: number;
   slaPolicyId?: number;
   sla?: ITicketSla;
   assigneeEmail?: string;
+  assignedTeamId?: number;
   resolutionSummary?: string;
   closureEvidence?: string;
+  waitingReason?: TktWaitingReason;
+  approvalStatus?: TktApprovalStatus;
+  customerSnapshot?: ITicketCustomerSnapshot;
+  projectSnapshot?: ITicketProjectSnapshot;
+  deviceSnapshot?: ITicketDeviceSnapshot;
+  slaSnapshot?: ITicketSlaSnapshot;
+  firstResponseAt?: Date;
+  onsiteAt?: Date;
+  workaroundAt?: Date;
+  resolvedAt?: Date;
+  closedAt?: Date;
+  attachments?: readonly ISharePointAttachment[];
+  workflowCapabilities?: Readonly<Record<string, boolean>>;
+  version?: string;
 }

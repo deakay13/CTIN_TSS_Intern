@@ -9,6 +9,7 @@ import ReportFilterOptionService from "./ReportFilterOptionService";
 import ReportQueryService from "./ReportQueryService";
 import ReportSavedViewSerializer from "./ReportSavedViewSerializer";
 import ReportSavedViewService from "./ReportSavedViewService";
+import type { ReportType } from "../domain/models/ReportSavedView";
 
 export interface IReportPhase3Services {
   readonly savedViews: ReportSavedViewService;
@@ -22,6 +23,9 @@ export interface ICreateReportPhase3ServicesOptions {
   readonly dataset: IReportExportDatasetPort;
   readonly assertExportAllowed: ReportExportPermissionAssertion;
   readonly maximumSynchronousRows: number | undefined;
+  readonly assertSavedViewAllowed?: (action: "report.saved_view.manage" | "report.saved_view.share") => void | Promise<void>;
+  readonly canManageSavedViews?: () => boolean;
+  readonly assertReportTypeAllowed?: (reportType: ReportType) => void | Promise<void>;
   readonly clock?: () => Date;
 }
 
@@ -32,6 +36,9 @@ export const createReportPhase3Services = ({
   dataset,
   assertExportAllowed,
   maximumSynchronousRows,
+  assertSavedViewAllowed,
+  canManageSavedViews,
+  assertReportTypeAllowed,
   clock,
 }: ICreateReportPhase3ServicesOptions): IReportPhase3Services => {
   const savedViewRepository = new SharePointReportSavedViewRepository(context);
@@ -42,6 +49,8 @@ export const createReportPhase3Services = ({
     savedViews: new ReportSavedViewService(
       savedViewRepository,
       new ReportSavedViewSerializer(query, filterOptions),
+      assertSavedViewAllowed,
+      canManageSavedViews,
     ),
     export: new ReportExportService(
       dataset,
@@ -50,6 +59,8 @@ export const createReportPhase3Services = ({
       assertExportAllowed,
       maximumSynchronousRows,
       query,
+      assertReportTypeAllowed,
+      clock,
     ),
   };
 };

@@ -21,7 +21,6 @@ import ReportSavedViewMapper from "./ReportSavedViewMapper";
 
 const SAVED_VIEW_SELECT = [
   REPORT_SAVED_VIEW_FIELDS.id,
-  "@odata.etag",
   REPORT_SAVED_VIEW_FIELDS.viewName,
   `${REPORT_SAVED_VIEW_FIELDS.owner}/EMail`,
   REPORT_SAVED_VIEW_FIELDS.reportType,

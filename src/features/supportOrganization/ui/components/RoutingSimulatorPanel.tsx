@@ -58,8 +58,8 @@ const MANUAL_SCOPE_OPTIONS: IDropdownOption[] = [
 const MODE_OPTIONS: IChoiceGroupOption[] = [
   {
     key: 'singleScope',
-    text: 'Kiểm tra một quy tắc',
-    ariaLabel: 'Kiểm tra một quy tắc',
+    text: 'Kiểm tra theo quy tắc đã cấu hình',
+    ariaLabel: 'Kiểm tra theo quy tắc đã cấu hình',
   },
   {
     key: 'fullContext',

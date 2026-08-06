@@ -18,7 +18,7 @@ if (typeof globalThis.AbortController === "undefined") {
   Object.assign(globalThis, { AbortController: TestAbortController, AbortSignal: TestAbortSignal });
 }
 
-const row: IReportSlaTimelineMetrics = { severityKey: "Critical", slaDefinitionKey: "SLA-1", ticketCount: 1, warningCount: 0, breachCount: 0, pauseCount: 0, resumeCount: 0, escalationCount: 0 };
+const row: IReportSlaTimelineMetrics = { day: "2026-07-30", bucketStartUtc: "2026-07-29T17:00:00.000Z", bucketEndUtc: "2026-07-30T17:00:00.000Z", severityKey: "Critical", slaDefinitionKey: "SLA-1", eligibleTicketSlaCount: 1, warning: { eventCount: 0, affectedTicketSlaCount: 0, rate: 0, availability: "available" }, breach: { eventCount: 0, affectedTicketSlaCount: 0, rate: 0, availability: "available" }, pause: { eventCount: 0, affectedTicketSlaCount: 0, rate: 0, availability: "available" }, resume: { eventCount: 0, affectedTicketSlaCount: 0, rate: 0, availability: "available" }, escalation: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" } };
 
 it("ignores the stale SLA Timeline generation and accepts the newer empty result", async () => {
   let resolveFirst!: (rows: readonly IReportSlaTimelineMetrics[]) => void;

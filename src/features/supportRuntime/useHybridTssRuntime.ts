@@ -11,6 +11,7 @@ export interface IHybridTssRuntimeOptions {
   ticketNumberPrefix: string;
 }
 
+/** Uses mock feature data while allowing FRM to honor its independent runtime mode. */
 export const useHybridTssRuntime = (
   context: WebPartContext,
   currentUser: ICurrentUser,
@@ -20,21 +21,9 @@ export const useHybridTssRuntime = (
   const mdm = useMockMdmRuntime();
   const sla = useMockSlaRuntime();
   const frm = useFrmRuntime(context, currentUser);
-  const platform = useMockPlatformRuntime(
-    currentUser,
-    options,
-    adm,
-    mdm,
-    sla,
-  );
+  const platform = useMockPlatformRuntime(currentUser, options, adm, mdm, sla);
 
-  return {
-    adm,
-    frm,
-    mdm,
-    platform,
-    sla,
-  };
+  return { adm, frm, mdm, platform, sla };
 };
 
 export type HybridTssRuntime = ReturnType<typeof useHybridTssRuntime>;

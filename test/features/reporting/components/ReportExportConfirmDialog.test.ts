@@ -1,21 +1,22 @@
 import * as React from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 
-jest.mock("@fluentui/react", () => {
-  const actual = jest.requireActual("@fluentui/react");
+jest.mock("@core/ui", () => {
   const ReactModule = require("react") as typeof React;
   return {
-    ...actual,
-    Dialog: ({ children, dialogContentProps, ...props }: {
+    Modal: ({ children, footer, title, isOpen }: {
       readonly children?: React.ReactNode;
-      readonly dialogContentProps?: { readonly subText?: string; readonly title?: string };
-    }) => ReactModule.createElement("div", props,
-      ReactModule.createElement("h2", undefined, dialogContentProps?.title),
-      ReactModule.createElement("p", undefined, dialogContentProps?.subText),
+      readonly footer?: React.ReactNode;
+      readonly title?: string;
+      readonly isOpen?: boolean;
+    }) => isOpen ? ReactModule.createElement("div", { "data-testid": "modal" },
+      ReactModule.createElement("h2", undefined, title),
       children,
-    ),
+      footer,
+    ) : null,
   };
 });
+
 
 import { DefaultButton, PrimaryButton, Stack, initializeIcons } from "@fluentui/react";
 

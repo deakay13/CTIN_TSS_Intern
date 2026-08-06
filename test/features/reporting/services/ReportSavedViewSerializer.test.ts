@@ -22,7 +22,6 @@ const query: IReportQuery = {
     toExclusive: "2026-07-30T17:00:00.000Z",
     timeZone: "Asia/Ho_Chi_Minh",
   },
-  scope: { all: true },
   filter: emptyFilter(),
 };
 
@@ -125,7 +124,6 @@ describe("ReportSavedViewSerializer", () => {
 
     expect(serializer.restore(persisted, snapshot)).toEqual({
       dateRange: query.dateRange,
-      scope: { all: true },
       filter: {
         ...emptyFilter(),
         customerCodes: ["CUS-A"],

@@ -1,10 +1,19 @@
-import { DefaultButton, PrimaryButton, Stack, TextField, initializeIcons } from "@fluentui/react";
+import { DefaultButton, Dropdown, PrimaryButton, Stack, TextField, initializeIcons } from "@fluentui/react";
 import * as React from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 
 import type { IReportSavedView } from "../../../../src/features/reporting/domain/models/ReportSavedView";
 import ReportSavedViewsPanel from "../../../../src/features/reporting/components/phase3/ReportSavedViewsPanel";
 import type { IReportSavedViewsVM } from "../../../../src/features/reporting/viewmodels/useReportSavedViewsVM";
+
+import { CustomTextField } from "../../../../src/core";
+
+const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
+if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
+  Object.assign(testDocument.body, { getAttribute: () => null });
+}
+const testWindow = globalThis.window as unknown as { FabricConfig?: unknown } | undefined;
+if (testWindow) Object.assign(testWindow, { FabricConfig: { disableFocusRects: true } });
 
 initializeIcons(undefined, { disableWarnings: true });
 
@@ -25,6 +34,7 @@ const createVM = (overrides: Partial<IReportSavedViewsVM> = {}): IReportSavedVie
   isSaving: false,
   error: undefined,
   canShare: true,
+  sharedScopeOptions: [{ key: "rep:v1:TKT_TEAM_LEAD:Team:token", text: "Đội HTKT: L1 · Tập quyền TKT_TEAM_LEAD" }],
   principalEmail: "owner@ctin.vn",
   beginCreate: jest.fn(),
   beginEdit: jest.fn(),
@@ -66,11 +76,15 @@ describe("ReportSavedViewsPanel", () => {
       draft: { viewName: ownerView.viewName, reportType: "Dashboard" },
     });
     const renderer = renderPanel(vm);
-    const name = renderer.root.findAllByType(TextField).find((field) => field.props.label === "Tên bộ lọc")!;
+    const name = renderer.root.findAllByType(CustomTextField).find((field) => field.props.label === "Tên bộ lọc")!;
+    expect(renderer.root.findByType(Dropdown).props.options).toEqual([
+      { key: "__personal__", text: "Chỉ mình tôi" },
+      { key: "rep:v1:TKT_TEAM_LEAD:Team:token", text: "Đội HTKT: L1 · Tập quyền TKT_TEAM_LEAD" },
+    ]);
     const save = renderer.root.findAllByType(PrimaryButton).find((button) => button.props.text === "Lưu bộ lọc")!;
     const form = renderer.root.findByProps({ "data-layout": "report-saved-view-form" });
 
-    name.props.onChange(undefined, "Bộ lọc mới");
+    name.props.onChange?.("Bộ lọc mới");
     form.props.onSubmit({ preventDefault: jest.fn() });
 
     expect(name.props.required).toBe(true);
@@ -107,5 +121,21 @@ describe("ReportSavedViewsPanel", () => {
     expect(renderer.root.findByProps({ "data-layout-mode": "desktop" })).toBeDefined();
     expect(actions).toHaveLength(4);
     expect(actions.every((stack) => stack.props.horizontal === true && stack.props.wrap === false)).toBe(true);
+  });
+
+  it("shows stale token warning and disables save when draft.sharedScope is unknown", () => {
+    const vm = createVM({
+      isFormOpen: true,
+      draft: { viewName: "Báo cáo", reportType: "Dashboard", sharedScope: "stale-token" },
+    });
+    const renderer = renderPanel(vm);
+    
+    const dropdown = renderer.root.findByType(Dropdown);
+    expect(dropdown.props.options).toEqual(expect.arrayContaining([
+      { key: "stale-token", text: "Phạm vi chia sẻ cũ không còn khả dụng", disabled: true }
+    ]));
+    
+    const saveButton = renderer.root.findAllByType(PrimaryButton).find((button) => button.props.text === "Lưu bộ lọc" || button.props.text === "Đang lưu...")!;
+    expect(saveButton.props.disabled).toBe(true);
   });
 });

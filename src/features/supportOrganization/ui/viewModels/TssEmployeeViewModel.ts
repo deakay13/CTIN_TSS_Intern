@@ -25,6 +25,20 @@ export class TssEmployeeViewModel {
     this.errorMessage = undefined;
     try {
       this.employees = await this.service.getAllTssEmployees();
+      console.log(
+        '[TSS_ROLE_DEBUG] TssEmployeeViewModel.loadEmployees completed:',
+        JSON.stringify(
+          this.employees.map((e) => ({
+            id: e.id,
+            employeeId: e.employeeId,
+            displayName: e.displayName,
+            tssRole: e.tssRole,
+            status: e.status,
+          })),
+          null,
+          2
+        )
+      );
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : String(error);
     } finally {

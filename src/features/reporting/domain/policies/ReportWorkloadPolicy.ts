@@ -3,7 +3,8 @@ import type { ReportSlaStatus, ReportTicketStatus } from "../models/ReportFacts"
 
 export interface IReportWorkloadTicket {
   readonly ticketId: number;
-  readonly status: ReportTicketStatus;
+  readonly statusAtCutoff: ReportTicketStatus;
+  readonly closedAt?: string;
   readonly teamKey?: string;
   readonly teamLabel?: string;
   readonly assigneeEmail?: string;
@@ -21,6 +22,8 @@ export interface IReportWorklogDuration {
 }
 
 export interface IReportWorkloadInput {
+  readonly fromInclusiveUtc: string;
+  readonly toExclusiveUtc: string;
   readonly tickets: readonly IReportWorkloadTicket[];
   readonly ticketSla: readonly IReportWorkloadTicketSla[];
   readonly worklogs: readonly IReportWorklogDuration[];
@@ -44,9 +47,25 @@ const normalizeEmail = (value: string | undefined): string | undefined => {
 };
 
 const isTicketId = (value: number): boolean => Number.isInteger(value) && value > 0;
+const OVERDUE_TERMINAL_STATUSES: readonly ReportTicketStatus[] = ["Closed", "Cancelled", "Soft Deleted"];
+
+const isOverdueActive = (status: ReportTicketStatus): boolean =>
+  OVERDUE_TERMINAL_STATUSES.indexOf(status) === -1;
+
+const utcTimestamp = (value: string): number | undefined => {
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value
+    ? timestamp
+    : undefined;
+};
 
 export class ReportWorkloadPolicy {
   public calculate(input: IReportWorkloadInput): readonly IReportWorkloadRow[] {
+    const fromInclusive = utcTimestamp(input.fromInclusiveUtc);
+    const toExclusive = utcTimestamp(input.toExclusiveUtc);
+    if (fromInclusive === undefined || toExclusive === undefined || fromInclusive >= toExclusive) {
+      throw new Error("REPORT_WORKLOAD_INPUT_INVALID");
+    }
     const groups = new Map<string, IWorkloadGroup>();
     const ticketsById = new Map<number, IReportWorkloadTicket>();
 
@@ -64,9 +83,21 @@ export class ReportWorkloadPolicy {
       values.push(worklog);
       worklogsByTicketId.set(worklog.ticketId, values);
     });
+    const slaStatusByTicketId = new Map<number, ReportSlaStatus>();
+    input.ticketSla.forEach((ticketSla) => {
+      if (!ticketsById.has(ticketSla.ticketId) || slaStatusByTicketId.has(ticketSla.ticketId)) return;
+      slaStatusByTicketId.set(ticketSla.ticketId, ticketSla.slaStatus);
+    });
 
     return Array.from(groups.values())
-      .map((group) => this.toRow(group, ticketsById, worklogsByTicketId))
+      .map((group) => this.toRow(
+        group,
+        ticketsById,
+        worklogsByTicketId,
+        slaStatusByTicketId,
+        fromInclusive,
+        toExclusive,
+      ))
       .sort((left, right) => left.groupKind === right.groupKind
         ? left.groupKey.localeCompare(right.groupKey)
         : left.groupKind === "SupportTeam" ? -1 : 1);
@@ -95,6 +126,9 @@ export class ReportWorkloadPolicy {
     group: IWorkloadGroup,
     ticketsById: ReadonlyMap<number, IReportWorkloadTicket>,
     worklogsByTicketId: ReadonlyMap<number, readonly IReportWorklogDuration[]>,
+    slaStatusByTicketId: ReadonlyMap<number, ReportSlaStatus>,
+    fromInclusive: number,
+    toExclusive: number,
   ): IReportWorkloadRow {
     const tickets = Array.from(group.ticketIds)
       .map((ticketId) => ticketsById.get(ticketId))
@@ -103,21 +137,31 @@ export class ReportWorkloadPolicy {
       values.push(...(worklogsByTicketId.get(ticket.ticketId) ?? []));
       return values;
     }, []);
-    const durationAvailable = worklogs.length > 0 &&
-      worklogs.every((worklog) => Number.isFinite(worklog.durationMinutes) && (worklog.durationMinutes as number) >= 0);
+    const durationUnavailable = worklogs.some((worklog) =>
+      !Number.isFinite(worklog.durationMinutes) || (worklog.durationMinutes as number) < 0,
+    );
 
     return {
       groupKind: group.groupKind,
       groupKey: group.groupKey,
       groupLabel: group.groupLabel,
       assigned: tickets.length,
-      inProgress: tickets.filter((ticket) => ticket.status === "In Progress").length,
-      waiting: tickets.filter((ticket) => ticket.status === "Waiting").length,
-      overdue: { kind: "unavailable" },
-      closed: tickets.filter((ticket) => ticket.status === "Closed").length,
-      worklogDuration: durationAvailable
-        ? { kind: "minutes", value: worklogs.reduce((sum, worklog) => sum + (worklog.durationMinutes as number), 0) }
-        : { kind: "unavailable" },
+      inProgress: tickets.filter((ticket) => ticket.statusAtCutoff === "In Progress").length,
+      waiting: tickets.filter((ticket) => ticket.statusAtCutoff === "Waiting").length,
+      overdue: {
+        kind: "count",
+        value: tickets.filter((ticket) =>
+          isOverdueActive(ticket.statusAtCutoff) && slaStatusByTicketId.get(ticket.ticketId) === "Breached",
+        ).length,
+      },
+      closed: tickets.filter((ticket) => {
+        if (!ticket.closedAt) return false;
+        const closedAt = utcTimestamp(ticket.closedAt);
+        return closedAt !== undefined && closedAt >= fromInclusive && closedAt < toExclusive;
+      }).length,
+      worklogDuration: durationUnavailable
+        ? { kind: "unavailable" }
+        : { kind: "minutes", value: worklogs.reduce((sum, worklog) => sum + (worklog.durationMinutes as number), 0) },
     };
   }
 }

@@ -1,13 +1,13 @@
 
 require("./Pagination.module.css");
 const styles = {
-  paginationContainer: 'paginationContainer_6fd75d13',
-  paginationInfo: 'paginationInfo_6fd75d13',
-  paginationControls: 'paginationControls_6fd75d13',
-  paginationButton: 'paginationButton_6fd75d13',
-  pageIndicator: 'pageIndicator_6fd75d13',
-  pageSizeSelector: 'pageSizeSelector_6fd75d13',
-  pageSizeSelect: 'pageSizeSelect_6fd75d13'
+  paginationContainer: 'paginationContainer_88e6edf9',
+  paginationInfo: 'paginationInfo_88e6edf9',
+  paginationControls: 'paginationControls_88e6edf9',
+  paginationButton: 'paginationButton_88e6edf9',
+  pageIndicator: 'pageIndicator_88e6edf9',
+  pageSizeSelector: 'pageSizeSelector_88e6edf9',
+  pageSizeSelect: 'pageSizeSelect_88e6edf9'
 };
 
 export default styles;

@@ -6,6 +6,7 @@ import ReportCacheRecordInterpreter, {
 } from "./ReportCacheRecordInterpreter";
 import ReportQueryService, { type IReportHashProvider } from "./ReportQueryService";
 import ReportSummarySerializer from "./ReportSummarySerializer";
+import type { IReportRuntimeAccess } from "./ReportServiceBundle";
 
 export type { ReportDashboardLoadResult } from "./ReportCacheRecordInterpreter";
 
@@ -18,16 +19,20 @@ export class ReportDashboardService {
     private readonly repository: IReportRepository,
     private readonly queryService: ReportQueryService,
     private readonly hashProvider?: IReportHashProvider,
+    private readonly runtimeAccess?: Pick<IReportRuntimeAccess, "assertAllowed" | "snapshot">,
   ) {}
 
   public async load(
     query: IReportQuery,
     signal?: AbortSignal,
   ): Promise<ReportDashboardLoadResult> {
+    await this.runtimeAccess?.assertAllowed("report.kpi.view");
     const normalizedQuery = this.queryService.normalize(query);
     const cacheKey = await this.queryService.createCacheKey(
       normalizedQuery,
       this.hashProvider,
+      1,
+      this.runtimeAccess?.snapshot.decisions["report.kpi.view"].scope.fingerprint,
     );
 
     let record: IReportSummaryRecord | undefined;

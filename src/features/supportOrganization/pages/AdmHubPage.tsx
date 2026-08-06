@@ -237,13 +237,24 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       principalKey = validation.teamCode;
     }
 
-    const success = await assignmentVM.createAssignment({ ...params, principalKey });
+    const isEdit = params.id !== undefined && params.id !== null;
+    let success = false;
+    if (isEdit) {
+      success = await assignmentVM.updateAssignment({
+        id: params.id!,
+        permissionSetId: params.permissionSetId,
+        permissionSetCode: params.permissionSetCode,
+        dataScopeJson: params.dataScopeJson,
+      });
+    } else {
+      success = await assignmentVM.createAssignment({ ...params, principalKey });
+    }
     setRefreshTrigger((previous) => previous + 1);
     return success
       ? { success: true }
       : {
           success: false,
-          message: assignmentVM.errorMessage || "Không thể tạo gán quyền mới.",
+          message: assignmentVM.errorMessage || (isEdit ? "Không thể cập nhật gán quyền." : "Không thể tạo gán quyền mới."),
         };
   }, [assignmentVM, teamVM]);
 
@@ -395,6 +406,10 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
                 assignments={assignmentVM.assignments}
                 isLoading={assignmentVM.isLoading}
                 onViewScope={handleOpenDataScopePreview}
+                onEdit={(item) => {
+                  assignmentVM.openEditDialog(item);
+                  setRefreshTrigger((prev) => prev + 1);
+                }}
                 onOpenCreateDialog={() => {
                   assignmentVM.openCreateDialog();
                   setRefreshTrigger((prev) => prev + 1);
@@ -415,6 +430,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
               <CreateAssignmentDialog
                 isOpen={assignmentVM.isCreateDialogOpen}
+                editingAssignment={assignmentVM.editingAssignment}
                 permissionSets={assignmentVM.permissionSets}
                 userSuggestions={dynamicUserSuggestions}
                 teamSuggestions={dynamicTeamSuggestions}

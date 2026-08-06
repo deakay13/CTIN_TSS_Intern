@@ -1,7 +1,7 @@
 import type { IReportQuery } from "./ReportQuery";
 import type { ReportType } from "./ReportSavedView";
 
-export const REPORT_EXPORT_FORMATS = ["csv", "xlsx"] as const;
+export const REPORT_EXPORT_FORMATS = ["csv", "xlsx", "print"] as const;
 
 export type ReportExportFormat = typeof REPORT_EXPORT_FORMATS[number];
 
@@ -21,6 +21,14 @@ export interface IReportExportArtifact {
   readonly fileName: string;
   readonly mimeType: string;
   readonly bytes: Uint8Array;
+}
+
+export interface IReportPrintPayload {
+  readonly reportType: ReportType;
+  readonly query: IReportQuery;
+  readonly dataset: IReportExportDataset;
+  readonly rowCount: number;
+  readonly generatedAtIso: string;
 }
 
 export interface IReportExportRequest {

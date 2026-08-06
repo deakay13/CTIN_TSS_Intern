@@ -1,21 +1,29 @@
-import { DefaultButton, DetailsList, initializeIcons } from "@fluentui/react";
+import { Icon, initializeIcons, PrimaryButton } from "@fluentui/react";
 import * as React from "react";
 import { create } from "react-test-renderer";
 
 import ReportWorkloadReport from "../../../../src/features/reporting/components/phase2/ReportWorkloadReport";
 import type { IReportWorkloadRow } from "../../../../src/features/reporting/domain/models/ReportDetailModels";
+import DataTable from "@core/ui/table/DataTable";
 
 let renderedColumns: Array<{ name: string }> = [];
 
-jest.mock("@fluentui/react", () => {
-  const actual = jest.requireActual("@fluentui/react");
+jest.mock("react-apexcharts", () => {
+  const ReactRuntime = require("react");
+  const MockApexChart = (props: unknown) => {
+    return ReactRuntime.createElement("apex-chart", props);
+  };
+  return { __esModule: true, default: MockApexChart };
+});
+
+jest.mock("@core/ui/table/DataTable", () => {
   const ReactRuntime = require("react");
   return {
-    ...actual,
-    DetailsList: ({ columns, items }: { columns: Array<{ key: string; name: string; onRender?: (item: unknown) => unknown }>; items: unknown[] }) => {
-      renderedColumns = columns;
-      return ReactRuntime.createElement("div", { "data-fluent-details-list": true }, columns.map((column) =>
-        column.onRender ? ReactRuntime.createElement("span", { key: column.key }, column.onRender(items[0])) : null));
+    __esModule: true,
+    default: ({ columns, items }: { columns: Array<{ id: string; title: string; render: (item: unknown) => unknown }>; items: unknown[] }) => {
+      renderedColumns = columns.map((col) => ({ name: String(col.title) }));
+      return ReactRuntime.createElement("div", { "data-table": true }, columns.map((column) =>
+        column.render ? ReactRuntime.createElement("span", { key: column.id }, column.render(items[0])) : null));
     },
   };
 });
@@ -29,13 +37,24 @@ const row: IReportWorkloadRow = {
 };
 
 describe("ReportWorkloadReport", () => {
-  it("renders only the six workload metrics with unavailable values as N/A", () => {
+  it("renders an available overdue count while using an em dash for unavailable Worklog duration", () => {
+    const renderer = create(React.createElement(ReportWorkloadReport, {
+      state: { kind: "ready", rows: [{ ...row, overdue: { kind: "count", value: 1 } }] },
+      layoutMode: "desktop", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
+    }));
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("1");
+    expect(JSON.stringify(renderer.toJSON())).toContain("—");
+  });
+
+  it("renders only the six workload metrics with unavailable values as an em dash", () => {
     const renderer = create(React.createElement(ReportWorkloadReport, {
       state: { kind: "ready", rows: [row] }, layoutMode: "desktop", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
     }));
 
-    expect(renderer.root.findByType(DetailsList)).toBeDefined();
-    expect(JSON.stringify(renderer.toJSON())).toContain("N/A");
+    expect(renderer.root.findByType(DataTable)).toBeDefined();
+    expect(JSON.stringify(renderer.toJSON())).toContain("—");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("N/A");
     expect(JSON.stringify(renderer.toJSON())).not.toContain("Điểm nhân sự");
   });
 
@@ -44,7 +63,7 @@ describe("ReportWorkloadReport", () => {
       state: { kind: "ready", rows: [row] }, layoutMode: "mobile", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
     }));
 
-    expect(renderer.root.findAllByType(DetailsList)).toHaveLength(0);
+    expect(renderer.root.findAllByType(DataTable)).toHaveLength(0);
     expect(renderer.root.findAllByProps({ "data-report-row": "workload-card" })).toHaveLength(1);
   });
 
@@ -57,7 +76,7 @@ describe("ReportWorkloadReport", () => {
       "Đã phân công", "Đang xử lý", "Đang chờ", "Quá hạn", "Đã đóng", "Thời lượng nhật ký công việc",
     ]));
     expect(renderedColumns.filter((column) => ["Đã phân công", "Đang xử lý", "Đang chờ", "Quá hạn", "Đã đóng", "Thời lượng nhật ký công việc"].indexOf(column.name) >= 0)).toHaveLength(6);
-    expect(renderer.root.findByProps({ text: "Xem phiếu" }).props.className).toContain("workloadAction");
+    expect(renderer.root.findByProps({ label: "Xem phiếu" })).toBeDefined();
   });
 
   it.each(["mobile", "tablet", "desktop"] as const)(
@@ -71,11 +90,11 @@ describe("ReportWorkloadReport", () => {
         onOpenEngineer: jest.fn(),
         onRetry: jest.fn(),
       }));
-      const exportActions = renderer.root.findAllByType(DefaultButton)
+      const exportActions = renderer.root.findAllByType(PrimaryButton)
         .filter((button) => button.props.text === "Xuất khối lượng công việc");
 
       expect(exportActions).toHaveLength(1);
-      expect(exportActions[0].props.iconProps).toEqual({ iconName: "Download" });
+      expect(exportActions[0].props.onRenderIcon).toBeDefined();
       expect(exportActions[0].props["aria-label"]).toBe("Xuất báo cáo khối lượng công việc");
       exportActions[0].props.onClick();
       expect(onExport).toHaveBeenCalledTimes(1);

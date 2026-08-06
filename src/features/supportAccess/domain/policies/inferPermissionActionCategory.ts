@@ -10,7 +10,6 @@ export function inferCategoryFromActionCode(actionCode: string): PermissionActio
   if (normalizedCode.startsWith("mdm.")) return "MDM";
   if (normalizedCode.startsWith("sla.")) return "SLA";
   if (normalizedCode.startsWith("frm.")) return "FRM";
-  if (normalizedCode.startsWith("rep.")) return "REP";
-
+  if (normalizedCode.startsWith("rep.") || normalizedCode.startsWith("report.")) return "REP";
   return "ADM";
 }

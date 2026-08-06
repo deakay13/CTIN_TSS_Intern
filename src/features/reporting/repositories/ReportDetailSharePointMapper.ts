@@ -47,6 +47,14 @@ export class ReportDetailSharePointMapper {
     };
   }
 
+  public mapSlaRiskTicket(row: Record<string, unknown>): IReportDrilldownRow & { readonly severityLevel: number } {
+    const severity = this.record(row.SeverityId);
+    return {
+      ...this.mapDrilldown(row),
+      severityLevel: this.positiveSeverityLevel(severity.Level),
+    };
+  }
+
   public mapSlaDetail(row: Record<string, unknown>): IReportTicketSlaDetail {
     return {
       ticketSlaId: this.positiveId(row.Id),
@@ -62,7 +70,7 @@ export class ReportDetailSharePointMapper {
   public mapWorklog(row: Record<string, unknown>): IReportWorklogRecord {
     return {
       ticketId: this.positiveId(this.record(row.TicketId).Id),
-      durationMinutes: this.optionalFiniteNumber(row.DurationMinutes),
+      durationMinutes: this.optionalWorklogDuration(row.DurationMinutes),
     };
   }
 
@@ -71,6 +79,7 @@ export class ReportDetailSharePointMapper {
       ticketSlaId: this.positiveId(row.Id),
       ticketId: this.lookupId(row, "TicketId"),
       slaDefinitionId: this.lookupId(row, "SLADefinitionId"),
+      startedAt: this.requiredInstant(row.Created),
     };
   }
 
@@ -78,6 +87,7 @@ export class ReportDetailSharePointMapper {
     return {
       slaDefinitionId: this.positiveId(row.Id),
       slaCodeVersion: this.requiredText(row.SlaCodeVersion),
+      severityKey: this.requiredText(this.record(row.SeverityId).SeverityCode),
     };
   }
 
@@ -92,11 +102,15 @@ export class ReportDetailSharePointMapper {
   }
 
   public mapEscalation(row: Record<string, unknown>): IReportEscalationRecord {
-    this.choice(row.ActivityType, ["Escalate"] as const);
+    this.choice(row.SourceModule, ["SLA"] as const);
+    this.choice(row.Status, ["Sent"] as const);
+    const action = this.requiredText(row.ActionType);
+    if (!/^Escalate(?:L1|L2|L3)?$/.test(action)) this.fail();
     return {
       id: this.positiveId(row.Id),
       ticketId: this.lookupId(row, "TicketId"),
-      occurredAt: this.requiredInstant(row.OccurredAt),
+      ticketSlaId: this.lookupId(row, "TicketSLAId"),
+      occurredAt: this.requiredInstant(row.SentAt),
     };
   }
 
@@ -117,8 +131,10 @@ export class ReportDetailSharePointMapper {
   }
 
   private requiredInstant(value: unknown): string {
-    if (typeof value !== "string" || !UTC_INSTANT.test(value) || !Number.isFinite(Date.parse(value)) || new Date(Date.parse(value)).toISOString() !== value) this.fail();
-    return value;
+    if (typeof value !== "string" || value.trim().length === 0) this.fail();
+    const parsed = Date.parse(value);
+    if (!Number.isFinite(parsed)) this.fail();
+    return new Date(parsed).toISOString();
   }
 
   private optionalInstant(value: unknown): string | undefined {
@@ -144,6 +160,39 @@ export class ReportDetailSharePointMapper {
     if (value === undefined || value === null) return undefined;
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0) this.fail();
     return value;
+  }
+
+  private optionalWorklogDuration(value: unknown): number | undefined {
+    if (value === undefined || value === null) return undefined;
+    return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  }
+
+  private positiveSeverityLevel(value: unknown): number {
+    if (typeof value === "number" && Number.isInteger(value) && value > 0 && Number.isSafeInteger(value)) {
+      return value;
+    }
+    if (typeof value === "string") {
+      const normalized = value.trim();
+      if (/^[1-9]\d*$/.test(normalized)) {
+        const level = Number(normalized);
+        if (Number.isSafeInteger(level)) return level;
+      }
+      
+      const namedLevels: Record<string, number> = {
+        "critical": 1,
+        "high": 2,
+        "medium": 3,
+        "normal": 4,
+        "low": 5,
+      };
+      
+      const namedLevel = namedLevels[normalized.toLowerCase()];
+      if (namedLevel !== undefined) {
+        return namedLevel;
+      }
+    }
+    console.warn("[positiveSeverityLevel Fallback] Invalid or missing Level value:", value);
+    return 99;
   }
 
   private record(value: unknown): Record<string, unknown> {

@@ -134,10 +134,12 @@ Locked synchronous formats:
 
 - CSV;
 - Excel (`.xlsx`).
+- PDF through the browser print-friendly preview (`PDF (In/Lưu PDF)`).
 
-PDF is required through one of two BA alternatives, print-friendly view or
-Power Automate. REP-3 does not select or implement both while
-`BA-OPEN-09` is unresolved.
+PDF uses the approved browser print-friendly path. It reuses the same
+authorized, normalized query and projected dataset as CSV/Excel, opens through
+a portal attached to `document.body`, and invokes the browser print dialog; it
+does not open a popup, route, server PDF job or Power Automate flow.
 
 No JSON, XML, ZIP, image or custom workbook template is added.
 
@@ -150,8 +152,8 @@ User chooses Export
   → count rows for selected ReportType
   → open confirmation
   → Cancel or Export
-  → count within limit: create file from same query
-  → above limit: no synchronous file; narrow filter or approved background path
+  → count within limit: create file or immutable print payload from same query
+  → above limit: no synchronous output; narrow filter
 ```
 
 - The count and file use the same immutable query instance.
@@ -166,7 +168,7 @@ The dialog displays:
 - selected format;
 - ReportType;
 - row count;
-- reminder that the file contains only current Data Scope;
+- reminder that the output contains only current Data Scope;
 - Cancel;
 - Export.
 
@@ -175,14 +177,15 @@ SharePoint field names.
 
 ### 6.4 Row limit/background
 
-- Production synchronous limit is injected/configured, not hard-coded.
+- Production synchronous limit is `TSS_REPORT_EXPORT_SYNC_ROW_LIMIT=1000` and
+  is injected/configured, not hard-coded in the export service.
 - Above limit, synchronous generation is not called.
-- If no approved background adapter exists, UI instructs narrowing the filter.
-- If an approved adapter exists in REP-4, its request/result contract must be
-  added from that approved integration; REP-3 does not invent it.
-- SPFx does not run the background job.
+- UI instructs narrowing the filter; no file or preview is created at 1,001+
+  rows.
+- Background generation and Power Automate remain out of scope. SPFx does not
+  run a background job.
 
-### 6.5 File content
+### 6.5 Output content
 
 - File rows equal the selected approved ReportType projection for the same
   query.
@@ -191,6 +194,10 @@ SharePoint field names.
   projection.
 - Scope/permission/internal metadata is excluded.
 - CSV and Excel artifacts must be valid for their declared formats.
+- The print preview uses the same `ReportExportPolicy.project()` column order
+  and formula-safe projection before rendering its semantic table. It shows
+  ReportType, period/timezone, filter labels, generated time and row count;
+  zero rows retain this metadata and display an empty state.
 - No formula, macro or external link is introduced.
 - File naming is a deterministic `TECH-MIN` concern; it cannot encode sensitive
   scope/principal data.
@@ -204,10 +211,10 @@ SharePoint field names.
 - Current-scope restore.
 - Duplicate-owner-name validation.
 - Dashboard mobile Save Filter action.
-- Export format selection for CSV/Excel.
+- Export format selection for CSV/Excel/PDF print-friendly.
 - Row count and confirm dialog.
 - Synchronous file generation below injected limit.
-- Narrow/background outcome above limit.
+- Narrow-filter outcome above the 1,000-row limit.
 - Loading/success/error states.
 - Responsive desktop/mobile confirm.
 
@@ -220,7 +227,6 @@ SharePoint field names.
 - JSON/XML/ZIP/custom workbook.
 - Editing Permission Sets/Data Scope.
 - Defining `SharedScope` syntax.
-- Choosing PDF implementation without BA.
 - Running background jobs inside SPFx.
 - Power BI authoring.
 - Exporting raw source list fields not in REP read models.
@@ -327,6 +333,8 @@ statuses or workflow fields.
 - Confirm calls export once; double-click cannot create duplicate requests.
 - Cancel creates no artifact/request.
 - Success exposes the artifact to the browser download seam.
+- Print success opens the browser print-friendly preview; browser controls save
+  the PDF and no server file is created.
 - Limit outcome creates no synchronous artifact.
 
 ## 12. UI Contract
@@ -345,7 +353,7 @@ statuses or workflow fields.
 ### Export
 
 - Action named Export.
-- Format options only CSV/Excel until PDF gate resolves.
+- Format options are CSV, Excel and PDF (browser print-friendly).
 - Confirm dialog follows `REP-SC-03`.
 - Desktop/tablet/mobile remain usable; mobile actions stack.
 
@@ -361,7 +369,7 @@ No extra settings screen is added.
 | Invalid/unsupported FilterJson | Do not query report data |
 | Stale/out-of-scope filter values | Sanitize out; current scope still applies |
 | Export permission denied | Stop before count/file |
-| Count exceeds limit | No synchronous file |
+| Count exceeds 1,000 | No synchronous file or preview; instruct narrowing the filter |
 | Count/file raw error | Safe local error; no partial artifact |
 | Double confirm | One in-flight export |
 | Background adapter absent | Offer narrowing only |
@@ -397,18 +405,21 @@ No extra settings screen is added.
 - Same query identity for count and file.
 - Valid CSV content/metadata.
 - Valid Excel workbook content/metadata.
+- Print payload has the same projected column order and immutable dataset;
+  preview has metadata, filter labels and a zero-row empty state.
 - Fixture projection is not asserted as the production export schema.
 - No outside-scope row.
 - Limit branch does not create file.
 - Cancel does nothing.
 - Double confirm creates one request.
-- Background branch only with injected adapter.
+- 1,001 rows creates no artifact/preview and requires a narrower filter.
 
 ### UI/responsive
 
 - Saved View panel/form states.
 - Mobile Save Filter action.
-- Confirm row count/scope reminder/Cancel/Export.
+- PDF option, confirm, preview close/Escape/focus return/body cleanup and safe
+  print error.
 - `390×844`, `820×1180`, `1440×900`.
 
 ## 16. BA-OPEN Gates
@@ -416,8 +427,8 @@ No extra settings screen is added.
 | Gate | Allowed | STOP |
 | --- | --- | --- |
 | `BA-OPEN-02` | Capability mocks; owner policy | Production save/share action codes and exact duplicate normalization if BA treats it specially |
-| `BA-OPEN-09` | CSV/Excel | PDF implementation |
-| `BA-OPEN-10` | Injected test limit; limit outcome | Production numeric limit/background integration |
+| `BA-OPEN-09` (closed) | CSV/Excel/browser print-friendly PDF | Power Automate/server-PDF implementation |
+| `BA-OPEN-10` (closed) | Configured 1,000-row synchronous limit; narrow-filter outcome | Background report integration |
 | `BA-OPEN-11` | Opaque SharedScope string | Encoding/selector semantics |
 | `BA-OPEN-12` | Mock repository | SharePoint field/person payload mapping |
 | `BA-OPEN-14` | Preserve resolved query timezone | Choosing tenant/user precedence |
@@ -433,6 +444,8 @@ No extra settings screen is added.
 - CSV and Excel mock artifacts are valid and scoped; production schema remains
   gated by `BA-OPEN-16`.
 - Confirmation displays BA-required row count/reminder.
+- PDF preview is print-friendly, excludes SharePoint chrome, and uses portrait
+  for Dashboard and landscape for Workload, Customer and SLA.
 - Above-limit path creates no synchronous file.
 - Mobile/tablet/desktop checkpoints pass.
 - No extra format/schedule/history/favorite/share model exists.

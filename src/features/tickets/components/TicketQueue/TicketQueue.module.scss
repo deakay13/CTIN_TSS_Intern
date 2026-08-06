@@ -1,5 +1,96 @@
-.queue { display: grid; gap: 12px; }
-.ticket { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 16px; background: #fff; border: 1px solid #edebe9; border-radius: 8px; }
-.metadata { display: flex; gap: 8px; color: #605e5c; font-size: 12px; }
-.message { color: #605e5c; }
-.error { color: #a4262c; }
+.queue {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: clamp(360px, calc(100vh - 430px), 720px);
+}
+
+.queue > :last-child { margin-top: auto; }
+
+.queue :global([class*="tableWrapper"]) {
+  overscroll-behavior: auto !important;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+
+.mobileCards { display: grid; gap: 12px; }
+
+.ticketLink {
+  background: transparent;
+  border: 0;
+  color: #0078d4;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 2px 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ticketLink:hover { color: #106ebe; }
+.ticketLink:focus-visible, .ticketCard:focus-visible { outline: 2px solid #0078d4; outline-offset: 2px; }
+
+.summary { color: #242424; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.assignee { color: #334155; }
+.assigneeEmpty { color: #616161; font-style: italic; }
+
+.badge {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 5px;
+  line-height: 1.25;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+.badge :global(.ms-Icon) { font-size: 10px; }
+.badgeSuccess { background: #dff6dd; border-color: #b7dfb5; color: #107c41; }
+.badgeInfo { background: #e6f2fb; border-color: #b9d8ef; color: #005a9e; }
+.badgePrimary { background: #deecf9; border-color: #91c7ed; color: #004578; }
+.badgeWarning { background: #fff4ce; border-color: #f1d78a; color: #8a6100; }
+.badgeDanger { background: #fde7e9; border-color: #efb6bb; color: #a80000; }
+.badgePurple { background: #f3e8ff; border-color: #d8b4fe; color: #6b21a8; }
+.badgeClosed { background: #e5e7eb; border-color: #9ca3af; color: #374151; }
+.badgeNeutral { background: #f3f2f1; border-color: #d2d0ce; color: #424242; }
+
+.ticketCard {
+  background: #fff;
+  border: 1px solid #e1dfdd;
+  border-radius: 12px;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  text-align: left;
+}
+.ticketCard:hover { background: #f8fafc; border-color: #b9d8ef; }
+.cardHeader, .cardMeta { align-items: center; display: flex; gap: 8px; justify-content: space-between; }
+.cardHeader strong { color: #0078d4; }
+.cardMeta { border-top: 1px solid #edebe9; color: #616161; font-size: 12px; padding-top: 10px; }
+
+.paginationShell {
+  box-sizing: border-box;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  min-height: 48px;
+  padding: 8px 12px;
+  width: 100%;
+}
+.paginationShell :global(button) { height: 30px; min-height: 30px; width: 30px; }
+.paginationShell :global(select) { min-height: 30px; padding-bottom: 4px; padding-top: 4px; }
+.paginationShell :global(label), .paginationShell :global(span), .paginationShell { font-size: 13px; }
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .paginationShell { grid-template-columns: minmax(0, 1fr) auto; }
+  .paginationShell :global([class*="paginationControls"]) { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+  .paginationShell :global([class*="pageSizeSelector"]) { grid-column: 2; grid-row: 1; min-width: 0; }
+}
+
+@media (max-width: 768px) {
+  .queue { min-height: clamp(420px, calc(100vh - 360px), 680px); }
+  .cardMeta { align-items: flex-start; flex-direction: column; }
+}

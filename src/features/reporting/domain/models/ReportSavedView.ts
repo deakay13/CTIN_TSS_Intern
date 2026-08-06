@@ -24,10 +24,16 @@ export interface IReportSavedView {
   readonly sharedScope?: string;
 }
 
+export interface IReportSavedViewShareOption {
+  readonly key: string;
+  readonly text: string;
+}
+
 export interface IReportSavedViewAccess {
   readonly principalEmail: string;
   readonly canShare: boolean;
   readonly visibleSharedScopes: readonly string[];
+  readonly sharedScopeOptions?: readonly IReportSavedViewShareOption[];
 }
 
 export interface IReportSavedViewDraft {

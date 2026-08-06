@@ -1,0 +1,64 @@
+const VIETNAMESE_TEXT_PATTERN = /[À-ỹ]/;
+
+const messageOf = (error: unknown): string => {
+  if (error instanceof Error) return error.message.trim();
+  return typeof error === "string" ? error.trim() : "";
+};
+
+/**
+ * Converts technical SharePoint/domain errors into stable Vietnamese UI text.
+ * The original error must still be logged by the caller when diagnostics matter.
+ */
+export const toTicketUserMessage = (
+  error: unknown,
+  fallback = "Không thể thực hiện thao tác với phiếu yêu cầu.",
+): string => {
+  const message = messageOf(error);
+  if (!message) return fallback;
+
+  if (/Ticket version has changed|ConcurrencyConflict/i.test(message)) {
+    return "Phiếu đã được người khác cập nhật. Vui lòng tải lại dữ liệu rồi thực hiện lại thao tác.";
+  }
+
+  const transition = /Transition\s+(.+?)\s*(?:→|->)\s*(.+?)\s+is not allowed/i.exec(message);
+  if (transition) {
+    return `Không thể chuyển trạng thái phiếu từ ${transition[1]} sang ${transition[2]}.`;
+  }
+
+  if (/Unexpected token.*valid JSON|Invalid persisted .* JSON|is not valid JSON/i.test(message)) {
+    return "Dữ liệu lưu trên SharePoint không đúng định dạng. Vui lòng tải lại phiếu; nếu lỗi tiếp diễn, liên hệ quản trị viên.";
+  }
+
+  if (/No SLA mapping is configured|No Published SLA Definition maps/i.test(message)) {
+    return "Dự án chưa được cấu hình SLA Published phù hợp với mức độ nghiêm trọng đã chọn.";
+  }
+  if (/SLA Definition.*not Published/i.test(message)) {
+    return "SLA được ánh xạ cho dự án chưa ở trạng thái Published.";
+  }
+  if (/SLA .*CalendarId is missing|missing SLADefinition\.CalendarId|SLA CalendarId is missing/i.test(message)) {
+    return "SLA Definition chưa được cấu hình lịch làm việc.";
+  }
+  if (/SLA configuration.*Priority tie/i.test(message)) {
+    return "Có nhiều cấu hình SLA cùng mức ưu tiên cho dự án và mức độ nghiêm trọng này.";
+  }
+  if (/SLA configuration gateway is not configured/i.test(message)) {
+    return "Kết nối cấu hình SLA cho phiếu yêu cầu chưa được thiết lập.";
+  }
+  if (/Project #?\d+ is not Active/i.test(message)) {
+    return "Dự án đã chọn không ở trạng thái đang hoạt động tại thời điểm tạo phiếu.";
+  }
+  if (/missing required ApprovalStatus/i.test(message)) {
+    return "Phiếu chờ phê duyệt đang thiếu trạng thái phê duyệt bắt buộc.";
+  }
+  if (/missing required (field|lookup|numeric field|date field)/i.test(message)) {
+    return "Dữ liệu phiếu trên SharePoint đang thiếu trường bắt buộc.";
+  }
+  if (/Routing configuration has a Priority tie/i.test(message)) {
+    return "Có nhiều cấu hình định tuyến cùng mức ưu tiên cho dự án này.";
+  }
+  if (/Routing configuration is missing TeamId/i.test(message)) {
+    return "Cấu hình định tuyến chưa xác định nhóm hỗ trợ.";
+  }
+
+  return VIETNAMESE_TEXT_PATTERN.test(message) ? message : fallback;
+};

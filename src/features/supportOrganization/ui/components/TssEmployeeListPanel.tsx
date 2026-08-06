@@ -296,6 +296,17 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         isResizable: true,
         onRender: (item: ITssEmployee) => {
           const role = item.tssRole || TSS_ROLES.SUPPORT_AGENT;
+
+          console.log(
+            '[TSS_ROLE_DEBUG] TssEmployeeListPanel rendering row:',
+            JSON.stringify({
+              id: item.id,
+              employeeId: item.employeeId,
+              displayName: item.displayName,
+              itemTssRole: item.tssRole,
+              computedRole: role,
+            })
+          );
           let label = 'Cán bộ hỗ trợ';
           let iconName = 'Contact';
           let bg = '#f1f5f9';

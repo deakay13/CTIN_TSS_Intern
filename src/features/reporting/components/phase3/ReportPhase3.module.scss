@@ -4,19 +4,27 @@
   min-width: 0;
 }
 
+@media (min-width: 1025px) {
+  .panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .exportSection {
   background: #ffffff;
-  border: 1px solid #edebe9;
-  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   display: grid;
   gap: 12px;
   min-width: 0;
-  padding: 16px;
+  padding: 20px;
 }
 
 .heading {
-  color: #323130;
+  color: #0f172a;
   font-size: 18px;
+  font-weight: 600;
   line-height: 1.4;
   margin: 0;
 }
@@ -28,7 +36,65 @@
 
 .exportActions :global(.ms-Button),
 .dialogActions :global(.ms-Button) {
-  min-height: 44px;
+  min-height: 40px;
+}
+
+.primaryActionButton,
+.primaryActionButton:global(.ms-Button),
+.primaryActionButton:global(.ms-Button--primary) {
+  background-color: #1e40af;
+  border: 1px solid #1e40af;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(30, 64, 175, 0.2);
+  color: #ffffff;
+  font-weight: 600;
+  min-height: 38px;
+  transition: all 150ms ease;
+
+  &:hover:not(:disabled) {
+    background-color: #1d4ed8;
+    border-color: #1d4ed8;
+    box-shadow: 0 4px 8px rgba(30, 64, 175, 0.25);
+    transform: translateY(-1px);
+  }
+
+  &:disabled,
+  &:global(.is-disabled) {
+    background-color: #1e40af !important;
+    border-color: #1e40af !important;
+    color: #ffffff !important;
+    opacity: 0.85;
+
+    :global(.ms-Button-label) {
+      color: #ffffff !important;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
+}
+
+.buttonSpinner {
+  margin-right: 6px;
+  :global(.ms-Spinner-circle) {
+    border-top-color: #ffffff !important;
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinningIcon {
+  animation: spin 1s linear infinite;
+  display: inline-block;
 }
 
 .confirmationSummary {
@@ -56,6 +122,196 @@
   margin: 0;
 }
 
+.printPreviewRoot {
+  inset: 0;
+  position: fixed;
+  z-index: 200001;
+}
+
+.printPreviewBackdrop {
+  background: rgba(0, 0, 0, 0.52);
+  inset: 0;
+  position: absolute;
+}
+
+.printPreviewDialog {
+  inset: 24px;
+  overflow: auto;
+  position: absolute;
+}
+
+.printPreviewActions {
+  background: #ffffff;
+  border: 1px solid #edebe9;
+  border-radius: 6px 6px 0 0;
+  display: grid;
+  gap: 8px;
+  margin: 0 auto;
+  max-width: 1240px;
+  padding: 12px 16px;
+}
+
+.printPreviewActions :global(.ms-Button) {
+  min-height: 44px;
+}
+
+.printPreviewError {
+  color: #a4262c;
+  margin: 0;
+}
+
+.printModalContent {
+  padding: 0;
+}
+
+.printDocument {
+  background: #f8fafc;
+  border: 1px solid #edebe9;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  margin: 0 auto 24px;
+  max-width: 1240px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.printHeaderCard,
+.printFiltersCard,
+.printTableCard {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.printTableCard {
+  padding: 0;
+  overflow: hidden;
+}
+
+.printHeaderCard h1 {
+  color: #0f172a;
+  font-size: 24px;
+  margin: 0 0 20px;
+}
+
+.printFiltersCard h2 {
+  color: #0f172a;
+  font-size: 16px;
+  margin: 0 0 16px;
+}
+
+.printMetadata {
+  display: grid;
+  gap: 16px 24px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin: 0;
+}
+
+.printMetadata dt {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.printMetadata dd {
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.printFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+}
+
+.filterBadge {
+  display: flex;
+  align-items: center;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 6px 12px;
+  font-size: 13px;
+  gap: 6px;
+}
+
+.filterBadge dt {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.filterBadge dd {
+  color: #0f172a;
+  font-weight: 600;
+  margin: 0;
+}
+
+.printEmptyFilter {
+  color: #64748b;
+  font-size: 14px;
+  margin: 0;
+}
+
+.printEmptyState {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  color: #64748b;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.printTableWrap {
+  overflow-x: auto;
+}
+
+.printTable {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.printTable th,
+.printTable td {
+  padding: 12px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.printTable th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.printTable td {
+  color: #1e293b;
+  font-size: 14px;
+}
+
+.printTable tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.printTable tbody tr:hover {
+  background-color: #f1f5f9;
+}
+
 @media (min-width: 769px) and (max-width: 1024px) {
   .exportSection {
     padding: 14px;
@@ -73,4 +329,333 @@
   .dialogActions :global(.ms-Button) {
     width: 100%;
   }
+
+  .printPreviewDialog {
+    inset: 8px;
+  }
+
+  .printPreviewActions,
+  .printDocument {
+    padding: 12px;
+  }
+
+  .printMetadata,
+  .printFilters {
+    grid-template-columns: 1fr;
+  }
+
+  .printTableWrap {
+    overflow: visible;
+  }
+
+  .printTable,
+  .printTable tbody,
+  .printTable tr,
+  .printTable td {
+    display: block;
+    width: 100%;
+  }
+
+  .printTable thead {
+    border: 0;
+    clip: rect(0 0 0 0);
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    width: 1px;
+  }
+
+  .printTable tr {
+    border: 1px solid #c8c6c4;
+    margin-bottom: 12px;
+  }
+
+  .printTable td {
+    border-width: 0 0 1px;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(112px, 40%) 1fr;
+  }
+
+  .printTable td::before {
+    color: #605e5c;
+    content: attr(data-label);
+    font-weight: 600;
+  }
 }
+
+@media print {
+  :global(body[data-report-print-active]) > :not([id]) {
+    display: none !important;
+  }
+
+  :global(body[data-report-print-active]) [class*="modalOverlay"] {
+    position: static !important;
+    background: none !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+    animation: none !important;
+  }
+
+  :global(body[data-report-print-active]) [class*="modalContent"] {
+    box-shadow: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    animation: none !important;
+    border-radius: 0 !important;
+    background: none !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  :global(body[data-report-print-active]) [class*="modalHeader"],
+  :global(body[data-report-print-active]) [class*="modalFooter"] {
+    display: none !important;
+  }
+
+  .printPreviewRoot,
+  .printPreviewDialog,
+  .printPreviewBackdrop,
+  .printPreviewActions {
+    display: none;
+  }
+
+  .printDocument {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    max-width: none;
+    gap: 16px;
+    display: block;
+  }
+
+  .printHeaderCard,
+  .printFiltersCard,
+  .printTableCard {
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin-bottom: 24px;
+  }
+
+  .printHeaderCard h1 {
+    color: #000;
+    margin-bottom: 12px;
+  }
+
+  .printFiltersCard h2 {
+    color: #000;
+    margin-bottom: 8px;
+  }
+
+  .printMetadata dt,
+  .filterBadge dt {
+    color: #333;
+  }
+
+  .printMetadata dd,
+  .filterBadge dd {
+    color: #000;
+  }
+
+  .filterBadge {
+    background: none;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+  }
+
+  .printEmptyState {
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    color: #000;
+    text-align: left;
+  }
+
+  .printTableWrap {
+    overflow: visible;
+  }
+
+  .printTable thead {
+    display: table-header-group;
+  }
+
+  .printTable {
+    display: table;
+  }
+
+  .printTable tbody {
+    display: table-row-group;
+  }
+
+  .printTable tr {
+    display: table-row;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .printTable td,
+  .printTable th {
+    display: table-cell;
+    width: auto;
+    border: 1px solid #000;
+    padding: 8px;
+    color: #000;
+  }
+  
+  .printTable th {
+    background: #f3f2f1;
+  }
+
+  .printTable td::before {
+    display: none;
+  }
+}
+
+.printPreviewDialog,
+.printTableWrap {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+
+  &::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-button {
+    display: none !important;
+    height: 0 !important;
+    width: 0 !important;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+    transition: background 150ms ease;
+
+    &:hover {
+      background: #1e40af;
+    }
+  }
+}
+
+/* Saved Views Panel & Form Enhancements */
+.formCard {
+  margin-top: 12px;
+  margin-bottom: 16px;
+
+  :global(.ms-Dropdown-title) {
+    background: rgba(248, 250, 252, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.5);
+    border-radius: 8px;
+    color: #1e293b;
+    font-size: 14px;
+    height: 42px;
+    line-height: 40px;
+    padding: 0 16px;
+    transition: all 0.2s ease-in-out;
+  }
+
+  :global(.ms-Dropdown-title:hover) {
+    border-color: rgba(30, 64, 175, 0.45);
+  }
+
+  :global(.ms-Dropdown.is-open .ms-Dropdown-title),
+  :global(.ms-Dropdown-title:focus) {
+    background: #ffffff;
+    border-color: rgba(30, 64, 175, 0.45);
+    box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.15);
+    outline: none;
+  }
+
+  :global(.ms-Dropdown-caretDownWrapper) {
+    height: 42px;
+    line-height: 42px;
+    right: 12px;
+  }
+}
+
+.helperText {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+
+.savedViewsList {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.savedViewItemCard {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 16px;
+  transition: all 150ms ease-in-out;
+
+  &:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  }
+}
+
+.savedViewItemName {
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.sharedBadge {
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+}
+
+/* Synchronize Fluent UI Dropdown Callout item hover & selected states */
+:global(.ms-Dropdown-callout) {
+  border-radius: 8px !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+  overflow: hidden !important;
+}
+
+:global(.ms-Dropdown-item),
+:global(.ms-Dropdown-option) {
+  font-size: 14px !important;
+  min-height: 38px !important;
+  padding: 8px 16px !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+
+  &:hover,
+  &:focus {
+    background-color: #f1f5f9 !important;
+    color: #1e40af !important;
+  }
+}
+
+:global(.ms-Dropdown-itemIsSelect),
+:global(.ms-Dropdown-option.is-selected),
+:global(.ms-Dropdown-item[aria-selected="true"]) {
+  background-color: #eff6ff !important;
+  color: #1d4ed8 !important;
+  font-weight: 600 !important;
+}
+
+
+

@@ -80,6 +80,19 @@ export class MockPermissionAssignmentRepository implements IPermissionAssignment
     return newRecord;
   }
 
+  public async updateAssignment(
+    id: number | string,
+    updates: Partial<PermissionAssignment>
+  ): Promise<PermissionAssignment> {
+    const index = this.assignments.findIndex(a => String(a.id) === String(id));
+    if (index < 0) {
+      throw new Error('Bản ghi phân quyền không tồn tại');
+    }
+    const updated = { ...this.assignments[index], ...updates, id: this.assignments[index].id };
+    this.assignments[index] = updated;
+    return { ...updated };
+  }
+
   public async deactivateAssignment(id: number | string): Promise<void> {
     const found = this.assignments.find(a => String(a.id) === String(id));
     if (found) {

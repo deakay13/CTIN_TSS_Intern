@@ -44,7 +44,7 @@ const BUILD_STATUSES: readonly ReportBuildStatus[] = [
 ];
 
 const UTC_ISO_INSTANT_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 
 export class ReportSharePointMapper {
   public mapTicket(row: Record<string, unknown>): IReportTicketFact {
@@ -55,6 +55,10 @@ export class ReportSharePointMapper {
     const closedAt = this.optionalIsoDate(
       row.ClosedAt,
       "TSS_Tickets.ClosedAt",
+    );
+    const resolvedAt = this.optionalIsoDate(
+      row.ResolvedAt,
+      "TSS_Tickets.ResolvedAt",
     );
 
     const assignee = row.PrimaryAssignee;
@@ -79,6 +83,7 @@ export class ReportSharePointMapper {
         row.Created,
         "TSS_Tickets.Created",
       ),
+      resolvedAt,
       closedAt,
       currentStatus: this.requiredTicketStatus(
         row.Status,
@@ -270,20 +275,43 @@ export class ReportSharePointMapper {
   ): ReportTicketStatus {
     const context = `TSS_TicketActivities.${field}`;
     try {
-      const parsed: unknown = JSON.parse(
-        this.requiredString(value, context),
-      );
-      if (!this.isRecord(parsed)) {
-        throw new Error("invalid");
+      let rawStatus: unknown = value;
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (trimmed.startsWith("{") || trimmed.startsWith('"')) {
+          try {
+            const parsed: unknown = JSON.parse(trimmed);
+            if (this.isRecord(parsed) && typeof parsed.status === "string") {
+              rawStatus = parsed.status;
+            } else if (typeof parsed === "string") {
+              rawStatus = parsed;
+            } else {
+              rawStatus = trimmed;
+            }
+          } catch (_e) {
+            rawStatus = trimmed;
+          }
+        } else {
+          rawStatus = trimmed;
+        }
+      } else if (this.isRecord(value)) {
+        if (typeof value.status === "string") rawStatus = value.status;
+        else if (typeof value.Value === "string") rawStatus = value.Value;
       }
-      return this.requiredTicketStatus(
-        parsed.status,
-        context,
-      );
+      const mapped = mapSharePointTicketStatus(rawStatus);
+      if (!mapped && field === "PreviousValueJson") {
+        return "New";
+      }
+      return this.requiredTicketStatus(rawStatus, context);
     } catch (error) {
+      if (field === "PreviousValueJson") {
+        return "New";
+      }
+      console.error(`[TSS_PARSE_STATUS_JSON_ERROR] ${context}`, { value, error });
       throw new Error(`${context} is invalid.`);
     }
   }
+
 
   private requiredLookupId(
     row: Record<string, unknown>,
@@ -333,10 +361,10 @@ export class ReportSharePointMapper {
       throw new Error(`${field} is invalid.`);
     }
     const date = new Date(value);
-    if (!Number.isFinite(date.getTime()) || date.toISOString() !== value) {
+    if (!Number.isFinite(date.getTime())) {
       throw new Error(`${field} is invalid.`);
     }
-    return value;
+    return date.toISOString();
   }
 
   private optionalIsoDate(
@@ -392,6 +420,10 @@ export class ReportSharePointMapper {
   ): ReportTicketStatus {
     const status = mapSharePointTicketStatus(value);
     if (!status) {
+      console.error(
+        "[TSS_INVALID_TICKET_STATUS]",
+        JSON.stringify({ field, rawValue: value, valueType: typeof value }, null, 2),
+      );
       throw new Error(`${field} is invalid.`);
     }
     return status;

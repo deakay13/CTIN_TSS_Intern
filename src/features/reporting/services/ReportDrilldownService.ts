@@ -1,5 +1,6 @@
 import type {
   IReportDrilldownRow,
+  IReportCountedPage,
   IReportPage,
   IReportPageRequest,
   IReportSlaRiskRow,
@@ -12,6 +13,13 @@ import ReportDetailRequestPolicy from "../domain/policies/ReportDetailRequestPol
 import type { IReportDetailReadService } from "./interfaces/IReportDetailReadService";
 import ReportFilterOptionService from "./ReportFilterOptionService";
 import ReportQueryService, { isSupportedUtcIsoInstant } from "./ReportQueryService";
+import type { IReportDataScopeQuery } from "../domain/policies/ReportDataScopeQueryPolicy";
+
+export type ReportDataScopeProvider = (
+  action: "report.kpi.view" | "report.sla_risk.view" | "report.workload.view" | "report.customer_project.view",
+  query: IReportQuery,
+  options: IReportFilterOptionSnapshot,
+) => IReportDataScopeQuery | Promise<IReportDataScopeQuery>;
 
 export interface IReportDrilldownRequest {
   readonly query: IReportQuery;
@@ -28,9 +36,10 @@ export class ReportDrilldownService {
     private readonly detailReader: Pick<IReportDetailReadService, "loadDrilldown" | "loadSlaRisk">,
     private readonly queryService: ReportQueryService,
     private readonly optionService: ReportFilterOptionService,
+    private readonly dataScopeProvider?: ReportDataScopeProvider,
   ) {}
 
-  public async loadPage(request: IReportDrilldownRequest): Promise<IReportPage<IReportDrilldownRow>> {
+  public async loadPage(request: IReportDrilldownRequest): Promise<IReportCountedPage<IReportDrilldownRow>> {
     const normalized = this.requestPolicy.normalize({
       query: this.queryService.normalize(request.query),
       population: request.population,
@@ -43,7 +52,13 @@ export class ReportDrilldownService {
         query: normalized.query,
         resolvedFilter,
         population: normalized.population,
-        page: normalized.page,
+      page: normalized.page,
+      dataScope: this.dataScopeProvider ? await this.dataScopeProvider(
+        normalized.population.kind === "Metric" ? "report.kpi.view" :
+          normalized.population.kind === "WorkloadEngineer" ? "report.workload.view" : "report.customer_project.view",
+        normalized.query,
+        request.options,
+      ) : undefined,
         signal: request.signal,
       });
     } catch (error) {
@@ -71,6 +86,9 @@ export class ReportDrilldownService {
           resolvedFilter,
           asOfUtc,
           page: { pageSize: 200, ...(nextLink ? { nextLink } : {}) },
+          dataScope: this.dataScopeProvider
+            ? await this.dataScopeProvider("report.sla_risk.view", normalizedQuery, options)
+            : undefined,
           signal,
         });
         this.assertSlaRiskPage(result);
@@ -88,6 +106,16 @@ export class ReportDrilldownService {
 
   private rethrowSafe(error: unknown): never {
     if (error instanceof Error && error.name === "AbortError") throw error;
+    console.error("[ReportDrilldownService:Error]", JSON.stringify({
+      tag: "ReportDrilldownService:Error",
+      timestamp: new Date().toISOString(),
+      error: error instanceof Error ? {
+        name: error.name,
+        message: error.message,
+        stack: error.stack,
+        ...(error as unknown as Record<string, unknown>),
+      } : String(error),
+    }, null, 2));
     throw new Error("REPORT_DETAIL_QUERY_FAILED");
   }
 

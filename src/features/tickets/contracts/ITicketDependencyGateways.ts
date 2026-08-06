@@ -1,0 +1,129 @@
+import type { ITicketActor, ITicketReadModel, TicketPriority } from "./ITicketContracts";
+import type { ISharePointAttachment } from "@core/models";
+
+export interface ITicketSeverityOption {
+  readonly id: number;
+  readonly code: string;
+  readonly level: string;
+  readonly isActive: boolean;
+}
+
+export interface ITicketPriorityOption {
+  readonly code: string;
+  readonly name: string;
+  readonly sortOrder: number;
+  readonly isActive: boolean;
+}
+
+export interface ITicketTypeOption {
+  readonly code: string;
+  readonly name: string;
+  readonly sortOrder: number;
+  readonly isActive: boolean;
+}
+
+export interface ITicketCatalogGateway {
+  getCustomers(): Promise<readonly { id: number; code: string; name: string; isActive: boolean }[]>;
+  getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; isActive: boolean }[]>;
+  getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; serialNumber: string; isActive: boolean }[]>;
+  resolveDeviceBySerial(serialNumber: string): Promise<{ id: number; projectId: number; serialNumber: string } | undefined>;
+  getSeverities(): Promise<readonly ITicketSeverityOption[]>;
+  getPriorities(): Promise<readonly ITicketPriorityOption[]>;
+  getTicketTypes(): Promise<readonly ITicketTypeOption[]>;
+  getSupportTeams?(): Promise<readonly { value: string; label: string }[]>;
+}
+
+export interface ITicketParticipantGateway {
+  list(ticketId: number): Promise<readonly { id: number; login: string; role: "Assignee" | "Collaborator" | "Approver"; isActive: boolean }[]>;
+  assign(ticketId: number, login: string, role: "Assignee" | "Collaborator" | "Approver"): Promise<void>;
+  deactivate(participantId: number): Promise<void>;
+}
+
+export interface ITicketActivityQuery {
+  list(ticketId: number, page?: number, pageSize?: number): Promise<readonly {
+    id?: number;
+    type: string;
+    actorId: string;
+    occurredAt: Date;
+    content?: string;
+    durationMinutes?: number;
+    previousValueJson?: string;
+    newValueJson?: string;
+  }[]>;
+}
+
+export interface ITicketAttachmentGateway {
+  list(ticketId: number): Promise<readonly ISharePointAttachment[]>;
+  upload(ticketId: number, fileName: string, fileContent: Blob | ArrayBuffer): Promise<ISharePointAttachment>;
+}
+
+export interface ITicketApprovalQuery {
+  getPending(ticketId: number): Promise<{ required: boolean; approverIds: readonly string[]; requestedAt?: Date } | undefined>;
+}
+
+export interface ITicketSlaReadGateway {
+  get(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
+}
+
+export interface ITicketWorkflowCapabilities {
+  get(actor: ITicketActor, ticket: ITicketReadModel): Promise<Readonly<Record<string, boolean>>>;
+}
+
+export interface IMasterDataSnapshot {
+  readonly customerId: number;
+  readonly projectId: number;
+  readonly deviceId?: number;
+  readonly customerCode?: string;
+  readonly customerName?: string;
+  readonly projectCode?: string;
+  readonly projectName?: string;
+  readonly deviceCode?: string;
+  readonly serialNumber?: string;
+}
+
+export interface ITicketMasterDataGateway {
+  validateAndSnapshot(input: {
+    customerId: number;
+    projectId: number;
+    deviceId?: number;
+    severityId: number;
+    priority: TicketPriority;
+    ticketType: string;
+  }): Promise<IMasterDataSnapshot>;
+}
+
+export interface ITicketAccessGateway {
+  canCreate(actor: ITicketActor): Promise<boolean>;
+  canUpdate(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean>;
+  canRead?(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean>;
+}
+
+export interface ITicketRoutingGateway {
+  suggestTeam(input: { projectId: number; severityId: number; ticketType?: string }): Promise<number | undefined>;
+}
+
+export interface ITicketSlaGateway {
+  start(ticket: ITicketReadModel): Promise<ITicketReadModel["slaSnapshot"] | void>;
+  signalMilestone(ticketId: number, milestone: string, occurredAt: Date): Promise<void>;
+  pause(ticketId: number, reason: string, occurredAt: Date): Promise<void>;
+  resume(ticketId: number, occurredAt: Date): Promise<void>;
+}
+
+export interface ITicketClosureFormGateway {
+  validate(ticketId: number, responseId?: number): Promise<{ valid: boolean; responseId?: number }>;
+  getTemplate?(ticketId: number): Promise<{ code: string; version: number; fields: readonly { code: string; label: string; required: boolean }[] }>;
+  getResponse?(ticketId: number): Promise<{ responseId: number; valid: boolean; summary?: string } | undefined>;
+}
+
+export interface IIntakeTicketSourceGateway {
+  isConfirmed(sourceId: string): Promise<boolean>;
+}
+
+export interface ITicketNotificationGateway {
+  notify(event: { ticketId: number; type: string; actorId: string }): Promise<void>;
+}
+
+export interface ITicketNotificationReadModel {
+  list(ticketId: number): Promise<readonly { type: string; channel: "Email" | "Teams"; status: "Pending" | "Sent" | "Failed"; retryCount: number; error?: string }[]>;
+}
+

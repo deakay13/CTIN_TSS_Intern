@@ -39,6 +39,10 @@ const createPolicy = (overrides: Partial<ISlaPolicy> = {}): ISlaPolicy => ({
 const createAsset = (overrides: Partial<IAsset> = {}): IAsset => ({
   id: 21,
   assetCode: "ASSET-001",
+  assetName: "Device 001",
+  assetType: "Router",
+  vendorName: "Cisco",
+  partNumber: "PN-001",
   supportProjectId: 12,
   serialNumber: "SERIAL-001",
   status: "Operating",

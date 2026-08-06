@@ -186,7 +186,7 @@ export class SharePointDataScopeCatalogSearchProvider
         return {
           code: DATA_SCOPE_CATALOG_FIELDS.team.code,
           name: DATA_SCOPE_CATALOG_FIELDS.team.name,
-          activeFilter: '',
+          activeFilter: `${DATA_SCOPE_CATALOG_FIELDS.team.isActive} eq true`,
           select: [
             DATA_SCOPE_CATALOG_FIELDS.team.code,
             DATA_SCOPE_CATALOG_FIELDS.team.name,
