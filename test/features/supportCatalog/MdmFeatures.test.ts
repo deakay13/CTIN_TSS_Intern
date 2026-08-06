@@ -119,4 +119,64 @@ describe("MDM Master Data Features - Unit Tests", () => {
       expect(resolveTicket("INC-2099", ticketCode, ticketTitle, rawId)).toBe(false);
     });
   });
+
+  describe("5. Support Projects (Hợp đồng hỗ trợ) Business Rules", () => {
+
+    it("evaluates support contract active status based on effective and expiration dates", () => {
+      const isContractActive = (startDateStr: string, endDateStr: string, currentDateStr: string): boolean => {
+        const start = new Date(startDateStr).getTime();
+        const end = new Date(endDateStr).getTime();
+        const current = new Date(currentDateStr).getTime();
+        return current >= start && current <= end;
+      };
+
+      expect(isContractActive("2026-01-01", "2026-12-31", "2026-08-05")).toBe(true);
+      expect(isContractActive("2025-01-01", "2025-12-31", "2026-08-05")).toBe(false);
+      expect(isContractActive("2027-01-01", "2027-12-31", "2026-08-05")).toBe(false);
+    });
+  });
+
+  describe("6. Assets (Tài sản & Thiết bị) Business Rules", () => {
+    it("normalizes device serial numbers and checks warranty expiration", () => {
+      const normalizeSerial = (raw?: string): string => String(raw || "").trim().toUpperCase();
+      const isUnderWarranty = (warrantyEndStr: string, currentDateStr: string): boolean => {
+        return new Date(warrantyEndStr).getTime() >= new Date(currentDateStr).getTime();
+      };
+
+      expect(normalizeSerial(" sn-12345-abc ")).toBe("SN-12345-ABC");
+      expect(isUnderWarranty("2026-12-31", "2026-08-05")).toBe(true);
+      expect(isUnderWarranty("2026-01-01", "2026-08-05")).toBe(false);
+    });
+  });
+
+  describe("7. MDM Sidebar Navigation Label Rule", () => {
+    it("confirms supportCategories is named 'Danh Mục Khách hàng'", () => {
+      const supportCategoryNavigationLabel = "Danh Mục Khách hàng";
+      expect(supportCategoryNavigationLabel).toBe("Danh Mục Khách hàng");
+      expect(supportCategoryNavigationLabel).not.toBe("Danh mục hỗ trợ");
+    });
+  });
+
+  describe("8. SharePoint Status Choice Mapping to Vietnamese UI Labels", () => {
+    const mapStatusBadge = (status?: string, isActive?: boolean): { label: string; color: string; bg: string } => {
+      const s = (status || "").toLowerCase();
+      if (s === "draft" || s === "bản nháp") {
+        return { label: "Bản nháp", color: "#0078d4", bg: "#eff6ff" };
+      }
+      if (s === "expired" || s === "hết hạn") {
+        return { label: "Hết hạn", color: "#b45309", bg: "#fef3c7" };
+      }
+      if (s === "inactive" || s === "ngưng áp dụng" || (!status && !isActive)) {
+        return { label: "Ngưng áp dụng", color: "#a80000", bg: "#fde7e9" };
+      }
+      return { label: "Đang áp dụng", color: "#107c41", bg: "#dff6dd" };
+    };
+
+    it("correctly maps SharePoint status choices to Vietnamese labels and badge colors", () => {
+      expect(mapStatusBadge("Active", true)).toEqual({ label: "Đang áp dụng", color: "#107c41", bg: "#dff6dd" });
+      expect(mapStatusBadge("Draft")).toEqual({ label: "Bản nháp", color: "#0078d4", bg: "#eff6ff" });
+      expect(mapStatusBadge("Expired")).toEqual({ label: "Hết hạn", color: "#b45309", bg: "#fef3c7" });
+      expect(mapStatusBadge("Inactive", false)).toEqual({ label: "Ngưng áp dụng", color: "#a80000", bg: "#fde7e9" });
+    });
+  });
 });

@@ -93,7 +93,15 @@ export default class SupportCategoryRepository extends ListRepository {
     const id = typeof item[CATEGORY_FIELDS.id] === "number" ? (item[CATEGORY_FIELDS.id] as number) : 0;
     const code = typeof item[CATEGORY_FIELDS.code] === "string" ? (item[CATEGORY_FIELDS.code] as string) : "";
     const name = typeof item[CATEGORY_FIELDS.name] === "string" ? (item[CATEGORY_FIELDS.name] as string) : "";
-    const region = typeof item[CATEGORY_FIELDS.region] === "string" ? (item[CATEGORY_FIELDS.region] as string) : "Toàn quốc";
+    
+    const rawRegion = item[CATEGORY_FIELDS.region];
+    let region = "Toàn quốc";
+    if (typeof rawRegion === "string" && rawRegion.trim()) {
+      region = rawRegion.trim();
+    } else if (rawRegion && typeof rawRegion === "object") {
+      region = String((rawRegion as any).Value || (rawRegion as any).Title || (rawRegion as any).Label || "Toàn quốc").trim();
+    }
+
     const serviceGroup = typeof item[CATEGORY_FIELDS.serviceGroup] === "string" ? (item[CATEGORY_FIELDS.serviceGroup] as string) : "Warranty";
     const isActive = item[CATEGORY_FIELDS.isActive] !== false;
 

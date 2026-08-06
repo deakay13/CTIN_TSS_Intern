@@ -101,7 +101,6 @@ export const SlaMappingFlow: React.FC<{
       steps={[
         { id: "scope", label: "Phạm vi" },
         { id: "rule", label: "Rule" },
-        { id: "preview", label: "Preview" },
         { id: "review", label: "Xác nhận" },
       ]}
       submitLabel="Lưu mapping"
@@ -193,30 +192,11 @@ export const SlaMappingFlow: React.FC<{
       )}
 
       {step === 2 && (
-        <div className={styles.previewBox}>
-          <span>
-            {selectedProject
-              ? `${selectedProject.code} · ${selectedProject.name}`
-              : "Chưa chọn dự án"} / {mapping.severity}
-          </span>
-          <strong>
-            {selected
-              ? `${selected.code} · ${selected.version}`
-              : "SLA Not Configured"}
-          </strong>
-          <small>
-            Resolver chọn priority nhỏ nhất; nếu bằng nhau chọn ngày hiệu lực
-            mới nhất.
-          </small>
-        </div>
-      )}
-
-      {step === 3 && (
         <SlaReviewGrid items={[
           {
             label: "Project / Severity",
             value: `${selectedProject
-              ? selectedProject.code
+              ? `${selectedProject.code} · ${selectedProject.name}`
               : mapping.projectId} / ${mapping.severity}`,
           },
           {
@@ -229,6 +209,10 @@ export const SlaMappingFlow: React.FC<{
           {
             label: "Khoảng hiệu lực",
             value: `${mapping.effectiveFrom} → ${mapping.effectiveTo || "Không giới hạn"}`,
+          },
+          {
+            label: "Mặc định",
+            value: mapping.isDefault ? "Có" : "Không",
           },
         ]} />
       )}

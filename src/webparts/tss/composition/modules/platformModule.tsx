@@ -41,7 +41,9 @@ export const usePlatformPageModule = (
             buildOwnerEmail={currentUser.email}
           />
         ),
-        intakeRequest: <IntakeRoutePage />,
+        intakeRequest: (
+          <IntakeRoutePage context={context} />
+        ),
         onCall: (
           <OnCallPage
             rotations={runtime.platform.operationsRuntime.onCallRotations}

@@ -420,9 +420,17 @@
 }
 
 .overflowActionButton {
-  width: 44px;
-  height: 44px;
+  display: flex;
+  width: 32px;
+  height: 32px;
+  margin: 0 auto;
+  align-items: center;
+  justify-content: center;
   border-radius: 5px;
+}
+
+.overflowActionButton :global(.ms-Button-menuIcon) {
+  display: none !important;
 }
 
 .eventPageHeader h3 {
@@ -539,6 +547,7 @@
   min-width: 190px;
   background: #fff;
   box-shadow: -5px 0 8px rgba(20, 76, 119, .06);
+  text-align: center !important;
 }
 
 .ticketTable th.ticketTableAction {

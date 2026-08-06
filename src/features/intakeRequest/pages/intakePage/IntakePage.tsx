@@ -1,6 +1,8 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { PageLayout } from "@core/ui/page/PageLayout";
 
@@ -19,12 +21,13 @@ import { useIntakeVM } from "../../viewmodels/useIntakeVM";
 import styles from "./IntakePage.module.scss";
 
 export interface IIntakePageProps {
+  context?: WebPartContext;
   dataSource?: unknown;
 }
 
-export const IntakePage: React.FC<IIntakePageProps> = () => {
+export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
   const navigate = useNavigate();
-  const vm = useIntakeVM();
+  const vm = useIntakeVM({ context });
 
   const handleCreateTicketFromIntake = (item: IIntakeRequest) => {
     navigate("/tickets/new", { state: { intakeRequest: item } });

@@ -13,4 +13,5 @@ export interface ISupportProject {
   slaPolicy?: string;
   supportTeam?: string;
   isActive: boolean;
+  status?: string;
 }

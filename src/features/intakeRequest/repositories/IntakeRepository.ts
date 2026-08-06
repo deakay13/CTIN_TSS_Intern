@@ -1,19 +1,31 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import {
+  ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
+  ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE,
+  ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE,
+  ENV_TSS_TARGET_SITE_URL,
+  ENV_TSS_OPERATIONS_MAILBOX,
+} from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type {
+  IIntakeAttachment,
   IIntakeConvertPayload,
   IIntakeFilter,
   IIntakeIntegrationLog,
   IIntakeRejectPayload,
   IIntakeRequest,
+  IntakeRequestStatus,
+  INotificationLog,
   IQuickIntakePayload,
 } from "../models/IIntakeRequest";
 
 export interface IIntakeRepository {
   getIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]>;
   getIntakeById(id: number): Promise<IIntakeRequest | undefined>;
+  getAttachmentsForIntake(intakeId: number): Promise<readonly IIntakeAttachment[]>;
+  getNotificationLogs(intakeId?: number): Promise<readonly INotificationLog[]>;
   acknowledgeIntake(id: number): Promise<void>;
   getIntegrationLogs(): Promise<readonly IIntakeIntegrationLog[]>;
   submitQuickIntake(payload: IQuickIntakePayload): Promise<IIntakeRequest>;
@@ -22,224 +34,15 @@ export interface IIntakeRepository {
   retryIntegrationSync(channelId: number): Promise<void>;
 }
 
-export const MOCK_INTAKE_REQUESTS: readonly IIntakeRequest[] = [
-  {
-    id: 101,
-    requestNumber: "INT-2026-001",
-    source: "Email",
-    senderName: "Nguyen Van A (EVN)",
-    senderEmail: "nguyenvana@evn.com.vn",
-    senderPhone: "0901234567",
-    subject: "Lỗi kết nối VPN hệ thống quản lý trạm biến áp Miền Bắc",
-    content: "Kính gửi bộ phận HTKT,\n\nTừ 14:00 hôm nay, hệ thống trạm biến áp 220kV không thể truy cập VPN về trung tâm điều độ. Nhờ hỗ trợ gấp để xử lý công việc.\n\nTrân trọng,",
-    receivedAt: "2026-08-01T14:10:00Z",
-    severity: "High",
-    status: "New",
-    alerts: [
-      "Khẩn cấp: Trạm biến áp 220kV ảnh hưởng diện rộng.",
-      "Yêu cầu phản hồi trong vòng 30 phút theo SLA.",
-    ],
-    attachments: [
-      { id: 1, fileName: "VPN_Error_Log.txt", fileUrl: "#" },
-      { id: 2, fileName: "Screenshot_Network.png", fileUrl: "#" },
-    ],
-  },
-  {
-    id: 102,
-    requestNumber: "INT-2026-002",
-    source: "Hotline",
-    senderName: "Trần Thị B (Vietcombank)",
-    senderEmail: "tranb@vietcombank.com.vn",
-    senderPhone: "0988776655",
-    subject: "Gọi Hotline: Gián đoạn kết nối đường truyền leased line",
-    content: "Tiếp nhận qua Hotline lúc 14:25:\nKhách hàng phản ánh kênh truyền leased line từ trụ sở chính tới chi nhánh Nam Định bị mất tín hiệu hoàn toàn.",
-    receivedAt: "2026-08-01T14:25:00Z",
-    severity: "Critical",
-    status: "New",
-    alerts: [
-      "Sự cố hạ tầng viễn thông kênh Leased Line ngân hàng.",
-      "Đã ghi nhận thoại cuộc gọi Hotline #HL-88392.",
-    ],
-  },
-  {
-    id: 103,
-    requestNumber: "INT-2026-003",
-    source: "Teams",
-    senderName: "Lê Hoàng C (Viettel)",
-    senderEmail: "clehoang@viettel.com.vn",
-    subject: "Hỏi về quy trình thay thế thiết bị Router Cisco C8300",
-    content: "Dự án nâng cấp hạ tầng đang cần làm thủ tục RMA đổi thiết bị hư hỏng. Nhờ gửi form chuẩn giúp bên em.",
-    receivedAt: "2026-08-01T13:45:00Z",
-    severity: "Medium",
-    status: "Processing",
-    alerts: ["Nghiệp vụ tư vấn thủ tục RMA thiết bị."],
-  },
-  {
-    id: 104,
-    requestNumber: "INT-2026-004",
-    source: "Zalo",
-    senderName: "Pham Minh D (Agribank)",
-    senderEmail: "dpm@agribank.com.vn",
-    senderPhone: "0912334455",
-    subject: "Báo lỗi ứng dụng Portal hỗ trợ khách hàng",
-    content: "Gửi tin nhắn qua Zalo OA: Không đăng nhập được vào Portal HTKT bằng tài khoản SSO doanh nghiệp.",
-    receivedAt: "2026-08-01T12:30:00Z",
-    severity: "Low",
-    status: "Acknowledged",
-    alerts: [],
-  },
-  {
-    id: 105,
-    requestNumber: "INT-2026-005",
-    source: "Chat",
-    senderName: "Hoang Quoc E (MobiFone)",
-    senderEmail: "ehoang@mobifone.vn",
-    subject: "Yêu cầu kiểm tra băng thông đường truyền backup",
-    content: "Vui lòng đo đạc lại thông số latency và packet loss đường backup kênh trục Miền Trung.",
-    receivedAt: "2026-08-01T11:00:00Z",
-    severity: "Medium",
-    status: "Acknowledged",
-    alerts: [],
-  },
-  {
-    id: 106,
-    requestNumber: "INT-2026-006",
-    source: "Portal",
-    senderName: "Vũ Văn F (FPT Telecom)",
-    senderEmail: "fvu@fpt.com.vn",
-    senderPhone: "0933445566",
-    subject: "Yêu cầu cấp lại chứng thư số SSL máy chủ Gateway",
-    content: "Chứng thư số SSL kết nối với máy chủ Gateway viễn thông Miền Nam sắp hết hạn vào cuối tuần này. Đề nghị gia hạn.",
-    receivedAt: "2026-08-01T10:15:00Z",
-    severity: "High",
-    status: "New",
-    alerts: ["Cảnh báo: SSL Certificate sắp hết hạn trong 3 ngày."],
-  },
-  {
-    id: 107,
-    requestNumber: "INT-2026-007",
-    source: "Email",
-    senderName: "Đoàn Thị G (VNPT)",
-    senderEmail: "gdoan@vnpt.vn",
-    senderPhone: "0944556677",
-    subject: "Báo sự cố mất kết nối cáp quang biển AAG nhánh S1H",
-    content: "Hạ tầng cáp quang biển phát hiện cảnh báo suy hao tín hiệu trên nhánh S1H. Yêu cầu phối hợp kiểm tra định tuyến.",
-    receivedAt: "2026-08-01T09:30:00Z",
-    severity: "Critical",
-    status: "New",
-    alerts: ["Sự cố cáp quang biển quốc tế ảnh hưởng băng thông."],
-  },
-  {
-    id: 108,
-    requestNumber: "INT-2026-008",
-    source: "Hotline",
-    senderName: "Bùi Văn H (BIDV)",
-    senderEmail: "hbui@bidv.com.vn",
-    senderPhone: "0955667788",
-    subject: "Gọi Hotline: Cần hỗ trợ mở port 8443 dịch vụ Core Banking",
-    content: "Yêu cầu mở port kết nối 8443 giữa máy chủ ứng dụng Ngân hàng và hệ thống cổng thanh toán TSS.",
-    receivedAt: "2026-08-01T08:45:00Z",
-    severity: "Medium",
-    status: "Acknowledged",
-    alerts: [],
-  },
-  {
-    id: 109,
-    requestNumber: "INT-2026-009",
-    source: "Teams",
-    senderName: "Nguyễn Thị I (CMC Telecom)",
-    senderEmail: "inguyen@cmc.vn",
-    subject: "Yêu cầu cập nhật cấu hình BGP Routing Table",
-    content: "Thêm dải IP 103.45.12.0/24 vào danh sách Route Advertisement kênh leased line CMC.",
-    receivedAt: "2026-08-01T08:00:00Z",
-    severity: "Low",
-    status: "New",
-    alerts: [],
-  },
-  {
-    id: 110,
-    requestNumber: "INT-2026-010",
-    source: "Email",
-    senderName: "Ngô Văn K (EVN SPC)",
-    senderEmail: "kngo@evnspc.vn",
-    senderPhone: "0966778899",
-    subject: "Yêu cầu hỗ trợ cấu hình mail server relay",
-    content: "Đơn vị cần hỗ trợ cấu hình relay mail qua hệ thống TSS cho các trạm 110kV Miền Nam.",
-    receivedAt: "2026-08-01T07:30:00Z",
-    severity: "Medium",
-    status: "New",
-    alerts: [],
-  },
-  {
-    id: 111,
-    requestNumber: "INT-2026-011",
-    source: "Portal",
-    senderName: "Trịnh Văn L (EVN NPC)",
-    senderEmail: "ltrinh@evn.com.vn",
-    subject: "Đã hoàn tất: Xử lý sự cố mạng LAN văn phòng điều hành",
-    content: "Kỹ thuật viên đã kiểm tra lại switch trung tâm và cấu hình lại VLAN 10. Hệ thống đã hoạt động bình thường.",
-    receivedAt: "2026-07-31T16:00:00Z",
-    severity: "Low",
-    status: "Completed",
-    alerts: [],
-  },
-  {
-    id: 112,
-    requestNumber: "INT-2026-012",
-    source: "Email",
-    senderName: "Mai Thị M (SHB Bank)",
-    senderEmail: "mmai@shb.com.vn",
-    subject: "Đã hoàn tất: Khôi phục đồng bộ dữ liệu giao dịch TSS",
-    content: "Đã khắc phục xong nghẽn đường truyền kết nối database replica. Dữ liệu đã đồng bộ 100%.",
-    receivedAt: "2026-07-31T14:30:00Z",
-    severity: "Medium",
-    status: "Completed",
-    alerts: [],
-  },
-];
+export const MOCK_INTAKE_REQUESTS: readonly IIntakeRequest[] = [];
 
-export const MOCK_INTEGRATION_LOGS: readonly IIntakeIntegrationLog[] = [
-  {
-    id: 1,
-    channel: "Email",
-    channelName: "Email Exchange Listener (support@ctin.com.vn)",
-    status: "Success",
-    lastSyncTime: "2026-08-02T08:15:00Z",
-    endpoint: "https://outlook.office365.com/api/v2.0/me/messages",
-    recordsProcessed: 42,
-  },
-  {
-    id: 2,
-    channel: "Hotline",
-    channelName: "VoIP Call Center API (1900-xxxx)",
-    status: "Success",
-    lastSyncTime: "2026-08-02T08:10:00Z",
-    endpoint: "https://pbx.ctin.com.vn/api/v1/calls/logs",
-    recordsProcessed: 18,
-  },
-  {
-    id: 3,
-    channel: "Zalo",
-    channelName: "Zalo Official Account Webhook",
-    status: "Error",
-    lastSyncTime: "2026-08-02T08:05:00Z",
-    endpoint: "https://openapi.zalo.me/v2.0/oa/message",
-    recordsProcessed: 0,
-    errorMessage: "HTTP 502 Bad Gateway: Zalo OA Server Timeout (Retrying...)",
-  },
-  {
-    id: 4,
-    channel: "Teams",
-    channelName: "MS Teams Bot Framework Listener",
-    status: "Success",
-    lastSyncTime: "2026-08-02T07:50:00Z",
-    endpoint: "https://smba.trafficmanager.net/apis/v3/conversations",
-    recordsProcessed: 12,
-  },
-];
+export const MOCK_INTEGRATION_LOGS: readonly IIntakeIntegrationLog[] = [];
+
+import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 
 export default class IntakeRepository extends ListRepository implements IIntakeRepository {
-  private localState: IIntakeRequest[] = [...MOCK_INTAKE_REQUESTS];
+  private isMockMode: boolean = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "mock";
+  private localState: IIntakeRequest[] = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "mock" ? [...MOCK_INTAKE_REQUESTS] : [];
   private localLogs: IIntakeIntegrationLog[] = [...MOCK_INTEGRATION_LOGS];
 
   public constructor(context?: WebPartContext) {
@@ -251,46 +54,300 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
       return this.filterLocalRequests(filter);
     }
 
+    let items: Record<string, unknown>[] = [];
+    const severityLookupMap: Record<string, { code?: string; level?: string }> = {};
+
     try {
+      // Pre-fetch TSS_Severity table to map any lookup ID or SeverityCode dynamically
+      const sevListRes = await this.getItems<Record<string, unknown>>("TSS_Severity", { top: 100 });
+      if (sevListRes && sevListRes.items) {
+        for (const sItem of sevListRes.items) {
+          const sId = sItem.Id !== undefined && sItem.Id !== null ? String(sItem.Id) : "";
+          const sCode = String(sItem.SeverityCode || sItem.Title || "").trim();
+          const sLevel = String(sItem.Level || sItem.SeverityName || sItem.Title || "").trim();
+          if (sId) severityLookupMap[sId] = { code: sCode, level: sLevel };
+          if (sCode) severityLookupMap[sCode] = { code: sCode, level: sLevel };
+        }
+      }
+    } catch (sevErr) {
+      console.warn("[IntakeRepository] Unable to pre-fetch TSS_Severity list:", sevErr);
+    }
+
+    try {
+      // Truy vấn danh sách trực tiếp từ SharePoint (tránh lỗi 400 OData do danh sách cột Lookup)
       const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, {
-        select: ["Id", "Title", "RequestNumber", "Source", "SenderName", "SenderEmail", "SenderPhone", "Subject", "Content", "Created", "Severity", "Status", "Alerts"],
+        top: 100,
+      });
+      items = queryResult.items || [];
+    } catch (err) {
+      console.error("[IntakeRepository] Error fetching TSS_IntakeRequests from SharePoint:", err);
+      return this.filterLocalRequests(filter);
+    }
+
+    const sanitizeText = (raw?: unknown): string => {
+      if (raw === null || raw === undefined) return "";
+      return String(raw)
+        .replace(/<[^>]*>/g, " ")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&#58;/g, ":")
+        .replace(/&#35;/g, "#")
+        .replace(/&#39;/g, "'")
+        .replace(/&#34;/g, '"')
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/\s+/g, " ")
+        .trim();
+    };
+
+    const normalizeStatus = (raw?: unknown): IntakeRequestStatus => {
+      if (!raw) return "New";
+      const str = String(raw).trim();
+      if (/confirm|converted|ticket/i.test(str)) return "Converted";
+      if (/inreview|in_review|processing|acknowledged|đang xử lý/i.test(str)) return "Processing";
+      if (/reject|rejected|từ chối/i.test(str)) return "Rejected";
+      if (/duplicate|duplicated|trùng lặp/i.test(str)) return "Duplicate";
+      if (/completed|hoàn tất/i.test(str)) return "Completed";
+      if (/archived|lưu trữ/i.test(str)) return "Archived";
+      return "New";
+    };
+
+    const getSeverityVal = (rawItem: Record<string, unknown>): TicketSeverity => {
+      const candidateStrings: string[] = [];
+
+      const extractStrings = (val: unknown): void => {
+        if (val === null || val === undefined) return;
+        if (typeof val === "object") {
+          const obj = val as Record<string, unknown>;
+          if (obj.Level) candidateStrings.push(String(obj.Level).trim());
+          if (obj.SeverityLevel) candidateStrings.push(String(obj.SeverityLevel).trim());
+          if (obj.SeverityName) candidateStrings.push(String(obj.SeverityName).trim());
+          if (obj.SeverityCode) candidateStrings.push(String(obj.SeverityCode).trim());
+          if (obj.Title) candidateStrings.push(String(obj.Title).trim());
+          if (obj.Severity) candidateStrings.push(String(obj.Severity).trim());
+          if (obj.Value) candidateStrings.push(String(obj.Value).trim());
+          if (obj.LookupValue) candidateStrings.push(String(obj.LookupValue).trim());
+          if (obj.Id !== undefined && obj.Id !== null) candidateStrings.push(String(obj.Id).trim());
+        } else {
+          const str = String(val).trim();
+          if (str) candidateStrings.push(str);
+        }
+      };
+
+      extractStrings(rawItem.SeverityId);
+      extractStrings(rawItem.Severity);
+
+      for (const key of Object.keys(rawItem)) {
+        if (/severity/i.test(key)) {
+          extractStrings(rawItem[key]);
+        }
+      }
+
+      const allText = candidateStrings.join(" | ");
+
+      // 1. Text labels (Critical, High, Medium, Low)
+      if (/critical|khẩn cấp/i.test(allText)) return "Critical";
+      if (/high|cao/i.test(allText)) return "High";
+      if (/medium|trung bình/i.test(allText)) return "Medium";
+      if (/low|thấp/i.test(allText)) return "Low";
+
+      // 2. Exact codes (SVRT-04=Critical, SVRT-03=High, SVRT-02=Medium, SVRT-01=Low)
+      if (/SVRT-04|SVRT4/i.test(allText)) return "Critical";
+      if (/SVRT-03|SVRT3/i.test(allText)) return "High";
+      if (/SVRT-02|SVRT2/i.test(allText)) return "Medium";
+      if (/SVRT-01|SVRT1/i.test(allText)) return "Low";
+
+      // 3. Exact IDs from TSS_Severity table (Row 4=Critical, Row 3=High, Row 1=Medium, Row 2=Low)
+      for (const str of candidateStrings) {
+        if (str === "4" || str.endsWith("-04") || str.endsWith("-4")) return "Critical";
+        if (str === "3" || str.endsWith("-03") || str.endsWith("-3")) return "High";
+        if (str === "1" || str.endsWith("-02") || str.endsWith("-2")) return "Medium";
+        if (str === "2" || str.endsWith("-01") || str.endsWith("-1")) return "Low";
+      }
+
+      return "Medium";
+    };
+
+    const valStrEndsWithOne = (s: string): boolean => s === "1" || s.endsWith("-01") || s.endsWith("-1");
+
+    const mapped: IIntakeRequest[] = items.map((item, idx) => {
+      const severityObj = item.Severity as { Id?: number; Title?: string; Severity?: string } | undefined;
+      const confirmedTicketObj = item.ConfirmedTicketId as { Id?: number; Title?: string } | undefined;
+      const sourceVal = (item.SourceType as TicketSource) || "Portal";
+      const rawCode = String(item.IntakeCode || "").trim();
+      const createdId = Number(item.Id || idx + 1);
+      const codeVal = rawCode || `INT-2026-${String(createdId).padStart(3, "0")}`;
+      
+      const rawSubject = String(item.Subject || item.Title || "Yêu cầu tiếp nhận").trim();
+      const subjectVal = sanitizeText(rawSubject);
+      
+      const rawBody = String(item.BodyOriginal || item.Content || "").trim();
+      const cleanBody = sanitizeText(rawBody) || "Chưa có nội dung ghi nhận.";
+
+      const senderNameVal = sanitizeText(item.SenderName) || "Khách hàng Hotline/Chat";
+      const senderEmailVal = String(item.SenderEmail || "").trim();
+      const rejectVal = item.RejectionReason ? sanitizeText(item.RejectionReason) : undefined;
+      const noteVal = item.Note ? sanitizeText(item.Note) : undefined;
+      
+      const severityVal = getSeverityVal(item);
+
+      const parseIdVal = (val: unknown): number | string | undefined => {
+        if (val === null || val === undefined || val === "") return undefined;
+        const str = String(val).trim();
+        const num = Number(str);
+        return isNaN(num) ? str : num;
+      };
+
+      const sevLookupObj = (item.SeverityId || item.Severity) as Record<string, unknown> | undefined;
+      const rawSevIdKey = String(item.SeverityId || (sevLookupObj?.Id !== undefined ? sevLookupObj.Id : "") || "").trim();
+      const mappedLookup = severityLookupMap[rawSevIdKey];
+
+      const severityCodeVal = String(sevLookupObj?.SeverityCode || mappedLookup?.code || "").trim();
+      const levelVal = String(sevLookupObj?.Level || mappedLookup?.level || severityVal).trim();
+
+      return {
+        id: createdId,
+        intakeCode: codeVal,
+        requestNumber: codeVal,
+        sourceType: sourceVal,
+        source: sourceVal,
+        sourceMessageId: item.SourceMessageId ? String(item.SourceMessageId) : undefined,
+        contentHash: item.ContentHash ? String(item.ContentHash) : undefined,
+        senderName: senderNameVal,
+        senderEmail: senderEmailVal,
+        subject: subjectVal,
+        bodyOriginal: rawBody,
+        content: cleanBody,
+        receivedAt: String(item.ReceivedAt || item.Created || new Date().toISOString()),
+        status: normalizeStatus(item.Status),
+        suggestedCustomerId: parseIdVal(item.SuggestedCustomerId),
+        suggestedProjectId: parseIdVal(item.SuggestedProjectId),
+        suggestedSerial: item.SuggestedSerial ? String(item.SuggestedSerial) : undefined,
+        confirmedTicketId: confirmedTicketObj?.Id || parseIdVal(item.ConfirmedTicketId),
+        convertedTicketId: confirmedTicketObj?.Id ? `TK-2026-${confirmedTicketObj.Id}` : (item.ConfirmedTicketId ? String(item.ConfirmedTicketId) : undefined),
+        rejectionReason: rejectVal,
+        rejectReason: rejectVal,
+        severityId: parseIdVal(item.SeverityId) || severityObj?.Id,
+        severityCode: severityCodeVal,
+        level: levelVal,
+        severity: severityVal,
+        ticketType: item.TicketType ? String(item.TicketType) : undefined,
+        note: noteVal,
+        notes: noteVal,
+        alerts: sourceVal === "Hotline" ? ["Ghi nhận cuộc gọi Hotline trực tiếp."] : (severityVal === "Critical" || severityVal === "High" ? ["Cảnh báo mức độ ưu tiên cao từ kênh tiếp nhận."] : undefined),
+        sourceReferenceUrl: item.SourceReferenceUrl ? (typeof item.SourceReferenceUrl === "object" ? (item.SourceReferenceUrl as any).Url : String(item.SourceReferenceUrl)) : undefined,
+      };
+    });
+
+    if (this.isMockMode) {
+      const existingIds = new Set(mapped.map((m) => m.id));
+      const existingCodes = new Set(mapped.map((m) => m.intakeCode));
+
+      const extraLocalItems = this.localState.filter(
+        (local) => !existingIds.has(local.id) && !existingCodes.has(local.intakeCode),
+      );
+
+      const combined = [...extraLocalItems, ...mapped];
+      return this.filterList(combined, filter);
+    }
+
+    // Mode SharePoint: Trả về 100% dữ liệu thực tế từ danh sách SharePoint List TSS_IntakeRequests
+    return this.filterList(mapped, filter);
+  }
+
+  public async getIntakeById(id: number): Promise<IIntakeRequest | undefined> {
+    const all = await this.getIntakeRequests();
+    const item = all.find((req) => req.id === id);
+    if (!item) return undefined;
+
+    // Load tệp đính kèm tương ứng từ danh sách TSS_IntakeAttachments
+    const attachments = await this.getAttachmentsForIntake(id);
+    return {
+      ...item,
+      attachments: attachments.length > 0 ? attachments : item.attachments,
+    };
+  }
+
+  public async getAttachmentsForIntake(intakeId: number): Promise<readonly IIntakeAttachment[]> {
+    if (!this.context || !this.context.spHttpClient) {
+      const found = this.localState.find((item) => item.id === intakeId);
+      return found?.attachments || [];
+    }
+
+    try {
+      // Đọc bảng TSS_IntakeAttachments với các trường: IntakeId (Lookup) và FileUrl (URL)
+      const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE, {
+        select: ["Id", "IntakeId/Id", "FileUrl"],
+        expand: ["IntakeId"],
+        filter: `IntakeId/Id eq ${intakeId}`,
+      });
+
+      const items = queryResult.items || [];
+      if (items.length === 0) {
+        const found = this.localState.find((item) => item.id === intakeId);
+        return found?.attachments || [];
+      }
+
+      return items.map((item) => {
+        const rawUrl = typeof item.FileUrl === "object" ? (item.FileUrl as any)?.Url : String(item.FileUrl || "");
+        const desc = typeof item.FileUrl === "object" ? (item.FileUrl as any)?.Description : "";
+        const fileName = desc || rawUrl.split("/").pop() || "Attachment";
+        return {
+          id: Number(item.Id),
+          intakeId: Number((item.IntakeId as any)?.Id || item.IntakeId || intakeId),
+          fileName,
+          fileUrl: rawUrl,
+        };
+      });
+    } catch {
+      const found = this.localState.find((item) => item.id === intakeId);
+      return found?.attachments || [];
+    }
+  }
+
+  public async getNotificationLogs(intakeId?: number): Promise<readonly INotificationLog[]> {
+    if (!this.context || !this.context.spHttpClient) {
+      return [];
+    }
+
+    try {
+      // Đọc bảng TSS_NotificationLogs với các trường: Channel (Choice), Status (Choice), TicketID (Lookup), IntakeID (Lookup)
+      const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE, {
+        select: ["Id", "Channel", "Status", "TicketID/Id", "IntakeID/Id", "Created"],
+        expand: ["TicketID", "IntakeID"],
+        filter: intakeId ? `IntakeID/Id eq ${intakeId}` : undefined,
         orderBy: [{ field: "Created", ascending: false }],
         top: 100,
       });
 
       const items = queryResult.items || [];
-      if (items.length === 0) return this.filterLocalRequests(filter);
-
-      const mapped = items.map((item) => ({
+      return items.map((item) => ({
         id: Number(item.Id),
-        requestNumber: String(item.RequestNumber || `INT-${item.Id}`),
-        source: (item.Source as any) || "Portal",
-        senderName: String(item.SenderName || "N/A"),
-        senderEmail: String(item.SenderEmail || ""),
-        senderPhone: item.SenderPhone ? String(item.SenderPhone) : undefined,
-        subject: String(item.Subject || item.Title || ""),
-        content: String(item.Content || ""),
-        receivedAt: String(item.Created || new Date().toISOString()),
-        severity: (item.Severity as any) || "Medium",
-        status: (item.Status as any) || "New",
-        alerts: item.Alerts ? String(item.Alerts).split("\n").filter(Boolean) : [],
+        channel: String(item.Channel || "Email"),
+        status: String(item.Status || "Success"),
+        ticketId: (item.TicketID as any)?.Id ? Number((item.TicketID as any).Id) : undefined,
+        intakeId: (item.IntakeID as any)?.Id ? Number((item.IntakeID as any).Id) : undefined,
+        created: String(item.Created || new Date().toISOString()),
       }));
-
-      return this.filterList(mapped, filter);
     } catch {
-      return this.filterLocalRequests(filter);
+      return [];
     }
-  }
-
-  public async getIntakeById(id: number): Promise<IIntakeRequest | undefined> {
-    const all = await this.getIntakeRequests();
-    return all.find((item) => item.id === id);
   }
 
   public async acknowledgeIntake(id: number): Promise<void> {
     const target = this.localState.find((item) => item.id === id);
     if (target) {
       target.status = "Acknowledged";
+    }
+
+    if (this.context && this.context.spHttpClient) {
+      try {
+        await this.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, id, {
+          Status: "Acknowledged",
+        });
+      } catch {
+        // Fallback local state
+      }
     }
   }
 
@@ -299,23 +356,85 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
   }
 
   public async submitQuickIntake(payload: IQuickIntakePayload): Promise<IIntakeRequest> {
-    const newId = 100 + this.localState.length + 1;
+    const timestampSuffix = String(Date.now()).slice(-5);
+    const intakeCode = `INT-${new Date().getFullYear()}-${timestampSuffix}`;
+    const defaultSenderEmail = (ENV_TSS_OPERATIONS_MAILBOX || "").split(/[,;]/)[0].trim() || "hotline@ctin.vn";
+    const senderEmail = (payload.senderEmail || defaultSenderEmail).trim();
+
     const newItem: IIntakeRequest = {
-      id: newId,
-      requestNumber: `INT-2026-${String(newId).padStart(3, "0")}`,
+      id: Date.now(),
+      intakeCode,
+      requestNumber: intakeCode,
+      sourceType: payload.source,
       source: payload.source,
-      senderName: payload.senderName,
-      senderEmail: payload.senderEmail || "hotline@ctin.com.vn",
-      senderPhone: payload.senderPhone,
-      subject: payload.subject,
-      content: payload.content,
+      senderName: payload.senderName.trim(),
+      senderEmail,
+      subject: payload.subject.trim(),
+      bodyOriginal: payload.content.trim(),
+      content: payload.content.trim(),
       receivedAt: new Date().toISOString(),
       severity: payload.severity || "Medium",
       status: "New",
+      sourceMessageId: payload.sourceMessageId,
+      suggestedSerial: payload.suggestedSerial,
+      sourceReferenceUrl: payload.sourceReferenceUrl,
+      attachments: payload.attachments ? payload.attachments.map((att, idx) => ({ id: idx + 1, fileName: att.fileName, fileUrl: att.fileUrl })) : [],
       alerts: payload.source === "Hotline" ? ["Ghi nhận cuộc gọi Hotline trực tiếp."] : [],
     };
 
     this.localState = [newItem, ...this.localState];
+
+    if (this.context && this.context.spHttpClient && this.context.pageContext) {
+      try {
+        const payloadToSave: Record<string, unknown> = {
+          IntakeCode: intakeCode,
+          SourceType: payload.source,
+          SenderName: payload.senderName.trim(),
+          SenderEmail: senderEmail,
+          Subject: payload.subject.trim(),
+          BodyOriginal: payload.content.trim(),
+          ReceivedAt: new Date().toISOString(),
+          Status: "New",
+        };
+
+        if (payload.sourceMessageId?.trim()) payloadToSave.SourceMessageId = payload.sourceMessageId.trim();
+        if (payload.suggestedSerial?.trim()) payloadToSave.SuggestedSerial = payload.suggestedSerial.trim();
+        if (payload.sourceReferenceUrl?.trim()) payloadToSave.SourceReferenceUrl = payload.sourceReferenceUrl.trim();
+
+        const result = await this.addItem<{ Id?: number; ID?: number }>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payloadToSave);
+
+        const createdId = Number(result?.Id || result?.ID);
+        if (createdId && !isNaN(createdId)) {
+          const generatedCode = `INT-2026-${String(createdId).padStart(4, "0")}`;
+          newItem.id = createdId;
+          newItem.intakeCode = generatedCode;
+          newItem.requestNumber = generatedCode;
+
+          if (payload.attachments && payload.attachments.length > 0) {
+            for (const att of payload.attachments) {
+              try {
+                await this.addItem(ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE, {
+                  IntakeIdId: createdId,
+                  FileUrl: {
+                    Url: att.fileUrl,
+                    Description: att.fileName,
+                  },
+                });
+              } catch (attErr) {
+                console.warn("[IntakeRepository] Exception saving row to TSS_IntakeAttachments:", attErr);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.error("[IntakeRepository] Exception writing quick intake to SharePoint:", err);
+        // Quăng lỗi trực tiếp nếu đang ở môi trường SharePoint thực tế để hiển thị lên UI
+        if (this.context.pageContext?.web?.absoluteUrl) {
+          throw new Error(`Lỗi lưu danh sách SharePoint [${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}]: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+
     return newItem;
   }
 
@@ -325,15 +444,45 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
       target.status = "Converted";
       target.convertedTicketId = `TK-2026-${String(payload.intakeId).padStart(3, "0")}`;
     }
+
+    if (this.context && this.context.spHttpClient) {
+      try {
+        const updatePayload: Record<string, unknown> = {
+          Status: "Converted",
+        };
+        if (payload.confirmedTicketId) {
+          updatePayload.ConfirmedTicketIdId = payload.confirmedTicketId;
+        }
+        if (payload.note) {
+          updatePayload.Note = payload.note;
+        }
+        await this.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payload.intakeId, updatePayload);
+      } catch (err) {
+        console.error(`[IntakeRepository] Exception converting intake ${payload.intakeId} on SharePoint:`, err);
+      }
+    }
   }
 
   public async rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void> {
+    const newStatus = payload.type === "Duplicate" ? "Duplicate" : "Rejected";
     const target = this.localState.find((item) => item.id === payload.intakeId);
     if (target) {
-      target.status = payload.type === "Duplicate" ? "Duplicate" : "Rejected";
+      target.status = newStatus;
+      target.rejectionReason = payload.reason;
       target.rejectReason = payload.reason;
       if (payload.masterTicketNumber) {
         target.masterTicketNumber = payload.masterTicketNumber;
+      }
+    }
+
+    if (this.context && this.context.spHttpClient) {
+      try {
+        await this.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payload.intakeId, {
+          Status: newStatus,
+          RejectionReason: payload.reason,
+        });
+      } catch (err) {
+        console.error(`[IntakeRepository] Exception rejecting intake ${payload.intakeId} on SharePoint:`, err);
       }
     }
   }
@@ -355,16 +504,25 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
   private filterList(list: readonly IIntakeRequest[], filter?: IIntakeFilter): readonly IIntakeRequest[] {
     if (!filter) return list;
     return list.filter((item) => {
-      if (filter.source && filter.source !== "All" && item.source !== filter.source) {
+      if (filter.source && filter.source !== "All" && item.source !== filter.source && item.sourceType !== filter.source) {
         return false;
       }
       if (filter.severity && filter.severity !== "All" && item.severity !== filter.severity) {
         return false;
       }
       if (filter.status && filter.status !== "All") {
-        if (filter.status === "Acknowledged") {
-          if (item.status !== "Acknowledged" && item.status !== "Processing") return false;
-        } else if (item.status !== filter.status) {
+        const itemStatus = String(item.status || "").trim();
+        if (filter.status === "Processing" || filter.status === "Acknowledged") {
+          if (!/processing|acknowledged|inreview|in_review|đang xử lý/i.test(itemStatus)) return false;
+        } else if (filter.status === "Converted") {
+          if (!/converted|confirm|ticket/i.test(itemStatus)) return false;
+        } else if (filter.status === "Rejected") {
+          if (!/reject|từ chối/i.test(itemStatus)) return false;
+        } else if (filter.status === "Duplicate") {
+          if (!/duplicate|trùng lặp/i.test(itemStatus)) return false;
+        } else if (filter.status === "New") {
+          if (!/new|mới/i.test(itemStatus)) return false;
+        } else if (itemStatus !== filter.status) {
           return false;
         }
       }
@@ -385,10 +543,10 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
       if (filter.keyword && filter.keyword.trim()) {
         const kw = filter.keyword.trim().toLowerCase();
         const matchesSubject = item.subject.toLowerCase().includes(kw);
-        const matchesContent = item.content.toLowerCase().includes(kw);
+        const matchesContent = (item.bodyOriginal || item.content || "").toLowerCase().includes(kw);
         const matchesSender = item.senderName.toLowerCase().includes(kw) || item.senderEmail.toLowerCase().includes(kw);
-        const matchesNumber = item.requestNumber.toLowerCase().includes(kw);
-        if (!matchesSubject && !matchesContent && !matchesSender && !matchesNumber) {
+        const matchesCode = (item.intakeCode || item.requestNumber || "").toLowerCase().includes(kw);
+        if (!matchesSubject && !matchesContent && !matchesSender && !matchesCode) {
           return false;
         }
       }

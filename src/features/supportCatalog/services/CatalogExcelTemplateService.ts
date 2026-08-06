@@ -8,6 +8,7 @@ export interface ICatalogExcelColumn {
   required: boolean;
   sampleValue: string;
   description?: string;
+  options?: string[];
 }
 
 export interface ICatalogExcelTemplate {
@@ -20,21 +21,21 @@ export interface ICatalogExcelTemplate {
 export const CUSTOMER_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [
   { headerName: "Mã Khách hàng", key: "code", required: true, sampleValue: "KH-VNPT", description: "Mã duy nhất của khách hàng" },
   { headerName: "Tên Khách hàng", key: "name", required: true, sampleValue: "Tập đoàn Viễn thông VNPT", description: "Tên đầy đủ khách hàng" },
-  { headerName: "Khu vực", key: "region", required: false, sampleValue: "Toàn quốc", description: "Toàn quốc, Miền Bắc, Miền Trung, Miền Nam" },
-  { headerName: "Nhóm dịch vụ", key: "serviceGroup", required: false, sampleValue: "Hỗ trợ Kỹ thuật HTKT", description: "Tên nhóm kỹ thuật phụ trách" },
-  { headerName: "Trạng thái", key: "status", required: false, sampleValue: "Đang áp dụng", description: "Đang áp dụng HOẶC Ngưng áp dụng" },
+  { headerName: "Khu vực", key: "region", required: true, sampleValue: "Toàn quốc", description: "Toàn quốc, Miền Bắc, Miền Trung, Miền Nam", options: ["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"] },
+  { headerName: "Nhóm dịch vụ", key: "serviceGroup", required: true, sampleValue: "Warranty", description: "Tên nhóm kỹ thuật phụ trách", options: ["Warranty", "Post-project", "Support"] },
+  { headerName: "Trạng thái", key: "status", required: true, sampleValue: "Hoạt động", description: "Hoạt động HOẶC Không hoạt động", options: ["Hoạt động", "Không hoạt động"] },
 ];
 
 export const PROJECT_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [
   { headerName: "Mã Dự án", key: "code", required: true, sampleValue: "DA-2026-001", description: "Mã duy nhất của dự án" },
   { headerName: "Tên Dự án", key: "name", required: true, sampleValue: "Nâng cấp Hạ tầng Core Network", description: "Tên chi tiết dự án" },
   { headerName: "Khách hàng", key: "customerCode", required: true, sampleValue: "KH-VNPT", description: "Mã khách hàng sở hữu dự án" },
-  { headerName: "Khu vực", key: "owningRegion", required: true, sampleValue: "Miền Bắc", description: "Miền Bắc, Miền Trung, Miền Nam" },
+  { headerName: "Khu vực", key: "owningRegion", required: true, sampleValue: "Toàn Quốc", description: "Toàn Quốc, Bắc, Trung, Nam", options: ["Toàn Quốc", "Bắc", "Trung", "Nam"] },
   { headerName: "Thời hạn Service Bắt đầu", key: "serviceStartDate", required: true, sampleValue: "2026-01-01", description: "Định dạng YYYY-MM-DD" },
   { headerName: "Thời hạn Service Kết thúc", key: "serviceEndDate", required: true, sampleValue: "2026-12-31", description: "Định dạng YYYY-MM-DD" },
   { headerName: "SLA áp dụng", key: "slaPolicy", required: true, sampleValue: "SLA-GOLD", description: "Mã hoặc tên gói SLA" },
   { headerName: "Nhóm hỗ trợ", key: "supportTeam", required: false, sampleValue: "TEAM-NET", description: "Nhóm kỹ thuật phụ trách dự án (Tùy chọn)" },
-  { headerName: "Trạng thái", key: "status", required: true, sampleValue: "Đang áp dụng", description: "Đang áp dụng HOẶC Ngưng áp dụng" },
+  { headerName: "Trạng thái", key: "status", required: true, sampleValue: "Đang áp dụng", description: "Chọn từ danh sách 4 trạng thái", options: ["Đang áp dụng", "Ngưng áp dụng", "Bản nháp", "Hết hạn"] },
 ];
 
 export const ASSET_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [
@@ -49,7 +50,7 @@ export const ASSET_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [
   { headerName: "Vị trí thiết bị", key: "installationLocation", required: false, sampleValue: "Đột đài Hà Nội - RACK 02", description: "Vị trí lắp đặt (Tùy chọn)" },
   { headerName: "Thời hạn Support Bắt đầu", key: "warrantyStartAt", required: false, sampleValue: "2026-01-01", description: "Định dạng YYYY-MM-DD" },
   { headerName: "Thời hạn Support Kết thúc", key: "warrantyEndAt", required: false, sampleValue: "2026-12-31", description: "Định dạng YYYY-MM-DD" },
-  { headerName: "Trạng thái", key: "status", required: true, sampleValue: "Operating", description: "Operating, Replaced, Returned, Retired" },
+  { headerName: "Trạng thái", key: "status", required: true, sampleValue: "Operating", description: "Operating, Replaced, Returned, Retired", options: ["Operating", "Replaced", "Returned", "Retired"] },
 ];
 
 export default class CatalogExcelTemplateService {
@@ -79,7 +80,7 @@ export default class CatalogExcelTemplateService {
     }
   }
 
-  public static async downloadTemplate(entityType: CatalogImportEntityType): Promise<void> {
+  public static async downloadTemplate(entityType: CatalogImportEntityType, dynamicOptions?: Record<string, string[]>): Promise<void> {
     const template = this.getTemplate(entityType);
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet(template.title);
@@ -132,6 +133,21 @@ export default class CatalogExcelTemplateService {
       };
     });
 
+    // Add Data Validations after populating the actual rows
+    template.columns.forEach((col, index) => {
+      const options = dynamicOptions?.[col.key] || col.options;
+      if (options && options.length > 0) {
+        for (let i = 2; i <= 1000; i++) {
+          worksheet.getCell(i, index + 1).dataValidation = {
+            type: 'list',
+            allowBlank: !col.required,
+            formulae: [`"${options.join(',')}"`],
+            showErrorMessage: false,
+          };
+        }
+      }
+    });
+
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const url = URL.createObjectURL(blob);
@@ -181,7 +197,7 @@ export default class CatalogExcelTemplateService {
           item.name || "",
           item.region || "Toàn quốc",
           item.serviceGroup || "Warranty",
-          item.isActive ? "Đang áp dụng" : "Ngưng áp dụng",
+          item.isActive ? "Hoạt động" : "Không hoạt động",
         ];
       } else if (entityType === "projects") {
         rowValues = [

@@ -84,7 +84,13 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
       <div className={`${styles.listGrid} ${isMobile ? styles.mobileGrid : ""}`}>
         {items.map((item) => {
           const iconName = SOURCE_ICON_MAP[item.source] || "Message";
-          const severityInfo = SEVERITY_CONFIG[item.severity || "Medium"] || SEVERITY_CONFIG.Medium;
+          const val = String(item.level || item.severityCode || item.severity || "").trim();
+          let severityInfo = SEVERITY_CONFIG.Medium;
+          if (/critical|svrt-04|svrt4/i.test(val)) severityInfo = SEVERITY_CONFIG.Critical;
+          else if (/high|svrt-03|svrt3/i.test(val)) severityInfo = SEVERITY_CONFIG.High;
+          else if (/medium|svrt-02|svrt2/i.test(val)) severityInfo = SEVERITY_CONFIG.Medium;
+          else if (/low|svrt-01|svrt1/i.test(val)) severityInfo = SEVERITY_CONFIG.Low;
+          else severityInfo = SEVERITY_CONFIG[item.severity || "Medium"] || SEVERITY_CONFIG.Medium;
 
           return (
             <article key={item.id} className={styles.card} data-intake-id={item.id}>
@@ -101,43 +107,78 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     borderColor: severityInfo.border,
                   }}
                 >
-                  {item.severity || "Medium"}
+                  {item.level || item.severity}
                 </span>
               </div>
 
-              <div className={styles.cardBody}>
-                <h3 className={styles.subject}>{item.subject}</h3>
-                <p className={styles.contentSnippet}>{item.content}</p>
-              </div>
+              <div className={styles.cardMainContent}>
+                <div className={styles.cardBody}>
+                  <h3 className={styles.subject}>{item.subject}</h3>
+                  <p className={styles.contentSnippet}>
+                    {item.content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}
+                  </p>
+                </div>
 
-              <div className={styles.cardMeta}>
-                <div className={styles.senderInfo}>
-                  <Icon iconName="Contact" className={styles.metaIcon} />
-                  <span>{item.senderName} ({item.senderEmail})</span>
-                </div>
-                <div className={styles.timeInfo}>
-                  <Icon iconName="Clock" className={styles.metaIcon} />
-                  <span>{new Date(item.receivedAt).toLocaleString("vi-VN")}</span>
-                </div>
-              </div>
+                <div className={styles.cardMeta}>
+                  <div className={styles.senderInfo}>
+                    <Icon iconName="Contact" className={styles.metaIcon} />
+                    <span>{item.senderName}{item.senderEmail ? ` (${item.senderEmail})` : ""}</span>
+                  </div>
+                  <div className={styles.timeInfo}>
+                    <Icon iconName="Clock" className={styles.metaIcon} />
+                    <span>{new Date(item.receivedAt).toLocaleString("vi-VN")}</span>
+                  </div>
 
-              {item.alerts && item.alerts.length > 0 && (
-                <div
-                  className={styles.cardAlerts}
-                  style={{
-                    backgroundColor: severityInfo.alertBg,
-                    borderLeftColor: severityInfo.alertBorder,
-                    color: severityInfo.alertColor,
-                  }}
-                >
-                  <Icon
-                    iconName={item.severity === "Critical" ? "ErrorBadge" : "Warning"}
-                    className={styles.alertIcon}
-                    style={{ color: severityInfo.alertBorder }}
-                  />
-                  <span>{item.alerts[0]}</span>
+                  {(item.suggestedCustomerId || item.suggestedProjectId || item.confirmedTicketId || item.sourceMessageId) && (
+                    <div className={styles.metaChipsRow}>
+                      {item.confirmedTicketId && (
+                        <span className={styles.chip} title="Mã Ticket chuyển đổi">
+                          <Icon iconName="Ticket" /> Ticket #{item.confirmedTicketId}
+                        </span>
+                      )}
+                      {item.suggestedCustomerId && (
+                        <span className={styles.chip} title="Khách hàng gợi ý">
+                          <Icon iconName="Org" /> KH #{item.suggestedCustomerId}
+                        </span>
+                      )}
+                      {item.suggestedProjectId && (
+                        <span className={styles.chip} title="Dự án gợi ý">
+                          <Icon iconName="ProjectCollection" /> Dự án #{item.suggestedProjectId}
+                        </span>
+                      )}
+                      {item.sourceMessageId && (
+                        <span className={styles.chip} title={`MsgID: ${item.sourceMessageId}`}>
+                          <Icon iconName="Tag" /> Msg #{item.sourceMessageId.replace(/^<|>$/g, "").split("@")[0].slice(-10)}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {(item.note || item.notes) && (
+                    <div className={styles.noteBox}>
+                      <strong>Ghi chú:</strong> {String(item.note || item.notes).replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()}
+                    </div>
+                  )}
                 </div>
-              )}
+
+                {item.alerts && item.alerts.length > 0 && (
+                  <div
+                    className={styles.cardAlerts}
+                    style={{
+                      backgroundColor: severityInfo.alertBg,
+                      borderLeftColor: severityInfo.alertBorder,
+                      color: severityInfo.alertColor,
+                    }}
+                  >
+                    <Icon
+                      iconName={item.severity === "Critical" ? "ErrorBadge" : "Warning"}
+                      className={styles.alertIcon}
+                      style={{ color: severityInfo.alertBorder }}
+                    />
+                    <span>{item.alerts[0]}</span>
+                  </div>
+                )}
+              </div>
 
               <div className={styles.cardFooter}>
                 <span className={styles.requestNum}>{item.requestNumber}</span>

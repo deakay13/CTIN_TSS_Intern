@@ -52,24 +52,30 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
   const channelStats: IChannelStat[] = React.useMemo(() => {
     if (!requests || requests.length === 0) {
       return [
-        { name: "Email", count: 14, percentage: 40, color: "#2563eb" },
-        { name: "Hotline", count: 9, percentage: 25, color: "#dc2626" },
-        { name: "MS Teams / Zalo", count: 7, percentage: 20, color: "#9333ea" },
-        { name: "Live Chat / Portal", count: 4, percentage: 15, color: "#16a34a" },
+        { name: "Email", count: 0, percentage: 0, color: "#2563eb" },
+        { name: "Hotline", count: 0, percentage: 0, color: "#dc2626" },
+        { name: "MS Teams", count: 0, percentage: 0, color: "#6264a7" },
+        { name: "Zalo", count: 0, percentage: 0, color: "#0068ff" },
+        { name: "Live Chat", count: 0, percentage: 0, color: "#059669" },
+        { name: "Portal", count: 0, percentage: 0, color: "#ea580c" },
       ];
     }
 
     const total = requests.length;
     const emailCount = requests.filter((r) => r.source === "Email").length;
     const hotlineCount = requests.filter((r) => r.source === "Hotline" || r.source === "Phone").length;
-    const teamsZaloCount = requests.filter((r) => r.source === "Teams" || r.source === "Zalo").length;
-    const chatPortalCount = requests.filter((r) => r.source === "Chat" || r.source === "Portal").length;
+    const teamsCount = requests.filter((r) => r.source === "Teams").length;
+    const zaloCount = requests.filter((r) => r.source === "Zalo").length;
+    const chatCount = requests.filter((r) => r.source === "Chat").length;
+    const portalCount = requests.filter((r) => r.source === "Portal").length;
 
     return [
       { name: "Email", count: emailCount, percentage: Math.round((emailCount / total) * 100) || 0, color: "#2563eb" },
       { name: "Hotline", count: hotlineCount, percentage: Math.round((hotlineCount / total) * 100) || 0, color: "#dc2626" },
-      { name: "MS Teams / Zalo", count: teamsZaloCount, percentage: Math.round((teamsZaloCount / total) * 100) || 0, color: "#9333ea" },
-      { name: "Live Chat / Portal", count: chatPortalCount, percentage: Math.round((chatPortalCount / total) * 100) || 0, color: "#16a34a" },
+      { name: "MS Teams", count: teamsCount, percentage: Math.round((teamsCount / total) * 100) || 0, color: "#6264a7" },
+      { name: "Zalo", count: zaloCount, percentage: Math.round((zaloCount / total) * 100) || 0, color: "#0068ff" },
+      { name: "Live Chat", count: chatCount, percentage: Math.round((chatCount / total) * 100) || 0, color: "#059669" },
+      { name: "Portal", count: portalCount, percentage: Math.round((portalCount / total) * 100) || 0, color: "#ea580c" },
     ];
   }, [requests]);
 
@@ -140,18 +146,18 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
       </div>
 
       {/* 2. System / Informational Notifications Card */}
-      {activeNotifications.length > 0 && (
-        <div className={styles.sidebarCard}>
-          <div className={styles.cardHeader}>
-            <div className={`${styles.headerIconWrapper} ${styles.blueWrapper}`}>
-              <Icon iconName="Info" />
-            </div>
-            <div className={styles.headerTitleRow}>
-              <h3 className={styles.cardTitle}>Thông báo Vận hành</h3>
-              <span className={styles.blueCountBadge}>{activeNotifications.length}</span>
-            </div>
+      <div className={styles.sidebarCard}>
+        <div className={styles.cardHeader}>
+          <div className={`${styles.headerIconWrapper} ${styles.blueWrapper}`}>
+            <Icon iconName="Info" />
           </div>
-          <div className={styles.cardBody}>
+          <div className={styles.headerTitleRow}>
+            <h3 className={styles.cardTitle}>Thông báo Vận hành</h3>
+            <span className={styles.blueCountBadge}>{activeNotifications.length}</span>
+          </div>
+        </div>
+        <div className={styles.cardBody}>
+          {activeNotifications.length > 0 ? (
             <div className={styles.alertsList}>
               {displayedNotifications.map((notif, idx) => (
                 <InlineAlert key={idx} type="info" message={notif} />
@@ -167,9 +173,11 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
                 </button>
               )}
             </div>
-          </div>
+          ) : (
+            <p className={styles.emptyAlert}>Hiện không có thông báo vận hành nào.</p>
+          )}
         </div>
-      )}
+      </div>
 
       {/* 3. Channel Distribution Card */}
       <div className={styles.sidebarCard}>
