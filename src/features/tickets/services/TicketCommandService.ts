@@ -374,6 +374,8 @@ export class TicketCommandService implements ITicketCommandService {
       approvalStatus: status === "InProgress" ? "NotRequired" : current.approvalStatus,
       version: this.nextVersion(current),
     }, command.expectedVersion) : current;
+    if (eventType === "Reopened") await this.sla.signalMilestone(updated.id, "Reopen", command.occurredAt);
+    if (eventType === "Cancelled") await this.sla.signalMilestone(updated.id, "Cancel", command.occurredAt);
     await this.appendActivity(updated.id, eventType, command, current, updated, command.reason);
     await this.notifications.notify({ ticketId: updated.id, type: eventType, actorId: command.actor.userId });
     return { ok: true, value: updated };

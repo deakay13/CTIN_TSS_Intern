@@ -49,28 +49,50 @@ export const useHybridSlaRuntime = (
     () => new BusinessCalendarRepository(context),
     [context],
   );
+  const ticketSlaRepository = React.useMemo(
+    () => new TicketSlaRepository(context),
+    [context],
+  );
+  const ticketSlaEventRepository = React.useMemo(
+    () => new TicketSlaEventRepository(context),
+    [context],
+  );
+  const ticketReader = React.useMemo(
+    () => new SharePointSlaTicketReader(context),
+    [context],
+  );
+  const ticketSlaWorkspace = React.useMemo(
+    () => new SharePointSlaTicketAdministrationWorkspace(
+      ticketReader,
+      ticketSlaRepository,
+      ticketSlaEventRepository,
+      policyRepository,
+      mappingRepository,
+      calendarRepository,
+    ),
+    [calendarRepository, mappingRepository, policyRepository, ticketReader, ticketSlaEventRepository, ticketSlaRepository],
+  );
+  const ticketSlaIntegration = React.useMemo(
+    () => new SlaTicketIntegrationService(ticketSlaRepository, ticketSlaEventRepository),
+    [ticketSlaEventRepository, ticketSlaRepository],
+  );
   const ticketSlaFacade = React.useMemo(() => {
-    const snapshots = new TicketSlaRepository(context);
-    const events = new TicketSlaEventRepository(context);
     return new SlaTicketResolutionFacade(
-      new SlaTicketIntegrationService(snapshots, events),
+      ticketSlaIntegration,
       {
         getPolicies: () => policyRepository.getAll(),
         getMappings: () => mappingRepository.getAll(),
         calendars: calendarRepository,
       },
     );
-  }, [calendarRepository, context, mappingRepository, policyRepository]);
+  }, [calendarRepository, mappingRepository, policyRepository, ticketSlaIntegration]);
   const ticketSlaGateway = React.useMemo(() => {
-    const snapshots = new TicketSlaRepository(context);
-    const events = new TicketSlaEventRepository(context);
     return new SlaTicketGatewayAdapter(
       ticketSlaFacade,
-      new SlaTicketIntegrationService(snapshots, events),
-      snapshots,
-      events,
+      ticketSlaIntegration,
+      ticketSlaWorkspace,
     );
-  }, [context, ticketSlaFacade]);
+  }, [ticketSlaFacade, ticketSlaIntegration, ticketSlaWorkspace]);
   const slaCalendarProvider = React.useMemo(
     () => new MockSlaCalendarProvider(getMockBusinessCalendars()),
     [],
@@ -81,17 +103,10 @@ export const useHybridSlaRuntime = (
       warnings: new SlaWarningPolicyRepository(context),
       calendars: calendarRepository,
       mappings: mappingRepository,
-      ticketWorkspace: new SharePointSlaTicketAdministrationWorkspace(
-        new SharePointSlaTicketReader(context),
-        new TicketSlaRepository(context),
-        new TicketSlaEventRepository(context),
-        policyRepository,
-        mappingRepository,
-        calendarRepository,
-      ),
+      ticketWorkspace: ticketSlaWorkspace,
       notifications: new SharePointSlaNotificationRepository(context),
     });
-  }, [calendarRepository, context, mappingRepository, policyRepository]);
+  }, [calendarRepository, context, mappingRepository, policyRepository, ticketSlaWorkspace]);
 
   return {
     slaCalendarProvider,

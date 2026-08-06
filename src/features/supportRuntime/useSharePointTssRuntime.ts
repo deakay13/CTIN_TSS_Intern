@@ -21,12 +21,12 @@ import {
 } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketDependencyAdapters";
 import { SharePointTicketActivityQuery } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketActivityQuery";
 import { SharePointTicketCatalogGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketCatalogGateway";
-import { SharePointTicketSlaReadGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketSlaReadGateway";
 import { SharePointTicketWorkflowCapabilities } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketWorkflowCapabilities";
 import { TicketCommandService } from "@features/tickets/services/TicketCommandService";
 import TicketNumberService from "@features/tickets/services/TicketNumberService";
 import { TicketQueryService } from "@features/tickets/services/TicketQueryService";
-import type { ITicketActor } from "@features/tickets/contracts/ITicketContracts";
+import type { ITicketActor, ITicketReadModel, ITicketSlaSnapshot } from "@features/tickets/contracts/ITicketContracts";
+import type { ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 import { MockOperationsDashboardDataSource, MockTicketDataSource, MockTicketIntakeDataSource } from "@features/supportMock";
 import { useMockOperationsRuntime } from "@features/supportMock/viewmodels/useMockOperationsRuntime";
 
@@ -112,10 +112,50 @@ export const useSharePointTssRuntime = (
     skillIds: ticketAccessProfile.skillIds,
   }), [ticketAccessProfile]);
 
-  const ticketSlaGateway = React.useMemo(
+  // Keep the configuration/preview gateway separate from the TKT lifecycle
+  // gateway.  Ticket commands must go through the SLA facade so policy
+  // resolution and snapshot persistence stay in the SLA feature.
+  const ticketSlaConfigurationGateway = React.useMemo(
     () => new SharePointTicketSlaGateway(context),
     [context],
   );
+  const ticketSlaGateway = React.useMemo<ITicketSlaGateway & {
+    validateConfiguration?(ticket: ITicketReadModel): Promise<ITicketSlaSnapshot>;
+    get(ticketId: number): Promise<ITicketSlaSnapshot | undefined>;
+  }>(() => {
+    const gateway = sla.slaTicketGateway;
+    if (!gateway) {
+      throw new Error("SLA ticket gateway is not configured for the SharePoint runtime.");
+    }
+
+    return {
+      validateConfiguration: (ticket) => gateway.validateConfiguration({
+        id: ticket.id,
+        ticketCode: ticket.ticketCode,
+        projectId: ticket.projectId,
+        severityId: ticket.severityId,
+        priority: ticket.priority,
+        ticketType: ticket.ticketType,
+        createdAt: ticket.createdAt,
+      }) as Promise<ITicketSlaSnapshot>,
+      start: async (ticket) => gateway.start({
+        id: ticket.id,
+        ticketCode: ticket.ticketCode,
+        projectId: ticket.projectId,
+        severityId: ticket.severityId,
+        priority: ticket.priority,
+        ticketType: ticket.ticketType,
+        createdAt: ticket.createdAt,
+      }),
+      get: (ticketId) => gateway.get(ticketId) as Promise<ITicketSlaSnapshot | undefined>,
+      signalMilestone: (ticketId, milestone, occurredAt) =>
+        gateway.signalMilestone(ticketId, milestone, occurredAt),
+      pause: (ticketId, reason, occurredAt) =>
+        gateway.pause(ticketId, reason, occurredAt),
+      resume: (ticketId, occurredAt) =>
+        gateway.resume(ticketId, occurredAt),
+    };
+  }, [sla.slaTicketGateway]);
 
   const canonicalTicketCommands = React.useMemo(() => {
     const masterData = new SharePointTicketMasterDataGateway(context);
@@ -144,10 +184,7 @@ export const useSharePointTssRuntime = (
     () => new SharePointTicketActivityQuery(context),
     [context],
   );
-  const slaReadGateway = React.useMemo(
-    () => new SharePointTicketSlaReadGateway(context),
-    [context],
-  );
+  const slaReadGateway = ticketSlaGateway;
   const capabilitiesGateway = React.useMemo(
     () => new SharePointTicketWorkflowCapabilities(),
     [],
@@ -169,7 +206,7 @@ export const useSharePointTssRuntime = (
       slaReadGateway,
       capabilitiesGateway,
       attachmentGateway,
-      slaConfigurationGateway: ticketSlaGateway,
+      slaConfigurationGateway: ticketSlaConfigurationGateway,
     }),
     [
       canonicalTicketCommands,
@@ -180,7 +217,7 @@ export const useSharePointTssRuntime = (
       slaReadGateway,
       capabilitiesGateway,
       attachmentGateway,
-      ticketSlaGateway,
+      ticketSlaConfigurationGateway,
     ],
   );
 

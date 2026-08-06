@@ -61,8 +61,14 @@ export default class SlaTicketResolutionFacade {
     ]);
     const mappedPolicyIds = mappings
       .filter((mapping) => mapping.projectId === input.projectId)
-      .filter((mapping) => typeof input.priority !== "number" || mapping.priority === input.priority)
-      .sort((left, right) => left.priority - right.priority)
+      .sort((left, right) => {
+        if (typeof input.priority === "number") {
+          const leftExact = left.priority === input.priority ? 0 : 1;
+          const rightExact = right.priority === input.priority ? 0 : 1;
+          if (leftExact !== rightExact) return leftExact - rightExact;
+        }
+        return left.priority - right.priority;
+      })
       .map((mapping) => mapping.slaDefinitionId);
     const policy = policies.find((candidate) => candidate.severityId === input.severityId &&
       mappedPolicyIds.indexOf(candidate.id) >= 0) ||

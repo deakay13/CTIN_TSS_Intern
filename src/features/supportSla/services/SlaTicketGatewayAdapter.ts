@@ -28,6 +28,10 @@ export interface ISlaGatewaySnapshot {
   readonly resolutionDueAt?: Date;
 }
 
+export interface ISlaTicketAggregateLoader {
+  loadByTicketId(ticketId: number): Promise<ITicketSlaAggregate | undefined>;
+}
+
 /** Adapter for the TKT gateway contract; policy/mapping loading remains inside SLA. */
 export default class SlaTicketGatewayAdapter {
   private readonly control = new SlaControlWorkflowService();
@@ -35,8 +39,7 @@ export default class SlaTicketGatewayAdapter {
   public constructor(
     private readonly facade: SlaTicketResolutionFacade,
     private readonly integration: SlaTicketIntegrationService,
-    private readonly snapshots: { getByTicketId(ticketId: number): Promise<ITicketSlaSnapshot | undefined> },
-    private readonly events: { getByTicketSlaId(ticketSlaId: number, ticketId: number): Promise<readonly import("../models/ITicketSlaLifecycle").ITicketSlaEvent[]> },
+    private readonly aggregates: ISlaTicketAggregateLoader,
   ) {}
 
   public async validateConfiguration(ticket: ISlaGatewayTicket): Promise<ISlaGatewaySnapshot> {
@@ -52,13 +55,32 @@ export default class SlaTicketGatewayAdapter {
     return this.toGatewaySnapshot(aggregate.snapshot);
   }
 
+  public async get(ticketId: number): Promise<ISlaGatewaySnapshot | undefined> {
+    const aggregate = await this.aggregates.loadByTicketId(ticketId);
+    return aggregate ? this.toGatewaySnapshot(aggregate.snapshot) : undefined;
+  }
+
   public async signalMilestone(ticketId: number, milestone: string, occurredAt: Date): Promise<void> {
     const aggregate = await this.load(ticketId);
-    const normalized = milestone === "FirstResponse" ? "FirstResponse" : milestone as "Onsite" | "Workaround" | "Closed" | "Reopen" | "Cancel";
     const actor = "TKT";
-    const updated = normalized === "FirstResponse"
-      ? await this.integration.recordFirstResponse(aggregate, occurredAt, actor)
-      : await this.integration.recordMilestone(aggregate, normalized, occurredAt, actor);
+    let updated: ITicketSlaAggregate;
+    switch (milestone) {
+      case "FirstResponse":
+        updated = await this.integration.recordFirstResponse(aggregate, occurredAt, actor);
+        break;
+      case "Resolved":
+        updated = await this.integration.recordResolved(aggregate, occurredAt, actor);
+        break;
+      case "Onsite":
+      case "Workaround":
+      case "Closed":
+      case "Reopen":
+      case "Cancel":
+        updated = await this.integration.recordMilestone(aggregate, milestone, occurredAt, actor);
+        break;
+      default:
+        throw new Error(`Unsupported SLA milestone '${milestone}'.`);
+    }
     void updated;
   }
 
@@ -89,24 +111,31 @@ export default class SlaTicketGatewayAdapter {
   }
 
   private async load(ticketId: number): Promise<ITicketSlaAggregate> {
-    const snapshot = await this.snapshots.getByTicketId(ticketId);
-    if (!snapshot) throw new Error(`Ticket #${ticketId} has no persisted SLA.`);
-    const events = snapshot.id ? await this.events.getByTicketSlaId(snapshot.id, ticketId) : [];
-    return { snapshot, events };
+    const aggregate = await this.aggregates.loadByTicketId(ticketId);
+    if (!aggregate) throw new Error(`Ticket #${ticketId} has no persisted SLA.`);
+    return aggregate;
   }
 
   private input(ticket: ISlaGatewayTicket): IResolveAndStartTicketSlaInput {
-    const priority = typeof ticket.priority === "number" ? ticket.priority : Number(ticket.priority);
     return {
       ticketId: ticket.id,
       ticketCode: ticket.ticketCode,
       projectId: ticket.projectId,
       severityId: ticket.severityId as number,
-      priority: Number.isFinite(priority) ? priority : undefined,
+      priority: this.priority(ticket.priority),
       ticketType: ticket.ticketType,
       openedAt: ticket.createdAt,
       actor: ticket.actorEmail || "TKT",
     };
+  }
+
+  private priority(value: ISlaGatewayTicket["priority"]): number | undefined {
+    if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+    if (typeof value !== "string") return undefined;
+    const normalized = value.trim();
+    const parsed = /^P(\d+)$/i.exec(normalized)?.[1] || normalized;
+    const priority = Number(parsed);
+    return Number.isFinite(priority) ? priority : undefined;
   }
 
   private toGatewaySnapshot(snapshot: ITicketSlaSnapshot): ISlaGatewaySnapshot {

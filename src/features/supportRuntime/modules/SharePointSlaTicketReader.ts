@@ -38,10 +38,12 @@ export interface ISlaTicketRecord {
   onsiteAt?: Date;
   workaroundAt?: Date;
   resolvedAt?: Date;
+  closedAt?: Date;
 }
 
 export interface ISlaTicketReader {
   getAll(): Promise<readonly ISlaTicketRecord[]>;
+  getById(ticketId: number): Promise<ISlaTicketRecord | undefined>;
   updateSla(
     ticketId: number,
     sla: ITicketSla,
@@ -50,6 +52,7 @@ export interface ISlaTicketReader {
       onsiteAt?: Date;
       workaroundAt?: Date;
       resolvedAt?: Date;
+      closedAt?: Date;
     },
   ): Promise<void>;
 }
@@ -65,6 +68,7 @@ const FIELDS = {
   onsite: "OnsiteAt",
   workaround: "WorkaroundAt",
   resolved: "ResolvedAt",
+  closed: "ClosedAt",
   created: "Created",
 } as const;
 
@@ -82,21 +86,7 @@ implements ISlaTicketReader {
 
   public async getAll(): Promise<readonly ISlaTicketRecord[]> {
     const items = await this.getAllItems<ISlaTicketListItem>(this.listTitle(), {
-      select: [
-        FIELDS.id,
-        FIELDS.ticketCode,
-        `${FIELDS.project}/Id`,
-        `${FIELDS.project}/ProjectCode`,
-        `${FIELDS.project}/ProjectName`,
-        `${FIELDS.severity}/Id`,
-        FIELDS.status,
-        FIELDS.slaSnapshot,
-        FIELDS.firstResponse,
-        FIELDS.onsite,
-        FIELDS.workaround,
-        FIELDS.resolved,
-        FIELDS.created,
-      ],
+      select: this.selectFields(),
       expand: [FIELDS.project, FIELDS.severity],
       orderBy: [{ field: FIELDS.created, ascending: false }],
       top: 200,
@@ -118,6 +108,14 @@ implements ISlaTicketReader {
     }, []);
   }
 
+  public async getById(ticketId: number): Promise<ISlaTicketRecord | undefined> {
+    const item = await this.getItemById<ISlaTicketListItem>(this.listTitle(), ticketId, {
+      select: this.selectFields(),
+      expand: [FIELDS.project, FIELDS.severity],
+    });
+    return item ? this.map(item) : undefined;
+  }
+
   public async updateSla(
     ticketId: number,
     sla: ITicketSla,
@@ -126,6 +124,7 @@ implements ISlaTicketReader {
       onsiteAt?: Date;
       workaroundAt?: Date;
       resolvedAt?: Date;
+      closedAt?: Date;
     },
   ): Promise<void> {
     await this.updateItem(this.listTitle(), ticketId, {
@@ -134,6 +133,7 @@ implements ISlaTicketReader {
       [FIELDS.onsite]: actuals?.onsiteAt?.toISOString(),
       [FIELDS.workaround]: actuals?.workaroundAt?.toISOString(),
       [FIELDS.resolved]: actuals?.resolvedAt?.toISOString(),
+      [FIELDS.closed]: actuals?.closedAt?.toISOString(),
     });
   }
 
@@ -161,7 +161,29 @@ implements ISlaTicketReader {
       onsiteAt: this.optionalDate(item[FIELDS.onsite], FIELDS.onsite),
       workaroundAt: this.optionalDate(item[FIELDS.workaround], FIELDS.workaround),
       resolvedAt: this.optionalDate(item[FIELDS.resolved], FIELDS.resolved),
+      closedAt: this.optionalDate(item[FIELDS.closed], FIELDS.closed),
     };
+  }
+
+  private selectFields(): string[] {
+    return [
+      FIELDS.id,
+      FIELDS.ticketCode,
+      `${FIELDS.project}/Id`,
+      `${FIELDS.project}/ProjectCode`,
+      `${FIELDS.project}/ProjectName`,
+      `${FIELDS.severity}/Id`,
+      `${FIELDS.severity}/SeverityCode`,
+      `${FIELDS.severity}/Level`,
+      FIELDS.status,
+      FIELDS.slaSnapshot,
+      FIELDS.firstResponse,
+      FIELDS.onsite,
+      FIELDS.workaround,
+      FIELDS.resolved,
+      FIELDS.closed,
+      FIELDS.created,
+    ];
   }
 
   /**

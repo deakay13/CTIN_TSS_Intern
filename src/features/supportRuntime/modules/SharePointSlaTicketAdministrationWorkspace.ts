@@ -66,6 +66,31 @@ implements ISlaTicketAdministrationWorkspace {
     return items[0] || EMPTY_TICKET_SLA;
   }
 
+  public async loadByTicketId(ticketId: number): Promise<ITicketSlaAggregate | undefined> {
+    const [ticket, stored, policies] = await Promise.all([
+      this.tickets.getById(ticketId),
+      this.ticketSlas.getByTicketId(ticketId),
+      this.policies.getAll(),
+    ]);
+    const source = stored || (ticket?.sla ? this.fromTicket(ticket) : undefined);
+    if (!source) return undefined;
+    const snapshot = await this.hydrate(source, ticket, policies);
+    const events = snapshot.id
+      ? await this.ticketSlaEvents.getByTicketSlaId(snapshot.id, ticketId)
+      : [];
+    const restoredSnapshot = this.restoreWorkflowState(snapshot, events);
+    return {
+      snapshot: restoredSnapshot,
+      events: events.map((event) => ({
+        ...event,
+        ticketCode: restoredSnapshot.ticketCode,
+        projectId: restoredSnapshot.projectId,
+        projectCode: restoredSnapshot.projectCode,
+        projectName: restoredSnapshot.projectName,
+      })),
+    };
+  }
+
   public async loadAll(): Promise<readonly ITicketSlaAggregate[]> {
     const [tickets, snapshots, policies, allEvents] = await Promise.all([
       this.tickets.getAll(),
@@ -120,6 +145,7 @@ implements ISlaTicketAdministrationWorkspace {
           onsiteAt: saved.snapshot.actuals.onsiteAt,
           workaroundAt: saved.snapshot.actuals.workaroundAt,
           resolvedAt: saved.snapshot.actuals.resolvedAt,
+          closedAt: saved.snapshot.actuals.closedAt,
         },
       );
     }
@@ -159,19 +185,24 @@ implements ISlaTicketAdministrationWorkspace {
         onsiteAt: ticket.onsiteAt || stored.actuals.onsiteAt,
         workaroundAt: ticket.workaroundAt || stored.actuals.workaroundAt,
         resolvedAt: ticket.resolvedAt || stored.actuals.resolvedAt,
+        closedAt: ticket.closedAt || stored.actuals.closedAt,
       },
       createdAt: ticket.sla?.startedAt || stored.createdAt,
     };
-    if (hydrated.projection || !hydrated.policyId) return hydrated;
+    if (!hydrated.policyId) return hydrated;
     const policy = policies.find((candidate) => candidate.id === hydrated.policyId);
     if (!policy) return hydrated;
     const businessCalendar = policy.businessCalendarId && this.calendars
       ? await this.calendars.getById(policy.businessCalendarId)
       : undefined;
+    const projection = this.applyPersistedDueAt(
+      hydrated.projection || this.rehydrateProjection(hydrated, policy, businessCalendar),
+      hydrated.persistedDueAt,
+    );
     return {
       ...hydrated,
-      projection: this.rehydrateProjection(hydrated, policy, businessCalendar),
-      calendarSnapshot: businessCalendar
+      projection,
+      calendarSnapshot: businessCalendar && !hydrated.calendarSnapshot
         ? this.calendarSnapshot(businessCalendar)
         : hydrated.calendarSnapshot,
     };
@@ -204,10 +235,17 @@ implements ISlaTicketAdministrationWorkspace {
         ? this.parsePauseRecord(audit.activePause)
         : restored.activePause;
       const nextActuals = this.parseActuals(audit.actuals);
+      const hasPauseReason = Object.prototype.hasOwnProperty.call(audit, "pauseReason");
+      const pauseReason = typeof audit.pauseReason === "string"
+        ? audit.pauseReason as NonNullable<ITicketSlaSnapshot["projection"]>["pauseReason"]
+        : undefined;
       restored = {
         ...restored,
         ...(nextState ? { state: nextState } : {}),
         ...(hasActivePause ? { activePause: nextActivePause } : {}),
+        projection: restored.projection && hasPauseReason
+          ? { ...restored.projection, pauseReason }
+          : restored.projection,
         pauseHistory: nextPauseHistory,
         actuals: nextActuals ? { ...restored.actuals, ...nextActuals } : restored.actuals,
         updatedAt: event.occurredAt > restored.updatedAt ? event.occurredAt : restored.updatedAt,
@@ -385,6 +423,20 @@ implements ISlaTicketAdministrationWorkspace {
       startedAt,
       clocks,
     };
+  }
+
+  private applyPersistedDueAt(
+    projection: ITicketSla,
+    dueAt: ITicketSlaSnapshot["persistedDueAt"],
+  ): ITicketSla {
+    if (!dueAt) return projection;
+    const clocks = Object.keys(projection.clocks).reduce<ITicketSla["clocks"]>((result, key) => {
+      const target = key as keyof ITicketSla["clocks"];
+      const clock = projection.clocks[target];
+      if (clock) result[target] = { ...clock, dueAt: dueAt[target] || clock.dueAt };
+      return result;
+    }, {});
+    return { ...projection, clocks };
   }
 
   private calendarSnapshot(calendar: IBusinessCalendar): NonNullable<ITicketSlaSnapshot["calendarSnapshot"]> {

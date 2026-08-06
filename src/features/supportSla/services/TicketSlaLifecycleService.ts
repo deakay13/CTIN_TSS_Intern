@@ -444,7 +444,7 @@ export default class TicketSlaLifecycleService {
       state: snapshot.state,
       policyId: snapshot.projection?.policy.id,
       policyVersion: snapshot.projection?.policy.version,
-      pauseReason: snapshot.projection?.pauseReason,
+      pauseReason: snapshot.projection?.pauseReason || null,
       activePause: snapshot.activePause || null,
       pauseHistory: snapshot.pauseHistory,
       actuals: snapshot.actuals,
