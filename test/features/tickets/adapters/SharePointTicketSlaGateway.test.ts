@@ -205,4 +205,35 @@ describe("SharePointTicketSlaGateway", () => {
       }),
     );
   });
+
+  it("reads milestone JSON stored by SharePoint as rich text HTML", async () => {
+    const gateway = createGateway();
+    const getAllItems = jest.spyOn(gateway, "getAllItems");
+    getAllItems
+      .mockResolvedValueOnce([{
+        Id: 732,
+        TicketId: { Id: 783 },
+        SLADefinitionId: { Id: 7 },
+        SlaStatus: "Met",
+      }])
+      .mockResolvedValueOnce([{
+        Id: 900,
+        EventType: "MET",
+        NewValueJson: '<div class="ExternalClass">{&quot;milestone&quot;:&quot;Resolved&quot;}</div>',
+      }]);
+    jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({
+      Id: 7,
+      SlaCode: "SLA-06",
+      SlaCodeVersion: "1.0",
+      VersionSLA: 1,
+      CalendarId: { Id: 2 },
+    });
+    const updateItem = jest.spyOn(gateway, "updateItem");
+    const addItem = jest.spyOn(gateway, "addItem");
+
+    await gateway.signalMilestone(783, "Resolved", new Date("2026-08-06T02:00:00.000Z"));
+
+    expect(updateItem).not.toHaveBeenCalled();
+    expect(addItem).not.toHaveBeenCalled();
+  });
 });

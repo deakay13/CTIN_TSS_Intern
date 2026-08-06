@@ -5,7 +5,10 @@ jest.mock("@core", () => ({
   ListEmptyState: () => null,
 }));
 jest.mock("@fluentui/react/lib/Icon", () => ({ Icon: () => null }));
-jest.mock("@fluentui/react/lib/Button", () => ({ IconButton: () => null }));
+jest.mock("@fluentui/react/lib/Button", () => {
+  const ReactRenderer = require("react");
+  return { IconButton: (props: any) => ReactRenderer.createElement("icon-button", { ...props, "data-component": "icon-button" }) };
+});
 jest.mock("@fluentui/react/lib/ContextualMenu", () => ({ ContextualMenuItemType: { Divider: 0 }, DirectionalHint: { bottomRightEdge: 0 } }));
 jest.mock("@core/ui/table/DataTable", () => {
   const ReactRenderer = require("react");
@@ -79,5 +82,34 @@ describe("TicketQueue", () => {
     expect(loading.root.findByProps({ role: "status" }).findByType("p").children).toContain("Đang tải danh sách phiếu yêu cầu...");
     expect(error.root.findByProps({ role: "alert" }).findByType("p").children).toContain("Không thể tải");
     expect(empty.root.findByProps({ role: "status" }).findByType("p").children).toContain("Hiện chưa có phiếu yêu cầu nào trong danh sách.");
+  });
+
+  it("only exposes workflow actions valid for the current Ticket status", () => {
+    const assigned = create(React.createElement(TicketQueue, {
+      isLoading: false,
+      items: [{
+        ...ticket,
+        status: "Assigned",
+        workflowCapabilities: { canAssign: true, canWork: true, canClose: true },
+      }],
+      onOpenTicket: jest.fn(),
+    }));
+    const assignedKeys = assigned.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.map((item: { key: string }) => item.key);
+    expect(assignedKeys).toContain("status");
+    expect(assignedKeys).not.toContain("assign");
+    expect(assignedKeys).not.toContain("close");
+
+    const pendingApproval = create(React.createElement(TicketQueue, {
+      isLoading: false,
+      items: [{
+        ...ticket,
+        status: "PendingApproval" as ITicketQueueItem["status"],
+        workflowCapabilities: { canApprove: true, canReject: true, canClose: true },
+      }],
+      onOpenTicket: jest.fn(),
+    }));
+    const pendingKeys = pendingApproval.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.map((item: { key: string }) => item.key);
+    expect(pendingKeys).toEqual(expect.arrayContaining(["approve", "reject", "detail"]));
+    expect(pendingKeys).not.toContain("close");
   });
 });

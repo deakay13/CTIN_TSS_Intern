@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toTicketUserMessage } from "./ticketUserMessage";
 
 import type { ITicket } from "../models/ITicket";
 import type { ITicketEvent } from "../models/ITicketEvent";
@@ -54,7 +55,7 @@ export const useTicketDetailVM = ({
       setState((current) => ({
         ...current,
         isLoading: false,
-        error: error instanceof Error ? error.message : "Không thể tải yêu cầu hỗ trợ.",
+        error: toTicketUserMessage(error, "Không thể tải yêu cầu hỗ trợ."),
       }));
     }
   }, [dataSource, ticketId]);
@@ -70,7 +71,7 @@ export const useTicketDetailVM = ({
         await command();
         await reload();
       } catch (error) {
-        const commandError = error instanceof Error ? error.message : "Không thể thực hiện thao tác.";
+        const commandError = toTicketUserMessage(error, "Không thể thực hiện thao tác.");
         await reload();
         setState((current) => ({
           ...current,

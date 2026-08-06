@@ -195,36 +195,63 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
             menuProps={{
               directionalHint: DirectionalHint.bottomRightEdge,
               items: [
-                {
-                  key: "triage",
-                  text: "Phân loại (Triage)",
-                  iconProps: { iconName: "Tag" },
-                  onClick: () => onActionTicket?.(ticket, "triage"),
-                },
-                {
-                  key: "assign",
-                  text: "Phân công chuyên viên",
-                  iconProps: { iconName: "Contact" },
-                  onClick: () => onActionTicket?.(ticket, "assign"),
-                },
-                {
-                  key: "status",
-                  text: "Cập nhật trạng thái",
-                  iconProps: { iconName: "Sync" },
-                  onClick: () => onActionTicket?.(ticket, "status"),
-                },
-                {
-                  key: "resolve",
-                  text: "Hoàn tất xử lý",
-                  iconProps: { iconName: "Completed" },
-                  onClick: () => onActionTicket?.(ticket, "resolve"),
-                },
-                {
-                  key: "close",
-                  text: "Đóng phiếu yêu cầu",
-                  iconProps: { iconName: "Lock" },
-                  onClick: () => onActionTicket?.(ticket, "close"),
-                },
+                ...((ticket.status as string) === "PendingApproval" && ticket.workflowCapabilities?.canApprove
+                  ? [{
+                      key: "approve",
+                      text: "Phê duyệt và đóng phiếu",
+                      iconProps: { iconName: "Completed" },
+                      onClick: () => onActionTicket?.(ticket, "approve"),
+                    }]
+                  : []),
+                ...((ticket.status as string) === "PendingApproval" && ticket.workflowCapabilities?.canReject
+                  ? [{
+                      key: "reject",
+                      text: "Từ chối phê duyệt",
+                      iconProps: { iconName: "Blocked" },
+                      onClick: () => onActionTicket?.(ticket, "reject"),
+                    }]
+                  : []),
+                ...(((ticket.status as string) === "New" || (ticket.status as string) === "Triage") && ticket.workflowCapabilities?.canTriage
+                  ? [{
+                      key: "triage",
+                      text: "Phân loại (Triage)",
+                      iconProps: { iconName: "Tag" },
+                      onClick: () => onActionTicket?.(ticket, "triage"),
+                    }]
+                  : []),
+                ...((ticket.status as string) === "Triage" && ticket.workflowCapabilities?.canAssign
+                  ? [{
+                      key: "assign",
+                      text: "Phân công chuyên viên",
+                      iconProps: { iconName: "Contact" },
+                      onClick: () => onActionTicket?.(ticket, "assign"),
+                    }]
+                  : []),
+                ...(["Assigned", "InProgress", "Waiting"].includes(ticket.status as string)
+                  && (ticket.workflowCapabilities?.canWork || ticket.workflowCapabilities?.canWait)
+                  ? [{
+                      key: "status",
+                      text: "Cập nhật trạng thái",
+                      iconProps: { iconName: "Sync" },
+                      onClick: () => onActionTicket?.(ticket, "status"),
+                    }]
+                  : []),
+                ...((ticket.status as string) === "InProgress" && ticket.workflowCapabilities?.canResolve
+                  ? [{
+                      key: "resolve",
+                      text: "Hoàn tất xử lý",
+                      iconProps: { iconName: "Completed" },
+                      onClick: () => onActionTicket?.(ticket, "resolve"),
+                    }]
+                  : []),
+                ...((ticket.status as string) === "Resolved" && ticket.workflowCapabilities?.canClose
+                  ? [{
+                      key: "close",
+                      text: "Đóng phiếu yêu cầu",
+                      iconProps: { iconName: "Lock" },
+                      onClick: () => onActionTicket?.(ticket, "close"),
+                    }]
+                  : []),
                 {
                   key: "div1",
                   itemType: ContextualMenuItemType.Divider,

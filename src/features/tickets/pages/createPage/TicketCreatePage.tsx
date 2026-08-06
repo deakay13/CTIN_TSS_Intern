@@ -16,6 +16,7 @@ import {
   type ITicketTypeOption,
 } from "../../components/TicketForm/TicketForm";
 import type { ITicket } from "../../models/ITicket";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 
 export interface ITicketCreationDataSource { createTicket(values: ITicketFormValues): Promise<ITicket>; }
 
@@ -58,7 +59,7 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
       toast.success(`Tạo phiếu yêu cầu thành công (Mã phiếu: ${code}).`);
       onCreated(ticket);
     } catch (submissionError) {
-      const message = submissionError instanceof Error ? submissionError.message : "Không thể tạo phiếu yêu cầu.";
+      const message = toTicketUserMessage(submissionError, "Không thể tạo phiếu yêu cầu.");
       setError(message);
       toast.error(message);
     } finally {

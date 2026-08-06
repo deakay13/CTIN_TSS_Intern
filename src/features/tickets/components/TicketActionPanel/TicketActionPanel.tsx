@@ -7,6 +7,7 @@ import type { TktStatus } from "../../contracts/ITicketContracts";
 
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { ITicket } from "../../models/ITicket";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import type {
   ITicketAssetOption,
   ITicketCategoryOption,
@@ -28,6 +29,9 @@ import { TicketReasonActionForm } from "./TicketReasonActionForm";
 import { TicketWorklogForm } from "./TicketWorklogForm";
 import { TicketMilestoneForm, type TicketManualMilestone } from "./TicketMilestoneForm";
 import styles from "./TicketActionPanel.module.scss";
+
+const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
+const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
 
 export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "close" | "approve" | "reject" | "reopen" | "cancel" | "worklog" | "milestone";
 
@@ -60,7 +64,6 @@ export interface ITicketActionPanelProps {
   canOverrideSla?: boolean;
   onClose(): void;
   onNavigateToDetail?(ticketId: number | string): void;
-  onEditTicket?(ticket: ITicket): void;
   onTriage?(ticketId: number | string, selection: ITicketTriageSelection): Promise<void> | void;
   onSubmitTriage?(ticketId: number | string, values: ITriageFormValues, expectedVersion?: string): Promise<void> | void;
   onAssign?(ticketId: number | string, assigneeEmail: string): Promise<void> | void;
@@ -105,7 +108,6 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   // snapshot; fail closed until a real capability is injected.
   canOverrideSla = false,
   onClose,
-  onEditTicket,
   onTriage,
   onSubmitTriage,
   onAssign,
@@ -125,6 +127,13 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [currentWizardStep, setCurrentWizardStep] = React.useState<1 | 2>(1);
   const [error, setError] = React.useState<string | undefined>();
   const [successMessage, setSuccessMessage] = React.useState<string | undefined>();
+  const [closeAfterSuccess, setCloseAfterSuccess] = React.useState(false);
+
+  const catalogMode = activeAction === "triage"
+    ? "triage"
+    : activeAction === "assign"
+      ? "assignment"
+      : "idle";
 
   // Load catalog từ SharePoint backend qua catalogAdapter — xử lý async và sync prop tự động
   const catalog = useTicketFormCatalog({
@@ -133,6 +142,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     severityOptions: severities,
     priorityOptions,
     activeProjectId: ticket?.supportProjectId,
+    mode: catalogMode,
   });
 
   // Effective severities come only from the current Project SLA coverage.
@@ -185,7 +195,22 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     setCurrentWizardStep(initialAction === "assign" ? 2 : 1);
     setError(undefined);
     setSuccessMessage(undefined);
+    setCloseAfterSuccess(false);
   }, [initialAction, isOpen, ticket?.id]);
+
+  React.useEffect(() => {
+    if (!successMessage) return undefined;
+    const messageTimeoutId = setTimeout(() => {
+      setSuccessMessage(undefined);
+    }, SUCCESS_MESSAGE_TIMEOUT_MS);
+    const closeTimeoutId = closeAfterSuccess
+      ? setTimeout(onClose, ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS)
+      : undefined;
+    return () => {
+      clearTimeout(messageTimeoutId);
+      if (closeTimeoutId !== undefined) clearTimeout(closeTimeoutId);
+    };
+  }, [closeAfterSuccess, onClose, successMessage]);
 
   if (!ticket) return null;
 
@@ -193,10 +218,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const allows = (capability: string): boolean =>
     !ticket.workflowCapabilities || ticket.workflowCapabilities[capability] === true;
   const isNewStatus = currentStatusStr === "New";
-  const isTriageOrAssigned = currentStatusStr === "Triage" || currentStatusStr === "Assigned" || currentStatusStr === "InProgress";
   const isAssigned = currentStatusStr === "Assigned" || currentStatusStr === "InProgress";
   const effectiveCanTriage = canTriage && allows("canTriage") && (currentStatusStr === "New" || currentStatusStr === "Triage");
-  const effectiveCanAssign = canAssign && allows("canAssign") && (currentStatusStr === "Triage" || currentStatusStr === "Assigned");
+  const effectiveCanAssign = canAssign && allows("canAssign") && currentStatusStr === "Triage";
   const effectiveCanResolve = canResolve && allows("canResolve") && currentStatusStr === "InProgress";
   const effectiveCanClose = canClose && allows("canClose") && currentStatusStr === "Resolved";
   const effectiveCanWorklog = canWorklog && allows("canWorklog") && currentStatusStr === "InProgress";
@@ -228,8 +252,12 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         });
       }
       setSuccessMessage("Đã hoàn tất phân loại Ticket.");
+      if (canAssign && allows("canAssign")) {
+        setCurrentWizardStep(2);
+        setActiveAction("assign");
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể lưu kết quả phân loại.");
+      setError(toTicketUserMessage(err, "Không thể lưu kết quả phân loại."));
       throw err;
     }
   };
@@ -244,11 +272,21 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         await onAssign(ticket.id, String(values.primaryAssigneeId));
       }
       setSuccessMessage("Đã phân công chuyên viên xử lý thành công.");
-      onClose();
+      setCloseAfterSuccess(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể phân công chuyên viên.");
+      setError(toTicketUserMessage(err, "Không thể phân công chuyên viên."));
       throw err;
     }
+  };
+
+  const handleBack = (): void => {
+    setError(undefined);
+    setSuccessMessage(undefined);
+    if (initialAction === "menu") {
+      setActiveAction("menu");
+      return;
+    }
+    onClose();
   };
 
   const customerDisplay = ticket.customerSnapshot?.name || ticket.customerSnapshot?.code || "Chưa xác định";
@@ -297,7 +335,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {(activeAction === "triage" || activeAction === "assign") && (
         <TicketStepperHeader
           currentStep={currentWizardStep}
-          canNavigateToStep2={canAssign && (isTriageOrAssigned || currentWizardStep === 2)}
+          canNavigateToStep2={canAssign && (currentStatusStr === "Triage" || currentWizardStep === 2)}
           onSelectStep={(step) => {
             setCurrentWizardStep(step);
             setActiveAction(step === 1 ? "triage" : "assign");
@@ -315,10 +353,10 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           canChangeStatus={canChangeStatus && (allows("canWork") || allows("canWait"))}
           canResolve={effectiveCanResolve}
           canClose={effectiveCanClose}
-          canApprove={canApprove && allows("canApprove")}
-          canReject={canReject && allows("canReject")}
-          canReopen={canReopen && allows("canReopen")}
-          canCancel={canCancel && allows("canCancel")}
+          canApprove={(canApprove || ticket.workflowCapabilities?.canApprove === true) && allows("canApprove")}
+          canReject={(canReject || ticket.workflowCapabilities?.canReject === true) && allows("canReject")}
+          canReopen={(canReopen || ticket.workflowCapabilities?.canReopen === true) && allows("canReopen")}
+          canCancel={(canCancel || ticket.workflowCapabilities?.canCancel === true) && allows("canCancel")}
           canWorklog={effectiveCanWorklog}
           canMilestone={effectiveCanMilestone}
           onSelectAction={(action) => {
@@ -333,15 +371,16 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {activeAction === "triage" && (
         <TicketTriageStep
           availableTeams={effectiveAvailableTeams}
-          canAssign={effectiveCanAssign}
+          canAssign={canAssign && allows("canAssign")}
           canOverrideSla={canOverrideSla}
           onClose={onClose}
           onContinueToAssign={() => {
             setCurrentWizardStep(2);
             setActiveAction("assign");
           }}
-          onEditTicket={() => { if (onEditTicket) onEditTicket(ticket); }}
-          onSubmitTriage={(values) => void handleTriageSubmit(values)}
+          // Return the Promise so the Triage VM waits for SharePoint persistence
+          // before marking the step successful or moving to Assignment.
+          onSubmitTriage={handleTriageSubmit}
           priorityOptions={effectivePriorityOptions}
           resolveSlaConfiguration={catalogAdapter
             ? (projectId, severityId) => catalogAdapter.resolveSlaConfiguration(projectId, severityId)
@@ -365,7 +404,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
             setCurrentWizardStep(1);
             setActiveAction("triage");
           }}
-          onSubmitAssignment={(values) => void handleAssignmentSubmit(values)}
+          onSubmitAssignment={handleAssignmentSubmit}
           teamMembers={effectiveTeamMembers}
           ticket={ticket}
         />
@@ -376,7 +415,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {activeAction === "status" && (
         <TicketStatusChangeForm
           ticket={ticket}
-          onBack={() => setActiveAction("menu")}
+          onBack={handleBack}
           onChangeStatus={onChangeStatus}
           onStatusChange={onStatusChange}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
@@ -388,7 +427,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {activeAction === "resolve" && (
         <TicketResolveForm
           ticket={ticket}
-          onBack={() => setActiveAction("menu")}
+          onBack={handleBack}
           onResolve={onResolve}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           onError={setError}
@@ -399,7 +438,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {activeAction === "close" && (
         <TicketCloseForm
           ticket={ticket}
-          onBack={() => setActiveAction("menu")}
+          onBack={handleBack}
           onCloseTicket={onCloseTicket}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           onError={setError}
@@ -408,7 +447,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
       {activeAction === "approve" && onApprove && (
         <TicketReasonActionForm
-          onBack={() => setActiveAction("menu")}
+          onBack={handleBack}
           onError={setError}
           onSubmit={(ticketId, note, expectedVersion) => onApprove(ticketId, note, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
@@ -422,7 +461,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
       {activeAction === "reject" && onReject && (
         <TicketReasonActionForm
-          onBack={() => setActiveAction("menu")}
+          onBack={handleBack}
           onError={setError}
           onSubmit={(ticketId, reason, expectedVersion) => onReject(ticketId, reason, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
@@ -435,7 +474,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
       {activeAction === "reopen" && onReopen && (
         <TicketReasonActionForm
-          onBack={() => setActiveAction("menu")}
+          onBack={handleBack}
           onError={setError}
           onSubmit={(ticketId, reason, expectedVersion) => onReopen(ticketId, reason, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
@@ -448,7 +487,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
       {activeAction === "cancel" && onCancel && (
         <TicketReasonActionForm
-          onBack={() => setActiveAction("menu")}
+          onBack={handleBack}
           onError={setError}
           onSubmit={(ticketId, reason, expectedVersion) => onCancel(ticketId, reason, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
@@ -461,7 +500,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
       {activeAction === "worklog" && onWorklog && (
         <TicketWorklogForm
-          onBack={() => setActiveAction("menu")}
+          onBack={handleBack}
           onError={setError}
           onSubmit={(ticketId, content, durationMinutes, expectedVersion) => onWorklog(ticketId, content, durationMinutes, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
@@ -471,7 +510,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
       {activeAction === "milestone" && onMilestone && (
         <TicketMilestoneForm
-          onBack={() => setActiveAction("menu")}
+          onBack={handleBack}
           onError={setError}
           onSubmit={(ticketId, milestone, expectedVersion) => onMilestone(ticketId, milestone, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}

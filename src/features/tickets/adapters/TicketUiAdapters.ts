@@ -468,17 +468,23 @@ function getErrorMessage(error: unknown): string {
 
 /** Adapter for Ticket Detail UI */
 export class TicketDetailAdapter implements ITicketDetailDataSource {
+  private readonly detailRequests = new Map<number, Promise<ITicketReadModel | undefined>>();
+
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
   public async loadTicket(ticketId: number): Promise<ITicket | undefined> {
-    const readModel = await this.runtime.queryService.getDetail(ticketId, this.runtime.actor);
+    const readModel = await this.loadReadModel(ticketId);
     if (!readModel) return undefined;
-    const slaSnapshot = this.runtime.slaReadGateway
-      ? await this.runtime.slaReadGateway.get(readModel.id)
-      : readModel.slaSnapshot;
+    const [slaSnapshot, attachments] = await Promise.all([
+      this.runtime.slaReadGateway
+        ? this.runtime.slaReadGateway.get(readModel.id)
+        : Promise.resolve(readModel.slaSnapshot),
+      this.runtime.attachmentGateway
+        ? this.runtime.attachmentGateway.list(readModel.id)
+        : Promise.resolve(undefined),
+    ]);
     const ticket = mapReadModelToTicket(slaSnapshot ? { ...readModel, slaSnapshot } : readModel);
-    if (!this.runtime.attachmentGateway) return ticket;
-    return { ...ticket, attachments: await this.runtime.attachmentGateway.list(ticket.id) };
+    return attachments ? { ...ticket, attachments } : ticket;
   }
 
   public async loadEvents(ticketId: number): Promise<readonly ITicketEvent[]> {
@@ -533,9 +539,21 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
   }
 
   public async loadWorkflowCapabilities(ticketId: number): Promise<Readonly<Record<string, boolean>> | undefined> {
-    const readModel = await this.runtime.queryService.getDetail(ticketId, this.runtime.actor);
+    const readModel = await this.loadReadModel(ticketId);
     if (!readModel) return undefined;
     return (await getWorkflowCapabilities(this.runtime, readModel)) as unknown as Readonly<Record<string, boolean>>;
+  }
+
+  private async loadReadModel(ticketId: number): Promise<ITicketReadModel | undefined> {
+    const inFlight = this.detailRequests.get(ticketId);
+    if (inFlight) return inFlight;
+    const request = this.runtime.queryService.getDetail(ticketId, this.runtime.actor);
+    this.detailRequests.set(ticketId, request);
+    try {
+      return await request;
+    } finally {
+      this.detailRequests.delete(ticketId);
+    }
   }
 }
 

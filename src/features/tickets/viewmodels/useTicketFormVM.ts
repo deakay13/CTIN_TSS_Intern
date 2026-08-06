@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toTicketUserMessage } from "./ticketUserMessage";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
@@ -102,7 +103,7 @@ export const useTicketFormVM = ({
         if (!disposed) setSlaResolution(resolved);
       })
       .catch((error) => {
-        if (!disposed) setSlaResolutionError(error instanceof Error ? error.message : String(error));
+        if (!disposed) setSlaResolutionError(toTicketUserMessage(error, "Không thể xác định SLA cho phiếu yêu cầu."));
       })
       .finally(() => {
         if (!disposed) setIsResolvingSla(false);
@@ -257,7 +258,7 @@ export const useTicketFormVM = ({
       await onSubmit(values);
       setIsConfirmDialogOpen(false);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Không thể tạo phiếu yêu cầu. Vui lòng thử lại.");
+      setSubmitError(toTicketUserMessage(err, "Không thể tạo phiếu yêu cầu. Vui lòng thử lại."));
     } finally {
       setIsSubmitting(false);
     }

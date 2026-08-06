@@ -293,7 +293,6 @@ export const Tickets: React.FC<ITicketsProps> = ({
             onOpenTicket={onOpenTicket}
             onActionTicket={(ticket, action) => {
               setActiveActionState({ ticket, action });
-              onRetry();
             }}
             onRetry={onRetry}
           />
@@ -309,10 +308,6 @@ export const Tickets: React.FC<ITicketsProps> = ({
           const target = activeActionState?.ticket;
           setActiveActionState(undefined);
           if (target) onOpenTicket(target);
-        }}
-        onEditTicket={(ticket) => {
-          setActiveActionState(undefined);
-          onOpenTicket(ticket);
         }}
         {...actionPanelProps}
       />

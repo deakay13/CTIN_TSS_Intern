@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 
 import { ActionButton } from "@core/ui/buttons";
 import type { ITicket } from "../../models/ITicket";
@@ -41,7 +42,7 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
       await onSubmit(ticket.id, content.trim(), durationMinutes, ticket.version);
       onSuccess("Đã ghi nhận worklog.");
     } catch (error) {
-      onError(error instanceof Error ? error.message : "Không thể ghi nhận worklog.");
+      onError(toTicketUserMessage(error, "Không thể ghi nhận nhật ký xử lý."));
     } finally {
       setIsSubmitting(false);
     }
@@ -94,4 +95,3 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
     </div>
   );
 };
-

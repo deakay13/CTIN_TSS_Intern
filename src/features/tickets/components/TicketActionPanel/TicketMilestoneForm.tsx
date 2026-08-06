@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 
 import { ActionButton } from "@core/ui/buttons";
 import { DropdownField } from "@core/ui/fields";
@@ -32,7 +33,7 @@ export const TicketMilestoneForm: React.FC<ITicketMilestoneFormProps> = ({
       await onSubmit(ticket.id, milestone, ticket.version);
       onSuccess(`Đã ghi nhận milestone ${milestone}.`);
     } catch (error) {
-      onError(error instanceof Error ? error.message : "Không thể ghi nhận milestone SLA.");
+      onError(toTicketUserMessage(error, "Không thể ghi nhận mốc SLA."));
     } finally {
       setIsSubmitting(false);
     }
@@ -70,4 +71,3 @@ export const TicketMilestoneForm: React.FC<ITicketMilestoneFormProps> = ({
     </div>
   );
 };
-

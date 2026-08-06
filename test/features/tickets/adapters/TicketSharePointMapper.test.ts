@@ -1,6 +1,14 @@
 import { mapSharePointTicket, mapSharePointTickets } from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointMapper";
+import { serializeTicketUpdate } from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointSerializer";
 
 describe("mapSharePointTicket", () => {
+  it("persists Pending approval state together with PendingApproval status", () => {
+    expect(serializeTicketUpdate({ status: "PendingApproval" })).toMatchObject({
+      Status: "PendingApproval",
+      ApprovalStatus: "Pending",
+    });
+  });
+
   it("parses persisted snapshots returned from SharePoint rich-text Note columns", () => {
     const ticket = mapSharePointTicket({
       Id: 30,

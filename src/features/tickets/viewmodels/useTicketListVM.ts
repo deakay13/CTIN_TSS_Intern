@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toTicketUserMessage } from "./ticketUserMessage";
 
 import {
   canAccessSupportRegion,
@@ -160,10 +161,15 @@ export const useTicketListVM = ({
     setState((current) => ({ ...current, isLoading: true, error: undefined }));
     try {
       const scopedAccess = accessRef.current;
-      const [tickets, allTickets] = await Promise.all([
-        dataSource.loadQueue(scopedAccess, queue, serverFilters),
-        dataSource.loadQueue(scopedAccess, "all", {}),
-      ]);
+      const hasServerFilters = Boolean(
+        serverFilters.search?.trim() || serverFilters.status,
+      );
+      const [tickets, allTickets] = hasServerFilters
+        ? await Promise.all([
+            dataSource.loadQueue(scopedAccess, queue, serverFilters),
+            dataSource.loadQueue(scopedAccess, "all", {}),
+          ])
+        : await dataSource.loadQueue(scopedAccess, "all", {}).then((loaded) => [loaded, loaded] as const);
       setLastRefreshedAt(new Date());
       setState({
         isLoading: false,
@@ -175,7 +181,7 @@ export const useTicketListVM = ({
         isLoading: false,
         items: [],
         allItems: [],
-        error: error instanceof Error ? error.message : "Không thể tải danh sách yêu cầu hỗ trợ.",
+        error: toTicketUserMessage(error, "Không thể tải danh sách yêu cầu hỗ trợ."),
       });
     }
   }, [accessScopeKey, dataSource, queue, serverFilters]);

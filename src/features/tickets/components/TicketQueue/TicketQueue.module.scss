@@ -1,7 +1,11 @@
 .queue {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
+  min-height: clamp(360px, calc(100vh - 430px), 720px);
 }
+
+.queue > :last-child { margin-top: auto; }
 
 .queue :global([class*="tableWrapper"]) {
   overscroll-behavior: auto !important;
@@ -84,5 +88,6 @@
 }
 
 @media (max-width: 768px) {
+  .queue { min-height: clamp(420px, calc(100vh - 360px), 680px); }
   .cardMeta { align-items: flex-start; flex-direction: column; }
 }

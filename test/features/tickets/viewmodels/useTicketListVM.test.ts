@@ -50,6 +50,8 @@ describe("useTicketListVM", () => {
 
     expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([1]);
     expect(hook.getResult().queue).toBe("active");
+    expect(dataSource.loadQueue).toHaveBeenCalledTimes(1);
+    expect(dataSource.loadQueue).toHaveBeenCalledWith(expect.anything(), "all", {});
   });
 
   it("keeps the queue within the actor's permitted regions", async () => {

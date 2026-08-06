@@ -23,9 +23,26 @@ export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapa
       };
     }
 
-    const roles = actor.roles || [];
-    const canOperate = roles.some((role) => ["Dispatcher", "L1", "L2", "L3", "RegionalLead", "OperationsManager", "Agent", "Manager", "Admin"].includes(role));
-    const canApprove = roles.some((role) => ["RegionalLead", "OperationsManager", "Manager", "Admin"].includes(role));
+    const roles = (actor.roles || []).map((role) => role.trim().toLowerCase());
+    const canOperate = roles.some((role) => [
+      "dispatcher",
+      "l1",
+      "l2",
+      "l3",
+      "regionallead",
+      "operationsmanager",
+      "agent",
+      "manager",
+      "admin",
+      "systemadmin",
+    ].includes(role));
+    const canApprove = roles.some((role) => [
+      "regionallead",
+      "operationsmanager",
+      "manager",
+      "admin",
+      "systemadmin",
+    ].includes(role));
     const status = ticket.status;
 
     const isTerminal = status === "Closed" || status === "Cancelled";

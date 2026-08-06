@@ -58,6 +58,9 @@ export function serializeTicketUpdate(
   const result: Record<string, unknown> = {};
   if (changes.status) {
     result[TICKET_FIELDS.status] = changes.status;
+    if (changes.status === "PendingApproval" && changes.approvalStatus === undefined) {
+      result[TICKET_FIELDS.approvalStatus] = "Pending";
+    }
     if (changes.status !== "Waiting" && changes.waitingReason === undefined) {
       result[TICKET_FIELDS.waitingReason] = null;
     }

@@ -131,5 +131,16 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(result.canClose).toBe(true);
       expect(result.canWork).toBe(false);
     });
+
+    it("recognizes the persisted SystemAdmin role for approval actions", async () => {
+      const capabilities = new SharePointTicketWorkflowCapabilities();
+      const result = await capabilities.get(
+        { userId: "admin@ctin.vn", email: "admin@ctin.vn", roles: ["SystemAdmin"] },
+        { id: 1, ticketNumber: "TKT-001", status: "PendingApproval" } as any,
+      );
+
+      expect(result.canApprove).toBe(true);
+      expect(result.canReject).toBe(true);
+    });
   });
 });

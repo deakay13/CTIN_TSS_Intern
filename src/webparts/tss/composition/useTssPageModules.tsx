@@ -8,6 +8,7 @@ import { useFrmPageModule } from "./modules/frmModule";
 import { useMdmPageModule } from "./modules/mdmModule";
 import { usePlatformPageModule } from "./modules/platformModule";
 import { useSlaPageModule } from "./modules/slaModule";
+import { useTktPageModule } from "./modules/tktModule";
 import { ROUTES } from "../routing/routes";
 
 /**
@@ -21,6 +22,7 @@ export const useTssPageModules = (
   const runtime = useTssRuntime(context, currentUser);
   const modules = [
     usePlatformPageModule(context, currentUser, runtime),
+    useTktPageModule(context, currentUser, runtime),
     useAdmPageModule(runtime, context),
     useMdmPageModule(runtime, context),
     useSlaPageModule(runtime),

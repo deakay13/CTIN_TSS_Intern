@@ -26,7 +26,6 @@ export interface ITicketTriageStepProps {
   slaConfigurationError?: string;
   canAssign?: boolean;
   canOverrideSla?: boolean;
-  onEditTicket?(): void;
   onClose(): void;
   onSubmitTriage(values: ITriageFormValues): Promise<void> | void;
   onContinueToAssign(): void;
@@ -43,7 +42,6 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   slaConfigurationError,
   canAssign = true,
   canOverrideSla = false,
-  onEditTicket,
   onClose,
   onSubmitTriage,
   onContinueToAssign,
@@ -75,7 +73,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   return (
     <div className={styles.stepContentBox}>
       {/* 1. Tóm tắt Dữ liệu Ticket */}
-      <TicketDataSummaryCard ticket={ticket} onEditTicket={onEditTicket} />
+      <TicketDataSummaryCard ticket={ticket} />
 
       {/* 2. Phân loại Kỹ thuật */}
       <TicketTechnicalClassificationForm

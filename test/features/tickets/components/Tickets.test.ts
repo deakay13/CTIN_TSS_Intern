@@ -87,7 +87,7 @@ describe("Tickets", () => {
     expect(onQueueChange).toHaveBeenCalledWith("all");
   });
 
-  it("refreshes before a workflow action and replaces the panel ticket with the latest version", async () => {
+  it("opens a workflow action immediately and accepts a newer Ticket version from the queue", async () => {
     const onRetry = jest.fn();
     const firstVersion = [{ ...tickets[0], version: '\"3\"', status: "InProgress" as const }];
     const latestVersion = [{ ...tickets[0], version: '\"4\"', status: "InProgress" as const }];
@@ -105,7 +105,7 @@ describe("Tickets", () => {
       renderer.root.findByProps({ "data-component": "ticket-queue" }).props.onActionTicket(firstVersion[0], "resolve");
     });
 
-    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onRetry).not.toHaveBeenCalled();
     expect(renderer.root.findByProps({ "data-component": "ticket-action-panel" }).props.ticket.version).toBe('\"3\"');
 
     await act(async () => {

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toTicketUserMessage } from "./ticketUserMessage";
 import type { TicketSeverity } from "@features/supportCore";
 import type { ITicket } from "../models/ITicket";
 import type { ITicketCategoryOption, ITicketTriageOption } from "../models/ITicketTriage";
@@ -79,7 +80,7 @@ export const useTicketTriageVM = ({
     setIsResolvingSla(true);
     void resolveSlaConfiguration(ticket.supportProjectId, values.severityId)
       .catch((error: unknown) => {
-        if (!disposed) setSlaResolutionError(error instanceof Error ? error.message : String(error));
+        if (!disposed) setSlaResolutionError(toTicketUserMessage(error, "Không thể xác định SLA cho phiếu yêu cầu."));
       })
       .then((resolved) => {
         if (!disposed && resolved) setSlaResolution(resolved);

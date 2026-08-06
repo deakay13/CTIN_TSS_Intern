@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 
 import { ActionButton } from "@core/ui/buttons";
 import { ConfirmDialog } from "@core/ui/fields";
@@ -40,7 +41,7 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
       setIsConfirmOpen(false);
       onSuccess(`${submitLabel} thành công.`);
     } catch (error) {
-      onError(error instanceof Error ? error.message : `Không thể ${submitLabel.toLowerCase()}.`);
+      onError(toTicketUserMessage(error, `Không thể ${submitLabel.toLowerCase()}.`));
     } finally {
       setIsSubmitting(false);
     }
@@ -83,4 +84,3 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
     </div>
   );
 };
-

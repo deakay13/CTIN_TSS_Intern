@@ -1,22 +1,22 @@
 
 require("./TicketQueue.module.css");
 const styles = {
-  queue: 'queue_c263aadd',
-  mobileCards: 'mobileCards_c263aadd',
-  ticketLink: 'ticketLink_c263aadd',
-  ticketCard: 'ticketCard_c263aadd',
-  summary: 'summary_c263aadd',
-  assignee: 'assignee_c263aadd',
-  assigneeEmpty: 'assigneeEmpty_c263aadd',
-  badge: 'badge_c263aadd',
-  badgeSuccess: 'badgeSuccess_c263aadd',
-  badgeInfo: 'badgeInfo_c263aadd',
-  badgeWarning: 'badgeWarning_c263aadd',
-  badgeDanger: 'badgeDanger_c263aadd',
-  badgeNeutral: 'badgeNeutral_c263aadd',
-  cardHeader: 'cardHeader_c263aadd',
-  cardMeta: 'cardMeta_c263aadd',
-  paginationShell: 'paginationShell_c263aadd'
+  queue: 'queue_aec0888c',
+  mobileCards: 'mobileCards_aec0888c',
+  ticketLink: 'ticketLink_aec0888c',
+  ticketCard: 'ticketCard_aec0888c',
+  summary: 'summary_aec0888c',
+  assignee: 'assignee_aec0888c',
+  assigneeEmpty: 'assigneeEmpty_aec0888c',
+  badge: 'badge_aec0888c',
+  badgeSuccess: 'badgeSuccess_aec0888c',
+  badgeInfo: 'badgeInfo_aec0888c',
+  badgeWarning: 'badgeWarning_aec0888c',
+  badgeDanger: 'badgeDanger_aec0888c',
+  badgeNeutral: 'badgeNeutral_aec0888c',
+  cardHeader: 'cardHeader_aec0888c',
+  cardMeta: 'cardMeta_aec0888c',
+  paginationShell: 'paginationShell_aec0888c'
 };
 
 export default styles;

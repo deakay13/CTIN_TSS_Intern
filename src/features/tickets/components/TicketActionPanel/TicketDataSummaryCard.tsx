@@ -5,12 +5,10 @@ import styles from "./TicketActionPanel.module.scss";
 
 export interface ITicketDataSummaryCardProps {
   ticket: ITicket;
-  onEditTicket?(): void;
 }
 
 export const TicketDataSummaryCard: React.FC<ITicketDataSummaryCardProps> = ({
   ticket,
-  onEditTicket,
 }) => {
   const [isExpanded, setIsExpanded] = React.useState(false);
 
@@ -34,15 +32,6 @@ export const TicketDataSummaryCard: React.FC<ITicketDataSummaryCardProps> = ({
             <Icon iconName={isExpanded ? "ChevronUp" : "ChevronDown"} />
             {isExpanded ? "Thu gọn" : "Xem đầy đủ"}
           </button>
-          {onEditTicket && (
-            <button
-              type="button"
-              className={styles.textBtnPrimary}
-              onClick={onEditTicket}
-            >
-              <Icon iconName="Edit" /> Chỉnh sửa
-            </button>
-          )}
         </div>
       </div>
 
