@@ -6,6 +6,7 @@ import { PageState } from "@core/ui/page/PageState";
 import DataTable, { Column } from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DropdownField from "@core/ui/fields/DropdownField";
+import FeatureDropdownField from "../components/FeatureDropdownField";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import EditButton from "@core/ui/buttons/EditButton";
 import ActionButton from "@core/ui/buttons/ActionButton";
@@ -133,7 +134,7 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
       title: "Nhóm dịch vụ",
       width: "180px",
       sortAccessor: (item) => item.serviceGroup || "",
-      render: (item) => item.serviceGroup || "Hỗ trợ Kỹ thuật HTKT",
+      render: (item) => item.serviceGroup || "Warranty",
     },
     {
       id: "isActive",
@@ -153,7 +154,7 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
             whiteSpace: "nowrap",
           }}
         >
-          {item.isActive ? "Đang áp dụng" : "Ngưng áp dụng"}
+          {item.isActive ? "Hoạt động" : "Không hoạt động"}
         </span>
       ),
     },
@@ -174,8 +175,8 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
 
   const statusOptions = [
     { value: "all", label: "Tất cả trạng thái" },
-    { value: "active", label: "Đang áp dụng" },
-    { value: "inactive", label: "Ngưng áp dụng" },
+    { value: "active", label: "Hoạt động" },
+    { value: "inactive", label: "Không hoạt động" },
   ];
 
   return (
@@ -200,11 +201,11 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
           <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#0078d4", marginTop: "4px" }}>{totalCount}</div>
         </div>
         <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>ĐANG ÁP DỤNG</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>HOẠT ĐỘNG</div>
           <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#107c41", marginTop: "4px" }}>{activeCount}</div>
         </div>
         <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>NGƯNG ÁP DỤNG</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>KHÔNG HOẠT ĐỘNG</div>
           <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#a80000", marginTop: "4px" }}>{inactiveCount}</div>
         </div>
       </div>
@@ -304,7 +305,7 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
 
             {selectedStatus !== "all" && (
               <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-                Trạng thái: <strong>{selectedStatus === "active" ? "Đang áp dụng" : "Ngưng áp dụng"}</strong>
+                Trạng thái: <strong>{selectedStatus === "active" ? "Hoạt động" : "Không hoạt động"}</strong>
                 <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
               </span>
             )}
@@ -375,8 +376,8 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
           code: row.code || "",
           name: row.name || "",
           region: row.region || "Toàn quốc",
-          serviceGroup: row.serviceGroup || "Hỗ trợ Kỹ thuật HTKT",
-          isActive: row.status ? !row.status.toLowerCase().includes("ngưng") : true,
+          serviceGroup: row.serviceGroup || "Warranty",
+          isActive: row.status ? row.status.toLowerCase() === "hoạt động" : true,
         });
 
         if (!saved) {
@@ -536,7 +537,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
       title: "Nhóm dịch vụ",
       width: "180px",
       sortAccessor: (item) => item.serviceGroup || "",
-      render: (item) => item.serviceGroup || "Hỗ trợ Kỹ thuật HTKT",
+      render: (item) => item.serviceGroup || "Warranty",
     },
     {
       id: "isActive",
@@ -556,7 +557,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
             whiteSpace: "nowrap",
           }}
         >
-          {item.isActive ? "Đang áp dụng" : "Ngưng áp dụng"}
+          {item.isActive ? "Hoạt động" : "Không hoạt động"}
         </span>
       ),
     },
@@ -609,8 +610,8 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
 
   const statusOptions = [
     { value: "all", label: "Tất cả trạng thái" },
-    { value: "active", label: "Đang áp dụng" },
-    { value: "inactive", label: "Ngưng áp dụng" },
+    { value: "active", label: "Hoạt động" },
+    { value: "inactive", label: "Không hoạt động" },
   ];
 
   const serviceGroupFormOptions = [
@@ -641,11 +642,11 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
           <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#0078d4", marginTop: "4px" }}>{totalCount}</div>
         </div>
         <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>ĐANG ÁP DỤNG</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>HOẠT ĐỘNG</div>
           <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#107c41", marginTop: "4px" }}>{activeCount}</div>
         </div>
         <div style={{ background: "#ffffff", padding: isMobile ? "12px 16px" : "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>NGƯNG ÁP DỤNG</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>KHÔNG HOẠT ĐỘNG</div>
           <div style={{ fontSize: isMobile ? "22px" : "26px", fontWeight: 700, color: "#a80000", marginTop: "4px" }}>{inactiveCount}</div>
         </div>
       </div>
@@ -806,7 +807,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
 
             {selectedStatus !== "all" && (
               <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-                Trạng thái: <strong>{selectedStatus === "active" ? "Đang áp dụng" : "Ngưng áp dụng"}</strong>
+                Trạng thái: <strong>{selectedStatus === "active" ? "Hoạt động" : "Không hoạt động"}</strong>
                 <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
               </span>
             )}
@@ -899,15 +900,17 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
               placeholder="VD: Tập đoàn VNPT hoặc Tổng Công ty Viễn thông Mobifone"
               onChange={(val) => setDraft((curr) => ({ ...curr, name: val }))}
             />
-            <DropdownField
+            <FeatureDropdownField
               label="Khu vực"
+              searchable
               value={draft.region}
               options={regionFormOptions}
               onChange={(val) => setDraft((curr) => ({ ...curr, region: val }))}
             />
-            <DropdownField
+            <FeatureDropdownField
               label="Nhóm dịch vụ"
               required
+              searchable
               value={draft.serviceGroup}
               options={serviceGroupFormOptions}
               onChange={(val) => setDraft((curr) => ({ ...curr, serviceGroup: val }))}
@@ -917,7 +920,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
                 checked={draft.isActive}
                 onChange={(_, checked) => setDraft((curr) => ({ ...curr, isActive: !!checked }))}
               />
-              <span style={{ fontSize: "14px", fontWeight: 500 }}>Kích hoạt hồ sơ khách hàng (Đang áp dụng)</span>
+              <span style={{ fontSize: "14px", fontWeight: 500 }}>Kích hoạt hồ sơ khách hàng (Hoạt động)</span>
             </div>
           </div>
         </form>

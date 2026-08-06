@@ -278,7 +278,6 @@ const parseExcelDate = (val: any): Date => {
 
   // Filters state
   const [searchTerm, setSearchTerm] = React.useState("");
-  const [selectedProjectId, setSelectedProjectId] = React.useState("");
   const [selectedTechGroup, setSelectedTechGroup] = React.useState("");
   const [selectedVendor, setSelectedVendor] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
@@ -307,7 +306,7 @@ const parseExcelDate = (val: any): Date => {
         if (isMounted) setProjects(items || []);
       })
       .catch((error: unknown) => {
-        if (isMounted) setFormError(error instanceof Error ? error.message : "Không thể tải danh sách hợp đồng/dự án.");
+        if (isMounted) setFormError(error instanceof Error ? error.message : "Không thể tải danh sách mã hợp đồng.");
       });
 
     catalog
@@ -359,7 +358,7 @@ const parseExcelDate = (val: any): Date => {
   const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     if (!draft.assetCode.trim() || !draft.assetName.trim() || !draft.supportProjectId || !draft.assetType.trim() || !draft.serialNumber.trim() || !draft.vendorName.trim() || !draft.partNumber.trim()) {
-      setFormError("Vui lòng nhập đầy đủ mã, tên thiết bị, dự án, loại, số serial number, hãng và part number.");
+      setFormError("Vui lòng nhập đầy đủ mã, tên thiết bị, mã hợp đồng, loại, số serial number, hãng và part number.");
       return;
     }
     const isEditMode = !!editingId;
@@ -373,12 +372,8 @@ const parseExcelDate = (val: any): Date => {
     }
 
     if (startObj && endObj) {
-      if (startObj > endObj) {
-        setFormError("Ngày bắt đầu bảo hành không được lớn hơn ngày kết thúc bảo hành.");
-        return;
-      }
-      if (endObj < startObj) {
-        setFormError("Ngày hết hạn bảo hành không được nhỏ hơn ngày bắt đầu bảo hành.");
+      if (endObj <= startObj) {
+        setFormError("Ngày hết hạn bảo hành phải lớn hơn ngày bắt đầu bảo hành.");
         return;
       }
     }
@@ -683,9 +678,10 @@ const parseExcelDate = (val: any): Date => {
         asset.assetCode.toLowerCase().includes(term) ||
         (asset.assetName && asset.assetName.toLowerCase().includes(term)) ||
         asset.serialNumber.toLowerCase().includes(term) ||
-        (asset.partNumber && asset.partNumber.toLowerCase().includes(term));
+        (asset.partNumber && asset.partNumber.toLowerCase().includes(term)) ||
+        (asset.supportProjectId && String(asset.supportProjectId).toLowerCase().includes(term)) ||
+        (asset.supportProjectId && String(projectMap.get(asset.supportProjectId) || "").toLowerCase().includes(term));
 
-      const matchProject = !selectedProjectId || asset.supportProjectId === Number(selectedProjectId);
       const matchTechGroup = !selectedTechGroup || asset.techGroup === selectedTechGroup;
       const matchVendor = !selectedVendor || asset.vendorName === selectedVendor;
       const matchStatus = selectedStatus === "all" ? true : asset.status === selectedStatus;
@@ -701,9 +697,9 @@ const parseExcelDate = (val: any): Date => {
       const matchStartDate = !filterStart || (assetDate ? assetDate >= filterStart : true);
       const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
 
-      return matchSearch && matchProject && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
+      return matchSearch && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [vm.records, debouncedSearchTerm, selectedProjectId, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate]);
+  }, [vm.records, debouncedSearchTerm, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate, projectMap]);
 
   const assetPagination = usePagination(filteredAssets, 10);
 
@@ -788,11 +784,11 @@ const parseExcelDate = (val: any): Date => {
     },
     {
       id: "supportProjectId",
-      title: "Dự án / Hợp đồng",
+      title: "Mã hợp đồng",
       width: "160px",
       sortAccessor: (item) => projectMap.get(item.supportProjectId) || "",
       render: (item) => {
-        const code = projectMap.get(item.supportProjectId) || (item.supportProjectId ? `Dự án #${item.supportProjectId}` : undefined);
+        const code = projectMap.get(item.supportProjectId) || (item.supportProjectId ? `Mã hợp đồng #${item.supportProjectId}` : undefined);
         return code ? (
           <span style={{ fontWeight: 600, color: "#0078d4" }}>{code}</span>
         ) : (
@@ -1053,17 +1049,13 @@ const parseExcelDate = (val: any): Date => {
     return () => { isMounted = false; };
   }, [catalog]);
 
-  const projectOptions = [
-    { value: "", label: "Tất cả dự án" },
-    ...projects.map((p) => ({ value: String(p.id), label: `${p.code}${p.customerName ? ` (${p.customerName})` : ""}` })),
-  ];
 
   const projectFormOptions = React.useMemo(() => {
     const opts = projects.map((p) => ({ value: String(p.id), label: `${p.code}${p.customerName ? ` (${p.customerName})` : ""}` }));
     if (draft.supportProjectId && !opts.some((o) => o.value === String(draft.supportProjectId))) {
-      opts.unshift({ value: String(draft.supportProjectId), label: `Dự án #${draft.supportProjectId}` });
+      opts.unshift({ value: String(draft.supportProjectId), label: `Mã hợp đồng #${draft.supportProjectId}` });
     }
-    return [{ value: "", label: "Chọn hợp đồng / dự án" }, ...opts];
+    return [{ value: "", label: "Chọn mã hợp đồng" }, ...opts];
   }, [projects, draft.supportProjectId]);
 
   const allDeviceTypes = Array.from(new Set([...dynamicDeviceTypes, ...uniqueTypes]));
@@ -1215,15 +1207,7 @@ const parseExcelDate = (val: any): Date => {
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
-              placeholder="Mã thiết bị, tên thiết bị, Serial Number (S/N) và Part Number (P/N)"
-            />
-          </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 110px", minWidth: isMobile ? "100%" : "100px" }}>
-            <DropdownField
-              label="Dự án / Hợp đồng"
-              value={selectedProjectId}
-              options={projectOptions}
-              onChange={setSelectedProjectId}
+              placeholder="Mã/Tên thiết bị, S/N, P/N, Mã hợp đồng"
             />
           </div>
           {uniqueTechGroups.length > 0 && (
@@ -1271,7 +1255,7 @@ const parseExcelDate = (val: any): Date => {
         </div>
 
         {/* Active Filter Tags Bar */}
-        {(!!searchTerm.trim() || !!selectedProjectId || !!selectedTechGroup || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate) && (
+        {(!!searchTerm.trim() || !!selectedTechGroup || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate) && (
           <div
             style={{
               display: "flex",
@@ -1292,13 +1276,6 @@ const parseExcelDate = (val: any): Date => {
               <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
                 Từ khóa: <strong>"{searchTerm}"</strong>
                 <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ khóa">✕</button>
-              </span>
-            )}
-
-            {selectedProjectId && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-                Dự án: <strong>{projectMap.get(selectedProjectId) || selectedProjectId}</strong>
-                <button onClick={() => setSelectedProjectId("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa dự án">✕</button>
               </span>
             )}
 
@@ -1340,7 +1317,6 @@ const parseExcelDate = (val: any): Date => {
             <button
               onClick={() => {
                 setSearchTerm("");
-                setSelectedProjectId("");
                 setSelectedTechGroup("");
                 setSelectedVendor("");
                 setSelectedStatus("all");
@@ -1393,7 +1369,7 @@ const parseExcelDate = (val: any): Date => {
                 S/N: <span style={{ fontWeight: 600, color: "#0078d4" }}>{exactSnLookupAsset.serialNumber}</span> - {exactSnLookupAsset.assetName || exactSnLookupAsset.assetCode}
               </div>
               <div style={{ fontSize: "13px", color: "#605e5c", marginTop: "4px" }}>
-                Hợp đồng/Dự án: <strong>{projectMap.get(exactSnLookupAsset.supportProjectId) || exactSnLookupAsset.supportProjectId}</strong> | Vị trí: <strong>{exactSnLookupAsset.installationLocation || "Chưa cập nhật"}</strong> | Bảo hành: <strong>{formatDateDisplay(exactSnLookupAsset.warrantyEndAt)}</strong>
+                Mã hợp đồng: <strong>{projectMap.get(exactSnLookupAsset.supportProjectId) || exactSnLookupAsset.supportProjectId}</strong> | Vị trí: <strong>{exactSnLookupAsset.installationLocation || "Chưa cập nhật"}</strong> | Bảo hành: <strong>{formatDateDisplay(exactSnLookupAsset.warrantyEndAt)}</strong>
               </div>
             </div>
             <ActionButton
@@ -1637,7 +1613,7 @@ const parseExcelDate = (val: any): Date => {
               onChange={(val) => setDraft((curr) => ({ ...curr, assetName: val }))}
             />
             <DropdownField
-              label="Dự án / Hợp đồng"
+              label="Mã hợp đồng"
               required
               value={String(draft.supportProjectId)}
               options={projectFormOptions}
@@ -1692,7 +1668,11 @@ const parseExcelDate = (val: any): Date => {
             <DateField
               label="Ngày hết hạn bảo hành"
               value={draft.warrantyEndAt}
-              minDate={parseDateFilter(draft.warrantyStartAt) || new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())}
+              minDate={
+                parseDateFilter(draft.warrantyStartAt) 
+                  ? new Date(parseDateFilter(draft.warrantyStartAt)!.getTime() + 86400000) 
+                  : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
+              }
               onChange={(val) => setDraft((curr) => ({ ...curr, warrantyEndAt: val }))}
             />
             <DropdownField
