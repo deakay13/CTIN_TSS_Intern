@@ -16,7 +16,14 @@ import type {
   TicketSlaEventType,
 } from "../models/ITicketSlaLifecycle";
 
-interface ILookupValue { Id: number; Title?: string; TicketCode?: string; }
+interface ILookupValue {
+  Id: number;
+  Title?: string;
+  TicketCode?: string;
+  ProjectId?: ILookupValue;
+  ProjectCode?: string;
+  ProjectName?: string;
+}
 type ITicketSlaEventItem = Record<string, string | number | ILookupValue | undefined>;
 
 const toSharePointEventType = (type: TicketSlaEventType): "START" | "WARN" | "PAUSE" | "RESUME" | "BREACH" | "MET" => {
@@ -25,6 +32,11 @@ const toSharePointEventType = (type: TicketSlaEventType): "START" | "WARN" | "PA
   if (type === "SLA_BREACHED") return "BREACH";
   if (type === "SLA_MET") return "MET";
   if (type === "SLA_RESUMED") return "RESUME";
+  // The live EventType choice predates milestone events. Keep the durable
+  // choice valid and retain the exact milestone in NewValueJson/auditJson.
+  if (type === "ONSITE_RECORDED" || type === "WORKAROUND_RECORDED" ||
+    type === "TICKET_RESOLVED" || type === "TICKET_CLOSED" ||
+    type === "TICKET_REOPENED" || type === "TICKET_CANCELLED") return "START";
   return "PAUSE";
 };
 

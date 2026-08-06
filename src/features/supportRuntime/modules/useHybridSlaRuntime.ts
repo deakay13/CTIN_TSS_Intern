@@ -12,6 +12,8 @@ import {
   SlaPolicyAdministrationRepository,
   SlaWarningPolicyRepository,
   SharePointSlaNotificationRepository,
+  SlaTicketIntegrationService,
+  SlaTicketResolutionFacade,
   TicketSlaEventRepository,
   TicketSlaRepository,
 } from "@features/supportSla";
@@ -42,6 +44,22 @@ export const useHybridSlaRuntime = (
     [mappingRepository, policyRepository],
   );
   const slaPolicies = useMockSlaPolicySnapshot(slaPolicyCatalog);
+  const calendarRepository = React.useMemo(
+    () => new BusinessCalendarRepository(context),
+    [context],
+  );
+  const ticketSlaFacade = React.useMemo(() => {
+    const snapshots = new TicketSlaRepository(context);
+    const events = new TicketSlaEventRepository(context);
+    return new SlaTicketResolutionFacade(
+      new SlaTicketIntegrationService(snapshots, events),
+      {
+        getPolicies: () => policyRepository.getAll(),
+        getMappings: () => mappingRepository.getAll(),
+        calendars: calendarRepository,
+      },
+    );
+  }, [calendarRepository, context, mappingRepository, policyRepository]);
   const slaCalendarProvider = React.useMemo(
     () => new MockSlaCalendarProvider(getMockBusinessCalendars()),
     [],
@@ -50,7 +68,7 @@ export const useHybridSlaRuntime = (
     return new SharePointSlaAdministrationDataSource({
       policies: policyRepository,
       warnings: new SlaWarningPolicyRepository(context),
-      calendars: new BusinessCalendarRepository(context),
+      calendars: calendarRepository,
       mappings: mappingRepository,
       ticketWorkspace: new SharePointSlaTicketAdministrationWorkspace(
         new SharePointSlaTicketReader(context),
@@ -58,17 +76,18 @@ export const useHybridSlaRuntime = (
         new TicketSlaEventRepository(context),
         policyRepository,
         mappingRepository,
-        new BusinessCalendarRepository(context),
+        calendarRepository,
       ),
       notifications: new SharePointSlaNotificationRepository(context),
     });
-  }, [context, mappingRepository, policyRepository]);
+  }, [calendarRepository, context, mappingRepository, policyRepository]);
 
   return {
     slaCalendarProvider,
     slaAdministrationDataSource,
     slaPolicies,
     slaPolicyCatalog,
+    slaTicketFacade: ticketSlaFacade,
   };
 };
 

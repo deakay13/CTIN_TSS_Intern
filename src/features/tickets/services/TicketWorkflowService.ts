@@ -11,6 +11,7 @@ import type {
   TicketStatus,
 } from "@features/supportCore";
 import type { ISlaPolicy } from "@features/supportSla";
+import type { SlaTicketResolutionFacade } from "@features/supportSla";
 import {
   SLA_PAUSE_REASONS,
   type ISlaProjectionCalendar,
@@ -62,6 +63,8 @@ export interface ITriageTicketCommand {
   slaCalendar?: ISlaProjectionCalendar;
   assetId?: number;
   occurredAt?: Date;
+  priority?: number;
+  ticketType?: string;
 }
 
 export interface IAssignTicketCommand {
@@ -95,6 +98,7 @@ export default class TicketWorkflowService {
     private readonly tickets: ITicketRepository,
     private readonly events: ITicketEventRepository,
     private readonly slaProjection?: TicketSlaProjectionService,
+    private readonly slaTicketFacade?: SlaTicketResolutionFacade,
   ) {}
 
   public async triage(command: ITriageTicketCommand): Promise<ITicket> {
@@ -112,7 +116,18 @@ export default class TicketWorkflowService {
     }
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, "TriageTicket");
     this.ensureTransition(ticket.status, "Triaged");
-    const sla = this.projectSlaAtTriage(command);
+    const sla = this.slaTicketFacade
+      ? (await this.slaTicketFacade.resolveAndStart({
+        ticketId: ticket.id,
+        ticketCode: ticket.ticketNumber,
+        projectId: command.supportProjectId,
+        severityId: command.slaPolicy.severityId,
+        priority: command.priority,
+        ticketType: command.ticketType,
+        openedAt: command.occurredAt || new Date(),
+        actor: command.actor.email,
+      })).snapshot.projection
+      : this.projectSlaAtTriage(command);
 
     return this.mutate(ticket, command.actor, "Triaged", {
       status: "Triaged",

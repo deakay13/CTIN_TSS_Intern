@@ -45,7 +45,12 @@ export interface ISlaTicketReader {
   updateSla(
     ticketId: number,
     sla: ITicketSla,
-    actuals?: { firstResponseAt?: Date; resolvedAt?: Date },
+    actuals?: {
+      firstResponseAt?: Date;
+      onsiteAt?: Date;
+      workaroundAt?: Date;
+      resolvedAt?: Date;
+    },
   ): Promise<void>;
 }
 
@@ -116,11 +121,18 @@ implements ISlaTicketReader {
   public async updateSla(
     ticketId: number,
     sla: ITicketSla,
-    actuals?: { firstResponseAt?: Date; resolvedAt?: Date },
+    actuals?: {
+      firstResponseAt?: Date;
+      onsiteAt?: Date;
+      workaroundAt?: Date;
+      resolvedAt?: Date;
+    },
   ): Promise<void> {
     await this.updateItem(this.listTitle(), ticketId, {
       [FIELDS.slaSnapshot]: JSON.stringify(sla),
       [FIELDS.firstResponse]: actuals?.firstResponseAt?.toISOString(),
+      [FIELDS.onsite]: actuals?.onsiteAt?.toISOString(),
+      [FIELDS.workaround]: actuals?.workaroundAt?.toISOString(),
       [FIELDS.resolved]: actuals?.resolvedAt?.toISOString(),
     });
   }

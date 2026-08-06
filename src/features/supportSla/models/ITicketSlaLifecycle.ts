@@ -26,7 +26,12 @@ export const TICKET_SLA_EVENT_TYPES = [
   "SLA_STARTED",
   "SLA_NOT_CONFIGURED",
   "FIRST_RESPONSE_RECORDED",
+  "ONSITE_RECORDED",
+  "WORKAROUND_RECORDED",
   "TICKET_RESOLVED",
+  "TICKET_CLOSED",
+  "TICKET_REOPENED",
+  "TICKET_CANCELLED",
   "SLA_WARNING",
   "SLA_AT_RISK",
   "SLA_BREACHED",
@@ -52,8 +57,11 @@ export interface ITicketSlaCalendarSnapshot {
 
 export interface ITicketSlaActuals {
   firstResponseAt?: Date;
+  onsiteAt?: Date;
+  workaroundAt?: Date;
   responseMinutesActual?: number;
   resolvedAt?: Date;
+  closedAt?: Date;
   resolutionMinutesActual?: number;
 }
 
@@ -63,6 +71,9 @@ export interface ITicketSlaSnapshot {
   ticketCode: string;
   /** Immutable SharePoint definition lookup used to rehydrate the snapshot after refresh. */
   policyId?: number;
+  policyCode?: string;
+  policyVersion?: number;
+  slaCodeVersion?: string;
   projectId: number;
   /** SharePoint ProjectId lookup display value (ProjectCode). */
   projectCode?: string;
@@ -114,6 +125,8 @@ export interface IStartTicketSlaInput {
   severity: TicketSeverity;
   openedAt: Date;
   actor: string;
+  priority?: number;
+  ticketType?: string;
   policies: readonly ISlaPolicyAdministrationRecord[];
   mappings: readonly ISlaProjectSlaMapping[];
   projectionCalendar?: ISlaProjectionCalendar;

@@ -23,6 +23,7 @@ import type {
   ISlaTicketReader,
   ISlaTicketRecord,
 } from "./SharePointSlaTicketReader";
+import { buildSlaCodeVersion } from "@features/supportSla";
 
 const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
   snapshot: {
@@ -116,6 +117,8 @@ implements ISlaTicketAdministrationWorkspace {
         saved.snapshot.projection,
         {
           firstResponseAt: saved.snapshot.actuals.firstResponseAt,
+          onsiteAt: saved.snapshot.actuals.onsiteAt,
+          workaroundAt: saved.snapshot.actuals.workaroundAt,
           resolvedAt: saved.snapshot.actuals.resolvedAt,
         },
       );
@@ -153,6 +156,8 @@ implements ISlaTicketAdministrationWorkspace {
       actuals: {
         ...stored.actuals,
         firstResponseAt: ticket.firstResponseAt || stored.actuals.firstResponseAt,
+        onsiteAt: ticket.onsiteAt || stored.actuals.onsiteAt,
+        workaroundAt: ticket.workaroundAt || stored.actuals.workaroundAt,
         resolvedAt: ticket.resolvedAt || stored.actuals.resolvedAt,
       },
       createdAt: ticket.sla?.startedAt || stored.createdAt,
@@ -271,8 +276,12 @@ implements ISlaTicketAdministrationWorkspace {
     const source = value as Record<string, unknown>;
     const result: ITicketSlaSnapshot["actuals"] = {};
     const firstResponseAt = this.parseDate(source.firstResponseAt);
+    const onsiteAt = this.parseDate(source.onsiteAt);
+    const workaroundAt = this.parseDate(source.workaroundAt);
     const resolvedAt = this.parseDate(source.resolvedAt);
     if (firstResponseAt) result.firstResponseAt = firstResponseAt;
+    if (onsiteAt) result.onsiteAt = onsiteAt;
+    if (workaroundAt) result.workaroundAt = workaroundAt;
     if (resolvedAt) result.resolvedAt = resolvedAt;
     if (typeof source.responseMinutesActual === "number") {
       result.responseMinutesActual = source.responseMinutesActual;
@@ -397,6 +406,9 @@ implements ISlaTicketAdministrationWorkspace {
       ticketId: ticket.id,
       ticketCode: ticket.ticketCode,
       policyId: ticket.sla.policy.id,
+      policyCode: ticket.sla.policy.code,
+      policyVersion: ticket.sla.policy.version,
+      slaCodeVersion: buildSlaCodeVersion(ticket.sla.policy.code, ticket.sla.policy.version),
       projectId: ticket.projectId,
       projectCode: ticket.projectCode,
       projectName: ticket.projectName,
@@ -405,6 +417,8 @@ implements ISlaTicketAdministrationWorkspace {
       projection: ticket.sla,
       actuals: {
         firstResponseAt: ticket.firstResponseAt,
+        onsiteAt: ticket.onsiteAt,
+        workaroundAt: ticket.workaroundAt,
         resolvedAt: ticket.resolvedAt,
       },
       pauseHistory: [],

@@ -17,6 +17,7 @@ import type {
 } from "../models/ITicketSlaLifecycle";
 import SlaResolverService from "./SlaResolverService";
 import TicketSlaProjectionService from "./TicketSlaProjectionService";
+import { buildSlaCodeVersion } from "./SlaCodeVersionPolicy";
 
 const MINUTE_IN_MILLISECONDS = 60 * 1000;
 const STATE_PRIORITY: Readonly<Record<TicketSlaLifecycleState, number>> = {
@@ -43,6 +44,8 @@ export default class TicketSlaLifecycleService {
       input.resolveAt || input.openedAt,
       input.policies,
       input.mappings,
+      input.priority,
+      input.ticketType,
     );
     if (resolved.kind === "NotConfigured") {
       const snapshot: ITicketSlaSnapshot = {
@@ -81,6 +84,10 @@ export default class TicketSlaLifecycleService {
     const snapshot: ITicketSlaSnapshot = {
       ticketId: input.ticketId,
       ticketCode: input.ticketCode,
+      policyId: resolved.policy.id,
+      policyCode: resolved.policy.code,
+      policyVersion: resolved.policy.version,
+      slaCodeVersion: buildSlaCodeVersion(resolved.policy.code, resolved.policy.version),
       projectId: input.projectId,
       severity: input.severity,
       state: "OnTrack",
@@ -173,6 +180,39 @@ export default class TicketSlaLifecycleService {
       resolved,
       snapshot,
       this.event(snapshot, state === "Met" ? "SLA_MET" : "SLA_BREACHED", occurredAt, actor, "resolution"),
+    );
+  }
+
+  public recordMilestone(
+    aggregate: ITicketSlaAggregate,
+    milestone: "Onsite" | "Workaround" | "Closed" | "Reopen" | "Cancel",
+    occurredAt: Date,
+    actor: string,
+    calendar?: ISlaProjectionCalendar,
+  ): ITicketSlaAggregate {
+    const snapshot = aggregate.snapshot;
+    const eventType = {
+      Onsite: "ONSITE_RECORDED",
+      Workaround: "WORKAROUND_RECORDED",
+      Closed: "TICKET_CLOSED",
+      Reopen: "TICKET_REOPENED",
+      Cancel: "TICKET_CANCELLED",
+    }[milestone] as TicketSlaEventType;
+    const target = milestone === "Onsite" ? "onsite" : milestone === "Workaround" ? "workaround" : undefined;
+    if (!snapshot.projection) {
+      return this.append(aggregate, { ...snapshot, updatedAt: occurredAt }, this.event(snapshot, eventType, occurredAt, actor, target));
+    }
+    if (occurredAt < snapshot.projection.startedAt) {
+      throw new Error(`${milestone} cannot precede SLA start.`);
+    }
+    const actuals = { ...snapshot.actuals };
+    if (milestone === "Onsite") actuals.onsiteAt = occurredAt;
+    if (milestone === "Workaround") actuals.workaroundAt = occurredAt;
+    if (milestone === "Closed") actuals.closedAt = occurredAt;
+    return this.append(
+      aggregate,
+      { ...snapshot, actuals, updatedAt: occurredAt },
+      this.event({ ...snapshot, actuals, updatedAt: occurredAt }, eventType, occurredAt, actor, target),
     );
   }
 

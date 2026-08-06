@@ -29,6 +29,7 @@ export { default as TicketSlaProjectionService } from "./services/TicketSlaProje
 export { default as SlaMonitoringService } from "./services/SlaMonitoringService";
 export { default as SlaReportingReadModelService } from "./services/SlaReportingReadModelService";
 export { default as SlaTicketIntegrationService } from "./services/SlaTicketIntegrationService";
+export { default as SlaTicketResolutionFacade } from "./services/SlaTicketResolutionFacade";
 export {
   createSlaFeaturePersistence,
   type ISlaFeatureFactoryOptions,
