@@ -13,6 +13,7 @@ import type { IFrmScopeCatalogPort } from "../contracts/IFrmScopeCatalogPort";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
 import { emailVariableValuesFromTicket } from "../models/emailTemplate";
 import { useEmailTemplateVM } from "../viewmodels/useEmailTemplateVM";
+import frmStyles from "../components/DynamicForms.module.scss";
 
 export interface IEmailTemplatePageProps {
   service: EmailTemplateService;
@@ -87,7 +88,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   return (
     <>
       {ticketSamples && (
-        <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
+        <div className={frmStyles.ticketSampleArea}>
           <TicketSamplePicker query={ticketSamples} selectedId={previewSample?.id} onChange={setPreviewSample} label="Ticket thật dùng để xem trước email" />
           {previewSample && (
             <MessageBar messageBarType={MessageBarType.info}>

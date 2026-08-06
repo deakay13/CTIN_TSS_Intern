@@ -3,6 +3,47 @@ import { Icon, IconButton } from "@fluentui/react";
 import { EMAIL_VARIABLE_WHITELIST } from "../../models/emailTemplate";
 import styles from "./EmailVariablePicker.module.scss";
 
+interface IEmailVariableGroup {
+  readonly key: string;
+  readonly label: string;
+  readonly description: string;
+  readonly variables: readonly string[];
+}
+
+const VARIABLE_GROUPS: readonly IEmailVariableGroup[] = [
+  {
+    key: "ticket",
+    label: "Thông tin Ticket",
+    description: "Các trường định danh và trạng thái hiện tại của yêu cầu.",
+    variables: ["TicketNumber", "Summary", "Status", "SeverityCode"],
+  },
+  {
+    key: "people",
+    label: "Người liên quan",
+    description: "Địa chỉ email lấy từ requester và assignee thật của Ticket.",
+    variables: ["RequesterEmail", "AssigneeEmail"],
+  },
+  {
+    key: "outcome",
+    label: "Kết quả xử lý",
+    description: "Thông tin được ghi nhận trong quá trình resolve, close hoặc escalate.",
+    variables: ["ResolutionSummary", "ClosureEvidence", "EscalationLevel", "EscalationReason"],
+  },
+];
+
+const VARIABLE_HINTS: Readonly<Record<string, string>> = {
+  TicketNumber: "Mã Ticket hiển thị cho người dùng",
+  Summary: "Tiêu đề hoặc nội dung tóm tắt yêu cầu",
+  Status: "Trạng thái hiện tại của Ticket",
+  SeverityCode: "Mã mức độ nghiêm trọng",
+  RequesterEmail: "Email người yêu cầu",
+  AssigneeEmail: "Email nhân sự được giao xử lý",
+  ResolutionSummary: "Tóm tắt kết quả xử lý",
+  ClosureEvidence: "Bằng chứng hoàn tất hoặc đóng Ticket",
+  EscalationLevel: "Cấp độ escalation",
+  EscalationReason: "Lý do escalation",
+};
+
 export const EmailVariablePicker: React.FC = () => {
   const [copiedToken, setCopiedToken] = React.useState<string | null>(null);
 
@@ -21,8 +62,8 @@ export const EmailVariablePicker: React.FC = () => {
     <div className={styles.variablePickerCard}>
       <div className={styles.variablePickerHeader}>
         <div>
-          <h2 style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <Icon iconName="Code" style={{ color: "#0078d4" }} />
+          <h2>
+            <Icon iconName="Code" />
             Biến có thể chèn
           </h2>
           <p>Sao chép biến và dán vào tiêu đề hoặc nội dung email.</p>
@@ -31,20 +72,33 @@ export const EmailVariablePicker: React.FC = () => {
           {copiedToken ? `Đã sao chép {{${copiedToken}}}` : ""}
         </span>
       </div>
-      <ul className={styles.chipList}>
-        {EMAIL_VARIABLE_WHITELIST.map((variable) => (
-          <li key={variable} className={styles.chipItem}>
-            <code className={styles.chipToken}>{`{{${variable}}}`}</code>
-            <IconButton
-              iconProps={{ iconName: "Copy" }}
-              title={`Sao chép {{${variable}}}`}
-              ariaLabel={`Sao chép biến {{${variable}}}`}
-              className={styles.chipCopyButton}
-              onClick={() => handleCopy(variable)}
-            />
-          </li>
+      <div className={styles.variableGroups}>
+        {VARIABLE_GROUPS.map((group) => (
+          <section key={group.key} className={styles.variableGroup} aria-labelledby={`email-variable-group-${group.key}`}>
+            <div>
+              <h3 id={`email-variable-group-${group.key}`} className={styles.groupTitle}>{group.label}</h3>
+              <p className={styles.groupHint}>{group.description}</p>
+            </div>
+            <ul className={styles.chipList}>
+              {group.variables.filter((variable) => EMAIL_VARIABLE_WHITELIST.includes(variable as typeof EMAIL_VARIABLE_WHITELIST[number])).map((variable) => (
+                <li key={variable} className={styles.chipItem}>
+                  <div className={styles.chipItemBody}>
+                    <code className={styles.chipToken}>{`{{${variable}}}`}</code>
+                    <span className={styles.variableDescription}>{VARIABLE_HINTS[variable]}</span>
+                  </div>
+                  <IconButton
+                    iconProps={{ iconName: "Copy" }}
+                    title={`Sao chép {{${variable}}}`}
+                    ariaLabel={`Sao chép biến {{${variable}}}`}
+                    className={styles.chipCopyButton}
+                    onClick={() => handleCopy(variable)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
     </div>
   );
 };

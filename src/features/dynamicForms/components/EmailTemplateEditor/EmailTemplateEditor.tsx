@@ -142,8 +142,8 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
             aria-labelledby="frm-email-content-title"
           >
             <div className={styles.contentEditorHeader}>
-              <h2 id="frm-email-content-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <Icon iconName="Edit" style={{ color: "#0078d4" }} />
+              <h2 id="frm-email-content-title" className={styles.sectionHeading}>
+                <Icon iconName="Edit" />
                 Soạn nội dung
               </h2>
               <p>Chỉ dùng văn bản thường và các biến được phép.</p>

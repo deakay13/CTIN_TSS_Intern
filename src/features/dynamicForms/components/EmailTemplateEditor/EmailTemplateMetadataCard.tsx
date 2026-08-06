@@ -103,14 +103,14 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
     <div className={styles.metadataCard} aria-labelledby="email-template-metadata-title">
       <div className={styles.metadataCardHeader}>
         <div>
-          <h2 id="email-template-metadata-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <Icon iconName="Mail" style={{ color: "#0078d4" }} />
+          <h2 id="email-template-metadata-title" className={styles.sectionHeading}>
+            <Icon iconName="Mail" />
             Thông tin mẫu email
           </h2>
           <p>Chọn mẫu và xác định phạm vi áp dụng trước khi soạn nội dung.</p>
         </div>
       </div>
-      <div className={styles.metadataRow}>
+      <div className={styles.metadataRow} data-has-scope-value={scopeType !== "Default" ? "true" : "false"}>
         <div className={styles.templateSelectField}>
           <Dropdown
             label="Loại mẫu email"

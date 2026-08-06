@@ -2,9 +2,7 @@
 @import "../styles/frmMixins";
 
 .variablePickerCard {
-  background: $frm-color-bg-neutral-subtle;
-  border: 1px solid $frm-color-border-neutral;
-  border-radius: $frm-border-radius-md;
+  @include frm-card;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -30,7 +28,14 @@
 
   h2 {
     @include frm-heading-section;
+    align-items: center;
+    display: flex;
+    gap: 6px;
     margin-bottom: 0;
+
+    :global(.ms-Icon) {
+      color: #0078d4;
+    }
   }
 
   p {
@@ -47,10 +52,41 @@
   font-weight: 600;
 }
 
-.chipList {
-  display: flex;
-  flex-wrap: wrap;
+.variableGroups {
+  display: grid;
+  gap: $frm-spacing-md;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
+}
+
+.variableGroup {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  display: grid;
   gap: $frm-spacing-sm;
+  min-width: 0;
+  padding: $frm-spacing-md;
+}
+
+.groupTitle {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.groupHint {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.45;
+  margin: 3px 0 0;
+}
+
+.chipList {
+  display: grid;
+  gap: $frm-spacing-sm;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   list-style: none;
   margin: 0;
   max-width: 100%;
@@ -61,32 +97,54 @@
 
 .chipItem {
   align-items: center;
-  background: $frm-color-chip-bg;
-  border: 1px solid $frm-color-chip-border;
-  border-radius: $frm-border-radius-pill;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
   box-sizing: border-box;
-  color: $frm-color-chip-text;
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   max-width: 100%;
   min-width: 0;
-  padding: 4px $frm-spacing-md;
-  transition: all 0.15s ease-in-out;
+  padding: 8px 8px 8px 10px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 
   &:hover {
-    background: $frm-color-chip-hover-bg;
-    border-color: $frm-color-brand-primary;
+    border-color: #93c5fd;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    transform: translateY(-1px);
   }
 }
 
+.chipItemBody {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
 .chipToken {
+  align-items: center;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 5px;
+  color: #005a9e;
+  display: inline-flex;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  justify-self: start;
   max-width: 100%;
   min-width: 0;
   overflow-wrap: anywhere;
+  padding: 3px 6px;
   word-break: break-word;
+}
+
+.variableDescription {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .chipCopyButton {
@@ -104,11 +162,24 @@
   padding: 2px;
 
   &:hover {
-    background: rgba(0, 90, 158, 0.15);
+    background: #eff6ff;
     color: $frm-color-brand-hover;
   }
 
   &:focus-visible {
     @include frm-focus-ring;
+  }
+}
+
+@include frm-tablet {
+  .variableGroups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@include frm-mobile {
+  .variableGroups,
+  .chipList {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

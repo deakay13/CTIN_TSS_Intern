@@ -158,42 +158,70 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
           </div>
         </div>
         {ticketSamples && (
-          <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
+          <div className={styles.ticketSampleArea}>
             <TicketSamplePicker query={ticketSamples} selectedId={sample?.id} onChange={setSample} />
             {sample && (
-              <div className={styles.card} aria-label="Context Ticket thật">
-                <h2 className={styles.sectionHeading}>Context Ticket thật</h2>
-                <p><strong>{sample.ticketCode}</strong> · {sample.subject}</p>
-                <p>Customer: {sample.customerLabel || sample.customerKey || "Chưa có"} · Project: {sample.projectLabel || sample.projectKey || "Chưa có"}</p>
-                <p>TicketType: {sample.ticketTypeKey || "Chưa có"} · Severity: {sample.severityCode || "Chưa có"} · Status: {sample.statusKey}</p>
+              <div className={`${styles.card} ${styles.previewContextCard}`} aria-label="Context Ticket thật">
+                <div className={styles.previewContextHeader}>
+                  <div>
+                    <h2 className={styles.previewContextTitle}>Context Ticket thật</h2>
+                    <p className={styles.previewContextMeta}>
+                      <strong>{sample.ticketCode}</strong> · {sample.subject}
+                    </p>
+                  </div>
+                </div>
+                <dl className={styles.previewContextGrid}>
+                  <div className={styles.previewContextItem}>
+                    <dt>Customer</dt>
+                    <dd>{sample.customerLabel || sample.customerKey || "Chưa có"}</dd>
+                  </div>
+                  <div className={styles.previewContextItem}>
+                    <dt>Project</dt>
+                    <dd>{sample.projectLabel || sample.projectKey || "Chưa có"}</dd>
+                  </div>
+                  <div className={styles.previewContextItem}>
+                    <dt>TicketType · Severity · Status</dt>
+                    <dd>{sample.ticketTypeKey || "Chưa có"} · {sample.severityCode || "Chưa có"} · {sample.statusKey}</dd>
+                  </div>
+                </dl>
               </div>
             )}
-            <div className={styles.card} aria-label="Resolver diagnostics">
-              <h2 className={styles.sectionHeading}>Resolver diagnostics</h2>
+            <div className={`${styles.card} ${styles.previewContextCard}`} aria-label="Chẩn đoán chọn mẫu">
+              <div className={styles.previewContextHeader}>
+                <div>
+                  <h2 className={styles.previewContextTitle}>Chẩn đoán chọn mẫu</h2>
+                  <p className={styles.previewContextMeta}>Thông tin giải thích cách chọn template cho context hiện tại.</p>
+                </div>
+              </div>
               {diagnosticsError && <p role="alert">Không thể đọc diagnostics: {diagnosticsError}</p>}
-              {!diagnostics && !diagnosticsError && <p>Chọn Ticket thật để xem kết quả resolver.</p>}
+              {!diagnostics && !diagnosticsError && <p className={styles.previewContextMeta}>Chọn Ticket thật để xem kết quả resolver.</p>}
               {diagnostics && (
-                <dl style={{ display: "grid", gap: 6, margin: 0 }}>
-                  <div><dt>Template được chọn</dt><dd>{diagnostics.selectedTemplateCode || "Không có"} {diagnostics.selectedVersion ? `v${diagnostics.selectedVersion}` : ""}</dd></div>
-                  <div><dt>Scope match</dt><dd>{diagnostics.selectedScopeType || "Không có"}{diagnostics.selectedScopeValueKey ? ` · ${diagnostics.selectedScopeValueKey}` : ""}</dd></div>
-                  <div><dt>Priority</dt><dd>{diagnostics.priority === undefined ? "—" : diagnostics.priority}</dd></div>
-                  <div><dt>Default fallback</dt><dd>{diagnostics.usedDefaultFallback ? "Có" : "Không"}</dd></div>
-                  <div><dt>Conflict</dt><dd>{diagnostics.conflictTemplateKeys.length ? diagnostics.conflictTemplateKeys.join(", ") : "Không"}</dd></div>
+                <dl className={styles.previewContextGrid}>
+                  <div className={styles.previewContextItem}><dt>Template được chọn</dt><dd>{diagnostics.selectedTemplateCode || "Không có"} {diagnostics.selectedVersion ? `v${diagnostics.selectedVersion}` : ""}</dd></div>
+                  <div className={styles.previewContextItem}><dt>Scope match</dt><dd>{diagnostics.selectedScopeType || "Không có"}{diagnostics.selectedScopeValueKey ? ` · ${diagnostics.selectedScopeValueKey}` : ""}</dd></div>
+                  <div className={styles.previewContextItem}><dt>Priority</dt><dd>{diagnostics.priority === undefined ? "—" : diagnostics.priority}</dd></div>
+                  <div className={styles.previewContextItem}><dt>Default fallback</dt><dd>{diagnostics.usedDefaultFallback ? "Có" : "Không"}</dd></div>
+                  <div className={styles.previewContextItem}><dt>Conflict</dt><dd>{diagnostics.conflictTemplateKeys.length ? diagnostics.conflictTemplateKeys.join(", ") : "Không"}</dd></div>
                 </dl>
               )}
             </div>
           </div>
         )}
-        {form.fields.map((field) => (
-          <DynamicFieldRenderer
-            key={field.fieldCode}
-            field={field}
-            value={vm.answers[field.fieldCode]}
-            errorMessage={getFieldErrors(vm.findings, field.fieldCode)}
-            onChange={(value) => vm.setAnswer(field.fieldCode, value as never)}
-            onBlur={() => vm.markTouched(field.fieldCode)}
-          />
-        ))}
+        <section className={styles.fieldCard} aria-labelledby="frm-preview-fields-title">
+          <h2 id="frm-preview-fields-title" className={styles.sectionHeading}>Nhập dữ liệu xem trước</h2>
+          <div className={styles.runtimeForm}>
+            {form.fields.map((field) => (
+              <DynamicFieldRenderer
+                key={field.fieldCode}
+                field={field}
+                value={vm.answers[field.fieldCode]}
+                errorMessage={getFieldErrors(vm.findings, field.fieldCode)}
+                onChange={(value) => vm.setAnswer(field.fieldCode, value as never)}
+                onBlur={() => vm.markTouched(field.fieldCode)}
+              />
+            ))}
+          </div>
+        </section>
         {orphanFindings.length > 0 && (
           <aside className={styles.orphanFindings} role="status" aria-label="Lỗi chung">
             <ul>
@@ -203,10 +231,10 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
             </ul>
           </aside>
         )}
-        <div className={styles.card} aria-label="Response Preview">
-          <h2 className={styles.sectionHeading}>Response Preview</h2>
+        <div className={`${styles.card} ${styles.previewContextCard}`} aria-label="Xem trước Response">
+          <h2 className={styles.sectionHeading}>Xem trước Response</h2>
           <p>Dữ liệu dưới đây chỉ là payload dự kiến; Preview không ghi Form Response vào SharePoint.</p>
-          <pre style={{ margin: 0, maxHeight: 260, overflow: "auto", whiteSpace: "pre-wrap" }}>{JSON.stringify({
+          <pre className={styles.preview}>{JSON.stringify({
             TicketId: sample?.id,
             TemplateCodeVersion: `${form.template.templateCode} v${form.template.version}`,
             ResponseJson: vm.answers,

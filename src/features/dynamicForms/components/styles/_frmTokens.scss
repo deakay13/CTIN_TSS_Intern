@@ -13,9 +13,13 @@ $frm-spacing-xxl: 24px;
 $frm-touch-target-min: 44px;
 
 // Border Radius
-$frm-border-radius-sm: 2px;
-$frm-border-radius-md: 4px;
-$frm-border-radius-pill: 12px;
+$frm-border-radius-sm: 6px;
+$frm-border-radius-md: 10px;
+$frm-border-radius-pill: 999px;
+
+// Elevation stays restrained so FRM matches the light operational TKT UI.
+$frm-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
+$frm-shadow-focus: 0 0 0 3px rgba(0, 120, 212, 0.16);
 
 // Semantic Colors (Fluent UI Theme Aligned)
 $frm-color-bg-white: #ffffff;

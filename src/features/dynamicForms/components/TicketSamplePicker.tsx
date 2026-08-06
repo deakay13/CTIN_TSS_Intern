@@ -1,6 +1,7 @@
 import * as React from "react";
 import { DefaultButton, Dropdown, MessageBar, MessageBarType, Spinner, SpinnerSize, TextField } from "@fluentui/react";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
+import styles from "./DynamicForms.module.scss";
 
 export interface ITicketSamplePickerProps {
   readonly query: ITicketSampleQueryPort;
@@ -53,47 +54,61 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
   }));
 
   return (
-    <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
-      <TextField
-        label="Tìm Ticket"
-        value={search}
-        onChange={(_event, value) => {
-          setSearch(value || "");
-          setPage(1);
-        }}
-        placeholder="TicketCode, tiêu đề..."
-      />
-      {isLoading && <Spinner size={SpinnerSize.small} label="Đang tải Ticket thật..." />}
+    <div className={styles.ticketPicker}>
+      <div className={styles.ticketPickerControls}>
+        <div className={styles.ticketPickerSearch}>
+          <TextField
+            label="Tìm Ticket"
+            value={search}
+            onChange={(_event, value) => {
+              setSearch(value || "");
+              setPage(1);
+            }}
+            placeholder="TicketCode, tiêu đề..."
+          />
+        </div>
+        <div className={styles.ticketPickerSelect}>
+          <Dropdown
+            label={label}
+            options={options}
+            selectedKey={selectedId === undefined ? undefined : String(selectedId)}
+            disabled={isLoading || options.length === 0}
+            onChange={(_event, option) => {
+              const sample = option ? samples.find((item) => item.id === Number(option.key)) : undefined;
+              onChange(sample);
+            }}
+          />
+        </div>
+      </div>
+      {isLoading && (
+        <div className={styles.ticketPickerStatus} role="status">
+          <Spinner size={SpinnerSize.small} label="Đang tải Ticket thật..." />
+        </div>
+      )}
       {error && (
-        <MessageBar
-          messageBarType={MessageBarType.error}
-          actions={<DefaultButton text="Thử lại" onClick={() => setReloadToken((value) => value + 1)} />}
-        >
-          Không thể tải Ticket thật từ SharePoint: {error}
-        </MessageBar>
+        <div className={styles.ticketPickerStatus}>
+          <MessageBar
+            messageBarType={MessageBarType.error}
+            actions={<DefaultButton text="Thử lại" onClick={() => setReloadToken((value) => value + 1)} />}
+          >
+            Không thể tải Ticket thật từ SharePoint: {error}
+          </MessageBar>
+        </div>
       )}
       {!error && !isLoading && options.length === 0 && (
-        <MessageBar messageBarType={MessageBarType.warning}>
-          Không có Ticket thật phù hợp với điều kiện tìm kiếm.
-        </MessageBar>
+        <div className={styles.ticketPickerStatus}>
+          <MessageBar messageBarType={MessageBarType.warning}>
+            Không có Ticket thật phù hợp với điều kiện tìm kiếm.
+          </MessageBar>
+        </div>
       )}
-      <Dropdown
-        label={label}
-        options={options}
-        selectedKey={selectedId === undefined ? undefined : String(selectedId)}
-        disabled={isLoading || options.length === 0}
-        onChange={(_event, option) => {
-          const sample = option ? samples.find((item) => item.id === Number(option.key)) : undefined;
-          onChange(sample);
-        }}
-      />
-      <div role="navigation" aria-label="Phân trang Ticket" style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+      <div className={styles.ticketPickerPagination} role="navigation" aria-label="Phân trang Ticket">
         <DefaultButton
           text="Trang trước"
           disabled={isLoading || page <= 1}
           onClick={() => setPage((value) => Math.max(1, value - 1))}
         />
-        <span aria-live="polite" style={{ alignSelf: "center" }}>Trang {page}</span>
+        <span aria-live="polite">Trang {page}</span>
         <DefaultButton
           text="Trang sau"
           disabled={isLoading || samples.length < pageSize}

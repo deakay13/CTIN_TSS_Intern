@@ -24,6 +24,7 @@
   background: $frm-color-bg-white;
   border: 1px solid $frm-color-border-neutral;
   border-radius: $frm-border-radius-md;
+  box-shadow: $frm-shadow-card;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -63,6 +64,10 @@
   user-select: none;
   white-space: nowrap;
 
+  &:not(:disabled) {
+    border-radius: 8px 8px 0 0;
+  }
+
   &:hover:not(:disabled) {
     background: $frm-color-tab-hover-bg;
     color: $frm-color-text-primary;
@@ -79,6 +84,7 @@
 }
 
 .tabButtonActive {
+  background: $frm-color-brand-bg-subtle;
   border-bottom-color: $frm-color-tab-active-border;
   color: $frm-color-tab-text-active;
   font-weight: 600;
