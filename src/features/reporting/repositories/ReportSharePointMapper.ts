@@ -109,10 +109,7 @@ export class ReportSharePointMapper {
         TICKET_TYPES,
         "TSS_Tickets.TicketType",
       ),
-      severityCode: this.requiredString(
-        severity.SeverityCode,
-        "TSS_Tickets.SeverityId.SeverityCode",
-      ),
+      severityCode: this.optionalString(severity.SeverityCode) ?? "UNKNOWN",
       primaryAssigneeId: this.optionalLookupId(
         row,
         "PrimaryAssignee",

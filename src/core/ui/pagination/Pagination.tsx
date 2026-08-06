@@ -232,7 +232,7 @@ export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPagi
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
           className={styles.pageSizeSelect}
         >
-          {pageSizeOptions.map((size) => (
+          {Array.from(new Set([...pageSizeOptions, pageSize])).sort((a, b) => a - b).map((size) => (
             <option key={size} value={size}>
               {size}
             </option>

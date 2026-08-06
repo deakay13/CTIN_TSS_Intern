@@ -79,8 +79,8 @@ export const ReportWorkloadReport: React.FC<IReportWorkloadReportProps> = ({
   const reportRows = state.kind === "ready" ? state.rows : [];
   const teams = reportRows.filter((row) => row.groupKind === "SupportTeam");
   const engineers = reportRows.filter((row) => row.groupKind === "Engineer");
-  const teamPagination = usePagination(teams, 20, [state]);
-  const engineerPagination = usePagination(engineers, 20, [state]);
+  const teamPagination = usePagination(teams, 10, [state]);
+  const engineerPagination = usePagination(engineers, 10, [state]);
 
   if (state.kind !== "ready") {
     if (state.kind === "idle") return <MessageBar role="status">Chưa tải khối lượng công việc.</MessageBar>;

@@ -17,7 +17,7 @@ const severityText = (value: string): string => value === "Critical" ? "Nghiêm 
 
 export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimelineState; readonly layoutMode: ReportPhase2LayoutMode; readonly isExporting?: boolean; onExport?(): void; onRetry(): void }> = ({ state, layoutMode, isExporting, onExport, onRetry }) => {
   const reportRows = state.kind === "ready" ? [...state.rows] : [];
-  const pagination = usePagination(reportRows, 20, [state]);
+  const pagination = usePagination(reportRows, 10, [state]);
 
   if (state.kind === "loading") return <ProgressIndicator label="Đang tải diễn biến SLA" />;
   if (state.kind === "error") return <MessageBar actions={<DefaultButton className={styles.workloadAction} onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error}>Không thể tải diễn biến SLA.</MessageBar>;

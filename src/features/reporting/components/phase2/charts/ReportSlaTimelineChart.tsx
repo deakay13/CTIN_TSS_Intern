@@ -120,7 +120,6 @@ export const ReportSlaTimelineChart: React.FC<IReportSlaTimelineChartProps> = ({
   const controls = (
     <div className={styles.chartControl}>
       <DropdownField
-        label="Nhóm SLA"
         value={selectedKey}
         options={dropdownOptions}
         onChange={onChangeGroup}

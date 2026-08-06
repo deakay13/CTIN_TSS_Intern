@@ -39,7 +39,7 @@ export class ReportDetailSharePointMapper {
       ticketId: this.positiveId(row.Id),
       ticketCode: this.requiredText(row.TicketCode),
       status: state?.status ?? this.ticketStatus(row.Status),
-      severityCode: this.requiredText(severity.SeverityCode),
+      severityCode: this.optionalText(severity.SeverityCode) ?? "UNKNOWN",
       customerCode: this.requiredText(customer.CustomerCode),
       projectCode: this.requiredText(project.ProjectCode),
       assigneeEmail,
@@ -87,7 +87,7 @@ export class ReportDetailSharePointMapper {
     return {
       slaDefinitionId: this.positiveId(row.Id),
       slaCodeVersion: this.requiredText(row.SlaCodeVersion),
-      severityKey: this.requiredText(this.record(row.SeverityId).SeverityCode),
+      severityKey: this.optionalText(this.record(row.SeverityId).SeverityCode) ?? "UNKNOWN",
     };
   }
 
@@ -120,8 +120,13 @@ export class ReportDetailSharePointMapper {
   }
 
   private requiredText(value: unknown): string {
-    if (typeof value !== "string" || value.trim().length === 0) this.fail();
-    return value;
+    const text = this.optionalText(value);
+    if (!text) this.fail();
+    return text;
+  }
+
+  private optionalText(value: unknown): string | undefined {
+    return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
   }
 
   private requiredEmail(value: unknown): string {

@@ -95,7 +95,7 @@ const SlaRiskRow: React.FC<{ readonly row: IReportSlaRiskRow; readonly onOpenTic
 
 export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state, layoutMode, onOpenTicket, onRetry }) => {
   const reportRows = state.kind === "ready" ? [...state.rows] : [];
-  const pagination = usePagination(reportRows, 25, [state]);
+  const pagination = usePagination(reportRows, 10, [state]);
   const focusTargetRef = React.useRef<HTMLElement | null>(null);
   const focusIntentRef = React.useRef(false);
   React.useEffect(() => {

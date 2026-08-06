@@ -84,7 +84,7 @@ export const MobilePaginationControls: React.FC<IMobilePaginationControlsProps> 
 
           {pageSizeMenuOpen && (
             <div className={styles.pageSizeMenu} role="listbox" aria-label="Số dòng mỗi trang">
-              {pageSizeOptions.map((size) => (
+              {Array.from(new Set([...pageSizeOptions, pageSize])).sort((a, b) => a - b).map((size) => (
                 <button
                   key={size}
                   type="button"

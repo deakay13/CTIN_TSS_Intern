@@ -224,7 +224,8 @@ $accent-color-dark: var(--color-accent-700);
   transform: rotate(-180deg);
 }
 
-.memberSuggestions {
+.memberSuggestions,
+.optionsList {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -237,6 +238,34 @@ $accent-color-dark: var(--color-accent-700);
   padding: 8px 0;
   max-height: 260px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+
+  &::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-button {
+    display: none !important;
+    height: 0 !important;
+    width: 0 !important;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+    transition: background 150ms ease;
+
+    &:hover {
+      background: #0078d4;
+    }
+  }
 }
 
 .memberSuggestionItem {

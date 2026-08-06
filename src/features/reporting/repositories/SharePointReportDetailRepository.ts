@@ -360,8 +360,9 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       if (!Number.isInteger(id) || id <= 0) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
     });
     normalized.sort((left, right) => left - right);
-    for (let index = 0; index < normalized.length; index += REPORT_DETAIL_PAGE_SIZE) {
-      result.push(normalized.slice(index, index + REPORT_DETAIL_PAGE_SIZE));
+    const MAX_IDS_PER_QUERY = 40;
+    for (let index = 0; index < normalized.length; index += MAX_IDS_PER_QUERY) {
+      result.push(normalized.slice(index, index + MAX_IDS_PER_QUERY));
     }
     return result;
   }
