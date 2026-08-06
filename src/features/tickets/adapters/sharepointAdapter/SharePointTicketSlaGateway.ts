@@ -3,6 +3,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import {
   ENV_TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE,
   ENV_TSS_BUSINESS_CALENDARS_LIST_TITLE,
+  ENV_TSS_PROJECTS_LIST_TITLE,
   ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE,
   ENV_TSS_SLA_DEFINITIONS_LIST_TITLE,
   ENV_TSS_SEVERITY_LIST_TITLE,
@@ -22,6 +23,7 @@ interface IWorkingCalendar { readonly timeZone: string; readonly holidays: Reado
 interface ILocalParts { readonly year: number; readonly month: number; readonly day: number; readonly hour: number; readonly minute: number; readonly minuteOfDay: number; readonly weekday: number; }
 interface ISlaMappingRow { Id: number; ProjectId?: ILookup; ProjectIdId?: unknown; SeverityId?: ILookup; SeverityIdId?: unknown; SlaDefinitionId?: ILookup; SlaDefinitionIdId?: unknown; EffectiveFrom?: unknown; EffectiveTo?: unknown; Priority?: unknown; }
 interface ISlaDefinitionRow { Id: number; SeverityId?: ILookup; SeverityIdId?: unknown; SlaCode?: unknown; SlaCodeVersion?: unknown; VersionSLA?: unknown; Status?: unknown; ResponseMinutes?: unknown; OnsiteMinutes?: unknown; WorkaroundMinutes?: unknown; ResolutionMinutes?: unknown; CalendarId?: ILookup; CalendarIdId?: unknown; }
+interface IProjectSlaRow { Id: number; SlaDefinitionId?: ILookup; SlaDefinitionIdId?: unknown; }
 interface ISeverityRow { Id?: unknown; SeverityCode?: unknown; Level?: unknown; }
 interface ISlaCreatedRow { Id?: unknown; }
 interface ITicketSlaRow { Id: number; TicketId?: ILookup; TicketIdId?: unknown; SLADefinitionId?: ILookup; SLADefinitionIdId?: unknown; ResponseDueAt?: unknown; OnsiteDueAt?: unknown; WorkaroundDueAt?: unknown; ResolutionDueAt?: unknown; SlaStatus?: unknown; ResponseMinutesActual?: unknown; ResolutionMinutesActual?: unknown; }
@@ -45,6 +47,11 @@ interface ISlaResolutionInput {
   readonly projectId: number;
   readonly severityId?: number;
   readonly createdAt: Date;
+}
+
+interface IResolvedSlaDefinition {
+  readonly mapping?: ISlaMappingRow;
+  readonly definition: ISlaDefinitionRow;
 }
 
 export class SharePointTicketSlaGateway extends ListRepository implements ITicketSlaGateway {
@@ -114,23 +121,13 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       top: 200,
     });
     const issues: ITicketProjectSlaCoverage["issues"][number][] = [];
-    if (mappings.length === 0) {
-      return {
-        projectId: input.projectId,
-        severities: [],
-        issues: [{
-          code: "NoMapping",
-          message: `No SLA mapping is configured for Project #${input.projectId}.`,
-        }],
-      };
-    }
-
     const candidatesBySeverity = new Map<number, { mapping: ISlaMappingRow; definition: ISlaDefinitionRow }[]>();
+    const effectiveMappingSeverityIds = new Set<number>();
     const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
     await Promise.all(mappings.map(async (mapping) => {
-      const severityId = this.lookupId(mapping.SeverityId, mapping.SeverityIdId);
-      if (!severityId) {
-        issues.push({ code: "NoMapping", message: "SLA mapping is missing SeverityId." });
+      const mappingSeverityId = this.lookupId(mapping.SeverityId, mapping.SeverityIdId);
+      if (!mappingSeverityId) {
+        issues.push({ code: "NoMapping", message: `SLA mapping #${mapping.Id} is missing SeverityId.` });
         return;
       }
       let from: Date;
@@ -139,16 +136,17 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
         from = this.requiredDate(mapping.EffectiveFrom, "ProjectSLAMapping.EffectiveFrom");
         to = this.requiredDate(mapping.EffectiveTo, "ProjectSLAMapping.EffectiveTo");
       } catch (error) {
-        issues.push({ severityId, code: "NotEffective", message: error instanceof Error ? error.message : String(error) });
+        issues.push({ severityId: mappingSeverityId, code: "NotEffective", message: error instanceof Error ? error.message : String(error) });
         return;
       }
       if (from.getTime() > occurredAt.getTime() || occurredAt.getTime() > to.getTime()) {
-        issues.push({ severityId, code: "NotEffective", message: `No effective SLA mapping exists for Project #${input.projectId} and Severity #${severityId} at ${occurredAt.toISOString()}.` });
+        issues.push({ severityId: mappingSeverityId, code: "NotEffective", message: `No effective SLA mapping exists for Project #${input.projectId}${mappingSeverityId ? ` and Severity #${mappingSeverityId}` : ""} at ${occurredAt.toISOString()}.` });
         return;
       }
+      effectiveMappingSeverityIds.add(mappingSeverityId);
       const definitionId = this.lookupId(mapping.SlaDefinitionId, mapping.SlaDefinitionIdId);
       if (!definitionId) {
-        issues.push({ severityId, code: "NotPublished", message: "SLA mapping is missing SlaDefinitionId." });
+        issues.push({ severityId: mappingSeverityId, code: "NotPublished", message: "SLA mapping is missing SlaDefinitionId." });
         return;
       }
       const definition = await this.getItemById<ISlaDefinitionRow>(definitionList, definitionId, {
@@ -156,15 +154,11 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
         expand: ["SeverityId", "CalendarId"],
       });
       if (!definition || definition.Status !== "Published") {
-        issues.push({ severityId, code: "NotPublished", message: `SLA Definition #${definitionId} is not Published.` });
-        return;
-      }
-      if (this.lookupId(definition.SeverityId, definition.SeverityIdId) !== severityId) {
-        issues.push({ severityId, code: "SeverityMismatch", message: `SLA Definition #${definitionId} severity does not match Severity #${severityId}.` });
+        issues.push({ severityId: mappingSeverityId, code: "NotPublished", message: `SLA Definition #${definitionId} is not Published.` });
         return;
       }
       if (!this.lookupId(definition.CalendarId, definition.CalendarIdId)) {
-        issues.push({ severityId, code: "MissingCalendar", message: `SLA Definition #${definitionId} has no CalendarId.` });
+        issues.push({ severityId: mappingSeverityId, code: "MissingCalendar", message: `SLA Definition #${definitionId} has no CalendarId.` });
         return;
       }
       try {
@@ -173,23 +167,46 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
         this.requiredNumber(definition.VersionSLA, "SLADefinition.VersionSLA");
         this.requiredNumber(definition.ResponseMinutes, "SLADefinition.ResponseMinutes");
       } catch (error) {
-        issues.push({ severityId, code: "NotPublished", message: error instanceof Error ? error.message : String(error) });
+        issues.push({ severityId: mappingSeverityId, code: "NotPublished", message: error instanceof Error ? error.message : String(error) });
         return;
       }
-      const candidates = candidatesBySeverity.get(severityId) || [];
+      const candidates = candidatesBySeverity.get(mappingSeverityId) || [];
       candidates.push({ mapping, definition });
-      candidatesBySeverity.set(severityId, candidates);
+      candidatesBySeverity.set(mappingSeverityId, candidates);
     }));
 
-    const selected = new Map<number, { mapping: ISlaMappingRow; definition: ISlaDefinitionRow }>();
+    const selected = new Map<number, ISlaDefinitionRow>();
     candidatesBySeverity.forEach((candidates, severityId) => {
       const choice = this.chooseBestCandidate(candidates, input.projectId, severityId);
       if (choice.error) {
         issues.push({ severityId, code: "PriorityConflict", message: choice.error });
         return;
       }
-      if (choice.candidate) selected.set(severityId, choice.candidate);
+      if (choice.candidate) selected.set(severityId, choice.candidate.definition);
     });
+
+    if (selected.size === 0 && effectiveMappingSeverityIds.size === 0) {
+      const defaultDefinition = await this.getProjectDefaultDefinition(input.projectId);
+      if (!defaultDefinition) {
+        issues.push({ code: "NoMapping", message: `Project #${input.projectId} has no valid SLA mapping or default SLA Definition.` });
+      } else if (defaultDefinition.Status !== "Published") {
+        issues.push({ code: "NotPublished", message: `Project #${input.projectId} default SLA Definition #${defaultDefinition.Id} is not Published.` });
+      } else {
+        const defaultSeverityId = this.lookupId(defaultDefinition.SeverityId, defaultDefinition.SeverityIdId);
+        if (!defaultSeverityId) {
+          issues.push({ code: "SeverityMismatch", message: `Project #${input.projectId} default SLA Definition #${defaultDefinition.Id} has no SeverityId.` });
+        } else if (!this.lookupId(defaultDefinition.CalendarId, defaultDefinition.CalendarIdId)) {
+          issues.push({ severityId: defaultSeverityId, code: "MissingCalendar", message: `Project default SLA Definition #${defaultDefinition.Id} has no CalendarId.` });
+        } else {
+          try {
+            this.validateDefinitionMetadata(defaultDefinition);
+            selected.set(defaultSeverityId, defaultDefinition);
+          } catch (error) {
+            issues.push({ severityId: defaultSeverityId, code: "NotPublished", message: error instanceof Error ? error.message : String(error) });
+          }
+        }
+      }
+    }
 
     const severityList = this.requiredList(ENV_TSS_SEVERITY_LIST_TITLE, "TSS_SEVERITY_LIST_TITLE");
     const severityRows = await this.getAllItems<ISeverityRow>(severityList, {
@@ -247,7 +264,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
   }
 
   private async prepareConfiguration(input: ISlaResolutionInput): Promise<{
-    resolved: { mapping: ISlaMappingRow; definition: ISlaDefinitionRow };
+    resolved: IResolvedSlaDefinition;
     snapshot: ITicketSlaSnapshot;
   }> {
     const resolved = await this.resolveDefinition(input);
@@ -267,30 +284,25 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     };
   }
 
-  private async resolveDefinition(input: ISlaResolutionInput): Promise<{ mapping: ISlaMappingRow; definition: ISlaDefinitionRow }> {
+  private async resolveDefinition(input: ISlaResolutionInput): Promise<IResolvedSlaDefinition> {
     if (!input.severityId) throw new Error("Ticket has no SeverityId for SLA resolution.");
     const mappingList = this.requiredList(ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE, "TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE");
     const mappings = await this.getAllItems<ISlaMappingRow>(mappingList, {
       select: ["Id", "ProjectId/Id", "SeverityId/Id", "SlaDefinitionId/Id", "EffectiveFrom", "EffectiveTo", "Priority"],
       expand: ["ProjectId", "SeverityId", "SlaDefinitionId"],
-      filter: `ProjectIdId eq ${input.projectId} and SeverityIdId eq ${input.severityId}`,
+      filter: `ProjectIdId eq ${input.projectId}`,
       top: 200,
     });
-    if (!mappings.length) {
-      throw new Error(`No SLA mapping is configured for Project #${input.projectId} and Severity #${input.severityId}.`);
-    }
-    const effective = mappings.filter((mapping) => {
+    const severityMappings = mappings.filter((mapping) => this.lookupId(mapping.SeverityId, mapping.SeverityIdId) === input.severityId);
+    const effective = severityMappings.filter((mapping) => {
       const from = this.requiredDate(mapping.EffectiveFrom, "ProjectSLAMapping.EffectiveFrom");
       const to = this.requiredDate(mapping.EffectiveTo, "ProjectSLAMapping.EffectiveTo");
       return from.getTime() <= input.createdAt.getTime() && input.createdAt.getTime() <= to.getTime();
     });
-    if (!effective.length) {
-      throw new Error(`No effective SLA mapping exists for Project #${input.projectId} and Severity #${input.severityId} at ${input.createdAt.toISOString()}.`);
-    }
     const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
-    const definitions = await Promise.all(effective.map(async (mapping) => {
+    const definitions = await Promise.all(effective.map(async (mapping): Promise<{ mapping: ISlaMappingRow; definition?: ISlaDefinitionRow }> => {
       const definitionId = this.lookupId(mapping.SlaDefinitionId, mapping.SlaDefinitionIdId);
-      if (!definitionId) throw new Error("SLA mapping is missing SlaDefinitionId.");
+      if (!definitionId) return { mapping };
       const definition = await this.getItemById<ISlaDefinitionRow>(definitionList, definitionId, {
         select: ["Id", "SeverityId/Id", "SlaCode", "SlaCodeVersion", "VersionSLA", "Status", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes", "CalendarId/Id"],
         expand: ["SeverityId", "CalendarId"],
@@ -298,19 +310,49 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       return { mapping, definition };
     }));
     const published = definitions.filter((item): item is { mapping: ISlaMappingRow; definition: ISlaDefinitionRow } => item.definition?.Status === "Published");
-    if (!published.length) {
+    if (published.length) {
+      const choice = this.chooseBestCandidate(published, input.projectId, input.severityId);
+      if (!choice.candidate) throw new Error(choice.error || `No valid SLA mapping is configured for Project #${input.projectId} and Severity #${input.severityId}.`);
+      this.validateDefinitionMetadata(choice.candidate.definition);
+      return { mapping: choice.candidate.mapping, definition: choice.candidate.definition };
+    }
+    if (effective.length) {
       throw new Error(`Effective SLA mapping for Project #${input.projectId} and Severity #${input.severityId} does not reference a Published SLA Definition.`);
     }
-    const choice = this.chooseBestCandidate(published, input.projectId, input.severityId);
-    if (!choice.candidate) throw new Error(choice.error || `No valid SLA mapping is configured for Project #${input.projectId} and Severity #${input.severityId}.`);
-    const definition = choice.candidate.definition;
-    if (this.lookupId(definition.SeverityId, definition.SeverityIdId) !== input.severityId) throw new Error("Published SLA Definition severity does not match Ticket severity.");
+
+    const defaultDefinition = await this.getProjectDefaultDefinition(input.projectId);
+    const defaultSeverityId = defaultDefinition && this.lookupId(defaultDefinition.SeverityId, defaultDefinition.SeverityIdId);
+    if (!defaultDefinition || defaultDefinition.Status !== "Published" || defaultSeverityId !== input.severityId) {
+      if (severityMappings.length) {
+        throw new Error(`No effective SLA mapping exists for Project #${input.projectId} and Severity #${input.severityId} at ${input.createdAt.toISOString()}, and no matching Project default SLA is available.`);
+      }
+      throw new Error(`No Published SLA Definition maps Project #${input.projectId} and Severity #${input.severityId}, including the Project default SLA.`);
+    }
+    this.validateDefinitionMetadata(defaultDefinition);
+    return { definition: defaultDefinition };
+  }
+
+  private async getProjectDefaultDefinition(projectId: number): Promise<ISlaDefinitionRow | undefined> {
+    const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
+    const project = await this.getItemById<IProjectSlaRow>(projectList, projectId, {
+      select: ["Id", "SlaDefinitionId/Id"],
+      expand: ["SlaDefinitionId"],
+    });
+    const definitionId = project && this.lookupId(project.SlaDefinitionId, project.SlaDefinitionIdId);
+    if (!definitionId) return undefined;
+    const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
+    return this.getItemById<ISlaDefinitionRow>(definitionList, definitionId, {
+      select: ["Id", "SeverityId/Id", "SlaCode", "SlaCodeVersion", "VersionSLA", "Status", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes", "CalendarId/Id"],
+      expand: ["SeverityId", "CalendarId"],
+    });
+  }
+
+  private validateDefinitionMetadata(definition: ISlaDefinitionRow): void {
     this.requiredText(definition.SlaCode, "SLADefinition.SlaCode");
     this.requiredText(definition.SlaCodeVersion, "SLADefinition.SlaCodeVersion");
     this.requiredNumber(definition.VersionSLA, "SLADefinition.VersionSLA");
     this.requiredNumber(definition.ResponseMinutes, "SLADefinition.ResponseMinutes");
     if (!this.lookupId(definition.CalendarId, definition.CalendarIdId)) throw new Error("Published SLA Definition has no CalendarId.");
-    return { mapping: choice.candidate.mapping, definition };
   }
 
   private chooseBestCandidate(

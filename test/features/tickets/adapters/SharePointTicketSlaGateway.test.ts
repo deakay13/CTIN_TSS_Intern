@@ -14,12 +14,13 @@ describe("SharePointTicketSlaGateway", () => {
   it("reports a missing Project and Severity mapping separately", async () => {
     const gateway = createGateway();
     jest.spyOn(gateway, "getAllItems").mockResolvedValueOnce([]);
+    jest.spyOn(gateway, "getItemById").mockResolvedValueOnce(undefined);
 
     await expect(gateway.preview({
       projectId: 44,
       severityId: 3,
       occurredAt: new Date("2026-08-06T00:00:00.000Z"),
-    })).rejects.toThrow("No SLA mapping is configured for Project #44 and Severity #3.");
+    })).rejects.toThrow("No Published SLA Definition maps Project #44 and Severity #3");
   });
 
   it("reports when an effective mapping does not reference a Published definition", async () => {
@@ -33,7 +34,9 @@ describe("SharePointTicketSlaGateway", () => {
       EffectiveTo: "2027-12-31T00:00:00.000Z",
       Priority: 1,
     }]);
-    jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({ Id: 1, Status: "Draft" });
+    jest.spyOn(gateway, "getItemById")
+      .mockResolvedValueOnce({ Id: 1, Status: "Draft" })
+      .mockResolvedValueOnce(undefined);
 
     await expect(gateway.preview({
       projectId: 44,
@@ -75,6 +78,168 @@ describe("SharePointTicketSlaGateway", () => {
       severities: [{ id: 3, code: "SVRT-03", level: "High" }],
       issues: [],
     });
+  });
+
+  it("falls back to the mapping SeverityId when the Published definition has no SeverityId", async () => {
+    const gateway = createGateway();
+    const getAllItems = jest.spyOn(gateway, "getAllItems");
+    getAllItems
+      .mockResolvedValueOnce([{
+        Id: 10,
+        ProjectId: { Id: 44 },
+        SeverityId: { Id: 3 },
+        SlaDefinitionId: { Id: 7 },
+        EffectiveFrom: "2026-01-01T00:00:00.000Z",
+        EffectiveTo: "2027-12-31T00:00:00.000Z",
+        Priority: 1,
+      }])
+      .mockResolvedValueOnce([{ Id: 3, SeverityCode: "SVRT-03", Level: "High" }]);
+    jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({
+      Id: 7,
+      SlaCode: "SLA-07",
+      SlaCodeVersion: "1.0",
+      VersionSLA: 1,
+      Status: "Published",
+      ResponseMinutes: 30,
+      CalendarId: { Id: 2 },
+    });
+
+    const coverage = await gateway.getProjectCoverage({
+      projectId: 44,
+      occurredAt: new Date("2026-08-06T00:00:00.000Z"),
+    });
+
+    expect(coverage.severities).toEqual([{ id: 3, code: "SVRT-03", level: "High" }]);
+    expect(coverage.issues).toEqual([]);
+  });
+
+  it("uses the mapping SeverityId even when the Published definition has another SeverityId", async () => {
+    const gateway = createGateway();
+    const getAllItems = jest.spyOn(gateway, "getAllItems");
+    getAllItems
+      .mockResolvedValueOnce([{
+        Id: 10,
+        ProjectId: { Id: 44 },
+        SeverityId: { Id: 3 },
+        SlaDefinitionId: { Id: 7 },
+        EffectiveFrom: "2026-01-01T00:00:00.000Z",
+        EffectiveTo: "2027-12-31T00:00:00.000Z",
+        Priority: 1,
+      }])
+      .mockResolvedValueOnce([{ Id: 3, SeverityCode: "SVRT-03", Level: "High" }]);
+    jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({
+      Id: 7,
+      SeverityId: { Id: 2 },
+      SlaCode: "SLA-07",
+      SlaCodeVersion: "1.0",
+      VersionSLA: 1,
+      Status: "Published",
+      ResponseMinutes: 30,
+      CalendarId: { Id: 2 },
+    });
+
+    const coverage = await gateway.getProjectCoverage({
+      projectId: 44,
+      occurredAt: new Date("2026-08-06T00:00:00.000Z"),
+    });
+
+    expect(coverage.severities).toEqual([{ id: 3, code: "SVRT-03", level: "High" }]);
+    expect(coverage.issues).toEqual([]);
+  });
+
+  it("previews the SLA by the authoritative mapping SeverityId", async () => {
+    const gateway = createGateway();
+    const getAllItems = jest.spyOn(gateway, "getAllItems");
+    getAllItems
+      .mockResolvedValueOnce([{
+        Id: 10,
+        ProjectId: { Id: 44 },
+        SeverityId: { Id: 3 },
+        SlaDefinitionId: { Id: 7 },
+        EffectiveFrom: "2026-01-01T00:00:00.000Z",
+        EffectiveTo: "2027-12-31T00:00:00.000Z",
+        Priority: 1,
+      }])
+      .mockResolvedValueOnce([]);
+    const getItemById = jest.spyOn(gateway, "getItemById");
+    getItemById
+      .mockResolvedValueOnce({
+        Id: 7,
+        SeverityId: { Id: 2 },
+        SlaCode: "SLA-07",
+        SlaCodeVersion: "1.0",
+        VersionSLA: 1,
+        Status: "Published",
+        ResponseMinutes: 30,
+        CalendarId: { Id: 2 },
+      })
+      .mockResolvedValueOnce({ Id: 2, Title: "CLD-02", TimeZoneId: "Asia/Ho_Chi_Minh" });
+
+    await expect(gateway.preview({
+      projectId: 44,
+      severityId: 3,
+      occurredAt: new Date("2026-08-06T01:00:00.000Z"),
+    })).resolves.toEqual(expect.objectContaining({ policyCode: "SLA-07", responseMinutes: 30 }));
+
+    expect(getAllItems.mock.calls[0][1]).toEqual(expect.objectContaining({ filter: "ProjectIdId eq 44" }));
+  });
+
+  it("uses the Project default SLA SeverityId when no Project SLA mapping is available", async () => {
+    const gateway = createGateway();
+    const getAllItems = jest.spyOn(gateway, "getAllItems");
+    getAllItems
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ Id: 2, SeverityCode: "SVRT-02", Level: "Medium" }]);
+    const getItemById = jest.spyOn(gateway, "getItemById");
+    getItemById
+      .mockResolvedValueOnce({ Id: 44, SlaDefinitionId: { Id: 7 } })
+      .mockResolvedValueOnce({
+        Id: 7,
+        SeverityId: { Id: 2 },
+        SlaCode: "SLA-DEFAULT",
+        SlaCodeVersion: "1.0",
+        VersionSLA: 1,
+        Status: "Published",
+        ResponseMinutes: 30,
+        CalendarId: { Id: 2 },
+      });
+
+    await expect(gateway.getProjectCoverage({
+      projectId: 44,
+      occurredAt: new Date("2026-08-06T00:00:00.000Z"),
+    })).resolves.toEqual({
+      projectId: 44,
+      severities: [{ id: 2, code: "SVRT-02", level: "Medium" }],
+      issues: [],
+    });
+  });
+
+  it("previews the Project default SLA when no matching mapping exists", async () => {
+    const gateway = createGateway();
+    const getAllItems = jest.spyOn(gateway, "getAllItems");
+    getAllItems
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    const getItemById = jest.spyOn(gateway, "getItemById");
+    getItemById
+      .mockResolvedValueOnce({ Id: 44, SlaDefinitionId: { Id: 7 } })
+      .mockResolvedValueOnce({
+        Id: 7,
+        SeverityId: { Id: 2 },
+        SlaCode: "SLA-DEFAULT",
+        SlaCodeVersion: "1.0",
+        VersionSLA: 1,
+        Status: "Published",
+        ResponseMinutes: 30,
+        CalendarId: { Id: 2 },
+      })
+      .mockResolvedValueOnce({ Id: 2, Title: "CLD-02", TimeZoneId: "Asia/Ho_Chi_Minh" });
+
+    await expect(gateway.preview({
+      projectId: 44,
+      severityId: 2,
+      occurredAt: new Date("2026-08-06T01:00:00.000Z"),
+    })).resolves.toEqual(expect.objectContaining({ policyCode: "SLA-DEFAULT", responseMinutes: 30 }));
   });
 
   it("reports invalid mappings without hiding another valid Severity", async () => {
