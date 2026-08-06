@@ -14,6 +14,7 @@ import {
   SharePointSlaNotificationRepository,
   SlaTicketIntegrationService,
   SlaTicketResolutionFacade,
+  SlaTicketGatewayAdapter,
   TicketSlaEventRepository,
   TicketSlaRepository,
 } from "@features/supportSla";
@@ -60,6 +61,16 @@ export const useHybridSlaRuntime = (
       },
     );
   }, [calendarRepository, context, mappingRepository, policyRepository]);
+  const ticketSlaGateway = React.useMemo(() => {
+    const snapshots = new TicketSlaRepository(context);
+    const events = new TicketSlaEventRepository(context);
+    return new SlaTicketGatewayAdapter(
+      ticketSlaFacade,
+      new SlaTicketIntegrationService(snapshots, events),
+      snapshots,
+      events,
+    );
+  }, [context, ticketSlaFacade]);
   const slaCalendarProvider = React.useMemo(
     () => new MockSlaCalendarProvider(getMockBusinessCalendars()),
     [],
@@ -88,6 +99,7 @@ export const useHybridSlaRuntime = (
     slaPolicies,
     slaPolicyCatalog,
     slaTicketFacade: ticketSlaFacade,
+    slaTicketGateway: ticketSlaGateway,
   };
 };
 

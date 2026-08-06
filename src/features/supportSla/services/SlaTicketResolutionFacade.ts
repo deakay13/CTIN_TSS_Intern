@@ -42,6 +42,19 @@ export default class SlaTicketResolutionFacade {
   public async resolveAndStart(
     input: IResolveAndStartTicketSlaInput,
   ): Promise<ITicketSlaAggregate> {
+    return this.integration.start(await this.prepare(input));
+  }
+
+  /** Resolves configuration without persisting a Ticket SLA row. */
+  public async validateConfiguration(
+    input: IResolveAndStartTicketSlaInput,
+  ): Promise<IStartTicketSlaInput> {
+    return this.prepare(input);
+  }
+
+  private async prepare(
+    input: IResolveAndStartTicketSlaInput,
+  ): Promise<IStartTicketSlaInput> {
     const [policies, mappings] = await Promise.all([
       this.source.getPolicies(),
       this.source.getMappings(),
@@ -56,12 +69,12 @@ export default class SlaTicketResolutionFacade {
       policies.find((candidate) => candidate.severityId === input.severityId);
     const severity = policy?.severity as TicketSeverity | undefined;
     if (!severity) {
-      return this.integration.start(this.notConfiguredInput(input, policies, mappings));
+      return this.notConfiguredInput(input, policies, mappings);
     }
     const businessCalendar = policy.businessCalendarId
       ? await this.source.calendars.getById(policy.businessCalendarId)
       : undefined;
-    return this.integration.start({
+    return {
       ticketId: input.ticketId,
       ticketCode: input.ticketCode,
       projectId: input.projectId,
@@ -74,7 +87,7 @@ export default class SlaTicketResolutionFacade {
       mappings,
       businessCalendar,
       projectionCalendar: createSlaProjectionCalendar(businessCalendar),
-    });
+    };
   }
 
   private notConfiguredInput(

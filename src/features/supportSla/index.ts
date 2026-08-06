@@ -30,6 +30,8 @@ export { default as SlaMonitoringService } from "./services/SlaMonitoringService
 export { default as SlaReportingReadModelService } from "./services/SlaReportingReadModelService";
 export { default as SlaTicketIntegrationService } from "./services/SlaTicketIntegrationService";
 export { default as SlaTicketResolutionFacade } from "./services/SlaTicketResolutionFacade";
+export { default as SlaTicketGatewayAdapter } from "./services/SlaTicketGatewayAdapter";
+export type { ISlaGatewayTicket, ISlaGatewaySnapshot } from "./services/SlaTicketGatewayAdapter";
 export {
   createSlaFeaturePersistence,
   type ISlaFeatureFactoryOptions,
