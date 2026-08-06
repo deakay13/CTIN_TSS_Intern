@@ -15,6 +15,7 @@ import type {
 
 interface ILookupValue { Id: number; Title?: string; }
 type ITicketSlaEventItem = Record<string, string | number | ILookupValue | undefined>;
+type SharePointTimelineEventType = "START" | "WARN" | "PAUSE" | "RESUME" | "BREACH" | "MET";
 
 /** Append-only SharePoint event adapter with event-key idempotency. */
 export default class TicketSlaEventRepository extends ListRepository implements ITicketSlaEventRepository {
@@ -33,12 +34,13 @@ export default class TicketSlaEventRepository extends ListRepository implements 
         `${lookupField}/Id`,
         `${lookupField}/Title`,
         `${TICKET_SLA_EVENT_FIELDS.ticketLookup}/Id`,
-        TICKET_SLA_EVENT_FIELDS.occurredAt,
+        `${TICKET_SLA_EVENT_FIELDS.ticketLookup}/Title`,
         "Author/Title",
         TICKET_SLA_EVENT_FIELDS.eventType,
+        TICKET_SLA_EVENT_FIELDS.occurredAt,
         "Created",
       ],
-      expand: [lookupField, "Author"],
+      expand: [lookupField, TICKET_SLA_EVENT_FIELDS.ticketLookup, "Author"],
       filter: `${lookupField}Id eq ${ticketSlaId}`,
       orderBy: [{ field: "Created", ascending: false }],
       top: 200,
@@ -48,21 +50,40 @@ export default class TicketSlaEventRepository extends ListRepository implements 
 
   public async append(event: ITicketSlaEvent): Promise<ITicketSlaEvent> {
     this.ensurePositiveId(event.ticketSlaId, "TicketSLAId");
+    this.ensurePositiveId(event.ticketId, "TicketId");
+    const eventType = this.toSharePointEventType(event.type);
+    // Audit-only lifecycle events have no physical timeline representation.
+    if (!eventType) return event;
+
     const escapedKey = event.eventKey.replace(/'/g, "''");
     const existing = await this.getItems<ITicketSlaEventItem>(this.listTitle(), {
       select: ["Id"],
       filter: `${TICKET_SLA_EVENT_FIELDS.idempotencyKey} eq '${escapedKey}'`,
       top: 1,
     });
-    if (existing.items.length) return { ...event, id: Number(existing.items[0].Id) };
+    // Keep compatibility with records written before IdempotencyKey existed.
+    const legacyExisting = existing.items.length
+      ? existing
+      : await this.getItems<ITicketSlaEventItem>(this.listTitle(), {
+        select: ["Id"],
+        filter: `Title eq '${escapedKey}'`,
+        top: 1,
+      });
+    if (legacyExisting.items.length) return { ...event, id: Number(legacyExisting.items[0].Id) };
+
     const created = await this.addItem<{ Id?: number }>(this.listTitle(), {
       Title: event.eventKey,
       [`${TICKET_SLA_EVENT_FIELDS.ticketSlaLookup}Id`]: event.ticketSlaId,
       [`${TICKET_SLA_EVENT_FIELDS.ticketLookup}Id`]: event.ticketId,
-      [TICKET_SLA_EVENT_FIELDS.eventType]: this.toSharePointType(event.type),
+      [TICKET_SLA_EVENT_FIELDS.eventType]: eventType,
       [TICKET_SLA_EVENT_FIELDS.occurredAt]: event.occurredAt.toISOString(),
       [TICKET_SLA_EVENT_FIELDS.idempotencyKey]: event.eventKey,
-      [TICKET_SLA_EVENT_FIELDS.newValueJson]: JSON.stringify({ type: event.type, state: event.state, detail: event.detail, actor: event.actor }),
+      [TICKET_SLA_EVENT_FIELDS.newValueJson]: JSON.stringify({
+        type: event.type,
+        state: event.state,
+        detail: event.detail,
+        actor: event.actor,
+      }),
     });
     return { ...event, id: created.Id };
   }
@@ -71,19 +92,18 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     const lookup = item[TICKET_SLA_EVENT_FIELDS.ticketSlaLookup];
     const ticketSlaId = typeof lookup === "object" ? lookup.Id : undefined;
     const ticketCode = typeof lookup === "object" ? lookup.Title : undefined;
+    const ticketLookup = item[TICKET_SLA_EVENT_FIELDS.ticketLookup];
     const author = item.Author;
     return {
       id: Number(item.Id),
       eventKey: String(item.Title),
       ticketSlaId,
-      ticketId,
+      ticketId: typeof ticketLookup === "object" ? ticketLookup.Id : ticketId,
       ticketCode: ticketCode || String(ticketId),
       projectId: 0,
-      type: String(item[TICKET_SLA_EVENT_FIELDS.eventType]) as TicketSlaEventType,
+      type: this.fromSharePointEventType(item[TICKET_SLA_EVENT_FIELDS.eventType]),
       occurredAt: new Date(String(item[TICKET_SLA_EVENT_FIELDS.occurredAt] || item.Created)),
-      actor: typeof author === "object" && author.Title
-        ? author.Title
-        : "System",
+      actor: typeof author === "object" && author.Title ? author.Title : "System",
       state: "OnTrack",
     };
   }
@@ -99,12 +119,30 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     }
   }
 
-  private toSharePointType(type: TicketSlaEventType): "START" | "WARN" | "PAUSE" | "RESUME" | "BREACH" | "MET" {
-    if (type === "SLA_STARTED" || type === "FIRST_RESPONSE_RECORDED" || type === "TICKET_RESOLVED") return "START";
-    if (type === "SLA_BREACHED") return "BREACH";
-    if (type === "SLA_MET") return "MET";
-    if (type === "SLA_RESUMED") return "RESUME";
-    if (type.indexOf("PAUSE") >= 0) return "PAUSE";
-    return "WARN";
+  private toSharePointEventType(type: TicketSlaEventType): SharePointTimelineEventType | undefined {
+    switch (type) {
+      case "SLA_STARTED":
+      case "FIRST_RESPONSE_RECORDED":
+      case "TICKET_RESOLVED": return "START";
+      case "SLA_WARNING":
+      case "SLA_AT_RISK": return "WARN";
+      case "SLA_PAUSED": return "PAUSE";
+      case "SLA_RESUMED": return "RESUME";
+      case "SLA_BREACHED": return "BREACH";
+      case "SLA_MET": return "MET";
+      default: return undefined;
+    }
+  }
+
+  private fromSharePointEventType(value: ITicketSlaEventItem[string]): TicketSlaEventType {
+    switch (value) {
+      case "START": return "SLA_STARTED";
+      case "WARN": return "SLA_WARNING";
+      case "PAUSE": return "SLA_PAUSED";
+      case "RESUME": return "SLA_RESUMED";
+      case "BREACH": return "SLA_BREACHED";
+      case "MET": return "SLA_MET";
+      default: throw new Error("Ticket SLA event has an invalid EventType.");
+    }
   }
 }

@@ -32,6 +32,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
         "Id",
         "Title",
         "TicketId/Id",
+        "SLADefinitionId/Id",
         TICKET_SLA_FIELDS.responseDueAt,
         TICKET_SLA_FIELDS.onsiteDueAt,
         TICKET_SLA_FIELDS.workaroundDueAt,
@@ -42,7 +43,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
         "Created",
         "Modified",
       ],
-      expand: ["TicketId"],
+      expand: ["TicketId", "SLADefinitionId"],
       filter: `TicketId/Id eq ${ticketId}`,
       top: 2,
     });
@@ -55,6 +56,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
     const values: Record<string, unknown> = {
       Title: snapshot.ticketCode,
       TicketIdId: snapshot.ticketId,
+      [`${TICKET_SLA_FIELDS.definitionLookup}Id`]: snapshot.projection?.policy.id,
       [TICKET_SLA_FIELDS.responseDueAt]: clocks?.response?.dueAt.toISOString(),
       [TICKET_SLA_FIELDS.onsiteDueAt]: clocks?.onsite?.dueAt.toISOString(),
       [TICKET_SLA_FIELDS.workaroundDueAt]: clocks?.workaround?.dueAt.toISOString(),

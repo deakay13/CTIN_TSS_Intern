@@ -194,7 +194,7 @@ const silentConsole = {
 };
 
 describe('migrate-tss-permissions ADM reconciliation', () => {
-  it('defines only the seven active ADM actions and actor Permission Sets', () => {
+  it('defines the seven active ADM actions and keeps REP actions separate from ADM reconciliation', () => {
     const admActions = migration.MANIFEST.actions
       .filter((action: any) => action.category === 'ADM')
       .map((action: any) => action.code);
@@ -203,10 +203,11 @@ describe('migrate-tss-permissions ADM reconciliation', () => {
       'adm.employee.read', 'adm.employee.sync', 'adm.team.manage', 'adm.routing.manage',
       'adm.routing.evaluate', 'adm.manage_roles', 'adm.permission.view',
     ]);
-    expect(migration.MANIFEST.expectedAdmActorMatrix.ADM_SYS_ADMIN).toEqual([
+    expect(migration.MANIFEST.expectedAdmActorMatrix.ADM_SYS_ADMIN.filter((action: string) => action.indexOf('adm.') === 0)).toEqual([
       'adm.employee.read', 'adm.employee.sync', 'adm.team.manage', 'adm.routing.manage',
       'adm.routing.evaluate', 'adm.manage_roles', 'adm.permission.view',
     ]);
+    expect(migration.MANIFEST.expectedRepActorMatrix.ADM_SYS_ADMIN).toHaveLength(10);
   });
 
   it('plans removal only for obsolete ADM mappings while preserving legacy business mappings', () => {
@@ -221,6 +222,52 @@ describe('migrate-tss-permissions ADM reconciliation', () => {
     expect(deletionKeys).not.toContain('TKT_DISPATCHER:ticket.read');
     expect(deletionKeys).not.toContain('MDM_PROJECT_OWNER:ticket.custom');
     expect(plan.legacyAdmActionsDetected.map((action: any) => action.actionCode)).toEqual(['adm.employee.view']);
+  });
+
+  it('reconciles only stale REP mappings in managed sets and preserves custom mappings', () => {
+    const state = createState();
+    const actionId = (code: string): number => state.actions.find((item: any) => item.actionCode === code).id;
+    const setId = (code: string): number => state.permissionSets.find((item: any) => item.permissionSetCode === code).id;
+    state.mappings.push(
+      { id: 21, permissionSetId: setId('MDM_PROJECT_OWNER'), permissionSetCode: 'MDM_PROJECT_OWNER', permissionActionId: actionId('report.drill_down'), actionCode: 'report.drill_down' },
+      { id: 22, permissionSetId: setId('REP_LEADERSHIP_VIEWER'), permissionSetCode: 'REP_LEADERSHIP_VIEWER', permissionActionId: actionId('report.drill_down'), actionCode: 'report.drill_down' },
+      { id: 23, permissionSetId: setId('TKT_DISPATCHER'), permissionSetCode: 'TKT_DISPATCHER', permissionActionId: actionId('report.kpi.view'), actionCode: 'report.kpi.view' },
+      { id: 24, permissionSetId: setId('MDM_PROJECT_OWNER'), permissionSetCode: 'MDM_PROJECT_OWNER', permissionActionId: actionId('ticket.custom'), actionCode: 'ticket.custom' },
+    );
+
+    const plan = migration.buildMigrationPlan(migration.MANIFEST, state, {});
+    const deletionKeys = plan.repMappingsToDelete.map((mapping: any) => `${mapping.permissionSetCode}:${mapping.actionCode}`);
+
+    expect(deletionKeys).toEqual(expect.arrayContaining([
+      'MDM_PROJECT_OWNER:report.drill_down',
+      'REP_LEADERSHIP_VIEWER:report.drill_down',
+      'TKT_DISPATCHER:report.kpi.view',
+    ]));
+    expect(deletionKeys).not.toContain('MDM_PROJECT_OWNER:ticket.custom');
+  });
+
+  it('audits missing REP actor sets and requires explicit confirmation for System Admin All scope', async () => {
+    const warnings = migration.auditRepActorAssignments([
+      { isActive: true, principalType: 'User', principalKey: 'dispatcher@ctin.vn', permissionSetCode: 'ADM_COORDINATOR' },
+      { isActive: true, principalType: 'User', principalKey: 'lead@ctin.vn', permissionSetCode: 'ADM_TEAM_LEAD' },
+      { isActive: true, principalType: 'User', principalKey: 'covered@ctin.vn', permissionSetCode: 'ADM_COORDINATOR' },
+      { isActive: true, principalType: 'User', principalKey: 'covered@ctin.vn', permissionSetCode: 'TKT_DISPATCHER' },
+    ]);
+    expect(warnings).toHaveLength(2);
+    expect(warnings.join('\n')).toContain('dispatcher@ctin.vn');
+    expect(warnings.join('\n')).toContain('lead@ctin.vn');
+
+    const assignments = [{
+      id: 101, isActive: true, principalKey: 'admin@ctin.vn', permissionSetCode: 'ADM_SYS_ADMIN',
+      dataScopeJson: JSON.stringify({ scopeType: 'Team', keys: ['L1'] }),
+    }];
+    expect(migration.buildSystemAdminScopeNormalizationPlan(assignments)).toEqual([expect.objectContaining({
+      id: 101, dataScopeJson: JSON.stringify({ scopeType: 'All' }),
+    })]);
+    await expect(migration.normalizeSystemAdminReportScope({ updateItem: jest.fn() }, assignments, {
+      normalizeSystemAdminScope: true,
+      confirmSystemAdminScope: 'WRONG',
+    })).rejects.toThrow('GRANT_ADM_SYS_ADMIN_ALL_REPORT_SCOPE');
   });
 
   it('rejects duplicate SharePoint action and Permission Set codes', () => {

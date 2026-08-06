@@ -258,7 +258,8 @@ $accent-color-dark: var(--color-accent-700);
 
 .memberSuggestionItem:hover,
 .memberSuggestionItem:focus {
-  background: rgba($primary-color, 0.18);
+  background: #f1f5f9;
+  color: #1e40af;
   outline: none;
 }
 
@@ -269,7 +270,9 @@ $accent-color-dark: var(--color-accent-700);
 }
 
 .dropdownOptionSelected {
-  background: rgba($primary-color, 0.16);
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
 }
 
 .dropdownOptionDisabled {
@@ -324,9 +327,9 @@ $accent-color-dark: var(--color-accent-700);
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
-  background: rgba($primary-color, 0.16);
-  color: $primary-color-dark;
-  border: 1px solid rgba($primary-color, 0.28);
+  background: #eff6ff;
+  color: var(--color-primary-800);
+  border: 1px solid #bfdbfe;
 }
 
 .memberChipIcon {

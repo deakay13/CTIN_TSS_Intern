@@ -4,5 +4,6 @@ export type {
   IPaginationProps,
   IPaginationResult,
   IPaginationControlsProps,
+  ICursorPaginationControlsProps,
 } from "./Pagination";
 export type { IMobilePaginationControlsProps } from "../paginationmobile";

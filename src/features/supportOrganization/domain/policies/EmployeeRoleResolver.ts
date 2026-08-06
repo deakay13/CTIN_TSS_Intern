@@ -22,10 +22,6 @@ export class EmployeeRoleResolver {
         (a.principalKey === key || a.principalKey === employee.email || a.principalKey === employee.upn) &&
         (a.permissionSetId === TSS_ROLES.SYSTEM_ADMIN || a.permissionSetId === 'SystemAdmin')
     );
-    if (hasAdmin) {
-      return TSS_ROLES.SYSTEM_ADMIN;
-    }
-
     // 2. Ưu tiên Điều phối viên (Leader nhóm HTKT)
     const empMembers = teamMembers.filter(
       (m) =>
@@ -35,9 +31,6 @@ export class EmployeeRoleResolver {
     const isLeader = empMembers.some(
       (m) => m.roleInTeam === TEAM_MEMBER_ROLES.PRIMARY_LEADER || m.roleInTeam === TEAM_MEMBER_ROLES.BACKUP
     );
-    if (isLeader) {
-      return TSS_ROLES.COORDINATOR;
-    }
 
     // 3. Ưu tiên Quản lý (Manager)
     const hasManager = permissionAssignments.some(
@@ -46,16 +39,46 @@ export class EmployeeRoleResolver {
         (a.principalKey === key || a.principalKey === employee.email || a.principalKey === employee.upn) &&
         (a.permissionSetId === TSS_ROLES.MANAGER || a.permissionSetId === 'Manager')
     );
-    if (hasManager) {
-      return TSS_ROLES.MANAGER;
+
+    let resolved: TssRole;
+    let stepReason: string;
+
+    if (hasAdmin) {
+      resolved = TSS_ROLES.SYSTEM_ADMIN;
+      stepReason = '1. SystemAdmin permission assigned';
+    } else if (isLeader) {
+      resolved = TSS_ROLES.COORDINATOR;
+      stepReason = '2. Support team Leader/Backup member';
+    } else if (hasManager) {
+      resolved = TSS_ROLES.MANAGER;
+      stepReason = '3. Manager permission assigned';
+    } else if (employee.tssRole) {
+      resolved = employee.tssRole;
+      stepReason = '4. Direct tssRole on employee record';
+    } else {
+      resolved = TSS_ROLES.SUPPORT_AGENT;
+      stepReason = '5. Default Support Agent';
     }
 
-    // 4. Nếu có tssRole chỉ định trực tiếp trên hồ sơ nhân sự
-    if (employee.tssRole) {
-      return employee.tssRole;
-    }
+    console.log(
+      '[TSS_ROLE_DEBUG] EmployeeRoleResolver.resolveRole:',
+      JSON.stringify(
+        {
+          displayName: employee.displayName,
+          employeeId: employee.employeeId,
+          key,
+          rawEmployeeTssRole: employee.tssRole,
+          hasAdmin,
+          isLeader,
+          hasManager,
+          stepReason,
+          resolvedRole: resolved,
+        },
+        null,
+        2
+      )
+    );
 
-    // 5. Mặc định Cán bộ hỗ trợ (Support Agent)
-    return TSS_ROLES.SUPPORT_AGENT;
+    return resolved;
   }
 }

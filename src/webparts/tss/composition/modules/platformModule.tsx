@@ -3,15 +3,64 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { PlatformRouteKey } from "@core/config/tssRoutes/modules/platformRoutes";
 import type { ICurrentUser } from "@core/models";
+import { PageState } from "@core/ui/page/PageState";
 import { IntakeRoutePage } from "@features/intakeRequest";
 import { OnCallPage } from "@features/onCall";
 import {
   createReportServices,
-  createUnavailableReportRuntimeAccess,
   ReportDashboardPage,
+  REPORT_PERMISSION_ACTION_CODES,
+  type IReportRuntimeAccess,
 } from "@features/reporting";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
+import { ReportRuntimeAccessResolver } from "../reporting/ReportRuntimeAccessResolver";
+
+interface IReportDashboardRouteProps {
+  readonly context: WebPartContext;
+  readonly currentUser: ICurrentUser;
+}
+
+export const ReportDashboardRoute: React.FC<IReportDashboardRouteProps> = ({ context, currentUser }) => {
+  const resolver = React.useMemo(() => new ReportRuntimeAccessResolver(context), [context]);
+  const [access, setAccess] = React.useState<IReportRuntimeAccess>();
+  const [error, setError] = React.useState<string>();
+  const userEmail = currentUser.email || context.pageContext.user.email || "";
+
+  React.useEffect(() => {
+    let active = true;
+    setAccess(undefined);
+    setError(undefined);
+    void resolver.resolve(userEmail)
+      .then((resolved) => {
+        if (active) setAccess(resolved);
+      })
+      .catch(() => {
+        if (active) setError("REPORT_PERMISSION_UNAVAILABLE");
+      });
+    return () => { active = false; };
+  }, [resolver, userEmail]);
+
+  const reporting = React.useMemo(
+    () => access?.can(REPORT_PERMISSION_ACTION_CODES.view)
+      ? createReportServices(context, access)
+      : undefined,
+    [access, context],
+  );
+  if (!access && !error) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập báo cáo..." />;
+  if (error || !access?.can(REPORT_PERMISSION_ACTION_CODES.view)) {
+    return <PageState kind="error" message="Bạn không có quyền truy cập báo cáo." />;
+  }
+  if (!reporting) return <PageState kind="loading" message="Đang chuẩn bị báo cáo..." />;
+  return (
+    <ReportDashboardPage
+      access={access.savedViews}
+      capabilities={access}
+      services={reporting}
+      buildOwnerEmail={userEmail}
+    />
+  );
+};
 
 type PlatformOperationsRouteKey = Extract<PlatformRouteKey, "dashboard" | "intakeRequest" | "onCall">;
 
@@ -20,43 +69,19 @@ export const usePlatformPageModule = (
   context: WebPartContext,
   currentUser: ICurrentUser,
   runtime: TssRuntime,
-): ITssPageModule<PlatformOperationsRouteKey> => {
-  const reportRuntimeAccess = React.useMemo(
-    () => createUnavailableReportRuntimeAccess(currentUser.email),
-    [currentUser.email],
-  );
-  const reporting = React.useMemo(
-    () => createReportServices(context, reportRuntimeAccess),
-    [context, reportRuntimeAccess],
-  );
-
-  return React.useMemo(
-    () => ({
-      key: "platform",
-      pages: {
-        dashboard: (
-          <ReportDashboardPage
-            access={reportRuntimeAccess.savedViews}
-            services={reporting}
-            buildOwnerEmail={currentUser.email}
-          />
-        ),
-        intakeRequest: (
-          <IntakeRoutePage context={context} />
-        ),
-        onCall: (
-          <OnCallPage
-            rotations={runtime.platform.operationsRuntime.onCallRotations}
-            onSaveRotation={runtime.platform.operationsRuntime.saveOnCallRotation}
-          />
-        ),
-      },
-    }),
-    [
-      currentUser.email,
-      reporting,
-      reportRuntimeAccess.savedViews,
-      runtime.platform.operationsRuntime,
-    ],
-  );
-};
+): ITssPageModule<PlatformOperationsRouteKey> => React.useMemo(
+  () => ({
+    key: "platform",
+    pages: {
+      dashboard: <ReportDashboardRoute context={context} currentUser={currentUser} />,
+      intakeRequest: <IntakeRoutePage context={context} />,
+      onCall: (
+        <OnCallPage
+          rotations={runtime.platform.operationsRuntime.onCallRotations}
+          onSaveRotation={runtime.platform.operationsRuntime.saveOnCallRotation}
+        />
+      ),
+    },
+  }),
+  [context, currentUser, runtime.platform.operationsRuntime],
+);

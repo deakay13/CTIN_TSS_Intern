@@ -28,6 +28,7 @@ export interface IReportDashboardServices {
 export interface IUseReportDashboardVMOptions {
   readonly services: IReportDashboardServices;
   readonly buildOwnerEmail: string;
+  readonly canLoadKpi?: boolean;
   readonly now?: () => Date;
 }
 
@@ -141,6 +142,7 @@ const mergeOptionErrors = (
 export const useReportDashboardVM = ({
   services,
   buildOwnerEmail,
+  canLoadKpi = true,
   now = () => new Date(),
 }: IUseReportDashboardVMOptions): IReportDashboardVM => {
   const servicesRef = React.useRef(services);
@@ -188,6 +190,20 @@ export const useReportDashboardVM = ({
     resultQuery: IReportQuery,
   ): void => {
     const generatedAt = result.record?.envelope.result?.generatedAt;
+    console.log(
+      "[TSS_REPORT_DASHBOARD_LOAD_RESULT]",
+      JSON.stringify(
+        {
+          state: result.state,
+          resultQuery,
+          generatedAt,
+          metrics: "metrics" in result ? result.metrics : undefined,
+          error: "error" in result ? result.error : undefined,
+        },
+        null,
+        2,
+      ),
+    );
     switch (result.state) {
       case "ready":
         setState({
@@ -270,6 +286,12 @@ export const useReportDashboardVM = ({
     error: unknown,
     previous: IReportDashboardState,
   ): void => {
+    console.log("[TSS_REPORT_DASHBOARD_ERROR]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      error: error instanceof Error ? error.message : String(error),
+      name: error instanceof Error ? error.name : undefined,
+      stack: error instanceof Error ? error.stack : undefined,
+    }, null, 2));
     if (error instanceof Error && error.name === "AbortError") {
       restoreAfterCancel(previous);
     } else if (previous.metrics) {
@@ -297,6 +319,10 @@ export const useReportDashboardVM = ({
   }, []);
 
   const reload = React.useCallback(async (): Promise<void> => {
+    if (!canLoadKpi) {
+      setState({ displayedQuery: appliedQueryRef.current, state: "empty", canCancel: false });
+      return;
+    }
     invalidateRebuild();
     const generation = ++loadGenerationRef.current;
     dashboardControllerRef.current?.abort();
@@ -324,7 +350,7 @@ export const useReportDashboardVM = ({
       if (dashboardControllerRef.current === controller) dashboardControllerRef.current = undefined;
       clearController(controller);
     }
-  }, [applyResult, clearController, createController, handleLoadError, invalidateRebuild, setState]);
+  }, [applyResult, canLoadKpi, clearController, createController, handleLoadError, invalidateRebuild, setState]);
 
   const retryOptions = React.useCallback(async (): Promise<void> => {
     const groups = optionsRef.current
@@ -344,6 +370,11 @@ export const useReportDashboardVM = ({
         ? { ...(optionsRef.current ?? EMPTY_OPTION_SNAPSHOT), ...result.options }
         : undefined;
       const nextErrors = mergeOptionErrors(optionErrorsRef.current, groups, result.errors);
+      
+      if (Object.keys(result.errors || {}).length > 0) {
+        console.error("FILTER_OPTION_LOAD_RESULT", JSON.stringify({ groups, errors: result.errors, nextErrors }, null, 2));
+      }
+
       optionsRef.current = snapshot;
       optionErrorsRef.current = nextErrors;
       if (mountedRef.current) {
@@ -365,6 +396,12 @@ export const useReportDashboardVM = ({
           groups,
           failedGroups,
         );
+        
+        console.error("FILTER_OPTION_LOAD_EXCEPTION", JSON.stringify({ 
+          error: error instanceof Error ? { message: error.message, stack: error.stack } : error, 
+          failedGroups 
+        }, null, 2));
+
         optionErrorsRef.current = nextErrors;
         setOptionErrors(nextErrors);
       }
@@ -395,9 +432,20 @@ export const useReportDashboardVM = ({
   }, []);
 
   const applyQuery = React.useCallback(async (candidate: IReportQuery): Promise<void> => {
-    let normalized: IReportQuery;
+    const normalized = servicesRef.current.query.normalize(candidate);
+    const regionBacOption = optionsRef.current?.regions.find(
+      (r) => r.key === "Bắc" || r.label === "Bắc" || candidate.filter.regionKeys.indexOf(r.key) !== -1,
+    );
+    // eslint-disable-next-line no-console
+    console.log("[TSS_REP_TRACE_1_FILTER_INPUT]", JSON.stringify({
+      rawQuery: candidate,
+      normalizedQuery: normalized,
+      regionBacOptionSnapshot: regionBacOption || null,
+      allRegionKeysInSnapshot: optionsRef.current?.regions.map((r) => r.key) || [],
+    }, null, 2));
+
+
     try {
-      normalized = servicesRef.current.query.normalize(candidate);
       if (!optionsRef.current) {
         const nextErrors = createOptionErrors(REPORT_FILTER_OPTION_LOAD_GROUPS);
         optionErrorsRef.current = nextErrors;
@@ -426,6 +474,10 @@ export const useReportDashboardVM = ({
         setDraftQuery(normalized);
         setAppliedQuery(normalized);
       }
+      if (!canLoadKpi) {
+        setState({ displayedQuery: normalized, state: "empty", canCancel: false });
+        return;
+      }
       controller = createController();
       dashboardControllerRef.current = controller;
       setState({
@@ -448,7 +500,7 @@ export const useReportDashboardVM = ({
       }
       if (generation === loadGenerationRef.current && mountedRef.current) setIsApplying(false);
     }
-  }, [applyResult, clearController, createController, handleLoadError, invalidateRebuild, setState]);
+  }, [applyResult, canLoadKpi, clearController, createController, handleLoadError, invalidateRebuild, setState]);
 
   const apply = React.useCallback((): Promise<void> =>
     applyQuery(draftQueryRef.current), [applyQuery]);
@@ -457,6 +509,7 @@ export const useReportDashboardVM = ({
     applyQuery(query), [applyQuery]);
 
   const rebuild = React.useCallback(async (): Promise<void> => {
+    if (!canLoadKpi) return;
     if (stateRef.current.state === "calculating" || stateRef.current.state === "loading") return;
     const generation = ++rebuildGenerationRef.current;
     const rebuildQuery = appliedQueryRef.current;
@@ -499,6 +552,12 @@ export const useReportDashboardVM = ({
         applyResult(result, rebuildQuery);
       }
     } catch (error) {
+      console.log("[TSS_REPORT_REBUILD_ERROR]", JSON.stringify({
+        timestamp: new Date().toISOString(),
+        error: error instanceof Error ? error.message : String(error),
+        name: error instanceof Error ? error.name : undefined,
+        stack: error instanceof Error ? error.stack : undefined,
+      }, null, 2));
       if (!isCurrentRebuild()) return;
       if (error instanceof Error && error.name === "AbortError") {
         restoreAfterCancel(previous);
@@ -508,14 +567,14 @@ export const useReportDashboardVM = ({
           state: "stale",
           metrics: previous.metrics,
           generatedAt: previous.generatedAt,
-          error: error instanceof Error ? error.message : "Không thể tính lại báo cáo.",
+          error: error instanceof Error ? error.message : "Không thể tính báo cáo.",
           canCancel: false,
         });
       } else {
         setState({
           displayedQuery: previous.displayedQuery,
           state: "error",
-          error: error instanceof Error ? error.message : "Không thể tính lại báo cáo.",
+          error: error instanceof Error ? error.message : "Không thể tính báo cáo.",
           canCancel: false,
         });
       }
@@ -523,7 +582,7 @@ export const useReportDashboardVM = ({
       if (rebuildControllerRef.current === controller) rebuildControllerRef.current = undefined;
       clearController(controller);
     }
-  }, [applyResult, clearController, createController, restoreAfterCancel, setState]);
+  }, [applyResult, canLoadKpi, clearController, createController, restoreAfterCancel, setState]);
 
   const cancel = React.useCallback((): void => {
     rebuildControllerRef.current?.abort();
@@ -553,7 +612,7 @@ export const useReportDashboardVM = ({
     isApplying,
     isLoadingOptions,
     ...state,
-    canRebuild: state.state !== "loading" && state.state !== "calculating",
+    canRebuild: canLoadKpi && state.state !== "loading" && state.state !== "calculating",
     canCancel: state.canCancel,
     updateDraftDateRange,
     updateDraftFilter,

@@ -31,9 +31,16 @@ describe("ReportWorkloadService", () => {
     expect(repository.loadWorkload).toHaveBeenCalledWith(expect.objectContaining({
       query: expect.objectContaining({ filter: expect.objectContaining({ assigneeEmails: ["engineer@ctin.vn"] }) }),
       resolvedFilter: { ...resolvedFilter, assigneeIds: [41] },
+      groupOptions: {
+        teams: options.teams,
+        assignees: options.assignees,
+      },
     }));
 
     repository.loadWorkload.mockRejectedValueOnce(new Error("tenant details"));
+    await expect(service.load(query, options)).rejects.toThrow("REPORT_WORKLOAD_QUERY_FAILED");
+
+    repository.loadWorkload.mockRejectedValueOnce(new Error("REPORT_SLA_HISTORY_MISSING"));
     await expect(service.load(query, options)).rejects.toThrow("REPORT_WORKLOAD_QUERY_FAILED");
   });
 

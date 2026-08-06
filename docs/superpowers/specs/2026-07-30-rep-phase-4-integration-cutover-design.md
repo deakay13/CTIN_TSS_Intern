@@ -144,7 +144,7 @@ OperationsDashboardPage / REP ViewModels
         ├── SharePoint list queries
         ├── Saved View persistence
         ├── browser CSV/Excel export
-        └── approved PDF/background integration (only after BA gate)
+        └── browser print-friendly PDF preview
 ```
 
 Target composition area:
@@ -212,7 +212,7 @@ schema constant.
 | Status, Severity, Project, Customer, Team, Assignee, Created, ClosedAt | `TSS_Tickets` | Map verified internal fields to REP ticket facts; do not derive Unassigned until `BA-OPEN-13` |
 | On Track/At Risk/Breached/Met and actual minutes | `TSS_TicketSLA` | Read snapshot; do not recompute from current definition |
 | Warning/Breach/Pause/Resume events | `TSS_TicketSLAEvents` | Preserve stored event type/time/version references available in approved contract |
-| Escalation and Worklog duration | `TSS_TicketActivities` | Filter by verified ActivityType; missing duration remains missing |
+| Escalation and Worklog duration | `TSS_TicketActivities` | Filter by verified ActivityType; Worklog filters `OccurredAt` in the half-open period; missing duration remains unavailable |
 | Customer/Project/Severity labels | MDM source contract | Map identifiers only after source contract is verified |
 | TicketType/RootCause | TKT or FRM/TKT resolution contract | `STOP` until the source field/projection is approved |
 | Saved View fields | `TSS_ReportSavedViews` | Use only ViewName, Owner, ReportType, FilterJson, SharedScope |
@@ -277,17 +277,17 @@ remain at `BA-OPEN-02` if BA has not approved it.
 
 ### 7.7 Export adapter
 
-The production synchronous adapter may implement:
+The production synchronous export pipeline may implement:
 
 - CSV;
 - Excel (`.xlsx`).
+- browser print-friendly PDF payload.
 
-Production CSV/Excel binding also waits for the approved per-ReportType
+Production output binding also waits for the approved per-ReportType
 projection in `BA-OPEN-16`. Before that, the adapter may pass artifact-format
-tests with a test-only fixture projection. The PDF adapter and background
-adapter remain unbound until `BA-OPEN-09/10` are approved. The adapter receives
-the already-authorized projection from REP-3 and must not issue a wider source
-query of its own.
+tests with a test-only fixture projection. The print payload is browser-only:
+it carries the already-authorized projection from REP-3 and must not issue a
+wider source query of its own. Background generation remains unbound.
 
 ### 7.8 REP-4A tests
 
@@ -298,7 +298,8 @@ query of its own.
 - permission denial stops all data and Saved View repository calls;
 - Saved View payload contains exactly approved fields;
 - CSV/Excel adapters create valid declared artifacts;
-- PDF/background ports remain absent when their BA gates are unresolved;
+- print payload uses the same formula-safe projected dataset and column order;
+- 1,000 rows succeeds and 1,001 rows creates no output or preview;
 - no production adapter imports a private source-feature implementation.
 
 ### 7.9 REP-4A completion gate
@@ -359,7 +360,7 @@ The plan must provide a query snapshot/evidence case for:
 | Dashboard KPI | Default period, effective scope, required status/SLA fields only |
 | Drill-down | Same normalized filter/timezone/metric predicate plus page/order |
 | SLA Risk | Snapshot status plus approved ordering fields |
-| Workload | Ticket indexed narrowing; ActivityType narrowing; no missing-duration zero |
+| Workload | Ticket indexed narrowing; Worklog `ActivityType`/`OccurredAt` narrowing; no missing-duration zero |
 | Customer/Project | In-scope dimension narrowing and approved time basis |
 | SLA timeline | Event-type/time narrowing and stored event time |
 | Saved Views | Owner/share narrowing using verified indexed fields |
@@ -376,17 +377,15 @@ approved producer/integration contract.
 
 Allowed before approval:
 
-- a port;
-- a disabled adapter binding;
-- contract tests for `summary unavailable` or `background unavailable`;
-- UI outcome instructing the user to narrow the filter.
+- UI outcome instructing the user to narrow the filter at the configured
+  1,000-row synchronous limit.
 
 Not allowed before approval:
 
 - generating `MetricJson` in the browser;
 - inventing summary dimensions/freshness/rebuild rules;
 - running a long background loop inside SPFx;
-- hard-coding a production row/scan threshold.
+- adding a background report without an approved integration contract.
 
 ### 8.6 Performance verification
 
@@ -594,8 +593,9 @@ changes. It documents the reversible code binding only.
 - Indexed/select/pagination/no-full-scan evidence.
 - Security leakage and consistency tests.
 - Existing Operations Dashboard composition replacement after gates pass.
-- Approved PDF/background/summary adapter binding only if the corresponding BA
-  and integration contracts are resolved before planning that task.
+- Browser print-friendly PDF binding through the shared export pipeline; any
+  background/summary adapter still requires its own approved integration
+  contract.
 
 ## 12. Explicit Out Of Scope
 
@@ -607,11 +607,9 @@ changes. It documents the reversible code binding only.
 - Recalculating SLA from current definition.
 - Defining RootCause/TicketType storage without its owner contract.
 - Defining `SharedScope` syntax.
-- Choosing PDF implementation without BA.
 - Building Power Automate, Power BI or summary producer without an approved
   integration request.
 - Background execution inside SPFx.
-- Hard-coded production row/scan limit.
 - Numeric performance targets not present in BA/NFR.
 - New cache, telemetry product or feature-flag system.
 - A second dashboard route or silent mock fallback.
@@ -623,14 +621,14 @@ changes. It documents the reversible code binding only.
 | --- | --- | --- | --- | --- |
 | `BA-OPEN-01` dashboard/report action | Capability interface only | Denied query test | Unknown mapping denies | `STOP` production dashboard binding |
 | `BA-OPEN-02` Saved View actions/duplicate semantics | Adapter seam only | Owner-index query evidence | Owner/share negative tests | `STOP` Saved View production mutation/share |
-| `BA-OPEN-03` metric time basis | Source dates mapped | `STOP` final metric clauses | Fixture identities only where approved | `STOP` affected production reports |
+| `BA-OPEN-03` (partial) metric time basis | Source dates mapped | `GO` REP-2B cutoff state, `ClosedAt` and Worklog `OccurredAt` clauses; `STOP` other final metric clauses | Fixture identities only where approved | `GO` REP-2B; `STOP` affected remaining reports |
 | `BA-OPEN-04` subset semantics | Map facts only | `STOP` Critical/Unassigned/AtRisk/Breached clauses | No invented Open intersection | `STOP` affected KPI production binding |
-| `BA-OPEN-05` SLA Risk population/order | Map fields only | `STOP` final membership/order | Fixture rows/order not treated as BA | `STOP` production behavior |
-| `BA-OPEN-06` workload overdue/missing duration | Preserve source values | `STOP` final aggregate | Missing remains unavailable | `STOP` affected workload behavior |
+| `BA-OPEN-05` (closed) SLA Risk population/order | Map Ticket SLA snapshot/status and `SeverityId/Level` | Reconstruct only `At Risk`/`Breached`; sort remaining time, Level, Project, Ticket ID | Test zero-clamped remaining time and deterministic pagination | `GO` production behavior; no independent Overdue formula |
+| `BA-OPEN-06` (closed) workload overdue/missing duration | Map Ticket SLA snapshot/events and Ticket status activities | `GO` distinct active `Breached` count at `toExclusive`; `GO` Worklog `SUM`, no-Worklog `0`, group unavailable for missing/negative/invalid duration | Missing duration remains unavailable and renders `—` | `GO` Workload behavior |
 | `BA-OPEN-07` time aggregate/Top | Preserve source values | `STOP` final aggregate/order | Missing remains unavailable | `STOP` affected Customer/Project behavior |
-| `BA-OPEN-08` timeline ratio/bucket | Map events only | `STOP` ratio/bucket query | Event preservation only | `STOP` affected ratio/timeline behavior |
-| `BA-OPEN-09` PDF path | Port unbound | Not applicable | Disabled-path test | CSV/Excel only; `STOP` PDF |
-| `BA-OPEN-10` limits/background | Injected seam | No production number | Unavailable-path test | `STOP` background/limit binding |
+| `BA-OPEN-08` (closed) timeline ratio/bucket | Map SLA event, TicketSLA snapshot, SLA Definition version và SLA notification outbox | `GO` daily bucket `Asia/Ho_Chi_Minh`; distinct TicketSLA numerator/eligible denominator | Pre/giao cắt outbox cutover: escalation unavailable, không là `0` | `GO` sau schema inspection, outbox runtime và cutover đầu ngày |
+| `BA-OPEN-09` (closed) PDF path | Browser print-friendly payload | Same authorized normalized query/projected columns | Preview and print cleanup tests | `GO` browser PDF; `STOP` server/Power Automate PDF |
+| `BA-OPEN-10` (closed) limits/background | Injected `1000` configuration | Count before load with same immutable query | 1,000/1,001 and narrow-filter tests | `GO` synchronous limit; `STOP` background integration |
 | `BA-OPEN-11` SharedScope encoding | Opaque string only | Verified indexed field only | Cannot grant scope by itself | `STOP` shared selector/encoding |
 | `BA-OPEN-12` internal/source mappings | Mandatory discovery `STOP` | No query without mapping | No leakage claim without mapping | `STOP` affected adapter/cutover |
 | `BA-OPEN-13` Unassigned predicate | Map Team/Assignee facts only | `STOP` final predicate | Fixture population only | `STOP` affected KPI/drill-down |
@@ -669,7 +667,8 @@ This design is ready for planning only when:
 - source ownership and REP ownership do not overlap;
 - current runtime blockers are explicit;
 - every production mapping/query decision is BA-traced or BA-OPEN;
-- no optional PDF/background/summary path is silently selected;
+- browser print-friendly PDF is explicitly selected; no background/summary path
+  is silently selected;
 - security/consistency identities are testable;
 - cutover preserves one route and prohibits mock fallback;
 - no behavior outside the REP BA document has been introduced.

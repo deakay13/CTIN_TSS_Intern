@@ -3,8 +3,11 @@ import type {
   IReportExportDatasetPort,
   IReportExportRequest,
   IReportExportWriter,
+  IReportPrintPayload,
 } from "../domain/models/ReportExport";
 import ReportQueryService from "./ReportQueryService";
+import type { ReportType } from "../domain/models/ReportSavedView";
+import ReportExportPolicy from "../domain/policies/ReportExportPolicy";
 
 export type ReportExportPreparation =
   | { readonly kind: "confirm"; readonly rowCount: number; readonly request: IReportExportRequest }
@@ -12,6 +15,7 @@ export type ReportExportPreparation =
 
 export type ReportExportResult =
   | { readonly kind: "ready"; readonly rowCount: number; readonly artifact: IReportExportArtifact }
+  | { readonly kind: "print-ready"; readonly rowCount: number; readonly payload: IReportPrintPayload }
   | { readonly kind: "narrow-filter-required"; readonly rowCount: number; readonly maximumSynchronousRows: number };
 
 export type ReportExportPermissionAssertion = (permission: "report.export") => void | Promise<void>;
@@ -40,7 +44,6 @@ const cloneRequest = (request: IReportExportRequest): IReportExportRequest => ({
   format: request.format,
   query: {
     dateRange: { ...request.query.dateRange },
-    scope: { all: true },
     filter: {
       regionKeys: [...request.query.filter.regionKeys],
       customerCodes: [...request.query.filter.customerCodes],
@@ -59,12 +62,20 @@ const freezeRequest = (request: IReportExportRequest): IReportExportRequest => {
   Object.values(request.query.filter).forEach((values) => Object.freeze(values));
   Object.freeze(request.query.filter);
   Object.freeze(request.query.dateRange);
-  Object.freeze(request.query.scope);
   Object.freeze(request.query);
   return Object.freeze(request);
 };
 
 const requestIntegrity = (request: IReportExportRequest): string => JSON.stringify(request);
+
+const freezePrintPayload = (payload: IReportPrintPayload): IReportPrintPayload => {
+  payload.dataset.columns.forEach((column) => Object.freeze(column));
+  payload.dataset.rows.forEach((row) => Object.freeze(row));
+  Object.freeze(payload.dataset.columns);
+  Object.freeze(payload.dataset.rows);
+  Object.freeze(payload.dataset);
+  return Object.freeze(payload);
+};
 
 export class ReportExportService {
   private readonly prepared = new WeakMap<IReportExportRequest, IPreparedExport>();
@@ -76,6 +87,9 @@ export class ReportExportService {
     private readonly assertExportAllowed: ReportExportPermissionAssertion,
     private readonly maximumSynchronousRows: number | undefined,
     private readonly queryService: Pick<ReportQueryService, "normalize"> = new ReportQueryService(),
+    private readonly assertReportTypeAllowed?: (reportType: ReportType) => void | Promise<void>,
+    private readonly clock: () => Date = () => new Date(),
+    private readonly exportPolicy: Pick<ReportExportPolicy, "project"> = new ReportExportPolicy(),
   ) {
     if (maximumSynchronousRows !== undefined &&
       (!Number.isInteger(maximumSynchronousRows) || maximumSynchronousRows <= 0)) {
@@ -85,6 +99,7 @@ export class ReportExportService {
 
   public async prepare(request: IReportExportRequest, signal?: AbortSignal): Promise<ReportExportPreparation> {
     await this.assertExportAllowed("report.export");
+    await this.assertReportTypeAllowed?.(request.reportType);
     throwIfAborted(signal);
     if (this.maximumSynchronousRows === undefined) throw new Error("REPORT_EXPORT_LIMIT_UNAVAILABLE");
 
@@ -153,8 +168,28 @@ export class ReportExportService {
     throwIfAborted(signal);
     const dataset = await this.dataset.load({ reportType: request.reportType, query: request.query }, signal);
     throwIfAborted(signal);
+    if (request.format === "print") {
+      try {
+        const generatedAtIso = this.clock().toISOString();
+        const payload = freezePrintPayload({
+          reportType: request.reportType,
+          query: request.query,
+          dataset: this.exportPolicy.project(dataset),
+          rowCount,
+          generatedAtIso,
+        });
+        return { kind: "print-ready", rowCount, payload };
+      } catch (_error) {
+        throw new Error("REPORT_EXPORT_PRINT_FAILED");
+      }
+    }
     const writer = request.format === "csv" ? this.csvWriter : this.excelWriter;
-    const artifact = await writer.write(request.reportType, dataset);
+    let artifact: IReportExportArtifact;
+    try {
+      artifact = await writer.write(request.reportType, dataset);
+    } catch (_error) {
+      throw new Error("REPORT_EXPORT_WRITE_FAILED");
+    }
     throwIfAborted(signal);
     return { kind: "ready", rowCount, artifact };
   }

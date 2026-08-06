@@ -104,6 +104,76 @@ export class SharePointPermissionAssignmentRepository
     return this.mapItem(created);
   }
 
+  public async updateAssignment(
+    id: number | string,
+    updates: Partial<PermissionAssignment>
+  ): Promise<PermissionAssignment> {
+    const listTitle = ENV_TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE;
+    if (!listTitle) {
+      throw new Error("TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE environment variable is missing.");
+    }
+
+    const numericId = typeof id === "string" ? parseInt(id, 10) : id;
+    const payload: Record<string, unknown> = {};
+
+    if (updates.permissionSetId !== undefined) {
+      const setId = typeof updates.permissionSetId === "string"
+        ? parseInt(updates.permissionSetId, 10)
+        : updates.permissionSetId;
+      if (!isNaN(setId) && setId > 0) {
+        payload.PermissionSetIdId = setId;
+      }
+    }
+    if (updates.dataScopeJson !== undefined) {
+      payload.DataScopeJson = updates.dataScopeJson;
+    }
+    if (updates.isActive !== undefined) {
+      payload.IsActive = updates.isActive;
+    }
+
+    console.log(
+      `[PERMISSION_ASSIGNMENT_DEBUG] SharePointPermissionAssignmentRepository.updateAssignment START:`,
+      JSON.stringify({ numericId, updates, payload }, null, 2)
+    );
+
+    try {
+      await this.updateItem(listTitle, numericId, payload);
+      const updated = await this.getItemById<ISharePointPermissionAssignmentListItem>(
+        listTitle,
+        numericId,
+        {
+          select: [...PERMISSION_ASSIGNMENT_SELECT_FIELDS],
+          expand: [...PERMISSION_ASSIGNMENT_EXPAND_FIELDS],
+        }
+      );
+      if (!updated) {
+        throw new Error(`Không thể tìm thấy bản ghi ${numericId} sau khi cập nhật.`);
+      }
+      const mapped = this.mapItem(updated);
+      console.log(
+        `[PERMISSION_ASSIGNMENT_DEBUG] SharePointPermissionAssignmentRepository.updateAssignment SUCCESS:`,
+        JSON.stringify({ numericId, mapped }, null, 2)
+      );
+      return mapped;
+    } catch (err: any) {
+      console.error(
+        `[PERMISSION_ASSIGNMENT_DEBUG] SharePointPermissionAssignmentRepository.updateAssignment EXCEPTION:`,
+        JSON.stringify(
+          {
+            numericId,
+            payload,
+            errorMessage: err?.message,
+            errorStack: err?.stack,
+          },
+          null,
+          2
+        ),
+        err
+      );
+      throw err;
+    }
+  }
+
   public async deactivateAssignment(id: number | string): Promise<void> {
     const listTitle = ENV_TSS_PERMISSION_ASSIGNMENTS_LIST_TITLE;
     if (!listTitle) {

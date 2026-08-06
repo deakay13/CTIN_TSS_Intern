@@ -1,9 +1,11 @@
 import {
   REPORT_DETAIL_PAGE_SIZE,
 } from "../config/reportDetailSharePointSchema";
+import { ENV_TSS_SLA_NOTIFICATION_OUTBOX_CUTOVER_AT } from "@config/EnvConfig";
 import type {
   IReportDetailContext,
   IReportCustomerProjectMetrics,
+  IReportCountedPage,
   IReportDrilldownRow,
   IReportPage,
   IReportPageRequest,
@@ -13,14 +15,16 @@ import type {
 } from "../domain/models/ReportDetailModels";
 import type { IReportQuery } from "../domain/models/ReportQuery";
 import type { IResolvedReportFilter } from "../domain/models/ReportFilterOptions";
+import type { IReportDataScopeQuery } from "../domain/policies/ReportDataScopeQueryPolicy";
 import ReportMetricPopulationPolicy from "../domain/policies/ReportMetricPopulationPolicy";
 import ReportStateReconstructor from "../domain/policies/ReportStateReconstructor";
 import ReportDetailContinuationPolicy from "../domain/policies/ReportDetailContinuationPolicy";
 import ReportWorkBudget from "../domain/policies/ReportWorkBudget";
 import ReportCustomerSlaPolicy from "../domain/policies/ReportCustomerSlaPolicy";
+import ReportSlaRiskPriorityPolicy from "../domain/policies/ReportSlaRiskPriorityPolicy";
 import ReportQueryService from "./ReportQueryService";
 import type { IReportRepository, IReportSourceData } from "../repositories/interfaces/IReportRepository";
-import type { IReportDetailRepository } from "../repositories/interfaces/IReportDetailRepository";
+import type { IReportDetailRepository, IReportSlaRiskDetailRepository } from "../repositories/interfaces/IReportDetailRepository";
 import type { IReportDetailReadService } from "./interfaces/IReportDetailReadService";
 
 type ISourceRepository = Pick<IReportRepository, "loadSourceData">;
@@ -31,10 +35,11 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
   private readonly populationPolicy = new ReportMetricPopulationPolicy();
   private readonly continuationPolicy = new ReportDetailContinuationPolicy();
   private readonly customerSlaPolicy = new ReportCustomerSlaPolicy();
+  private readonly slaRiskPriorityPolicy = new ReportSlaRiskPriorityPolicy();
   private readonly sourceRepository: ISourceRepository;
 
   public constructor(
-    private readonly dataRepository: IReportDetailRepository,
+    private readonly dataRepository: IReportDetailRepository & IReportSlaRiskDetailRepository,
     sourceRepository: ISourceRepository,
   ) {
     this.sourceRepository = sourceRepository;
@@ -43,7 +48,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
   public async loadDrilldown(request: IReportDetailContext & {
     readonly population: ReportDrilldownPopulation;
     readonly page: IReportPageRequest;
-  }): Promise<IReportPage<IReportDrilldownRow>> {
+  }): Promise<IReportCountedPage<IReportDrilldownRow>> {
     const normalizedQuery = this.queryService.normalize(request.query);
     const page = this.validatePage(request.page);
     const population = this.normalizePopulation(request.population);
@@ -57,6 +62,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       buildStartedAt,
       request.signal,
+      request.dataScope,
     );
     const cutoff = this.reconstruct(normalizedQuery, source, buildStartedAt);
     const ids = this.selectPopulationIds(
@@ -82,6 +88,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     const nextOffset = offset + result.length;
     return {
       rows: result,
+      totalItems: total,
       nextLink: nextOffset < total
         ? this.continuationPolicy.create(key, population, nextOffset)
         : undefined,
@@ -105,6 +112,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       buildStartedAt,
       request.signal,
+      request.dataScope,
     );
     const cutoff = this.reconstruct(normalizedQuery, source, buildStartedAt);
     const riskIds = source.tickets
@@ -115,7 +123,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       })
       .sort((left, right) => left - right);
     const [ticketRows, slaRows] = await Promise.all([
-      this.dataRepository.loadTicketRows(riskIds, budget, request.signal),
+      this.dataRepository.loadSlaRiskTicketRows(riskIds, budget, request.signal),
       this.dataRepository.loadSlaRows(riskIds, budget, request.signal),
     ]);
     const ticketsById = new Map(ticketRows.map((row) => [row.ticketId, row]));
@@ -130,20 +138,12 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         status: cutoff.ticketStatusByTicketId.get(id),
         slaStatus,
         resolutionDueAt: sla.resolutionDueAt,
-        remainingMinutes: sla.resolutionDueAt === undefined
-          ? undefined
-          : Math.trunc((Date.parse(sla.resolutionDueAt) - Date.parse(asOfUtc)) / 60000),
+        remainingMinutes: this.slaRiskPriorityPolicy.remainingMinutes(sla.resolutionDueAt, asOfUtc),
       };
     });
-    results.sort((left, right) => {
-      const due = this.compareOptionalInstant(left.resolutionDueAt, right.resolutionDueAt);
-      if (due !== 0) return due;
-      const severity = this.compareCodePoints(left.severityCode, right.severityCode);
-      if (severity !== 0) return severity;
-      const project = this.compareCodePoints(left.projectCode, right.projectCode);
-      return project !== 0 ? project : left.ticketId - right.ticketId;
-    });
-    const rows = results.slice(offset, offset + page.pageSize);
+    results.sort((left, right) => this.slaRiskPriorityPolicy.compare(left, right));
+    const rows = results.slice(offset, offset + page.pageSize)
+      .map(({ severityLevel: _severityLevel, ...row }) => row);
     const nextOffset = offset + rows.length;
     return {
       rows,
@@ -162,6 +162,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       new Date().toISOString(),
       request.signal,
+      request.dataScope,
     );
     const ticketIds = source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
     if (ticketIds.length === 0) return [];
@@ -204,6 +205,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       new Date().toISOString(),
       request.signal,
+      request.dataScope,
     );
     const ticketIds = source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
     if (ticketIds.length === 0) return [];
@@ -214,6 +216,18 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       signal: request.signal,
     });
+    // eslint-disable-next-line no-console
+    console.log("[SLA Timeline Detail Debug] Timeline Source Data:", JSON.stringify({
+      ticketSlaCount: timeline.ticketSla.length,
+      ticketSla: timeline.ticketSla,
+      slaDefinitionsCount: timeline.slaDefinitions.length,
+      slaDefinitions: timeline.slaDefinitions,
+      eventsCount: timeline.events.length,
+      events: timeline.events,
+      escalationsCount: timeline.escalations.length,
+      escalations: timeline.escalations,
+    }, null, 2));
+
     const ticketsById = this.indexUnique(source.tickets, (ticket) => ticket.id);
     const ticketSlaById = this.indexUnique(timeline.ticketSla, (row) => row.ticketSlaId);
     const ticketSlaByTicketId = this.indexUnique(timeline.ticketSla, (row) => row.ticketId);
@@ -231,23 +245,56 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       const definition = definitionsById.get(ticketSla.slaDefinitionId);
       if (!definition) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
       return {
-        severityKey: ticket.severityCode,
+        severityKey: definition.severityKey,
         slaDefinitionKey: definition.slaCodeVersion,
       };
     };
 
-    return this.customerSlaPolicy.timeline(
-      timeline.events.map((event) => ({
-        id: event.id,
-        ticketId: event.ticketId,
-        eventType: event.eventType,
-        ...resolveDimensions(event.ticketId, event.ticketSlaId),
-      })),
-      timeline.escalations.map((escalation) => ({
-        ticketId: escalation.ticketId,
-        ...resolveDimensions(escalation.ticketId),
-      })),
-    );
+    const ticketSla = timeline.ticketSla.flatMap((snapshot) => {
+      const ticket = ticketsById.get(snapshot.ticketId);
+      const dimensions = resolveDimensions(snapshot.ticketId, snapshot.ticketSlaId);
+      if (!ticket) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+      const terminalAt = ticket.currentStatus === "Resolved"
+        ? ticket.resolvedAt
+        : ticket.currentStatus === "Closed" || ticket.currentStatus === "Cancelled" || ticket.currentStatus === "Soft Deleted"
+          ? ticket.closedAt
+          : undefined;
+      // A terminal state without its transition timestamp cannot safely enter a
+      // historical denominator. Fail closed until the Ticket source exposes it.
+      if ((ticket.currentStatus === "Cancelled" || ticket.currentStatus === "Soft Deleted") && !terminalAt) return [];
+      return [{ ticketSlaId: snapshot.ticketSlaId, ticketId: snapshot.ticketId, startedAt: snapshot.startedAt, terminalAt, ...dimensions }];
+    });
+
+    // eslint-disable-next-line no-console
+    console.log("[SLA Timeline Detail Debug] Mapped Denominator ticketSla:", JSON.stringify(ticketSla, null, 2));
+
+    const result = this.customerSlaPolicy.timeline({
+      fromInclusiveUtc: normalizedQuery.dateRange.fromInclusive,
+      toExclusiveUtc: normalizedQuery.dateRange.toExclusive,
+      cutoverAtUtc: this.slaNotificationCutoverAt(),
+      ticketSla,
+      events: timeline.events.map((event) => ({ id: event.id, ticketSlaId: event.ticketSlaId, occurredAt: event.occurredAt, eventType: event.eventType })),
+      escalations: timeline.escalations.map((event) => ({ id: event.id, ticketSlaId: event.ticketSlaId, occurredAt: event.occurredAt })),
+    });
+
+    // eslint-disable-next-line no-console
+    console.log("[SLA Timeline Detail Debug] Final Computed Timeline Result:", JSON.stringify(result, null, 2));
+    return result;
+
+  }
+
+  private slaNotificationCutoverAt(): string | undefined {
+    const raw = typeof ENV_TSS_SLA_NOTIFICATION_OUTBOX_CUTOVER_AT === "string"
+      ? ENV_TSS_SLA_NOTIFICATION_OUTBOX_CUTOVER_AT.trim()
+      : "";
+    if (!raw || raw === "disabled") return undefined;
+    const parsed = Date.parse(raw);
+    if (!Number.isFinite(parsed) || new Date(parsed).toISOString() !== raw) throw new Error("REPORT_SLA_TIMELINE_CUTOVER_INVALID");
+    const local = new Date(parsed + 7 * 60 * 60 * 1000);
+    if (local.getUTCHours() !== 0 || local.getUTCMinutes() !== 0 || local.getUTCSeconds() !== 0 || local.getUTCMilliseconds() !== 0) {
+      throw new Error("REPORT_SLA_TIMELINE_CUTOVER_INVALID");
+    }
+    return raw;
   }
 
   private async loadSource(
@@ -256,6 +303,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     budget: ReportWorkBudget,
     buildStartedAt: string,
     signal?: AbortSignal,
+    dataScope: IReportDataScopeQuery = { all: true, customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [] },
   ): Promise<IReportSourceData> {
     try {
       return await this.sourceRepository.loadSourceData({
@@ -263,16 +311,20 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         toExclusiveUtc: query.dateRange.toExclusive,
         buildStartedAtUtc: buildStartedAt,
         filter,
+        dataScope,
         budget,
         signal,
       });
     } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error("[TSS_REPORT_DETAIL_READ_ERROR]", error);
       if (error instanceof Error && error.name === "AbortError") throw error;
       if (error instanceof Error && /REPORT_(TICKET_BUDGET_EXCEEDED|RELATED_BUDGET_EXCEEDED|TIMEOUT)/.test(error.message)) {
         throw new Error("REPORT_DETAIL_BUDGET_EXCEEDED");
       }
       throw new Error("REPORT_DETAIL_SOURCE_UNAVAILABLE");
     }
+
   }
 
   private reconstruct(query: IReportQuery, source: IReportSourceData, buildStartedAt: string) {
@@ -377,16 +429,6 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
   private assertUtcInstant(value: unknown): string {
     if (typeof value !== "string" || !Number.isFinite(Date.parse(value)) || new Date(Date.parse(value)).toISOString() !== value) throw new Error("REPORT_DETAIL_REQUEST_INVALID");
     return value;
-  }
-
-  private compareOptionalInstant(left: string | undefined, right: string | undefined): number {
-    if (left === undefined) return right === undefined ? 0 : 1;
-    if (right === undefined) return -1;
-    return Date.parse(left) - Date.parse(right);
-  }
-
-  private compareCodePoints(left: string, right: string): number {
-    return left < right ? -1 : left > right ? 1 : 0;
   }
 
   private indexUnique<T>(rows: readonly T[], key: (row: T) => number): Map<number, T> {

@@ -1,11 +1,15 @@
+import { Icon } from "@fluentui/react";
 import * as React from "react";
 import styles from "./EmptyState.module.scss";
 
 export interface IEmptyStateProps {
-  title?: string;
-  description?: string;
-  icon?: React.ReactNode;
-  action?: React.ReactNode;
+  readonly title?: string;
+  readonly description?: string;
+  readonly icon?: React.ReactNode;
+  readonly iconName?: string;
+  readonly action?: React.ReactNode;
+  readonly compact?: boolean;
+  readonly className?: string;
 }
 
 const DefaultIcon = () => (
@@ -19,14 +23,28 @@ export const EmptyState: React.FC<IEmptyStateProps> = ({
   title = "Không có dữ liệu",
   description = "Thử thay đổi bộ lọc hoặc thêm mới để xem dữ liệu.",
   icon,
+  iconName,
   action,
+  compact = false,
+  className = "",
 }) => {
+  const containerClass = `${styles.emptyState} ${compact ? styles.compact : ""} ${className}`.trim();
+  const fluentIconClass = `${styles.icon} ${compact ? styles.iconCompact : ""}`.trim();
+
+  const renderedIcon = iconName ? (
+    <Icon aria-hidden className={fluentIconClass} iconName={iconName} />
+  ) : (
+    icon || <div className={styles.svgIcon}><DefaultIcon /></div>
+  );
+
   return (
-    <div className={styles.emptyState}>
-      <div className={styles.icon}>{icon || <DefaultIcon />}</div>
-      <h3>{title}</h3>
-      <p>{description}</p>
+    <div className={containerClass} role="status">
+      <div className={styles.iconWrapper}>{renderedIcon}</div>
+      <h3 className={styles.title}>{title}</h3>
+      {description && <p className={styles.description}>{description}</p>}
       {action && <div className={styles.action}>{action}</div>}
     </div>
   );
 };
+
+export default EmptyState;

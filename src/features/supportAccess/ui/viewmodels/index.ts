@@ -1,3 +1,3 @@
 export * from './PermissionPreviewViewModel';
-export * from './DataScopeManagerViewModel';
+export * from './useDataScopePreviewVM';
 export * from './PermissionAssignmentViewModel';

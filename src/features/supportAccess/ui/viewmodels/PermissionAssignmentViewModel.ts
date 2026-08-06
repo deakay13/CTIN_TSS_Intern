@@ -12,6 +12,7 @@ export class PermissionAssignmentViewModel {
   public errorMessage: string | null = null;
   public successMessage: string | null = null;
   public isCreateDialogOpen: boolean = false;
+  public editingAssignment: PermissionAssignment | null = null;
 
   constructor(
     private readonly assignmentRepo: IPermissionAssignmentRepository,
@@ -40,6 +41,15 @@ export class PermissionAssignmentViewModel {
 
   public openCreateDialog(): void {
     this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES);
+    this.editingAssignment = null;
+    this.isCreateDialogOpen = true;
+    this.errorMessage = null;
+    this.successMessage = null;
+  }
+
+  public openEditDialog(assignment: PermissionAssignment): void {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES);
+    this.editingAssignment = assignment;
     this.isCreateDialogOpen = true;
     this.errorMessage = null;
     this.successMessage = null;
@@ -47,6 +57,7 @@ export class PermissionAssignmentViewModel {
 
   public closeCreateDialog(): void {
     this.isCreateDialogOpen = false;
+    this.editingAssignment = null;
   }
 
   public clearMessages(): void {
@@ -88,6 +99,45 @@ export class PermissionAssignmentViewModel {
       return true;
     } catch (err: any) {
       this.errorMessage = err?.message || 'Không thể tạo gán quyền mới';
+      return false;
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  public async updateAssignment(params: {
+    id: number | string;
+    permissionSetId: number | string;
+    permissionSetCode: string;
+    dataScopeJson?: string;
+  }): Promise<boolean> {
+    this.isLoading = true;
+    this.errorMessage = null;
+    this.successMessage = null;
+
+    try {
+      this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES);
+      const rawScope = params.dataScopeJson || '{"scopeType":"All"}';
+      const validation = DataScopeConfigValidator.parse(rawScope);
+      if (!validation.isValid) {
+        throw new Error((validation as { issue: { message: string } }).issue.message);
+      }
+
+      const updated = await this.assignmentRepo.updateAssignment(params.id, {
+        permissionSetId: params.permissionSetId,
+        permissionSetCode: params.permissionSetCode,
+        dataScopeJson: JSON.stringify(validation.config),
+      });
+
+      this.assignments = this.assignments.map((a) =>
+        String(a.id) === String(params.id) ? { ...a, ...updated } : a
+      );
+      this.successMessage = `Đã cập nhật bản ghi gán quyền thành công`;
+      this.isCreateDialogOpen = false;
+      this.editingAssignment = null;
+      return true;
+    } catch (err: any) {
+      this.errorMessage = err?.message || 'Không thể cập nhật bản ghi gán quyền';
       return false;
     } finally {
       this.isLoading = false;

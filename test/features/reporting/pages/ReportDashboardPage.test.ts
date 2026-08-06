@@ -65,6 +65,10 @@ import ReportDrilldownList from "../../../../src/features/reporting/components/p
 import { options } from "../helpers/reportPhase2Fixtures";
 import { renderHook } from "../../../helpers/renderHook";
 
+const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
+if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
+  Object.assign(testDocument.body, { getAttribute: () => null });
+}
 initializeIcons(undefined, { disableWarnings: true });
 setResponsiveMode(ResponsiveMode.large);
 
@@ -76,6 +80,20 @@ if (typeof globalThis.window === "undefined") {
     },
   });
 }
+const testWindow = globalThis.window as unknown as {
+  FabricConfig?: unknown;
+  setTimeout?: unknown;
+  clearTimeout?: unknown;
+  addEventListener?: unknown;
+  removeEventListener?: unknown;
+};
+Object.assign(testWindow, {
+  FabricConfig: { disableFocusRects: true },
+  setTimeout: (callback: () => void) => { callback(); return 0; },
+  clearTimeout: () => undefined,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+});
 if (typeof globalThis.Blob === "undefined") {
   Object.assign(globalThis, { Blob: NodeBlob });
 }
@@ -171,7 +189,9 @@ describe("ReportDashboardPage", () => {
     const renderer = create(React.createElement(ReportDashboardView, { vm: createVM() }));
 
     expect(renderer.root.findByType("h1").children).toContain("Tổng quan báo cáo");
-    expect(textContent(renderer)).toContain("Từ 01/07/2026 đến trước 31/07/2026");
+    expect(textContent(renderer)).toContain("Từ 02/07/2026 đến 31/07/2026");
+    expect(textContent(renderer)).toContain("Dữ liệu đến");
+    expect(textContent(renderer)).toContain("31/07/2026 15:20");
     expect(renderer.root.findAll((node) => node.props["data-metric"] !== undefined))
       .toHaveLength(10);
     expect(renderer.root.findByProps({ "data-metric": "breached" }).findByType("strong").children)
@@ -209,8 +229,8 @@ describe("ReportDashboardPage", () => {
       }),
     }));
 
-    expect(textContent(renderer)).toContain("Từ 01/06/2026 đến trước 30/06/2026");
-    expect(textContent(renderer)).not.toContain("Từ 15/06/2026 đến trước 15/07/2026");
+    expect(textContent(renderer)).toContain("Từ 01/06/2026 đến 29/06/2026");
+    expect(textContent(renderer)).not.toContain("Từ 15/06/2026 đến 14/07/2026");
     expect(textContent(renderer)).not.toContain("Từ 10/06/2026");
   });
 
@@ -402,8 +422,9 @@ describe("ReportDashboardPage", () => {
     const access: IReportSavedViewAccess = {
       principalEmail: "reporter@ctin.vn", canShare: false, visibleSharedScopes: [],
     };
+    const capabilities = { can: () => true } as unknown as import("../../../../src/features/reporting/services/ReportServiceBundle").IReportRuntimeAccess;
     const page = React.createElement(ReportDashboardPage, {
-      services, access, buildOwnerEmail: "reporter@ctin.vn",
+      services, access, capabilities, buildOwnerEmail: "reporter@ctin.vn",
     });
     const renderer = create(page, {
       createNodeMock: (element: React.ReactElement<Record<string, unknown>>) => (

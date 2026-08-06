@@ -1,16 +1,14 @@
 import {
-  DatePicker,
-  DayOfWeek,
   DefaultButton,
-  Dropdown,
   MessageBar,
   MessageBarType,
   PrimaryButton,
-  type IDatePickerStrings,
-  type IDropdownOption,
+  Shimmer,
+  ShimmerElementType,
 } from "@fluentui/react";
 import * as React from "react";
 
+import { DateField, MultiSelectDropdown } from "../../../core/ui";
 import type { IReportDimensionOption } from "../domain/models/ReportFilterOptions";
 import type { IReportDateRange, IReportFilter } from "../domain/models/ReportQuery";
 import type { IReportDashboardVM } from "../viewmodels/useReportDashboardVM";
@@ -34,51 +32,53 @@ interface IReportDimensionDropdownProps {
 
 const UTC_PLUS_SEVEN_MS = 7 * 60 * 60 * 1000;
 
-const DATE_PICKER_STRINGS: IDatePickerStrings = {
-  months: [
-    "Tháng Một", "Tháng Hai", "Tháng Ba", "Tháng Tư", "Tháng Năm", "Tháng Sáu",
-    "Tháng Bảy", "Tháng Tám", "Tháng Chín", "Tháng Mười", "Tháng Mười Một", "Tháng Mười Hai",
-  ],
-  shortMonths: ["Thg 1", "Thg 2", "Thg 3", "Thg 4", "Thg 5", "Thg 6", "Thg 7", "Thg 8", "Thg 9", "Thg 10", "Thg 11", "Thg 12"],
-  days: ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"],
-  shortDays: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"],
-  goToToday: "Hôm nay",
-  prevMonthAriaLabel: "Tháng trước",
-  nextMonthAriaLabel: "Tháng sau",
-  prevYearAriaLabel: "Năm trước",
-  nextYearAriaLabel: "Năm sau",
-  closeButtonAriaLabel: "Đóng",
-  isRequiredErrorMessage: "Vui lòng chọn ngày.",
-  invalidInputErrorMessage: "Ngày không hợp lệ.",
+const isSameCalendarDate = (left: Date, right: Date): boolean =>
+  left.getUTCFullYear() === right.getUTCFullYear() &&
+  left.getUTCMonth() === right.getUTCMonth() &&
+  left.getUTCDate() === right.getUTCDate();
+
+const parseFormattedDateToCalendarDate = (value: string): Date | undefined => {
+  if (!value) return undefined;
+  const parts = value.split("/");
+  if (parts.length !== 3) return undefined;
+  const day = Number(parts[0]);
+  const month = Number(parts[1]);
+  const year = Number(parts[2]);
+  if (day && month && year && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+    const date = new Date(year, month - 1, day);
+    if (date.getDate() === day && date.getMonth() === month - 1 && date.getFullYear() === year) {
+      return date;
+    }
+  }
+  return undefined;
 };
 
-const toDropdownOptions = (
-  options: readonly IReportDimensionOption[],
-): IDropdownOption[] => options.map(({ key, label }) => ({ key, text: label }));
-
-const toggleSelectedKey = (
-  selectedKeys: readonly string[],
-  option: IDropdownOption,
-): readonly string[] => {
-  const key = String(option.key);
-  if (option.selected === false) return selectedKeys.filter((selectedKey) => selectedKey !== key);
-  return selectedKeys.indexOf(key) >= 0 ? selectedKeys : selectedKeys.concat(key);
-};
-
-const queryInstantToCalendarDate = (value: string): Date | undefined => {
+const queryInstantToCalendarDate = (value: string, isExclusiveEnd = false): Date | undefined => {
   const instant = Date.parse(value);
   if (!Number.isFinite(instant)) return undefined;
   const localParts = new Date(instant + UTC_PLUS_SEVEN_MS);
+  const isExactMidnight = localParts.getUTCHours() === 0 && localParts.getUTCMinutes() === 0 && localParts.getUTCSeconds() === 0;
+  const currentLocalDate = new Date(Date.now() + UTC_PLUS_SEVEN_MS);
+  const isCurrentLocalDay = isSameCalendarDate(localParts, currentLocalDate);
+  const day = (isExclusiveEnd && isExactMidnight && !isCurrentLocalDay)
+    ? localParts.getUTCDate() - 1
+    : localParts.getUTCDate();
   return new Date(
     localParts.getUTCFullYear(),
     localParts.getUTCMonth(),
-    localParts.getUTCDate(),
+    day,
   );
 };
 
-const calendarDateToQueryInstant = (date: Date): string => new Date(
-  Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - UTC_PLUS_SEVEN_MS,
-).toISOString();
+const calendarDateToQueryInstant = (date: Date, isExclusiveEnd = false): string => {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const day = isExclusiveEnd ? date.getDate() + 1 : date.getDate();
+  const endOfDayInstant = Date.UTC(year, month, day) - UTC_PLUS_SEVEN_MS;
+  const nowInstant = Date.now();
+  const finalInstant = isExclusiveEnd ? Math.min(endOfDayInstant, nowInstant) : endOfDayInstant;
+  return new Date(finalInstant).toISOString();
+};
 
 const formatCalendarDate = (date?: Date): string => {
   if (!date) return "";
@@ -111,22 +111,109 @@ export const ReportDimensionDropdown: React.FC<IReportDimensionDropdownProps> = 
   onChange,
 }) => (
   <div className={styles.filterGroup} data-filter-group={group}>
-    <Dropdown
-      disabled={disabled}
-      errorMessage={error ? "Không thể cập nhật danh mục này." : undefined}
-      label={label}
-      multiSelect
-      onChange={(_event, option) => {
-        if (option) onChange(field, toggleSelectedKey(selectedKeys, option));
-      }}
-      options={toDropdownOptions(options)}
-      placeholder="Tất cả"
-      selectedKeys={Array.from(selectedKeys)}
-    />
+    {options.length === 0 && disabled && !error ? (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <span style={{ color: "#1e293b", fontSize: 14, fontWeight: 600, lineHeight: "20px" }}>{label}</span>
+        <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 42, width: "100%" }]} />
+      </div>
+    ) : (
+      <MultiSelectDropdown
+        disabled={disabled}
+        error={error ? "Không thể cập nhật danh mục này." : undefined}
+        label={label}
+        multiple
+        onChange={(val) => {
+          const keys = Array.isArray(val) ? val : (val ? [val] : []);
+          onChange(field, keys);
+        }}
+        options={options.map(({ key, label: optLabel }) => ({ value: key, label: optLabel }))}
+        placeholder="Tất cả"
+        showSelectAll
+        selectAllText="Chọn tất cả"
+        value={Array.from(selectedKeys)}
+      />
+    )}
   </div>
 );
 
+export type QuickDatePresetKey = "thisMonth" | "lastMonth" | "thisQuarter" | "thisYear" | "last30Days";
+
+interface IQuickPresetOption {
+  readonly key: QuickDatePresetKey;
+  readonly label: string;
+  getRange(): IReportDateRange;
+}
+
+const getQuickPresets = (): readonly IQuickPresetOption[] => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const timeZone = "Asia/Ho_Chi_Minh";
+
+  return [
+    {
+      key: "thisMonth",
+      label: "Tháng này",
+      getRange: () => {
+        const from = new Date(Date.UTC(year, month, 1) - UTC_PLUS_SEVEN_MS);
+        const to = new Date(Date.UTC(year, month + 1, 1) - UTC_PLUS_SEVEN_MS);
+        return { fromInclusive: from.toISOString(), toExclusive: to.toISOString(), timeZone };
+      },
+    },
+    {
+      key: "lastMonth",
+      label: "Tháng trước",
+      getRange: () => {
+        const from = new Date(Date.UTC(year, month - 1, 1) - UTC_PLUS_SEVEN_MS);
+        const to = new Date(Date.UTC(year, month, 1) - UTC_PLUS_SEVEN_MS);
+        return { fromInclusive: from.toISOString(), toExclusive: to.toISOString(), timeZone };
+      },
+    },
+    {
+      key: "thisQuarter",
+      label: "Quý này",
+      getRange: () => {
+        const quarterStartMonth = Math.floor(month / 3) * 3;
+        const from = new Date(Date.UTC(year, quarterStartMonth, 1) - UTC_PLUS_SEVEN_MS);
+        const to = new Date(Date.UTC(year, quarterStartMonth + 3, 1) - UTC_PLUS_SEVEN_MS);
+        return { fromInclusive: from.toISOString(), toExclusive: to.toISOString(), timeZone };
+      },
+    },
+    {
+      key: "thisYear",
+      label: "Năm nay",
+      getRange: () => {
+        const from = new Date(Date.UTC(year, 0, 1) - UTC_PLUS_SEVEN_MS);
+        const to = new Date(Date.UTC(year + 1, 0, 1) - UTC_PLUS_SEVEN_MS);
+        return { fromInclusive: from.toISOString(), toExclusive: to.toISOString(), timeZone };
+      },
+    },
+    {
+      key: "last30Days",
+      label: "30 ngày qua",
+      getRange: () => {
+        const localNow = new Date(now.getTime() + UTC_PLUS_SEVEN_MS);
+        const currentDayStartLocal = new Date(Date.UTC(
+          localNow.getUTCFullYear(),
+          localNow.getUTCMonth(),
+          localNow.getUTCDate(),
+        ));
+        const firstIncludedDayStartLocal = new Date(currentDayStartLocal.getTime());
+        firstIncludedDayStartLocal.setUTCDate(firstIncludedDayStartLocal.getUTCDate() - 29);
+        return {
+          fromInclusive: new Date(firstIncludedDayStartLocal.getTime() - UTC_PLUS_SEVEN_MS).toISOString(),
+          toExclusive: now.toISOString(),
+          timeZone,
+        };
+      },
+    },
+  ];
+};
+
 export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => {
+  const [isAdvancedExpanded, setIsAdvancedExpanded] = React.useState<boolean>(false);
+  const [activePresetKey, setActivePresetKey] = React.useState<QuickDatePresetKey | null>("last30Days");
+
   const filter = vm.draftQuery.filter;
   const dateRange = vm.draftQuery.dateRange;
   const optionSnapshot = vm.options;
@@ -147,16 +234,96 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
       assignee.teamIds.some((teamId) => selectedTeamIds.has(teamId)))
     : (optionSnapshot?.assignees || []);
 
+  const advancedFilterCount =
+    filter.regionKeys.length +
+    filter.teamKeys.length +
+    filter.assigneeEmails.length +
+    filter.ticketTypeKeys.length +
+    filter.severityKeys.length +
+    filter.statusKeys.length +
+    filter.slaStatusKeys.length;
+
   const updateFilter = (field: keyof IReportFilter, keys: readonly string[]): void => {
+    // eslint-disable-next-line no-console
+    console.log("[TSS_REPORT_FILTER_PANEL_DEBUG] Filter Field Updated:", JSON.stringify({ field, keys }, null, 2));
     vm.updateDraftFilter({ ...filter, [field]: keys });
   };
+
   const updateDate = (field: "fromInclusive" | "toExclusive", date: Date | null | undefined): void => {
     if (!date) return;
+    setActivePresetKey(null);
+    const isExclusiveEnd = field === "toExclusive";
+    const instantConverted = calendarDateToQueryInstant(date, isExclusiveEnd);
+    // eslint-disable-next-line no-console
+    console.log("[TSS_REPORT_FILTER_PANEL_DEBUG] Date Range Updated:", JSON.stringify({
+      field,
+      pickedDate: date.toISOString(),
+      formattedCalendar: formatCalendarDate(date),
+      instantConverted,
+    }, null, 2));
     vm.updateDraftDateRange({
       ...dateRange,
-      [field]: calendarDateToQueryInstant(date),
+      [field]: instantConverted,
     });
   };
+
+  const applyPreset = (preset: IQuickPresetOption): void => {
+    setActivePresetKey(preset.key);
+    const range = preset.getRange();
+    vm.updateDraftDateRange(range);
+  };
+
+  const handleReset = (): void => {
+    const last30DaysPreset = getQuickPresets().find((preset) => preset.key === "last30Days");
+    setActivePresetKey("last30Days");
+    const defaultDateRange = last30DaysPreset
+      ? last30DaysPreset.getRange()
+      : dateRange;
+    vm.updateDraftDateRange(defaultDateRange);
+    vm.updateDraftFilter({
+      customerCodes: [],
+      projectCodes: [],
+      regionKeys: [],
+      teamKeys: [],
+      assigneeEmails: [],
+      ticketTypeKeys: [],
+      severityKeys: [],
+      statusKeys: [],
+      slaStatusKeys: [],
+    });
+  };
+
+  const removeFilterItem = (field: keyof IReportFilter, keyToRemove: string): void => {
+    const currentKeys = filter[field] as readonly string[];
+    const updated = currentKeys.filter((key) => key !== keyToRemove);
+    updateFilter(field, updated);
+  };
+
+  // Build active chips list for UI feedback
+  const getActiveChips = (): readonly { field: keyof IReportFilter; key: string; label: string }[] => {
+    const chips: { field: keyof IReportFilter; key: string; label: string }[] = [];
+    const mapKeysToLabels = (field: keyof IReportFilter, keys: readonly string[], options: readonly IReportDimensionOption[] | undefined): void => {
+      const optionMap = new Map((options || []).map((opt) => [opt.key, opt.label]));
+      keys.forEach((key) => {
+        chips.push({ field, key, label: optionMap.get(key) || key });
+      });
+    };
+
+    mapKeysToLabels("customerCodes", filter.customerCodes, optionSnapshot?.customers);
+    mapKeysToLabels("projectCodes", filter.projectCodes, optionSnapshot?.projects);
+    mapKeysToLabels("regionKeys", filter.regionKeys, optionSnapshot?.regions);
+    mapKeysToLabels("teamKeys", filter.teamKeys, optionSnapshot?.teams);
+    mapKeysToLabels("assigneeEmails", filter.assigneeEmails, optionSnapshot?.assignees);
+    mapKeysToLabels("ticketTypeKeys", filter.ticketTypeKeys, optionSnapshot?.ticketTypes);
+    mapKeysToLabels("severityKeys", filter.severityKeys, optionSnapshot?.severities);
+    mapKeysToLabels("statusKeys", filter.statusKeys, optionSnapshot?.statuses);
+    mapKeysToLabels("slaStatusKeys", filter.slaStatusKeys, optionSnapshot?.slaStatuses);
+
+    return chips;
+  };
+
+  const activeChips = getActiveChips();
+  const presets = getQuickPresets();
 
   return (
     <section
@@ -192,55 +359,40 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
         </MessageBar>
       )}
 
-      <div className={styles.filterGrid}>
-        <fieldset
-          aria-describedby={dateRangeError ? "report-filter-time-error" : undefined}
-          className={`${styles.filterGroup} ${styles.timeFilterGroup}`}
-          data-filter-group="time"
-        >
-          <legend className={styles.filterLegend}>Thời gian</legend>
-          <div className={styles.dateRange}>
-            <DatePicker
-              firstDayOfWeek={DayOfWeek.Monday}
-              formatDate={formatCalendarDate}
-              label="Từ ngày"
-              onSelectDate={(date) => updateDate("fromInclusive", date)}
-              pickerAriaLabel="Chọn ngày bắt đầu"
-              placeholder="dd/mm/yyyy"
-              strings={DATE_PICKER_STRINGS}
-              value={queryInstantToCalendarDate(dateRange.fromInclusive)}
-            />
-            <DatePicker
-              firstDayOfWeek={DayOfWeek.Monday}
-              formatDate={formatCalendarDate}
-              label="Đến trước ngày"
-              onSelectDate={(date) => updateDate("toExclusive", date)}
-              pickerAriaLabel="Chọn ngày kết thúc"
-              placeholder="dd/mm/yyyy"
-              strings={DATE_PICKER_STRINGS}
-              value={queryInstantToCalendarDate(dateRange.toExclusive)}
-            />
-          </div>
-          {dateRangeError && (
-            <MessageBar
-              id="report-filter-time-error"
-              messageBarType={MessageBarType.error}
-              role="alert"
+      {/* Quick Date Presets Bar - Hàng riêng độc lập */}
+      <div className={styles.quickPresetsBar} role="group" aria-label="Chọn nhanh khoảng thời gian">
+        {presets.map((preset) => {
+          const isActive = activePresetKey === preset.key;
+          return (
+            <button
+              key={preset.key}
+              type="button"
+              className={`${styles.presetChip} ${isActive ? styles.activePreset : ""}`}
+              onClick={() => applyPreset(preset)}
             >
-              {dateRangeError}
-            </MessageBar>
-          )}
-        </fieldset>
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
 
-        <ReportDimensionDropdown
-          disabled={!optionSnapshot || !!vm.optionErrors.regions}
-          error={vm.optionErrors.regions}
-          field="regionKeys"
-          group="region"
-          label="Khu vực"
-          onChange={updateFilter}
-          options={optionSnapshot?.regions || []}
-          selectedKeys={filter.regionKeys}
+      {/* Primary Filters Grid - 4 Cột gióng hàng tuyệt đối */}
+      <div className={styles.filterGrid}>
+        <DateField
+          label="Từ ngày"
+          value={formatCalendarDate(queryInstantToCalendarDate(dateRange.fromInclusive, false))}
+          onChange={(valStr: string) => {
+            const parsed = parseFormattedDateToCalendarDate(valStr);
+            if (parsed) updateDate("fromInclusive", parsed);
+          }}
+        />
+        <DateField
+          label="Đến ngày"
+          value={formatCalendarDate(queryInstantToCalendarDate(dateRange.toExclusive, true))}
+          onChange={(valStr: string) => {
+            const parsed = parseFormattedDateToCalendarDate(valStr);
+            if (parsed) updateDate("toExclusive", parsed);
+          }}
         />
         <ReportDimensionDropdown
           disabled={!optionSnapshot || !!vm.optionErrors.customers}
@@ -262,76 +414,149 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
           options={projects}
           selectedKeys={filter.projectCodes}
         />
-        <ReportDimensionDropdown
-          disabled={!optionSnapshot || !!vm.optionErrors.teams}
-          error={vm.optionErrors.teams}
-          field="teamKeys"
-          group="team"
-          label="Nhóm hỗ trợ"
-          onChange={updateFilter}
-          options={optionSnapshot?.teams || []}
-          selectedKeys={filter.teamKeys}
-        />
-        <ReportDimensionDropdown
-          disabled={!optionSnapshot || !!vm.optionErrors.assignees}
-          error={vm.optionErrors.assignees}
-          field="assigneeEmails"
-          group="assignee"
-          label="Nhân sự phụ trách"
-          onChange={updateFilter}
-          options={assignees}
-          selectedKeys={filter.assigneeEmails}
-        />
-        <ReportDimensionDropdown
-          disabled={!optionSnapshot || !!vm.optionErrors.ticketTypes}
-          error={vm.optionErrors.ticketTypes}
-          field="ticketTypeKeys"
-          group="ticket-type"
-          label="Loại phiếu"
-          onChange={updateFilter}
-          options={optionSnapshot?.ticketTypes || []}
-          selectedKeys={filter.ticketTypeKeys}
-        />
-        <ReportDimensionDropdown
-          disabled={!optionSnapshot || !!vm.optionErrors.severities}
-          error={vm.optionErrors.severities}
-          field="severityKeys"
-          group="severity"
-          label="Mức độ nghiêm trọng"
-          onChange={updateFilter}
-          options={optionSnapshot?.severities || []}
-          selectedKeys={filter.severityKeys}
-        />
-        <ReportDimensionDropdown
-          disabled={!optionSnapshot || !!vm.optionErrors.statuses}
-          error={vm.optionErrors.statuses}
-          field="statusKeys"
-          group="status"
-          label="Trạng thái"
-          onChange={updateFilter}
-          options={optionSnapshot?.statuses || []}
-          selectedKeys={filter.statusKeys}
-        />
-        <ReportDimensionDropdown
-          disabled={!optionSnapshot || !!vm.optionErrors.slaStatuses}
-          error={vm.optionErrors.slaStatuses}
-          field="slaStatusKeys"
-          group="sla-status"
-          label="Trạng thái SLA"
-          onChange={updateFilter}
-          options={optionSnapshot?.slaStatuses || []}
-          selectedKeys={filter.slaStatusKeys}
-        />
       </div>
 
+      {dateRangeError && (
+        <MessageBar
+          id="report-filter-time-error"
+          messageBarType={MessageBarType.error}
+          role="alert"
+        >
+          {dateRangeError}
+        </MessageBar>
+      )}
+
+      {/* Collapsible Advanced Filters Section */}
+      <div
+        id="advanced-filter-grid"
+        className={`${styles.advancedSection} ${isAdvancedExpanded ? styles.expanded : styles.collapsed}`}
+        aria-hidden={!isAdvancedExpanded}
+      >
+        <div className={styles.filterGrid}>
+          <ReportDimensionDropdown
+            disabled={!optionSnapshot || !!vm.optionErrors.regions}
+            error={vm.optionErrors.regions}
+            field="regionKeys"
+            group="region"
+            label="Khu vực"
+            onChange={updateFilter}
+            options={optionSnapshot?.regions || []}
+            selectedKeys={filter.regionKeys}
+          />
+          <ReportDimensionDropdown
+            disabled={!optionSnapshot || !!vm.optionErrors.teams}
+            error={vm.optionErrors.teams}
+            field="teamKeys"
+            group="team"
+            label="Nhóm hỗ trợ"
+            onChange={updateFilter}
+            options={optionSnapshot?.teams || []}
+            selectedKeys={filter.teamKeys}
+          />
+          <ReportDimensionDropdown
+            disabled={!optionSnapshot || !!vm.optionErrors.assignees}
+            error={vm.optionErrors.assignees}
+            field="assigneeEmails"
+            group="assignee"
+            label="Nhân sự phụ trách"
+            onChange={updateFilter}
+            options={assignees}
+            selectedKeys={filter.assigneeEmails}
+          />
+          <ReportDimensionDropdown
+            disabled={!optionSnapshot || !!vm.optionErrors.ticketTypes}
+            error={vm.optionErrors.ticketTypes}
+            field="ticketTypeKeys"
+            group="ticket-type"
+            label="Loại phiếu"
+            onChange={updateFilter}
+            options={optionSnapshot?.ticketTypes || []}
+            selectedKeys={filter.ticketTypeKeys}
+          />
+          <ReportDimensionDropdown
+            disabled={!optionSnapshot || !!vm.optionErrors.severities}
+            error={vm.optionErrors.severities}
+            field="severityKeys"
+            group="severity"
+            label="Mức độ nghiêm trọng"
+            onChange={updateFilter}
+            options={optionSnapshot?.severities || []}
+            selectedKeys={filter.severityKeys}
+          />
+          <ReportDimensionDropdown
+            disabled={!optionSnapshot || !!vm.optionErrors.statuses}
+            error={vm.optionErrors.statuses}
+            field="statusKeys"
+            group="status"
+            label="Trạng thái"
+            onChange={updateFilter}
+            options={optionSnapshot?.statuses || []}
+            selectedKeys={filter.statusKeys}
+          />
+          <ReportDimensionDropdown
+            disabled={!optionSnapshot || !!vm.optionErrors.slaStatuses}
+            error={vm.optionErrors.slaStatuses}
+            field="slaStatusKeys"
+            group="sla-status"
+            label="Trạng thái SLA"
+            onChange={updateFilter}
+            options={optionSnapshot?.slaStatuses || []}
+            selectedKeys={filter.slaStatusKeys}
+          />
+        </div>
+      </div>
+
+      {/* Active Filter Chips Bar */}
+      {activeChips.length > 0 && (
+        <div className={styles.activeChipsBar} aria-label="Đang lọc theo">
+          <span className={styles.activeChipLabel}>Đang chọn ({activeChips.length}):</span>
+          {activeChips.map((chip) => (
+            <span key={`${chip.field}-${chip.key}`} className={styles.activeChip}>
+              {chip.label}
+              <button
+                type="button"
+                aria-label={`Xóa tiêu chí ${chip.label}`}
+                onClick={() => removeFilterItem(chip.field, chip.key)}
+              >
+                &times;
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Footer Actions Bar */}
       <div aria-live="polite" className={styles.filterActions}>
-        <PrimaryButton
-          className={styles.applyAction}
-          disabled={!rangeIsValid || !optionSnapshot || vm.isApplying}
-          iconProps={{ iconName: "Filter" }}
-          onClick={() => { void vm.apply(); }}
-          text={vm.isApplying ? "Đang áp dụng..." : "Áp dụng"}
-        />
+        <div className={styles.filterActionsLeft}>
+          <DefaultButton
+            aria-controls="advanced-filter-grid"
+            aria-expanded={isAdvancedExpanded}
+            iconProps={{ iconName: isAdvancedExpanded ? "ChevronUp" : "ChevronDown" }}
+            onClick={() => setIsAdvancedExpanded(!isAdvancedExpanded)}
+          >
+            Bộ lọc nâng cao
+            {advancedFilterCount > 0 && (
+              <span className={styles.advancedBadge}>{advancedFilterCount}</span>
+            )}
+          </DefaultButton>
+
+          <DefaultButton
+            className={styles.clearFilterAction}
+            iconProps={{ iconName: "ClearFilter" }}
+            onClick={handleReset}
+            text="Xóa bộ lọc"
+          />
+        </div>
+
+        <div className={styles.filterActionsRight}>
+          <PrimaryButton
+            className={styles.applyAction}
+            disabled={!rangeIsValid || !optionSnapshot || vm.isApplying}
+            iconProps={{ iconName: "Filter" }}
+            onClick={() => { void vm.apply(); }}
+            text={vm.isApplying ? "Đang áp dụng..." : "Áp dụng"}
+          />
+        </div>
       </div>
     </section>
   );

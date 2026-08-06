@@ -29,8 +29,7 @@ const KPI_DEFINITIONS: readonly IReportKpiDefinition[] = [
 ];
 
 export const ReportKpiGrid: React.FC<IReportKpiGridProps> = ({ metrics, onMetricSelect }) => (
-  <section aria-labelledby="report-kpi-title">
-    <h2 className={styles.sectionTitle} id="report-kpi-title">Tổng quan phiếu hỗ trợ</h2>
+  <section aria-label="Tổng quan chỉ số phiếu hỗ trợ">
     <ul
       aria-label="Các chỉ số báo cáo"
       className={styles.kpiGrid}

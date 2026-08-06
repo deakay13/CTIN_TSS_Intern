@@ -3,32 +3,17 @@ import * as React from "react";
 import { PLATFORM_ROUTE_MODULE } from "@core/config/tssRoutes/modules/platformRoutes";
 import { renderHook } from "../../../helpers/renderHook";
 
-const createUnavailableReportRuntimeAccess = jest.fn((email: string) => {
-  const principalEmail = email.trim().toLowerCase();
-  if (!principalEmail) throw new Error("SAVED_VIEW_REQUEST_INVALID");
-  return {
-    savedViews: { principalEmail, canShare: false, visibleSharedScopes: [] },
-    maximumSynchronousRows: undefined,
-    assertExportAllowed: jest.fn().mockRejectedValue(new Error("REPORT_EXPORT_PERMISSION_UNAVAILABLE")),
-  };
-});
-const createReportServices = jest.fn((
-  _context: WebPartContext,
-  runtimeAccess?: ReturnType<typeof createUnavailableReportRuntimeAccess>,
-) => ({
+const createReportServices = jest.fn((_context: WebPartContext) => ({
   dashboard: { load: jest.fn() },
   rebuild: { rebuild: jest.fn() },
   query: { createDefaultQuery: jest.fn() },
   filterOptions: { load: jest.fn(), resolve: jest.fn() },
-  ...(runtimeAccess ? { phase2: { marker: "phase2" }, phase3: { marker: "phase3" } } : {}),
+  phase2: { marker: "phase2" }, phase3: { marker: "phase3" },
 }));
 
 jest.mock("@features/reporting", () => ({
-  createReportServices: (
-    context: WebPartContext,
-    runtimeAccess?: ReturnType<typeof createUnavailableReportRuntimeAccess>,
-  ) => createReportServices(context, runtimeAccess),
-  createUnavailableReportRuntimeAccess: (email: string) => createUnavailableReportRuntimeAccess(email),
+  createReportServices: (context: WebPartContext) => createReportServices(context),
+  REPORT_PERMISSION_ACTION_CODES: { view: "report.view" },
   ReportDashboardPage: () => null,
 }));
 
@@ -42,12 +27,11 @@ jest.mock("@features/tickets/pages/createPage/TicketCreateRoutePage", () => ({
   TicketCreateRoutePage: () => null,
 }));
 
-import { ReportDashboardPage } from "@features/reporting";
 import { OnCallPage } from "@features/onCall";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/TicketCreateRoutePage";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
-import { usePlatformPageModule } from "../../../../src/webparts/tss/composition/modules/platformModule";
+import { ReportDashboardRoute, usePlatformPageModule } from "../../../../src/webparts/tss/composition/modules/platformModule";
 
 describe("usePlatformPageModule", () => {
   const createFixture = () => {
@@ -102,7 +86,6 @@ describe("usePlatformPageModule", () => {
 
   beforeEach(() => {
     createReportServices.mockClear();
-    createUnavailableReportRuntimeAccess.mockClear();
   });
 
   it("composes the root REP route without legacy dashboard data while preserving non-REP wiring", async () => {
@@ -117,25 +100,14 @@ describe("usePlatformPageModule", () => {
     );
     const module = hook.getResult();
 
-    expect(createReportServices).toHaveBeenCalledTimes(1);
-    const reportAccess = createUnavailableReportRuntimeAccess.mock.results[0].value;
-    expect(createUnavailableReportRuntimeAccess).toHaveBeenCalledWith(currentUser.email);
-    expect(reportAccess.savedViews.principalEmail).toBe("reporter@ctin.vn");
-    expect(createReportServices).toHaveBeenCalledWith(context, reportAccess);
+    expect(createReportServices).not.toHaveBeenCalled();
     expect(PLATFORM_ROUTE_MODULE.routes.filter((route) => route.path === "/")).toHaveLength(1);
     expect(PLATFORM_ROUTE_MODULE.routes.find((route) => route.key === "dashboard")?.path).toBe("/");
-    expect((module.pages.dashboard as React.ReactElement).type).toBe(ReportDashboardPage);
+    expect((module.pages.dashboard as React.ReactElement).type).toBe(ReportDashboardRoute);
     expect((module.pages.dashboard as React.ReactElement).props).toEqual({
-      services: createReportServices.mock.results[0].value,
-      access: reportAccess.savedViews,
-      buildOwnerEmail: currentUser.email,
+      context,
+      currentUser,
     });
-    expect((module.pages.dashboard as React.ReactElement).props.services.phase2).toBeDefined();
-    expect((module.pages.dashboard as React.ReactElement).props.services.phase3).toBeDefined();
-    expect((module.pages.dashboard as React.ReactElement).props.services.filterOptions).toBe(
-      createReportServices.mock.results[0].value.filterOptions,
-    );
-    expect((module.pages.dashboard as React.ReactElement).props.dataSource).toBeUndefined();
     expect((module.pages.tickets as React.ReactElement).type).toBe(ListPage);
     expect((module.pages.tickets as React.ReactElement).props.dataSource).toBe(fixture.ticketQueueAdapter);
 
@@ -158,7 +130,7 @@ describe("usePlatformPageModule", () => {
     hook.unmount();
   });
 
-  it("memoizes REP access by email and services by context plus access identity", async () => {
+  it("keeps report authorization isolated from unrelated ADM runtime changes", async () => {
     const firstContext = { marker: "first-context" } as unknown as WebPartContext;
     const secondContext = { marker: "second-context" } as unknown as WebPartContext;
     const currentUser = {
@@ -171,8 +143,7 @@ describe("usePlatformPageModule", () => {
         usePlatformPageModule(props.context, props.currentUser, props.runtime),
       { context: firstContext, currentUser, runtime: fixture.runtime },
     );
-    const firstServices = (hook.getResult().pages.dashboard as React.ReactElement).props.services;
-    const firstAccess = createUnavailableReportRuntimeAccess.mock.results[0].value;
+    const firstDashboard = hook.getResult().pages.dashboard as React.ReactElement;
 
     const sameEmailUser = { ...currentUser, displayName: "Nguyễn Văn B" };
     const changedAdmRuntime = {
@@ -182,56 +153,43 @@ describe("usePlatformPageModule", () => {
     await hook.rerender({
       context: firstContext, currentUser: sameEmailUser, runtime: changedAdmRuntime,
     });
-    const sameContextServices = (hook.getResult().pages.dashboard as React.ReactElement).props.services;
+    const sameContextDashboard = hook.getResult().pages.dashboard as React.ReactElement;
 
-    expect(createReportServices).toHaveBeenCalledTimes(1);
-    expect(createUnavailableReportRuntimeAccess).toHaveBeenCalledTimes(1);
-    expect(sameContextServices).toBe(firstServices);
-    expect((hook.getResult().pages.dashboard as React.ReactElement).props.access).toBe(firstAccess.savedViews);
+    expect(createReportServices).not.toHaveBeenCalled();
+    expect(sameContextDashboard.props.currentUser.email).toBe(currentUser.email);
 
     await hook.rerender({
       context: secondContext, currentUser: sameEmailUser, runtime: changedAdmRuntime,
     });
-    const changedContextServices = (hook.getResult().pages.dashboard as React.ReactElement).props.services;
+    const changedContextDashboard = hook.getResult().pages.dashboard as React.ReactElement;
 
-    expect(createReportServices).toHaveBeenCalledTimes(2);
-    expect(createUnavailableReportRuntimeAccess).toHaveBeenCalledTimes(1);
-    expect(createReportServices).toHaveBeenNthCalledWith(1, firstContext, firstAccess);
-    expect(createReportServices).toHaveBeenNthCalledWith(2, secondContext, firstAccess);
-    expect(changedContextServices).not.toBe(firstServices);
+    expect(createReportServices).not.toHaveBeenCalled();
+    expect(changedContextDashboard.props.context).toBe(secondContext);
 
     const changedEmailUser = { ...sameEmailUser, email: "second.reporter@ctin.vn" };
     await hook.rerender({
       context: secondContext, currentUser: changedEmailUser, runtime: changedAdmRuntime,
     });
-    const secondAccess = createUnavailableReportRuntimeAccess.mock.results[1].value;
     const changedEmailDashboard = hook.getResult().pages.dashboard as React.ReactElement;
-    expect(createUnavailableReportRuntimeAccess).toHaveBeenCalledTimes(2);
-    expect(createReportServices).toHaveBeenCalledTimes(3);
-    expect(createReportServices).toHaveBeenLastCalledWith(secondContext, secondAccess);
-    expect(changedEmailDashboard.props.access).toBe(secondAccess.savedViews);
-    expect(changedEmailDashboard.props.services).not.toBe(changedContextServices);
+    expect(createReportServices).not.toHaveBeenCalled();
+    expect(changedEmailDashboard.props.currentUser.email).toBe(changedEmailUser.email);
+    expect(firstDashboard.props.context).toBe(firstContext);
 
     hook.unmount();
   });
 
-  it("fails closed when the current principal is blank", async () => {
+  it("defers blank-principal denial to the report route before any report service is created", async () => {
     const context = { marker: "blank-user-context" } as unknown as WebPartContext;
     const currentUser = { email: "   ", displayName: "Người dùng chưa xác định" } as any;
     const fixture = createFixture();
-    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
-
-    try {
-      await expect(renderHook(
-        (props: { context: WebPartContext }) =>
-          usePlatformPageModule(props.context, currentUser, fixture.runtime),
-        { context },
-      )).rejects.toThrow("SAVED_VIEW_REQUEST_INVALID");
-    } finally {
-      consoleError.mockRestore();
-    }
-
-    expect(createUnavailableReportRuntimeAccess).toHaveBeenCalledWith("   ");
+    const hook = await renderHook(
+      (props: { context: WebPartContext }) => usePlatformPageModule(props.context, currentUser, fixture.runtime),
+      { context },
+    );
+    const dashboard = hook.getResult().pages.dashboard as React.ReactElement;
+    expect(dashboard.type).toBe(ReportDashboardRoute);
+    expect(dashboard.props.currentUser.email).toBe("   ");
     expect(createReportServices).not.toHaveBeenCalled();
+    hook.unmount();
   });
 });

@@ -1,18 +1,21 @@
-import type { IReportDetailContext, IReportWorkloadRow } from "../domain/models/ReportDetailModels";
+import type { IReportWorkloadRow } from "../domain/models/ReportDetailModels";
+import ReportStateReconstructor from "../domain/policies/ReportStateReconstructor";
 import ReportWorkloadPolicy from "../domain/policies/ReportWorkloadPolicy";
 import ReportWorkBudget from "../domain/policies/ReportWorkBudget";
 import type { IReportRepository } from "../repositories/interfaces/IReportRepository";
 import type { IReportDetailRepository } from "../repositories/interfaces/IReportDetailRepository";
+import type { IReportWorkloadContext } from "./interfaces/IReportDetailReadService";
 
 export class ReportWorkloadReadService {
   private readonly workloadPolicy = new ReportWorkloadPolicy();
+  private readonly stateReconstructor = new ReportStateReconstructor();
 
   public constructor(
     private readonly dataRepository: Pick<IReportDetailRepository, "loadWorklogs">,
     private readonly sourceRepository: Pick<IReportRepository, "loadSourceData">,
   ) {}
 
-  public async loadWorkload(request: IReportDetailContext): Promise<readonly IReportWorkloadRow[]> {
+  public async loadWorkload(request: IReportWorkloadContext): Promise<readonly IReportWorkloadRow[]> {
     const budget = new ReportWorkBudget(undefined, request.signal);
     const buildStartedAt = new Date().toISOString();
     let source;
@@ -22,6 +25,7 @@ export class ReportWorkloadReadService {
         toExclusiveUtc: request.query.dateRange.toExclusive,
         buildStartedAtUtc: buildStartedAt,
         filter: request.resolvedFilter,
+        dataScope: request.dataScope || { all: true, customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [] },
         budget,
         signal: request.signal,
       });
@@ -32,22 +36,58 @@ export class ReportWorkloadReadService {
       }
       throw new Error("REPORT_DETAIL_SOURCE_UNAVAILABLE");
     }
-    const worklogs = await this.dataRepository.loadWorklogs(source.tickets.map((ticket) => ticket.id), budget, request.signal);
-    return this.workloadPolicy.calculate({
-      tickets: source.tickets.map((ticket) => ({
-        ticketId: ticket.id,
-        status: ticket.currentStatus,
-        teamKey: ticket.assignedTeamId === undefined ? undefined : String(ticket.assignedTeamId),
-        teamLabel: ticket.assignedTeamId === undefined ? undefined : `Đội ${ticket.assignedTeamId}`,
-        assigneeEmail: ticket.primaryAssigneeEmail,
-        assigneeLabel: ticket.primaryAssigneeEmail,
-      })),
-      ticketSla: source.ticketSla.map((ticketSla) => ({
-        ticketId: ticketSla.ticketId,
-        slaStatus: ticketSla.currentStatus,
-      })),
+    const cutoffState = this.stateReconstructor.reconstructCutoffState({
+      tickets: source.tickets,
+      ticketSla: source.ticketSla,
+      statusActivities: source.statusActivities,
+      slaEvents: source.slaEvents,
+      cutoff: request.query.dateRange.toExclusive,
+      buildStartedAt,
+    });
+    const worklogs = await this.dataRepository.loadWorklogs({
+      ticketIds: source.tickets.map((ticket) => ticket.id),
+      fromInclusiveUtc: request.query.dateRange.fromInclusive,
+      toExclusiveUtc: request.query.dateRange.toExclusive,
+      budget,
+      signal: request.signal,
+    });
+
+    const groupOptions = request.groupOptions ?? { teams: [], assignees: [] };
+    const teamLabelById = new Map(groupOptions.teams.map((team) => [team.id, team.label]));
+    const assigneeLabelByEmail = new Map(groupOptions.assignees.map((assignee) => [
+      assignee.key.trim().toLowerCase(),
+      assignee.label,
+    ]));
+
+    const calculatedRows = this.workloadPolicy.calculate({
+      fromInclusiveUtc: request.query.dateRange.fromInclusive,
+      toExclusiveUtc: request.query.dateRange.toExclusive,
+      tickets: source.tickets.map((ticket) => {
+        const statusAtCutoff = cutoffState.ticketStatusByTicketId.get(ticket.id);
+        if (statusAtCutoff === undefined) throw new Error("REPORT_STATE_SCHEMA_INVALID");
+        return {
+          ticketId: ticket.id,
+          statusAtCutoff,
+          closedAt: ticket.closedAt,
+          teamKey: ticket.assignedTeamId === undefined ? undefined : String(ticket.assignedTeamId),
+          teamLabel: ticket.assignedTeamId === undefined
+            ? undefined
+            : teamLabelById.get(ticket.assignedTeamId) ?? String(ticket.assignedTeamId),
+          assigneeEmail: ticket.primaryAssigneeEmail,
+          assigneeLabel: ticket.primaryAssigneeEmail === undefined
+            ? undefined
+            : assigneeLabelByEmail.get(ticket.primaryAssigneeEmail.trim().toLowerCase()) ?? ticket.primaryAssigneeEmail.trim().toLowerCase(),
+        };
+      }),
+      ticketSla: source.ticketSla.map((ticketSla) => {
+        const slaStatus = cutoffState.slaStatusByTicketId.get(ticketSla.ticketId);
+        if (slaStatus === undefined) throw new Error("REPORT_SLA_HISTORY_MISSING");
+        return { ticketId: ticketSla.ticketId, slaStatus };
+      }),
       worklogs,
     });
+
+    return calculatedRows;
   }
 }
 

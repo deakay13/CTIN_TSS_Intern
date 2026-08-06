@@ -53,12 +53,12 @@ không được chọn đáp án thay cho `BA-OPEN`.
 | --- | --- | --- | --- |
 | `BA-OPEN-01` | Action code chính xác để xem Dashboard/Report/Drill-down; SRS chỉ nêu RBAC tổng quát, không nêu code | REP-0, REP-1, REP-2A/B/C, REP-4 | Xác nhận với ADM/BA trước production adapter/cutover |
 | `BA-OPEN-02` | Action code chính xác cho create/update/share Saved View, cùng quy tắc so sánh tên trùng; SRS chỉ nói share cần permission và tên không trùng theo owner | REP-0, REP-3, REP-4 | Không hard-code action code hoặc normalization mới; production mapping chờ ADM/BA |
-| `BA-OPEN-03` | Time range áp vào `Created`, `ClosedAt` hay event time cho từng KPI/report; Data Contract liệt kê nhiều mốc nhưng không có bảng công thức | REP-0, REP-1, REP-2A/B/C, REP-4 | Không chốt query production trước khi có metric time-basis matrix |
+| `BA-OPEN-03` (partial) | Time range áp vào `Created`, `ClosedAt` hay event time cho từng KPI/report; REP-2B đã chốt: In Progress/Waiting/Overdue tại `toExclusive`, Closed theo `ClosedAt`, Worklog theo `OccurredAt` trong kỳ | REP-0, REP-1, REP-2A/C, REP-4 | Không chốt query production ngoài matrix REP-2B trước khi có BA xác nhận |
 | `BA-OPEN-04` | KPI Critical, Unassigned, At Risk, Breached có phải tập con của Open hay đếm trên toàn effective filter | REP-0, REP-1, REP-2A, REP-4 | Không thêm điều kiện `Open` nếu BA chưa xác nhận |
-| `BA-OPEN-05` | Population SLA Risk/Overdue và thứ tự/direction/tie-break theo remaining time, Severity, Project | REP-2A, REP-4 | UI dùng fixture rows/order; production membership/sort chờ BA |
-| `BA-OPEN-06` | Định nghĩa `overdue`, phép aggregate Worklog duration và cách xử lý activity thiếu duration | REP-2B, REP-4 | Không tự chọn sum/average hoặc coi missing duration là `0`; công thức cuối chờ BA |
+| `BA-OPEN-05` (đã chốt) | SLA Risk chỉ gồm `At Risk`/`Breached`; ưu tiên `remainingMinutes ASC` (không âm), `Severity.Level ASC`, `ProjectCode ASC`, `TicketId ASC` | REP-2A, REP-4 | Không tạo Overdue riêng; `ProjectSLAMappings.Priority` không tham gia; Workload dùng rule riêng của `BA-OPEN-06` |
+| `BA-OPEN-06` (closed) | Workload Overdue: Ticket SLA `Breached` và Ticket chưa `Closed`/`Cancelled`/`Soft Deleted` tại `toExclusive`; Worklog là `SUM(DurationMinutes)` trong kỳ, không Worklog là `0`, một activity thiếu/âm/invalid làm group unavailable | REP-2B, REP-4 | `GO` công thức Overdue và Worklog; unavailable hiển thị `—`, không coi missing là `0` |
 | `BA-OPEN-07` | Phép aggregate cho response/resolution time và xử lý actual time thiếu; Top N/tie-break; xử lý TicketType/RootCause thiếu | REP-2C, REP-4 | Không tự chọn average/sum/median, không thay missing bằng `0`, không hard-code Top N/`Unknown` hoặc tự loại missing |
-| `BA-OPEN-08` | Ratio nào cần hiển thị, numerator/denominator và time bucket cho SLA timeline | REP-2C, REP-4 | Không tạo công thức/ratio key/timeline bucket ngoài SRS |
+| `BA-OPEN-08` (closed) | Mỗi ngày `Asia/Ho_Chi_Minh` × Severity từ SLA Definition snapshot × version; tỷ lệ từng metric = distinct TicketSLA có event / TicketSLA đủ điều kiện | REP-2C, REP-4 | Warning/Breach/Pause/Resume từ SLA event; escalation chỉ SLA outbox `Sent + EscalateL*`, unavailable trước/giao cắt cutover |
 | `BA-OPEN-09` | Nhánh PDF dùng print-friendly view hay Power Automate | REP-3, REP-4 | Không tự xây cả hai; CSV/Excel vẫn triển khai theo BA |
 | `BA-OPEN-10` | Synchronous row limit, background threshold và integration nhận background report | REP-3, REP-4 | Giá trị phải inject/configure; không hard-code production |
 | `BA-OPEN-11` | Cú pháp/semantics chính xác của `TSS_ReportSavedViews.SharedScope` | REP-3, REP-4 | Không tự định nghĩa JSON/text encoding; mock chỉ dùng opaque string |
@@ -238,7 +238,7 @@ Cung cấp workload theo Team/Engineer và hỗ trợ drill-down để cân bằ
 - Assigned, In Progress, Waiting, Overdue và Closed counts.
 - Worklog duration theo Team/Engineer.
 - Sort/group và filter kỳ/team.
-- Duration thiếu hiển thị `N/A`.
+- Duration unavailable hiển thị `—`.
 - Drill-down engineer dùng contract REP-2A.
 - Dữ liệu lớn trả summary/background outcome thay vì full scan.
 

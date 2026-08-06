@@ -25,15 +25,21 @@ describe("ReportDetailSharePointMapper", () => {
     }));
     expect(mapper.mapDrilldown({ ...sourceRow(), Status: "PendingApproval" }))
       .toEqual(expect.objectContaining({ status: "Pending Approval" }));
+    expect(mapper.mapSlaRiskTicket({
+      ...sourceRow(),
+      SeverityId: { Id: 51, SeverityCode: "Critical", Level: " 1 " },
+    })).toEqual(expect.objectContaining({ severityLevel: 1 }));
     expect(mapper.mapSlaDetail(sourceRow())).toEqual(expect.objectContaining({ ticketId: 1, resolutionDueAt: "2026-08-01T01:30:00.000Z" }));
     expect(mapper.mapWorklog({ TicketId: { Id: 1 }, DurationMinutes: 30 })).toEqual({ ticketId: 1, durationMinutes: 30 });
+    expect(mapper.mapWorklog({ TicketId: { Id: 1 }, DurationMinutes: "invalid" })).toEqual({ ticketId: 1, durationMinutes: undefined });
     expect(mapper.mapTicketSlaReference({
       Id: 1001,
       TicketId: { Id: 1 },
       SLADefinitionId: { Id: 201 },
-    })).toEqual({ ticketSlaId: 1001, ticketId: 1, slaDefinitionId: 201 });
-    expect(mapper.mapSlaDefinitionVersion({ Id: 201, SlaCodeVersion: "SLA-01:v2" }))
-      .toEqual({ slaDefinitionId: 201, slaCodeVersion: "SLA-01:v2" });
+      Created: "2026-07-01T00:00:00.000Z",
+    })).toEqual({ ticketSlaId: 1001, ticketId: 1, slaDefinitionId: 201, startedAt: "2026-07-01T00:00:00.000Z" });
+    expect(mapper.mapSlaDefinitionVersion({ Id: 201, SlaCodeVersion: "SLA-01:v2", SeverityId: { Id: 51, SeverityCode: "Critical" } }))
+      .toEqual({ slaDefinitionId: 201, slaCodeVersion: "SLA-01:v2", severityKey: "Critical" });
     expect(mapper.mapSlaTimelineEvent({
       Id: 5,
       TicketId: { Id: 1 },
@@ -50,9 +56,12 @@ describe("ReportDetailSharePointMapper", () => {
     expect(mapper.mapEscalation({
       Id: 6,
       TicketId: { Id: 1 },
-      ActivityType: "Escalate",
-      OccurredAt: "2026-07-21T00:00:00.000Z",
-    })).toEqual({ id: 6, ticketId: 1, occurredAt: "2026-07-21T00:00:00.000Z" });
+      TicketSLAId: { Id: 1001 },
+      SourceModule: "SLA",
+      Status: "Sent",
+      ActionType: "EscalateL1",
+      SentAt: "2026-07-21T00:00:00.000Z",
+    })).toEqual({ id: 6, ticketId: 1, ticketSlaId: 1001, occurredAt: "2026-07-21T00:00:00.000Z" });
   });
 
   it("rejects malformed source values with a public error", () => {
@@ -91,4 +100,12 @@ describe("ReportDetailSharePointMapper", () => {
         .toThrow("REPORT_DETAIL_SOURCE_INVALID");
     },
   );
+
+  it.each([undefined, "", "0", "-1", "1.5", "not-a-number", "999999999999999999999999999999"])
+    ("rejects an invalid numeric Severity Level %p for SLA Risk priority", (level) => {
+      expect(() => new ReportDetailSharePointMapper().mapSlaRiskTicket({
+        ...sourceRow(),
+        SeverityId: { Id: 51, SeverityCode: "Critical", Level: level },
+      })).toThrow("REPORT_DETAIL_SOURCE_INVALID");
+    });
 });

@@ -1,13 +1,13 @@
 import * as React from "react";
 
-import type { IReportExportArtifact, IReportExportRequest } from "../domain/models/ReportExport";
+import type { IReportExportArtifact, IReportExportRequest, IReportPrintPayload } from "../domain/models/ReportExport";
 import type {
   ReportExportPreparation,
   ReportExportResult,
 } from "../services/ReportExportService";
 import type ReportExportService from "../services/ReportExportService";
 
-export type ReportExportVMState = "idle" | "counting" | "confirm" | "exporting" | "ready" | "limit" | "error";
+export type ReportExportVMState = "idle" | "counting" | "confirm" | "exporting" | "ready" | "print-ready" | "limit" | "error";
 
 export interface IUseReportExportVMOptions {
   readonly service: Pick<ReportExportService, "prepare" | "export">;
@@ -20,10 +20,12 @@ export interface IReportExportVM {
   readonly rowCount?: number;
   readonly maximumSynchronousRows?: number;
   readonly artifact?: IReportExportArtifact;
+  readonly printPayload?: IReportPrintPayload;
   readonly error?: string;
   prepare(): Promise<void>;
   confirm(): Promise<void>;
   cancel(): void;
+  dismissPrint(): void;
 }
 
 interface IReportExportSnapshot {
@@ -31,13 +33,17 @@ interface IReportExportSnapshot {
   readonly rowCount?: number;
   readonly maximumSynchronousRows?: number;
   readonly artifact?: IReportExportArtifact;
+  readonly printPayload?: IReportPrintPayload;
   readonly error?: string;
 }
 
 const isAbortError = (error: unknown): boolean => error instanceof Error && error.name === "AbortError";
 
 const toSafeError = (error: unknown): string => {
-  if (error instanceof Error && error.message === "FORBIDDEN") return "Bạn không có quyền xuất báo cáo.";
+  if (error instanceof Error && (error.message === "FORBIDDEN" || error.message === "REPORT_PERMISSION_DENIED")) return "Bạn không có quyền xuất báo cáo.";
+  if (error instanceof Error && error.message === "REPORT_EXPORT_LIMIT_UNAVAILABLE") return "Xuất báo cáo tạm thời chưa được cấu hình.";
+  if (error instanceof Error && /REPORT_EXPORT_(COUNT|LOAD|DATA)_/.test(error.message)) return "Dữ liệu báo cáo hiện không khả dụng. Vui lòng thử lại.";
+  if (error instanceof Error && /REPORT_EXPORT_(WRITE|PRINT)_FAILED/.test(error.message)) return "Không thể tạo nội dung xuất báo cáo. Vui lòng thử lại.";
   return "Không thể xuất báo cáo. Vui lòng thử lại.";
 };
 
@@ -60,6 +66,7 @@ export const useReportExportVM = ({ service, request, onArtifact }: IUseReportEx
     readonly rowCount?: number;
     readonly maximumSynchronousRows?: number;
     readonly artifact?: IReportExportArtifact;
+    readonly printPayload?: IReportPrintPayload;
     readonly error?: string;
   }): void => {
     const nextSnapshot: IReportExportSnapshot = { state: next, ...detail };
@@ -135,6 +142,10 @@ export const useReportExportVM = ({ service, request, onArtifact }: IUseReportEx
         });
         return;
       }
+      if (result.kind === "print-ready") {
+        publish("print-ready", { rowCount: result.rowCount, printPayload: result.payload });
+        return;
+      }
       onArtifactRef.current(result.artifact);
       if (generation !== generationRef.current || controller.signal.aborted) return;
       publish("ready", { rowCount: result.rowCount, artifact: result.artifact });
@@ -153,7 +164,13 @@ export const useReportExportVM = ({ service, request, onArtifact }: IUseReportEx
     publish("idle");
   }, [invalidate, publish]);
 
-  return { ...snapshot, prepare, confirm, cancel };
+  const dismissPrint = React.useCallback((): void => {
+    if (snapshotRef.current.state !== "print-ready") return;
+    invalidate();
+    publish("idle");
+  }, [invalidate, publish]);
+
+  return { ...snapshot, prepare, confirm, cancel, dismissPrint };
 };
 
 export default useReportExportVM;

@@ -40,6 +40,7 @@ export const PROJECT_SLA_MAPPING_FIELDS = {
 
 export const TICKET_SLA_FIELDS = {
   ticketLookup: "TicketId",
+  definitionLookup: "SLADefinitionId",
   responseDueAt: "ResponseDueAt",
   onsiteDueAt: "OnsiteDueAt",
   workaroundDueAt: "WorkaroundDueAt",
@@ -62,21 +63,34 @@ export const TICKET_SLA_EVENT_FIELDS = {
 export const SLA_NOTIFICATION_LOG_FIELDS = {
   entityKey: "EntityKey",
   channel: "Channel",
+  sourceModule: "SourceModule",
+  idempotencyKey: "IdempotencyKey",
+  ticketLookup: "TicketId",
+  ticketSlaLookup: "TicketSLAId",
+  projectLookup: "ProjectId",
+  slaDefinitionLookup: "SLADefinitionId",
+  warningRuleLookup: "WarningRuleId",
+  target: "Target",
+  actionType: "ActionType",
+  status: "Status",
+  recipientsJson: "RecipientsJson",
+  retryCount: "RetryCount",
+  maxRetries: "MaxRetries",
+  nextAttemptAt: "NextAttemptAt",
+  sentAt: "SentAt",
+  lastError: "LastError",
 } as const;
 
-/**
- * P0 SharePoint schema baseline confirmed by the system owner on 2026-08-03.
- * Runtime smoke testing remains mandatory before enabling production writes.
- */
+/** P0 SharePoint schema baseline confirmed by the system owner on 2026-08-03. */
 export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
   definitions: ["SlaCode", "VersionSLA", "SlaCodeVersion", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes"],
   warnings: ["ThresholdPercent", "ActionType"],
   calendars: ["TimeZoneId"],
   calendarDays: ["Date"],
   mappings: ["ProjectId", "SeverityId", "SlaDefinitionId", "Priority", "EffectiveFrom", "EffectiveTo"],
-  ticketSla: ["TicketId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
+  ticketSla: ["TicketId", "SLADefinitionId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
   ticketSlaEvents: ["TicketSLAId", "TicketId", "EventType", "OccurredAt", "IdempotencyKey", "PreviousValueJson", "NewValueJson"],
-  notificationLogs: ["EntityKey", "Channel"],
+  notificationLogs: ["EntityKey", "Channel", "SourceModule", "IdempotencyKey", "TicketId", "TicketSLAId", "ProjectId", "SLADefinitionId", "WarningRuleId", "Target", "ActionType", "Status", "RecipientsJson", "RetryCount", "MaxRetries", "NextAttemptAt", "SentAt", "LastError"],
 } as const;
 
 /** Critical fields confirmed by the 2026-07-30 schema checklist. */

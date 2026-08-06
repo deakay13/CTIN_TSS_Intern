@@ -1,5 +1,6 @@
 import type {
   IReportCustomerProjectMetrics,
+  IReportDimensionCount,
   IReportSlaTimelineMetrics,
   IReportWorkloadRow,
 } from "../domain/models/ReportDetailModels";
@@ -16,6 +17,10 @@ import type { IReportQuery } from "../domain/models/ReportQuery";
 import type { ReportType } from "../domain/models/ReportSavedView";
 import type { ReportDashboardLoadResult } from "../services/ReportDashboardService";
 import type ReportDashboardService from "../services/ReportDashboardService";
+import type {
+  IReportAuthorizedRebuildScope,
+} from "../services/ReportRebuildService";
+import type ReportRebuildService from "../services/ReportRebuildService";
 import type ReportCustomerProjectService from "../services/ReportCustomerProjectService";
 import type ReportFilterOptionService from "../services/ReportFilterOptionService";
 import type ReportSlaTimelineService from "../services/ReportSlaTimelineService";
@@ -23,10 +28,18 @@ import type ReportWorkloadService from "../services/ReportWorkloadService";
 
 export interface IReportExportDatasetAdapterServices {
   readonly dashboard: Pick<ReportDashboardService, "load">;
+  readonly dashboardRebuild?: Pick<ReportRebuildService, "rebuildAuthorized">;
   readonly filterOptions: Pick<ReportFilterOptionService, "load">;
   readonly workload: Pick<ReportWorkloadService, "load">;
   readonly customerProject: Pick<ReportCustomerProjectService, "load">;
   readonly slaTimeline: Pick<ReportSlaTimelineService, "load">;
+  readonly getExportScope?: (
+    reportType: ReportType,
+    query: IReportQuery,
+    options: IReportFilterOptionSnapshot,
+    signal?: AbortSignal,
+  ) => Promise<IReportAuthorizedRebuildScope>;
+  readonly buildOwnerEmail?: string;
 }
 
 type ExportDatasetRequest = Pick<IReportExportRequest, "reportType" | "query">;
@@ -73,19 +86,32 @@ const CUSTOMER_COLUMNS: readonly IReportExportColumn[] = [
   { key: "slaMetCount", label: "SLA đạt" },
   { key: "slaBreachedCount", label: "SLA vi phạm" },
   { key: "slaNotConfiguredCount", label: "Chưa cấu hình SLA" },
-  { key: "responseTimeMinutes", label: "Thời gian phản hồi (phút)" },
-  { key: "resolutionTimeMinutes", label: "Thời gian xử lý (phút)" },
+  { key: "responseTimeMinutes", label: "Thời gian phản hồi trung bình (phút)" },
+  { key: "resolutionTimeMinutes", label: "Thời gian giải quyết trung bình (phút)" },
+  { key: "topTicketTypes", label: "Loại phiếu hàng đầu" },
+  { key: "topRootCauses", label: "Nguyên nhân gốc hàng đầu" },
 ];
 
 const SLA_COLUMNS: readonly IReportExportColumn[] = [
+  { key: "day", label: "Ngày" },
   { key: "severityKey", label: "Mức độ" },
   { key: "slaDefinitionKey", label: "Định nghĩa SLA" },
-  { key: "ticketCount", label: "Số phiếu" },
-  { key: "warningCount", label: "Số cảnh báo" },
-  { key: "breachCount", label: "Số vi phạm" },
-  { key: "pauseCount", label: "Số lần tạm dừng" },
-  { key: "resumeCount", label: "Số lần tiếp tục" },
-  { key: "escalationCount", label: "Số lần chuyển cấp" },
+  { key: "eligibleTicketSlaCount", label: "SLA đủ điều kiện" },
+  { key: "warningEventCount", label: "Cảnh báo - số event" },
+  { key: "warningAffectedTicketSlaCount", label: "Cảnh báo - SLA ảnh hưởng" },
+  { key: "warningRate", label: "Cảnh báo - tỷ lệ" },
+  { key: "breachEventCount", label: "Vi phạm - số event" },
+  { key: "breachAffectedTicketSlaCount", label: "Vi phạm - SLA ảnh hưởng" },
+  { key: "breachRate", label: "Vi phạm - tỷ lệ" },
+  { key: "pauseEventCount", label: "Tạm dừng - số event" },
+  { key: "pauseAffectedTicketSlaCount", label: "Tạm dừng - SLA ảnh hưởng" },
+  { key: "pauseRate", label: "Tạm dừng - tỷ lệ" },
+  { key: "resumeEventCount", label: "Tiếp tục - số event" },
+  { key: "resumeAffectedTicketSlaCount", label: "Tiếp tục - SLA ảnh hưởng" },
+  { key: "resumeRate", label: "Tiếp tục - tỷ lệ" },
+  { key: "escalationEventCount", label: "Chuyển cấp - số event" },
+  { key: "escalationAffectedTicketSlaCount", label: "Chuyển cấp - SLA ảnh hưởng" },
+  { key: "escalationRate", label: "Chuyển cấp - tỷ lệ" },
 ];
 
 const abortError = (): Error => {
@@ -103,6 +129,11 @@ const numberOrNull = (value: unknown): number | null =>
 
 const stringOrNull = (value: unknown): string | null =>
   typeof value === "string" && value.length > 0 ? value : null;
+
+const dimensionsOrNull = (values: readonly IReportDimensionCount[]): string | null =>
+  values.length === 0
+    ? null
+    : values.map((value) => `${value.key}: ${value.count}`).join("; ");
 
 const frozenDataset = (
   columns: readonly IReportExportColumn[],
@@ -164,16 +195,50 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
     options: IReportFilterOptionSnapshot,
     signal?: AbortSignal,
   ): Promise<IReportExportDataset> {
+    const authorizedScope = this.services.getExportScope
+      ? await this.services.getExportScope(request.reportType, request.query, options, signal)
+      : undefined;
     switch (request.reportType) {
       case "Dashboard":
-        return this.dashboardDataset(await this.services.dashboard.load(request.query, signal));
+        return this.dashboardDataset(await this.loadDashboard(request.query, signal, authorizedScope));
       case "Workload":
-        return this.workloadDataset(await this.services.workload.load(request.query, options, signal));
+        return this.workloadDataset(await this.services.workload.load(
+          request.query,
+          options,
+          signal,
+          authorizedScope?.dataScope,
+        ));
       case "Customer":
-        return this.customerDataset(await this.services.customerProject.load(request.query, options, signal));
+        return this.customerDataset(await this.services.customerProject.load(
+          request.query,
+          options,
+          signal,
+          authorizedScope?.dataScope,
+        ));
       case "SLA":
-        return this.slaDataset(await this.services.slaTimeline.load(request.query, options, signal));
+        return this.slaDataset(await this.services.slaTimeline.load(
+          request.query,
+          options,
+          signal,
+          authorizedScope?.dataScope,
+        ));
     }
+  }
+
+  private async loadDashboard(
+    query: IReportQuery,
+    signal: AbortSignal | undefined,
+    authorizedScope: IReportAuthorizedRebuildScope | undefined,
+  ): Promise<ReportDashboardLoadResult> {
+    if (!authorizedScope) return this.services.dashboard.load(query, signal);
+    if (!this.services.dashboardRebuild || !this.services.buildOwnerEmail) {
+      throw new Error("REPORT_EXPORT_DATA_UNAVAILABLE");
+    }
+    return this.services.dashboardRebuild.rebuildAuthorized({
+      query,
+      buildOwnerEmail: this.services.buildOwnerEmail,
+      signal,
+    }, authorizedScope);
   }
 
   private dashboardDataset(result: ReportDashboardLoadResult): IReportExportDataset {
@@ -211,19 +276,32 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
       slaNotConfiguredCount: numberOrNull(row.slaNotConfiguredCount),
       responseTimeMinutes: numberOrNull(row.responseTimeMinutes),
       resolutionTimeMinutes: numberOrNull(row.resolutionTimeMinutes),
+      topTicketTypes: dimensionsOrNull(row.topTicketTypes),
+      topRootCauses: dimensionsOrNull(row.topRootCauses),
     })));
   }
 
   private slaDataset(rows: readonly IReportSlaTimelineMetrics[]): IReportExportDataset {
     return frozenDataset(SLA_COLUMNS, rows.map((row) => ({
+      day: stringOrNull(row.day),
       severityKey: stringOrNull(row.severityKey),
       slaDefinitionKey: stringOrNull(row.slaDefinitionKey),
-      ticketCount: numberOrNull(row.ticketCount),
-      warningCount: numberOrNull(row.warningCount),
-      breachCount: numberOrNull(row.breachCount),
-      pauseCount: numberOrNull(row.pauseCount),
-      resumeCount: numberOrNull(row.resumeCount),
-      escalationCount: numberOrNull(row.escalationCount),
+      eligibleTicketSlaCount: numberOrNull(row.eligibleTicketSlaCount),
+      warningEventCount: numberOrNull(row.warning.eventCount),
+      warningAffectedTicketSlaCount: numberOrNull(row.warning.affectedTicketSlaCount),
+      warningRate: row.warning.availability === "available" ? numberOrNull(row.warning.rate) : null,
+      breachEventCount: numberOrNull(row.breach.eventCount),
+      breachAffectedTicketSlaCount: numberOrNull(row.breach.affectedTicketSlaCount),
+      breachRate: row.breach.availability === "available" ? numberOrNull(row.breach.rate) : null,
+      pauseEventCount: numberOrNull(row.pause.eventCount),
+      pauseAffectedTicketSlaCount: numberOrNull(row.pause.affectedTicketSlaCount),
+      pauseRate: row.pause.availability === "available" ? numberOrNull(row.pause.rate) : null,
+      resumeEventCount: numberOrNull(row.resume.eventCount),
+      resumeAffectedTicketSlaCount: numberOrNull(row.resume.affectedTicketSlaCount),
+      resumeRate: row.resume.availability === "available" ? numberOrNull(row.resume.rate) : null,
+      escalationEventCount: numberOrNull(row.escalation.eventCount),
+      escalationAffectedTicketSlaCount: numberOrNull(row.escalation.affectedTicketSlaCount),
+      escalationRate: row.escalation.availability === "available" ? numberOrNull(row.escalation.rate) : null,
     })));
   }
 

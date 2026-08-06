@@ -1,4 +1,3 @@
-import type { IReportAccess } from "../../../../../src/features/reporting/domain/models/ReportAccess";
 import type { IReportFilterOptionSnapshot } from "../../../../../src/features/reporting/domain/models/ReportFilterOptions";
 import type { IReportQuery } from "../../../../../src/features/reporting/domain/models/ReportQuery";
 import type {
@@ -23,7 +22,6 @@ const query: IReportQuery = freezeFixture(new ReportQueryService().normalize({
     toExclusive: "2026-07-31T17:00:00.000Z",
     timeZone: "Asia/Ho_Chi_Minh",
   },
-  scope: { all: true },
   filter: {
     regionKeys: [" North ", "North"],
     customerCodes: ["CUS-N"],
@@ -49,11 +47,8 @@ const optionSnapshot: IReportFilterOptionSnapshot = freezeFixture({
   slaStatuses: [{ key: "On Track", label: "On Track" }],
 });
 
-const access: IReportAccess = freezeFixture({
+const access = freezeFixture({
   email: "owner@example.com",
-  displayName: "Nguyễn Văn An",
-  scope: { all: true },
-  canRebuild: true,
 });
 
 const validEnvelope: IReportSummaryEnvelope = freezeFixture({

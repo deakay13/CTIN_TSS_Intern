@@ -1,7 +1,7 @@
 # REP Phase 2C — Customer/Project And SLA Timeline Design Spec
 
 > **Date:** 2026-07-30<br>
-> **Design status:** Draft for user review<br>
+> **Design status:** BA-OPEN-08 closed; implementation contract accepted<br>
 > **Execution status:** Blocked until this design and the audited REP-0 contract are approved<br>
 > **Authority:** BA-locked<br>
 > **Module:** REP — Dashboard và Báo cáo
@@ -140,10 +140,14 @@ The read model contains:
 - Resume event count;
 - Escalation event count;
 
-Ratio fields are not added until BA identifies the required ratio,
-numerator/denominator and time bucket in `BA-OPEN-08`. REP-2C does not assume a
-warning ratio, breach ratio, Ticket denominator, total-event denominator or
-eligible-SLA denominator.
+Mỗi hàng timeline là một ngày lịch `Asia/Ho_Chi_Minh` × Severity từ
+`TicketSLA.SLADefinitionId` × `SlaCodeVersion`. Với từng metric Warning,
+Breach, Pause, Resume và Escalation, báo cáo xuất số event, số TicketSLA ảnh
+hưởng và `rate = distinct TicketSLA có event / TicketSLA đủ điều kiện`.
+Mẫu số chỉ gồm snapshot đã bắt đầu trước cuối bucket và Ticket chưa terminal
+trước đầu bucket. Escalation chỉ lấy SLA notification outbox `Sent` với action
+`EscalateL1/L2/L3`; trước hoặc giao cắt cutover hiển thị unavailable, không suy
+diễn `0`.
 
 ### 6.3 Timezone and history
 
@@ -244,7 +248,7 @@ export interface IReportCustomerProjectMetrics {
 `topTicketTypes`/`topRootCauses` are ordered count collections. The contract
 does not encode a fixed length while `BA-OPEN-07` is unresolved.
 
-Timeline ratio contract remains absent until `BA-OPEN-08` is approved:
+Timeline ratio contract (BA-OPEN-08 closed):
 
 ```typescript
 export interface IReportSlaTimelineMetrics {
@@ -416,7 +420,7 @@ Immutable query
 | `BA-OPEN-01` | Mock report-read capabilities with BA actors | Production action mapping |
 | `BA-OPEN-03` | Deterministic mock period | Production Created/ClosedAt/event predicates |
 | `BA-OPEN-07` | Preserve missing time/type/cause facts and ordered fixture counts | Time aggregate, missing-category rule, Top N and tie-break |
-| `BA-OPEN-08` | Raw event counts only | Ratio key/formula and timeline bucket |
+| `BA-OPEN-08` (closed) | Daily HCM bucket, snapshot definition dimensions, distinct TicketSLA rate và outbox cutover semantics | Không còn gap BA; rollout vẫn cần schema inspection và đặt cutover đầu ngày |
 | `BA-OPEN-10` | Mock/direct repository | Production summary/background threshold |
 | `BA-OPEN-12` | REP stable read models | RootCause/Form Summary/internal-field mapping |
 | `BA-OPEN-14` | Preserve resolved query timezone | Choosing tenant/user precedence |

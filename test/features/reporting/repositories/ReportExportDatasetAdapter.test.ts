@@ -9,6 +9,7 @@ import type { IReportSummaryRecord } from "../../../../src/features/reporting/do
 import ReportExportDatasetAdapter, {
   type IReportExportDatasetAdapterServices,
 } from "../../../../src/features/reporting/repositories/ReportExportDatasetAdapter";
+import type { IReportAuthorizedRebuildScope } from "../../../../src/features/reporting/services/ReportRebuildService";
 import { options, query } from "../helpers/reportPhase2Fixtures";
 
 const metrics: IReportMetrics = {
@@ -81,14 +82,17 @@ const customerRows: readonly IReportCustomerProjectMetrics[] = [{
 }];
 
 const timelineRows: readonly IReportSlaTimelineMetrics[] = [{
+  day: "2026-07-30",
+  bucketStartUtc: "2026-07-29T17:00:00.000Z",
+  bucketEndUtc: "2026-07-30T17:00:00.000Z",
   severityKey: "Critical",
   slaDefinitionKey: "SLA-01:v1",
-  ticketCount: 3,
-  warningCount: 2,
-  breachCount: 1,
-  pauseCount: 1,
-  resumeCount: 1,
-  escalationCount: 1,
+  eligibleTicketSlaCount: 3,
+  warning: { eventCount: 2, affectedTicketSlaCount: 1, rate: 1 / 3, availability: "available" },
+  breach: { eventCount: 1, affectedTicketSlaCount: 1, rate: 1 / 3, availability: "available" },
+  pause: { eventCount: 1, affectedTicketSlaCount: 1, rate: 1 / 3, availability: "available" },
+  resume: { eventCount: 1, affectedTicketSlaCount: 1, rate: 1 / 3, availability: "available" },
+  escalation: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" },
 }];
 
 type MockServices = {
@@ -157,7 +161,6 @@ describe("ReportExportDatasetAdapter", () => {
     const equalQuery = {
       ...query,
       dateRange: { ...query.dateRange },
-      scope: { ...query.scope },
       filter: { ...query.filter },
     };
 
@@ -218,6 +221,35 @@ describe("ReportExportDatasetAdapter", () => {
     expect(services.slaTimeline.load).toHaveBeenCalledTimes(1);
   });
 
+  it("passes the already intersected export/content scope to the source service", async () => {
+    const authorizedScope: IReportAuthorizedRebuildScope = {
+      dataScope: {
+        all: false,
+        customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [],
+        constraints: [
+          { all: false, customerIds: [11], projectIds: [], teamIds: [], participantTicketIds: [] },
+          { all: false, customerIds: [], projectIds: [21], teamIds: [], participantTicketIds: [] },
+        ],
+      },
+      scopeFingerprint: "report-export:v1:content:export",
+    };
+    const services = {
+      ...createServices(),
+      getExportScope: jest.fn().mockResolvedValue(authorizedScope),
+    };
+    const adapter = new ReportExportDatasetAdapter(services);
+
+    await adapter.count({ reportType: "Workload", query });
+
+    expect(services.getExportScope).toHaveBeenCalledWith("Workload", query, options, undefined);
+    expect(services.workload.load).toHaveBeenCalledWith(
+      query,
+      options,
+      undefined,
+      authorizedScope.dataScope,
+    );
+  });
+
   it("uses closed Customer and SLA projections without manufacturing missing values", async () => {
     const adapter = new ReportExportDatasetAdapter(createServices());
 
@@ -233,11 +265,17 @@ describe("ReportExportDatasetAdapter", () => {
       slaNotConfiguredCount: 1,
       responseTimeMinutes: null,
       resolutionTimeMinutes: 45,
+      topTicketTypes: null,
+      topRootCauses: null,
     }]);
 
     await adapter.count({ reportType: "SLA", query });
     const timeline = await adapter.load({ reportType: "SLA", query });
-    expect(timeline.rows).toEqual(timelineRows);
+    expect(timeline.rows).toEqual([expect.objectContaining({
+      day: "2026-07-30", eligibleTicketSlaCount: 3,
+      warningEventCount: 2, warningAffectedTicketSlaCount: 1, warningRate: 1 / 3,
+      escalationEventCount: 0, escalationAffectedTicketSlaCount: 0, escalationRate: null,
+    })]);
   });
 
   it("maps non-ready Dashboard and failed Lane A results to a safe unavailable error", async () => {

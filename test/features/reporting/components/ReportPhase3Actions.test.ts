@@ -33,6 +33,13 @@ if (typeof globalThis.window === "undefined") {
     },
   });
 }
+Object.assign(globalThis.window as unknown as Record<string, unknown>, {
+  FabricConfig: { disableFocusRects: true },
+  addEventListener: jest.fn(),
+  removeEventListener: jest.fn(),
+  setTimeout: (callback: () => void) => { callback(); return 0; },
+  clearTimeout: () => undefined,
+});
 
 const textContent = (value: unknown): string => {
   if (typeof value === "string" || typeof value === "number") return String(value);
@@ -63,12 +70,14 @@ const createServices = (): IReportPhase3Services => {
 const renderActions = (
   viewportWidth?: number,
   queries: { readonly savedViewsQuery?: typeof query; readonly exportQuery?: typeof query } = {},
+  autoPrepareToken?: number,
 ): { readonly renderer: ReactTestRenderer; readonly services: IReportPhase3Services } => {
   const services = createServices();
   return {
     services,
     renderer: create(React.createElement(ReportPhase3Actions, {
       access,
+      autoPrepareToken,
       onDownload: jest.fn(),
       onRestore: jest.fn(),
       options: {
@@ -84,12 +93,12 @@ const renderActions = (
 };
 
 describe("ReportPhase3Actions", () => {
-  it("shows Saved Views and a CSV/Excel-only export action", () => {
+  it("shows Saved Views and CSV, Excel, PDF export actions", () => {
     const { renderer } = renderActions();
     const format = renderer.root.findByType(Dropdown);
 
     expect(textContent(renderer.toJSON())).toContain("Bộ lọc đã lưu");
-    expect(format.props.options.map((option: { key: string }) => option.key)).toEqual(["csv", "xlsx"]);
+    expect(format.props.options.map((option: { key: string }) => option.key)).toEqual(["csv", "xlsx", "print"]);
     expect(renderer.root.findAllByType(PrimaryButton).map((button) => button.props.text)).toContain("Xuất");
   });
 
@@ -109,6 +118,27 @@ describe("ReportPhase3Actions", () => {
       format: "xlsx",
       reportType: "Dashboard",
     });
+  });
+
+  it("starts the shared export preparation when a report-detail shortcut is activated", async () => {
+    const { renderer, services } = renderActions(undefined, {}, 1);
+
+    await act(async () => { await Promise.resolve(); });
+
+    expect(services.export.prepare).toHaveBeenCalledWith(
+      expect.objectContaining({ reportType: "Dashboard" }),
+      expect.anything(),
+    );
+    renderer.unmount();
+  });
+
+  it("selects the print-friendly PDF option for the existing confirmation flow", async () => {
+    const { renderer } = renderActions();
+    const format = renderer.root.findByType(Dropdown);
+    await act(async () => { format.props.onChange(undefined, { key: "print" }); });
+
+    expect(renderer.root.findByType(Dropdown).props.selectedKey).toBe("print");
+    expect(renderer.root.findByType(ReportExportConfirmDialog).props.format).toBe("print");
   });
 
   it("exports the displayed report query then saves the independently applied query", async () => {

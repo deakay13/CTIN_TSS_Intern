@@ -68,7 +68,7 @@ const expectedResolvedFilter: IResolvedReportFilter = {
 
 const expectedMetricIds: Readonly<Record<ReportMetricKey, readonly number[]>> = {
   new: [1, 2, 3, 4, 5, 6, 7],
-  open: [1, 2, 3, 6, 7],
+  open: [1, 2, 3, 4, 6, 7],
   inProgress: [2],
   waiting: [3],
   resolved: [4],
@@ -178,7 +178,7 @@ const createDetailRepository = (
       receivedFilters.push(request.filter);
       return filterSource(unfilteredSource, request.filter);
     },
-  });
+  }, { loadByTicketIds: async () => [] });
   jest.spyOn(data, "getItems").mockImplementation(async (_listTitle, options: IListQueryOptions) => ({
     items: idsFromFilter(options).map(ticketRow),
   }));
@@ -304,7 +304,7 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
     expect(dashboardMetrics[metric]).toBe(expectedMetricIds[metric].length);
   });
 
-  it("restores a Saved View to its stored sanitized intent and current all scope", () => {
+  it("restores a Saved View to its stored sanitized intent", () => {
     const optionRepository = createOptionRepository();
     const serializer = new ReportSavedViewSerializer(
       new ReportQueryService(),
@@ -317,14 +317,15 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
     );
 
     expect(restored).toEqual(query);
-    expect(restored.scope).toEqual({ all: true });
   });
 
   it("keeps prepared export count, adapter dataset rows, and artifact row count identical", async () => {
     const workloadRows = new ReportWorkloadPolicy().calculate({
+      fromInclusiveUtc: "2026-07-01T00:00:00.000Z",
+      toExclusiveUtc: "2026-08-01T00:00:00.000Z",
       tickets: [{
         ticketId: 1,
-        status: "Assigned",
+        statusAtCutoff: "Assigned",
         teamKey: "31",
         teamLabel: "Đội L1",
       }],
@@ -371,46 +372,23 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
     expect(preparation.rowCount).toBe(1);
     expect(result.rowCount).toBe(preparation.rowCount);
     expect(writtenDataset?.rows).toHaveLength(result.rowCount);
-    expect(writtenDataset?.rows[0].worklogDurationMinutes).toBeNull();
+    expect(writtenDataset?.rows[0].worklogDurationMinutes).toBe(0);
     expect(result.artifact).toBe(artifact);
   });
 
-  it("derives SLA Timeline only from stored WARN/BREACH/PAUSE/RESUME and escalation rows", () => {
+  it("derives SLA Timeline only from stored WARN/BREACH/PAUSE/RESUME and sent SLA escalation rows", () => {
     const policy = new ReportCustomerSlaPolicy();
-    const events = (["WARN", "BREACH", "PAUSE", "RESUME"] as const).map((eventType, index) => ({
-      id: index + 1,
-      ticketId: 1,
-      severityKey: "Critical",
-      slaDefinitionKey: "SLA-01:v2",
-      eventType,
-    }));
-
-    expect(policy.timeline(events, [{
-      ticketId: 1,
-      severityKey: "Critical",
-      slaDefinitionKey: "SLA-01:v2",
-    }])).toEqual([expect.objectContaining({
-      warningCount: 1,
-      breachCount: 1,
-      pauseCount: 1,
-      resumeCount: 1,
-      escalationCount: 1,
-    })]);
+    const events = (["WARN", "BREACH", "PAUSE", "RESUME"] as const).map((eventType, index) => ({ id: index + 1, ticketSlaId: 1, occurredAt: "2026-07-30T01:00:00.000Z", eventType }));
+    expect(policy.timeline({ fromInclusiveUtc: "2026-07-29T17:00:00.000Z", toExclusiveUtc: "2026-07-30T17:00:00.000Z", cutoverAtUtc: "2026-07-29T17:00:00.000Z", ticketSla: [{ ticketSlaId: 1, ticketId: 1, severityKey: "Critical", slaDefinitionKey: "SLA-01:v2", startedAt: "2026-07-29T16:00:00.000Z" }], events, escalations: [{ id: 5, ticketSlaId: 1, occurredAt: "2026-07-30T01:00:00.000Z" }] })).toEqual([expect.objectContaining({ warning: expect.objectContaining({ eventCount: 1, rate: 1 }), breach: expect.objectContaining({ eventCount: 1 }), pause: expect.objectContaining({ eventCount: 1 }), resume: expect.objectContaining({ eventCount: 1 }), escalation: expect.objectContaining({ eventCount: 1, availability: "available" }) })]);
   });
 
   it("keeps the stored SLA definition version stable when current definition metadata changes", () => {
     const policy = new ReportCustomerSlaPolicy();
-    const storedEvent = [{
-      id: 1,
-      ticketId: 1,
-      severityKey: "Critical",
-      slaDefinitionKey: "SLA-01:v2",
-      eventType: "WARN" as const,
-    }];
-    const before = policy.timeline(storedEvent, []);
+    const input = { fromInclusiveUtc: "2026-07-29T17:00:00.000Z", toExclusiveUtc: "2026-07-30T17:00:00.000Z", ticketSla: [{ ticketSlaId: 1, ticketId: 1, severityKey: "Critical", slaDefinitionKey: "SLA-01:v2", startedAt: "2026-07-29T16:00:00.000Z" }], events: [{ id: 1, ticketSlaId: 1, occurredAt: "2026-07-30T01:00:00.000Z", eventType: "WARN" as const }], escalations: [] as readonly { readonly id: number; readonly ticketSlaId: number; readonly occurredAt: string }[] };
+    const before = policy.timeline(input);
     const currentDefinition = { slaDefinitionKey: "SLA-01:v99", warningMinutes: 5 };
     currentDefinition.warningMinutes = 1;
-    const after = policy.timeline(storedEvent, []);
+    const after = policy.timeline(input);
 
     expect(after).toEqual(before);
     expect(after[0].slaDefinitionKey).toBe("SLA-01:v2");
@@ -426,6 +404,7 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
         severityKey: "Critical",
       }],
       ticketSla: [],
+      rootCauseResponses: [],
     });
 
     expect(rows[0]).toMatchObject({

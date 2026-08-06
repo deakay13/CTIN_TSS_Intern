@@ -83,7 +83,7 @@ const ticketRow = (id: number, overrides: Record<string, unknown> = {}) => ({
   Created: "2026-07-01T00:00:00.000Z",
   CustomerId: { Id: 11, CustomerCode: "CUS-A" },
   ProjectId: { Id: 21, ProjectCode: "PRJ-A" },
-  SeverityId: { Id: 51, SeverityCode: "Normal" },
+  SeverityId: { Id: 51, SeverityCode: "Normal", Level: "3" },
   PrimaryAssignee: { Id: 41, EMail: "engineer@ctin.vn" },
   ...overrides,
 });
@@ -105,7 +105,8 @@ const idsFromFilter = (options: IListQueryOptions): number[] =>
 const createRepository = (reportSource: IReportSourceData = source, sourceOverride?: { loadSourceData: jest.Mock }) => {
   const data = new SharePointReportDetailRepository({} as never);
   const sourceRepository = sourceOverride ?? { loadSourceData: jest.fn().mockResolvedValue(reportSource) };
-  const detail = new ReportDetailReadService(data, sourceRepository);
+  const rootCauseRepository = { loadByTicketIds: jest.fn().mockResolvedValue([]) };
+  const detail = new ReportDetailReadService(data, sourceRepository, rootCauseRepository);
   const workload = new ReportWorkloadReadService(data, sourceRepository);
   const aggregate = Object.assign(detail, { loadWorkload: workload.loadWorkload.bind(workload) }) as typeof detail & Pick<ReportWorkloadReadService, "loadWorkload"> & Pick<SharePointReportDetailRepository,
     "getItems" | "getItemsByUrl" | "getAllItems" | "addItem" | "updateItem" | "deleteItem" | "uploadAttachment" | "deleteAttachment" | "ensureUser">;
@@ -130,6 +131,18 @@ describe("SharePointReportDetailRepository", () => {
 
     expect(rows).toEqual([expect.objectContaining({ ticketId: 1, ticketCode: "TKT-1" })]);
     expect(rows[0]).not.toHaveProperty("Id");
+  });
+
+  it("loads a dedicated SLA Risk ticket projection with numeric Severity Level", async () => {
+    const repository = new SharePointReportDetailRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1)] });
+
+    const rows = await repository.loadSlaRiskTicketRows([1], new ReportWorkBudget());
+
+    expect(rows).toEqual([expect.objectContaining({ ticketId: 1, severityLevel: 3 })]);
+    const options = getItems.mock.calls[0][1] as IListQueryOptions;
+    expect(options.select).toContain("SeverityId/Level");
+    expect(options.expand).toContain("SeverityId");
   });
 
   it("accepts only a continuation bound to the same population", async () => {
@@ -258,15 +271,25 @@ describe("SharePointReportDetailRepository", () => {
     });
     const getAllItems = jest.spyOn(repository, "getAllItems");
 
-    const rows = await repository.loadWorkload({ query, resolvedFilter });
+    const rows = await repository.loadWorkload({
+      query,
+      resolvedFilter,
+      groupOptions: { teams: [], assignees: [] },
+    });
 
     const activityCall = getItems.mock.calls[0];
     const options = activityCall[1] as IListQueryOptions;
     expect(activityCall[0]).toBe("TSS_TicketActivities");
     expect(options).toMatchObject({ top: 200 });
-    expect(options.select).toContain("DurationMinutes");
+    expect(options.select).toEqual(expect.arrayContaining(["DurationMinutes", "OccurredAt"]));
     expect(options.filter).toContain("ActivityType eq 'Worklog'");
+    expect(options.filter).toContain(`OccurredAt ge '${query.dateRange.fromInclusive}'`);
+    expect(options.filter).toContain(`OccurredAt lt '${query.dateRange.toExclusive}'`);
     expect(options.filter).not.toContain(" ne ");
+    expect(options.orderBy).toEqual([
+      { field: "OccurredAt", ascending: true },
+      { field: "Id", ascending: true },
+    ]);
     expect(getItemsByUrl).toHaveBeenCalledWith("opaque-worklog-next", undefined);
     expect(getAllItems).not.toHaveBeenCalled();
     expect(rows).toEqual(expect.arrayContaining([expect.objectContaining({
@@ -282,17 +305,29 @@ describe("SharePointReportDetailRepository", () => {
       }),
     });
     jest.spyOn(relatedBudgetRepository, "getItems").mockResolvedValue({ items: [{ TicketId: { Id: 1 }, ActivityType: "Worklog", DurationMinutes: 1 }] });
-    await expect(relatedBudgetRepository.loadWorkload({ query, resolvedFilter })).rejects.toThrow("REPORT_DETAIL_BUDGET_EXCEEDED");
+    await expect(relatedBudgetRepository.loadWorkload({
+      query,
+      resolvedFilter,
+      groupOptions: { teams: [], assignees: [] },
+    })).rejects.toThrow("REPORT_DETAIL_BUDGET_EXCEEDED");
 
     const failureRepository = createRepository({ ...source, tickets: [ticketFact(1)] });
     jest.spyOn(failureRepository, "getItems").mockRejectedValue(new Error("tenant Worklog details"));
-    await expect(failureRepository.loadWorkload({ query, resolvedFilter })).rejects.toThrow("REPORT_DETAIL_SOURCE_UNAVAILABLE");
+    await expect(failureRepository.loadWorkload({
+      query,
+      resolvedFilter,
+      groupOptions: { teams: [], assignees: [] },
+    })).rejects.toThrow("REPORT_DETAIL_SOURCE_UNAVAILABLE");
 
     const abortRepository = createRepository({ ...source, tickets: [ticketFact(1)] });
     const abort = new Error("Aborted");
     abort.name = "AbortError";
     jest.spyOn(abortRepository, "getItems").mockRejectedValue(abort);
-    await expect(abortRepository.loadWorkload({ query, resolvedFilter })).rejects.toBe(abort);
+    await expect(abortRepository.loadWorkload({
+      query,
+      resolvedFilter,
+      groupOptions: { teams: [], assignees: [] },
+    })).rejects.toBe(abort);
   });
 
   it("loads Customer/Project metrics from scoped Ticket and stored Ticket SLA rows", async () => {
@@ -330,7 +365,7 @@ describe("SharePointReportDetailRepository", () => {
     expect(getItems).toHaveBeenCalled();
   });
 
-  it("loads SLA Timeline from scoped stored events, versions and escalation activities", async () => {
+  it("loads SLA Timeline from scoped stored events, definition snapshots and sent SLA outbox escalation", async () => {
     const repository = createRepository({
       ...source,
       tickets: [
@@ -341,12 +376,12 @@ describe("SharePointReportDetailRepository", () => {
     const getItems = jest.spyOn(repository, "getItems").mockImplementation(
       async (listTitle: string) => {
         if (listTitle === "TSS_TicketSLA") return { items: [
-          { Id: 1001, TicketId: { Id: 1 }, SLADefinitionId: { Id: 201 } },
-          { Id: 1002, TicketId: { Id: 2 }, SLADefinitionId: { Id: 202 } },
+          { Id: 1001, TicketId: { Id: 1 }, SLADefinitionId: { Id: 201 }, Created: "2026-07-01T00:00:00.000Z" },
+          { Id: 1002, TicketId: { Id: 2 }, SLADefinitionId: { Id: 202 }, Created: "2026-07-01T00:00:00.000Z" },
         ] };
         if (listTitle === "TSS_SLADefinitions") return { items: [
-          { Id: 201, SlaCodeVersion: "SLA-01:v1" },
-          { Id: 202, SlaCodeVersion: "SLA-02:v3" },
+          { Id: 201, SlaCodeVersion: "SLA-01:v1", SeverityId: { Id: 51, SeverityCode: "Critical" } },
+          { Id: 202, SlaCodeVersion: "SLA-02:v3", SeverityId: { Id: 52, SeverityCode: "Major" } },
         ] };
         if (listTitle === "TSS_TicketSLAEvents") return { items: [
           { Id: 1, TicketId: { Id: 1 }, TicketSLAId: { Id: 1001 }, EventType: "WARN", OccurredAt: "2026-07-02T00:00:00.000Z" },
@@ -355,25 +390,25 @@ describe("SharePointReportDetailRepository", () => {
           { Id: 4, TicketId: { Id: 2 }, TicketSLAId: { Id: 1002 }, EventType: "RESUME", OccurredAt: "2026-07-05T00:00:00.000Z" },
         ] };
         return { items: [
-          { Id: 5, TicketId: { Id: 1 }, ActivityType: "Escalate", OccurredAt: "2026-07-06T00:00:00.000Z" },
+          { Id: 5, TicketId: { Id: 1 }, TicketSLAId: { Id: 1001 }, SourceModule: "SLA", Status: "Sent", ActionType: "EscalateL1", SentAt: "2026-07-06T00:00:00.000Z" },
         ] };
       },
     );
 
     const rows = await repository.loadSlaTimeline({ query, resolvedFilter });
 
-    expect(rows).toEqual([
-      expect.objectContaining({ severityKey: "Critical", slaDefinitionKey: "SLA-01:v1", warningCount: 1, breachCount: 1, escalationCount: 1 }),
-      expect.objectContaining({ severityKey: "Major", slaDefinitionKey: "SLA-02:v3", pauseCount: 1, resumeCount: 1 }),
-    ]);
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ day: "2026-07-02", severityKey: "Critical", slaDefinitionKey: "SLA-01:v1", warning: expect.objectContaining({ eventCount: 1 }) }),
+      expect.objectContaining({ day: "2026-07-04", severityKey: "Major", slaDefinitionKey: "SLA-02:v3", pause: expect.objectContaining({ eventCount: 1 }) }),
+    ]));
     const callsByList = new Map(getItems.mock.calls.map((call) => [call[0], call[1] as IListQueryOptions]));
     expect(callsByList.get("TSS_TicketSLA")).toMatchObject({
-      select: ["Id", "TicketId/Id", "SLADefinitionId/Id"],
+      select: ["Id", "TicketId/Id", "SLADefinitionId/Id", "Created"],
       expand: ["TicketId", "SLADefinitionId"],
     });
-    expect(callsByList.get("TSS_SLADefinitions")?.select).toEqual(["Id", "SlaCodeVersion"]);
+    expect(callsByList.get("TSS_SLADefinitions")?.select).toEqual(["Id", "SlaCodeVersion", "SeverityId/SeverityCode"]);
     expect(callsByList.get("TSS_TicketSLAEvents")?.filter).toContain("EventType eq 'WARN'");
-    expect(callsByList.get("TSS_TicketActivities")?.filter).toContain("ActivityType eq 'Escalate'");
+    expect(callsByList.get("TSS_NotificationLogs")?.filter).toContain("SourceModule eq 'SLA'");
     getItems.mock.calls.forEach((call) => {
       const options = call[1] as IListQueryOptions;
       expect(options.top).toBeLessThan(5000);
@@ -384,7 +419,7 @@ describe("SharePointReportDetailRepository", () => {
   it("stops a repeated SharePoint continuation while hydrating SLA Timeline", async () => {
     const repository = new SharePointReportDetailRepository({} as never);
     jest.spyOn(repository, "getItems").mockResolvedValue({
-      items: [{ Id: 1001, TicketId: { Id: 1 }, SLADefinitionId: { Id: 201 } }],
+      items: [{ Id: 1001, TicketId: { Id: 1 }, SLADefinitionId: { Id: 201 }, Created: "2026-07-01T00:00:00.000Z" }],
       nextLink: "opaque-repeat",
     });
     jest.spyOn(repository, "getItemsByUrl").mockResolvedValue({
@@ -415,21 +450,27 @@ describe("SharePointReportDetailRepository", () => {
     })).rejects.toThrow("REPORT_DETAIL_REQUEST_INVALID");
   });
 
-  it("pages SLA Risk in TECH-MIN due, severity, project and Ticket ID order", async () => {
-    const repository = createRepository(riskSource(4));
+  it("pages SLA Risk by remaining time, numeric Severity Level, Project and Ticket ID", async () => {
+    const baseSource = riskSource(4);
+    const repository = createRepository({
+      ...baseSource,
+      slaEvents: baseSource.slaEvents.map((event) => event.ticketId <= 2 && event.eventType === "WARN"
+        ? { ...event, eventType: "BREACH" as const }
+        : event),
+    });
     jest.spyOn(repository, "getItems").mockImplementation(
       async (listTitle: string) => listTitle === "TSS_Tickets"
         ? { items: [
-          ticketRow(1, { SeverityId: { Id: 51, SeverityCode: "alpha" }, ProjectId: { Id: 21, ProjectCode: "P-A" } }),
-          ticketRow(2, { SeverityId: { Id: 51, SeverityCode: "Zeta" }, ProjectId: { Id: 21, ProjectCode: "P-Z" } }),
-          ticketRow(3, { SeverityId: { Id: 51, SeverityCode: "alpha" }, ProjectId: { Id: 21, ProjectCode: "P-0" } }),
-          ticketRow(4, { SeverityId: { Id: 51, SeverityCode: "Major" }, ProjectId: { Id: 21, ProjectCode: "P-A" } }),
+          ticketRow(1, { SeverityId: { Id: 51, SeverityCode: "Low", Level: "2" }, ProjectId: { Id: 21, ProjectCode: "P-A" } }),
+          ticketRow(2, { SeverityId: { Id: 51, SeverityCode: "Critical", Level: "1" }, ProjectId: { Id: 21, ProjectCode: "P-Z" } }),
+          ticketRow(3, { SeverityId: { Id: 51, SeverityCode: "Major", Level: "1" }, ProjectId: { Id: 21, ProjectCode: "P-A" } }),
+          ticketRow(4, { SeverityId: { Id: 51, SeverityCode: "High", Level: "1" }, ProjectId: { Id: 21, ProjectCode: "P-A" } }),
         ] }
         : { items: [
-          slaRow(1),
-          slaRow(2),
-          slaRow(3),
-          slaRow(4, { ResolutionDueAt: "2026-08-01T02:00:00.000Z" }),
+          slaRow(1, { ResolutionDueAt: "2026-07-31T22:00:00.000Z" }),
+          slaRow(2, { ResolutionDueAt: "2026-07-31T23:00:00.000Z" }),
+          slaRow(3, { ResolutionDueAt: "2026-08-01T00:15:00.000Z" }),
+          slaRow(4, { ResolutionDueAt: undefined }),
         ] },
     );
 
@@ -446,8 +487,9 @@ describe("SharePointReportDetailRepository", () => {
       page: { pageSize: 2, nextLink: first.nextLink },
     } as never) as unknown as IReportPage<IReportSlaRiskRow>;
 
-    expect(first.rows.map((row) => row.ticketId)).toEqual([2, 3]);
-    expect(second.rows.map((row) => row.ticketId)).toEqual([1, 4]);
+    expect(first.rows.map((row) => row.ticketId)).toEqual([2, 1]);
+    expect(second.rows.map((row) => row.ticketId)).toEqual([3, 4]);
+    expect(first.rows[0]).not.toHaveProperty("severityLevel");
   });
 
   it("caps SLA Risk output and every hydration read at 200 without broad reads or writes", async () => {
