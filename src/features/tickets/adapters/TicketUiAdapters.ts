@@ -177,8 +177,11 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (!values.description?.trim()) {
       throw new Error("Vui lòng nhập mô tả chi tiết.");
     }
-    if (!values.requesterEmail?.trim()) {
+    if (!values.requesterEmail?.trim() && !values.requesterName?.trim()) {
       throw new Error("Theo cấu hình SharePoint hiện tại, cần nhập email người yêu cầu.");
+    }
+    if (values.source === "Email" && !values.requesterEmail?.trim()) {
+      throw new Error("Email channel requires requester email.");
     }
 
     const payloadIdentity = JSON.stringify({

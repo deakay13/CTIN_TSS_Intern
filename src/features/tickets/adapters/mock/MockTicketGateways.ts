@@ -109,7 +109,7 @@ export class MockTicketAccessGateway implements ITicketAccessGateway {
 }
 
 export class MockTicketRoutingGateway implements ITicketRoutingGateway {
-  public async suggestTeam(input: { projectId: number }): Promise<number | undefined> {
+  public async suggestTeam(input: { projectId: number; severityId?: number; ticketType?: string; technology?: string }): Promise<number | undefined> {
     return input.projectId > 0 ? 1 : undefined;
   }
 }
