@@ -43,6 +43,23 @@ export const validateFieldDefinitions = (
     ) {
       findings.push(`${code || "Trường"} phải có ít nhất một lựa chọn.`);
     }
+    if (
+      field.type === "Choice" &&
+      typeof field.defaultValue === "string" &&
+      field.defaultValue.trim()
+    ) {
+      if (!field.choices || field.choices.indexOf(field.defaultValue.trim()) < 0) {
+        findings.push(`${code || "Trường"} có giá trị mặc định không nằm trong danh sách lựa chọn.`);
+      }
+    }
+    if (field.type === "MultiChoice" && Array.isArray(field.defaultValue)) {
+      const invalidDefaults = (field.defaultValue as string[]).filter(
+        (val) => !field.choices || field.choices.indexOf(val) < 0
+      );
+      if (invalidDefaults.length > 0) {
+        findings.push(`${code || "Trường"} chứa giá trị mặc định không thuộc danh sách lựa chọn.`);
+      }
+    }
     if (field.validation?.pattern && !hasValidPattern(field.validation.pattern)) {
       findings.push(`${code || "Trường"} có biểu thức kiểm tra không hợp lệ.`);
     }

@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { IFormFieldDefinition } from "../models/formField";
 import { hasBlockingFindings } from "../models/frmFinding";
+import type { IFrmFinding } from "../models/frmFinding";
 import type { IFormTemplateVersion } from "../models/formTemplate";
 import FieldDefinitionService from "../services/FieldDefinitionService";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
@@ -169,13 +170,20 @@ export const useFormTemplateDesignerVM = ({
     version,
   ]);
 
-  const requestPublish = React.useCallback((): void => {
+  const requestPublish = React.useCallback(async (): Promise<void> => {
     if (!template) {
       showMutationError("Không tìm thấy mẫu biểu mẫu.");
       setPublishOpen(false);
       return;
     }
-    const findings = lifecycleService.getPublishFindings(template, fields);
+    let findings: readonly IFrmFinding[];
+    try {
+      findings = await lifecycleService.getPublishFindingsAsync(template, fields);
+    } catch (reason) {
+      showMutationError(presentFrmError(reason, "Không thể kiểm tra điều kiện Publish từ SharePoint. Vui lòng thử lại."));
+      setPublishOpen(false);
+      return;
+    }
     if (hasBlockingFindings(findings)) {
       showMutationError(findings
         .filter((finding) => finding.severity === "blocking")

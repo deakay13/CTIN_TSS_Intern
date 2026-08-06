@@ -8,6 +8,7 @@ import type {
 } from "../models/emailTemplate";
 import { normalizeEmailTemplate } from "../models/emailTemplate";
 import type { IFrmFinding } from "../models/frmFinding";
+import { hasBlockingFindings } from "../models/frmFinding";
 import { getEmailVariableFindings } from "./policies/emailVariablePolicy";
 import { getEmailTemplateDefinitionFindings } from "./policies/emailTemplateValidationPolicy";
 
@@ -24,6 +25,10 @@ export default class EmailTemplateService {
   ): Promise<readonly IEmailTemplate[]> {
     this.require("ViewTemplates");
     return (await this.templates.list(signal)).map(normalizeEmailTemplate);
+  }
+
+  public getScopeCatalogPort(): IFrmScopeCatalogPort {
+    return this.scopes;
   }
 
   public canPublish(draft?: IEmailTemplate): boolean {
@@ -128,7 +133,7 @@ export default class EmailTemplateService {
         `Không tìm thấy mẫu email ${identity.templateType}.`,
       );
     }
-    await this.assertValidDraft(draft);
+    await this.assertValidDraft(draft, true);
     return normalizeEmailTemplate(
       await this.templates.setStatus(identity, "Published"),
     );
@@ -147,13 +152,24 @@ export default class EmailTemplateService {
     );
   }
 
-  private async assertValidDraft(draft: IEmailTemplate): Promise<void> {
+  private async assertValidDraft(draft: IEmailTemplate, checkConflicts = false): Promise<void> {
     if (draft.status !== "Draft") {
       throw new Error("Chỉ có thể chỉnh sửa mẫu email ở trạng thái Bản nháp.");
     }
     const findings = await this.validateDraft(draft);
-    if (findings.length) {
+    if (hasBlockingFindings(findings)) {
       throw new Error(findings.map((finding) => finding.message).join(" "));
+    }
+    if (!checkConflicts) return;
+    const conflict = (await this.templates.list()).find((candidate) =>
+      candidate.status === "Published" &&
+      candidate.templateType === draft.templateType &&
+      candidate.scope.type === draft.scope.type &&
+      (candidate.scope.valueKey || "").trim().toLowerCase() === (draft.scope.valueKey || "").trim().toLowerCase() &&
+      candidate.priority === draft.priority,
+    );
+    if (conflict) {
+      throw new Error("Email template bị conflict với Published template cùng TemplateType, Scope và Priority.");
     }
   }
 

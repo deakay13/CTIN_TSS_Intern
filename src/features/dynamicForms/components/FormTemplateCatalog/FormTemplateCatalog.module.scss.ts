@@ -1,22 +1,31 @@
 
 require("./FormTemplateCatalog.module.css");
 const styles = {
-  catalogCard: 'catalogCard_e942a03b',
-  filterRow: 'filterRow_e942a03b',
-  searchBoxWrapper: 'searchBoxWrapper_e942a03b',
-  filterItem: 'filterItem_e942a03b',
-  filterAction: 'filterAction_e942a03b',
-  tableWrapper: 'tableWrapper_e942a03b',
-  table: 'table_e942a03b',
-  status: 'status_e942a03b',
-  statusDraft: 'statusDraft_e942a03b',
-  statusPublished: 'statusPublished_e942a03b',
-  statusArchived: 'statusArchived_e942a03b',
-  mobileCardList: 'mobileCardList_e942a03b',
-  desktopTableOnly: 'desktopTableOnly_e942a03b',
-  templateMobileCard: 'templateMobileCard_e942a03b',
-  mobileCardHeader: 'mobileCardHeader_e942a03b',
-  mobileCardTitle: 'mobileCardTitle_e942a03b'
+  catalogCard: 'catalogCard_5d31196a',
+  filterRow: 'filterRow_5d31196a',
+  searchBoxWrapper: 'searchBoxWrapper_5d31196a',
+  filterItem: 'filterItem_5d31196a',
+  filterAction: 'filterAction_5d31196a',
+  primaryAddButton: 'primaryAddButton_5d31196a',
+  tableWrapper: 'tableWrapper_5d31196a',
+  table: 'table_5d31196a',
+  sortHeaderButton: 'sortHeaderButton_5d31196a',
+  status: 'status_5d31196a',
+  statusDraft: 'statusDraft_5d31196a',
+  statusPublished: 'statusPublished_5d31196a',
+  statusArchived: 'statusArchived_5d31196a',
+  mobileCardList: 'mobileCardList_5d31196a',
+  desktopTableOnly: 'desktopTableOnly_5d31196a',
+  templateMobileCard: 'templateMobileCard_5d31196a',
+  mobileCardHeader: 'mobileCardHeader_5d31196a',
+  mobileCodeBadgeGroup: 'mobileCodeBadgeGroup_5d31196a',
+  versionBadge: 'versionBadge_5d31196a',
+  mobileCardHeaderActions: 'mobileCardHeaderActions_5d31196a',
+  mobileCardBody: 'mobileCardBody_5d31196a',
+  mobileDetailGrid: 'mobileDetailGrid_5d31196a',
+  mobileDetailItem: 'mobileDetailItem_5d31196a',
+  mobileDetailLabel: 'mobileDetailLabel_5d31196a',
+  mobileDetailValue: 'mobileDetailValue_5d31196a'
 };
 
 export default styles;

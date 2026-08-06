@@ -3,65 +3,51 @@ import { useNavigate } from "react-router-dom";
 import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { EmailTemplateEditor } from "../components/EmailTemplateEditor/EmailTemplateEditor";
+import { TicketSamplePicker } from "../components/TicketSamplePicker";
 import { PublishConfirmationDialog } from "../components/PublishConfirmationDialog/PublishConfirmationDialog";
 import { getEmailTemplateTypeLabel } from "../components/frmUiLabels";
 import { hasBlockingFindings } from "../models/frmFinding";
 import EmailTemplateService from "../services/EmailTemplateService";
 import TemplatePreviewService from "../services/TemplatePreviewService";
+import type { IFrmScopeCatalogPort } from "../contracts/IFrmScopeCatalogPort";
+import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
+import { emailVariableValuesFromTicket } from "../models/emailTemplate";
 import { useEmailTemplateVM } from "../viewmodels/useEmailTemplateVM";
+import frmStyles from "../components/DynamicForms.module.scss";
 
 export interface IEmailTemplatePageProps {
   service: EmailTemplateService;
   previewService: TemplatePreviewService;
+  ticketSamples?: ITicketSampleQueryPort;
 }
-
-const EMAIL_PREVIEW_SAMPLES = [
-  {
-    key: "standard",
-    text: "Ticket mẫu tiêu chuẩn · TSS-000123",
-    values: {
-      TicketNumber: "TSS-000123",
-      Summary: "Tóm tắt yêu cầu mẫu",
-      Status: "InProgress",
-      SeverityCode: "SEV-SAMPLE",
-      RequesterEmail: "requester@example.com",
-      AssigneeEmail: "support@example.com",
-      ResolutionSummary: "Kết quả xử lý mẫu",
-      ClosureEvidence: "Bằng chứng đóng yêu cầu mẫu",
-      EscalationLevel: "L2",
-      EscalationReason: "Lý do chuyển cấp mẫu",
-    },
-  },
-  {
-    key: "escalation",
-    text: "Ticket mẫu chuyển cấp · TSS-000456",
-    values: {
-      TicketNumber: "TSS-000456",
-      Summary: "Yêu cầu cần chuyển cấp",
-      Status: "Escalated",
-      SeverityCode: "CRITICAL",
-      RequesterEmail: "requester@example.com",
-      AssigneeEmail: "lead@example.com",
-      ResolutionSummary: "",
-      ClosureEvidence: "",
-      EscalationLevel: "L3",
-      EscalationReason: "Vượt khả năng xử lý hiện tại",
-    },
-  },
-] as const;
 
 export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   service,
   previewService,
+  ticketSamples,
 }) => {
   const navigate = useNavigate();
-  const [previewSampleKey, setPreviewSampleKey] = React.useState("standard");
-  const previewSample = EMAIL_PREVIEW_SAMPLES.find((sample) =>
-    sample.key === previewSampleKey) || EMAIL_PREVIEW_SAMPLES[0];
+  const scopeCatalogPort: IFrmScopeCatalogPort | undefined =
+    typeof service.getScopeCatalogPort === "function"
+      ? service.getScopeCatalogPort()
+      : undefined;
+  const [previewSample, setPreviewSample] = React.useState<IFrmTicketSample>();
+  const sampleValues = React.useMemo(() => previewSample
+    ? emailVariableValuesFromTicket({
+      ticketCode: previewSample.ticketCode,
+      subject: previewSample.subject,
+      statusKey: previewSample.statusKey,
+      severityCode: previewSample.severityCode,
+      requesterEmail: previewSample.requesterEmail,
+      assigneeEmail: previewSample.assigneeEmail,
+      resolutionSummary: previewSample.resolutionSummary,
+      closureEvidence: previewSample.closureEvidence,
+    })
+    : {}, [previewSample]);
   const vm = useEmailTemplateVM({
     service,
     previewService,
-    sampleValues: previewSample.values,
+    sampleValues,
   });
   const [publishOpen, setPublishOpen] = React.useState(false);
   const [publishAttempted, setPublishAttempted] = React.useState(false);
@@ -101,6 +87,16 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
 
   return (
     <>
+      {ticketSamples && (
+        <div className={frmStyles.ticketSampleArea}>
+          <TicketSamplePicker query={ticketSamples} selectedId={previewSample?.id} onChange={setPreviewSample} label="Ticket thật dùng để xem trước email" />
+          {previewSample && (
+            <MessageBar messageBarType={MessageBarType.info}>
+              {previewSample.ticketCode} · {previewSample.subject} · Customer {previewSample.customerLabel || previewSample.customerKey || "chưa có"} · Project {previewSample.projectLabel || previewSample.projectKey || "chưa có"} · Severity {previewSample.severityCode || "chưa có"} · Status {previewSample.statusKey}
+            </MessageBar>
+          )}
+        </div>
+      )}
       {vm.mutationError && (
         <MessageBar
           messageBarType={MessageBarType.error}
@@ -113,11 +109,13 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
       <EmailTemplateEditor
         templates={vm.templates}
         selected={vm.selected}
+        scopeCatalogPort={scopeCatalogPort}
         preview={vm.preview}
         findings={vm.findings}
         focusPreviewFindings={publishAttempted}
-        previewSamples={EMAIL_PREVIEW_SAMPLES.map(({ key, text }) => ({ key, text }))}
-        selectedPreviewSampleKey={previewSampleKey}
+        previewSamples={[]}
+        selectedPreviewSampleKey=""
+        hidePreviewSampleSelector
         isSaving={vm.isSaving}
         canPublish={vm.canPublish}
         canArchive={vm.canArchive}
@@ -132,9 +130,8 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
           void vm.startDraft(templateType, scope);
         }}
         onArchive={() => void vm.archive()}
-        onPreviewSampleChange={(key) => {
+        onPreviewSampleChange={(_key) => {
           setPublishAttempted(false);
-          setPreviewSampleKey(key);
         }}
         onChange={(changes) => {
           setPublishAttempted(false);

@@ -83,7 +83,7 @@ export default class FormTemplateLifecycleService {
     draft: IFormTemplateVersion,
     fields: readonly IFormFieldDefinition[],
   ): readonly IFrmFinding[] {
-    return [
+    const findings: IFrmFinding[] = [
       ...this.getDraftFindings(draft),
       ...validateFieldDefinitions(fields).map((message, index) => ({
         code: `INVALID_FIELD_DEFINITION_${index + 1}`,
@@ -91,6 +91,66 @@ export default class FormTemplateLifecycleService {
         message,
       })),
     ];
+    if (fields.length === 0) {
+      findings.push({
+        code: "FORM_FIELDS_REQUIRED",
+        severity: "blocking",
+        message: "Template phải có ít nhất một Field trước khi Publish.",
+      });
+    }
+    return findings;
+  }
+
+  public async getPublishFindingsAsync(
+    draft: IFormTemplateVersion,
+    fields: readonly IFormFieldDefinition[],
+  ): Promise<readonly IFrmFinding[]> {
+    const findings = [...this.getPublishFindings(draft, fields)];
+    const allTemplates = await this.templates.list();
+    const sameScope = (left: IFormTemplateVersion, right: IFormTemplateVersion): boolean =>
+      left.action === right.action &&
+      left.scope.type === right.scope.type &&
+      (left.scope.valueKey || "").trim().toLowerCase() === (right.scope.valueKey || "").trim().toLowerCase();
+    const periodsOverlap = (left: IFormTemplateVersion, right: IFormTemplateVersion): boolean => {
+      const leftStart = left.effectiveFrom ? new Date(left.effectiveFrom).getTime() : Number.NEGATIVE_INFINITY;
+      const leftEnd = left.effectiveTo ? new Date(left.effectiveTo).getTime() : Number.POSITIVE_INFINITY;
+      const rightStart = right.effectiveFrom ? new Date(right.effectiveFrom).getTime() : Number.NEGATIVE_INFINITY;
+      const rightEnd = right.effectiveTo ? new Date(right.effectiveTo).getTime() : Number.POSITIVE_INFINITY;
+      return leftStart <= rightEnd && rightStart <= leftEnd;
+    };
+    const conflict = allTemplates.find((candidate) =>
+      candidate.status === "Published" &&
+      !(candidate.templateCode === draft.templateCode && candidate.version === draft.version) &&
+      sameScope(candidate, draft) &&
+      candidate.priority === draft.priority &&
+      periodsOverlap(candidate, draft),
+    );
+    if (conflict) {
+      findings.push({
+        code: "TEMPLATE_SCOPE_PRIORITY_CONFLICT",
+        severity: "blocking",
+        fieldCode: "Priority",
+        message: `Template conflict với ${conflict.templateCode} v${conflict.version}: cùng Action, Scope, Priority và Effective period.`,
+      });
+    }
+    if (["Resolve", "Close", "Escalate"].includes(draft.action)) {
+      const hasDefaultFallback = allTemplates.some((candidate) =>
+        candidate.action === draft.action &&
+        candidate.scope.type === "Default" &&
+        (candidate.status === "Published" || (
+          candidate.templateCode === draft.templateCode && candidate.version === draft.version
+        )),
+      );
+      if (!hasDefaultFallback) {
+        findings.push({
+          code: "MANDATORY_DEFAULT_FALLBACK_MISSING",
+          severity: "blocking",
+          fieldCode: "Scope",
+          message: `Action ${draft.action} phải có Default fallback Published trước khi Publish.`,
+        });
+      }
+    }
+    return findings;
   }
 
   public async createNewFamily(
@@ -162,7 +222,7 @@ export default class FormTemplateLifecycleService {
     const draft = await this.requireTemplate(templateCode, version);
     assertDraftEditable(draft);
     const fields = await this.templates.getFields(templateCode, version);
-    const findings = this.getPublishFindings(draft, fields);
+    const findings = await this.getPublishFindingsAsync(draft, fields);
     if (hasBlockingFindings(findings)) {
       throw new Error(getBlockingFindingMessage(findings));
     }
@@ -170,17 +230,29 @@ export default class FormTemplateLifecycleService {
     const previousPublished = family.find((candidate) =>
       candidate.status === "Published" && candidate.version !== version);
 
-    if (previousPublished) {
-      await this.templates.setStatus(
-        previousPublished.templateCode,
-        previousPublished.version,
-        "Archived",
-      );
-    }
-
+    const published = await this.templates.setStatus(templateCode, version, "Published");
     try {
-      return await this.templates.setStatus(templateCode, version, "Published");
+      if (previousPublished) {
+        await this.templates.setStatus(
+          previousPublished.templateCode,
+          previousPublished.version,
+          "Archived",
+        );
+      }
+      return published;
     } catch (error) {
+      try {
+        await this.templates.setStatus(templateCode, version, "Draft");
+        if (previousPublished) {
+          await this.templates.setStatus(
+            previousPublished.templateCode,
+            previousPublished.version,
+            "Published",
+          );
+        }
+      } catch {
+        throw new Error("Publish chưa hoàn tất và reconciliation thất bại; cần đối soát trạng thái trên SharePoint.");
+      }
       if (previousPublished) {
         try {
           await this.templates.setStatus(
@@ -205,6 +277,9 @@ export default class FormTemplateLifecycleService {
     this.require("ManageTemplates");
     const template = await this.requireTemplate(templateCode, version);
     if (template.status === "Archived") return template;
+    if (template.status !== "Published") {
+      throw new Error("Chỉ có thể Archive template đang Published.");
+    }
     return this.templates.setStatus(templateCode, version, "Archived");
   }
 

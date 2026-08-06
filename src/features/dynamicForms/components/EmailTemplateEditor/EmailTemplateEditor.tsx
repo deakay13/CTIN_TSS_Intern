@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   DefaultButton,
   Dropdown,
+  Icon,
   PrimaryButton,
   TextField,
 } from "@fluentui/react";
@@ -14,6 +15,7 @@ import {
   type IFrmFinding,
 } from "../../models/frmFinding";
 import { type IFormTemplateScope } from "../../models/formTemplate";
+import type { IFrmScopeCatalogPort } from "../../contracts/IFrmScopeCatalogPort";
 import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import { TemplatePreview } from "../TemplatePreview/TemplatePreview";
@@ -32,11 +34,13 @@ export interface IEmailPreviewSampleOption {
 export interface IEmailTemplateEditorProps {
   templates: readonly IEmailTemplate[];
   selected?: IEmailTemplate;
+  scopeCatalogPort?: IFrmScopeCatalogPort;
   preview?: IEmailTemplatePreview;
   findings?: readonly IFrmFinding[];
   focusPreviewFindings?: boolean;
   previewSamples: readonly IEmailPreviewSampleOption[];
   selectedPreviewSampleKey: string;
+  hidePreviewSampleSelector?: boolean;
   isSaving?: boolean;
   canPublish?: boolean;
   canArchive?: boolean;
@@ -57,11 +61,13 @@ export interface IEmailTemplateEditorProps {
 export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   templates,
   selected,
+  scopeCatalogPort,
   preview,
   findings = [],
   focusPreviewFindings,
   previewSamples,
   selectedPreviewSampleKey,
+  hidePreviewSampleSelector = false,
   isSaving,
   canPublish = true,
   canArchive = false,
@@ -107,6 +113,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
         {isStartingDraft && (
           <EmailTemplateStartDraft
+            scopeCatalogPort={scopeCatalogPort}
             onStart={(templateType, scope) => {
               onStartDraft(templateType, scope);
               setIsStartingDraft(false);
@@ -120,6 +127,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
             templates={templates}
             selected={selected}
             findings={findings}
+            scopeCatalogPort={scopeCatalogPort}
             isDraft={isDraft}
             isVariablesExpanded={isVariablesExpanded}
             onSelect={onSelect}
@@ -129,9 +137,15 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
           {isVariablesExpanded && <EmailVariablePicker />}
 
-          <div className={styles.contentEditorCard}>
+          <section
+            className={styles.contentEditorCard}
+            aria-labelledby="frm-email-content-title"
+          >
             <div className={styles.contentEditorHeader}>
-              <h2>Soạn nội dung</h2>
+              <h2 id="frm-email-content-title" className={styles.sectionHeading}>
+                <Icon iconName="Edit" />
+                Soạn nội dung
+              </h2>
               <p>Chỉ dùng văn bản thường và các biến được phép.</p>
             </div>
 
@@ -163,13 +177,13 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
             <div className={styles.actionToolbar}>
               <div className={styles.previewControls} aria-label="Xem trước email">
-                <Dropdown
+                {!hidePreviewSampleSelector && <Dropdown
                   label="Dữ liệu xem trước"
                   options={[...previewSamples]}
                   selectedKey={selectedPreviewSampleKey}
                   onChange={(_event, option) =>
                     option && onPreviewSampleChange(String(option.key))}
-                />
+                />}
                 <DefaultButton text="Xem trước" onClick={onPreview} disabled={!selected} />
               </div>
 
@@ -209,7 +223,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
               preview={preview}
               focusOnBlockingFindings={focusPreviewFindings}
             />
-          </div>
+          </section>
         </div>
       </section>
     </FrmManagementLayout>

@@ -1,28 +1,28 @@
 import * as React from "react";
 import {
-  Dropdown,
+  DefaultButton,
   type IDropdownOption,
   MessageBar,
   MessageBarType,
   Panel,
   PanelType,
   PrimaryButton,
-  DefaultButton,
-  TextField,
 } from "@fluentui/react";
 import {
   FORM_SCOPE_TYPES,
   FORM_TEMPLATE_ACTIONS,
-  type FormScopeType,
-  type FormTemplateAction,
   type IFormTemplateDraftInput,
 } from "../../models/formTemplate";
 import type { IFrmFinding } from "../../models/frmFinding";
-import styles from "../DynamicForms.module.scss";
+import type { IFrmScopeCatalogPort } from "../../contracts/IFrmScopeCatalogPort";
 import {
   getFormActionLabel,
   getFormScopeLabel,
 } from "../frmUiLabels";
+import { useScopeCatalogOptions } from "./useScopeCatalogOptions";
+import { useFormTemplateDraftState } from "./useFormTemplateDraftState";
+import { FormTemplateDraftFields } from "./FormTemplateDraftFields";
+import styles from "./FormTemplateDraftPanel.module.scss";
 
 const ACTION_OPTIONS: IDropdownOption[] =
   FORM_TEMPLATE_ACTIONS.map((action) => ({
@@ -33,7 +33,6 @@ const SCOPE_OPTIONS: IDropdownOption[] =
   FORM_SCOPE_TYPES.map((scope) => ({
     key: scope,
     text: getFormScopeLabel(scope),
-    disabled: scope === "TicketType",
   }));
 
 export interface IFormTemplateDraftPanelProps {
@@ -41,74 +40,62 @@ export interface IFormTemplateDraftPanelProps {
   isSaving?: boolean;
   error?: string;
   findings?: readonly IFrmFinding[];
+  scopeCatalogPort?: IFrmScopeCatalogPort;
   onDismiss(): void;
   onDismissError?(): void;
   onClearFindings?(): void;
   onCreate(draft: IFormTemplateDraftInput): void;
 }
 
-const toIsoDate = (value: string): string | undefined =>
-  value ? new Date(value).toISOString() : undefined;
-
 export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
   open,
   isSaving,
   error,
   findings = [],
+  scopeCatalogPort,
   onDismiss,
   onDismissError,
   onClearFindings,
   onCreate,
 }) => {
-  const [templateCode, setTemplateCode] = React.useState("");
-  const [name, setName] = React.useState("");
-  const [action, setAction] = React.useState<FormTemplateAction>("Close");
-  const [scopeType, setScopeType] = React.useState<FormScopeType>("Default");
-  const [scopeValueKey, setScopeValueKey] = React.useState("");
-  const [priority, setPriority] = React.useState("100");
-  const [effectiveFrom, setEffectiveFrom] = React.useState("");
-  const [effectiveTo, setEffectiveTo] = React.useState("");
+  const {
+    templateCode,
+    setTemplateCode,
+    name,
+    setName,
+    action,
+    setAction,
+    scopeType,
+    setScopeType,
+    scopeValueKey,
+    setScopeValueKey,
+    priority,
+    setPriority,
+    effectiveFrom,
+    setEffectiveFrom,
+    effectiveTo,
+    setEffectiveTo,
+    clearMessages,
+    getFindingMessage,
+    handleSubmit,
+  } = useFormTemplateDraftState({
+    open,
+    findings,
+    onDismissError,
+    onClearFindings,
+    onCreate,
+  });
 
-  React.useEffect(() => {
-    if (!open) return;
-    setTemplateCode("");
-    setName("");
-    setAction("Close");
-    setScopeType("Default");
-    setScopeValueKey("");
-    setPriority("100");
-    setEffectiveFrom("");
-    setEffectiveTo("");
-  }, [open]);
+  const scopeValueOptions = useScopeCatalogOptions(
+    scopeType,
+    scopeCatalogPort,
+    setScopeValueKey,
+  );
 
   const dismiss = (): void => {
     onClearFindings?.();
     onDismissError?.();
     onDismiss();
-  };
-
-  const clearMessages = (): void => {
-    onClearFindings?.();
-    onDismissError?.();
-  };
-
-  const getFindingMessage = (fieldCode: string): string | undefined =>
-    findings.find((finding) =>
-      finding.severity === "blocking" && finding.fieldCode === fieldCode)?.message;
-
-  const create = (): void => {
-    onCreate({
-      templateCode,
-      name,
-      action,
-      scope: {
-        type: scopeType,
-        valueKey: scopeType === "Default" ? undefined : scopeValueKey,
-      },
-      priority: Number(priority),
-      effectiveFrom: toIsoDate(effectiveFrom),
-      effectiveTo: toIsoDate(effectiveTo),
-    });
   };
 
   return (
@@ -129,98 +116,36 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
             {error}
           </MessageBar>
         )}
-        <TextField
-          label="Mã mẫu"
-          required
-          value={templateCode}
-          errorMessage={getFindingMessage("TemplateCode")}
-          onChange={(_event, value) => {
-            setTemplateCode(value || "");
-            clearMessages();
-          }}
+
+        <FormTemplateDraftFields
+          templateCode={templateCode}
+          setTemplateCode={setTemplateCode}
+          name={name}
+          setName={setName}
+          action={action}
+          setAction={setAction}
+          scopeType={scopeType}
+          setScopeType={setScopeType}
+          scopeValueKey={scopeValueKey}
+          setScopeValueKey={setScopeValueKey}
+          priority={priority}
+          setPriority={setPriority}
+          effectiveFrom={effectiveFrom}
+          setEffectiveFrom={setEffectiveFrom}
+          effectiveTo={effectiveTo}
+          setEffectiveTo={setEffectiveTo}
+          actionOptions={ACTION_OPTIONS}
+          scopeOptions={SCOPE_OPTIONS}
+          scopeValueOptions={scopeValueOptions}
+          clearMessages={clearMessages}
+          getFindingMessage={getFindingMessage}
         />
-        <TextField
-          label="Hiệu lực từ"
-          type="datetime-local"
-          value={effectiveFrom}
-          errorMessage={getFindingMessage("EffectiveFrom")}
-          onChange={(_event, value) => {
-            setEffectiveFrom(value || "");
-            clearMessages();
-          }}
-        />
-        <TextField
-          label="Hiệu lực đến"
-          type="datetime-local"
-          value={effectiveTo}
-          errorMessage={getFindingMessage("EffectiveTo")}
-          onChange={(_event, value) => {
-            setEffectiveTo(value || "");
-            clearMessages();
-          }}
-        />
-        <TextField
-          label="Tên mẫu"
-          required
-          value={name}
-          errorMessage={getFindingMessage("Title")}
-          onChange={(_event, value) => {
-            setName(value || "");
-            clearMessages();
-          }}
-        />
-        <Dropdown
-          label="Thao tác"
-          required
-          options={ACTION_OPTIONS}
-          selectedKey={action}
-          onChange={(_event, option) => {
-            if (!option) return;
-            setAction(option.key as FormTemplateAction);
-            clearMessages();
-          }}
-        />
-        <Dropdown
-          label="Phạm vi áp dụng"
-          required
-          options={SCOPE_OPTIONS}
-          selectedKey={scopeType}
-          onChange={(_event, option) => {
-            if (!option) return;
-            const nextScope = option.key as FormScopeType;
-            setScopeType(nextScope);
-            if (nextScope === "Default") setScopeValueKey("");
-            clearMessages();
-          }}
-        />
-        {scopeType !== "Default" && (
-          <TextField
-            label="Giá trị phạm vi"
-            required
-            value={scopeValueKey}
-            errorMessage={getFindingMessage("ScopeValueKey")}
-            onChange={(_event, value) => {
-              setScopeValueKey(value || "");
-              clearMessages();
-            }}
-          />
-        )}
-        <TextField
-          label="Độ ưu tiên"
-          type="number"
-          required
-          min={0}
-          value={priority}
-          errorMessage={getFindingMessage("Priority")}
-          onChange={(_event, value) => {
-            setPriority(value || "");
-            clearMessages();
-          }}
-        />
-        <div className={styles.actions}>
+
+        <div className={styles.actionsRow}>
           <PrimaryButton
             text={isSaving ? "Đang tạo..." : "Tạo bản nháp"}
-            onClick={create}
+            iconProps={{ iconName: "Add" }}
+            onClick={handleSubmit}
             disabled={isSaving}
           />
           <DefaultButton text="Hủy" onClick={dismiss} disabled={isSaving} />

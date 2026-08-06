@@ -1,6 +1,8 @@
 import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import { PageState } from "@core/ui/page/PageState";
+import SharePointFrmTicketSampleQueryAdapter from "@features/supportRuntime/modules/SharePointFrmTicketSampleQueryAdapter";
 import {
   EmailTemplatePage,
   FormTemplateCatalogPage,
@@ -15,7 +17,16 @@ type FrmRouteKey = IFrmRouteDefinition["key"];
 
 export const useFrmPageModule = (
   runtime: TssRuntime,
+  context: WebPartContext,
 ): ITssPageModule<FrmRouteKey> => {
+  const ticketSamples = React.useMemo(
+    () => new SharePointFrmTicketSampleQueryAdapter(
+      runtime.platform.ticketUiRuntime.queryService,
+      runtime.platform.ticketUiRuntime.actor,
+      context,
+    ),
+    [runtime.platform.ticketUiRuntime],
+  );
   if (runtime.frm.status !== "ready" || !runtime.frm.services) {
     const defaultError = runtime.frm.mode === "mock"
       ? "Không thể kết nối dữ liệu FRM."
@@ -57,6 +68,7 @@ export const useFrmPageModule = (
         <EmailTemplatePage
           service={services.emailService}
           previewService={services.previewService}
+          ticketSamples={ticketSamples}
         />
       ),
       frmTemplatePreview: (
@@ -64,6 +76,7 @@ export const useFrmPageModule = (
           fieldService={services.fieldService}
           lifecycleService={services.lifecycleService}
           previewService={services.previewService}
+          ticketSamples={ticketSamples}
         />
       ),
     },

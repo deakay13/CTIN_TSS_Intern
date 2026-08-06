@@ -4,6 +4,7 @@ import type {
   FormTemplateAction,
   IFormTemplateVersion,
 } from "./formTemplate";
+import type { IRuntimeTemplateResolutionDiagnostics } from "../services/policies/runtimeTemplateResolver";
 
 export interface IRuntimeFormContext {
   action: FormTemplateAction;
@@ -18,6 +19,7 @@ export interface IRuntimeFormContext {
 export interface IResolvedRuntimeForm {
   template: IFormTemplateVersion;
   fields: readonly IFormFieldDefinition[];
+  diagnostics?: IRuntimeTemplateResolutionDiagnostics;
 }
 
 export interface IFormValidationFinding {

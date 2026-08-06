@@ -1,7 +1,8 @@
 import * as React from "react";
-import { TextField, Toggle } from "@fluentui/react";
+import { TextField } from "@fluentui/react";
 import type { IFormFieldDefinition } from "../../models/formField";
 import styles from "./FormTemplateDesigner.module.scss";
+import { FieldChoiceEditor } from "./FieldChoiceEditor";
 
 export interface IFieldConfigurationDetailsProps {
   field: IFormFieldDefinition;
@@ -30,45 +31,11 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
 
   return (
     <div className={styles.fieldConfiguration}>
-      <TextField
-        label="Văn bản trợ giúp"
-        value={field.helpText || ""}
-        disabled={disabled}
-        onChange={(_event, value) => onChange({ helpText: value || undefined })}
-      />
-      {field.type === "YesNo" ? (
-        <Toggle
-          label="Giá trị mặc định"
-          checked={field.defaultValue === true}
-          onText="Có"
-          offText="Không"
-          disabled={disabled}
-          onChange={(_event, checked) => onChange({ defaultValue: !!checked })}
-        />
-      ) : (
-        <TextField
-          label="Giá trị mặc định"
-          value={field.defaultValue === undefined ? "" : String(field.defaultValue)}
-          disabled={disabled}
-          onChange={(_event, value) => onChange({
-            defaultValue: field.type === "Number" && value
-              ? Number(value)
-              : value || undefined,
-          })}
-        />
-      )}
       {isChoice && (
-        <TextField
-          label="Danh sách lựa chọn"
-          description="Các giá trị được phân tách bằng dấu phẩy"
-          value={(field.choices || []).join(", ")}
+        <FieldChoiceEditor
+          field={field}
           disabled={disabled}
-          onChange={(_event, value) => onChange({
-            choices: (value || "")
-              .split(",")
-              .map((choice) => choice.trim())
-              .filter(Boolean),
-          })}
+          onChange={onChange}
         />
       )}
       {isText && (

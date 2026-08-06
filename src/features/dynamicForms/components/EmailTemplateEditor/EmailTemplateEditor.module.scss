@@ -51,18 +51,31 @@
 }
 
 .metadataRow {
-  align-items: flex-start;
   box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: $frm-spacing-md;
+  grid-template-columns: minmax(260px, 2fr) minmax(160px, 1fr) minmax(180px, 1.1fr) minmax(120px, .75fr) minmax(110px, .7fr);
   max-width: 100%;
   min-width: 0;
   width: 100%;
 }
 
+.metadataCardHeader h2,
+.contentEditorHeader h2 {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+
+  :global(.ms-Icon) {
+    color: #0078d4;
+  }
+}
+
+.metadataRow[data-has-scope-value="false"] {
+  grid-template-columns: minmax(280px, 2.2fr) minmax(180px, 1.1fr) minmax(130px, .8fr) minmax(120px, .75fr);
+}
+
 .templateSelectField {
-  flex: 2 1 280px;
   max-width: 100%;
   min-width: 0;
 
@@ -79,7 +92,6 @@
 
 .scopeField,
 .valueKeyField {
-  flex: 1 1 180px;
   max-width: 100%;
   min-width: 0;
 
@@ -96,9 +108,61 @@
 
 .priorityField,
 .statusField {
-  flex: 1 1 130px;
   max-width: 100%;
   min-width: 0;
+}
+
+.metadataCard,
+.contentEditorCard,
+.editorCard {
+  :global(.ms-Label) {
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 5px;
+    padding: 0;
+  }
+
+  :global(.ms-Dropdown-title),
+  :global(.ms-TextField-fieldGroup) {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    min-height: 44px;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
+
+  :global(.ms-Dropdown-title:hover),
+  :global(.ms-TextField-fieldGroup:hover) {
+    background: #f8fbff;
+    border-color: #93c5fd;
+  }
+
+  :global(.ms-Dropdown-title:focus),
+  :global(.ms-TextField-fieldGroup:focus-within) {
+    border-color: #0078d4;
+    box-shadow: 0 0 0 3px rgba(0, 120, 212, 0.14);
+  }
+
+  :global(.ms-Dropdown-title) {
+    line-height: 42px;
+    padding-left: 12px;
+  }
+
+  :global(.ms-TextField-field) {
+    border-radius: 10px;
+    min-height: 42px;
+    padding: 0 12px;
+  }
+
+  :global(.ms-TextField-fieldGroup) {
+    min-height: 44px;
+  }
+
+  :global(.ms-Button) {
+    border-radius: 8px;
+    min-height: 44px;
+  }
 }
 
 .statusField {
@@ -168,9 +232,16 @@
   width: 100%;
 }
 
+.contentEditorCard > :global(.ms-TextField) {
+  max-width: 100%;
+  min-width: 0;
+}
+
 .readOnlyNotice {
   background: $frm-color-bg-neutral-subtle;
+  border: 1px solid $frm-color-border-neutral;
   border-left: 3px solid $frm-color-border-hover;
+  border-radius: 8px;
   color: $frm-color-text-secondary;
   font-size: 13px;
   line-height: 1.5;
@@ -186,6 +257,7 @@
 
 .actionToolbar {
   align-items: flex-end;
+  border-top: 1px solid $frm-color-border-neutral;
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
@@ -193,6 +265,7 @@
   justify-content: space-between;
   max-width: 100%;
   min-width: 0;
+  padding-top: $frm-spacing-md;
   width: 100%;
 }
 
@@ -231,6 +304,11 @@
   min-width: 0;
 }
 
+.primaryActionGroup > button,
+.previewControls > button {
+  min-height: $frm-touch-target-min;
+}
+
 .sectionHeading {
   color: $frm-color-text-primary;
   font-size: 15px;
@@ -241,12 +319,16 @@
 .editorCard {
   @include frm-card;
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: $frm-spacing-md;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   max-width: 100%;
   min-width: 0;
   width: 100%;
+}
+
+.editorCard > div:last-child {
+  grid-column: 1 / -1;
 }
 
 .emailGrid,
@@ -268,6 +350,10 @@
     width: 100%;
   }
 
+  .editorCard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .metadataRow {
     display: grid;
     gap: $frm-spacing-md;
@@ -280,7 +366,6 @@
   .valueKeyField,
   .priorityField,
   .statusField {
-    flex: none;
     max-width: 100%;
     min-width: 0;
     width: 100%;
@@ -313,6 +398,20 @@
   .toggleVariablesBar > button {
     max-width: 100%;
     width: 100%;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .metadataRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metadataRow[data-has-scope-value="false"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .templateSelectField {
+    grid-column: span 2;
   }
 }
 

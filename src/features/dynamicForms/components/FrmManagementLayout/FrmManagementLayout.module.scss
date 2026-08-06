@@ -24,6 +24,7 @@
   background: $frm-color-bg-white;
   border: 1px solid $frm-color-border-neutral;
   border-radius: $frm-border-radius-md;
+  box-shadow: $frm-shadow-card;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -56,11 +57,16 @@
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
+  min-height: $frm-touch-target-min;
   padding: $frm-spacing-sm $frm-spacing-md;
   position: relative;
-  transition: all 0.15s ease-in-out;
+  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out;
   user-select: none;
   white-space: nowrap;
+
+  &:not(:disabled) {
+    border-radius: 8px 8px 0 0;
+  }
 
   &:hover:not(:disabled) {
     background: $frm-color-tab-hover-bg;
@@ -78,6 +84,7 @@
 }
 
 .tabButtonActive {
+  background: $frm-color-brand-bg-subtle;
   border-bottom-color: $frm-color-tab-active-border;
   color: $frm-color-tab-text-active;
   font-weight: 600;
@@ -126,8 +133,7 @@
   }
 
   .mobileSectionTitle span:first-child,
-  .mobileNavigationGroup summary,
-  .mobileNavigationUnavailable span:first-child {
+  .mobileNavigationGroup summary {
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -142,16 +148,14 @@
     margin-top: $frm-spacing-xl;
   }
 
-  .mobileNavigationGroup,
-  .mobileNavigationUnavailable {
+  .mobileNavigationGroup {
     background: $frm-color-bg-white;
     border: 1px solid $frm-color-border-hover;
     border-radius: $frm-border-radius-md;
     min-width: 0;
   }
 
-  .mobileNavigationGroup summary,
-  .mobileNavigationUnavailable {
+  .mobileNavigationGroup summary {
     align-items: center;
     cursor: pointer;
     display: flex;
@@ -171,11 +175,6 @@
     padding: $frm-spacing-sm $frm-spacing-md;
     text-align: left;
     width: 100%;
-  }
-
-  .mobileNavigationUnavailable {
-    color: $frm-color-text-disabled;
-    cursor: default;
   }
 }
 

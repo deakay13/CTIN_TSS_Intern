@@ -14,14 +14,12 @@ export interface IFrmManagementLayoutProps {
   children: React.ReactNode;
   onTemplates(): void;
   onEmailTemplates(): void;
-  onDesigner?: () => void;
-  onPreview?: () => void;
 }
 
 interface IManagementItem {
-  key: FrmManagementArea | "variables";
+  key: "templates" | "email";
   label: string;
-  onClick?: () => void;
+  onClick(): void;
 }
 
 const getAreaLabel = (area: FrmManagementArea): string => {
@@ -62,28 +60,19 @@ const FrmManagementTopNav: React.FC<{
 );
 
 const FrmMobileNavigation: React.FC<{
-  activeArea: FrmManagementArea;
+  activeArea: "templates" | "email";
   items: readonly IManagementItem[];
 }> = ({ activeArea, items }) => (
   <nav className={styles.mobileNavigation} aria-label="Khu vực quản lý biểu mẫu">
     {items
       .filter((item) => item.key !== activeArea)
-      .map((item) => item.onClick ? (
+      .map((item) => (
         <details className={styles.mobileNavigationGroup} key={item.key}>
           <summary>{item.label}</summary>
           <button type="button" onClick={item.onClick}>
             Mở {item.label.toLocaleLowerCase("vi")}
           </button>
         </details>
-      ) : (
-        <div
-          className={styles.mobileNavigationUnavailable}
-          key={item.key}
-          aria-disabled="true"
-        >
-          <span>{item.label}</span>
-          <span aria-hidden="true">⌄</span>
-        </div>
       ))}
   </nav>
 );
@@ -93,8 +82,6 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
   children,
   onTemplates,
   onEmailTemplates,
-  onDesigner,
-  onPreview,
 }) => {
   const [isActiveExpanded, setIsActiveExpanded] = React.useState(true);
   const [isCompactContainer, setIsCompactContainer] = React.useState(false);
@@ -103,10 +90,8 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
   const items: readonly IManagementItem[] = [
     { key: "templates", label: "Mẫu biểu mẫu", onClick: onTemplates },
     { key: "email", label: "Mẫu email", onClick: onEmailTemplates },
-    ...(onPreview
-      ? [{ key: "preview" as const, label: "Xem trước", onClick: onPreview }]
-      : []),
   ];
+  const activeManagementArea = activeArea === "email" ? "email" : "templates";
 
   React.useEffect(() => {
     const element = shellRef.current;
@@ -138,16 +123,8 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
         isCompactContainer ? styles.compactShell : ""
       }`}
     >
-      <nav className={styles.breadcrumb} aria-label="Đường dẫn">
-        <span>TSS</span>
-        <span aria-hidden="true">›</span>
-        <span>Quản trị</span>
-        <span aria-hidden="true">›</span>
-        <span aria-current="page">{getAreaLabel(activeArea)}</span>
-      </nav>
-
       <div className={styles.managementLayoutContainer}>
-        <FrmManagementTopNav activeArea={activeArea} items={items} />
+        <FrmManagementTopNav activeArea={activeManagementArea} items={items} />
 
         <div className={styles.contentFullWidth}>
           <button
@@ -170,7 +147,7 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
             {children}
           </div>
 
-          <FrmMobileNavigation activeArea={activeArea} items={items} />
+          <FrmMobileNavigation activeArea={activeManagementArea} items={items} />
         </div>
       </div>
     </section>

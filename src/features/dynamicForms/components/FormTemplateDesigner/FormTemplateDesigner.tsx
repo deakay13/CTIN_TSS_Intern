@@ -128,9 +128,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
     <FrmManagementLayout
       activeArea="designer"
       onTemplates={onCancel}
-      onDesigner={() => undefined}
       onEmailTemplates={onEmailTemplates}
-      onPreview={onPreview}
     >
       <section aria-labelledby="frm-designer-title">
         <div className={mainStyles.header}>
