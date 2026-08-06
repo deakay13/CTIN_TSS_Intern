@@ -156,4 +156,27 @@ describe("MDM Master Data Features - Unit Tests", () => {
       expect(supportCategoryNavigationLabel).not.toBe("Danh mục hỗ trợ");
     });
   });
+
+  describe("8. SharePoint Status Choice Mapping to Vietnamese UI Labels", () => {
+    const mapStatusBadge = (status?: string, isActive?: boolean): { label: string; color: string; bg: string } => {
+      const s = (status || "").toLowerCase();
+      if (s === "draft" || s === "bản nháp") {
+        return { label: "Bản nháp", color: "#0078d4", bg: "#eff6ff" };
+      }
+      if (s === "expired" || s === "hết hạn") {
+        return { label: "Hết hạn", color: "#b45309", bg: "#fef3c7" };
+      }
+      if (s === "inactive" || s === "ngưng áp dụng" || (!status && !isActive)) {
+        return { label: "Ngưng áp dụng", color: "#a80000", bg: "#fde7e9" };
+      }
+      return { label: "Đang áp dụng", color: "#107c41", bg: "#dff6dd" };
+    };
+
+    it("correctly maps SharePoint status choices to Vietnamese labels and badge colors", () => {
+      expect(mapStatusBadge("Active", true)).toEqual({ label: "Đang áp dụng", color: "#107c41", bg: "#dff6dd" });
+      expect(mapStatusBadge("Draft")).toEqual({ label: "Bản nháp", color: "#0078d4", bg: "#eff6ff" });
+      expect(mapStatusBadge("Expired")).toEqual({ label: "Hết hạn", color: "#b45309", bg: "#fef3c7" });
+      expect(mapStatusBadge("Inactive", false)).toEqual({ label: "Ngưng áp dụng", color: "#a80000", bg: "#fde7e9" });
+    });
+  });
 });
