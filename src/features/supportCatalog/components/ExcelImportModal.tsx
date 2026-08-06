@@ -20,6 +20,7 @@ export interface IExcelImportModalProps {
   slaKeys?: Set<string>;
   teamKeys?: Set<string>;
   onImportConfirm: (validRows: readonly Record<string, string>[]) => Promise<void> | void;
+  dynamicOptions?: Record<string, string[]>;
 }
 
 export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
@@ -32,6 +33,7 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
   slaKeys = new Set(),
   teamKeys = new Set(),
   onImportConfirm,
+  dynamicOptions,
 }) => {
   const isMobile = useIsMobile(768);
   const template = React.useMemo(() => CatalogExcelTemplateService.getTemplate(entityType), [entityType]);
@@ -138,7 +140,7 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
 
   const handleDownloadTemplate = async (): Promise<void> => {
     try {
-      await CatalogExcelTemplateService.downloadTemplate(entityType);
+      await CatalogExcelTemplateService.downloadTemplate(entityType, dynamicOptions);
     } catch (err) {
       setImportResult("Không thể tạo file Excel mẫu.");
     }

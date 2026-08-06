@@ -19,6 +19,36 @@ export default class SupportProjectRepository extends ListRepository {
   }
 
   public async getAll(): Promise<ISupportProject[]> {
+    let slaDict: Record<string, string> = {};
+    try {
+      const slaItems = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, {
+        select: ["Id", "Title", "SlaCode"],
+      });
+      if (slaItems && slaItems.length > 0) {
+        slaItems.forEach((s) => {
+          const name = s.Title || s.SlaCode || `SLA ${s.Id}`;
+          if (s.Id) slaDict[String(s.Id)] = name;
+        });
+      }
+    } catch {
+      // ignore SLA lookup failure
+    }
+
+    let teamDict: Record<string, string> = {};
+    try {
+      const teamItems = await this.getAllItems<any>(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE || "TSS_SupportTeams", {
+        select: ["Id", "Title", "TeamCode", "TeamName"],
+      });
+      if (teamItems && teamItems.length > 0) {
+        teamItems.forEach((t) => {
+          const name = t.TeamName || t.Title || t.TeamCode || `Nhóm hỗ trợ #${t.Id}`;
+          if (t.Id) teamDict[String(t.Id)] = name;
+        });
+      }
+    } catch {
+      // ignore Team lookup failure
+    }
+
     try {
       const items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
         select: [
@@ -42,7 +72,7 @@ export default class SupportProjectRepository extends ListRepository {
         expand: ["CustomerId", "SlaDefinitionId", "SupportTeamId"],
         orderBy: [{ field: "ProjectCode", ascending: true }],
       });
-      return items.map((item) => this.mapProject(item));
+      return items.map((item) => this.mapProject(item, slaDict, teamDict));
     } catch {
       const items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
         select: [
@@ -59,7 +89,7 @@ export default class SupportProjectRepository extends ListRepository {
         ],
         orderBy: [{ field: "ProjectCode", ascending: true }],
       });
-      return items.map((item) => this.mapProject(item));
+      return items.map((item) => this.mapProject(item, slaDict, teamDict));
     }
   }
 
@@ -75,9 +105,9 @@ export default class SupportProjectRepository extends ListRepository {
   public async getStatusChoices(): Promise<string[]> {
     try {
       const choices = await this.getFieldChoices(this.getConfiguredListTitle(), "Status");
-      return choices && choices.length > 0 ? choices : ["Đang áp dụng", "Ngưng áp dụng"];
+      return choices && choices.length > 0 ? choices : ["Active", "Inactive", "Draft", "Expired"];
     } catch {
-      return ["Đang áp dụng", "Ngưng áp dụng"];
+      return ["Active", "Inactive", "Draft", "Expired"];
     }
   }
 
@@ -164,10 +194,10 @@ export default class SupportProjectRepository extends ListRepository {
       Title: draft.code || draft.projectName,
       ProjectCode: draft.code,
       ProjectName: draft.projectName || draft.code,
-      Region: draft.owningRegion,
+      Region: this.formatRegionForSharePoint(draft.owningRegion),
       ServiceStartDate: draft.customerServiceStartAt.toISOString(),
       ServiceEndDate: draft.customerServiceEndAt.toISOString(),
-      Status: draft.isActive !== false ? "Đang áp dụng" : "Ngưng áp dụng",
+      Status: (draft as any).status || (draft.isActive !== false ? "Active" : "Inactive"),
     };
 
     const customerId = await this.resolveCustomerId(draft.customerName);
@@ -205,10 +235,10 @@ export default class SupportProjectRepository extends ListRepository {
       Title: draft.code || draft.projectName,
       ProjectCode: draft.code,
       ProjectName: draft.projectName || draft.code,
-      Region: draft.owningRegion,
+      Region: this.formatRegionForSharePoint(draft.owningRegion),
       ServiceStartDate: draft.customerServiceStartAt.toISOString(),
       ServiceEndDate: draft.customerServiceEndAt.toISOString(),
-      Status: draft.isActive !== false ? "Đang áp dụng" : "Ngưng áp dụng",
+      Status: (draft as any).status || (draft.isActive !== false ? "Active" : "Inactive"),
     };
 
     const customerId = await this.resolveCustomerId(draft.customerName);
@@ -355,12 +385,10 @@ export default class SupportProjectRepository extends ListRepository {
     return ENV_TSS_PROJECTS_LIST_TITLE;
   }
 
-  private mapProject(item: any): ISupportProject {
-    const customerObj = item.CustomerId;
+  private mapProject(item: any, slaDict: Record<string, string> = {}, teamDict: Record<string, string> = {}): ISupportProject {
     let customerName = "";
-    if (typeof customerObj === "object" && customerObj) {
-      const titleVal = customerObj.Title && customerObj.Title !== "Khách hàng" ? customerObj.Title : "";
-      customerName = customerObj.CustomerName || titleVal || customerObj.CustomerCode || customerObj.Title || "";
+    if (typeof item.CustomerId === "object" && item.CustomerId) {
+      customerName = item.CustomerId.Title || item.CustomerId.CustomerName || item.CustomerId.CustomerCode || "";
     } else if (typeof item.CustomerName === "string" && item.CustomerName.trim()) {
       customerName = item.CustomerName.trim();
     } else if (typeof item.CustomerId === "string" && item.CustomerId.trim()) {
@@ -369,34 +397,111 @@ export default class SupportProjectRepository extends ListRepository {
       customerName = item.CustomerIdId ? `Khách hàng #${item.CustomerIdId}` : "Chưa chọn Khách hàng";
     }
 
-    const slaObj = item.SlaDefinitionId;
-    const slaPolicy = typeof slaObj === "object" && slaObj ? slaObj.Title : (typeof item.SlaDefinitionId === "string" ? item.SlaDefinitionId : undefined);
+    let slaPolicy: string | undefined;
+    const slaObj = item.SlaDefinitionId || item.SlaDefinition || item.SlaPolicy || item.SLA;
+    if (slaObj && typeof slaObj === "object") {
+      slaPolicy = slaObj.Title || slaObj.SlaCode || slaObj.Name || slaObj.Value;
+    } else if (typeof item.SlaDefinitionId === "string" && item.SlaDefinitionId.trim()) {
+      slaPolicy = item.SlaDefinitionId.trim();
+    }
+    
+    if (!slaPolicy) {
+      const rawSlaId = item.SlaDefinitionIdId || (typeof item.SlaDefinitionId === "number" ? item.SlaDefinitionId : undefined);
+      if (rawSlaId !== undefined && rawSlaId !== null && rawSlaId !== "") {
+        const idKey = String(rawSlaId).trim();
+        slaPolicy = slaDict[idKey] || `SLA ${idKey}`;
+      }
+    }
 
-    const teamObj = item.SupportTeamId;
-    const supportTeam = typeof teamObj === "object" && teamObj
-      ? (teamObj.TeamName || teamObj.Title || teamObj.TeamCode)
-      : (typeof item.SupportTeamId === "string" ? item.SupportTeamId : undefined);
+    let supportTeam: string | undefined;
+    const teamObj = item.SupportTeamId || item.SupportTeam || item.Team;
+    if (teamObj && typeof teamObj === "object") {
+      supportTeam = teamObj.TeamName || teamObj.Title || teamObj.TeamCode || teamObj.Name;
+    } else if (typeof item.SupportTeamId === "string" && item.SupportTeamId.trim()) {
+      supportTeam = item.SupportTeamId.trim();
+    }
+
+    if (!supportTeam) {
+      const rawTeamId = item.SupportTeamIdId || (typeof item.SupportTeamId === "number" ? item.SupportTeamId : undefined);
+      if (rawTeamId !== undefined && rawTeamId !== null && rawTeamId !== "") {
+        const teamKey = String(rawTeamId).trim();
+        supportTeam = teamDict[teamKey] || `Nhóm hỗ trợ #${teamKey}`;
+      }
+    }
+
+    const customerServiceStartAt = this.getRequiredDate(item, "ServiceStartDate");
+    const customerServiceEndAt = this.getRequiredDate(item, "ServiceEndDate");
+
+    const rawStatus = typeof item.Status === "object" ? String(item.Status?.Value || item.Status?.Title || item.Status?.Label || "") : String(item.Status || "").trim();
+    
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    let computedStatus = rawStatus;
+    if (computedStatus.toLowerCase() === "draft" || computedStatus === "bản nháp") {
+      computedStatus = "Draft";
+    } else if (computedStatus.toLowerCase() === "inactive" || computedStatus === "ngưng áp dụng") {
+      computedStatus = "Inactive";
+    } else if (computedStatus.toLowerCase() === "expired" || computedStatus === "hết hạn") {
+      computedStatus = "Expired";
+    } else {
+      if (item.Status === false) {
+        computedStatus = "Inactive";
+      } else if (customerServiceEndAt && customerServiceEndAt < today) {
+        computedStatus = "Expired";
+      } else if (!customerName || customerName.startsWith("Chưa chọn") || !slaPolicy || !supportTeam) {
+        computedStatus = "Draft";
+      } else {
+        computedStatus = "Active";
+      }
+    }
+
+    const isActive = computedStatus.toLowerCase() === "active" || computedStatus === "Đang áp dụng" || item.Status === true;
 
     return {
       id: typeof item.Id === "number" ? item.Id : 0,
       code: typeof item.ProjectCode === "string" ? item.ProjectCode : "",
       projectName: typeof item.ProjectName === "string" ? item.ProjectName : item.ProjectCode || "",
       customerName,
-      owningRegion: this.getSupportRegion(item.Region),
-      customerServiceStartAt: this.getRequiredDate(item, "ServiceStartDate"),
-      customerServiceEndAt: this.getRequiredDate(item, "ServiceEndDate"),
+      owningRegion: this.getSupportRegion(item.Region || item.OwningRegion || item.RegionName || item.KhuVuc),
+      customerServiceStartAt,
+      customerServiceEndAt,
       slaPolicy,
       supportTeam,
-      isActive: item.Status === "Đang áp dụng" || item.Status === true,
+      isActive,
+      status: computedStatus,
     };
   }
 
+  private formatRegionForSharePoint(region: SupportRegion): string {
+    switch (region) {
+      case "All": return "Toàn Quốc";
+      case "North": return "Bắc";
+      case "Central": return "Trung";
+      case "South": return "Nam";
+      default: return region;
+    }
+  }
+
   private getSupportRegion(value: any): SupportRegion {
-    const str = typeof value === "string" ? value.trim() : "North";
-    if (str === "North" || str === "Miền Bắc") return "North";
-    if (str === "Central" || str === "Miền Trung") return "Central";
-    if (str === "South" || str === "Miền Nam") return "South";
-    return "North";
+    let str = "";
+    if (typeof value === "string") {
+      str = value;
+    } else if (Array.isArray(value) && value.length > 0) {
+      const first = value[0];
+      str = typeof first === "string" ? first : String(first?.Value || first?.Title || first?.Label || first?.LookupValue || "");
+    } else if (value && typeof value === "object") {
+      str = String(value.Value || value.Title || value.Label || value.LookupValue || "");
+    }
+
+    str = str.trim();
+
+    if (/toàn quốc|toan quoc|all|national|việt nam/i.test(str)) return "All" as SupportRegion;
+    if (/nam|south|hcm|hồ chí minh|mn/i.test(str)) return "South";
+    if (/trung|central|đà nẵng|mt/i.test(str)) return "Central";
+    if (/bắc|north|hn|hà nội|mb/i.test(str)) return "North";
+
+    return (str as SupportRegion) || "North";
   }
 
   private getRequiredDate(item: any, field: string): Date {

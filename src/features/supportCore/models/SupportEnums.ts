@@ -1,10 +1,11 @@
-export const SUPPORT_REGIONS = ["North", "Central", "South"] as const;
+export const SUPPORT_REGIONS = ["All", "North", "Central", "South"] as const;
 export type SupportRegion = (typeof SUPPORT_REGIONS)[number];
 
 export const REGION_DISPLAY_NAMES: Record<string, string> = {
   North: "Miền Bắc",
   Central: "Miền Trung",
   South: "Miền Nam",
+  All: "Toàn quốc",
   "Miền Bắc": "Miền Bắc",
   "Miền Trung": "Miền Trung",
   "Miền Nam": "Miền Nam",
@@ -58,10 +59,7 @@ export function isRegionMatch(dataRegion?: string | null, filterRegion?: string 
 
   if (normFilter === "ALL") return true;
 
-  // Item with "Toàn quốc" or unassigned applies to all regional scopes
-  if (!normData || normData === "ALL" || normData === "NATIONWIDE") {
-    return true;
-  }
+
 
   // Filtering by "Toàn quốc" specifically matches items with Nationwide scope or unassigned
   if (normFilter === "NATIONWIDE") {
@@ -75,7 +73,7 @@ export function isRegionMatch(dataRegion?: string | null, filterRegion?: string 
   const cleanFilter = String(filterRegion).trim().toLowerCase();
   const cleanData = String(dataRegion || "").trim().toLowerCase();
 
-  if (cleanData.includes(cleanFilter) || cleanFilter.includes(cleanData)) {
+  if (cleanData && cleanFilter && (cleanData.includes(cleanFilter) || cleanFilter.includes(cleanData))) {
     return true;
   }
 

@@ -220,55 +220,55 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
                 }}
               >
                 {filteredOptions.length === 0 && (
-                fallbackOption ? (
-                  <button
-                    type="button"
-                    className={cx(styles, "memberSuggestionItem")}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => handleOptionClick({ value: fallbackOption.value, label: fallbackOption.label })}
-                    role="option"
-                    aria-selected={fallbackOption.value === value}
-                  >
-                    {fallbackOption.label}
-                  </button>
-                ) : (
-                  <div
-                    className={cx(
-                      styles,
-                      "memberSuggestionItem",
-                      "dropdownOptionDisabled",
-                    )}
-                  >
-                    {searchable && searchText
-                      ? "Không tìm thấy kết quả"
-                      : "Không có lựa chọn"}
-                  </div>
-                )
-              )}
+                  fallbackOption ? (
+                    <button
+                      type="button"
+                      className={cx(styles, "memberSuggestionItem")}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => handleOptionClick({ value: fallbackOption.value, label: fallbackOption.label })}
+                      role="option"
+                      aria-selected={fallbackOption.value === value}
+                    >
+                      {fallbackOption.label}
+                    </button>
+                  ) : (
+                    <div
+                      className={cx(
+                        styles,
+                        "memberSuggestionItem",
+                        "dropdownOptionDisabled",
+                      )}
+                    >
+                      {searchable && searchText
+                        ? "Không tìm thấy kết quả"
+                        : "Không có lựa chọn"}
+                    </div>
+                  )
+                )}
 
-              {filteredOptions.map((option) => {
-                const optionClassName = cx(
-                  styles,
-                  "memberSuggestionItem",
-                  option.disabled && "dropdownOptionDisabled",
-                  option.value === value && "dropdownOptionSelected",
-                );
+                {filteredOptions.map((option) => {
+                  const optionClassName = cx(
+                    styles,
+                    "memberSuggestionItem",
+                    option.disabled && "dropdownOptionDisabled",
+                    option.value === value && "dropdownOptionSelected",
+                  );
 
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={optionClassName}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => handleOptionClick(option)}
-                    disabled={option.disabled}
-                    role="option"
-                    aria-selected={option.value === value}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={optionClassName}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => handleOptionClick(option)}
+                      disabled={option.disabled}
+                      role="option"
+                      aria-selected={option.value === value}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </Callout>
@@ -278,5 +278,4 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
     </div>
   );
 };
-
 export default DropdownField;
