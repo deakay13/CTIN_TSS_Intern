@@ -15,6 +15,7 @@ import {
   type IFrmFinding,
 } from "../../models/frmFinding";
 import { type IFormTemplateScope } from "../../models/formTemplate";
+import type { IFrmScopeCatalogPort } from "../../contracts/IFrmScopeCatalogPort";
 import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import { TemplatePreview } from "../TemplatePreview/TemplatePreview";
@@ -33,6 +34,7 @@ export interface IEmailPreviewSampleOption {
 export interface IEmailTemplateEditorProps {
   templates: readonly IEmailTemplate[];
   selected?: IEmailTemplate;
+  scopeCatalogPort?: IFrmScopeCatalogPort;
   preview?: IEmailTemplatePreview;
   findings?: readonly IFrmFinding[];
   focusPreviewFindings?: boolean;
@@ -59,6 +61,7 @@ export interface IEmailTemplateEditorProps {
 export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   templates,
   selected,
+  scopeCatalogPort,
   preview,
   findings = [],
   focusPreviewFindings,
@@ -110,6 +113,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
         {isStartingDraft && (
           <EmailTemplateStartDraft
+            scopeCatalogPort={scopeCatalogPort}
             onStart={(templateType, scope) => {
               onStartDraft(templateType, scope);
               setIsStartingDraft(false);
@@ -123,6 +127,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
             templates={templates}
             selected={selected}
             findings={findings}
+            scopeCatalogPort={scopeCatalogPort}
             isDraft={isDraft}
             isVariablesExpanded={isVariablesExpanded}
             onSelect={onSelect}

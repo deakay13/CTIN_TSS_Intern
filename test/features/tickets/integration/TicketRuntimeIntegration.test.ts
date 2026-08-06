@@ -277,6 +277,31 @@ describe("TicketRuntimeIntegration Suite", () => {
   });
 
   describe("7. Real SharePoint Production Runtime Path Integration", () => {
+    it("builds a SharePoint-compatible substring search filter", async () => {
+      const mockContext: any = {
+        spHttpClient: {},
+        pageContext: {
+          web: {
+            absoluteUrl: "https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat",
+          },
+        },
+      };
+
+      const spStore = new SharePointTicketStore(mockContext);
+      const getAllItemsSpy = jest.spyOn(spStore, "getAllItems").mockResolvedValue([]);
+
+      await spStore.list({ search: "a", page: 1, pageSize: 25 });
+
+      const options = getAllItemsSpy.mock.calls[0]?.[1] as { filter?: string };
+      expect(options.filter).toBe(
+        "(substringof('a',TicketCode) or substringof('a',Subject) or " +
+        "substringof('a',RequesterEmail) or substringof('a',CustomerCode) or " +
+        "substringof('a',ProjectCode) or substringof('a',DeviceCode) or " +
+        "substringof('a',SerialNumber))",
+      );
+      expect(options.filter).not.toContain("eq true");
+    });
+
     it("routes UI Adapters directly to SharePointTicketStore without using mock adapters", async () => {
       const mockContext: any = {
         spHttpClient: {},

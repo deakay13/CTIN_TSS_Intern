@@ -27,6 +27,10 @@ export default class EmailTemplateService {
     return (await this.templates.list(signal)).map(normalizeEmailTemplate);
   }
 
+  public getScopeCatalogPort(): IFrmScopeCatalogPort {
+    return this.scopes;
+  }
+
   public canPublish(draft?: IEmailTemplate): boolean {
     if (!this.canStartPublish(draft)) return false;
     const findings = this.getDraftFindings(draft);

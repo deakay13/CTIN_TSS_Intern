@@ -33,7 +33,6 @@ const SCOPE_OPTIONS: IDropdownOption[] =
   FORM_SCOPE_TYPES.map((scope) => ({
     key: scope,
     text: getFormScopeLabel(scope),
-    disabled: scope === "TicketType",
   }));
 
 export interface IFormTemplateDraftPanelProps {

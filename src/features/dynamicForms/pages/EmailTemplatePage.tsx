@@ -9,6 +9,7 @@ import { getEmailTemplateTypeLabel } from "../components/frmUiLabels";
 import { hasBlockingFindings } from "../models/frmFinding";
 import EmailTemplateService from "../services/EmailTemplateService";
 import TemplatePreviewService from "../services/TemplatePreviewService";
+import type { IFrmScopeCatalogPort } from "../contracts/IFrmScopeCatalogPort";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
 import { emailVariableValuesFromTicket } from "../models/emailTemplate";
 import { useEmailTemplateVM } from "../viewmodels/useEmailTemplateVM";
@@ -25,6 +26,10 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   ticketSamples,
 }) => {
   const navigate = useNavigate();
+  const scopeCatalogPort: IFrmScopeCatalogPort | undefined =
+    typeof service.getScopeCatalogPort === "function"
+      ? service.getScopeCatalogPort()
+      : undefined;
   const [previewSample, setPreviewSample] = React.useState<IFrmTicketSample>();
   const sampleValues = React.useMemo(() => previewSample
     ? emailVariableValuesFromTicket({
@@ -103,6 +108,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
       <EmailTemplateEditor
         templates={vm.templates}
         selected={vm.selected}
+        scopeCatalogPort={scopeCatalogPort}
         preview={vm.preview}
         findings={vm.findings}
         focusPreviewFindings={publishAttempted}

@@ -4,7 +4,6 @@ import {
   Dropdown,
   type IDropdownOption,
   PrimaryButton,
-  TextField,
 } from "@fluentui/react";
 import {
   EMAIL_TEMPLATE_TYPES,
@@ -15,9 +14,11 @@ import {
   type FormScopeType,
   type IFormTemplateScope,
 } from "../../models/formTemplate";
+import type { IFrmScopeCatalogPort } from "../../contracts/IFrmScopeCatalogPort";
 import styles from "./EmailTemplateEditor.module.scss";
 import mainStyles from "../DynamicForms.module.scss";
 import { getEmailTemplateTypeLabel, getFormScopeLabel } from "../frmUiLabels";
+import { useScopeCatalogOptions } from "../FormTemplateCatalog/useScopeCatalogOptions";
 
 const EMAIL_TYPE_OPTIONS: IDropdownOption[] = EMAIL_TEMPLATE_TYPES.map((type) => ({
   key: type,
@@ -27,15 +28,16 @@ const EMAIL_TYPE_OPTIONS: IDropdownOption[] = EMAIL_TEMPLATE_TYPES.map((type) =>
 const SCOPE_OPTIONS: IDropdownOption[] = FORM_SCOPE_TYPES.map((scope) => ({
   key: scope,
   text: getFormScopeLabel(scope),
-  disabled: scope === "TicketType",
 }));
 
 export interface IEmailTemplateStartDraftProps {
+  scopeCatalogPort?: IFrmScopeCatalogPort;
   onCancel(): void;
   onStart(templateType: EmailTemplateType, scope: IFormTemplateScope): void;
 }
 
 export const EmailTemplateStartDraft: React.FC<IEmailTemplateStartDraftProps> = ({
+  scopeCatalogPort,
   onCancel,
   onStart,
 }) => {
@@ -44,6 +46,17 @@ export const EmailTemplateStartDraft: React.FC<IEmailTemplateStartDraftProps> = 
   const [scopeType, setScopeType] = React.useState<FormScopeType>("Default");
   const [scopeValueKey, setScopeValueKey] = React.useState("");
   const [scopeValueError, setScopeValueError] = React.useState<string>();
+  const scopeValueOptions = useScopeCatalogOptions(scopeType, scopeCatalogPort);
+
+  React.useEffect(() => {
+    if (scopeType === "Default") {
+      setScopeValueKey("");
+      return;
+    }
+    if (!scopeValueOptions.some((option) => String(option.key) === scopeValueKey)) {
+      setScopeValueKey(String(scopeValueOptions[0]?.key || ""));
+    }
+  }, [scopeType, scopeValueKey, scopeValueOptions]);
 
   const start = (): void => {
     const normalizedValueKey = scopeValueKey.trim();
@@ -82,17 +95,19 @@ export const EmailTemplateStartDraft: React.FC<IEmailTemplateStartDraftProps> = 
           const nextScopeType = option.key as FormScopeType;
           setScopeType(nextScopeType);
           setScopeValueError(undefined);
-          if (nextScopeType === "Default") setScopeValueKey("");
+          setScopeValueKey("");
         }}
       />
       {scopeType !== "Default" && (
-        <TextField
+        <Dropdown
           label="Giá trị phạm vi"
           required
-          value={scopeValueKey}
+          options={scopeValueOptions as IDropdownOption[]}
+          selectedKey={scopeValueKey || undefined}
+          disabled={scopeValueOptions.length === 0}
           errorMessage={scopeValueError}
-          onChange={(_event, value) => {
-            setScopeValueKey(value || "");
+          onChange={(_event, option) => {
+            setScopeValueKey(option ? String(option.key) : "");
             setScopeValueError(undefined);
           }}
         />

@@ -74,6 +74,54 @@ describe("useEmailTemplateVM", () => {
     hook.unmount();
   });
 
+  it("saves a new Draft before publishing its SharePoint identity", async () => {
+    const saveDraft = jest.fn(async (template: IEmailTemplate) => template);
+    const publish = jest.fn(async (identity: { templateType: string; scope: IEmailTemplate["scope"] }) => ({
+      templateType: identity.templateType as IEmailTemplate["templateType"],
+      status: "Published" as const,
+      scope: identity.scope,
+      priority: 100,
+      subject: "Published subject",
+      body: "Published body",
+    }));
+    const service = createService({
+      list: jest.fn(async () => []),
+      saveDraft,
+      publish,
+      validateDraft: jest.fn(async () => []),
+    });
+    const hook = await renderHook(
+      () => useEmailTemplateVM({
+        service,
+        previewService: new TemplatePreviewService(),
+        sampleValues: SAMPLE_VALUES,
+      }),
+      {},
+    );
+
+    await act(async () => {
+      await hook.getResult().startDraft("Acknowledgement", { type: "Default" });
+      hook.getResult().updateSelected({
+        subject: "New acknowledgement",
+        body: "{{Summary}}",
+      });
+    });
+    await act(async () => {
+      await expect(hook.getResult().publish()).resolves.toBe(true);
+    });
+
+    expect(saveDraft).toHaveBeenCalledWith(expect.objectContaining({
+      templateType: "Acknowledgement",
+      status: "Draft",
+      subject: "New acknowledgement",
+    }));
+    expect(publish).toHaveBeenCalledWith({
+      templateType: "Acknowledgement",
+      scope: { type: "Default" },
+    });
+    hook.unmount();
+  });
+
   it("does not crash a read-only host when its service contract has no archive capability", async () => {
     const service = createService({
       canArchive: undefined as unknown as EmailTemplateService["canArchive"],
