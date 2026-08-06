@@ -13,6 +13,8 @@ export interface ITicketSystemResolutionValues {
   recommendedTeam?: string;
   isProjectActive?: boolean;
   hasEnoughData: boolean;
+  isResolvingSla?: boolean;
+  slaResolutionError?: string;
 }
 
 export interface ITicketSystemResolutionCardProps {
@@ -34,6 +36,14 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
         </div>
       </section>
     );
+  }
+
+  if (resolution.isResolvingSla) {
+    return <section className={styles.resolutionCardPlaceholder}>Đang kiểm tra mapping SLA Published từ SharePoint...</section>;
+  }
+
+  if (resolution.slaResolutionError) {
+    return <section className={styles.resolutionCardPlaceholder} role="alert">Lỗi cấu hình SLA: {resolution.slaResolutionError}</section>;
   }
 
   return (
@@ -60,21 +70,21 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
         <div className={styles.resolutionItem}>
           <span className={styles.itemLabel}>SLA áp dụng</span>
           <strong className={`${styles.itemValue} ${styles.highlightValue}`}>
-            {resolution.slaName || "SLA Standard (Cam kết chuẩn)"}
+            {resolution.slaName || "Chưa xác định"}
           </strong>
         </div>
         <div className={styles.resolutionItem}>
           <span className={styles.itemLabel}>Phản hồi đầu tiên</span>
-          <strong className={styles.itemValue}>{resolution.firstResponseTarget || "30 phút"}</strong>
+          <strong className={styles.itemValue}>{resolution.firstResponseTarget || "Chưa cấu hình"}</strong>
         </div>
         <div className={styles.resolutionItem}>
           <span className={styles.itemLabel}>Hoàn tất xử lý</span>
-          <strong className={styles.itemValue}>{resolution.resolutionTarget || "4 giờ"}</strong>
+          <strong className={styles.itemValue}>{resolution.resolutionTarget || "Chưa cấu hình"}</strong>
         </div>
         <div className={styles.resolutionItem}>
           <span className={styles.itemLabel}>Nhóm xử lý đề xuất</span>
           <strong className={`${styles.itemValue} ${styles.teamValue}`}>
-            {resolution.recommendedTeam || "Network & Infrastructure Support"}
+            {resolution.recommendedTeam || "Chưa xác định"}
           </strong>
         </div>
         <div className={styles.resolutionItem}>

@@ -7,6 +7,7 @@ import {
   type SupportAction,
 } from "@features/supportAccess";
 import type { SlaState } from "@features/supportCore";
+import type { TktStatus } from "../contracts/ITicketContracts";
 
 import type { ITicket } from "../models/ITicket";
 
@@ -20,6 +21,8 @@ export type TicketQueueKind =
 export interface ITicketQueueItem extends ITicket {
   slaState?: SlaState;
   slaElapsedPercent?: number;
+  /** SLA configuration could not be resolved for this Ticket; the queue remains available. */
+  slaConfigurationError?: string;
 }
 
 export interface ITicketQueueDataSource {
@@ -29,7 +32,7 @@ export interface ITicketQueueDataSource {
     options?: {
       teamId?: number;
       search?: string;
-      status?: string;
+      status?: TktStatus | readonly TktStatus[];
       page?: number;
       pageSize?: number;
     },
@@ -59,6 +62,11 @@ interface ITicketListState {
   error?: string;
   items: readonly ITicketQueueItem[];
   allItems: readonly ITicketQueueItem[];
+}
+
+export interface ITicketListServerFilters {
+  readonly search?: string;
+  readonly status?: TktStatus | readonly TktStatus[];
 }
 
 const INITIAL_STATE: ITicketListState = {
@@ -110,7 +118,7 @@ const filterAndSortQueue = (
         case "sla_risk":
           return isSlaRiskTicket(ticket);
         case "pending_approval":
-          return (ticket.status as string) === "PendingApproval" || ticket.status === "Resolved";
+          return (ticket.status as string) === "PendingApproval";
         case "my_tickets":
           return (
             ticket.requesterEmail?.toLowerCase() === access.email.toLowerCase() ||
@@ -138,6 +146,7 @@ export const useTicketListVM = ({
   dataSource,
 }: IUseTicketListVMOptions) => {
   const [queue, setQueue] = React.useState<TicketQueueKind>("active");
+  const [serverFilters, setServerFilters] = React.useState<ITicketListServerFilters>({});
   const [lastRefreshedAt, setLastRefreshedAt] = React.useState<Date>(() => new Date());
   const [state, setState] = React.useState<ITicketListState>(INITIAL_STATE);
   const accessScopeKey = getAccessScopeKey(access);
@@ -152,8 +161,8 @@ export const useTicketListVM = ({
     try {
       const scopedAccess = accessRef.current;
       const [tickets, allTickets] = await Promise.all([
-        dataSource.loadQueue(scopedAccess, queue),
-        dataSource.loadQueue(scopedAccess, "all"),
+        dataSource.loadQueue(scopedAccess, queue, serverFilters),
+        dataSource.loadQueue(scopedAccess, "all", {}),
       ]);
       setLastRefreshedAt(new Date());
       setState({
@@ -169,7 +178,7 @@ export const useTicketListVM = ({
         error: error instanceof Error ? error.message : "Không thể tải danh sách yêu cầu hỗ trợ.",
       });
     }
-  }, [accessScopeKey, dataSource, queue]);
+  }, [accessScopeKey, dataSource, queue, serverFilters]);
 
   React.useEffect(() => {
     void reload();
@@ -186,10 +195,10 @@ export const useTicketListVM = ({
       ).length,
       teamQueue: list.filter(isActiveTicket).length,
       slaRisk: list.filter(isSlaRiskTicket).length,
-      pendingApproval: list.filter((t) => (t.status as string) === "PendingApproval" || t.status === "Resolved").length,
+      pendingApproval: list.filter((t) => (t.status as string) === "PendingApproval").length,
       all: list.length,
       total: list.length,
-      newItems: list.filter((t) => t.status === "New" || t.status === "Triaged").length,
+      newItems: list.filter((t) => t.status === "New" || (t.status as string) === "Triage").length,
       inProgress: list.filter((t) => t.status === "InProgress" || t.status === "Assigned").length,
       atRisk: list.filter((t) => t.slaState === "AtRisk" || t.slaState === "Warning").length,
       breached: list.filter((t) => t.slaState === "Breached").length,
@@ -211,6 +220,8 @@ export const useTicketListVM = ({
     ...state,
     queue,
     setQueue,
+    serverFilters,
+    setServerFilters,
     counts,
     lastRefreshedAt,
     reload,

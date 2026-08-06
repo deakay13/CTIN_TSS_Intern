@@ -1,68 +1,89 @@
 import type { ITicketReadModel } from "../../contracts/ITicketContracts";
+import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
 
 export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, unknown> {
   const payload: Record<string, unknown> = {
-    TicketCode: ticket.ticketCode,
-    Subject: ticket.subject,
-    Description: ticket.description || "",
-    Channel: ticket.source || "Manual",
-    Status: ticket.status,
-    RequesterEmail: ticket.requesterEmail || "",
-    RequesterName: ticket.requesterName || "",
-    Priority: ticket.priority || "",
-    TicketType: ticket.ticketType || "",
-    SerialNumber: ticket.serialNumber || "",
+    [TICKET_FIELDS.ticketNumber]: ticket.ticketCode,
+    [TICKET_FIELDS.subject]: ticket.subject,
+    [TICKET_FIELDS.description]: ticket.description || "",
+    [TICKET_FIELDS.source]: ticket.source || "Manual",
+    [TICKET_FIELDS.status]: ticket.status,
+    [TICKET_FIELDS.approvalStatus]: "NotRequired",
+    [TICKET_FIELDS.requesterEmail]: ticket.requesterEmail || "",
+    [TICKET_FIELDS.requesterName]: ticket.requesterName || "",
+    [TICKET_FIELDS.priority]: ticket.priority || "",
+    [TICKET_FIELDS.ticketType]: ticket.ticketType || "",
+    [TICKET_FIELDS.serialNumber]: ticket.serialNumber || "",
   };
 
-  if (ticket.assignedTeamId !== undefined && ticket.assignedTeamId > 0) payload.AssignedTeamIdId = ticket.assignedTeamId;
-  if (ticket.resolutionSummary) payload.ResolutionSummary = ticket.resolutionSummary;
-  if (ticket.firstResponseAt) payload.FirstResponseAt = toIso(ticket.firstResponseAt);
-  if (ticket.onsiteAt) payload.OnsiteAt = toIso(ticket.onsiteAt);
-  if (ticket.workaroundAt) payload.WorkaroundAt = toIso(ticket.workaroundAt);
-  if (ticket.resolvedAt) payload.ResolvedAt = toIso(ticket.resolvedAt);
-  if (ticket.closedAt) payload.ClosedAt = toIso(ticket.closedAt);
+  if (ticket.customerSnapshot?.code) payload[TICKET_FIELDS.customerCode] = ticket.customerSnapshot.code;
+  if (ticket.projectSnapshot?.code) payload[TICKET_FIELDS.projectCode] = ticket.projectSnapshot.code;
+  if (ticket.deviceSnapshot?.code) payload[TICKET_FIELDS.deviceCode] = ticket.deviceSnapshot.code;
+
+  if (ticket.resolutionSummary) payload[TICKET_FIELDS.resolutionSummary] = ticket.resolutionSummary;
+  if (ticket.firstResponseAt) payload[TICKET_FIELDS.firstResponseAt] = toIso(ticket.firstResponseAt);
+  if (ticket.onsiteAt) payload[TICKET_FIELDS.onsiteAt] = toIso(ticket.onsiteAt);
+  if (ticket.workaroundAt) payload[TICKET_FIELDS.workaroundAt] = toIso(ticket.workaroundAt);
+  if (ticket.resolvedAt) payload[TICKET_FIELDS.resolvedAt] = toIso(ticket.resolvedAt);
+  if (ticket.closedAt) payload[TICKET_FIELDS.closedAt] = toIso(ticket.closedAt);
 
   if (ticket.customerId !== undefined && ticket.customerId > 0) {
-    payload.CustomerIdId = ticket.customerId;
+    payload[TICKET_FIELDS.customerLookupId] = ticket.customerId;
   }
   if (ticket.projectId !== undefined && ticket.projectId > 0) {
-    payload.ProjectIdId = ticket.projectId;
+    payload[TICKET_FIELDS.projectLookupId] = ticket.projectId;
   }
   if (ticket.deviceId !== undefined && ticket.deviceId > 0) {
-    payload.DeviceIdId = ticket.deviceId;
+    payload[TICKET_FIELDS.deviceLookupId] = ticket.deviceId;
   }
   if (ticket.severityId !== undefined && ticket.severityId > 0) {
-    payload.SeverityIdId = ticket.severityId;
+    payload[TICKET_FIELDS.severityLookupId] = ticket.severityId;
   }
 
-  if (ticket.customerSnapshot) payload.CustomerSnapshotJson = JSON.stringify(ticket.customerSnapshot);
-  if (ticket.projectSnapshot) payload.ProjectSnapshotJson = JSON.stringify(ticket.projectSnapshot);
-  if (ticket.deviceSnapshot) payload.DeviceSnapshotJson = JSON.stringify(ticket.deviceSnapshot);
-  if (ticket.slaSnapshot) payload.SlaSnapshotJson = JSON.stringify(ticket.slaSnapshot);
+  if (ticket.customerSnapshot) payload[TICKET_FIELDS.customerSnapshotJson] = JSON.stringify(ticket.customerSnapshot);
+  if (ticket.projectSnapshot) payload[TICKET_FIELDS.projectSnapshotJson] = JSON.stringify(ticket.projectSnapshot);
+  if (ticket.deviceSnapshot) payload[TICKET_FIELDS.deviceSnapshotJson] = JSON.stringify(ticket.deviceSnapshot);
+  if (ticket.slaSnapshot) payload[TICKET_FIELDS.slaSnapshotJson] = JSON.stringify(ticket.slaSnapshot);
+  if (ticket.assignedTeamId !== undefined && ticket.assignedTeamId > 0) {
+    payload[TICKET_FIELDS.assignedTeamLookupId] = ticket.assignedTeamId;
+  }
 
   return payload;
 }
 
-export function serializeTicketUpdate(changes: Partial<ITicketReadModel>): Record<string, unknown> {
+export function serializeTicketUpdate(
+  changes: Partial<ITicketReadModel>,
+  primaryAssigneeId?: number,
+): Record<string, unknown> {
   const result: Record<string, unknown> = {};
-  if (changes.status) result.Status = changes.status;
-  if (changes.waitingReason !== undefined) result.WaitingReason = changes.waitingReason;
-  if (changes.subject) result.Subject = changes.subject;
-  if (changes.assignedTeamId !== undefined && changes.assignedTeamId > 0) result.AssignedTeamIdId = changes.assignedTeamId;
-  if (changes.resolutionSummary !== undefined) result.ResolutionSummary = changes.resolutionSummary;
-  if (changes.firstResponseAt !== undefined) result.FirstResponseAt = toIso(changes.firstResponseAt);
-  if (changes.onsiteAt !== undefined) result.OnsiteAt = toIso(changes.onsiteAt);
-  if (changes.workaroundAt !== undefined) result.WorkaroundAt = toIso(changes.workaroundAt);
-  if (changes.resolvedAt !== undefined) result.ResolvedAt = toIso(changes.resolvedAt);
-  if (changes.closedAt !== undefined) result.ClosedAt = toIso(changes.closedAt);
-  if (changes.customerId !== undefined && changes.customerId > 0) result.CustomerIdId = changes.customerId;
-  if (changes.projectId !== undefined && changes.projectId > 0) result.ProjectIdId = changes.projectId;
-  if (changes.deviceId !== undefined && changes.deviceId > 0) result.DeviceIdId = changes.deviceId;
-  if (changes.severityId !== undefined && changes.severityId > 0) result.SeverityIdId = changes.severityId;
-  if (changes.customerSnapshot !== undefined) result.CustomerSnapshotJson = changes.customerSnapshot ? JSON.stringify(changes.customerSnapshot) : null;
-  if (changes.projectSnapshot !== undefined) result.ProjectSnapshotJson = changes.projectSnapshot ? JSON.stringify(changes.projectSnapshot) : null;
-  if (changes.deviceSnapshot !== undefined) result.DeviceSnapshotJson = changes.deviceSnapshot ? JSON.stringify(changes.deviceSnapshot) : null;
-  if (changes.slaSnapshot !== undefined) result.SlaSnapshotJson = changes.slaSnapshot ? JSON.stringify(changes.slaSnapshot) : null;
+  if (changes.status) {
+    result[TICKET_FIELDS.status] = changes.status;
+    if (changes.status !== "Waiting" && changes.waitingReason === undefined) {
+      result[TICKET_FIELDS.waitingReason] = null;
+    }
+  }
+  if (changes.waitingReason !== undefined) result[TICKET_FIELDS.waitingReason] = changes.waitingReason || null;
+  if (changes.approvalStatus !== undefined) result[TICKET_FIELDS.approvalStatus] = changes.approvalStatus;
+  if (changes.subject !== undefined) result[TICKET_FIELDS.subject] = changes.subject;
+  if (changes.priority !== undefined) result[TICKET_FIELDS.priority] = changes.priority;
+  if (changes.assignedTeamId !== undefined) {
+    result[TICKET_FIELDS.assignedTeamLookupId] = changes.assignedTeamId > 0 ? changes.assignedTeamId : null;
+  }
+  if (primaryAssigneeId !== undefined) result[TICKET_FIELDS.primaryAssigneeId] = primaryAssigneeId;
+  if (changes.resolutionSummary !== undefined) result[TICKET_FIELDS.resolutionSummary] = changes.resolutionSummary || null;
+  if (changes.firstResponseAt !== undefined) result[TICKET_FIELDS.firstResponseAt] = toIso(changes.firstResponseAt) || null;
+  if (changes.onsiteAt !== undefined) result[TICKET_FIELDS.onsiteAt] = toIso(changes.onsiteAt) || null;
+  if (changes.workaroundAt !== undefined) result[TICKET_FIELDS.workaroundAt] = toIso(changes.workaroundAt) || null;
+  if (changes.resolvedAt !== undefined) result[TICKET_FIELDS.resolvedAt] = toIso(changes.resolvedAt) || null;
+  if (changes.closedAt !== undefined) result[TICKET_FIELDS.closedAt] = toIso(changes.closedAt) || null;
+  if (changes.customerId !== undefined) result[TICKET_FIELDS.customerLookupId] = changes.customerId > 0 ? changes.customerId : null;
+  if (changes.projectId !== undefined) result[TICKET_FIELDS.projectLookupId] = changes.projectId > 0 ? changes.projectId : null;
+  if (changes.deviceId !== undefined) result[TICKET_FIELDS.deviceLookupId] = changes.deviceId && changes.deviceId > 0 ? changes.deviceId : null;
+  if (changes.severityId !== undefined) result[TICKET_FIELDS.severityLookupId] = changes.severityId && changes.severityId > 0 ? changes.severityId : null;
+  if (changes.customerSnapshot !== undefined) result[TICKET_FIELDS.customerSnapshotJson] = changes.customerSnapshot ? JSON.stringify(changes.customerSnapshot) : null;
+  if (changes.projectSnapshot !== undefined) result[TICKET_FIELDS.projectSnapshotJson] = changes.projectSnapshot ? JSON.stringify(changes.projectSnapshot) : null;
+  if (changes.deviceSnapshot !== undefined) result[TICKET_FIELDS.deviceSnapshotJson] = changes.deviceSnapshot ? JSON.stringify(changes.deviceSnapshot) : null;
+  if (changes.slaSnapshot !== undefined) result[TICKET_FIELDS.slaSnapshotJson] = changes.slaSnapshot ? JSON.stringify(changes.slaSnapshot) : null;
   return result;
 }
 

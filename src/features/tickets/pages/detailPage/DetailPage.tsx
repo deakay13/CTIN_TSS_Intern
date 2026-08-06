@@ -4,11 +4,13 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import { RmaCaseOpenForm } from "@features/assets";
-import { getAllowedTicketTransitions } from "@features/tickets";
+import { getAllowedTktTransitions } from "../../services/policies/TicketTransitionPolicy";
+import type { TktStatus } from "../../contracts/ITicketContracts";
 
 import { TicketDetailSummary } from "../../components/TicketDetailSummary/TicketDetailSummary";
 import { TicketTimeline } from "../../components/TicketTimeline/TicketTimeline";
 import { TicketWorkflowActions, type ITicketWorkflowActionsProps } from "../../components/TicketWorkflowActions/TicketWorkflowActions";
+import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
 import { useTicketDetailVM, type ITicketDetailDataSource } from "../../viewmodels/useTicketDetailVM";
 
 export interface ITicketDetailPageProps {
@@ -41,13 +43,22 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
       <TicketDetailSummary ticket={vm.ticket} />
       {workflowActions && <TicketWorkflowActions
         {...workflowActions}
-        availableStatuses={getAllowedTicketTransitions(vm.ticket.status)}
+        capabilities={vm.capabilities}
+        availableStatuses={getAllowedTktTransitions(vm.ticket.status as unknown as TktStatus)}
         isExecuting={vm.isRunningCommand}
         onAssign={workflowActions.onAssign && ((assigneeEmail) => vm.runCommand(async () => { await workflowActions.onAssign!(assigneeEmail); }))}
-        onChangeStatus={workflowActions.onChangeStatus && ((status) => vm.runCommand(async () => { await workflowActions.onChangeStatus!(status); }))}
-        onClose={workflowActions.onClose && ((closureEvidence) => vm.runCommand(async () => { await workflowActions.onClose!(closureEvidence); }))}
-        onResolve={workflowActions.onResolve && ((resolutionSummary) => vm.runCommand(async () => { await workflowActions.onResolve!(resolutionSummary); }))}
+        onChangeStatus={workflowActions.onChangeStatus && ((status, note, waitingReason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onChangeStatus!(status, note, waitingReason, expectedVersion || vm.ticket?.version); }))}
+        onClose={workflowActions.onClose && ((closureEvidence, expectedVersion) => vm.runCommand(async () => { await workflowActions.onClose!(closureEvidence, expectedVersion || vm.ticket?.version); }))}
+        onApprove={workflowActions.onApprove && ((note, expectedVersion) => vm.runCommand(async () => { await workflowActions.onApprove!(note, expectedVersion || vm.ticket?.version); }))}
+        onReject={workflowActions.onReject && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onReject!(reason, expectedVersion || vm.ticket?.version); }))}
+        onReopen={workflowActions.onReopen && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onReopen!(reason, expectedVersion || vm.ticket?.version); }))}
+        onCancel={workflowActions.onCancel && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onCancel!(reason, expectedVersion || vm.ticket?.version); }))}
+        onWorklog={workflowActions.onWorklog && ((content, durationMinutes, expectedVersion) => vm.runCommand(async () => { await workflowActions.onWorklog!(content, durationMinutes, expectedVersion || vm.ticket?.version); }))}
+        onMilestone={workflowActions.onMilestone && ((milestone: TicketManualMilestone, expectedVersion) => vm.runCommand(async () => { await workflowActions.onMilestone!(milestone, expectedVersion || vm.ticket?.version); }))}
+        onResolve={workflowActions.onResolve && ((resolutionSummary, rootCauseCode, expectedVersion) => vm.runCommand(async () => { await workflowActions.onResolve!(resolutionSummary, rootCauseCode, expectedVersion || vm.ticket?.version); }))}
         onTriage={workflowActions.onTriage && ((selection) => vm.runCommand(async () => { await workflowActions.onTriage!(selection); }))}
+        onSubmitTriage={workflowActions.onSubmitTriage && ((values, expectedVersion) => vm.runCommand(async () => { await workflowActions.onSubmitTriage!(values, expectedVersion || vm.ticket?.version); }))}
+        onSubmitAssignment={workflowActions.onSubmitAssignment && ((values, expectedVersion) => vm.runCommand(async () => { await workflowActions.onSubmitAssignment!(values, expectedVersion || vm.ticket?.version); }))}
         ticket={vm.ticket}
       />}
       {rmaOpenActions && rmaAssetId !== undefined && rmaOriginalSerialNumber && <RmaCaseOpenForm

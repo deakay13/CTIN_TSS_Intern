@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { DropdownField } from "@core/ui/fields";
+import { InlineAlert } from "@core/ui/InlineAlert";
 import { PriorityComboBoxField } from "./PriorityComboBoxField";
 import styles from "./TicketForm.module.scss";
 
@@ -23,6 +24,10 @@ export interface ITicketClassificationFieldsProps {
   priorities: readonly ITicketPriorityOption[];
   ticketTypes: readonly ITicketTypeOption[];
   disabled?: boolean;
+  severityDisabled?: boolean;
+  severityLoading?: boolean;
+  severityConfigurationMessage?: string;
+  severityConfigurationWarning?: string;
   onChange(field: TicketClassificationField, value: number | string | undefined): void;
 }
 
@@ -33,6 +38,10 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
   priorities,
   ticketTypes,
   disabled,
+  severityDisabled = false,
+  severityLoading = false,
+  severityConfigurationMessage,
+  severityConfigurationWarning,
   onChange,
 }) => {
   return (
@@ -44,12 +53,12 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
       <div className={styles.grid}>
         <DropdownField
           className={styles.selectField}
-          disabled={disabled}
-          error={errors.severityId}
+          disabled={disabled || severityDisabled || severityLoading}
+          error={errors.severityId || severityConfigurationMessage}
           label="Mức độ nghiêm trọng (Severity)"
           onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
           options={severities.map((severity) => ({ value: String(severity.id), label: severity.label || severity.code }))}
-          placeholder="Chọn mức độ nghiêm trọng..."
+          placeholder={severityLoading ? "Đang tải Severity theo SLA..." : "Chọn mức độ nghiêm trọng..."}
           required
           searchable
           value={values.severityId === undefined ? "" : String(values.severityId)}
@@ -78,6 +87,9 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
           value={values.ticketType || ""}
         />
       </div>
+      {severityConfigurationWarning && (
+        <InlineAlert type="warning" message={severityConfigurationWarning} />
+      )}
     </fieldset>
   );
 };

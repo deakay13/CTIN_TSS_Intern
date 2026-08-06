@@ -74,6 +74,7 @@ export type {
   ITicketApprovalQuery,
   ITicketSlaReadGateway,
   ITicketNotificationReadModel,
+  ITicketAttachmentGateway,
 } from "./contracts/ITicketDependencyGateways";
 export {
   canTransitionTktStatus,
@@ -84,25 +85,8 @@ export {
 } from "./services/policies/TicketTransitionPolicy";
 export { TicketCommandService, type ITicketCommandStore } from "./services/TicketCommandService";
 export { TicketQueryService } from "./services/TicketQueryService";
-export { default as MockTicketStore } from "./adapters/mock/MockTicketStore";
 export { default as SharePointTicketStore } from "./adapters/sharepointAdapter/SharePointTicketStore";
 export { default as SharePointTicketParticipantRepository, type TicketParticipantRole } from "./adapters/sharepointAdapter/SharePointTicketParticipantRepository";
-export {
-  MockTicketAccessGateway,
-  MockTicketMasterDataGateway,
-  MockTicketNotificationGateway,
-  MockTicketRoutingGateway,
-  MockTicketSlaGateway,
-  MockTicketClosureFormGateway,
-  MockIntakeTicketSourceGateway,
-  MockTicketCatalogGateway,
-  MockTicketParticipantGateway,
-  MockTicketActivityQuery,
-  MockTicketApprovalQuery,
-  MockTicketSlaReadGateway,
-  MockTicketNotificationReadModel,
-  MockTicketWorkflowCapabilities,
-} from "./adapters/mock/MockTicketGateways";
 export {
   DependencyNotConfiguredError,
   NotConfiguredClosureFormGateway,
@@ -152,4 +136,5 @@ export {
   SharePointTicketRoutingGateway,
   SharePointTicketSlaGateway,
   SharePointTicketNotificationGateway,
+  SharePointTicketAttachmentGateway,
 } from "./adapters/sharepointAdapter/SharePointTicketDependencyAdapters";

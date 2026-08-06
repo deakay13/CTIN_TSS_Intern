@@ -4,6 +4,28 @@ import { create } from "react-test-renderer";
 jest.mock("@core", () => ({
   ListEmptyState: () => null,
 }));
+jest.mock("@fluentui/react/lib/Icon", () => ({ Icon: () => null }));
+jest.mock("@fluentui/react/lib/Button", () => ({ IconButton: () => null }));
+jest.mock("@fluentui/react/lib/ContextualMenu", () => ({ ContextualMenuItemType: { Divider: 0 }, DirectionalHint: { bottomRightEdge: 0 } }));
+jest.mock("@core/ui/table/DataTable", () => {
+  const ReactRenderer = require("react");
+  return {
+    __esModule: true,
+    default: (props: any) => ReactRenderer.createElement(
+      "data-table",
+      null,
+      props.items.map((item: any) => ReactRenderer.createElement(
+        "div",
+        { key: item.id, "data-item-id": item.id, onClick: () => props.onRowClick?.(item) },
+        props.columns.map((column: any) => ReactRenderer.createElement(
+          ReactRenderer.Fragment,
+          { key: column.id },
+          column.render(item),
+        )),
+      )),
+    ),
+  };
+});
 
 import { TicketQueue } from "@features/tickets/components/TicketQueue/TicketQueue";
 import type { ITicketQueueItem } from "@features/tickets/viewmodels/useTicketListVM";
@@ -34,6 +56,19 @@ describe("TicketQueue", () => {
     expect(renderer.root.findByProps({ "data-ticket-summary": "TSS-0001" }).children).toContain("Mất kết nối");
     renderer.root.findByProps({ "data-item-id": 1 }).props.onClick();
     expect(onOpenTicket).toHaveBeenCalledWith(ticket);
+  });
+
+  it("shows an SLA configuration failure on the affected ticket instead of a healthy SLA state", () => {
+    const renderer = create(
+      React.createElement(TicketQueue, {
+        isLoading: false,
+        items: [{ ...ticket, slaConfigurationError: "SLA Definition #10 is not Published." }],
+        onOpenTicket: jest.fn(),
+      }),
+    );
+
+    expect(renderer.root.findAllByProps({ title: "SLA Definition #10 is not Published." })).toHaveLength(1);
+    expect(renderer.root.findAllByType("span").some((node) => node.children.includes("Cần cấu hình SLA"))).toBe(true);
   });
 
   it("uses shared semantic states for loading, error, and empty queues", () => {

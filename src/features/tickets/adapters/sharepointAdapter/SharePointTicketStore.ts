@@ -4,9 +4,9 @@ import { ENV_TSS_TARGET_SITE_URL, ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, ENV_TSS_
 import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 import ListRepository from "@core/repositories/ListRepository";
 
-import type { ITicketReadModel } from "../../contracts/ITicketContracts";
+import type { ITicketQueryInput, ITicketReadModel, TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketCommandStore } from "../../services/TicketCommandService";
-import { mapSharePointTicket, TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, STANDARD_TICKET_SELECT_FIELDS, type TicketListItem } from "./TicketSharePointMapper";
+import { mapSharePointTicket, mapSharePointTickets, TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, STANDARD_TICKET_SELECT_FIELDS, type TicketListItem } from "./TicketSharePointMapper";
 import { serializeTicketCreate, serializeTicketUpdate } from "./TicketSharePointSerializer";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 
@@ -25,7 +25,10 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     });
     if (!item) return undefined;
     const ticket = mapSharePointTicket(item);
-    return { ...ticket, primaryAssigneeId: await this.participants.getPrimary(id) };
+    return {
+      ...ticket,
+      primaryAssigneeId: ticket.primaryAssigneeId || await this.participants.getPrimary(id),
+    };
   }
 
   public async create(ticket: ITicketReadModel): Promise<ITicketReadModel> {
@@ -39,8 +42,12 @@ export default class SharePointTicketStore extends ListRepository implements ITi
   }
 
   public async update(id: number, changes: Partial<ITicketReadModel>, expectedVersion?: string): Promise<ITicketReadModel> {
-    const versionToUse = expectedVersion || "*";
-    const payload = serializeTicketUpdate(changes);
+    if (!expectedVersion) throw new Error("ConcurrencyConflict: expected SharePoint ETag is required for Ticket updates.");
+    const versionToUse = expectedVersion;
+    const primaryAssigneeUserId = changes.primaryAssigneeId
+      ? await this.ensureUser(changes.primaryAssigneeId)
+      : undefined;
+    const payload = serializeTicketUpdate(changes, primaryAssigneeUserId);
     await this.updateWithEtag(id, payload, versionToUse);
     const updated = await this.getById(id);
     if (!updated) throw new Error(`Ticket #${id} was not found after update.`);
@@ -48,60 +55,74 @@ export default class SharePointTicketStore extends ListRepository implements ITi
   }
 
   public async exists(ticketNumber: string): Promise<boolean> {
-    try {
-      const sanitized = ticketNumber.replace(/'/g, "''");
-      const result = await this.getItems<TicketListItem>(this.listTitle(), {
-        filter: `TicketCode eq '${sanitized}'`,
-        select: ["Id"],
-        top: 1,
-      });
-      return result.items.length > 0;
-    } catch {
-      return false;
-    }
+    const sanitized = ticketNumber.replace(/'/g, "''");
+    const result = await this.getItems<TicketListItem>(this.listTitle(), {
+      filter: `TicketCode eq '${sanitized}'`,
+      select: ["Id"],
+      top: 1,
+    });
+    return result.items.length > 0;
   }
 
   public assignPrimaryAssignee(ticketId: number, participantLogin: string): Promise<void> {
     return this.participants.assignPrimary(ticketId, participantLogin);
   }
 
-  public async list(): Promise<readonly ITicketReadModel[]> {
-    const result = await this.getItems<TicketListItem>(this.listTitle(), {
+  public addParticipant(ticketId: number, participantLogin: string, role: "Assignee" | "Collaborator" | "Approver"): Promise<void> {
+    return this.participants.add({ ticketId, participantLogin, role });
+  }
+
+  public async list(input?: ITicketQueryInput): Promise<readonly ITicketReadModel[]> {
+    const items = await this.getAllItems<TicketListItem>(this.listTitle(), {
       select: TICKET_SELECT_FIELDS.slice(),
       expand: TICKET_EXPAND_FIELDS.slice(),
-      top: 100,
+      filter: this.buildListFilter(input),
+      top: 200,
       orderBy: [{ field: "Id", ascending: false }],
     });
-    return result.items.map(mapSharePointTicket);
+    return mapSharePointTickets(items);
+  }
+
+  private buildListFilter(input?: ITicketQueryInput): string | undefined {
+    if (!input) return undefined;
+    const filters: string[] = [];
+    const quote = (value: string): string => `'${value.replace(/'/g, "''")}'`;
+    if (input.status) {
+      const statuses = Array.isArray(input.status) ? input.status : [input.status];
+      if (statuses.length) filters.push(`(${statuses.map((status: TktStatus) => `Status eq ${quote(status)}`).join(" or ")})`);
+    }
+    if (input.customerId !== undefined) filters.push(`CustomerIdId eq ${input.customerId}`);
+    if (input.projectId !== undefined) filters.push(`ProjectIdId eq ${input.projectId}`);
+    if (input.assignedTeamId !== undefined) filters.push(`AssignedTeamIdId eq ${input.assignedTeamId}`);
+    if (input.assigneeId) filters.push(`PrimaryAssignee/EMail eq ${quote(input.assigneeId.trim())}`);
+    if (input.requesterEmail) {
+      const requester = quote(input.requesterEmail.trim());
+      filters.push(`(RequesterEmail eq ${requester} or PrimaryAssignee/EMail eq ${requester})`);
+    }
+    if (input.priority) filters.push(`Priority eq ${quote(input.priority)}`);
+    if (input.ticketType) filters.push(`TicketType eq ${quote(input.ticketType)}`);
+    if (input.search?.trim()) {
+      const search = quote(input.search.trim());
+      filters.push(`(substringof(${search},TicketCode) eq true or substringof(${search},Subject) eq true or substringof(${search},RequesterEmail) eq true or substringof(${search},CustomerCode) eq true or substringof(${search},ProjectCode) eq true or substringof(${search},DeviceCode) eq true or substringof(${search},SerialNumber) eq true)`);
+    }
+    if (input.createdFrom) filters.push(`Created ge datetime'${input.createdFrom.toISOString()}'`);
+    if (input.createdTo) filters.push(`Created le datetime'${input.createdTo.toISOString()}'`);
+    return filters.length ? filters.join(" and ") : undefined;
   }
 
   public async appendActivity(activity: { ticketId: number; type: string; actorId: string; occurredAt: Date; content?: string; durationMinutes?: number; previousValueJson?: string; newValueJson?: string }): Promise<void> {
-    if (!ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE) return;
-    try {
-      await this.addItem(ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, {
-        TicketIdId: activity.ticketId,
-        ActivityType: this.activityType(activity.type),
-        OccurredAt: activity.occurredAt.toISOString(),
-        Content: activity.content || `${activity.type} by ${activity.actorId}`,
-        DurationMinutes: activity.durationMinutes,
-        PreviousValueJson: activity.previousValueJson,
-        NewValueJson: activity.newValueJson,
-      });
-    } catch {
-      try {
-        await this.addItem(ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, {
-          TicketId: activity.ticketId,
-          ActivityType: this.activityType(activity.type),
-          OccurredAt: activity.occurredAt.toISOString(),
-          Content: activity.content || `${activity.type} by ${activity.actorId}`,
-          DurationMinutes: activity.durationMinutes,
-          PreviousValueJson: activity.previousValueJson,
-          NewValueJson: activity.newValueJson,
-        });
-      } catch {
-        // Activity log failure must not block primary ticket creation
-      }
+    if (!ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE) {
+      throw new Error("TSS_TICKET_ACTIVITIES_LIST_TITLE is not configured.");
     }
+    await this.addItem(ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, {
+      TicketIdId: activity.ticketId,
+      ActivityType: this.activityType(activity.type),
+      OccurredAt: activity.occurredAt.toISOString(),
+      Content: activity.content || `${activity.type} by ${activity.actorId}`,
+      DurationMinutes: activity.durationMinutes,
+      PreviousValueJson: activity.previousValueJson,
+      NewValueJson: activity.newValueJson,
+    });
   }
 
   private listTitle(): string {
@@ -112,8 +133,8 @@ export default class SharePointTicketStore extends ListRepository implements ITi
   private activityType(type: string): "Worklog" | "Assign" | "Status" | "Escalate" | "Approval" {
     if (type === "Worklog") return "Worklog";
     if (type === "Assign") return "Assign";
-    if (type === "Escalated") return "Escalate";
-    if (type === "Approval" || type === "RejectApproval") return "Approval";
+    if (type === "Escalated" || type === "Escalate") return "Escalate";
+    if (type === "Approval" || type === "Approve" || type === "RejectApproval" || type === "Reject") return "Approval";
     return "Status";
   }
 

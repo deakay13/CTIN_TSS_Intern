@@ -1,16 +1,17 @@
 import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
 import { DropdownField } from "@core/ui/fields";
-import type { TicketStatus } from "@features/supportCore";
-import { getAllowedTicketTransitions } from "@features/tickets";
+import type { TktStatus, TktWaitingReason } from "../../contracts/ITicketContracts";
 import type { ITicket } from "../../models/ITicket";
+import { TKT_WAITING_REASONS } from "../../contracts/ITicketContracts";
+import { getAllowedTktTransitions } from "../../services/policies/TicketTransitionPolicy";
 import styles from "./TicketActionPanel.module.scss";
 
 export interface ITicketStatusChangeFormProps {
   ticket: ITicket;
   onBack(): void;
-  onChangeStatus?(ticketId: number | string, status: any): Promise<void> | void;
-  onStatusChange?(ticketId: number | string, nextStatus: TicketStatus, note?: string): Promise<void> | void;
+  onChangeStatus?(ticketId: number | string, status: TktStatus, note?: string, waitingReason?: TktWaitingReason, expectedVersion?: string): Promise<void> | void;
+  onStatusChange?(ticketId: number | string, nextStatus: TktStatus, note?: string, waitingReason?: TktWaitingReason, expectedVersion?: string): Promise<void> | void;
   onSuccess(message: string): void;
   onError(message: string): void;
 }
@@ -23,20 +24,21 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
   onSuccess,
   onError,
 }) => {
-  const [nextStatus, setNextStatus] = React.useState<TicketStatus | "">("");
+  const [nextStatus, setNextStatus] = React.useState<TktStatus | "">("");
+  const [waitingReason, setWaitingReason] = React.useState("");
   const [statusNote, setStatusNote] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
-  const allowedTransitions = getAllowedTicketTransitions(ticket.status as TicketStatus);
+  const allowedTransitions = getAllowedTktTransitions(ticket.status as unknown as TktStatus);
 
   const handleSubmit = async (): Promise<void> => {
     if (!nextStatus) return;
     setIsSubmitting(true);
     try {
       if (onStatusChange) {
-        await onStatusChange(ticket.id, nextStatus as TicketStatus, statusNote);
+        await onStatusChange(ticket.id, nextStatus, statusNote, waitingReason ? waitingReason as TktWaitingReason : undefined, ticket.version);
       } else if (onChangeStatus) {
-        await onChangeStatus(ticket.id, nextStatus as TicketStatus);
+        await onChangeStatus(ticket.id, nextStatus, statusNote, waitingReason ? waitingReason as TktWaitingReason : undefined, ticket.version);
       }
       onSuccess("Cập nhật trạng thái thành công.");
     } catch (err) {
@@ -52,7 +54,7 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
       <DropdownField
         disabled={isSubmitting}
         label="Trạng thái tiếp theo"
-        onChange={(val) => setNextStatus(val as TicketStatus)}
+        onChange={(val) => setNextStatus(val as TktStatus)}
         options={allowedTransitions.map((st) => ({ value: st, label: st }))}
         placeholder="Chọn trạng thái mới..."
         required
@@ -69,10 +71,21 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
           value={statusNote}
         />
       </div>
+      {nextStatus === "Waiting" && (
+        <DropdownField
+          disabled={isSubmitting}
+          label="Lý do chờ"
+          onChange={(value) => setWaitingReason(value || "")}
+          options={TKT_WAITING_REASONS.map((reason) => ({ value: reason, label: reason }))}
+          placeholder="Chọn lý do chờ..."
+          required
+          value={waitingReason}
+        />
+      )}
       <div className={styles.stickyFooter}>
         <ActionButton iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
         <ActionButton
-          disabled={isSubmitting || !nextStatus}
+          disabled={isSubmitting || !nextStatus || (nextStatus === "Waiting" && !waitingReason)}
           iconName="Sync"
           label={isSubmitting ? "Đang xử lý..." : "Cập nhật trạng thái"}
           loading={isSubmitting}

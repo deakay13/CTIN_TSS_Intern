@@ -118,9 +118,14 @@ export class MockTicketSlaGateway implements ITicketSlaGateway {
   public readonly calls: string[] = [];
   public readonly states = new Map<number, string>();
 
-  public async start(ticket: ITicketReadModel): Promise<void> {
+  public async validateConfiguration(_ticket: ITicketReadModel): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
+    return { policyCode: "TEST-SLA", slaCodeVersion: "1", policyVersion: 1, state: "OnTrack" };
+  }
+
+  public async start(ticket: ITicketReadModel): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
     this.calls.push(`start:${ticket.id}`);
     this.states.set(ticket.id, "OnTrack");
+    return this.validateConfiguration(ticket);
   }
 
   public async signalMilestone(ticketId: number, milestone: string): Promise<void> {

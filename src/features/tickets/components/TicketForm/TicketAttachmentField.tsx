@@ -102,7 +102,7 @@ export const TicketAttachmentField: React.FC<ITicketAttachmentFieldProps> = ({
         <span className={styles.dropZoneSubtext}>Hỗ trợ các file tài liệu, hình ảnh, log hệ thống (tối đa 25MB)</span>
       </div>
 
-      <div className={styles.linkAddRow}>
+      <div className={styles.linkAddRow} style={{ display: "none" }}>
         <input
           type="url"
           className={styles.linkInput}

@@ -14,19 +14,21 @@ export interface ITicketSlaCheckCardProps {
   isOverrideSla?: boolean;
   overrideSlaReason?: string;
   canOverrideSla?: boolean;
+  invalidMessage?: string;
   disabled?: boolean;
   onOverrideSlaChange?(field: "isOverrideSla" | "overrideSlaReason", value: boolean | string): void;
 }
 
 export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
   status,
-  slaName = "SLA Standard (24x7)",
-  firstResponseTarget = "≤ 15 phút",
-  resolutionTarget = "≤ 4 giờ",
-  sourceProjectCode = "Hợp đồng Dự án",
+  slaName,
+  firstResponseTarget,
+  resolutionTarget,
+  sourceProjectCode,
   isOverrideSla = false,
   overrideSlaReason = "",
   canOverrideSla = true,
+  invalidMessage,
   disabled = false,
   onOverrideSlaChange,
 }) => {
@@ -46,10 +48,10 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
           <div className={styles.badgeHeader}>
             <Icon iconName="CompletedSolid" /> Gói Dịch vụ SLA Đang Hiệu lực (Active)
           </div>
-          <p className={styles.badgeSub}>Gói hỗ trợ theo hợp đồng {sourceProjectCode} ({slaName})</p>
+          <p className={styles.badgeSub}>Gói hỗ trợ theo hợp đồng {sourceProjectCode || "—"} ({slaName || "—"})</p>
           <div className={styles.slaTimes}>
-            <span><Icon iconName="Timer" /> Phản hồi (Response): <strong>{firstResponseTarget}</strong></span>
-            <span><Icon iconName="Wrench" /> Khắc phục (Resolution): <strong>{resolutionTarget}</strong></span>
+            <span><Icon iconName="Timer" /> Phản hồi (Response): <strong>{firstResponseTarget || "—"}</strong></span>
+            <span><Icon iconName="Wrench" /> Khắc phục (Resolution): <strong>{resolutionTarget || "—"}</strong></span>
           </div>
         </div>
       )}
@@ -61,8 +63,8 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
             message="SLA hiện tại khác với gói SLA snapshot lúc khởi tạo Ticket. Hệ thống sẽ áp dụng theo cấu hình SLA hợp đồng mới nhất."
           />
           <div className={styles.slaTimes} style={{ marginTop: "10px" }}>
-            <span><Icon iconName="Timer" /> Phản hồi mới: <strong>{firstResponseTarget}</strong></span>
-            <span><Icon iconName="Wrench" /> Khắc phục mới: <strong>{resolutionTarget}</strong></span>
+            <span><Icon iconName="Timer" /> Phản hồi mới: <strong>{firstResponseTarget || "—"}</strong></span>
+            <span><Icon iconName="Wrench" /> Khắc phục mới: <strong>{resolutionTarget || "—"}</strong></span>
           </div>
         </div>
       )}
@@ -72,7 +74,7 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
           {!isOverrideSla ? (
             <InlineAlert
               type="error"
-              message="Không tìm thấy dịch vụ hỗ trợ đang hiệu lực cho Khách hàng và Dự án này. Bạn không thể tiếp tục ngoại trừ trường hợp có quyền tạo ngoại lệ SLA."
+              message={invalidMessage || "Không tìm thấy dịch vụ hỗ trợ đang hiệu lực cho Khách hàng và Dự án này. Bạn không thể tiếp tục ngoại trừ trường hợp có quyền tạo ngoại lệ SLA."}
             />
           ) : (
             <InlineAlert

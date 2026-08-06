@@ -97,6 +97,75 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
           <div className={styles.descriptionText}>{descriptionText}</div>
         </div>
       )}
+      {ticket.attachments && ticket.attachments.length > 0 && (
+        <section aria-labelledby="ticket-attachments" style={{ marginTop: 16 }}>
+          <h3 id="ticket-attachments" style={{ margin: "0 0 10px", fontSize: 15 }}>Tài liệu đính kèm</h3>
+          <ul style={{ margin: 0, paddingLeft: 20 }}>
+            {ticket.attachments.map((attachment) => (
+              <li key={attachment.uniqueId || attachment.serverRelativeUrl}>
+                <a href={attachment.absoluteUrl} target="_blank" rel="noreferrer">
+                  {attachment.fileName}
+                </a>
+                {attachment.length !== undefined ? ` (${attachment.length} bytes)` : ""}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <SlaMilestoneSummary ticket={ticket} />
+    </section>
+  );
+};
+
+interface ISlaMilestoneRow {
+  label: string;
+  dueAt?: Date;
+  actualAt?: Date;
+}
+
+const SlaMilestoneSummary: React.FC<{ ticket: ITicket }> = ({ ticket }) => {
+  const snapshot = ticket.slaSnapshot;
+  if (!snapshot) return null;
+  const rows: readonly ISlaMilestoneRow[] = [
+    { label: "First Response", dueAt: snapshot.responseDueAt, actualAt: ticket.firstResponseAt },
+    { label: "Onsite", dueAt: snapshot.onsiteDueAt, actualAt: ticket.onsiteAt },
+    { label: "Workaround", dueAt: snapshot.workaroundDueAt, actualAt: ticket.workaroundAt },
+    { label: "Resolution", dueAt: snapshot.resolutionDueAt, actualAt: ticket.resolvedAt },
+    { label: "Closed", actualAt: ticket.closedAt },
+  ];
+  const formatDate = (value?: Date): string => value ? value.toLocaleString("vi-VN") : "—";
+  const getStatus = (row: ISlaMilestoneRow): string => {
+    if (!row.dueAt && !row.actualAt) return "Không áp dụng";
+    if (row.actualAt && row.dueAt) return row.actualAt.getTime() <= row.dueAt.getTime() ? "Met" : "Breached";
+    if (row.actualAt) return "Met";
+    return snapshot.state || "OnTrack";
+  };
+
+  return (
+    <section aria-labelledby="ticket-sla-milestones" style={{ marginTop: 16 }}>
+      <h3 id="ticket-sla-milestones" style={{ margin: "0 0 10px", fontSize: 15 }}>SLA milestones</h3>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+          <thead>
+            <tr>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Milestone</th>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Target</th>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Actual</th>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.label}>
+                <td style={{ padding: "8px", borderBottom: "1px solid #f1f5f9" }}>{row.label}</td>
+                <td style={{ padding: "8px", borderBottom: "1px solid #f1f5f9" }}>{formatDate(row.dueAt)}</td>
+                <td style={{ padding: "8px", borderBottom: "1px solid #f1f5f9" }}>{formatDate(row.actualAt)}</td>
+                <td style={{ padding: "8px", borderBottom: "1px solid #f1f5f9", fontWeight: 600 }}>{getStatus(row)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 };

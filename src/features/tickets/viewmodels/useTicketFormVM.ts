@@ -36,6 +36,13 @@ export interface IUseTicketFormVMOptions {
   severityOptions?: readonly ITicketSeverityOption[];
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
+  resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
+    policyCode: string;
+    slaCodeVersion: string;
+    policyVersion: number;
+    responseMinutes: number;
+    resolutionMinutes?: number;
+  }>;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
   onCancel?(): void;
 }
@@ -48,6 +55,7 @@ export const useTicketFormVM = ({
   severityOptions = [],
   priorityOptions = [],
   ticketTypeOptions = [],
+  resolveSlaConfiguration,
   onSubmit,
   onCancel,
 }: IUseTicketFormVMOptions) => {
@@ -67,6 +75,40 @@ export const useTicketFormVM = ({
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | undefined>();
   const [createdTicketCode, setCreatedTicketCode] = React.useState<string | undefined>();
+  const [slaResolution, setSlaResolution] = React.useState<{
+    policyCode: string;
+    slaCodeVersion: string;
+    policyVersion: number;
+    responseMinutes: number;
+    resolutionMinutes?: number;
+  } | undefined>();
+  const [isResolvingSla, setIsResolvingSla] = React.useState(false);
+  const [slaResolutionError, setSlaResolutionError] = React.useState<string | undefined>();
+
+  const selectedProjectId = values.supportProjectId ?? values.projectId;
+  React.useEffect(() => {
+    let disposed = false;
+    setSlaResolution(undefined);
+    setSlaResolutionError(undefined);
+    setIsResolvingSla(false);
+    if (!selectedProjectId || !values.severityId) return () => { disposed = true; };
+    if (!resolveSlaConfiguration) {
+      setSlaResolutionError("SLA configuration gateway is not configured for Ticket creation.");
+      return () => { disposed = true; };
+    }
+    setIsResolvingSla(true);
+    void resolveSlaConfiguration(selectedProjectId, values.severityId)
+      .then((resolved) => {
+        if (!disposed) setSlaResolution(resolved);
+      })
+      .catch((error) => {
+        if (!disposed) setSlaResolutionError(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        if (!disposed) setIsResolvingSla(false);
+      });
+    return () => { disposed = true; };
+  }, [resolveSlaConfiguration, selectedProjectId, values.severityId]);
 
   // Cascading scope updates
   const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
@@ -79,6 +121,8 @@ export const useTicketFormVM = ({
         projectId: undefined,
         deviceId: undefined,
         serial: "",
+        severityId: undefined,
+        severity: undefined,
       }));
       return;
     }
@@ -93,6 +137,8 @@ export const useTicketFormVM = ({
         ...(autoCustId ? { customerId: autoCustId } : {}),
         deviceId: undefined,
         serial: "",
+        severityId: undefined,
+        severity: undefined,
       }));
       return;
     }
@@ -130,7 +176,7 @@ export const useTicketFormVM = ({
     setValues((prev) => ({ ...prev, [field]: value }));
   };
 
-  const updateField = (field: TicketFormField, value: any): void => {
+  const updateField = <K extends TicketFormField>(field: K, value: ITicketFormValues[K]): void => {
     setValues((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => {
       if (!prev[field]) return prev;
@@ -140,44 +186,30 @@ export const useTicketFormVM = ({
     });
   };
 
-  // Resolution preview calculation
+  // Resolution preview comes only from the real SharePoint SLA mapping.
   const resolution = React.useMemo<ITicketSystemResolutionValues>(() => {
     const cust = supportCustomers.find((c) => c.id === values.customerId);
     const proj = supportProjects.find((p) => p.id === (values.supportProjectId ?? values.projectId));
     const dev = supportDevices.find((d) => d.id === values.deviceId);
-    const sev = severityOptions.find((s) => s.id === values.severityId);
-
-    const hasEnoughData = Boolean(cust && proj && values.ticketType);
-
-    let slaName = "SLA Standard (24x7)";
-    let firstResponseTarget = "60 phút";
-    let resolutionTarget = "8 giờ";
-    let recommendedTeam = "Network & Infrastructure Support";
-
-    if (sev?.code === "Critical" || sev?.code === "P1" || values.priority === "P1") {
-      slaName = "SLA Gold (Critical Response)";
-      firstResponseTarget = "15 phút";
-      resolutionTarget = "2 giờ";
-      recommendedTeam = "L2 High Severity Incident Team";
-    } else if (sev?.code === "High" || values.priority === "P2") {
-      slaName = "SLA Silver (High Priority)";
-      firstResponseTarget = "30 phút";
-      resolutionTarget = "4 giờ";
-    }
-
+    const formatMinutes = (minutes: number | undefined): string | undefined => {
+      if (minutes === undefined) return undefined;
+      return minutes % 60 === 0 ? `${minutes / 60} giờ` : `${minutes} phút`;
+    };
     return {
       customerName: cust?.label,
       projectName: proj?.label,
       deviceName: dev?.label,
       serialNumber: values.serial,
-      slaName,
-      firstResponseTarget,
-      resolutionTarget,
-      recommendedTeam,
+      slaName: slaResolution ? `${slaResolution.policyCode} v${slaResolution.slaCodeVersion}` : undefined,
+      firstResponseTarget: formatMinutes(slaResolution?.responseMinutes),
+      resolutionTarget: formatMinutes(slaResolution?.resolutionMinutes),
+      recommendedTeam: undefined,
       isProjectActive: proj?.isActive !== false,
-      hasEnoughData,
+      hasEnoughData: Boolean(cust && proj && values.severityId && values.ticketType),
+      isResolvingSla,
+      slaResolutionError,
     };
-  }, [values, supportCustomers, supportProjects, supportDevices, severityOptions]);
+  }, [values, supportCustomers, supportProjects, supportDevices, slaResolution, isResolvingSla, slaResolutionError]);
 
   // Confirm Summary
   const confirmSummary = React.useMemo<ITicketConfirmSummary>(() => {
@@ -206,6 +238,14 @@ export const useTicketFormVM = ({
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
+    if (isResolvingSla) {
+      setSubmitError("Đang kiểm tra cấu hình SLA thật. Vui lòng chờ.");
+      return;
+    }
+    if (!slaResolution || slaResolutionError) {
+      setSubmitError(slaResolutionError || "Không thể xác định SLA Published cho Dự án và Severity đã chọn.");
+      return;
+    }
     setIsConfirmDialogOpen(true);
   };
 

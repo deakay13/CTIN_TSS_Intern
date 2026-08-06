@@ -5,7 +5,10 @@ jest.mock("@core/ui/Toast", () => ({
   useToast: () => ({ success: jest.fn(), error: jest.fn() }),
 }));
 
-jest.mock("@core/ui/buttons", () => ({ ActionButton: () => null }));
+jest.mock("@core/ui/buttons", () => {
+  const ReactRenderer = require("react");
+  return { ActionButton: (props: any) => ReactRenderer.createElement("button", props, props.label) };
+});
 jest.mock("@core/ui/fields", () => ({ DropdownField: () => null }));
 jest.mock("@core/ui/InlineAlert", () => {
   const ReactRenderer = require("react");
@@ -71,17 +74,24 @@ describe("TicketIntakePage", () => {
     await act(async () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
     });
+    await act(async () => {
+      renderer.root.findByProps({ iconName: "Accept" }).props.onClick();
+    });
 
     expect(createTicket).toHaveBeenCalledWith({
+      attachments: [],
       summary: "Cannot access application",
       description: "The requester cannot open the application.",
+      requesterName: "",
       requesterEmail: "requester@ctin.vn",
       source: "Portal",
       customerId: 20,
+      projectId: 11,
       supportProjectId: 11,
       deviceId: 4,
       serial: "SN-0004",
       severityId: 2,
+      severity: "Medium",
       priority: "P2",
       ticketType: "Incident",
     });
@@ -103,6 +113,7 @@ describe("TicketIntakePage", () => {
           priority: "P2",
           ticketType: "Incident",
           severity: "High",
+          serial: "",
         },
         ...catalogProps,
         onCreated: jest.fn(),
@@ -111,6 +122,9 @@ describe("TicketIntakePage", () => {
 
     await act(async () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
+    });
+    await act(async () => {
+      renderer.root.findByProps({ iconName: "Accept" }).props.onClick();
     });
 
     expect(renderer.root.findByProps({ role: "alert" }).findByType("span").children).toContain("Unable to create ticket");

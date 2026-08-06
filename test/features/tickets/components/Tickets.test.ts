@@ -4,6 +4,41 @@ import { act, create } from "react-test-renderer";
 jest.mock("@core", () => ({
   ListEmptyState: () => null,
 }));
+jest.mock("@core/ui/SidePanel", () => ({ SidePanel: () => null }));
+jest.mock("@core/ui/buttons", () => {
+  const ReactRenderer = require("react");
+  return { ActionButton: (props: any) => ReactRenderer.createElement("button", props, props.label) };
+});
+jest.mock("@core/ui/fields", () => {
+  const ReactRenderer = require("react");
+  return { DropdownField: (props: any) => ReactRenderer.createElement("select", props) };
+});
+jest.mock("@core/ui/SearchBox", () => {
+  const ReactRenderer = require("react");
+  return { SearchBox: (props: any) => ReactRenderer.createElement("input", props) };
+});
+jest.mock("@core/ui/page/PageLayout", () => {
+  const ReactRenderer = require("react");
+  return { PageLayout: (props: any) => ReactRenderer.createElement("page-layout", props, props.children) };
+});
+jest.mock("@features/tickets/components/TicketQueue/TicketQueue", () => {
+  const ReactRenderer = require("react");
+  return {
+    TicketQueue: (props: any) => ReactRenderer.createElement(
+      "ticket-queue",
+      { ...props, "data-component": "ticket-queue" },
+      props.items.map((ticket: any) => ReactRenderer.createElement(
+        "span",
+        { key: ticket.id, "data-ticket-summary": ticket.ticketNumber },
+        ticket.summary,
+      )),
+    ),
+  };
+});
+jest.mock("@features/tickets/components/TicketActionPanel/TicketActionPanel", () => {
+  const ReactRenderer = require("react");
+  return { TicketActionPanel: (props: any) => ReactRenderer.createElement("ticket-action-panel", { ...props, "data-component": "ticket-action-panel" }) };
+});
 
 import { Tickets } from "@features/tickets/components/Tickets/Tickets";
 import type { ITicketQueueItem } from "@features/tickets/viewmodels/useTicketListVM";
@@ -37,12 +72,46 @@ describe("Tickets", () => {
       }),
     );
 
+    const searchBox = renderer.root.findAll(
+      (node) => typeof node.props?.placeholder === "string" && node.props.placeholder.includes("serial"),
+    )[0];
     await act(async () => {
-      renderer.root.findByProps({ placeholder: "Tìm theo mã, tiêu đề hoặc người xử lý" }).props.onChange("TSS-0012");
+      searchBox.props.onChange("TSS-0012");
+    });
+
+    await act(async () => {
+      renderer.root.findByProps({ id: "all-tickets-tab" }).props.onClick();
     });
 
     expect(renderer.root.findByProps({ "data-ticket-summary": "TSS-0012" }).children).toContain("Không truy cập được hệ thống");
-    renderer.root.findAllByType("button").find((button) => button.children.includes("Tất cả phiếu"))?.props.onClick();
     expect(onQueueChange).toHaveBeenCalledWith("all");
+  });
+
+  it("refreshes before a workflow action and replaces the panel ticket with the latest version", async () => {
+    const onRetry = jest.fn();
+    const firstVersion = [{ ...tickets[0], version: '\"3\"', status: "InProgress" as const }];
+    const latestVersion = [{ ...tickets[0], version: '\"4\"', status: "InProgress" as const }];
+    const props = {
+      queue: "active" as const,
+      isLoading: false,
+      onQueueChange: jest.fn(),
+      onOpenTicket: jest.fn(),
+      onCreateTicket: jest.fn(),
+      onRetry,
+    };
+    const renderer = create(React.createElement(Tickets, { ...props, items: firstVersion }));
+
+    await act(async () => {
+      renderer.root.findByProps({ "data-component": "ticket-queue" }).props.onActionTicket(firstVersion[0], "resolve");
+    });
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByProps({ "data-component": "ticket-action-panel" }).props.ticket.version).toBe('\"3\"');
+
+    await act(async () => {
+      renderer.update(React.createElement(Tickets, { ...props, items: latestVersion }));
+    });
+
+    expect(renderer.root.findByProps({ "data-component": "ticket-action-panel" }).props.ticket.version).toBe('\"4\"');
   });
 });

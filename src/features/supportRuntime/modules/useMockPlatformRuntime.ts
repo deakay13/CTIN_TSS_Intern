@@ -12,13 +12,8 @@ import type { MockAdmRuntime } from "./useMockAdmRuntime";
 import type { MockMdmRuntime } from "./useMockMdmRuntime";
 import type { MockSlaRuntime } from "./useMockSlaRuntime";
 import {
-  MockTicketStore,
   TicketCommandService,
   TicketQueryService,
-  MockTicketCatalogGateway,
-  MockTicketActivityQuery,
-  MockTicketSlaReadGateway,
-  MockTicketWorkflowCapabilities,
   TicketCreateAdapter,
   TicketQueueAdapter,
   TicketDetailAdapter,
@@ -27,6 +22,13 @@ import {
   createTicketDependencyAdapters,
   type ITicketUiRuntime,
 } from "@features/tickets";
+import MockTicketStore from "@features/tickets/adapters/mock/MockTicketStore";
+import {
+  MockTicketCatalogGateway,
+  MockTicketActivityQuery,
+  MockTicketSlaReadGateway,
+  MockTicketWorkflowCapabilities,
+} from "@features/tickets/adapters/mock/MockTicketGateways";
 
 const mockTicketDataSource = new MockTicketDataSource();
 

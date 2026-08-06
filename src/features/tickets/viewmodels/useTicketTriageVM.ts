@@ -23,6 +23,13 @@ export interface IUseTicketTriageVMOptions {
   technologies: readonly ITicketCategoryOption[];
   ticketTypes: readonly ITicketTriageOption[];
   availableTeams: readonly { value: string; label: string }[];
+  resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
+    policyCode: string;
+    slaCodeVersion: string;
+    responseMinutes: number;
+    resolutionMinutes?: number;
+  }>;
+  slaConfigurationError?: string;
   onSubmitTriage(values: ITriageFormValues): Promise<void> | void;
 }
 
@@ -32,17 +39,19 @@ export const useTicketTriageVM = ({
   technologies = [],
   ticketTypes = [],
   availableTeams = [],
+  resolveSlaConfiguration,
+  slaConfigurationError,
   onSubmitTriage,
 }: IUseTicketTriageVMOptions) => {
   const [values, setValues] = React.useState<ITriageFormValues>(() => ({
     severityId: ticket.severityId,
     severity: ticket.severity,
-    technology: (ticket as any).technology || "",
+    technology: "",
     ticketType: ticket.ticketType || "",
     priority: ticket.priority || "",
-    categoryCode: (ticket as any).categoryCode || String(ticket.categoryId || ""),
-    selectedTeamCode: ticket.assignedTeamId ? String(ticket.assignedTeamId) : (availableTeams[0]?.value ?? ""),
-    routingOverrideReason: (ticket as any).routingOverrideReason || "",
+    categoryCode: String(ticket.categoryId || ""),
+    selectedTeamCode: ticket.assignedTeamId ? String(ticket.assignedTeamId) : "",
+    routingOverrideReason: "",
     isOverrideSla: false,
     overrideSlaReason: "",
   }));
@@ -50,6 +59,36 @@ export const useTicketTriageVM = ({
   const [errors, setErrors] = React.useState<Partial<Record<keyof ITriageFormValues, string>>>({});
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isSuccess, setIsSuccess] = React.useState(false);
+  const [isResolvingSla, setIsResolvingSla] = React.useState(false);
+  const [slaResolutionError, setSlaResolutionError] = React.useState<string | undefined>();
+  const [slaResolution, setSlaResolution] = React.useState<{
+    policyCode: string;
+    slaCodeVersion: string;
+    responseMinutes: number;
+    resolutionMinutes?: number;
+  } | undefined>();
+
+  React.useEffect(() => {
+    let disposed = false;
+    setSlaResolution(undefined);
+    setSlaResolutionError(undefined);
+    if (!ticket.supportProjectId || !values.severityId || !resolveSlaConfiguration) {
+      setIsResolvingSla(false);
+      return () => { disposed = true; };
+    }
+    setIsResolvingSla(true);
+    void resolveSlaConfiguration(ticket.supportProjectId, values.severityId)
+      .catch((error: unknown) => {
+        if (!disposed) setSlaResolutionError(error instanceof Error ? error.message : String(error));
+      })
+      .then((resolved) => {
+        if (!disposed && resolved) setSlaResolution(resolved);
+      })
+      .finally(() => {
+        if (!disposed) setIsResolvingSla(false);
+      });
+    return () => { disposed = true; };
+  }, [resolveSlaConfiguration, ticket.supportProjectId, values.severityId]);
 
   // Sync initial values
   React.useEffect(() => {
@@ -58,37 +97,32 @@ export const useTicketTriageVM = ({
       severityId: ticket.severityId,
       severity: ticket.severity,
       // Chỉ lấy từ ticket thật; không dùng hardcode fallback
-      technology: (ticket as any).technology || prev.technology,
+      technology: prev.technology,
       ticketType: ticket.ticketType || prev.ticketType,
       priority: ticket.priority || prev.priority,
-      selectedTeamCode: prev.selectedTeamCode || (availableTeams[0]?.value ?? ""),
+      selectedTeamCode: prev.selectedTeamCode,
     }));
-  }, [ticket, availableTeams]);
+  }, [ticket]);
 
   // SLA Resolution Check status computation
   const slaCheckStatus = React.useMemo<SlaCheckStatus>(() => {
-    const hasProject = Boolean(ticket.projectSnapshot?.name || (ticket as any).projectName || (ticket as any).projectCode);
-    if (!hasProject) {
+    if (isResolvingSla) return "loading";
+    if (slaConfigurationError || slaResolutionError) return "invalid";
+    if (!ticket.slaSnapshot?.policyCode) {
       return "invalid";
     }
+    if (values.severityId !== ticket.severityId && !slaResolution) return "invalid";
     return "valid";
-  }, [ticket]);
+  }, [isResolvingSla, slaConfigurationError, slaResolutionError, ticket, values.severityId, slaResolution]);
 
-  // ADM Recommended Team computation
+  // Routing is resolved by the SharePoint routing gateway during triage.
+  // The UI must not invent a first team or a hardcoded team code.
   const admRecommendation = React.useMemo(() => {
-    const defaultTeam = availableTeams[0];
     return {
-      teamCode: defaultTeam?.value || "T001",
-      teamName: defaultTeam?.label || "Network Support Bắc (T001)",
+      teamCode: "",
+      teamName: "",
     };
-  }, [availableTeams]);
-
-  // Auto-set selected team to ADM recommendation if not chosen
-  React.useEffect(() => {
-    if (!values.selectedTeamCode && admRecommendation.teamCode) {
-      setValues((prev) => ({ ...prev, selectedTeamCode: admRecommendation.teamCode }));
-    }
-  }, [admRecommendation.teamCode]);
+  }, []);
 
   const updateField = <K extends keyof ITriageFormValues>(field: K, val: ITriageFormValues[K]): void => {
     setValues((prev) => ({ ...prev, [field]: val }));
@@ -104,9 +138,6 @@ export const useTicketTriageVM = ({
     const nextErrors: Partial<Record<keyof ITriageFormValues, string>> = {};
     if (!values.severityId) {
       nextErrors.severityId = "Vui lòng chọn mức độ nghiêm trọng (Severity).";
-    }
-    if (!values.technology?.trim()) {
-      nextErrors.technology = "Vui lòng chọn lĩnh vực công nghệ.";
     }
     if (!values.ticketType) {
       nextErrors.ticketType = "Vui lòng chọn loại phiếu yêu cầu.";
@@ -124,7 +155,11 @@ export const useTicketTriageVM = ({
       nextErrors.routingOverrideReason = "Vui lòng nhập lý do chọn nhóm khác với đề xuất ADM.";
     }
 
-    if (slaCheckStatus === "invalid" && values.isOverrideSla && !values.overrideSlaReason?.trim()) {
+    if (slaCheckStatus === "loading") {
+      nextErrors.overrideSlaReason = "Đang kiểm tra cấu hình SLA thật. Vui lòng chờ.";
+    } else if (slaCheckStatus === "invalid" && !values.isOverrideSla) {
+      nextErrors.overrideSlaReason = "Không thể phân loại khi chưa có SLA Published hợp lệ hoặc quyền override.";
+    } else if (slaCheckStatus === "invalid" && values.isOverrideSla && !values.overrideSlaReason?.trim()) {
       nextErrors.overrideSlaReason = "Vui lòng nhập lý do tiếp tục ngoại lệ SLA.";
     }
 
@@ -152,6 +187,9 @@ export const useTicketTriageVM = ({
     isSubmitting,
     isSuccess,
     slaCheckStatus,
+    isResolvingSla,
+    slaResolution,
+    slaResolutionError,
     admRecommendation,
     updateField,
     submitTriage,

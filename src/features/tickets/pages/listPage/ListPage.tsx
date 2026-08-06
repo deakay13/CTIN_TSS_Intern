@@ -2,10 +2,15 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { ISupportAccess } from "@features/supportAccess";
+import type { TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketTriageSelection } from "../../models/ITicketTriage";
+import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
+import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
 import { Tickets } from "../../components/Tickets/Tickets";
 import { useTicketListVM, type ITicketQueueDataSource } from "../../viewmodels/useTicketListVM";
 
 import type { ITicketActionPanelProps } from "../../components/TicketActionPanel/TicketActionPanel";
+import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
 
 export interface ITicketListPageProps {
   access: ISupportAccess;
@@ -22,8 +27,14 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
     return {
       ...actionPanelProps,
       onTriage: actionPanelProps.onTriage
-        ? async (ticketId: number | string, selection: any) => {
+        ? async (ticketId: number | string, selection: ITicketTriageSelection) => {
             await actionPanelProps.onTriage!(ticketId, selection);
+            void vm.reload();
+          }
+        : undefined,
+      onSubmitTriage: actionPanelProps.onSubmitTriage
+        ? async (ticketId: number | string, values: ITriageFormValues, expectedVersion?: string) => {
+            await actionPanelProps.onSubmitTriage!(ticketId, values, expectedVersion);
             void vm.reload();
           }
         : undefined,
@@ -33,21 +44,66 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
             void vm.reload();
           }
         : undefined,
+      onSubmitAssignment: actionPanelProps.onSubmitAssignment
+        ? async (ticketId: number | string, values: IAssignmentFormValues, expectedVersion?: string) => {
+            await actionPanelProps.onSubmitAssignment!(ticketId, values, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
       onChangeStatus: actionPanelProps.onChangeStatus
-        ? async (ticketId: number | string, status: any) => {
-            await actionPanelProps.onChangeStatus!(ticketId, status);
+        ? async (ticketId: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string) => {
+            await actionPanelProps.onChangeStatus!(ticketId, status, note, waitingReason, expectedVersion);
             void vm.reload();
           }
         : undefined,
       onResolve: actionPanelProps.onResolve
-        ? async (ticketId: number | string, summary: string, rootCauseCode?: string) => {
-            await actionPanelProps.onResolve!(ticketId, summary, rootCauseCode || "");
-            void vm.reload();
+        ? async (ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string) => {
+            try {
+              await actionPanelProps.onResolve!(ticketId, summary, rootCauseCode || "", expectedVersion);
+            } finally {
+              await vm.reload();
+            }
           }
         : undefined,
       onCloseTicket: actionPanelProps.onCloseTicket
-        ? async (ticketId: number | string, evidence: string) => {
-            await actionPanelProps.onCloseTicket!(ticketId, evidence);
+        ? async (ticketId: number | string, evidence: string, expectedVersion?: string) => {
+            await actionPanelProps.onCloseTicket!(ticketId, evidence, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onApprove: actionPanelProps.onApprove
+        ? async (ticketId: number | string, note?: string, expectedVersion?: string) => {
+            await actionPanelProps.onApprove!(ticketId, note, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onReject: actionPanelProps.onReject
+        ? async (ticketId: number | string, reason: string, expectedVersion?: string) => {
+            await actionPanelProps.onReject!(ticketId, reason, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onReopen: actionPanelProps.onReopen
+        ? async (ticketId: number | string, reason: string, expectedVersion?: string) => {
+            await actionPanelProps.onReopen!(ticketId, reason, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onCancel: actionPanelProps.onCancel
+        ? async (ticketId: number | string, reason: string, expectedVersion?: string) => {
+            await actionPanelProps.onCancel!(ticketId, reason, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onWorklog: actionPanelProps.onWorklog
+        ? async (ticketId: number | string, content: string, durationMinutes: number, expectedVersion?: string) => {
+            await actionPanelProps.onWorklog!(ticketId, content, durationMinutes, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onMilestone: actionPanelProps.onMilestone
+        ? async (ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string) => {
+            await actionPanelProps.onMilestone!(ticketId, milestone, expectedVersion);
             void vm.reload();
           }
         : undefined,
@@ -70,6 +126,7 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
       })}
       onCreateTicket={() => navigate("/tickets/new")}
       onRetry={() => void vm.reload()}
+      onServerFiltersChange={(filters) => vm.setServerFilters(filters)}
     />
   );
 };

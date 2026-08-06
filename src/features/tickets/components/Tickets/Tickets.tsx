@@ -11,6 +11,8 @@ import type {
   ITicketQueueItem,
   TicketQueueKind,
 } from "../../viewmodels/useTicketListVM";
+import type { TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketListServerFilters } from "../../viewmodels/useTicketListVM";
 import { TicketQueue } from "../TicketQueue/TicketQueue";
 import { TicketActionPanel, type ITicketActionPanelProps, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
 import { TicketMetrics } from "./TicketMetrics";
@@ -31,6 +33,8 @@ export interface ITicketsProps {
   onOpenTicket(ticket: ITicketQueueItem): void;
   onCreateTicket(): void;
   onRetry?(): void;
+  onSearchChange?(value: string): void;
+  onServerFiltersChange?(filters: ITicketListServerFilters): void;
 }
 
 const includesAny = (value: string | undefined | null, candidates: readonly string[]): boolean => {
@@ -52,12 +56,40 @@ export const Tickets: React.FC<ITicketsProps> = ({
   onOpenTicket,
   onCreateTicket,
   onRetry = () => undefined,
+  onSearchChange,
+  onServerFiltersChange,
 }) => {
   const [searchTerm, setSearchTerm] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [slaFilter, setSlaFilter] = React.useState("all");
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = React.useState(false);
   const [activeActionState, setActiveActionState] = React.useState<{ ticket: ITicketQueueItem; action?: TicketActionType } | undefined>();
+
+  React.useEffect(() => {
+    setActiveActionState((current) => {
+      if (!current) return current;
+      const refreshedTicket = items.find((item) => item.id === current.ticket.id);
+      if (!refreshedTicket || refreshedTicket === current.ticket) return current;
+      return { ...current, ticket: refreshedTicket };
+    });
+  }, [items]);
+
+  const toServerStatus = React.useCallback((filter: string): TktStatus | readonly TktStatus[] | undefined => {
+    switch (filter) {
+      case "new": return ["New", "Triage"];
+      case "in_progress": return ["Assigned", "InProgress", "Waiting"];
+      case "pending": return "PendingApproval";
+      case "resolved": return ["Resolved", "Closed"];
+      default: return undefined;
+    }
+  }, []);
+
+  const publishServerFilters = React.useCallback((nextSearch: string, nextStatus: string): void => {
+    onServerFiltersChange?.({
+      search: nextSearch.trim() || undefined,
+      status: toServerStatus(nextStatus),
+    });
+  }, [onServerFiltersChange, toServerStatus]);
 
   const metrics = React.useMemo(() => {
     if (counts) {
@@ -84,7 +116,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
       myTickets: items.filter((t) => includesAny(t.status, ["new", "open"])).length,
       teamQueue: items.filter((t) => t.status !== "Closed" && t.status !== "Cancelled").length,
       slaRisk: items.filter((t) => t.slaState === "AtRisk" || t.slaState === "Breached" || t.slaState === "Warning").length,
-      pendingApproval: items.filter((t) => (t.status as string) === "PendingApproval" || t.status === "Resolved").length,
+      pendingApproval: items.filter((t) => (t.status as string) === "PendingApproval").length,
       all: items.length,
     };
   }, [counts, items]);
@@ -103,7 +135,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
         statusFilter === "all" ||
         (statusFilter === "new" && includesAny(ticket.status, ["new", "open", "mới"])) ||
         (statusFilter === "in_progress" && includesAny(ticket.status, ["progress", "assign", "xử lý"])) ||
-        (statusFilter === "pending" && ((ticket.status as string) === "PendingApproval" || includesAny(ticket.status, ["pend", "hold", "chờ"]))) ||
+        (statusFilter === "pending" && (ticket.status as string) === "PendingApproval") ||
         (statusFilter === "resolved" && includesAny(ticket.status, ["resolve", "close", "giải quyết", "đóng"]));
 
       const matchesSla =
@@ -140,23 +172,24 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const chips = React.useMemo<ITicketFilterChipItem[]>(() => {
     const list: ITicketFilterChipItem[] = [];
     if (searchTerm.trim()) {
-      list.push({ id: "search", label: `Từ khóa: "${searchTerm}"`, onRemove: () => setSearchTerm("") });
+      list.push({ id: "search", label: `Từ khóa: "${searchTerm}"`, onRemove: () => { setSearchTerm(""); publishServerFilters("", statusFilter); } });
     }
     if (statusFilter !== "all") {
       const opt = statusOptions.find((o) => o.value === statusFilter);
-      list.push({ id: "status", label: `Trạng thái: ${opt?.label || statusFilter}`, onRemove: () => setStatusFilter("all") });
+      list.push({ id: "status", label: `Trạng thái: ${opt?.label || statusFilter}`, onRemove: () => { setStatusFilter("all"); publishServerFilters(searchTerm, "all"); } });
     }
     if (slaFilter !== "all") {
       const opt = slaOptions.find((o) => o.value === slaFilter);
       list.push({ id: "sla", label: `SLA: ${opt?.label || slaFilter}`, onRemove: () => setSlaFilter("all") });
     }
     return list;
-  }, [searchTerm, statusFilter, slaFilter, statusOptions, slaOptions]);
+  }, [publishServerFilters, searchTerm, statusFilter, slaFilter, statusOptions, slaOptions]);
 
   const clearAllFilters = () => {
     setSearchTerm("");
     setStatusFilter("all");
     setSlaFilter("all");
+    publishServerFilters("", "all");
   };
 
   const handleMetricSelect = (metric: "all" | "new" | "in_progress" | "at_risk" | "breached") => {
@@ -167,10 +200,12 @@ export const Tickets: React.FC<ITicketsProps> = ({
       case "new":
         onQueueChange("active");
         setStatusFilter("new");
+        publishServerFilters(searchTerm, "new");
         break;
       case "in_progress":
         onQueueChange("active");
         setStatusFilter("in_progress");
+        publishServerFilters(searchTerm, "in_progress");
         break;
       case "at_risk":
         onQueueChange("sla_risk");
@@ -222,14 +257,21 @@ export const Tickets: React.FC<ITicketsProps> = ({
         <div className={styles.toolbar}>
           <SearchBox
             value={searchTerm}
-            onChange={setSearchTerm}
+            onChange={(value) => {
+              setSearchTerm(value);
+              onSearchChange?.(value);
+              publishServerFilters(value, statusFilter);
+            }}
             placeholder="Tìm theo mã phiếu, tiêu đề, người yêu cầu, serial..."
           />
           <DropdownField
             label="Trạng thái"
             value={statusFilter}
             options={statusOptions}
-            onChange={setStatusFilter}
+            onChange={(value) => {
+              setStatusFilter(value);
+              publishServerFilters(searchTerm, value);
+            }}
           />
           <ActionButton
             aria-label="Mở bộ lọc thêm"
@@ -249,7 +291,10 @@ export const Tickets: React.FC<ITicketsProps> = ({
             isLoading={isLoading}
             items={visibleItems}
             onOpenTicket={onOpenTicket}
-            onActionTicket={(ticket, action) => setActiveActionState({ ticket, action })}
+            onActionTicket={(ticket, action) => {
+              setActiveActionState({ ticket, action });
+              onRetry();
+            }}
             onRetry={onRetry}
           />
         </div>
@@ -290,7 +335,10 @@ export const Tickets: React.FC<ITicketsProps> = ({
             label="Trạng thái xử lý"
             options={statusOptions}
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={(value) => {
+              setStatusFilter(value);
+              publishServerFilters(searchTerm, value);
+            }}
           />
         </div>
       </SidePanel>

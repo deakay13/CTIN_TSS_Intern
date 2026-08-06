@@ -1,4 +1,5 @@
 import type { ITicketActor, ITicketReadModel, TicketPriority } from "./ITicketContracts";
+import type { ISharePointAttachment } from "@core/models";
 
 export interface ITicketSeverityOption {
   readonly id: number;
@@ -39,7 +40,21 @@ export interface ITicketParticipantGateway {
 }
 
 export interface ITicketActivityQuery {
-  list(ticketId: number, page?: number, pageSize?: number): Promise<readonly { id?: number; type: string; actorId: string; occurredAt: Date; content?: string }[]>;
+  list(ticketId: number, page?: number, pageSize?: number): Promise<readonly {
+    id?: number;
+    type: string;
+    actorId: string;
+    occurredAt: Date;
+    content?: string;
+    durationMinutes?: number;
+    previousValueJson?: string;
+    newValueJson?: string;
+  }[]>;
+}
+
+export interface ITicketAttachmentGateway {
+  list(ticketId: number): Promise<readonly ISharePointAttachment[]>;
+  upload(ticketId: number, fileName: string, fileContent: Blob | ArrayBuffer): Promise<ISharePointAttachment>;
 }
 
 export interface ITicketApprovalQuery {
@@ -80,6 +95,7 @@ export interface ITicketMasterDataGateway {
 export interface ITicketAccessGateway {
   canCreate(actor: ITicketActor): Promise<boolean>;
   canUpdate(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean>;
+  canRead?(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean>;
 }
 
 export interface ITicketRoutingGateway {

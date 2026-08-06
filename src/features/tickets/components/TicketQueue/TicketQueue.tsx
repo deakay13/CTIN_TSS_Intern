@@ -43,7 +43,8 @@ const getStatusTone = (status: string | undefined | null): BadgeTone => {
   return "neutral";
 };
 
-const getSlaTone = (slaState: string | undefined | null): BadgeTone => {
+const getSlaTone = (slaState: string | undefined | null, configurationError?: string): BadgeTone => {
+  if (configurationError) return "danger";
   if (!slaState) return "neutral";
   const normalized = slaState.toLocaleLowerCase("vi");
   if (/(breach|quá hạn|vi phạm)/.test(normalized)) return "danger";
@@ -62,7 +63,8 @@ const Badge: React.FC<{ label: string; tone: BadgeTone; iconName: string }> = ({
   </span>
 );
 
-const getSlaLabel = (slaState: string | undefined | null): string => {
+const getSlaLabel = (slaState: string | undefined | null, configurationError?: string): string => {
+  if (configurationError) return "Cần cấu hình SLA";
   if (!slaState) return "Mới tạo";
   switch (slaState) {
     case "Breached":
@@ -162,7 +164,13 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         width: "150px",
         sortAccessor: (ticket) => ticket.slaState || "",
         render: (ticket) => (
-          <Badge label={getSlaLabel(ticket.slaState)} tone={getSlaTone(ticket.slaState)} iconName="Clock" />
+          <span title={ticket.slaConfigurationError}>
+            <Badge
+              label={getSlaLabel(ticket.slaState, ticket.slaConfigurationError)}
+              tone={getSlaTone(ticket.slaState, ticket.slaConfigurationError)}
+              iconName="Clock"
+            />
+          </span>
         ),
       },
       {
@@ -295,7 +303,13 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
             <span className={styles.summary}>{ticket.summary}</span>
             <span className={styles.cardMeta}>
               <span>{ticket.assigneeEmail || "Chưa gán chuyên viên"}</span>
-              <Badge label={`SLA: ${ticket.slaState || "Mới tạo"}`} tone={getSlaTone(ticket.slaState)} iconName="Clock" />
+              <span title={ticket.slaConfigurationError}>
+                <Badge
+                  label={`SLA: ${getSlaLabel(ticket.slaState, ticket.slaConfigurationError)}`}
+                  tone={getSlaTone(ticket.slaState, ticket.slaConfigurationError)}
+                  iconName="Clock"
+                />
+              </span>
             </span>
           </button>
         ))}

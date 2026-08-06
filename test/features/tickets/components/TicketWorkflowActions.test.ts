@@ -13,6 +13,10 @@ jest.mock("@core/ui/fields", () => {
   };
 });
 jest.mock("@core/ui/InlineAlert", () => ({ InlineAlert: () => null }));
+jest.mock("@core/ui/SidePanel", () => {
+  const ReactRenderer = require("react");
+  return { SidePanel: (props: any) => props.isOpen ? ReactRenderer.createElement("side-panel", props, props.children) : null };
+});
 
 import { TicketWorkflowActions } from "@features/tickets/components/TicketWorkflowActions/TicketWorkflowActions";
 import type { ITicket } from "@features/tickets";
@@ -28,31 +32,35 @@ const ticket: ITicket = {
 };
 
 describe("TicketWorkflowActions", () => {
-  it("submits selected triage values through the injected command", async () => {
-    const onTriage = jest.fn().mockResolvedValue(undefined);
+  it("opens the real worklog form for an InProgress ticket", async () => {
+    const onWorklog = jest.fn().mockResolvedValue(undefined);
     const renderer = create(React.createElement(TicketWorkflowActions, {
       ticket,
       availableStatuses: [],
-      triageOptions: [
-        { key: "101:3", label: "DV-01 · High", supportProjectId: 101, severityId: 3, severity: "High" },
-        { key: "102:2", label: "DV-02 · Major", supportProjectId: 102, severityId: 2, severity: "Major" },
-      ],
-      categoryOptions: [{ id: 501, label: "Network" }, { id: 502, label: "Hardware" }],
-      assetOptions: [{ id: 1001, label: "ASSET-N-001", supportProjectId: 101 }, { id: 1002, label: "ASSET-C-001", supportProjectId: 102 }],
-      onTriage,
+      capabilities: { canWorklog: true },
+      onWorklog,
     }));
 
-    const root = renderer.root;
-    await act(async () => { root.findByProps({ "aria-label": "Dự án và mức độ xử lý" }).props.onChange("102:2"); });
-    await act(async () => { root.findByProps({ "aria-label": "Danh mục hỗ trợ" }).props.onChange("502"); });
-    await act(async () => { root.findByProps({ "aria-label": "Tài sản liên quan" }).props.onChange("1002"); });
-    await act(async () => { root.findByProps({ label: "Phân loại" }).props.onClick(); });
-
-    expect(onTriage).toHaveBeenCalledWith({ severityId: 2, severity: "Major", supportProjectId: 102, categoryId: 502, assetId: 1002 });
+    const worklogButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "AddNotes");
+    expect(worklogButton).toBeDefined();
+    await act(async () => {
+      worklogButton?.props.onClick();
+    });
+    expect(renderer.root.findAllByType("textarea")).toHaveLength(1);
   });
 
-  it("does not render a dead triage dropdown when no eligible SLA policy was injected", () => {
-    const renderer = create(React.createElement(TicketWorkflowActions, { ticket, availableStatuses: [], onTriage: jest.fn() }));
-    expect(renderer.root.findAllByProps({ "aria-label": "Dự án và mức độ xử lý" })).toHaveLength(0);
+  it("opens triage from the action button without requiring legacy project dropdown data", async () => {
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket,
+      availableStatuses: [],
+      onTriage: jest.fn(),
+    }));
+
+    const triageButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Tag");
+    expect(triageButton).toBeDefined();
+    await act(async () => {
+      triageButton?.props.onClick();
+    });
+    expect(renderer.root.findAll((node) => String(node.type) === "dropdown-field").length).toBeGreaterThan(0);
   });
 });

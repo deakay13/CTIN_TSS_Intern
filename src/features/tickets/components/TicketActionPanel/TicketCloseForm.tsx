@@ -7,7 +7,7 @@ import styles from "./TicketActionPanel.module.scss";
 export interface ITicketCloseFormProps {
   ticket: ITicket;
   onBack(): void;
-  onCloseTicket?(ticketId: any, closureNote: string): Promise<void> | void;
+  onCloseTicket?(ticketId: number | string, closureNote: string): Promise<void> | void;
   onSuccess(message: string): void;
   onError(message: string): void;
 }

@@ -62,7 +62,10 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   onSubmit,
   onCancel,
 }) => {
-  const activeProjectId = initialValues.supportProjectId ?? initialValues.projectId;
+  const [activeCustomerId, setActiveCustomerId] = React.useState<number | undefined>(initialValues.customerId);
+  const [activeProjectId, setActiveProjectId] = React.useState<number | undefined>(
+    initialValues.supportProjectId ?? initialValues.projectId,
+  );
 
   const catalog = useTicketFormCatalog({
     catalogAdapter,
@@ -72,8 +75,17 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     severityOptions,
     priorityOptions,
     ticketTypeOptions,
+    activeCustomerId,
     activeProjectId,
   });
+
+  const resolveSlaConfiguration = React.useCallback(
+    (projectId: number, severityId: number) => {
+      if (!catalogAdapter) return Promise.reject(new Error("SLA configuration gateway is not configured for Ticket creation."));
+      return catalogAdapter.resolveSlaConfiguration(projectId, severityId);
+    },
+    [catalogAdapter],
+  );
 
   const vm = useTicketFormVM({
     initialValues,
@@ -83,11 +95,22 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     severityOptions: catalog.severities,
     priorityOptions: catalog.priorities,
     ticketTypeOptions: catalog.ticketTypes,
+    resolveSlaConfiguration,
     onSubmit,
     onCancel,
   });
 
   const isSubmitting = externalIsSubmitting || vm.isSubmitting;
+
+  const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
+    if (field === "customerId") {
+      setActiveCustomerId(value as number | undefined);
+      setActiveProjectId(undefined);
+    } else if (field === "supportProjectId" || field === "projectId") {
+      setActiveProjectId(value as number | undefined);
+    }
+    vm.handleScopeChange(field, value);
+  };
 
   const requestValues: ITicketRequestValues = {
     summary: vm.values.summary,
@@ -96,6 +119,18 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     requesterEmail: vm.values.requesterEmail,
     source: vm.values.source,
   };
+
+  const severityConfigurationMessage = React.useMemo(() => {
+    if (!activeProjectId || catalog.isLoadingSeverities || catalog.severities.length > 0) return undefined;
+    const issue = catalog.severityConfigurationIssues[0];
+    return issue ? formatSeverityConfigurationIssue(issue.code) : "Dự án chưa có cấu hình SLA Published theo mức độ nghiêm trọng.";
+  }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
+
+  const severityConfigurationWarning = React.useMemo(() => {
+    if (!activeProjectId || catalog.isLoadingSeverities || catalog.severities.length === 0) return undefined;
+    const issue = catalog.severityConfigurationIssues[0];
+    return issue ? `Một số Severity chưa khả dụng: ${formatSeverityConfigurationIssue(issue.code)}` : undefined;
+  }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
 
   return (
     <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>
@@ -108,6 +143,18 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
 
       {vm.submitError && (
         <InlineAlert type="error" message={vm.submitError} />
+      )}
+
+      {catalog.error && (
+        <div className={styles.noticeMargin}>
+          <InlineAlert type="error" message={`Không thể tải danh mục Ticket: ${catalog.error}`} />
+          <ActionButton
+            iconName="Refresh"
+            label="Tải lại danh mục"
+            onClick={catalog.retry}
+            variant="ghost"
+          />
+        </div>
       )}
 
       {/* Nhóm 1: Thông tin yêu cầu & Đính kèm */}
@@ -133,7 +180,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         isLoadingProjects={catalog.isLoadingProjects}
         isLoadingDevices={catalog.isLoadingDevices}
         canOverrideScope={canOverrideScope}
-        onChange={(field, value) => vm.handleScopeChange(field, value)}
+        onChange={handleScopeChange}
         projects={catalog.projects}
         values={{
           customerId: vm.values.customerId,
@@ -152,6 +199,10 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         onChange={(field, value) => vm.updateField(field, value)}
         priorities={catalog.priorities}
         severities={catalog.severities}
+        severityConfigurationMessage={severityConfigurationMessage}
+        severityConfigurationWarning={severityConfigurationWarning}
+        severityDisabled={!activeProjectId}
+        severityLoading={catalog.isLoadingSeverities}
         ticketTypes={catalog.ticketTypes}
         values={{ severityId: vm.values.severityId, priority: vm.values.priority, ticketType: vm.values.ticketType }}
       />
@@ -193,3 +244,15 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     </form>
   );
 };
+
+function formatSeverityConfigurationIssue(code: string): string {
+  switch (code) {
+    case "NotEffective": return "Cấu hình SLA của dự án chưa có hiệu lực tại thời điểm hiện tại.";
+    case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Published.";
+    case "SeverityMismatch": return "Severity của mapping không khớp với SLA Definition.";
+    case "PriorityConflict": return "Có nhiều SLA cùng mức ưu tiên cho Project và Severity này.";
+    case "MissingCalendar": return "SLA Definition chưa được cấu hình lịch làm việc.";
+    case "NoMapping":
+    default: return "Dự án chưa có cấu hình SLA Published theo mức độ nghiêm trọng.";
+  }
+}

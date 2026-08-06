@@ -43,12 +43,12 @@ describe("TicketUiAdapters", () => {
   describe("mapCanonicalStatusToUiStatus", () => {
     it("maps canonical statuses to legacy UI TicketStatus tokens accurately", () => {
       expect(mapCanonicalStatusToUiStatus("New")).toBe("New");
-      expect(mapCanonicalStatusToUiStatus("Triage")).toBe("Triaged");
+      expect(mapCanonicalStatusToUiStatus("Triage")).toBe("Triage");
       expect(mapCanonicalStatusToUiStatus("Assigned")).toBe("Assigned");
       expect(mapCanonicalStatusToUiStatus("InProgress")).toBe("InProgress");
-      expect(mapCanonicalStatusToUiStatus("Waiting")).toBe("PendingCustomer");
+      expect(mapCanonicalStatusToUiStatus("Waiting")).toBe("Waiting");
       expect(mapCanonicalStatusToUiStatus("Resolved")).toBe("Resolved");
-      expect(mapCanonicalStatusToUiStatus("PendingApproval")).toBe("Resolved");
+      expect(mapCanonicalStatusToUiStatus("PendingApproval")).toBe("PendingApproval");
       expect(mapCanonicalStatusToUiStatus("Closed")).toBe("Closed");
       expect(mapCanonicalStatusToUiStatus("Cancelled")).toBe("Cancelled");
     });
@@ -105,6 +105,7 @@ describe("TicketUiAdapters", () => {
           requesterEmail: "test@test.vn",
           customerId: undefined,
           supportProjectId: 20,
+          serial: "",
           severityId: 2,
           priority: "P2",
           ticketType: "Incident",
@@ -155,6 +156,31 @@ describe("TicketUiAdapters", () => {
       expect(passedCommand?.idempotencyKey).toBe("fixed-idemp-456");
     });
 
+    it("reuses the idempotency identity when the same payload is retried", async () => {
+      const commands: ICreateTicketCommand[] = [];
+      const idGenerator = jest.fn()
+        .mockReturnValueOnce({ correlationId: "retry-corr", idempotencyKey: "retry-idemp" })
+        .mockReturnValueOnce({ correlationId: "wrong-corr", idempotencyKey: "wrong-idemp" });
+      const runtime: ITicketUiRuntime = {
+        commandService: {
+          create: jest.fn().mockImplementation((command: ICreateTicketCommand) => {
+            commands.push(command);
+            return Promise.resolve({ ok: false, code: "DependencyUnavailable", message: "SLA failed" });
+          }),
+        } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        idGenerator,
+      };
+      const adapter = new TicketCreateAdapter(runtime);
+      const values = { summary: "Retry", description: "Same payload", source: "Portal" as const, requesterEmail: "user@customer.vn", customerId: 10, supportProjectId: 20, serial: "", severityId: 2, priority: "P2", ticketType: "Incident" };
+      await expect(adapter.createTicket(values)).rejects.toThrow("SLA failed");
+      await expect(adapter.createTicket(values)).rejects.toThrow("SLA failed");
+      expect(idGenerator).toHaveBeenCalledTimes(1);
+      expect(commands.map((command) => command.idempotencyKey)).toEqual(["retry-idemp", "retry-idemp"]);
+    });
+
     it("throws appropriate UI error on command failure", async () => {
       const mockCommandService = {
         create: jest.fn().mockResolvedValue({
@@ -180,6 +206,7 @@ describe("TicketUiAdapters", () => {
           requesterEmail: "user@customer.vn",
           customerId: 10,
           supportProjectId: 20,
+          serial: "",
           severityId: 2,
           priority: "P1",
           ticketType: "Incident",
@@ -262,6 +289,39 @@ describe("TicketUiAdapters", () => {
       expect(passedTeamId).toBe(5);
       expect(passedInput?.search).toBe("Router");
       expect(passedInput?.status).toBe("New");
+    });
+
+    it("keeps the queue available and exposes an SLA configuration failure on the affected Ticket", async () => {
+      const mockQueryService = {
+        getTeamQueue: jest.fn().mockResolvedValue({
+          items: [sampleReadModel],
+          page: 1,
+          pageSize: 20,
+          hasNextPage: false,
+        }),
+      } as any;
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: mockQueryService,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        slaReadGateway: {
+          get: jest.fn().mockRejectedValue(new Error("SLA Definition #10 is not Published.")),
+        } as any,
+      };
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+      try {
+        const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
+
+        expect(queue).toHaveLength(1);
+        expect(queue[0].slaConfigurationError).toBe("SLA Definition #10 is not Published.");
+        expect(errorSpy).toHaveBeenCalledWith(
+          "[TKT_SLA_CONFIGURATION] Ticket #100: SLA Definition #10 is not Published.",
+        );
+      } finally {
+        errorSpy.mockRestore();
+      }
     });
   });
 

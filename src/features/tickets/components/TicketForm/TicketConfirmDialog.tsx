@@ -58,23 +58,23 @@ export const TicketConfirmDialog: React.FC<ITicketConfirmDialogProps> = ({
             </tr>
             <tr>
               <th>Mức độ nghiêm trọng</th>
-              <td>{summary.severityLabel || "Thường"}</td>
+              <td>{summary.severityLabel || "—"}</td>
             </tr>
             <tr>
               <th>Mức ưu tiên</th>
-              <td>{summary.priorityLabel || "P3"}</td>
+              <td>{summary.priorityLabel || "—"}</td>
             </tr>
             <tr>
               <th>Loại phiếu</th>
-              <td>{summary.ticketTypeLabel || "Incident"}</td>
+              <td>{summary.ticketTypeLabel || "—"}</td>
             </tr>
             <tr>
               <th>SLA áp dụng</th>
-              <td>{summary.slaName || "SLA Standard (Cam kết chuẩn)"}</td>
+              <td>{summary.slaName || "Chưa xác định"}</td>
             </tr>
             <tr>
               <th>Nhóm đề xuất</th>
-              <td>{summary.recommendedTeam || "Network & Infrastructure Support"}</td>
+              <td>{summary.recommendedTeam || "Chưa xác định"}</td>
             </tr>
             {summary.isOverride && (
               <tr>

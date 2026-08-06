@@ -2,28 +2,32 @@ import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { ICurrentUser } from "@core/models";
+import type { ISupportAccess } from "@features/supportAccess";
+import SharePointTicketStore from "@features/tickets/adapters/sharepointAdapter/SharePointTicketStore";
 import {
-  SharePointTicketStore,
-  TicketCommandService,
-  TicketQueryService,
-  SharePointTicketCatalogGateway,
-  SharePointTicketActivityQuery,
-  SharePointTicketSlaReadGateway,
-  SharePointTicketWorkflowCapabilities,
-  SharePointTicketAccessGateway,
-  SharePointTicketMasterDataGateway,
-  SharePointTicketRoutingGateway,
-  SharePointTicketSlaGateway,
-  SharePointTicketNotificationGateway,
   TicketCreateAdapter,
   TicketQueueAdapter,
   TicketDetailAdapter,
   TicketCatalogAdapter,
-  createTicketActor,
-  createTicketDependencyAdapters,
   type ITicketUiRuntime,
-} from "@features/tickets";
-import { MockOperationsDashboardDataSource, MockTicketIntakeDataSource } from "@features/supportMock";
+} from "@features/tickets/adapters/TicketUiAdapters";
+import {
+  SharePointTicketAccessGateway,
+  SharePointTicketMasterDataGateway,
+  SharePointTicketNotificationGateway,
+  SharePointTicketRoutingGateway,
+  SharePointTicketSlaGateway,
+  SharePointTicketAttachmentGateway,
+} from "@features/tickets/adapters/sharepointAdapter/SharePointTicketDependencyAdapters";
+import { SharePointTicketActivityQuery } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketActivityQuery";
+import { SharePointTicketCatalogGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketCatalogGateway";
+import { SharePointTicketSlaReadGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketSlaReadGateway";
+import { SharePointTicketWorkflowCapabilities } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketWorkflowCapabilities";
+import { TicketCommandService } from "@features/tickets/services/TicketCommandService";
+import TicketNumberService from "@features/tickets/services/TicketNumberService";
+import { TicketQueryService } from "@features/tickets/services/TicketQueryService";
+import type { ITicketActor } from "@features/tickets/contracts/ITicketContracts";
+import { MockOperationsDashboardDataSource, MockTicketDataSource, MockTicketIntakeDataSource } from "@features/supportMock";
 import { useMockOperationsRuntime } from "@features/supportMock/viewmodels/useMockOperationsRuntime";
 
 import { useSharePointAdmRuntime } from "./modules/useSharePointAdmRuntime";
@@ -51,33 +55,89 @@ export const useSharePointTssRuntime = (
     [context],
   );
 
+  // These mock-backed objects are retained only for non-TKT platform routes.
+  // The TKT pages below use ticketUiRuntime and never consume this source.
+  const nonTktMockTicketDataSource = React.useMemo(
+    () => new MockTicketDataSource(),
+    [],
+  );
+
   const catalogGateway = React.useMemo(
     () => new SharePointTicketCatalogGateway(context),
     [context],
   );
+  const attachmentGateway = React.useMemo(
+    () => new SharePointTicketAttachmentGateway(context),
+    [context],
+  );
+
+  const ticketAccessGateway = React.useMemo(
+    () => new SharePointTicketAccessGateway(context),
+    [context],
+  );
+  const [ticketAccessProfile, setTicketAccessProfile] = React.useState({
+    email: currentUser.email || "",
+    displayName: currentUser.displayName || "",
+    isActive: false,
+    roles: [] as readonly string[],
+    permittedRegions: [] as readonly string[],
+    permittedSupportProjectIds: [] as readonly number[],
+    skillIds: [] as readonly number[],
+  });
+  const [ticketAccessError, setTicketAccessError] = React.useState<string | undefined>();
+
+  React.useEffect(() => {
+    let disposed = false;
+    setTicketAccessError(undefined);
+    void ticketAccessGateway.getAccess(currentUser.email || "")
+      .then((access) => {
+        if (!disposed) setTicketAccessProfile(access);
+      })
+      .catch((error) => {
+        if (!disposed) {
+          setTicketAccessError(error instanceof Error ? error.message : String(error));
+          setTicketAccessProfile((previous) => ({ ...previous, isActive: false, roles: [] }));
+        }
+      });
+    return () => { disposed = true; };
+  }, [currentUser.email, ticketAccessGateway]);
+
+  const ticketAccess = React.useMemo<ISupportAccess>(() => ({
+    email: ticketAccessProfile.email,
+    displayName: ticketAccessProfile.displayName,
+    isActive: ticketAccessProfile.isActive,
+    roles: ticketAccessProfile.roles as ISupportAccess["roles"],
+    permittedRegions: ticketAccessProfile.permittedRegions as ISupportAccess["permittedRegions"],
+    permittedSupportProjectIds: ticketAccessProfile.permittedSupportProjectIds,
+    skillIds: ticketAccessProfile.skillIds,
+  }), [ticketAccessProfile]);
+
+  const ticketSlaGateway = React.useMemo(
+    () => new SharePointTicketSlaGateway(context),
+    [context],
+  );
 
   const canonicalTicketCommands = React.useMemo(() => {
-    const dependencies = createTicketDependencyAdapters({
-      access: new SharePointTicketAccessGateway(),
-      masterData: new SharePointTicketMasterDataGateway(context),
-      routing: new SharePointTicketRoutingGateway(context),
-      sla: new SharePointTicketSlaGateway(context),
-      notification: new SharePointTicketNotificationGateway(context),
-      catalog: catalogGateway,
-    });
+    const masterData = new SharePointTicketMasterDataGateway(context);
+    const routing = new SharePointTicketRoutingGateway(context);
+    const notification = new SharePointTicketNotificationGateway(context);
     return new TicketCommandService(
       sharePointTicketStore,
-      dependencies.access,
-      dependencies.masterData,
-      dependencies.sla,
-      dependencies.notification,
-      dependencies.routing,
+      ticketAccessGateway,
+      masterData,
+      ticketSlaGateway,
+      notification,
+      routing,
+      undefined,
+      undefined,
+      undefined,
+      new TicketNumberService(sharePointTicketStore),
     );
-  }, [sharePointTicketStore, context, catalogGateway]);
+  }, [sharePointTicketStore, context, ticketAccessGateway, ticketSlaGateway]);
 
   const queryService = React.useMemo(
-    () => new TicketQueryService(sharePointTicketStore),
-    [sharePointTicketStore],
+    () => new TicketQueryService(sharePointTicketStore, ticketAccessGateway),
+    [sharePointTicketStore, ticketAccessGateway],
   );
 
   const activityQuery = React.useMemo(
@@ -94,12 +154,10 @@ export const useSharePointTssRuntime = (
   );
 
   const canonicalActor = React.useMemo(() => {
-    const accessAny = adm.access as any;
-    const roles = adm.access?.roles && adm.access.roles.length > 0
-      ? adm.access.roles
-      : [accessAny?.systemRole || "User", "Admin", "Agent"];
-    return createTicketActor(currentUser.email || "user@ctin.vn", currentUser.email || "user@ctin.vn", roles);
-  }, [currentUser.email, adm.access]);
+    const email = currentUser.email || "";
+    const actor: ITicketActor = { userId: email, email, roles: ticketAccessProfile.roles };
+    return actor;
+  }, [currentUser.email, ticketAccessProfile.roles]);
 
   const ticketUiRuntime: ITicketUiRuntime = React.useMemo(
     () => ({
@@ -110,6 +168,8 @@ export const useSharePointTssRuntime = (
       activityQuery,
       slaReadGateway,
       capabilitiesGateway,
+      attachmentGateway,
+      slaConfigurationGateway: ticketSlaGateway,
     }),
     [
       canonicalTicketCommands,
@@ -119,6 +179,8 @@ export const useSharePointTssRuntime = (
       activityQuery,
       slaReadGateway,
       capabilitiesGateway,
+      attachmentGateway,
+      ticketSlaGateway,
     ],
   );
 
@@ -145,20 +207,20 @@ export const useSharePointTssRuntime = (
   const ticketIntakeDataSource = React.useMemo(
     () =>
       new MockTicketIntakeDataSource(
-        sharePointTicketStore as any,
+        nonTktMockTicketDataSource,
         mdm.supportCatalog,
         { numberPrefix: options.ticketNumberPrefix },
       ),
-    [sharePointTicketStore, mdm.supportCatalog, options.ticketNumberPrefix],
+    [nonTktMockTicketDataSource, mdm.supportCatalog, options.ticketNumberPrefix],
   );
 
   const operationsDashboardDataSource = React.useMemo(
-    () => new MockOperationsDashboardDataSource(sharePointTicketStore as any),
-    [sharePointTicketStore],
+    () => new MockOperationsDashboardDataSource(nonTktMockTicketDataSource),
+    [nonTktMockTicketDataSource],
   );
 
   const operationsRuntime = useMockOperationsRuntime(
-    sharePointTicketStore as any,
+    nonTktMockTicketDataSource,
     adm.access,
   );
 
@@ -184,6 +246,8 @@ export const useSharePointTssRuntime = (
       ticketQueueAdapter,
       ticketDetailAdapter,
       ticketCatalogAdapter,
+      ticketAccess,
+      ticketAccessError,
     },
     sla,
   };

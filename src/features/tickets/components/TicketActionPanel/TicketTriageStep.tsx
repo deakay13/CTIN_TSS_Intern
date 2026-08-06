@@ -17,6 +17,13 @@ export interface ITicketTriageStepProps {
   ticketTypes: readonly ITicketTriageOption[];
   priorityOptions?: readonly { value: string; label: string }[];
   availableTeams: readonly { value: string; label: string }[];
+  resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
+    policyCode: string;
+    slaCodeVersion: string;
+    responseMinutes: number;
+    resolutionMinutes?: number;
+  }>;
+  slaConfigurationError?: string;
   canAssign?: boolean;
   canOverrideSla?: boolean;
   onEditTicket?(): void;
@@ -32,8 +39,10 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   ticketTypes,
   priorityOptions,
   availableTeams,
+  resolveSlaConfiguration,
+  slaConfigurationError,
   canAssign = true,
-  canOverrideSla = true,
+  canOverrideSla = false,
   onEditTicket,
   onClose,
   onSubmitTriage,
@@ -45,6 +54,8 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
     technologies,
     ticketTypes,
     availableTeams,
+    resolveSlaConfiguration,
+    slaConfigurationError,
     onSubmitTriage,
   });
 
@@ -59,7 +70,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
     );
   }
 
-  const projectCodeDisplay = ticket.projectSnapshot?.code || ticket.projectSnapshot?.name || (ticket as any).projectCode || (ticket as any).projectName || "Hợp đồng Dự án";
+  const projectCodeDisplay = ticket.projectSnapshot?.code || ticket.projectSnapshot?.name || "—";
 
   return (
     <div className={styles.stepContentBox}>
@@ -70,7 +81,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
       <TicketTechnicalClassificationForm
         disabled={vm.isSubmitting}
         errors={vm.errors}
-        onChange={(field: any, val: any) => vm.updateField(field, val)}
+        onChange={(field, val) => vm.updateField(field as keyof ITriageFormValues, val as ITriageFormValues[keyof ITriageFormValues])}
         originalSeverityId={ticket.severityId}
         originalSeverityLabel={ticket.severity}
         priorityOptions={priorityOptions}
@@ -91,11 +102,15 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
       <TicketSlaCheckCard
         canOverrideSla={canOverrideSla}
         disabled={vm.isSubmitting}
+        invalidMessage={slaConfigurationError || vm.slaResolutionError}
         isOverrideSla={vm.values.isOverrideSla}
         onOverrideSlaChange={(field, val) => vm.updateField(field, val)}
         overrideSlaReason={vm.values.overrideSlaReason}
         sourceProjectCode={projectCodeDisplay}
         status={vm.slaCheckStatus}
+        slaName={vm.slaResolution ? `${vm.slaResolution.policyCode} v${vm.slaResolution.slaCodeVersion}` : undefined}
+        firstResponseTarget={vm.slaResolution ? `${vm.slaResolution.responseMinutes} phút` : undefined}
+        resolutionTarget={vm.slaResolution?.resolutionMinutes ? `${vm.slaResolution.resolutionMinutes} phút` : undefined}
       />
 
       {/* 4. Đề xuất Định tuyến ADM */}

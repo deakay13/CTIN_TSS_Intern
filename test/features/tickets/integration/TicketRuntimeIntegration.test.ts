@@ -92,11 +92,11 @@ describe("TicketRuntimeIntegration Suite", () => {
   });
 
   describe("2. Queue Page Adapter Integration", () => {
-    it("delegates active queue requests to queryService.getMyTickets with queryInput", async () => {
+    it("delegates team queue requests to queryService.getTeamQueue with queryInput", async () => {
       let passedInput: ITicketQueryInput | undefined;
 
       const mockQueryService = {
-        getMyTickets: jest.fn().mockImplementation((_actor, input) => {
+        getTeamQueue: jest.fn().mockImplementation((_actor, _teamId, input) => {
           passedInput = input;
           return Promise.resolve({
             items: [mockReadModel],
@@ -122,7 +122,7 @@ describe("TicketRuntimeIntegration Suite", () => {
         pageSize: 20,
       });
 
-      expect(mockQueryService.getMyTickets).toHaveBeenCalledWith(mockActor, expect.any(Object));
+      expect(mockQueryService.getTeamQueue).toHaveBeenCalledWith(mockActor, undefined, expect.any(Object));
       expect(passedInput?.search).toBe("Outage");
       expect(passedInput?.status).toBe("New");
       expect(items).toHaveLength(1);
@@ -271,7 +271,7 @@ describe("TicketRuntimeIntegration Suite", () => {
     it("SharePointTicketStore fails cleanly when ETag is missing for update", async () => {
       const store = new SharePointTicketStore(null as any);
       await expect(store.update(1, {}, undefined)).rejects.toThrow(
-        "Expected ETag is required for SharePoint ticket update.",
+        "ConcurrencyConflict: expected SharePoint ETag is required for Ticket updates.",
       );
     });
   });
@@ -295,10 +295,11 @@ describe("TicketRuntimeIntegration Suite", () => {
         Description: "SharePoint test description",
         Channel: "Portal",
         Status: "New",
+        ApprovalStatus: "NotRequired",
         RequesterEmail: "sp@customer.com",
-        CustomerId: 10,
-        ProjectId: 20,
-        SeverityId: 1,
+        CustomerId: { Id: 10, Title: "Customer 10" },
+        ProjectId: { Id: 20, Title: "Project 20" },
+        SeverityId: { Id: 1, Title: "S1" },
         Priority: "P1",
         TicketType: "Incident",
         Created: "2026-08-04T10:00:00Z",
@@ -345,4 +346,3 @@ describe("TicketRuntimeIntegration Suite", () => {
     });
   });
 });
-

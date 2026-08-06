@@ -9,7 +9,10 @@ jest.mock("@core/ui/Toast", () => ({
   useToast: () => ({ success: jest.fn(), error: jest.fn() }),
 }));
 
-jest.mock("@core/ui/buttons", () => ({ ActionButton: () => null }));
+jest.mock("@core/ui/buttons", () => {
+  const ReactRenderer = require("react");
+  return { ActionButton: (props: any) => ReactRenderer.createElement("button", props, props.label) };
+});
 jest.mock("@core/ui/fields", () => ({ DropdownField: () => null }));
 jest.mock("@core/ui/InlineAlert", () => {
   const ReactRenderer = require("react");
@@ -49,6 +52,7 @@ describe("TicketIntakeRoutePage", () => {
         priority: "P2",
         ticketType: "Incident",
         severity: "Medium",
+        serial: "",
       },
       supportCustomers: [{ id: 20, label: "Customer A" }],
       supportProjects: [{ id: 10, label: "Project A", customerId: 20 }],
@@ -58,6 +62,9 @@ describe("TicketIntakeRoutePage", () => {
 
     await act(async () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
+    });
+    await act(async () => {
+      renderer.root.findByProps({ iconName: "Accept" }).props.onClick();
     });
 
     expect(navigate).toHaveBeenCalledWith("/tickets/8");

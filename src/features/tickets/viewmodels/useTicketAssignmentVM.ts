@@ -25,12 +25,12 @@ export const useTicketAssignmentVM = ({
   proposedTeamId,
   onSubmitAssignment,
 }: IUseTicketAssignmentVMOptions) => {
-  const initialProposedTeamId = proposedTeamId || (ticket as any).selectedRoutingTeamId || ticket.assignedTeamId;
+  const initialProposedTeamId = proposedTeamId || ticket.assignedTeamId;
 
   const [values, setValues] = React.useState<IAssignmentFormValues>(() => ({
-    assignedTeamId: initialProposedTeamId || (availableTeams[0]?.value ?? ""),
-    primaryAssigneeId: (ticket as any).primaryAssigneeId || ticket.assigneeEmail || "",
-    collaboratorIds: (ticket as any).collaboratorIds || [],
+    assignedTeamId: initialProposedTeamId || "",
+    primaryAssigneeId: ticket.assigneeEmail || "",
+    collaboratorIds: [],
     proposedTeamId: initialProposedTeamId,
     teamChangeReason: "",
   }));
@@ -39,11 +39,11 @@ export const useTicketAssignmentVM = ({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   React.useEffect(() => {
-    const effectiveProposed = proposedTeamId || (ticket as any).selectedRoutingTeamId || ticket.assignedTeamId;
+    const effectiveProposed = proposedTeamId || ticket.assignedTeamId;
     setValues((prev) => ({
       ...prev,
-      assignedTeamId: prev.assignedTeamId || effectiveProposed || (availableTeams[0]?.value ?? ""),
-      primaryAssigneeId: (ticket as any).primaryAssigneeId || ticket.assigneeEmail || prev.primaryAssigneeId,
+      assignedTeamId: prev.assignedTeamId || effectiveProposed || "",
+      primaryAssigneeId: ticket.assigneeEmail || prev.primaryAssigneeId,
       proposedTeamId: effectiveProposed,
     }));
   }, [ticket, proposedTeamId]);
@@ -61,10 +61,10 @@ export const useTicketAssignmentVM = ({
 
     // Nếu dữ liệu member có thông tin teamId/supportTeamId -> lọc theo teamId. Nếu không có -> hiển thị toàn bộ active members
     const membersInTeam = activeMembers.filter(
-      (m) => !m.teamId && !m.supportTeamId || String(m.teamId || m.supportTeamId) === String(values.assignedTeamId)
+      (m) => String(m.teamId || m.supportTeamId) === String(values.assignedTeamId)
     );
 
-    return membersInTeam.length > 0 ? membersInTeam : activeMembers;
+    return membersInTeam;
   }, [teamMembers, values.assignedTeamId]);
 
   // Danh sách gợi ý Collaborators (loại trừ Primary Assignee đã chọn)
@@ -79,7 +79,7 @@ export const useTicketAssignmentVM = ({
       if (field === "assignedTeamId") {
         const selectedAssigneeInNewTeam = teamMembers.find(
           (m) => String(m.userId) === String(prev.primaryAssigneeId) &&
-            (!m.teamId && !m.supportTeamId || String(m.teamId || m.supportTeamId) === String(val))
+            String(m.teamId || m.supportTeamId) === String(val)
         );
         if (!selectedAssigneeInNewTeam) {
           next.primaryAssigneeId = "";

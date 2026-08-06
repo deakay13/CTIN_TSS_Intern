@@ -69,21 +69,6 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
     return list;
   }, [severities, values.severityId, originalSeverityLabel]);
 
-  // Guarantee current technology is always present in dropdown options
-  const techOptions = React.useMemo(() => {
-    const list = technologies.map((tech) => ({
-      value: tech.label || String(tech.id),
-      label: tech.label,
-    }));
-    if (values.technology && !list.some((opt) => opt.value === values.technology)) {
-      list.push({
-        value: values.technology,
-        label: values.technology,
-      });
-    }
-    return list;
-  }, [technologies, values.technology]);
-
   // Guarantee current ticketType is always present in dropdown options
   const typeOptions = React.useMemo(() => {
     const list = ticketTypes.map((type) => ({
@@ -137,18 +122,6 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
             <span>Giá trị mới: <strong>{selectedSeverity?.label || selectedSeverity?.code || `Mức ${values.severityId}`}</strong></span>
           </div>
         )}
-
-        <DropdownField
-          disabled={disabled}
-          error={errors.technology}
-          label="Công nghệ (Technology)"
-          onChange={(val) => onChange("technology", val || "")}
-          options={techOptions}
-          placeholder="Chọn lĩnh vực công nghệ..."
-          required
-          searchable
-          value={values.technology || ""}
-        />
 
         <DropdownField
           disabled={disabled}

@@ -1,0 +1,151 @@
+import { mapSharePointTicket, mapSharePointTickets } from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointMapper";
+
+describe("mapSharePointTicket", () => {
+  it("parses persisted snapshots returned from SharePoint rich-text Note columns", () => {
+    const ticket = mapSharePointTicket({
+      Id: 30,
+      TicketCode: "TSS-REP-QA-TKT-30",
+      Subject: "Ticket rich-text snapshot",
+      Status: "New",
+      Channel: "Portal",
+      RequesterEmail: "tester02@ctin.vn",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-05T08:00:00.000Z",
+      CustomerSnapshotJson: '<div class="ExternalClass">{&quot;id&quot;:1,&quot;code&quot;:&quot;CTIN&quot;}</div>',
+      ProjectSnapshotJson: '<div class="ExternalClass">{&quot;id&quot;:2,&quot;code&quot;:&quot;DA-2026-001&quot;}</div>',
+      SlaSnapshotJson: '<div class="ExternalClass">{&quot;policyCode&quot;:&quot;SLA-STD&quot;,&quot;state&quot;:&quot;On Track&quot;}</div>',
+    });
+
+    expect(ticket.customerSnapshot).toEqual({ id: 1, code: "CTIN" });
+    expect(ticket.projectSnapshot).toEqual({ id: 2, code: "DA-2026-001" });
+    expect(ticket.slaSnapshot).toMatchObject({ policyCode: "SLA-STD", state: "On Track" });
+  });
+
+  it("parses persisted snapshots returned as HTML-encoded JSON without markup", () => {
+    const ticket = mapSharePointTicket({
+      Id: 31,
+      TicketCode: "TSS-REP-QA-TKT-31",
+      Subject: "Ticket encoded snapshot",
+      Status: "New",
+      Channel: "Portal",
+      RequesterEmail: "tester02@ctin.vn",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-05T08:00:00.000Z",
+      CustomerSnapshotJson: "&#123;&quot;id&quot;:1,&quot;code&quot;:&quot;CTIN&quot;&#125;",
+    });
+
+    expect(ticket.customerSnapshot).toEqual({ id: 1, code: "CTIN" });
+  });
+
+  it("normalizes confirmed legacy status values on read without changing canonical status values", () => {
+    const ticket = mapSharePointTicket({
+      Id: 32,
+      TicketCode: "TSS-REP-QA-TKT-32",
+      Subject: "Ticket legacy status",
+      Status: "In Progress",
+      Channel: "Portal",
+      RequesterEmail: "tester02@ctin.vn",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-05T08:00:00.000Z",
+    });
+
+    expect(ticket.status).toBe("InProgress");
+  });
+
+  it("normalizes the retired To Do status to New on read", () => {
+    const ticket = mapSharePointTicket({
+      Id: 32,
+      TicketCode: "TSS-REP-QA-TKT-32A",
+      Subject: "Ticket legacy to do status",
+      Status: "To Do",
+      Channel: "Portal",
+      RequesterEmail: "tester02@ctin.vn",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-05T08:00:00.000Z",
+    });
+
+    expect(ticket.status).toBe("New");
+  });
+
+  it("uses NotRequired for pre-approval tickets that predate ApprovalStatus", () => {
+    const ticket = mapSharePointTicket({
+      Id: 33,
+      TicketCode: "TSS-REP-QA-TKT-33",
+      Subject: "Ticket pre-approval field",
+      Status: "In Progress",
+      Channel: "Portal",
+      RequesterEmail: "tester02@ctin.vn",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      Created: "2026-08-05T08:00:00.000Z",
+    });
+
+    expect(ticket.approvalStatus).toBe("NotRequired");
+  });
+
+  it("rejects a PendingApproval ticket that has no ApprovalStatus", () => {
+    expect(() => mapSharePointTicket({
+      Id: 34,
+      TicketCode: "TSS-REP-QA-TKT-34",
+      Subject: "Ticket invalid approval state",
+      Status: "PendingApproval",
+      Channel: "Portal",
+      RequesterEmail: "tester02@ctin.vn",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      Created: "2026-08-05T08:00:00.000Z",
+    })).toThrow("PendingApproval but is missing required ApprovalStatus");
+  });
+
+  it("keeps a ticket readable when its requester email is absent", () => {
+    const ticket = mapSharePointTicket({
+      Id: 35,
+      TicketCode: "TSS-REP-QA-TKT-35",
+      Subject: "Ticket requester name only",
+      Status: "New",
+      Channel: "Portal",
+      RequesterName: "Người yêu cầu cũ",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-05T08:00:00.000Z",
+    });
+
+    expect(ticket.requesterEmail).toBeUndefined();
+    expect(ticket.requesterName).toBe("Người yêu cầu cũ");
+  });
+
+  it("reports every invalid Ticket row in one mapping audit", () => {
+    expect(() => mapSharePointTickets([
+      {
+        Id: 36,
+        TicketCode: "TSS-REP-QA-TKT-36",
+        Subject: "Invalid status",
+        Status: "Unknown",
+        Channel: "Portal",
+        CustomerIdId: 1,
+        ProjectIdId: 2,
+        ApprovalStatus: "NotRequired",
+        Created: "2026-08-05T08:00:00.000Z",
+      },
+      {
+        Id: 37,
+        TicketCode: "TSS-REP-QA-TKT-37",
+        Subject: "Missing project",
+        Status: "New",
+        Channel: "Portal",
+        CustomerIdId: 1,
+        ApprovalStatus: "NotRequired",
+        Created: "2026-08-05T08:00:00.000Z",
+      },
+    ])).toThrow("TSS-REP-QA-TKT-36: Ticket has invalid Status 'Unknown'. | TSS-REP-QA-TKT-37: Ticket is missing required lookup ProjectId.");
+  });
+});

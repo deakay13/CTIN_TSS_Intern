@@ -6,7 +6,7 @@ import styles from "./TicketActionPanel.module.scss";
 export interface ITicketResolveFormProps {
   ticket: ITicket;
   onBack(): void;
-  onResolve?(ticketId: any, summary: string, rootCauseCode?: string): Promise<void> | void;
+  onResolve?(ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string): Promise<void> | void;
   onSuccess(message: string): void;
   onError(message: string): void;
 }
@@ -26,7 +26,7 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
     if (!onResolve || !resolveSummary.trim()) return;
     setIsSubmitting(true);
     try {
-      await onResolve(ticket.id, resolveSummary, resolveRootCause);
+      await onResolve(ticket.id, resolveSummary, resolveRootCause, ticket.version);
       onSuccess("Đã hoàn tất xử lý Ticket.");
     } catch (err) {
       onError(err instanceof Error ? err.message : "Không thể hoàn tất xử lý Ticket.");

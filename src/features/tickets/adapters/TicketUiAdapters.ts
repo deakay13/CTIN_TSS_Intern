@@ -15,8 +15,9 @@ import type {
   ITicketSeverityOption,
   ITicketPriorityOption,
   ITicketTypeOption,
+  ITicketAttachmentGateway,
 } from "../contracts/ITicketDependencyGateways";
-import type { SlaState, TicketSource, TicketStatus } from "@features/supportCore";
+import type { SlaState, TicketEventType, TicketSource, TicketStatus } from "@features/supportCore";
 import type { ISupportAccess } from "@features/supportAccess";
 import type { ITicketFormValues } from "../components/TicketForm/TicketForm";
 import type {
@@ -37,6 +38,43 @@ export interface ITicketWorkflowCapabilitiesGateway {
   get(actor: ITicketActor, ticket: ITicketReadModel): Promise<Readonly<Record<string, boolean>>>;
 }
 
+export interface ITicketSlaConfigurationPreview {
+  readonly policyCode: string;
+  readonly slaCodeVersion: string;
+  readonly policyVersion: number;
+  readonly responseMinutes: number;
+  readonly onsiteMinutes?: number;
+  readonly workaroundMinutes?: number;
+  readonly resolutionMinutes?: number;
+}
+
+export type TicketSlaConfigurationIssueCode =
+  | "NoMapping"
+  | "NotEffective"
+  | "NotPublished"
+  | "SeverityMismatch"
+  | "PriorityConflict"
+  | "MissingCalendar";
+
+export interface ITicketProjectSlaCoverage {
+  readonly projectId: number;
+  readonly severities: readonly {
+    readonly id: number;
+    readonly code: string;
+    readonly level: string;
+  }[];
+  readonly issues: readonly {
+    readonly severityId?: number;
+    readonly code: TicketSlaConfigurationIssueCode;
+    readonly message: string;
+  }[];
+}
+
+export interface ITicketSlaConfigurationGateway {
+  preview(input: { projectId: number; severityId: number; occurredAt?: Date }): Promise<ITicketSlaConfigurationPreview>;
+  getProjectCoverage(input: { projectId: number; occurredAt?: Date }): Promise<ITicketProjectSlaCoverage>;
+}
+
 /** Canonical UI integration boundary seam */
 export interface ITicketUiRuntime {
   readonly commandService: ITicketCommandService;
@@ -46,32 +84,17 @@ export interface ITicketUiRuntime {
   readonly activityQuery?: ITicketActivityQuery;
   readonly slaReadGateway?: ITicketSlaReadGateway;
   readonly capabilitiesGateway?: ITicketWorkflowCapabilitiesGateway;
+  readonly attachmentGateway?: ITicketAttachmentGateway;
+  readonly slaConfigurationGateway?: ITicketSlaConfigurationGateway;
   readonly idGenerator?: () => { correlationId: string; idempotencyKey: string };
 }
 
 /** Explicit & safe status mapping from Canonical TktStatus to UI TicketStatus */
 export function mapCanonicalStatusToUiStatus(status: TktStatus): TicketStatus {
-  switch (status) {
-    case "New":
-      return "New";
-    case "Triage":
-      return "Triaged";
-    case "Assigned":
-      return "Assigned";
-    case "InProgress":
-      return "InProgress";
-    case "Waiting":
-      return "PendingCustomer";
-    case "Resolved":
-    case "PendingApproval":
-      return "Resolved";
-    case "Closed":
-      return "Closed";
-    case "Cancelled":
-      return "Cancelled";
-    default:
-      return "New";
-  }
+  // The legacy presentation model predates the canonical TKT status set.
+  // Preserve the persisted canonical value at the UI boundary instead of
+  // translating it into a legacy/mock status.
+  return status as unknown as TicketStatus;
 }
 
 /** Map ITicketReadModel from canonical service to legacy ITicket presentation model */
@@ -79,7 +102,7 @@ export function mapReadModelToTicket(readModel: ITicketReadModel): ITicket {
   return {
     id: readModel.id,
     ticketNumber: readModel.ticketCode,
-    source: (readModel.source as TicketSource) || "Portal",
+    source: readModel.source as TicketSource,
     status: mapCanonicalStatusToUiStatus(readModel.status),
     region: undefined,
     summary: readModel.subject,
@@ -97,10 +120,16 @@ export function mapReadModelToTicket(readModel: ITicketReadModel): ITicket {
     assigneeEmail: readModel.primaryAssigneeId,
     assignedTeamId: readModel.assignedTeamId,
     waitingReason: readModel.waitingReason,
+    approvalStatus: readModel.approvalStatus,
     customerSnapshot: readModel.customerSnapshot,
     projectSnapshot: readModel.projectSnapshot,
     deviceSnapshot: readModel.deviceSnapshot,
     slaSnapshot: readModel.slaSnapshot,
+    firstResponseAt: readModel.firstResponseAt,
+    onsiteAt: readModel.onsiteAt,
+    workaroundAt: readModel.workaroundAt,
+    resolvedAt: readModel.resolvedAt,
+    closedAt: readModel.closedAt,
     version: readModel.version,
   };
 }
@@ -121,6 +150,7 @@ export function mapReadModelToQueueItem(readModel: ITicketReadModel): ITicketQue
 /** Adapter for Create Ticket UI */
 export class TicketCreateAdapter implements ITicketCreationDataSource {
   private static sequence = 1;
+  private readonly createIdentityByPayload = new Map<string, { correlationId: string; idempotencyKey: string }>();
 
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
@@ -147,28 +177,41 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (!values.description?.trim()) {
       throw new Error("Vui lòng nhập mô tả chi tiết.");
     }
-    if (!values.requesterName?.trim() && !values.requesterEmail?.trim()) {
-      throw new Error("Vui lòng nhập thông tin người yêu cầu (Tên hoặc Email).");
+    if (!values.requesterEmail?.trim()) {
+      throw new Error("Theo cấu hình SharePoint hiện tại, cần nhập email người yêu cầu.");
     }
 
-    let correlationId: string;
-    let idempotencyKey: string;
-
-    if (this.runtime.idGenerator) {
-      const ids = this.runtime.idGenerator();
-      correlationId = ids.correlationId;
-      idempotencyKey = ids.idempotencyKey;
-    } else {
-      const seq = TicketCreateAdapter.sequence++;
-      correlationId = `corr-${seq}`;
-      idempotencyKey = `idemp-${seq}`;
+    const payloadIdentity = JSON.stringify({
+      subject: values.summary.trim(),
+      description: values.description.trim(),
+      source: values.source || "Portal",
+      requesterEmail: values.requesterEmail.trim().toLowerCase(),
+      requesterName: values.requesterName?.trim() || "",
+      customerId: values.customerId,
+      projectId,
+      deviceId: values.deviceId,
+      serialNumber: values.serial?.trim() || "",
+      severityId: values.severityId,
+      priority: values.priority,
+      ticketType: values.ticketType,
+      attachments: (values.attachments || []).map((item) => ({ name: item.name, size: item.size })),
+    });
+    let identity = this.createIdentityByPayload.get(payloadIdentity);
+    if (!identity) {
+      if (this.runtime.idGenerator) {
+        identity = this.runtime.idGenerator();
+      } else {
+        const seq = TicketCreateAdapter.sequence++;
+        identity = { correlationId: `corr-${seq}`, idempotencyKey: `idemp-${seq}` };
+      }
+      this.createIdentityByPayload.set(payloadIdentity, identity);
     }
 
     const command: ICreateTicketCommand = {
       actor: this.runtime.actor,
       occurredAt: new Date(),
-      correlationId,
-      idempotencyKey,
+      correlationId: identity.correlationId,
+      idempotencyKey: identity.idempotencyKey,
       subject: values.summary.trim(),
       description: values.description.trim(),
       source: values.source || "Portal",
@@ -187,12 +230,31 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
 
     if (!result.ok || !result.value) {
       const errorMessage = result.message || `Lỗi tạo Ticket (${result.code || "ValidationFailed"})`;
-      const error = new Error(errorMessage);
-      (error as any).code = result.code;
+      const error = new Error(errorMessage) as Error & { code?: string };
+      error.code = result.code;
       throw error;
     }
 
-    return mapReadModelToTicket(result.value);
+    const ticket = mapReadModelToTicket(result.value);
+    const attachments = values.attachments || [];
+    if (attachments.length === 0) {
+      this.createIdentityByPayload.delete(payloadIdentity);
+      return ticket;
+    }
+    if (!this.runtime.attachmentGateway) {
+      throw new Error("Ticket attachment storage is not configured.");
+    }
+    const uploaded = await Promise.all(attachments.map(async (attachment) => {
+      if (attachment.linkUrl) {
+        throw new Error(`Attachment link '${attachment.name}' cannot be stored in native SharePoint attachments.`);
+      }
+      if (!attachment.file) {
+        throw new Error(`Attachment '${attachment.name}' has no file content.`);
+      }
+      return this.runtime.attachmentGateway!.upload(ticket.id, attachment.name, attachment.file);
+    }));
+    this.createIdentityByPayload.delete(payloadIdentity);
+    return { ...ticket, attachments: uploaded };
   }
 }
 
@@ -262,9 +324,24 @@ export class TicketCatalogAdapter {
     return this.runtime.catalogGateway.resolveDeviceBySerial(serialNumber);
   }
 
-  public async loadSeverities(): Promise<readonly IFormSeverityOption[]> {
-    const severities = await this.runtime.catalogGateway.getSeverities();
-    return mapCatalogSeverities(severities);
+  public async loadSeverities(projectId?: number): Promise<readonly IFormSeverityOption[]> {
+    if (!projectId) return [];
+    if (!this.runtime.slaConfigurationGateway) {
+      throw new Error("SLA configuration gateway is not configured for Ticket creation.");
+    }
+    const coverage = await this.runtime.slaConfigurationGateway.getProjectCoverage({ projectId });
+    return coverage.severities.map((severity) => ({
+      id: severity.id,
+      code: severity.code,
+      label: severity.level || severity.code,
+    }));
+  }
+
+  public async loadProjectSlaCoverage(projectId: number): Promise<ITicketProjectSlaCoverage> {
+    if (!this.runtime.slaConfigurationGateway) {
+      throw new Error("SLA configuration gateway is not configured for Ticket creation.");
+    }
+    return this.runtime.slaConfigurationGateway.getProjectCoverage({ projectId });
   }
 
   public async loadPriorities(): Promise<readonly IFormPriorityOption[]> {
@@ -283,6 +360,40 @@ export class TicketCatalogAdapter {
     }
     return [];
   }
+
+  public async resolveSlaConfiguration(projectId: number, severityId: number): Promise<ITicketSlaConfigurationPreview> {
+    if (!this.runtime.slaConfigurationGateway) {
+      throw new Error("SLA configuration gateway is not configured for Ticket creation.");
+    }
+    return this.runtime.slaConfigurationGateway.preview({ projectId, severityId });
+  }
+
+  public async loadTeamMembers(teamId?: number): Promise<readonly {
+    userId: string;
+    userName: string;
+    userEmail: string;
+    activeTicketCount: number;
+    waitingTicketCount: number;
+    slaRiskCount: number;
+    totalOpenTickets: number;
+    teamId: number;
+    isActive: boolean;
+  }[]> {
+    const gateway = this.runtime.catalogGateway as ITicketCatalogGateway & {
+      getTeamMembers?: (selectedTeamId?: number) => Promise<readonly {
+        userId: string;
+        userName: string;
+        userEmail: string;
+        activeTicketCount: number;
+        waitingTicketCount: number;
+        slaRiskCount: number;
+        totalOpenTickets: number;
+        teamId: number;
+        isActive: boolean;
+      }[]>;
+    };
+    return gateway.getTeamMembers ? gateway.getTeamMembers(teamId) : [];
+  }
 }
 
 /** Adapter for Ticket Queue UI */
@@ -295,7 +406,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
     options?: {
       teamId?: number;
       search?: string;
-      status?: TktStatus;
+      status?: TktStatus | readonly TktStatus[];
       page?: number;
       pageSize?: number;
     },
@@ -313,7 +424,28 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
         ? await this.runtime.queryService.getMyTickets(this.runtime.actor, queryInput)
         : await this.runtime.queryService.getTeamQueue(this.runtime.actor, options?.teamId, queryInput);
 
-    let items = page.items.map(mapReadModelToQueueItem);
+    let items = await Promise.all(page.items.map(async (readModel) => {
+      let slaSnapshot = readModel.slaSnapshot;
+      let slaConfigurationError: string | undefined;
+
+      if (this.runtime.slaReadGateway) {
+        try {
+          slaSnapshot = await this.runtime.slaReadGateway.get(readModel.id);
+        } catch (error) {
+          slaConfigurationError = getErrorMessage(error);
+          // A malformed or unpublished SLA configuration belongs to one Ticket.
+          // Keep the queue usable and expose the exact per-ticket failure to the UI.
+          console.error(`[TKT_SLA_CONFIGURATION] Ticket #${readModel.id}: ${slaConfigurationError}`);
+        }
+      }
+
+      const current = slaSnapshot ? { ...readModel, slaSnapshot } : readModel;
+      return {
+        ...mapReadModelToQueueItem(current),
+        slaConfigurationError,
+        workflowCapabilities: await getWorkflowCapabilities(this.runtime, current),
+      };
+    }));
 
     if ((queueKind as string) === "sla_risk") {
       items = items.filter(
@@ -323,11 +455,15 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
           item.slaState === "Warning",
       );
     } else if ((queueKind as string) === "pending_approval") {
-      items = items.filter((item) => (item.status as string) === "PendingApproval" || item.status === "Resolved");
+      items = items.filter((item) => (item.status as string) === "PendingApproval");
     }
 
     return items;
   }
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** Adapter for Ticket Detail UI */
@@ -335,9 +471,14 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
   public async loadTicket(ticketId: number): Promise<ITicket | undefined> {
-    const readModel = await this.runtime.queryService.getDetail(ticketId);
+    const readModel = await this.runtime.queryService.getDetail(ticketId, this.runtime.actor);
     if (!readModel) return undefined;
-    return mapReadModelToTicket(readModel);
+    const slaSnapshot = this.runtime.slaReadGateway
+      ? await this.runtime.slaReadGateway.get(readModel.id)
+      : readModel.slaSnapshot;
+    const ticket = mapReadModelToTicket(slaSnapshot ? { ...readModel, slaSnapshot } : readModel);
+    if (!this.runtime.attachmentGateway) return ticket;
+    return { ...ticket, attachments: await this.runtime.attachmentGateway.list(ticket.id) };
   }
 
   public async loadEvents(ticketId: number): Promise<readonly ITicketEvent[]> {
@@ -347,14 +488,63 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
     const records = await this.runtime.activityQuery.list(ticketId);
     return records.map((record) => ({
       ticketId,
-      type: (record.type as any) || "StatusChanged",
+      type: this.mapActivityType(record.type),
       actor: {
         email: record.actorId,
         displayName: record.actorId,
       },
       occurredAt: record.occurredAt instanceof Date ? record.occurredAt : new Date(record.occurredAt),
-      changes: { content: record.content },
+      changes: {
+        content: record.content,
+        durationMinutes: record.durationMinutes,
+        previousValue: parseActivityJson(record.previousValueJson),
+        newValue: parseActivityJson(record.newValueJson),
+      },
     }));
+  }
+
+  private mapActivityType(activityType: string): TicketEventType {
+    switch (activityType) {
+      case "Created": return "Created";
+      case "Triage":
+      case "Triaged": return "Triaged";
+      case "Assign":
+      case "Assigned": return "Assigned";
+      case "Escalate":
+      case "Escalated": return "Escalated";
+      case "Resolve":
+      case "Resolved": return "Resolved";
+      case "Close":
+      case "Closed": return "Closed";
+      case "Cancel":
+      case "Cancelled": return "Cancelled";
+      case "Status":
+      case "StatusChanged":
+      case "Start":
+      case "Waiting":
+      case "Resume":
+      case "Reopen":
+      case "Worklog":
+      case "Approval":
+      case "Approve":
+      case "Reject":
+      default: return "StatusChanged";
+    }
+  }
+
+  public async loadWorkflowCapabilities(ticketId: number): Promise<Readonly<Record<string, boolean>> | undefined> {
+    const readModel = await this.runtime.queryService.getDetail(ticketId, this.runtime.actor);
+    if (!readModel) return undefined;
+    return (await getWorkflowCapabilities(this.runtime, readModel)) as unknown as Readonly<Record<string, boolean>>;
+  }
+}
+
+function parseActivityJson(value?: string): unknown {
+  if (!value) return undefined;
+  try {
+    return JSON.parse(value);
+  } catch (error) {
+    throw new Error(`Invalid persisted Ticket activity JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -374,6 +564,8 @@ export async function getWorkflowCapabilities(
     canReopen: false,
     canCancel: false,
     canEscalate: false,
+    canWorklog: false,
+    canMilestone: false,
   };
 
   if (!runtime.capabilitiesGateway || !ticket) {
@@ -382,6 +574,7 @@ export async function getWorkflowCapabilities(
 
   const caps = await runtime.capabilitiesGateway.get(runtime.actor, ticket);
   return {
+    canTriage: Boolean(caps.canTriage),
     canAssign: Boolean(caps.canAssign),
     canWork: Boolean(caps.canWork),
     canWait: Boolean(caps.canWait),
@@ -392,5 +585,7 @@ export async function getWorkflowCapabilities(
     canReopen: Boolean(caps.canReopen),
     canCancel: Boolean(caps.canCancel),
     canEscalate: Boolean(caps.canEscalate),
-  };
+    canWorklog: Boolean(caps.canWorklog),
+    canMilestone: Boolean(caps.canMilestone),
+  } as ITicketWorkflowCapabilities;
 }

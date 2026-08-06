@@ -25,15 +25,13 @@ describe("SharePoint Gateways Unit Test Suite", () => {
   };
 
   describe("SharePointTicketCatalogGateway", () => {
-    it("returns default priorities and ticket types", async () => {
+    it("does not synthesize priorities or ticket types when SharePoint returns no rows", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const priorities = await catalog.getPriorities();
       const ticketTypes = await catalog.getTicketTypes();
 
-      expect(priorities.length).toBeGreaterThan(0);
-      expect(priorities[0].code).toBe("P1");
-      expect(ticketTypes.length).toBeGreaterThan(0);
-      expect(ticketTypes[0].code).toBe("Incident");
+      expect(priorities).toEqual([]);
+      expect(ticketTypes).toEqual([]);
     });
 
     it("handles customer and project list queries gracefully", async () => {
@@ -43,6 +41,45 @@ describe("SharePoint Gateways Unit Test Suite", () => {
 
       expect(Array.isArray(customers)).toBe(true);
       expect(Array.isArray(projects)).toBe(true);
+    });
+
+    it("loads projects stored with the verified legacy active status for the selected customer", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const getAllItems = jest.spyOn(catalog, "getAllItems").mockResolvedValue([
+        {
+          Id: 101,
+          CustomerId: { Id: 52 },
+          ProjectCode: "DA-2026-001",
+          ProjectName: "Dự án Bảo trì Hệ thống Mạng VNPT 2026",
+          Status: "Đang áp dụng",
+        },
+        {
+          Id: 102,
+          CustomerId: { Id: 52 },
+          ProjectCode: "DRAFT-001",
+          ProjectName: "Draft project",
+          Status: "Draft",
+        },
+      ]);
+
+      const projects = await catalog.getProjects(52);
+
+      expect(projects).toEqual([
+        {
+          id: 101,
+          customerId: 52,
+          code: "DA-2026-001",
+          name: "Dự án Bảo trì Hệ thống Mạng VNPT 2026",
+          isActive: true,
+        },
+      ]);
+      expect(getAllItems).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          filter: "(Status eq 'Active' or Status eq 'Đang áp dụng') and CustomerIdId eq 52",
+          expand: ["CustomerId"],
+        }),
+      );
     });
   });
 
@@ -63,12 +100,11 @@ describe("SharePoint Gateways Unit Test Suite", () => {
   });
 
   describe("SharePointTicketSlaReadGateway", () => {
-    it("returns default SLA snapshot on empty response", async () => {
+    it("does not synthesize an SLA snapshot on empty response", async () => {
       const slaRead = new SharePointTicketSlaReadGateway(dummyContext);
       const snapshot = await slaRead.get(101);
 
-      expect(snapshot).toBeDefined();
-      expect(snapshot?.state).toBe("OnTrack");
+      expect(snapshot).toBeUndefined();
     });
   });
 

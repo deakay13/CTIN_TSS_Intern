@@ -14,9 +14,9 @@ export const TicketDataSummaryCard: React.FC<ITicketDataSummaryCardProps> = ({
 }) => {
   const [isExpanded, setIsExpanded] = React.useState(false);
 
-  const customerDisplay = (ticket as any).customerName || ticket.customerSnapshot?.name || ticket.customerSnapshot?.code || "Chưa xác định";
-  const projectDisplay = (ticket as any).projectName || ticket.projectSnapshot?.name || ticket.projectSnapshot?.code || "Chưa xác định";
-  const deviceDisplay = (ticket as any).deviceName || (ticket as any).serial || ticket.deviceSnapshot?.name || ticket.deviceSnapshot?.code || ticket.serialNumber || "Không có";
+  const customerDisplay = ticket.customerSnapshot?.name || ticket.customerSnapshot?.code || "Chưa xác định";
+  const projectDisplay = ticket.projectSnapshot?.name || ticket.projectSnapshot?.code || "Chưa xác định";
+  const deviceDisplay = ticket.deviceSnapshot?.name || ticket.deviceSnapshot?.code || ticket.serialNumber || "Không có";
 
   return (
     <div className={styles.summaryCard}>

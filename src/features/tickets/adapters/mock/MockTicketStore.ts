@@ -17,6 +17,10 @@ export default class MockTicketStore implements ITicketCommandStore {
     return created;
   }
 
+  public async exists(ticketNumber: string): Promise<boolean> {
+    return Array.from(this.tickets.values()).some((ticket) => ticket.ticketCode === ticketNumber);
+  }
+
   public async update(id: number, changes: Partial<ITicketReadModel>): Promise<ITicketReadModel> {
     const current = this.tickets.get(id);
     if (!current) throw new Error(`Ticket #${id} was not found.`);

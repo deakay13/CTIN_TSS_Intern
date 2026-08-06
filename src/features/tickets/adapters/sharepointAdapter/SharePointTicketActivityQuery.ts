@@ -7,6 +7,18 @@ import ListRepository from "@core/repositories/ListRepository";
 
 import type { ITicketActivityQuery } from "../../contracts/ITicketDependencyGateways";
 
+interface IActivityAuthor { EMail?: string; Title?: string; }
+interface IActivityRow {
+  Id?: number;
+  ActivityType?: string;
+  Content?: string;
+  PreviousValueJson?: string;
+  NewValueJson?: string;
+  DurationMinutes?: number;
+  OccurredAt?: string;
+  Author?: IActivityAuthor;
+}
+
 export class SharePointTicketActivityQuery
   extends ListRepository
   implements ITicketActivityQuery
@@ -26,53 +38,51 @@ export class SharePointTicketActivityQuery
       actorId: string;
       occurredAt: Date;
       content?: string;
+      durationMinutes?: number;
     }[]
   > {
     if (!ticketId || ticketId <= 0) return [];
+    const listTitle = ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE;
+    if (!listTitle) throw new Error("TSS_TICKET_ACTIVITIES_LIST_TITLE is not configured.");
+    const items = await this.getAllItems<IActivityRow>(listTitle, {
+      select: [
+        "Id",
+        "ActivityType",
+        "Content",
+        "PreviousValueJson",
+        "NewValueJson",
+        "DurationMinutes",
+        "OccurredAt",
+        "Author/EMail",
+        "Author/Title",
+        "TicketId/Id",
+        "Created",
+      ],
+      expand: ["Author", "TicketId"],
+      filter: `TicketIdId eq ${ticketId}`,
+      orderBy: [{ field: "OccurredAt", ascending: false }],
+      top: Math.min(Math.max(_pageSize, 1), 200),
+    });
 
-    try {
-      const listTitle = ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE || "TSS_TicketActivities";
-      const items = await this.getAllItems<any>(listTitle, {
-        select: [
-          "Id",
-          "ActivityType",
-          "OccurredAt",
-          "ActorEmail",
-          "NewValueJson",
-          "TicketId/Id",
-          "TicketIdId",
-          "Created",
-        ],
-        expand: ["TicketId"],
-        filter: `TicketId/Id eq ${ticketId} or TicketId eq ${ticketId} or TicketIdId eq ${ticketId}`,
-        orderBy: [{ field: "OccurredAt", ascending: false }],
-      });
-
-      return items.map((item) => {
-        let content = "";
-        if (item.NewValueJson) {
-          try {
-            const parsed = JSON.parse(item.NewValueJson);
-            content = typeof parsed === "string" ? parsed : JSON.stringify(parsed);
-          } catch {
-            content = String(item.NewValueJson);
-          }
-        }
-
-        const actorEmail = item.ActorEmail || "system@ctin.vn";
-        const rawDate = item.OccurredAt || item.Created;
-        const occurredAt = rawDate ? new Date(rawDate) : new Date();
-
-        return {
-          id: item.Id,
-          type: item.ActivityType || "StatusChanged",
-          actorId: actorEmail,
-          occurredAt: isNaN(occurredAt.getTime()) ? new Date() : occurredAt,
-          content,
-        };
-      });
-    } catch {
-      return [];
-    }
+    return items.map((item) => {
+      const rawDate = item.OccurredAt;
+      const occurredAt = rawDate ? new Date(rawDate) : undefined;
+      if (!occurredAt || Number.isNaN(occurredAt.getTime())) {
+        throw new Error(`Ticket activity #${item.Id || "?"} has an invalid OccurredAt.`);
+      }
+      const actorId = item.Author?.EMail || item.Author?.Title;
+      if (!actorId) throw new Error(`Ticket activity #${item.Id || "?"} has no SharePoint Author.`);
+      if (!item.ActivityType) throw new Error(`Ticket activity #${item.Id || "?"} has no ActivityType.`);
+      return {
+        id: item.Id,
+        type: item.ActivityType,
+        actorId,
+        occurredAt,
+        content: item.Content,
+        durationMinutes: item.DurationMinutes,
+        previousValueJson: item.PreviousValueJson,
+        newValueJson: item.NewValueJson,
+      };
+    });
   }
 }

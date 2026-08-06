@@ -10,8 +10,10 @@ import type {
   ITicketDeviceSnapshot,
   ITicketProjectSnapshot,
   ITicketSlaSnapshot,
+  TktApprovalStatus,
   TktWaitingReason,
 } from "../contracts/ITicketContracts";
+import type { ISharePointAttachment } from "@core/models";
 
 export interface ITicket {
   id: number;
@@ -40,9 +42,17 @@ export interface ITicket {
   resolutionSummary?: string;
   closureEvidence?: string;
   waitingReason?: TktWaitingReason;
+  approvalStatus?: TktApprovalStatus;
   customerSnapshot?: ITicketCustomerSnapshot;
   projectSnapshot?: ITicketProjectSnapshot;
   deviceSnapshot?: ITicketDeviceSnapshot;
   slaSnapshot?: ITicketSlaSnapshot;
+  firstResponseAt?: Date;
+  onsiteAt?: Date;
+  workaroundAt?: Date;
+  resolvedAt?: Date;
+  closedAt?: Date;
+  attachments?: readonly ISharePointAttachment[];
+  workflowCapabilities?: Readonly<Record<string, boolean>>;
   version?: string;
 }

@@ -21,12 +21,27 @@ export const TKT_WAITING_REASONS = [
 
 export type TktWaitingReason = (typeof TKT_WAITING_REASONS)[number];
 
+export const TKT_APPROVAL_STATUSES = ["NotRequired", "Pending", "Approved", "Rejected"] as const;
+export type TktApprovalStatus = (typeof TKT_APPROVAL_STATUSES)[number];
+
+export const TKT_CHANNELS = ["Email", "Chat", "Hotline", "Manual", "Portal"] as const;
+export type TktChannel = (typeof TKT_CHANNELS)[number];
+
 export type TicketPriority = string;
 
 export interface ITicketCustomerSnapshot { readonly id: number; readonly code?: string; readonly name?: string; }
 export interface ITicketProjectSnapshot { readonly id: number; readonly code?: string; readonly name?: string; }
 export interface ITicketDeviceSnapshot { readonly id?: number; readonly code?: string; readonly serialNumber?: string; readonly name?: string; }
-export interface ITicketSlaSnapshot { readonly policyCode?: string; readonly policyVersion?: number; readonly state?: string; readonly responseDueAt?: Date; readonly onsiteDueAt?: Date; readonly workaroundDueAt?: Date; readonly resolutionDueAt?: Date; }
+export interface ITicketSlaSnapshot {
+  readonly policyCode?: string;
+  readonly slaCodeVersion?: string;
+  readonly policyVersion?: number;
+  readonly state?: string;
+  readonly responseDueAt?: Date;
+  readonly onsiteDueAt?: Date;
+  readonly workaroundDueAt?: Date;
+  readonly resolutionDueAt?: Date;
+}
 
 export interface ITicketActor {
   readonly userId: string;
@@ -68,11 +83,14 @@ export interface IAssignTicketCommand extends ITicketCommandMeta {
   readonly ticketId: number;
   readonly teamId: number;
   readonly assigneeId: string;
+  readonly collaboratorIds?: readonly string[];
+  readonly reason?: string;
 }
 
 export interface IResolveTicketCommand extends ITicketCommandMeta {
   readonly ticketId: number;
   readonly resolutionSummary: string;
+  readonly rootCauseCode?: string;
   readonly closureFormResponseId?: number;
 }
 
@@ -120,6 +138,7 @@ export interface ITicketReadModel {
   readonly source?: string;
   readonly status: TktStatus;
   readonly waitingReason?: TktWaitingReason;
+  readonly approvalStatus?: TktApprovalStatus;
   readonly requesterEmail?: string;
   readonly requesterName?: string;
   readonly customerId: number;
@@ -147,17 +166,18 @@ export interface ITicketReadModel {
 }
 
 export interface ITicketQueryService {
-  getDetail(ticketId: number): Promise<ITicketReadModel | undefined>;
+  getDetail(ticketId: number, actor?: ITicketActor): Promise<ITicketReadModel | undefined>;
   getMyTickets(actor: ITicketActor, input?: ITicketQueryInput): Promise<ITicketQueryPage>;
   getTeamQueue(actor: ITicketActor, teamId?: number, input?: ITicketQueryInput): Promise<ITicketQueryPage>;
 }
 
 export interface ITicketQueryInput {
-  readonly status?: TktStatus;
+  readonly status?: TktStatus | readonly TktStatus[];
   readonly customerId?: number;
   readonly projectId?: number;
   readonly assignedTeamId?: number;
   readonly assigneeId?: string;
+  readonly requesterEmail?: string;
   readonly search?: string;
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
@@ -169,6 +189,7 @@ export interface ITicketQueryInput {
 }
 
 export interface ITicketWorkflowCapabilities {
+  readonly [capability: string]: boolean;
   readonly canAssign: boolean;
   readonly canWork: boolean;
   readonly canWait: boolean;
@@ -192,6 +213,7 @@ export interface ITriageTicketCommand extends ITicketCommandMeta {
   readonly ticketId: number;
   readonly severityId: number;
   readonly ticketType: string;
+  readonly priority?: TicketPriority;
   readonly categoryId?: number;
   readonly technology?: string;
   readonly assignedTeamId?: number;
