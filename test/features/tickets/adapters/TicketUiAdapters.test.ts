@@ -277,10 +277,18 @@ describe("TicketUiAdapters", () => {
       };
 
       const adapter = new TicketQueueAdapter(runtime);
+      const createdFrom = new Date("2026-08-01T00:00:00.000Z");
+      const createdTo = new Date("2026-08-06T23:59:59.999Z");
       const queue = await adapter.loadQueue(undefined, "all", {
         teamId: 5,
         search: "Router",
         status: "New",
+        priority: "P2",
+        ticketType: "Incident",
+        assigneeId: "engineer@ctin.vn",
+        requesterEmail: "requester@ctin.vn",
+        createdFrom,
+        createdTo,
         page: 1,
         pageSize: 10,
       });
@@ -289,6 +297,12 @@ describe("TicketUiAdapters", () => {
       expect(passedTeamId).toBe(5);
       expect(passedInput?.search).toBe("Router");
       expect(passedInput?.status).toBe("New");
+      expect(passedInput?.priority).toBe("P2");
+      expect(passedInput?.ticketType).toBe("Incident");
+      expect(passedInput?.assigneeId).toBe("engineer@ctin.vn");
+      expect(passedInput?.requesterEmail).toBe("requester@ctin.vn");
+      expect(passedInput?.createdFrom).toBe(createdFrom);
+      expect(passedInput?.createdTo).toBe(createdTo);
     });
 
     it("keeps the queue available and exposes an SLA configuration failure on the affected Ticket", async () => {

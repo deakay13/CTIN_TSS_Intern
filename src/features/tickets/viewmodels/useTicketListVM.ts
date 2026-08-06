@@ -34,6 +34,12 @@ export interface ITicketQueueDataSource {
       teamId?: number;
       search?: string;
       status?: TktStatus | readonly TktStatus[];
+      priority?: string;
+      ticketType?: string;
+      assigneeId?: string;
+      requesterEmail?: string;
+      createdFrom?: Date;
+      createdTo?: Date;
       page?: number;
       pageSize?: number;
     },
@@ -68,6 +74,12 @@ interface ITicketListState {
 export interface ITicketListServerFilters {
   readonly search?: string;
   readonly status?: TktStatus | readonly TktStatus[];
+  readonly priority?: string;
+  readonly ticketType?: string;
+  readonly assigneeId?: string;
+  readonly requesterEmail?: string;
+  readonly createdFrom?: Date;
+  readonly createdTo?: Date;
 }
 
 const INITIAL_STATE: ITicketListState = {
@@ -162,7 +174,14 @@ export const useTicketListVM = ({
     try {
       const scopedAccess = accessRef.current;
       const hasServerFilters = Boolean(
-        serverFilters.search?.trim() || serverFilters.status,
+        serverFilters.search?.trim() ||
+        serverFilters.status ||
+        serverFilters.priority ||
+        serverFilters.ticketType ||
+        serverFilters.assigneeId?.trim() ||
+        serverFilters.requesterEmail?.trim() ||
+        serverFilters.createdFrom ||
+        serverFilters.createdTo,
       );
       const [tickets, allTickets] = hasServerFilters
         ? await Promise.all([

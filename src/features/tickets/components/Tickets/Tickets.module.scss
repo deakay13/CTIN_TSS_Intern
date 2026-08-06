@@ -103,9 +103,38 @@
   border-radius: 12px;
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(260px, 1fr) minmax(180px, 220px) auto;
+  grid-template-columns: minmax(300px, 1fr) minmax(160px, 190px) minmax(180px, 220px) auto;
   margin-bottom: 16px;
   padding: 16px;
+}
+
+.filterField {
+  display: grid;
+  gap: 6px;
+}
+
+.filterLabel {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filterInput {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: #242424;
+  font: inherit;
+  min-height: 44px;
+  padding: 10px 12px;
+  width: 100%;
+}
+
+.filterInput:focus-visible {
+  border-color: #0078d4;
+  box-shadow: 0 0 0 2px rgba(0, 120, 212, .18);
+  outline: none;
 }
 
 .filterChips {
@@ -162,10 +191,13 @@
 }
 
 .filterPanel { display: grid; gap: 16px; }
+.filterDateGrid { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.filterError { color: #a80000; font-size: 13px; line-height: 1.4; }
+.filterActions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
 
 @media (max-width: 1024px) {
   .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .toolbar { grid-template-columns: minmax(220px, 1fr) minmax(180px, 220px); }
+  .toolbar { grid-template-columns: minmax(220px, 1fr) minmax(160px, 190px); }
 }
 
 @media (max-width: 768px) {
@@ -175,4 +207,6 @@
   .queueNavigation { overflow-x: auto; }
   .queueTab, .queueActive { flex: 1 0 max-content; text-align: center; }
   .toolbar { grid-template-columns: 1fr; padding: 12px; }
+  .filterDateGrid { grid-template-columns: 1fr; }
+  .filterActions { align-items: stretch; flex-direction: column-reverse; }
 }

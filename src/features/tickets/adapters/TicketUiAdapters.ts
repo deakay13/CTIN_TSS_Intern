@@ -407,6 +407,12 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       teamId?: number;
       search?: string;
       status?: TktStatus | readonly TktStatus[];
+      priority?: string;
+      ticketType?: string;
+      assigneeId?: string;
+      requesterEmail?: string;
+      createdFrom?: Date;
+      createdTo?: Date;
       page?: number;
       pageSize?: number;
     },
@@ -417,6 +423,12 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       page: options?.page,
       pageSize: options?.pageSize,
       assignedTeamId: options?.teamId,
+      priority: options?.priority,
+      ticketType: options?.ticketType,
+      assigneeId: options?.assigneeId,
+      requesterEmail: options?.requesterEmail,
+      createdFrom: options?.createdFrom,
+      createdTo: options?.createdTo,
     };
 
     const page =

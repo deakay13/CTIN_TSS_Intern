@@ -7,7 +7,7 @@ import styles from "./TicketActionPanel.module.scss";
 export interface ITicketCloseFormProps {
   ticket: ITicket;
   onBack(): void;
-  onCloseTicket?(ticketId: number | string, closureNote: string): Promise<void> | void;
+  onCloseTicket?(ticketId: number | string, closureNote: string, expectedVersion?: string): Promise<void> | void;
   onSuccess(message: string): void;
   onError(message: string): void;
 }
@@ -27,7 +27,7 @@ export const TicketCloseForm: React.FC<ITicketCloseFormProps> = ({
     if (!onCloseTicket) return;
     setIsSubmitting(true);
     try {
-      await onCloseTicket(ticket.id, closeNote);
+      await onCloseTicket(ticket.id, closeNote, ticket.version);
       onSuccess("Đã đóng phiếu yêu cầu.");
       setShowConfirm(false);
     } catch (err) {

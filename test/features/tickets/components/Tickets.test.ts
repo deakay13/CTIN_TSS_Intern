@@ -53,6 +53,8 @@ const tickets: readonly ITicketQueueItem[] = [
     summary: "Không truy cập được hệ thống",
     requesterEmail: "requester@ctin.vn",
     assigneeEmail: "engineer@ctin.vn",
+    priority: "P2",
+    ticketType: "Incident",
     slaState: "AtRisk",
     slaElapsedPercent: 80,
   },
@@ -61,6 +63,7 @@ const tickets: readonly ITicketQueueItem[] = [
 describe("Tickets", () => {
   it("provides a searchable workspace and delegates queue navigation", async () => {
     const onQueueChange = jest.fn();
+    const onServerFiltersChange = jest.fn();
     const renderer = create(
       React.createElement(Tickets, {
         queue: "active",
@@ -69,6 +72,7 @@ describe("Tickets", () => {
         onQueueChange,
         onOpenTicket: jest.fn(),
         onCreateTicket: jest.fn(),
+        onServerFiltersChange,
       }),
     );
 
@@ -80,11 +84,16 @@ describe("Tickets", () => {
     });
 
     await act(async () => {
+      renderer.root.findByProps({ label: "Mức ưu tiên" }).props.onChange("P2");
+    });
+
+    await act(async () => {
       renderer.root.findByProps({ id: "all-tickets-tab" }).props.onClick();
     });
 
     expect(renderer.root.findByProps({ "data-ticket-summary": "TSS-0012" }).children).toContain("Không truy cập được hệ thống");
     expect(onQueueChange).toHaveBeenCalledWith("all");
+    expect(onServerFiltersChange).toHaveBeenLastCalledWith(expect.objectContaining({ search: "TSS-0012", priority: "P2" }));
   });
 
   it("opens a workflow action immediately and accepts a newer Ticket version from the queue", async () => {

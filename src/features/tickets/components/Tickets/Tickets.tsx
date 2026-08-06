@@ -43,6 +43,9 @@ const includesAny = (value: string | undefined | null, candidates: readonly stri
   return candidates.some((candidate) => normalized.includes(candidate));
 };
 
+const toStartOfDay = (value: string): Date | undefined => value ? new Date(`${value}T00:00:00`) : undefined;
+const toEndOfDay = (value: string): Date | undefined => value ? new Date(`${value}T23:59:59.999`) : undefined;
+
 export const Tickets: React.FC<ITicketsProps> = ({
   queue,
   isLoading,
@@ -62,6 +65,12 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const [searchTerm, setSearchTerm] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [slaFilter, setSlaFilter] = React.useState("all");
+  const [priorityFilter, setPriorityFilter] = React.useState("all");
+  const [ticketTypeFilter, setTicketTypeFilter] = React.useState("all");
+  const [assigneeFilter, setAssigneeFilter] = React.useState("");
+  const [requesterFilter, setRequesterFilter] = React.useState("");
+  const [createdFromFilter, setCreatedFromFilter] = React.useState("");
+  const [createdToFilter, setCreatedToFilter] = React.useState("");
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = React.useState(false);
   const [activeActionState, setActiveActionState] = React.useState<{ ticket: ITicketQueueItem; action?: TicketActionType } | undefined>();
 
@@ -84,12 +93,35 @@ export const Tickets: React.FC<ITicketsProps> = ({
     }
   }, []);
 
-  const publishServerFilters = React.useCallback((nextSearch: string, nextStatus: string): void => {
+  const publishServerFilters = React.useCallback((overrides?: {
+    search?: string;
+    status?: string;
+    priority?: string;
+    ticketType?: string;
+    assignee?: string;
+    requester?: string;
+    createdFrom?: string;
+    createdTo?: string;
+  }): void => {
+    const nextSearch = overrides?.search ?? searchTerm;
+    const nextStatus = overrides?.status ?? statusFilter;
+    const nextPriority = overrides?.priority ?? priorityFilter;
+    const nextTicketType = overrides?.ticketType ?? ticketTypeFilter;
+    const nextAssignee = overrides?.assignee ?? assigneeFilter;
+    const nextRequester = overrides?.requester ?? requesterFilter;
+    const nextCreatedFrom = overrides?.createdFrom ?? createdFromFilter;
+    const nextCreatedTo = overrides?.createdTo ?? createdToFilter;
     onServerFiltersChange?.({
       search: nextSearch.trim() || undefined,
       status: toServerStatus(nextStatus),
+      priority: nextPriority === "all" ? undefined : nextPriority,
+      ticketType: nextTicketType === "all" ? undefined : nextTicketType,
+      assigneeId: nextAssignee.trim() || undefined,
+      requesterEmail: nextRequester.trim() || undefined,
+      createdFrom: toStartOfDay(nextCreatedFrom),
+      createdTo: toEndOfDay(nextCreatedTo),
     });
-  }, [onServerFiltersChange, toServerStatus]);
+  }, [assigneeFilter, createdFromFilter, createdToFilter, onServerFiltersChange, priorityFilter, requesterFilter, searchTerm, statusFilter, ticketTypeFilter, toServerStatus]);
 
   const metrics = React.useMemo(() => {
     if (counts) {
@@ -144,9 +176,14 @@ export const Tickets: React.FC<ITicketsProps> = ({
         (slaFilter === "breached" && ticket.slaState === "Breached") ||
         (slaFilter === "on_track" && ticket.slaState === "OnTrack");
 
-      return matchesSearch && matchesStatus && matchesSla;
+      const matchesPriority = priorityFilter === "all" || ticket.priority === priorityFilter;
+      const matchesTicketType = ticketTypeFilter === "all" || ticket.ticketType === ticketTypeFilter;
+      const matchesAssignee = !assigneeFilter.trim() || (ticket.assigneeEmail || "").toLocaleLowerCase("vi").includes(assigneeFilter.trim().toLocaleLowerCase("vi"));
+      const matchesRequester = !requesterFilter.trim() || (ticket.requesterEmail || "").toLocaleLowerCase("vi").includes(requesterFilter.trim().toLocaleLowerCase("vi"));
+
+      return matchesSearch && matchesStatus && matchesSla && matchesPriority && matchesTicketType && matchesAssignee && matchesRequester;
     });
-  }, [items, searchTerm, statusFilter, slaFilter]);
+  }, [assigneeFilter, items, priorityFilter, requesterFilter, searchTerm, slaFilter, statusFilter, ticketTypeFilter]);
 
   const statusOptions = React.useMemo(
     () => [
@@ -169,27 +206,63 @@ export const Tickets: React.FC<ITicketsProps> = ({
     [],
   );
 
+  const priorityOptions = React.useMemo(() => {
+    const values = new Set(items.map((ticket) => ticket.priority).filter((value): value is string => Boolean(value)));
+    if (priorityFilter !== "all") values.add(priorityFilter);
+    return [{ value: "all", label: "Tất cả mức ưu tiên" }, ...Array.from(values).sort().map((value) => ({ value, label: value }))];
+  }, [items, priorityFilter]);
+
+  const ticketTypeOptions = React.useMemo(() => {
+    const values = new Set(items.map((ticket) => ticket.ticketType).filter((value): value is string => Boolean(value)));
+    if (ticketTypeFilter !== "all") values.add(ticketTypeFilter);
+    return [{ value: "all", label: "Tất cả loại phiếu" }, ...Array.from(values).sort().map((value) => ({ value, label: value }))];
+  }, [items, ticketTypeFilter]);
+
   const chips = React.useMemo<ITicketFilterChipItem[]>(() => {
     const list: ITicketFilterChipItem[] = [];
     if (searchTerm.trim()) {
-      list.push({ id: "search", label: `Từ khóa: "${searchTerm}"`, onRemove: () => { setSearchTerm(""); publishServerFilters("", statusFilter); } });
+      list.push({ id: "search", label: `Từ khóa: "${searchTerm}"`, onRemove: () => { setSearchTerm(""); publishServerFilters({ search: "" }); } });
     }
     if (statusFilter !== "all") {
       const opt = statusOptions.find((o) => o.value === statusFilter);
-      list.push({ id: "status", label: `Trạng thái: ${opt?.label || statusFilter}`, onRemove: () => { setStatusFilter("all"); publishServerFilters(searchTerm, "all"); } });
+      list.push({ id: "status", label: `Trạng thái: ${opt?.label || statusFilter}`, onRemove: () => { setStatusFilter("all"); publishServerFilters({ status: "all" }); } });
     }
     if (slaFilter !== "all") {
       const opt = slaOptions.find((o) => o.value === slaFilter);
       list.push({ id: "sla", label: `SLA: ${opt?.label || slaFilter}`, onRemove: () => setSlaFilter("all") });
     }
+    if (priorityFilter !== "all") {
+      list.push({ id: "priority", label: `Ưu tiên: ${priorityFilter}`, onRemove: () => { setPriorityFilter("all"); publishServerFilters({ priority: "all" }); } });
+    }
+    if (ticketTypeFilter !== "all") {
+      list.push({ id: "ticketType", label: `Loại phiếu: ${ticketTypeFilter}`, onRemove: () => { setTicketTypeFilter("all"); publishServerFilters({ ticketType: "all" }); } });
+    }
+    if (assigneeFilter.trim()) {
+      list.push({ id: "assignee", label: `Người xử lý: ${assigneeFilter}`, onRemove: () => { setAssigneeFilter(""); publishServerFilters({ assignee: "" }); } });
+    }
+    if (requesterFilter.trim()) {
+      list.push({ id: "requester", label: `Người yêu cầu: ${requesterFilter}`, onRemove: () => { setRequesterFilter(""); publishServerFilters({ requester: "" }); } });
+    }
+    if (createdFromFilter) {
+      list.push({ id: "createdFrom", label: `Tạo từ: ${createdFromFilter}`, onRemove: () => { setCreatedFromFilter(""); publishServerFilters({ createdFrom: "" }); } });
+    }
+    if (createdToFilter) {
+      list.push({ id: "createdTo", label: `Tạo đến: ${createdToFilter}`, onRemove: () => { setCreatedToFilter(""); publishServerFilters({ createdTo: "" }); } });
+    }
     return list;
-  }, [publishServerFilters, searchTerm, statusFilter, slaFilter, statusOptions, slaOptions]);
+  }, [assigneeFilter, createdFromFilter, createdToFilter, priorityFilter, publishServerFilters, requesterFilter, searchTerm, slaFilter, slaOptions, statusFilter, statusOptions, ticketTypeFilter]);
 
   const clearAllFilters = () => {
     setSearchTerm("");
     setStatusFilter("all");
     setSlaFilter("all");
-    publishServerFilters("", "all");
+    setPriorityFilter("all");
+    setTicketTypeFilter("all");
+    setAssigneeFilter("");
+    setRequesterFilter("");
+    setCreatedFromFilter("");
+    setCreatedToFilter("");
+    onServerFiltersChange?.({});
   };
 
   const handleMetricSelect = (metric: "all" | "new" | "in_progress" | "at_risk" | "breached") => {
@@ -200,12 +273,12 @@ export const Tickets: React.FC<ITicketsProps> = ({
       case "new":
         onQueueChange("active");
         setStatusFilter("new");
-        publishServerFilters(searchTerm, "new");
+        publishServerFilters({ status: "new" });
         break;
       case "in_progress":
         onQueueChange("active");
         setStatusFilter("in_progress");
-        publishServerFilters(searchTerm, "in_progress");
+        publishServerFilters({ status: "in_progress" });
         break;
       case "at_risk":
         onQueueChange("sla_risk");
@@ -217,6 +290,10 @@ export const Tickets: React.FC<ITicketsProps> = ({
         break;
     }
   };
+
+  const dateRangeError = createdFromFilter && createdToFilter && createdFromFilter > createdToFilter
+    ? "Ngày bắt đầu không được sau ngày kết thúc."
+    : undefined;
 
   return (
     <PageLayout
@@ -255,14 +332,26 @@ export const Tickets: React.FC<ITicketsProps> = ({
         <TicketQueueTabs queue={queue} counts={queueCounts} onQueueChange={onQueueChange} />
 
         <div className={styles.toolbar}>
-          <SearchBox
-            value={searchTerm}
+          <div className={styles.filterField}>
+            <span className={styles.filterLabel}>Tìm kiếm phiếu</span>
+            <SearchBox
+              value={searchTerm}
+              onChange={(value) => {
+                setSearchTerm(value);
+                onSearchChange?.(value);
+                publishServerFilters({ search: value });
+              }}
+              placeholder="Mã phiếu, tiêu đề, người yêu cầu, dự án, serial..."
+            />
+          </div>
+          <DropdownField
+            label="Mức ưu tiên"
+            value={priorityFilter}
+            options={priorityOptions}
             onChange={(value) => {
-              setSearchTerm(value);
-              onSearchChange?.(value);
-              publishServerFilters(value, statusFilter);
+              setPriorityFilter(value);
+              publishServerFilters({ priority: value });
             }}
-            placeholder="Tìm theo mã phiếu, tiêu đề, người yêu cầu, serial..."
           />
           <DropdownField
             label="Trạng thái"
@@ -270,13 +359,13 @@ export const Tickets: React.FC<ITicketsProps> = ({
             options={statusOptions}
             onChange={(value) => {
               setStatusFilter(value);
-              publishServerFilters(searchTerm, value);
+              publishServerFilters({ status: value });
             }}
           />
           <ActionButton
             aria-label="Mở bộ lọc thêm"
             iconName="Filter"
-            label="Bộ lọc thêm"
+            label="Bộ lọc nâng cao"
             onClick={() => setIsMoreFiltersOpen(true)}
             variant="ghost"
           />
@@ -330,11 +419,52 @@ export const Tickets: React.FC<ITicketsProps> = ({
             label="Trạng thái xử lý"
             options={statusOptions}
             value={statusFilter}
-            onChange={(value) => {
-              setStatusFilter(value);
-              publishServerFilters(searchTerm, value);
-            }}
+            onChange={setStatusFilter}
           />
+          <DropdownField
+            label="Mức ưu tiên"
+            options={priorityOptions}
+            value={priorityFilter}
+            onChange={setPriorityFilter}
+          />
+          <DropdownField
+            label="Loại phiếu yêu cầu"
+            options={ticketTypeOptions}
+            value={ticketTypeFilter}
+            onChange={setTicketTypeFilter}
+          />
+          <label className={styles.filterField}>
+            <span className={styles.filterLabel}>Email người xử lý</span>
+            <input className={styles.filterInput} onChange={(event) => setAssigneeFilter(event.target.value)} placeholder="Ví dụ: engineer@ctin.vn" type="email" value={assigneeFilter} />
+          </label>
+          <label className={styles.filterField}>
+            <span className={styles.filterLabel}>Email người yêu cầu</span>
+            <input className={styles.filterInput} onChange={(event) => setRequesterFilter(event.target.value)} placeholder="Ví dụ: requester@ctin.vn" type="email" value={requesterFilter} />
+          </label>
+          <div className={styles.filterDateGrid}>
+            <label className={styles.filterField}>
+              <span className={styles.filterLabel}>Ngày tạo từ</span>
+              <input className={styles.filterInput} onChange={(event) => setCreatedFromFilter(event.target.value)} type="date" value={createdFromFilter} />
+            </label>
+            <label className={styles.filterField}>
+              <span className={styles.filterLabel}>Ngày tạo đến</span>
+              <input className={styles.filterInput} onChange={(event) => setCreatedToFilter(event.target.value)} type="date" value={createdToFilter} />
+            </label>
+          </div>
+          {dateRangeError && <div className={styles.filterError} role="alert">{dateRangeError}</div>}
+          <div className={styles.filterActions}>
+            <ActionButton iconName="ClearFilter" label="Xóa bộ lọc" onClick={clearAllFilters} variant="ghost" />
+            <ActionButton
+              iconName="Filter"
+              label="Áp dụng bộ lọc"
+              disabled={Boolean(dateRangeError)}
+              onClick={() => {
+                publishServerFilters();
+                setIsMoreFiltersOpen(false);
+              }}
+              variant="full"
+            />
+          </div>
         </div>
       </SidePanel>
     </PageLayout>
