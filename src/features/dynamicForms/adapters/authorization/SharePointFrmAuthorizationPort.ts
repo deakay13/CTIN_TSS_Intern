@@ -14,15 +14,43 @@ import { equalsText } from "../../repositories/queries/frmQueries";
 
 type SharePointItem = Record<string, unknown>;
 
-const MANAGEMENT_ROLES = ["OperationsManager"];
-const VIEW_ROLES = ["OperationsManager", "RegionalLead"];
+const SYSTEM_ADMIN_ROLE = "systemadmin";
+const MANAGEMENT_ROLES = [SYSTEM_ADMIN_ROLE, "operationsmanager"];
+const VIEW_ROLES = [SYSTEM_ADMIN_ROLE, "operationsmanager", "regionallead"];
 const RUNTIME_ROLES = [
-  "OperationsManager",
-  "RegionalLead",
-  "L1",
-  "L2",
-  "L3",
+  SYSTEM_ADMIN_ROLE,
+  "operationsmanager",
+  "regionallead",
+  "l1",
+  "l2",
+  "l3",
 ];
+
+const extractRoles = (value: unknown): string[] => {
+  const values = Array.isArray(value)
+    ? value
+    : typeof value === "object" && value !== null &&
+      Array.isArray((value as { results?: unknown }).results)
+      ? (value as { results: unknown[] }).results
+      : [value];
+
+  return values.reduce<string[]>((result, item) => {
+    if (typeof item !== "string") return result;
+    const role = item.trim().toLowerCase();
+    if (role && result.indexOf(role) < 0) result.push(role);
+    return result;
+  }, []);
+};
+
+const mergeRoles = (...roleGroups: readonly string[][]): string[] => {
+  const result: string[] = [];
+  roleGroups.forEach((roles) => {
+    roles.forEach((role) => {
+      if (result.indexOf(role) < 0) result.push(role);
+    });
+  });
+  return result;
+};
 
 /** SharePoint-backed adapter that reads the active user's FRM role membership. */
 export default class SharePointFrmAuthorizationPort
@@ -45,7 +73,7 @@ implements IFrmAuthorizationPort {
     const employeeResult = await this.getItems<SharePointItem>(
       ENV_TSS_EMPLOYEES_LIST_TITLE,
       {
-        select: ["Id", "Email", "IsTssActive"],
+        select: ["Id", "Email", "IsTssActive", "TssRole"],
         filter: equalsText("Email", normalizedEmail),
         top: 1,
       },
@@ -56,6 +84,13 @@ implements IFrmAuthorizationPort {
       this.roles = [];
       return;
     }
+    const employeeRoles = extractRoles(employee.TssRole);
+    this.roles = employeeRoles;
+
+    // SystemAdmin is an application role stored on TSS_Employees. It must not
+    // depend on a TSS_TeamMembers row, whose MemberRole is team membership.
+    if (employeeRoles.indexOf(SYSTEM_ADMIN_ROLE) >= 0) return;
+
     const memberships = await this.getAllItems<SharePointItem>(
       ENV_TSS_TEAM_MEMBERS_LIST_TITLE,
       {
@@ -65,21 +100,10 @@ implements IFrmAuthorizationPort {
         top: 500,
       },
     );
-    this.roles = memberships.reduce<string[]>((result, item) => {
-      const value = item.MemberRole;
-      const roles = Array.isArray(value)
-        ? value
-        : typeof value === "object" && value !== null &&
-          Array.isArray((value as { results?: unknown }).results)
-          ? (value as { results: string[] }).results
-          : typeof value === "string"
-            ? [value]
-            : [];
-      roles.forEach((role) => {
-        if (result.indexOf(role) < 0) result.push(role);
-      });
-      return result;
+    const teamRoles = memberships.reduce<string[]>((result, item) => {
+      return mergeRoles(result, extractRoles(item.MemberRole));
     }, []);
+    this.roles = mergeRoles(employeeRoles, teamRoles);
   }
 
   public can(permission: FrmPermission): boolean {
@@ -94,6 +118,6 @@ implements IFrmAuthorizationPort {
   }
 
   private hasAnyRole(allowed: readonly string[]): boolean {
-    return this.roles.some((role) => allowed.indexOf(role) >= 0);
+    return this.roles.some((role) => allowed.indexOf(role.trim().toLowerCase()) >= 0);
   }
 }
