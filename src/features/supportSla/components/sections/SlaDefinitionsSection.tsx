@@ -186,6 +186,7 @@ export const SlaDefinitionsSection: React.FC<{
 
       <SlaDefinitionFlow
         calendars={vm.calendars}
+        severityOptions={vm.severityOptions}
         onCancel={() => setFormOpen(false)}
         onPublish={async (draft) => {
           const saved = await vm.publish(draft);

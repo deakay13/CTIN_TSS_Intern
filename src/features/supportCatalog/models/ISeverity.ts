@@ -1,8 +1,7 @@
-import type { TicketSeverity } from "@features/supportCore";
-
 export interface ISeverity {
   id: number;
-  code: TicketSeverity;
+  /** SharePoint SeverityCode (for example SVRT-02). */
+  code: string;
   level: string;
 }
 

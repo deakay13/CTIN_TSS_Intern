@@ -16,12 +16,12 @@ export const SLA_SECTION_META: Record<
   { label: string; description: string }
 > = {
   definitions: {
-    label: "Định nghĩa SLA",
+    label: "Chính sách SLA",
     description: "Thiết lập định nghĩa, phiên bản và vòng đời phát hành SLA.",
   },
   mappings: {
-    label: "Ánh xạ dự án",
-    description: "Ánh xạ dự án và mức độ sự cố tới SLA đã phát hành.",
+    label: "Liên kết dự án",
+    description: "Liên kết dự án và mức độ sự cố tới SLA đã phát hành.",
   },
   calendars: {
     label: "Lịch làm việc",
@@ -41,6 +41,13 @@ const SLA_TABS: TabItem[] =
   (Object.keys(SLA_SECTION_META) as SlaSection[]).map((section) => ({
     id: section,
     label: SLA_SECTION_META[section].label,
+    iconName: {
+      definitions: "Timer",
+      mappings: "Link",
+      calendars: "Calendar",
+      warnings: "Warning",
+      events: "Event",
+    }[section],
   }));
 
 export const SlaSectionNavigation: React.FC<{

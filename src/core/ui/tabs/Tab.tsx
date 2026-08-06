@@ -1,9 +1,11 @@
 import * as React from "react";
+import { Icon } from "@fluentui/react";
 import styles from "./Tab.module.scss";
 
 export type TabItem = {
   id: string;
   label: string;
+  iconName?: string;
   disabled?: boolean;
 };
 
@@ -140,6 +142,13 @@ export default function TabBar({ tabs, activeId, onChange, className }: Props) {
               disabled={!!t.disabled}
               onClick={() => !t.disabled && onChange(t.id)}
             >
+              {t.iconName && (
+                <Icon
+                  aria-hidden="true"
+                  className={styles.tabIcon}
+                  iconName={t.iconName}
+                />
+              )}
               <span className={styles.label}>{t.label}</span>
             </button>
           );

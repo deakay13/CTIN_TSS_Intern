@@ -9,14 +9,13 @@ import type {
   ISlaPolicyDraftInput,
   ISlaPublishCommand,
 } from "../../models/ISlaPolicyAdministration";
+import type { TicketSeverity } from "@features/supportCore";
 import { SLA_POLICY_LIFECYCLE_STATUSES } from "../../models/ISlaPolicyAdministration";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import styles from "./SlaForms.module.scss";
 
 const TODAY = (): string => new Date().toISOString().slice(0, 10);
-const SEVERITY_OPTIONS = ["Critical", "Major", "High", "Medium", "Low"]
-  .map((value) => ({ value, label: value }));
 const STATUS_OPTIONS = SLA_POLICY_LIFECYCLE_STATUSES
   .map((value) => ({ value, label: value }));
 
@@ -57,9 +56,10 @@ export const SlaDefinitionFlow: React.FC<{
   open: boolean;
   seed?: ISlaPolicyAdministrationRecord;
   calendars: readonly IBusinessCalendar[];
+  severityOptions: readonly string[];
   onCancel: () => void;
   onPublish: (command: ISlaPublishCommand) => Promise<boolean>;
-}> = ({ open, seed, calendars, onCancel, onPublish }) => {
+}> = ({ open, seed, calendars, severityOptions, onCancel, onPublish }) => {
   const [step, setStep] = React.useState(0);
   const [draft, setDraft] = React.useState<ISlaPolicyDraftInput>(defaultDraft);
   const [isDirty, setIsDirty] = React.useState(false);
@@ -158,11 +158,11 @@ export const SlaDefinitionFlow: React.FC<{
           />
           <DropdownField
             label="Severity"
-            options={SEVERITY_OPTIONS}
+            options={severityOptions.map((value) => ({ value, label: value }))}
             required
             value={draft.severity}
             onChange={(value) => updateDraft({
-              severity: value as ISlaPolicyDraftInput["severity"],
+              severity: value as TicketSeverity,
             })}
           />
           <CustomTextField
