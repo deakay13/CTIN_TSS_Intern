@@ -58,6 +58,9 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
   const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
   const canApprove = vm.canOperateSla && (vm.commandActor.role === "TeamLead" ||
     vm.commandActor.role === "SlaAdmin");
+  const isPauseRequester = !!pause &&
+    pause.requestedBy.id.trim().toLowerCase() === vm.commandActor.id.trim().toLowerCase();
+  const canDecidePause = canApprove && !isPauseRequester;
 
   const requestPause = async (): Promise<void> => {
     if (isResolved) return;
@@ -99,7 +102,10 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
   };
 
   const recalculate = async (): Promise<void> => {
-    if (isResolved) return;
+    if (isResolved || pause) {
+      toast.error("Không thể tính lại SLA khi yêu cầu pause đang chờ hoặc SLA đang tạm dừng.");
+      return;
+    }
     setIsSubmitting(true);
     try {
       if (await vm.recalculateSla(recalculationReason)) {
@@ -162,6 +168,11 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
       </div>
 
       {/* ── Pause request form ── */}
+      <SlaReviewGrid items={vm.ticketSlaReadModel.targets.map((target) => ({
+        label: `${target.target} (${target.targetMinutes} phút)`,
+        value: `${target.dueAt.toLocaleString()} · còn ${target.remainingMinutes} phút · ${slaStateLabel(target.state)}`,
+      }))} />
+
       <div className={styles.slaControlBody}>
         {isResolved && (
           <div className={styles.pauseSummary}>
@@ -216,7 +227,13 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
           </div>
         )}
 
-        {pause?.status === "PendingApproval" && canApprove && (
+        {pause?.status === "PendingApproval" && isPauseRequester && (
+          <div className={styles.pauseSummary}>
+            <small>Người yêu cầu không thể tự phê duyệt hoặc từ chối yêu cầu pause này.</small>
+          </div>
+        )}
+
+        {pause?.status === "PendingApproval" && canDecidePause && (
           <div className={styles.controlDecision}>
             <CustomTextField
               label="Ghi chú phê duyệt / từ chối"
@@ -274,7 +291,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
           )}
           {canApprove && (
             <ActionButton
-              disabled={isResolved}
+              disabled={isResolved || !!pause}
               iconName="Refresh"
               label="Tính lại SLA"
               onClick={() => onShowRecalculationChange(true)}

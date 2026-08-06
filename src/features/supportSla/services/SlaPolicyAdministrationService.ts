@@ -87,16 +87,13 @@ export default class SlaPolicyAdministrationService {
         (item) => item.id !== sourcePolicyId,
       ),
     );
-    const latest = await repository.getLatestVersionByCode(source.code);
-    const version = (latest?.version || source.version) + 1;
-    const versionKey = buildSlaCodeVersion(source.code, version);
-    if (await repository.existsByVersionKey(versionKey)) {
-      throw new SlaCodeVersionConflictError(versionKey);
-    }
+    // Drafts are the only mutable catalog rows. Keep the same version and
+    // update the item in place. Preserve the status selected in the form so a
+    // Draft can be published without silently being written back as Draft.
     return repository.updateDraft({
       ...normalizedDraft,
       id: source.id,
-      version,
+      version: source.version,
       status: normalizedDraft.status,
     });
   }
@@ -153,9 +150,11 @@ export default class SlaPolicyAdministrationService {
     if (await repository.existsByVersionKey(versionKey)) {
       throw new SlaCodeVersionConflictError(versionKey);
     }
-    return repository.updateDraft({
+    // Published versions are immutable. Creating the next version must append
+    // a new SharePoint item instead of updating the source row in place.
+    return repository.publish({
       ...normalizedDraft,
-      id: source.id,
+      id: 0,
       version,
       status: normalizedDraft.status,
     });

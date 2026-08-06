@@ -18,6 +18,8 @@ import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
 
 type IMappingItem = Record<string, number | string | boolean | { Id: number; SeverityCode?: string; Level?: string } | undefined>;
 
+const OPEN_ENDED_EFFECTIVE_TO = "9999-12-31T23:59:59Z";
+
 /** Uses verified lookup internal names from TSS_ProjectSLAMappings. */
 export default class ProjectSlaMappingRepository
 extends ListRepository
@@ -25,18 +27,64 @@ implements ISlaProjectMappingAdministrationRepository {
   public constructor(context: WebPartContext) { super(context, ENV_TSS_TARGET_SITE_URL); }
 
   public async getAll(): Promise<readonly ISlaProjectSlaMapping[]> {
-    const items = await this.getAllItems<IMappingItem>(this.listTitle(), { select: ["Id", "ProjectId/Id", "SeverityId/SeverityCode", "SeverityId/Level", "SlaDefinitionId/Id"], expand: ["ProjectId", "SeverityId", "SlaDefinitionId"], top: 200 });
-    return items.map((item) => ({ id: Number(item.Id), projectId: this.lookupId(item.ProjectId), severity: this.severity(item.SeverityId), slaDefinitionId: this.lookupId(item.SlaDefinitionId), priority: 100, effectiveFrom: "1970-01-01", isDefault: false }));
+    const items = await this.getAllItems<IMappingItem>(this.listTitle(), {
+      select: [
+        "Id",
+        "ProjectId/Id",
+        "SeverityId/SeverityCode",
+        "SeverityId/Level",
+        "SlaDefinitionId/Id",
+        "Priority",
+        "EffectiveFrom",
+        "EffectiveTo",
+      ],
+      expand: ["ProjectId", "SeverityId", "SlaDefinitionId"],
+      top: 200,
+    });
+    return items.reduce<ISlaProjectSlaMapping[]>((mappings, item) => {
+      try {
+        mappings.push({
+          id: Number(item.Id),
+          projectId: this.lookupId(item.ProjectId),
+          severity: this.severity(item.SeverityId),
+          slaDefinitionId: this.lookupId(item.SlaDefinitionId),
+          priority: this.positiveNumber(item.Priority, "Priority"),
+          effectiveFrom: this.dateOnly(item.EffectiveFrom, "EffectiveFrom"),
+          effectiveTo: this.dateOnly(item.EffectiveTo, "EffectiveTo"),
+          isDefault: false,
+        });
+      } catch (caught) {
+        console.warn("Ignoring invalid Project SLA mapping item.", {
+          id: item.Id,
+          error: caught,
+        });
+      }
+      return mappings;
+    }, []);
   }
 
   public async save(
     mapping: ISlaProjectSlaMapping,
   ): Promise<ISlaProjectSlaMapping> {
     if (mapping.projectId <= 0 || mapping.slaDefinitionId <= 0 || mapping.priority <= 0) throw new Error("Project, SLA definition and priority are required.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveFrom)) throw new Error("EffectiveFrom must use YYYY-MM-DD.");
+    if (mapping.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveTo) || mapping.effectiveTo < mapping.effectiveFrom)) throw new Error("EffectiveTo must be on or after EffectiveFrom.");
+    const severityId = await this.resolveSeverityId(mapping.severity);
+    const duplicate = await this.getItems<{ Id?: number }>(this.listTitle(), {
+      select: ["Id"],
+      filter: `ProjectIdId eq ${mapping.projectId} and SeverityIdId eq ${severityId} and SlaDefinitionIdId eq ${mapping.slaDefinitionId} and Priority eq ${mapping.priority} and EffectiveFrom eq datetime'${mapping.effectiveFrom}T00:00:00Z'`,
+      top: 2,
+    });
+    if (duplicate.items.some((item) => item.Id !== mapping.id)) {
+      throw new Error("An identical Project + Severity SLA mapping already exists.");
+    }
     const values = {
       ProjectIdId: await this.resolveProjectId(mapping.projectId),
-      SeverityIdId: await this.resolveSeverityId(mapping.severity),
+      SeverityIdId: severityId,
       SlaDefinitionIdId: mapping.slaDefinitionId,
+      Priority: mapping.priority,
+      EffectiveFrom: mapping.effectiveFrom,
+      EffectiveTo: mapping.effectiveTo || OPEN_ENDED_EFFECTIVE_TO,
     };
     if (mapping.id > 0) {
       await this.updateItem(this.listTitle(), mapping.id, values);
@@ -69,6 +117,8 @@ implements ISlaProjectMappingAdministrationRepository {
   }
   private async resolveSeverityId(level: string): Promise<number> { if (!ENV_TSS_SEVERITY_LIST_TITLE) throw new Error("TSS_SEVERITY_LIST_TITLE is not configured."); const result = await this.getItems<Record<string, number | string>>(ENV_TSS_SEVERITY_LIST_TITLE, { select: ["Id", "Level"], filter: `Level eq '${level.replace(/'/g, "''")}'`, top: 2 }); if (result.items.length !== 1 || typeof result.items[0].Id !== "number") throw new Error("Severity lookup could not be resolved."); return result.items[0].Id; }
   private lookupId(value: IMappingItem[string]): number { return typeof value === "object" && value && "Id" in value ? Number(value.Id) : 0; }
+  private positiveNumber(value: IMappingItem[string], field: string): number { const parsed = typeof value === "number" ? value : Number(value); if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`Project SLA mapping field '${field}' is invalid.`); return parsed; }
+  private dateOnly(value: IMappingItem[string], field: string): string { if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) throw new Error(`Project SLA mapping field '${field}' is invalid.`); return value.slice(0, 10); }
   private severity(value: IMappingItem[string]): TicketSeverity {
     const level = typeof value === "object" && value && "Level" in value
       ? value.Level

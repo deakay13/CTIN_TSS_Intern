@@ -45,11 +45,25 @@ const DEFAULT_PRIORITY = 100;
 export default class SlaPolicyAdministrationRepository
 extends ListRepository
 implements ISlaPolicyAdministrationRepository {
+  private inFlightGetAll?: Promise<readonly ISlaPolicyAdministrationRecord[]>;
+
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
   public async getAll():
+  Promise<readonly ISlaPolicyAdministrationRecord[]> {
+    if (this.inFlightGetAll) return this.inFlightGetAll;
+    const request = this.loadAll();
+    this.inFlightGetAll = request;
+    request.then(
+      () => { if (this.inFlightGetAll === request) this.inFlightGetAll = undefined; },
+      () => { if (this.inFlightGetAll === request) this.inFlightGetAll = undefined; },
+    );
+    return request;
+  }
+
+  private async loadAll():
   Promise<readonly ISlaPolicyAdministrationRecord[]> {
     const severityField = "SeverityId";
     const calendarField = "CalendarId";
@@ -246,12 +260,13 @@ implements ISlaPolicyAdministrationRepository {
     }
 
     let created: { Id?: number };
+    const severityId = await this.resolveSeverityId(normalizedPolicy.severity);
     try {
       created = await this.addItem<{ Id?: number }>(this.listTitle(), {
         SlaCode: normalizedPolicy.code,
         SlaCodeVersion: versionKey,
         VersionSLA: normalizedPolicy.version,
-        SeverityIdId: await this.resolveSeverityId(normalizedPolicy.severity),
+        SeverityIdId: severityId,
         CalendarIdId: normalizedPolicy.businessCalendarId,
         ResponseMinutes: normalizedPolicy.responseMinutes,
         OnsiteMinutes: normalizedPolicy.onsiteMinutes,
@@ -271,6 +286,7 @@ implements ISlaPolicyAdministrationRepository {
     return {
       ...normalizedPolicy,
       id: created.Id,
+      severityId,
       status: normalizedPolicy.status,
     };
   }
@@ -323,7 +339,8 @@ implements ISlaPolicyAdministrationRepository {
       // lookup display value are SlaCode, so a new SLA must not duplicate it
       // into Title.
       name: code,
-      severity,
+      severityId: severity.id,
+      severity: severity.level,
       calendarType: calendarId ? "BusinessHours" : "AlwaysOn",
       businessCalendarId: calendarId,
       responseMinutes: this.requiredNumber(
@@ -380,15 +397,19 @@ implements ISlaPolicyAdministrationRepository {
     }
   }
 
-  private severity(value: ISlaDefinitionItem[string]): TicketSeverity {
+  private severity(
+    value: ISlaDefinitionItem[string],
+  ): { id: number; level: TicketSeverity } {
     const code = typeof value === "object" && value
       ? value.Level || value.SeverityCode || value.Title
       : undefined;
+    const id = this.lookupId(value);
     if (
+      id !== undefined &&
       typeof code === "string" &&
       TICKET_SEVERITIES.indexOf(code as TicketSeverity) >= 0
     ) {
-      return code as TicketSeverity;
+      return { id, level: code as TicketSeverity };
     }
     throw new Error("SLA definition has an invalid SeverityId lookup.");
   }

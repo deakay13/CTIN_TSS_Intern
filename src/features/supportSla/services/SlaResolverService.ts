@@ -8,6 +8,13 @@ export default class SlaResolverService {
     if (!calendar.code.trim() || !calendar.name.trim() || !calendar.timeZone.trim()) throw new Error("Calendar code, name and timezone are required.");
     const holidays = new Set<string>();
     calendar.holidays.forEach((holiday) => { if (holidays.has(holiday.date)) throw new Error("Calendar cannot contain duplicate holidays."); holidays.add(holiday.date); });
+    const specialWorkdays = new Set<string>();
+    (calendar.specialWorkdays || []).forEach((day) => {
+      if (specialWorkdays.has(day.date) || holidays.has(day.date)) {
+        throw new Error("Calendar cannot contain duplicate holiday/special-workday dates.");
+      }
+      specialWorkdays.add(day.date);
+    });
     const periods = calendar.workingPeriods.slice().sort((a, b) => a.weekday.localeCompare(b.weekday) || a.startMinuteOfDay - b.startMinuteOfDay);
     periods.forEach((period, index) => { if (period.startMinuteOfDay < 0 || period.endMinuteOfDay > 1440 || period.startMinuteOfDay >= period.endMinuteOfDay) throw new Error("Calendar working period is invalid."); const previous = periods[index - 1]; if (previous && previous.weekday === period.weekday && previous.endMinuteOfDay > period.startMinuteOfDay) throw new Error("Calendar working periods cannot overlap."); });
   }

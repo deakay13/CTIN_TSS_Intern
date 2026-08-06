@@ -48,7 +48,8 @@ export interface ISlaWarningPolicyRepository {
 
 export interface ISlaProjectMappingAdministrationRepository {
   getAll(): Promise<readonly ISlaProjectSlaMapping[]>;
-  getProjectOptions(): Promise<readonly ISlaProjectOption[]>;
+  /** Optional for older host compositions that do not render the mapping form. */
+  getProjectOptions?(): Promise<readonly ISlaProjectOption[]>;
   save(mapping: ISlaProjectSlaMapping): Promise<ISlaProjectSlaMapping>;
 }
 
@@ -59,6 +60,7 @@ export interface ISlaProjectMappingAdministrationRepository {
  */
 export interface ISlaTicketAdministrationWorkspace {
   load(): Promise<ITicketSlaAggregate>;
+  loadAll?(): Promise<readonly ITicketSlaAggregate[]>;
   save(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate>;
   getRecalculationCatalog(): Promise<ISlaRecalculationCatalog>;
   getNotificationRecipients(): Promise<ISlaRecipientContext>;
@@ -89,19 +91,22 @@ implements ISlaAdministrationDataSource {
   ) {}
 
   public async load(): Promise<ISlaAdministrationSnapshot> {
+    const ticketSlasPromise = this.repositories.ticketWorkspace.loadAll
+      ? this.repositories.ticketWorkspace.loadAll()
+      : this.repositories.ticketWorkspace.load().then((item) => [item]);
     const [
       policies,
       warnings,
       calendars,
       mappings,
-      ticketSla,
+      ticketSlas,
       notificationLogs,
     ] = await Promise.all([
       this.repositories.policies.getAll(),
       this.repositories.warnings.getAll(),
       this.repositories.calendars.getAll(),
       this.repositories.mappings.getAll(),
-      this.repositories.ticketWorkspace.load(),
+      ticketSlasPromise,
       this.repositories.notifications.getAll(),
     ]);
     return {
@@ -109,7 +114,8 @@ implements ISlaAdministrationDataSource {
       warnings,
       calendars,
       mappings,
-      ticketSla,
+      ticketSla: ticketSlas[0] || emptyTicketSla(),
+      ticketSlas,
       notificationLogs,
     };
   }
@@ -159,7 +165,9 @@ implements ISlaAdministrationDataSource {
   }
 
   public getProjectOptions(): Promise<readonly ISlaProjectOption[]> {
-    return this.repositories.mappings.getProjectOptions();
+    return this.repositories.mappings.getProjectOptions
+      ? this.repositories.mappings.getProjectOptions()
+      : Promise.resolve([]);
   }
 
   public saveTicketSla(
@@ -194,3 +202,18 @@ implements ISlaAdministrationDataSource {
     return this.repositories.notifications.getAll();
   }
 }
+
+const emptyTicketSla = (): ITicketSlaAggregate => ({
+  snapshot: {
+    ticketId: 0,
+    ticketCode: "",
+    projectId: 0,
+    severity: "Medium",
+    state: "NotConfigured",
+    actuals: {},
+    pauseHistory: [],
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+  },
+  events: [],
+});

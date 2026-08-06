@@ -280,6 +280,16 @@
   color: #53616c;
 }
 
+.statusBadge[data-status="Active"] {
+  background: #e8f5ee;
+  color: #107c41;
+}
+
+.statusBadge[data-status="Inactive"] {
+  background: #fde7e9;
+  color: #b42318;
+}
+
 .eventPage {
   display: grid;
   gap: 16px;
@@ -574,6 +584,34 @@
   color: #137333;
   font-size: 11px;
   font-weight: 700;
+}
+
+.statusPill[data-status="OnTrack"],
+.statusPill[data-status="Met"] {
+  background: #e9f5ee;
+  color: #137333;
+}
+
+.statusPill[data-status="AtRisk"],
+.statusPill[data-status="Warning"] {
+  background: #fff4ce;
+  color: #8a5a00;
+}
+
+.statusPill[data-status="Breached"] {
+  background: #fde7e9;
+  color: #b42318;
+}
+
+.statusPill[data-status="Paused"] {
+  background: #e8f1ff;
+  color: #175cd3;
+}
+
+.statusPill[data-status="NotStarted"],
+.statusPill[data-status="NotConfigured"] {
+  background: #eef1f4;
+  color: #52606d;
 }
 
 .snapshotCard div {
@@ -960,6 +998,37 @@
   font-size: 12px;
 }
 
+.eventDateFilters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eventDateFilters input {
+  box-sizing: border-box;
+  width: 135px;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--sla-border);
+  border-radius: 5px;
+  background: #fff;
+  color: #173e5d;
+  font-size: 12px;
+}
+
+.auditJson {
+  max-height: 260px;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
 .subsectionTitle {
   margin: 24px 0 12px;
   color: #173e5d;
@@ -1031,6 +1100,15 @@
   .automationHeader {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .eventDateFilters {
+    width: 100%;
+  }
+
+  .eventDateFilters input {
+    flex: 1 1 0;
+    width: auto;
   }
 
   .sectionToolbar button,

@@ -46,7 +46,7 @@ const toDraft = (
   workaroundMinutes: seed.workaroundMinutes,
   resolutionMinutes: seed.resolutionMinutes,
   updateMinutes: seed.updateMinutes,
-  effectiveFrom: TODAY(),
+  effectiveFrom: seed.effectiveFrom,
   effectiveTo: seed.effectiveTo,
   priority: seed.priority,
   isDefault: seed.isDefault,

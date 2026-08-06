@@ -43,19 +43,45 @@ implements ISlaWarningPolicyRepository {
       orderBy: [{ field: "Id" }],
       top: 200,
     });
-    return items.map((item) => this.map(item));
+    return items.reduce<ISlaWarningPolicyDefinition[]>((warnings, item) => {
+      try {
+        warnings.push(this.map(item));
+      } catch (caught) {
+        // Keep valid warning rules visible when a legacy row has an invalid
+        // lookup/choice after a SharePoint schema change.
+        console.warn("Ignoring invalid SLA warning policy item.", {
+          id: item.Id,
+          error: caught,
+        });
+      }
+      return warnings;
+    }, []);
   }
 
   public async save(
     warning: ISlaWarningPolicyDefinition,
   ): Promise<ISlaWarningPolicyDefinition> {
     this.validate(warning);
+    if (warning.thresholdMinutes !== undefined) {
+      throw new Error(
+        "The live TSS_SLAWarnings schema only stores ThresholdPercent; add ThresholdMinutes before saving a duration rule.",
+      );
+    }
+    const action = this.toSharePointAction(warning.action);
+    const duplicate = await this.getItems<{ Id?: number }>(this.listTitle(), {
+      select: ["Id"],
+      filter: `SlaDefinitionIdId eq ${warning.slaDefinitionId} and MilestoneType eq '${this.escape(warning.milestone)}' and ActionType eq '${this.escape(action)}'`,
+      top: 2,
+    });
+    if (duplicate.items.some((item) => item.Id !== warning.id)) {
+      throw new Error("A warning rule with the same SLA, milestone and action already exists.");
+    }
     const values = {
       Title: this.key(warning),
       SlaDefinitionIdId: warning.slaDefinitionId,
       MilestoneType: warning.milestone,
       ThresholdPercent: warning.thresholdPercent,
-      ActionType: this.toSharePointAction(warning.action),
+      ActionType: action,
     };
     if (warning.id > 0) {
       await this.updateItem(this.listTitle(), warning.id, values);
@@ -98,10 +124,15 @@ implements ISlaWarningPolicyRepository {
     if (warning.slaDefinitionId <= 0) {
       throw new Error("Warning policy requires an SLA definition.");
     }
+    if (warning.thresholdPercent === undefined && warning.thresholdMinutes === undefined) {
+      throw new Error("Warning policy requires a threshold.");
+    }
+    if (warning.thresholdPercent !== undefined && warning.thresholdMinutes !== undefined) {
+      throw new Error("Warning policy requires exactly one threshold type.");
+    }
     if (
-      warning.thresholdPercent === undefined ||
-      warning.thresholdPercent <= 0 ||
-      warning.thresholdPercent >= 100
+      warning.thresholdPercent !== undefined &&
+      (warning.thresholdPercent <= 0 || warning.thresholdPercent > 100)
     ) {
       throw new Error("Warning threshold percent must be between 0 and 100.");
     }
@@ -145,6 +176,10 @@ implements ISlaWarningPolicyRepository {
       warning.milestone,
       warning.action,
     ].join(":");
+  }
+
+  private escape(value: string): string {
+    return value.replace(/'/g, "''");
   }
 
   private requiredNumber(value: unknown, field: string): number {

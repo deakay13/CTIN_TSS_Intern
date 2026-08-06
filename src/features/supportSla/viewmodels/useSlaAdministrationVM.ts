@@ -22,6 +22,7 @@ import type {
 import SlaControlWorkflowService from "../services/SlaControlWorkflowService";
 import SlaNotificationAutomationService from "../services/SlaNotificationAutomationService";
 import SlaPolicyAdministrationService from "../services/SlaPolicyAdministrationService";
+import { createSlaProjectionCalendar } from "../services/SlaProjectionCalendarFactory";
 import SlaResolverService from "../services/SlaResolverService";
 import TicketSlaLifecycleService from "../services/TicketSlaLifecycleService";
 
@@ -82,6 +83,8 @@ export const useSlaAdministrationVM = (
     React.useState<readonly ISlaProjectOption[]>([]);
   const [ticketSla, setTicketSla] =
     React.useState<ITicketSlaAggregate>(EMPTY_TICKET_SLA);
+  const [ticketSlas, setTicketSlas] =
+    React.useState<readonly ITicketSlaAggregate[]>([]);
   const [notificationLogs, setNotificationLogs] =
     React.useState<readonly ISlaNotificationOutboxRecord[]>([]);
   const [notificationIssues, setNotificationIssues] =
@@ -107,6 +110,7 @@ export const useSlaAdministrationVM = (
         setMappings(snapshot.mappings);
         setProjects(projectOptions);
         setTicketSla(snapshot.ticketSla);
+        setTicketSlas(snapshot.ticketSlas || [snapshot.ticketSla]);
         setNotificationLogs(snapshot.notificationLogs);
         setIsLoading(false);
       })
@@ -238,6 +242,27 @@ export const useSlaAdministrationVM = (
     mappings,
   ), [mappings, policies]);
 
+  const selectedPolicy = React.useMemo(
+    () => policies.find((policy) => policy.id === ticketSla.snapshot.projection?.policy.id),
+    [policies, ticketSla.snapshot.projection?.policy.id],
+  );
+  const projectionCalendar = React.useMemo(() => {
+    if (!selectedPolicy || selectedPolicy.calendarType === "AlwaysOn") {
+      return selectedPolicy ? { kind: "AlwaysOn" as const } : undefined;
+    }
+    return createSlaProjectionCalendar(
+      calendars.find((calendar) => calendar.id === selectedPolicy.businessCalendarId),
+    );
+  }, [calendars, selectedPolicy]);
+  const getProjectionCalendar = React.useCallback((aggregate: ITicketSlaAggregate) => {
+    const policyId = aggregate.snapshot.projection?.policy.id || aggregate.snapshot.policyId;
+    const policy = policies.find((candidate) => candidate.id === policyId);
+    if (!policy || policy.calendarType === "AlwaysOn") return policy ? { kind: "AlwaysOn" as const } : undefined;
+    return createSlaProjectionCalendar(
+      calendars.find((calendar) => calendar.id === policy.businessCalendarId),
+    );
+  }, [calendars, policies]);
+
   const persistTicket = React.useCallback(async (
     candidate: ITicketSlaAggregate,
   ): Promise<boolean> => {
@@ -247,6 +272,8 @@ export const useSlaAdministrationVM = (
       }
       const saved = await dataSource.saveTicketSla(candidate);
       setTicketSla(saved);
+      setTicketSlas((current) => current.map((item) =>
+        item.snapshot.ticketId === saved.snapshot.ticketId ? saved : item));
       setError(undefined);
       return true;
     } catch (caught) {
@@ -260,21 +287,24 @@ export const useSlaAdministrationVM = (
       ticketSla,
       new Date(),
       "SLA Monitor",
-    )), [persistTicket, ticketSla]);
+      projectionCalendar,
+    )), [persistTicket, projectionCalendar, ticketSla]);
 
   const recordFirstResponse = React.useCallback(async (): Promise<boolean> =>
     persistTicket(lifecycleRef.current!.recordFirstResponse(
       ticketSla,
       new Date(),
       "Support Agent",
-    )), [persistTicket, ticketSla]);
+      projectionCalendar,
+    )), [persistTicket, projectionCalendar, ticketSla]);
 
   const resolveTicket = React.useCallback(async (): Promise<boolean> =>
     persistTicket(lifecycleRef.current!.recordResolved(
       ticketSla,
       new Date(),
       "Support Agent",
-    )), [persistTicket, ticketSla]);
+      projectionCalendar,
+    )), [persistTicket, projectionCalendar, ticketSla]);
 
   const runControl = React.useCallback(async (
     command: (current: ITicketSlaAggregate) => ITicketSlaAggregate,
@@ -318,7 +348,8 @@ export const useSlaAdministrationVM = (
       ticketStatus: "InProgress",
       actor: commandActor,
       occurredAt: new Date(),
-    })), [commandActor, runControl]);
+      calendar: projectionCalendar,
+    })), [commandActor, projectionCalendar, runControl]);
 
   const recalculateSla = React.useCallback(async (
     reason: string,
@@ -334,13 +365,17 @@ export const useSlaAdministrationVM = (
           occurredAt: new Date(),
           policies: catalog.policies,
           mappings: catalog.mappings,
+          projectionCalendar,
+          businessCalendar: selectedPolicy?.businessCalendarId
+            ? calendars.find((calendar) => calendar.id === selectedPolicy.businessCalendarId)
+            : undefined,
         },
       ));
     } catch (caught) {
       setError(thisError(caught, "Không thể recalculation SLA."));
       return false;
     }
-  }, [commandActor, dataSource, runControl]);
+  }, [calendars, commandActor, dataSource, projectionCalendar, runControl, selectedPolicy, ticketSla.snapshot.projection?.policy.id]);
 
   const evaluateNotifications = React.useCallback(async (): Promise<boolean> => {
     try {
@@ -350,7 +385,7 @@ export const useSlaAdministrationVM = (
       const startedAt = ticketSla.snapshot.projection?.startedAt;
       if (!startedAt) throw new Error("Ticket SLA is not configured.");
       const asOf = new Date(startedAt.getTime() + 16 * 60 * 1000);
-      const readModel = lifecycleRef.current!.toReadModel(ticketSla, asOf);
+      const readModel = lifecycleRef.current!.toReadModel(ticketSla, asOf, projectionCalendar);
       const recipients = await dataSource.getNotificationRecipients();
       const evaluation = notificationRef.current!.evaluate({
         aggregate: ticketSla,
@@ -369,7 +404,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể evaluate SLA notifications."));
       return false;
     }
-  }, [canOperateSla, dataSource, ticketSla, warnings]);
+  }, [canOperateSla, dataSource, projectionCalendar, ticketSla, warnings]);
 
   const updateNotification = React.useCallback(async (
     key: string,
@@ -419,10 +454,25 @@ export const useSlaAdministrationVM = (
       aggregate: ticketSla,
       rules: warnings,
       asOf: ticketSla.snapshot.projection?.startedAt || new Date(),
-    }), [ticketSla, warnings]);
+      calendar: projectionCalendar,
+    }), [projectionCalendar, ticketSla, warnings]);
 
   const ticketSlaReadModel = React.useMemo(() =>
-    lifecycleRef.current!.toReadModel(ticketSla, new Date()), [ticketSla]);
+    lifecycleRef.current!.toReadModel(ticketSla, new Date(), projectionCalendar),
+  [projectionCalendar, ticketSla]);
+
+  const ticketSlaItems = React.useMemo(() => ticketSlas.map((aggregate) => ({
+    aggregate,
+    readModel: lifecycleRef.current!.toReadModel(
+      aggregate,
+      new Date(),
+      getProjectionCalendar(aggregate),
+    ),
+  })), [getProjectionCalendar, ticketSlas]);
+
+  const selectTicketSla = React.useCallback((aggregate: ITicketSlaAggregate) => {
+    setTicketSla(aggregate);
+  }, []);
 
   return {
     policies,
@@ -431,7 +481,9 @@ export const useSlaAdministrationVM = (
     mappings,
     projects,
     ticketSla,
+    ticketSlaItems,
     ticketSlaReadModel,
+    selectTicketSla,
     notificationLogs,
     notificationIssues,
     nextSlaActionAt,

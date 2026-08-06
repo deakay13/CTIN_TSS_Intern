@@ -18,6 +18,7 @@ export interface ISlaAdministrationSnapshot {
   calendars: readonly IBusinessCalendar[];
   mappings: readonly ISlaProjectSlaMapping[];
   ticketSla: ITicketSlaAggregate;
+  ticketSlas?: readonly ITicketSlaAggregate[];
   notificationLogs: readonly ISlaNotificationOutboxRecord[];
 }
 

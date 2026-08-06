@@ -47,6 +47,7 @@ export interface ITicketSlaCalendarSnapshot {
   timeZone: string;
   workingPeriods: IBusinessCalendar["workingPeriods"];
   holidays: IBusinessCalendar["holidays"];
+  specialWorkdays?: IBusinessCalendar["specialWorkdays"];
 }
 
 export interface ITicketSlaActuals {
@@ -60,10 +61,17 @@ export interface ITicketSlaSnapshot {
   id?: number;
   ticketId: number;
   ticketCode: string;
+  /** Immutable SharePoint definition lookup used to rehydrate the snapshot after refresh. */
+  policyId?: number;
   projectId: number;
+  /** SharePoint ProjectId lookup display value (ProjectCode). */
+  projectCode?: string;
+  /** SharePoint project display name resolved from the ProjectId lookup. */
+  projectName?: string;
   severity: TicketSeverity;
   state: TicketSlaLifecycleState;
   projection?: ITicketSla;
+  persistedDueAt?: Partial<Record<TicketSlaTarget, Date>>;
   calendarSnapshot?: ITicketSlaCalendarSnapshot;
   actuals: ITicketSlaActuals;
   activePause?: ISlaPauseRecord;
@@ -81,12 +89,17 @@ export interface ITicketSlaEvent {
   ticketId: number;
   ticketCode: string;
   projectId: number;
+  projectCode?: string;
+  projectName?: string;
   type: TicketSlaEventType;
   occurredAt: Date;
   actor: string;
   target?: TicketSlaTarget;
   state: TicketSlaLifecycleState;
   detail?: string;
+  /** Immutable audit payloads persisted to TSS_TicketSLAEvents. */
+  previousValueJson?: string;
+  newValueJson?: string;
 }
 
 export interface ITicketSlaAggregate {
@@ -132,11 +145,13 @@ export interface ITicketSlaReadModel {
 }
 
 export interface ITicketSlaRepository {
+  getAll?(): Promise<readonly ITicketSlaSnapshot[]>;
   getByTicketId(ticketId: number): Promise<ITicketSlaSnapshot | undefined>;
   save(snapshot: ITicketSlaSnapshot): Promise<ITicketSlaSnapshot>;
 }
 
 export interface ITicketSlaEventRepository {
+  getAll?(): Promise<readonly ITicketSlaEvent[]>;
   getByTicketSlaId(ticketSlaId: number, ticketId: number): Promise<readonly ITicketSlaEvent[]>;
   append(event: ITicketSlaEvent): Promise<ITicketSlaEvent>;
 }

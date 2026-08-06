@@ -51,6 +51,17 @@ export default class TicketRepository extends ListRepository implements ITicketR
     return item ? this.mapTicket(item) : undefined;
   }
 
+  /** Read model used by runtime-level integrations such as the SLA workspace. */
+  public async getAll(): Promise<readonly ITicket[]> {
+    const items = await this.getAllItems<ITicketListItem>(this.getConfiguredListTitle(), {
+      select: this.ticketSelect(),
+      expand: [TICKET_FIELDS.severityLookup],
+      orderBy: [{ field: TICKET_FIELDS.id, ascending: false }],
+      top: 200,
+    });
+    return items.map((item) => this.mapTicket(item));
+  }
+
   public async update(id: number, changes: Partial<ITicket>): Promise<ITicket> {
     await this.updateItem(this.getConfiguredListTitle(), id, this.toSharePointUpdate(changes));
     const updatedTicket = await this.getById(id);
@@ -61,6 +72,19 @@ export default class TicketRepository extends ListRepository implements ITicketR
   private getConfiguredListTitle(): string {
     if (!ENV_TSS_TICKETS_LIST_TITLE) throw new Error("TSS_TICKETS_LIST_TITLE is not configured.");
     return ENV_TSS_TICKETS_LIST_TITLE;
+  }
+
+  private ticketSelect(): string[] {
+    return [
+      ...Object.values(TICKET_FIELDS).filter(
+        (field) =>
+          field !== TICKET_FIELDS.severityLookup &&
+          field !== TICKET_FIELDS.severityLookupId,
+      ),
+      `${TICKET_FIELDS.severityLookup}/Id`,
+      `${TICKET_FIELDS.severityLookup}/SeverityCode`,
+      `${TICKET_FIELDS.severityLookup}/Level`,
+    ];
   }
 
   private mapTicket(item: ITicketListItem): ITicket {

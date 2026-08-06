@@ -1,0 +1,295 @@
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+
+import {
+  ENV_TSS_TARGET_SITE_URL,
+  ENV_TSS_TICKETS_LIST_TITLE,
+} from "@config/EnvConfig";
+import ListRepository from "@core/repositories/ListRepository";
+import {
+  TICKET_SEVERITIES,
+  type TicketSeverity,
+} from "@features/supportCore";
+import type { ITicketSla } from "@features/supportSla";
+
+interface ILookupValue {
+  Id: number;
+  ProjectCode?: string;
+  ProjectName?: string;
+  SeverityCode?: string;
+  Level?: string;
+}
+
+type ISlaTicketListItem = Record<
+  string,
+  string | number | ILookupValue | undefined
+>;
+
+export interface ISlaTicketRecord {
+  id: number;
+  ticketCode: string;
+  projectId: number;
+  projectCode?: string;
+  projectName?: string;
+  severity: TicketSeverity;
+  status: string;
+  createdAt: Date;
+  sla?: ITicketSla;
+  firstResponseAt?: Date;
+  onsiteAt?: Date;
+  workaroundAt?: Date;
+  resolvedAt?: Date;
+}
+
+export interface ISlaTicketReader {
+  getAll(): Promise<readonly ISlaTicketRecord[]>;
+  updateSla(
+    ticketId: number,
+    sla: ITicketSla,
+    actuals?: { firstResponseAt?: Date; resolvedAt?: Date },
+  ): Promise<void>;
+}
+
+const FIELDS = {
+  id: "Id",
+  ticketCode: "TicketCode",
+  project: "ProjectId",
+  severity: "SeverityId",
+  status: "Status",
+  slaSnapshot: "SlaSnapshotJson",
+  firstResponse: "FirstResponseAt",
+  onsite: "OnsiteAt",
+  workaround: "WorkaroundAt",
+  resolved: "ResolvedAt",
+  created: "Created",
+} as const;
+
+/**
+ * Minimal Ticket projection used by the SLA runtime.
+ * Field names are based on the live TSS_Tickets schema and intentionally do
+ * not reuse the legacy Ticket repository projection.
+ */
+export default class SharePointSlaTicketReader
+extends ListRepository
+implements ISlaTicketReader {
+  public constructor(context: WebPartContext) {
+    super(context, ENV_TSS_TARGET_SITE_URL);
+  }
+
+  public async getAll(): Promise<readonly ISlaTicketRecord[]> {
+    const items = await this.getAllItems<ISlaTicketListItem>(this.listTitle(), {
+      select: [
+        FIELDS.id,
+        FIELDS.ticketCode,
+        `${FIELDS.project}/Id`,
+        `${FIELDS.project}/ProjectCode`,
+        `${FIELDS.project}/ProjectName`,
+        `${FIELDS.severity}/Id`,
+        FIELDS.status,
+        FIELDS.slaSnapshot,
+        FIELDS.firstResponse,
+        FIELDS.onsite,
+        FIELDS.workaround,
+        FIELDS.resolved,
+        FIELDS.created,
+      ],
+      expand: [FIELDS.project, FIELDS.severity],
+      orderBy: [{ field: FIELDS.created, ascending: false }],
+      top: 200,
+    });
+    return items.reduce<ISlaTicketRecord[]>((result, item) => {
+      try {
+        const mapped = this.map(item);
+        if (mapped) result.push(mapped);
+      } catch (caught) {
+        // A legacy/orphaned lookup must not hide every valid Ticket SLA row.
+        // Keep the malformed ticket visible in diagnostics for data cleanup.
+        console.warn("Ignoring invalid Ticket row while loading SLA events.", {
+          id: item[FIELDS.id],
+          ticketCode: item[FIELDS.ticketCode],
+          error: caught,
+        });
+      }
+      return result;
+    }, []);
+  }
+
+  public async updateSla(
+    ticketId: number,
+    sla: ITicketSla,
+    actuals?: { firstResponseAt?: Date; resolvedAt?: Date },
+  ): Promise<void> {
+    await this.updateItem(this.listTitle(), ticketId, {
+      [FIELDS.slaSnapshot]: JSON.stringify(sla),
+      [FIELDS.firstResponse]: actuals?.firstResponseAt?.toISOString(),
+      [FIELDS.resolved]: actuals?.resolvedAt?.toISOString(),
+    });
+  }
+
+  private map(item: ISlaTicketListItem): ISlaTicketRecord | undefined {
+    const project = this.lookup(item, FIELDS.project);
+    const severity = this.lookup(item, FIELDS.severity);
+    const ticketCode = this.requiredString(item, FIELDS.ticketCode);
+    const severityLevel = this.lookupLevel(severity);
+    if (!severityLevel) {
+      console.warn(`Ticket '${ticketCode}' has an invalid SeverityId lookup.`);
+      return undefined;
+    }
+
+    return {
+      id: this.requiredNumber(item, FIELDS.id),
+      ticketCode,
+      projectId: project.Id,
+      projectCode: project.ProjectCode,
+      projectName: project.ProjectName,
+      severity: severityLevel,
+      status: this.requiredString(item, FIELDS.status),
+      createdAt: this.date(item[FIELDS.created], FIELDS.created),
+      sla: this.parseSlaSnapshot(item[FIELDS.slaSnapshot]),
+      firstResponseAt: this.optionalDate(item[FIELDS.firstResponse], FIELDS.firstResponse),
+      onsiteAt: this.optionalDate(item[FIELDS.onsite], FIELDS.onsite),
+      workaroundAt: this.optionalDate(item[FIELDS.workaround], FIELDS.workaround),
+      resolvedAt: this.optionalDate(item[FIELDS.resolved], FIELDS.resolved),
+    };
+  }
+
+  /**
+   * SlaSnapshotJson is a Ticket-owned immutable snapshot. It is optional for
+   * legacy tickets, but a malformed snapshot is reported for that row only so
+   * one bad item cannot blank the entire SLA Events page.
+   */
+  private parseSlaSnapshot(value: ISlaTicketListItem[string]): ITicketSla | undefined {
+    if (typeof value !== "string" || !value.trim()) return undefined;
+    try {
+      const parsed = this.parseJsonNote(value) as Partial<ITicketSla>;
+      if (!parsed || typeof parsed !== "object" || !parsed.policy || !parsed.clocks) {
+        throw new Error("snapshot structure is invalid");
+      }
+      const startedAt = this.dateValue(parsed.startedAt, FIELDS.slaSnapshot);
+      const clocks = Object.keys(parsed.clocks).reduce<ITicketSla["clocks"]>((result, key) => {
+        const candidate = parsed.clocks?.[key as keyof ITicketSla["clocks"]];
+        if (!candidate) return result;
+        result[key as keyof ITicketSla["clocks"]] = {
+          ...candidate,
+          dueAt: this.dateValue(candidate.dueAt, FIELDS.slaSnapshot),
+          clock: {
+            ...candidate.clock,
+            startedAt: this.dateValue(candidate.clock.startedAt, FIELDS.slaSnapshot),
+            pausedAt: candidate.clock.pausedAt
+              ? this.dateValue(candidate.clock.pausedAt, FIELDS.slaSnapshot)
+              : undefined,
+          },
+        };
+        return result;
+      }, {});
+      return { ...parsed, startedAt, clocks } as ITicketSla;
+    } catch (caught) {
+      console.warn("Ignoring malformed Ticket SLA snapshot; the Ticket row remains visible.", {
+        field: FIELDS.slaSnapshot,
+        error: caught,
+      });
+      return undefined;
+    }
+  }
+
+  /**
+   * SharePoint Note fields configured with enhanced rich text can return the
+   * stored JSON wrapped in an ExternalClass `<div>` and HTML entities. Keep
+   * the field as a Note (the live schema) but accept both the plain JSON form
+   * and that rich-text representation when rebuilding the Ticket snapshot.
+   */
+  private parseJsonNote(value: string): unknown {
+    const candidates = [
+      value.trim(),
+      value
+        .replace(/<[^>]*>/g, "")
+        .replace(/&quot;/g, '"')
+        .replace(/&#34;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&apos;/g, "'")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&amp;/g, "&")
+        .trim(),
+    ];
+    for (const candidate of candidates) {
+      try {
+        return JSON.parse(candidate);
+      } catch (_error) {
+        // Try the next representation. Some SharePoint renderers leave
+        // whitespace/text around the JSON after removing the HTML wrapper.
+        const start = candidate.indexOf("{");
+        const end = candidate.lastIndexOf("}");
+        if (start >= 0 && end > start) {
+          try {
+            return JSON.parse(candidate.slice(start, end + 1));
+          } catch (_nestedError) {
+            // Continue and report one useful error to the caller.
+          }
+        }
+      }
+    }
+    throw new Error("SlaSnapshotJson is not valid JSON.");
+  }
+
+  private lookup(item: ISlaTicketListItem, field: string): ILookupValue {
+    const value = item[field];
+    if (!value || typeof value !== "object" || !Number.isInteger(value.Id)) {
+      throw new Error(`Ticket has an invalid ${field} lookup.`);
+    }
+    return value;
+  }
+
+  private lookupLevel(value: ILookupValue): TicketSeverity | undefined {
+    const candidate = value.Level || value.SeverityCode;
+    return typeof candidate === "string" &&
+      TICKET_SEVERITIES.indexOf(candidate as TicketSeverity) >= 0
+      ? candidate as TicketSeverity
+      : undefined;
+  }
+
+  private requiredNumber(item: ISlaTicketListItem, field: string): number {
+    const value = item[field];
+    if (typeof value !== "number") throw new Error(`Ticket field '${field}' is required.`);
+    return value;
+  }
+
+  private requiredString(item: ISlaTicketListItem, field: string): string {
+    const value = item[field];
+    if (typeof value !== "string" || !value.trim()) {
+      throw new Error(`Ticket field '${field}' is required.`);
+    }
+    return value;
+  }
+
+  private date(value: ISlaTicketListItem[string], field: string): Date {
+    return this.dateValue(value, field, true);
+  }
+
+  private optionalDate(value: ISlaTicketListItem[string], field: string): Date | undefined {
+    if (value === undefined || value === null || value === "") return undefined;
+    try {
+      return this.dateValue(value, field);
+    } catch (caught) {
+      console.warn(`Ticket field '${field}' contains an invalid date; ignoring it.`, caught);
+      return undefined;
+    }
+  }
+
+  private dateValue(value: unknown, field: string, required = false): Date {
+    if (value instanceof Date) return value;
+    if (typeof value !== "string" || !value.trim()) {
+      if (required) throw new Error(`Ticket field '${field}' is required.`);
+      throw new Error(`Ticket field '${field}' contains a missing date.`);
+    }
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) throw new Error(`Ticket field '${field}' is invalid.`);
+    return parsed;
+  }
+
+  private listTitle(): string {
+    if (!ENV_TSS_TICKETS_LIST_TITLE) {
+      throw new Error("TSS_TICKETS_LIST_TITLE is not configured.");
+    }
+    return ENV_TSS_TICKETS_LIST_TITLE;
+  }
+}

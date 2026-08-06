@@ -11,6 +11,10 @@ export class InMemoryTicketSlaRepository implements ITicketSlaRepository {
   private readonly records = new Map<number, ITicketSlaSnapshot>();
   private nextId = 1;
 
+  public async getAll(): Promise<readonly ITicketSlaSnapshot[]> {
+    return Array.from(this.records.values()).map((snapshot) => this.clone(snapshot));
+  }
+
   public async getByTicketId(ticketId: number): Promise<ITicketSlaSnapshot | undefined> {
     const snapshot = this.records.get(ticketId);
     return snapshot ? this.clone(snapshot) : undefined;
@@ -48,6 +52,14 @@ export class InMemoryTicketSlaRepository implements ITicketSlaRepository {
         firstResponseAt: snapshot.actuals.firstResponseAt ? new Date(snapshot.actuals.firstResponseAt) : undefined,
         resolvedAt: snapshot.actuals.resolvedAt ? new Date(snapshot.actuals.resolvedAt) : undefined,
       },
+      persistedDueAt: snapshot.persistedDueAt
+        ? Object.keys(snapshot.persistedDueAt).reduce<NonNullable<ITicketSlaSnapshot["persistedDueAt"]>>((result, key) => {
+          const target = key as keyof NonNullable<ITicketSlaSnapshot["persistedDueAt"]>;
+          const dueAt = snapshot.persistedDueAt?.[target];
+          if (dueAt) result[target] = new Date(dueAt);
+          return result;
+        }, {})
+        : undefined,
       activePause: snapshot.activePause ? this.clonePause(snapshot.activePause) : undefined,
       pauseHistory: snapshot.pauseHistory.map((pause) => this.clonePause(pause)),
       lastRecalculation: snapshot.lastRecalculation ? {
@@ -65,6 +77,7 @@ export class InMemoryTicketSlaRepository implements ITicketSlaRepository {
         ...snapshot.calendarSnapshot,
         workingPeriods: snapshot.calendarSnapshot.workingPeriods.map((period) => ({ ...period })),
         holidays: snapshot.calendarSnapshot.holidays.map((holiday) => ({ ...holiday })),
+        specialWorkdays: (snapshot.calendarSnapshot.specialWorkdays || []).map((holiday) => ({ ...holiday })),
       } : undefined,
     };
   }

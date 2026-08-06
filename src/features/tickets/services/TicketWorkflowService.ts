@@ -101,14 +101,25 @@ export default class TicketWorkflowService {
     if (!command.slaPolicyId) {
       throw new Error("Triage requires an SLA policy.");
     }
+    if (!command.slaPolicy || !command.slaPolicy.isActive) {
+      throw new Error("Triage requires a published SLA policy.");
+    }
+    if (
+      !Number.isInteger(command.slaPolicy.severityId) ||
+      (command.slaPolicy.severityId as number) <= 0
+    ) {
+      throw new Error("The selected SLA policy has no valid severity lookup.");
+    }
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, "TriageTicket");
     this.ensureTransition(ticket.status, "Triaged");
     const sla = this.projectSlaAtTriage(command);
 
     return this.mutate(ticket, command.actor, "Triaged", {
       status: "Triaged",
-      severityId: command.severityId,
-      severity: command.severity,
+      // The published SLA owns severity. Never trust or create a separate
+      // severity from the UI selection because that can break both lookups.
+      severityId: command.slaPolicy.severityId,
+      severity: command.slaPolicy.severity,
       supportProjectId: command.supportProjectId,
       categoryId: command.categoryId,
       slaPolicyId: command.slaPolicyId,

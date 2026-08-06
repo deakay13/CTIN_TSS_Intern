@@ -8,6 +8,8 @@ module.exports = {
   moduleNameMapper: {
     "\\.(scss|css|resx)$": "<rootDir>/test/__mocks__/styleMock.js",
     "^@microsoft/sp-http$": "<rootDir>/test/__mocks__/spHttpMock.js",
+    "^firebase/app$": "<rootDir>/test/__mocks__/firebaseAppMock.js",
+    "^firebase/database$": "<rootDir>/test/__mocks__/firebaseDatabaseMock.js",
     "^@webparts/(.*)$": "<rootDir>/test/__mocks__/styleMock.js",
     "^@config/EnvConfig$": "<rootDir>/test/__mocks__/envConfig.ts",
     "config/EnvConfig$": "<rootDir>/test/__mocks__/envConfig.ts",

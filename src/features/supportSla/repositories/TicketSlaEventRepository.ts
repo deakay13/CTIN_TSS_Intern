@@ -7,14 +7,43 @@ import {
 import ListRepository from "@core/repositories/ListRepository";
 
 import { TICKET_SLA_EVENT_FIELDS } from "../config/supportSlaSharePointSchema";
+import {
+  TICKET_SLA_EVENT_TYPES,
+} from "../models/ITicketSlaLifecycle";
 import type {
   ITicketSlaEvent,
   ITicketSlaEventRepository,
   TicketSlaEventType,
 } from "../models/ITicketSlaLifecycle";
 
-interface ILookupValue { Id: number; Title?: string; }
+interface ILookupValue { Id: number; Title?: string; TicketCode?: string; }
 type ITicketSlaEventItem = Record<string, string | number | ILookupValue | undefined>;
+
+const toSharePointEventType = (type: TicketSlaEventType): "START" | "WARN" | "PAUSE" | "RESUME" | "BREACH" | "MET" => {
+  if (type === "SLA_STARTED" || type === "SLA_NOT_CONFIGURED" || type === "SLA_RECALCULATED") return "START";
+  if (type === "SLA_WARNING" || type === "SLA_AT_RISK") return "WARN";
+  if (type === "SLA_BREACHED") return "BREACH";
+  if (type === "SLA_MET") return "MET";
+  if (type === "SLA_RESUMED") return "RESUME";
+  return "PAUSE";
+};
+
+const fromSharePointEventType = (value: unknown): TicketSlaEventType => {
+  if (value === "WARN") return "SLA_WARNING";
+  if (value === "PAUSE") return "SLA_PAUSED";
+  if (value === "RESUME") return "SLA_RESUMED";
+  if (value === "BREACH") return "SLA_BREACHED";
+  if (value === "MET") return "SLA_MET";
+  return "SLA_STARTED";
+};
+
+const auditJson = (event: ITicketSlaEvent): string => JSON.stringify({
+  type: event.type,
+  actor: event.actor,
+  state: event.state,
+  target: event.target,
+  detail: event.detail,
+});
 
 /** Append-only SharePoint event adapter with event-key idempotency. */
 export default class TicketSlaEventRepository extends ListRepository implements ITicketSlaEventRepository {
@@ -30,56 +59,191 @@ export default class TicketSlaEventRepository extends ListRepository implements 
       select: [
         "Id",
         "Title",
+        `${TICKET_SLA_EVENT_FIELDS.ticketLookup}/Id`,
+        `${TICKET_SLA_EVENT_FIELDS.ticketLookup}/TicketCode`,
         `${lookupField}/Id`,
         `${lookupField}/Title`,
         "Author/Title",
         TICKET_SLA_EVENT_FIELDS.eventType,
+        TICKET_SLA_EVENT_FIELDS.idempotencyKey,
+        TICKET_SLA_EVENT_FIELDS.previousValueJson,
+        TICKET_SLA_EVENT_FIELDS.newValueJson,
+        TICKET_SLA_EVENT_FIELDS.occurredAt,
         "Created",
       ],
-      expand: [lookupField, "Author"],
+      expand: [TICKET_SLA_EVENT_FIELDS.ticketLookup, lookupField, "Author"],
       filter: `${lookupField}Id eq ${ticketSlaId}`,
       orderBy: [{ field: "Created", ascending: false }],
       top: 200,
     });
-    return items.map((item) => this.map(item, ticketId));
+    return items.reduce<ITicketSlaEvent[]>((events, item) => {
+      try {
+        events.push(this.map(item, ticketId));
+      } catch (caught) {
+        console.warn("Ignoring invalid SLA event item.", {
+          id: item.Id,
+          ticketSlaId,
+          error: caught,
+        });
+      }
+      return events;
+    }, []);
   }
 
   public async append(event: ITicketSlaEvent): Promise<ITicketSlaEvent> {
+    this.ensurePositiveId(event.ticketId, "TicketId");
     this.ensurePositiveId(event.ticketSlaId, "TicketSLAId");
     const escapedKey = event.eventKey.replace(/'/g, "''");
     const existing = await this.getItems<ITicketSlaEventItem>(this.listTitle(), {
-      select: ["Id"],
-      filter: `Title eq '${escapedKey}'`,
+      select: ["Id", TICKET_SLA_EVENT_FIELDS.idempotencyKey],
+      filter: `${TICKET_SLA_EVENT_FIELDS.idempotencyKey} eq '${escapedKey}'`,
       top: 1,
     });
     if (existing.items.length) return { ...event, id: Number(existing.items[0].Id) };
     const created = await this.addItem<{ Id?: number }>(this.listTitle(), {
       Title: event.eventKey,
+      [`${TICKET_SLA_EVENT_FIELDS.ticketLookup}Id`]: event.ticketId,
       [`${TICKET_SLA_EVENT_FIELDS.ticketSlaLookup}Id`]: event.ticketSlaId,
-      [TICKET_SLA_EVENT_FIELDS.eventType]: event.type,
+      [TICKET_SLA_EVENT_FIELDS.eventType]: toSharePointEventType(event.type),
+      [TICKET_SLA_EVENT_FIELDS.idempotencyKey]: event.eventKey,
+      [TICKET_SLA_EVENT_FIELDS.occurredAt]: event.occurredAt.toISOString(),
+      [TICKET_SLA_EVENT_FIELDS.previousValueJson]: event.previousValueJson || JSON.stringify({ state: event.state }),
+      [TICKET_SLA_EVENT_FIELDS.newValueJson]: event.newValueJson || auditJson(event),
     });
     return { ...event, id: created.Id };
   }
 
   private map(item: ITicketSlaEventItem, ticketId: number): ITicketSlaEvent {
     const lookup = item[TICKET_SLA_EVENT_FIELDS.ticketSlaLookup];
+    const ticketLookup = item[TICKET_SLA_EVENT_FIELDS.ticketLookup];
     const ticketSlaId = typeof lookup === "object" ? lookup.Id : undefined;
-    const ticketCode = typeof lookup === "object" ? lookup.Title : undefined;
+    if (!ticketSlaId || !Number.isInteger(ticketSlaId)) {
+      throw new Error("SLA event has an invalid TicketSLAId lookup.");
+    }
+    if (!ticketLookup || typeof ticketLookup !== "object" || !Number.isInteger(ticketLookup.Id)) {
+      throw new Error("SLA event has an invalid TicketId lookup.");
+    }
+    const ticketCode = typeof ticketLookup === "object"
+      ? ticketLookup.TicketCode
+      : typeof lookup === "object" ? lookup.Title : undefined;
     const author = item.Author;
+    const audit = this.parseAudit(item[TICKET_SLA_EVENT_FIELDS.newValueJson]);
+    const previousValueJson = this.optionalJson(item[TICKET_SLA_EVENT_FIELDS.previousValueJson]);
+    const newValueJson = this.optionalJson(item[TICKET_SLA_EVENT_FIELDS.newValueJson]);
     return {
       id: Number(item.Id),
-      eventKey: String(item.Title),
+      eventKey: String(item[TICKET_SLA_EVENT_FIELDS.idempotencyKey] || item.Title),
       ticketSlaId,
-      ticketId,
+      ticketId: ticketLookup.Id || ticketId,
       ticketCode: ticketCode || String(ticketId),
       projectId: 0,
-      type: String(item[TICKET_SLA_EVENT_FIELDS.eventType]) as TicketSlaEventType,
-      occurredAt: new Date(String(item.Created)),
-      actor: typeof author === "object" && author.Title
-        ? author.Title
-        : "System",
-      state: "OnTrack",
+      type: audit.type || fromSharePointEventType(item[TICKET_SLA_EVENT_FIELDS.eventType]),
+      occurredAt: new Date(String(item[TICKET_SLA_EVENT_FIELDS.occurredAt] || item.Created)),
+      actor: audit.actor || (typeof author === "object" && author.Title ? author.Title : "System"),
+      target: audit.target,
+      detail: audit.detail,
+      state: audit.state || "OnTrack",
+      previousValueJson,
+      newValueJson,
     };
+  }
+
+  /** Load the event list once for the SLA Events page; callers group by TicketSLAId. */
+  public async getAll(): Promise<readonly ITicketSlaEvent[]> {
+    const lookupField = TICKET_SLA_EVENT_FIELDS.ticketSlaLookup;
+    const items = await this.getAllItems<ITicketSlaEventItem>(this.listTitle(), {
+      select: [
+        "Id",
+        "Title",
+        `${TICKET_SLA_EVENT_FIELDS.ticketLookup}/Id`,
+        `${TICKET_SLA_EVENT_FIELDS.ticketLookup}/TicketCode`,
+        `${lookupField}/Id`,
+        `${lookupField}/Title`,
+        "Author/Title",
+        TICKET_SLA_EVENT_FIELDS.eventType,
+        TICKET_SLA_EVENT_FIELDS.idempotencyKey,
+        TICKET_SLA_EVENT_FIELDS.previousValueJson,
+        TICKET_SLA_EVENT_FIELDS.newValueJson,
+        TICKET_SLA_EVENT_FIELDS.occurredAt,
+        "Created",
+      ],
+      expand: [TICKET_SLA_EVENT_FIELDS.ticketLookup, lookupField, "Author"],
+      orderBy: [{ field: "Created", ascending: false }],
+      top: 200,
+    });
+    return items.reduce<ITicketSlaEvent[]>((events, item) => {
+      try {
+        events.push(this.map(item, 0));
+      } catch (caught) {
+        console.warn("Ignoring invalid SLA event item.", { id: item.Id, error: caught });
+      }
+      return events;
+    }, []);
+  }
+
+  private optionalJson(value: ITicketSlaEventItem[string]): string | undefined {
+    if (typeof value !== "string" || !value.trim()) return undefined;
+    try {
+      // NewValueJson/PreviousValueJson are Note fields. Some SharePoint
+      // responses wrap their JSON in rich-text HTML; persist a normalized
+      // JSON string so the SLA workspace can restore pause state reliably.
+      const parsed = this.parseJsonNote(value);
+      return parsed === undefined ? value : JSON.stringify(parsed);
+    } catch (_error) {
+      return value;
+    }
+  }
+
+  private parseJsonNote(value: string): unknown {
+    const candidates = [
+      value.trim(),
+      value
+        .replace(/<[^>]*>/g, "")
+        .replace(/&quot;/g, '"')
+        .replace(/&#34;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&apos;/g, "'")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&amp;/g, "&")
+        .trim(),
+    ];
+    for (const candidate of candidates) {
+      try {
+        return JSON.parse(candidate);
+      } catch (_error) {
+        const start = candidate.indexOf("{");
+        const end = candidate.lastIndexOf("}");
+        if (start >= 0 && end > start) {
+          try {
+            return JSON.parse(candidate.slice(start, end + 1));
+          } catch (_nestedError) {
+            // Try the next representation.
+          }
+        }
+      }
+    }
+    return undefined;
+  }
+
+  private parseAudit(value: ITicketSlaEventItem[string]): Partial<Pick<ITicketSlaEvent, "type" | "actor" | "target" | "detail" | "state">> {
+    if (typeof value !== "string" || !value.trim()) return {};
+    try {
+      const parsed = this.parseJsonNote(value) as Record<string, unknown> | undefined;
+      if (!parsed || typeof parsed !== "object") return {};
+      const event = parsed.event && typeof parsed.event === "object"
+        ? parsed.event as Record<string, unknown>
+        : parsed;
+      return {
+        type: typeof event.type === "string" && (TICKET_SLA_EVENT_TYPES as readonly string[]).indexOf(event.type) >= 0 ? event.type as TicketSlaEventType : undefined,
+        actor: typeof event.actor === "string" ? event.actor : undefined,
+        target: typeof event.target === "string" ? event.target as ITicketSlaEvent["target"] : undefined,
+        detail: typeof event.detail === "string" ? event.detail : undefined,
+        state: typeof event.state === "string" ? event.state as ITicketSlaEvent["state"] : undefined,
+      };
+    } catch (_error) {
+      return {};
+    }
   }
 
   private listTitle(): string {

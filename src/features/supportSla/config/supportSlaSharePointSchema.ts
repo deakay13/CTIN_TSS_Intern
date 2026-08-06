@@ -47,8 +47,13 @@ export const TICKET_SLA_FIELDS = {
 } as const;
 
 export const TICKET_SLA_EVENT_FIELDS = {
+  ticketLookup: "TicketId",
   ticketSlaLookup: "TicketSLAId",
   eventType: "EventType",
+  idempotencyKey: "IdempotencyKey",
+  previousValueJson: "PreviousValueJson",
+  newValueJson: "NewValueJson",
+  occurredAt: "OccurredAt",
 } as const;
 
 export const SLA_NOTIFICATION_LOG_FIELDS = {

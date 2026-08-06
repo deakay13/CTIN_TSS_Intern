@@ -43,6 +43,7 @@ implements IBusinessCalendarRepository {
       ...calendar,
       workingPeriods: calendar.workingPeriods.map((period) => ({ ...period })),
       holidays: calendar.holidays.map((holiday) => ({ ...holiday })),
+      specialWorkdays: (calendar.specialWorkdays || []).map((holiday) => ({ ...holiday })),
     };
   }
 }

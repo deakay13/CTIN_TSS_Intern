@@ -38,6 +38,45 @@ const SLA_EVENT_PAGE_META: Readonly<Record<SlaEventPage, {
   },
 };
 
+/**
+ * PreviousValueJson/NewValueJson are SharePoint Note fields. Depending on the
+ * list configuration, the API can return JSON wrapped in HTML entities and an
+ * ExternalClass div. Always render the audit payload as readable JSON text.
+ */
+const formatAuditValue = (value?: string): string => {
+  if (!value || !value.trim()) return "—";
+  let decoded = value.trim();
+  for (let pass = 0; pass < 2; pass += 1) {
+    decoded = decoded
+      .replace(/<[^>]*>/g, "")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#34;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/&apos;/gi, "'")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&amp;/gi, "&")
+      .replace(/&#x([0-9a-f]+);/gi, (_match, code: string) =>
+        String.fromCharCode(parseInt(code, 16)))
+      .replace(/&#(\d+);/g, (_match, code: string) =>
+        String.fromCharCode(Number(code)));
+  }
+  try {
+    return JSON.stringify(JSON.parse(decoded) as unknown, null, 2);
+  } catch (_error) {
+    const start = decoded.indexOf("{");
+    const end = decoded.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      try {
+        return JSON.stringify(JSON.parse(decoded.slice(start, end + 1)) as unknown, null, 2);
+      } catch (_nestedError) {
+        // Keep decoded historical text visible when it is not valid JSON.
+      }
+    }
+    return decoded;
+  }
+};
+
 export const SlaEventsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
@@ -61,8 +100,23 @@ export const SlaEventsSection: React.FC<{
   const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
 
   const eventTypes = React.useMemo(() =>
-    Array.from(new Set(vm.ticketSlaReadModel.events.map((event) =>
-      event.type))), [vm.ticketSlaReadModel.events]);
+    Array.from(new Set(vm.ticketSlaItems.reduce<string[]>((types, item) => [
+      ...types,
+      ...item.readModel.events.map((event) => event.type),
+    ], []))), [vm.ticketSlaItems]);
+  const ticketItems = vm.ticketSlaItems.filter(({ aggregate, readModel }) => {
+    const haystack = [
+      readModel.ticketCode,
+      aggregate.snapshot.projectId,
+      aggregate.snapshot.projectName || aggregate.snapshot.projectCode || "",
+      aggregate.snapshot.severity,
+      readModel.policyCode || "",
+    ].join(" ").toLowerCase();
+    return (!keyword || haystack.indexOf(keyword.toLowerCase()) >= 0) &&
+      (state === "All" || readModel.state === state) &&
+      (eventType === "All" || readModel.events.some((event) =>
+        event.type === eventType));
+  });
   const events = vm.ticketSlaReadModel.events.filter((event) =>
     (!keyword ||
       `${event.ticketCode} ${event.actor} ${event.detail || ""}`
@@ -141,6 +195,20 @@ export const SlaEventsSection: React.FC<{
                   {eventTypes.map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
               </div>
+              <div className={styles.eventDateFilters}>
+                <input
+                  aria-label="Từ ngày"
+                  type="date"
+                  value={from}
+                  onChange={(event) => setFrom(event.target.value)}
+                />
+                <input
+                  aria-label="Đến ngày"
+                  type="date"
+                  value={to}
+                  onChange={(event) => setTo(event.target.value)}
+                />
+              </div>
               <div className={styles.catalogActions}>
                 <SearchBox
                   placeholder="Tìm ticket, actor, chi tiết..."
@@ -166,38 +234,57 @@ export const SlaEventsSection: React.FC<{
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td><strong>{vm.ticketSlaReadModel.ticketCode}</strong></td>
-                    <td>{vm.ticketSla.snapshot.projectId || "—"}</td>
-                    <td>{vm.ticketSla.snapshot.severity}</td>
-                    <td>
-                      {vm.ticketSlaReadModel.policyCode || "Chưa cấu hình"}
-                      <small>Phiên bản {vm.ticketSlaReadModel.policyVersion || "—"}</small>
-                    </td>
-                    <td>{vm.ticketSla.snapshot.createdAt.toLocaleString()}</td>
-                    <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "response")?.dueAt.toLocaleString() || "—"}</td>
-                    <td>{vm.ticketSlaReadModel.targets.find((target) => target.target === "resolution")?.dueAt.toLocaleString() || "—"}</td>
-                    <td><span className={styles.statusPill}>{slaStateLabel(vm.ticketSlaReadModel.state)}</span></td>
+                  {ticketItems.map(({ aggregate, readModel }) => (
+                    <tr key={aggregate.snapshot.ticketId}>
+                      <td><strong>{readModel.ticketCode}</strong></td>
+                      <td>{aggregate.snapshot.projectName || aggregate.snapshot.projectCode || aggregate.snapshot.projectId || "—"}</td>
+                      <td>{aggregate.snapshot.severity}</td>
+                      <td>
+                        {readModel.policyCode || "Chưa cấu hình"}
+                      </td>
+                      <td>{aggregate.snapshot.createdAt.toLocaleString()}</td>
+                      <td>{(readModel.targets.find((target) => target.target === "response")?.dueAt || aggregate.snapshot.persistedDueAt?.response)?.toLocaleString() || "—"}</td>
+                      <td>{(readModel.targets.find((target) => target.target === "resolution")?.dueAt || aggregate.snapshot.persistedDueAt?.resolution)?.toLocaleString() || "—"}</td>
+                      <td>
+                        <span
+                          className={styles.statusPill}
+                          data-status={readModel.state}
+                        >
+                          {slaStateLabel(readModel.state)}
+                        </span>
+                      </td>
                       <td className={styles.ticketTableAction}>
                         <SlaOverflowActions
-                          ariaLabel={`Thao tác với ${vm.ticketSlaReadModel.ticketCode}`}
+                          ariaLabel={`Thao tác với ${readModel.ticketCode}`}
                           actions={[
                             {
                               key: "controls",
                               text: "Điều khiển SLA",
                               iconName: "Settings",
-                              onClick: () => setActivePage("controls"),
+                              onClick: () => {
+                                vm.selectTicketSla(aggregate);
+                                setActivePage("controls");
+                              },
                             },
                             {
                               key: "history",
                               text: "Lịch sử sự kiện",
                               iconName: "History",
-                              onClick: () => setActivePage("history"),
+                              onClick: () => {
+                                vm.selectTicketSla(aggregate);
+                                setActivePage("history");
+                              },
                             },
                           ]}
                         />
                       </td>
-                  </tr>
+                    </tr>
+                  ))}
+                  {!ticketItems.length && (
+                    <tr>
+                      <td colSpan={9}>Không có Ticket SLA phù hợp.</td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -243,7 +330,7 @@ export const SlaEventsSection: React.FC<{
               title="Lịch sử sự kiện SLA"
               width="extra-wide"
             >
-                                <section className={styles.filterPanel} aria-label={"B\u1ed9 l\u1ecdc SLA Events"}>
+                                <section className={styles.filterPanel} aria-label={"B\u1ed9 l\u1ecdc SLA Events"} style={{ display: "none" }}>
                                   <div className={styles.slaEventHistoryFilters}>
                                     <div className={styles.slaSearchWrapper}>
                                       <span className={styles.slaSearchLabel}>Tìm kiếm</span>
@@ -347,13 +434,21 @@ export const SlaEventsSection: React.FC<{
             },
             {
               label: "Ticket / Project",
-              value: `${selectedEvent.ticketCode} / ${selectedEvent.projectId}`,
+                      value: `${selectedEvent.ticketCode} / ${selectedEvent.projectName || selectedEvent.projectCode || selectedEvent.projectId}`,
             },
             {
               label: "Actor / thời gian",
               value: `${selectedEvent.actor} / ${selectedEvent.occurredAt.toLocaleString()}`,
             },
             { label: "Chi tiết", value: selectedEvent.detail || "—" },
+            {
+              label: "Giá trị trước",
+              value: <pre className={styles.auditJson}>{formatAuditValue(selectedEvent.previousValueJson)}</pre>,
+            },
+            {
+              label: "Giá trị sau",
+              value: <pre className={styles.auditJson}>{formatAuditValue(selectedEvent.newValueJson)}</pre>,
+            },
           ]} />
         )}
       </Modal>

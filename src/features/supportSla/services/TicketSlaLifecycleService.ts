@@ -93,6 +93,7 @@ export default class TicketSlaLifecycleService {
           timeZone: input.businessCalendar.timeZone,
           workingPeriods: input.businessCalendar.workingPeriods.map((period) => ({ ...period })),
           holidays: input.businessCalendar.holidays.map((holiday) => ({ ...holiday })),
+          specialWorkdays: (input.businessCalendar.specialWorkdays || []).map((holiday) => ({ ...holiday })),
         }
         : {
           code: "24X7",
@@ -375,6 +376,43 @@ export default class TicketSlaLifecycleService {
     if (aggregate.events.some((item) => item.eventKey === event.eventKey)) {
       return { snapshot, events: aggregate.events };
     }
-    return { snapshot, events: [...aggregate.events, event] };
+    return {
+      snapshot,
+      events: [...aggregate.events, {
+        ...event,
+        previousValueJson: event.previousValueJson || this.auditSnapshot(aggregate.snapshot),
+        newValueJson: event.newValueJson || this.auditEvent(event, snapshot),
+      }],
+    };
+  }
+
+  private auditEvent(event: ITicketSlaEvent, snapshot: ITicketSlaSnapshot): string {
+    return JSON.stringify({
+      event: {
+        type: event.type,
+        actor: event.actor,
+        state: event.state,
+        target: event.target,
+        detail: event.detail,
+      },
+      snapshot: JSON.parse(this.auditSnapshot(snapshot)),
+    });
+  }
+
+  private auditSnapshot(snapshot: ITicketSlaSnapshot): string {
+    return JSON.stringify({
+      state: snapshot.state,
+      policyId: snapshot.projection?.policy.id,
+      policyVersion: snapshot.projection?.policy.version,
+      pauseReason: snapshot.projection?.pauseReason,
+      activePause: snapshot.activePause || null,
+      pauseHistory: snapshot.pauseHistory,
+      actuals: snapshot.actuals,
+      dueAt: Object.keys(snapshot.projection?.clocks || {}).reduce<Record<string, string>>((result, key) => {
+        const clock = snapshot.projection?.clocks[key as keyof NonNullable<ITicketSlaSnapshot["projection"]>["clocks"]];
+        if (clock) result[key] = clock.dueAt.toISOString();
+        return result;
+      }, {}),
+    });
   }
 }
