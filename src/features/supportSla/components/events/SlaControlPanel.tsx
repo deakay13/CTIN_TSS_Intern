@@ -70,7 +70,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
     pause.requestedBy.id.trim().toLowerCase() === vm.commandActor.id.trim().toLowerCase();
   const isSlaAdmin = vm.commandActor.role === "SlaAdmin";
   const canApprovePause = canApprove && (!isPauseRequester || isSlaAdmin);
-  const canRejectPause = canApprove && !isPauseRequester;
+  const canRejectPause = canApprove && (!isPauseRequester || isSlaAdmin);
 
   const requestPause = async (): Promise<void> => {
     if (isResolved) return;
