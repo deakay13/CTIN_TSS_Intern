@@ -42,7 +42,7 @@
   margin-bottom: 16px;
 }
 
-.toolbar > * {
+.toolbar>* {
   max-width: 420px;
   width: 100%;
 }
@@ -176,6 +176,17 @@
   padding: 16px;
 }
 
+.fieldCard {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.fieldCard>.sectionHeading,
+.previewContextCard>.sectionHeading {
+  margin-top: 0;
+}
+
 pre.preview {
   background: #0f172a;
   border: 0;
@@ -193,14 +204,67 @@ pre.preview {
 .ticketPicker {
   background: #ffffff;
   border: 1px solid #e2e8f0;
+  box-sizing: border-box;
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   display: grid;
   gap: 12px;
-  max-width: 920px;
+  max-width: none;
   min-width: 0;
   padding: 16px;
   width: 100%;
+}
+
+.ticketPickerHeader,
+.previewWorkspaceHeader {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.ticketPickerTitle,
+.previewWorkspaceHeader h2 {
+  align-items: center;
+  color: #0f172a;
+  display: flex;
+  font-size: 16px;
+  font-weight: 700;
+  gap: 8px;
+  margin: 0;
+
+  :global(.ms-Icon) {
+    color: #0078d4;
+  }
+}
+
+.ticketPickerHint,
+.previewWorkspaceHeader p {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 4px 0 0;
+}
+
+.liveDataBadge {
+  align-items: center;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  color: #075985;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  white-space: nowrap;
+
+  :global(.ms-Icon) {
+    font-size: 13px;
+  }
 }
 
 .ticketSampleArea {
@@ -276,7 +340,7 @@ pre.preview {
   min-height: 44px;
 }
 
-.ticketPickerPagination > span {
+.ticketPickerPagination>span {
   color: #475569;
   font-size: 12px;
   font-weight: 600;
@@ -304,6 +368,61 @@ pre.preview {
 .runtimeForm {
   display: grid;
   gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.runtimeField {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+
+  :global(.ms-Label) {
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    padding: 0;
+  }
+
+  :global(.ms-TextField-fieldGroup),
+  :global(.ms-Dropdown-title) {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    min-height: 44px;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
+
+  :global(.ms-TextField-fieldGroup:hover),
+  :global(.ms-Dropdown-title:hover) {
+    background: #ffffff;
+    border-color: #93c5fd;
+  }
+
+  :global(.ms-TextField-fieldGroup:focus-within),
+  :global(.ms-Dropdown-title:focus) {
+    border-color: #0078d4;
+    box-shadow: 0 0 0 3px rgba(0, 120, 212, 0.14);
+  }
+
+  :global(.ms-TextField-field) {
+    border-radius: 8px;
+    min-height: 42px;
+    padding: 0 12px;
+  }
+
+  :global(.ms-TextField-field.multiline) {
+    min-height: 104px;
+    padding-bottom: 10px;
+    padding-top: 10px;
+  }
+
+  :global(.ms-Dropdown-title) {
+    line-height: 42px;
+    padding-left: 12px;
+  }
 }
 
 .findings {
@@ -391,6 +510,28 @@ pre.preview {
   gap: 12px;
 }
 
+.previewTicketWorkspace {
+  background: #f8fafc;
+  border: 1px solid #dbeafe;
+  box-sizing: border-box;
+  border-radius: 14px;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  padding: 20px;
+  width: 100%;
+}
+
+.previewWorkspaceHeader,
+.previewTicketWorkspace>.ticketPicker {
+  grid-column: 1 / -1;
+}
+
+.previewDiagnosticsCard {
+  align-content: start;
+}
+
 .previewContextHeader {
   align-items: flex-start;
   display: flex;
@@ -443,6 +584,91 @@ pre.preview {
   overflow-wrap: anywhere;
 }
 
+.ticketContextCard {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.ticketContextHeader {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.ticketContextEyebrow,
+.contextEyebrow {
+  color: #64748b;
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+
+.ticketContextTitle {
+  align-items: center;
+  color: #0f172a;
+  display: flex;
+  font-size: 16px;
+  font-weight: 700;
+  gap: 7px;
+  margin: 0;
+
+  :global(.ms-Icon) {
+    color: #0078d4;
+  }
+}
+
+.ticketContextSubject {
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ticketContextGrid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 0;
+}
+
+.ticketContextItem {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.ticketContextItem dt {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ticketContextItem dd {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.responsePreviewCard {
+  gap: 12px;
+}
+
 .variableList {
   display: grid;
   font-family: Consolas, "Courier New", monospace;
@@ -460,6 +686,7 @@ pre.preview {
 }
 
 @mixin compactManagementChildren {
+
   .managementLayout,
   .emailGrid,
   .emailStartDraft,
@@ -559,7 +786,7 @@ pre.preview {
     padding: 12px;
   }
 
-  .templateMobileCard > div {
+  .templateMobileCard>div {
     display: grid;
     gap: 3px;
     min-width: 0;
@@ -582,7 +809,7 @@ pre.preview {
     margin-top: 12px;
   }
 
-  .mobileOnly > button {
+  .mobileOnly>button {
     width: 100%;
   }
 
@@ -596,16 +823,16 @@ pre.preview {
     overflow-wrap: anywhere;
   }
 
-  .header > button,
-  .header > .actions,
-  .header > .actions > button {
+  .header>button,
+  .header>.actions,
+  .header>.actions>button {
     max-width: 100%;
     min-width: 0;
     width: 100%;
   }
 
-  .header > button,
-  .header > .actions > button {
+  .header>button,
+  .header>.actions>button {
     min-height: 44px;
   }
 
@@ -617,7 +844,7 @@ pre.preview {
   }
 
   .fieldOrderActions,
-  .fieldOrderActions > button {
+  .fieldOrderActions>button {
     width: 100%;
   }
 
@@ -627,7 +854,7 @@ pre.preview {
     width: 100%;
   }
 
-  .actions > button {
+  .actions>button {
     max-width: 100%;
     min-width: 0;
     width: 100%;
@@ -655,9 +882,28 @@ pre.preview {
     padding: 12px;
   }
 
+  .previewTicketWorkspace {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+
+  .ticketPickerHeader,
+  .previewWorkspaceHeader,
+  .ticketContextHeader {
+    flex-direction: column;
+  }
+
+  .runtimeForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .ticketPickerControls,
   .previewContextGrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .liveDataBadge {
+    align-self: flex-start;
   }
 
   .ticketPickerPagination {

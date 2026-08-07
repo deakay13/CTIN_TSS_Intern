@@ -28,9 +28,12 @@
   display: grid;
   min-height: min(520px, calc(100dvh - 180px));
   place-items: center;
-  border: 1px solid var(--sla-border);
-  border-radius: 10px;
-  background: var(--sla-surface);
+  /* The host page already provides the content surface. Keeping a second
+     bordered card here made the loading/error state render as two stacked
+     cards inside the same page frame. */
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .shell {
@@ -606,6 +609,11 @@
 .statusPill[data-status="Paused"] {
   background: #e8f1ff;
   color: #175cd3;
+}
+
+.statusPill[data-status="PendingApproval"] {
+  background: #fff1d6;
+  color: #9a6700;
 }
 
 .statusPill[data-status="NotStarted"],

@@ -1,0 +1,19 @@
+.compactPagination {
+  /* Override padding container */
+  padding: 8px 24px !important;
+
+  @media (min-width: 769px) {
+    /* Target buttons inside */
+    :global(button[class*="paginationButton"]) {
+      width: 32px !important;
+      height: 32px !important;
+      font-size: 14px !important;
+    }
+
+    /* Target select dropdown inside */
+    :global(select[class*="pageSizeSelect"]) {
+      padding-top: 4px !important;
+      padding-bottom: 4px !important;
+    }
+  }
+}

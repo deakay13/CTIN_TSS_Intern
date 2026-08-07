@@ -78,6 +78,7 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
         />
       </Stack>
       <DropdownField
+        className={styles.exportDropdown}
         disabled={isBusy}
         label="Định dạng xuất"
         onChange={(val) => {

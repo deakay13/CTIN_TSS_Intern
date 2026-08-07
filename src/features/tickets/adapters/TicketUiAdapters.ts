@@ -31,6 +31,7 @@ import type {
 } from "../components/TicketForm/TicketForm";
 import type { ITicket } from "../models/ITicket";
 import type { ITicketEvent } from "../models/ITicketEvent";
+import type { ISharePointAttachment } from "@core/models";
 import type { ITicketCreationDataSource } from "../pages/createPage/TicketCreatePage";
 import type { ITicketQueueDataSource, ITicketQueueItem, TicketQueueKind } from "../viewmodels/useTicketListVM";
 import type { ITicketDetailDataSource } from "../viewmodels/useTicketDetailVM";
@@ -155,6 +156,7 @@ export function mapReadModelToQueueItem(readModel: ITicketReadModel): ITicketQue
 export class TicketCreateAdapter implements ITicketCreationDataSource {
   private static sequence = 1;
   private readonly createIdentityByPayload = new Map<string, { correlationId: string; idempotencyKey: string }>();
+  private readonly inFlightCreates = new Map<string, Promise<ITicket>>();
 
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
@@ -214,6 +216,27 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       this.createIdentityByPayload.set(payloadIdentity, identity);
     }
 
+    const inFlight = this.inFlightCreates.get(payloadIdentity);
+    if (inFlight) return inFlight;
+
+    const createPromise = this.createTicketWithIdentity(values, payloadIdentity, identity);
+    this.inFlightCreates.set(payloadIdentity, createPromise);
+    try {
+      return await createPromise;
+    } finally {
+      if (this.inFlightCreates.get(payloadIdentity) === createPromise) {
+        this.inFlightCreates.delete(payloadIdentity);
+      }
+    }
+  }
+
+  private async createTicketWithIdentity(
+    values: ITicketFormValues,
+    payloadIdentity: string,
+    identity: { correlationId: string; idempotencyKey: string },
+  ): Promise<ITicket> {
+    const projectId = values.supportProjectId ?? values.projectId;
+
     const command: ICreateTicketCommand = {
       actor: this.runtime.actor,
       occurredAt: new Date(),
@@ -243,25 +266,42 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     }
 
     const ticket = mapReadModelToTicket(result.value);
+    const ticketWithWarning = result.warning
+      ? { ...ticket, creationWarning: result.warning }
+      : ticket;
     const attachments = values.attachments || [];
     if (attachments.length === 0) {
       this.createIdentityByPayload.delete(payloadIdentity);
-      return ticket;
+      return ticketWithWarning;
     }
     if (!this.runtime.attachmentGateway) {
-      throw new Error("Ticket attachment storage is not configured.");
+      this.createIdentityByPayload.delete(payloadIdentity);
+      return {
+        ...ticketWithWarning,
+        creationWarning: `${ticketWithWarning.creationWarning ? `${ticketWithWarning.creationWarning} ` : ""}Ticket đã tạo nhưng bộ lưu tệp đính kèm chưa được cấu hình.`,
+      };
     }
-    const uploaded = await Promise.all(attachments.map(async (attachment) => {
-      if (attachment.linkUrl) {
-        throw new Error(`Attachment link '${attachment.name}' cannot be stored in native SharePoint attachments.`);
-      }
-      if (!attachment.file) {
-        throw new Error(`Attachment '${attachment.name}' has no file content.`);
-      }
-      return this.runtime.attachmentGateway!.upload(ticket.id, attachment.name, attachment.file);
-    }));
+    let uploaded: readonly ISharePointAttachment[] = [];
+    try {
+      uploaded = await Promise.all(attachments.map(async (attachment) => {
+        if (attachment.linkUrl) {
+          throw new Error(`Attachment link '${attachment.name}' cannot be stored in native SharePoint attachments.`);
+        }
+        if (!attachment.file) {
+          throw new Error(`Attachment '${attachment.name}' has no file content.`);
+        }
+        return this.runtime.attachmentGateway!.upload(ticket.id, attachment.name, attachment.file);
+      }));
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.createIdentityByPayload.delete(payloadIdentity);
+      return {
+        ...ticketWithWarning,
+        creationWarning: `${ticketWithWarning.creationWarning ? `${ticketWithWarning.creationWarning} ` : ""}Ticket đã tạo nhưng tải tệp đính kèm chưa hoàn tất: ${detail}`,
+      };
+    }
     this.createIdentityByPayload.delete(payloadIdentity);
-    return { ...ticket, attachments: uploaded };
+    return { ...ticketWithWarning, attachments: uploaded };
   }
 }
 
@@ -447,7 +487,11 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       let slaSnapshot = readModel.slaSnapshot;
       let slaConfigurationError: string | undefined;
 
-      if (this.runtime.slaReadGateway) {
+      // TSS_Tickets already stores the immutable SLA snapshot. Re-reading
+      // TSS_TicketSLA for every queue row caused an N+1 request waterfall.
+      // Only use the SLA projection as a fallback for legacy Tickets that do
+      // not yet have SlaSnapshotJson.
+      if (!slaSnapshot && this.runtime.slaReadGateway) {
         try {
           slaSnapshot = await this.runtime.slaReadGateway.get(readModel.id);
         } catch (error) {
@@ -495,9 +539,11 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
     const readModel = await this.loadReadModel(ticketId);
     if (!readModel) return undefined;
     const [slaSnapshot, attachments] = await Promise.all([
-      this.runtime.slaReadGateway
-        ? this.runtime.slaReadGateway.get(readModel.id)
-        : Promise.resolve(readModel.slaSnapshot),
+      readModel.slaSnapshot
+        ? Promise.resolve(readModel.slaSnapshot)
+        : this.runtime.slaReadGateway
+          ? this.runtime.slaReadGateway.get(readModel.id)
+          : Promise.resolve(undefined),
       this.runtime.attachmentGateway
         ? this.runtime.attachmentGateway.list(readModel.id)
         : Promise.resolve(undefined),

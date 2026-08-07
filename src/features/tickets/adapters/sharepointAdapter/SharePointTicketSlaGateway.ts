@@ -254,7 +254,44 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
   public async pause(ticketId: number, reason: string, occurredAt: Date): Promise<void> {
     const existing = await this.getTicketSla(ticketId);
     if (!existing) throw new Error(`Ticket #${ticketId} has no persisted SLA row.`);
-    await this.addEvent(ticketId, existing.row.Id, "PAUSE", `${ticketId}:PAUSE:${reason}`, existing.row.SlaStatus, { reason }, occurredAt);
+    const requestKey = `${ticketId}:pause:${occurredAt.toISOString()}`;
+    // TKT changes its own workflow status to Waiting before calling this
+    // gateway. SLA must retain that linkage but leave the decision pending;
+    // Team Lead/SlaAdmin will approve it from the SLA control panel.
+    await this.addEvent(
+      ticketId,
+      existing.row.Id,
+      "PAUSE",
+      requestKey,
+      { state: existing.row.SlaStatus },
+      {
+        event: {
+          type: "SLA_PAUSE_REQUESTED",
+          actor: "TKT",
+          state: "OnTrack",
+          detail: reason,
+        },
+        snapshot: {
+          state: "OnTrack",
+          pauseReason: null,
+          activePause: {
+            requestKey,
+            status: "PendingApproval",
+            ticketStatus: "WaitingCustomer",
+            reason,
+            requestedBy: {
+              id: "tkt-gateway-tkt",
+              displayName: "TKT",
+              role: "SupportEngineer",
+            },
+            requestedAt: occurredAt.toISOString(),
+          },
+          pauseHistory: [],
+          actuals: {},
+        },
+      },
+      occurredAt,
+    );
   }
 
   public async resume(ticketId: number, occurredAt: Date): Promise<void> {

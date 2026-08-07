@@ -57,4 +57,6 @@ export interface ITicket {
   attachments?: readonly ISharePointAttachment[];
   workflowCapabilities?: Readonly<Record<string, boolean>>;
   version?: string;
+  /** Transient warning returned when the Ticket exists but a downstream side effect is incomplete. */
+  creationWarning?: string;
 }

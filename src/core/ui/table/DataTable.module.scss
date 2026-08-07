@@ -15,18 +15,6 @@
   &::-webkit-scrollbar {
     display: none;
   }
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 1px;
-    background: #e1e1e1;
-    z-index: 120;
-    pointer-events: none;
-  }
 }
 
 .table {
@@ -87,6 +75,10 @@
   word-break: break-word;
   box-sizing: border-box;
   vertical-align: top;
+
+  &:first-child {
+    border-left: 1px solid #e1e1e1;
+  }
 
   &:last-child {
     border-right: none;

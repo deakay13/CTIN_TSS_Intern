@@ -14,6 +14,7 @@ import ReportFilterPanel from "../components/ReportFilterPanel";
 import ReportKpiGrid from "../components/ReportKpiGrid";
 import ReportKpiGridSkeleton from "../components/ReportKpiGridSkeleton";
 import ReportRebuildAction from "../components/ReportRebuildAction";
+import ReportBackToTopButton from "../components/ReportBackToTopButton";
 import ReportPhase2Panel, {
   type IReportPhase2PanelHandle,
 } from "../components/phase2/ReportPhase2Panel";
@@ -228,6 +229,8 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
           </section>
         </div>
       )}
+
+      <ReportBackToTopButton />
     </section>
   );
 };

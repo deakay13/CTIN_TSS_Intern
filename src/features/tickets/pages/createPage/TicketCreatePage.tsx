@@ -48,9 +48,12 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
 }) => {
   const toast = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const submitLockRef = React.useRef(false);
   const [error, setError] = React.useState<string>();
 
   const submit = async (values: ITicketFormValues): Promise<void> => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
     setIsSubmitting(true);
     setError(undefined);
     try {
@@ -63,6 +66,7 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
       setError(message);
       toast.error(message);
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };

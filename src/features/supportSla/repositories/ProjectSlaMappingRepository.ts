@@ -66,9 +66,9 @@ implements ISlaProjectMappingAdministrationRepository {
   public async save(
     mapping: ISlaProjectSlaMapping,
   ): Promise<ISlaProjectSlaMapping> {
-    if (mapping.projectId <= 0 || mapping.slaDefinitionId <= 0 || mapping.priority <= 0) throw new Error("Project, SLA definition and priority are required.");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveFrom)) throw new Error("EffectiveFrom must use YYYY-MM-DD.");
-    if (mapping.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveTo) || mapping.effectiveTo < mapping.effectiveFrom)) throw new Error("EffectiveTo must be on or after EffectiveFrom.");
+    if (mapping.projectId <= 0 || mapping.slaDefinitionId <= 0 || mapping.priority <= 0) throw new Error("Dự án, SLA và độ ưu tiên là bắt buộc.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveFrom)) throw new Error("Ngày hiệu lực phải có định dạng YYYY-MM-DD.");
+    if (mapping.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveTo) || mapping.effectiveTo < mapping.effectiveFrom)) throw new Error("Ngày hết hiệu lực phải từ ngày hiệu lực trở đi.");
     const severityId = await this.resolveSeverityId(mapping.severity);
     const duplicate = await this.getItems<{ Id?: number }>(this.listTitle(), {
       select: ["Id"],
@@ -76,7 +76,7 @@ implements ISlaProjectMappingAdministrationRepository {
       top: 2,
     });
     if (duplicate.items.some((item) => item.Id !== mapping.id)) {
-      throw new Error("An identical Project + Severity SLA mapping already exists.");
+      throw new Error("Đã tồn tại ánh xạ SLA giống nhau cho dự án và mức độ này.");
     }
     const values = {
       ProjectIdId: await this.resolveProjectId(mapping.projectId),

@@ -6,6 +6,7 @@ import { PageState } from "@core/ui/page/PageState";
 import DataTable, { Column } from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DropdownField from "@core/ui/fields/DropdownField";
+import FeatureDropdownField from "../components/FeatureDropdownField";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import DateField from "@core/ui/DateField/DateField";
 import EditButton from "@core/ui/buttons/EditButton";
@@ -23,6 +24,7 @@ import SupportProjectService from "../services/SupportProjectService";
 import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
 import { ExcelImportModal } from "../components/ExcelImportModal";
 import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService";
+import CatalogOverflowActions from "../components/CatalogOverflowActions";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useAdmAccess, ADM_COORDINATOR_SET_CODE } from "@features/supportAccess";
 
@@ -45,6 +47,7 @@ interface IProjectFormValues {
   slaPolicy: string;
   supportTeam: string;
   isActive: boolean;
+  status: string;
 }
 
 const EMPTY_DRAFT: IProjectFormValues = {
@@ -57,6 +60,7 @@ const EMPTY_DRAFT: IProjectFormValues = {
   slaPolicy: "",
   supportTeam: "",
   isActive: false,
+  status: "Active",
 };
 
 const parseDateFilter = (val?: string): Date | null => {
@@ -139,7 +143,7 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
       const projectEnd = project.customerServiceEndAt ? new Date(project.customerServiceEndAt) : null;
 
       const matchStartDate = !filterStart || (projectEnd ? projectEnd >= filterStart : true);
-      const matchEndDate = !filterEnd || (projectStart ? projectStart <= new Date(filterEnd.getFullYear(), filterEnd.getMonth(), filterEnd.getDate(), 23, 59, 59) : true);
+      const matchEndDate = !filterEnd || (projectEnd ? projectEnd <= new Date(filterEnd.getFullYear(), filterEnd.getMonth(), filterEnd.getDate(), 23, 59, 59) : true);
 
       return matchSearch && matchRegion && matchSla && matchStatus && matchStartDate && matchEndDate;
     });
@@ -199,53 +203,78 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
       title: "SLA áp dụng",
       width: "150px",
       sortAccessor: (item) => item.slaPolicy || "",
-      render: (item) => item.slaPolicy || "SLA Standard 24/7",
+      render: (item) => item.slaPolicy || "Chưa gắn SLA",
     },
     {
       id: "supportTeam",
       title: "Nhóm hỗ trợ",
       width: "160px",
       sortAccessor: (item) => item.supportTeam || "",
-      render: (item) => item.supportTeam || "Đội Hỗ trợ Kỹ thuật HTKT",
+      render: (item) => item.supportTeam || "Chưa phân công nhóm",
     },
     {
       id: "isActive",
       title: "Trạng thái",
       width: "130px",
-      sortAccessor: (item) => (item.isActive ? "Active" : "Inactive"),
-      render: (item) => (
-        <span
-          style={{
-            display: "inline-block",
-            padding: "4px 10px",
-            borderRadius: "12px",
-            fontSize: "12px",
-            fontWeight: 600,
-            color: item.isActive ? "#107c41" : "#a80000",
-            backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {item.isActive ? "Đang áp dụng" : "Ngưng áp dụng"}
-        </span>
-      ),
+      sortAccessor: (item) => item.status || (item.isActive ? "Active" : "Inactive"),
+      render: (item) => {
+        const today = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+        const isExpiredByDate = item.customerServiceEndAt && new Date(item.customerServiceEndAt) < today;
+
+        let label = "Đang áp dụng";
+        let color = "#107c41";
+        let bg = "#dff6dd";
+
+        if (isExpiredByDate) {
+          label = "Hết hạn";
+          color = "#b45309";
+          bg = "#fef3c7";
+        } else if (!item.isActive) {
+          label = "Ngưng áp dụng";
+          color = "#a80000";
+          bg = "#fde7e9";
+        } else {
+          label = "Đang áp dụng";
+          color = "#107c41";
+          bg = "#dff6dd";
+        }
+
+        return (
+          <span
+            style={{
+              display: "inline-block",
+              padding: "4px 10px",
+              borderRadius: "12px",
+              fontSize: "12px",
+              fontWeight: 600,
+              color,
+              backgroundColor: bg,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {label}
+          </span>
+        );
+      },
     },
   ];
 
   const regionOptions = [
-    { value: "", label: "Tất cả khu vực" },
+    { value: "", label: "Tất cả" },
     ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r) })),
   ];
 
   const statusOptions = [
-    { value: "all", label: "Tất cả trạng thái" },
+    { value: "all", label: "Tất cả" },
     { value: "active", label: "Đang áp dụng" },
     { value: "inactive", label: "Ngưng áp dụng" },
+    { value: "draft", label: "Bản nháp" },
+    { value: "expired", label: "Hết hạn" },
   ];
 
   return (
     <PageLayout
-      title="Dự án / Hợp đồng"
+      title="Dự Án"
       description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
     >
       {/* Summary Cards Grid */}
@@ -293,32 +322,35 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
           style={{
             display: "flex",
             flexDirection: isMobile ? "column" : "row",
-            flexWrap: "wrap",
-            gap: "12px",
+            flexWrap: isMobile ? "wrap" : "nowrap",
+            gap: "8px",
             marginBottom: "16px",
             alignItems: isMobile ? "stretch" : "flex-end",
             width: "100%",
             maxWidth: "100%",
             boxSizing: "border-box",
+            overflowX: "auto",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 280px", minWidth: isMobile ? "100%" : "260px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 150px", minWidth: isMobile ? "100%" : "150px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
               placeholder="Mã dự án, tên dự án, khách hàng, nhóm hỗ trợ"
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
+            <FeatureDropdownField
+              searchable
               label="Khu vực"
               value={selectedRegion}
               options={regionOptions}
               onChange={setSelectedRegion}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
+            <FeatureDropdownField
+              searchable
               label="Trạng thái"
               value={selectedStatus}
               options={statusOptions}
@@ -416,19 +448,63 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
 
-  const { access: admAccess } = useAdmAccess();
-  const hasEngineerRole = React.useMemo(() => {
-    if (!access || !access.isActive) return false;
-    return access.roles.some((r) => r === ENG_L1 || r === TL_L1 || r === "OperationsManager");
-  }, [access]);
-
-  const hasCoordinatorRole = admAccess.can(ADM_COORDINATOR_SET_CODE) || (access && access.roles.includes("OperationsManager"));
-
   const existingProjectCodes = React.useMemo(() => {
     const set = new Set<string>();
     vm.records.forEach((r) => set.add(r.code.toLowerCase()));
     return set;
   }, [vm.records]);
+
+  const hasEngineerRole = React.useMemo(() => {
+    if (!access || !access.isActive) return false;
+    return access.roles.some((r: string) => r === "ENG_L1" || r === "TL_L1" || r === "OperationsManager");
+  }, [access]);
+
+  const hasCoordinatorRole = React.useMemo(() => {
+    if (!access || !access.isActive) return false;
+    return access.roles.some((r: string) => r === "TL_L1" || r === "OperationsManager");
+  }, [access]);
+
+  const handleActivateProject = async (item: ISupportProject) => {
+    try {
+      const draft: ISupportProjectDraft = {
+        code: item.code,
+        projectName: item.projectName,
+        customerName: item.customerName || "",
+        owningRegion: item.owningRegion,
+        customerServiceStartAt: item.customerServiceStartAt,
+        customerServiceEndAt: item.customerServiceEndAt,
+        slaPolicy: item.slaPolicy || "",
+        supportTeam: item.supportTeam || "",
+        isActive: true,
+        status: "Active",
+      };
+      await service.save(draft, item.id);
+      vm.reload();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleDeactivateProject = async (item: ISupportProject) => {
+    try {
+      const draft: ISupportProjectDraft = {
+        code: item.code,
+        projectName: item.projectName,
+        customerName: item.customerName || "",
+        owningRegion: item.owningRegion,
+        customerServiceStartAt: item.customerServiceStartAt,
+        customerServiceEndAt: item.customerServiceEndAt,
+        slaPolicy: item.slaPolicy || "",
+        supportTeam: item.supportTeam || "",
+        isActive: false,
+        status: "Inactive",
+      };
+      await service.save(draft, item.id);
+      vm.reload();
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
 const parseExcelDate = (val: any): Date => {
   if (!val) return new Date();
@@ -500,7 +576,8 @@ const parseExcelDate = (val: any): Date => {
         let regionVal: SupportRegion = "North";
         if (row.owningRegion) {
           const r = row.owningRegion.toLowerCase();
-          if (r.includes("trung") || r.includes("central")) regionVal = "Central";
+          if (r.includes("toàn quốc") || r.includes("all") || r.includes("việt nam")) regionVal = "All";
+          else if (r.includes("trung") || r.includes("central")) regionVal = "Central";
           else if (r.includes("nam") || r.includes("south")) regionVal = "South";
           else regionVal = "North";
         }
@@ -546,6 +623,15 @@ const parseExcelDate = (val: any): Date => {
           }
         }
 
+        let isActive = true;
+        let statusStr = "Active";
+        if (row.status) {
+          const s = row.status.toLowerCase();
+          if (s.includes("ngưng")) { isActive = false; statusStr = "Inactive"; }
+          else if (s.includes("nháp")) { isActive = true; statusStr = "Draft"; }
+          else if (s.includes("hết hạn")) { isActive = true; statusStr = "Expired"; }
+        }
+
         const saved = await vm.save({
           code: row.code || "",
           projectName: row.name || row.code || "",
@@ -555,8 +641,9 @@ const parseExcelDate = (val: any): Date => {
           customerServiceEndAt: endDate,
           slaPolicy: slaVal,
           supportTeam: teamVal,
-          isActive: row.status ? !row.status.toLowerCase().includes("ngưng") : true,
-        });
+          isActive: isActive,
+          status: statusStr,
+        } as any);
 
         if (!saved) {
           throw new Error(vm.error || "Không thể lưu dữ liệu dự án lên hệ thống.");
@@ -603,12 +690,32 @@ const parseExcelDate = (val: any): Date => {
   const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     const isEditMode = !!editingId;
-    if (!draft.code.trim() || !draft.customerName.trim() || !draft.owningRegion || !draft.customerServiceStartAt || !draft.customerServiceEndAt) {
-      setFormError("Vui lòng nhập đầy đủ Mã dự án, Khách hàng, Khu vực và Thời hạn service.");
+    if (!draft.code.trim()) {
+      setFormError("Vui lòng nhập Mã dự án.");
       return;
     }
-    if (!isEditMode && (!draft.slaPolicy.trim() || !draft.supportTeam.trim())) {
-      setFormError("Vui lòng chọn Quy định SLA và Nhóm hỗ trợ khi tạo mới dự án.");
+    if (!draft.customerName.trim()) {
+      setFormError("Vui lòng chọn Khách hàng.");
+      return;
+    }
+    if (!draft.owningRegion) {
+      setFormError("Vui lòng chọn Khu vực.");
+      return;
+    }
+    if (!draft.customerServiceStartAt) {
+      setFormError("Vui lòng chọn Thời hạn Service (Bắt đầu).");
+      return;
+    }
+    if (!draft.customerServiceEndAt) {
+      setFormError("Vui lòng chọn Thời hạn Service (Kết thúc).");
+      return;
+    }
+    if (!isEditMode && !draft.slaPolicy.trim()) {
+      setFormError("Vui lòng chọn Quy định SLA khi tạo mới dự án.");
+      return;
+    }
+    if (!isEditMode && !draft.supportTeam.trim()) {
+      setFormError("Vui lòng chọn Nhóm hỗ trợ khi tạo mới dự án.");
       return;
     }
     const startObj = parseDateFilter(draft.customerServiceStartAt);
@@ -621,12 +728,8 @@ const parseExcelDate = (val: any): Date => {
     }
 
     if (startObj && endObj) {
-      if (startObj > endObj) {
-        setFormError("Thời hạn Service: Ngày bắt đầu không được lớn hơn ngày kết thúc.");
-        return;
-      }
-      if (endObj < startObj) {
-        setFormError("Thời hạn Service: Ngày kết thúc không được nhỏ hơn ngày bắt đầu.");
+      if (startObj >= endObj) {
+        setFormError("Thời hạn Service: Ngày bắt đầu không được lớn hơn hoặc bằng ngày kết thúc, và ngược lại.");
         return;
       }
     }
@@ -642,7 +745,8 @@ const parseExcelDate = (val: any): Date => {
           customerServiceEndAt: parseDateFilter(draft.customerServiceEndAt) || new Date(),
           slaPolicy: draft.slaPolicy.trim() || undefined,
           supportTeam: draft.supportTeam.trim() || undefined,
-          isActive: draft.isActive,
+          isActive: canActivateProject ? draft.isActive : false,
+          status: !(canActivateProject ? draft.isActive : false) ? "Inactive" : "Active",
         },
         editingId
       );
@@ -654,6 +758,17 @@ const parseExcelDate = (val: any): Date => {
       }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const openModal = (project?: ISupportProject) => {
+    if (project) {
+        edit(project);
+    } else {
+        setDraft(EMPTY_DRAFT);
+        setEditingId(undefined);
+        setFormError(undefined);
+        setIsModalOpen(true);
     }
   };
 
@@ -732,6 +847,7 @@ const parseExcelDate = (val: any): Date => {
       slaPolicy: matchedSlaVal,
       supportTeam: matchedTeamVal,
       isActive: project.isActive,
+      status: project.status || (project.isActive ? "Active" : "Inactive"),
     });
     setEditingId(project.id);
     setFormError(undefined);
@@ -765,12 +881,21 @@ const parseExcelDate = (val: any): Date => {
         (project.slaPolicy && project.slaPolicy.toLowerCase().includes(selectedSla.toLowerCase())) ||
         (!project.slaPolicy && "sla standard 24/7".toLowerCase().includes(selectedSla.toLowerCase()));
 
-      const matchStatus =
-        selectedStatus === "all"
-          ? true
-          : selectedStatus === "active"
-          ? project.isActive
-          : !project.isActive;
+      let computedStatus = "active";
+      const today = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+      const isExpiredByDate = project.customerServiceEndAt && new Date(project.customerServiceEndAt) < today;
+
+      if (isExpiredByDate) {
+        computedStatus = "expired";
+      } else if (!project.isActive) {
+        computedStatus = "inactive";
+      } else if (project.status?.toLowerCase() === "draft") {
+        computedStatus = "draft";
+      } else {
+        computedStatus = "active";
+      }
+
+      const matchStatus = selectedStatus === "all" || selectedStatus === computedStatus;
 
       const filterStart = parseDateFilter(startDate);
       const filterEnd = parseDateFilter(endDate);
@@ -778,10 +903,9 @@ const parseExcelDate = (val: any): Date => {
 
       const projectStart = project.customerServiceStartAt ? new Date(project.customerServiceStartAt) : null;
       const projectEnd = project.customerServiceEndAt ? new Date(project.customerServiceEndAt) : null;
-      const projectDate = projectStart || projectEnd;
 
-      const matchStartDate = !filterStart || (projectDate ? projectDate >= filterStart : true);
-      const matchEndDate = !filterEndDay || (projectDate ? projectDate <= filterEndDay : true);
+      const matchStartDate = !filterStart || (projectEnd ? projectEnd >= filterStart : true);
+      const matchEndDate = !filterEndDay || (projectEnd ? projectEnd <= filterEndDay : true);
 
       return matchSearch && matchRegion && matchSla && matchStatus && matchStartDate && matchEndDate;
     });
@@ -844,45 +968,92 @@ const parseExcelDate = (val: any): Date => {
       title: "SLA áp dụng",
       width: "150px",
       sortAccessor: (item) => item.slaPolicy || "",
-      render: (item) => item.slaPolicy || "SLA Standard 24/7",
+      render: (item) => item.slaPolicy || "Chưa gắn SLA",
     },
     {
       id: "supportTeam",
       title: "Nhóm hỗ trợ",
       width: "160px",
       sortAccessor: (item) => item.supportTeam || "",
-      render: (item) => item.supportTeam || "Đội Hỗ trợ Kỹ thuật HTKT",
+      render: (item) => item.supportTeam || "Chưa phân công nhóm",
     },
     {
       id: "isActive",
       title: "Trạng thái",
       width: "130px",
-      sortAccessor: (item) => (item.isActive ? "Active" : "Inactive"),
-      render: (item) => (
-        <span
-          style={{
-            display: "inline-block",
-            padding: "4px 10px",
-            borderRadius: "12px",
-            fontSize: "12px",
-            fontWeight: 600,
-            color: item.isActive ? "#107c41" : "#a80000",
-            backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {item.isActive ? "Đang áp dụng" : "Ngưng áp dụng"}
-        </span>
-      ),
+      sortAccessor: (item) => item.status || (item.isActive ? "Active" : "Inactive"),
+      render: (item) => {
+        const today = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+        const isExpiredByDate = item.customerServiceEndAt && new Date(item.customerServiceEndAt) < today;
+
+        let label = "Đang áp dụng";
+        let color = "#107c41";
+        let bg = "#dff6dd";
+
+        if (isExpiredByDate) {
+          label = "Hết hạn";
+          color = "#b45309";
+          bg = "#fef3c7";
+        } else if (!item.isActive) {
+          label = "Ngưng áp dụng";
+          color = "#a80000";
+          bg = "#fde7e9";
+        } else {
+          label = "Đang áp dụng";
+          color = "#107c41";
+          bg = "#dff6dd";
+        }
+
+        return (
+          <span
+            style={{
+              display: "inline-block",
+              padding: "4px 10px",
+              borderRadius: "12px",
+              fontSize: "12px",
+              fontWeight: 600,
+              color,
+              backgroundColor: bg,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {label}
+          </span>
+        );
+      },
     },
-    {
+    ...(hasEngineerRole || hasCoordinatorRole ? [{
       id: "actions",
       title: "Thao tác",
-      width: "100px",
-      align: "center",
+      width: "120px",
       sticky: "right",
-      render: (item) => <EditButton onClick={() => edit(item)} title="Chỉnh sửa dự án" />,
-    },
+      render: (item: ISupportProject) => (
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <CatalogOverflowActions
+            actions={[
+              ...(hasEngineerRole ? [{
+                key: "edit",
+                text: "Chỉnh sửa",
+                iconName: "Edit",
+                onClick: () => openModal(item),
+              }] : []),
+              ...(!item.isActive && hasCoordinatorRole ? [{
+                key: "activate",
+                text: "Kích hoạt",
+                iconName: "Play",
+                onClick: () => { void handleActivateProject(item); },
+              }] : []),
+              ...(item.isActive && hasCoordinatorRole ? [{
+                key: "deactivate",
+                text: "Ngưng kích hoạt",
+                iconName: "Pause",
+                onClick: () => { void handleDeactivateProject(item); },
+              }] : []),
+            ]}
+          />
+        </div>
+      ),
+    } as Column<ISupportProject>] : []),
   ];
 
   const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"]);
@@ -926,19 +1097,28 @@ const parseExcelDate = (val: any): Date => {
   }, [catalog]);
 
   const regionOptions = [
-    { value: "", label: "Tất cả khu vực" },
+    { value: "", label: "Tất cả" },
     ...dynamicRegions.map((r) => ({ value: r, label: formatRegionDisplay(r) })),
   ];
 
   const statusOptions = [
-    { value: "all", label: "Tất cả trạng thái" },
+    { value: "all", label: "Tất cả" },
     { value: "active", label: "Đang áp dụng" },
     { value: "inactive", label: "Ngưng áp dụng" },
+    { value: "draft", label: "Bản nháp" },
+    { value: "expired", label: "Hết hạn" },
   ];
 
   const regionFormOptions = [
     { value: "", label: "Chọn khu vực" },
-    ...dynamicRegions.map((r) => ({ value: r, label: r })),
+    ...dynamicRegions.map((r) => {
+      let val = "North";
+      if (/toàn quốc|toan quoc|all|national|việt nam/i.test(r)) val = "All";
+      else if (/nam|south|hcm|hồ chí minh|mn/i.test(r)) val = "South";
+      else if (/trung|central|đà nẵng|mt/i.test(r)) val = "Central";
+      else if (/bắc|north|hn|hà nội|mb/i.test(r)) val = "North";
+      return { value: val, label: r };
+    }),
   ];
 
   // Chỉ lấy Khách hàng ở trạng thái Active (isActive = true)
@@ -994,7 +1174,7 @@ const parseExcelDate = (val: any): Date => {
   }, [dynamicSupportTeamOptions]);
 
   const slaFormOptions = React.useMemo(() => {
-    const opts = [...dynamicSlaOptions];
+    const opts = [...dynamicSlaOptions].sort((a, b) => a.label.localeCompare(b.label, 'vi'));
     if (draft.slaPolicy && !opts.some((o) => o.value === draft.slaPolicy)) {
       opts.unshift({ value: draft.slaPolicy, label: draft.slaPolicy });
     }
@@ -1002,16 +1182,16 @@ const parseExcelDate = (val: any): Date => {
   }, [dynamicSlaOptions, draft.slaPolicy]);
 
   const slaOptions = React.useMemo(() => {
-    const opts = dynamicSlaOptions.map((o) => ({ value: o.value || o.label, label: o.label }));
+    const opts = dynamicSlaOptions.map((o) => ({ value: o.value || o.label, label: o.label })).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
     if (opts.length === 0) {
       return [
-        { value: "", label: "Tất cả SLA" },
-        { value: "SLA Standard 24/7", label: "SLA Standard 24/7" },
-        { value: "SLA Standard", label: "SLA Standard" },
+        { value: "", label: "Tất cả" },
         { value: "SLA Premium 8x5", label: "SLA Premium 8x5" },
+        { value: "SLA Standard", label: "SLA Standard" },
+        { value: "SLA Standard 24/7", label: "SLA Standard 24/7" },
       ];
     }
-    return [{ value: "", label: "Tất cả SLA" }, ...opts];
+    return [{ value: "", label: "Tất cả" }, ...opts];
   }, [dynamicSlaOptions]);
 
   const hasActiveFilters =
@@ -1031,14 +1211,24 @@ const parseExcelDate = (val: any): Date => {
     setEndDate("");
   };
 
-  // Cho phép tích chọn "Kích hoạt dự án" khi ở chế độ Chỉnh sửa hoặc khi đã có Khách hàng
+  const isExpired = React.useMemo(() => {
+    if (!draft.customerServiceEndAt) return false;
+    const endObj = parseDateFilter(draft.customerServiceEndAt);
+    if (!endObj) return false;
+    const today = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+    return endObj < today;
+  }, [draft.customerServiceEndAt]);
+
   const canActivateProject = Boolean(
-    editingId || (draft.customerName && draft.customerName.trim() !== "")
+    draft.customerName && draft.customerName.trim() !== "" &&
+    draft.slaPolicy && draft.slaPolicy.trim() !== "" &&
+    draft.supportTeam && draft.supportTeam.trim() !== "" &&
+    !isExpired
   );
 
   return (
     <PageLayout
-      title="Dự án / Hợp đồng"
+      title="Dự Án"
       description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
     >
       {/* Summary Cards Grid */}
@@ -1105,25 +1295,22 @@ const parseExcelDate = (val: any): Date => {
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án Hỗ trợ Kỹ thuật</h3>
           </div>
 
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <ActionButton
-              variant="ghost"
-              iconName="ExcelDocument"
-              label="Import Excel"
-              onClick={() => setIsImportModalOpen(true)}
-            />
-            <ActionButton
-              variant="full"
-              iconName="Add"
-              label="Thêm dự án mới"
-              onClick={() => {
-                setDraft(EMPTY_DRAFT);
-                setEditingId(undefined);
-                setFormError(undefined);
-                setIsModalOpen(true);
-              }}
-            />
-          </div>
+          {hasEngineerRole && (
+            <div style={{ display: "flex", gap: "8px" }}>
+              <ActionButton
+                variant="ghost"
+                iconName="ExcelDocument"
+                label="Import Excel"
+                onClick={() => setIsImportModalOpen(true)}
+              />
+              <ActionButton
+                variant="full"
+                iconName="Add"
+                label="Thêm dự án mới"
+                onClick={() => openModal()}
+              />
+            </div>
+          )}
         </div>
 
         {/* Modal Import Excel Dự án */}
@@ -1136,6 +1323,10 @@ const parseExcelDate = (val: any): Date => {
           slaKeys={existingSlaKeys}
           teamKeys={existingTeamKeys}
           onImportConfirm={handleImportProjects}
+          dynamicOptions={{
+            slaPolicy: dynamicSlaOptions.map((s) => s.label).filter(Boolean),
+            supportTeam: dynamicSupportTeamOptions.map((t) => t.label).filter(Boolean),
+          }}
         />
 
         {/* Filter Toolbar */}
@@ -1153,45 +1344,48 @@ const parseExcelDate = (val: any): Date => {
             overflowX: "auto",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "2 1 200px", minWidth: isMobile ? "100%" : "170px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 150px", minWidth: isMobile ? "100%" : "150px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
               placeholder="Mã dự án, tên dự án, khách hàng, nhóm hỗ trợ"
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 125px", minWidth: isMobile ? "100%" : "110px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+            <FeatureDropdownField
+              searchable
               label="Khu vực"
               value={selectedRegion}
               options={regionOptions}
               onChange={setSelectedRegion}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 135px", minWidth: isMobile ? "100%" : "115px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+            <FeatureDropdownField
+              searchable
               label="SLA áp dụng"
               value={selectedSla}
               options={slaOptions}
               onChange={setSelectedSla}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 125px", minWidth: isMobile ? "100%" : "110px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+            <FeatureDropdownField
+              searchable
               label="Trạng thái"
               value={selectedStatus}
               options={statusOptions}
               onChange={setSelectedStatus}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 160px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
             <DateField
               label="Từ ngày"
               value={startDate}
               onChange={setStartDate}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 160px", minWidth: isMobile ? "100%" : "160px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
             <DateField
               label="Đến ngày"
               value={endDate}
@@ -1241,7 +1435,7 @@ const parseExcelDate = (val: any): Date => {
 
             {selectedStatus !== "all" && (
               <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-                Trạng thái: <strong>{selectedStatus === "active" ? "Đang áp dụng" : "Ngưng áp dụng"}</strong>
+                Trạng thái: <strong>{statusOptions.find(o => o.value === selectedStatus)?.label}</strong>
                 <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
               </span>
             )}
@@ -1355,16 +1549,18 @@ const parseExcelDate = (val: any): Date => {
               placeholder="VD: Dự án Bảo trì Hệ thống Mạng VNPT 2026"
               onChange={(val) => setDraft((curr) => ({ ...curr, projectName: val }))}
             />
-            <DropdownField
+            <FeatureDropdownField
               label="Khách hàng"
               required
+              searchable
               value={draft.customerName}
               options={customerFormOptions}
               onChange={(val) => setDraft((curr) => ({ ...curr, customerName: val }))}
             />
-            <DropdownField
+            <FeatureDropdownField
               label="Khu vực"
               required
+              searchable
               value={draft.owningRegion}
               options={regionFormOptions}
               onChange={(val) => setDraft((curr) => ({ ...curr, owningRegion: val as SupportRegion }))}
@@ -1380,23 +1576,30 @@ const parseExcelDate = (val: any): Date => {
               label="Thời hạn Service (Kết thúc)"
               required
               value={draft.customerServiceEndAt}
-              minDate={parseDateFilter(draft.customerServiceStartAt) || new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())}
+              minDate={
+                parseDateFilter(draft.customerServiceStartAt) 
+                  ? new Date(parseDateFilter(draft.customerServiceStartAt)!.getTime() + 86400000) 
+                  : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
+              }
               onChange={(val) => setDraft((curr) => ({ ...curr, customerServiceEndAt: val }))}
             />
-            <DropdownField
+            <FeatureDropdownField
               label="SLA áp dụng"
               required={!editingId}
+              searchable
               value={draft.slaPolicy}
               options={slaFormOptions}
               onChange={(val) => setDraft((curr) => ({ ...curr, slaPolicy: val }))}
             />
-            <DropdownField
+            <FeatureDropdownField
               label="Nhóm hỗ trợ"
               required={!editingId}
+              searchable
               value={draft.supportTeam}
               options={supportTeamFormOptions}
               onChange={(val) => setDraft((curr) => ({ ...curr, supportTeam: val }))}
             />
+
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "14px", padding: "10px 12px", background: canActivateProject ? "#f3f9f4" : "#faf9f8", border: `1px solid ${canActivateProject ? "#bad80a" : "#edebe9"}`, borderRadius: "6px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -1410,12 +1613,12 @@ const parseExcelDate = (val: any): Date => {
                 }}
               />
               <span style={{ fontSize: "14px", fontWeight: 600, color: canActivateProject ? "#107c41" : "#a19f9d" }}>
-                Đang áp dụng (Trạng thái kích hoạt dự án)
+                Kích hoạt dự án
               </span>
             </div>
             {!canActivateProject && (
               <span style={{ fontSize: "12px", color: "#a80000", fontStyle: "italic", marginLeft: "24px" }}>
-                *(Lưu ý: Phải chọn đầy đủ cả 3 trường Khách hàng, SLA áp dụng và Nhóm hỗ trợ thì mới được mở khóa ô Kích hoạt dự án)*
+                *(Lưu ý: Dự án phải chưa hết hạn thời gian Service và đã điền đầy đủ Khách hàng, Quy định SLA, Nhóm hỗ trợ thì mới được kích hoạt)*
               </span>
             )}
           </div>
@@ -1425,5 +1628,7 @@ const parseExcelDate = (val: any): Date => {
   );
 };
 
-export const SupportProjectsPage: React.FC<ISupportProjectsPageProps> = ({ projects = [], catalog }) =>
-  catalog ? <ManagedProjects catalog={catalog} /> : <ReadOnlyProjects projects={projects} />;
+export const SupportProjectsPage: React.FC<ISupportProjectsPageProps> = ({ projects, catalog, access }) => {
+  if (catalog) return <ManagedProjects catalog={catalog} access={access} />;
+  return <ReadOnlyProjects projects={projects || []} />;
+};

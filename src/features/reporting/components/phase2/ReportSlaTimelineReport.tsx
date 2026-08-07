@@ -7,7 +7,11 @@ import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import styles from "./ReportPhase2.module.scss";
 import { ReportSlaTimelineChart } from "./charts/ReportSlaTimelineChart";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
-import { PaginationControls, usePagination } from "@core/ui/pagination";
+import { usePagination } from "@core/ui/pagination";
+import { CompactPagination } from "../CompactPagination";
+import { DropdownField } from "@core/ui";
+import ReportSectionHeader from "./ReportSectionHeader";
+import { buildSlaTimelineGroups } from "./charts/ReportChartData";
 
 const metricText = (metric: IReportSlaTimelineEventMetric): string => metric.availability === "unavailable"
   ? REPORT_UNAVAILABLE_DISPLAY
@@ -18,10 +22,44 @@ const severityText = (value: string): string => value === "Critical" ? "Nghiêm 
 export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimelineState; readonly layoutMode: ReportPhase2LayoutMode; readonly isExporting?: boolean; onExport?(): void; onRetry(): void }> = ({ state, layoutMode, isExporting, onExport, onRetry }) => {
   const reportRows = state.kind === "ready" ? [...state.rows] : [];
   const pagination = usePagination(reportRows, 10, [state]);
+  
+  // State for Chart Filter
+  const groups = React.useMemo(() => buildSlaTimelineGroups(reportRows), [reportRows]);
+  const [selectedKey, setSelectedKey] = React.useState<string | undefined>();
+  React.useEffect(() => {
+    if (groups.length > 0 && (!selectedKey || !groups.find((g) => g.key === selectedKey))) {
+      setSelectedKey(groups[0].key);
+    }
+  }, [groups, selectedKey]);
+  const activeGroup = React.useMemo(() => groups.find((g) => g.key === selectedKey) || groups[0], [groups, selectedKey]);
 
-  if (state.kind === "loading") return <ProgressIndicator label="Đang tải diễn biến SLA" />;
-  if (state.kind === "error") return <MessageBar actions={<DefaultButton className={styles.workloadAction} onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error}>Không thể tải diễn biến SLA.</MessageBar>;
-  if (state.kind !== "ready") return <MessageBar>{state.kind === "empty" ? "Không có dữ liệu." : "Chưa tải dữ liệu."}</MessageBar>;
+  // Controls cho Header
+  const dropdownOptions = React.useMemo(() => groups.map((g) => ({ value: g.key, label: g.label })), [groups]);
+  const dropdownControls = groups.length > 0 ? (
+    <DropdownField
+      value={selectedKey}
+      options={dropdownOptions}
+      onChange={setSelectedKey}
+      searchable={groups.length > 5}
+      searchPlaceholder="Tìm kiếm..."
+    />
+  ) : undefined;
+
+  const renderHeader = () => (
+    <ReportSectionHeader
+      title="Diễn biến SLA"
+      titleId="report-sla-timeline-title"
+      subtitle="Tỷ lệ các sự kiện SLA phát sinh theo ngày."
+      isExporting={isExporting}
+      onExport={onExport}
+      controls={state.kind === "ready" ? dropdownControls : undefined}
+    />
+  );
+
+  if (state.kind === "loading") return <>{renderHeader()}<ProgressIndicator label="Đang tải diễn biến SLA" /></>;
+  if (state.kind === "error") return <>{renderHeader()}<MessageBar actions={<DefaultButton className={styles.workloadAction} onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error}>Không thể tải diễn biến SLA.</MessageBar></>;
+  if (state.kind !== "ready") return <>{renderHeader()}<MessageBar>{state.kind === "empty" ? "Không có dữ liệu." : "Chưa tải dữ liệu."}</MessageBar></>;
+  
   const columns: Column<IReportSlaTimelineMetrics>[] = [
     { id: "day", title: "Ngày", width: "100px", render: (row) => row.day },
     { id: "severity", title: "Mức độ", width: "100px", render: (row) => severityText(row.severityKey) },
@@ -33,7 +71,9 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
     { id: "resume", title: "Tiếp tục", width: "140px", render: (row) => metricText(row.resume) },
     { id: "escalation", title: "Chuyển cấp", width: "140px", render: (row) => metricText(row.escalation) },
   ];
-  if (layoutMode === "mobile") return <div><ReportSlaTimelineChart rows={state.rows} layoutMode={layoutMode} /><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => <li className={styles.card} data-report-row="sla-timeline-card" key={`${row.day}:${row.severityKey}:${row.slaDefinitionKey}`}><strong>{row.day} · {severityText(row.severityKey)}</strong><span>{row.slaDefinitionKey}; SLA đủ điều kiện: {row.eligibleTicketSlaCount}</span><span>Cảnh báo: {metricText(row.warning)}; Vi phạm: {metricText(row.breach)}; Tạm dừng: {metricText(row.pause)}; Tiếp tục: {metricText(row.resume)}; Chuyển cấp: {metricText(row.escalation)}</span></li>)}</ul><PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
-  return <div className={styles.tableRegion} role="region" aria-label="Chỉ số diễn biến SLA"><ReportSlaTimelineChart rows={state.rows} layoutMode={layoutMode} /><DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" /><PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
+  
+  if (layoutMode === "mobile") return <div>{renderHeader()}<ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} /><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => <li className={styles.card} data-report-row="sla-timeline-card" key={`${row.day}:${row.severityKey}:${row.slaDefinitionKey}`}><strong>{row.day} · {severityText(row.severityKey)}</strong><span>{row.slaDefinitionKey}; SLA đủ điều kiện: {row.eligibleTicketSlaCount}</span><span>Cảnh báo: {metricText(row.warning)}; Vi phạm: {metricText(row.breach)}; Tạm dừng: {metricText(row.pause)}; Tiếp tục: {metricText(row.resume)}; Chuyển cấp: {metricText(row.escalation)}</span></li>)}</ul><CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
+  
+  return <div className={styles.tableRegion} role="region" aria-label="Chỉ số diễn biến SLA">{renderHeader()}<ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} /><DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" /><CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
 };
 export default ReportSlaTimelineReport;

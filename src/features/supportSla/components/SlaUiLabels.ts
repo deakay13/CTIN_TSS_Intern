@@ -31,11 +31,11 @@ export const slaStateLabel = (
   state: TicketSlaLifecycleState,
 ): string => ({
   NotStarted: "Chưa bắt đầu",
-  OnTrack: "Đúng hạn",
+  OnTrack: "Đang thực hiện",
   Warning: "Cảnh báo",
-  AtRisk: "Có rủi ro",
-  Breached: "Vi phạm",
-  Met: "Đạt SLA",
+  AtRisk: "Gần hết hạn",
+  Breached: "Hết hạn",
+  Met: "Đã hoàn thành",
   Paused: "Tạm dừng",
   NotConfigured: "Chưa cấu hình",
 })[state];

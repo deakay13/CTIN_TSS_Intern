@@ -13,7 +13,8 @@ import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import styles from "./ReportPhase2.module.scss";
 import { ReportWorkloadChart } from "./charts/ReportWorkloadChart";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
-import { PaginationControls, usePagination, type IPaginationResult } from "@core/ui/pagination";
+import { usePagination, type IPaginationResult } from "@core/ui/pagination";
+import { CompactPagination } from "../CompactPagination";
 import { ViewButton } from "@core/ui";
 
 export interface IReportWorkloadReportProps {
@@ -92,8 +93,8 @@ export const ReportWorkloadReport: React.FC<IReportWorkloadReportProps> = ({
   const renderRows = (rows: readonly IReportWorkloadRow[], pagination: IPaginationResult<IReportWorkloadRow>) => {
     if (rows.length === 0) return <p>Không có nhóm phù hợp.</p>;
     return layoutMode === "mobile"
-      ? <><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => <WorkloadCard key={`${row.groupKind}:${row.groupKey}`} row={row} onOpenEngineer={onOpenEngineer} />)}</ul><PaginationControls {...pagination} totalItems={rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="nhóm" /></>
-      : <><WorkloadTable rows={pagination.paginatedItems} onOpenEngineer={onOpenEngineer} /><PaginationControls {...pagination} totalItems={rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="nhóm" /></>;
+      ? <><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => <WorkloadCard key={`${row.groupKind}:${row.groupKey}`} row={row} onOpenEngineer={onOpenEngineer} />)}</ul><CompactPagination {...pagination} totalItems={rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="nhóm" /></>
+      : <><WorkloadTable rows={pagination.paginatedItems} onOpenEngineer={onOpenEngineer} /><CompactPagination {...pagination} totalItems={rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="nhóm" /></>;
   };
 
   return (

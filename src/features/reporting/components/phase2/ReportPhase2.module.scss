@@ -50,15 +50,39 @@
   display: flex;
   flex-direction: row;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
+  align-items: flex-start;
+  margin-bottom: 24px;
   gap: 16px;
   min-width: 0;
   width: 100%;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 16px;
+}
+
+.sectionHeaderTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 
   .heading {
     margin: 0;
+    border-left: 4px solid #1e40af;
+    padding-left: 12px;
   }
+}
+
+.sectionHeaderControls {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.subHeadingText {
+  color: #64748b;
+  font-size: 14px;
+  margin: 0;
 }
 
 .tableRegion {
@@ -103,18 +127,23 @@
 .slaRiskSummaryRisk {
   background: #fef3c7;
   border-color: #fde047;
-  color: #854d0e;
+  color: #d97706;
 }
 
-.slaRiskSummaryBreached,
-.slaRiskSummaryCritical {
+.slaRiskSummaryBreached {
   background: #fee2e2;
   border-color: #fca5a5;
+  color: #dc2626;
+}
+
+.slaRiskSummaryCritical {
+  background: #fecaca;
+  border-color: #f87171;
   color: #991b1b;
 }
 
 .slaRiskSummaryUnassigned {
-  background: #f8fafc;
+  background: #f1f5f9;
   border-color: #e2e8f0;
   color: #475569;
 }
@@ -188,17 +217,17 @@
 .badgeRisk {
   background: #fef3c7;
   border-color: #fde047;
-  color: #854d0e;
+  color: #d97706;
 }
 
 .badgeBreached {
   background: #fee2e2;
   border-color: #fca5a5;
-  color: #991b1b;
+  color: #dc2626;
 }
 
 .badgeCritical {
-  background: #fee2e2;
+  background: #fecaca;
   border-color: #f87171;
   color: #991b1b;
   gap: 4px;
@@ -380,6 +409,16 @@
     align-items: stretch;
     gap: 12px;
 
+    .sectionHeaderControls {
+      flex-direction: column;
+      align-items: stretch;
+      
+      :global(.ms-Dropdown-container),
+      :global(.ms-Dropdown) {
+        width: 100%;
+      }
+    }
+
     :global(.ms-Button) {
       width: 100%;
     }
@@ -479,7 +518,7 @@
   display: grid;
   gap: 16px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-bottom: 24px;
+  margin-bottom: 12px;
   min-width: 0;
   width: 100%;
 }
