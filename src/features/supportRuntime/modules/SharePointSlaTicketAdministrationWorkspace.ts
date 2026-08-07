@@ -24,7 +24,6 @@ import type {
   ISlaTicketReader,
   ISlaTicketRecord,
 } from "./SharePointSlaTicketReader";
-import { buildSlaCodeVersion } from "@features/supportSla";
 
 const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
   snapshot: {
@@ -77,7 +76,9 @@ implements ISlaTicketAdministrationWorkspace {
     // TSS_TicketSLA is a dependent snapshot. A deleted Ticket must not remain
     // visible in the SLA Event page as an orphaned row.
     if (!ticket) return undefined;
-    const source = stored || (ticket?.sla ? this.fromTicket(ticket) : undefined);
+    // SLA Event is backed by TSS_TicketSLA. A Ticket-owned legacy snapshot
+    // alone is not an SLA Event record and must not create a synthetic row.
+    const source = stored;
     if (!source) return undefined;
     const snapshot = await this.hydrate(source, this.withProjectName(ticket, projectOptions), policies);
     const events = snapshot.id
@@ -118,13 +119,9 @@ implements ISlaTicketAdministrationWorkspace {
         .filter((snapshot) => ticketsById.has(snapshot.ticketId))
         .map((snapshot) => snapshot.ticketId),
     );
-    enrichedTickets.forEach((ticket) => {
-      if (ticket.sla) ticketIds.add(ticket.id);
-    });
-
     const aggregates = await Promise.all(Array.from(ticketIds).map(async (ticketId) => {
       const ticket = ticketsById.get(ticketId);
-      const stored = snapshotsByTicketId.get(ticketId) || (ticket ? this.fromTicket(ticket) : undefined);
+      const stored = snapshotsByTicketId.get(ticketId);
       if (!stored) return undefined;
       const snapshot = await this.hydrate(stored, ticket, policies);
       const events = snapshot.id
@@ -554,31 +551,4 @@ implements ISlaTicketAdministrationWorkspace {
     };
   }
 
-  private fromTicket(ticket: ISlaTicketRecord): ITicketSlaSnapshot {
-    if (!ticket.sla) throw new Error(`Ticket #${ticket.id} has no SLA snapshot.`);
-    const isCompleted = ticket.status === "Resolved" || ticket.status === "Closed";
-    return {
-      ticketId: ticket.id,
-      ticketCode: ticket.ticketCode,
-      policyId: ticket.sla.policy.id,
-      policyCode: ticket.sla.policy.code,
-      policyVersion: ticket.sla.policy.version,
-      slaCodeVersion: buildSlaCodeVersion(ticket.sla.policy.code, ticket.sla.policy.version),
-      projectId: ticket.projectId,
-      projectCode: ticket.projectCode,
-      projectName: ticket.projectName,
-      severity: ticket.severity || "Medium",
-      state: isCompleted ? "Met" : "OnTrack",
-      projection: ticket.sla,
-      actuals: {
-        firstResponseAt: ticket.firstResponseAt,
-        onsiteAt: ticket.onsiteAt,
-        workaroundAt: ticket.workaroundAt,
-        resolvedAt: ticket.resolvedAt,
-      },
-      pauseHistory: [],
-      createdAt: ticket.createdAt,
-      updatedAt: ticket.sla.startedAt,
-    };
-  }
 }

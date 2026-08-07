@@ -93,11 +93,7 @@ export default class SlaTicketGatewayAdapter {
       actor,
       occurredAt,
     });
-    const approved = this.control.approvePause(requested, {
-      actor: this.gatewayActor("SLA"),
-      occurredAt,
-    });
-    await this.integration.persistAggregate(approved);
+    await this.integration.persistAggregate(requested);
   }
 
   public async resume(ticketId: number, occurredAt: Date): Promise<void> {

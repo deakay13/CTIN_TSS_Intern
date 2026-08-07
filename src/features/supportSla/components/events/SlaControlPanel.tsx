@@ -68,7 +68,9 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
     vm.commandActor.role === "SlaAdmin");
   const isPauseRequester = !!pause &&
     pause.requestedBy.id.trim().toLowerCase() === vm.commandActor.id.trim().toLowerCase();
-  const canDecidePause = canApprove && !isPauseRequester;
+  const isSlaAdmin = vm.commandActor.role === "SlaAdmin";
+  const canApprovePause = canApprove && (!isPauseRequester || isSlaAdmin);
+  const canRejectPause = canApprove && !isPauseRequester;
 
   const requestPause = async (): Promise<void> => {
     if (isResolved) return;
@@ -235,19 +237,19 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
           </div>
         )}
 
-        {pause?.status === "PendingApproval" && canDecidePause && (
+        {pause?.status === "PendingApproval" && (canApprovePause || canRejectPause) && (
           <div className={styles.pauseSummary} role="status">
             <strong>Yêu cầu tạm dừng SLA đang chờ bạn phê duyệt hoặc từ chối.</strong>
           </div>
         )}
 
-        {pause?.status === "PendingApproval" && isPauseRequester && (
+        {pause?.status === "PendingApproval" && isPauseRequester && !isSlaAdmin && (
           <div className={styles.pauseSummary}>
             <small>Người yêu cầu không thể tự phê duyệt hoặc từ chối yêu cầu pause này.</small>
           </div>
         )}
 
-        {pause?.status === "PendingApproval" && canDecidePause && (
+        {pause?.status === "PendingApproval" && (canApprovePause || canRejectPause) && (
           <div className={styles.controlDecision}>
             <CustomTextField
               label="Ghi chú phê duyệt / từ chối"
@@ -266,7 +268,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
               <button
                 className={styles.slaDecisionBtn}
                 data-variant="reject"
-                disabled={!decisionNote.trim()}
+                disabled={!canRejectPause || !decisionNote.trim()}
                 type="button"
                 onClick={() => setDecision("reject")}
               >

@@ -14,7 +14,10 @@ export const toSlaSupportAccess = (
   const isSlaAdmin = access.can(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES);
   const isTeamLead = !isSlaAdmin && (
     access.can(PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE) ||
-    access.can(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE)
+    access.can(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE) ||
+    // ADM_TEAM_LEAD is represented by the routing-evaluation permission
+    // in the live ADM permission set.
+    access.can(PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE)
   );
   return {
     email: access.context.userEmail,
