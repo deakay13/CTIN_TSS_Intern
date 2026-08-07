@@ -128,8 +128,6 @@ export const ReportWorkloadChart: React.FC<IReportWorkloadChartProps> = ({ rows 
   return (
     <ReportChartFrame
       id="workload-chart"
-      title="Xếp hạng khối lượng công việc"
-      description="Số lượng ticket đang mở hoặc đã xử lý của các nhân viên."
       accessibleSummary={accessibleSummary}
     >
       {!hasData ? (

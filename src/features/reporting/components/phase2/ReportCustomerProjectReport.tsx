@@ -8,7 +8,8 @@ import styles from "./ReportPhase2.module.scss";
 import { ReportSlaCompositionChart } from "./charts/ReportSlaCompositionChart";
 import { buildCustomerProjectBreachRanking } from "./charts/ReportChartData";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
-import { PaginationControls, usePagination } from "@core/ui/pagination";
+import { usePagination } from "@core/ui/pagination";
+import { CompactPagination } from "../CompactPagination";
 import { ViewButton } from "@core/ui";
 
 const renderDimensionBadges = (values: readonly { readonly key: string; readonly count: number }[]): React.ReactNode => {
@@ -92,7 +93,7 @@ export const ReportCustomerProjectReport: React.FC<{
             </li>
           ))}
         </ul>
-        <PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" />
+        <CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" />
       </div>
     );
   }
@@ -101,7 +102,7 @@ export const ReportCustomerProjectReport: React.FC<{
     <div className={styles.tableRegion} role="region" aria-label="Chỉ số khách hàng và dự án">
       {renderCharts()}
       <DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" />
-      <PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" />
+      <CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" />
     </div>
   );
 };

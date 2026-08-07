@@ -40,7 +40,7 @@ const ReportExportRegion: React.FC<{
   readonly onExportBusyChange?: (isBusy: boolean) => void;
   readonly onDownload: (artifact: IReportExportArtifact) => void;
 }> = ({ exportQuery, reportType, services, options, autoPrepareToken, viewportWidth, onExportBusyChange, onDownload }) => {
-  const [format, setFormat] = React.useState<"csv" | "xlsx" | "print">("csv");
+  const [format, setFormat] = React.useState<"csv" | "xlsx" | "print">("xlsx");
   const exportRequest = React.useMemo(
     () => ({ format, query: exportQuery, reportType }),
     [exportQuery, format, reportType],

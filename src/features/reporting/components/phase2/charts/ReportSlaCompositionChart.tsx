@@ -31,6 +31,7 @@ export const ReportSlaCompositionChart: React.FC<IReportSlaCompositionChartProps
       labels: data.map((d) => d.label),
       legend: {
         position: "bottom",
+        height: 60,
       },
       dataLabels: {
         enabled: true,
