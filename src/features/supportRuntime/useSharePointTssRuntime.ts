@@ -196,7 +196,7 @@ export const useSharePointTssRuntime = (
   const slaReadGateway = ticketSlaGateway;
   const capabilitiesGateway = React.useMemo(
     () => {
-      const base = new SharePointTicketWorkflowCapabilities();
+      const base = new SharePointTicketWorkflowCapabilities(ticketAccessGateway);
       return {
         get: async (actor: ITicketActor, ticket: ITicketReadModel) => {
           const capabilities = await base.get(actor, ticket);
@@ -210,7 +210,7 @@ export const useSharePointTssRuntime = (
         },
       };
     },
-    [closureFormGateway, frm.status],
+    [closureFormGateway, frm.status, ticketAccessGateway],
   );
 
   const canonicalActor = React.useMemo(() => {

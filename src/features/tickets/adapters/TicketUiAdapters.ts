@@ -464,6 +464,8 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       pageSize?: number;
     },
   ): Promise<readonly ITicketQueueItem[]> {
+    const startedAt = Date.now();
+    let fallbackSlaCount = 0;
     const queryInput: ITicketQueryInput = {
       search: options?.search,
       status: options?.status,
@@ -492,6 +494,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       // Only use the SLA projection as a fallback for legacy Tickets that do
       // not yet have SlaSnapshotJson.
       if (!slaSnapshot && this.runtime.slaReadGateway) {
+        fallbackSlaCount += 1;
         try {
           slaSnapshot = await this.runtime.slaReadGateway.get(readModel.id);
         } catch (error) {
@@ -520,6 +523,13 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
     } else if ((queueKind as string) === "pending_approval") {
       items = items.filter((item) => (item.status as string) === "PendingApproval");
     }
+
+    console.info("[TKT_QUEUE_PERFORMANCE]", JSON.stringify({
+      queueKind,
+      renderedItemCount: items.length,
+      fallbackSlaCount,
+      durationMs: Date.now() - startedAt,
+    }));
 
     return items;
   }

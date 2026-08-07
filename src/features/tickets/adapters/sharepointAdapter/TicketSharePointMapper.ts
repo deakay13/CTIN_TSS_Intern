@@ -25,6 +25,7 @@ export const TICKET_EXPAND_FIELDS = [
   TICKET_FIELDS.severityLookup,
   TICKET_FIELDS.assignedTeamLookup,
   TICKET_FIELDS.primaryAssignee,
+  "Author",
   TICKET_FIELDS.closureFormResponseLookup,
 ] as const;
 
@@ -67,6 +68,7 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   `${TICKET_FIELDS.severityLookup}/SeverityCode`,
   `${TICKET_FIELDS.assignedTeamLookup}/Id`,
   `${TICKET_FIELDS.assignedTeamLookup}/TeamCode`,
+  "Author/EMail",
   `${TICKET_FIELDS.closureFormResponseLookup}/Id`,
   `${TICKET_FIELDS.primaryAssignee}/Id`,
   `${TICKET_FIELDS.primaryAssignee}/EMail`,
@@ -121,6 +123,7 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const customerLookup = lookupObject(item[TICKET_FIELDS.customerLookup]);
   const projectLookup = lookupObject(item[TICKET_FIELDS.projectLookup]);
   const deviceLookup = lookupObject(item[TICKET_FIELDS.deviceLookup]);
+  const assignedTeamLookup = lookupObject(item[TICKET_FIELDS.assignedTeamLookup]);
 
   return {
     id,
@@ -142,6 +145,8 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     ticketType: optionalText(item[TICKET_FIELDS.ticketType]),
     serialNumber,
     assignedTeamId,
+    assignedTeamKey: optionalText(assignedTeamLookup?.TeamCode),
+    createdByEmail: personEmail(item.Author),
     primaryAssigneeId: personEmail(item[TICKET_FIELDS.primaryAssignee]),
     resolutionSummary: optionalText(item[TICKET_FIELDS.resolutionSummary]),
     closureFormResponseId,

@@ -32,6 +32,7 @@ export interface ITicketCommandStore {
   update(id: number, changes: Partial<ITicketReadModel>, expectedVersion?: string): Promise<ITicketReadModel>;
   exists?(ticketNumber: string): Promise<boolean>;
   list?(input?: import("../contracts/ITicketContracts").ITicketQueryInput): Promise<readonly ITicketReadModel[]>;
+  listPage?(input?: import("../contracts/ITicketContracts").ITicketQueryInput): Promise<import("../contracts/ITicketContracts").ITicketQueryPage>;
   assignPrimaryAssignee?(ticketId: number, participantLogin: string): Promise<void>;
   addParticipant?(ticketId: number, participantLogin: string, role: "Assignee" | "Collaborator" | "Approver"): Promise<void>;
   appendActivity?(activity: {
