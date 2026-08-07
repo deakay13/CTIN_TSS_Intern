@@ -61,7 +61,11 @@ export default class SlaControlWorkflowService {
     const projection = this.requireProjection(aggregate);
     const pause = this.requirePendingPause(aggregate);
     this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "phê duyệt yêu cầu tạm dừng SLA");
-    if (pause.requestedBy.id === input.actor.id) throw new Error("Người gửi yêu cầu không được tự phê duyệt yêu cầu đó.");
+    // SLA Admin may create an urgent pause request and approve it directly.
+    // Team Lead and other roles must still approve requests raised by somebody else.
+    if (pause.requestedBy.id === input.actor.id && input.actor.role !== "SlaAdmin") {
+      throw new Error("Người gửi yêu cầu không được tự phê duyệt yêu cầu đó.");
+    }
     if (input.occurredAt < pause.requestedAt) throw new Error("Thời điểm phê duyệt không được trước thời điểm gửi yêu cầu.");
     const approved: ISlaPauseRecord = {
       ...pause,
