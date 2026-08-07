@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ActionButton, ViewButton } from "@core/ui/buttons";
-import { CustomTextField, DropdownField } from "@core/ui/fields";
+import { CustomTextField } from "@core/ui/fields";
 import { Modal } from "@core/ui/Modal";
 import { SearchBox } from "@core/ui/SearchBox";
 import { SidePanel } from "@core/ui/SidePanel";
@@ -20,7 +20,7 @@ import styles from "../../pages/SlaManagementPage.module.scss";
 
 const FILTER_STATES: TicketSlaLifecycleState[] = [
   "OnTrack", "Warning", "AtRisk", "Breached",
-  "Met", "Paused", "NotConfigured",
+  "Met", "Paused",
 ];
 
 type SlaEventPage = "controls" | "history";
@@ -85,7 +85,6 @@ export const SlaEventsSection: React.FC<{
   const [keyword, setKeyword] = React.useState("");
   const [state, setState] =
     React.useState<"All" | TicketSlaLifecycleState>("All");
-  const [eventType, setEventType] = React.useState("All");
   const [from, setFrom] = React.useState("");
   const [to, setTo] = React.useState("");
   const [selectedEvent, setSelectedEvent] =
@@ -100,11 +99,6 @@ export const SlaEventsSection: React.FC<{
   const [showRecalculation, setShowRecalculation] = React.useState(false);
   const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
 
-  const eventTypes = React.useMemo(() =>
-    Array.from(new Set(vm.ticketSlaItems.reduce<string[]>((types, item) => [
-      ...types,
-      ...item.readModel.events.map((event) => event.type),
-    ], []))), [vm.ticketSlaItems]);
   const ticketItems = vm.ticketSlaItems.filter(({ aggregate, readModel }) => {
     const haystack = [
       readModel.ticketCode,
@@ -114,9 +108,7 @@ export const SlaEventsSection: React.FC<{
       readModel.policyCode || "",
     ].join(" ").toLowerCase();
     return (!keyword || haystack.indexOf(keyword.toLowerCase()) >= 0) &&
-      (state === "All" || readModel.state === state) &&
-      (eventType === "All" || readModel.events.some((event) =>
-        event.type === eventType));
+      (state === "All" || readModel.state === state);
   });
   const events = vm.ticketSlaReadModel.events.filter((event) =>
     (!keyword ||
@@ -124,20 +116,17 @@ export const SlaEventsSection: React.FC<{
         .toLowerCase()
         .indexOf(keyword.toLowerCase()) >= 0) &&
     (state === "All" || event.state === state) &&
-    (eventType === "All" || event.type === eventType) &&
     (!from || event.occurredAt >= new Date(`${from}T00:00:00`)) &&
     (!to || event.occurredAt <= new Date(`${to}T23:59:59`)));
   const ticketPagination = usePagination(ticketItems, 10, [
     keyword,
     state,
-    eventType,
     from,
     to,
   ]);
   const eventPagination = usePagination(events, 10, [
     keyword,
     state,
-    eventType,
     from,
     to,
   ]);
@@ -200,14 +189,6 @@ export const SlaEventsSection: React.FC<{
                 >
                   <option value="All">Tất cả trạng thái</option>
                   {FILTER_STATES.map((item) => <option key={item} value={item}>{slaStateLabel(item)}</option>)}
-                </select>
-                <select
-                  aria-label="Lọc loại sự kiện"
-                  value={eventType}
-                  onChange={(event) => setEventType(event.target.value)}
-                >
-                  <option value="All">Tất cả sự kiện</option>
-                  {eventTypes.map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
               </div>
               <div className={styles.eventDateFilters}>
@@ -372,30 +353,6 @@ export const SlaEventsSection: React.FC<{
                                         onChange={setKeyword}
                                       />
                                     </div>
-                                  <DropdownField
-                                    label="Trạng thái"
-                                    options={[
-                                      { value: "All", label: "Tất cả trạng thái" },
-                                      ...FILTER_STATES.map((item) => ({
-                                        value: item,
-                                        label: slaStateLabel(item),
-                                      })),
-                                    ]}
-                                    value={state}
-                                    onChange={(value) => setState(value as typeof state)}
-                                  />
-                                  <DropdownField
-                                    label="Loại event"
-                                    options={[
-                                      { value: "All", label: "Tất cả event" },
-                                      ...eventTypes.map((item) => ({
-                                        value: item,
-                                        label: item,
-                                      })),
-                                    ]}
-                                    value={eventType}
-                                    onChange={setEventType}
-                                  />
                                   </div>
                                   <div className={styles.slaEventHistoryFiltersDateRow}>
                                   <CustomTextField
