@@ -4,6 +4,7 @@ import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
 import type { TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketClosureFormGateway } from "../../contracts/ITicketDependencyGateways";
 
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { ITicket } from "../../models/ITicket";
@@ -71,7 +72,7 @@ export interface ITicketActionPanelProps {
   onSubmitAssignment?(ticketId: number | string, values: IAssignmentFormValues, expectedVersion?: string): Promise<void> | void;
   onChangeStatus?(ticketId: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
   onStatusChange?(ticketId: number | string, nextStatus: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
-  onResolve?(ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string): Promise<void> | void;
+  onResolve?(ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string, closureFormResponseId?: number): Promise<void> | void;
   onCloseTicket?(ticketId: number | string, closureNote: string, expectedVersion?: string): Promise<void> | void;
   onApprove?(ticketId: number | string, note?: string, expectedVersion?: string): Promise<void> | void;
   onReject?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
@@ -79,6 +80,7 @@ export interface ITicketActionPanelProps {
   onCancel?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onWorklog?(ticketId: number | string, content: string, durationMinutes: number, expectedVersion?: string): Promise<void> | void;
   onMilestone?(ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
+  closureFormGateway?: ITicketClosureFormGateway;
 }
 
 export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
@@ -123,6 +125,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   onCancel,
   onWorklog,
   onMilestone,
+  closureFormGateway,
 }) => {
   const [activeAction, setActiveAction] = React.useState<TicketActionType>(initialAction);
   const [currentWizardStep, setCurrentWizardStep] = React.useState<1 | 2>(1);
@@ -430,6 +433,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           ticket={ticket}
           onBack={handleBack}
           onResolve={onResolve}
+          closureFormGateway={closureFormGateway}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           onError={setError}
         />

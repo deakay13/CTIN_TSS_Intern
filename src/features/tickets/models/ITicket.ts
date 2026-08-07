@@ -26,6 +26,7 @@ export interface ITicket {
   requesterName?: string;
   description?: string;
   severityId?: number;
+  severityCode?: string;
   severity?: TicketSeverity;
   severityLevel?: string;
   priority?: string;
@@ -40,6 +41,7 @@ export interface ITicket {
   assigneeEmail?: string;
   assignedTeamId?: number;
   resolutionSummary?: string;
+  closureFormResponseId?: number;
   closureEvidence?: string;
   waitingReason?: TktWaitingReason;
   approvalStatus?: TktApprovalStatus;

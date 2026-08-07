@@ -57,9 +57,9 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
           }
         : undefined,
       onResolve: actionPanelProps.onResolve
-        ? async (ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string) => {
+        ? async (ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string, closureFormResponseId?: number) => {
             try {
-              await actionPanelProps.onResolve!(ticketId, summary, rootCauseCode || "", expectedVersion);
+              await actionPanelProps.onResolve!(ticketId, summary, rootCauseCode || "", expectedVersion, closureFormResponseId);
             } finally {
               await vm.reload();
             }

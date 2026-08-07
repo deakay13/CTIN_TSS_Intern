@@ -5,6 +5,7 @@ import type { IFormResponseRepository } from "../contracts/IFormResponseReposito
 import type { IFormResponse } from "../models/formResponse";
 import {
   FORM_RESPONSE_FIELDS,
+  FORM_RESPONSE_EXPAND,
   FORM_RESPONSE_SELECT,
   FRM_LISTS,
   requireFrmListTitle,
@@ -33,7 +34,7 @@ implements IFormResponseRepository {
     const stored = await this.getItemById<SharePointItem>(
       this.listTitle,
       created.Id,
-      { select: FORM_RESPONSE_SELECT },
+      { select: FORM_RESPONSE_SELECT, expand: FORM_RESPONSE_EXPAND },
     );
     if (!stored) {
       throw new Error("Không thể đọc lại phản hồi vừa tạo.");
@@ -49,6 +50,7 @@ implements IFormResponseRepository {
       this.listTitle,
       {
         select: FORM_RESPONSE_SELECT,
+        expand: FORM_RESPONSE_EXPAND,
         filter: `${FORM_RESPONSE_FIELDS.ticketId}Id eq ${ticketId}`,
         top: 500,
       },

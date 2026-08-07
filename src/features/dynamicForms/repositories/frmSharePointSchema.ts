@@ -40,6 +40,7 @@ export const FORM_FIELD_FIELDS = {
 
 export const FORM_RESPONSE_FIELDS = {
   id: "Id",
+  title: "Title",
   created: "Created",
   ticketId: "TicketId",
   templateCodeVersion: "TemplateCodeVersion",
@@ -65,9 +66,17 @@ export const FORM_TEMPLATE_SELECT = Object.values(
 // must not be selected directly without an OData expand.
 export const FORM_FIELD_SELECT = Object.values(FORM_FIELD_FIELDS)
   .filter((field) => field !== FORM_FIELD_FIELDS.templateId) as string[];
-export const FORM_RESPONSE_SELECT = Object.values(
-  FORM_RESPONSE_FIELDS,
-) as string[];
+export const FORM_RESPONSE_SELECT = [
+  FORM_RESPONSE_FIELDS.id,
+  FORM_RESPONSE_FIELDS.title,
+  FORM_RESPONSE_FIELDS.created,
+  FORM_RESPONSE_FIELDS.templateCodeVersion,
+  FORM_RESPONSE_FIELDS.responseJson,
+  FORM_RESPONSE_FIELDS.responseSummary,
+  `${FORM_RESPONSE_FIELDS.ticketId}/Id`,
+  `${FORM_RESPONSE_FIELDS.ticketId}/TicketCode`,
+] as string[];
+export const FORM_RESPONSE_EXPAND = [FORM_RESPONSE_FIELDS.ticketId] as string[];
 export const EMAIL_TEMPLATE_SELECT = Object.values(
   EMAIL_TEMPLATE_FIELDS,
 ) as string[];

@@ -1,0 +1,130 @@
+import type { FormResponseService, FormAnswerValue, FormAnswers, FormTemplateAction, IFormFieldDefinition, RuntimeFormService } from "@features/dynamicForms";
+import { getTemplateCodeVersionKey } from "@features/dynamicForms/services/policies/templateVersionPolicy";
+import type {
+  ITicketClosureFormGateway,
+  ITicketDynamicFormContext,
+  ITicketDynamicFormField,
+  ITicketDynamicFormSubmission,
+  ITicketResolvedDynamicForm,
+  ITicketStoredFormResponse,
+  TicketDynamicFormAction,
+} from "@features/tickets/contracts/ITicketDependencyGateways";
+
+/**
+ * Production FRM implementation of the TKT-owned closure-form port.
+ * TKT consumes this port; it does not construct FRM repositories/services.
+ */
+export class FrmTicketClosureFormGateway implements ITicketClosureFormGateway {
+  public constructor(
+    private readonly runtimeService: RuntimeFormService,
+    private readonly responseService: FormResponseService,
+  ) {}
+
+  public async resolveForAction(
+    context: ITicketDynamicFormContext,
+  ): Promise<ITicketResolvedDynamicForm> {
+    const resolved = await this.runtimeService.resolve({
+      action: toFrmAction(context.action),
+      customerKey: context.customerKey,
+      projectKey: context.projectKey,
+      ticketTypeKey: context.ticketTypeKey,
+      severityCode: context.severityCode,
+      statusKey: context.statusKey,
+    });
+
+    return {
+      templateCode: resolved.template.templateCode,
+      version: resolved.template.version,
+      name: resolved.template.name,
+      action: context.action,
+      fields: resolved.fields.map(mapField),
+    };
+  }
+
+  public async validateAndStore(
+    input: ITicketDynamicFormSubmission,
+  ): Promise<{
+    response?: ITicketStoredFormResponse;
+    findings: readonly { fieldCode?: string; code: string; message: string }[];
+  }> {
+    const result = await this.responseService.validateAndStore({
+      ticketId: input.ticketId,
+      templateCode: input.templateCode,
+      version: input.version,
+      answers: input.answers as unknown as FormAnswers,
+    });
+
+    return {
+      response: result.response ? mapResponse(result.response) : undefined,
+      findings: result.findings,
+    };
+  }
+
+  public async validate(
+    ticketId: number,
+    responseId: number,
+    action: TicketDynamicFormAction = "Resolve",
+  ): Promise<{ valid: boolean; responseId?: number; templateCodeVersion?: string }> {
+    if (!Number.isInteger(responseId) || responseId <= 0) {
+      return { valid: false };
+    }
+
+    // One closure response is created by Resolve and reused by Close/Approve.
+    const validation = await this.responseService.validateStoredResponse(
+      ticketId,
+      responseId,
+      toFrmAction(action === "Close" || action === "Approve" ? "Resolve" : action),
+    );
+    return {
+      valid: validation.valid,
+      responseId: validation.response ? Number(validation.response.id) : undefined,
+      templateCodeVersion: validation.response
+        ? getTemplateCodeVersionKey(validation.response.templateCode, validation.response.version)
+        : undefined,
+    };
+  }
+}
+
+function toFrmAction(action: TicketDynamicFormAction): FormTemplateAction {
+  return action;
+}
+
+function mapField(field: IFormFieldDefinition): ITicketDynamicFormField {
+  return {
+    fieldCode: field.fieldCode,
+    label: field.label,
+    type: field.type,
+    required: field.required,
+    defaultValue: toFormValue(field.defaultValue),
+    choices: field.choices,
+    helpText: field.helpText,
+  };
+}
+
+function toFormValue(value: unknown): FormAnswerValue | undefined {
+  if (value === null || value === undefined) return value as null | undefined;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
+  if (Array.isArray(value) && value.every((item) => typeof item === "string")) return value as readonly string[];
+  return undefined;
+}
+
+function mapResponse(response: {
+  id: string;
+  ticketId: number;
+  templateCode: string;
+  version: number;
+  responseSummary: string;
+}): ITicketStoredFormResponse {
+  const responseId = Number(response.id);
+  if (!Number.isInteger(responseId) || responseId <= 0) {
+    throw new Error("FRM không trả về SharePoint response ID hợp lệ.");
+  }
+  return {
+    responseId,
+    ticketId: response.ticketId,
+    templateCode: response.templateCode,
+    version: response.version,
+    templateCodeVersion: getTemplateCodeVersionKey(response.templateCode, response.version),
+    responseSummary: response.responseSummary,
+  };
+}

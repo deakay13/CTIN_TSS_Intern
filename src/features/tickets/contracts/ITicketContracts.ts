@@ -91,7 +91,7 @@ export interface IResolveTicketCommand extends ITicketCommandMeta {
   readonly ticketId: number;
   readonly resolutionSummary: string;
   readonly rootCauseCode?: string;
-  readonly closureFormResponseId?: number;
+  readonly closureFormResponseId: number;
 }
 
 export interface IApprovalCommand extends ITicketCommandMeta {
@@ -154,6 +154,7 @@ export interface ITicketReadModel {
   readonly projectId: number;
   readonly deviceId?: number;
   readonly severityId?: number;
+  readonly severityCode?: string;
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
   readonly serialNumber?: string;

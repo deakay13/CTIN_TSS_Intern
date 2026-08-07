@@ -137,19 +137,22 @@ export const resolveRuntimeTemplate = (
   if (result.diagnostics.warning === "NO_TEMPLATE") {
     throw new TemplateResolutionError(
       "NO_TEMPLATE",
-      `KhÃ´ng cÃ³ máº«u ÄÃ£ phÃ¡t hÃ nh phÃ¹ há»£p vá»›i thao tÃ¡c '${context.action}'.`,
+      `Không có mẫu đã phát hành phù hợp với thao tác '${context.action}'. ` +
+      `Hãy phát hành ít nhất một mẫu Action=${context.action}, Scope=Default còn hiệu lực.`,
     );
   }
   if (result.diagnostics.warning === "AMBIGUOUS_TEMPLATE") {
     throw new TemplateResolutionError(
       "AMBIGUOUS_TEMPLATE",
-      `CÃ³ nhiá»u máº«u cÃ¹ng scope vÃ  Ä‘á»™ Æ°u tiÃªn cho thao tÃ¡c '${context.action}'.`,
+      `Có nhiều mẫu cùng phạm vi và độ ưu tiên cho thao tác '${context.action}'. ` +
+      "Hãy lưu trữ hoặc điều chỉnh độ ưu tiên của mẫu bị xung đột.",
     );
   }
   if (!result.template) {
     throw new TemplateResolutionError(
       "NO_TEMPLATE",
-      `KhÃ´ng cÃ³ máº«u ÄÃ£ phÃ¡t hÃ nh phÃ¹ há»£p vá»›i thao tÃ¡c '${context.action}'.`,
+      `Không có mẫu đã phát hành phù hợp với thao tác '${context.action}'. ` +
+      `Hãy phát hành ít nhất một mẫu Action=${context.action}, Scope=Default còn hiệu lực.`,
     );
   }
   return result.template;

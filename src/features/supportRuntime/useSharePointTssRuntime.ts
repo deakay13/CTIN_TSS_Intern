@@ -26,7 +26,8 @@ import { TicketCommandService } from "@features/tickets/services/TicketCommandSe
 import TicketNumberService from "@features/tickets/services/TicketNumberService";
 import { TicketQueryService } from "@features/tickets/services/TicketQueryService";
 import type { ITicketActor, ITicketReadModel, ITicketSlaSnapshot } from "@features/tickets/contracts/ITicketContracts";
-import type { ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
+import type { ITicketClosureFormGateway, ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
+import { FrmTicketClosureFormGateway } from "@features/dynamicForms/adapters/FrmTicketClosureFormGateway";
 import { MockOperationsDashboardDataSource, MockTicketDataSource, MockTicketIntakeDataSource } from "@features/supportMock";
 import { useMockOperationsRuntime } from "@features/supportMock/viewmodels/useMockOperationsRuntime";
 
@@ -157,6 +158,14 @@ export const useSharePointTssRuntime = (
     };
   }, [sla.slaTicketGateway]);
 
+  const closureFormGateway = React.useMemo<ITicketClosureFormGateway | undefined>(() => {
+    if (frm.status !== "ready" || !frm.services) return undefined;
+    return new FrmTicketClosureFormGateway(
+      frm.services.runtimeService,
+      frm.services.responseService,
+    );
+  }, [frm.services, frm.status]);
+
   const canonicalTicketCommands = React.useMemo(() => {
     const masterData = new SharePointTicketMasterDataGateway(context);
     const routing = new SharePointTicketRoutingGateway(context);
@@ -169,11 +178,11 @@ export const useSharePointTssRuntime = (
       notification,
       routing,
       undefined,
-      undefined,
+      closureFormGateway,
       undefined,
       new TicketNumberService(sharePointTicketStore),
     );
-  }, [sharePointTicketStore, context, ticketAccessGateway, ticketSlaGateway]);
+  }, [sharePointTicketStore, context, ticketAccessGateway, ticketSlaGateway, closureFormGateway]);
 
   const queryService = React.useMemo(
     () => new TicketQueryService(sharePointTicketStore, ticketAccessGateway),
@@ -186,8 +195,22 @@ export const useSharePointTssRuntime = (
   );
   const slaReadGateway = ticketSlaGateway;
   const capabilitiesGateway = React.useMemo(
-    () => new SharePointTicketWorkflowCapabilities(),
-    [],
+    () => {
+      const base = new SharePointTicketWorkflowCapabilities();
+      return {
+        get: async (actor: ITicketActor, ticket: ITicketReadModel) => {
+          const capabilities = await base.get(actor, ticket);
+          const frmReady = frm.status === "ready" && !!closureFormGateway;
+          return {
+            ...capabilities,
+            canResolve: Boolean(capabilities.canResolve) && frmReady,
+            canClose: Boolean(capabilities.canClose) && frmReady,
+            canApprove: Boolean(capabilities.canApprove) && frmReady,
+          };
+        },
+      };
+    },
+    [closureFormGateway, frm.status],
   );
 
   const canonicalActor = React.useMemo(() => {
@@ -205,6 +228,7 @@ export const useSharePointTssRuntime = (
       activityQuery,
       slaReadGateway,
       capabilitiesGateway,
+      closureFormGateway,
       attachmentGateway,
       slaConfigurationGateway: ticketSlaConfigurationGateway,
     }),
@@ -216,6 +240,7 @@ export const useSharePointTssRuntime = (
       activityQuery,
       slaReadGateway,
       capabilitiesGateway,
+      closureFormGateway,
       attachmentGateway,
       ticketSlaConfigurationGateway,
     ],

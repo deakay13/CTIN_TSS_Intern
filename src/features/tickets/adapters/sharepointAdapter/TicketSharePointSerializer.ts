@@ -21,6 +21,11 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
   if (ticket.deviceSnapshot?.code) payload[TICKET_FIELDS.deviceCode] = ticket.deviceSnapshot.code;
 
   if (ticket.resolutionSummary) payload[TICKET_FIELDS.resolutionSummary] = ticket.resolutionSummary;
+  if (ticket.closureFormResponseId !== undefined) {
+    payload[TICKET_FIELDS.closureFormResponseLookupId] = ticket.closureFormResponseId > 0
+      ? ticket.closureFormResponseId
+      : null;
+  }
   if (ticket.firstResponseAt) payload[TICKET_FIELDS.firstResponseAt] = toIso(ticket.firstResponseAt);
   if (ticket.onsiteAt) payload[TICKET_FIELDS.onsiteAt] = toIso(ticket.onsiteAt);
   if (ticket.workaroundAt) payload[TICKET_FIELDS.workaroundAt] = toIso(ticket.workaroundAt);
@@ -74,6 +79,11 @@ export function serializeTicketUpdate(
   }
   if (primaryAssigneeId !== undefined) result[TICKET_FIELDS.primaryAssigneeId] = primaryAssigneeId;
   if (changes.resolutionSummary !== undefined) result[TICKET_FIELDS.resolutionSummary] = changes.resolutionSummary || null;
+  if (changes.closureFormResponseId !== undefined) {
+    result[TICKET_FIELDS.closureFormResponseLookupId] = changes.closureFormResponseId > 0
+      ? changes.closureFormResponseId
+      : null;
+  }
   if (changes.firstResponseAt !== undefined) result[TICKET_FIELDS.firstResponseAt] = toIso(changes.firstResponseAt) || null;
   if (changes.onsiteAt !== undefined) result[TICKET_FIELDS.onsiteAt] = toIso(changes.onsiteAt) || null;
   if (changes.workaroundAt !== undefined) result[TICKET_FIELDS.workaroundAt] = toIso(changes.workaroundAt) || null;
