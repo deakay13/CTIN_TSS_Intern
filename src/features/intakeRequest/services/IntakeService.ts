@@ -105,4 +105,21 @@ export default class IntakeService {
   public async retryIntegrationSync(channelId: number): Promise<void> {
     await this.logRepo.retryIntegrationSync(channelId);
   }
+
+  public async checkDuplicateQuickIntake(subject: string, content: string): Promise<boolean> {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    
+    // Get items from last 24h
+    const recentItems = await this.requestRepo.getIntakeRequests({ fromDate: yesterday.toISOString() });
+    
+    // Check if any item matches subject and content (ignore case and trim)
+    const normSubject = subject.trim().toLowerCase();
+    const normContent = content.trim().toLowerCase();
+    
+    return recentItems.some(item => 
+      item.subject.trim().toLowerCase() === normSubject && 
+      item.content.trim().toLowerCase() === normContent
+    );
+  }
 }

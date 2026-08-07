@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
+import ConfirmDialog from "@core/ui/fields/ConfirmDialog";
 
 import ActionButton from "@core/ui/buttons/ActionButton";
 import CustomTextField from "@core/ui/fields/CustomTextField";
@@ -15,7 +16,8 @@ import styles from "./IntakeSubmissionModal.module.scss";
 
 export interface IIntakeSubmissionModalProps {
   isOpen: boolean;
-  onClose(): void;
+  onClose: () => void;
+  onCheckDuplicate?: (subject: string, content: string) => Promise<boolean>;
   onSubmit(payload: IQuickIntakePayload): Promise<void>;
 }
 
@@ -37,6 +39,7 @@ const SEVERITY_OPTIONS: IDropdownOption[] = [
 export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
   isOpen,
   onClose,
+  onCheckDuplicate,
   onSubmit,
 }) => {
   const [source, setSource] = React.useState<TicketSource>("Hotline");
@@ -52,7 +55,8 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [errorMsg, setErrorMsg] = React.useState<string>();
+  const [errorMsg, setErrorMsg] = React.useState<string | undefined>();
+  const [isDuplicateConfirmOpen, setIsDuplicateConfirmOpen] = React.useState(false);
 
   const handleProcessFiles = (files: File[]) => {
     const newAtts = files.map((f) => {
@@ -110,6 +114,25 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
       return;
     }
 
+    setIsSubmitting(true);
+    try {
+      if (onCheckDuplicate) {
+        const isDuplicate = await onCheckDuplicate(subject.trim(), content.trim());
+        if (isDuplicate) {
+          setIsDuplicateConfirmOpen(true);
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      await executeSubmit();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Không thể kiểm tra trùng lặp.");
+      setIsSubmitting(false);
+    }
+  };
+
+  const executeSubmit = async () => {
     setIsSubmitting(true);
     try {
       await onSubmit({
@@ -225,7 +248,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
         {/* Drag & Drop File Upload Zone (Phong cách MDM Excel Import) */}
         <div style={{ marginTop: "12px" }}>
           <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#323130", marginBottom: "6px" }}>
-            Tệp đính kèm / Ảnh màn hình sự cố (TSS_IntakeAttachments)
+            Tệp đính kèm / Ảnh màn hình sự cố (Attachments)
           </label>
           <div
             onDragOver={handleDragOver}
@@ -307,6 +330,20 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
           )}
         </div>
       </form>
+
+      <ConfirmDialog
+        open={isDuplicateConfirmOpen}
+        title="Xác nhận tạo trùng lặp"
+        subText="Phát hiện phiếu tiếp nhận có nội dung tương tự được tạo trong 24h qua. Bạn có chắc chắn muốn tiếp tục tạo phiếu mới không?"
+        confirmLabel="Tạo mới"
+        cancelLabel="Hủy bỏ"
+        onConfirm={() => {
+          setIsDuplicateConfirmOpen(false);
+          void executeSubmit();
+        }}
+        onCancel={() => setIsDuplicateConfirmOpen(false)}
+        confirmDisabled={isSubmitting}
+      />
     </Modal>
   );
 };

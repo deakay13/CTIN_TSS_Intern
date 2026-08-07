@@ -1,11 +1,12 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
-  ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE,
+  ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import type { IIntakeAttachment } from "../models/IIntakeRequest";
+import { SPHttpClient } from "@microsoft/sp-http";
 import type { IIntakeAttachmentRepository } from "../models/IIntakeRepositories";
 import { IntakeRequestRepository } from "./IntakeRequestRepository";
 
@@ -24,34 +25,33 @@ export default class IntakeAttachmentRepository extends ListRepository implement
     }
 
     try {
-      const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE, {
-        select: ["Id", "IntakeId/Id", "FileUrl", "Image"],
-        expand: ["IntakeId"],
-        filter: `IntakeId/Id eq ${intakeId}`,
-      });
+      const siteUrl = ENV_TSS_TARGET_SITE_URL || this.context.pageContext.web.absoluteUrl;
+      const endpoint = `${siteUrl}/_api/web/lists/getByTitle('${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}')/items(${intakeId})/AttachmentFiles`;
+      
+      const response = await this.context.spHttpClient.get(endpoint, SPHttpClient.configurations.v1);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch attachments for intake ${intakeId}`);
+      }
 
-      const items = queryResult.items || [];
+      const json = await response.json();
+      const items = json.value || json.items || [];
+      
       if (items.length === 0) {
         const found = this.requestRepo.getLocalState().find((item) => item.id === intakeId);
         return found?.attachments || [];
       }
 
-      return items.map((item) => {
-        const rawUrl = typeof item.FileUrl === "object" ? (item.FileUrl as any)?.Url : String(item.FileUrl || "");
-        const rawImageUrl = typeof item.Image === "object" ? (item.Image as any)?.Url : String(item.Image || "");
-        
-        const descUrl = typeof item.FileUrl === "object" ? (item.FileUrl as any)?.Description : "";
-        const descImage = typeof item.Image === "object" ? (item.Image as any)?.Description : "";
-        const desc = descUrl || descImage;
-        
-        const finalFileUrl = rawUrl || rawImageUrl; // Fallback so fileUrl is never empty
-        const fileName = desc || finalFileUrl.split("/").pop() || "Attachment";
+      return items.map((item: any, index: number) => {
+        const fileName = item.FileName || "Attachment";
+        const fileUrl = `${window.location.origin}${item.ServerRelativeUrl}`;
+        const isImage = /\.(png|jpe?g|gif|webp|svg)$/i.test(fileName);
+
         return {
-          id: Number(item.Id),
-          intakeId: Number((item.IntakeId as any)?.Id || item.IntakeId || intakeId),
+          id: index + 1,
+          intakeId,
           fileName,
-          fileUrl: finalFileUrl,
-          imageUrl: rawImageUrl ? rawImageUrl : undefined,
+          fileUrl,
+          imageUrl: isImage ? fileUrl : undefined,
         };
       });
     } catch {

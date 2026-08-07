@@ -25,10 +25,16 @@ import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
 import { ExcelImportModal } from "../components/ExcelImportModal";
 import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService";
 import CatalogOverflowActions from "../components/CatalogOverflowActions";
+import type { ISupportAccess } from "@features/supportAccess";
+import { useAdmAccess, ADM_COORDINATOR_SET_CODE } from "@features/supportAccess";
+
+const ENG_L1 = "L1";
+const TL_L1 = "RegionalLead";
 
 export interface ISupportProjectsPageProps {
   projects?: readonly ISupportProject[];
   catalog?: ISupportCatalogManagement;
+  access?: ISupportAccess;
 }
 
 interface IProjectFormValues {
@@ -424,7 +430,7 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
   );
 };
 
-const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement }> = ({ catalog }) => {
+const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: ISupportAccess }> = ({ catalog, access }) => {
   const { isMobile, isTablet } = useResponsiveLayout();
   const service = React.useMemo(() => new SupportProjectService(catalog), [catalog]);
   const editor = React.useMemo(
@@ -703,6 +709,17 @@ const parseExcelDate = (val: any): Date => {
     }
   };
 
+  const openModal = (project?: ISupportProject) => {
+    if (project) {
+        edit(project);
+    } else {
+        setDraft(EMPTY_DRAFT);
+        setEditingId(undefined);
+        setFormError(undefined);
+        setIsModalOpen(true);
+    }
+  };
+
   const edit = async (project: ISupportProject): Promise<void> => {
     let currentSlas = dynamicSlaOptions;
     if (currentSlas.length === 0 && typeof (catalog as any)?.getSlaOptions === "function") {
@@ -953,28 +970,38 @@ const parseExcelDate = (val: any): Date => {
         );
       },
     },
-    {
+    ...(hasEngineerRole || hasCoordinatorRole ? [{
       id: "actions",
       title: "Thao tác",
-      width: "100px",
-      align: "center",
+      width: "120px",
       sticky: "right",
-      render: (item) => (
+      render: (item: ISupportProject) => (
         <div style={{ display: "flex", justifyContent: "center" }}>
           <CatalogOverflowActions
             actions={[
-              {
+              ...(hasEngineerRole ? [{
                 key: "edit",
                 text: "Chỉnh sửa",
-                iconName: "Edit",
-                onClick: () => edit(item),
-              }
+                iconProps: { iconName: "Edit" },
+                onClick: () => openModal(item),
+              }] : []),
+              ...(!item.isActive && hasCoordinatorRole ? [{
+                key: "activate",
+                text: "Kích hoạt",
+                iconProps: { iconName: "Play" },
+                onClick: () => { void handleActivateProject(item); },
+              }] : []),
+              ...(item.isActive && hasCoordinatorRole ? [{
+                key: "deactivate",
+                text: "Ngưng kích hoạt",
+                iconProps: { iconName: "Pause" },
+                onClick: () => { void handleDeactivateProject(item); },
+              }] : []),
             ]}
-            ariaLabel="Thao tác dự án"
           />
         </div>
       ),
-    },
+    } as Column<ISupportProject>] : []),
   ];
 
   const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"]);
@@ -1216,25 +1243,22 @@ const parseExcelDate = (val: any): Date => {
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án Hỗ trợ Kỹ thuật</h3>
           </div>
 
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <ActionButton
-              variant="ghost"
-              iconName="ExcelDocument"
-              label="Import Excel"
-              onClick={() => setIsImportModalOpen(true)}
-            />
-            <ActionButton
-              variant="full"
-              iconName="Add"
-              label="Thêm dự án mới"
-              onClick={() => {
-                setDraft(EMPTY_DRAFT);
-                setEditingId(undefined);
-                setFormError(undefined);
-                setIsModalOpen(true);
-              }}
-            />
-          </div>
+          {hasEngineerRole && (
+            <div style={{ display: "flex", gap: "8px" }}>
+              <ActionButton
+                variant="ghost"
+                iconName="ExcelDocument"
+                label="Import Excel"
+                onClick={() => setIsImportModalOpen(true)}
+              />
+              <ActionButton
+                variant="full"
+                iconName="Add"
+                label="Thêm dự án mới"
+                onClick={() => openModal()}
+              />
+            </div>
+          )}
         </div>
 
         {/* Modal Import Excel Dự án */}
@@ -1552,5 +1576,7 @@ const parseExcelDate = (val: any): Date => {
   );
 };
 
-export const SupportProjectsPage: React.FC<ISupportProjectsPageProps> = ({ projects = [], catalog }) =>
-  catalog ? <ManagedProjects catalog={catalog} /> : <ReadOnlyProjects projects={projects} />;
+export const SupportProjectsPage: React.FC<ISupportProjectsPageProps> = ({ projects, catalog, access }) => {
+  if (catalog) return <ManagedProjects catalog={catalog} access={access} />;
+  return <ReadOnlyProjects projects={projects || []} />;
+};

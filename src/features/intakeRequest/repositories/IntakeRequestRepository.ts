@@ -3,7 +3,6 @@ import { SPHttpClient } from "@microsoft/sp-http";
 
 import {
   ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
-  ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE,
   ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
   ENV_TSS_OPERATIONS_MAILBOX,
@@ -165,10 +164,10 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
       const rawCode = String(item.IntakeCode || "").trim();
       const createdId = Number(item.Id || idx + 1);
       const codeVal = rawCode || `INT-2026-${String(createdId).padStart(3, "0")}`;
-      
+
       const rawSubject = String(item.Subject || item.Title || "Yêu cầu tiếp nhận").trim();
       const subjectVal = sanitizeText(rawSubject);
-      
+
       const rawBody = String(item.BodyOriginal || item.Content || "").trim();
       const cleanBody = sanitizeText(rawBody) || "Chưa có nội dung ghi nhận.";
 
@@ -176,7 +175,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
       const senderEmailVal = String(item.SenderEmail || "").trim();
       const rejectVal = item.RejectionReason ? sanitizeText(item.RejectionReason) : undefined;
       const noteVal = item.Note ? sanitizeText(item.Note) : undefined;
-      
+
       const severityVal = getSeverityVal(item);
 
       const parseIdVal = (val: unknown): number | string | undefined => {
@@ -361,57 +360,30 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
           newItem.requestNumber = generatedCode;
 
           if (payload.attachments && payload.attachments.length > 0) {
-            for (const att of payload.attachments) {
-              try {
-                let finalFileUrl = att.fileUrl; // fallback
-                if (att.file && this.context && this.context.spHttpClient) {
-                  try {
-                    const fileBuffer = await att.file.arrayBuffer();
-                    const siteUrl = ENV_TSS_TARGET_SITE_URL || this.context.pageContext.web.absoluteUrl;
-                    const uploadEndpoint = `${siteUrl}/_api/web/GetFolderByServerRelativeUrl('SiteAssets')/Files/add(url='${Date.now()}_${encodeURIComponent(att.fileName)}',overwrite=true)`;
-                    const uploadRes = await this.context.spHttpClient.post(uploadEndpoint, SPHttpClient.configurations.v1, {
-                      body: fileBuffer,
-                      headers: {
-                        "Accept": "application/json;odata=nometadata",
-                        "Content-Type": "application/octet-stream"
-                      }
-                    });
-                    if (uploadRes.ok) {
-                      const json = await uploadRes.json();
-                      finalFileUrl = `${window.location.origin}${json.ServerRelativeUrl}`;
-                    } else {
-                      console.warn("[IntakeRepository] Failed to upload to SiteAssets, using fallback blob URL.");
+            const uploadPromises = payload.attachments.map(async (att) => {
+              if (att.file && this.context && this.context.spHttpClient) {
+                try {
+                  const fileBuffer = await att.file.arrayBuffer();
+                  const siteUrl = ENV_TSS_TARGET_SITE_URL || this.context.pageContext.web.absoluteUrl;
+                  const uploadEndpoint = `${siteUrl}/_api/web/lists/getByTitle('${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}')/items(${createdId})/AttachmentFiles/add(FileName='${encodeURIComponent(att.fileName)}')`;
+                  
+                  const uploadRes = await this.context.spHttpClient.post(uploadEndpoint, SPHttpClient.configurations.v1, {
+                    body: fileBuffer,
+                    headers: {
+                      "Accept": "application/json;odata=nometadata",
+                      "Content-Type": "application/octet-stream"
                     }
-                  } catch (upErr) {
-                    console.warn("[IntakeRepository] Exception uploading to SiteAssets:", upErr);
+                  });
+                  
+                  if (!uploadRes.ok) {
+                    console.warn(`[IntakeRepository] Failed to attach file ${att.fileName} to item ${createdId}.`);
                   }
+                } catch (upErr) {
+                  console.warn(`[IntakeRepository] Exception attaching file ${att.fileName}:`, upErr);
                 }
-
-                const attachPayload: Record<string, any> = {
-                  IntakeIdId: createdId,
-                };
-                if (att.isImage) {
-                  attachPayload.Image = {
-                    Url: finalFileUrl,
-                    Description: att.fileName,
-                  };
-                  // Dummy or duplicate for FileUrl because it's marked as Required in SP list
-                  attachPayload.FileUrl = {
-                    Url: finalFileUrl,
-                    Description: att.fileName,
-                  };
-                } else {
-                  attachPayload.FileUrl = {
-                    Url: finalFileUrl,
-                    Description: att.fileName,
-                  };
-                }
-
-                await this.addItem(ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE, attachPayload);
-              } catch (attErr) {
-                console.warn("[IntakeRepository] Exception saving row to TSS_IntakeAttachments:", attErr);
               }
-            }
+            });
+            await Promise.all(uploadPromises);
           }
         }
       } catch (err) {
@@ -474,6 +446,26 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
   }
 
 
+
+  public async markIntakeAsTicketCreated(intakeId: number, ticketId: number): Promise<void> {
+    const target = this.localState.find((item) => item.id === intakeId);
+    if (target) {
+      target.status = "Converted";
+      target.convertedTicketId = `TK-2026-${String(ticketId).padStart(3, "0")}`;
+      target.confirmedTicketId = ticketId;
+    }
+
+    if (this.context && this.context.spHttpClient) {
+      try {
+        await this.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, intakeId, {
+          Status: "Converted",
+          ConfirmedTicketIdId: ticketId,
+        });
+      } catch (err) {
+        console.error(`[IntakeRepository] Exception marking intake ${intakeId} as converted:`, err);
+      }
+    }
+  }
 
   private filterLocalRequests(filter?: IIntakeFilter): readonly IIntakeRequest[] {
     return this.filterList(this.localState, filter);
