@@ -45,6 +45,7 @@ export interface ISupportTeamMasterDetailPanelProps {
   context?: WebPartContext;
   viewModel: SupportTeamViewModel;
   employeeViewModel?: TssEmployeeViewModel;
+  permissionSets?: any[]; // using any[] to avoid importing PermissionSet if not already imported
 }
 
 const REGION_OPTIONS: IDropdownOption[] = [
@@ -321,6 +322,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   context,
   viewModel,
   employeeViewModel,
+  permissionSets,
 }) => {
   const isMobile = useIsMobile();
   const [mobileView, setMobileView] = React.useState<'master' | 'detail'>('master');

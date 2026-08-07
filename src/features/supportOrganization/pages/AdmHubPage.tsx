@@ -210,6 +210,16 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     setTeamSuggestionState("loading");
     await teamVM.loadData();
 
+    console.log(
+      "[DEBUG_TEAM_SUGGESTIONS]",
+      JSON.stringify({
+        totalTeamsLoaded: teamVM.teams.length,
+        assignableTeamsLength: teamVM.assignableTeams.length,
+        errorMessage: teamVM.errorMessage,
+        teams: teamVM.teams.map(t => ({ id: t.id, code: t.teamCode, name: t.teamName, status: t.status }))
+      }, null, 2)
+    );
+
     if (teamVM.errorMessage) {
       setTeamSuggestionState("error");
     } else if (teamVM.assignableTeams.length === 0) {
@@ -259,17 +269,25 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
   }, [assignmentVM, teamVM]);
 
   React.useEffect(() => {
-    if ((selectedTab === "rbac" || selectedTab === "datascope") && access.canManageRoles) {
+    if ((selectedTab === "rbac" || selectedTab === "datascope" || selectedTab === "employees") && access.canManageRoles) {
       void assignmentVM.loadData().then(() =>
         setRefreshTrigger((previous) => previous + 1)
       );
+    } else if (
+      (selectedTab === "employees" && (access.canReadEmployees || access.canSynchronizeEmployees)) ||
+      (selectedTab === "teams" && access.canManageTeams)
+    ) {
+      if (assignmentVM.permissionSets.length === 0) {
+        void assignmentVM.loadPermissionSetsOnly().then(() =>
+          setRefreshTrigger((previous) => previous + 1)
+        );
+      }
     }
+    
     if (selectedTab === "rbac" && access.canManageRoles) {
-      // System Admin quản lý RBAC nhưng không được kế thừa quyền đọc nhân sự/nhóm ADM.
-      // Dialog vẫn cho phép nhập User hoặc mã Nhóm Hỗ trợ trực tiếp để tạo assignment.
-      setTeamSuggestionState("empty");
+      void reloadTeamSuggestions();
     }
-  }, [access.canManageRoles, assignmentVM, selectedTab]);
+  }, [access, assignmentVM, selectedTab]);
 
   if (isAccessLoading) {
     return <PageState kind="loading" message="Đang kiểm tra quyền truy cập ADM..." />;
@@ -278,6 +296,12 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
   if (accessError || !access.hasAnyAccess) {
     return <PageState kind="error" message="Bạn không có quyền truy cập chức năng Quản trị hệ thống." />;
   }
+
+  const handleSuggestRbac = React.useCallback((email: string, roleCode: string) => {
+    setSelectedTab("rbac");
+    assignmentVM.openCreateDialog(email, roleCode);
+    setRefreshTrigger((prev) => prev + 1);
+  }, [assignmentVM]);
 
   return (
     <PageLayout
@@ -335,11 +359,14 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
         <div style={{ padding: isMobile ? "12px 10px" : "16px 20px" }}>
           {selectedTab === "employees" && (
-            <TssEmployeeListPanel viewModel={employeeVM} />
+            <TssEmployeeListPanel 
+               viewModel={employeeVM} 
+               onSuggestRbac={handleSuggestRbac} 
+            />
           )}
 
           {selectedTab === "teams" && (
-            <SupportTeamMasterDetailPanel context={context} viewModel={teamVM} employeeViewModel={employeeVM} />
+            <SupportTeamMasterDetailPanel context={context} viewModel={teamVM} employeeViewModel={employeeVM} permissionSets={assignmentVM.permissionSets} />
           )}
 
           {selectedTab === "routing" && (
@@ -431,11 +458,13 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
               <CreateAssignmentDialog
                 isOpen={assignmentVM.isCreateDialogOpen}
                 editingAssignment={assignmentVM.editingAssignment}
+                prefillPrincipalKey={assignmentVM.prefillPrincipalKey}
+                prefillPermissionSetCode={assignmentVM.prefillPermissionSetCode}
                 permissionSets={assignmentVM.permissionSets}
                 userSuggestions={dynamicUserSuggestions}
                 teamSuggestions={dynamicTeamSuggestions}
                 teamSuggestionState={teamSuggestionState}
-                onReloadTeamSuggestions={async () => setTeamSuggestionState("empty")}
+                onReloadTeamSuggestions={reloadTeamSuggestions}
                 dataScopeCatalogProvider={dataScopeCatalogProvider}
                 isLoading={assignmentVM.isLoading}
                 onDismiss={() => {

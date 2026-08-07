@@ -13,6 +13,8 @@ export class PermissionAssignmentViewModel {
   public successMessage: string | null = null;
   public isCreateDialogOpen: boolean = false;
   public editingAssignment: PermissionAssignment | null = null;
+  public prefillPrincipalKey?: string;
+  public prefillPermissionSetCode?: string;
 
   constructor(
     private readonly assignmentRepo: IPermissionAssignmentRepository,
@@ -38,10 +40,23 @@ export class PermissionAssignmentViewModel {
       this.isLoading = false;
     }
   }
+  public async loadPermissionSetsOnly(): Promise<void> {
+    this.isLoading = true;
+    this.errorMessage = null;
+    try {
+      this.permissionSets = await this.setRepo.getPermissionSets();
+    } catch (err: any) {
+      this.errorMessage = err?.message || 'Không thể tải danh sách tập quyền';
+    } finally {
+      this.isLoading = false;
+    }
+  }
 
-  public openCreateDialog(): void {
+  public openCreateDialog(principalKey?: string, permissionSetCode?: string): void {
     this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES);
     this.editingAssignment = null;
+    this.prefillPrincipalKey = principalKey;
+    this.prefillPermissionSetCode = permissionSetCode;
     this.isCreateDialogOpen = true;
     this.errorMessage = null;
     this.successMessage = null;

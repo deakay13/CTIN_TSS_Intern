@@ -27,15 +27,10 @@ export interface IHrmSyncPanelProps {
   viewModel: TssEmployeeViewModel;
   isOpen: boolean;
   onClose: () => void;
+  onSuggestRbac?: (email: string, roleCode: string) => void;
 }
 
-const TSS_ROLE_OPTIONS: IDropdownOption[] = [
-  { key: TSS_ROLES.SUPPORT_AGENT, text: 'Cán bộ hỗ trợ' },
-  { key: TSS_ROLES.COORDINATOR, text: 'Điều phối viên' },
-  { key: TSS_ROLES.MANAGER, text: 'Quản lý' },
-  { key: TSS_ROLES.SYSTEM_ADMIN, text: 'Quản trị hệ thống' },
-  { key: TSS_ROLES.EMPLOYEE, text: 'Nhân viên' },
-];
+
 
 const SEARCH_BOX_STYLES = {
   root: {
@@ -116,14 +111,15 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
   viewModel,
   isOpen,
   onClose,
+  onSuggestRbac,
 }) => {
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
-  const [selectedRoles, setSelectedRoles] = React.useState<Record<string, TssRole>>({});
+
   const [allocatedIds, setAllocatedIds] = React.useState<Record<string, boolean>>({});
   const [isMaximized, setIsMaximized] = React.useState<boolean>(false);
   const [selectedHrmIds, setSelectedHrmIds] = React.useState<Set<string>>(new Set());
-  const [bulkRole, setBulkRole] = React.useState<TssRole>(TSS_ROLES.SUPPORT_AGENT);
-  const [successMessage, setSuccessMessage] = React.useState<string | undefined>(undefined);
+
+  const [successMessage, setSuccessMessage] = React.useState<React.ReactNode | undefined>(undefined);
   const [recentlyUpdatedIds, setRecentlyUpdatedIds] = React.useState<
     Record<string, { roleName: string; timestamp: number }>
   >({});
@@ -140,12 +136,10 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
     forceUpdate();
   };
 
-  const handleRoleChange = (employeeId: string, roleKey: TssRole) => {
-    setSelectedRoles((prev) => ({ ...prev, [employeeId]: roleKey }));
-  };
+
 
   const handleAllocate = async (employeeId: string) => {
-    const role = selectedRoles[employeeId] || TSS_ROLES.SUPPORT_AGENT;
+    const role = TSS_ROLES.EMPLOYEE;
     setSuccessMessage(undefined);
     console.log(
       '[HrmSyncPanel] handleAllocate:CLICK',
@@ -166,24 +160,31 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
 
         const empObj = viewModel.hrmResults.find((h) => h.employeeId === employeeId);
         const empName = empObj?.displayName || employeeId;
-        const roleTitle =
-          role === TSS_ROLES.SUPPORT_AGENT
-            ? 'Cán bộ hỗ trợ'
-            : role === TSS_ROLES.COORDINATOR
-            ? 'Điều phối viên'
-            : role === TSS_ROLES.MANAGER
-            ? 'Quản lý'
-            : role === TSS_ROLES.SYSTEM_ADMIN
-            ? 'Quản trị hệ thống'
-            : 'Nhân viên';
+        const roleTitle = 'Nhân viên';
 
         setRecentlyUpdatedIds((prev) => ({
           ...prev,
           [employeeId]: { roleName: roleTitle, timestamp: Date.now() },
         }));
+        const principalEmail = empObj?.email || empObj?.upn || employeeId;
 
+        // @ts-ignore
         setSuccessMessage(
-          `✓ Đã cập nhật thành công vai trò "${roleTitle}" cho nhân sự ${empName}.`
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span>✓ Đã thêm nhân sự {empName} thành công.</span>
+            {onSuggestRbac && (
+              <span
+                style={{ cursor: 'pointer', color: '#0078d4', fontWeight: 600, textDecoration: 'underline' }}
+                onClick={() => {
+                  onSuggestRbac(principalEmail, '');
+                  // @ts-ignore
+                  setSuccessMessage(undefined);
+                }}
+              >
+                Tiếp tục cấu hình Phạm vi Dữ liệu (RBAC) ➔
+              </span>
+            )}
+          </div>
         );
       }
     } finally {
@@ -209,13 +210,12 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
       JSON.stringify({
         timestamp: new Date().toISOString(),
         count: selectedList.length,
-        bulkRole,
       })
     );
 
     const bulkPromise = viewModel.bulkAllocateHrmEmployees(
       selectedList,
-      bulkRole,
+      TSS_ROLES.EMPLOYEE,
       () => {
         forceUpdate();
       }
@@ -235,16 +235,7 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
       );
 
       if (successCount > 0) {
-        const roleTitle =
-          bulkRole === TSS_ROLES.SUPPORT_AGENT
-            ? 'Cán bộ hỗ trợ'
-            : bulkRole === TSS_ROLES.COORDINATOR
-            ? 'Điều phối viên'
-            : bulkRole === TSS_ROLES.MANAGER
-            ? 'Quản lý'
-            : bulkRole === TSS_ROLES.SYSTEM_ADMIN
-            ? 'Quản trị hệ thống'
-            : 'Nhân viên';
+        const roleTitle = 'Nhân viên';
 
         const updatedMap: Record<string, { roleName: string; timestamp: number }> = {};
         const allocMap: Record<string, boolean> = {};
@@ -416,36 +407,7 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
           </span>
         ),
       },
-      {
-        key: 'tssRoleSelect',
-        name: 'Chọn Vai trò',
-        minWidth: 150,
-        maxWidth: 180,
-        onRender: (item: IHrmEmployeeSnapshot) => {
-          const tssEmployee = viewModel.employees.find(
-            (emp) =>
-              (emp.employeeId.toLowerCase() === item.employeeId.toLowerCase() ||
-                (emp.upn && item.upn && emp.upn.toLowerCase() === item.upn.toLowerCase()) ||
-                (emp.email && item.email && emp.email.toLowerCase() === item.email.toLowerCase())) &&
-              emp.status === 'Active'
-          );
-          const currentTssRole = tssEmployee ? tssEmployee.tssRole : undefined;
-          const currentRole = selectedRoles[item.employeeId] || currentTssRole || TSS_ROLES.SUPPORT_AGENT;
 
-          return (
-            <Dropdown
-              selectedKey={currentRole}
-              options={TSS_ROLE_OPTIONS}
-              onChange={(_, option) => {
-                if (option) {
-                  handleRoleChange(item.employeeId, option.key as TssRole);
-                }
-              }}
-              styles={DROPDOWN_STYLES}
-            />
-          );
-        },
-      },
       {
         key: 'actions',
         name: 'Thao tác',
@@ -461,9 +423,7 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
               emp.status === 'Active'
           );
           const isAllocated = !!tssEmployee || !!allocatedIds[item.employeeId];
-          const currentTssRole = tssEmployee ? tssEmployee.tssRole : undefined;
-          const userSelectedRole = selectedRoles[item.employeeId];
-          const isRoleChanged = isAllocated && !!userSelectedRole && !!currentTssRole && userSelectedRole !== currentTssRole;
+          const isRoleChanged = false;
 
           const isRecentlyUpdated = !!recentlyUpdatedIds[item.employeeId] && !isRoleChanged;
 
@@ -524,7 +484,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
       },
     ],
     [
-      selectedRoles,
       allocatedIds,
       recentlyUpdatedIds,
       viewModel.isAllocating,
@@ -687,14 +646,7 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
                 <Icon iconName="CheckMark" style={{ marginRight: '6px' }} />
                 Đã chọn {selectedHrmIds.size} nhân sự chưa phân bổ
               </span>
-              <div style={{ width: '160px' }}>
-                <Dropdown
-                  selectedKey={bulkRole}
-                  options={TSS_ROLE_OPTIONS}
-                  onChange={(_, opt) => opt && setBulkRole(opt.key as TssRole)}
-                  styles={DROPDOWN_STYLES}
-                />
-              </div>
+
             </Stack>
 
             <Stack horizontal tokens={{ childrenGap: 8 }}>
