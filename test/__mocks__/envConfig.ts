@@ -56,7 +56,7 @@ export const ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE = "TSS_TicketActivities";
 export const ENV_TSS_TICKET_PARTICIPANTS_LIST_TITLE =
   "TSS_TicketParticipants";
 export const ENV_TSS_INTAKE_REQUESTS_LIST_TITLE = "TSS_IntakeRequests";
-export const ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE = "TSS_IntakeAttachments";
+
 export const ENV_TSS_INTEGRATION_LOGS_LIST_TITLE = "TSS_IntegrationLogs";
 export const ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE = "TSS_NotificationLogs";
 export const ENV_TSS_SLA_NOTIFICATION_OUTBOX_CUTOVER_AT = "";

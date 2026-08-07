@@ -81,6 +81,7 @@ export const useReportWorkloadVM = ({
     contextRef.current.onOpenEngineer(contextRef.current.query, {
       kind: "WorkloadEngineer",
       assigneeEmail: row.groupKey,
+      assigneeName: row.groupLabel,
     });
   }, []);
 

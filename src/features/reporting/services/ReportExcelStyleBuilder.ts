@@ -41,8 +41,8 @@ export class ReportExcelStyleBuilder {
   };
 
   private readonly summaryBorder: Partial<ExcelJSModule.Borders> = {
-    top: { style: "thin", color: { argb: "FF1F4E78" } },
-    bottom: { style: "double", color: { argb: "FF1F4E78" } },
+    // Không set top border ở đây nữa để tránh ghi đè với bottom border của dòng dữ liệu cuối cùng
+    bottom: { style: "medium", color: { argb: "FF1F4E78" } },
     left: { style: "thin", color: { argb: "FFD9D9D9" } },
     right: { style: "thin", color: { argb: "FFD9D9D9" } },
   };

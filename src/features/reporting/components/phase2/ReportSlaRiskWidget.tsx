@@ -16,7 +16,8 @@ import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import styles from "./ReportPhase2.module.scss";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
-import { PaginationControls, usePagination } from "@core/ui/pagination";
+import { usePagination } from "@core/ui/pagination";
+import { CompactPagination } from "../CompactPagination";
 
 export interface IReportSlaRiskWidgetProps {
   readonly state: IReportSlaRiskState;
@@ -137,7 +138,7 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
     { id: "deadline", title: "Hạn xử lý", width: "150px", render: (row) => formatSlaDeadline(row.resolutionDueAt) },
     { id: "assignee", title: "Người xử lý", width: "160px", render: (row) => formatAssignee(row) },
     {
-      id: "action", title: "Thao tác", width: "120px", sticky: "right",
+      id: "action", title: "Thao tác", width: "150px", sticky: "right",
       render: (row) => <PrimaryButton aria-label={`Mở phiếu ${row.ticketCode}`} className={styles.actionButton} data-ticket-action={row.ticketId} iconProps={{ iconName: "OpenInNewWindow" }} onClick={() => onOpenTicket(row.ticketId)} text="Mở phiếu" />,
     },
   ];
@@ -171,7 +172,7 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
           <ul aria-label="Danh sách phiếu có nguy cơ vi phạm SLA" className={styles.cardList} data-focus-target="sla-risk-mobile" ref={focusTargetRef as React.RefObject<HTMLUListElement>} tabIndex={-1}>
             {pagination.paginatedItems.map((row) => <SlaRiskRow key={row.ticketId} onOpenTicket={onOpenTicket} row={row} />)}
           </ul>
-          <PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="phiếu" />
+          <CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="phiếu" />
         </>
       ) : (
         <div
@@ -183,7 +184,7 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
           tabIndex={0}
         >
           <DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" />
-          <PaginationControls {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="phiếu" />
+          <CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="phiếu" />
         </div>
       )}
     </div>

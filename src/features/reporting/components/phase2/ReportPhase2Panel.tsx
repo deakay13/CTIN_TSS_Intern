@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel, PanelType } from "@fluentui/react";
 
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
 import type { IReportCustomerProjectMetrics, ReportDrilldownPopulation, ReportMetricKey } from "../../domain/models/ReportDetailModels";
@@ -93,11 +94,9 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
   const canSlaRisk = capabilities.can("report.sla_risk.view");
   const vm = useReportDrilldownVM({ query, options, services, loadSlaRisk: canSlaRisk });
   const [selectedMetric, setSelectedMetric] = React.useState<ReportMetricKey | undefined>();
-  const [focusRequestVersion, setFocusRequestVersion] = React.useState(0);
   const openMetric = React.useCallback(async (metric: ReportMetricKey): Promise<void> => {
     if (!canDrilldown) return;
     setSelectedMetric(metric);
-    setFocusRequestVersion((version) => version + 1);
     await vm.open({ kind: "Metric", metric });
   }, [canDrilldown, vm.open]);
   const open = React.useCallback(async (population: ReportDrilldownPopulation): Promise<void> => {
@@ -107,16 +106,24 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
       return;
     }
     setSelectedMetric(undefined);
-    setFocusRequestVersion((version) => version + 1);
     await vm.open(population);
   }, [canDrilldown, openMetric, vm.open]);
   React.useImperativeHandle(ref, () => ({ openMetric, open }), [open, openMetric]);
   const activeDrilldownState = drilldownState || vm.state;
   const activeSlaRiskState = slaRiskState || vm.slaRiskState;
   return <>
-    {canDrilldown && activeDrilldownState.kind !== "closed" && (
-      <section className={styles.region} data-report-region="drilldown" aria-labelledby="report-drilldown-title">
-        <h2 className={styles.heading} id="report-drilldown-title">Danh sách phiếu</h2>
+    {canDrilldown && (
+      <Panel
+        isOpen={activeDrilldownState.kind !== "closed"}
+        onDismiss={vm.close}
+        headerText={
+          activeDrilldownState.kind !== "closed" && activeDrilldownState.population.kind === "WorkloadEngineer" && activeDrilldownState.population.assigneeName
+            ? `Danh sách phiếu của ${activeDrilldownState.population.assigneeName}`
+            : "Danh sách phiếu"
+        }
+        type={PanelType.large}
+        isLightDismiss={true}
+      >
         {selectedMetric && (
           <p className={styles.contextSummary}>
             <strong>Nguồn chỉ số: {REPORT_METRIC_LABELS[selectedMetric]}.</strong>
@@ -125,9 +132,7 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
         <ReportDrilldownList
           canPrevious={vm.canPrevious}
           currentPage={vm.currentPage}
-          focusRequestVersion={focusRequestVersion}
           layoutMode={layoutMode}
-          onClose={vm.close}
           onNext={() => { void vm.next(); }}
           onOpenTicket={onOpenTicket}
           onPrevious={() => { void vm.previous(); }}
@@ -136,11 +141,11 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
           pageSize={vm.pageSize}
           state={activeDrilldownState}
         />
-      </section>
+      </Panel>
     )}
     {canSlaRisk && (
       <section className={styles.region} data-report-region="sla-risk" aria-labelledby="report-sla-risk-title">
-        <h2 className={styles.heading} id="report-sla-risk-title">Nguy cơ vi phạm SLA</h2>
+        <ReportSectionHeader title="Nguy cơ vi phạm SLA" titleId="report-sla-risk-title" />
         <ReportSlaRiskWidget layoutMode={layoutMode} onOpenTicket={onOpenTicket} onRetry={() => { void vm.retrySlaRisk(); }} state={activeSlaRiskState} />
       </section>
     )}
@@ -204,15 +209,10 @@ const ReportSlaTimelineRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | 
   readonly layoutMode: ReportPhase2LayoutMode;
 }> = ({ query, options, services, capabilities, layoutMode, isExporting, onRequestExport }) => {
   const slaTimeline = useReportSlaTimelineVM({ service: services.slaTimeline, query, options });
+  const onExport = capabilities.can("report.export") ? () => { onRequestExport?.("SLA", query); } : undefined;
   return capabilities.can("report.sla_timeline.view") ? (
     <section className={styles.region} data-report-region="sla-timeline" aria-labelledby="report-sla-timeline-title">
-      <ReportSectionHeader
-        isExporting={isExporting}
-        onExport={capabilities.can("report.export") ? () => { onRequestExport?.("SLA", query); } : undefined}
-        title="Diễn biến SLA"
-        titleId="report-sla-timeline-title"
-      />
-      <ReportSlaTimelineReport isExporting={isExporting} layoutMode={layoutMode} onExport={capabilities.can("report.export") ? () => { onRequestExport?.("SLA", query); } : undefined} onRetry={() => { void slaTimeline.retry(); }} state={slaTimeline.state} />
+      <ReportSlaTimelineReport isExporting={isExporting} layoutMode={layoutMode} onExport={onExport} onRetry={() => { void slaTimeline.retry(); }} state={slaTimeline.state} />
     </section>
   ) : null;
 };

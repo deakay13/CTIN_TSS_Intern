@@ -14,7 +14,7 @@ import type { ReportTicketStatus } from "../../domain/models/ReportFacts";
 import type { IReportDrilldownState } from "../../viewmodels/useReportDrilldownVM";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import { EmptyState } from "@core";
-import { PaginationControls } from "@core/ui/pagination";
+import { CompactPagination } from "../CompactPagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import styles from "./ReportPhase2.module.scss";
 
@@ -25,7 +25,6 @@ export interface IReportDrilldownListProps {
   readonly layoutMode: ReportPhase2LayoutMode;
   readonly canPrevious?: boolean;
   readonly currentPage?: number;
-  readonly focusRequestVersion?: number;
   readonly pageSize?: number;
   readonly totalItems?: number;
   onPageSizeChange?(pageSize: number): void;
@@ -33,7 +32,6 @@ export interface IReportDrilldownListProps {
   onNext(): void;
   onPrevious(): void;
   onRetry(): void;
-  onClose(): void;
 }
 
 const publicErrorMessage = (): string => "Không thể tải danh sách phiếu. Vui lòng thử lại.";
@@ -112,7 +110,6 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
   layoutMode,
   canPrevious = false,
   currentPage = 1,
-  focusRequestVersion = 0,
   pageSize = 10,
   totalItems,
   onPageSizeChange,
@@ -120,42 +117,14 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
   onNext,
   onPrevious,
   onRetry,
-  onClose,
 }) => {
-  const focusTargetRef = React.useRef<HTMLElement | null>(null);
-  const focusIntentRef = React.useRef(false);
-  const previousFocusRequestRef = React.useRef(focusRequestVersion);
-  React.useEffect(() => {
-    if (previousFocusRequestRef.current !== focusRequestVersion) {
-      previousFocusRequestRef.current = focusRequestVersion;
-      focusIntentRef.current = true;
-    }
-  }, [focusRequestVersion]);
-  React.useEffect(() => {
-    if (focusIntentRef.current && (state.kind === "ready" || state.kind === "empty" || state.kind === "error")) {
-      focusTargetRef.current?.focus();
-      focusIntentRef.current = false;
-    }
-  }, [state.kind]);
-
-  const requestFocus = (action: () => void): void => {
-    focusIntentRef.current = true;
-    action();
-  };
-
   if (state.kind !== "ready") {
     if (state.kind === "closed") {
-      return (
-        <EmptyState
-          description="Nhấp vào bất kỳ con số chỉ số hoặc ô bảng biểu nào phía trên để xem danh sách chi tiết các phiếu."
-          iconName="Touch"
-          title="Chọn một chỉ số để xem danh sách phiếu"
-        />
-      );
+      return null;
     }
     if (state.kind === "loading") return <ProgressIndicator aria-label="Đang tải danh sách phiếu" label="Đang tải danh sách phiếu" />;
     if (state.kind === "empty") return (
-      <div data-focus-target="drilldown-empty" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
+      <div>
         <EmptyState
           description="Không tìm thấy dữ liệu phiếu nào thỏa mãn chỉ số hoặc bộ lọc hiện tại."
           iconName="Table"
@@ -163,8 +132,8 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
         />
       </div>
     );
-    return <div data-focus-target="drilldown-error" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
-      <MessageBar actions={<DefaultButton onClick={() => requestFocus(onRetry)} text="Thử lại danh sách" />} messageBarType={MessageBarType.error} role="alert">
+    return <div>
+      <MessageBar actions={<DefaultButton onClick={onRetry} text="Thử lại danh sách" />} messageBarType={MessageBarType.error} role="alert">
         {publicErrorMessage()}
       </MessageBar>
     </div>;
@@ -199,7 +168,7 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
   return (
     <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
       {layoutMode === "mobile" ? (
-        <ul aria-label="Danh sách phiếu" className={styles.cardList} data-focus-target="drilldown-mobile" ref={focusTargetRef as React.RefObject<HTMLUListElement>} tabIndex={-1}>{state.page.rows.map((row: IReportDrilldownRow) => (
+        <ul aria-label="Danh sách phiếu" className={styles.cardList}>{state.page.rows.map((row: IReportDrilldownRow) => (
           <DrilldownCard key={row.ticketId} onOpenTicket={onOpenTicket} row={row} />
         ))}</ul>
       ) : (
@@ -207,29 +176,24 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
           aria-label="Danh sách phiếu, có thể cuộn ngang"
           className={styles.tableRegion}
           data-report-region="drilldown-table"
-          ref={focusTargetRef as React.RefObject<HTMLDivElement>}
           role="region"
-          tabIndex={0}
         >
           <DataTable columns={columns} items={[...state.page.rows]} scrollMode="page" />
         </div>
       )}
-      <PaginationControls
+      <CompactPagination
         canNext={Boolean(state.page.nextLink)}
         canPrevious={canPrevious}
         currentPage={currentPage}
         mode="cursor"
-        onNext={() => requestFocus(onNext)}
-        onPrevious={() => { if (canPrevious) requestFocus(onPrevious); }}
+        onNext={onNext}
+        onPrevious={onPrevious}
         pageItemCount={state.page.rows.length}
         pageSize={pageSize}
         totalItems={totalItems ?? state.page.totalItems ?? ((currentPage - 1) * pageSize + state.page.rows.length)}
         onPageSizeChange={(nextPageSize) => onPageSizeChange?.(nextPageSize)}
         unit="phiếu"
       />
-      <Stack className={styles.actions} horizontal={layoutMode !== "mobile"} tokens={{ childrenGap: 8 }} wrap>
-        <DefaultButton onClick={onClose} text="Đóng danh sách" />
-      </Stack>
     </div>
   );
 };

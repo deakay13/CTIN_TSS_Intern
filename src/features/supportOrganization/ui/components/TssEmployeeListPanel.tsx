@@ -21,20 +21,13 @@ import { TSS_ROLES } from '../../constants';
 import { HrmSyncPanel } from './HrmSyncPanel';
 import { useIsMobile } from '@core/hooks';
 import { TssEmployeeCardList } from './TssEmployeeCardList';
+import type { PermissionSet, PermissionAssignment } from '../../../supportAccess/domain/models';
 
 export interface ITssEmployeeListPanelProps {
   viewModel: TssEmployeeViewModel;
+  onSuggestRbac?: (email: string, roleCode: string) => void;
   onOpenSyncPanel?: () => void;
 }
-
-const ROLE_OPTIONS: IDropdownOption[] = [
-  { key: 'ALL', text: 'Tất cả vai trò' },
-  { key: TSS_ROLES.SYSTEM_ADMIN, text: 'Quản trị hệ thống' },
-  { key: TSS_ROLES.COORDINATOR, text: 'Điều phối viên' },
-  { key: TSS_ROLES.SUPPORT_AGENT, text: 'Cán bộ hỗ trợ' },
-  { key: TSS_ROLES.MANAGER, text: 'Quản lý' },
-  { key: TSS_ROLES.EMPLOYEE, text: 'Nhân viên' },
-];
 
 const STATUS_OPTIONS: IDropdownOption[] = [
   { key: 'ALL', text: 'Tất cả trạng thái' },
@@ -79,6 +72,7 @@ const SPIN_ANIMATION_STYLE = `
 
 export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
   viewModel,
+  onSuggestRbac,
   onOpenSyncPanel,
 }) => {
   const isMobile = useIsMobile();
@@ -88,17 +82,13 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
     void viewModel.loadEmployees().then(() => forceUpdate());
   }, [viewModel]);
 
+
+
   const handleSearchChange = (_: unknown, newValue?: string) => {
     viewModel.setSearchQuery(newValue || '');
     forceUpdate();
   };
 
-  const handleRoleChange = (_: unknown, option?: IDropdownOption) => {
-    if (option) {
-      viewModel.setRoleFilter(String(option.key));
-      forceUpdate();
-    }
-  };
 
   const handleStatusChange = (_: unknown, option?: IDropdownOption) => {
     if (option) {
@@ -149,67 +139,9 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
     [viewModel]
   );
 
-  const renderRoleBadge = (role: string) => {
-    let text = role;
-    let bg = '#f1f5f9';
-    let color = '#334155';
-    let border = '#cbd5e1';
 
-    switch (role) {
-      case TSS_ROLES.SUPPORT_AGENT:
-      case 'SupportAgent':
-        text = 'Cán bộ hỗ trợ';
-        bg = '#eff6ff';
-        color = '#1d4ed8';
-        border = '#bfdbfe';
-        break;
-      case TSS_ROLES.COORDINATOR:
-      case 'Coordinator':
-        text = 'Điều phối viên';
-        bg = '#faf5ff';
-        color = '#7e22ce';
-        border = '#e9d5ff';
-        break;
-      case TSS_ROLES.MANAGER:
-      case 'Manager':
-        text = 'Quản lý';
-        bg = '#fffbeb';
-        color = '#b45309';
-        border = '#fde68a';
-        break;
-      case TSS_ROLES.SYSTEM_ADMIN:
-      case 'SystemAdmin':
-        text = 'Quản trị hệ thống';
-        bg = '#f1f5f9';
-        color = '#0f172a';
-        border = '#cbd5e1';
-        break;
-      case TSS_ROLES.EMPLOYEE:
-      case 'Employee':
-        text = 'Nhân viên';
-        bg = '#f8fafc';
-        color = '#475569';
-        border = '#e2e8f0';
-        break;
-    }
 
-    return (
-      <span
-        style={{
-          display: 'inline-block',
-          padding: '3px 10px',
-          borderRadius: '6px',
-          fontSize: '12px',
-          fontWeight: 600,
-          backgroundColor: bg,
-          color: color,
-          border: `1px solid ${border}`,
-        }}
-      >
-        {text}
-      </span>
-    );
-  };
+
 
   const columns: IColumn[] = React.useMemo(
     () => [
@@ -288,72 +220,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
           </span>
         ),
       },
-      {
-        key: 'tssRole',
-        name: 'Vai trò TSS',
-        minWidth: 140,
-        maxWidth: 170,
-        isResizable: true,
-        onRender: (item: ITssEmployee) => {
-          const role = item.tssRole || TSS_ROLES.SUPPORT_AGENT;
 
-          console.log(
-            '[TSS_ROLE_DEBUG] TssEmployeeListPanel rendering row:',
-            JSON.stringify({
-              id: item.id,
-              employeeId: item.employeeId,
-              displayName: item.displayName,
-              itemTssRole: item.tssRole,
-              computedRole: role,
-            })
-          );
-          let label = 'Cán bộ hỗ trợ';
-          let iconName = 'Contact';
-          let bg = '#f1f5f9';
-          let color = '#475569';
-          let border = '#cbd5e1';
-
-          if (role === TSS_ROLES.COORDINATOR) {
-            label = 'Điều phối viên';
-            iconName = 'Org';
-            bg = '#eff6ff';
-            color = '#1d4ed8';
-            border = '#bfdbfe';
-          } else if (role === TSS_ROLES.MANAGER) {
-            label = 'Quản lý';
-            iconName = 'Permissions';
-            bg = '#faf5ff';
-            color = '#6b21a8';
-            border = '#e9d5ff';
-          } else if (role === TSS_ROLES.SYSTEM_ADMIN) {
-            label = 'Quản trị hệ thống';
-            iconName = 'Shield';
-            bg = '#fff7ed';
-            color = '#c2410c';
-            border = '#fed7aa';
-          }
-
-          return (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '3px 10px',
-                borderRadius: '12px',
-                fontSize: '12px',
-                fontWeight: 600,
-                backgroundColor: bg,
-                color: color,
-                border: `1px solid ${border}`,
-              }}
-            >
-              <Icon iconName={iconName} style={{ fontSize: '12px', color: color }} />
-              {label}
-            </span>
-          );
-        },
-      },
       {
         key: 'status',
         name: 'Trạng thái',
@@ -452,7 +319,6 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <style>{SPIN_ANIMATION_STYLE}</style>
-      {/* Top Header Card */}
       <div
         style={{
           display: 'flex',
@@ -469,7 +335,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
             Quản lý Nhân sự TSS
           </h2>
           <span style={{ fontSize: '12px', color: '#64748b' }}>
-            Danh sách nhân sự đã được phân bổ vào TSS. Cho phép tra cứu, phân bổ mới từ HRM hoặc kích hoạt / ngừng phân bổ hỗ trợ.
+            Danh sách nhân sự đã được phân bổ vào TSS.
           </span>
         </div>
         <PrimaryButton
@@ -482,15 +348,6 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
               height: '36px',
               backgroundColor: '#0078d4',
               borderColor: '#0078d4',
-              boxShadow: '0 2px 4px rgba(0, 120, 212, 0.2)',
-              fontWeight: 600,
-              fontSize: '13px',
-              selectors: {
-                ':hover': {
-                  backgroundColor: '#106ebe',
-                  borderColor: '#106ebe',
-                },
-              },
             },
           }}
         />
@@ -502,7 +359,6 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         </MessageBar>
       )}
 
-      {/* Toolbar / Filters Panel */}
       <Stack
         horizontal
         tokens={{ childrenGap: 16 }}
@@ -517,30 +373,12 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
       >
         <div style={{ flex: '1 1 280px' }}>
           <SearchBox
-            placeholder="Tìm theo Mã NV, Họ tên, Email, Phòng ban..."
+            placeholder="Tìm theo Mã NV, Họ tên..."
             value={viewModel.searchQuery}
             onChange={handleSearchChange}
-            styles={{
-              root: {
-                borderRadius: '6px',
-                borderColor: '#cbd5e1',
-                height: '34px',
-              },
-            }}
           />
         </div>
-        <div style={{ width: '200px' }}>
-          <Dropdown
-            ariaLabel="Vai trò TSS"
-            selectedKey={viewModel.roleFilter}
-            options={ROLE_OPTIONS}
-            onChange={handleRoleChange}
-            styles={{
-              root: { height: '34px' },
-              title: { height: '34px', lineHeight: '32px', borderRadius: '6px', borderColor: '#cbd5e1' },
-            }}
-          />
-        </div>
+
         <div style={{ width: '180px' }}>
           <Dropdown
             ariaLabel="Trạng thái"
@@ -597,6 +435,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
             void viewModel.loadEmployees().then(() => forceUpdate());
           }}
           viewModel={viewModel}
+          onSuggestRbac={onSuggestRbac}
         />
       )}
     </div>

@@ -39,5 +39,6 @@ describe("ReportSlaCompositionChart", () => {
     const charts = root.findAllByProps({ type: "pie" }).filter((node: renderer.ReactTestInstance) => (node.type as string) === "apex-chart");
     expect(charts).toHaveLength(1);
     expect(charts[0].props.height).toBe(300);
+    expect(charts[0].props.options.legend.height).toBe(60);
   });
 });

@@ -25,10 +25,15 @@ import CatalogOverflowActions from "../components/CatalogOverflowActions";
 import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
 import { ExcelImportModal } from "../components/ExcelImportModal";
 import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService";
+import type { ISupportAccess } from "@features/supportAccess";
+
+const ENG_L1 = "L1";
+const TL_L1 = "RegionalLead";
 
 export interface ISupportCategoriesPageProps {
   categories?: readonly ISupportCategory[];
   catalog?: ISupportCatalogManagement;
+  access?: ISupportAccess;
 }
 
 interface ICategoryFormValues {
@@ -347,7 +352,7 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
   );
 };
 
-const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ catalog }) => {
+const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?: ISupportAccess }> = ({ catalog, access }) => {
   const { isMobile, isTablet } = useResponsiveLayout();
   const service = React.useMemo(() => new SupportCategoryManagementService(catalog), [catalog]);
   const editor = React.useMemo(
@@ -364,6 +369,11 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
   const [formError, setFormError] = React.useState<string>();
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
+
+  const hasEngineerRole = React.useMemo(() => {
+    if (!access || !access.isActive) return false;
+    return access.roles.some((r: string) => r === "ENG_L1" || r === "TL_L1" || r === "OperationsManager");
+  }, [access]);
 
   const existingCustomerCodes = React.useMemo(() => {
     const set = new Set<string>();
@@ -574,13 +584,13 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
         </span>
       ),
     },
-    {
+    ...(hasEngineerRole ? [{
       id: "actions",
       title: "Thao tác",
       width: "100px",
       align: "center",
       sticky: "right",
-      render: (item) => (
+      render: (item: ISupportCategory) => (
         <div style={{ display: "flex", justifyContent: "center" }}>
           <CatalogOverflowActions
             actions={[
@@ -595,7 +605,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
           />
         </div>
       ),
-    },
+    } as Column<ISupportCategory>] : []),
   ];
 
   const [dynamicServiceGroups, setDynamicServiceGroups] = React.useState<readonly string[]>(SERVICE_GROUPS);
@@ -712,25 +722,27 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
           <div>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Khách hàng & Nhóm dịch vụ</h3>
           </div>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <ActionButton
-              variant="ghost"
-              iconName="ExcelDocument"
-              label="Import Excel"
-              onClick={() => setIsImportModalOpen(true)}
-            />
-            <ActionButton
-              variant="full"
-              iconName="Add"
-              label="Thêm khách hàng mới"
-              onClick={() => {
-                setDraft(EMPTY_DRAFT);
-                setEditingId(undefined);
-                setFormError(undefined);
-                setIsModalOpen(true);
-              }}
-            />
-          </div>
+          {hasEngineerRole && (
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <ActionButton
+                variant="ghost"
+                iconName="ExcelDocument"
+                label="Import Excel"
+                onClick={() => setIsImportModalOpen(true)}
+              />
+              <ActionButton
+                variant="full"
+                iconName="Add"
+                label="Thêm khách hàng mới"
+                onClick={() => {
+                  setDraft(EMPTY_DRAFT);
+                  setEditingId(undefined);
+                  setFormError(undefined);
+                  setIsModalOpen(true);
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {/* Modal Import Excel Khách hàng */}
@@ -965,5 +977,7 @@ export const SERVICE_GROUPS = [
   "Support",
 ] as const;
 
-export const SupportCategoriesPage: React.FC<ISupportCategoriesPageProps> = ({ categories = [], catalog }) =>
-  catalog ? <ManagedCategories catalog={catalog} /> : <ReadOnlyCategories categories={categories} />;
+export const SupportCategoriesPage: React.FC<ISupportCategoriesPageProps> = ({ categories, catalog, access }) => {
+  if (catalog) return <ManagedCategories catalog={catalog} access={access} />;
+  return <ReadOnlyCategories categories={categories || []} />;
+};
