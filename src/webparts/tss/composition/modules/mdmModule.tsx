@@ -34,12 +34,12 @@ export const useMdmPageModule = (
       key: "mdm",
       pages: {
         supportProjects: (
-          <SupportProjectsPage catalog={catalog} access={runtime.platform.operationsRuntime.ticketAccess} />
+          <SupportProjectsPage catalog={catalog} access={(runtime.platform.operationsRuntime as any).ticketAccess} />
         ),
         assets: (
           <AssetsPage
             catalog={catalog}
-            access={runtime.platform.operationsRuntime.ticketAccess}
+            access={(runtime.platform.operationsRuntime as any).ticketAccess}
             rmaCases={runtime.platform.operationsRuntime.rmaCases}
             rmaEventsByCaseId={
               runtime.platform.operationsRuntime.rmaEventsByCaseId
@@ -50,7 +50,7 @@ export const useMdmPageModule = (
           />
         ),
         supportCategories: (
-          <SupportCategoriesPage catalog={catalog} access={runtime.platform.operationsRuntime.ticketAccess} />
+          <SupportCategoriesPage catalog={catalog} access={(runtime.platform.operationsRuntime as any).ticketAccess} />
         ),
         importReconciliation: (
           <SupportImportPage

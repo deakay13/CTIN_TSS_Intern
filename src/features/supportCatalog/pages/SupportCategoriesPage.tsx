@@ -352,7 +352,7 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
   );
 };
 
-const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?: IAccessControl }> = ({ catalog, access }) => {
+const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?: ISupportAccess }> = ({ catalog, access }) => {
   const { isMobile, isTablet } = useResponsiveLayout();
   const service = React.useMemo(() => new SupportCategoryManagementService(catalog), [catalog]);
   const editor = React.useMemo(
@@ -372,7 +372,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
 
   const hasEngineerRole = React.useMemo(() => {
     if (!access || !access.isActive) return false;
-    return access.roles.some((r) => r === "ENG_L1" || r === "TL_L1" || r === "OperationsManager");
+    return access.roles.some((r) => r === ENG_L1 || r === TL_L1 || r === "OperationsManager");
   }, [access]);
 
   const existingCustomerCodes = React.useMemo(() => {
