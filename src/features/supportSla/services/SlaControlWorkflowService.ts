@@ -98,7 +98,10 @@ export default class SlaControlWorkflowService {
     this.requireAggregateOpen(aggregate);
     this.requirePendingPause(aggregate);
     this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "từ chối yêu cầu tạm dừng SLA");
-    if (aggregate.snapshot.activePause!.requestedBy.id === input.actor.id) {
+    if (
+      aggregate.snapshot.activePause!.requestedBy.id === input.actor.id &&
+      input.actor.role !== "SlaAdmin"
+    ) {
       throw new Error("Người gửi yêu cầu không được tự quyết định yêu cầu đó.");
     }
     if (input.occurredAt < aggregate.snapshot.activePause!.requestedAt) {

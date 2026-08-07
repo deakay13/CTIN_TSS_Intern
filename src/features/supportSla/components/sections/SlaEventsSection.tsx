@@ -5,6 +5,7 @@ import { Modal } from "@core/ui/Modal";
 import { SearchBox } from "@core/ui/SearchBox";
 import { SidePanel } from "@core/ui/SidePanel";
 import { useToast } from "@core/ui/Toast";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 
 import type {
   ITicketSlaEvent,
@@ -126,6 +127,20 @@ export const SlaEventsSection: React.FC<{
     (eventType === "All" || event.type === eventType) &&
     (!from || event.occurredAt >= new Date(`${from}T00:00:00`)) &&
     (!to || event.occurredAt <= new Date(`${to}T23:59:59`)));
+  const ticketPagination = usePagination(ticketItems, 10, [
+    keyword,
+    state,
+    eventType,
+    from,
+    to,
+  ]);
+  const eventPagination = usePagination(events, 10, [
+    keyword,
+    state,
+    eventType,
+    from,
+    to,
+  ]);
 
   const runTicketCommand = async (
     command: () => Promise<boolean>,
@@ -234,7 +249,7 @@ export const SlaEventsSection: React.FC<{
                   </tr>
                 </thead>
                 <tbody>
-                  {ticketItems.map(({ aggregate, readModel }) => (
+                  {ticketPagination.paginatedItems.map(({ aggregate, readModel }) => (
                     <tr key={aggregate.snapshot.ticketId}>
                       <td><strong>{readModel.ticketCode}</strong></td>
                       <td>{aggregate.snapshot.projectName || aggregate.snapshot.projectCode || aggregate.snapshot.projectId || "—"}</td>
@@ -295,6 +310,16 @@ export const SlaEventsSection: React.FC<{
                 </tbody>
               </table>
             </div>
+            <PaginationControls
+              currentPage={ticketPagination.currentPage}
+              onPageChange={ticketPagination.setCurrentPage}
+              onPageSizeChange={ticketPagination.setPageSize}
+              pageSize={ticketPagination.pageSize}
+              pageSizeOptions={[10, 20, 50]}
+              totalItems={ticketItems.length}
+              totalPages={ticketPagination.totalPages}
+              unit="ticket"
+            />
           </section>
 
           <SidePanel
@@ -393,7 +418,7 @@ export const SlaEventsSection: React.FC<{
 
                                 {events.length > 0 && (
                                   <ol className={styles.timeline}>
-                                    {events.map((event) => (
+                                    {eventPagination.paginatedItems.map((event) => (
                                       <li key={event.eventKey}>
                                         <span className={styles.timelineDot} />
                                         <div>
@@ -414,6 +439,16 @@ export const SlaEventsSection: React.FC<{
                                     ))}
                                   </ol>
                                 )}
+                                <PaginationControls
+                                  currentPage={eventPagination.currentPage}
+                                  onPageChange={eventPagination.setCurrentPage}
+                                  onPageSizeChange={eventPagination.setPageSize}
+                                  pageSize={eventPagination.pageSize}
+                                  pageSizeOptions={[10, 20, 50]}
+                                  totalItems={events.length}
+                                  totalPages={eventPagination.totalPages}
+                                  unit="sự kiện"
+                                />
           </SidePanel>
         </div>
       </section>
