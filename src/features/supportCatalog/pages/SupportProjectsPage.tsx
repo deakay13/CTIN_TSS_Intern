@@ -454,6 +454,58 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
     return set;
   }, [vm.records]);
 
+  const hasEngineerRole = React.useMemo(() => {
+    if (!access || !access.isActive) return false;
+    return access.roles.some((r: string) => r === "ENG_L1" || r === "TL_L1" || r === "OperationsManager");
+  }, [access]);
+
+  const hasCoordinatorRole = React.useMemo(() => {
+    if (!access || !access.isActive) return false;
+    return access.roles.some((r: string) => r === "TL_L1" || r === "OperationsManager");
+  }, [access]);
+
+  const handleActivateProject = async (item: ISupportProject) => {
+    try {
+      const draft: ISupportProjectDraft = {
+        code: item.code,
+        projectName: item.projectName,
+        customerName: item.customerName || "",
+        owningRegion: item.owningRegion,
+        customerServiceStartAt: item.customerServiceStartAt,
+        customerServiceEndAt: item.customerServiceEndAt,
+        slaPolicy: item.slaPolicy || "",
+        supportTeam: item.supportTeam || "",
+        isActive: true,
+        status: "Active",
+      };
+      await service.save(draft, item.id);
+      vm.reload();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleDeactivateProject = async (item: ISupportProject) => {
+    try {
+      const draft: ISupportProjectDraft = {
+        code: item.code,
+        projectName: item.projectName,
+        customerName: item.customerName || "",
+        owningRegion: item.owningRegion,
+        customerServiceStartAt: item.customerServiceStartAt,
+        customerServiceEndAt: item.customerServiceEndAt,
+        slaPolicy: item.slaPolicy || "",
+        supportTeam: item.supportTeam || "",
+        isActive: false,
+        status: "Inactive",
+      };
+      await service.save(draft, item.id);
+      vm.reload();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
 const parseExcelDate = (val: any): Date => {
   if (!val) return new Date();
   if (val instanceof Date && !isNaN(val.getTime())) return val;
@@ -982,19 +1034,19 @@ const parseExcelDate = (val: any): Date => {
               ...(hasEngineerRole ? [{
                 key: "edit",
                 text: "Chỉnh sửa",
-                iconProps: { iconName: "Edit" },
+                iconName: "Edit",
                 onClick: () => openModal(item),
               }] : []),
               ...(!item.isActive && hasCoordinatorRole ? [{
                 key: "activate",
                 text: "Kích hoạt",
-                iconProps: { iconName: "Play" },
+                iconName: "Play",
                 onClick: () => { void handleActivateProject(item); },
               }] : []),
               ...(item.isActive && hasCoordinatorRole ? [{
                 key: "deactivate",
                 text: "Ngưng kích hoạt",
-                iconProps: { iconName: "Pause" },
+                iconName: "Pause",
                 onClick: () => { void handleDeactivateProject(item); },
               }] : []),
             ]}
