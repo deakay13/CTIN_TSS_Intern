@@ -13,12 +13,15 @@ import { RmaCasePanel } from "../../assets";
 import type { ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import { AssetCatalogManager } from "../components/AssetCatalogManager";
 
+import type { ISupportAccess } from "@features/supportAccess";
+
 export interface IAssetsPageProps {
   assets?: readonly IAsset[];
   rmaCases?: readonly IAssetRmaCase[];
   rmaEventsByCaseId?: Readonly<Record<number, readonly IAssetRmaEvent[]>>;
   onTransitionRma?(rmaCaseId: number, status: AssetRmaStatus, replacementSerialNumber?: string): Promise<void> | void;
   catalog?: ISupportCatalogManagement;
+  access?: ISupportAccess;
 }
 
 const formatDateDisplay = (date: Date | string | undefined): string => {
@@ -410,10 +413,11 @@ export const AssetsPage: React.FC<IAssetsPageProps> = ({
   rmaEventsByCaseId = {},
   onTransitionRma,
   catalog,
+  access,
 }) => (
   <PageLayout title="Thiết bị & Tài sản" description="Danh mục master data thiết bị, serial number và lịch sử bảo hành thay thế.">
     {catalog ? (
-      <AssetCatalogManager catalog={catalog} />
+      <AssetCatalogManager catalog={catalog} access={access} />
     ) : (
       <ReadOnlyAssets assets={assets} rmaCases={rmaCases} rmaEventsByCaseId={rmaEventsByCaseId} onTransitionRma={onTransitionRma} />
     )}

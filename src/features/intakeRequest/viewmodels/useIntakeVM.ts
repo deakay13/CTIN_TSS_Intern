@@ -263,6 +263,9 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     closeRejectModal,
     isIntegrationOpen,
     setIsIntegrationOpen,
+    checkDuplicateQuickIntake: async (subject: string, content: string) => {
+      return service.checkDuplicateQuickIntake(subject, content);
+    },
     submitQuickIntake,
     convertIntake,
     rejectIntake,

@@ -124,6 +124,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
       <IntakeSubmissionModal
         isOpen={vm.isSubmissionOpen}
         onClose={() => vm.setIsSubmissionOpen(false)}
+        onCheckDuplicate={vm.checkDuplicateQuickIntake}
         onSubmit={vm.submitQuickIntake}
       />
 

@@ -16,6 +16,7 @@ import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/Ticket
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { toTicketUserMessage } from "@features/tickets/viewmodels/ticketUserMessage";
+import { IntakeRequestRepository } from "@features/intakeRequest/repositories/IntakeRequestRepository";
 import type { IAsset } from "@features/supportCatalog";
 import type { ITssPageModule } from "../combineTssPageModules";
 
@@ -93,6 +94,8 @@ export const useTktPageModule = (
     correlationId,
     expectedVersion,
   });
+
+  const intakeRepo = React.useMemo(() => new IntakeRequestRepository(context), [context]);
 
   return React.useMemo(
     () => ({
@@ -214,6 +217,9 @@ export const useTktPageModule = (
               severityId: undefined,
               priority: undefined,
               ticketType: undefined,
+            }}
+            onIntakeConverted={async (intakeId, ticketId) => {
+              await intakeRepo.markIntakeAsTicketCreated(intakeId, ticketId);
             }}
           />
         ),

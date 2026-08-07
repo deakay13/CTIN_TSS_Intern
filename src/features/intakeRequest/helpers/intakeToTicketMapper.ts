@@ -2,6 +2,18 @@ import type { IIntakeRequest } from "../models/IIntakeRequest";
 import type { ITicketFormValues } from "../../tickets/viewmodels/useTicketFormVM";
 import type { IAttachmentItem } from "../../tickets/components/TicketForm/TicketAttachmentField";
 
+function stripHtml(html: string): string {
+  if (!html) return "";
+  if (!/<[a-z][\s\S]*>/i.test(html)) return html; // Fast path for non-HTML
+  try {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return doc.body.textContent || html;
+  } catch (e) {
+    // Fallback if DOMParser fails
+    return html.replace(/<[^>]*>?/gm, '');
+  }
+}
+
 export function mapIntakeToTicketForm(intake: IIntakeRequest): Partial<ITicketFormValues> {
   const attachments: IAttachmentItem[] = [];
 
@@ -37,7 +49,7 @@ export function mapIntakeToTicketForm(intake: IIntakeRequest): Partial<ITicketFo
 
   return {
     summary: intake.subject,
-    description: intake.bodyOriginal,
+    description: stripHtml(intake.bodyOriginal),
     requesterName: intake.senderName,
     requesterEmail: intake.senderEmail,
     source: intake.source,

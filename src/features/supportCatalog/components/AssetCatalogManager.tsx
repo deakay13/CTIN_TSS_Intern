@@ -24,6 +24,11 @@ import { ExcelImportModal } from "./ExcelImportModal";
 import CatalogOverflowActions from "./CatalogOverflowActions";
 import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService";
 import DropdownField2 from "./FeatureDropdownField2";
+import type { ISupportAccess } from "@features/supportAccess";
+import { useAdmAccess, ADM_COORDINATOR_SET_CODE } from "@features/supportAccess";
+
+const ENG_L1 = "L1";
+const TL_L1 = "RegionalLead";
 
 interface IAssetFormValues {
   assetCode: string;
@@ -106,9 +111,18 @@ const useResponsiveLayout = () => {
   return { isMobile, isTablet, isDesktop };
 };
 
-export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement }> = ({ catalog }) => {
-  const { isMobile, isTablet } = useResponsiveLayout();
+export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement, access?: ISupportAccess }> = ({ catalog, access }) => {
+  const { isMobile, isTablet, isDesktop } = useResponsiveLayout();
   const service = React.useMemo(() => new AssetService(catalog), [catalog]);
+  
+  const { access: admAccess } = useAdmAccess();
+  const hasEngineerRole = React.useMemo(() => {
+    if (!access || !access.isActive) return false;
+    return access.roles.some((r) => r === ENG_L1 || r === TL_L1 || r === "OperationsManager");
+  }, [access]);
+
+  const hasCoordinatorRole = admAccess.can(ADM_COORDINATOR_SET_CODE) || (access && access.roles.includes("OperationsManager"));
+
   const editor = React.useMemo(
     () => ({
       list: () => catalog.listAssets(),
@@ -927,13 +941,13 @@ const parseExcelDate = (val: any): Date => {
         );
       },
     },
-    {
+    ...(hasEngineerRole ? [{
       id: "actions",
       title: "Thao tác",
       width: "100px",
       align: "center",
       sticky: "right",
-      render: (item) => (
+      render: (item: IAsset) => (
         <div style={{ display: "flex", justifyContent: "center" }}>
           <CatalogOverflowActions
             actions={[
@@ -954,7 +968,7 @@ const parseExcelDate = (val: any): Date => {
           />
         </div>
       ),
-    },
+    } as Column<IAsset>] : []),
   ];
 
   const rmaColumns: Column<IRmaReplacementRecord>[] = [
@@ -1181,25 +1195,27 @@ const parseExcelDate = (val: any): Date => {
           <div>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Thiết bị & Tài sản kỹ thuật</h3>
           </div>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <ActionButton
-              variant="ghost"
-              iconName="ExcelDocument"
-              label="Import Excel"
-              onClick={() => setIsImportModalOpen(true)}
-            />
-            <ActionButton
-              variant="full"
-              iconName="Add"
-              label="Thêm thiết bị mới"
-              onClick={() => {
-                setDraft(EMPTY_DRAFT);
-                setEditingId(undefined);
-                setFormError(undefined);
-                setIsModalOpen(true);
-              }}
-            />
-          </div>
+          {hasEngineerRole && (
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <ActionButton
+                variant="ghost"
+                iconName="ExcelDocument"
+                label="Import Excel"
+                onClick={() => setIsImportModalOpen(true)}
+              />
+              <ActionButton
+                variant="full"
+                iconName="Add"
+                label="Thêm thiết bị mới"
+                onClick={() => {
+                  setDraft(EMPTY_DRAFT);
+                  setEditingId(undefined);
+                  setFormError(undefined);
+                  setIsModalOpen(true);
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {/* Modal Import Excel Thiết bị */}
