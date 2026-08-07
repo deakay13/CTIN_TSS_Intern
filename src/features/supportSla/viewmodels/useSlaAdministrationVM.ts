@@ -140,7 +140,7 @@ export const useSlaAdministrationVM = (
   const canOperateSla = !!access?.isActive;
   const requireCatalogAdmin = React.useCallback(() => {
     if (!canManageCatalog) {
-      throw new Error("Actor is not authorized to manage the SLA catalog.");
+      throw new Error("Bạn không có quyền quản lý danh mục SLA.");
     }
   }, [canManageCatalog]);
 
@@ -395,7 +395,7 @@ export const useSlaAdministrationVM = (
         throw new Error("Bạn không có quyền ADM để đánh giá SLA notification.");
       }
       const startedAt = ticketSla.snapshot.projection?.startedAt;
-      if (!startedAt) throw new Error("Ticket SLA is not configured.");
+      if (!startedAt) throw new Error("Ticket chưa được cấu hình SLA.");
       const asOf = new Date(startedAt.getTime() + 16 * 60 * 1000);
       const readModel = lifecycleRef.current!.toReadModel(ticketSla, asOf, projectionCalendar);
       const recipients = await dataSource.getNotificationRecipients();
@@ -427,7 +427,7 @@ export const useSlaAdministrationVM = (
     try {
       const record = notificationLogs.find((item) =>
         item.idempotencyKey === key);
-      if (!record) throw new Error("Notification outbox record was not found.");
+      if (!record) throw new Error("Không tìm thấy bản ghi thông báo cần cập nhật.");
       await dataSource.saveNotification(transition(record));
       setNotificationLogs(await dataSource.getNotificationLogs());
       setError(undefined);

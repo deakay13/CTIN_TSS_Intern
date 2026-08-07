@@ -4,6 +4,7 @@ import { DefaultButton } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { DynamicFieldRenderer } from "../components/DynamicFieldRenderer/DynamicFieldRenderer";
 import { TicketSamplePicker } from "../components/TicketSamplePicker";
+import { TicketSampleContext } from "../components/TicketSampleContext";
 import { FrmManagementLayout } from "../components/FrmManagementLayout/FrmManagementLayout";
 import styles from "../components/DynamicForms.module.scss";
 import type { IFormValidationFinding } from "../models/runtimeForm";
@@ -158,35 +159,17 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
           </div>
         </div>
         {ticketSamples && (
-          <div className={styles.ticketSampleArea}>
-            <TicketSamplePicker query={ticketSamples} selectedId={sample?.id} onChange={setSample} />
-            {sample && (
-              <div className={`${styles.card} ${styles.previewContextCard}`} aria-label="Context Ticket thật">
-                <div className={styles.previewContextHeader}>
-                  <div>
-                    <h2 className={styles.previewContextTitle}>Context Ticket thật</h2>
-                    <p className={styles.previewContextMeta}>
-                      <strong>{sample.ticketCode}</strong> · {sample.subject}
-                    </p>
-                  </div>
-                </div>
-                <dl className={styles.previewContextGrid}>
-                  <div className={styles.previewContextItem}>
-                    <dt>Customer</dt>
-                    <dd>{sample.customerLabel || sample.customerKey || "Chưa có"}</dd>
-                  </div>
-                  <div className={styles.previewContextItem}>
-                    <dt>Project</dt>
-                    <dd>{sample.projectLabel || sample.projectKey || "Chưa có"}</dd>
-                  </div>
-                  <div className={styles.previewContextItem}>
-                    <dt>TicketType · Severity · Status</dt>
-                    <dd>{sample.ticketTypeKey || "Chưa có"} · {sample.severityCode || "Chưa có"} · {sample.statusKey}</dd>
-                  </div>
-                </dl>
+          <section className={styles.previewTicketWorkspace} aria-labelledby="frm-preview-ticket-title">
+            <div className={styles.previewWorkspaceHeader}>
+              <div>
+                <span className={styles.contextEyebrow}>PREVIEW WORKSPACE</span>
+                <h2 id="frm-preview-ticket-title">Ticket mẫu & chẩn đoán resolver</h2>
+                <p>Chọn Ticket thật để kiểm tra context và mẫu Published được chọn.</p>
               </div>
-            )}
-            <div className={`${styles.card} ${styles.previewContextCard}`} aria-label="Chẩn đoán chọn mẫu">
+            </div>
+            <TicketSamplePicker query={ticketSamples} selectedId={sample?.id} onChange={setSample} />
+            {sample && <TicketSampleContext sample={sample} />}
+            <div className={`${styles.card} ${styles.previewContextCard} ${styles.previewDiagnosticsCard}`} aria-label="Chẩn đoán chọn mẫu">
               <div className={styles.previewContextHeader}>
                 <div>
                   <h2 className={styles.previewContextTitle}>Chẩn đoán chọn mẫu</h2>
@@ -205,20 +188,21 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
                 </dl>
               )}
             </div>
-          </div>
+          </section>
         )}
         <section className={styles.fieldCard} aria-labelledby="frm-preview-fields-title">
           <h2 id="frm-preview-fields-title" className={styles.sectionHeading}>Nhập dữ liệu xem trước</h2>
           <div className={styles.runtimeForm}>
             {form.fields.map((field) => (
-              <DynamicFieldRenderer
-                key={field.fieldCode}
-                field={field}
-                value={vm.answers[field.fieldCode]}
-                errorMessage={getFieldErrors(vm.findings, field.fieldCode)}
-                onChange={(value) => vm.setAnswer(field.fieldCode, value as never)}
-                onBlur={() => vm.markTouched(field.fieldCode)}
-              />
+              <div key={field.fieldCode} className={styles.runtimeField}>
+                <DynamicFieldRenderer
+                  field={field}
+                  value={vm.answers[field.fieldCode]}
+                  errorMessage={getFieldErrors(vm.findings, field.fieldCode)}
+                  onChange={(value) => vm.setAnswer(field.fieldCode, value as never)}
+                  onBlur={() => vm.markTouched(field.fieldCode)}
+                />
+              </div>
             ))}
           </div>
         </section>
@@ -231,7 +215,7 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
             </ul>
           </aside>
         )}
-        <div className={`${styles.card} ${styles.previewContextCard}`} aria-label="Xem trước Response">
+        <div className={`${styles.card} ${styles.previewContextCard} ${styles.responsePreviewCard}`} aria-label="Xem trước Response">
           <h2 className={styles.sectionHeading}>Xem trước Response</h2>
           <p>Dữ liệu dưới đây chỉ là payload dự kiến; Preview không ghi Form Response vào SharePoint.</p>
           <pre className={styles.preview}>{JSON.stringify({

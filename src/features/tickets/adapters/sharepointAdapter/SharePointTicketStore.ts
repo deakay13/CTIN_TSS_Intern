@@ -33,12 +33,34 @@ export default class SharePointTicketStore extends ListRepository implements ITi
 
   public async create(ticket: ITicketReadModel): Promise<ITicketReadModel> {
     const payload = serializeTicketCreate(ticket);
-    const item = await this.addItem<TicketListItem>(this.listTitle(), payload);
-    const id = this.toNumber(item.Id);
-    if (!id) throw new Error("SharePoint did not return the new Ticket item id.");
-    const created = await this.getById(id);
-    if (!created) throw new Error(`Ticket #${id} was not found after create.`);
-    return created;
+    let id: number | undefined;
+    try {
+      const item = await this.addTicketItemWithoutRetry(payload);
+      id = this.toNumber(item.Id);
+    } catch (error) {
+      const reconciled = await this.reconcileByTicketCode(ticket.ticketCode);
+      if (reconciled) return reconciled;
+      throw error;
+    }
+
+    if (!id) {
+      const reconciled = await this.reconcileByTicketCode(ticket.ticketCode);
+      if (reconciled) return reconciled;
+      throw new Error("SharePoint did not return the new Ticket item id.");
+    }
+
+    try {
+      const created = await this.getById(id);
+      if (created) return created;
+    } catch (error) {
+      const reconciled = await this.reconcileByTicketCode(ticket.ticketCode);
+      if (reconciled) return reconciled;
+      throw error;
+    }
+
+    const reconciled = await this.reconcileByTicketCode(ticket.ticketCode);
+    if (reconciled) return reconciled;
+    throw new Error(`Ticket #${id} was not found after create.`);
   }
 
   public async update(id: number, changes: Partial<ITicketReadModel>, expectedVersion?: string): Promise<ITicketReadModel> {
@@ -128,6 +150,62 @@ export default class SharePointTicketStore extends ListRepository implements ITi
   private listTitle(): string {
     if (!ENV_TSS_TICKETS_LIST_TITLE) throw new Error("TSS_TICKETS_LIST_TITLE is not configured.");
     return ENV_TSS_TICKETS_LIST_TITLE;
+  }
+
+  /**
+   * Ticket creation is intentionally not sent through ListRepository.addItem because
+   * the generic repository retries POST requests. A timed-out SharePoint create is
+   * ambiguous; retrying it blindly can create another Ticket item.
+   */
+  private async addTicketItemWithoutRetry(payload: Record<string, unknown>): Promise<TicketListItem> {
+    const entityTypeName = await this.ensureListItemEntityType(this.listTitle());
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
+      this.buildListItemsEndpoint(this.listTitle()),
+      "POST",
+      {
+        headers: {
+          Accept: "application/json;odata=verbose",
+          "Content-Type": "application/json;odata=verbose",
+          "OData-Version": "3.0",
+        },
+        body: JSON.stringify({ __metadata: { type: entityTypeName }, ...payload }),
+      },
+      { maxRetries: 0 },
+    );
+
+    const responseText = await response.text();
+    if (!response.ok) {
+      throw new Error(`Không thể tạo Ticket trong danh sách ${this.listTitle()}. Mã lỗi ${response.status}. ${responseText}`);
+    }
+    if (!responseText.trim()) return {};
+
+    try {
+      const parsed = JSON.parse(responseText);
+      return (parsed?.d ?? parsed) as TicketListItem;
+    } catch (error) {
+      throw new Error(`SharePoint trả về response không phải JSON khi tạo Ticket: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private async reconcileByTicketCode(ticketCode: string): Promise<ITicketReadModel | undefined> {
+    try {
+      const escaped = ticketCode.replace(/'/g, "''");
+      const result = await this.getItems<TicketListItem>(this.listTitle(), {
+        filter: `TicketCode eq '${escaped}'`,
+        select: ["Id"],
+        top: 2,
+      });
+      if (result.items.length > 1) {
+        throw new Error(`More than one Ticket exists with TicketCode '${ticketCode}'.`);
+      }
+      const id = this.toNumber(result.items[0]?.Id);
+      if (!id) return undefined;
+      return this.getById(id);
+    } catch (error) {
+      console.error("[TKT] Ticket create reconciliation failed.", { ticketCode, error });
+      return undefined;
+    }
   }
 
   private activityType(type: string): "Worklog" | "Assign" | "Status" | "Escalate" | "Approval" {

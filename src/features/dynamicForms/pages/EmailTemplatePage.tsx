@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { EmailTemplateEditor } from "../components/EmailTemplateEditor/EmailTemplateEditor";
-import { TicketSamplePicker } from "../components/TicketSamplePicker";
 import { PublishConfirmationDialog } from "../components/PublishConfirmationDialog/PublishConfirmationDialog";
 import { getEmailTemplateTypeLabel } from "../components/frmUiLabels";
 import { hasBlockingFindings } from "../models/frmFinding";
@@ -13,7 +12,6 @@ import type { IFrmScopeCatalogPort } from "../contracts/IFrmScopeCatalogPort";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
 import { emailVariableValuesFromTicket } from "../models/emailTemplate";
 import { useEmailTemplateVM } from "../viewmodels/useEmailTemplateVM";
-import frmStyles from "../components/DynamicForms.module.scss";
 
 export interface IEmailTemplatePageProps {
   service: EmailTemplateService;
@@ -87,16 +85,6 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
 
   return (
     <>
-      {ticketSamples && (
-        <div className={frmStyles.ticketSampleArea}>
-          <TicketSamplePicker query={ticketSamples} selectedId={previewSample?.id} onChange={setPreviewSample} label="Ticket thật dùng để xem trước email" />
-          {previewSample && (
-            <MessageBar messageBarType={MessageBarType.info}>
-              {previewSample.ticketCode} · {previewSample.subject} · Customer {previewSample.customerLabel || previewSample.customerKey || "chưa có"} · Project {previewSample.projectLabel || previewSample.projectKey || "chưa có"} · Severity {previewSample.severityCode || "chưa có"} · Status {previewSample.statusKey}
-            </MessageBar>
-          )}
-        </div>
-      )}
       {vm.mutationError && (
         <MessageBar
           messageBarType={MessageBarType.error}
@@ -116,6 +104,9 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         previewSamples={[]}
         selectedPreviewSampleKey=""
         hidePreviewSampleSelector
+        ticketSamples={ticketSamples}
+        previewTicket={previewSample}
+        onPreviewTicketChange={setPreviewSample}
         isSaving={vm.isSaving}
         canPublish={vm.canPublish}
         canArchive={vm.canArchive}

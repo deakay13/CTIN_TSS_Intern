@@ -181,6 +181,30 @@ describe("TicketUiAdapters", () => {
       expect(commands.map((command) => command.idempotencyKey)).toEqual(["retry-idemp", "retry-idemp"]);
     });
 
+    it("shares one in-flight command for concurrent submissions with the same payload", async () => {
+      let release: ((value: ITicketCommandResult<ITicketReadModel>) => void) | undefined;
+      const create = jest.fn().mockImplementation(() => new Promise<ITicketCommandResult<ITicketReadModel>>((resolve) => {
+        release = resolve;
+      }));
+      const runtime: ITicketUiRuntime = {
+        commandService: { create } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        idGenerator: () => ({ correlationId: "single-flight-corr", idempotencyKey: "single-flight-idemp" }),
+      };
+      const adapter = new TicketCreateAdapter(runtime);
+      const values = { summary: "Single flight", description: "Same payload", source: "Portal" as const, requesterEmail: "user@customer.vn", customerId: 10, supportProjectId: 20, serial: "", severityId: 2, priority: "P2", ticketType: "Incident" };
+
+      const first = adapter.createTicket(values);
+      const second = adapter.createTicket(values);
+      expect(create).toHaveBeenCalledTimes(1);
+
+      release!({ ok: true, value: sampleReadModel });
+      const [firstTicket, secondTicket] = await Promise.all([first, second]);
+      expect(firstTicket.id).toBe(secondTicket.id);
+    });
+
     it("throws appropriate UI error on command failure", async () => {
       const mockCommandService = {
         create: jest.fn().mockResolvedValue({

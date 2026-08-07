@@ -18,12 +18,12 @@ import {
   type ISlaPolicyAdministrationRecord,
   type IBusinessCalendar,
   type IBusinessCalendarRepository,
+  type ISlaProjectOption,
 } from "@features/supportSla";
 import type {
   ISlaTicketReader,
   ISlaTicketRecord,
 } from "./SharePointSlaTicketReader";
-import { buildSlaCodeVersion } from "@features/supportSla";
 
 const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
   snapshot: {
@@ -67,14 +67,20 @@ implements ISlaTicketAdministrationWorkspace {
   }
 
   public async loadByTicketId(ticketId: number): Promise<ITicketSlaAggregate | undefined> {
-    const [ticket, stored, policies] = await Promise.all([
+    const [ticket, stored, policies, projectOptions] = await Promise.all([
       this.tickets.getById(ticketId),
       this.ticketSlas.getByTicketId(ticketId),
       this.policies.getAll(),
+      this.mappings.getProjectOptions ? this.mappings.getProjectOptions() : Promise.resolve([]),
     ]);
-    const source = stored || (ticket?.sla ? this.fromTicket(ticket) : undefined);
+    // TSS_TicketSLA is a dependent snapshot. A deleted Ticket must not remain
+    // visible in the SLA Event page as an orphaned row.
+    if (!ticket) return undefined;
+    // SLA Event is backed by TSS_TicketSLA. A Ticket-owned legacy snapshot
+    // alone is not an SLA Event record and must not create a synthetic row.
+    const source = stored;
     if (!source) return undefined;
-    const snapshot = await this.hydrate(source, ticket, policies);
+    const snapshot = await this.hydrate(source, this.withProjectName(ticket, projectOptions), policies);
     const events = snapshot.id
       ? await this.ticketSlaEvents.getByTicketSlaId(snapshot.id, ticketId)
       : [];
@@ -92,26 +98,30 @@ implements ISlaTicketAdministrationWorkspace {
   }
 
   public async loadAll(): Promise<readonly ITicketSlaAggregate[]> {
-    const [tickets, snapshots, policies, allEvents] = await Promise.all([
+    const [tickets, snapshots, policies, allEvents, projectOptions] = await Promise.all([
       this.tickets.getAll(),
       this.ticketSlas.getAll(),
       this.policies.getAll(),
       this.ticketSlaEvents.getAll ? this.ticketSlaEvents.getAll() : Promise.resolve(undefined),
+      this.mappings.getProjectOptions ? this.mappings.getProjectOptions() : Promise.resolve([]),
     ]);
+    const enrichedTickets = tickets.map((ticket) => this.withProjectName(ticket, projectOptions));
     const ticketsById = new Map<number, ISlaTicketRecord>(
-      tickets.map((ticket) => [ticket.id, ticket]),
+      enrichedTickets.map((ticket) => [ticket.id, ticket]),
     );
     const snapshotsByTicketId = new Map<number, ITicketSlaSnapshot>(
       snapshots.map((snapshot) => [snapshot.ticketId, snapshot]),
     );
-    const ticketIds = new Set<number>(snapshots.map((snapshot) => snapshot.ticketId));
-    tickets.forEach((ticket) => {
-      if (ticket.sla) ticketIds.add(ticket.id);
-    });
-
+    // Only join SLA snapshots to Tickets that still exist. This prevents
+    // deleted TSS_Tickets from leaving stale rows in SLA Event.
+    const ticketIds = new Set<number>(
+      snapshots
+        .filter((snapshot) => ticketsById.has(snapshot.ticketId))
+        .map((snapshot) => snapshot.ticketId),
+    );
     const aggregates = await Promise.all(Array.from(ticketIds).map(async (ticketId) => {
       const ticket = ticketsById.get(ticketId);
-      const stored = snapshotsByTicketId.get(ticketId) || (ticket ? this.fromTicket(ticket) : undefined);
+      const stored = snapshotsByTicketId.get(ticketId);
       if (!stored) return undefined;
       const snapshot = await this.hydrate(stored, ticket, policies);
       const events = snapshot.id
@@ -134,6 +144,19 @@ implements ISlaTicketAdministrationWorkspace {
     return aggregates.filter((item) => !!item) as ITicketSlaAggregate[];
   }
 
+  private withProjectName(
+    ticket: ISlaTicketRecord | undefined,
+    projects: readonly ISlaProjectOption[],
+  ): ISlaTicketRecord | undefined {
+    if (!ticket || (ticket.projectName && ticket.projectCode)) return ticket;
+    const project = projects.find((item) => item.id === ticket.projectId);
+    return project ? {
+      ...ticket,
+      projectCode: ticket.projectCode || project.code,
+      projectName: ticket.projectName || project.name || project.code,
+    } : ticket;
+  }
+
   public async save(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate> {
     const saved = await this.integration.persistAggregate(aggregate);
     if (saved.snapshot.projection) {
@@ -149,7 +172,27 @@ implements ISlaTicketAdministrationWorkspace {
         },
       );
     }
+    await this.syncTicketPauseStatus(saved.snapshot);
     return saved;
+  }
+
+  private async syncTicketPauseStatus(snapshot: ITicketSlaSnapshot): Promise<void> {
+    if (!this.tickets.updateStatus) return;
+    const ticket = await this.tickets.getById(snapshot.ticketId);
+    if (!ticket || ticket.status === "Resolved" || ticket.status === "Closed" || ticket.status === "Cancelled") return;
+
+    const pause = snapshot.activePause;
+    if (pause?.status === "Approved") {
+      const waitingReason = pause.ticketStatus === "ApprovedHold" ? "ApprovedHold" : "Customer";
+      if (ticket.status !== "Waiting") {
+        await this.tickets.updateStatus(snapshot.ticketId, "Waiting", waitingReason);
+      }
+      return;
+    }
+
+    if (!pause && !snapshot.projection?.pauseReason && ticket.status === "Waiting") {
+      await this.tickets.updateStatus(snapshot.ticketId, "InProgress");
+    }
   }
 
   public async getRecalculationCatalog(): Promise<ISlaRecalculationCatalog> {
@@ -215,7 +258,7 @@ implements ISlaTicketAdministrationWorkspace {
    */
   private restoreWorkflowState(
     snapshot: ITicketSlaSnapshot,
-    events: readonly { occurredAt: Date; newValueJson?: string }[],
+    events: readonly ITicketSlaEvent[],
   ): ITicketSlaSnapshot {
     let restored = snapshot;
     const ordered = [...events].sort((left, right) =>
@@ -251,6 +294,63 @@ implements ISlaTicketAdministrationWorkspace {
         updatedAt: event.occurredAt > restored.updatedAt ? event.occurredAt : restored.updatedAt,
       };
     });
+    // Older SLA events may have persisted the physical PAUSE choice without
+    // the full activePause object in NewValueJson. Reconstruct the approved
+    // pause from the durable Paused state so an admin can still see/resume it
+    // after a reload.
+    if (restored.state === "Paused" && !restored.activePause) {
+      const pausedEvent = [...events]
+        .reverse()
+        .find((event) => event.type === "SLA_PAUSED");
+      if (pausedEvent) {
+        restored = {
+          ...restored,
+          activePause: {
+            requestKey: `${restored.ticketId}:legacy-pause:${pausedEvent.occurredAt.toISOString()}`,
+            status: "Approved",
+            ticketStatus: "WaitingCustomer",
+            reason: pausedEvent.detail || "Đã tạm dừng SLA",
+            requestedBy: {
+              id: "legacy-pause-requester",
+              displayName: pausedEvent.actor || "Người yêu cầu",
+              role: "SupportEngineer",
+            },
+            requestedAt: pausedEvent.occurredAt,
+            decidedBy: {
+              id: "legacy-pause-approver",
+              displayName: pausedEvent.actor || "Người phê duyệt",
+              role: "SlaAdmin",
+            },
+            decidedAt: pausedEvent.occurredAt,
+            pausedAt: pausedEvent.occurredAt,
+          },
+          projection: restored.projection && !restored.projection.pauseReason
+            ? { ...restored.projection, pauseReason: "PendingCustomer" }
+            : restored.projection,
+        };
+      }
+    } else if (!restored.activePause) {
+      const requestedEvent = [...events]
+        .reverse()
+        .find((event) => event.type === "SLA_PAUSE_REQUESTED");
+      if (requestedEvent) {
+        restored = {
+          ...restored,
+          activePause: {
+            requestKey: `${restored.ticketId}:legacy-pause-request:${requestedEvent.occurredAt.toISOString()}`,
+            status: "PendingApproval",
+            ticketStatus: "WaitingCustomer",
+            reason: requestedEvent.detail || "Yêu cầu tạm dừng SLA",
+            requestedBy: {
+              id: "legacy-pause-requester",
+              displayName: requestedEvent.actor || "Người yêu cầu",
+              role: "SupportEngineer",
+            },
+            requestedAt: requestedEvent.occurredAt,
+          },
+        };
+      }
+    }
     return restored;
   }
 
@@ -451,31 +551,4 @@ implements ISlaTicketAdministrationWorkspace {
     };
   }
 
-  private fromTicket(ticket: ISlaTicketRecord): ITicketSlaSnapshot {
-    if (!ticket.sla) throw new Error(`Ticket #${ticket.id} has no SLA snapshot.`);
-    const isCompleted = ticket.status === "Resolved" || ticket.status === "Closed";
-    return {
-      ticketId: ticket.id,
-      ticketCode: ticket.ticketCode,
-      policyId: ticket.sla.policy.id,
-      policyCode: ticket.sla.policy.code,
-      policyVersion: ticket.sla.policy.version,
-      slaCodeVersion: buildSlaCodeVersion(ticket.sla.policy.code, ticket.sla.policy.version),
-      projectId: ticket.projectId,
-      projectCode: ticket.projectCode,
-      projectName: ticket.projectName,
-      severity: ticket.severity || "Medium",
-      state: isCompleted ? "Met" : "OnTrack",
-      projection: ticket.sla,
-      actuals: {
-        firstResponseAt: ticket.firstResponseAt,
-        onsiteAt: ticket.onsiteAt,
-        workaroundAt: ticket.workaroundAt,
-        resolvedAt: ticket.resolvedAt,
-      },
-      pauseHistory: [],
-      createdAt: ticket.createdAt,
-      updatedAt: ticket.sla.startedAt,
-    };
-  }
 }

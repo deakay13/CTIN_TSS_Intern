@@ -16,6 +16,7 @@ import {
 } from "../frmUiLabels";
 import { FormTemplateFieldEditor } from "./FormTemplateFieldEditor";
 import { FormTemplateFieldList } from "./FormTemplateFieldList";
+import { normalizeDefaultValueForFieldType } from "../../services/policies/fieldConfigurationPolicy";
 
 const getStatusClassName = (status: IFormTemplateVersion["status"]): string => {
   switch (status) {
@@ -87,9 +88,17 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
     index: number,
     changes: Partial<IFormFieldDefinition>,
   ): void => {
-    onFieldsChange(fields.map((field, fieldIndex) =>
-      fieldIndex === index ? { ...field, ...changes } : field,
-    ));
+    onFieldsChange(fields.map((field, fieldIndex) => {
+      if (fieldIndex !== index) return field;
+      const nextField = { ...field, ...changes };
+      if (changes.type && changes.type !== field.type) {
+        nextField.defaultValue = normalizeDefaultValueForFieldType(
+          nextField.type,
+          nextField.defaultValue,
+        );
+      }
+      return nextField;
+    }));
   };
 
   const moveSelectedField = (offset: -1 | 1): void => {

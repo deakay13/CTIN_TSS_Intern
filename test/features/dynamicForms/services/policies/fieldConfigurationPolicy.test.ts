@@ -1,5 +1,8 @@
 import type { IFormFieldDefinition } from "@features/dynamicForms";
-import { validateFieldDefinitions } from "@features/dynamicForms/services/policies/fieldConfigurationPolicy";
+import {
+  normalizeDefaultValueForFieldType,
+  validateFieldDefinitions,
+} from "@features/dynamicForms/services/policies/fieldConfigurationPolicy";
 
 const field = (
   overrides: Partial<IFormFieldDefinition>,
@@ -53,5 +56,32 @@ describe("fieldConfigurationPolicy", () => {
       expect.stringContaining("độ dài tối thiểu"),
       expect.stringContaining("giá trị tối thiểu"),
     ]));
+  });
+
+  it("requires scalar defaults for Choice and array defaults for MultiChoice", () => {
+    const findings = validateFieldDefinitions([
+      field({
+        fieldCode: "SingleChoice",
+        type: "Choice",
+        choices: ["A", "B"],
+        defaultValue: ["A"],
+      }),
+      field({
+        fieldCode: "ManyChoices",
+        type: "MultiChoice",
+        displayOrder: 2,
+        choices: ["A", "B"],
+        defaultValue: "A",
+      }),
+    ]);
+
+    expect(findings.join(" ")).toContain("Choice");
+    expect(findings.join(" ")).toContain("MultiChoice");
+  });
+
+  it("normalizes defaults when switching between Choice and MultiChoice", () => {
+    expect(normalizeDefaultValueForFieldType("Choice", ["A", "B"])).toBe("A");
+    expect(normalizeDefaultValueForFieldType("MultiChoice", "A")).toEqual(["A"]);
+    expect(normalizeDefaultValueForFieldType("Choice", [])).toBeUndefined();
   });
 });

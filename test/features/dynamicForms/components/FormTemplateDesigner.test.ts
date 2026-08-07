@@ -99,6 +99,40 @@ describe("FormTemplateDesigner", () => {
     renderer.unmount();
   });
 
+  it("normalizes the default shape when changing a field to Choice", () => {
+    const onFieldsChange = jest.fn();
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: [{
+        ...FIELDS[0],
+        type: "MultiChoice",
+        choices: ["A", "B"],
+        defaultValue: ["A", "B"],
+      }],
+      onFieldsChange,
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onCreateNextDraft: jest.fn(),
+    }));
+
+    act(() => {
+      renderer.root.findByType(FormTemplateFieldEditor).props.onChange({
+        type: "Choice",
+      });
+    });
+
+    expect(onFieldsChange).toHaveBeenCalledWith([
+      expect.objectContaining({
+        type: "Choice",
+        defaultValue: "A",
+      }),
+    ]);
+    renderer.unmount();
+  });
+
   it("keeps Published versions read-only and offers a next Draft action", () => {
     const onCreateNextDraft = jest.fn();
     const onArchive = jest.fn();

@@ -55,6 +55,8 @@ export interface ISlaTicketReader {
       closedAt?: Date;
     },
   ): Promise<void>;
+  /** Runtime adapter used when an approved SLA pause changes Ticket workflow state. */
+  updateStatus?(ticketId: number, status: "Waiting" | "InProgress", waitingReason?: string): Promise<void>;
 }
 
 const FIELDS = {
@@ -134,6 +136,17 @@ implements ISlaTicketReader {
       [FIELDS.workaround]: actuals?.workaroundAt?.toISOString(),
       [FIELDS.resolved]: actuals?.resolvedAt?.toISOString(),
       [FIELDS.closed]: actuals?.closedAt?.toISOString(),
+    });
+  }
+
+  public async updateStatus(
+    ticketId: number,
+    status: "Waiting" | "InProgress",
+    waitingReason?: string,
+  ): Promise<void> {
+    await this.updateItem(this.listTitle(), ticketId, {
+      [FIELDS.status]: status,
+      WaitingReason: status === "Waiting" ? waitingReason : undefined,
     });
   }
 

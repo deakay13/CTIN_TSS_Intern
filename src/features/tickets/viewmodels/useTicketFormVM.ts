@@ -73,6 +73,7 @@ export const useTicketFormVM = ({
 
   const [errors, setErrors] = React.useState<TicketFormErrors>({});
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const submitLockRef = React.useRef(false);
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | undefined>();
   const [createdTicketCode, setCreatedTicketCode] = React.useState<string | undefined>();
@@ -233,6 +234,7 @@ export const useTicketFormVM = ({
   }, [values, supportCustomers, supportProjects, severityOptions, resolution]);
 
   const initiateSubmit = (): void => {
+    if (submitLockRef.current) return;
     const nextErrors = validateTicketForm(values);
     if (values.isOverride && !values.overrideReason?.trim()) {
       nextErrors.overrideReason = "Vui lòng nhập lý do tạo ngoại lệ.";
@@ -251,7 +253,8 @@ export const useTicketFormVM = ({
   };
 
   const confirmAndSubmit = async (): Promise<void> => {
-    if (isSubmitting) return;
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
     setIsSubmitting(true);
     setSubmitError(undefined);
     try {
@@ -260,6 +263,7 @@ export const useTicketFormVM = ({
     } catch (err) {
       setSubmitError(toTicketUserMessage(err, "Không thể tạo phiếu yêu cầu. Vui lòng thử lại."));
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -277,7 +281,9 @@ export const useTicketFormVM = ({
     updateField,
     initiateSubmit,
     confirmAndSubmit,
-    cancelConfirm: () => setIsConfirmDialogOpen(false),
+    cancelConfirm: () => {
+      if (!submitLockRef.current) setIsConfirmDialogOpen(false);
+    },
     onCancel,
   };
 };

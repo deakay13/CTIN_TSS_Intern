@@ -18,12 +18,12 @@ const TARGET_FIELDS = ["responseMinutes", "onsiteMinutes", "workaroundMinutes", 
 /** Pure rules for Phase 02; repositories call this before persisting a draft or publish version. */
 export default class SlaPolicyAdministrationService {
   public validateDraft(input: ISlaPolicyDraftInput): void {
-    if (!input.code.trim()) throw new Error("SLA code is required.");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) throw new Error("Effective from must use YYYY-MM-DD.");
-    if (input.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveTo) || input.effectiveTo < input.effectiveFrom)) throw new Error("Effective to must be on or after effective from.");
-    if (!Number.isInteger(input.priority) || input.priority <= 0) throw new Error("Priority must be a positive integer.");
+    if (!input.code.trim()) throw new Error("Vui lòng nhập mã SLA.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) throw new Error("Ngày hiệu lực phải có định dạng YYYY-MM-DD.");
+    if (input.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveTo) || input.effectiveTo < input.effectiveFrom)) throw new Error("Ngày hết hiệu lực phải từ ngày hiệu lực trở đi.");
+    if (!Number.isInteger(input.priority) || input.priority <= 0) throw new Error("Độ ưu tiên phải là số nguyên dương.");
     TARGET_FIELDS.forEach((field) => { const value = input[field]; if (field === "responseMinutes" || value !== undefined) this.ensurePositive(value as number, field); });
-    if (input.calendarType === "BusinessHours" && (!input.businessCalendarId || input.businessCalendarId <= 0)) throw new Error("BusinessHours requires an active business calendar.");
+    if (input.calendarType === "BusinessHours" && (!input.businessCalendarId || input.businessCalendarId <= 0)) throw new Error("SLA theo giờ làm việc cần một lịch làm việc đang hoạt động.");
   }
 
   public publish(draft: ISlaPolicyDraftInput, existing: readonly ISlaPolicyAdministrationRecord[]): ISlaPolicyAdministrationRecord {
@@ -163,12 +163,12 @@ export default class SlaPolicyAdministrationService {
   public validateWarning(policy: Omit<ISlaWarningPolicyDefinition, "id">): void {
     const hasPercent = policy.thresholdPercent !== undefined;
     const hasMinutes = policy.thresholdMinutes !== undefined;
-    if (hasPercent === hasMinutes) throw new Error("Warning policy requires exactly one threshold: percent or minutes.");
-    if (hasPercent && (policy.thresholdPercent! <= 0 || policy.thresholdPercent! > 100)) throw new Error("Warning percent must be in (0, 100].");
-    if (hasMinutes && policy.thresholdMinutes! <= 0) throw new Error("Warning duration must be positive.");
+    if (hasPercent === hasMinutes) throw new Error("Chính sách cảnh báo phải có đúng một ngưỡng theo phần trăm hoặc số phút.");
+    if (hasPercent && (policy.thresholdPercent! <= 0 || policy.thresholdPercent! > 100)) throw new Error("Ngưỡng phần trăm cảnh báo phải lớn hơn 0 và không vượt quá 100.");
+    if (hasMinutes && policy.thresholdMinutes! <= 0) throw new Error("Thời lượng cảnh báo phải là số dương.");
   }
 
-  private ensurePositive(value: number, field: string): void { if (!Number.isFinite(value) || value <= 0) throw new Error(`${field} must be greater than zero.`); }
+  private ensurePositive(value: number, field: string): void { if (!Number.isFinite(value) || value <= 0) throw new Error(`${field} phải lớn hơn 0.`); }
 
   private normalizeDraft(
     draft: ISlaPolicyDraftInput,
