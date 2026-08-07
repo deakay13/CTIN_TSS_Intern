@@ -8,7 +8,7 @@ import styles from "../styles/FormControls.module.scss";
 import { cx } from "@core/helper/cx";
 
 export interface IDropdownFieldProps {
-  label: string;
+  label?: string;
   required?: boolean;
   value?: string;
   placeholder?: string;
@@ -111,10 +111,12 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
 
   return (
     <div className={wrapperClassName}>
-      <label className={styles.fieldLabel}>
-        {label}
-        {required && <span style={{ color: "red", marginLeft: "4px" }}>*</span>}
-      </label>
+      {label && (
+        <label className={styles.fieldLabel}>
+          {label}
+          {required && <span style={{ color: "red", marginLeft: "4px" }}>*</span>}
+        </label>
+      )}
       <div ref={containerRef} className={styles.dropdownField}>
         <button
           type="button"
@@ -211,7 +213,11 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
 
               <div
                 role="listbox"
+                className={styles.optionsList}
                 style={{
+                  position: "static",
+                  border: "none",
+                  boxShadow: "none",
                   maxHeight: searchable ? 250 : 260,
                   overflowY: "auto",
                   overflowX: "hidden",

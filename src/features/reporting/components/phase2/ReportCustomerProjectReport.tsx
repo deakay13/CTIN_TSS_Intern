@@ -40,7 +40,7 @@ export const ReportCustomerProjectReport: React.FC<{
   onRetry(): void;
 }> = ({ state, layoutMode, isExporting, onDrilldown, onExport, onRetry }) => {
   const reportRows = state.kind === "ready" ? [...state.rows] : [];
-  const pagination = usePagination(reportRows, 20, [state]);
+  const pagination = usePagination(reportRows, 10, [state]);
 
   if (state.kind === "loading") return <ProgressIndicator label="Đang tải báo cáo khách hàng và dự án" />;
   if (state.kind === "error") return <MessageBar actions={<DefaultButton className={styles.workloadAction} onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error}>Không thể tải báo cáo khách hàng và dự án.</MessageBar>;

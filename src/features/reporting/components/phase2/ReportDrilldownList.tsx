@@ -113,7 +113,7 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
   canPrevious = false,
   currentPage = 1,
   focusRequestVersion = 0,
-  pageSize = 50,
+  pageSize = 10,
   totalItems,
   onPageSizeChange,
   onOpenTicket,

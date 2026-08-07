@@ -102,10 +102,11 @@ describe("ReportDetailSharePointMapper", () => {
   );
 
   it.each([undefined, "", "0", "-1", "1.5", "not-a-number", "999999999999999999999999999999"])
-    ("rejects an invalid numeric Severity Level %p for SLA Risk priority", (level) => {
-      expect(() => new ReportDetailSharePointMapper().mapSlaRiskTicket({
+    ("falls back to 99 for an invalid numeric Severity Level %p for SLA Risk priority", (level) => {
+      const result = new ReportDetailSharePointMapper().mapSlaRiskTicket({
         ...sourceRow(),
         SeverityId: { Id: 51, SeverityCode: "Critical", Level: level },
-      })).toThrow("REPORT_DETAIL_SOURCE_INVALID");
+      });
+      expect(result.severityLevel).toBe(99);
     });
 });

@@ -7,6 +7,7 @@ import type {
 } from "../domain/models/ReportExport";
 import type { ReportType } from "../domain/models/ReportSavedView";
 import ReportExportPolicy from "../domain/policies/ReportExportPolicy";
+import ReportExcelStyleBuilder from "./ReportExcelStyleBuilder";
 
 const ExcelJS = require("exceljs/dist/exceljs.min.js") as typeof ExcelJSModule;
 
@@ -14,6 +15,7 @@ export class ReportExcelWriter implements IReportExportWriter {
   public constructor(
     private readonly clock: () => Date = () => new Date(),
     private readonly policy: ReportExportPolicy = new ReportExportPolicy(),
+    private readonly styleBuilder: ReportExcelStyleBuilder = new ReportExcelStyleBuilder(),
   ) {}
 
   public async write(reportType: ReportType, dataset: IReportExportDataset): Promise<IReportExportArtifact> {
@@ -23,11 +25,9 @@ export class ReportExcelWriter implements IReportExportWriter {
     try {
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet(worksheetName);
-      worksheet.views = [{ state: "frozen", ySplit: 1 }];
-      worksheet.addRow(projected.columns.map((column) => column.label));
-      projected.rows.forEach((row) => {
-        worksheet.addRow(projected.columns.map((column) => row[column.key] as string | number | boolean));
-      });
+      
+      const reportTitle = this.reportTypeTitle(reportType);
+      this.styleBuilder.applyStyles(worksheet, projected, reportTitle);
 
       const buffer = await workbook.xlsx.writeBuffer();
       return {
@@ -49,6 +49,16 @@ export class ReportExcelWriter implements IReportExportWriter {
         return reportType;
       default:
         throw new Error("INVALID_REPORT_EXPORT_TYPE");
+    }
+  }
+
+  private reportTypeTitle(reportType: ReportType): string {
+    switch (reportType) {
+      case "Dashboard": return "BÁO CÁO TỔNG QUAN HỆ THỐNG";
+      case "Workload": return "BÁO CÁO PHÂN CÔNG & KHỐI LƯỢNG CÔNG VIỆC";
+      case "Customer": return "BÁO CÁO KHÁCH HÀNG & DỰ ÁN";
+      case "SLA": return "BÁO CÁO DIỄN BIẾN & RỦI RỌ SLA";
+      default: return "BÁO CÁO CHI TIẾT";
     }
   }
 

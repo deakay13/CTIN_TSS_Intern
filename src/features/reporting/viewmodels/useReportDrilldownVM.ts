@@ -74,7 +74,7 @@ export const useReportDrilldownVM = ({
   query,
   options,
   asOfUtc = query.dateRange.toExclusive,
-  pageSize = 50,
+  pageSize = 10,
   loadSlaRisk: shouldLoadSlaRisk = true,
 }: IUseReportDrilldownVMOptions): IReportDrilldownVM => {
   const contextRef = React.useRef<IReportDrilldownContext>({

@@ -109,8 +109,9 @@ implements IReportRootCauseRepository {
     });
     normalized.sort((left, right) => left - right);
     const chunks: number[][] = [];
-    for (let index = 0; index < normalized.length; index += REPORT_ROOT_CAUSE_PAGE_SIZE) {
-      chunks.push(normalized.slice(index, index + REPORT_ROOT_CAUSE_PAGE_SIZE));
+    const MAX_IDS_PER_QUERY = 40;
+    for (let index = 0; index < normalized.length; index += MAX_IDS_PER_QUERY) {
+      chunks.push(normalized.slice(index, index + MAX_IDS_PER_QUERY));
     }
     return chunks;
   }

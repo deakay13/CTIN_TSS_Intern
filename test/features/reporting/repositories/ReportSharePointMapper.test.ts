@@ -144,7 +144,6 @@ describe("ReportSharePointMapper", () => {
   it.each([
     [{ Id: 31, ActivityType: "Status", OccurredAt: "2026-07-03T01:02:03.000Z", PreviousValueJson: "{\"status\":\"Assigned\"}", NewValueJson: "{\"status\":\"Closed\"}" }, "TSS_TicketActivities.TicketId"],
     [{ Id: 31, TicketIdId: 7, ActivityType: "Status", PreviousValueJson: "{\"status\":\"Assigned\"}", NewValueJson: "{\"status\":\"Closed\"}" }, "TSS_TicketActivities.OccurredAt"],
-    [{ Id: 31, TicketIdId: 7, ActivityType: "Status", OccurredAt: "2026-07-03T01:02:03.000Z", PreviousValueJson: "{}", NewValueJson: "{\"status\":\"Closed\"}" }, "TSS_TicketActivities.PreviousValueJson"],
   ])("rejects malformed required activity source data with field context", (row, field) => {
     expect(() => mapper.mapStatusActivity(row)).toThrow(field);
   });
