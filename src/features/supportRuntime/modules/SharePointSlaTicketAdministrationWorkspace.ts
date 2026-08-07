@@ -74,6 +74,9 @@ implements ISlaTicketAdministrationWorkspace {
       this.policies.getAll(),
       this.mappings.getProjectOptions ? this.mappings.getProjectOptions() : Promise.resolve([]),
     ]);
+    // TSS_TicketSLA is a dependent snapshot. A deleted Ticket must not remain
+    // visible in the SLA Event page as an orphaned row.
+    if (!ticket) return undefined;
     const source = stored || (ticket?.sla ? this.fromTicket(ticket) : undefined);
     if (!source) return undefined;
     const snapshot = await this.hydrate(source, this.withProjectName(ticket, projectOptions), policies);
@@ -108,7 +111,13 @@ implements ISlaTicketAdministrationWorkspace {
     const snapshotsByTicketId = new Map<number, ITicketSlaSnapshot>(
       snapshots.map((snapshot) => [snapshot.ticketId, snapshot]),
     );
-    const ticketIds = new Set<number>(snapshots.map((snapshot) => snapshot.ticketId));
+    // Only join SLA snapshots to Tickets that still exist. This prevents
+    // deleted TSS_Tickets from leaving stale rows in SLA Event.
+    const ticketIds = new Set<number>(
+      snapshots
+        .filter((snapshot) => ticketsById.has(snapshot.ticketId))
+        .map((snapshot) => snapshot.ticketId),
+    );
     enrichedTickets.forEach((ticket) => {
       if (ticket.sla) ticketIds.add(ticket.id);
     });

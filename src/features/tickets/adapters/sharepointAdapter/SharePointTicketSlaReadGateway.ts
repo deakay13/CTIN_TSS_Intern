@@ -7,7 +7,6 @@ import type { ITicketSlaReadGateway } from "../../contracts/ITicketDependencyGat
 
 export class SharePointTicketSlaReadGateway extends ListRepository implements ITicketSlaReadGateway {
   private readonly ticketRequests = new Map<number, Promise<ITicketReadModel["slaSnapshot"]>>();
-  private readonly definitionRequests = new Map<number, Promise<unknown>>();
 
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
@@ -34,6 +33,10 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
         "Id",
         "TicketId/Id",
         "SLADefinitionId/Id",
+        "SLADefinitionId/Status",
+        "SLADefinitionId/SlaCode",
+        "SLADefinitionId/SlaCodeVersion",
+        "SLADefinitionId/VersionSLA",
         "ResponseDueAt",
         "OnsiteDueAt",
         "WorkaroundDueAt",
@@ -51,7 +54,7 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
     if (!item) return undefined;
     const definitionId = item.SLADefinitionId?.Id || item.SLADefinitionIdId;
     if (!definitionId || !ENV_TSS_SLA_DEFINITIONS_LIST_TITLE) throw new Error(`Ticket #${ticketId} SLA row has no readable definition.`);
-    const definition = await this.getDefinition(Number(definitionId));
+    const definition = item.SLADefinitionId;
     if (!definition) throw new Error(`SLA Definition #${definitionId} was not found.`);
     if (definition.Status !== "Published") throw new Error(`SLA Definition #${definitionId} is not Published.`);
     return {
@@ -64,21 +67,6 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
       workaroundDueAt: this.date(item.WorkaroundDueAt),
       resolutionDueAt: this.date(item.ResolutionDueAt),
     };
-  }
-
-  private async getDefinition(definitionId: number): Promise<any> {
-    const inFlight = this.definitionRequests.get(definitionId);
-    if (inFlight) return inFlight;
-
-    const request = this.getItemById<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, definitionId, {
-      select: ["Id", "SlaCode", "SlaCodeVersion", "VersionSLA", "Status"],
-    });
-    this.definitionRequests.set(definitionId, request);
-    try {
-      return await request;
-    } finally {
-      this.definitionRequests.delete(definitionId);
-    }
   }
 
   private state(value: unknown): string {

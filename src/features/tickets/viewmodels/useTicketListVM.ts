@@ -183,12 +183,22 @@ export const useTicketListVM = ({
         serverFilters.createdFrom ||
         serverFilters.createdTo,
       );
+      // The queue ViewModel owns the complete client-side tab counts. The
+      // query service defaults to a small page for detail screens, which used
+      // to truncate the TSS_Tickets list before active/all filters ran.
+      // Request the maximum supported page here; SharePoint pagination is
+      // still handled by the repository's nextLink loop.
+      const completeListInput: ITicketListServerFilters & { page: number; pageSize: number } = {
+        ...serverFilters,
+        page: 1,
+        pageSize: 100,
+      };
       const [tickets, allTickets] = hasServerFilters
         ? await Promise.all([
-            dataSource.loadQueue(scopedAccess, queue, serverFilters),
-            dataSource.loadQueue(scopedAccess, "all", {}),
+            dataSource.loadQueue(scopedAccess, queue, completeListInput),
+            dataSource.loadQueue(scopedAccess, "all", completeListInput),
           ])
-        : await dataSource.loadQueue(scopedAccess, "all", {}).then((loaded) => [loaded, loaded] as const);
+        : await dataSource.loadQueue(scopedAccess, "all", completeListInput).then((loaded) => [loaded, loaded] as const);
       setLastRefreshedAt(new Date());
       setState({
         isLoading: false,

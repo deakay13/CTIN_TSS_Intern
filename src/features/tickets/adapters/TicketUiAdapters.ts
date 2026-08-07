@@ -447,7 +447,11 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       let slaSnapshot = readModel.slaSnapshot;
       let slaConfigurationError: string | undefined;
 
-      if (this.runtime.slaReadGateway) {
+      // TSS_Tickets already stores the immutable SLA snapshot. Re-reading
+      // TSS_TicketSLA for every queue row caused an N+1 request waterfall.
+      // Only use the SLA projection as a fallback for legacy Tickets that do
+      // not yet have SlaSnapshotJson.
+      if (!slaSnapshot && this.runtime.slaReadGateway) {
         try {
           slaSnapshot = await this.runtime.slaReadGateway.get(readModel.id);
         } catch (error) {
@@ -495,9 +499,11 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
     const readModel = await this.loadReadModel(ticketId);
     if (!readModel) return undefined;
     const [slaSnapshot, attachments] = await Promise.all([
-      this.runtime.slaReadGateway
-        ? this.runtime.slaReadGateway.get(readModel.id)
-        : Promise.resolve(readModel.slaSnapshot),
+      readModel.slaSnapshot
+        ? Promise.resolve(readModel.slaSnapshot)
+        : this.runtime.slaReadGateway
+          ? this.runtime.slaReadGateway.get(readModel.id)
+          : Promise.resolve(undefined),
       this.runtime.attachmentGateway
         ? this.runtime.attachmentGateway.list(readModel.id)
         : Promise.resolve(undefined),
