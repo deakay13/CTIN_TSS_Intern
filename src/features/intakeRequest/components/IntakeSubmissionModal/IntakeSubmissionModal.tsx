@@ -46,7 +46,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
   const [content, setContent] = React.useState("");
   const [severity, setSeverity] = React.useState<TicketSeverity>("Medium");
   const [sourceReferenceUrl, setSourceReferenceUrl] = React.useState("");
-  const [attachments, setAttachments] = React.useState<{ fileName: string; fileUrl: string; isImage?: boolean }[]>([]);
+  const [attachments, setAttachments] = React.useState<{ fileName: string; fileUrl: string; isImage?: boolean; file?: File }[]>([]);
   const [isDragging, setIsDragging] = React.useState(false);
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -61,6 +61,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
         fileName: f.name,
         fileUrl: URL.createObjectURL(f),
         isImage: isImg,
+        file: f,
       };
     });
     setAttachments((prev) => [...prev, ...newAtts]);
@@ -154,7 +155,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Tiếp Nhận Trực Tiếp Cuộc Gọi Hotline / Chat"
-      headerIcon="Phone"
+      headerIcon="Headset"
       size="large"
       footer={footer}
     >

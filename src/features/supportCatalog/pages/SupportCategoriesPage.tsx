@@ -21,6 +21,7 @@ import { SUPPORT_REGIONS, formatRegionDisplay, isRegionMatch } from "@features/s
 import type { ISupportCategory } from "../models/ISupportCategory";
 import type { ISupportCatalogManagement, ISupportCategoryDraft } from "../models/ISupportCatalogManagement";
 import SupportCategoryManagementService from "../services/SupportCategoryManagementService";
+import CatalogOverflowActions from "../components/CatalogOverflowActions";
 import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
 import { ExcelImportModal } from "../components/ExcelImportModal";
 import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService";
@@ -161,20 +162,20 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
   ];
 
   const regionOptions = [
-    { value: "", label: "Tất cả khu vực" },
+    { value: "", label: "Tất cả" },
     { value: "Toàn quốc", label: "Toàn quốc" },
     ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r) })),
   ];
 
   const serviceGroupOptions = [
-    { value: "", label: "Tất cả nhóm dịch vụ" },
+    { value: "", label: "Tất cả" },
     { value: "Warranty", label: "Warranty" },
     { value: "Post-project", label: "Post-project" },
     { value: "Support", label: "Support" },
   ];
 
   const statusOptions = [
-    { value: "all", label: "Tất cả trạng thái" },
+    { value: "all", label: "Tất cả" },
     { value: "active", label: "Hoạt động" },
     { value: "inactive", label: "Không hoạt động" },
   ];
@@ -229,40 +230,44 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
           style={{
             display: "flex",
             flexDirection: isMobile ? "column" : "row",
-            flexWrap: "wrap",
-            gap: "12px",
+            flexWrap: isMobile ? "wrap" : "nowrap",
+            gap: "8px",
             marginBottom: "16px",
             alignItems: isMobile ? "stretch" : "flex-end",
             width: "100%",
             maxWidth: "100%",
             boxSizing: "border-box",
+            overflowX: "auto",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 280px", minWidth: isMobile ? "100%" : "260px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 200px", minWidth: isMobile ? "100%" : "200px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
               placeholder="Mã khách hàng và tên khách hàng"
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
+            <FeatureDropdownField
+              searchable
               label="Khu vực"
               value={selectedRegion}
               options={regionOptions}
               onChange={setSelectedRegion}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
+            <FeatureDropdownField
+              searchable
               label="Nhóm dịch vụ"
               value={selectedServiceGroup}
               options={serviceGroupOptions}
               onChange={setSelectedServiceGroup}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
+            <FeatureDropdownField
+              searchable
               label="Trạng thái"
               value={selectedStatus}
               options={statusOptions}
@@ -424,8 +429,16 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
   const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     const isEditMode = !!editingId;
-    if (!draft.code.trim() || !draft.name.trim() || !draft.region) {
-      setFormError("Vui lòng nhập đầy đủ Mã khách hàng, Tên khách hàng và Khu vực.");
+    if (!draft.code.trim()) {
+      setFormError("Vui lòng nhập Mã khách hàng.");
+      return;
+    }
+    if (!draft.name.trim()) {
+      setFormError("Vui lòng nhập Tên khách hàng.");
+      return;
+    }
+    if (!draft.region) {
+      setFormError("Vui lòng chọn Khu vực.");
       return;
     }
     const cleanCode = draft.code.trim().toUpperCase();
@@ -567,7 +580,21 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
       width: "100px",
       align: "center",
       sticky: "right",
-      render: (item) => <EditButton onClick={() => edit(item)} title="Chỉnh sửa khách hàng" />,
+      render: (item) => (
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <CatalogOverflowActions
+            actions={[
+              {
+                key: "edit",
+                text: "Chỉnh sửa",
+                iconName: "Edit",
+                onClick: () => edit(item),
+              }
+            ]}
+            ariaLabel="Thao tác khách hàng"
+          />
+        </div>
+      ),
     },
   ];
 
@@ -595,12 +622,12 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
   }, [catalog]);
 
   const regionOptions = [
-    { value: "", label: "Tất cả khu vực" },
+    { value: "", label: "Tất cả" },
     ...dynamicRegions.map((r) => ({ value: r, label: formatRegionDisplay(r) })),
   ];
 
   const serviceGroupOptions = [
-    { value: "", label: "Tất cả nhóm dịch vụ" },
+    { value: "", label: "Tất cả" },
     ...dynamicServiceGroups.map((g) => ({ value: g, label: g })),
   ];
 
@@ -609,7 +636,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
   ];
 
   const statusOptions = [
-    { value: "all", label: "Tất cả trạng thái" },
+    { value: "all", label: "Tất cả" },
     { value: "active", label: "Hoạt động" },
     { value: "inactive", label: "Không hoạt động" },
   ];
@@ -733,31 +760,34 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement }> = ({ c
             overflowX: "auto",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "2 1 220px", minWidth: isMobile ? "100%" : "180px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 200px", minWidth: isMobile ? "100%" : "200px" }}>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
               placeholder="Mã khách hàng và tên khách hàng"
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 135px", minWidth: isMobile ? "100%" : "115px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
+            <FeatureDropdownField
+              searchable
               label="Khu vực"
               value={selectedRegion}
               options={regionOptions}
               onChange={setSelectedRegion}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 135px", minWidth: isMobile ? "100%" : "115px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
+            <FeatureDropdownField
+              searchable
               label="Nhóm dịch vụ"
               value={selectedServiceGroup}
               options={serviceGroupOptions}
               onChange={setSelectedServiceGroup}
             />
           </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 135px", minWidth: isMobile ? "100%" : "115px" }}>
-            <DropdownField
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
+            <FeatureDropdownField
+              searchable
               label="Trạng thái"
               value={selectedStatus}
               options={statusOptions}

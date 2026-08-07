@@ -2,8 +2,11 @@
 
 export * from "./models/IIntakeRequest";
 
-export { default as IntakeRepository } from "./repositories/IntakeRepository";
-export * from "./repositories/IntakeRepository";
+export * from "./models/IIntakeRepositories";
+
+export { IntakeRequestRepository, MOCK_INTAKE_REQUESTS } from "./repositories/IntakeRequestRepository";
+export { default as IntakeAttachmentRepository } from "./repositories/IntakeAttachmentRepository";
+export { default as IntakeLogRepository, MOCK_INTEGRATION_LOGS } from "./repositories/IntakeLogRepository";
 
 export { default as IntakeService } from "./services/IntakeService";
 export * from "./services/IntakeService";

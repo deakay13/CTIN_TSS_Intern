@@ -25,7 +25,8 @@ export default class CatalogExcelValidatorService {
     referencedKeys: Set<string> = new Set(),
     customerKeys: Set<string> = new Set(),
     slaKeys: Set<string> = new Set(),
-    teamKeys: Set<string> = new Set()
+    teamKeys: Set<string> = new Set(),
+    dynamicOptions?: Record<string, readonly string[]>
   ): Promise<ICatalogImportValidationSummary> {
     const template = CatalogExcelTemplateService.getTemplate(entityType);
     let headers: string[] = [];
@@ -152,6 +153,18 @@ export default class CatalogExcelValidatorService {
       template.columns.forEach((col) => {
         if (col.required && !data[col.key]) {
           errors.push(`Trường '${col.headerName}' không được để trống.`);
+        }
+      });
+
+      // 1.5. Kiểm tra Data Type / Options (Chỉ validate options tĩnh bắt buộc, bỏ qua dynamic options để cho phép nhập tay)
+      template.columns.forEach((col) => {
+        const options = col.options;
+        if (options && options.length > 0 && data[col.key]) {
+          const val = data[col.key].trim().toLowerCase();
+          const isValidOption = options.some(opt => opt.trim().toLowerCase() === val);
+          if (!isValidOption) {
+            errors.push(`Cột '${col.headerName}': Giá trị "${data[col.key]}" không hợp lệ. Vui lòng chọn một trong các giá trị sau: ${options.join(", ")}`);
+          }
         }
       });
 

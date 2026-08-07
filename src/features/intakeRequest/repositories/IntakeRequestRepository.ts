@@ -1,4 +1,5 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { SPHttpClient } from "@microsoft/sp-http";
 
 import {
   ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
@@ -13,37 +14,24 @@ import type {
   IIntakeAttachment,
   IIntakeConvertPayload,
   IIntakeFilter,
-  IIntakeIntegrationLog,
   IIntakeRejectPayload,
   IIntakeRequest,
   IntakeRequestStatus,
-  INotificationLog,
   IQuickIntakePayload,
 } from "../models/IIntakeRequest";
-
-export interface IIntakeRepository {
-  getIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]>;
-  getIntakeById(id: number): Promise<IIntakeRequest | undefined>;
-  getAttachmentsForIntake(intakeId: number): Promise<readonly IIntakeAttachment[]>;
-  getNotificationLogs(intakeId?: number): Promise<readonly INotificationLog[]>;
-  acknowledgeIntake(id: number): Promise<void>;
-  getIntegrationLogs(): Promise<readonly IIntakeIntegrationLog[]>;
-  submitQuickIntake(payload: IQuickIntakePayload): Promise<IIntakeRequest>;
-  convertIntakeToTicket(payload: IIntakeConvertPayload): Promise<void>;
-  rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void>;
-  retryIntegrationSync(channelId: number): Promise<void>;
-}
+import type { IIntakeRequestRepository } from "../models/IIntakeRepositories";
 
 export const MOCK_INTAKE_REQUESTS: readonly IIntakeRequest[] = [];
 
-export const MOCK_INTEGRATION_LOGS: readonly IIntakeIntegrationLog[] = [];
-
 import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 
-export default class IntakeRepository extends ListRepository implements IIntakeRepository {
+export class IntakeRequestRepository extends ListRepository implements IIntakeRequestRepository {
   private isMockMode: boolean = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "mock";
   private localState: IIntakeRequest[] = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "mock" ? [...MOCK_INTAKE_REQUESTS] : [];
-  private localLogs: IIntakeIntegrationLog[] = [...MOCK_INTEGRATION_LOGS];
+
+  public getLocalState() {
+    return this.localState;
+  }
 
   public constructor(context?: WebPartContext) {
     super(context || ({} as WebPartContext), ENV_TSS_TARGET_SITE_URL);
@@ -204,6 +192,8 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
 
       const severityCodeVal = String(sevLookupObj?.SeverityCode || mappedLookup?.code || "").trim();
       const levelVal = String(sevLookupObj?.Level || mappedLookup?.level || severityVal).trim();
+      const refUrlObj = item.SourceReferenceUrl as { Url?: string } | undefined;
+      const refUrlVal = refUrlObj?.Url || (typeof item.SourceReferenceUrl === "string" ? item.SourceReferenceUrl : undefined);
 
       return {
         id: createdId,
@@ -220,11 +210,11 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
         content: cleanBody,
         receivedAt: String(item.ReceivedAt || item.Created || new Date().toISOString()),
         status: normalizeStatus(item.Status),
-        suggestedCustomerId: parseIdVal(item.SuggestedCustomerId),
-        suggestedProjectId: parseIdVal(item.SuggestedProjectId),
-        suggestedSerial: item.SuggestedSerial ? String(item.SuggestedSerial) : undefined,
-        confirmedTicketId: confirmedTicketObj?.Id || parseIdVal(item.ConfirmedTicketId),
-        convertedTicketId: confirmedTicketObj?.Id ? `TK-2026-${confirmedTicketObj.Id}` : (item.ConfirmedTicketId ? String(item.ConfirmedTicketId) : undefined),
+        suggestedCustomerId: parseIdVal(item.SuggestedCustomerIdId || item.SuggestedCustomerId),
+        suggestedProjectId: parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId),
+        suggestedSerial: parseIdVal(item.SuggestedSerialId || item.SuggestedSerial) ? String(parseIdVal(item.SuggestedSerialId || item.SuggestedSerial)) : undefined,
+        confirmedTicketId: confirmedTicketObj?.Id || parseIdVal(item.ConfirmedTicketIdId || item.ConfirmedTicketId),
+        convertedTicketId: confirmedTicketObj?.Id ? `TK-2026-${confirmedTicketObj.Id}` : (item.ConfirmedTicketIdId ? String(item.ConfirmedTicketIdId) : undefined),
         rejectionReason: rejectVal,
         rejectReason: rejectVal,
         severityId: parseIdVal(item.SeverityId) || severityObj?.Id,
@@ -235,7 +225,7 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
         note: noteVal,
         notes: noteVal,
         alerts: sourceVal === "Hotline" ? ["Ghi nhận cuộc gọi Hotline trực tiếp."] : (severityVal === "Critical" || severityVal === "High" ? ["Cảnh báo mức độ ưu tiên cao từ kênh tiếp nhận."] : undefined),
-        sourceReferenceUrl: item.SourceReferenceUrl ? (typeof item.SourceReferenceUrl === "object" ? (item.SourceReferenceUrl as any).Url : String(item.SourceReferenceUrl)) : undefined,
+        sourceReferenceUrl: refUrlVal,
       };
     });
 
@@ -259,80 +249,10 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
     const all = await this.getIntakeRequests();
     const item = all.find((req) => req.id === id);
     if (!item) return undefined;
-
-    // Load tệp đính kèm tương ứng từ danh sách TSS_IntakeAttachments
-    const attachments = await this.getAttachmentsForIntake(id);
-    return {
-      ...item,
-      attachments: attachments.length > 0 ? attachments : item.attachments,
-    };
+    return item;
   }
 
-  public async getAttachmentsForIntake(intakeId: number): Promise<readonly IIntakeAttachment[]> {
-    if (!this.context || !this.context.spHttpClient) {
-      const found = this.localState.find((item) => item.id === intakeId);
-      return found?.attachments || [];
-    }
 
-    try {
-      // Đọc bảng TSS_IntakeAttachments với các trường: IntakeId (Lookup) và FileUrl (URL)
-      const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE, {
-        select: ["Id", "IntakeId/Id", "FileUrl"],
-        expand: ["IntakeId"],
-        filter: `IntakeId/Id eq ${intakeId}`,
-      });
-
-      const items = queryResult.items || [];
-      if (items.length === 0) {
-        const found = this.localState.find((item) => item.id === intakeId);
-        return found?.attachments || [];
-      }
-
-      return items.map((item) => {
-        const rawUrl = typeof item.FileUrl === "object" ? (item.FileUrl as any)?.Url : String(item.FileUrl || "");
-        const desc = typeof item.FileUrl === "object" ? (item.FileUrl as any)?.Description : "";
-        const fileName = desc || rawUrl.split("/").pop() || "Attachment";
-        return {
-          id: Number(item.Id),
-          intakeId: Number((item.IntakeId as any)?.Id || item.IntakeId || intakeId),
-          fileName,
-          fileUrl: rawUrl,
-        };
-      });
-    } catch {
-      const found = this.localState.find((item) => item.id === intakeId);
-      return found?.attachments || [];
-    }
-  }
-
-  public async getNotificationLogs(intakeId?: number): Promise<readonly INotificationLog[]> {
-    if (!this.context || !this.context.spHttpClient) {
-      return [];
-    }
-
-    try {
-      // Đọc bảng TSS_NotificationLogs với các trường: Channel (Choice), Status (Choice), TicketID (Lookup), IntakeID (Lookup)
-      const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE, {
-        select: ["Id", "Channel", "Status", "TicketID/Id", "IntakeID/Id", "Created"],
-        expand: ["TicketID", "IntakeID"],
-        filter: intakeId ? `IntakeID/Id eq ${intakeId}` : undefined,
-        orderBy: [{ field: "Created", ascending: false }],
-        top: 100,
-      });
-
-      const items = queryResult.items || [];
-      return items.map((item) => ({
-        id: Number(item.Id),
-        channel: String(item.Channel || "Email"),
-        status: String(item.Status || "Success"),
-        ticketId: (item.TicketID as any)?.Id ? Number((item.TicketID as any).Id) : undefined,
-        intakeId: (item.IntakeID as any)?.Id ? Number((item.IntakeID as any).Id) : undefined,
-        created: String(item.Created || new Date().toISOString()),
-      }));
-    } catch {
-      return [];
-    }
-  }
 
   public async acknowledgeIntake(id: number): Promise<void> {
     const target = this.localState.find((item) => item.id === id);
@@ -351,9 +271,7 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
     }
   }
 
-  public async getIntegrationLogs(): Promise<readonly IIntakeIntegrationLog[]> {
-    return this.localLogs;
-  }
+
 
   public async submitQuickIntake(payload: IQuickIntakePayload): Promise<IIntakeRequest> {
     const timestampSuffix = String(Date.now()).slice(-5);
@@ -378,7 +296,7 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
       sourceMessageId: payload.sourceMessageId,
       suggestedSerial: payload.suggestedSerial,
       sourceReferenceUrl: payload.sourceReferenceUrl,
-      attachments: payload.attachments ? payload.attachments.map((att, idx) => ({ id: idx + 1, fileName: att.fileName, fileUrl: att.fileUrl })) : [],
+      attachments: payload.attachments ? payload.attachments.map((att, idx) => ({ id: idx + 1, fileName: att.fileName, fileUrl: att.fileUrl, imageUrl: att.isImage ? att.fileUrl : undefined })) : [],
       alerts: payload.source === "Hotline" ? ["Ghi nhận cuộc gọi Hotline trực tiếp."] : [],
     };
 
@@ -386,6 +304,24 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
 
     if (this.context && this.context.spHttpClient && this.context.pageContext) {
       try {
+        let severityId: number | undefined = undefined;
+        try {
+          const sevListRes = await this.getItems<Record<string, unknown>>("TSS_Severity", { top: 20 });
+          if (sevListRes && sevListRes.items) {
+            const targetSevStr = (payload.severity || "Medium").toLowerCase();
+            const matched = sevListRes.items.find((item) => {
+              const code = String(item.SeverityCode || "").toLowerCase();
+              const lvl = String(item.Level || item.SeverityName || item.Title || "").toLowerCase();
+              return lvl.includes(targetSevStr) || code.includes(targetSevStr);
+            });
+            if (matched && matched.Id) {
+              severityId = Number(matched.Id);
+            }
+          }
+        } catch (e) {
+          console.warn("[IntakeRepository] Could not resolve severity ID", e);
+        }
+
         const payloadToSave: Record<string, unknown> = {
           IntakeCode: intakeCode,
           SourceType: payload.source,
@@ -397,9 +333,23 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
           Status: "New",
         };
 
+        if (severityId !== undefined) {
+          payloadToSave.SeverityIdId = severityId;
+        }
+
         if (payload.sourceMessageId?.trim()) payloadToSave.SourceMessageId = payload.sourceMessageId.trim();
-        if (payload.suggestedSerial?.trim()) payloadToSave.SuggestedSerial = payload.suggestedSerial.trim();
-        if (payload.sourceReferenceUrl?.trim()) payloadToSave.SourceReferenceUrl = payload.sourceReferenceUrl.trim();
+        if (payload.suggestedSerial?.trim()) {
+          const serialId = Number(payload.suggestedSerial.trim());
+          if (!isNaN(serialId)) {
+            payloadToSave.SuggestedSerialId = serialId;
+          }
+        }
+        if (payload.sourceReferenceUrl?.trim()) {
+          payloadToSave.SourceReferenceUrl = {
+            Url: payload.sourceReferenceUrl.trim(),
+            Description: "Reference URL"
+          };
+        }
 
         const result = await this.addItem<{ Id?: number; ID?: number }>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payloadToSave);
 
@@ -413,13 +363,51 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
           if (payload.attachments && payload.attachments.length > 0) {
             for (const att of payload.attachments) {
               try {
-                await this.addItem(ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE, {
+                let finalFileUrl = att.fileUrl; // fallback
+                if (att.file && this.context && this.context.spHttpClient) {
+                  try {
+                    const fileBuffer = await att.file.arrayBuffer();
+                    const siteUrl = ENV_TSS_TARGET_SITE_URL || this.context.pageContext.web.absoluteUrl;
+                    const uploadEndpoint = `${siteUrl}/_api/web/GetFolderByServerRelativeUrl('SiteAssets')/Files/add(url='${Date.now()}_${encodeURIComponent(att.fileName)}',overwrite=true)`;
+                    const uploadRes = await this.context.spHttpClient.post(uploadEndpoint, SPHttpClient.configurations.v1, {
+                      body: fileBuffer,
+                      headers: {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/octet-stream"
+                      }
+                    });
+                    if (uploadRes.ok) {
+                      const json = await uploadRes.json();
+                      finalFileUrl = `${window.location.origin}${json.ServerRelativeUrl}`;
+                    } else {
+                      console.warn("[IntakeRepository] Failed to upload to SiteAssets, using fallback blob URL.");
+                    }
+                  } catch (upErr) {
+                    console.warn("[IntakeRepository] Exception uploading to SiteAssets:", upErr);
+                  }
+                }
+
+                const attachPayload: Record<string, any> = {
                   IntakeIdId: createdId,
-                  FileUrl: {
-                    Url: att.fileUrl,
+                };
+                if (att.isImage) {
+                  attachPayload.Image = {
+                    Url: finalFileUrl,
                     Description: att.fileName,
-                  },
-                });
+                  };
+                  // Dummy or duplicate for FileUrl because it's marked as Required in SP list
+                  attachPayload.FileUrl = {
+                    Url: finalFileUrl,
+                    Description: att.fileName,
+                  };
+                } else {
+                  attachPayload.FileUrl = {
+                    Url: finalFileUrl,
+                    Description: att.fileName,
+                  };
+                }
+
+                await this.addItem(ENV_TSS_INTAKE_ATTACHMENTS_LIST_TITLE, attachPayload);
               } catch (attErr) {
                 console.warn("[IntakeRepository] Exception saving row to TSS_IntakeAttachments:", attErr);
               }
@@ -428,10 +416,8 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
         }
       } catch (err) {
         console.error("[IntakeRepository] Exception writing quick intake to SharePoint:", err);
-        // Quăng lỗi trực tiếp nếu đang ở môi trường SharePoint thực tế để hiển thị lên UI
-        if (this.context.pageContext?.web?.absoluteUrl) {
-          throw new Error(`Lỗi lưu danh sách SharePoint [${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}]: ${err instanceof Error ? err.message : String(err)}`);
-        }
+        // Quăng lỗi trực tiếp để hiển thị lên UI, không cần check absoluteUrl
+        throw new Error(`Lỗi lưu danh sách SharePoint [${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}]: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -487,15 +473,7 @@ export default class IntakeRepository extends ListRepository implements IIntakeR
     }
   }
 
-  public async retryIntegrationSync(channelId: number): Promise<void> {
-    const target = this.localLogs.find((l) => l.id === channelId);
-    if (target) {
-      target.status = "Success";
-      target.lastSyncTime = new Date().toISOString();
-      target.errorMessage = undefined;
-      target.recordsProcessed += 5;
-    }
-  }
+
 
   private filterLocalRequests(filter?: IIntakeFilter): readonly IIntakeRequest[] {
     return this.filterList(this.localState, filter);

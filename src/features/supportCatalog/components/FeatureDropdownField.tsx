@@ -175,50 +175,24 @@ const FeatureDropdownField: React.FC<IDropdownFieldProps> = ({
             setInitialFocus={false}
             directionalHint={DirectionalHint.bottomLeftEdge}
             directionalHintFixed={true}
-            isBeakVisible={false}
-            gapSpace={6}
-            styles={{
-              root: {
-                boxShadow: "none",
-                border: "none",
-              },
-              calloutMain: {
-                overflow: "visible",
-                background: "transparent",
-                borderRadius: 0,
-                maxWidth: "calc(100vw - 24px)",
-              },
-            }}
+            calloutWidth={menuWidth}
+            styles={{ calloutMain: { maxHeight: 260, overflowY: "auto", borderRadius: 8 } }}
           >
             <div
               className={styles.memberSuggestions}
+              role="listbox"
               style={{
                 position: "static",
                 top: "auto",
-                left: "auto",
-                right: "auto",
-                marginTop: 0,
-                width: menuWidth,
-                maxWidth: "calc(100vw - 24px)",
+                border: "none",
+                boxShadow: "none",
                 maxHeight: "none",
-                overflow: "hidden",
+                padding: "8px 0",
                 display: "flex",
                 flexDirection: "column",
-                padding: 0,
               }}
             >
-
-              <div
-                role="listbox"
-                style={{
-                  maxHeight: searchable ? 250 : 260,
-                  overflowY: "auto",
-                  overflowX: "hidden",
-                  padding: "8px 0",
-                  flex: "1 1 auto",
-                }}
-              >
-                {filteredOptions.length === 0 && (
+              {filteredOptions.length === 0 && (
                 fallbackOption ? (
                   <button
                     type="button"
@@ -268,7 +242,6 @@ const FeatureDropdownField: React.FC<IDropdownFieldProps> = ({
                   </button>
                 );
               })}
-              </div>
             </div>
           </Callout>
         )}

@@ -73,9 +73,39 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
     }
   };
 
+  const imageAttachments = React.useMemo(() => {
+    return (initialValues.attachments || []).filter(
+      (a) => a.linkUrl && /\.(jpeg|jpg|gif|png)$/i.test(a.linkUrl)
+    );
+  }, [initialValues.attachments]);
+
   return (
-    <PageLayout title="Tạo phiếu yêu cầu" description="Ghi nhận yêu cầu HTKT mới để đội vận hành phân loại.">
+    <PageLayout title="Tạo phiếu yêu cầu" description="Ghi nhận yêu cầu HTKT mới để Đội vận hành phân loại.">
       <InlineAlert type="error" message={error} />
+      
+      {imageAttachments.length > 0 && (
+        <div style={{ marginBottom: "20px", padding: "16px", backgroundColor: "#f3f2f1", borderRadius: "4px" }}>
+          <h4 style={{ margin: "0 0 12px 0", fontSize: "14px" }}>Hình ảnh đính kèm từ Intake</h4>
+          <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+            {imageAttachments.map((img) => (
+              <img
+                key={img.id}
+                src={img.linkUrl}
+                alt={img.name}
+                style={{
+                  maxWidth: "200px",
+                  maxHeight: "150px",
+                  objectFit: "contain",
+                  border: "1px solid #ccc",
+                  borderRadius: "4px",
+                  backgroundColor: "#fff",
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       <TicketForm
         catalogAdapter={catalogAdapter}
         initialValues={initialValues}

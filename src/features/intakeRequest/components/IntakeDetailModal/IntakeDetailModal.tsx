@@ -34,7 +34,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
       {onCreateTicket && item.status !== "Converted" && item.status !== "Rejected" && (
         <ActionButton
           iconName="Ticket"
-          label="Tạo Ticket"
+          label="Chuyển đổi phiếu yêu cầu"
           variant="full"
           onClick={() => {
             onCreateTicket(item);
@@ -215,7 +215,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         {(() => {
           const allAtts = item.attachments || [];
           const imageAtts = allAtts.filter(
-            (att) => /\.(png|jpe?g|gif|webp|svg)$/i.test(att.fileName) || att.fileUrl.startsWith("blob:") || (att.fileType && att.fileType.startsWith("image/"))
+            (att) => !!att.imageUrl || /\.(png|jpe?g|gif|webp|svg)$/i.test(att.fileName) || (att.fileType && att.fileType.startsWith("image/"))
           );
           const docAtts = allAtts.filter(
             (att) => !imageAtts.includes(att)
@@ -243,9 +243,9 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
                           boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
                         }}
                       >
-                        <a href={att.fileUrl} target="_blank" rel="noopener noreferrer" style={{ display: "block", width: "100%", textAlign: "center" }}>
+                        <a href={att.imageUrl || att.fileUrl} target="_blank" rel="noopener noreferrer" style={{ display: "block", width: "100%", textAlign: "center" }}>
                           <img
-                            src={att.fileUrl}
+                            src={att.imageUrl || att.fileUrl}
                             alt={att.fileName}
                             style={{
                               width: "100%",
@@ -275,7 +275,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
                           {att.fileName}
                         </span>
                         <a
-                          href={att.fileUrl}
+                          href={att.imageUrl || att.fileUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{ fontSize: "11px", color: "#0078d4", textDecoration: "none", marginTop: "2px" }}
