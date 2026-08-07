@@ -166,7 +166,27 @@ implements ISlaTicketAdministrationWorkspace {
         },
       );
     }
+    await this.syncTicketPauseStatus(saved.snapshot);
     return saved;
+  }
+
+  private async syncTicketPauseStatus(snapshot: ITicketSlaSnapshot): Promise<void> {
+    if (!this.tickets.updateStatus) return;
+    const ticket = await this.tickets.getById(snapshot.ticketId);
+    if (!ticket || ticket.status === "Resolved" || ticket.status === "Closed" || ticket.status === "Cancelled") return;
+
+    const pause = snapshot.activePause;
+    if (pause?.status === "Approved") {
+      const waitingReason = pause.ticketStatus === "ApprovedHold" ? "ApprovedHold" : "Customer";
+      if (ticket.status !== "Waiting") {
+        await this.tickets.updateStatus(snapshot.ticketId, "Waiting", waitingReason);
+      }
+      return;
+    }
+
+    if (!pause && !snapshot.projection?.pauseReason && ticket.status === "Waiting") {
+      await this.tickets.updateStatus(snapshot.ticketId, "InProgress");
+    }
   }
 
   public async getRecalculationCatalog(): Promise<ISlaRecalculationCatalog> {
