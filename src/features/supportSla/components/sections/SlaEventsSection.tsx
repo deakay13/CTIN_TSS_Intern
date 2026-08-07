@@ -248,9 +248,16 @@ export const SlaEventsSection: React.FC<{
                       <td>
                         <span
                           className={styles.statusPill}
-                          data-status={readModel.state}
+                          data-status={aggregate.snapshot.activePause?.status === "PendingApproval"
+                            ? "PendingApproval"
+                            : readModel.state}
+                          aria-label={aggregate.snapshot.activePause?.status === "PendingApproval"
+                            ? "Yêu cầu tạm dừng đang chờ phê duyệt"
+                            : slaStateLabel(readModel.state)}
                         >
-                          {slaStateLabel(readModel.state)}
+                          {aggregate.snapshot.activePause?.status === "PendingApproval"
+                            ? "Chờ phê duyệt"
+                            : slaStateLabel(readModel.state)}
                         </span>
                       </td>
                       <td className={styles.ticketTableAction}>
@@ -398,9 +405,10 @@ export const SlaEventsSection: React.FC<{
                                           item={event}
                                           label="Xem chi tiết"
                                           variant="ghost"
-                                          onClick={(item) => setSelectedEvent(
-                                            item as ITicketSlaEvent,
-                                          )}
+                                          onClick={(item) => {
+                                            setActivePage(undefined);
+                                            setSelectedEvent(item as ITicketSlaEvent);
+                                          }}
                                         />
                                       </li>
                                     ))}

@@ -608,6 +608,11 @@
   color: #175cd3;
 }
 
+.statusPill[data-status="PendingApproval"] {
+  background: #fff1d6;
+  color: #9a6700;
+}
+
 .statusPill[data-status="NotStarted"],
 .statusPill[data-status="NotConfigured"] {
   background: #eef1f4;

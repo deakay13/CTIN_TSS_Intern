@@ -128,7 +128,7 @@ export default class TicketSlaLifecycleService {
   ): ITicketSlaAggregate {
     if (!aggregate.snapshot.projection || aggregate.snapshot.actuals.firstResponseAt) return aggregate;
     if (occurredAt < aggregate.snapshot.projection.startedAt) {
-      throw new Error("First response cannot precede SLA start.");
+      throw new Error("Thời điểm phản hồi đầu tiên không được trước thời điểm SLA bắt đầu.");
     }
     const responseClock = aggregate.snapshot.projection.clocks.response;
     const minutes = responseClock
@@ -154,7 +154,7 @@ export default class TicketSlaLifecycleService {
   ): ITicketSlaAggregate {
     if (!aggregate.snapshot.projection || aggregate.snapshot.actuals.resolvedAt) return aggregate;
     if (occurredAt < aggregate.snapshot.projection.startedAt) {
-      throw new Error("Resolution cannot precede SLA start.");
+      throw new Error("Thời điểm xử lý không được trước thời điểm SLA bắt đầu.");
     }
     const dueAt = aggregate.snapshot.projection.clocks.resolution?.dueAt;
     const state: TicketSlaLifecycleState = !dueAt || occurredAt <= dueAt ? "Met" : "Breached";
@@ -203,7 +203,7 @@ export default class TicketSlaLifecycleService {
       return this.append(aggregate, { ...snapshot, updatedAt: occurredAt }, this.event(snapshot, eventType, occurredAt, actor, target));
     }
     if (occurredAt < snapshot.projection.startedAt) {
-      throw new Error(`${milestone} cannot precede SLA start.`);
+      throw new Error(`Mốc ${milestone} không được trước thời điểm SLA bắt đầu.`);
     }
     const actuals = { ...snapshot.actuals };
     if (milestone === "Onsite") actuals.onsiteAt = occurredAt;
@@ -330,7 +330,7 @@ export default class TicketSlaLifecycleService {
     if (endAt <= startedAt) return 0;
     if (snapshot.projection?.calendarType === "BusinessHours") {
       if (!calendar || calendar.kind !== "BusinessHours") {
-        throw new Error("Business-hours SLA lifecycle requires its pinned calendar.");
+        throw new Error("Vòng đời SLA theo giờ làm việc cần có lịch đã được ghim trong snapshot.");
       }
       return Math.max(0, calendar.getWorkingMinutesBetween(startedAt, endAt));
     }
@@ -351,10 +351,10 @@ export default class TicketSlaLifecycleService {
   ): ISlaProjectionCalendar {
     if (type === "AlwaysOn") return { kind: "AlwaysOn" };
     if (!calendar || calendar.kind !== "BusinessHours") {
-      throw new Error("Published business-hours SLA requires a projection calendar.");
+      throw new Error("SLA theo giờ làm việc đã phát hành cần có lịch tính SLA.");
     }
     if (!requiredCalendarId || suppliedCalendarId !== requiredCalendarId) {
-      throw new Error("Business calendar does not match the resolved SLA policy.");
+      throw new Error("Lịch làm việc không khớp với policy SLA đã phân giải.");
     }
     return calendar;
   }
@@ -366,7 +366,7 @@ export default class TicketSlaLifecycleService {
     riskPercent: number,
   ): ISlaPolicy {
     if (warningPercent <= 0 || warningPercent >= riskPercent || riskPercent >= 100) {
-      throw new Error("SLA thresholds must satisfy 0 < warning < risk < 100.");
+      throw new Error("Ngưỡng SLA phải thỏa điều kiện 0 < cảnh báo < rủi ro < 100.");
     }
     return {
       id: policy.id,

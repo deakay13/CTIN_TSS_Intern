@@ -28,8 +28,8 @@ export default class TicketSlaProjectionService {
     openedAt: Date,
     calendar: ISlaProjectionCalendar,
   ): ITicketSla {
-    if (!policy.isActive) throw new Error("An active SLA policy is required.");
-    if (policy.calendarType !== calendar.kind) throw new Error("SLA policy and calendar types must match.");
+    if (!policy.isActive) throw new Error("Cần có policy SLA đang hoạt động.");
+    if (policy.calendarType !== calendar.kind) throw new Error("Loại lịch của policy SLA không khớp với lịch được chọn.");
 
     return {
       policy: {
@@ -46,8 +46,8 @@ export default class TicketSlaProjectionService {
   }
 
   public pause(projection: ITicketSla, reason: SlaPauseReason, pausedAt: Date): ITicketSla {
-    if (SLA_PAUSE_REASONS.indexOf(reason) < 0) throw new Error("Ticket status cannot pause SLA clocks.");
-    if (projection.pauseReason) throw new Error("Ticket SLA is already paused.");
+    if (SLA_PAUSE_REASONS.indexOf(reason) < 0) throw new Error("Trạng thái Ticket hiện tại không cho phép tạm dừng bộ đếm SLA.");
+    if (projection.pauseReason) throw new Error("Ticket SLA hiện đã được tạm dừng.");
 
     return {
       ...projection,
@@ -64,16 +64,16 @@ export default class TicketSlaProjectionService {
     resumedAt: Date,
     calendar?: ISlaProjectionCalendar,
   ): ITicketSla {
-    if (!projection.pauseReason) throw new Error("Ticket SLA is not paused.");
+    if (!projection.pauseReason) throw new Error("Ticket SLA hiện không ở trạng thái tạm dừng.");
 
     return {
       ...projection,
       pauseReason: undefined,
       clocks: this.mapClocks(projection.clocks, (target) => {
         const pausedAt = target.clock.pausedAt;
-        if (!pausedAt) throw new Error("Ticket SLA target is not paused.");
+        if (!pausedAt) throw new Error("Mốc SLA này chưa được tạm dừng.");
         const pausedMinutes = this.getPausedMinutes(projection.calendarType, pausedAt, resumedAt, calendar);
-        if (pausedMinutes < 0) throw new Error("Ticket SLA cannot resume before it pauses.");
+        if (pausedMinutes < 0) throw new Error("Không thể tiếp tục SLA trước thời điểm tạm dừng.");
         return {
           ...target,
           dueAt: this.compensateDeadline(target.dueAt, pausedMinutes, projection.calendarType, calendar),
@@ -124,8 +124,8 @@ export default class TicketSlaProjectionService {
   }
 
   private pauseClock(clock: ISlaClockSnapshot, pausedAt: Date): ISlaClockSnapshot {
-    if (clock.pausedAt) throw new Error("Ticket SLA target is already paused.");
-    if (pausedAt < clock.startedAt) throw new Error("Ticket SLA cannot pause before it starts.");
+    if (clock.pausedAt) throw new Error("Mốc SLA này hiện đã được tạm dừng.");
+    if (pausedAt < clock.startedAt) throw new Error("Không thể tạm dừng SLA trước thời điểm SLA bắt đầu.");
     return { ...clock, pausedAt };
   }
 
@@ -148,7 +148,7 @@ export default class TicketSlaProjectionService {
   ): number {
     if (calendarType === "BusinessHours") {
       if (!calendar || calendar.kind !== "BusinessHours") {
-        throw new Error("Business-hours SLA resume requires its business calendar.");
+        throw new Error("SLA theo giờ làm việc cần có lịch làm việc để tiếp tục.");
       }
       return calendar.getWorkingMinutesBetween(startAt, endAt);
     }
@@ -163,7 +163,7 @@ export default class TicketSlaProjectionService {
   ): Date {
     if (calendarType === "BusinessHours") {
       if (!calendar || calendar.kind !== "BusinessHours") {
-        throw new Error("Business-hours SLA compensation requires its business calendar.");
+        throw new Error("SLA theo giờ làm việc cần có lịch làm việc để bù thời gian tạm dừng.");
       }
       return calendar.addWorkingMinutes(dueAt, pausedMinutes);
     }
