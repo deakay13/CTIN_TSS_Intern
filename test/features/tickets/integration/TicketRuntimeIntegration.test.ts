@@ -18,6 +18,7 @@ import type {
   ITicketDeviceOption,
 } from "@features/tickets/components/TicketForm/TicketForm";
 import { SharePointTicketStore, TicketQueryService } from "@features/tickets";
+import * as httpHelper from "@core/helper/httpHelper";
 
 const mockActor = {
   userId: "agent-001",
@@ -349,6 +350,30 @@ describe("TicketRuntimeIntegration Suite", () => {
       expect(ticket?.id).toBe(500);
       expect(ticket?.ticketNumber).toBe("TKT-2026-00500");
       expect(ticket?.summary).toBe("SP Ticket 500");
+    });
+
+    it("creates TSS_Tickets without POST retry and reconciles an ambiguous response by TicketCode", async () => {
+      const mockContext: any = {
+        spHttpClient: {},
+        pageContext: {
+          web: {
+            absoluteUrl: "https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat",
+          },
+        },
+      };
+      const store = new SharePointTicketStore(mockContext);
+      jest.spyOn(store, "ensureListItemEntityType").mockResolvedValue("SP.Data.TSS_x005f_TicketsListItem");
+      const getByIdSpy = jest.spyOn(store, "getById").mockResolvedValue({ ...mockReadModel, id: 501 });
+      const getItemsSpy = jest.spyOn(store, "getItems").mockResolvedValue({ items: [{ Id: 501 }], nextLink: undefined });
+      const fetchSpy = jest.spyOn(httpHelper, "fetchWithRetryAndTimeout")
+        .mockRejectedValueOnce(new Error("Timeout after SharePoint accepted the request."));
+
+      const created = await store.create({ ...mockReadModel, ticketCode: "TKT-2026-00999" });
+
+      expect(created.id).toBe(501);
+      expect(getByIdSpy).toHaveBeenCalledWith(501);
+      expect(getItemsSpy).toHaveBeenCalledWith("TSS_Tickets", expect.objectContaining({ filter: "TicketCode eq 'TKT-2026-00999'" }));
+      expect(fetchSpy.mock.calls[0]?.[4]).toEqual({ maxRetries: 0 });
     });
   });
 

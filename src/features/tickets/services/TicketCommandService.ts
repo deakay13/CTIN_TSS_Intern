@@ -60,13 +60,34 @@ export class TicketCommandService implements ITicketCommandService {
   private readonly routing?: ITicketRoutingGateway;
   private readonly now: () => Date;
 
-  private readonly idempotentCreates = new Map<string, ITicketReadModel>();
+  private readonly idempotentCreates = new Map<string, ITicketCommandResult<ITicketReadModel>>();
+  private readonly inFlightCreates = new Map<string, Promise<ITicketCommandResult<ITicketReadModel>>>();
 
   public async create(command: ICreateTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
-    if (command.idempotencyKey) {
-      const existing = this.idempotentCreates.get(command.idempotencyKey);
-      if (existing) return { ok: true, value: existing, code: "DuplicateRequest" };
-    }
+    if (!command.idempotencyKey) return this.createInternal(command);
+
+    const existing = this.idempotentCreates.get(command.idempotencyKey);
+    if (existing) return { ...existing, code: "DuplicateRequest" };
+
+    const pending = this.inFlightCreates.get(command.idempotencyKey);
+    if (pending) return pending;
+
+    let operation: Promise<ITicketCommandResult<ITicketReadModel>>;
+    operation = this.createInternal(command)
+      .then((result) => {
+        if (result.ok && result.value) this.idempotentCreates.set(command.idempotencyKey as string, result);
+        return result;
+      })
+      .finally(() => {
+        if (this.inFlightCreates.get(command.idempotencyKey as string) === operation) {
+          this.inFlightCreates.delete(command.idempotencyKey as string);
+        }
+      });
+    this.inFlightCreates.set(command.idempotencyKey, operation);
+    return operation;
+  }
+
+  private async createInternal(command: ICreateTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     const requesterEmail = command.requesterEmail?.trim().toLowerCase() || "";
     const requesterName = command.requesterName?.trim() || "";
     if (!command.subject.trim() || !command.description.trim() || !command.ticketType.trim() || !command.priority.trim()) return this.failure("ValidationFailed", "Subject, ticket type and priority are required.");
@@ -141,22 +162,38 @@ export class TicketCommandService implements ITicketCommandService {
     const created = await this.store.create(ticket);
     if (!created.version) throw new Error(`Ticket #${created.id} was created without a SharePoint version/ETag.`);
 
+    let finalTicket = created;
+    const failedSideEffects: string[] = [];
+
     try {
       const slaSnapshotResult = await this.sla.start(created);
       if (!slaSnapshotResult) throw new Error(`Ticket #${created.id} did not receive a persisted SLA snapshot.`);
-      const finalTicket: ITicketReadModel = { ...created, slaSnapshot: slaSnapshotResult };
-      await this.appendActivity(finalTicket.id, "Created", command, undefined, finalTicket);
-      await this.notifications.notify({ ticketId: finalTicket.id, type: "Created", actorId: command.actor.userId });
-      if (command.idempotencyKey) this.idempotentCreates.set(command.idempotencyKey, finalTicket);
-      return { ok: true, value: finalTicket };
+      finalTicket = { ...created, slaSnapshot: slaSnapshotResult };
     } catch (error) {
-      const originalMessage = error instanceof Error ? error.message : "Ticket creation dependency failed.";
-      const compensationError = await this.cancelFailedCreate(created, command, originalMessage);
-      const message = compensationError
-        ? `${originalMessage} Technical cancellation also failed: ${compensationError}`
-        : `${originalMessage} Ticket #${created.id} was automatically cancelled to prevent an active partial record.`;
-      return this.failure("DependencyUnavailable", message);
+      failedSideEffects.push("SLA");
+      console.error("[TKT] Ticket created but SLA initialization failed.", { ticketId: created.id, error });
     }
+
+    try {
+      await this.appendActivity(finalTicket.id, "Created", command, undefined, finalTicket);
+    } catch (error) {
+      failedSideEffects.push("nhật ký hoạt động");
+      console.error("[TKT] Ticket created but activity logging failed.", { ticketId: created.id, error });
+    }
+
+    try {
+      await this.notifications.notify({ ticketId: finalTicket.id, type: "Created", actorId: command.actor.userId });
+    } catch (error) {
+      failedSideEffects.push("notification");
+      console.error("[TKT] Ticket created but notification enqueue failed.", { ticketId: created.id, error });
+    }
+
+    if (failedSideEffects.length > 0) {
+      const warning = `Ticket ${finalTicket.ticketCode} đã được tạo, nhưng chưa hoàn tất: ${failedSideEffects.join(", ")}. Không tạo lại Ticket; cần thực hiện hậu kiểm.`;
+      return { ok: true, value: finalTicket, code: "CreatedWithWarnings", warning };
+    }
+
+    return { ok: true, value: finalTicket };
   }
 
   public async triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -431,27 +468,6 @@ export class TicketCommandService implements ITicketCommandService {
 
   private isVersionValid(current: ITicketReadModel, expected?: string): boolean {
     return Boolean(expected) && expected === current.version;
-  }
-
-  private async cancelFailedCreate(
-    created: ITicketReadModel,
-    command: ICreateTicketCommand,
-    reason: string,
-  ): Promise<string | undefined> {
-    try {
-      const cancelled = await this.store.update(created.id, { status: "Cancelled" }, created.version);
-      await this.appendActivity(
-        cancelled.id,
-        "Status",
-        command,
-        created,
-        cancelled,
-        `Technical cancellation after incomplete Ticket creation: ${reason}`,
-      );
-      return undefined;
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
   }
 
   private milestoneField(milestone: IMilestoneCommand["milestone"]): "firstResponseAt" | "onsiteAt" | "workaroundAt" | "resolvedAt" | "closedAt" {

@@ -125,7 +125,8 @@ export interface ITicketCommandResult<T> {
     | "TransitionConflict"
     | "ConcurrencyConflict"
     | "DuplicateRequest"
-    | "DependencyUnavailable"
+    | "CreatedWithWarnings"
+     | "DependencyUnavailable"
     | "NotConfigured"
     | "RequesterRequired"
     | "RequesterEmailInvalid"
@@ -137,6 +138,7 @@ export interface ITicketCommandResult<T> {
     | "SlaNotConfigured"
     | "TicketCodeAllocationFailed";
   readonly message?: string;
+  readonly warning?: string;
 }
 
 export interface ITicketReadModel {

@@ -99,15 +99,48 @@ describe("TicketCommandService", () => {
     expect(await store.list()).toHaveLength(0);
   });
 
-  it("cancels a persisted partial Ticket when SLA persistence fails after preflight", async () => {
+  it("keeps a confirmed Ticket and returns a warning when SLA persistence fails after preflight", async () => {
     const { service, sla, store } = createService();
     sla.start = async () => { throw new Error("TSS_TicketSLA write failed."); };
     const result = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-compensate", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
     const tickets = await store.list();
-    expect(result.ok).toBe(false);
+    expect(result.ok).toBe(true);
+    expect(result.code).toBe("CreatedWithWarnings");
+    expect(result.warning).toContain("SLA");
     expect(tickets).toHaveLength(1);
-    expect(tickets[0].status).toBe("Cancelled");
-    expect(store.activities.some((activity) => activity.type === "Status" && activity.content?.includes("Technical cancellation"))).toBe(true);
+    expect(tickets[0].status).toBe("New");
+  });
+
+  it("shares one in-flight create for concurrent requests with the same idempotency key", async () => {
+    const { service, store } = createService();
+    const originalCreate = store.create.bind(store);
+    const createSpy = jest.spyOn(store, "create").mockImplementation(async (ticket) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return originalCreate(ticket);
+    });
+    const command = {
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-concurrent",
+      idempotencyKey: "idemp-concurrent",
+      subject: "Concurrent request",
+      description: "Same payload",
+      source: "Manual" as const,
+      requesterEmail: "user1@example.com",
+      requesterName: "User One",
+      customerId: 1,
+      projectId: 2,
+      severityId: 3,
+      priority: "P1" as const,
+      ticketType: "Incident",
+    };
+
+    const [first, second] = await Promise.all([service.create(command), service.create(command)]);
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    expect(first.value?.id).toBe(second.value?.id);
   });
 });
 
