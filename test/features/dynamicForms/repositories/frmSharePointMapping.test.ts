@@ -153,6 +153,28 @@ describe("FRM SharePoint mapping", () => {
     });
   });
 
+  it("unwraps Rich Text ResponseJson and ResponseSummary returned by SharePoint", () => {
+    const response = mapFormResponseItem({
+      Id: 42,
+      Created: "2026-07-30T00:00:00Z",
+      TicketIdId: 9,
+      TemplateCodeVersion: "DEMO-RESOLVE-SEV_1",
+      ResponseJson: '<div class="ExternalClass1B0D77399C43488F8491331E88073B14">&#123;&quot;RootCauseCode&quot;&#58;&#91;&quot;HARDWARE_FAILURE&quot;&#44;&quot;CONFIGURATION_ERROR&quot;&#93;&#125;</div>',
+      ResponseSummary: '<div class="ExternalClass1B0D77399C43488F8491331E88073B14">Mã nguyên nhân&#58; HARDWARE_FAILURE</div>',
+    });
+
+    expect(response).toMatchObject({
+      id: "42",
+      ticketId: 9,
+      templateCode: "DEMO-RESOLVE-SEV",
+      version: 1,
+      answers: {
+        RootCauseCode: ["HARDWARE_FAILURE", "CONFIGURATION_ERROR"],
+      },
+      responseSummary: "Mã nguyên nhân: HARDWARE_FAILURE",
+    });
+  });
+
   it("rejects invalid JSON instead of silently returning empty values", () => {
     expect(() => mapFormFieldItem({
       FieldCode: "Cause",

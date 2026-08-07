@@ -4,6 +4,7 @@ import type {
 } from "../../models/formResponse";
 import { parseTemplateCodeVersionKey } from "../../services/policies/templateVersionPolicy";
 import { FORM_RESPONSE_FIELDS } from "../frmSharePointSchema";
+import { unwrapSharePointRichText } from "./sharePointRichText";
 
 type SharePointItem = Record<string, unknown>;
 
@@ -20,7 +21,7 @@ const readRequiredString = (
 
 const parseAnswers = (value: string): FormAnswers => {
   try {
-    const parsed = JSON.parse(value);
+    const parsed = JSON.parse(unwrapSharePointRichText(value));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error();
     }
@@ -58,7 +59,7 @@ export const mapFormResponseItem = (
     ),
     responseSummary:
       typeof item[FORM_RESPONSE_FIELDS.responseSummary] === "string"
-        ? String(item[FORM_RESPONSE_FIELDS.responseSummary])
+        ? unwrapSharePointRichText(String(item[FORM_RESPONSE_FIELDS.responseSummary]))
         : "",
     submittedAt: new Date(created).toISOString(),
   };

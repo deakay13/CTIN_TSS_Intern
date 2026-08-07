@@ -12,6 +12,23 @@ const hasValidPattern = (pattern: string): boolean => {
   }
 };
 
+/**
+ * Keep the default value shape aligned with the logical field type when a
+ * designer changes Choice <-> MultiChoice.
+ */
+export const normalizeDefaultValueForFieldType = (
+  type: IFormFieldDefinition["type"],
+  value: unknown,
+): unknown => {
+  if (type === "Choice" && Array.isArray(value)) {
+    return value.length > 0 ? value[0] : undefined;
+  }
+  if (type === "MultiChoice" && value !== undefined && value !== null && !Array.isArray(value)) {
+    return [value];
+  }
+  return value;
+};
+
 export const validateFieldDefinitions = (
   fields: readonly IFormFieldDefinition[],
 ): readonly string[] => {
@@ -42,6 +59,22 @@ export const validateFieldDefinitions = (
       (!field.choices || field.choices.length === 0)
     ) {
       findings.push(`${code || "Trường"} phải có ít nhất một lựa chọn.`);
+    }
+    if (
+      field.type === "Choice" &&
+      field.defaultValue !== undefined &&
+      field.defaultValue !== null &&
+      typeof field.defaultValue !== "string"
+    ) {
+      findings.push(`${code || "Trường"} Choice phải có giá trị mặc định đơn.`);
+    }
+    if (
+      field.type === "MultiChoice" &&
+      field.defaultValue !== undefined &&
+      field.defaultValue !== null &&
+      !Array.isArray(field.defaultValue)
+    ) {
+      findings.push(`${code || "Trường"} MultiChoice phải có giá trị mặc định dạng danh sách.`);
     }
     if (
       field.type === "Choice" &&
