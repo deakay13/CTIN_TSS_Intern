@@ -2,7 +2,6 @@ import * as React from "react";
 
 import { PageState } from "@core/ui/page/PageState";
 import { useToast } from "@core/ui/Toast";
-import type { ISupportAccess } from "@features/supportAccess";
 
 import {
   SlaSectionNavigation,
@@ -17,19 +16,20 @@ import {
   SlaWarningsSection,
 } from "../components/sections";
 import type { ISlaAdministrationDataSource } from "../models/ISlaAdministrationDataSource";
+import type { ISlaRuntimeAccess } from "../models/ISlaRuntimeAccess";
 import { useSlaAdministrationVM } from "../viewmodels/useSlaAdministrationVM";
 import styles from "./SlaManagementPage.module.scss";
 
 export interface ISlaManagementPageProps {
-  actor: ISupportAccess;
+  access: ISlaRuntimeAccess;
   dataSource: ISlaAdministrationDataSource;
 }
 
 export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
-  actor,
+  access,
   dataSource,
 }) => {
-  const vm = useSlaAdministrationVM(actor, dataSource);
+  const vm = useSlaAdministrationVM(access, dataSource);
   const toast = useToast();
   const [active, setActive] = React.useState<SlaSection>("definitions");
   const lastToastError = React.useRef<string>();

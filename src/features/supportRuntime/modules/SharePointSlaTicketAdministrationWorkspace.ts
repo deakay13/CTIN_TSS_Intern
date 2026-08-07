@@ -98,12 +98,14 @@ implements ISlaTicketAdministrationWorkspace {
   }
 
   public async loadAll(): Promise<readonly ITicketSlaAggregate[]> {
-    const [tickets, snapshots, policies, allEvents, projectOptions] = await Promise.all([
+    const startedAt = Date.now();
+    const [tickets, snapshots, policies, allEvents, projectOptions, calendars] = await Promise.all([
       this.tickets.getAll(),
       this.ticketSlas.getAll(),
       this.policies.getAll(),
       this.ticketSlaEvents.getAll ? this.ticketSlaEvents.getAll() : Promise.resolve(undefined),
       this.mappings.getProjectOptions ? this.mappings.getProjectOptions() : Promise.resolve([]),
+      this.calendars ? this.calendars.getAll() : Promise.resolve<readonly IBusinessCalendar[]>([]),
     ]);
     const enrichedTickets = tickets.map((ticket) => this.withProjectName(ticket, projectOptions));
     const ticketsById = new Map<number, ISlaTicketRecord>(
@@ -119,11 +121,17 @@ implements ISlaTicketAdministrationWorkspace {
         .filter((snapshot) => ticketsById.has(snapshot.ticketId))
         .map((snapshot) => snapshot.ticketId),
     );
+    // Calendar definitions are immutable catalog data for this read. Load them
+    // once and let every hydrated snapshot reuse the same map; calling
+    // calendars.getById() inside the ticket loop creates an N+1 waterfall.
+    const calendarById = new Map(calendars.map((calendar) => [calendar.id, calendar]));
+    let fallbackSlaCount = 0;
     const aggregates = await Promise.all(Array.from(ticketIds).map(async (ticketId) => {
       const ticket = ticketsById.get(ticketId);
       const stored = snapshotsByTicketId.get(ticketId);
       if (!stored) return undefined;
-      const snapshot = await this.hydrate(stored, ticket, policies);
+      if (!ticket?.sla) fallbackSlaCount += 1;
+      const snapshot = await this.hydrate(stored, ticket, policies, calendarById);
       const events = snapshot.id
         ? allEvents
           ? allEvents.filter((event: ITicketSlaEvent) => event.ticketSlaId === snapshot.id)
@@ -141,7 +149,20 @@ implements ISlaTicketAdministrationWorkspace {
         })),
       };
     }));
-    return aggregates.filter((item) => !!item) as ITicketSlaAggregate[];
+    const result = aggregates.filter((item) => !!item) as ITicketSlaAggregate[];
+    console.info("[SLA_QUERY_TELEMETRY]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      durationMs: Date.now() - startedAt,
+      rbacRequestCount: 0,
+      ticketSharePointCount: tickets.length,
+      ticketSlaSnapshotCount: snapshots.length,
+      eventSharePointCount: allEvents?.length || 0,
+      scopeFilteredCount: 0,
+      fallbackSlaCount,
+      returnedAggregateCount: result.length,
+      calendarRequestCount: this.calendars ? 1 : 0,
+    }));
+    return result;
   }
 
   private withProjectName(
@@ -211,6 +232,7 @@ implements ISlaTicketAdministrationWorkspace {
     stored: ITicketSlaSnapshot,
     ticket: ISlaTicketRecord | undefined,
     policies: readonly ISlaPolicyAdministrationRecord[],
+    calendarById?: ReadonlyMap<number, IBusinessCalendar>,
   ): Promise<ITicketSlaSnapshot> {
     const hydrated = !ticket ? stored : {
       ...stored,
@@ -235,8 +257,9 @@ implements ISlaTicketAdministrationWorkspace {
     if (!hydrated.policyId) return hydrated;
     const policy = policies.find((candidate) => candidate.id === hydrated.policyId);
     if (!policy) return hydrated;
-    const businessCalendar = policy.businessCalendarId && this.calendars
-      ? await this.calendars.getById(policy.businessCalendarId)
+    const businessCalendar = policy.businessCalendarId
+      ? calendarById?.get(policy.businessCalendarId) ||
+        (this.calendars ? await this.calendars.getById(policy.businessCalendarId) : undefined)
       : undefined;
     const projection = this.applyPersistedDueAt(
       hydrated.projection || this.rehydrateProjection(hydrated, policy, businessCalendar),

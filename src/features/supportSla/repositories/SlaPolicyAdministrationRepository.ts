@@ -103,12 +103,14 @@ implements ISlaPolicyAdministrationRepository {
         // Keep the catalog available while surfacing malformed legacy items in
         // the browser console. Valid rows must not be hidden by one lookup
         // whose display field was changed in SharePoint.
-        console.warn("Ignoring invalid SLA definition item.", {
+        console.warn("[SLA_DEFINITION_INVALID_ITEM]", JSON.stringify({
           id: item.Id,
           slaCode: item.SlaCode,
-          severity: item.SeverityId,
-          error: caught,
-        });
+          item,
+          error: caught instanceof Error
+            ? { name: caught.name, message: caught.message, stack: caught.stack }
+            : String(caught),
+        }));
       }
       return policies;
     }, []);

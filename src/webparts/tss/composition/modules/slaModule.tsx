@@ -1,25 +1,55 @@
 import * as React from "react";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { useAdmAccess } from "@features/supportAccess/ui";
 import type { SlaRouteKey } from "@core/config/tssRoutes/modules/slaRoutes";
+import type { ICurrentUser } from "@core/models";
+import { PageState } from "@core/ui/page/PageState";
 import {
   SlaManagementPage,
-  toSlaSupportAccess,
+  SLA_PERMISSION_ACTION_CODES,
+  SlaRuntimeAccessResolver,
   type ISlaAdministrationDataSource,
+  type ISlaRuntimeAccess,
 } from "@features/supportSla";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 
 interface ISlaPoliciesRouteProps {
   dataSource: ISlaAdministrationDataSource;
+  context: WebPartContext;
+  currentUser: ICurrentUser;
 }
 
-/** Rendered below AdmAccessProvider, so it receives live ADM access. */
-const SlaPoliciesRoute: React.FC<ISlaPoliciesRouteProps> = ({ dataSource }) => {
-  const { access } = useAdmAccess();
-  const slaAccess = React.useMemo(() => toSlaSupportAccess(access), [access]);
+const SlaPoliciesRoute: React.FC<ISlaPoliciesRouteProps> = ({ dataSource, context, currentUser }) => {
+  const resolver = React.useMemo(() => new SlaRuntimeAccessResolver(context), [context]);
+  const [access, setAccess] = React.useState<ISlaRuntimeAccess>();
+  const [failed, setFailed] = React.useState(false);
+  const userEmail = currentUser.email || context.pageContext.user.email || "";
+  React.useEffect(() => {
+    let active = true;
+    setAccess(undefined); setFailed(false);
+    void resolver.resolve(userEmail).then((result) => {
+      if (!result.can(SLA_PERMISSION_ACTION_CODES.view)) {
+        console.warn("[SLA_RUNTIME_ACCESS_DENIED]", JSON.stringify({
+          userEmail: result.context.userEmail,
+          actionCode: SLA_PERMISSION_ACTION_CODES.view,
+          evaluation: result.evaluations[SLA_PERMISSION_ACTION_CODES.view],
+        }));
+      }
+      if (active) setAccess(result);
+    }).catch((caught) => {
+      console.error("[SLA_RUNTIME_ACCESS_ROUTE_FAILED]", JSON.stringify({
+        userEmail: userEmail.trim().toLowerCase(),
+        error: caught instanceof Error ? { name: caught.name, message: caught.message, stack: caught.stack } : String(caught),
+      }));
+      if (active) setFailed(true);
+    });
+    return () => { active = false; };
+  }, [resolver, userEmail]);
+  if (!access && !failed) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập SLA..." />;
+  if (failed || !access?.can(SLA_PERMISSION_ACTION_CODES.view)) return <PageState kind="error" message="Bạn không có quyền truy cập chức năng SLA." />;
 
-  return <SlaManagementPage actor={slaAccess} dataSource={dataSource} />;
+  return <SlaManagementPage access={access} dataSource={dataSource} />;
 };
 
 /**
@@ -28,6 +58,8 @@ const SlaPoliciesRoute: React.FC<ISlaPoliciesRouteProps> = ({ dataSource }) => {
  */
 export const useSlaPageModule = (
   runtime: TssRuntime,
+  context: WebPartContext,
+  currentUser: ICurrentUser,
 ): ITssPageModule<SlaRouteKey> => {
   return React.useMemo(
     () => ({
@@ -36,12 +68,16 @@ export const useSlaPageModule = (
         slaPolicies: (
           <SlaPoliciesRoute
             dataSource={runtime.sla.slaAdministrationDataSource}
+            context={context}
+            currentUser={currentUser}
           />
         ),
       },
     }),
     [
       runtime.sla.slaAdministrationDataSource,
+      context,
+      currentUser,
     ],
   );
 };
