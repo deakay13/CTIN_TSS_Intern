@@ -16,6 +16,7 @@ import type {
 interface ILookupValue {
   Id: number;
   Title?: string;
+  TicketCode?: string;
   SlaCode?: string;
   SlaCodeVersion?: string;
   VersionSLA?: number;
@@ -47,6 +48,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
         "Id",
         "Title",
         "TicketId/Id",
+        "TicketId/TicketCode",
         "SLADefinitionId/Id",
         "SLADefinitionId/SlaCode",
         "SLADefinitionId/SlaCodeVersion",
@@ -133,20 +135,23 @@ export default class TicketSlaRepository extends ListRepository implements ITick
     const state = this.fromSharePointStatus(item[TICKET_SLA_FIELDS.status]);
     const ticket = this.lookup(item[TICKET_SLA_FIELDS.ticketLookup]);
     const policy = this.lookup(item.SLADefinitionId);
-    const project = ticket.ProjectId;
-    const severity = ticket.SeverityId?.SeverityCode;
+    // The live TicketId lookup exposes TicketCode only (per the BA/schema).
+    // Project, severity and milestone actuals belong to TSS_Tickets and are
+    // hydrated by the SLA workspace's single Ticket projection; do not add
+    // unsupported TicketId/ProjectId paths to this query.
+    // TSS_TicketSLA does not contain ProjectId/SeverityId or milestone
+    // actuals. Those values are owned by TSS_Tickets and are hydrated by the
+    // administration workspace from one minimal batch projection.
     return {
       id: Number(item.Id),
       ticketId: ticket.Id || ticketId,
-      ticketCode: String(item.Title || ticketId),
+      ticketCode: String(ticket.TicketCode || item.Title || ticketId),
       policyId: policy.Id,
       policyCode: policy.SlaCode,
       policyVersion: policy.VersionSLA,
       slaCodeVersion: policy.SlaCodeVersion,
-      projectId: project?.Id || 0,
-      projectCode: project?.ProjectCode,
-      projectName: project?.ProjectName,
-      severity: this.toSeverity(severity),
+      projectId: 0,
+      severity: "Medium",
       state,
       persistedDueAt: {
         response: this.date(item[TICKET_SLA_FIELDS.responseDueAt]),
@@ -155,10 +160,6 @@ export default class TicketSlaRepository extends ListRepository implements ITick
         resolution: this.date(item[TICKET_SLA_FIELDS.resolutionDueAt]),
       },
       actuals: {
-        firstResponseAt: this.date(ticket.FirstResponseAt),
-        onsiteAt: this.date(ticket.OnsiteAt),
-        workaroundAt: this.date(ticket.WorkaroundAt),
-        resolvedAt: this.date(ticket.ResolvedAt),
         responseMinutesActual: this.number(item[TICKET_SLA_FIELDS.responseMinutesActual]),
         resolutionMinutesActual: this.number(item[TICKET_SLA_FIELDS.resolutionMinutesActual]),
       },
@@ -174,7 +175,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
       "Id",
       "Title",
       `${lookupField}/Id`,
-      `${lookupField}/Title`,
+      `${lookupField}/TicketCode`,
       "SLADefinitionId/Id",
       "SLADefinitionId/SlaCode",
       "SLADefinitionId/SlaCodeVersion",
