@@ -46,6 +46,7 @@ implements ISlaProjectMappingAdministrationRepository {
         mappings.push({
           id: Number(item.Id),
           projectId: this.lookupId(item.ProjectId),
+          severityId: this.lookupId(item.SeverityId),
           severity: this.severity(item.SeverityId),
           slaDefinitionId: this.lookupId(item.SlaDefinitionId),
           priority: this.positiveNumber(item.Priority, "Priority"),
@@ -86,9 +87,10 @@ implements ISlaProjectMappingAdministrationRepository {
       EffectiveFrom: mapping.effectiveFrom,
       EffectiveTo: mapping.effectiveTo || OPEN_ENDED_EFFECTIVE_TO,
     };
+    const persisted = { ...mapping, severityId };
     if (mapping.id > 0) {
       await this.updateItem(this.listTitle(), mapping.id, values);
-      return { ...mapping };
+      return persisted;
     }
     const created = await this.addItem<{ Id?: number }>(
       this.listTitle(),
@@ -97,7 +99,22 @@ implements ISlaProjectMappingAdministrationRepository {
     if (!created.Id) {
       throw new Error("SharePoint did not return the SLA mapping ID.");
     }
-    return { ...mapping, id: created.Id };
+    return { ...persisted, id: created.Id };
+  }
+
+  public async getProjectDefaultSlaDefinitionId(
+    projectId: number,
+  ): Promise<number | undefined> {
+    const project = await this.getItemById<IMappingItem>(
+      ENV_TSS_PROJECTS_LIST_TITLE,
+      projectId,
+      {
+        select: ["Id", "SlaDefinitionId/Id"],
+        expand: ["SlaDefinitionId"],
+      },
+    );
+    const definitionId = project ? this.lookupId(project.SlaDefinitionId) : 0;
+    return definitionId > 0 ? definitionId : undefined;
   }
 
   private listTitle(): string { if (!ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE) throw new Error("TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE is not configured."); return ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE; }

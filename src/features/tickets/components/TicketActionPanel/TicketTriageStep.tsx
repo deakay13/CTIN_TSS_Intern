@@ -106,7 +106,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
         overrideSlaReason={vm.values.overrideSlaReason}
         sourceProjectCode={projectCodeDisplay}
         status={vm.slaCheckStatus}
-        slaName={vm.slaResolution ? `${vm.slaResolution.policyCode} v${vm.slaResolution.slaCodeVersion}` : undefined}
+        slaName={vm.slaResolution?.slaCodeVersion || vm.slaResolution?.policyCode}
         firstResponseTarget={vm.slaResolution ? `${vm.slaResolution.responseMinutes} phút` : undefined}
         resolutionTarget={vm.slaResolution?.resolutionMinutes ? `${vm.slaResolution.resolutionMinutes} phút` : undefined}
       />

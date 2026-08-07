@@ -127,6 +127,8 @@ export interface IStartTicketSlaInput {
   actor: string;
   priority?: number;
   ticketType?: string;
+  /** Existing TSS_Projects.SlaDefinitionId lookup used when no mapping row matches. */
+  projectDefaultPolicyId?: number;
   policies: readonly ISlaPolicyAdministrationRecord[];
   mappings: readonly ISlaProjectSlaMapping[];
   projectionCalendar?: ISlaProjectionCalendar;

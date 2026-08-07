@@ -157,6 +157,12 @@ export class TicketCommandService implements ITicketCommandService {
     } catch (error) {
       return this.failure("SlaNotConfigured", error instanceof Error ? error.message : "Unable to resolve SLA configuration.");
     }
+    if (preparedSlaSnapshot.state === "NotConfigured" || !preparedSlaSnapshot.policyCode) {
+      return this.failure(
+        "SlaNotConfigured",
+        `No Published SLA Definition maps Project #${draftTicket.projectId} and Severity #${draftTicket.severityId}, including the Project default SLA.`,
+      );
+    }
 
     const ticket: ITicketReadModel = { ...draftTicket, slaSnapshot: preparedSlaSnapshot };
     const created = await this.store.create(ticket);
