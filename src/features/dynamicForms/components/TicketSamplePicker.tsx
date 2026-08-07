@@ -1,5 +1,5 @@
 import * as React from "react";
-import { DefaultButton, Dropdown, MessageBar, MessageBarType, Spinner, SpinnerSize, TextField } from "@fluentui/react";
+import { DefaultButton, Dropdown, Icon, MessageBar, MessageBarType, Spinner, SpinnerSize, TextField } from "@fluentui/react";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
 import styles from "./DynamicForms.module.scss";
 
@@ -54,7 +54,21 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
   }));
 
   return (
-    <div className={styles.ticketPicker}>
+    <div className={styles.ticketPicker} role="group" aria-label="Chọn Ticket thật">
+      <div className={styles.ticketPickerHeader}>
+        <div>
+          <h2 className={styles.ticketPickerTitle}>
+            <Icon iconName="Search" />
+            Chọn Ticket mẫu thật
+          </h2>
+          <p className={styles.ticketPickerHint}>
+            Dữ liệu được đọc trực tiếp từ SharePoint và chỉ dùng cho xem trước.
+          </p>
+        </div>
+        <span className={styles.liveDataBadge}>
+          <Icon iconName="Database" /> SharePoint
+        </span>
+      </div>
       <div className={styles.ticketPickerControls}>
         <div className={styles.ticketPickerSearch}>
           <TextField

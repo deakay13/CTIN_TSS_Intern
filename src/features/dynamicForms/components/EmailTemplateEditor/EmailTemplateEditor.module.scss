@@ -21,6 +21,50 @@
   width: 100%;
 }
 
+.emailTemplateWorkspace {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-sizing: border-box;
+  display: grid;
+  gap: $frm-spacing-lg;
+  max-width: 100%;
+  min-width: 0;
+  padding: $frm-spacing-lg;
+  width: 100%;
+}
+
+.emailTicketWorkspace {
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: $frm-border-radius-md;
+  box-sizing: border-box;
+  display: grid;
+  gap: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
+  padding: $frm-spacing-lg;
+  width: 100%;
+}
+
+.emailTicketWorkspaceHeader {
+  min-width: 0;
+
+  h2 {
+    color: $frm-color-text-primary;
+    font-size: 17px;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  p {
+    color: $frm-color-text-secondary;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: $frm-spacing-xs 0 0;
+  }
+}
+
 .metadataCard {
   @include frm-card;
   box-sizing: border-box;
@@ -340,6 +384,8 @@
 
 @mixin compactEmailEditor {
   .emailFullWidthLayout,
+  .emailTemplateWorkspace,
+  .emailTicketWorkspace,
   .metadataCard,
   .contentEditorCard,
   .editorCard {
@@ -348,6 +394,11 @@
     min-width: 0;
     padding: $frm-spacing-md;
     width: 100%;
+  }
+
+  .emailTemplateWorkspace,
+  .emailTicketWorkspace {
+    padding: $frm-spacing-md;
   }
 
   .editorCard {
