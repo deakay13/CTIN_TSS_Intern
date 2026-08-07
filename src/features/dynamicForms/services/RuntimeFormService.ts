@@ -5,7 +5,11 @@ import type {
   IRuntimeFormContext,
 } from "../models/runtimeForm";
 import { sortFieldDefinitions } from "./policies/fieldConfigurationPolicy";
-import { resolveRuntimeTemplate } from "./policies/runtimeTemplateResolver";
+import {
+  resolveRuntimeTemplate,
+  resolveRuntimeTemplateWithDiagnostics,
+  type IRuntimeTemplateResolutionDiagnostics,
+} from "./policies/runtimeTemplateResolver";
 
 export default class RuntimeFormService {
   public constructor(
@@ -29,5 +33,15 @@ export default class RuntimeFormService {
       ),
     );
     return { template, fields };
+  }
+
+  public async previewResolution(
+    context: IRuntimeFormContext,
+    signal?: AbortSignal,
+  ): Promise<IRuntimeTemplateResolutionDiagnostics> {
+    return resolveRuntimeTemplateWithDiagnostics(
+      await this.templates.list(signal),
+      context,
+    ).diagnostics;
   }
 }

@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
 import type { TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketClosureFormGateway } from "../../contracts/ITicketDependencyGateways";
 import type { TicketManualMilestone } from "../TicketActionPanel/TicketMilestoneForm";
 
 import type { ITicket } from "../../models/ITicket";
@@ -29,7 +30,7 @@ export interface ITicketWorkflowActionsProps {
   onAssign?(assigneeEmail: string): Promise<void> | void;
   onSubmitAssignment?(values: IAssignmentFormValues, expectedVersion?: string): Promise<void> | void;
   onChangeStatus?(status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
-  onResolve?(resolutionSummary: string, rootCauseCode?: string, expectedVersion?: string): Promise<void> | void;
+  onResolve?(resolutionSummary: string, rootCauseCode?: string, expectedVersion?: string, closureFormResponseId?: number): Promise<void> | void;
   onClose?(closureEvidence: string, expectedVersion?: string): Promise<void> | void;
   onApprove?(note?: string, expectedVersion?: string): Promise<void> | void;
   onReject?(reason: string, expectedVersion?: string): Promise<void> | void;
@@ -37,6 +38,7 @@ export interface ITicketWorkflowActionsProps {
   onCancel?(reason: string, expectedVersion?: string): Promise<void> | void;
   onWorklog?(content: string, durationMinutes: number, expectedVersion?: string): Promise<void> | void;
   onMilestone?(milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
+  closureFormGateway?: ITicketClosureFormGateway;
 }
 
 export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
@@ -60,6 +62,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   onCancel,
   onWorklog,
   onMilestone,
+  closureFormGateway,
 }) => {
   const [activeAction, setActiveAction] = React.useState<TicketActionType | undefined>();
   const can = (name: string, fallback: boolean): boolean => capabilities ? Boolean(capabilities[name]) : fallback;
@@ -159,7 +162,8 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         onWorklog={onWorklog ? (_: number | string, content: string, durationMinutes: number, expectedVersion?: string) => onWorklog(content, durationMinutes, expectedVersion) : undefined}
         onMilestone={onMilestone ? (_: number | string, milestone: TicketManualMilestone, expectedVersion?: string) => onMilestone(milestone, expectedVersion) : undefined}
         onChangeStatus={onChangeStatus ? (_: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string) => onChangeStatus(status, note, waitingReason, expectedVersion) : undefined}
-        onResolve={onResolve ? (_: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string) => onResolve(summary, rootCauseCode, expectedVersion) : undefined}
+        onResolve={onResolve ? (_: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string, closureFormResponseId?: number) => onResolve(summary, rootCauseCode, expectedVersion, closureFormResponseId) : undefined}
+        closureFormGateway={closureFormGateway}
         onTriage={onTriage ? (_: number | string, selection: ITicketTriageSelection) => onTriage(selection) : undefined}
         onSubmitTriage={onSubmitTriage ? (_: number | string, values: ITriageFormValues, expectedVersion?: string) => onSubmitTriage(values, expectedVersion) : undefined}
         onSubmitAssignment={onSubmitAssignment ? (_: number | string, values: IAssignmentFormValues, expectedVersion?: string) => onSubmitAssignment(values, expectedVersion) : undefined}

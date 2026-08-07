@@ -1,5 +1,5 @@
 import * as React from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 jest.mock("@core/ui/buttons", () => {
   const ReactRenderer = require("react");
@@ -23,13 +23,38 @@ const ticket: ITicket = {
 describe("TicketResolveForm", () => {
   it("passes the current SharePoint ETag when resolving", async () => {
     const onResolve = jest.fn().mockResolvedValue(undefined);
-    const renderer = create(React.createElement(TicketResolveForm, {
-      ticket,
-      onBack: jest.fn(),
-      onResolve,
-      onSuccess: jest.fn(),
-      onError: jest.fn(),
-    }));
+    const closureFormGateway = {
+      resolveForAction: jest.fn().mockResolvedValue({
+        templateCode: "RESOLVE-DEFAULT",
+        version: 1,
+        name: "Biểu mẫu hoàn tất",
+        action: "Resolve" as const,
+        fields: [],
+      }),
+      validateAndStore: jest.fn().mockResolvedValue({
+        response: {
+          responseId: 91,
+          ticketId: ticket.id,
+          templateCode: "RESOLVE-DEFAULT",
+          version: 1,
+          templateCodeVersion: "RESOLVE-DEFAULT::1",
+          responseSummary: "",
+        },
+        findings: [],
+      }),
+      validate: jest.fn().mockResolvedValue({ valid: true }),
+    };
+    let renderer: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(React.createElement(TicketResolveForm, {
+        ticket,
+        onBack: jest.fn(),
+        onResolve,
+        closureFormGateway,
+        onSuccess: jest.fn(),
+        onError: jest.fn(),
+      }));
+    });
 
     const inputs = renderer.root.findAllByType("input");
     await act(async () => {
@@ -42,6 +67,12 @@ describe("TicketResolveForm", () => {
       await submit?.props.onClick();
     });
 
-    expect(onResolve).toHaveBeenCalledWith(783, "Đã khắc phục", "SOFTWARE_BUG", '"5"');
+    expect(closureFormGateway.validateAndStore).toHaveBeenCalledWith({
+      ticketId: 783,
+      templateCode: "RESOLVE-DEFAULT",
+      version: 1,
+      answers: {},
+    });
+    expect(onResolve).toHaveBeenCalledWith(783, "Đã khắc phục", "SOFTWARE_BUG", '"5"', 91);
   });
 });

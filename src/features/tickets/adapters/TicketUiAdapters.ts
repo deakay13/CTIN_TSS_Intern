@@ -16,6 +16,7 @@ import type {
   ITicketPriorityOption,
   ITicketTypeOption,
   ITicketAttachmentGateway,
+  ITicketClosureFormGateway,
 } from "../contracts/ITicketDependencyGateways";
 import type { SlaState, TicketEventType, TicketSource, TicketStatus } from "@features/supportCore";
 import type { ISupportAccess } from "@features/supportAccess";
@@ -87,6 +88,7 @@ export interface ITicketUiRuntime {
   readonly attachmentGateway?: ITicketAttachmentGateway;
   readonly slaConfigurationGateway?: ITicketSlaConfigurationGateway;
   readonly idGenerator?: () => { correlationId: string; idempotencyKey: string };
+  readonly closureFormGateway?: ITicketClosureFormGateway;
 }
 
 /** Explicit & safe status mapping from Canonical TktStatus to UI TicketStatus */
@@ -110,6 +112,7 @@ export function mapReadModelToTicket(readModel: ITicketReadModel): ITicket {
     requesterEmail: readModel.requesterEmail || "",
     requesterName: readModel.requesterName,
     severityId: readModel.severityId,
+    severityCode: readModel.severityCode,
     supportProjectId: readModel.projectId,
     customerId: readModel.customerId,
     assetId: readModel.deviceId,
@@ -117,6 +120,7 @@ export function mapReadModelToTicket(readModel: ITicketReadModel): ITicket {
     ticketType: readModel.ticketType,
     serialNumber: readModel.serialNumber,
     resolutionSummary: readModel.resolutionSummary,
+    closureFormResponseId: readModel.closureFormResponseId,
     assigneeEmail: readModel.primaryAssigneeId,
     assignedTeamId: readModel.assignedTeamId,
     waitingReason: readModel.waitingReason,

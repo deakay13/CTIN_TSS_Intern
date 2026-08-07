@@ -2,10 +2,6 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import { ENV_TSS_SEVERITY_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
-import {
-  TICKET_SEVERITIES,
-  type TicketSeverity,
-} from "@features/supportCore";
 
 import { SEVERITY_FIELDS } from "../config/supportCatalogSharePointSchema";
 import type { ISeverity, ISeverityRepository } from "../models/ISeverity";
@@ -42,15 +38,15 @@ export default class SeverityRepository
   }
 
   private mapSeverity(item: ISeverityListItem): ISeverity {
+    // SeverityCode is the lookup key (for example SVRT-02); Level is the
+    // business value consumed by SLA/TKT (for example Medium).
+    const level = this.getRequiredString(item, SEVERITY_FIELDS.level);
     const code = this.getRequiredString(item, SEVERITY_FIELDS.code);
-    if (TICKET_SEVERITIES.indexOf(code as TicketSeverity) < 0) {
-      throw new Error(`SeverityCode '${code}' is not supported.`);
-    }
 
     return {
       id: this.getRequiredNumber(item, SEVERITY_FIELDS.id),
-      code: code as TicketSeverity,
-      level: this.getRequiredString(item, SEVERITY_FIELDS.level),
+      code,
+      level,
     };
   }
 

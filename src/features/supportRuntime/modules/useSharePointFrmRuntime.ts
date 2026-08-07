@@ -22,10 +22,15 @@ import SharePointFrmAuthorizationPort from
   "@features/dynamicForms/adapters/authorization/SharePointFrmAuthorizationPort";
 import SharePointFrmScopeCatalogPort from
   "@features/dynamicForms/repositories/SharePointFrmScopeCatalogPort";
-import TemporaryFrmAuthorizationPort from
-  "@features/dynamicForms/adapters/authorization/TemporaryFrmAuthorizationPort";
+import type { IFrmAuthorizationPort } from "@features/dynamicForms/contracts/IFrmAuthorizationPort";
 
 import type { IFrmRuntime } from "./frmRuntimeTypes";
+
+class FailClosedFrmAuthorizationPort implements IFrmAuthorizationPort {
+  public can(): boolean {
+    return false;
+  }
+}
 
 export const useSharePointFrmRuntime = (
   context: WebPartContext,
@@ -38,9 +43,9 @@ export const useSharePointFrmRuntime = (
 
   const dependencies = React.useMemo(() => {
     const authMode = (ENV_TSS_FRM_AUTH_MODE || "real").trim().toLowerCase();
-    const authorization = authMode === "disabled"
-      ? new TemporaryFrmAuthorizationPort()
-      : new SharePointFrmAuthorizationPort(context);
+    const authorization = authMode === "real"
+      ? new SharePointFrmAuthorizationPort(context)
+      : new FailClosedFrmAuthorizationPort();
     const templates = new SharePointFormTemplateRepository(context);
     const responses = new SharePointFormResponseRepository(context);
     const emails = new SharePointEmailTemplateRepository(context);
@@ -51,7 +56,15 @@ export const useSharePointFrmRuntime = (
   React.useEffect(() => {
     let active = true;
     setState({ status: "loading" });
-    void dependencies.authorization.load(currentUser.email)
+    if (dependencies.authMode !== "real") {
+      setState({
+        status: "error",
+        error: "FRM production bị khóa: TSS_FRM_AUTH_MODE phải là real; không sử dụng authorization tạm thời.",
+      });
+      return () => { active = false; };
+    }
+    const authorization = dependencies.authorization as SharePointFrmAuthorizationPort;
+    void authorization.load(currentUser.email)
       .then(() => {
         if (!active) return;
         setState({

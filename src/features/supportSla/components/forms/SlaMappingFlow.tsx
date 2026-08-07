@@ -6,13 +6,13 @@ import { CustomTextField, DropdownField } from "@core/ui/fields";
 import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
 import type { ISlaProjectOption } from "../../models/ISlaProjectCatalog";
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
+import type { TicketSeverity } from "@features/supportCore";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import styles from "./SlaForms.module.scss";
 
 const TODAY = (): string => new Date().toISOString().slice(0, 10);
-const SEVERITY_OPTIONS = ["Critical", "Major", "High", "Medium", "Low"]
-  .map((value) => ({ value, label: value }));
+// Severity values supported by the current TSS severity catalog.
 
 const emptyMapping = (): ISlaProjectSlaMapping => ({
   id: 0,
@@ -29,9 +29,10 @@ export const SlaMappingFlow: React.FC<{
   seed?: ISlaProjectSlaMapping;
   policies: readonly ISlaPolicyAdministrationRecord[];
   projects: readonly ISlaProjectOption[];
+  severityOptions: readonly string[];
   onCancel: () => void;
   onSave: (mapping: ISlaProjectSlaMapping) => Promise<boolean>;
-}> = ({ open, seed, policies, projects, onCancel, onSave }) => {
+}> = ({ open, seed, policies, projects, severityOptions, onCancel, onSave }) => {
   const [step, setStep] = React.useState(0);
   const [mapping, setMapping] = React.useState<ISlaProjectSlaMapping>(
     emptyMapping,
@@ -125,7 +126,7 @@ export const SlaMappingFlow: React.FC<{
           <DropdownField
             disabled={!!seed}
             label="Severity"
-            options={SEVERITY_OPTIONS}
+            options={severityOptions.map((value) => ({ value, label: value }))}
             required
             value={mapping.severity}
             onChange={(value) => updateMapping({

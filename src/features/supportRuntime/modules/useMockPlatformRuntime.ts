@@ -96,6 +96,7 @@ export const useMockPlatformRuntime = (
       activityQuery,
       slaReadGateway,
       capabilitiesGateway,
+      closureFormGateway: undefined,
     }),
     [
       canonicalTicketCommands,

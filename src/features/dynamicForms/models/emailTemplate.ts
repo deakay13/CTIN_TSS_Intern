@@ -78,3 +78,27 @@ export const isSameEmailTemplateIdentity = (
   getEmailTemplateKey(template) === getEmailTemplateKey(identity);
 
 export type EmailVariableValues = Readonly<Record<string, string | undefined>>;
+
+export const emailVariableValuesFromTicket = (
+  ticket: {
+    ticketCode: string;
+    subject: string;
+    statusKey: string;
+    severityCode?: string;
+    requesterEmail?: string;
+    assigneeEmail?: string;
+    resolutionSummary?: string;
+    closureEvidence?: string;
+  },
+): EmailVariableValues => ({
+  TicketNumber: ticket.ticketCode,
+  Summary: ticket.subject,
+  Status: ticket.statusKey,
+  SeverityCode: ticket.severityCode,
+  RequesterEmail: ticket.requesterEmail,
+  AssigneeEmail: ticket.assigneeEmail,
+  ResolutionSummary: ticket.resolutionSummary,
+  ClosureEvidence: ticket.closureEvidence,
+  EscalationLevel: undefined,
+  EscalationReason: undefined,
+});

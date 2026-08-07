@@ -2,6 +2,8 @@ import type {
   IIntakeTicketSourceGateway,
   ITicketAccessGateway,
   ITicketClosureFormGateway,
+  ITicketDynamicFormContext,
+  ITicketDynamicFormSubmission,
   ITicketMasterDataGateway,
   ITicketNotificationGateway,
   ITicketRoutingGateway,
@@ -30,7 +32,15 @@ export class DependencyNotConfiguredError extends Error {
 }
 
 export class NotConfiguredClosureFormGateway implements ITicketClosureFormGateway {
-  public async validate(_ticketId: number, _responseId?: number): Promise<{ valid: boolean; responseId?: number }> {
+  public async resolveForAction(_context: ITicketDynamicFormContext): Promise<never> {
+    throw new DependencyNotConfiguredError("FRM");
+  }
+
+  public async validateAndStore(_input: ITicketDynamicFormSubmission): Promise<never> {
+    throw new DependencyNotConfiguredError("FRM");
+  }
+
+  public async validate(_ticketId: number, _responseId: number): Promise<{ valid: boolean; responseId?: number }> {
     throw new DependencyNotConfiguredError("FRM");
   }
 }

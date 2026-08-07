@@ -1,0 +1,151 @@
+@import "../styles/frmTokens";
+@import "../styles/frmMixins";
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-lg;
+  padding: $frm-spacing-xs 0;
+  width: 100%;
+}
+
+.sectionCard {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
+  padding: $frm-spacing-lg;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  }
+}
+
+.sectionHeader {
+  align-items: center;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  gap: $frm-spacing-sm;
+  padding-bottom: $frm-spacing-sm;
+
+  .sectionTitle {
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    margin: 0;
+    text-transform: uppercase;
+  }
+}
+
+.fieldGrid {
+  display: grid;
+  gap: $frm-spacing-md;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+
+  @media (max-width: $frm-breakpoint-mobile-max) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fieldItem {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+
+  :global(.ms-TextField-fieldGroup),
+  :global(.ms-Dropdown-title) {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    height: 36px;
+    line-height: 34px;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+    &:hover {
+      background-color: #f8fafc;
+      border-color: #0066cc;
+    }
+
+    &:focus,
+    &:focus-within {
+      border-color: #0066cc;
+      box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.15);
+    }
+  }
+
+  :global(.ms-Label) {
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    padding: 0;
+  }
+}
+
+.fieldItemFull {
+  composes: fieldItem;
+  grid-column: 1 / -1;
+}
+
+.helpText {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+
+.actionsRow {
+  align-items: center;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  gap: $frm-spacing-md;
+  justify-content: flex-end;
+  margin-top: $frm-spacing-sm;
+  padding-top: $frm-spacing-lg;
+
+  :global(.ms-Button--primary) {
+    background-color: #0066cc;
+    border: 1px solid #0066cc;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0, 102, 204, 0.22);
+    font-size: 13px;
+    font-weight: 600;
+    height: 38px;
+    padding: 0 20px;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background-color: #0052a3;
+      border-color: #0052a3;
+      box-shadow: 0 4px 10px rgba(0, 102, 204, 0.32);
+      transform: translateY(-1px);
+    }
+  }
+
+  :global(.ms-Button--default) {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 500;
+    height: 38px;
+    padding: 0 18px;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background-color: #f8fafc;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+  }
+}

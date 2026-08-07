@@ -81,6 +81,8 @@ export const useSlaAdministrationVM = (
     React.useState<readonly ISlaProjectSlaMapping[]>([]);
   const [projects, setProjects] =
     React.useState<readonly ISlaProjectOption[]>([]);
+  const [severityOptions, setSeverityOptions] =
+    React.useState<readonly string[]>([]);
   const [ticketSla, setTicketSla] =
     React.useState<ITicketSlaAggregate>(EMPTY_TICKET_SLA);
   const [ticketSlas, setTicketSlas] =
@@ -101,14 +103,24 @@ export const useSlaAdministrationVM = (
       dataSource.getProjectOptions
         ? dataSource.getProjectOptions()
         : Promise.resolve([]),
+      dataSource.loadSeverities
+        ? dataSource.loadSeverities()
+        : Promise.resolve([]),
     ])
-      .then(([snapshot, projectOptions]) => {
+      .then(([snapshot, projectOptions, severities]) => {
         if (disposed) return;
         setPolicies(snapshot.policies);
         setWarnings(snapshot.warnings);
         setCalendars(snapshot.calendars);
         setMappings(snapshot.mappings);
         setProjects(projectOptions);
+        const configuredSeverities = severities as readonly string[];
+        const loadedSeverities = configuredSeverities
+          .map((value) => value.trim())
+          .filter((value, index, values) => !!value && values.indexOf(value) === index);
+        setSeverityOptions(loadedSeverities.length > 0
+          ? loadedSeverities
+          : Array.from(new Set(snapshot.policies.map((item) => item.severity))));
         setTicketSla(snapshot.ticketSla);
         setTicketSlas(snapshot.ticketSlas || [snapshot.ticketSla]);
         setNotificationLogs(snapshot.notificationLogs);
@@ -480,6 +492,7 @@ export const useSlaAdministrationVM = (
     calendars,
     mappings,
     projects,
+    severityOptions,
     ticketSla,
     ticketSlaItems,
     ticketSlaReadModel,

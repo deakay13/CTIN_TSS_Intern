@@ -35,6 +35,8 @@ export interface ISlaRecalculationCatalog {
  */
 export interface ISlaAdministrationDataSource {
   load(): Promise<ISlaAdministrationSnapshot>;
+  /** Reads the configured TSS_Severity lookup (Level is the display value). */
+  loadSeverities?(): Promise<readonly string[]>;
   loadPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]>;
   publishPolicy(
     policy: ISlaPolicyAdministrationRecord,

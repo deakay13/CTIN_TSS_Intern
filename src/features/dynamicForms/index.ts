@@ -3,7 +3,16 @@ export type {
   FrmPermission,
   IFrmAuthorizationPort,
 } from "./contracts/IFrmAuthorizationPort";
-export type { IFrmScopeCatalogPort } from "./contracts/IFrmScopeCatalogPort";
+export type {
+  IFrmScopeCatalogPort,
+  ISampleTicketOption,
+} from "./contracts/IFrmScopeCatalogPort";
+export type {
+  IFrmTicketSample,
+  ITicketSampleQueryInput,
+  ITicketSampleQueryPort,
+} from "./contracts/ITicketSampleQueryPort";
+export { TicketSamplePicker } from "./components/TicketSamplePicker";
 export {
   FRM_MOCK_CAPABILITIES,
   FRM_SHAREPOINT_CAPABILITIES,
@@ -19,6 +28,7 @@ export {
   type EmailVariableValues,
   type IEmailTemplateIdentity,
   type IEmailTemplate,
+  emailVariableValuesFromTicket,
 } from "./models/emailTemplate";
 export {
   FORM_FIELD_TYPES,

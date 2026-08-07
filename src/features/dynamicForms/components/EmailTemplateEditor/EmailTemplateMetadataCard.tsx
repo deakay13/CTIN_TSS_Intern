@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   DefaultButton,
   Dropdown,
+  Icon,
   type IDropdownOption,
   TextField,
 } from "@fluentui/react";
@@ -15,6 +16,7 @@ import {
   FORM_SCOPE_TYPES,
   type FormScopeType,
 } from "../../models/formTemplate";
+import type { IFrmScopeCatalogPort } from "../../contracts/IFrmScopeCatalogPort";
 import type { IFrmFinding } from "../../models/frmFinding";
 import styles from "./EmailTemplateEditor.module.scss";
 import {
@@ -22,11 +24,11 @@ import {
   getFormScopeLabel,
   getTemplateStatusLabel,
 } from "../frmUiLabels";
+import { useScopeCatalogOptions } from "../FormTemplateCatalog/useScopeCatalogOptions";
 
 const scopeOptions: IDropdownOption[] = FORM_SCOPE_TYPES.map((scope) => ({
   key: scope,
   text: getFormScopeLabel(scope),
-  disabled: scope === "TicketType",
 }));
 
 const getStatusClassName = (status: IEmailTemplate["status"]): string => {
@@ -44,6 +46,7 @@ export interface IEmailTemplateMetadataCardProps {
   templates: readonly IEmailTemplate[];
   selected?: IEmailTemplate;
   findings: readonly IFrmFinding[];
+  scopeCatalogPort?: IFrmScopeCatalogPort;
   isDraft: boolean;
   isVariablesExpanded: boolean;
   onSelect(template: IEmailTemplate): void;
@@ -55,6 +58,7 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
   templates,
   selected,
   findings,
+  scopeCatalogPort,
   isDraft,
   isVariablesExpanded,
   onSelect,
@@ -76,18 +80,37 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
     ].filter(Boolean).join(" · "),
   }));
   const scopeType = selected?.scope?.type || "Default";
+  const scopeValueOptions = useScopeCatalogOptions(scopeType, scopeCatalogPort);
   const errorFor = (fieldCode: string): string | undefined => findings
     .find((finding) => finding.fieldCode === fieldCode)?.message;
+
+  React.useEffect(() => {
+    if (!selected || !isDraft || scopeType === "Default") return;
+    const currentValue = selected.scope.valueKey || "";
+    if (scopeValueOptions.some((option) => String(option.key) === currentValue)) return;
+    const firstOption = scopeValueOptions[0];
+    if (firstOption) {
+      onChange({
+        scope: {
+          type: scopeType,
+          valueKey: String(firstOption.key),
+        },
+      });
+    }
+  }, [isDraft, onChange, scopeType, scopeValueOptions, selected]);
 
   return (
     <div className={styles.metadataCard} aria-labelledby="email-template-metadata-title">
       <div className={styles.metadataCardHeader}>
         <div>
-          <h2 id="email-template-metadata-title">Thông tin mẫu email</h2>
+          <h2 id="email-template-metadata-title" className={styles.sectionHeading}>
+            <Icon iconName="Mail" />
+            Thông tin mẫu email
+          </h2>
           <p>Chọn mẫu và xác định phạm vi áp dụng trước khi soạn nội dung.</p>
         </div>
       </div>
-      <div className={styles.metadataRow}>
+      <div className={styles.metadataRow} data-has-scope-value={scopeType !== "Default" ? "true" : "false"}>
         <div className={styles.templateSelectField}>
           <Dropdown
             label="Loại mẫu email"
@@ -114,9 +137,7 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
               onChange({
                 scope: {
                   type: nextScope,
-                  valueKey: nextScope === "Default"
-                    ? undefined
-                    : selected?.scope?.valueKey,
+                  valueKey: undefined,
                 },
               });
             }}
@@ -124,15 +145,19 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
         </div>
         {scopeType !== "Default" && (
           <div className={styles.valueKeyField}>
-            <TextField
+            <Dropdown
               label="Giá trị phạm vi"
               required
-              value={selected?.scope?.valueKey || ""}
-              disabled={!isDraft}
+              options={scopeValueOptions as IDropdownOption[]}
+              selectedKey={selected?.scope?.valueKey || undefined}
+              disabled={!isDraft || scopeValueOptions.length === 0}
               errorMessage={errorFor("ScopeValueKey")}
-              onChange={(_event, value) => onChange({
-                scope: { type: scopeType, valueKey: value || "" },
-              })}
+              onChange={(_event, option) => {
+                if (!option) return;
+                onChange({
+                  scope: { type: scopeType, valueKey: String(option.key) },
+                });
+              }}
             />
           </div>
         )}

@@ -22,6 +22,14 @@ import styles from "../../pages/SlaManagementPage.module.scss";
 
 type PauseDecision = "approve" | "reject" | "resume";
 
+const slaTargetLabel: Record<string, string> = {
+  response: "Phản hồi đầu tiên",
+  onsite: "Làm trực tiếp",
+  workaround: "Khắc phục tạm thời",
+  resolution: "Xử lý hoàn tất",
+  update: "Cập nhật",
+};
+
 export interface ISlaControlPanelProps {
   vm: SlaAdministrationVM;
   /** Pause form state — lifted to parent so footer can host the submit button */
@@ -169,7 +177,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
 
       {/* ── Pause request form ── */}
       <SlaReviewGrid items={vm.ticketSlaReadModel.targets.map((target) => ({
-        label: `${target.target} (${target.targetMinutes} phút)`,
+        label: `${slaTargetLabel[target.target] || target.target} (${target.targetMinutes} phút)`,
         value: `${target.dueAt.toLocaleString()} · còn ${target.remainingMinutes} phút · ${slaStateLabel(target.state)}`,
       }))} />
 

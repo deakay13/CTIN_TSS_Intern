@@ -32,6 +32,10 @@ export const TICKET_FIELDS = {
   deviceSnapshotJson: "DeviceSnapshotJson",
   slaSnapshotJson: "SlaSnapshotJson",
   resolutionSummary: "ResolutionSummary",
+  // Live SharePoint metadata (2026-08-06) uses the lower-case internal name.
+  // The REST write property is the generated `<internalName>Id` lookup key.
+  closureFormResponseLookup: "closureFormResponseId",
+  closureFormResponseLookupId: "closureFormResponseIdId",
   firstResponseAt: "FirstResponseAt",
   onsiteAt: "OnsiteAt",
   workaroundAt: "WorkaroundAt",

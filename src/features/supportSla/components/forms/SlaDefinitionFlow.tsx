@@ -9,14 +9,13 @@ import type {
   ISlaPolicyDraftInput,
   ISlaPublishCommand,
 } from "../../models/ISlaPolicyAdministration";
+import type { TicketSeverity } from "@features/supportCore";
 import { SLA_POLICY_LIFECYCLE_STATUSES } from "../../models/ISlaPolicyAdministration";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import styles from "./SlaForms.module.scss";
 
 const TODAY = (): string => new Date().toISOString().slice(0, 10);
-const SEVERITY_OPTIONS = ["Critical", "Major", "High", "Medium", "Low"]
-  .map((value) => ({ value, label: value }));
 const STATUS_OPTIONS = SLA_POLICY_LIFECYCLE_STATUSES
   .map((value) => ({ value, label: value }));
 
@@ -57,9 +56,10 @@ export const SlaDefinitionFlow: React.FC<{
   open: boolean;
   seed?: ISlaPolicyAdministrationRecord;
   calendars: readonly IBusinessCalendar[];
+  severityOptions: readonly string[];
   onCancel: () => void;
   onPublish: (command: ISlaPublishCommand) => Promise<boolean>;
-}> = ({ open, seed, calendars, onCancel, onPublish }) => {
+}> = ({ open, seed, calendars, severityOptions, onCancel, onPublish }) => {
   const [step, setStep] = React.useState(0);
   const [draft, setDraft] = React.useState<ISlaPolicyDraftInput>(defaultDraft);
   const [isDirty, setIsDirty] = React.useState(false);
@@ -158,11 +158,11 @@ export const SlaDefinitionFlow: React.FC<{
           />
           <DropdownField
             label="Severity"
-            options={SEVERITY_OPTIONS}
+            options={severityOptions.map((value) => ({ value, label: value }))}
             required
             value={draft.severity}
             onChange={(value) => updateDraft({
-              severity: value as ISlaPolicyDraftInput["severity"],
+              severity: value as TicketSeverity,
             })}
           />
           <CustomTextField
@@ -212,10 +212,10 @@ export const SlaDefinitionFlow: React.FC<{
 
       {step === 1 && (
         <div className={styles.formGrid}>
-          <CustomTextField label="First response (phút)" required type="number" value={String(draft.responseMinutes)} onChange={(value) => updateDraft({ responseMinutes: Number(value) })} />
-          <CustomTextField label="Resolution (phút)" required type="number" value={String(draft.resolutionMinutes || "")} onChange={(value) => updateDraft({ resolutionMinutes: Number(value) })} />
-          <CustomTextField label="Onsite (phút)" type="number" value={String(draft.onsiteMinutes || "")} onChange={(value) => updateDraft({ onsiteMinutes: Number(value) || undefined })} />
-          <CustomTextField label="Workaround (phút)" type="number" value={String(draft.workaroundMinutes || "")} onChange={(value) => updateDraft({ workaroundMinutes: Number(value) || undefined })} />
+          <CustomTextField label="Phản hồi đầu tiên (phút)" required type="number" value={String(draft.responseMinutes)} onChange={(value) => updateDraft({ responseMinutes: Number(value) })} />
+          <CustomTextField label="Xử lý hoàn tất (phút)" required type="number" value={String(draft.resolutionMinutes || "")} onChange={(value) => updateDraft({ resolutionMinutes: Number(value) })} />
+          <CustomTextField label="Làm trực tiếp (phút)" type="number" value={String(draft.onsiteMinutes || "")} onChange={(value) => updateDraft({ onsiteMinutes: Number(value) || undefined })} />
+          <CustomTextField label="Khắc phục tạm thời (phút)" type="number" value={String(draft.workaroundMinutes || "")} onChange={(value) => updateDraft({ workaroundMinutes: Number(value) || undefined })} />
           <CustomTextField label="Chu kỳ cập nhật (phút)" type="number" value={String(draft.updateMinutes || "")} onChange={(value) => updateDraft({ updateMinutes: Number(value) || undefined })} />
         </div>
       )}
@@ -259,21 +259,21 @@ export const SlaDefinitionFlow: React.FC<{
             value: draft.isDefault ? "Có" : "Không",
           },
           {
-            label: "First response",
+            label: "Phản hồi đầu tiên",
             value: `${draft.responseMinutes} phút`,
           },
           {
-            label: "Resolution",
+            label: "Xử lý hoàn tất",
             value: `${draft.resolutionMinutes} phút`,
           },
           {
-            label: "Onsite",
+            label: "Làm trực tiếp",
             value: draft.onsiteMinutes
               ? `${draft.onsiteMinutes} phút`
               : "Không áp dụng",
           },
           {
-            label: "Workaround",
+            label: "Khắc phục tạm thời",
             value: draft.workaroundMinutes
               ? `${draft.workaroundMinutes} phút`
               : "Không áp dụng",

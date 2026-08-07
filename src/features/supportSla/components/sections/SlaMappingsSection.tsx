@@ -56,7 +56,7 @@ export const SlaMappingsSection: React.FC<{
     },
     {
       id: "sla",
-      title: "Bản chụp SLA",
+      title: "Áp dụng SLA",
       width: "170px",
       render: (mapping) => {
         const policy = vm.policies.find((item) =>
@@ -169,6 +169,7 @@ export const SlaMappingsSection: React.FC<{
         open={formOpen}
         policies={vm.policies}
         projects={vm.projects}
+        severityOptions={vm.severityOptions}
         seed={seed}
       />
     </>

@@ -18,6 +18,7 @@ import {
   TicketSlaEventRepository,
   TicketSlaRepository,
 } from "@features/supportSla";
+import { SeverityRepository } from "@features/supportCatalog";
 import { useMockSlaPolicySnapshot } from "../useMockSlaPolicySnapshot";
 import type { ISlaRuntime } from "./useMockSlaRuntime";
 import SharePointSlaTicketAdministrationWorkspace from "./SharePointSlaTicketAdministrationWorkspace";
@@ -105,6 +106,7 @@ export const useHybridSlaRuntime = (
       mappings: mappingRepository,
       ticketWorkspace: ticketSlaWorkspace,
       notifications: new SharePointSlaNotificationRepository(context),
+      severities: new SeverityRepository(context),
     });
   }, [calendarRepository, context, mappingRepository, policyRepository, ticketSlaWorkspace]);
 

@@ -127,11 +127,11 @@ const SlaMilestoneSummary: React.FC<{ ticket: ITicket }> = ({ ticket }) => {
   const snapshot = ticket.slaSnapshot;
   if (!snapshot) return null;
   const rows: readonly ISlaMilestoneRow[] = [
-    { label: "First Response", dueAt: snapshot.responseDueAt, actualAt: ticket.firstResponseAt },
-    { label: "Onsite", dueAt: snapshot.onsiteDueAt, actualAt: ticket.onsiteAt },
-    { label: "Workaround", dueAt: snapshot.workaroundDueAt, actualAt: ticket.workaroundAt },
-    { label: "Resolution", dueAt: snapshot.resolutionDueAt, actualAt: ticket.resolvedAt },
-    { label: "Closed", actualAt: ticket.closedAt },
+    { label: "Phản hồi đầu tiên", dueAt: snapshot.responseDueAt, actualAt: ticket.firstResponseAt },
+    { label: "Làm trực tiếp", dueAt: snapshot.onsiteDueAt, actualAt: ticket.onsiteAt },
+    { label: "Khắc phục tạm thời", dueAt: snapshot.workaroundDueAt, actualAt: ticket.workaroundAt },
+    { label: "Xử lý hoàn tất", dueAt: snapshot.resolutionDueAt, actualAt: ticket.resolvedAt },
+    { label: "Đóng phiếu", actualAt: ticket.closedAt },
   ];
   const formatDate = (value?: Date): string => value ? value.toLocaleString("vi-VN") : "—";
   const getStatus = (row: ISlaMilestoneRow): string => {
@@ -148,10 +148,10 @@ const SlaMilestoneSummary: React.FC<{ ticket: ITicket }> = ({ ticket }) => {
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
           <thead>
             <tr>
-              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Milestone</th>
-              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Target</th>
-              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Actual</th>
-              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Status</th>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Mốc SLA</th>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Hạn xử lý</th>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Thực tế</th>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Trạng thái</th>
             </tr>
           </thead>
           <tbody>

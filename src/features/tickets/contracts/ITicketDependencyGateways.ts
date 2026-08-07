@@ -109,8 +109,76 @@ export interface ITicketSlaGateway {
   resume(ticketId: number, occurredAt: Date): Promise<void>;
 }
 
+export type TicketDynamicFormAction = "Resolve" | "Close" | "Approve";
+export type TicketDynamicFormValue =
+  | string
+  | number
+  | boolean
+  | readonly string[]
+  | null;
+export type TicketDynamicFormAnswers = Readonly<Record<string, TicketDynamicFormValue>>;
+
+export interface ITicketDynamicFormField {
+  readonly fieldCode: string;
+  readonly label: string;
+  readonly type: "SingleLine" | "MultipleLines" | "Choice" | "MultiChoice" | "Number" | "DateTime" | "YesNo" | "User" | "Url" | "AttachmentLink";
+  readonly required: boolean;
+  readonly defaultValue?: TicketDynamicFormValue;
+  readonly choices?: readonly string[];
+  readonly helpText?: string;
+}
+
+export interface ITicketDynamicFormContext {
+  readonly ticketId: number;
+  readonly action: TicketDynamicFormAction;
+  readonly customerKey?: string;
+  readonly projectKey?: string;
+  readonly ticketTypeKey?: string;
+  readonly severityCode?: string;
+  readonly statusKey?: string;
+}
+
+export interface ITicketResolvedDynamicForm {
+  readonly templateCode: string;
+  readonly version: number;
+  readonly name: string;
+  readonly action: TicketDynamicFormAction;
+  readonly fields: readonly ITicketDynamicFormField[];
+}
+
+export interface ITicketDynamicFormSubmission {
+  readonly ticketId: number;
+  readonly templateCode: string;
+  readonly version: number;
+  readonly answers: TicketDynamicFormAnswers;
+}
+
+export interface ITicketStoredFormResponse {
+  readonly responseId: number;
+  readonly ticketId: number;
+  readonly templateCode: string;
+  readonly version: number;
+  readonly templateCodeVersion: string;
+  readonly responseSummary: string;
+}
+
+export interface ITicketDynamicFormFinding {
+  readonly fieldCode?: string;
+  readonly code: string;
+  readonly message: string;
+}
+
 export interface ITicketClosureFormGateway {
-  validate(ticketId: number, responseId?: number): Promise<{ valid: boolean; responseId?: number }>;
+  resolveForAction(context: ITicketDynamicFormContext): Promise<ITicketResolvedDynamicForm>;
+  validateAndStore(input: ITicketDynamicFormSubmission): Promise<{
+    response?: ITicketStoredFormResponse;
+    findings: readonly ITicketDynamicFormFinding[];
+  }>;
+  validate(
+    ticketId: number,
+    responseId: number,
+    action?: TicketDynamicFormAction,
+  ): Promise<{ valid: boolean; responseId?: number; templateCodeVersion?: string }>;
   getTemplate?(ticketId: number): Promise<{ code: string; version: number; fields: readonly { code: string; label: string; required: boolean }[] }>;
   getResponse?(ticketId: number): Promise<{ responseId: number; valid: boolean; summary?: string } | undefined>;
 }

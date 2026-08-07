@@ -103,7 +103,7 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     if (input.ticketType) filters.push(`TicketType eq ${quote(input.ticketType)}`);
     if (input.search?.trim()) {
       const search = quote(input.search.trim());
-      filters.push(`(substringof(${search},TicketCode) eq true or substringof(${search},Subject) eq true or substringof(${search},RequesterEmail) eq true or substringof(${search},CustomerCode) eq true or substringof(${search},ProjectCode) eq true or substringof(${search},DeviceCode) eq true or substringof(${search},SerialNumber) eq true)`);
+      filters.push(`(substringof(${search},TicketCode) or substringof(${search},Subject) or substringof(${search},RequesterEmail) or substringof(${search},CustomerCode) or substringof(${search},ProjectCode) or substringof(${search},DeviceCode) or substringof(${search},SerialNumber))`);
     }
     if (input.createdFrom) filters.push(`Created ge datetime'${input.createdFrom.toISOString()}'`);
     if (input.createdTo) filters.push(`Created le datetime'${input.createdTo.toISOString()}'`);

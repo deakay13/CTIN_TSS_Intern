@@ -162,8 +162,10 @@ export const useEmailTemplateVM = ({
     if (selected) {
       const nextFindings = await validateSelected();
       if (hasBlockingFindings(nextFindings)) return false;
-      return !!await runMutation(() =>
-        service.publish(getEmailTemplateIdentity(selected)));
+      return !!await runMutation(async () => {
+        const savedDraft = await service.saveDraft(selected);
+        return service.publish(getEmailTemplateIdentity(savedDraft));
+      });
     }
     return false;
   }, [runMutation, selected, service, validateSelected]);

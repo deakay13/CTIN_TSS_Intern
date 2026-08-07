@@ -157,8 +157,37 @@ export class MockTicketNotificationGateway implements ITicketNotificationGateway
 
 export class MockTicketClosureFormGateway implements ITicketClosureFormGateway {
   public readonly submitted = new Map<number, number>();
-  public async validate(ticketId: number, responseId?: number): Promise<{ valid: boolean; responseId?: number }> {
-    if (ticketId > 0 && responseId && responseId > 0) this.submitted.set(ticketId, responseId);
+  public async resolveForAction(_context: import("../../contracts/ITicketDependencyGateways").ITicketDynamicFormContext): Promise<import("../../contracts/ITicketDependencyGateways").ITicketResolvedDynamicForm> {
+    return {
+      templateCode: "MOCK-CLOSURE",
+      version: 1,
+      name: "Mock closure form",
+      action: "Resolve" as const,
+      fields: [],
+    };
+  }
+
+  public async validateAndStore(input: import("../../contracts/ITicketDependencyGateways").ITicketDynamicFormSubmission): Promise<{
+    response?: import("../../contracts/ITicketDependencyGateways").ITicketStoredFormResponse;
+    findings: readonly import("../../contracts/ITicketDependencyGateways").ITicketDynamicFormFinding[];
+  }> {
+    const responseId = input.ticketId > 0 ? input.ticketId : 0;
+    if (responseId > 0) this.submitted.set(input.ticketId, responseId);
+    return {
+      response: responseId > 0 ? {
+        responseId,
+        ticketId: input.ticketId,
+        templateCode: input.templateCode,
+        version: input.version,
+        templateCodeVersion: `${input.templateCode}-v${input.version}`,
+        responseSummary: "",
+      } : undefined,
+      findings: [],
+    };
+  }
+
+  public async validate(ticketId: number, responseId: number): Promise<{ valid: boolean; responseId?: number }> {
+    if (ticketId > 0 && responseId > 0) this.submitted.set(ticketId, responseId);
     return { valid: ticketId > 0 && !!responseId && responseId > 0, responseId };
   }
 }

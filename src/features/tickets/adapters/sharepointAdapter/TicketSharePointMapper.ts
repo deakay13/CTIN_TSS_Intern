@@ -25,6 +25,7 @@ export const TICKET_EXPAND_FIELDS = [
   TICKET_FIELDS.severityLookup,
   TICKET_FIELDS.assignedTeamLookup,
   TICKET_FIELDS.primaryAssignee,
+  TICKET_FIELDS.closureFormResponseLookup,
 ] as const;
 
 export const STANDARD_TICKET_SELECT_FIELDS = [
@@ -45,6 +46,7 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.ticketType,
   TICKET_FIELDS.approvalStatus,
   TICKET_FIELDS.resolutionSummary,
+  TICKET_FIELDS.closureFormResponseLookupId,
   TICKET_FIELDS.firstResponseAt,
   TICKET_FIELDS.onsiteAt,
   TICKET_FIELDS.workaroundAt,
@@ -56,15 +58,16 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.severityLookupId,
   TICKET_FIELDS.assignedTeamLookupId,
   `${TICKET_FIELDS.customerLookup}/Id`,
-  `${TICKET_FIELDS.customerLookup}/Title`,
+  `${TICKET_FIELDS.customerLookup}/CustomerCode`,
   `${TICKET_FIELDS.projectLookup}/Id`,
-  `${TICKET_FIELDS.projectLookup}/Title`,
+  `${TICKET_FIELDS.projectLookup}/ProjectCode`,
   `${TICKET_FIELDS.deviceLookup}/Id`,
-  `${TICKET_FIELDS.deviceLookup}/Title`,
+  `${TICKET_FIELDS.deviceLookup}/DeviceCode`,
   `${TICKET_FIELDS.severityLookup}/Id`,
-  `${TICKET_FIELDS.severityLookup}/Title`,
+  `${TICKET_FIELDS.severityLookup}/SeverityCode`,
   `${TICKET_FIELDS.assignedTeamLookup}/Id`,
-  `${TICKET_FIELDS.assignedTeamLookup}/Title`,
+  `${TICKET_FIELDS.assignedTeamLookup}/TeamCode`,
+  `${TICKET_FIELDS.closureFormResponseLookup}/Id`,
   `${TICKET_FIELDS.primaryAssignee}/Id`,
   `${TICKET_FIELDS.primaryAssignee}/EMail`,
   `${TICKET_FIELDS.primaryAssignee}/Title`,
@@ -106,6 +109,11 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     item[TICKET_FIELDS.assignedTeamLookupId],
   );
   const severityId = optionalLookupId(item[TICKET_FIELDS.severityLookup], item[TICKET_FIELDS.severityLookupId]);
+  const severityLookup = lookupObject(item[TICKET_FIELDS.severityLookup]);
+  const closureFormResponseId = optionalLookupId(
+    item[TICKET_FIELDS.closureFormResponseLookup],
+    item[TICKET_FIELDS.closureFormResponseLookupId],
+  );
   const customerCode = optionalText(item[TICKET_FIELDS.customerCode]);
   const projectCode = optionalText(item[TICKET_FIELDS.projectCode]);
   const deviceCode = optionalText(item[TICKET_FIELDS.deviceCode]);
@@ -129,28 +137,30 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     projectId,
     deviceId,
     severityId,
+    severityCode: optionalText(severityLookup?.SeverityCode),
     priority: optionalText(item[TICKET_FIELDS.priority]),
     ticketType: optionalText(item[TICKET_FIELDS.ticketType]),
     serialNumber,
     assignedTeamId,
     primaryAssigneeId: personEmail(item[TICKET_FIELDS.primaryAssignee]),
     resolutionSummary: optionalText(item[TICKET_FIELDS.resolutionSummary]),
+    closureFormResponseId,
     customerSnapshot: parseSnapshot(item[TICKET_FIELDS.customerSnapshotJson], TICKET_FIELDS.customerSnapshotJson) || {
       id: customerId,
-      code: customerCode || optionalText(customerLookup?.Title),
-      name: optionalText(customerLookup?.Title),
+      code: customerCode || optionalText(customerLookup?.CustomerCode),
+      name: optionalText(customerLookup?.CustomerCode),
     },
     projectSnapshot: parseSnapshot(item[TICKET_FIELDS.projectSnapshotJson], TICKET_FIELDS.projectSnapshotJson) || {
       id: projectId,
-      code: projectCode || optionalText(projectLookup?.Title),
-      name: optionalText(projectLookup?.Title),
+      code: projectCode || optionalText(projectLookup?.ProjectCode),
+      name: optionalText(projectLookup?.ProjectCode),
     },
     deviceSnapshot: deviceId
       ? parseSnapshot(item[TICKET_FIELDS.deviceSnapshotJson], TICKET_FIELDS.deviceSnapshotJson) || {
           id: deviceId,
-          code: deviceCode || optionalText(deviceLookup?.Title),
+          code: deviceCode || optionalText(deviceLookup?.DeviceCode),
           serialNumber,
-          name: optionalText(deviceLookup?.Title),
+          name: optionalText(deviceLookup?.DeviceCode),
         }
       : undefined,
     slaSnapshot: parseSlaSnapshot(item[TICKET_FIELDS.slaSnapshotJson]),
@@ -188,7 +198,7 @@ export function mapSharePointTickets(items: readonly TicketListItem[]): readonly
   return tickets;
 }
 
-function lookupObject(value: unknown): { Id?: number; Title?: string } | undefined {
+function lookupObject(value: unknown): { Id?: number; Title?: string; CustomerCode?: string; ProjectCode?: string; DeviceCode?: string; SeverityCode?: string; TeamCode?: string } | undefined {
   return value && typeof value === "object" ? value as { Id?: number; Title?: string } : undefined;
 }
 

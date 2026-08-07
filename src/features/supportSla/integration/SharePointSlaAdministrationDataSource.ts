@@ -73,6 +73,7 @@ export interface ISharePointSlaAdministrationRepositories {
   mappings: ISlaProjectMappingAdministrationRepository;
   ticketWorkspace: ISlaTicketAdministrationWorkspace;
   notifications: ISlaNotificationRepository;
+  severities?: { list(): Promise<readonly { level: string }[]> };
 }
 
 /**
@@ -122,6 +123,13 @@ implements ISlaAdministrationDataSource {
 
   public loadPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]> {
     return this.repositories.policies.getAll();
+  }
+
+  public async loadSeverities(): Promise<readonly string[]> {
+    if (!this.repositories.severities) return [];
+    return (await this.repositories.severities.list())
+      .map((item) => item.level.trim())
+      .filter(Boolean);
   }
 
   public publishPolicy(

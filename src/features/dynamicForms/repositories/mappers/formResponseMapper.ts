@@ -34,8 +34,9 @@ export const mapFormResponseItem = (
   item: SharePointItem,
 ): IFormResponse => {
   const itemId = item[FORM_RESPONSE_FIELDS.id];
-  const ticketId = item[FORM_RESPONSE_FIELDS.ticketId];
-  if (typeof itemId !== "number" || typeof ticketId !== "number") {
+  const ticketLookup = item[FORM_RESPONSE_FIELDS.ticketId];
+  const ticketId = lookupId(ticketLookup, item[`${FORM_RESPONSE_FIELDS.ticketId}Id`]);
+  if (typeof itemId !== "number" || ticketId === undefined) {
     throw new Error("Dữ liệu phản hồi thiếu định danh.");
   }
   let identity: ReturnType<typeof parseTemplateCodeVersionKey>;
@@ -62,3 +63,15 @@ export const mapFormResponseItem = (
     submittedAt: new Date(created).toISOString(),
   };
 };
+
+function lookupId(value: unknown, fallback: unknown): number | undefined {
+  const objectValue = value && typeof value === "object"
+    ? value as { Id?: unknown }
+    : undefined;
+  const candidate = objectValue?.Id ?? fallback;
+  if (typeof candidate === "number" && candidate > 0) return candidate;
+  if (typeof candidate === "string" && candidate.trim() && Number(candidate) > 0) {
+    return Number(candidate);
+  }
+  return undefined;
+}

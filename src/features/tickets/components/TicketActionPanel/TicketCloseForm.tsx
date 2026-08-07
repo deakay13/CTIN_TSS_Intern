@@ -22,6 +22,7 @@ export const TicketCloseForm: React.FC<ITicketCloseFormProps> = ({
   const [closeNote, setCloseNote] = React.useState("");
   const [showConfirm, setShowConfirm] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const hasClosureResponse = Number.isInteger(ticket.closureFormResponseId) && (ticket.closureFormResponseId || 0) > 0;
 
   const handleSubmit = async (): Promise<void> => {
     if (!onCloseTicket) return;
@@ -41,10 +42,15 @@ export const TicketCloseForm: React.FC<ITicketCloseFormProps> = ({
     <div className={styles.formBox}>
       <h4>Đóng phiếu yêu cầu</h4>
       <div className={styles.fieldBlock}>
+        <div className={styles.helperText}>
+          {hasClosureResponse
+            ? `Biểu mẫu FRM đã lưu (response #${ticket.closureFormResponseId}) và sẽ được kiểm tra lại trước khi đóng.`
+            : "Ticket chưa có response biểu mẫu FRM hợp lệ. Hãy hoàn tất bước Resolve trước khi đóng."}
+        </div>
         <label className={styles.fieldLabel}>Ghi chú / Bằng chứng đóng yêu cầu</label>
         <input
           className={styles.textInput}
-          disabled={isSubmitting}
+          disabled={isSubmitting || !hasClosureResponse}
           onChange={(e) => setCloseNote(e.target.value)}
           placeholder="Nhập ghi chú đóng phiếu..."
           type="text"
@@ -54,7 +60,7 @@ export const TicketCloseForm: React.FC<ITicketCloseFormProps> = ({
       <div className={styles.stickyFooter}>
         <ActionButton iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
         <ActionButton
-          disabled={isSubmitting}
+          disabled={isSubmitting || !hasClosureResponse}
           iconName="Lock"
           label="Xác nhận đóng phiếu"
           onClick={() => setShowConfirm(true)}

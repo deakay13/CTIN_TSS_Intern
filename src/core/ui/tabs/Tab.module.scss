@@ -116,3 +116,9 @@ $hover: #f9fafb;
   will-change: transform, width;
   transition: transform 220ms ease, width 220ms ease, opacity 120ms ease;
 }
+
+.tabIcon {
+  margin-right: 7px;
+  font-size: 15px;
+  vertical-align: -1px;
+}

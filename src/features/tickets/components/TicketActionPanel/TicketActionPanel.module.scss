@@ -595,6 +595,11 @@
 .textArea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; box-sizing: border-box; resize: vertical; font-family: inherit; }
 .validationError { margin: 0; color: #b91c1c; font-size: 12px; }
 .helperText { margin: 0; color: #64748b; font-size: 12px; }
+.dynamicFormBox { display: grid; gap: 12px; padding: 14px; border: 1px solid #dbeafe; border-radius: 10px; background: #f8fbff; }
+.dynamicFormHeader { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dynamicFormHeader span { color: #64748b; font-size: 12px; }
+.dynamicFormToggle { display: grid; gap: 4px; }
+.formError { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 12px; }
 
 /* Sticky Footer */
 .stickyFooter {

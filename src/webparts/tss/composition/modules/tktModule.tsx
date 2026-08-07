@@ -104,6 +104,7 @@ export const useTktPageModule = (
             dataSource={queueDataSource}
             actionPanelProps={{
               catalogAdapter: platform.ticketCatalogAdapter,
+              closureFormGateway: ticketUiRuntime.closureFormGateway,
               onSubmitTriage: async (ticketId, values, expectedVersion) => {
                 await ticketCommands.triage({
                   ticketId: Number(ticketId),
@@ -134,12 +135,13 @@ export const useTktPageModule = (
                   waitingReason: waitingReason ? waitingReason as TktWaitingReason : undefined,
                 });
               },
-              onResolve: async (ticketId, resolutionSummary, rootCauseCode, expectedVersion) => {
+              onResolve: async (ticketId, resolutionSummary, rootCauseCode, expectedVersion, closureFormResponseId) => {
                 await ticketCommands.resolve({
                   ticketId: Number(ticketId),
                   ...commandMeta(`tkt-resolve-${ticketId}-${Date.now()}`, expectedVersion),
                   resolutionSummary,
                   rootCauseCode: rootCauseCode || undefined,
+                  closureFormResponseId: Number(closureFormResponseId),
                 });
               },
               onCloseTicket: async (ticketId, closureNote, expectedVersion) => {
@@ -243,11 +245,13 @@ export const useTktPageModule = (
                 reason: note,
                 waitingReason: waitingReason ? waitingReason as TktWaitingReason : undefined,
               }),
-              onResolve: async (resolutionSummary, rootCauseCode, expectedVersion) => ticketCommands.resolve({
+              closureFormGateway: ticketUiRuntime.closureFormGateway,
+              onResolve: async (resolutionSummary, rootCauseCode, expectedVersion, closureFormResponseId) => ticketCommands.resolve({
                 ticketId,
                 ...commandMeta(`tkt-resolve-${ticketId}-${Date.now()}`, expectedVersion),
                 resolutionSummary,
                 rootCauseCode: rootCauseCode || undefined,
+                closureFormResponseId: Number(closureFormResponseId),
               }),
               onClose: async (closureNote, expectedVersion) => ticketCommands.close({
                 ticketId,

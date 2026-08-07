@@ -106,7 +106,7 @@ export const TICKET_SOURCES = [
 ] as const;
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 
-export const TICKET_SEVERITIES = ["Low", "Medium", "High", "Major", "Critical"] as const;
+export const TICKET_SEVERITIES = ["Low", "Medium", "High", "Major", "Critical", "Normal"] as const;
 export type TicketSeverity = (typeof TICKET_SEVERITIES)[number];
 
 export const TICKET_STATUSES = [
