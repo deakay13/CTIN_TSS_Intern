@@ -74,7 +74,7 @@ implements ISlaWarningPolicyRepository {
       top: 2,
     });
     if (duplicate.items.some((item) => item.Id !== warning.id)) {
-      throw new Error("A warning rule with the same SLA, milestone and action already exists.");
+      throw new Error("Đã tồn tại quy tắc cảnh báo cùng SLA, mốc thời gian và hành động.");
     }
     const values = {
       Title: this.key(warning),
@@ -120,19 +120,19 @@ implements ISlaWarningPolicyRepository {
 
   private validate(warning: ISlaWarningPolicyDefinition): void {
     if (warning.slaDefinitionId <= 0) {
-      throw new Error("Warning policy requires an SLA definition.");
+      throw new Error("Chính sách cảnh báo phải chọn SLA.");
     }
     if (warning.thresholdPercent === undefined && warning.thresholdMinutes === undefined) {
-      throw new Error("Warning policy requires a threshold.");
+      throw new Error("Chính sách cảnh báo phải có ngưỡng.");
     }
     if (warning.thresholdPercent !== undefined && warning.thresholdMinutes !== undefined) {
-      throw new Error("Warning policy requires exactly one threshold type.");
+      throw new Error("Chính sách cảnh báo phải chọn đúng một loại ngưỡng.");
     }
     if (
       warning.thresholdPercent !== undefined &&
       (warning.thresholdPercent <= 0 || warning.thresholdPercent > 100)
     ) {
-      throw new Error("Warning threshold percent must be between 0 and 100.");
+      throw new Error("Ngưỡng phần trăm cảnh báo phải nằm trong khoảng từ 0 đến 100.");
     }
   }
 

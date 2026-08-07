@@ -31,15 +31,15 @@ export default class SlaControlWorkflowService {
     this.requireAggregateOpen(aggregate);
     this.requireProjection(aggregate);
     this.requireNotTerminal(input.ticketStatus);
-    this.requireRole(input.actor, ["SupportEngineer", "TeamLead", "SlaAdmin"], "request an SLA pause");
+    this.requireRole(input.actor, ["SupportEngineer", "TeamLead", "SlaAdmin"], "gửi yêu cầu tạm dừng SLA");
     if (PAUSE_STATUSES.indexOf(input.ticketStatus) < 0) {
-      throw new Error("Ticket status does not allow an SLA pause request.");
+      throw new Error("Trạng thái Ticket hiện tại không cho phép gửi yêu cầu tạm dừng SLA.");
     }
-    if (!input.reason.trim()) throw new Error("SLA pause reason is required.");
+    if (!input.reason.trim()) throw new Error("Vui lòng nhập lý do tạm dừng SLA.");
     if (input.occurredAt < aggregate.snapshot.projection!.startedAt) {
-      throw new Error("SLA pause request cannot precede SLA start.");
+      throw new Error("Thời điểm yêu cầu tạm dừng không được trước thời điểm SLA bắt đầu.");
     }
-    if (aggregate.snapshot.activePause) throw new Error("Ticket SLA already has an active pause request.");
+    if (aggregate.snapshot.activePause) throw new Error("Ticket SLA đã có một yêu cầu tạm dừng đang xử lý.");
     const pause: ISlaPauseRecord = {
       requestKey: [aggregate.snapshot.ticketId, "pause", input.occurredAt.toISOString()].join(":"),
       status: "PendingApproval",
@@ -60,9 +60,9 @@ export default class SlaControlWorkflowService {
     this.requireAggregateOpen(aggregate);
     const projection = this.requireProjection(aggregate);
     const pause = this.requirePendingPause(aggregate);
-    this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "approve an SLA pause");
-    if (pause.requestedBy.id === input.actor.id) throw new Error("Pause requester cannot approve the same request.");
-    if (input.occurredAt < pause.requestedAt) throw new Error("Pause approval cannot precede the request.");
+    this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "phê duyệt yêu cầu tạm dừng SLA");
+    if (pause.requestedBy.id === input.actor.id) throw new Error("Người gửi yêu cầu không được tự phê duyệt yêu cầu đó.");
+    if (input.occurredAt < pause.requestedAt) throw new Error("Thời điểm phê duyệt không được trước thời điểm gửi yêu cầu.");
     const approved: ISlaPauseRecord = {
       ...pause,
       status: "Approved",
@@ -93,14 +93,14 @@ export default class SlaControlWorkflowService {
   public rejectPause(aggregate: ITicketSlaAggregate, input: IDecideSlaPauseInput): ITicketSlaAggregate {
     this.requireAggregateOpen(aggregate);
     this.requirePendingPause(aggregate);
-    this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "reject an SLA pause");
+    this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "từ chối yêu cầu tạm dừng SLA");
     if (aggregate.snapshot.activePause!.requestedBy.id === input.actor.id) {
-      throw new Error("Pause requester cannot decide the same request.");
+      throw new Error("Người gửi yêu cầu không được tự quyết định yêu cầu đó.");
     }
     if (input.occurredAt < aggregate.snapshot.activePause!.requestedAt) {
-      throw new Error("Pause rejection cannot precede the request.");
+      throw new Error("Thời điểm từ chối không được trước thời điểm gửi yêu cầu.");
     }
-    if (!input.note?.trim()) throw new Error("Pause rejection note is required.");
+    if (!input.note?.trim()) throw new Error("Vui lòng nhập lý do từ chối yêu cầu tạm dừng SLA.");
     const rejected: ISlaPauseRecord = {
       ...aggregate.snapshot.activePause!,
       status: "Rejected",
@@ -121,15 +121,15 @@ export default class SlaControlWorkflowService {
     this.requireAggregateOpen(aggregate);
     const projection = this.requireProjection(aggregate);
     this.requireNotTerminal(input.ticketStatus);
-    this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "resume an SLA");
+    this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "tiếp tục SLA");
     if (input.ticketStatus !== "InProgress") {
-      throw new Error("Ticket must return to InProgress before SLA resume.");
+      throw new Error("Ticket phải ở trạng thái Đang xử lý trước khi tiếp tục SLA.");
     }
     const pause = aggregate.snapshot.activePause;
     if (!pause || pause.status !== "Approved" || !pause.pausedAt || !projection.pauseReason) {
-      throw new Error("Ticket SLA has no approved active pause.");
+      throw new Error("Ticket SLA không có yêu cầu tạm dừng đã được phê duyệt để tiếp tục.");
     }
-    if (input.occurredAt < pause.pausedAt) throw new Error("SLA resume cannot precede its pause.");
+    if (input.occurredAt < pause.pausedAt) throw new Error("Thời điểm tiếp tục SLA không được trước thời điểm tạm dừng.");
     const resumedProjection = this.projector.resume(projection, input.occurredAt, input.calendar);
     const resumed: ISlaPauseRecord = {
       ...pause,
@@ -158,13 +158,13 @@ export default class SlaControlWorkflowService {
     this.requireAggregateOpen(aggregate);
     const before = this.requireProjection(aggregate);
     this.requireNotTerminal(input.ticketStatus);
-    this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "recalculate an SLA");
+    this.requireRole(input.actor, ["TeamLead", "SlaAdmin"], "tính lại SLA");
     if (input.occurredAt < before.startedAt) {
-      throw new Error("SLA recalculation cannot precede SLA start.");
+      throw new Error("Thời điểm tính lại SLA không được trước thời điểm SLA bắt đầu.");
     }
-    if (!input.reason.trim()) throw new Error("SLA recalculation reason is required.");
+    if (!input.reason.trim()) throw new Error("Vui lòng nhập lý do tính lại SLA.");
     if (aggregate.snapshot.activePause || before.pauseReason) {
-      throw new Error("Paused SLA cannot be recalculated.");
+      throw new Error("Không thể tính lại SLA khi SLA đang tạm dừng hoặc yêu cầu tạm dừng đang chờ xử lý.");
     }
     const recalculated = this.lifecycle.start({
       ticketId: aggregate.snapshot.ticketId,
@@ -195,9 +195,9 @@ export default class SlaControlWorkflowService {
       input.projectionCalendar,
     );
     const after = evaluated.snapshot.projection;
-    if (!after) throw new Error("SLA recalculation could not resolve a published policy.");
+    if (!after) throw new Error("Không tìm thấy policy Đã phát hành phù hợp để tính lại SLA.");
     if (before.policy.id === after.policy.id && before.policy.version === after.policy.version) {
-      throw new Error("SLA recalculation must select a different policy version.");
+      throw new Error("Tính lại SLA yêu cầu policy hoặc phiên bản khác với phiên bản đang áp dụng.");
     }
     const audit: ISlaRecalculationAudit = {
       reason: input.reason.trim(),
@@ -233,26 +233,26 @@ export default class SlaControlWorkflowService {
   }
 
   private requireProjection(aggregate: ITicketSlaAggregate): NonNullable<ITicketSlaSnapshot["projection"]> {
-    if (!aggregate.snapshot.projection) throw new Error("Ticket SLA is not configured.");
+    if (!aggregate.snapshot.projection) throw new Error("Ticket chưa được cấu hình SLA.");
     return aggregate.snapshot.projection;
   }
 
   private requirePendingPause(aggregate: ITicketSlaAggregate): ISlaPauseRecord {
     const pause = aggregate.snapshot.activePause;
-    if (!pause || pause.status !== "PendingApproval") throw new Error("Ticket SLA has no pending pause request.");
+    if (!pause || pause.status !== "PendingApproval") throw new Error("Ticket SLA không có yêu cầu tạm dừng đang chờ phê duyệt.");
     return pause;
   }
 
   private requireNotTerminal(status: SlaTicketWorkflowStatus): void {
-    if (TERMINAL_STATUSES.indexOf(status) >= 0) throw new Error("Terminal ticket cannot change SLA control state.");
+    if (TERMINAL_STATUSES.indexOf(status) >= 0) throw new Error("Ticket đã kết thúc không thể thay đổi trạng thái điều khiển SLA.");
   }
 
   private requireAggregateOpen(aggregate: ITicketSlaAggregate): void {
-    if (aggregate.snapshot.actuals.resolvedAt) throw new Error("Resolved Ticket SLA cannot be changed.");
+    if (aggregate.snapshot.actuals.resolvedAt) throw new Error("SLA của Ticket đã được xử lý không thể thay đổi.");
   }
 
   private requireRole(actor: ISlaCommandActor, allowed: readonly ISlaCommandActor["role"][], action: string): void {
-    if (allowed.indexOf(actor.role) < 0) throw new Error(`Actor is not authorized to ${action}.`);
+    if (allowed.indexOf(actor.role) < 0) throw new Error(`Bạn không có quyền ${action}.`);
   }
 
   private pauseReason(status: ISlaPauseRecord["ticketStatus"]): SlaPauseReason {

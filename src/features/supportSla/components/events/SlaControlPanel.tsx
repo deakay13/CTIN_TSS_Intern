@@ -235,6 +235,12 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
           </div>
         )}
 
+        {pause?.status === "PendingApproval" && canDecidePause && (
+          <div className={styles.pauseSummary} role="status">
+            <strong>Yêu cầu tạm dừng SLA đang chờ bạn phê duyệt hoặc từ chối.</strong>
+          </div>
+        )}
+
         {pause?.status === "PendingApproval" && isPauseRequester && (
           <div className={styles.pauseSummary}>
             <small>Người yêu cầu không thể tự phê duyệt hoặc từ chối yêu cầu pause này.</small>

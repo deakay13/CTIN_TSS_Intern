@@ -18,6 +18,7 @@ import {
   type ISlaPolicyAdministrationRecord,
   type IBusinessCalendar,
   type IBusinessCalendarRepository,
+  type ISlaProjectOption,
 } from "@features/supportSla";
 import type {
   ISlaTicketReader,
@@ -67,14 +68,15 @@ implements ISlaTicketAdministrationWorkspace {
   }
 
   public async loadByTicketId(ticketId: number): Promise<ITicketSlaAggregate | undefined> {
-    const [ticket, stored, policies] = await Promise.all([
+    const [ticket, stored, policies, projectOptions] = await Promise.all([
       this.tickets.getById(ticketId),
       this.ticketSlas.getByTicketId(ticketId),
       this.policies.getAll(),
+      this.mappings.getProjectOptions ? this.mappings.getProjectOptions() : Promise.resolve([]),
     ]);
     const source = stored || (ticket?.sla ? this.fromTicket(ticket) : undefined);
     if (!source) return undefined;
-    const snapshot = await this.hydrate(source, ticket, policies);
+    const snapshot = await this.hydrate(source, this.withProjectName(ticket, projectOptions), policies);
     const events = snapshot.id
       ? await this.ticketSlaEvents.getByTicketSlaId(snapshot.id, ticketId)
       : [];
@@ -92,20 +94,22 @@ implements ISlaTicketAdministrationWorkspace {
   }
 
   public async loadAll(): Promise<readonly ITicketSlaAggregate[]> {
-    const [tickets, snapshots, policies, allEvents] = await Promise.all([
+    const [tickets, snapshots, policies, allEvents, projectOptions] = await Promise.all([
       this.tickets.getAll(),
       this.ticketSlas.getAll(),
       this.policies.getAll(),
       this.ticketSlaEvents.getAll ? this.ticketSlaEvents.getAll() : Promise.resolve(undefined),
+      this.mappings.getProjectOptions ? this.mappings.getProjectOptions() : Promise.resolve([]),
     ]);
+    const enrichedTickets = tickets.map((ticket) => this.withProjectName(ticket, projectOptions));
     const ticketsById = new Map<number, ISlaTicketRecord>(
-      tickets.map((ticket) => [ticket.id, ticket]),
+      enrichedTickets.map((ticket) => [ticket.id, ticket]),
     );
     const snapshotsByTicketId = new Map<number, ITicketSlaSnapshot>(
       snapshots.map((snapshot) => [snapshot.ticketId, snapshot]),
     );
     const ticketIds = new Set<number>(snapshots.map((snapshot) => snapshot.ticketId));
-    tickets.forEach((ticket) => {
+    enrichedTickets.forEach((ticket) => {
       if (ticket.sla) ticketIds.add(ticket.id);
     });
 
@@ -132,6 +136,19 @@ implements ISlaTicketAdministrationWorkspace {
       };
     }));
     return aggregates.filter((item) => !!item) as ITicketSlaAggregate[];
+  }
+
+  private withProjectName(
+    ticket: ISlaTicketRecord | undefined,
+    projects: readonly ISlaProjectOption[],
+  ): ISlaTicketRecord | undefined {
+    if (!ticket || (ticket.projectName && ticket.projectCode)) return ticket;
+    const project = projects.find((item) => item.id === ticket.projectId);
+    return project ? {
+      ...ticket,
+      projectCode: ticket.projectCode || project.code,
+      projectName: ticket.projectName || project.name || project.code,
+    } : ticket;
   }
 
   public async save(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate> {
@@ -215,7 +232,7 @@ implements ISlaTicketAdministrationWorkspace {
    */
   private restoreWorkflowState(
     snapshot: ITicketSlaSnapshot,
-    events: readonly { occurredAt: Date; newValueJson?: string }[],
+    events: readonly ITicketSlaEvent[],
   ): ITicketSlaSnapshot {
     let restored = snapshot;
     const ordered = [...events].sort((left, right) =>
@@ -251,6 +268,63 @@ implements ISlaTicketAdministrationWorkspace {
         updatedAt: event.occurredAt > restored.updatedAt ? event.occurredAt : restored.updatedAt,
       };
     });
+    // Older SLA events may have persisted the physical PAUSE choice without
+    // the full activePause object in NewValueJson. Reconstruct the approved
+    // pause from the durable Paused state so an admin can still see/resume it
+    // after a reload.
+    if (restored.state === "Paused" && !restored.activePause) {
+      const pausedEvent = [...events]
+        .reverse()
+        .find((event) => event.type === "SLA_PAUSED");
+      if (pausedEvent) {
+        restored = {
+          ...restored,
+          activePause: {
+            requestKey: `${restored.ticketId}:legacy-pause:${pausedEvent.occurredAt.toISOString()}`,
+            status: "Approved",
+            ticketStatus: "WaitingCustomer",
+            reason: pausedEvent.detail || "Đã tạm dừng SLA",
+            requestedBy: {
+              id: "legacy-pause-requester",
+              displayName: pausedEvent.actor || "Người yêu cầu",
+              role: "SupportEngineer",
+            },
+            requestedAt: pausedEvent.occurredAt,
+            decidedBy: {
+              id: "legacy-pause-approver",
+              displayName: pausedEvent.actor || "Người phê duyệt",
+              role: "SlaAdmin",
+            },
+            decidedAt: pausedEvent.occurredAt,
+            pausedAt: pausedEvent.occurredAt,
+          },
+          projection: restored.projection && !restored.projection.pauseReason
+            ? { ...restored.projection, pauseReason: "PendingCustomer" }
+            : restored.projection,
+        };
+      }
+    } else if (!restored.activePause) {
+      const requestedEvent = [...events]
+        .reverse()
+        .find((event) => event.type === "SLA_PAUSE_REQUESTED");
+      if (requestedEvent) {
+        restored = {
+          ...restored,
+          activePause: {
+            requestKey: `${restored.ticketId}:legacy-pause-request:${requestedEvent.occurredAt.toISOString()}`,
+            status: "PendingApproval",
+            ticketStatus: "WaitingCustomer",
+            reason: requestedEvent.detail || "Yêu cầu tạm dừng SLA",
+            requestedBy: {
+              id: "legacy-pause-requester",
+              displayName: requestedEvent.actor || "Người yêu cầu",
+              role: "SupportEngineer",
+            },
+            requestedAt: requestedEvent.occurredAt,
+          },
+        };
+      }
+    }
     return restored;
   }
 
