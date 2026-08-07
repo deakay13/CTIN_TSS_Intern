@@ -15,6 +15,7 @@ export interface IIntakeAttachment {
   intakeId?: number; // IntakeId (Lookup, Required, Indexed -> TSS_IntakeRequests)
   fileName: string;
   fileUrl: string; // FileUrl (URL, Required)
+  imageUrl?: string; // Image (Picture)
   fileSize?: number;
   fileType?: string;
 }
@@ -77,7 +78,7 @@ export interface IQuickIntakePayload {
   sourceMessageId?: string;
   suggestedSerial?: string;
   sourceReferenceUrl?: string;
-  attachments?: readonly { fileName: string; fileUrl: string }[];
+  attachments?: readonly { fileName: string; fileUrl: string; imageUrl?: string; isImage?: boolean; file?: File }[];
 }
 
 export interface IIntakeConvertPayload {

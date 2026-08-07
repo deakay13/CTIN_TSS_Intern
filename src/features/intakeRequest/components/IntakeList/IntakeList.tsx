@@ -2,8 +2,9 @@ import * as React from "react";
 import { Icon } from "@fluentui/react";
 
 import ViewButton from "@core/ui/buttons/ViewButton";
-import { PageState } from "@core/ui/page/PageState";
-
+import { ErrorState } from "@core/ui/ErrorState/ErrorState";
+import ListEmptyState from "@core/ui/list/ListEmptyState";
+import LoadingState from "@core/ui/list/LoadingState";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import styles from "./IntakeList.module.scss";
 
@@ -75,9 +76,9 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
   isMobile,
   onOpenDetail,
 }) => {
-  if (isLoading) return <PageState kind="loading" message="Đang tải dữ liệu tiếp nhận..." />;
-  if (error) return <PageState kind="error" message={error} />;
-  if (items.length === 0) return <PageState kind="empty" message="Chưa ghi nhận yêu cầu hỗ trợ nào phù hợp với bộ lọc." />;
+  if (isLoading) return <LoadingState />;
+  if (error) return <ErrorState message={error} />;
+  if (items.length === 0) return <ListEmptyState description="Chưa ghi nhận yêu cầu hỗ trợ nào phù hợp với bộ lọc." />;
 
   return (
     <div className={styles.container}>

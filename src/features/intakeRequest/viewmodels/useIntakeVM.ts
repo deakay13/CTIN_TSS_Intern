@@ -14,7 +14,9 @@ import type {
   IntakeRequestStatus,
   IQuickIntakePayload,
 } from "../models/IIntakeRequest";
-import IntakeRepository from "../repositories/IntakeRepository";
+import { IntakeRequestRepository } from "../repositories/IntakeRequestRepository";
+import IntakeAttachmentRepository from "../repositories/IntakeAttachmentRepository";
+import IntakeLogRepository from "../repositories/IntakeLogRepository";
 import IntakeService, { type IIntakeNotificationSummary } from "../services/IntakeService";
 
 export interface IUseIntakeVMOptions {
@@ -23,10 +25,13 @@ export interface IUseIntakeVMOptions {
 }
 
 export function useIntakeVM(options?: IUseIntakeVMOptions) {
-  const service = React.useMemo(
-    () => options?.service ?? new IntakeService(new IntakeRepository(options?.context)),
-    [options?.service, options?.context],
-  );
+  const service = React.useMemo(() => {
+    if (options?.service) return options.service;
+    const requestRepo = new IntakeRequestRepository(options?.context);
+    const attachmentRepo = new IntakeAttachmentRepository(options?.context, requestRepo);
+    const logRepo = new IntakeLogRepository(options?.context);
+    return new IntakeService(requestRepo, attachmentRepo, logRepo);
+  }, [options?.service, options?.context]);
 
   const isMobile = useIsMobile();
 
@@ -132,9 +137,20 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     };
   }, [allRawRequests]);
 
-  const openDetail = (item: IIntakeRequest) => {
+  const openDetail = async (item: IIntakeRequest) => {
+    // Show modal immediately with basic list info
     setSelectedItem(item);
     setIsDetailOpen(true);
+    
+    // Fetch full detail in background to get attachments
+    try {
+      const fullItem = await service.getIntakeById(item.id);
+      if (fullItem) {
+        setSelectedItem(fullItem);
+      }
+    } catch (err) {
+      console.error("Failed to load full intake detail:", err);
+    }
   };
 
   const closeDetail = () => {

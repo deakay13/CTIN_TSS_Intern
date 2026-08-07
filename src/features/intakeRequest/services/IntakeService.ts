@@ -6,7 +6,11 @@ import type {
   IIntakeRequest,
   IQuickIntakePayload,
 } from "../models/IIntakeRequest";
-import type { IIntakeRepository } from "../repositories/IntakeRepository";
+import type {
+  IIntakeRequestRepository,
+  IIntakeAttachmentRepository,
+  IIntakeLogRepository,
+} from "../models/IIntakeRepositories";
 
 export interface IIntakeNotificationSummary {
   totalNew: number;
@@ -16,14 +20,25 @@ export interface IIntakeNotificationSummary {
 }
 
 export default class IntakeService {
-  public constructor(private readonly repo: IIntakeRepository) {}
+  public constructor(
+    private readonly requestRepo: IIntakeRequestRepository,
+    private readonly attachmentRepo: IIntakeAttachmentRepository,
+    private readonly logRepo: IIntakeLogRepository
+  ) {}
 
   public async fetchIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]> {
-    return this.repo.getIntakeRequests(filter);
+    return this.requestRepo.getIntakeRequests(filter);
+  }
+
+  public async getIntakeById(id: number): Promise<IIntakeRequest | undefined> {
+    const item = await this.requestRepo.getIntakeById(id);
+    if (!item) return undefined;
+    const attachments = await this.attachmentRepo.getAttachmentsForIntake(id);
+    return { ...item, attachments: attachments.length > 0 ? attachments : item.attachments };
   }
 
   public async getNotificationSummary(): Promise<IIntakeNotificationSummary> {
-    const all = await this.repo.getIntakeRequests();
+    const all = await this.requestRepo.getIntakeRequests();
     const newItems = all.filter((item) => item.status === "New");
     const criticalItems = all.filter((item) => item.severity === "Critical" || item.severity === "High");
 
@@ -59,35 +74,35 @@ export default class IntakeService {
   }
 
   public async acknowledgeRequest(id: number): Promise<void> {
-    await this.repo.acknowledgeIntake(id);
+    await this.requestRepo.acknowledgeIntake(id);
   }
 
   public async fetchIntegrationLogs(): Promise<readonly IIntakeIntegrationLog[]> {
-    return this.repo.getIntegrationLogs();
+    return this.logRepo.getIntegrationLogs();
   }
 
   public async submitQuickIntake(payload: IQuickIntakePayload): Promise<IIntakeRequest> {
     if (!payload.senderName.trim() || !payload.subject.trim() || !payload.content.trim()) {
       throw new Error("Vui lòng điền đầy đủ Họ tên người gửi, Tiêu đề và Nội dung yêu cầu.");
     }
-    return this.repo.submitQuickIntake(payload);
+    return this.requestRepo.submitQuickIntake(payload);
   }
 
   public async convertIntakeToTicket(payload: IIntakeConvertPayload): Promise<void> {
     if (!payload.category.trim() || !payload.assignee.trim()) {
       throw new Error("Vui lòng chọn Phân loại Dịch vụ và Kỹ thuật viên xử lý.");
     }
-    await this.repo.convertIntakeToTicket(payload);
+    await this.requestRepo.convertIntakeToTicket(payload);
   }
 
   public async rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void> {
     if (!payload.reason.trim()) {
       throw new Error("Vui lòng nhập lý do từ chối hoặc chọn phiếu trùng lặp.");
     }
-    await this.repo.rejectIntakeRequest(payload);
+    await this.requestRepo.rejectIntakeRequest(payload);
   }
 
   public async retryIntegrationSync(channelId: number): Promise<void> {
-    await this.repo.retryIntegrationSync(channelId);
+    await this.logRepo.retryIntegrationSync(channelId);
   }
 }

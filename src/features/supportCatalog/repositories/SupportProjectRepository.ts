@@ -111,57 +111,7 @@ export default class SupportProjectRepository extends ListRepository {
     }
   }
 
-  public async getSlaOptions(): Promise<{ value: string; label: string }[]> {
-    try {
-      const items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, {
-        select: ["Id", "Title", "SlaCode", "Status"],
-        orderBy: [{ field: "Title", ascending: true }],
-      });
-      if (items && items.length > 0) {
-        const options = items
-          .filter((item) => item.Title || item.SlaCode)
-          .filter((item) => {
-            const status = String(item.Status || "").toLowerCase();
-            return status.includes("published") || status.includes("ban hành") || status.includes("active") || status.includes("áp dụng");
-          })
-          .map((item) => {
-            const name = item.Title || item.SlaCode;
-            return {
-              value: name,
-              label: item.SlaCode && item.SlaCode !== name ? `${name} (${item.SlaCode})` : name,
-            };
-          });
-        return options;
-      }
-    } catch (error) {
-      console.error("[TSS SLA Fetch Error JSON]:", JSON.stringify({ error: String(error), listTitle: ENV_TSS_SLA_DEFINITIONS_LIST_TITLE }, null, 2));
-    }
-    return [];
-  }
 
-  public async getSupportTeamOptions(): Promise<{ value: string; label: string }[]> {
-    try {
-      const items = await this.getAllItems<any>(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE || "TSS_SupportTeams", {
-        select: ["Id", "Title", "TeamCode", "TeamName", "IsActive"],
-        orderBy: [{ field: "Title", ascending: true }],
-      });
-      if (items && items.length > 0) {
-        return items
-          .filter((item) => item.IsActive !== false && item.IsActive !== "Ngưng hoạt động" && item.IsActive !== "Inactive")
-          .map((item) => {
-            const teamName = item.TeamName || item.Title || item.TeamCode || String(item.Id);
-            const teamCode = item.TeamCode || item.Title;
-            return {
-              value: teamName,
-              label: teamCode && teamCode !== teamName ? `${teamName} (${teamCode})` : teamName,
-            };
-          });
-      }
-    } catch {
-      // ignore
-    }
-    return [];
-  }
 
   public async getById(id: number): Promise<ISupportProject | undefined> {
     try {
