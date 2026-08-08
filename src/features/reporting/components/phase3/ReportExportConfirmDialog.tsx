@@ -43,7 +43,6 @@ export const useReportPhase3ViewportWidth = (override?: number): number => {
 const formatRowCount = (rowCount: number): string => rowCount.toLocaleString("vi-VN");
 
 const FORMAT_LABELS: Readonly<Record<ReportExportFormat, string>> = {
-  csv: "CSV (.csv)",
   xlsx: "Excel (.xlsx)",
   print: "PDF (In/Lưu PDF)",
 };

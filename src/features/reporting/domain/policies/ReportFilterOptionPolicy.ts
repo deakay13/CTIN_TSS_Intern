@@ -103,6 +103,16 @@ export class ReportFilterOptionPolicy {
       finalResolvedProjectIds: resolvedResult.projectIds,
       finalResolvedTeamIds: resolvedResult.teamIds,
       finalResolvedAssigneeIds: resolvedResult.assigneeIds,
+      regionMappingDebug: selected.regionKeys.map(key => ({
+        regionKey: key,
+        foundInSnapshot: regionsByKey.has(key),
+        mappedCustomerIds: regionsByKey.get(key)?.customerIds || []
+      })),
+      projectMappingDebug: selected.projectCodes.map(key => ({
+        projectCode: key,
+        foundInSnapshot: projectsByKey.has(key),
+        mappedCustomerId: projectsByKey.get(key)?.customerId
+      }))
     }, null, 2));
 
     return resolvedResult;

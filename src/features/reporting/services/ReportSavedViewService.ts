@@ -106,6 +106,12 @@ export class ReportSavedViewService {
       if (this.canManage && !this.canManage()) throw new Error("FORBIDDEN");
       return this.serializer.restore(view.filterJson, options);
     } catch (error) {
+      console.error("[TSS_SAVED_VIEW_SERVICE_RESTORE_ERROR]", JSON.stringify({
+        viewId: view.id,
+        viewName: view.viewName,
+        filterJson: view.filterJson,
+        error: error instanceof Error ? { message: error.message, stack: error.stack } : String(error),
+      }, null, 2));
       this.rethrowSafe(error, "INVALID_SAVED_VIEW");
     }
   }

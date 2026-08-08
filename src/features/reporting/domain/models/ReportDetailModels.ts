@@ -31,7 +31,9 @@ export interface IReportDrilldownRow {
   readonly status: ReportTicketStatus;
   readonly severityCode: string;
   readonly customerCode: string;
+  readonly customerName?: string;
   readonly projectCode: string;
+  readonly projectName?: string;
   readonly assigneeEmail?: string;
   readonly slaStatus?: ReportSlaStatus;
 }
@@ -122,7 +124,9 @@ export interface IReportDimensionCount {
 export interface IReportCustomerProjectMetrics {
   readonly grain: "Customer" | "Project" | "CustomerProject";
   readonly customerCode?: string;
+  readonly customerName?: string;
   readonly projectCode?: string;
+  readonly projectName?: string;
   readonly ticketVolume: number;
   readonly slaMetCount: number;
   readonly slaBreachedCount: number;

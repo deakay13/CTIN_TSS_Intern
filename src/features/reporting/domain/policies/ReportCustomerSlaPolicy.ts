@@ -5,7 +5,9 @@ import type { IReportRootCauseResponse } from "../models/ReportRootCause";
 export interface ICustomerProjectTicket {
   readonly ticketId: number;
   readonly customerCode: string;
+  readonly customerName?: string;
   readonly projectCode: string;
+  readonly projectName?: string;
   readonly ticketType: ReportTicketType;
   readonly severityKey: string;
 }
@@ -126,7 +128,7 @@ export class ReportCustomerSlaPolicy {
     input.tickets.forEach((ticket) => { const key = `${ticket.customerCode}\u0000${ticket.projectCode}`; const rows = groups.get(key) ?? []; rows.push(ticket); groups.set(key, rows); });
     return Array.from(groups.values()).map((tickets) => {
       const slas = tickets.map((ticket) => slaByTicketId.get(ticket.ticketId));
-      return { grain: "CustomerProject" as const, customerCode: tickets[0].customerCode, projectCode: tickets[0].projectCode, ticketVolume: tickets.length, slaMetCount: slas.filter((sla) => sla?.status === "Met").length, slaBreachedCount: slas.filter((sla) => sla?.status === "Breached").length, slaNotConfiguredCount: slas.filter((sla) => sla === undefined).length, responseTimeMinutes: averageActual(slas.map((sla) => sla?.responseTimeMinutes)), resolutionTimeMinutes: averageActual(slas.map((sla) => sla?.resolutionTimeMinutes)), topTicketTypes: dimensionCounts(tickets.map((ticket) => ticket.ticketType)), topRootCauses: dimensionCounts(tickets.map((ticket) => rootCauseByTicketId.get(ticket.ticketId)?.category).filter((category): category is string => category !== undefined)) };
+      return { grain: "CustomerProject" as const, customerCode: tickets[0].customerCode, customerName: tickets[0].customerName, projectCode: tickets[0].projectCode, projectName: tickets[0].projectName, ticketVolume: tickets.length, slaMetCount: slas.filter((sla) => sla?.status === "Met").length, slaBreachedCount: slas.filter((sla) => sla?.status === "Breached").length, slaNotConfiguredCount: slas.filter((sla) => sla === undefined).length, responseTimeMinutes: averageActual(slas.map((sla) => sla?.responseTimeMinutes)), resolutionTimeMinutes: averageActual(slas.map((sla) => sla?.resolutionTimeMinutes)), topTicketTypes: dimensionCounts(tickets.map((ticket) => ticket.ticketType)), topRootCauses: dimensionCounts(tickets.map((ticket) => rootCauseByTicketId.get(ticket.ticketId)?.category).filter((category): category is string => category !== undefined)) };
     }).sort((left, right) => `${left.customerCode}\u0000${left.projectCode}`.localeCompare(`${right.customerCode}\u0000${right.projectCode}`));
   }
 

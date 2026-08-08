@@ -42,12 +42,10 @@ const VERIFIED_TICKET_TYPES = ["Incident", "Service Request"] as const;
 export class ReportFilterOptionMapper {
   public map(
     source: IReportFilterOptionSource,
-    now: Date,
   ): IReportFilterOptionSnapshot {
     const customerHierarchy = this.mapCustomerHierarchy(
       source.customerRows,
       source.projectRows,
-      now,
     );
     const teamHierarchy = this.mapTeamHierarchy(source.teamRows, source.teamMemberRows);
     return {
@@ -63,13 +61,12 @@ export class ReportFilterOptionMapper {
   public mapCustomerHierarchy(
     customerRows: readonly ReportFilterSharePointRow[],
     projectRows: readonly ReportFilterSharePointRow[],
-    now: Date,
   ): Pick<IReportFilterOptionSnapshot, "regions" | "customers" | "projects"> {
     const customers = this.mapCustomers(customerRows);
     return {
       regions: this.mapRegions(customers),
       customers,
-      projects: this.mapProjects(projectRows, customers, now),
+      projects: this.mapProjects(projectRows, customers),
     };
   }
 
@@ -140,10 +137,7 @@ export class ReportFilterOptionMapper {
   private mapProjects(
     rows: readonly ReportFilterSharePointRow[],
     customers: readonly CustomerOption[],
-    now: Date,
   ): ProjectOption[] {
-    const nowTime = now instanceof Date ? now.getTime() : Number.NaN;
-    if (!Number.isFinite(nowTime)) this.throwSourceInvalid();
     const customerIds = new Set(customers.map((customer) => customer.id));
     const options: ProjectOption[] = [];
     rows.forEach((row) => {
@@ -153,16 +147,7 @@ export class ReportFilterOptionMapper {
         id: this.requiredId(row, REPORT_FILTER_PROJECT_FIELDS.id),
         customerId: this.requiredLookupId(row, REPORT_FILTER_PROJECT_FIELDS.customer),
       };
-      const status = this.requiredString(row, REPORT_FILTER_PROJECT_FIELDS.status);
-      const startTime = this.requiredDateTime(row, REPORT_FILTER_PROJECT_FIELDS.serviceStartDate);
-      const endTime = this.requiredDateTime(row, REPORT_FILTER_PROJECT_FIELDS.serviceEndDate);
-      if (startTime >= endTime) this.throwSourceInvalid();
-      if (
-        status === "Active" &&
-        startTime <= nowTime &&
-        nowTime < endTime &&
-        customerIds.has(option.customerId)
-      ) {
+      if (customerIds.has(option.customerId)) {
         this.addUniqueOption(options, option);
       }
     });

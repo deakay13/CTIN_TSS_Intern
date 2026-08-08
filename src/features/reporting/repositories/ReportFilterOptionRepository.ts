@@ -97,15 +97,12 @@ export class ReportFilterOptionRepository
               REPORT_FILTER_PROJECT_FIELDS.name,
               `${REPORT_FILTER_PROJECT_FIELDS.customer}/Id`,
               REPORT_FILTER_PROJECT_FIELDS.status,
-              REPORT_FILTER_PROJECT_FIELDS.serviceStartDate,
-              REPORT_FILTER_PROJECT_FIELDS.serviceEndDate,
             ],
             expand: [REPORT_FILTER_PROJECT_FIELDS.customer],
-            filter: `${REPORT_FILTER_PROJECT_FIELDS.status} eq 'Active'`,
             orderBy: [{ field: REPORT_FILTER_PROJECT_FIELDS.id, ascending: true }],
           }, signal),
         ]);
-        result = this.mapper.mapCustomerHierarchy(customerRows, projectRows, this.now());
+        result = this.mapper.mapCustomerHierarchy(customerRows, projectRows);
         break;
       }
       case "teamHierarchy": {

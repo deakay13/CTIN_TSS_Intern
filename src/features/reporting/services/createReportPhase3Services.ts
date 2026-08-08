@@ -2,7 +2,6 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { IReportExportDatasetPort } from "../domain/models/ReportExport";
 import SharePointReportSavedViewRepository from "../repositories/SharePointReportSavedViewRepository";
-import ReportCsvWriter from "./ReportCsvWriter";
 import ReportExcelWriter from "./ReportExcelWriter";
 import ReportExportService, { type ReportExportPermissionAssertion } from "./ReportExportService";
 import ReportFilterOptionService from "./ReportFilterOptionService";
@@ -42,7 +41,6 @@ export const createReportPhase3Services = ({
   clock,
 }: ICreateReportPhase3ServicesOptions): IReportPhase3Services => {
   const savedViewRepository = new SharePointReportSavedViewRepository(context);
-  const csvWriter = new ReportCsvWriter(clock);
   const excelWriter = new ReportExcelWriter(clock);
 
   return {
@@ -54,7 +52,6 @@ export const createReportPhase3Services = ({
     ),
     export: new ReportExportService(
       dataset,
-      csvWriter,
       excelWriter,
       assertExportAllowed,
       maximumSynchronousRows,

@@ -182,7 +182,9 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         return {
           ticketId: ticket.id,
           customerCode: row.customerCode,
+          customerName: row.customerName,
           projectCode: row.projectCode,
+          projectName: row.projectName,
           ticketType: ticket.ticketType,
           severityKey: ticket.severityCode,
         };
@@ -316,9 +318,9 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         signal,
       });
     } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") throw error;
       // eslint-disable-next-line no-console
       console.error("[TSS_REPORT_DETAIL_READ_ERROR]", error);
-      if (error instanceof Error && error.name === "AbortError") throw error;
       if (error instanceof Error && /REPORT_(TICKET_BUDGET_EXCEEDED|RELATED_BUDGET_EXCEEDED|TIMEOUT)/.test(error.message)) {
         throw new Error("REPORT_DETAIL_BUDGET_EXCEEDED");
       }

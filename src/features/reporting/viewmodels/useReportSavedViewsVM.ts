@@ -48,6 +48,8 @@ export interface IReportSavedViewsVM {
   open(view: IReportSavedView): Promise<void>;
   reload(): Promise<void>;
   cancelEdit(): void;
+  readonly viewSummary: IReportSavedView | null;
+  closeViewSummary(): void;
 }
 
 const createDraft = (reportType: ReportType): IReportSavedViewFormDraft => ({
@@ -152,6 +154,11 @@ export const useReportSavedViewsVM = ({
   const mountedRef = React.useRef(true);
   const loadControllerRef = React.useRef<AbortController>();
   const loadGenerationRef = React.useRef(0);
+  const [viewSummary, setViewSummary] = React.useState<IReportSavedView | null>(null);
+
+  const closeViewSummary = React.useCallback(() => {
+    if (mountedRef.current) setViewSummary(null);
+  }, []);
 
   const publishState = React.useCallback((next: IReportSavedViewsVM["state"], nextError?: string): void => {
     if (mountedRef.current) {
@@ -281,10 +288,25 @@ export const useReportSavedViewsVM = ({
 
   const open = React.useCallback(async (view: IReportSavedView): Promise<void> => {
     if (mountedRef.current) setActionError(undefined);
+    console.log("[TSS_SAVED_VIEW_OPEN_CLICK]", JSON.stringify({
+      viewId: view.id,
+      viewName: view.viewName,
+      reportType: view.reportType,
+      sharedScope: view.sharedScope,
+      ownerEmail: view.ownerEmail,
+      filterJson: view.filterJson,
+    }, null, 2));
     try {
       const restored = servicesRef.current.savedViews.restore(view, optionsRef.current);
+      console.log("[TSS_SAVED_VIEW_OPEN_RESTORE_RESULT]", JSON.stringify(restored, null, 2));
       onRestoreRef.current(restored);
+      if (mountedRef.current) setViewSummary(view);
     } catch (restoreError) {
+      console.error("[TSS_SAVED_VIEW_OPEN_ERROR]", JSON.stringify({
+        viewId: view.id,
+        viewName: view.viewName,
+        error: restoreError instanceof Error ? { message: restoreError.message, stack: restoreError.stack } : String(restoreError),
+      }, null, 2));
       if (mountedRef.current) {
         setActionError(safeErrorMessage(
           restoreError,
@@ -361,6 +383,8 @@ export const useReportSavedViewsVM = ({
     open,
     reload,
     cancelEdit,
+    viewSummary,
+    closeViewSummary,
   };
 };
 

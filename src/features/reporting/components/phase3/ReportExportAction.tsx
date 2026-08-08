@@ -24,7 +24,6 @@ export interface IReportExportActionProps {
 }
 
 const EXPORT_FORMAT_OPTIONS = [
-  { value: "csv", label: "CSV (.csv)" },
   { value: "xlsx", label: "Excel (.xlsx)" },
   { value: "print", label: "PDF (In/Lưu PDF)" },
 ];
@@ -82,7 +81,7 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
         disabled={isBusy}
         label="Định dạng xuất"
         onChange={(val) => {
-          if (val === "csv" || val === "xlsx" || val === "print") onFormatChange(val);
+          if (val === "xlsx" || val === "print") onFormatChange(val);
         }}
         options={EXPORT_FORMAT_OPTIONS}
         value={format}

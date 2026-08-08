@@ -1,4 +1,4 @@
-import { DefaultButton, MessageBar, MessageBarType, ProgressIndicator } from "@fluentui/react";
+import { DefaultButton, MessageBar, MessageBarType, ProgressIndicator, TooltipHost } from "@fluentui/react";
 import * as React from "react";
 import type { IReportCustomerProjectMetrics } from "../../domain/models/ReportDetailModels";
 import type { IReportCustomerProjectState } from "../../viewmodels/useReportCustomerProjectVM";
@@ -48,8 +48,16 @@ export const ReportCustomerProjectReport: React.FC<{
   if (state.kind !== "ready") return <MessageBar>{state.kind === "empty" ? "Không có dữ liệu." : "Chưa tải dữ liệu."}</MessageBar>;
 
   const columns: Column<IReportCustomerProjectMetrics>[] = [
-    { id: "customer", title: "Khách hàng", width: "100px", render: (row) => row.customerCode ?? REPORT_UNAVAILABLE_DISPLAY },
-    { id: "project", title: "Dự án", width: "100px", render: (row) => row.projectCode ?? REPORT_UNAVAILABLE_DISPLAY },
+    { id: "customer", title: "Khách hàng", width: "100px", render: (row) => (
+      <TooltipHost content={row.customerName || row.customerCode || REPORT_UNAVAILABLE_DISPLAY}>
+        <span>{row.customerCode ?? REPORT_UNAVAILABLE_DISPLAY}</span>
+      </TooltipHost>
+    ) },
+    { id: "project", title: "Dự án", width: "100px", render: (row) => (
+      <TooltipHost content={row.projectName || row.projectCode || REPORT_UNAVAILABLE_DISPLAY}>
+        <span>{row.projectCode ?? REPORT_UNAVAILABLE_DISPLAY}</span>
+      </TooltipHost>
+    ) },
     { id: "volume", title: "Số lượng", width: "80px", render: (row) => row.ticketVolume },
     { id: "met", title: "Đạt SLA", width: "80px", render: (row) => row.slaMetCount },
     { id: "breached", title: "Vi phạm SLA", width: "90px", render: (row) => row.slaBreachedCount },
@@ -84,7 +92,9 @@ export const ReportCustomerProjectReport: React.FC<{
         <ul className={styles.cardList}>
           {pagination.paginatedItems.map((row) => (
             <li className={styles.card} data-report-row="customer-project-card" key={`${row.grain}:${row.customerCode ?? ""}:${row.projectCode ?? ""}`}>
-              <strong>{rowLabel(row)}</strong>
+              <TooltipHost content={`${row.customerName || row.customerCode || ""} / ${row.projectName || row.projectCode || ""}`}>
+                <strong>{rowLabel(row)}</strong>
+              </TooltipHost>
               <span>Số lượng: {row.ticketVolume}; Đạt SLA: {row.slaMetCount}; Vi phạm SLA: {row.slaBreachedCount}; Chưa cấu hình: {row.slaNotConfiguredCount}</span>
               <span>Thời gian phản hồi trung bình: {row.responseTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.responseTimeMinutes}; Thời gian giải quyết trung bình: {row.resolutionTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.resolutionTimeMinutes}</span>
               <div>Loại phiếu: {renderDimensionBadges(row.topTicketTypes)}</div>
