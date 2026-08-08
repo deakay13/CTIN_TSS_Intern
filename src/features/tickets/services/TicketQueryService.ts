@@ -1,14 +1,18 @@
 import type { ITicketQueryInput, ITicketQueryPage, ITicketQueryService, ITicketActor, ITicketReadModel } from "../contracts/ITicketContracts";
 import type { ITicketCommandStore } from "./TicketCommandService";
-import type { ITicketAccessGateway } from "../contracts/ITicketDependencyGateways";
+import type { IAuthorizedTicketQueryGateway, ITicketAccessGateway } from "../contracts/ITicketDependencyGateways";
+import { TICKET_PERMISSION_ACTION_CODES } from "../contracts/TicketAuthorization";
 
 export class TicketQueryService implements ITicketQueryService {
   public constructor(
     private readonly store: ITicketCommandStore,
     private readonly access?: ITicketAccessGateway,
+    private readonly authorizedQueries?: IAuthorizedTicketQueryGateway,
   ) {}
 
   public async getDetail(ticketId: number, actor?: ITicketActor): Promise<ITicketReadModel | undefined> {
+    if (actor && this.authorizedQueries) return this.authorizedQueries.getReadableById(actor, ticketId);
+    if (actor && this.access?.canPerform && !await this.access.canPerform(actor, undefined, TICKET_PERMISSION_ACTION_CODES.read)) return undefined;
     const ticket = await this.store.getById(ticketId);
     if (!ticket || !actor || !this.access?.canRead) return ticket;
     return await this.access.canRead(actor, ticket) ? ticket : undefined;
@@ -23,6 +27,18 @@ export class TicketQueryService implements ITicketQueryService {
   }
 
   private async load(actor: ITicketActor, input: ITicketQueryInput | undefined, queue: "my_tickets" | "team_queue"): Promise<ITicketQueryPage> {
+    // Do not query the ticket list when the actor has no read grant at all.
+    if (this.access?.canPerform && !await this.access.canPerform(actor, undefined, TICKET_PERMISSION_ACTION_CODES.read)) {
+      const page = Math.max(1, input?.page || 1);
+      const pageSize = Math.min(100, Math.max(1, input?.pageSize || 20));
+      return { items: [], page, pageSize, hasNextPage: false };
+    }
+    // The SharePoint runtime must query through this boundary: it combines
+    // business filters and ticket.read scope before $top/nextLink are applied.
+    if (this.authorizedQueries) return this.authorizedQueries.listReadablePage(actor, input);
+
+    // Compatibility for isolated unit-test stores only. Production composition
+    // always injects IAuthorizedTicketQueryGateway above.
     if (this.store.listPage) {
       const sourcePage = await this.store.listPage(input);
       const items = await this.readable(actor, sourcePage.items, queue);

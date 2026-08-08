@@ -1,5 +1,9 @@
-import type { ISupportAccess } from "@features/supportAccess";
 import type { ITicket } from "@features/tickets";
+import {
+  TICKET_PERMISSION_ACTION_CODE_LIST,
+  type ITicketRuntimeAccess,
+  type TicketPermissionActionCode,
+} from "@features/tickets/contracts/TicketAuthorization";
 import {
   useTicketListVM,
   type ITicketQueueDataSource,
@@ -7,17 +11,32 @@ import {
 } from "@features/tickets/viewmodels/useTicketListVM";
 import { renderHook } from "../../../helpers/renderHook";
 
-const createAccess = (overrides: Partial<ISupportAccess> = {}): ISupportAccess => ({
-  email: "l1.north@ctin.vn",
-  displayName: "L1 North",
-  isActive: true,
-  roles: ["L1"],
-  homeRegion: "North",
-  permittedRegions: ["North"],
-  permittedSupportProjectIds: [],
-  skillIds: [],
-  ...overrides,
-});
+const createAccess = (denied: readonly TicketPermissionActionCode[] = []): ITicketRuntimeAccess => {
+  const deniedSet = new Set(denied);
+  const decisions = Object.fromEntries(TICKET_PERMISSION_ACTION_CODE_LIST.map((action) => [action, {
+    action,
+    allowed: !deniedSet.has(action),
+    decision: deniedSet.has(action) ? "denied" : "granted",
+    effectiveScope: {
+      isSystemAdmin: false,
+      all: true,
+      keyedScopes: {},
+      dynamicScopes: [],
+      sources: [],
+      issues: [],
+    },
+    sources: [],
+    issues: [],
+  }])) as ITicketRuntimeAccess["snapshot"]["decisions"];
+  const snapshot = { principalEmail: "l1.north@ctin.vn", decisions, resolvedAt: 1 };
+  return {
+    snapshot,
+    canAction: (action) => snapshot.decisions[action].allowed,
+    assertActionAllowed: async (action) => {
+      if (!snapshot.decisions[action].allowed) throw new Error("TKT_PERMISSION_DENIED");
+    },
+  };
+};
 
 const createTicket = (overrides: Partial<ITicketQueueItem> = {}): ITicketQueueItem => ({
   id: 1,
@@ -51,10 +70,10 @@ describe("useTicketListVM", () => {
     expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([1]);
     expect(hook.getResult().queue).toBe("active");
     expect(dataSource.loadQueue).toHaveBeenCalledTimes(1);
-    expect(dataSource.loadQueue).toHaveBeenCalledWith(expect.anything(), "all", {});
+    expect(dataSource.loadQueue).toHaveBeenCalledWith(expect.anything(), "all", { page: 1, pageSize: 100 });
   });
 
-  it("keeps the queue within the actor's permitted regions", async () => {
+  it("keeps the queue data already filtered by the authorization gateway", async () => {
     const dataSource = createDataSource([
       createTicket({ id: 1, region: "North" }),
       createTicket({ id: 2, region: "Central" }),
@@ -65,7 +84,7 @@ describe("useTicketListVM", () => {
       {},
     );
 
-    expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([1]);
+    expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([1, 2]);
   });
 
   it("sorts the active queue by SLA risk before lower-risk tickets", async () => {
@@ -84,22 +103,19 @@ describe("useTicketListVM", () => {
     expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([4, 3, 2, 1]);
   });
 
-  it("exposes actions only when the actor has permission and ticket region access", async () => {
+  it("exposes actions only when the RBAC v2 snapshot grants the action", async () => {
     const dataSource = createDataSource([
       createTicket({ id: 1, region: "North" }),
       createTicket({ id: 2, region: "Central" }),
     ]);
-    const access = createAccess({
-      roles: ["RegionalLead"],
-      permittedRegions: ["North"],
-    });
+    const access = createAccess(["ticket.assign"]);
 
     const hook = await renderHook(
       () => useTicketListVM({ access, dataSource }),
       {},
     );
 
-    expect(hook.getResult().canPerformAction(hook.getResult().items[0], "AssignTicket")).toBe(true);
-    expect(hook.getResult().canPerformAction(createTicket({ region: "Central" }), "AssignTicket")).toBe(false);
+    expect(hook.getResult().canPerformAction(hook.getResult().items[0], "ticket.assign")).toBe(false);
+    expect(hook.getResult().canPerformAction(createTicket({ region: "Central" }), "ticket.create")).toBe(true);
   });
 });

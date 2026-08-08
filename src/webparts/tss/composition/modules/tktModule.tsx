@@ -3,28 +3,53 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { PlatformRouteKey } from "@core/config/tssRoutes/modules/platformRoutes";
 import type { ICurrentUser } from "@core/models";
-import type { ISupportAccess } from "@features/supportAccess";
+import { PageState } from "@core/ui/page/PageState";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type {
   ITicketCommandResult,
   ITicketCommandService,
   TktWaitingReason,
 } from "@features/tickets/contracts/ITicketContracts";
+import {
+  TICKET_PERMISSION_ACTION_CODES,
+  type ITicketRuntimeAccess,
+  type TicketPermissionActionCode,
+} from "@features/tickets/contracts/TicketAuthorization";
 import type { TicketManualMilestone } from "@features/tickets/components/TicketActionPanel/TicketMilestoneForm";
 import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/TicketCreateRoutePage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
-import { toTicketUserMessage } from "@features/tickets/viewmodels/ticketUserMessage";
 import { IntakeRequestRepository } from "@features/intakeRequest/repositories/IntakeRequestRepository";
 import type { IAsset } from "@features/supportCatalog";
 import type { ITssPageModule } from "../combineTssPageModules";
 
 type TktRouteKey = Extract<PlatformRouteKey, "tickets" | "ticketDetail" | "ticketIntake">;
 
+interface ITicketAccessGateProps {
+  readonly access?: ITicketRuntimeAccess;
+  readonly loading?: boolean;
+  readonly error?: string;
+  readonly action: TicketPermissionActionCode;
+  readonly children: React.ReactNode;
+}
+
+const TicketAccessGate: React.FC<ITicketAccessGateProps> = ({ access, loading, error, action, children }) => {
+  if (loading || !access) {
+    if (loading) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập phiếu yêu cầu..." />;
+    return <PageState kind="error" message={error || "Không thể xác định quyền truy cập phiếu yêu cầu."} />;
+  }
+  if (!access.canAction(action)) {
+    return <PageState kind="error" message="Bạn không có quyền truy cập chức năng này." />;
+  }
+  return <>{children}</>;
+};
+
 const assertTicketCommand = <T,>(result: ITicketCommandResult<T>): void => {
   if (!result.ok) {
     const technicalMessage = result.message || result.code || "Ticket command failed.";
-    throw new Error(toTicketUserMessage(technicalMessage));
+    // Preserve the domain reason until the UI boundary maps it once. Mapping
+    // here would turn unknown technical messages into a generic error too early.
+    throw new Error(technicalMessage);
   }
 };
 
@@ -77,16 +102,9 @@ export const useTktPageModule = (
   }), [rawTicketCommands]);
 
   const ticketActor = ticketUiRuntime.actor;
-  const ticketAccessFromRuntime: ISupportAccess = ("ticketAccess" in platform && platform.ticketAccess) || {
-    email: "",
-    displayName: "",
-    isActive: false,
-    roles: [],
-    permittedRegions: [],
-    permittedSupportProjectIds: [],
-    skillIds: [],
-  };
-  const ticketAccess = ticketAccessFromRuntime;
+  const ticketAccess = ticketUiRuntime.access;
+  const ticketAccessLoading = "ticketAccessLoading" in platform ? Boolean(platform.ticketAccessLoading) : false;
+  const ticketAccessError = "ticketAccessError" in platform ? platform.ticketAccessError : undefined;
   const commandMeta = (correlationId: string, expectedVersion?: string) => ({
     actor: ticketActor,
     occurredAt: new Date(),
@@ -101,10 +119,16 @@ export const useTktPageModule = (
       key: "platform",
       pages: {
         tickets: (
-          <ListPage
+          <TicketAccessGate
             access={ticketAccess}
-            dataSource={queueDataSource}
-            actionPanelProps={{
+            loading={ticketAccessLoading}
+            error={ticketAccessError}
+            action={TICKET_PERMISSION_ACTION_CODES.read}
+          >
+            <ListPage
+              access={ticketAccess as ITicketRuntimeAccess}
+              dataSource={queueDataSource}
+              actionPanelProps={{
               catalogAdapter: platform.ticketCatalogAdapter,
               closureFormGateway: ticketUiRuntime.closureFormGateway,
               onSubmitTriage: async (ticketId, values, expectedVersion) => {
@@ -196,14 +220,21 @@ export const useTktPageModule = (
                   milestone,
                 });
               },
-            }}
-          />
+              }}
+            />
+          </TicketAccessGate>
         ),
         ticketIntake: (
-          <TicketCreateRoutePage
-            catalogAdapter={platform.ticketCatalogAdapter}
-            dataSource={createDataSource}
-            initialValues={{
+          <TicketAccessGate
+            access={ticketAccess}
+            loading={ticketAccessLoading}
+            error={ticketAccessError}
+            action={TICKET_PERMISSION_ACTION_CODES.create}
+          >
+            <TicketCreateRoutePage
+              catalogAdapter={platform.ticketCatalogAdapter}
+              dataSource={createDataSource}
+              initialValues={{
               summary: "",
               description: "",
               requesterName: currentUser.displayName || "",
@@ -217,15 +248,22 @@ export const useTktPageModule = (
               priority: undefined,
               ticketType: undefined,
             }}
-            onIntakeConverted={async (intakeId, ticketId) => {
-              await intakeRepo.markIntakeAsTicketCreated(intakeId, ticketId);
-            }}
-          />
+              onIntakeConverted={async (intakeId, ticketId) => {
+                await intakeRepo.markIntakeAsTicketCreated(intakeId, ticketId);
+              }}
+            />
+          </TicketAccessGate>
         ),
         ticketDetail: (
-          <TicketDetailRoutePage
-            dataSource={detailDataSource}
-            workflowActionFactory={(ticketId) => ({
+          <TicketAccessGate
+            access={ticketAccess}
+            loading={ticketAccessLoading}
+            error={ticketAccessError}
+            action={TICKET_PERMISSION_ACTION_CODES.read}
+          >
+            <TicketDetailRoutePage
+              dataSource={detailDataSource}
+              workflowActionFactory={(ticketId) => ({
               onSubmitTriage: async (values, expectedVersion) => ticketCommands.triage({
                 ticketId,
                 ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
@@ -294,8 +332,8 @@ export const useTktPageModule = (
                 ...commandMeta(`tkt-milestone-${ticketId}-${Date.now()}`, expectedVersion),
                 milestone,
               }),
-            })}
-            rmaOpenActionFactory={() => ({
+              })}
+              rmaOpenActionFactory={() => ({
               getOriginalSerialNumber: (assetId) =>
                 (mdm.assets as IAsset[]).find((asset) => asset.id === assetId)?.serialNumber,
               onOpen: (ticketId, assetId, originalSerialNumber, vendorCaseReference) =>
@@ -305,8 +343,9 @@ export const useTktPageModule = (
                   originalSerialNumber,
                   vendorCaseReference,
                 }),
-            })}
-          />
+              })}
+            />
+          </TicketAccessGate>
         ),
       },
     }),
@@ -319,6 +358,8 @@ export const useTktPageModule = (
       platform,
       queueDataSource,
       ticketAccess,
+      ticketAccessError,
+      ticketAccessLoading,
       ticketActor,
       ticketCommands,
     ],

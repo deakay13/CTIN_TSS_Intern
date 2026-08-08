@@ -1,36 +1,28 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_CUSTOMERS_LIST_TITLE, ENV_TSS_DATA_SOURCE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import { ENV_TSS_CUSTOMERS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import { AuthorizationPolicy } from "@features/supportAccess/domain/policies/AuthorizationPolicy";
-import type { EffectiveDataScopeExpression } from "@features/supportAccess/domain/models";
+import type { EffectiveDataScopeExpression, IDataScopeResourceSnapshot } from "@features/supportAccess/domain/models";
 import {
-  MockPermissionActionRepository,
-  MockPermissionAssignmentRepository,
-  MockPermissionSetRepository,
   SharePointPermissionActionRepository,
   SharePointPermissionAssignmentRepository,
   SharePointPermissionSetRepository,
 } from "@features/supportAccess/repositories";
 import { AuthorizationService } from "@features/supportAccess/services";
-import {
-  SharePointSupportTeamRepository,
-  SupportTeamRepositoryMock,
-} from "@features/supportOrganization/repositories";
+import { SharePointSupportTeamRepository } from "@features/supportOrganization/repositories";
 import { SupportOrganizationTeamMembershipProvider } from "@features/supportOrganization/services/PermissionPreviewPrincipalProviders";
 
 import type { ITicketActor, ITicketReadModel } from "../../contracts/ITicketContracts";
 import type { ITicketAccessGateway } from "../../contracts/ITicketDependencyGateways";
-
-interface ITicketAccessProfile {
-  readonly email: string;
-  readonly displayName: string;
-  readonly isActive: boolean;
-  readonly roles: readonly string[];
-  readonly permittedRegions: readonly string[];
-  readonly permittedSupportProjectIds: readonly number[];
-  readonly skillIds: readonly number[];
-}
+import {
+  TICKET_PERMISSION_ACTION_CODE_LIST,
+  type ITicketAuthorizationResource,
+  type ITicketRuntimeAccess,
+  type TicketPermissionActionCode,
+} from "../../contracts/TicketAuthorization";
+import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
+import TicketRuntimeAccessResolver from "./TicketRuntimeAccessResolver";
 
 class TicketScopeResourceResolver extends ListRepository {
   private readonly regionRequests = new Map<number, Promise<string | undefined>>();
@@ -63,74 +55,45 @@ class TicketScopeResourceResolver extends ListRepository {
         filter: `(${missingIds.map((id) => `Id eq ${id}`).join(" or ")})`,
         top: Math.min(200, missingIds.length),
       });
-      const regions = new Map(rows.map((row) => [Number(row.Id), typeof row.Region === "string" && row.Region.trim() ? row.Region.trim() : undefined]));
+      const regions = new Map(rows.map((row) => [
+        Number(row.Id),
+        typeof row.Region === "string" && row.Region.trim() ? row.Region.trim() : undefined,
+      ]));
       missingIds.forEach((id) => this.regionRequests.set(id, Promise.resolve(regions.get(id))));
     }
     const values = await Promise.all(ids.map((id) => this.regionForCustomer(id)));
     return new Map(ids.map((id, index) => [id, values[index]] as [number, string | undefined]));
   }
 }
-
-interface ITicketAuthorizationSnapshot {
-  readonly actorEmail: string;
-  readonly readAllowed: boolean;
-  readonly assignAllowed: boolean;
-  readonly readScope: EffectiveDataScopeExpression;
-  readonly assignScope: EffectiveDataScopeExpression;
-  readonly resolvedAt: number;
-}
-
 /**
- * TKT authorization adapter. Permission grants and data scopes are resolved
- * from the same SharePoint ADM repositories used by REP; no TSS_Employees
- * role is treated as an authorization grant here.
+ * TKT authorization adapter. It evaluates the complete TKT action catalog in
+ * one RBAC v2 snapshot and applies the selected action's own data scope to a
+ * ticket resource. Legacy TSS role values are intentionally ignored.
  */
 export class SharePointTicketAccessGateway implements ITicketAccessGateway {
-  private readonly authorizationService: AuthorizationService;
-  private readonly teamMembershipProvider: SupportOrganizationTeamMembershipProvider;
   private readonly authorizationPolicy = new AuthorizationPolicy();
   private readonly scopeResourceResolver: TicketScopeResourceResolver;
-  private readonly snapshots = new Map<string, Promise<ITicketAuthorizationSnapshot>>();
+  private readonly participantRepository: SharePointTicketParticipantRepository;
+  private readonly runtimeAccessResolver: TicketRuntimeAccessResolver;
 
   public constructor(context: WebPartContext) {
-    const isSharePointLive = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "sharepoint";
-    const actionRepo = isSharePointLive
-      ? new SharePointPermissionActionRepository(context)
-      : new MockPermissionActionRepository();
-    const setRepo = isSharePointLive
-      ? new SharePointPermissionSetRepository(context)
-      : new MockPermissionSetRepository();
-    const assignmentRepo = isSharePointLive
-      ? new SharePointPermissionAssignmentRepository(context)
-      : new MockPermissionAssignmentRepository();
-    const teamRepo = isSharePointLive
-      ? new SharePointSupportTeamRepository(context)
-      : new SupportTeamRepositoryMock();
-    this.authorizationService = new AuthorizationService(actionRepo, setRepo, assignmentRepo);
-    this.teamMembershipProvider = new SupportOrganizationTeamMembershipProvider(teamRepo);
+    const actionRepo = new SharePointPermissionActionRepository(context);
+    const setRepo = new SharePointPermissionSetRepository(context);
+    const assignmentRepo = new SharePointPermissionAssignmentRepository(context);
+    const teamRepo = new SharePointSupportTeamRepository(context);
+    const authorizationService = new AuthorizationService(actionRepo, setRepo, assignmentRepo);
+    const teamMembershipProvider = new SupportOrganizationTeamMembershipProvider(teamRepo);
+    this.runtimeAccessResolver = new TicketRuntimeAccessResolver(authorizationService, teamMembershipProvider);
     this.scopeResourceResolver = new TicketScopeResourceResolver(context);
+    this.participantRepository = new SharePointTicketParticipantRepository(context);
   }
 
-  public async getAccess(email: string): Promise<ITicketAccessProfile> {
-    const normalized = email.trim().toLowerCase();
-    const canRead = normalized.length > 0 && await this.canPerform({ userId: normalized, email: normalized, roles: [] }, undefined, "ticket.read");
-    return {
-      email: normalized,
-      displayName: "",
-      isActive: canRead,
-      roles: [],
-      permittedRegions: [],
-      permittedSupportProjectIds: [],
-      skillIds: [],
-    };
+  public async getRuntimeAccess(email: string): Promise<ITicketRuntimeAccess> {
+    return this.runtimeAccessResolver.resolve(email);
   }
 
-  public async canCreate(actor: ITicketActor): Promise<boolean> {
-    return this.canPerform(actor, undefined, "ticket.create");
-  }
-
-  public async canUpdate(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean> {
-    return this.canPerform(actor, ticket, "ticket.assign");
+  public async canCreate(actor: ITicketActor, resource?: ITicketReadModel): Promise<boolean> {
+    return this.canPerform(actor, resource, "ticket.create");
   }
 
   public async canRead(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean> {
@@ -138,114 +101,154 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
   }
 
   public async canReadMany(actor: ITicketActor, tickets: readonly ITicketReadModel[]): Promise<readonly boolean[]> {
-    const startedAt = Date.now();
-    const snapshot = await this.snapshotFor(actor.email);
-    const regions = await this.scopeResourceResolver.regionsForCustomers(tickets.map((ticket) => ticket.customerId));
-    const decisions = tickets.map((ticket) => this.isAllowed(ticket, snapshot.readScope, snapshot.actorEmail, regions.get(ticket.customerId)));
-    this.trace({
-      actionCode: "ticket.read",
-      actorEmail: snapshot.actorEmail,
-      snapshotResolvedAt: snapshot.resolvedAt,
-      sharePointItemCount: tickets.length,
-      allowedItemCount: decisions.filter(Boolean).length,
-      deniedItemCount: decisions.filter((value) => !value).length,
-      regionBatchCount: regions.size,
-      durationMs: Date.now() - startedAt,
-    });
-    return decisions;
+    const matrix = await this.canPerformMany(actor, tickets, ["ticket.read"]);
+    return matrix.map((decision) => decision["ticket.read"]);
   }
 
   public async canPerform(
     actor: ITicketActor,
-    ticket: ITicketReadModel | undefined,
-    actionCode: string,
+    ticketOrResource: ITicketReadModel | ITicketAuthorizationResource | undefined,
+    actionCode: TicketPermissionActionCode,
   ): Promise<boolean> {
     if (!actor.email.trim()) {
       this.trace({ actionCode, actorEmail: actor.email, allowed: false, reason: "MISSING_ACTOR_EMAIL" });
       return false;
     }
-    const snapshot = await this.snapshotFor(actor.email);
-    const isRead = actionCode === "ticket.read";
-    const scope = isRead ? snapshot.readScope : snapshot.assignScope;
-    const granted = isRead ? snapshot.readAllowed : actionCode === "ticket.assign" ? snapshot.assignAllowed : await this.actionAllowed(actor.email, actionCode);
-    if (!granted) {
+    if (!TICKET_PERMISSION_ACTION_CODE_LIST.includes(actionCode)) {
+      this.trace({ actionCode, actorEmail: actor.email, allowed: false, reason: "UNKNOWN_ACTION" });
+      return false;
+    }
+
+    const access = await this.getRuntimeAccess(actor.email);
+    const decision = access.snapshot.decisions[actionCode];
+    if (!decision.allowed) {
       this.trace({
         actionCode,
-        actorEmail: snapshot.actorEmail,
+        actorEmail: access.snapshot.principalEmail,
         allowed: false,
-        decision: "denied",
-        scope: this.scopeTrace(scope),
-        reason: scope.issues.length > 0 ? "INVALID_DATA_SCOPE" : "ACTION_NOT_GRANTED",
+        decision: decision.decision,
+        scope: this.scopeTrace(decision.effectiveScope),
+        reason: decision.issues.length > 0 ? "INVALID_DATA_SCOPE" : "ACTION_NOT_GRANTED",
       });
       return false;
     }
-    if (!ticket) {
-      this.trace({ actionCode, actorEmail: snapshot.actorEmail, allowed: true, decision: "granted", scope: this.scopeTrace(scope), snapshotResolvedAt: snapshot.resolvedAt });
+    if (!ticketOrResource) {
+      this.trace({
+        actionCode,
+        actorEmail: access.snapshot.principalEmail,
+        allowed: true,
+        decision: "granted",
+        scope: this.scopeTrace(decision.effectiveScope),
+        snapshotResolvedAt: access.snapshot.resolvedAt,
+      });
       return true;
     }
-    const resource = {
-      id: ticket.id,
-      regionKey: await this.scopeResourceResolver.regionForCustomer(ticket.customerId),
-      assignedTeamKey: ticket.assignedTeamKey,
-      projectKey: ticket.projectSnapshot?.code,
-      customerKey: ticket.customerSnapshot?.code,
-      createdByEmail: ticket.createdByEmail,
-      primaryAssigneeEmail: ticket.primaryAssigneeId,
-    };
-    const allowed = this.authorizationPolicy.isResourceAllowed(resource, scope, snapshot.actorEmail);
+
+    const resource = await this.resourceForAuthorization(ticketOrResource);
+    const allowed = this.isAllowed(resource, decision.effectiveScope, access.snapshot.principalEmail);
     this.trace({
       actionCode,
-      actorEmail: snapshot.actorEmail,
+      actorEmail: access.snapshot.principalEmail,
       allowed,
       decision: "granted",
-      scope: this.scopeTrace(scope),
-      ticket: { id: ticket.id, code: ticket.ticketCode, ...resource },
+      scope: this.scopeTrace(decision.effectiveScope),
+      ticket: "ticketCode" in ticketOrResource
+        ? { id: ticketOrResource.id, code: ticketOrResource.ticketCode, ...this.safeResourceTrace(resource) }
+        : { id: ticketOrResource.id, ...this.safeResourceTrace(resource) },
       reason: allowed ? "ALLOWED" : "DATA_SCOPE_DENIED",
     });
     return allowed;
   }
 
-  private async snapshotFor(email: string): Promise<ITicketAuthorizationSnapshot> {
-    const userEmail = email.trim().toLowerCase();
-    const existing = this.snapshots.get(userEmail);
-    if (existing) return existing;
-    const request = this.resolveSnapshot(userEmail);
-    this.snapshots.set(userEmail, request);
-    return request;
+  /** Resolves one RBAC snapshot and one resource-enrichment batch for a queue page. */
+  public async canPerformMany(
+    actor: ITicketActor,
+    ticketOrResources: readonly (ITicketReadModel | ITicketAuthorizationResource | undefined)[],
+    actionCodes: readonly TicketPermissionActionCode[],
+  ): Promise<readonly Readonly<Record<TicketPermissionActionCode, boolean>>[]> {
+    const actions = Array.from(new Set(actionCodes)).filter((action) => TICKET_PERMISSION_ACTION_CODE_LIST.includes(action));
+    const deny = (): Record<TicketPermissionActionCode, boolean> => {
+      const result = {} as Record<TicketPermissionActionCode, boolean>;
+      TICKET_PERMISSION_ACTION_CODE_LIST.forEach((action) => { result[action] = false; });
+      return result;
+    };
+    if (!actor.email.trim() || actions.length === 0) return ticketOrResources.map(deny);
+
+    const startedAt = Date.now();
+    const access = await this.getRuntimeAccess(actor.email);
+    const grantedActions = actions.filter((action) => access.snapshot.decisions[action].allowed);
+    if (grantedActions.length === 0) return ticketOrResources.map(deny);
+
+    const needsRegion = grantedActions.some((action) => Boolean(access.snapshot.decisions[action].effectiveScope.keyedScopes.Region));
+    const needsParticipants = grantedActions.some((action) => access.snapshot.decisions[action].effectiveScope.dynamicScopes.includes("Participating"));
+    const tickets = ticketOrResources.filter((resource): resource is ITicketReadModel => Boolean(resource && "ticketCode" in resource));
+    const regions = needsRegion
+      ? await this.scopeResourceResolver.regionsForCustomers(tickets.map((ticket) => ticket.customerId))
+      : new Map<number, string | undefined>();
+    const participants = needsParticipants
+      ? await this.participantRepository.listEmailsByTicketIds(tickets.map((ticket) => ticket.id))
+      : new Map<number, readonly string[]>();
+    const resources = await Promise.all(ticketOrResources.map(async (resource) => {
+      if (!resource) return undefined;
+      if ("ticketCode" in resource) return this.resourceForTicket(resource, regions.get(resource.customerId), participants.get(resource.id));
+      if (!needsRegion || !resource.customerId || resource.regionKey) return resource;
+      return { ...resource, regionKey: await this.scopeResourceResolver.regionForCustomer(resource.customerId) };
+    }));
+    const result = resources.map((resource) => {
+      const matrix = deny();
+      if (!resource) return matrix;
+      actions.forEach((action) => {
+        const decision = access.snapshot.decisions[action];
+        matrix[action] = decision.allowed && this.isAllowed(resource, decision.effectiveScope, access.snapshot.principalEmail);
+      });
+      return matrix;
+    });
+    this.trace({
+      actionCode: actions.join(","), actorEmail: access.snapshot.principalEmail,
+      snapshotResolvedAt: access.snapshot.resolvedAt, sharePointItemCount: resources.length,
+      regionBatchCount: needsRegion ? 1 : 0, participantBatchCount: needsParticipants ? 1 : 0,
+      durationMs: Date.now() - startedAt,
+    });
+    return result;
   }
 
-  private async resolveSnapshot(userEmail: string): Promise<ITicketAuthorizationSnapshot> {
-    const context = await this.principalContext(userEmail);
-    if (!context) throw new Error("TKT_RBAC_ACTOR_REQUIRED");
-    const evaluations = await this.authorizationService.evaluateActions(context, ["ticket.read", "ticket.assign"]);
-    const read = evaluations["ticket.read"];
-    const assign = evaluations["ticket.assign"];
+  private isAllowed(resource: IDataScopeResourceSnapshot, scope: EffectiveDataScopeExpression, actorEmail: string): boolean {
+    return this.authorizationPolicy.isResourceAllowed(resource, scope, actorEmail);
+  }
+
+  private resourceForTicket(
+    ticket: ITicketReadModel,
+    regionKey?: string,
+    participantEmails?: readonly string[],
+  ): IDataScopeResourceSnapshot {
     return {
-      actorEmail: context.userEmail,
-      readAllowed: read.decision === "granted" && read.effectiveScope.issues.length === 0,
-      assignAllowed: assign.decision === "granted" && assign.effectiveScope.issues.length === 0,
-      readScope: read.effectiveScope,
-      assignScope: assign.effectiveScope,
-      resolvedAt: Date.now(),
+      id: ticket.id,
+      regionKey,
+      assignedTeamKey: ticket.assignedTeamKey,
+      projectKey: ticket.projectSnapshot?.code,
+      customerKey: ticket.customerSnapshot?.code,
+      createdByEmail: ticket.createdByEmail,
+      primaryAssigneeEmail: ticket.primaryAssigneeId,
+      participantEmails: participantEmails ? [...participantEmails] : undefined,
     };
   }
 
-  private async actionAllowed(email: string, actionCode: string): Promise<boolean> {
-    const context = await this.principalContext(email);
-    if (!context) return false;
-    const evaluation = await this.authorizationService.evaluateAction(context, actionCode);
-    return evaluation.decision === "granted" && evaluation.effectiveScope.issues.length === 0;
+  private async resourceForAuthorization(
+    ticketOrResource: ITicketReadModel | ITicketAuthorizationResource,
+  ): Promise<IDataScopeResourceSnapshot> {
+    if ("ticketCode" in ticketOrResource) {
+      const regionKey = await this.scopeResourceResolver.regionForCustomer(ticketOrResource.customerId);
+      const participants = await this.participantRepository.listEmailsByTicketIds([ticketOrResource.id]);
+      return this.resourceForTicket(ticketOrResource, regionKey, participants.get(ticketOrResource.id));
+    }
+
+    const regionKey = ticketOrResource.customerId
+      ? await this.scopeResourceResolver.regionForCustomer(ticketOrResource.customerId)
+      : ticketOrResource.regionKey;
+    return { ...ticketOrResource, regionKey };
   }
 
-  private isAllowed(ticket: ITicketReadModel, scope: EffectiveDataScopeExpression, actorEmail: string, regionKey?: string): boolean {
-    return this.authorizationPolicy.isResourceAllowed({
-      id: ticket.id, regionKey, assignedTeamKey: ticket.assignedTeamKey,
-      projectKey: ticket.projectSnapshot?.code, customerKey: ticket.customerSnapshot?.code,
-      createdByEmail: ticket.createdByEmail, primaryAssigneeEmail: ticket.primaryAssigneeId,
-    }, scope, actorEmail);
-  }
-
-  private scopeTrace(scope: { all: boolean; isSystemAdmin: boolean; keyedScopes: unknown; dynamicScopes: unknown; sources: unknown; issues: unknown }): object {
+  private scopeTrace(scope: EffectiveDataScopeExpression): object {
     return {
       all: scope.all,
       isSystemAdmin: scope.isSystemAdmin,
@@ -256,24 +259,17 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     };
   }
 
+  private safeResourceTrace(resource: IDataScopeResourceSnapshot): object {
+    return {
+      regionKey: resource.regionKey,
+      customerKey: resource.customerKey,
+      projectKey: resource.projectKey,
+      assignedTeamKey: resource.assignedTeamKey,
+    };
+  }
+
   private trace(value: object): void {
     console.info("[TKT_RBAC_TRACE]", JSON.stringify(value));
   }
 
-  private async principalContext(email: string) {
-    const userEmail = email.trim().toLowerCase();
-    if (!userEmail) return undefined;
-    const teams = await this.teamMembershipProvider.getActiveTeamsForUser({
-      id: userEmail,
-      email: userEmail,
-      displayName: userEmail,
-      status: "active",
-    });
-    return {
-      userEmail,
-      m365GroupIds: [] as string[],
-      supportTeamKeys: teams.map((team) => team.key),
-      isSiteAdminFallback: false,
-    };
-  }
 }

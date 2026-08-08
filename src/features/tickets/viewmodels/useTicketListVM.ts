@@ -1,14 +1,9 @@
 import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
 
-import {
-  canAccessSupportRegion,
-  canPerformSupportAction,
-  type ISupportAccess,
-  type SupportAction,
-} from "@features/supportAccess";
 import type { SlaState } from "@features/supportCore";
 import type { TktStatus } from "../contracts/ITicketContracts";
+import { TICKET_PERMISSION_ACTION_CODES, type ITicketRuntimeAccess, type TicketPermissionActionCode } from "../contracts/TicketAuthorization";
 
 import type { ITicket } from "../models/ITicket";
 
@@ -28,7 +23,7 @@ export interface ITicketQueueItem extends ITicket {
 
 export interface ITicketQueueDataSource {
   loadQueue(
-    access?: ISupportAccess,
+    access?: unknown,
     queueKind?: TicketQueueKind,
     options?: {
       teamId?: number;
@@ -47,7 +42,7 @@ export interface ITicketQueueDataSource {
 }
 
 export interface IUseTicketListVMOptions {
-  access: ISupportAccess;
+  access: ITicketRuntimeAccess;
   dataSource: ITicketQueueDataSource;
 }
 
@@ -118,12 +113,11 @@ const compareBySlaRisk = (left: ITicketQueueItem, right: ITicketQueueItem): numb
 };
 
 const filterAndSortQueue = (
-  access: ISupportAccess,
+  access: ITicketRuntimeAccess,
   items: readonly ITicketQueueItem[],
   queue: TicketQueueKind,
 ): readonly ITicketQueueItem[] =>
   items
-    .filter((ticket) => !ticket.region || canAccessSupportRegion(access, ticket.region))
     .filter((ticket) => {
       switch (queue) {
         case "active":
@@ -134,8 +128,8 @@ const filterAndSortQueue = (
           return (ticket.status as string) === "PendingApproval";
         case "my_tickets":
           return (
-            ticket.requesterEmail?.toLowerCase() === access.email.toLowerCase() ||
-            ticket.assigneeEmail?.toLowerCase() === access.email.toLowerCase()
+            ticket.requesterEmail?.toLowerCase() === access.snapshot.principalEmail.toLowerCase() ||
+            ticket.assigneeEmail?.toLowerCase() === access.snapshot.principalEmail.toLowerCase()
           );
         case "all":
         default:
@@ -145,14 +139,10 @@ const filterAndSortQueue = (
     .slice()
     .sort(compareBySlaRisk);
 
-const getAccessScopeKey = (access: ISupportAccess): string =>
-  [
-    access.email,
-    String(access.isActive),
-    access.roles.join(","),
-    access.permittedRegions.join(","),
-    access.permittedSupportProjectIds.join(","),
-  ].join("|");
+const getAccessScopeKey = (access: ITicketRuntimeAccess): string =>
+  [access.snapshot.principalEmail, access.snapshot.resolvedAt].concat(
+    Object.entries(access.snapshot.decisions).map(([action, decision]) => `${action}:${decision.allowed}`),
+  ).join("|");
 
 export const useTicketListVM = ({
   access,
@@ -173,37 +163,21 @@ export const useTicketListVM = ({
     setState((current) => ({ ...current, isLoading: true, error: undefined }));
     try {
       const scopedAccess = accessRef.current;
-      const hasServerFilters = Boolean(
-        serverFilters.search?.trim() ||
-        serverFilters.status ||
-        serverFilters.priority ||
-        serverFilters.ticketType ||
-        serverFilters.assigneeId?.trim() ||
-        serverFilters.requesterEmail?.trim() ||
-        serverFilters.createdFrom ||
-        serverFilters.createdTo,
-      );
-      // The queue ViewModel owns the complete client-side tab counts. The
-      // query service defaults to a small page for detail screens, which used
-      // to truncate the TSS_Tickets list before active/all filters ran.
-      // Request the maximum supported page here; SharePoint pagination is
-      // still handled by the repository's nextLink loop.
+      // The current queue has no "load more" UI yet, therefore it must retain
+      // the existing complete-list behavior. RBAC filtering still happens in
+      // SharePoint before this bounded page is returned.
       const completeListInput: ITicketListServerFilters & { page: number; pageSize: number } = {
         ...serverFilters,
         page: 1,
         pageSize: 100,
       };
-      const [tickets, allTickets] = hasServerFilters
-        ? await Promise.all([
-            dataSource.loadQueue(scopedAccess, queue, completeListInput),
-            dataSource.loadQueue(scopedAccess, "all", completeListInput),
-          ])
-        : await dataSource.loadQueue(scopedAccess, "all", completeListInput).then((loaded) => [loaded, loaded] as const);
+      const allTickets = await dataSource.loadQueue(scopedAccess, "all", completeListInput);
+      const tickets = allTickets;
       setLastRefreshedAt(new Date());
       setState({
         isLoading: false,
         items: filterAndSortQueue(scopedAccess, tickets, queue),
-        allItems: allTickets.filter((t) => !t.region || canAccessSupportRegion(scopedAccess, t.region)),
+        allItems: allTickets,
       });
     } catch (error) {
       setState({
@@ -221,7 +195,7 @@ export const useTicketListVM = ({
 
   const counts = React.useMemo<ITicketQueueCounts>(() => {
     const list = state.allItems.length > 0 ? state.allItems : state.items;
-    const userEmail = access.email.toLowerCase();
+    const userEmail = access.snapshot.principalEmail.toLowerCase();
     return {
       myTickets: list.filter(
         (t) =>
@@ -238,16 +212,15 @@ export const useTicketListVM = ({
       atRisk: list.filter((t) => t.slaState === "AtRisk" || t.slaState === "Warning").length,
       breached: list.filter((t) => t.slaState === "Breached").length,
     };
-  }, [state.allItems, state.items, access.email]);
+  }, [state.allItems, state.items, access.snapshot.principalEmail]);
 
   const canPerformAction = React.useCallback(
-    (ticket: ITicket, action: SupportAction): boolean =>
-      canAccessSupportRegion(access, ticket.region) && canPerformSupportAction(access, action),
+    (_ticket: ITicket, action: TicketPermissionActionCode): boolean => access.canAction(action),
     [access],
   );
 
   const canCreateTicket = React.useMemo(
-    () => canPerformSupportAction(access, "CreateTicket"),
+    () => access.canAction(TICKET_PERMISSION_ACTION_CODES.create),
     [access],
   );
 

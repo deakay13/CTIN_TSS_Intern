@@ -18,15 +18,16 @@ describe("TicketCommandService", () => {
     const slaWithSnapshot = sla as unknown as ITicketSlaGateway;
     const notifications = new MockTicketNotificationGateway();
     const store = new MockTicketStore();
+    const access = new MockTicketAccessGateway();
     const service = new TicketCommandService(
       store,
-      new MockTicketAccessGateway(),
+      access,
       new MockTicketMasterDataGateway(),
       slaWithSnapshot,
       notifications,
       () => new Date("2026-08-01T00:00:00.000Z"),
     );
-    return { service, sla, notifications, store };
+    return { service, sla, notifications, store, access };
   };
 
   it("creates a ticket and starts SLA", async () => {
@@ -73,11 +74,16 @@ describe("TicketCommandService", () => {
   });
 
   it("rejects a stale status update", async () => {
-    const { service } = createService();
+    const { service, store } = createService();
     const created = await service.create({
       actor, occurredAt: new Date(), correlationId: "corr-1", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
     });
-    const result = await service.changeStatus({ actor, occurredAt: new Date(), correlationId: "corr-2", ticketId: created.value!.id, status: "Triage", expectedVersion: "0" });
+    await store.update(created.value!.id, {
+      status: "Assigned",
+      assignedTeamId: 7,
+      primaryAssigneeId: "agent@example.com",
+    });
+    const result = await service.changeStatus({ actor, occurredAt: new Date(), correlationId: "corr-2", ticketId: created.value!.id, status: "InProgress", expectedVersion: "0" });
     expect(result.code).toBe("ConcurrencyConflict");
   });
 
@@ -90,6 +96,102 @@ describe("TicketCommandService", () => {
     expect(notifications.outbox.some((event) => event.type === "Assigned" && event.status === "Sent")).toBe(true);
   });
 
+  it("uses action-specific RBAC v2 codes across the create, triage, assign, and status flows", async () => {
+    const { service, access } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-rbac-create", subject: "A", description: "B", source: "Manual",
+      requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
+    });
+    const triaged = await service.triage({ actor, occurredAt: new Date(), correlationId: "corr-rbac-triage", ticketId: created.value!.id, severityId: 3, ticketType: "Incident", assignedTeamId: 7, expectedVersion: created.value!.version });
+    const assigned = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-rbac-assign", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", expectedVersion: triaged.value?.version });
+    await service.changeStatus({ actor, occurredAt: new Date(), correlationId: "corr-rbac-status", ticketId: created.value!.id, status: "InProgress", expectedVersion: assigned.value?.version });
+
+    expect(access.actionCalls).toEqual(expect.arrayContaining([
+      "ticket.create",
+      "ticket.triage",
+      "ticket.assign",
+      "ticket.status.update",
+    ]));
+    expect(access.actionCalls).not.toContain("ticket.reassign");
+  });
+
+  it("keeps a routed Ticket in Triage until a primary assignee is persisted", async () => {
+    const { service } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-triage-state", subject: "A", description: "B", source: "Manual",
+      requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
+    });
+
+    const triaged = await service.triage({
+      actor, occurredAt: new Date(), correlationId: "corr-triage-state-2", ticketId: created.value!.id,
+      severityId: 3, ticketType: "Incident", assignedTeamId: 7, expectedVersion: created.value!.version,
+    });
+
+    expect(triaged.ok).toBe(true);
+    expect(triaged.value?.status).toBe("Triage");
+    expect(triaged.value?.assignedTeamId).toBe(7);
+    expect(triaged.value?.primaryAssigneeId).toBeUndefined();
+  });
+
+  it("returns the assignment prerequisite when InProgress is requested too early", async () => {
+    const { service, store } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-prerequisite", subject: "A", description: "B", source: "Manual",
+      requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
+    });
+    const triaged = await service.triage({
+      actor, occurredAt: new Date(), correlationId: "corr-prerequisite-2", ticketId: created.value!.id,
+      severityId: 3, ticketType: "Incident", assignedTeamId: 7, expectedVersion: created.value!.version,
+    });
+    const incompleteAssignment = await store.update(created.value!.id, {
+      status: "Assigned",
+      assignedTeamId: 7,
+    });
+
+    const result = await service.changeStatus({
+      actor, occurredAt: new Date(), correlationId: "corr-prerequisite-3", ticketId: created.value!.id,
+      status: "InProgress", expectedVersion: incompleteAssignment.version,
+    });
+
+    expect(result.code).toBe("TransitionConflict");
+    expect(result.message).toBe("Assigned team and primary assignee are required before InProgress.");
+    expect(triaged.value?.status).toBe("Triage");
+  });
+
+  it("requires dedicated resolve and cancel commands instead of status.update", async () => {
+    const { service, store } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-dedicated-status", subject: "A", description: "B", source: "Manual",
+      requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
+    });
+    const inProgress = await store.update(created.value!.id, {
+      status: "InProgress",
+      assignedTeamId: 7,
+      primaryAssigneeId: "agent@example.com",
+    });
+
+    const resolved = await service.changeStatus({
+      actor, occurredAt: new Date(), correlationId: "corr-direct-resolve", ticketId: inProgress.id,
+      status: "Resolved", expectedVersion: inProgress.version,
+    });
+    const cancelled = await service.changeStatus({
+      actor, occurredAt: new Date(), correlationId: "corr-direct-cancel", ticketId: inProgress.id,
+      status: "Cancelled", expectedVersion: inProgress.version,
+    });
+
+    expect(resolved).toEqual(expect.objectContaining({
+      ok: false,
+      code: "ValidationFailed",
+      message: "Resolved status must be changed through the resolve command.",
+    }));
+    expect(cancelled).toEqual(expect.objectContaining({
+      ok: false,
+      code: "ValidationFailed",
+      message: "Cancelled status must be changed through the cancel command.",
+    }));
+    expect((await store.getById(inProgress.id))?.status).toBe("InProgress");
+  });
+
   it("does not persist a Ticket when SLA preflight fails", async () => {
     const { service, sla, store } = createService();
     sla.validateConfiguration = async () => { throw new Error("No Published SLA mapping."); };
@@ -97,6 +199,36 @@ describe("TicketCommandService", () => {
     expect(result.ok).toBe(false);
     expect(result.message).toContain("No Published SLA mapping");
     expect(await store.list()).toHaveLength(0);
+  });
+
+  it("checks the resolved create scope before allocating a ticket number or running SLA preflight", async () => {
+    const { service, store, sla, access } = createService();
+    const allocator = { allocate: jest.fn(async () => "TSS-202608-0001") } as any;
+    const scopedService = new TicketCommandService(
+      store,
+      {
+        canPerform: jest.fn(async (_actor, resource, action) =>
+          action !== "ticket.create" || !resource),
+      },
+      new MockTicketMasterDataGateway(),
+      sla as any,
+      new MockTicketNotificationGateway(),
+      undefined,
+      () => new Date("2026-08-01T00:00:00.000Z"),
+      undefined,
+      undefined,
+      allocator,
+    );
+    const result = await scopedService.create({
+      actor, occurredAt: new Date(), correlationId: "scope-denied", subject: "A", description: "B", source: "Manual",
+      requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
+    });
+
+    expect(result.code).toBe("Forbidden");
+    expect(allocator.allocate).not.toHaveBeenCalled();
+    expect(sla.calls).not.toContain("start:1");
+    expect(await store.list()).toHaveLength(0);
+    expect(access.actionCalls).toEqual([]);
   });
 
   it("does not persist a Ticket when SLA preflight returns NotConfigured", async () => {

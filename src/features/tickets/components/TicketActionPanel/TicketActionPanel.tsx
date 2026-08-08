@@ -40,6 +40,7 @@ export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolv
 export interface ITicketActionPanelProps {
   isOpen: boolean;
   ticket: ITicket | null;
+  capabilities?: Readonly<Record<string, boolean>>;
   initialAction?: TicketActionType;
   catalogAdapter?: TicketCatalogAdapter;
   severities?: readonly { id: number; code: string; label?: string }[];
@@ -86,6 +87,7 @@ export interface ITicketActionPanelProps {
 export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   isOpen,
   ticket,
+  capabilities,
   initialAction = "menu",
   catalogAdapter,
   severities = [],
@@ -96,17 +98,6 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   priorityOptions = [],
   availableTeams = [],
   teamMembers = [],
-  canTriage = true,
-  canAssign = true,
-  canChangeStatus = true,
-  canResolve = true,
-  canClose = true,
-  canApprove = false,
-  canReject = false,
-  canReopen = false,
-  canCancel = false,
-  canWorklog = true,
-  canMilestone = true,
   // No persisted TKT override contract exists in the current SharePoint
   // snapshot; fail closed until a real capability is injected.
   canOverrideSla = false,
@@ -132,6 +123,19 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [error, setError] = React.useState<string | undefined>();
   const [successMessage, setSuccessMessage] = React.useState<string | undefined>();
   const [closeAfterSuccess, setCloseAfterSuccess] = React.useState(false);
+  const effectiveCapabilities = capabilities || ticket?.workflowCapabilities;
+  const hasCapability = React.useCallback((action: TicketActionType): boolean => {
+    const capabilityByAction: Partial<Record<TicketActionType, string>> = {
+      triage: "canTriage", assign: "canAssign", status: "canWork", resolve: "canResolve",
+      close: "canClose", approve: "canApprove", reject: "canReject", reopen: "canReopen",
+      cancel: "canCancel", worklog: "canWorklog", milestone: "canMilestone",
+    };
+    if (action === "status") {
+      return Boolean(effectiveCapabilities?.canWork || effectiveCapabilities?.canWait);
+    }
+    const capability = capabilityByAction[action];
+    return action === "menu" || Boolean(capability && effectiveCapabilities?.[capability]);
+  }, [effectiveCapabilities]);
 
   const catalogMode = activeAction === "triage"
     ? "triage"
@@ -203,6 +207,10 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   }, [initialAction, isOpen, ticket?.id]);
 
   React.useEffect(() => {
+    if (activeAction !== "menu" && !hasCapability(activeAction)) setActiveAction("menu");
+  }, [activeAction, hasCapability]);
+
+  React.useEffect(() => {
     if (!successMessage) return undefined;
     const messageTimeoutId = setTimeout(() => {
       setSuccessMessage(undefined);
@@ -220,15 +228,22 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
   const currentStatusStr = (ticket.status as string) || "New";
   const allows = (capability: string): boolean =>
-    !ticket.workflowCapabilities || ticket.workflowCapabilities[capability] === true;
+    effectiveCapabilities?.[capability] === true;
   const isNewStatus = currentStatusStr === "New";
-  const isAssigned = currentStatusStr === "Assigned" || currentStatusStr === "InProgress";
-  const effectiveCanTriage = canTriage && allows("canTriage") && (currentStatusStr === "New" || currentStatusStr === "Triage");
-  const effectiveCanAssign = canAssign && allows("canAssign") && currentStatusStr === "Triage";
-  const effectiveCanResolve = canResolve && allows("canResolve") && currentStatusStr === "InProgress";
-  const effectiveCanClose = canClose && allows("canClose") && currentStatusStr === "Resolved";
-  const effectiveCanWorklog = canWorklog && allows("canWorklog") && currentStatusStr === "InProgress";
-  const effectiveCanMilestone = canMilestone && allows("canMilestone") && currentStatusStr === "InProgress";
+  const hasPrimaryAssignee = Boolean(ticket.assigneeEmail?.trim());
+  const isAssigned = hasPrimaryAssignee && (currentStatusStr === "Assigned" || currentStatusStr === "InProgress");
+  const effectiveCanTriage = Boolean(onSubmitTriage || onTriage)
+    && allows("canTriage")
+    && (currentStatusStr === "New" || currentStatusStr === "Triage");
+  const effectiveCanAssign = Boolean(onSubmitAssignment || onAssign)
+    && allows("canAssign")
+    && (currentStatusStr === "Triage" || (currentStatusStr === "Assigned" && !hasPrimaryAssignee));
+  const effectiveCanChangeStatus = Boolean(onChangeStatus || onStatusChange)
+    && (allows("canWork") || allows("canWait"));
+  const effectiveCanResolve = Boolean(onResolve) && allows("canResolve") && currentStatusStr === "InProgress";
+  const effectiveCanClose = Boolean(onCloseTicket) && allows("canClose") && currentStatusStr === "Resolved";
+  const effectiveCanWorklog = Boolean(onWorklog) && allows("canWorklog") && currentStatusStr === "InProgress";
+  const effectiveCanMilestone = Boolean(onMilestone) && allows("canMilestone") && currentStatusStr === "InProgress";
 
   const panelTitle =
     activeAction === "triage" || activeAction === "assign"
@@ -256,7 +271,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         });
       }
       setSuccessMessage("Đã hoàn tất phân loại Ticket.");
-      if (canAssign && allows("canAssign")) {
+      if (allows("canAssign")) {
         setCurrentWizardStep(2);
         setActiveAction("assign");
       }
@@ -339,7 +354,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {(activeAction === "triage" || activeAction === "assign") && (
         <TicketStepperHeader
           currentStep={currentWizardStep}
-          canNavigateToStep2={canAssign && (currentStatusStr === "Triage" || currentWizardStep === 2)}
+          canNavigateToStep2={allows("canAssign") && (currentStatusStr === "Triage" || currentWizardStep === 2)}
           onSelectStep={(step) => {
             setCurrentWizardStep(step);
             setActiveAction(step === 1 ? "triage" : "assign");
@@ -354,13 +369,13 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           isAssigned={isAssigned}
           canTriage={effectiveCanTriage}
           canAssign={effectiveCanAssign}
-          canChangeStatus={canChangeStatus && (allows("canWork") || allows("canWait"))}
+          canChangeStatus={effectiveCanChangeStatus}
           canResolve={effectiveCanResolve}
           canClose={effectiveCanClose}
-          canApprove={(canApprove || ticket.workflowCapabilities?.canApprove === true) && allows("canApprove")}
-          canReject={(canReject || ticket.workflowCapabilities?.canReject === true) && allows("canReject")}
-          canReopen={(canReopen || ticket.workflowCapabilities?.canReopen === true) && allows("canReopen")}
-          canCancel={(canCancel || ticket.workflowCapabilities?.canCancel === true) && allows("canCancel")}
+          canApprove={Boolean(onApprove) && allows("canApprove")}
+          canReject={Boolean(onReject) && allows("canReject")}
+          canReopen={Boolean(onReopen) && allows("canReopen")}
+          canCancel={Boolean(onCancel) && allows("canCancel")}
           canWorklog={effectiveCanWorklog}
           canMilestone={effectiveCanMilestone}
           onSelectAction={(action) => {
@@ -375,7 +390,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {activeAction === "triage" && (
         <TicketTriageStep
           availableTeams={effectiveAvailableTeams}
-          canAssign={canAssign && allows("canAssign")}
+          canAssign={allows("canAssign")}
           canOverrideSla={canOverrideSla}
           onClose={onClose}
           onContinueToAssign={() => {

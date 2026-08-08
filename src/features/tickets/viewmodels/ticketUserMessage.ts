@@ -20,6 +20,18 @@ export const toTicketUserMessage = (
     return "Phiếu đã được người khác cập nhật. Vui lòng tải lại dữ liệu rồi thực hiện lại thao tác.";
   }
 
+  if (/Assigned team and primary assignee are required before InProgress/i.test(message)) {
+    return "Cần phân công Nhóm hỗ trợ và Người xử lý chính trước khi chuyển phiếu sang Đang xử lý.";
+  }
+
+  if (/Resolved status must be changed through the resolve command|Resolution summary is required before resolution or closure/i.test(message)) {
+    return "Để chuyển phiếu sang Đã xử lý, hãy dùng thao tác Hoàn tất xử lý và nhập đầy đủ tóm tắt xử lý.";
+  }
+
+  if (/Cancelled status must be changed through the cancel command/i.test(message)) {
+    return "Để hủy phiếu, hãy dùng thao tác Hủy Ticket và nhập lý do hủy.";
+  }
+
   const transition = /Transition\s+(.+?)\s*(?:→|->)\s*(.+?)\s+is not allowed/i.exec(message);
   if (transition) {
     return `Không thể chuyển trạng thái phiếu từ ${transition[1]} sang ${transition[2]}.`;

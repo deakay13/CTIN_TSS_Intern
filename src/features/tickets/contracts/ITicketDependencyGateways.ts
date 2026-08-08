@@ -1,4 +1,5 @@
 import type { ITicketActor, ITicketReadModel, TicketPriority } from "./ITicketContracts";
+import type { ITicketAuthorizationResource, ITicketRuntimeAccess, TicketPermissionActionCode } from "./TicketAuthorization";
 import type { ISharePointAttachment } from "@core/models";
 
 export interface ITicketSeverityOption {
@@ -63,10 +64,19 @@ export interface ITicketApprovalQuery {
 
 export interface ITicketSlaReadGateway {
   get(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
+  getMany?(ticketIds: readonly number[]): Promise<ReadonlyMap<number, ITicketReadModel["slaSnapshot"]>>;
+}
+
+/** Read boundary that applies ticket.read scope in SharePoint before paging. */
+export interface IAuthorizedTicketQueryGateway {
+  getReadableById(actor: ITicketActor, ticketId: number): Promise<ITicketReadModel | undefined>;
+  listReadablePage(actor: ITicketActor, input?: import("./ITicketContracts").ITicketQueryInput): Promise<import("./ITicketContracts").ITicketQueryPage>;
+  getReadableQueueCounts?(actor: ITicketActor, input?: import("./ITicketContracts").ITicketQueryInput): Promise<Readonly<Record<string, number>>>;
 }
 
 export interface ITicketWorkflowCapabilities {
   get(actor: ITicketActor, ticket: ITicketReadModel): Promise<Readonly<Record<string, boolean>>>;
+  getMany?(actor: ITicketActor, tickets: readonly ITicketReadModel[]): Promise<readonly Readonly<Record<string, boolean>>[]>;
 }
 
 export interface IMasterDataSnapshot {
@@ -93,11 +103,17 @@ export interface ITicketMasterDataGateway {
 }
 
 export interface ITicketAccessGateway {
-  canCreate(actor: ITicketActor): Promise<boolean>;
-  canUpdate(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean>;
+  /** Compatibility helper; action-specific checks use canPerform. */
+  canCreate?(actor: ITicketActor, resource?: ITicketReadModel): Promise<boolean>;
   canRead?(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean>;
-  canPerform?(actor: ITicketActor, ticket: ITicketReadModel | undefined, actionCode: string): Promise<boolean>;
+  canPerform?(actor: ITicketActor, ticketOrResource: ITicketReadModel | ITicketAuthorizationResource | undefined, actionCode: TicketPermissionActionCode): Promise<boolean>;
+  canPerformMany?(
+    actor: ITicketActor,
+    ticketOrResources: readonly (ITicketReadModel | ITicketAuthorizationResource | undefined)[],
+    actionCodes: readonly TicketPermissionActionCode[],
+  ): Promise<readonly Readonly<Record<TicketPermissionActionCode, boolean>>[]>;
   canReadMany?(actor: ITicketActor, tickets: readonly ITicketReadModel[]): Promise<readonly boolean[]>;
+  getRuntimeAccess?(email: string): Promise<ITicketRuntimeAccess>;
 }
 
 export interface ITicketRoutingGateway {

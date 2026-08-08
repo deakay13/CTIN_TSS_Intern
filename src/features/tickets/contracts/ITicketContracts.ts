@@ -200,6 +200,9 @@ export interface ITicketQueryInput {
   readonly createdFrom?: Date;
   readonly createdTo?: Date;
   readonly pageSize?: number;
+  /** Opaque SharePoint continuation token. Do not derive or edit this value in UI code. */
+  readonly continuationToken?: string;
+  /** @deprecated Cursor-based paging is used by the SharePoint runtime. */
   readonly page?: number;
 }
 
@@ -222,6 +225,7 @@ export interface ITicketQueryPage {
   readonly page: number;
   readonly pageSize: number;
   readonly hasNextPage: boolean;
+  readonly continuationToken?: string;
 }
 
 export interface ITriageTicketCommand extends ITicketCommandMeta {

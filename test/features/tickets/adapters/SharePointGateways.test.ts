@@ -4,6 +4,10 @@ import {
   SharePointTicketSlaReadGateway,
   SharePointTicketWorkflowCapabilities,
 } from "../../../../src/features/tickets";
+import {
+  TICKET_PERMISSION_ACTION_CODE_LIST,
+  type TicketPermissionActionCode,
+} from "@features/tickets/contracts/TicketAuthorization";
 
 describe("SharePoint Gateways Unit Test Suite", () => {
   const dummyContext: any = {
@@ -106,14 +110,69 @@ describe("SharePoint Gateways Unit Test Suite", () => {
 
       expect(snapshot).toBeUndefined();
     });
+
+    it("loads SLA definitions directly instead of selecting unsupported lookup subfields", async () => {
+      const slaRead = new SharePointTicketSlaReadGateway(dummyContext);
+      const getAllItems = jest.spyOn(slaRead, "getAllItems")
+        .mockResolvedValueOnce([{
+          Id: 201,
+          TicketId: { Id: 101 },
+          SLADefinitionId: { Id: 301 },
+          SlaStatus: "On Track",
+          ResponseDueAt: "2026-08-08T10:00:00.000Z",
+        }])
+        .mockResolvedValueOnce([{
+          Id: 301,
+          Status: "Published",
+          SlaCode: "SLA-P2",
+          SlaCodeVersion: "SLA-P2-1",
+          VersionSLA: 1,
+        }]);
+
+      const snapshots = await slaRead.getMany([101]);
+
+      expect(snapshots.get(101)).toEqual(expect.objectContaining({
+        policyCode: "SLA-P2",
+        slaCodeVersion: "SLA-P2-1",
+        policyVersion: 1,
+        state: "OnTrack",
+      }));
+      const ticketSlaQuery = getAllItems.mock.calls[0][1] as { select?: readonly string[] };
+      expect(ticketSlaQuery.select).not.toContain("SLADefinitionId/Status");
+      expect(ticketSlaQuery.select).not.toContain("SLADefinitionId/SlaCode");
+      expect(getAllItems.mock.calls[1][0]).toBe("TSS_SLADefinitions");
+      expect(getAllItems.mock.calls[1][1]).toEqual(expect.objectContaining({
+        select: ["Id", "Status", "SlaCode", "SlaCodeVersion", "VersionSLA"],
+      }));
+    });
   });
 
   describe("SharePointTicketWorkflowCapabilities", () => {
-    it("evaluates capabilities for Agent on InProgress ticket", async () => {
-      const capabilities = new SharePointTicketWorkflowCapabilities();
+    const accessFor = (granted: readonly TicketPermissionActionCode[]) => ({
+      canPerform: jest.fn(async (_actor: unknown, _ticket: unknown, action: TicketPermissionActionCode) => granted.includes(action)),
+      canPerformMany: jest.fn(async (_actor: unknown, resources: readonly unknown[], _actions: readonly TicketPermissionActionCode[]) =>
+        resources.map(() => TICKET_PERMISSION_ACTION_CODE_LIST.reduce<Record<TicketPermissionActionCode, boolean>>((matrix, action) => {
+          matrix[action] = granted.includes(action);
+          return matrix;
+        }, {} as Record<TicketPermissionActionCode, boolean>))),
+    });
+
+    it("evaluates capabilities from action-specific RBAC v2 grants", async () => {
+      const capabilities = new SharePointTicketWorkflowCapabilities(accessFor([
+        "ticket.status.update",
+        "ticket.resolve",
+        "ticket.worklog.add",
+        "ticket.milestone.record",
+      ]));
       const result = await capabilities.get(
         { userId: "agent@ctin.vn", email: "agent@ctin.vn", roles: ["Agent"] },
-        { id: 1, ticketNumber: "TKT-001", status: "InProgress" } as any,
+        {
+          id: 1,
+          ticketNumber: "TKT-001",
+          status: "InProgress",
+          assignedTeamId: 7,
+          primaryAssigneeId: "agent@ctin.vn",
+        } as any,
       );
 
       expect(result.canWork).toBe(true);
@@ -121,19 +180,19 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(result.canClose).toBe(false);
     });
 
-    it("evaluates capabilities for Manager on Resolved ticket", async () => {
-      const capabilities = new SharePointTicketWorkflowCapabilities();
+    it("does not infer close permission from a legacy Manager role", async () => {
+      const capabilities = new SharePointTicketWorkflowCapabilities(accessFor([]));
       const result = await capabilities.get(
         { userId: "mgr@ctin.vn", email: "mgr@ctin.vn", roles: ["Manager"] },
         { id: 1, ticketNumber: "TKT-001", status: "Resolved" } as any,
       );
 
-      expect(result.canClose).toBe(true);
+      expect(result.canClose).toBe(false);
       expect(result.canWork).toBe(false);
     });
 
-    it("recognizes the persisted SystemAdmin role for approval actions", async () => {
-      const capabilities = new SharePointTicketWorkflowCapabilities();
+    it("evaluates approval actions from their own RBAC v2 grants", async () => {
+      const capabilities = new SharePointTicketWorkflowCapabilities(accessFor(["ticket.approve", "ticket.reject_resolution"]));
       const result = await capabilities.get(
         { userId: "admin@ctin.vn", email: "admin@ctin.vn", roles: ["SystemAdmin"] },
         { id: 1, ticketNumber: "TKT-001", status: "PendingApproval" } as any,
@@ -141,6 +200,30 @@ describe("SharePoint Gateways Unit Test Suite", () => {
 
       expect(result.canApprove).toBe(true);
       expect(result.canReject).toBe(true);
+    });
+
+    it("keeps assignment available and work unavailable when Assigned has no primary assignee", async () => {
+      const capabilities = new SharePointTicketWorkflowCapabilities(accessFor([
+        "ticket.assign",
+        "ticket.status.update",
+      ]));
+      const result = await capabilities.get(
+        { userId: "dispatcher@ctin.vn", email: "dispatcher@ctin.vn", roles: [] },
+        { id: 1, ticketNumber: "TKT-001", status: "Assigned", assignedTeamId: 7 } as any,
+      );
+
+      expect(result.canAssign).toBe(true);
+      expect(result.canWork).toBe(false);
+    });
+
+    it("enables work only after Team and Primary Assignee are both present", async () => {
+      const capabilities = new SharePointTicketWorkflowCapabilities(accessFor(["ticket.status.update"]));
+      const result = await capabilities.get(
+        { userId: "agent@ctin.vn", email: "agent@ctin.vn", roles: [] },
+        { id: 1, ticketNumber: "TKT-001", status: "Assigned", assignedTeamId: 7, primaryAssigneeId: "agent@ctin.vn" } as any,
+      );
+
+      expect(result.canWork).toBe(true);
     });
   });
 });

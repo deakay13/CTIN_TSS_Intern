@@ -63,6 +63,15 @@ export {
   type ITicketSlaSnapshot,
   type ITicketWorkflowCapabilities,
 } from "./contracts/ITicketContracts";
+export {
+  TICKET_PERMISSION_ACTION_CODES,
+  TICKET_PERMISSION_ACTION_CODE_LIST,
+  type ITicketAuthorizationDecision,
+  type ITicketAuthorizationResource,
+  type ITicketAuthorizationSnapshot,
+  type ITicketRuntimeAccess,
+  type TicketPermissionActionCode,
+} from "./contracts/TicketAuthorization";
 export type {
   IIntakeTicketSourceGateway,
   ITicketAccessGateway,
@@ -77,6 +86,7 @@ export type {
   ITicketActivityQuery,
   ITicketApprovalQuery,
   ITicketSlaReadGateway,
+  IAuthorizedTicketQueryGateway,
   ITicketNotificationReadModel,
   ITicketAttachmentGateway,
 } from "./contracts/ITicketDependencyGateways";
@@ -96,7 +106,6 @@ export {
   NotConfiguredClosureFormGateway,
   NotConfiguredIntakeGateway,
   createTicketActor,
-  createTicketDependencyAdapters,
   type ITicketDependencyAdapters,
   type ITicketDependencyOverrides,
 } from "./adapters/TicketDependencyAdapters";
@@ -133,6 +142,7 @@ export {
 export { SharePointTicketCatalogGateway } from "./adapters/sharepointAdapter/SharePointTicketCatalogGateway";
 export { SharePointTicketActivityQuery } from "./adapters/sharepointAdapter/SharePointTicketActivityQuery";
 export { SharePointTicketSlaReadGateway } from "./adapters/sharepointAdapter/SharePointTicketSlaReadGateway";
+export { SharePointAuthorizedTicketQueryGateway } from "./adapters/sharepointAdapter/SharePointAuthorizedTicketQueryGateway";
 export { SharePointTicketWorkflowCapabilities } from "./adapters/sharepointAdapter/SharePointTicketWorkflowCapabilities";
 export {
   SharePointTicketAccessGateway,
@@ -142,3 +152,4 @@ export {
   SharePointTicketNotificationGateway,
   SharePointTicketAttachmentGateway,
 } from "./adapters/sharepointAdapter/SharePointTicketDependencyAdapters";
+export { default as TicketRuntimeAccessResolver } from "./adapters/sharepointAdapter/TicketRuntimeAccessResolver";
