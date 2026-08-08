@@ -20,6 +20,9 @@ import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/Ticket
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
 import { IntakeRequestRepository } from "@features/intakeRequest/repositories/IntakeRequestRepository";
+import IntakeAttachmentRepository from "@features/intakeRequest/repositories/IntakeAttachmentRepository";
+import IntakeLogRepository from "@features/intakeRequest/repositories/IntakeLogRepository";
+import IntakeService from "@features/intakeRequest/services/IntakeService";
 import type { IAsset } from "@features/supportCatalog";
 import type { ITssPageModule } from "../combineTssPageModules";
 
@@ -234,6 +237,13 @@ export const useTktPageModule = (
             <TicketCreateRoutePage
               catalogAdapter={platform.ticketCatalogAdapter}
               dataSource={createDataSource}
+              intakeLoader={async (id) => {
+                const intakeRepo = new IntakeRequestRepository(context);
+                const attachmentRepo = new IntakeAttachmentRepository(context, intakeRepo);
+                const logRepo = new IntakeLogRepository(context);
+                const intakeService = new IntakeService(intakeRepo, attachmentRepo, logRepo);
+                return intakeService.getIntakeForConversion(id);
+              }}
               initialValues={{
               summary: "",
               description: "",

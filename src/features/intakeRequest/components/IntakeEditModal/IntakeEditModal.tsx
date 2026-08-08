@@ -28,10 +28,10 @@ const SOURCE_OPTIONS: IDropdownOption[] = [
 ];
 
 const SEVERITY_OPTIONS: IDropdownOption[] = [
-  { value: "Critical", label: "Khẩn cấp (Critical) - Gián đoạn diện rộng" },
-  { value: "High", label: "Cao (High) - Ảnh hưởng dịch vụ lớn" },
-  { value: "Medium", label: "Trung bình (Medium) - Hỗ trợ kỹ thuật thường" },
-  { value: "Low", label: "Thấp (Low) - Tư vấn / Yêu cầu thông tin" },
+  { value: "Critical", label: "P1 (Khẩn cấp)" },
+  { value: "High", label: "P2 (Cao)" },
+  { value: "Medium", label: "P3 (Trung bình)" },
+  { value: "Low", label: "P4 (Thấp)" },
 ];
 
 export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
@@ -58,7 +58,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
       setSenderName(item.senderName || "");
       setSenderEmail(item.senderEmail || "");
       setSubject(item.subject || "");
-      setContent(item.bodyOriginal || item.content || "");
+      setContent(item.content || item.bodyOriginal || "");
       setSeverity((item.severity as TicketSeverity) || "Medium");
       setSourceReferenceUrl(item.sourceReferenceUrl || "");
       setNote(item.note || item.notes || "");
@@ -136,6 +136,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
       headerIcon="Edit"
       size="large"
       footer={footer}
+      closeOnOverlayClick={false}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className={styles.formBody}>
         {errorMsg && (
@@ -189,12 +190,6 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
           rows={5}
         />
 
-        <CustomTextField
-          label="Đường dẫn liên kết tham chiếu (SourceReferenceUrl)"
-          value={sourceReferenceUrl}
-          onChange={(val: string) => setSourceReferenceUrl(val)}
-          placeholder="https://..."
-        />
 
         <Textarea
           label="Ghi chú nội bộ (Note)"

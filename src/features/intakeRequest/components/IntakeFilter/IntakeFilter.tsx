@@ -53,10 +53,10 @@ const SOURCE_OPTIONS: IDropdownOption[] = [
 
 const SEVERITY_OPTIONS: IDropdownOption[] = [
   { value: "All", label: "Tất cả mức độ ưu tiên" },
-  { value: "Critical", label: "Khẩn cấp (Critical)" },
-  { value: "High", label: "Cao (High)" },
-  { value: "Medium", label: "Trung bình (Medium)" },
-  { value: "Low", label: "Thấp (Low)" },
+  { value: "Critical", label: "P1 (Khẩn cấp)" },
+  { value: "High", label: "P2 (Cao)" },
+  { value: "Medium", label: "P3 (Trung bình)" },
+  { value: "Low", label: "P4 (Thấp)" },
 ];
 
 export const IntakeFilter: React.FC<IIntakeFilterProps> = ({

@@ -61,10 +61,15 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
     }
 
     try {
-      // Truy vấn danh sách trực tiếp từ SharePoint (tránh lỗi 400 OData do danh sách cột Lookup)
-      const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, {
+      const queryOptions: import("@core/models/IListQuery").IListQueryOptions = {
         top: 100,
-      });
+        select: ["*", "ConfirmedTicketId/Id", "ConfirmedTicketId/Title", "ConfirmedTicketId/TicketCode"],
+        expand: ["ConfirmedTicketId"]
+      };
+      if (filter && filter.id) {
+        queryOptions.filter = `Id eq ${filter.id}`;
+      }
+      const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, queryOptions);
       items = queryResult.items || [];
     } catch (err) {
       console.error("[IntakeRepository] Error fetching TSS_IntakeRequests from SharePoint:", err);
@@ -158,8 +163,9 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
     const valStrEndsWithOne = (s: string): boolean => s === "1" || s.endsWith("-01") || s.endsWith("-1");
 
     const mapped: IIntakeRequest[] = items.map((item, idx) => {
-      const severityObj = item.Severity as { Id?: number; Title?: string; Severity?: string } | undefined;
-      const confirmedTicketObj = item.ConfirmedTicketId as { Id?: number; Title?: string } | undefined;
+      const severityObj = item.Severity as { Id?: number; Title?: string; Severity?: string; SeverityCode?: string; Level?: string } | undefined;
+      const confirmedTicketObj = item.ConfirmedTicketId as { Id?: number; Title?: string; TicketCode?: string } | undefined;
+      const ticketIdObj = item.TicketId as { Id?: number; Title?: string; TicketCode?: string } | undefined;
       const sourceVal = (item.SourceType as TicketSource) || "Portal";
       const rawCode = String(item.IntakeCode || "").trim();
       const createdId = Number(item.Id || idx + 1);
@@ -194,6 +200,19 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
       const refUrlObj = item.SourceReferenceUrl as { Url?: string } | undefined;
       const refUrlVal = refUrlObj?.Url || (typeof item.SourceReferenceUrl === "string" ? item.SourceReferenceUrl : undefined);
 
+      const computedAlerts: string[] = [];
+      if (sourceVal === "Hotline") computedAlerts.push("Ghi nhận cuộc gọi Hotline trực tiếp.");
+      else if (sourceVal === "Chat") computedAlerts.push("Ghi nhận yêu cầu qua Live Chat.");
+      else if (sourceVal === "Zalo") computedAlerts.push("Ghi nhận yêu cầu qua Zalo OA.");
+      else if (sourceVal === "Teams") computedAlerts.push("Ghi nhận yêu cầu qua MS Teams.");
+      else if (sourceVal === "Email") computedAlerts.push("Ghi nhận yêu cầu qua Email.");
+      else if (sourceVal === "Portal") computedAlerts.push("Ghi nhận yêu cầu qua Portal Web.");
+      else computedAlerts.push(`Ghi nhận yêu cầu từ kênh: ${sourceVal}`);
+
+      if (severityVal === "Critical" || severityVal === "High") {
+        computedAlerts.push("Cảnh báo mức độ ưu tiên cao từ kênh tiếp nhận.");
+      }
+
       return {
         id: createdId,
         intakeCode: codeVal,
@@ -212,8 +231,8 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
         suggestedCustomerId: parseIdVal(item.SuggestedCustomerIdId || item.SuggestedCustomerId),
         suggestedProjectId: parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId),
         suggestedSerial: parseIdVal(item.SuggestedSerialId || item.SuggestedSerial) ? String(parseIdVal(item.SuggestedSerialId || item.SuggestedSerial)) : undefined,
-        confirmedTicketId: confirmedTicketObj?.Id || parseIdVal(item.ConfirmedTicketIdId || item.ConfirmedTicketId),
-        convertedTicketId: confirmedTicketObj?.Id ? `TK-2026-${confirmedTicketObj.Id}` : (item.ConfirmedTicketIdId ? String(item.ConfirmedTicketIdId) : undefined),
+        confirmedTicketId: confirmedTicketObj?.Id || ticketIdObj?.Id || parseIdVal(item.ConfirmedTicketIdId || item.ConfirmedTicketId || item.TicketIdId || item.TicketId),
+        convertedTicketId: confirmedTicketObj?.TicketCode ? String(confirmedTicketObj.TicketCode) : (confirmedTicketObj?.Title ? String(confirmedTicketObj.Title) : (ticketIdObj?.TicketCode ? String(ticketIdObj.TicketCode) : (ticketIdObj?.Title ? String(ticketIdObj.Title) : (confirmedTicketObj?.Id ? `TK-2026-${String(confirmedTicketObj.Id).padStart(3, "0")}` : (item.ConfirmedTicketIdId ? `TK-2026-${String(item.ConfirmedTicketIdId).padStart(3, "0")}` : (ticketIdObj?.Id ? `TK-2026-${String(ticketIdObj.Id).padStart(3, "0")}` : (item.TicketIdId ? `TK-2026-${String(item.TicketIdId).padStart(3, "0")}` : undefined))))))),
         rejectionReason: rejectVal,
         rejectReason: rejectVal,
         severityId: parseIdVal(item.SeverityId) || severityObj?.Id,
@@ -223,7 +242,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
         ticketType: item.TicketType ? String(item.TicketType) : undefined,
         note: noteVal,
         notes: noteVal,
-        alerts: sourceVal === "Hotline" ? ["Ghi nhận cuộc gọi Hotline trực tiếp."] : (severityVal === "Critical" || severityVal === "High" ? ["Cảnh báo mức độ ưu tiên cao từ kênh tiếp nhận."] : undefined),
+        alerts: computedAlerts.length > 0 ? computedAlerts : undefined,
         sourceReferenceUrl: refUrlVal,
       };
     });
@@ -245,10 +264,11 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
   }
 
   public async getIntakeById(id: number): Promise<IIntakeRequest | undefined> {
-    const all = await this.getIntakeRequests();
-    const item = all.find((req) => req.id === id);
-    if (!item) return undefined;
-    return item;
+    if (this.isMockMode) {
+      return this.localState.find((req) => req.id === id);
+    }
+    const all = await this.getIntakeRequests({ id });
+    return all.find((req) => req.id === id);
   }
 
 
@@ -345,6 +365,15 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
     const defaultSenderEmail = (ENV_TSS_OPERATIONS_MAILBOX || "").split(/[,;]/)[0].trim() || "hotline@ctin.vn";
     const senderEmail = (payload.senderEmail || defaultSenderEmail).trim();
 
+    if (payload.sourceMessageId) {
+      const isDuplicate = this.localState.some(
+        (req) => req.sourceMessageId && req.sourceMessageId.toLowerCase() === payload.sourceMessageId!.toLowerCase()
+      );
+      if (isDuplicate) {
+        throw new Error(`Đã tồn tại phiếu Tiếp nhận với SourceMessageId: ${payload.sourceMessageId}`);
+      }
+    }
+
     const newItem: IIntakeRequest = {
       id: Date.now(),
       intakeCode,
@@ -433,7 +462,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
                   const fileBuffer = await att.file.arrayBuffer();
                   const siteUrl = ENV_TSS_TARGET_SITE_URL || this.context.pageContext.web.absoluteUrl;
                   const uploadEndpoint = `${siteUrl}/_api/web/lists/getByTitle('${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}')/items(${createdId})/AttachmentFiles/add(FileName='${encodeURIComponent(att.fileName)}')`;
-                  
+
                   const uploadRes = await this.context.spHttpClient.post(uploadEndpoint, SPHttpClient.configurations.v1, {
                     body: fileBuffer,
                     headers: {
@@ -441,7 +470,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
                       "Content-Type": "application/octet-stream"
                     }
                   });
-                  
+
                   if (!uploadRes.ok) {
                     console.warn(`[IntakeRepository] Failed to attach file ${att.fileName} to item ${createdId}.`);
                   }
@@ -484,6 +513,23 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
         await this.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payload.intakeId, updatePayload);
       } catch (err) {
         console.error(`[IntakeRepository] Exception converting intake ${payload.intakeId} on SharePoint:`, err);
+      }
+    }
+  }
+
+  public async autoConvertIntake(payload: IIntakeConvertPayload): Promise<void> {
+    const target = this.localState.find((item) => item.id === payload.intakeId);
+    if (target) {
+      target.status = "InReview";
+      target.alerts = [...(target.alerts || []), "Thiếu Category hoặc Assignee khi Auto-Convert. Đã tự động chuyển về trạng thái InReview để xử lý thủ công."];
+    }
+    if (this.context && this.context.spHttpClient) {
+      try {
+        await this.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payload.intakeId, {
+          Status: "InReview",
+        });
+      } catch (err) {
+        console.error(`[IntakeRepository] Exception marking intake ${payload.intakeId} as InReview:`, err);
       }
     }
   }

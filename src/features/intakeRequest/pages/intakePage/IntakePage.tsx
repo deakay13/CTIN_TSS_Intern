@@ -31,7 +31,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
   const vm = useIntakeVM({ context });
 
   const handleCreateTicketFromIntake = (item: IIntakeRequest) => {
-    navigate("/tickets/new", { state: { intakeRequest: item } });
+    navigate(`/tickets/new?intakeId=${item.id}`, { state: { intakeRequest: item } });
   };
 
   const actions = (
@@ -120,6 +120,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
         onOpenConvert={vm.openConvertModal}
         onOpenReject={vm.openRejectModal}
         onOpenEdit={vm.openEditModal}
+        isLoading={vm.isDetailLoading}
         onAcknowledge={(id) => void vm.acknowledge(id)}
       />
 

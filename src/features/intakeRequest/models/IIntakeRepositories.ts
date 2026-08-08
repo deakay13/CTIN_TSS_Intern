@@ -14,6 +14,7 @@ export interface IIntakeRequestRepository {
   getIntakeById(id: number): Promise<IIntakeRequest | undefined>;
   submitQuickIntake(payload: IQuickIntakePayload): Promise<IIntakeRequest>;
   convertIntakeToTicket(payload: IIntakeConvertPayload): Promise<void>;
+  autoConvertIntake(payload: IIntakeConvertPayload): Promise<void>;
   rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void>;
   acknowledgeIntake(id: number): Promise<void>;
   updateIntakeRequest(id: number, payload: import("./IIntakeRequest").IIntakeUpdatePayload): Promise<void>;

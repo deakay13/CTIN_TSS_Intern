@@ -59,6 +59,7 @@ export interface IIntakeRequest {
 }
 
 export interface IIntakeFilter {
+  id?: number;
   source?: TicketSource | "All";
   severity?: TicketSeverity | "All";
   status?: IntakeRequestStatus | "All";
@@ -89,6 +90,7 @@ export interface IQuickIntakePayload {
   sourceMessageId?: string;
   suggestedSerial?: string;
   sourceReferenceUrl?: string;
+  note?: string;
   attachments?: readonly { fileName: string; fileUrl: string; imageUrl?: string; isImage?: boolean; file?: File }[];
 }
 

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Icon } from "@fluentui/react";
+import { Icon, Modal, IconButton } from "@fluentui/react";
 
 import ActionButton from "@core/ui/buttons/ActionButton";
 import InlineAlert, { type InlineAlertType } from "@core/ui/InlineAlert/InlineAlert";
@@ -17,6 +17,7 @@ export interface IIntakeDetailModalProps {
   onOpenReject?(item: IIntakeRequest): void;
   onOpenEdit?(item: IIntakeRequest): void;
   onAcknowledge?(id: number): void;
+  isLoading?: boolean;
 }
 
 export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
@@ -28,7 +29,10 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   onOpenReject,
   onOpenEdit,
   onAcknowledge,
+  isLoading,
 }) => {
+  const [previewImage, setPreviewImage] = React.useState<string | null>(null);
+
   if (!item) return null;
 
   const hasConvertBtn = !!onCreateTicket && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected";
@@ -47,15 +51,17 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           variant="ghost"
           onClick={() => {
             if (onOpenEdit) onOpenEdit(item);
+            onClose();
           }}
         />
       )}
 
       {hasConvertBtn && (
         <ActionButton
-          iconName="Ticket"
-          label="Tạo Ticket"
+          iconName={isLoading ? "Sync" : "Ticket"}
+          label={isLoading ? "Đang tải..." : "Tạo Ticket"}
           variant="full"
+          disabled={isLoading}
           onClick={() => {
             if (onCreateTicket) onCreateTicket(item);
             onClose();
@@ -100,17 +106,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
       footer={footerActions}
     >
       <div className={styles.detailContainer}>
-        {item.status === "Confirmed" && (
-          <div className={styles.alertSection}>
-            <InlineAlert
-              type="success"
-              message={`Yêu cầu này đã được chuyển đổi thành Phiếu HTKT chính thức [${
-                item.convertedTicketId ||
-                (item.confirmedTicketId ? `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}` : "TK-2026-001")
-              }].`}
-            />
-          </div>
-        )}
+
 
         {item.status === "Duplicate" && (
           <div className={styles.alertSection}>
@@ -130,9 +126,9 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           </div>
         )}
 
-        {item.alerts && item.alerts.length > 0 && (
+        {item.alerts && item.alerts.filter(a => !a.includes("Ghi nhận yêu cầu qua")).length > 0 && (
           <div className={styles.alertSection}>
-            {item.alerts.map((alert, idx) => {
+            {item.alerts.filter(a => !a.includes("Ghi nhận yêu cầu qua")).map((alert, idx) => {
               const val = String(item.level || item.severityCode || item.severity || "").trim();
               let alertType: InlineAlertType = "warning";
               if (/critical|svrt-04|svrt4/i.test(val)) alertType = "error";
@@ -147,20 +143,51 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
 
         <div className={styles.metaBox}>
           <div className={styles.metaItem}>
-            <span className={styles.metaLabel}>Kênh tiếp nhận:</span>
+            <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <Icon iconName="NumberField" style={{ fontSize: 14, color: "#0078d4" }} /> MÃ PHIẾU:
+            </span>
+            <span className={styles.metaValue}><strong>{item.intakeCode || item.requestNumber || `INTAKE-${item.id}`}</strong></span>
+          </div>
+          <div className={styles.metaItem}>
+            <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <Icon iconName="PlugConnected" style={{ fontSize: 14, color: "#0078d4" }} /> KÊNH TIẾP NHẬN:
+            </span>
             <span className={styles.metaValue}><strong>{item.source}</strong></span>
           </div>
           <div className={styles.metaItem}>
-            <span className={styles.metaLabel}>Mức độ:</span>
-            <span className={styles.metaValue}>{item.level || item.severity || "Medium"}</span>
+            <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <Icon iconName="Warning" style={{ fontSize: 14, color: "#0078d4" }} /> MỨC ĐỘ:
+            </span>
+            <span className={styles.metaValue}>
+              {(() => {
+                const val = String(item.level || item.severityCode || item.severity || "").trim();
+                if (/critical|svrt-04|svrt4/i.test(val)) return "Critical";
+                if (/high|svrt-03|svrt3/i.test(val)) return "High";
+                if (/medium|svrt-02|svrt2/i.test(val)) return "Medium";
+                if (/low|svrt-01|svrt1/i.test(val)) return "Low";
+                return item.severity || item.level || "Medium";
+              })()}
+            </span>
           </div>
           <div className={styles.metaItem}>
-            <span className={styles.metaLabel}>Thời gian gửi:</span>
+            <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <Icon iconName="SkypeCircleCheck" style={{ fontSize: 14, color: "#0078d4" }} /> TRẠNG THÁI:
+            </span>
+            <span className={styles.metaValue}><strong>{item.status}</strong></span>
+          </div>
+          <div className={`${styles.metaItem} ${styles.metaItemFull}`}>
+            <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <Icon iconName="Clock" style={{ fontSize: 14, color: "#0078d4" }} /> THỜI GIAN TIẾP NHẬN:
+            </span>
             <span className={styles.metaValue}>{new Date(item.receivedAt).toLocaleString("vi-VN")}</span>
           </div>
-          <div className={styles.metaItem}>
-            <span className={styles.metaLabel}>Trạng thái:</span>
-            <span className={styles.metaValue}><strong>{item.status}</strong></span>
+          <div className={`${styles.metaItem} ${styles.metaItemFull}`}>
+            <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <Icon iconName="Ticket" style={{ fontSize: 14, color: "#0078d4" }} /> MÃ TICKET ĐÃ CHUYỂN ĐỔI:
+            </span>
+            <span className={styles.metaValue}>
+              {item.confirmedTicketId ? <strong>{item.convertedTicketId || `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}`}</strong> : <em style={{ color: "#a19f9d" }}>Chưa chuyển đổi</em>}
+            </span>
           </div>
         </div>
 
@@ -190,18 +217,17 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
               {(item.content || item.bodyOriginal || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() || "Chưa có nội dung ghi nhận."}
             </div>
           </div>
+
+          <div className={styles.fieldBlock} style={{ marginTop: 12 }}>
+            <span className={styles.fieldSubLabel}>Ghi chú nội bộ (Note):</span>
+            <div className={styles.contentBody} style={{ background: "#fff", borderStyle: "dashed" }}>
+              {(item.note || item.notes) ? (item.note || item.notes) : <em style={{ color: "#a19f9d" }}>Không có ghi chú</em>}
+            </div>
+          </div>
         </div>
 
         <div className={styles.section}>
-          <h4 className={styles.sectionTitle}>Thông tin Hệ thống & Tích hợp (Metadata)</h4>
-          <div className={styles.infoRow}>
-            <Icon iconName="Tag" className={styles.icon} />
-            <span>ID Tin nhắn / Email gốc (SourceMessageId): {item.sourceMessageId ? <code>{item.sourceMessageId}</code> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
-          </div>
-          <div className={styles.infoRow}>
-            <Icon iconName="Fingerprint" className={styles.icon} />
-            <span>Mã Băm Nội Dung (ContentHash): {item.contentHash ? <code>{item.contentHash}</code> : <em style={{ color: "#a19f9d" }}>Chưa tạo hash (N/A)</em>}</span>
-          </div>
+          <h4 className={styles.sectionTitle}>Thông tin Hệ thống (System Information)</h4>
           <div className={styles.infoRow}>
             <Icon iconName="Org" className={styles.icon} />
             <span>Mã Khách Hàng Gợi Ý (SuggestedCustomerId): {item.suggestedCustomerId ? <strong>#{item.suggestedCustomerId}</strong> : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
@@ -214,21 +240,21 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
             <Icon iconName="Devices3" className={styles.icon} />
             <span>Số Serial Thiết Bị (SuggestedSerial): {item.suggestedSerial ? <strong>{item.suggestedSerial}</strong> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
+        </div>
+
+        <div className={styles.section}>
+          <h4 className={styles.sectionTitle}>Tích hợp Metadata (Integration Metadata)</h4>
           <div className={styles.infoRow}>
-            <Icon iconName="Ticket" className={styles.icon} />
-            <span>Mã Ticket Đã Chuyển Đổi (ConfirmedTicketId): {item.confirmedTicketId ? <strong>#{item.confirmedTicketId}</strong> : <em style={{ color: "#a19f9d" }}>Chưa chuyển đổi Ticket</em>}</span>
+            <Icon iconName="Tag" className={styles.icon} />
+            <span>ID Tin nhắn / Email gốc (SourceMessageId): {item.sourceMessageId ? <code>{item.sourceMessageId}</code> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
           <div className={styles.infoRow}>
-            <Icon iconName="Warning" className={styles.icon} />
-            <span>ID Mức Ưu Tiên (SeverityId): {item.severityId ? <strong>#{item.severityId}</strong> : <em style={{ color: "#a19f9d" }}>Mặc định ({item.severity || "Medium"})</em>}</span>
+            <Icon iconName="Fingerprint" className={styles.icon} />
+            <span>Mã Băm Nội Dung (ContentHash): {item.contentHash ? <code>{item.contentHash}</code> : <em style={{ color: "#a19f9d" }}>Chưa tạo hash (N/A)</em>}</span>
           </div>
           <div className={styles.infoRow}>
             <Icon iconName="Link" className={styles.icon} />
             <span>Đường Dẫn Nguồn (SourceReferenceUrl): {item.sourceReferenceUrl ? <a href={item.sourceReferenceUrl} target="_blank" rel="noopener noreferrer">Mở liên kết gốc</a> : <em style={{ color: "#a19f9d" }}>Chưa có liên kết</em>}</span>
-          </div>
-          <div className={styles.infoRow}>
-            <Icon iconName="Edit" className={styles.icon} />
-            <span>Ghi Chú (Note): {(item.note || item.notes) ? (item.note || item.notes) : <em style={{ color: "#a19f9d" }}>Không có ghi chú</em>}</span>
           </div>
         </div>
 
@@ -263,7 +289,10 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
                           boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
                         }}
                       >
-                        <a href={att.imageUrl || att.fileUrl} target="_blank" rel="noopener noreferrer" style={{ display: "block", width: "100%", textAlign: "center" }}>
+                        <div 
+                          onClick={() => setPreviewImage(att.imageUrl || att.fileUrl)} 
+                          style={{ display: "block", width: "100%", textAlign: "center", cursor: "pointer" }}
+                        >
                           <img
                             src={att.imageUrl || att.fileUrl}
                             alt={att.fileName}
@@ -271,14 +300,14 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
                               width: "100%",
                               height: "90px",
                               objectFit: "cover",
+                              borderBottom: "1px solid #edebe9",
                               borderRadius: "4px",
-                              border: "1px solid #f3f2f1",
                             }}
                             onError={(e) => {
                               (e.target as HTMLElement).style.display = "none";
                             }}
                           />
-                        </a>
+                        </div>
                         <span
                           title={att.fileName}
                           style={{
@@ -294,14 +323,14 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
                         >
                           {att.fileName}
                         </span>
-                        <a
-                          href={att.imageUrl || att.fileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ fontSize: "11px", color: "#0078d4", textDecoration: "none", marginTop: "2px" }}
-                        >
-                          Phóng to 🔍
-                        </a>
+                          <a
+                            href={att.imageUrl || att.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ fontSize: "11px", color: "#0078d4", textDecoration: "none", marginTop: "2px", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                          >
+                            Phóng to <Icon iconName="ZoomIn" />
+                          </a>
                       </div>
                     ))}
                   </div>
@@ -345,6 +374,37 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           );
         })()}
       </div>
+
+      <Modal
+        isOpen={!!previewImage}
+        onDismiss={() => setPreviewImage(null)}
+        isBlocking={false}
+        styles={{
+          main: {
+            minWidth: 400,
+            maxWidth: '90vw',
+            maxHeight: '90vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            position: 'relative'
+          }
+        }}
+      >
+        <IconButton
+          iconProps={{ iconName: 'Cancel' }}
+          ariaLabel="Close popup modal"
+          onClick={() => setPreviewImage(null)}
+          styles={{
+            root: { position: 'absolute', top: 5, right: 5, color: '#323130', zIndex: 2 },
+            rootHovered: { color: 'red' }
+          }}
+        />
+        {previewImage && (
+          <img src={previewImage} alt="Preview" style={{ maxWidth: '100%', maxHeight: 'calc(90vh - 40px)', objectFit: 'contain' }} />
+        )}
+      </Modal>
     </SidePanel>
   );
 };

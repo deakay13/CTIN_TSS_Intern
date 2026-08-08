@@ -4,7 +4,6 @@ import { Icon } from "@fluentui/react";
 import ViewButton from "@core/ui/buttons/ViewButton";
 import { ErrorState } from "@core/ui/ErrorState/ErrorState";
 import ListEmptyState from "@core/ui/list/ListEmptyState";
-import LoadingState from "@core/ui/list/LoadingState";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import styles from "./IntakeList.module.scss";
 
@@ -69,6 +68,8 @@ export const SEVERITY_CONFIG: Record<
   },
 };
 
+import { IntakeListSkeleton } from "./IntakeListSkeleton";
+
 export const IntakeList: React.FC<IIntakeListProps> = ({
   isLoading,
   error,
@@ -76,7 +77,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
   isMobile,
   onOpenDetail,
 }) => {
-  if (isLoading) return <LoadingState />;
+  if (isLoading) return <IntakeListSkeleton isMobile={isMobile} />;
   if (error) return <ErrorState message={error} />;
   if (items.length === 0) return <ListEmptyState description="Chưa ghi nhận yêu cầu hỗ trợ nào phù hợp với bộ lọc." />;
 
@@ -108,7 +109,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     borderColor: severityInfo.border,
                   }}
                 >
-                  {item.level || item.severity}
+                  {severityInfo.label}
                 </span>
               </div>
 
@@ -134,7 +135,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     <div className={styles.metaChipsRow}>
                       {item.confirmedTicketId && (
                         <span className={styles.chip} title="Mã Ticket chuyển đổi">
-                          <Icon iconName="Ticket" /> Ticket #{item.confirmedTicketId}
+                          <Icon iconName="Ticket" /> {item.convertedTicketId || `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}`}
                         </span>
                       )}
                       {item.suggestedCustomerId && (
@@ -176,7 +177,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                       className={styles.alertIcon}
                       style={{ color: severityInfo.alertBorder }}
                     />
-                    <span>{item.alerts[0]}</span>
+                    <span>{item.alerts[0].startsWith("Ghi nhận") ? "Cảnh báo tiếp nhận" : item.alerts[0]}</span>
                   </div>
                 )}
               </div>

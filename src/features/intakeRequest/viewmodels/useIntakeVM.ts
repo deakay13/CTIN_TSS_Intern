@@ -57,9 +57,10 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
 
   // Detail Drawer state
   const [selectedItem, setSelectedItem] = React.useState<IIntakeRequest | undefined>(undefined);
+  const [isDetailOpen, setIsDetailOpen] = React.useState(false);
+  const [isDetailLoading, setIsDetailLoading] = React.useState(false);
   const [isEditOpen, setIsEditOpen] = React.useState(false);
   const [targetEditItem, setTargetEditItem] = React.useState<IIntakeRequest | undefined>();
-  const [isDetailOpen, setIsDetailOpen] = React.useState(false);
 
   // Modals state
   const [isSubmissionOpen, setIsSubmissionOpen] = React.useState(false);
@@ -71,7 +72,7 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
 
   // Pagination state
   const [currentPage, setCurrentPage] = React.useState(1);
-  const [pageSize, setPageSize] = React.useState(6);
+  const [pageSize, setPageSize] = React.useState(100);
 
   const totalPages = React.useMemo(() => {
     return Math.max(1, Math.ceil(requests.length / pageSize));
@@ -106,7 +107,22 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
         service.getNotificationSummary(),
         service.fetchIntegrationLogs(),
       ]);
-      setRequests(data);
+
+      const sortIntake = (arr: readonly IIntakeRequest[]) => {
+        return [...arr].sort((a, b) => {
+          const isNewA = /new|mới/i.test(a.status) ? 1 : 0;
+          const isNewB = /new|mới/i.test(b.status) ? 1 : 0;
+          if (isNewA !== isNewB) return isNewB - isNewA;
+          
+          const timeA = new Date(a.receivedAt).getTime();
+          const timeB = new Date(b.receivedAt).getTime();
+          if (!isNaN(timeA) && !isNaN(timeB) && timeA !== timeB) return timeB - timeA;
+          
+          return b.id - a.id;
+        });
+      };
+
+      setRequests(sortIntake(data));
       setAllRawRequests(rawData);
       setSummary(notifSummary);
       setIntegrationLogs(logs);
@@ -143,21 +159,29 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     // Show modal immediately with basic list info
     setSelectedItem(item);
     setIsDetailOpen(true);
+    setIsDetailLoading(true);
     
+    const targetId = item.id;
     // Fetch full detail in background to get attachments
     try {
       const fullItem = await service.getIntakeById(item.id);
       if (fullItem) {
-        setSelectedItem(fullItem);
+        setSelectedItem(prev => (prev?.id === targetId ? fullItem : prev));
       }
     } catch (err) {
       console.error("Failed to load full intake detail:", err);
+    } finally {
+      setIsDetailLoading(prev => {
+        // Only set to false if we didn't switch to another item in the meantime
+        return false; 
+      });
     }
   };
 
   const closeDetail = () => {
     setIsDetailOpen(false);
     setSelectedItem(undefined);
+    setIsDetailLoading(false);
   };
 
   const openConvertModal = (item: IIntakeRequest) => {
@@ -278,6 +302,7 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     resetFilters,
     selectedItem,
     isDetailOpen,
+    isDetailLoading,
     openDetail,
     closeDetail,
     // Modals & Actions
