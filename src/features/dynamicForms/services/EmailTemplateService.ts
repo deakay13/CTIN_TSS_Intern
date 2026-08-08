@@ -11,6 +11,7 @@ import type { IFrmFinding } from "../models/frmFinding";
 import { hasBlockingFindings } from "../models/frmFinding";
 import { getEmailVariableFindings } from "./policies/emailVariablePolicy";
 import { getEmailTemplateDefinitionFindings } from "./policies/emailTemplateValidationPolicy";
+import { isFrmScopeAllowed } from "./policies/frmAuthorizationPolicy";
 
 export default class EmailTemplateService {
   public constructor(
@@ -24,7 +25,13 @@ export default class EmailTemplateService {
     signal?: AbortSignal,
   ): Promise<readonly IEmailTemplate[]> {
     this.require("ViewTemplates");
-    return (await this.templates.list(signal)).map(normalizeEmailTemplate);
+    return (await this.templates.list(signal))
+      .map(normalizeEmailTemplate)
+      .filter((template) => isFrmScopeAllowed(
+        this.authorization,
+        "ViewTemplates",
+        template.scope,
+      ));
   }
 
   public getScopeCatalogPort(): IFrmScopeCatalogPort {
@@ -46,12 +53,14 @@ export default class EmailTemplateService {
   public canStartPublish(draft?: IEmailTemplate): boolean {
     return this.authorization.can("PublishTemplates") &&
       this.capabilities.canPublishTemplates &&
-      draft?.status === "Draft";
+      draft?.status === "Draft" &&
+      isFrmScopeAllowed(this.authorization, "PublishTemplates", draft.scope);
   }
 
   public canArchive(template?: IEmailTemplate): boolean {
     return this.authorization.can("ManageTemplates") &&
-      template?.status === "Published";
+      template?.status === "Published" &&
+      isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope);
   }
 
   public getDraftFindings(draft?: IEmailTemplate): readonly IFrmFinding[] {
@@ -102,6 +111,7 @@ export default class EmailTemplateService {
   ): Promise<IEmailTemplate> {
     this.require("ManageTemplates");
     const normalized = normalizeEmailTemplate(draft);
+    this.requireScopeAccess("ManageTemplates", normalized.scope);
     await this.assertValidDraft(normalized);
     const existing = await this.templates.get({
       templateType: normalized.templateType,
@@ -133,6 +143,7 @@ export default class EmailTemplateService {
         `Không tìm thấy mẫu email ${identity.templateType}.`,
       );
     }
+    this.requireScopeAccess("PublishTemplates", draft.scope);
     await this.assertValidDraft(draft, true);
     return normalizeEmailTemplate(
       await this.templates.setStatus(identity, "Published"),
@@ -147,6 +158,7 @@ export default class EmailTemplateService {
     if (!stored || stored.status !== "Published") {
       throw new Error("Chỉ có thể lưu trữ mẫu email đã phát hành.");
     }
+    this.requireScopeAccess("ManageTemplates", stored.scope);
     return normalizeEmailTemplate(
       await this.templates.setStatus(identity, "Archived"),
     );
@@ -178,6 +190,15 @@ export default class EmailTemplateService {
   ): void {
     if (!this.authorization.can(permission)) {
       throw new Error(`Cần quyền '${permission}' để thực hiện thao tác này.`);
+    }
+  }
+
+  private requireScopeAccess(
+    permission: Parameters<IFrmAuthorizationPort["can"]>[0],
+    scope: IEmailTemplate["scope"],
+  ): void {
+    if (!isFrmScopeAllowed(this.authorization, permission, scope)) {
+      throw new Error(`Cần Data Scope phù hợp với phạm vi '${scope.type}' để thực hiện thao tác này.`);
     }
   }
 }

@@ -10,6 +10,7 @@ import {
   resolveRuntimeTemplateWithDiagnostics,
   type IRuntimeTemplateResolutionDiagnostics,
 } from "./policies/runtimeTemplateResolver";
+import { isFrmRuntimeContextAllowed } from "./policies/frmAuthorizationPolicy";
 
 export default class RuntimeFormService {
   public constructor(
@@ -23,6 +24,9 @@ export default class RuntimeFormService {
   ): Promise<IResolvedRuntimeForm> {
     if (!this.authorization.can("UseRuntimeForms")) {
       throw new Error("Cần quyền 'UseRuntimeForms' để sử dụng biểu mẫu động.");
+    }
+    if (!isFrmRuntimeContextAllowed(this.authorization, "UseRuntimeForms", context)) {
+      throw new Error("Không có Data Scope phù hợp để sử dụng biểu mẫu động cho context này.");
     }
     const template = resolveRuntimeTemplate(await this.templates.list(signal), context);
     const fields = sortFieldDefinitions(
@@ -39,6 +43,9 @@ export default class RuntimeFormService {
     context: IRuntimeFormContext,
     signal?: AbortSignal,
   ): Promise<IRuntimeTemplateResolutionDiagnostics> {
+    if (!this.authorization.can("ViewTemplates")) {
+      throw new Error("Cần quyền 'ViewTemplates' để xem chẩn đoán phân giải biểu mẫu.");
+    }
     return resolveRuntimeTemplateWithDiagnostics(
       await this.templates.list(signal),
       context,

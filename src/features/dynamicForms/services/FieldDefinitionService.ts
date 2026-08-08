@@ -5,6 +5,7 @@ import {
   sortFieldDefinitions,
   validateFieldDefinitions,
 } from "./policies/fieldConfigurationPolicy";
+import { isFrmScopeAllowed } from "./policies/frmAuthorizationPolicy";
 import { assertDraftEditable } from "./policies/templateLifecyclePolicy";
 
 export default class FieldDefinitionService {
@@ -21,6 +22,10 @@ export default class FieldDefinitionService {
     if (!this.authorization.can("ViewTemplates")) {
       throw new Error("Cần quyền 'ViewTemplates' để xem mẫu biểu mẫu.");
     }
+    const template = await this.templates.get(templateCode, version, signal);
+    if (template && !isFrmScopeAllowed(this.authorization, "ViewTemplates", template.scope)) {
+      throw new Error("Không có Data Scope để xem template này.");
+    }
     return sortFieldDefinitions(
       await this.templates.getFields(templateCode, version, signal),
     );
@@ -36,6 +41,9 @@ export default class FieldDefinitionService {
     }
     const template = await this.templates.get(templateCode, version);
     if (!template) throw new Error(`Không tìm thấy mẫu '${templateCode}' v${version}.`);
+    if (!isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope)) {
+      throw new Error("Không có Data Scope để cấu hình template này.");
+    }
     assertDraftEditable(template);
     const sorted = sortFieldDefinitions(fields);
     const findings = validateFieldDefinitions(sorted);
