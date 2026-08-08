@@ -15,8 +15,15 @@ export class MockPermissionActionRepository implements IPermissionActionReposito
     { id: 8, actionCode: PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE, title: 'Quản lý Nhóm Hỗ trợ', category: 'ADM' },
     { id: 9, actionCode: PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE, title: 'Cấu hình phạm vi định tuyến', category: 'ADM' },
     { id: 10, actionCode: PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE, title: 'Đánh giá định tuyến', category: 'ADM' },
-    { id: 11, actionCode: 'mdm.view_catalog', title: 'Xem danh mục Master Data MDM', category: 'MDM' },
-    { id: 12, actionCode: 'mdm.sync_hrm', title: 'Đồng bộ danh mục từ HRM', category: 'MDM' },
+    { id: 11, actionCode: 'mdm.customer.view', title: 'Xem Customer', category: 'MDM' },
+    { id: 12, actionCode: 'mdm.customer.manage', title: 'Quan ly Customer', category: 'MDM' },
+    { id: 13, actionCode: 'mdm.project.view', title: 'Xem Project', category: 'MDM' },
+    { id: 14, actionCode: 'mdm.project.manage', title: 'Quan ly Project', category: 'MDM' },
+    { id: 15, actionCode: 'mdm.device.view', title: 'Xem Device', category: 'MDM' },
+    { id: 16, actionCode: 'mdm.device.manage', title: 'Quan ly Device', category: 'MDM' },
+    { id: 17, actionCode: 'mdm.serial.search', title: 'Tra cuu Device theo Serial Number', category: 'MDM' },
+    { id: 18, actionCode: 'mdm.serial.replace', title: 'Quan ly lich su thay the Serial Number', category: 'MDM' },
+    { id: 19, actionCode: 'mdm.import.execute', title: 'Import master data', category: 'MDM' },
   ];
 
   public async getActions(): Promise<PermissionAction[]> {

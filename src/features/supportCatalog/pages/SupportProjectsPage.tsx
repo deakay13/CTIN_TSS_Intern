@@ -26,6 +26,8 @@ import { ExcelImportModal } from "../components/ExcelImportModal";
 import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService";
 import CatalogOverflowActions from "../components/CatalogOverflowActions";
 import type { ISupportAccess } from "@features/supportAccess";
+import { useMdmAccess } from "../ui/MdmAccessContext";
+import { MDM_PERMISSION_ACTION_CODES } from "../constants";
 import { useAdmAccess, ADM_COORDINATOR_SET_CODE } from "@features/supportAccess";
 
 const ENG_L1 = "L1";
@@ -454,15 +456,11 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
     return set;
   }, [vm.records]);
 
-  const hasEngineerRole = React.useMemo(() => {
-    if (!access || !access.isActive) return false;
-    return access.roles.some((r: string) => r === "ENG_L1" || r === "TL_L1" || r === "OperationsManager");
-  }, [access]);
+  const { access: mdmAccess } = useMdmAccess();
 
-  const hasCoordinatorRole = React.useMemo(() => {
-    if (!access || !access.isActive) return false;
-    return access.roles.some((r: string) => r === "TL_L1" || r === "OperationsManager");
-  }, [access]);
+  const hasManageRole = React.useMemo(() => {
+    return mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_MANAGE);
+  }, [mdmAccess]);
 
   const handleActivateProject = async (item: ISupportProject) => {
     try {
@@ -1022,7 +1020,7 @@ const parseExcelDate = (val: any): Date => {
         );
       },
     },
-    ...(hasEngineerRole || hasCoordinatorRole ? [{
+    ...(hasManageRole ? [{
       id: "actions",
       title: "Thao tác",
       width: "120px",
@@ -1031,19 +1029,19 @@ const parseExcelDate = (val: any): Date => {
         <div style={{ display: "flex", justifyContent: "center" }}>
           <CatalogOverflowActions
             actions={[
-              ...(hasEngineerRole ? [{
+              ...(hasManageRole ? [{
                 key: "edit",
                 text: "Chỉnh sửa",
                 iconName: "Edit",
                 onClick: () => openModal(item),
               }] : []),
-              ...(!item.isActive && hasCoordinatorRole ? [{
+              ...(!item.isActive && hasManageRole ? [{
                 key: "activate",
                 text: "Kích hoạt",
                 iconName: "Play",
                 onClick: () => { void handleActivateProject(item); },
               }] : []),
-              ...(item.isActive && hasCoordinatorRole ? [{
+              ...(item.isActive && hasManageRole ? [{
                 key: "deactivate",
                 text: "Ngưng kích hoạt",
                 iconName: "Pause",
@@ -1292,11 +1290,11 @@ const parseExcelDate = (val: any): Date => {
           }}
         >
           <div>
-            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án Hỗ trợ Kỹ thuật</h3>
+            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án</h3>
           </div>
 
-          {hasEngineerRole && (
-            <div style={{ display: "flex", gap: "8px" }}>
+          {hasManageRole && (
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <ActionButton
                 variant="ghost"
                 iconName="ExcelDocument"
