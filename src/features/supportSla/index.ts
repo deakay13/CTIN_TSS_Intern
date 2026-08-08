@@ -46,7 +46,9 @@ export {
   type ISlaTicketAdministrationWorkspace,
   type ISlaWarningPolicyRepository,
 } from "./integration/SharePointSlaAdministrationDataSource";
-export { toSlaSupportAccess } from "./integration/SlaAdmAccessAdapter";
+export { SLA_PERMISSION_ACTION_CODES, SLA_PERMISSION_ACTION_CODE_LIST, type SlaPermissionActionCode } from "./constants";
+export { SlaRuntimeAccessResolver } from "./integration/SlaRuntimeAccessResolver";
+export type { ISlaRuntimeAccess } from "./models/ISlaRuntimeAccess";
 export { SLA_CONFIRMED_SHAREPOINT_SCHEMA_FIELDS, SLA_SHAREPOINT_SCHEMA_STATUS, SLA_VERIFIED_SHAREPOINT_FIELDS } from "./config/supportSlaSharePointSchema";
 export { SlaPoliciesPage } from "./pages/SlaPoliciesPage";
 export { SlaManagementPage } from "./pages/SlaManagementPage";

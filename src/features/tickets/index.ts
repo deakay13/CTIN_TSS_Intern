@@ -5,7 +5,11 @@ export {
 } from "./services/TicketWorkflowService";
 export { default as SlaClockService } from "./services/SlaClockService";
 export { default as BusinessHoursSlaCalendar } from "./services/BusinessHoursSlaCalendar";
-export { default as TicketNumberService } from "./services/TicketNumberService";
+export {
+  default as TicketNumberService,
+  TICKET_CODE_PREFIX,
+  TICKET_CODE_PATTERN,
+} from "./services/TicketNumberService";
 export { default as TicketContextResolutionService } from "./services/TicketContextResolutionService";
 export { default as TicketEventRepository } from "./repositories/TicketEventRepository";
 export { default as TicketRepository } from "./repositories/TicketRepository";

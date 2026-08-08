@@ -32,6 +32,7 @@ export interface ITicketCommandStore {
   update(id: number, changes: Partial<ITicketReadModel>, expectedVersion?: string): Promise<ITicketReadModel>;
   exists?(ticketNumber: string): Promise<boolean>;
   list?(input?: import("../contracts/ITicketContracts").ITicketQueryInput): Promise<readonly ITicketReadModel[]>;
+  listPage?(input?: import("../contracts/ITicketContracts").ITicketQueryInput): Promise<import("../contracts/ITicketContracts").ITicketQueryPage>;
   assignPrimaryAssignee?(ticketId: number, participantLogin: string): Promise<void>;
   addParticipant?(ticketId: number, participantLogin: string, role: "Assignee" | "Collaborator" | "Approver"): Promise<void>;
   appendActivity?(activity: {
@@ -112,7 +113,7 @@ export class TicketCommandService implements ITicketCommandService {
     let ticketCode: string;
     try {
       ticketCode = await allocator.allocate({
-        prefix: "TKT",
+        prefix: "TSS",
         occurredAt: createdAt,
         initialSequence: 1,
       });
@@ -156,6 +157,12 @@ export class TicketCommandService implements ITicketCommandService {
       preparedSlaSnapshot = await slaValidator.validateConfiguration(draftTicket);
     } catch (error) {
       return this.failure("SlaNotConfigured", error instanceof Error ? error.message : "Unable to resolve SLA configuration.");
+    }
+    if (preparedSlaSnapshot.state === "NotConfigured" || !preparedSlaSnapshot.policyCode) {
+      return this.failure(
+        "SlaNotConfigured",
+        `No Published SLA Definition maps Project #${draftTicket.projectId} and Severity #${draftTicket.severityId}, including the Project default SLA.`,
+      );
     }
 
     const ticket: ITicketReadModel = { ...draftTicket, slaSnapshot: preparedSlaSnapshot };

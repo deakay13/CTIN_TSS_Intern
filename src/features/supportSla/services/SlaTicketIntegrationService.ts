@@ -19,7 +19,13 @@ export default class SlaTicketIntegrationService {
   ) {}
 
   public async start(input: IStartTicketSlaInput): Promise<ITicketSlaAggregate> {
-    return this.persist(this.lifecycle.start(input));
+    const aggregate = this.lifecycle.start(input);
+    if (aggregate.snapshot.state === "NotConfigured" || !aggregate.snapshot.policyCode) {
+      throw new Error(
+        `No Published SLA Definition maps Project #${input.projectId} and Severity ${input.severity}, including the Project default SLA.`,
+      );
+    }
+    return this.persist(aggregate);
   }
 
   public async recordFirstResponse(

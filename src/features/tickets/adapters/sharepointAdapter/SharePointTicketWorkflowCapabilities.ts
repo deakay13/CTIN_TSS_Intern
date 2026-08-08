@@ -1,7 +1,10 @@
 import type { ITicketActor, ITicketReadModel } from "../../contracts/ITicketContracts";
 import type { ITicketWorkflowCapabilities } from "../../contracts/ITicketDependencyGateways";
+import type { ITicketAccessGateway } from "../../contracts/ITicketDependencyGateways";
 
 export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapabilities {
+  public constructor(private readonly access?: ITicketAccessGateway) {}
+
   public async get(
     actor: ITicketActor,
     ticket: ITicketReadModel,
@@ -20,6 +23,25 @@ export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapa
         canEscalate: false,
         canWorklog: false,
         canMilestone: false,
+      };
+    }
+
+    if (this.access?.canPerform) {
+      const canAssign = await this.access.canPerform(actor, ticket, "ticket.assign");
+      return {
+        canAssign: canAssign && (ticket.status === "Triage" || ticket.status === "Assigned"),
+        canTriage: canAssign && (ticket.status === "New" || ticket.status === "Triage"),
+        canWork: canAssign && (ticket.status === "Assigned" || ticket.status === "InProgress" || ticket.status === "Waiting"),
+        canWait: canAssign && ticket.status === "InProgress",
+        canResolve: canAssign && ticket.status === "InProgress",
+        canWorklog: canAssign && ticket.status === "InProgress",
+        canMilestone: canAssign && ticket.status === "InProgress",
+        canApprove: canAssign && ticket.status === "PendingApproval",
+        canReject: canAssign && ticket.status === "PendingApproval",
+        canClose: canAssign && ticket.status === "Resolved",
+        canReopen: canAssign && ticket.status === "Closed",
+        canCancel: canAssign && ticket.status !== "Closed" && ticket.status !== "Cancelled" && ticket.status !== "Resolved" && ticket.status !== "PendingApproval",
+        canEscalate: canAssign && ticket.status !== "Closed" && ticket.status !== "Cancelled" && ticket.status !== "Resolved",
       };
     }
 

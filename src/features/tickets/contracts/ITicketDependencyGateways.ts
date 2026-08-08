@@ -96,6 +96,8 @@ export interface ITicketAccessGateway {
   canCreate(actor: ITicketActor): Promise<boolean>;
   canUpdate(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean>;
   canRead?(actor: ITicketActor, ticket: ITicketReadModel): Promise<boolean>;
+  canPerform?(actor: ITicketActor, ticket: ITicketReadModel | undefined, actionCode: string): Promise<boolean>;
+  canReadMany?(actor: ITicketActor, tickets: readonly ITicketReadModel[]): Promise<readonly boolean[]>;
 }
 
 export interface ITicketRoutingGateway {

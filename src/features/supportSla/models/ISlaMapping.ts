@@ -5,6 +5,8 @@ import type { ISlaPolicyAdministrationRecord } from "./ISlaPolicyAdministration"
 export interface ISlaProjectSlaMapping {
   id: number;
   projectId: number;
+  /** SharePoint SeverityId lookup; this is the authoritative mapping key. */
+  severityId?: number;
   severity: TicketSeverity;
   slaDefinitionId: number;
   priority: number;

@@ -202,7 +202,7 @@ export const useTicketFormVM = ({
       projectName: proj?.label,
       deviceName: dev?.label,
       serialNumber: values.serial,
-      slaName: slaResolution ? `${slaResolution.policyCode} v${slaResolution.slaCodeVersion}` : undefined,
+      slaName: slaResolution?.slaCodeVersion || slaResolution?.policyCode,
       firstResponseTarget: formatMinutes(slaResolution?.responseMinutes),
       resolutionTarget: formatMinutes(slaResolution?.resolutionMinutes),
       recommendedTeam: undefined,

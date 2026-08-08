@@ -99,6 +99,18 @@ describe("TicketCommandService", () => {
     expect(await store.list()).toHaveLength(0);
   });
 
+  it("does not persist a Ticket when SLA preflight returns NotConfigured", async () => {
+    const { service, sla, store } = createService();
+    sla.validateConfiguration = async () => ({ state: "NotConfigured" });
+
+    const result = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-not-configured", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe("SlaNotConfigured");
+    expect(result.message).toContain("No Published SLA Definition maps Project #2");
+    expect(await store.list()).toHaveLength(0);
+  });
+
   it("keeps a confirmed Ticket and returns a warning when SLA persistence fails after preflight", async () => {
     const { service, sla, store } = createService();
     sla.start = async () => { throw new Error("TSS_TicketSLA write failed."); };

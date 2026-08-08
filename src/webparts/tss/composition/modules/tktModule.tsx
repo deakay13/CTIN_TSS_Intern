@@ -5,7 +5,6 @@ import type { PlatformRouteKey } from "@core/config/tssRoutes/modules/platformRo
 import type { ICurrentUser } from "@core/models";
 import type { ISupportAccess } from "@features/supportAccess";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
-import { resolveTicketWorkbenchAccess } from "@features/tickets/adapters/TicketWorkbenchRbacBypass";
 import type {
   ITicketCommandResult,
   ITicketCommandService,
@@ -87,7 +86,7 @@ export const useTktPageModule = (
     permittedSupportProjectIds: [],
     skillIds: [],
   };
-  const ticketAccess = resolveTicketWorkbenchAccess(ticketAccessFromRuntime, currentUser);
+  const ticketAccess = ticketAccessFromRuntime;
   const commandMeta = (correlationId: string, expectedVersion?: string) => ({
     actor: ticketActor,
     occurredAt: new Date(),

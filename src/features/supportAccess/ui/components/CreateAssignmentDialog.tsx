@@ -44,7 +44,9 @@ export interface CreateAssignmentParams {
 
 export interface ICreateAssignmentDialogProps {
   isOpen: boolean;
-  editingAssignment?: PermissionAssignment | null;
+  editingAssignment: PermissionAssignment | null;
+  prefillPrincipalKey?: string;
+  prefillPermissionSetCode?: string;
   permissionSets: PermissionSet[];
   userSuggestions?: IPrincipalSuggestion[];
   teamSuggestions: IPrincipalSuggestion[];
@@ -95,6 +97,8 @@ const SCOPE_PICKER_COPY: Record<KeyedDataScopeType, { label: string; helperText:
 export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   isOpen,
   editingAssignment,
+  prefillPrincipalKey,
+  prefillPermissionSetCode,
   permissionSets,
   userSuggestions,
   teamSuggestions,
@@ -198,7 +202,8 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
             setSelectedScopeType("All");
             setSelectedScopeOptions([]);
           }
-        } catch {
+        } catch (e) {
+          console.warn("Lỗi parse DataScopeJson:", e);
           setSelectedScopeType("All");
           setSelectedScopeOptions([]);
         }

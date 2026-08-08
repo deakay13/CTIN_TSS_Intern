@@ -64,8 +64,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const pause = vm.ticketSla.snapshot.activePause;
   const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
-  const canApprove = vm.canOperateSla && (vm.commandActor.role === "TeamLead" ||
-    vm.commandActor.role === "SlaAdmin");
+  const canApprove = vm.canApprovePause;
   const isPauseRequester = !!pause &&
     pause.requestedBy.id.trim().toLowerCase() === vm.commandActor.id.trim().toLowerCase();
   const isSlaAdmin = vm.commandActor.role === "SlaAdmin";
@@ -305,7 +304,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
               variant="ghost"
             />
           )}
-          {canApprove && (
+          {vm.canRecalculateSla && (
             <ActionButton
               disabled={isResolved || !!pause}
               iconName="Refresh"

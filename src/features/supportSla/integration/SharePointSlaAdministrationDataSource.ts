@@ -92,6 +92,7 @@ implements ISlaAdministrationDataSource {
   ) {}
 
   public async load(): Promise<ISlaAdministrationSnapshot> {
+    const startedAt = Date.now();
     const ticketSlasPromise = this.repositories.ticketWorkspace.loadAll
       ? this.repositories.ticketWorkspace.loadAll()
       : this.repositories.ticketWorkspace.load().then((item) => [item]);
@@ -110,7 +111,7 @@ implements ISlaAdministrationDataSource {
       ticketSlasPromise,
       this.repositories.notifications.getAll(),
     ]);
-    return {
+    const snapshot = {
       policies,
       warnings,
       calendars,
@@ -119,6 +120,20 @@ implements ISlaAdministrationDataSource {
       ticketSlas,
       notificationLogs,
     };
+    console.info("[SLA_ADMIN_QUERY_TELEMETRY]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      durationMs: Date.now() - startedAt,
+      rbacRequestCount: 0,
+      ticketSharePointCount: ticketSlas.length,
+      ticketScopeFilteredCount: 0,
+      fallbackSlaCount: ticketSlas.filter((item) => !item.snapshot.projection).length,
+      policyCount: policies.length,
+      warningCount: warnings.length,
+      calendarCount: calendars.length,
+      mappingCount: mappings.length,
+      notificationCount: notificationLogs.length,
+    }));
+    return snapshot;
   }
 
   public loadPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]> {

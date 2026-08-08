@@ -101,7 +101,15 @@ export class SharePointPermissionAssignmentRepository
     }
 
     const created = await this.addItem<ISharePointPermissionAssignmentListItem>(listTitle, payload);
-    return this.mapItem(created);
+    const mapped = this.mapItem(created);
+
+    // Mặc định SP POST không expand lookup field, do đó PermissionSetCode có thể rỗng.
+    // Gán lại từ đối số đầu vào để UI hiển thị đúng sau khi tạo mà không cần reload trang.
+    if (!mapped.permissionSetCode && assignment.permissionSetCode) {
+      mapped.permissionSetCode = assignment.permissionSetCode;
+    }
+
+    return mapped;
   }
 
   public async updateAssignment(

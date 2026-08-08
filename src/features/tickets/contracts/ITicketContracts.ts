@@ -165,6 +165,9 @@ export interface ITicketReadModel {
   readonly deviceSnapshot?: ITicketDeviceSnapshot;
   readonly slaSnapshot?: ITicketSlaSnapshot;
   readonly assignedTeamId?: number;
+  readonly assignedTeamKey?: string;
+  readonly regionKey?: string;
+  readonly createdByEmail?: string;
   readonly primaryAssigneeId?: string;
   readonly resolutionSummary?: string;
   readonly closureFormResponseId?: number;

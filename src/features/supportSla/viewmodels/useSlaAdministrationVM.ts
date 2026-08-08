@@ -1,10 +1,11 @@
 import * as React from "react";
 
-import type { ISupportAccess } from "@features/supportAccess";
 import type { TicketSeverity } from "@features/supportCore";
 
 import type { IBusinessCalendar } from "../models/IBusinessCalendar";
 import type { ISlaAdministrationDataSource } from "../models/ISlaAdministrationDataSource";
+import type { ISlaRuntimeAccess } from "../models/ISlaRuntimeAccess";
+import { SLA_PERMISSION_ACTION_CODES } from "../constants";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
 import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
 import type {
@@ -42,7 +43,7 @@ const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
 };
 
 export const useSlaAdministrationVM = (
-  access: ISupportAccess | undefined,
+  access: ISlaRuntimeAccess | undefined,
   dataSource: ISlaAdministrationDataSource,
 ) => {
   const serviceRef = React.useRef<SlaPolicyAdministrationService>();
@@ -59,15 +60,15 @@ export const useSlaAdministrationVM = (
   }
 
   const commandActor: ISlaCommandActor = React.useMemo(() => {
-    const role = access && access.roles.indexOf("OperationsManager") !== -1
+    const role = access?.can(SLA_PERMISSION_ACTION_CODES.catalogManage)
       ? "SlaAdmin"
-      : access && access.roles.indexOf("RegionalLead") !== -1
+      : access?.can(SLA_PERMISSION_ACTION_CODES.pauseApprove)
         ? "TeamLead"
         : "SupportEngineer";
     return {
-      id: access?.email || "sla-admin",
-      displayName: access?.displayName || "SLA Admin",
-      role: access ? role : "SlaAdmin",
+      id: access?.context.userEmail || "",
+      displayName: access?.context.userEmail || "SLA user",
+      role,
     };
   }, [access]);
 
@@ -136,8 +137,11 @@ export const useSlaAdministrationVM = (
     };
   }, [dataSource]);
 
-  const canManageCatalog = commandActor.role === "SlaAdmin";
-  const canOperateSla = !!access?.isActive;
+  const canManageCatalog = !!access?.can(SLA_PERMISSION_ACTION_CODES.catalogManage);
+  const canOperateSla = !!access?.can(SLA_PERMISSION_ACTION_CODES.ticketOperate);
+  const canApprovePause = !!access?.can(SLA_PERMISSION_ACTION_CODES.pauseApprove);
+  const canRecalculateSla = !!access?.can(SLA_PERMISSION_ACTION_CODES.recalculate);
+  const canManageNotifications = !!access?.can(SLA_PERMISSION_ACTION_CODES.notificationManage);
   const requireCatalogAdmin = React.useCallback(() => {
     if (!canManageCatalog) {
       throw new Error("Bạn không có quyền quản lý danh mục SLA.");
@@ -342,31 +346,32 @@ export const useSlaAdministrationVM = (
     })), [commandActor, runControl]);
 
   const approvePause = React.useCallback((note?: string) =>
-    runControl((current) => controlRef.current!.approvePause(current, {
+    canApprovePause ? runControl((current) => controlRef.current!.approvePause(current, {
       actor: commandActor,
       occurredAt: new Date(),
       note: note || "Approved from SLA control panel",
-    })), [commandActor, runControl]);
+    })) : Promise.resolve(false), [canApprovePause, commandActor, runControl]);
 
-  const rejectPause = React.useCallback((note: string) =>
-    runControl((current) => controlRef.current!.rejectPause(current, {
+  const rejectPause = React.useCallback((note: string) => canApprovePause
+    ? runControl((current) => controlRef.current!.rejectPause(current, {
       actor: commandActor,
       occurredAt: new Date(),
       note,
-    })), [commandActor, runControl]);
+    })) : Promise.resolve(false), [canApprovePause, commandActor, runControl]);
 
-  const resumeSla = React.useCallback(() =>
-    runControl((current) => controlRef.current!.resume(current, {
+  const resumeSla = React.useCallback(() => canApprovePause
+    ? runControl((current) => controlRef.current!.resume(current, {
       ticketStatus: "InProgress",
       actor: commandActor,
       occurredAt: new Date(),
       calendar: projectionCalendar,
-    })), [commandActor, projectionCalendar, runControl]);
+    })) : Promise.resolve(false), [canApprovePause, commandActor, projectionCalendar, runControl]);
 
   const recalculateSla = React.useCallback(async (
     reason: string,
   ): Promise<boolean> => {
     try {
+      if (!canRecalculateSla) throw new Error("Bạn không có quyền tính lại SLA.");
       const catalog = await dataSource.getRecalculationCatalog();
       return await runControl((current) => controlRef.current!.recalculate(
         current,
@@ -387,11 +392,11 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể recalculation SLA."));
       return false;
     }
-  }, [calendars, commandActor, dataSource, projectionCalendar, runControl, selectedPolicy, ticketSla.snapshot.projection?.policy.id]);
+  }, [calendars, canRecalculateSla, commandActor, dataSource, projectionCalendar, runControl, selectedPolicy, ticketSla.snapshot.projection?.policy.id]);
 
   const evaluateNotifications = React.useCallback(async (): Promise<boolean> => {
     try {
-      if (!canOperateSla) {
+      if (!canManageNotifications) {
         throw new Error("Bạn không có quyền ADM để đánh giá SLA notification.");
       }
       const startedAt = ticketSla.snapshot.projection?.startedAt;
@@ -416,7 +421,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể evaluate SLA notifications."));
       return false;
     }
-  }, [canOperateSla, dataSource, projectionCalendar, ticketSla, warnings]);
+  }, [canManageNotifications, dataSource, projectionCalendar, ticketSla, warnings]);
 
   const updateNotification = React.useCallback(async (
     key: string,
@@ -425,6 +430,7 @@ export const useSlaAdministrationVM = (
     ) => ISlaNotificationOutboxRecord,
   ): Promise<boolean> => {
     try {
+      if (!canManageNotifications) throw new Error("SLA_NOTIFICATION_PERMISSION_DENIED");
       const record = notificationLogs.find((item) =>
         item.idempotencyKey === key);
       if (!record) throw new Error("Không tìm thấy bản ghi thông báo cần cập nhật.");
@@ -436,7 +442,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể cập nhật notification."));
       return false;
     }
-  }, [dataSource, notificationLogs]);
+  }, [canManageNotifications, dataSource, notificationLogs]);
 
   const markNotificationSent = React.useCallback((key: string) =>
     updateNotification(key, (record) =>
@@ -503,6 +509,9 @@ export const useSlaAdministrationVM = (
     commandActor,
     canManageCatalog,
     canOperateSla,
+    canApprovePause,
+    canRecalculateSla,
+    canManageNotifications,
     isLoading,
     error,
     publish,

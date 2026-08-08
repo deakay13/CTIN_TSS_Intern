@@ -1,12 +1,12 @@
 import { SupportOrganizationService } from '../../services/SupportOrganizationService';
 import { ITssEmployee, IHrmEmployeeSnapshot } from '../../domain/models';
+import type { PermissionAssignment } from '../../../supportAccess/domain/models';
 import { TssRole } from '../../constants';
 import { extractSharePointErrorMessage } from '../../../../core/helper';
 
 export class TssEmployeeViewModel {
   public employees: ITssEmployee[] = [];
   public searchQuery: string = '';
-  public roleFilter: string = 'ALL';
   public statusFilter: string = 'ALL';
   public isSyncPanelOpen: boolean = false;
   public hrmSearchQuery: string = '';
@@ -19,6 +19,7 @@ export class TssEmployeeViewModel {
   public errorMessage: string | undefined = undefined;
 
   constructor(private service: SupportOrganizationService) {}
+
 
   public async loadEmployees(): Promise<void> {
     this.isLoading = true;
@@ -50,9 +51,6 @@ export class TssEmployeeViewModel {
     this.searchQuery = query;
   }
 
-  public setRoleFilter(role: string): void {
-    this.roleFilter = role;
-  }
 
   public setStatusFilter(status: string): void {
     this.statusFilter = status;
@@ -278,11 +276,6 @@ export class TssEmployeeViewModel {
         }
       }
 
-      if (this.roleFilter && this.roleFilter !== 'ALL') {
-        if (emp.tssRole !== this.roleFilter) {
-          return false;
-        }
-      }
 
       if (this.statusFilter && this.statusFilter !== 'ALL') {
         if (emp.status !== this.statusFilter) {
