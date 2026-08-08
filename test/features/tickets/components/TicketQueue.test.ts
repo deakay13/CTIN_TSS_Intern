@@ -106,7 +106,7 @@ describe("TicketQueue", () => {
     const error = create(React.createElement(TicketQueue, { isLoading: false, error: "Không thể tải", items: [], onOpenTicket: jest.fn() }));
     const empty = create(React.createElement(TicketQueue, { isLoading: false, items: [], onOpenTicket: jest.fn() }));
 
-    expect(loading.root.findByProps({ role: "status" }).findByType("p").children).toContain("Đang tải danh sách phiếu yêu cầu...");
+    expect(loading.root.findAll((node) => node.props.label === "Đang tải danh sách phiếu yêu cầu...")).not.toHaveLength(0);
     expect(error.root.findByProps({ role: "alert" }).findByType("p").children).toContain("Không thể tải");
     expect(empty.root.findByProps({ role: "status" }).findByType("p").children).toContain("Hiện chưa có phiếu yêu cầu nào trong danh sách.");
   });
@@ -117,12 +117,17 @@ describe("TicketQueue", () => {
       items: [{
         ...ticket,
         status: "Assigned",
+        assignedTeamId: 1,
+        assigneeEmail: "agent@ctin.vn",
         workflowCapabilities: { canAssign: true, canWork: true, canClose: true },
       }],
       onOpenTicket: jest.fn(),
+      onActionTicket: jest.fn(),
     }));
     const assignedKeys = assigned.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.map((item: { key: string }) => item.key);
+    const assignedStatusItem = assigned.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.find((item: { key: string }) => item.key === "status");
     expect(assignedKeys).toContain("status");
+    expect(assignedStatusItem.text).toBe("Bắt đầu xử lý");
     expect(assignedKeys).not.toContain("assign");
     expect(assignedKeys).not.toContain("close");
 
@@ -138,5 +143,31 @@ describe("TicketQueue", () => {
     const pendingKeys = pendingApproval.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.map((item: { key: string }) => item.key);
     expect(pendingKeys).toEqual(expect.arrayContaining(["approve", "reject", "detail"]));
     expect(pendingKeys).not.toContain("close");
+  });
+
+  it("labels resume and wait actions from the persisted status and RBAC capability", () => {
+    const waiting = create(React.createElement(TicketQueue, {
+      isLoading: false,
+      items: [{
+        ...ticket,
+        status: "Waiting" as ITicketQueueItem["status"],
+        assignedTeamId: 1,
+        assigneeEmail: "agent@ctin.vn",
+        workflowCapabilities: { canWork: true },
+      }],
+      onOpenTicket: jest.fn(),
+      onActionTicket: jest.fn(),
+    }));
+    const waitingStatusItem = waiting.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.find((item: { key: string }) => item.key === "status");
+    expect(waitingStatusItem.text).toBe("Tiếp tục xử lý");
+
+    const inProgress = create(React.createElement(TicketQueue, {
+      isLoading: false,
+      items: [{ ...ticket, status: "InProgress", workflowCapabilities: { canWait: true } }],
+      onOpenTicket: jest.fn(),
+      onActionTicket: jest.fn(),
+    }));
+    const waitStatusItem = inProgress.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.find((item: { key: string }) => item.key === "status");
+    expect(waitStatusItem.text).toBe("Chuyển sang chờ");
   });
 });

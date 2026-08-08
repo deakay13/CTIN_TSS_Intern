@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
 import type { TicketActionType } from "./TicketActionPanel";
+import { getTicketStatusActionLabel, type TicketStatusAction } from "./TicketStatusAction";
 import styles from "./TicketActionPanel.module.scss";
 
 export interface ITicketActionMenuProps {
@@ -8,7 +9,8 @@ export interface ITicketActionMenuProps {
   isAssigned: boolean;
   canTriage: boolean;
   canAssign: boolean;
-  canChangeStatus: boolean;
+  statusAction?: TicketStatusAction;
+  isStatusSubmitting?: boolean;
   canResolve: boolean;
   canClose: boolean;
   canApprove: boolean;
@@ -18,6 +20,7 @@ export interface ITicketActionMenuProps {
   canWorklog: boolean;
   canMilestone: boolean;
   onSelectAction(action: TicketActionType): void;
+  onRunStatusAction(action: TicketStatusAction): void;
 }
 
 export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
@@ -25,7 +28,8 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
   isAssigned,
   canTriage,
   canAssign,
-  canChangeStatus,
+  statusAction,
+  isStatusSubmitting = false,
   canResolve,
   canClose,
   canApprove,
@@ -35,6 +39,7 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
   canWorklog,
   canMilestone,
   onSelectAction,
+  onRunStatusAction,
 }) => (
   <div className={styles.actionGrid}>
     {canTriage && (
@@ -61,11 +66,13 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
       </div>
     )}
 
-    {canChangeStatus && (
+    {statusAction && (
       <ActionButton
+        disabled={isStatusSubmitting}
         iconName="Sync"
-        label="Cập nhật trạng thái"
-        onClick={() => onSelectAction("status")}
+        label={isStatusSubmitting ? "Đang xử lý..." : getTicketStatusActionLabel(statusAction)}
+        loading={isStatusSubmitting}
+        onClick={() => onRunStatusAction(statusAction)}
         variant="full"
       />
     )}

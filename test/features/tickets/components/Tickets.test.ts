@@ -5,6 +5,10 @@ jest.mock("@core", () => ({
   ListEmptyState: () => null,
 }));
 jest.mock("@core/ui/SidePanel", () => ({ SidePanel: () => null }));
+jest.mock("@core/ui/InlineAlert", () => {
+  const ReactRenderer = require("react");
+  return { InlineAlert: (props: any) => ReactRenderer.createElement("inline-alert", props) };
+});
 jest.mock("@core/ui/buttons", () => {
   const ReactRenderer = require("react");
   return { ActionButton: (props: any) => ReactRenderer.createElement("button", props, props.label) };
@@ -122,5 +126,41 @@ describe("Tickets", () => {
     });
 
     expect(renderer.root.findByProps({ "data-component": "ticket-action-panel" }).props.ticket.version).toBe('\"4\"');
+  });
+
+  it("runs Start directly from the queue and suppresses duplicate submissions", async () => {
+    let release: (() => void) | undefined;
+    const onChangeStatus = jest.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+    const assigned = {
+      ...tickets[0],
+      status: "Assigned" as const,
+      assignedTeamId: 3,
+      assigneeEmail: "agent@ctin.vn",
+      version: '\"8\"',
+      workflowCapabilities: { canWork: true },
+    };
+    const renderer = create(React.createElement(Tickets, {
+      queue: "active",
+      isLoading: false,
+      items: [assigned],
+      actionPanelProps: { onChangeStatus },
+      onQueueChange: jest.fn(),
+      onOpenTicket: jest.fn(),
+      onCreateTicket: jest.fn(),
+    }));
+    const queue = renderer.root.findByProps({ "data-component": "ticket-queue" });
+
+    act(() => {
+      queue.props.onActionTicket(assigned, "status");
+      queue.props.onActionTicket(assigned, "status");
+    });
+    expect(onChangeStatus).toHaveBeenCalledTimes(1);
+    expect(onChangeStatus).toHaveBeenCalledWith(assigned.id, "InProgress", undefined, undefined, '\"8\"');
+    expect(renderer.root.findByProps({ "data-component": "ticket-action-panel" }).props.isOpen).toBe(false);
+
+    await act(async () => {
+      release?.();
+      await Promise.resolve();
+    });
   });
 });

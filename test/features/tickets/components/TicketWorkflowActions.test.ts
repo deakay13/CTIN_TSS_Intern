@@ -66,11 +66,12 @@ describe("TicketWorkflowActions", () => {
   });
 
   it("keeps resolve and cancel out of the generic status update form", async () => {
+    const onChangeStatus = jest.fn().mockResolvedValue(undefined);
     const renderer = create(React.createElement(TicketWorkflowActions, {
       ticket,
       availableStatuses: ["Waiting", "Resolved", "Cancelled"],
-      capabilities: { canWork: true, canResolve: true, canCancel: true },
-      onChangeStatus: jest.fn(),
+      capabilities: { canWait: true, canResolve: true, canCancel: true },
+      onChangeStatus,
       onResolve: jest.fn(),
       onCancel: jest.fn(),
     }));
@@ -78,8 +79,71 @@ describe("TicketWorkflowActions", () => {
     const statusButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Sync");
     await act(async () => statusButton?.props.onClick());
 
-    const statusDropdown = renderer.root.findAll((node) => String(node.type) === "dropdown-field")
-      .find((field) => field.props.label === "Trạng thái tiếp theo");
-    expect(statusDropdown?.props.options).toEqual([{ value: "Waiting", label: "Đang chờ" }]);
+    const statusDropdowns = renderer.root.findAll((node) => String(node.type) === "dropdown-field");
+    expect(statusDropdowns.find((field) => field.props.label === "Trạng thái tiếp theo")).toBeUndefined();
+    const waitingReason = statusDropdowns.find((field) => field.props.label === "Lý do chờ");
+    expect(waitingReason?.props.options).toHaveLength(4);
+    act(() => waitingReason?.props.onChange("Customer"));
+    const waitButtons = renderer.root.findAllByType("button").filter((button) => button.props.label === "Chuyển sang chờ");
+    const waitButton = waitButtons[waitButtons.length - 1];
+    await act(async () => {
+      waitButton?.props.onClick();
+      await Promise.resolve();
+    });
+    expect(onChangeStatus).toHaveBeenCalledWith("Waiting", "", "Customer", ticket.version);
+  });
+
+  it("starts and resumes work directly when RBAC and assignment allow it", async () => {
+    const onChangeStatus = jest.fn().mockResolvedValue(undefined);
+    const assigned = create(React.createElement(TicketWorkflowActions, {
+      ticket: {
+        ...ticket,
+        status: "Assigned",
+        assignedTeamId: 2,
+        assigneeEmail: "agent@ctin.vn",
+        version: '\"7\"',
+      },
+      availableStatuses: ["InProgress"],
+      capabilities: { canWork: true },
+      onChangeStatus,
+    }));
+
+    const startButton = assigned.root.findAllByType("button").find((button) => button.props.label === "Bắt đầu xử lý");
+    expect(startButton).toBeDefined();
+    await act(async () => {
+      startButton?.props.onClick();
+      await Promise.resolve();
+    });
+    expect(onChangeStatus).toHaveBeenLastCalledWith("InProgress", undefined, undefined, '\"7\"');
+
+    const waiting = create(React.createElement(TicketWorkflowActions, {
+      ticket: {
+        ...ticket,
+        status: "Waiting" as ITicket["status"],
+        assignedTeamId: 2,
+        assigneeEmail: "agent@ctin.vn",
+      },
+      availableStatuses: ["InProgress"],
+      capabilities: { canWork: true },
+      onChangeStatus,
+    }));
+    const resumeButton = waiting.root.findAllByType("button").find((button) => button.props.label === "Tiếp tục xử lý");
+    expect(resumeButton).toBeDefined();
+    await act(async () => {
+      resumeButton?.props.onClick();
+      await Promise.resolve();
+    });
+    expect(onChangeStatus).toHaveBeenLastCalledWith("InProgress", undefined, undefined, ticket.version);
+  });
+
+  it("does not expose Start when the assignment or canWork capability is missing", () => {
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: { ...ticket, status: "Assigned", assignedTeamId: 2, assigneeEmail: undefined },
+      availableStatuses: ["InProgress"],
+      capabilities: { canWork: true },
+      onChangeStatus: jest.fn(),
+    }));
+
+    expect(renderer.root.findAllByType("button").some((button) => button.props.label === "Bắt đầu xử lý")).toBe(false);
   });
 });

@@ -60,7 +60,7 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketAssignmentStep",
 });
 jest.mock("@features/tickets/components/TicketActionPanel/TicketStatusChangeForm", () => {
   const ReactRenderer = require("react");
-  return { TicketStatusChangeForm: (props: { onBack(): void }) => ReactRenderer.createElement("status-form", { "data-component": "status-form", onBack: props.onBack }) };
+  return { TicketStatusChangeForm: (props: { onBack(): void }) => ReactRenderer.createElement("status-form", { ...props, "data-component": "status-form" }) };
 });
 jest.mock("@features/tickets/components/TicketActionPanel/TicketActionMenu", () => {
   const ReactRenderer = require("react");
@@ -137,7 +137,7 @@ describe("TicketActionPanel workflow feedback", () => {
     const onClose = jest.fn();
     const renderer = create(React.createElement(TicketActionPanel, {
       isOpen: true,
-      ticket: { ...ticket, workflowCapabilities: { ...ticket.workflowCapabilities, canWork: true } },
+      ticket: { ...ticket, status: "InProgress" as ITicket["status"], workflowCapabilities: { canWait: true } },
       initialAction: "status",
       onClose,
       onChangeStatus: jest.fn(),
@@ -167,8 +167,72 @@ describe("TicketActionPanel workflow feedback", () => {
 
     const menu = renderer.root.findByProps({ "data-component": "action-menu" });
     expect(menu.props.canAssign).toBe(true);
-    expect(menu.props.canChangeStatus).toBe(false);
+    expect(menu.props.statusAction).toBeUndefined();
     expect(menu.props.isAssigned).toBe(false);
+    renderer.unmount();
+  });
+
+  it("starts an assigned Ticket directly without opening the status form", async () => {
+    const onChangeStatus = jest.fn().mockResolvedValue(undefined);
+    const assignedTicket: ITicket = {
+      ...ticket,
+      status: "Assigned" as ITicket["status"],
+      assignedTeamId: 1,
+      assigneeEmail: "agent@ctin.vn",
+      version: '\"5\"',
+      workflowCapabilities: { canWork: true },
+    };
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: assignedTicket,
+      onClose: jest.fn(),
+      onChangeStatus,
+    }));
+
+    const menu = renderer.root.findByProps({ "data-component": "action-menu" });
+    expect(menu.props.statusAction).toBe("start");
+    await act(async () => {
+      await menu.props.onRunStatusAction("start");
+    });
+
+    expect(onChangeStatus).toHaveBeenCalledWith(assignedTicket.id, "InProgress", undefined, undefined, '\"5\"');
+    expect(renderer.root.findAllByProps({ "data-component": "status-form" })).toHaveLength(0);
+    renderer.unmount();
+  });
+
+  it("resumes a waiting Ticket directly and opens the form only when moving to Waiting", async () => {
+    const onChangeStatus = jest.fn().mockResolvedValue(undefined);
+    const waitingTicket: ITicket = {
+      ...ticket,
+      status: "Waiting" as ITicket["status"],
+      assignedTeamId: 1,
+      assigneeEmail: "agent@ctin.vn",
+      workflowCapabilities: { canWork: true },
+    };
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: waitingTicket,
+      onClose: jest.fn(),
+      onChangeStatus,
+    }));
+
+    const menu = renderer.root.findByProps({ "data-component": "action-menu" });
+    expect(menu.props.statusAction).toBe("resume");
+    await act(async () => {
+      await menu.props.onRunStatusAction("resume");
+    });
+    expect(onChangeStatus).toHaveBeenCalledWith(waitingTicket.id, "InProgress", undefined, undefined, waitingTicket.version);
+
+    renderer.update(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: { ...waitingTicket, status: "InProgress" as ITicket["status"], workflowCapabilities: { canWait: true } },
+      onClose: jest.fn(),
+      onChangeStatus,
+    }));
+    const inProgressMenu = renderer.root.findByProps({ "data-component": "action-menu" });
+    expect(inProgressMenu.props.statusAction).toBe("wait");
+    act(() => inProgressMenu.props.onRunStatusAction("wait"));
+    expect(renderer.root.findAllByProps({ "data-component": "status-form" })).toHaveLength(1);
     renderer.unmount();
   });
 

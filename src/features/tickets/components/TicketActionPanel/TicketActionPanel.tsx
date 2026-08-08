@@ -31,6 +31,7 @@ import { TicketWorklogForm } from "./TicketWorklogForm";
 import { TicketMilestoneForm, type TicketManualMilestone } from "./TicketMilestoneForm";
 import styles from "./TicketActionPanel.module.scss";
 import { getTicketStatusLabel } from "../ticketStatusPresentation";
+import { getTicketStatusAction, type TicketStatusAction } from "./TicketStatusAction";
 
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
@@ -123,19 +124,21 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [error, setError] = React.useState<string | undefined>();
   const [successMessage, setSuccessMessage] = React.useState<string | undefined>();
   const [closeAfterSuccess, setCloseAfterSuccess] = React.useState(false);
+  const [isStatusSubmitting, setIsStatusSubmitting] = React.useState(false);
+  const statusSubmissionRef = React.useRef(false);
   const effectiveCapabilities = capabilities || ticket?.workflowCapabilities;
   const hasCapability = React.useCallback((action: TicketActionType): boolean => {
+    if (action === "status") {
+      return (ticket?.status as string) === "InProgress" && effectiveCapabilities?.canWait === true;
+    }
     const capabilityByAction: Partial<Record<TicketActionType, string>> = {
-      triage: "canTriage", assign: "canAssign", status: "canWork", resolve: "canResolve",
+      triage: "canTriage", assign: "canAssign", status: "canWait", resolve: "canResolve",
       close: "canClose", approve: "canApprove", reject: "canReject", reopen: "canReopen",
       cancel: "canCancel", worklog: "canWorklog", milestone: "canMilestone",
     };
-    if (action === "status") {
-      return Boolean(effectiveCapabilities?.canWork || effectiveCapabilities?.canWait);
-    }
     const capability = capabilityByAction[action];
     return action === "menu" || Boolean(capability && effectiveCapabilities?.[capability]);
-  }, [effectiveCapabilities]);
+  }, [effectiveCapabilities, ticket?.status]);
 
   const catalogMode = activeAction === "triage"
     ? "triage"
@@ -204,6 +207,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     setError(undefined);
     setSuccessMessage(undefined);
     setCloseAfterSuccess(false);
+    setIsStatusSubmitting(false);
+    statusSubmissionRef.current = false;
   }, [initialAction, isOpen, ticket?.id]);
 
   React.useEffect(() => {
@@ -231,6 +236,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     effectiveCapabilities?.[capability] === true;
   const isNewStatus = currentStatusStr === "New";
   const hasPrimaryAssignee = Boolean(ticket.assigneeEmail?.trim());
+  const hasAssignedTeam = Boolean(ticket.assignedTeamId);
   const isAssigned = hasPrimaryAssignee && (currentStatusStr === "Assigned" || currentStatusStr === "InProgress");
   const effectiveCanTriage = Boolean(onSubmitTriage || onTriage)
     && allows("canTriage")
@@ -238,8 +244,11 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const effectiveCanAssign = Boolean(onSubmitAssignment || onAssign)
     && allows("canAssign")
     && (currentStatusStr === "Triage" || (currentStatusStr === "Assigned" && !hasPrimaryAssignee));
-  const effectiveCanChangeStatus = Boolean(onChangeStatus || onStatusChange)
-    && (allows("canWork") || allows("canWait"));
+  const statusAction = getTicketStatusAction(
+    ticket,
+    effectiveCapabilities,
+    Boolean(onChangeStatus || onStatusChange),
+  );
   const effectiveCanResolve = Boolean(onResolve) && allows("canResolve") && currentStatusStr === "InProgress";
   const effectiveCanClose = Boolean(onCloseTicket) && allows("canClose") && currentStatusStr === "Resolved";
   const effectiveCanWorklog = Boolean(onWorklog) && allows("canWorklog") && currentStatusStr === "InProgress";
@@ -308,6 +317,33 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     onClose();
   };
 
+  const handleStatusAction = async (action: TicketStatusAction): Promise<void> => {
+    if (statusSubmissionRef.current) return;
+    if (action === "wait") {
+      setActiveAction("status");
+      return;
+    }
+    if (!hasAssignedTeam || !hasPrimaryAssignee || !allows("canWork")) return;
+
+    const changeStatus = onStatusChange || onChangeStatus;
+    if (!changeStatus) return;
+    statusSubmissionRef.current = true;
+    setIsStatusSubmitting(true);
+    setError(undefined);
+    try {
+      await changeStatus(ticket.id, "InProgress", undefined, undefined, ticket.version);
+      setSuccessMessage(action === "start"
+        ? "Đã bắt đầu xử lý phiếu yêu cầu."
+        : "Đã tiếp tục xử lý phiếu yêu cầu.");
+      setCloseAfterSuccess(true);
+    } catch (err) {
+      setError(toTicketUserMessage(err, "Không thể cập nhật trạng thái phiếu yêu cầu."));
+    } finally {
+      statusSubmissionRef.current = false;
+      setIsStatusSubmitting(false);
+    }
+  };
+
   const customerDisplay = ticket.customerSnapshot?.name || ticket.customerSnapshot?.code || "Chưa xác định";
   const projectDisplay = ticket.projectSnapshot?.name || ticket.projectSnapshot?.code || "Chưa gán";
   const primaryAssigneeDisplay = ticket.assigneeEmail || "Chưa gán";
@@ -369,7 +405,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           isAssigned={isAssigned}
           canTriage={effectiveCanTriage}
           canAssign={effectiveCanAssign}
-          canChangeStatus={effectiveCanChangeStatus}
+          statusAction={statusAction}
+          isStatusSubmitting={isStatusSubmitting}
           canResolve={effectiveCanResolve}
           canClose={effectiveCanClose}
           canApprove={Boolean(onApprove) && allows("canApprove")}
@@ -383,6 +420,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
             if (action === "assign") setCurrentWizardStep(2);
             setActiveAction(action);
           }}
+          onRunStatusAction={(action) => void handleStatusAction(action)}
         />
       )}
 

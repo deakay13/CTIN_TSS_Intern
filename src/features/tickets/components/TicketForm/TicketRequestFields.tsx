@@ -32,11 +32,11 @@ export const TicketRequestFields: React.FC<ITicketRequestFieldsProps> = ({
     <legend>Thông tin yêu cầu</legend>
     <div className={styles.grid}>
       <label className={`${styles.field} ${styles.fullWidth}`}>
-        <span className={styles.fieldLabel}>Tóm tắt <b aria-hidden="true">*</b></span>
+        <span className={styles.fieldLabel}>Tiêu đề <b aria-hidden="true">*</b></span>
         <input
           aria-describedby={errors.summary ? "ticket-summary-error" : undefined}
           aria-invalid={Boolean(errors.summary)}
-          aria-label="Tóm tắt"
+          aria-label="Tiêu đề"
           className={`${styles.textInput} ${errors.summary ? styles.hasError : ""}`}
           disabled={disabled}
           onChange={(event) => onChange("summary", event.target.value)}

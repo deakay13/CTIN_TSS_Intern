@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
+import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketClosureFormGateway } from "../../contracts/ITicketDependencyGateways";
 import type { TicketManualMilestone } from "../TicketActionPanel/TicketMilestoneForm";
@@ -15,6 +16,8 @@ import type {
 import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
 import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
 import { TicketActionPanel, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
+import { getTicketStatusAction, getTicketStatusActionLabel, type TicketStatusAction } from "../TicketActionPanel/TicketStatusAction";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "./TicketWorkflowActions.module.scss";
 
 export interface ITicketWorkflowActionsProps {
@@ -43,7 +46,6 @@ export interface ITicketWorkflowActionsProps {
 
 export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   ticket,
-  availableStatuses,
   triageOptions = [],
   categoryOptions = [],
   assetOptions = [],
@@ -65,13 +67,38 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   closureFormGateway,
 }) => {
   const [activeAction, setActiveAction] = React.useState<TicketActionType | undefined>();
+  const [statusError, setStatusError] = React.useState<string | undefined>();
+  const [isRunningStatus, setIsRunningStatus] = React.useState(false);
+  const statusSubmissionRef = React.useRef(false);
   // A direct consumer that did not receive the canonical capability snapshot
   // must not gain a mutation action merely because it supplied a handler.
   const can = (name: string): boolean => Boolean(capabilities?.[name]);
+  const statusAction = getTicketStatusAction(ticket, capabilities, Boolean(onChangeStatus));
+
+  const runStatusAction = async (action: TicketStatusAction): Promise<void> => {
+    if (action === "wait") {
+      setStatusError(undefined);
+      setActiveAction("status");
+      return;
+    }
+    if (!onChangeStatus || statusSubmissionRef.current) return;
+    statusSubmissionRef.current = true;
+    setIsRunningStatus(true);
+    setStatusError(undefined);
+    try {
+      await onChangeStatus("InProgress", undefined, undefined, ticket.version);
+    } catch (error) {
+      setStatusError(toTicketUserMessage(error, "Không thể cập nhật trạng thái phiếu yêu cầu."));
+    } finally {
+      statusSubmissionRef.current = false;
+      setIsRunningStatus(false);
+    }
+  };
 
   return (
     <section className={styles.actions} aria-label="Thao tác phiếu yêu cầu">
       <h2>Thao tác nhanh</h2>
+      {statusError && <InlineAlert type="error" message={statusError} />}
       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", margin: "12px 0 20px" }}>
         {(onTriage || onSubmitTriage) && can("canTriage") && (
           <ActionButton
@@ -91,12 +118,13 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
             variant="full"
           />
         )}
-        {onChangeStatus && availableStatuses.length > 0 && (can("canWork") || can("canWait")) && (
+        {statusAction && (
           <ActionButton
-            disabled={isExecuting}
+            disabled={isExecuting || isRunningStatus}
             iconName="Sync"
-            label="Đổi trạng thái"
-            onClick={() => setActiveAction("status")}
+            label={isRunningStatus ? "Đang xử lý..." : getTicketStatusActionLabel(statusAction)}
+            loading={isRunningStatus}
+            onClick={() => void runStatusAction(statusAction)}
             variant="full"
           />
         )}

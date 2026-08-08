@@ -5,6 +5,7 @@ import { DropdownField } from "@core/ui/fields";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { SidePanel } from "@core/ui/SidePanel";
 import { SearchBox } from "@core/ui/SearchBox";
+import { InlineAlert } from "@core/ui/InlineAlert";
 
 import type {
   ITicketQueueCounts,
@@ -15,6 +16,8 @@ import type { TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketListServerFilters } from "../../viewmodels/useTicketListVM";
 import { TicketQueue } from "../TicketQueue/TicketQueue";
 import { TicketActionPanel, type ITicketActionPanelProps, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
+import { getTicketStatusAction } from "../TicketActionPanel/TicketStatusAction";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import { TicketMetrics } from "./TicketMetrics";
 import { TicketQueueTabs } from "./TicketQueueTabs";
 import { TicketFilterChips, type ITicketFilterChipItem } from "./TicketFilterChips";
@@ -73,6 +76,9 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const [createdToFilter, setCreatedToFilter] = React.useState("");
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = React.useState(false);
   const [activeActionState, setActiveActionState] = React.useState<{ ticket: ITicketQueueItem; action?: TicketActionType } | undefined>();
+  const [executingTicketId, setExecutingTicketId] = React.useState<number | undefined>();
+  const [quickActionError, setQuickActionError] = React.useState<string | undefined>();
+  const quickStatusInFlightRef = React.useRef(new Set<number>());
 
   React.useEffect(() => {
     setActiveActionState((current) => {
@@ -265,6 +271,31 @@ export const Tickets: React.FC<ITicketsProps> = ({
     onServerFiltersChange?.({});
   };
 
+  const handleTicketAction = async (ticket: ITicketQueueItem, action?: TicketActionType): Promise<void> => {
+    const statusAction = action === "status"
+      ? getTicketStatusAction(ticket, ticket.workflowCapabilities, Boolean(actionPanelProps?.onChangeStatus || actionPanelProps?.onStatusChange))
+      : undefined;
+    if (statusAction !== "start" && statusAction !== "resume") {
+      setQuickActionError(undefined);
+      setActiveActionState({ ticket, action });
+      return;
+    }
+
+    const changeStatus = actionPanelProps?.onStatusChange || actionPanelProps?.onChangeStatus;
+    if (!changeStatus || quickStatusInFlightRef.current.has(ticket.id)) return;
+    quickStatusInFlightRef.current.add(ticket.id);
+    setExecutingTicketId(ticket.id);
+    setQuickActionError(undefined);
+    try {
+      await changeStatus(ticket.id, "InProgress", undefined, undefined, ticket.version);
+    } catch (error) {
+      setQuickActionError(toTicketUserMessage(error, "Không thể cập nhật trạng thái phiếu yêu cầu."));
+    } finally {
+      quickStatusInFlightRef.current.delete(ticket.id);
+      setExecutingTicketId((current) => current === ticket.id ? undefined : current);
+    }
+  };
+
   const handleMetricSelect = (metric: "all" | "new" | "in_progress" | "at_risk" | "breached") => {
     switch (metric) {
       case "all":
@@ -373,16 +404,18 @@ export const Tickets: React.FC<ITicketsProps> = ({
 
         <TicketFilterChips chips={chips} onClearAll={clearAllFilters} />
 
+        {quickActionError && <InlineAlert type="error" message={quickActionError} />}
+
         <div aria-labelledby={`${queue}-tab`} id="ticket-queue-panel" role="tabpanel">
           <TicketQueue
+            canRunStatusAction={Boolean(actionPanelProps?.onChangeStatus || actionPanelProps?.onStatusChange)}
             error={error}
             hasActiveSearch={chips.length > 0}
             isLoading={isLoading}
             items={visibleItems}
+            executingTicketId={executingTicketId}
             onOpenTicket={onOpenTicket}
-            onActionTicket={(ticket, action) => {
-              setActiveActionState({ ticket, action });
-            }}
+            onActionTicket={(ticket, action) => void handleTicketAction(ticket, action)}
             onRetry={onRetry}
           />
         </div>

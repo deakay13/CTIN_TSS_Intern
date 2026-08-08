@@ -185,7 +185,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       throw new Error("Vui lòng chọn loại phiếu.");
     }
     if (!values.summary?.trim()) {
-      throw new Error("Vui lòng nhập tóm tắt yêu cầu.");
+      throw new Error("Vui lòng nhập tiêu đề yêu cầu.");
     }
     if (!values.description?.trim()) {
       throw new Error("Vui lòng nhập mô tả chi tiết.");

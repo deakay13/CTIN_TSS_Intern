@@ -88,6 +88,29 @@ describe("TicketUiAdapters", () => {
   });
 
   describe("TicketCreateAdapter", () => {
+    it("uses the Tiêu đề wording when Subject is empty", async () => {
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      };
+
+      const adapter = new TicketCreateAdapter(runtime);
+      await expect(adapter.createTicket({
+        summary: "",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial: "",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+      })).rejects.toThrow("Vui lòng nhập tiêu đề yêu cầu.");
+    });
+
     it("validates required inputs before attempting creation", async () => {
       const runtime: ITicketUiRuntime = {
         commandService: {} as any,
