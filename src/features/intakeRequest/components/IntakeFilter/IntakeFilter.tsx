@@ -18,8 +18,8 @@ export interface IIntakeFilterProps {
   statusCounts: {
     all: number;
     new: number;
-    processing: number;
-    converted: number;
+    inReview: number;
+    confirmed: number;
     rejected: number;
     duplicate: number;
   };
@@ -84,8 +84,8 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
     () => [
       { id: "All", label: `Tất cả (${statusCounts.all})` },
       { id: "New", label: `Yêu cầu mới (${statusCounts.new})` },
-      { id: "Processing", label: `Đang xử lý (${statusCounts.processing})` },
-      { id: "Converted", label: `Đã tạo Ticket (${statusCounts.converted})` },
+      { id: "InReview", label: `Đang xem xét (${statusCounts.inReview})` },
+      { id: "Confirmed", label: `Đã tạo Ticket (${statusCounts.confirmed})` },
       { id: "Rejected", label: `Từ chối (${statusCounts.rejected})` },
       { id: "Duplicate", label: `Trùng lặp (${statusCounts.duplicate})` },
     ],

@@ -90,8 +90,8 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
     const normalizeStatus = (raw?: unknown): IntakeRequestStatus => {
       if (!raw) return "New";
       const str = String(raw).trim();
-      if (/confirm|converted|ticket/i.test(str)) return "Converted";
-      if (/inreview|in_review|processing|acknowledged|đang xử lý/i.test(str)) return "Processing";
+      if (/confirmed|confirm|converted|ticket|confirmticket/i.test(str)) return "Confirmed";
+      if (/inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(str)) return "InReview";
       if (/reject|rejected|từ chối/i.test(str)) return "Rejected";
       if (/duplicate|duplicated|trùng lặp/i.test(str)) return "Duplicate";
       if (/completed|hoàn tất/i.test(str)) return "Completed";
@@ -256,19 +256,86 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
   public async acknowledgeIntake(id: number): Promise<void> {
     const target = this.localState.find((item) => item.id === id);
     if (target) {
-      target.status = "Acknowledged";
+      target.status = "InReview";
     }
 
     if (this.context && this.context.spHttpClient) {
       try {
         await this.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, id, {
-          Status: "Acknowledged",
+          Status: "InReview",
         });
       } catch {
         // Fallback local state
       }
     }
   }
+
+  public async updateIntakeRequest(id: number, payload: import("../models/IIntakeRequest").IIntakeUpdatePayload): Promise<void> {
+    const target = this.localState.find((item) => item.id === id);
+    if (target) {
+      target.subject = payload.subject;
+      target.content = payload.content;
+      target.source = payload.source;
+      target.sourceType = payload.source;
+      target.severity = payload.severity;
+      target.senderName = payload.senderName;
+      target.senderEmail = payload.senderEmail || "";
+      target.sourceReferenceUrl = payload.sourceReferenceUrl;
+      target.note = payload.note;
+      target.notes = payload.note;
+    }
+
+    if (this.context && this.context.spHttpClient) {
+      try {
+        let severityId: number | undefined = undefined;
+        try {
+          const sevListRes = await this.getItems<Record<string, unknown>>("TSS_Severity", { top: 20 });
+          if (sevListRes && sevListRes.items) {
+            const targetSevStr = (payload.severity || "Medium").toLowerCase();
+            const matched = sevListRes.items.find((item) => {
+              const code = String(item.SeverityCode || "").toLowerCase();
+              const lvl = String(item.Level || item.SeverityName || item.Title || "").toLowerCase();
+              return lvl.includes(targetSevStr) || code.includes(targetSevStr);
+            });
+            if (matched && matched.Id) {
+              severityId = Number(matched.Id);
+            }
+          }
+        } catch (e) {
+          console.warn("[IntakeRepository] Could not resolve severity ID for update", e);
+        }
+
+        const updatePayload: Record<string, unknown> = {
+          Subject: payload.subject,
+          BodyOriginal: payload.content,
+          SourceType: payload.source,
+          SenderName: payload.senderName,
+          SenderEmail: payload.senderEmail || "",
+          Note: payload.note || "",
+        };
+
+        if (severityId !== undefined) {
+          updatePayload.SeverityIdId = severityId;
+        }
+
+        if (payload.sourceReferenceUrl) {
+          updatePayload.SourceReferenceUrl = {
+            Url: payload.sourceReferenceUrl,
+            Description: "Reference URL"
+          };
+        } else {
+          // Clear it if empty? SharePoint REST API might need a different payload to clear URL field, but passing null might work or skip.
+          updatePayload.SourceReferenceUrl = null;
+        }
+
+        await this.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, id, updatePayload);
+      } catch (err) {
+        console.error(`[IntakeRepository] Exception updating intake ${id} on SharePoint:`, err);
+        throw new Error(`Lỗi cập nhật SharePoint: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
 
 
 
@@ -399,14 +466,14 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
   public async convertIntakeToTicket(payload: IIntakeConvertPayload): Promise<void> {
     const target = this.localState.find((item) => item.id === payload.intakeId);
     if (target) {
-      target.status = "Converted";
+      target.status = "Confirmed";
       target.convertedTicketId = `TK-2026-${String(payload.intakeId).padStart(3, "0")}`;
     }
 
     if (this.context && this.context.spHttpClient) {
       try {
         const updatePayload: Record<string, unknown> = {
-          Status: "Converted",
+          Status: "Confirmed",
         };
         if (payload.confirmedTicketId) {
           updatePayload.ConfirmedTicketIdId = payload.confirmedTicketId;
@@ -450,7 +517,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
   public async markIntakeAsTicketCreated(intakeId: number, ticketId: number): Promise<void> {
     const target = this.localState.find((item) => item.id === intakeId);
     if (target) {
-      target.status = "Converted";
+      target.status = "Confirmed";
       target.convertedTicketId = `TK-2026-${String(ticketId).padStart(3, "0")}`;
       target.confirmedTicketId = ticketId;
     }
@@ -458,7 +525,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
     if (this.context && this.context.spHttpClient) {
       try {
         await this.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, intakeId, {
-          Status: "Converted",
+          Status: "Confirmed",
           ConfirmedTicketIdId: ticketId,
         });
       } catch (err) {
@@ -482,10 +549,10 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
       }
       if (filter.status && filter.status !== "All") {
         const itemStatus = String(item.status || "").trim();
-        if (filter.status === "Processing" || filter.status === "Acknowledged") {
-          if (!/processing|acknowledged|inreview|in_review|đang xử lý/i.test(itemStatus)) return false;
-        } else if (filter.status === "Converted") {
-          if (!/converted|confirm|ticket/i.test(itemStatus)) return false;
+        if (filter.status === "InReview") {
+          if (!/inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(itemStatus)) return false;
+        } else if (filter.status === "Confirmed") {
+          if (!/confirmed|confirm|converted|ticket|confirmticket/i.test(itemStatus)) return false;
         } else if (filter.status === "Rejected") {
           if (!/reject|từ chối/i.test(itemStatus)) return false;
         } else if (filter.status === "Duplicate") {

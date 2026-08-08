@@ -15,6 +15,7 @@ export interface IIntakeDetailModalProps {
   onCreateTicket?(item: IIntakeRequest): void;
   onOpenConvert?(item: IIntakeRequest): void;
   onOpenReject?(item: IIntakeRequest): void;
+  onOpenEdit?(item: IIntakeRequest): void;
   onAcknowledge?(id: number): void;
 }
 
@@ -25,50 +26,69 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   onCreateTicket,
   onOpenConvert,
   onOpenReject,
+  onOpenEdit,
   onAcknowledge,
 }) => {
   if (!item) return null;
 
-  const footerActions = (
+  const hasConvertBtn = !!onCreateTicket && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected";
+  const hasRejectBtn = !!onOpenReject && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected" && item.status !== "Duplicate";
+  const hasEditBtn = !!onOpenEdit && item.status === "InReview";
+  const hasAcknowledgeBtn = item.status === "New" && !!onAcknowledge;
+
+  const hasAnyFooterAction = hasConvertBtn || hasRejectBtn || hasEditBtn || hasAcknowledgeBtn;
+
+  const footerActions = hasAnyFooterAction ? (
     <div className={styles.footerButtons}>
-      {onCreateTicket && item.status !== "Converted" && item.status !== "Rejected" && (
+      {hasEditBtn && (
+        <ActionButton
+          iconName="Edit"
+          label="Bổ sung"
+          variant="ghost"
+          onClick={() => {
+            if (onOpenEdit) onOpenEdit(item);
+          }}
+        />
+      )}
+
+      {hasConvertBtn && (
         <ActionButton
           iconName="Ticket"
-          label="Chuyển đổi phiếu yêu cầu"
+          label="Tạo Ticket"
           variant="full"
           onClick={() => {
-            onCreateTicket(item);
+            if (onCreateTicket) onCreateTicket(item);
             onClose();
           }}
         />
       )}
 
-      {onOpenReject && item.status !== "Converted" && item.status !== "Rejected" && item.status !== "Duplicate" && (
+      {hasRejectBtn && (
         <ActionButton
           iconName="Delete"
           label="Từ chối"
           variant="ghost"
           onClick={() => {
-            onOpenReject(item);
+            if (onOpenReject) onOpenReject(item);
             onClose();
           }}
         />
       )}
 
-      {item.status === "New" && onAcknowledge && (
+      {hasAcknowledgeBtn && (
         <ActionButton
           iconName="CheckMark"
           label="Xác nhận"
           variant="ghost"
           className={styles.acknowledgeBtn}
           onClick={() => {
-            onAcknowledge(item.id);
+            if (onAcknowledge) onAcknowledge(item.id);
             onClose();
           }}
         />
       )}
     </div>
-  );
+  ) : undefined;
 
   return (
     <SidePanel
@@ -80,7 +100,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
       footer={footerActions}
     >
       <div className={styles.detailContainer}>
-        {item.status === "Converted" && (
+        {item.status === "Confirmed" && (
           <div className={styles.alertSection}>
             <InlineAlert
               type="success"

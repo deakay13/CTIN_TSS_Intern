@@ -102,6 +102,13 @@ export default class IntakeService {
     await this.requestRepo.rejectIntakeRequest(payload);
   }
 
+  public async updateIntakeRequest(id: number, payload: import("../models/IIntakeRequest").IIntakeUpdatePayload): Promise<void> {
+    if (!payload.subject.trim() || !payload.content.trim()) {
+      throw new Error("Vui lòng điền Tiêu đề và Nội dung yêu cầu.");
+    }
+    await this.requestRepo.updateIntakeRequest(id, payload);
+  }
+
   public async retryIntegrationSync(channelId: number): Promise<void> {
     await this.logRepo.retryIntegrationSync(channelId);
   }

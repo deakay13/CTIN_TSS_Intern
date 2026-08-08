@@ -2,9 +2,8 @@ import type { TicketSeverity, TicketSource } from "@features/supportCore";
 
 export type IntakeRequestStatus =
   | "New"
-  | "Processing"
-  | "Acknowledged"
-  | "Converted"
+  | "InReview"
+  | "Confirmed"
   | "Rejected"
   | "Duplicate"
   | "Completed"
@@ -66,6 +65,18 @@ export interface IIntakeFilter {
   keyword?: string;
   fromDate?: string;
   toDate?: string;
+}
+
+export interface IIntakeUpdatePayload {
+  intakeId: number;
+  subject: string;
+  content: string;
+  source: TicketSource;
+  severity: TicketSeverity;
+  senderName: string;
+  senderEmail?: string;
+  sourceReferenceUrl?: string;
+  note?: string;
 }
 
 export interface IQuickIntakePayload {

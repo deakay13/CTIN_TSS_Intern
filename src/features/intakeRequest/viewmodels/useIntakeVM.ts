@@ -57,6 +57,8 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
 
   // Detail Drawer state
   const [selectedItem, setSelectedItem] = React.useState<IIntakeRequest | undefined>(undefined);
+  const [isEditOpen, setIsEditOpen] = React.useState(false);
+  const [targetEditItem, setTargetEditItem] = React.useState<IIntakeRequest | undefined>();
   const [isDetailOpen, setIsDetailOpen] = React.useState(false);
 
   // Modals state
@@ -123,15 +125,15 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
   const statusCounts = React.useMemo(() => {
     const all = allRawRequests.length;
     const newCount = allRawRequests.filter((r) => /new|mới/i.test(r.status)).length;
-    const processingCount = allRawRequests.filter((r) => /processing|acknowledged|inreview|in_review|đang xử lý/i.test(r.status)).length;
-    const convertedCount = allRawRequests.filter((r) => /converted|confirm|ticket/i.test(r.status)).length;
+    const inReviewCount = allRawRequests.filter((r) => /inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(r.status)).length;
+    const confirmedCount = allRawRequests.filter((r) => /confirmed|confirm|converted|ticket/i.test(r.status)).length;
     const rejectedCount = allRawRequests.filter((r) => /reject|từ chối/i.test(r.status)).length;
     const duplicateCount = allRawRequests.filter((r) => /duplicate|trùng lặp/i.test(r.status)).length;
     return {
       all,
       new: newCount,
-      processing: processingCount,
-      converted: convertedCount,
+      inReview: inReviewCount,
+      confirmed: confirmedCount,
       rejected: rejectedCount,
       duplicate: duplicateCount,
     };
@@ -166,6 +168,34 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
   const closeConvertModal = () => {
     setIsConvertOpen(false);
     setTargetConvertItem(undefined);
+  };
+
+  const openEditModal = (item: IIntakeRequest) => {
+    setTargetEditItem(item);
+    setIsEditOpen(true);
+  };
+
+  const closeEditModal = () => {
+    setIsEditOpen(false);
+    setTargetEditItem(undefined);
+  };
+
+  const updateIntake = async (payload: import("../models/IIntakeRequest").IIntakeUpdatePayload) => {
+    try {
+      await service.updateIntakeRequest(payload.intakeId, payload);
+      const updated = await service.getIntakeById(payload.intakeId);
+      if (updated) {
+        setRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+        if (selectedItem?.id === updated.id) {
+          setSelectedItem(updated);
+        }
+      } else {
+        await loadData();
+      }
+      closeEditModal();
+    } catch (err) {
+      throw err;
+    }
   };
 
   const openRejectModal = (item: IIntakeRequest) => {
@@ -257,6 +287,11 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     targetConvertItem,
     openConvertModal,
     closeConvertModal,
+    isEditOpen,
+    targetEditItem,
+    openEditModal,
+    closeEditModal,
+    updateIntake,
     isRejectOpen,
     targetRejectItem,
     openRejectModal,

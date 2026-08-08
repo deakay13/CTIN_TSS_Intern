@@ -16,6 +16,7 @@ export interface IIntakeRequestRepository {
   convertIntakeToTicket(payload: IIntakeConvertPayload): Promise<void>;
   rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void>;
   acknowledgeIntake(id: number): Promise<void>;
+  updateIntakeRequest(id: number, payload: import("./IIntakeRequest").IIntakeUpdatePayload): Promise<void>;
 }
 
 export interface IIntakeAttachmentRepository {

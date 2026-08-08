@@ -16,7 +16,7 @@ export const TicketCreateRoutePage: React.FC<
   // If we navigated here from Intake Request details with state, pre-fill the form
   const intakeRequest = location.state?.intakeRequest;
   const [mergedInitialValues, setMergedInitialValues] = React.useState(props.initialValues);
-  const [isInitializing, setIsInitializing] = React.useState(false);
+  const [isInitializing, setIsInitializing] = React.useState(!!intakeRequest);
 
   React.useEffect(() => {
     let disposed = false;
