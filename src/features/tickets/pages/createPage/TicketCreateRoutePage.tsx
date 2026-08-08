@@ -13,63 +13,81 @@ export const TicketCreateRoutePage: React.FC<
   const navigate = useNavigate();
   const location = useLocation();
 
-  // If we navigated here from Intake Request details with state, pre-fill the form
+  // Map Intake data before mounting TicketForm. The form treats initialValues as
+  // an initializer, so applying mapped values later would leave its local state
+  // holding the manual-create defaults.
   const intakeRequest = location.state?.intakeRequest;
-  const [mergedInitialValues, setMergedInitialValues] = React.useState(props.initialValues);
-  const [isInitializing, setIsInitializing] = React.useState(false);
+  const initializationKey = intakeRequest ? `intake-${intakeRequest.id}` : "manual";
+  const mappedInitialValues = React.useMemo(
+    () => intakeRequest
+      ? { ...props.initialValues, ...mapIntakeToTicketForm(intakeRequest) }
+      : props.initialValues,
+    [props.initialValues, intakeRequest],
+  );
+  const hasLinkedAttachments = Boolean(
+    mappedInitialValues.attachments?.some((attachment) => attachment.linkUrl),
+  );
+  const [preparedInitialValues, setPreparedInitialValues] = React.useState<{
+    key: string;
+    values: ITicketCreatePageProps["initialValues"];
+  }>();
 
   React.useEffect(() => {
     let disposed = false;
-    
-    async function initForm() {
-      if (!intakeRequest) {
-        if (!disposed) setMergedInitialValues(props.initialValues);
-        return;
-      }
 
-      setIsInitializing(true);
+    async function prepareLinkedAttachments(): Promise<void> {
+      if (!hasLinkedAttachments) return;
+
       try {
-        const mapped = mapIntakeToTicketForm(intakeRequest);
-        if (mapped.attachments && mapped.attachments.length > 0) {
-          const processedAttachments = await Promise.all(
-            mapped.attachments.map(async (att) => {
-              if (att.linkUrl) {
-                try {
-                  const res = await fetch(att.linkUrl);
-                  if (res.ok) {
-                    const blob = await res.blob();
-                    const file = new File([blob], att.name, { type: blob.type });
-                    return { ...att, file, linkUrl: undefined, size: file.size };
-                  }
-                } catch (e) {
-                  console.warn("Failed to fetch attachment blob", e);
+        const processedAttachments = await Promise.all(
+          (mappedInitialValues.attachments || []).map(async (attachment) => {
+            if (attachment.linkUrl) {
+              try {
+                const response = await fetch(attachment.linkUrl);
+                if (response.ok) {
+                  const blob = await response.blob();
+                  const file = new File([blob], attachment.name, { type: blob.type });
+                  return { ...attachment, file, linkUrl: undefined, size: file.size };
                 }
+              } catch (error) {
+                console.warn("Failed to fetch attachment blob", error);
               }
-              return att;
-            })
-          );
-          mapped.attachments = processedAttachments;
-        }
+            }
+            return attachment;
+          }),
+        );
+
         if (!disposed) {
-          setMergedInitialValues({ ...props.initialValues, ...mapped });
+          setPreparedInitialValues({
+            key: initializationKey,
+            values: { ...mappedInitialValues, attachments: processedAttachments },
+          });
         }
-      } finally {
-        if (!disposed) setIsInitializing(false);
+      } catch (error) {
+        console.warn("Failed to prepare Intake attachments", error);
+        if (!disposed) {
+          setPreparedInitialValues({ key: initializationKey, values: mappedInitialValues });
+        }
       }
     }
 
-    void initForm();
+    void prepareLinkedAttachments();
     return () => { disposed = true; };
-  }, [props.initialValues, intakeRequest]);
+  }, [hasLinkedAttachments, initializationKey, mappedInitialValues]);
 
-  if (isInitializing) {
+  if (hasLinkedAttachments && preparedInitialValues?.key !== initializationKey) {
     return <div>Đang tải dữ liệu đính kèm...</div>;
   }
 
+  const initialValues = hasLinkedAttachments
+    ? preparedInitialValues?.values || mappedInitialValues
+    : mappedInitialValues;
+
   return (
     <TicketCreatePage
+      key={initializationKey}
       {...props}
-      initialValues={mergedInitialValues}
+      initialValues={initialValues}
       onCreated={async (ticket) => {
         if (intakeRequest && props.onIntakeConverted) {
           await props.onIntakeConverted(intakeRequest.id, ticket.id);
