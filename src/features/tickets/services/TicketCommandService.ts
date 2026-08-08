@@ -113,7 +113,7 @@ export class TicketCommandService implements ITicketCommandService {
     let ticketCode: string;
     try {
       ticketCode = await allocator.allocate({
-        prefix: "TKT",
+        prefix: "TSS",
         occurredAt: createdAt,
         initialSequence: 1,
       });
