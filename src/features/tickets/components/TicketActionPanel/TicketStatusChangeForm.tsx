@@ -30,7 +30,10 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
   const [statusNote, setStatusNote] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
-  const allowedTransitions = getAllowedTktTransitions(ticket.status as unknown as TktStatus);
+  // Resolve and cancel have dedicated commands, permissions and required
+  // business data. The generic status command only covers work/wait changes.
+  const allowedTransitions = getAllowedTktTransitions(ticket.status as unknown as TktStatus)
+    .filter((status) => status === "InProgress" || status === "Waiting");
 
   const handleSubmit = async (): Promise<void> => {
     if (!nextStatus) return;

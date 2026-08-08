@@ -1,12 +1,8 @@
-import {
-  canAccessTicketScope,
-  canPerformSupportAction,
-  type ISupportAccess,
-} from "@features/supportAccess";
 import type { IActorRef } from "@features/supportCore";
 
 import type { ITicket } from "../models/ITicket";
 import type { ITicketEventRepository, ITicketRepository } from "../models/ITicketRepository";
+import type { ILegacyTicketActor } from "./TicketWorkflowService";
 import {
   createEscalationNotificationIntent,
   type ITicketNotificationIntent,
@@ -36,7 +32,7 @@ export interface IEscalationRepository {
 
 export interface IEscalateTicketCommand {
   ticketId: number;
-  actor: ISupportAccess;
+  actor: ILegacyTicketActor;
   reason: string;
 }
 
@@ -44,14 +40,21 @@ export interface IEscalationResult extends ITicketEscalation {
   notification: ITicketNotificationIntent;
 }
 
+export interface ILegacyEscalationDelegate {
+  escalate(command: IEscalateTicketCommand): Promise<IEscalationResult>;
+}
+
+/** @deprecated Inject a RBAC v2 delegate or migrate to TicketCommandService. */
 export default class EscalationService {
   public constructor(
     private readonly tickets: ITicketRepository,
     private readonly events: ITicketEventRepository,
     private readonly escalations: IEscalationRepository,
+    private readonly delegate?: ILegacyEscalationDelegate,
   ) {}
 
   public async escalate(command: IEscalateTicketCommand): Promise<IEscalationResult> {
+    if (this.delegate) return this.delegate.escalate(command);
     if (!command.reason.trim()) {
       throw new Error("Escalation requires a reason.");
     }
@@ -91,17 +94,10 @@ export default class EscalationService {
 
   private async getAuthorizedTicket(
     ticketId: number,
-    actor: ISupportAccess,
+    actor: ILegacyTicketActor,
   ): Promise<ITicket> {
-    if (!canPerformSupportAction(actor, "EscalateTicket")) {
-      throw new Error("Actor is not permitted to escalate tickets.");
-    }
-    const ticket = await this.tickets.getById(ticketId);
-    if (!ticket) throw new Error(`Ticket #${ticketId} was not found.`);
-    if (!canAccessTicketScope(actor, ticket.region, ticket.supportProjectId)) {
-      throw new Error("Actor cannot access this ticket support project.");
-    }
-    return ticket;
+    if (!actor.email?.trim()) throw new Error("TKT_LEGACY_ESCALATION_ACTOR_INVALID");
+    throw new Error("TKT_LEGACY_ESCALATION_RBAC_V2_DELEGATE_REQUIRED");
   }
 
   private getNextLevel(activeLevels: readonly string[]): EscalationLevel {

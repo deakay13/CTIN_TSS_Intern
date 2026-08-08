@@ -1,8 +1,8 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 
-import type { ISupportAccess } from "@features/supportAccess";
 import type { TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketRuntimeAccess } from "../../contracts/TicketAuthorization";
 import type { ITicketTriageSelection } from "../../models/ITicketTriage";
 import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
 import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
@@ -13,7 +13,7 @@ import type { ITicketActionPanelProps } from "../../components/TicketActionPanel
 import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
 
 export interface ITicketListPageProps {
-  access: ISupportAccess;
+  access: ITicketRuntimeAccess;
   dataSource: ITicketQueueDataSource;
   actionPanelProps?: Omit<ITicketActionPanelProps, "isOpen" | "onClose" | "ticket" | "onNavigateToDetail">;
 }

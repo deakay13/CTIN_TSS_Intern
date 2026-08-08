@@ -76,10 +76,12 @@ export default class MockTicketDataSource
     });
   }
 
-  public async loadQueue(access: ISupportAccess): Promise<readonly ITicketQueueItem[]> {
+  public async loadQueue(access?: unknown): Promise<readonly ITicketQueueItem[]> {
+    const legacyAccess = access as ISupportAccess | undefined;
+    if (!legacyAccess) return [];
     return this.readState().tickets
       .map(fromStoredTicket)
-      .filter((ticket) => this.canLoad(access, ticket));
+      .filter((ticket) => this.canLoad(legacyAccess, ticket));
   }
 
   public async loadTicket(

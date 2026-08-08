@@ -279,6 +279,36 @@ describe("TicketUiAdapters", () => {
       const resolved = await adapter.resolveSerial("SN100");
       expect(resolved?.id).toBe(100);
     });
+
+    it("filters customer and project options through the ticket.create data scope", async () => {
+      const accessGateway = {
+        canPerform: jest.fn(async (_actor: unknown, resource: { id: number }, action: string) =>
+          action === "ticket.create" && resource.id === 1,
+        ),
+      };
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {} as any,
+        catalogGateway: {
+          getCustomers: async () => [
+            { id: 1, code: "CUS-1", name: "Customer 1", isActive: true },
+            { id: 2, code: "CUS-2", name: "Customer 2", isActive: true },
+          ],
+          getProjects: async (customerId: number) => [
+            { id: 1, customerId, code: "PRJ-1", name: "Project 1", isActive: true },
+            { id: 2, customerId, code: "PRJ-2", name: "Project 2", isActive: true },
+          ],
+        } as any,
+        actor: mockActor,
+        access: { canAction: () => true } as any,
+        accessGateway,
+      };
+
+      const adapter = new TicketCatalogAdapter(runtime);
+      expect(await adapter.loadCustomers()).toEqual([{ id: 1, code: "CUS-1", label: "Customer 1" }]);
+      expect(await adapter.loadProjects(1)).toEqual([{ id: 1, code: "PRJ-1", label: "Project 1", customerId: 1 }]);
+      expect(accessGateway.canPerform).toHaveBeenCalledTimes(4);
+    });
   });
 
   describe("TicketQueueAdapter", () => {
@@ -357,6 +387,31 @@ describe("TicketUiAdapters", () => {
         expect(errorSpy).toHaveBeenCalledWith(
           "[TKT_SLA_CONFIGURATION] Ticket #100: SLA Definition #10 is not Published.",
         );
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
+    it("keeps the queue available when the SLA batch fallback query fails", async () => {
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {
+          getTeamQueue: jest.fn().mockResolvedValue({ items: [sampleReadModel], page: 1, pageSize: 20, hasNextPage: false }),
+        } as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        slaReadGateway: {
+          get: jest.fn(),
+          getMany: jest.fn().mockRejectedValue(new Error("Invalid SLA lookup query")),
+        },
+      };
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+      try {
+        const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
+
+        expect(queue).toHaveLength(1);
+        expect(queue[0].slaConfigurationError).toBe("Invalid SLA lookup query");
       } finally {
         errorSpy.mockRestore();
       }

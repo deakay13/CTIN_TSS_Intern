@@ -5,10 +5,11 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import { TicketScopeOverrideAlert } from "./TicketScopeOverrideAlert";
 import styles from "./TicketForm.module.scss";
 
-export interface ITicketCustomerOption { id: number; label: string; }
+export interface ITicketCustomerOption { id: number; label: string; code?: string; }
 export interface ITicketScopeProjectOption {
   id: number;
   label: string;
+  code?: string;
   customerId?: number;
   isActive?: boolean;
 }
