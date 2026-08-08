@@ -66,12 +66,18 @@ describe("useTicketDetailVM", () => {
       throw new Error("Ticket version has changed.");
     });
 
+    let commandError: unknown;
     await act(async () => {
-      await hook.getResult().runCommand(command);
+      try {
+        await hook.getResult().runCommand(command);
+      } catch (error) {
+        commandError = error;
+      }
     });
 
+    expect(commandError).toEqual(expect.objectContaining({ message: expect.stringContaining("Phiếu đã được người khác cập nhật") }));
     expect(hook.getResult().ticket?.version).toBe('\"4\"');
-    expect(hook.getResult().error).toBe("Ticket version has changed.");
+    expect(hook.getResult().error).toBe("Phiếu đã được người khác cập nhật. Vui lòng tải lại dữ liệu rồi thực hiện lại thao tác.");
     expect(dataSource.loadTicket).toHaveBeenCalledTimes(2);
     expect(dataSource.loadEvents).toHaveBeenCalledTimes(2);
   });

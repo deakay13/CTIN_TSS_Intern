@@ -77,6 +77,8 @@ export const useTicketDetailVM = ({
           ...current,
           error: commandError,
         }));
+        // Action forms must not report success when the domain command failed.
+        throw new Error(commandError);
       } finally {
         setState((current) => ({ ...current, isRunningCommand: false }));
       }

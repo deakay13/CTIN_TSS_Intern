@@ -1,9 +1,3 @@
-import {
-  canAccessTicketScope,
-  canPerformSupportAction,
-  type ISupportAccess,
-  type SupportAction,
-} from "@features/supportAccess";
 import type {
   IActorRef,
   TicketEventType,
@@ -22,6 +16,21 @@ import TicketSlaProjectionService from "@features/supportSla/services/TicketSlaP
 import type { ITicket } from "../models/ITicket";
 import type { ITicketEvent } from "../models/ITicketEvent";
 import type { ITicketEventRepository, ITicketRepository } from "../models/ITicketRepository";
+
+/** Compatibility actor: identity only. Legacy support roles are never read. */
+export interface ILegacyTicketActor extends IActorRef { readonly email: string; }
+
+/**
+ * A consumer that has not migrated its presentation model can inject this
+ * bridge. The bridge must delegate to TicketCommandService/RBAC v2.
+ */
+export interface ILegacyTicketWorkflowDelegate {
+  triage(command: ITriageTicketCommand): Promise<ITicket>;
+  assign(command: IAssignTicketCommand): Promise<ITicket>;
+  changeStatus(command: IChangeTicketStatusCommand): Promise<ITicket>;
+  resolve(command: IResolveTicketCommand): Promise<ITicket>;
+  close(command: ICloseTicketCommand): Promise<ITicket>;
+}
 
 const ALLOWED_STATUS_TRANSITIONS: Record<TicketStatus, readonly TicketStatus[]> = {
   New: ["Triaged", "Cancelled"],
@@ -53,7 +62,7 @@ export const getAllowedTicketTransitions = (
 
 export interface ITriageTicketCommand {
   ticketId: number;
-  actor: ISupportAccess;
+  actor: ILegacyTicketActor;
   severityId: number;
   severity: TicketSeverity;
   supportProjectId: number;
@@ -69,13 +78,13 @@ export interface ITriageTicketCommand {
 
 export interface IAssignTicketCommand {
   ticketId: number;
-  actor: ISupportAccess;
+  actor: ILegacyTicketActor;
   assigneeEmail: string;
 }
 
 export interface IChangeTicketStatusCommand {
   ticketId: number;
-  actor: ISupportAccess;
+  actor: ILegacyTicketActor;
   status: TicketStatus;
   occurredAt?: Date;
   slaCalendar?: ISlaProjectionCalendar;
@@ -83,25 +92,28 @@ export interface IChangeTicketStatusCommand {
 
 export interface IResolveTicketCommand {
   ticketId: number;
-  actor: ISupportAccess;
+  actor: ILegacyTicketActor;
   resolutionSummary: string;
 }
 
 export interface ICloseTicketCommand {
   ticketId: number;
-  actor: ISupportAccess;
+  actor: ILegacyTicketActor;
   closureEvidence: string;
 }
 
+/** @deprecated Inject a RBAC v2 delegate or migrate to TicketCommandService. */
 export default class TicketWorkflowService {
   public constructor(
     private readonly tickets: ITicketRepository,
     private readonly events: ITicketEventRepository,
     private readonly slaProjection?: TicketSlaProjectionService,
     private readonly slaTicketFacade?: SlaTicketResolutionFacade,
+    private readonly delegate?: ILegacyTicketWorkflowDelegate,
   ) {}
 
   public async triage(command: ITriageTicketCommand): Promise<ITicket> {
+    if (this.delegate) return this.delegate.triage(command);
     if (!command.slaPolicyId) {
       throw new Error("Triage requires an SLA policy.");
     }
@@ -144,6 +156,7 @@ export default class TicketWorkflowService {
   }
 
   public async assign(command: IAssignTicketCommand): Promise<ITicket> {
+    if (this.delegate) return this.delegate.assign(command);
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, "AssignTicket");
     this.ensureTransition(ticket.status, "Assigned");
 
@@ -154,6 +167,7 @@ export default class TicketWorkflowService {
   }
 
   public async changeStatus(command: IChangeTicketStatusCommand): Promise<ITicket> {
+    if (this.delegate) return this.delegate.changeStatus(command);
     const action = this.getRequiredAction(command.status);
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, action);
     this.ensureTransition(ticket.status, command.status);
@@ -169,6 +183,7 @@ export default class TicketWorkflowService {
   }
 
   public async resolve(command: IResolveTicketCommand): Promise<ITicket> {
+    if (this.delegate) return this.delegate.resolve(command);
     if (!command.resolutionSummary.trim()) {
       throw new Error("Resolution requires a resolution summary.");
     }
@@ -182,6 +197,7 @@ export default class TicketWorkflowService {
   }
 
   public async close(command: ICloseTicketCommand): Promise<ITicket> {
+    if (this.delegate) return this.delegate.close(command);
     if (!command.closureEvidence.trim()) {
       throw new Error("Closure requires closure evidence.");
     }
@@ -196,18 +212,11 @@ export default class TicketWorkflowService {
 
   private async getAuthorizedTicket(
     ticketId: number,
-    actor: ISupportAccess,
-    action: SupportAction,
+    actor: ILegacyTicketActor,
+    _action: string,
   ): Promise<ITicket> {
-    if (!canPerformSupportAction(actor, action)) {
-      throw new Error(`Actor is not permitted to ${action}.`);
-    }
-    const ticket = await this.tickets.getById(ticketId);
-    if (!ticket) throw new Error(`Ticket #${ticketId} was not found.`);
-    if (!canAccessTicketScope(actor, ticket.region, ticket.supportProjectId)) {
-      throw new Error("Actor cannot access this ticket support project.");
-    }
-    return ticket;
+    if (!actor.email?.trim()) throw new Error("TKT_LEGACY_WORKFLOW_ACTOR_INVALID");
+    throw new Error("TKT_LEGACY_WORKFLOW_RBAC_V2_DELEGATE_REQUIRED");
   }
 
   private ensureTransition(current: TicketStatus, target: TicketStatus): void {
@@ -216,7 +225,7 @@ export default class TicketWorkflowService {
     }
   }
 
-  private getRequiredAction(status: TicketStatus): SupportAction {
+  private getRequiredAction(status: TicketStatus): string {
     if (status === "Resolved") return "ResolveTicket";
     if (status === "Closed") return "CloseTicket";
     return "UpdateTicket";

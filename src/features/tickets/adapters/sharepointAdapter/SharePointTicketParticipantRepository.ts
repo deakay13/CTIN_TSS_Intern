@@ -4,7 +4,13 @@ import { ENV_TSS_TARGET_SITE_URL, ENV_TSS_TICKET_PARTICIPANTS_LIST_TITLE } from 
 import ListRepository from "@core/repositories/ListRepository";
 
 export type TicketParticipantRole = "Assignee" | "Collaborator" | "Approver";
-interface IParticipantRow { Id?: number; Role?: string; IsActive?: boolean; ParticipantId?: { EMail?: string }; }
+interface IParticipantRow {
+  Id?: number;
+  TicketIdId?: number;
+  Role?: string;
+  IsActive?: boolean;
+  ParticipantId?: { EMail?: string };
+}
 
 /** TKT-owned participant persistence; no hard delete to preserve assignment audit. */
 export default class SharePointTicketParticipantRepository extends ListRepository {
@@ -70,6 +76,44 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
       role: this.requiredRole(item.Role),
       isActive: item.IsActive === true,
     }));
+  }
+
+  /** Returns active participant emails grouped by ticket for scope evaluation. */
+  public async listEmailsByTicketIds(ticketIds: readonly number[]): Promise<ReadonlyMap<number, readonly string[]>> {
+    const ids = Array.from(new Set(ticketIds.filter((id) => Number.isInteger(id) && id > 0)));
+    if (ids.length === 0) return new Map();
+    const filter = `(${ids.map((id) => `TicketIdId eq ${id}`).join(" or ")}) and IsActive eq 1`;
+    const items = await this.getAllItems<IParticipantRow>(this.listTitle(), {
+      select: ["TicketIdId", "ParticipantId/EMail"],
+      expand: ["ParticipantId"],
+      filter,
+      top: 200,
+    });
+    const grouped = new Map<number, Set<string>>();
+    items.forEach((item) => {
+      const ticketId = Number(item.TicketIdId);
+      const email = item.ParticipantId?.EMail?.trim().toLowerCase();
+      if (!Number.isInteger(ticketId) || ticketId <= 0 || !email) return;
+      const current = grouped.get(ticketId) || new Set<string>();
+      current.add(email);
+      grouped.set(ticketId, current);
+    });
+    return new Map(Array.from(grouped.entries()).map(([ticketId, emails]) => [ticketId, Array.from(emails)]));
+  }
+
+  /** Resolves active participation before the ticket list is queried. */
+  public async listTicketIdsForActiveParticipant(email: string): Promise<readonly number[]> {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized) return [];
+    const items = await this.getAllItems<IParticipantRow>(this.listTitle(), {
+      select: ["TicketIdId"],
+      filter: `ParticipantId/EMail eq '${normalized.replace(/'/g, "''")}' and IsActive eq 1`,
+      expand: ["ParticipantId"],
+      top: 50,
+    });
+    return Array.from(new Set(items
+      .map((item) => Number(item.TicketIdId))
+      .filter((ticketId) => Number.isInteger(ticketId) && ticketId > 0)));
   }
 
   public async deactivate(participantId: number): Promise<void> {

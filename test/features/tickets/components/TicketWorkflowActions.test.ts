@@ -51,8 +51,9 @@ describe("TicketWorkflowActions", () => {
 
   it("opens triage from the action button without requiring legacy project dropdown data", async () => {
     const renderer = create(React.createElement(TicketWorkflowActions, {
-      ticket,
+      ticket: { ...ticket, status: "Triage" as ITicket["status"] },
       availableStatuses: [],
+      capabilities: { canTriage: true },
       onTriage: jest.fn(),
     }));
 
@@ -62,5 +63,23 @@ describe("TicketWorkflowActions", () => {
       triageButton?.props.onClick();
     });
     expect(renderer.root.findAll((node) => String(node.type) === "dropdown-field").length).toBeGreaterThan(0);
+  });
+
+  it("keeps resolve and cancel out of the generic status update form", async () => {
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket,
+      availableStatuses: ["Waiting", "Resolved", "Cancelled"],
+      capabilities: { canWork: true, canResolve: true, canCancel: true },
+      onChangeStatus: jest.fn(),
+      onResolve: jest.fn(),
+      onCancel: jest.fn(),
+    }));
+
+    const statusButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Sync");
+    await act(async () => statusButton?.props.onClick());
+
+    const statusDropdown = renderer.root.findAll((node) => String(node.type) === "dropdown-field")
+      .find((field) => field.props.label === "Trạng thái tiếp theo");
+    expect(statusDropdown?.props.options).toEqual([{ value: "Waiting", label: "Đang chờ" }]);
   });
 });

@@ -17,9 +17,10 @@ import type {
   ITicketTypeOption,
   ITicketAttachmentGateway,
   ITicketClosureFormGateway,
+  ITicketAccessGateway,
 } from "../contracts/ITicketDependencyGateways";
 import type { SlaState, TicketEventType, TicketSource, TicketStatus } from "@features/supportCore";
-import type { ISupportAccess } from "@features/supportAccess";
+import type { ITicketAuthorizationResource, ITicketRuntimeAccess } from "../contracts/TicketAuthorization";
 import type { ITicketFormValues } from "../components/TicketForm/TicketForm";
 import type {
   ITicketCustomerOption,
@@ -38,6 +39,7 @@ import type { ITicketDetailDataSource } from "../viewmodels/useTicketDetailVM";
 
 export interface ITicketWorkflowCapabilitiesGateway {
   get(actor: ITicketActor, ticket: ITicketReadModel): Promise<Readonly<Record<string, boolean>>>;
+  getMany?(actor: ITicketActor, tickets: readonly ITicketReadModel[]): Promise<readonly Readonly<Record<string, boolean>>[]>;
 }
 
 export interface ITicketSlaConfigurationPreview {
@@ -83,6 +85,8 @@ export interface ITicketUiRuntime {
   readonly queryService: ITicketQueryService;
   readonly catalogGateway: ITicketCatalogGateway;
   readonly actor: ITicketActor;
+  readonly access?: ITicketRuntimeAccess;
+  readonly accessGateway?: ITicketAccessGateway;
   readonly activityQuery?: ITicketActivityQuery;
   readonly slaReadGateway?: ITicketSlaReadGateway;
   readonly capabilitiesGateway?: ITicketWorkflowCapabilitiesGateway;
@@ -161,6 +165,9 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
   public async createTicket(values: ITicketFormValues): Promise<ITicket> {
+    if (this.runtime.access && !this.runtime.access.canAction("ticket.create")) {
+      throw new Error("TKT_PERMISSION_DENIED");
+    }
     if (values.customerId === undefined || values.customerId === null) {
       throw new Error("Vui lòng chọn Customer.");
     }
@@ -338,20 +345,49 @@ export function mapCatalogTicketTypes(options: readonly ITicketTypeOption[]): re
 
 /** Adapter for Ticket Catalog Data Loading */
 export class TicketCatalogAdapter {
+  private readonly customerKeys = new Map<number, string>();
+
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
   public async loadCustomers(): Promise<readonly ITicketCustomerOption[]> {
     const customers = await this.runtime.catalogGateway.getCustomers();
-    return customers
+    const options = customers
       .filter((c) => c.isActive !== false)
-      .map((c) => ({ id: c.id, label: c.name || c.code }));
+      .map((c) => ({ id: c.id, code: c.code, label: c.name || c.code }));
+    options.forEach((option) => this.customerKeys.set(option.id, option.code));
+    return this.filterCreateOptions(options, (option) => ({
+      id: option.id,
+      customerId: option.id,
+      customerKey: option.code,
+      createdByEmail: this.runtime.actor.email,
+    }));
   }
 
   public async loadProjects(customerId: number): Promise<readonly ITicketSupportProjectOption[]> {
     const projects = await this.runtime.catalogGateway.getProjects(customerId);
-    return projects
+    const options = projects
       .filter((p) => p.isActive !== false)
-      .map((p) => ({ id: p.id, label: p.name || p.code, customerId: p.customerId }));
+      .map((p) => ({ id: p.id, code: p.code, label: p.name || p.code, customerId: p.customerId }));
+    return this.filterCreateOptions(options, (option) => ({
+      id: option.id,
+      customerId: option.customerId,
+      customerKey: option.customerId === undefined ? undefined : this.customerKeys.get(option.customerId),
+      projectKey: option.code,
+      createdByEmail: this.runtime.actor.email,
+    }));
+  }
+
+  private async filterCreateOptions<T>(
+    options: readonly T[],
+    resourceFor: (option: T) => ITicketAuthorizationResource,
+  ): Promise<readonly T[]> {
+    if (!this.runtime.access) return options;
+    if (!this.runtime.access.canAction("ticket.create")) return [];
+    if (!this.runtime.accessGateway?.canPerform) return options;
+    const allowed = await Promise.all(options.map((option) =>
+      this.runtime.accessGateway!.canPerform!(this.runtime.actor, resourceFor(option), "ticket.create"),
+    ));
+    return options.filter((_option, index) => allowed[index]);
   }
 
   public async loadDevices(projectId: number): Promise<readonly ITicketDeviceOption[]> {
@@ -448,7 +484,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
   public async loadQueue(
-    _access?: ISupportAccess,
+    _access?: unknown,
     queueKind: TicketQueueKind = "active",
     options?: {
       teamId?: number;
@@ -485,33 +521,43 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
         ? await this.runtime.queryService.getMyTickets(this.runtime.actor, queryInput)
         : await this.runtime.queryService.getTeamQueue(this.runtime.actor, options?.teamId, queryInput);
 
-    let items = await Promise.all(page.items.map(async (readModel) => {
-      let slaSnapshot = readModel.slaSnapshot;
-      let slaConfigurationError: string | undefined;
-
-      // TSS_Tickets already stores the immutable SLA snapshot. Re-reading
-      // TSS_TicketSLA for every queue row caused an N+1 request waterfall.
-      // Only use the SLA projection as a fallback for legacy Tickets that do
-      // not yet have SlaSnapshotJson.
-      if (!slaSnapshot && this.runtime.slaReadGateway) {
-        fallbackSlaCount += 1;
-        try {
-          slaSnapshot = await this.runtime.slaReadGateway.get(readModel.id);
-        } catch (error) {
+    const missingSlaTicketIds = page.items.filter((item) => !item.slaSnapshot).map((item) => item.id);
+    fallbackSlaCount = missingSlaTicketIds.length;
+    let fallbackSlaBatchError: string | undefined;
+    let fallbackSlas: ReadonlyMap<number, ITicketReadModel["slaSnapshot"]> = new Map();
+    if (missingSlaTicketIds.length && this.runtime.slaReadGateway?.getMany) {
+      try {
+        fallbackSlas = await this.runtime.slaReadGateway.getMany(missingSlaTicketIds);
+      } catch (error) {
+        fallbackSlaBatchError = getErrorMessage(error);
+        console.error(`[TKT_SLA_CONFIGURATION_BATCH] ${fallbackSlaBatchError}`);
+      }
+    }
+    const preparedItems = await Promise.all(page.items.map(async (readModel) => {
+      let slaSnapshot = readModel.slaSnapshot || fallbackSlas.get(readModel.id);
+      let slaConfigurationError = !slaSnapshot ? fallbackSlaBatchError : undefined;
+      if (!slaSnapshot && this.runtime.slaReadGateway && !this.runtime.slaReadGateway.getMany) {
+        try { slaSnapshot = await this.runtime.slaReadGateway.get(readModel.id); }
+        catch (error) {
           slaConfigurationError = getErrorMessage(error);
-          // A malformed or unpublished SLA configuration belongs to one Ticket.
-          // Keep the queue usable and expose the exact per-ticket failure to the UI.
           console.error(`[TKT_SLA_CONFIGURATION] Ticket #${readModel.id}: ${slaConfigurationError}`);
         }
       }
 
       const current = slaSnapshot ? { ...readModel, slaSnapshot } : readModel;
       return {
+        readModel: current,
         ...mapReadModelToQueueItem(current),
         slaConfigurationError,
-        workflowCapabilities: await getWorkflowCapabilities(this.runtime, current),
       };
     }));
+    const batchCapabilities = this.runtime.capabilitiesGateway?.getMany
+      ? await this.runtime.capabilitiesGateway.getMany(this.runtime.actor, preparedItems.map((item) => item.readModel))
+      : undefined;
+    let items = await Promise.all(preparedItems.map(async (item, index) => ({
+      ...item,
+      workflowCapabilities: batchCapabilities?.[index] || await getWorkflowCapabilities(this.runtime, item.readModel),
+    })));
 
     if ((queueKind as string) === "sla_risk") {
       items = items.filter(
@@ -563,6 +609,8 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
   }
 
   public async loadEvents(ticketId: number): Promise<readonly ITicketEvent[]> {
+    // Resource-level ticket.read is enforced before exposing activity data.
+    if (typeof this.runtime.queryService.getDetail === "function" && !await this.loadReadModel(ticketId)) return [];
     if (!this.runtime.activityQuery) {
       return [];
     }
@@ -647,6 +695,7 @@ export async function getWorkflowCapabilities(
   ticket?: ITicketReadModel,
 ): Promise<ITicketWorkflowCapabilities> {
   const FAIL_CLOSED_CAPABILITIES: ITicketWorkflowCapabilities = {
+    canTriage: false,
     canAssign: false,
     canWork: false,
     canWait: false,

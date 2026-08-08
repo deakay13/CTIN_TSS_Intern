@@ -84,6 +84,12 @@ if (typeof global.navigator === "undefined") {
   global.navigator = global.window.navigator;
 }
 
+// Jest's jsdom environment does not expose Node's setImmediate consistently,
+// while the React test-renderer helper uses it to flush async work.
+if (typeof global.setImmediate !== "function") {
+  global.setImmediate = (callback, ...args) => setTimeout(callback, 0, ...args);
+}
+
 if (typeof global.window.matchMedia !== "function") {
   global.window.matchMedia = (query) => ({
     matches: false,

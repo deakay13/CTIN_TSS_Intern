@@ -2,7 +2,6 @@ import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { ICurrentUser } from "@core/models";
-import type { ISupportAccess } from "@features/supportAccess";
 import SharePointTicketStore from "@features/tickets/adapters/sharepointAdapter/SharePointTicketStore";
 import {
   TicketCreateAdapter,
@@ -22,10 +21,13 @@ import {
 import { SharePointTicketActivityQuery } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketActivityQuery";
 import { SharePointTicketCatalogGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketCatalogGateway";
 import { SharePointTicketWorkflowCapabilities } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketWorkflowCapabilities";
+import { SharePointAuthorizedTicketQueryGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointAuthorizedTicketQueryGateway";
+import { SharePointTicketSlaReadGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketSlaReadGateway";
 import { TicketCommandService } from "@features/tickets/services/TicketCommandService";
 import TicketNumberService from "@features/tickets/services/TicketNumberService";
 import { TicketQueryService } from "@features/tickets/services/TicketQueryService";
 import type { ITicketActor, ITicketReadModel, ITicketSlaSnapshot } from "@features/tickets/contracts/ITicketContracts";
+import type { ITicketRuntimeAccess } from "@features/tickets/contracts/TicketAuthorization";
 import type { ITicketClosureFormGateway, ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 import { FrmTicketClosureFormGateway } from "@features/dynamicForms/adapters/FrmTicketClosureFormGateway";
 import { MockOperationsDashboardDataSource, MockTicketDataSource, MockTicketIntakeDataSource } from "@features/supportMock";
@@ -76,42 +78,33 @@ export const useSharePointTssRuntime = (
     () => new SharePointTicketAccessGateway(context),
     [context],
   );
-  const [ticketAccessProfile, setTicketAccessProfile] = React.useState({
-    email: currentUser.email || "",
-    displayName: currentUser.displayName || "",
-    isActive: false,
-    roles: [] as readonly string[],
-    permittedRegions: [] as readonly string[],
-    permittedSupportProjectIds: [] as readonly number[],
-    skillIds: [] as readonly number[],
-  });
+  const authorizedTicketQueries = React.useMemo(
+    () => new SharePointAuthorizedTicketQueryGateway(context, ticketAccessGateway),
+    [context, ticketAccessGateway],
+  );
+  const [ticketRuntimeAccess, setTicketRuntimeAccess] = React.useState<ITicketRuntimeAccess>();
+  const [ticketAccessLoading, setTicketAccessLoading] = React.useState(true);
   const [ticketAccessError, setTicketAccessError] = React.useState<string | undefined>();
 
   React.useEffect(() => {
     let disposed = false;
+    setTicketAccessLoading(true);
     setTicketAccessError(undefined);
-    void ticketAccessGateway.getAccess(currentUser.email || "")
+    setTicketRuntimeAccess(undefined);
+    void ticketAccessGateway.getRuntimeAccess(currentUser.email || "")
       .then((access) => {
-        if (!disposed) setTicketAccessProfile(access);
+        if (!disposed) setTicketRuntimeAccess(access);
       })
       .catch((error) => {
         if (!disposed) {
           setTicketAccessError(error instanceof Error ? error.message : String(error));
-          setTicketAccessProfile((previous) => ({ ...previous, isActive: false, roles: [] }));
         }
+      })
+      .finally(() => {
+        if (!disposed) setTicketAccessLoading(false);
       });
     return () => { disposed = true; };
   }, [currentUser.email, ticketAccessGateway]);
-
-  const ticketAccess = React.useMemo<ISupportAccess>(() => ({
-    email: ticketAccessProfile.email,
-    displayName: ticketAccessProfile.displayName,
-    isActive: ticketAccessProfile.isActive,
-    roles: ticketAccessProfile.roles as ISupportAccess["roles"],
-    permittedRegions: ticketAccessProfile.permittedRegions as ISupportAccess["permittedRegions"],
-    permittedSupportProjectIds: ticketAccessProfile.permittedSupportProjectIds,
-    skillIds: ticketAccessProfile.skillIds,
-  }), [ticketAccessProfile]);
 
   // Keep the configuration/preview gateway separate from the TKT lifecycle
   // gateway.  Ticket commands must go through the SLA facade so policy
@@ -185,15 +178,18 @@ export const useSharePointTssRuntime = (
   }, [sharePointTicketStore, context, ticketAccessGateway, ticketSlaGateway, closureFormGateway]);
 
   const queryService = React.useMemo(
-    () => new TicketQueryService(sharePointTicketStore, ticketAccessGateway),
-    [sharePointTicketStore, ticketAccessGateway],
+    () => new TicketQueryService(sharePointTicketStore, ticketAccessGateway, authorizedTicketQueries),
+    [sharePointTicketStore, ticketAccessGateway, authorizedTicketQueries],
   );
 
   const activityQuery = React.useMemo(
     () => new SharePointTicketActivityQuery(context),
     [context],
   );
-  const slaReadGateway = ticketSlaGateway;
+  const slaReadGateway = React.useMemo(
+    () => new SharePointTicketSlaReadGateway(context),
+    [context],
+  );
   const capabilitiesGateway = React.useMemo(
     () => {
       const base = new SharePointTicketWorkflowCapabilities(ticketAccessGateway);
@@ -208,6 +204,16 @@ export const useSharePointTssRuntime = (
             canApprove: Boolean(capabilities.canApprove) && frmReady,
           };
         },
+        getMany: async (actor: ITicketActor, tickets: readonly ITicketReadModel[]) => {
+          const capabilities = await base.getMany(actor, tickets);
+          const frmReady = frm.status === "ready" && !!closureFormGateway;
+          return capabilities.map((item) => ({
+            ...item,
+            canResolve: Boolean(item.canResolve) && frmReady,
+            canClose: Boolean(item.canClose) && frmReady,
+            canApprove: Boolean(item.canApprove) && frmReady,
+          }));
+        },
       };
     },
     [closureFormGateway, frm.status, ticketAccessGateway],
@@ -215,9 +221,9 @@ export const useSharePointTssRuntime = (
 
   const canonicalActor = React.useMemo(() => {
     const email = currentUser.email || "";
-    const actor: ITicketActor = { userId: email, email, roles: ticketAccessProfile.roles };
+    const actor: ITicketActor = { userId: email, email, roles: [] };
     return actor;
-  }, [currentUser.email, ticketAccessProfile.roles]);
+  }, [currentUser.email]);
 
   const ticketUiRuntime: ITicketUiRuntime = React.useMemo(
     () => ({
@@ -225,6 +231,8 @@ export const useSharePointTssRuntime = (
       queryService,
       catalogGateway,
       actor: canonicalActor,
+      access: ticketRuntimeAccess,
+      accessGateway: ticketAccessGateway,
       activityQuery,
       slaReadGateway,
       capabilitiesGateway,
@@ -237,6 +245,8 @@ export const useSharePointTssRuntime = (
       queryService,
       catalogGateway,
       canonicalActor,
+      ticketRuntimeAccess,
+      ticketAccessGateway,
       activityQuery,
       slaReadGateway,
       capabilitiesGateway,
@@ -308,7 +318,8 @@ export const useSharePointTssRuntime = (
       ticketQueueAdapter,
       ticketDetailAdapter,
       ticketCatalogAdapter,
-      ticketAccess,
+      ticketAccess: ticketRuntimeAccess,
+      ticketAccessLoading,
       ticketAccessError,
     },
     sla,
