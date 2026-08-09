@@ -1,5 +1,5 @@
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
-import type { IIntakeRequest, IntakeRequestStatus } from "../models/IIntakeRequest";
+import type { IIntakeRequest, IntakeRequestStatus, IIntakeAttachment } from "../models/IIntakeRequest";
 
 export class IntakeODataMapper {
   public static sanitizeText(raw?: unknown): string {
@@ -94,7 +94,7 @@ export class IntakeODataMapper {
       const severityObj = item.Severity as { Id?: number; Title?: string; Severity?: string; SeverityCode?: string; Level?: string } | undefined;
       const confirmedTicketObj = item.ConfirmedTicketId as { Id?: number; Title?: string; TicketCode?: string } | undefined;
       const ticketIdObj = item.TicketId as { Id?: number; Title?: string; TicketCode?: string } | undefined;
-      const sourceVal = (item.SourceType as TicketSource) || "Portal";
+      const sourceVal = String(item.SourceType || "Portal").trim();
       const rawCode = String(item.IntakeCode || "").trim();
       const createdId = Number(item.Id || idx + 1);
       const codeVal = rawCode || `INT-2026-${String(createdId).padStart(3, "0")}`;
@@ -110,8 +110,6 @@ export class IntakeODataMapper {
       const rejectVal = item.RejectionReason ? this.sanitizeText(item.RejectionReason) : undefined;
       const noteVal = item.Note ? this.sanitizeText(item.Note) : undefined;
 
-      const severityVal = this.getSeverityVal(item);
-
       const parseIdVal = (val: unknown): number | string | undefined => {
         if (val === null || val === undefined || val === "") return undefined;
         const str = String(val).trim();
@@ -120,33 +118,26 @@ export class IntakeODataMapper {
       };
 
       const sevLookupObj = (item.SeverityId || item.Severity) as Record<string, unknown> | undefined;
-      const rawSevIdKey = String(item.SeverityId || (sevLookupObj?.Id !== undefined ? sevLookupObj.Id : "") || "").trim();
+      const rawSevIdKey = String(item.SeverityIdId || item.SeverityId || (sevLookupObj?.Id !== undefined ? sevLookupObj.Id : "") || "").trim();
       const mappedLookup = severityLookupMap[rawSevIdKey];
 
       const severityCodeVal = String(sevLookupObj?.SeverityCode || mappedLookup?.code || "").trim();
-      const levelVal = String(sevLookupObj?.Level || mappedLookup?.level || severityVal).trim();
+      const levelVal = String(sevLookupObj?.Level || mappedLookup?.level || "").trim() || "Medium";
       const refUrlObj = item.SourceReferenceUrl as { Url?: string } | undefined;
       const refUrlVal = refUrlObj?.Url || (typeof item.SourceReferenceUrl === "string" ? item.SourceReferenceUrl : undefined);
 
-      const computedAlerts: string[] = [];
-      if (sourceVal === "Hotline") computedAlerts.push("Ghi nhận cuộc gọi Hotline trực tiếp.");
-      else if (sourceVal === "Chat") computedAlerts.push("Ghi nhận yêu cầu qua Live Chat.");
-      else if (sourceVal === "Zalo") computedAlerts.push("Ghi nhận yêu cầu qua Zalo OA.");
-      else if (sourceVal === "Teams") computedAlerts.push("Ghi nhận yêu cầu qua MS Teams.");
-      else if (sourceVal === "Email") computedAlerts.push("Ghi nhận yêu cầu qua Email.");
-      else if (sourceVal === "Portal") computedAlerts.push("Ghi nhận yêu cầu qua Portal Web.");
-      else computedAlerts.push(`Ghi nhận yêu cầu từ kênh: ${sourceVal}`);
-
-      if (severityVal === "Critical" || severityVal === "High") {
-        computedAlerts.push("Cảnh báo mức độ ưu tiên cao từ kênh tiếp nhận.");
+      const alerts: string[] = [];
+      if (levelVal === "Critical" || levelVal === "High") {
+        alerts.push("Cảnh báo ưu tiên xử lý khẩn cấp.");
       }
+      const computedAlerts: string[] = [...alerts];
 
       return {
         id: createdId,
         intakeCode: codeVal,
         requestNumber: codeVal,
-        sourceType: sourceVal,
-        source: sourceVal,
+        sourceType: sourceVal as import("@features/supportCore").TicketSource,
+        source: sourceVal as import("@features/supportCore").TicketSource,
         sourceMessageId: item.SourceMessageId ? String(item.SourceMessageId) : undefined,
         contentHash: item.ContentHash ? String(item.ContentHash) : undefined,
         senderName: senderNameVal,
@@ -162,16 +153,14 @@ export class IntakeODataMapper {
         confirmedTicketId: confirmedTicketObj?.Id || ticketIdObj?.Id || parseIdVal(item.ConfirmedTicketIdId || item.ConfirmedTicketId || item.TicketIdId || item.TicketId),
         convertedTicketId: confirmedTicketObj?.TicketCode ? String(confirmedTicketObj.TicketCode) : (confirmedTicketObj?.Title ? String(confirmedTicketObj.Title) : (ticketIdObj?.TicketCode ? String(ticketIdObj.TicketCode) : (ticketIdObj?.Title ? String(ticketIdObj.Title) : (confirmedTicketObj?.Id ? `TK-2026-${String(confirmedTicketObj.Id).padStart(3, "0")}` : (item.ConfirmedTicketIdId ? `TK-2026-${String(item.ConfirmedTicketIdId).padStart(3, "0")}` : (ticketIdObj?.Id ? `TK-2026-${String(ticketIdObj.Id).padStart(3, "0")}` : (item.TicketIdId ? `TK-2026-${String(item.TicketIdId).padStart(3, "0")}` : undefined))))))),
         rejectionReason: rejectVal,
-        rejectReason: rejectVal,
-        severityId: parseIdVal(item.SeverityId) || severityObj?.Id,
+        severityId: parseIdVal(item.SeverityIdId || item.SeverityId) || (sevLookupObj?.Id ? parseIdVal(sevLookupObj.Id) : undefined),
         severityCode: severityCodeVal,
         level: levelVal,
-        severity: severityVal,
         ticketType: item.TicketType ? String(item.TicketType) : undefined,
         note: noteVal,
-        notes: noteVal,
-        alerts: computedAlerts.length > 0 ? computedAlerts : undefined,
+        alerts: computedAlerts.length > 0 ? computedAlerts : [],
         sourceReferenceUrl: refUrlVal,
+        attachments: [] as IIntakeAttachment[],
       };
     });
   }

@@ -18,10 +18,12 @@ import {
   TooltipHost,
 } from "@fluentui/react";
 import { Modal, ModalButton } from "@core/ui/Modal";
+import { SidePanel } from "@core/ui/SidePanel";
 import { ConfirmDialog } from "@core/ui/fields";
 import { useToast } from "@core/ui/Toast";
 import { useIsMobile } from "@core/hooks";
 import { PermissionSet, PermissionAction } from "../../domain/models";
+import { inferCategoryFromActionCode } from "../../domain/policies";
 import { IPermissionSetRepository, IPermissionActionRepository } from "../../repositories/interfaces";
 
 export interface IPermissionCatalogModalProps {
@@ -234,6 +236,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
   const [setTitle, setSetTitle] = React.useState<string>("");
   const [setDescription, setSetDescription] = React.useState<string>("");
   const [selectedActionCodes, setSelectedActionCodes] = React.useState<string[]>([]);
+  const [isActionCodePanelOpen, setActionCodePanelOpen] = React.useState(false);
 
   // Form states for Permission Action (Create / Edit)
   const [isFormActionOpen, setIsFormActionOpen] = React.useState<boolean>(false);
@@ -284,6 +287,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
     setSetTitle("");
     setSetDescription("");
     setSelectedActionCodes([]);
+    setActionCodePanelOpen(false);
   };
 
   const resetSetForm = () => {
@@ -619,12 +623,28 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                       styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
                     />
 
-                    {/* Checkbox selector cho Action Codes */}
-                    <div style={{ marginTop: "6px", backgroundColor: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "6px", padding: "10px" }}>
-                      <Text style={{ fontSize: "12px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "8px" }}>
-                        Gán Mã Hành động thuộc Tập quyền này ({selectedActionCodes.length} đã chọn):
+                    {/* Nút mở Panel chọn Action Codes */}
+                    <div style={{ marginTop: "6px" }}>
+                      <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "8px", display: "block" }}>
+                        Mã Hành động thuộc Tập quyền:
                       </Text>
-                      <div style={{ maxHeight: "200px", overflowY: "auto", paddingRight: "4px" }}>
+                      <DefaultButton
+                        iconProps={{ iconName: "MultiSelect" }}
+                        text={`Gán Mã Hành động (${selectedActionCodes.length} đã chọn)`}
+                        onClick={() => setActionCodePanelOpen(true)}
+                        styles={{ root: { height: "34px", borderRadius: "6px", width: "100%", justifyContent: "flex-start" } }}
+                      />
+                    </div>
+
+                    {/* Panel chọn Action Codes */}
+                    <SidePanel
+                      isOpen={isActionCodePanelOpen}
+                      onClose={() => setActionCodePanelOpen(false)}
+                      width="medium"
+                      title="Gán Mã Hành động"
+                      allowFullscreen={true}
+                    >
+                      <div className="custom-scrollbar" style={{ marginTop: "16px", paddingRight: "4px" }}>
                         {CATEGORY_OPTIONS.map((catOpt) => {
                           const catKey = catOpt.key as string;
                           const catActions = actionsByCategory[catKey] || [];
@@ -634,24 +654,23 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                           const isAllCatSelected = catActionCodes.every((c) => selectedActionCodes.includes(c));
 
                           return (
-                            <div key={catKey} style={{ marginBottom: "10px" }}>
-                              <Stack horizontal verticalAlign="center" horizontalAlign="space-between" style={{ backgroundColor: "#f1f5f9", padding: "4px 8px", borderRadius: "4px", marginBottom: "4px" }}>
-                                <Text style={{ fontSize: "11px", fontWeight: 700, color: "#475569" }}>{catOpt.text}</Text>
+                            <div key={catKey} style={{ marginBottom: "16px" }}>
+                              <Stack horizontal verticalAlign="center" horizontalAlign="space-between" style={{ backgroundColor: "#f1f5f9", padding: "8px", borderRadius: "6px", marginBottom: "8px" }}>
+                                <Text style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>{catOpt.text}</Text>
                                 <Checkbox
                                   label="Chọn tất cả"
                                   checked={isAllCatSelected}
                                   onChange={() => toggleAllCategoryActions(catKey, catActionCodes)}
-                                  styles={{ label: { fontSize: "11px", color: "#64748b" } }}
                                 />
                               </Stack>
-                              <Stack horizontal wrap tokens={{ childrenGap: 8 }} style={{ paddingLeft: "6px" }}>
+                              <Stack horizontal wrap tokens={{ childrenGap: 12 }} style={{ paddingLeft: "8px" }}>
                                 {catActions.map((act) => (
                                   <Checkbox
                                     key={act.actionCode}
                                     label={`${act.actionCode} (${act.title})`}
                                     checked={selectedActionCodes.includes(act.actionCode)}
                                     onChange={() => toggleActionCodeInSet(act.actionCode)}
-                                    styles={{ label: { fontSize: "12px" } }}
+                                    styles={{ label: { fontSize: "13px" } }}
                                   />
                                 ))}
                               </Stack>
@@ -659,10 +678,10 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                           );
                         })}
                         {actions.length === 0 && (
-                          <Text style={{ fontSize: "12px", color: "#94a3b8" }}>Chưa có Mã Hành động nào trong hệ thống.</Text>
+                          <Text style={{ fontSize: "13px", color: "#94a3b8" }}>Chưa có Mã Hành động nào trong hệ thống.</Text>
                         )}
                       </div>
-                    </div>
+                    </SidePanel>
 
                     <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ marginTop: "10px" }}>
                       <DefaultButton
@@ -872,6 +891,20 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                       value={actionTitle}
                       onChange={(_, val) => setActionTitle(val || "")}
                       styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
+                    />
+
+                    <Dropdown
+                      label="Phân loại"
+                      selectedKey={inferCategoryFromActionCode(actionCode)}
+                      options={CATEGORY_OPTIONS}
+                      disabled={true}
+                      onRenderOption={renderCategoryOption}
+                      onRenderTitle={renderCategoryTitle}
+                      styles={{
+                        ...CATEGORY_DROPDOWN_STYLES,
+                        root: { height: "34px" },
+                        title: { ...CATEGORY_DROPDOWN_STYLES.title, backgroundColor: "#f1f5f9", borderColor: "#e2e8f0", color: "#94a3b8" }
+                      }}
                     />
 
                     <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ marginTop: "10px" }}>

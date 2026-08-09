@@ -1,7 +1,8 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
-import { ISupportTeam, ITeamMember } from "../domain/models";
+import { ISupportTeam, ITeamMember, ITssEmployee } from "../domain/models";
+import { getEmployeeIdentityCandidates, normalizeEmployeeIdentity } from "../domain/EmployeeIdentity";
 import { ISupportTeamRepository } from "./ISupportTeamRepository";
 import { SharePointTssEmployeeRepository } from "./SharePointTssEmployeeRepository";
 import {
@@ -110,8 +111,7 @@ export class SharePointSupportTeamRepository
       select: [...TEAM_MEMBER_SELECT_FIELDS],
       expand: [...TEAM_MEMBER_EXPAND_FIELDS],
     });
-    return items
-      .map((item) => this.mapMember(item))
+    return (await this.mapMembers(items))
       .filter((member) => member.teamId === teamId);
   }
 
@@ -120,7 +120,7 @@ export class SharePointSupportTeamRepository
       select: [...TEAM_MEMBER_SELECT_FIELDS],
       expand: [...TEAM_MEMBER_EXPAND_FIELDS],
     });
-    return items.map((item) => this.mapMember(item));
+    return this.mapMembers(items);
   }
 
   public async getActiveTeamsByMemberEmail(email: string): Promise<ISupportTeam[]> {
@@ -161,6 +161,7 @@ export class SharePointSupportTeamRepository
 
     const tssEmpRepo = new SharePointTssEmployeeRepository(this.context);
     const allTssEmp = await tssEmpRepo.getAll();
+    const employeeKeyByIdentity = this.buildEmployeeKeyByIdentity(allTssEmp);
 
     const createdMembers: ITeamMember[] = [];
     for (const m of members) {
@@ -208,7 +209,7 @@ export class SharePointSupportTeamRepository
       }
 
       const item = await this.addItem<SharePointListItem>(this.membersListTitle, payload);
-      createdMembers.push(this.mapMember(item));
+      createdMembers.push(this.mapMember(item, employeeKeyByIdentity));
     }
 
     console.log(
@@ -252,13 +253,44 @@ export class SharePointSupportTeamRepository
     return String(raw || "");
   }
 
-  private mapMember(item: SharePointListItem): ITeamMember {
+  private async mapMembers(items: SharePointListItem[]): Promise<ITeamMember[]> {
+    if (items.length === 0) {
+      return [];
+    }
+
+    const tssEmpRepo = new SharePointTssEmployeeRepository(this.context);
+    const employees = await tssEmpRepo.getAll();
+    const employeeKeyByIdentity = this.buildEmployeeKeyByIdentity(employees);
+
+    return items.map((item) => this.mapMember(item, employeeKeyByIdentity));
+  }
+
+  private buildEmployeeKeyByIdentity(employees: ITssEmployee[]): Map<string, string> {
+    const employeeKeyByIdentity = new Map<string, string>();
+
+    employees.forEach((employee) => {
+      const employeeKey = employee.employeeId.trim();
+      if (!employeeKey) {
+        return;
+      }
+
+      getEmployeeIdentityCandidates(employee).forEach((identity) => {
+        employeeKeyByIdentity.set(identity, employeeKey);
+      });
+    });
+
+    return employeeKeyByIdentity;
+  }
+
+  private mapMember(item: SharePointListItem, employeeKeyByIdentity: ReadonlyMap<string, string>): ITeamMember {
     const rawTeamId = item[TEAM_MEMBER_FIELDS.teamId] || item.TeamIdId;
     const rawEmployee = item[TEAM_MEMBER_FIELDS.employeeId] || item.EmployeeIdId;
-    const employeeIdStr =
+    const rawEmployeeIdentity =
       rawEmployee && typeof rawEmployee === "object"
         ? (rawEmployee as any).EmployeeKey || (rawEmployee as any).EMail || (rawEmployee as any).Title || String((rawEmployee as any).Id || "")
         : String(rawEmployee || "");
+    const employeeIdStr =
+      employeeKeyByIdentity.get(normalizeEmployeeIdentity(rawEmployeeIdentity)) || rawEmployeeIdentity;
 
     return {
       id: String(item[TEAM_MEMBER_FIELDS.id]),

@@ -49,7 +49,7 @@ describe('SinglePrimaryLeaderPolicy', () => {
 
     const result = SinglePrimaryLeaderPolicy.validate(members);
     expect(result.isValid).toBe(false);
-    expect(result.errorMessage).toBe('Support Team phải có đúng 1 Primary Leader ở trạng thái Active.');
+    expect(result.errorMessage).toBe('Nhóm hỗ trợ phải có đúng 1 Trưởng nhóm chính ở trạng thái Active.');
   });
 
   it('should fail validation when >1 PrimaryLeader exists', () => {
@@ -74,6 +74,6 @@ describe('SinglePrimaryLeaderPolicy', () => {
 
     const result = SinglePrimaryLeaderPolicy.validate(members);
     expect(result.isValid).toBe(false);
-    expect(result.errorMessage).toBe('Support Team phải có đúng 1 Primary Leader ở trạng thái Active.');
+    expect(result.errorMessage).toBe('Nhóm hỗ trợ phải có đúng 1 Trưởng nhóm chính ở trạng thái Active.');
   });
 });

@@ -100,7 +100,7 @@ export const ReportSavedViewForm: React.FC<IReportSavedViewFormProps> = ({
           text={isSaving ? "Đang lưu..." : "Lưu bộ lọc"}
           type="submit"
         />
-        <ModalSecondaryButton disabled={isSaving} onClick={onCancel} type="button">
+        <ModalSecondaryButton className={styles.secondaryModalButton} disabled={isSaving} onClick={onCancel} type="button">
           Hủy
         </ModalSecondaryButton>
       </Stack>

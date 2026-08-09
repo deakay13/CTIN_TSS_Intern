@@ -27,11 +27,11 @@ const SOURCE_OPTIONS: IDropdownOption[] = [
   { value: "Portal", label: "Portal Web" },
 ];
 
-const SEVERITY_OPTIONS: IDropdownOption[] = [
-  { value: "Critical", label: "P1 (Khẩn cấp)" },
-  { value: "High", label: "P2 (Cao)" },
-  { value: "Medium", label: "P3 (Trung bình)" },
-  { value: "Low", label: "P4 (Thấp)" },
+const LEVEL_OPTIONS: IDropdownOption[] = [
+  { value: "Critical", label: "Critical (Khẩn cấp)" },
+  { value: "High", label: "High (Cao)" },
+  { value: "Medium", label: "Medium (Trung bình)" },
+  { value: "Low", label: "Low (Thấp)" },
 ];
 
 export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
@@ -45,7 +45,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
   const [senderEmail, setSenderEmail] = React.useState("");
   const [subject, setSubject] = React.useState("");
   const [content, setContent] = React.useState("");
-  const [severity, setSeverity] = React.useState<TicketSeverity>("Medium");
+  const [level, setLevel] = React.useState<string>("Medium");
   const [sourceReferenceUrl, setSourceReferenceUrl] = React.useState("");
   const [note, setNote] = React.useState("");
 
@@ -59,9 +59,9 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
       setSenderEmail(item.senderEmail || "");
       setSubject(item.subject || "");
       setContent(item.content || item.bodyOriginal || "");
-      setSeverity((item.severity as TicketSeverity) || "Medium");
+      setLevel(item.level || "Medium");
       setSourceReferenceUrl(item.sourceReferenceUrl || "");
-      setNote(item.note || item.notes || "");
+      setNote(item.note || "");
       setErrorMsg(undefined);
     }
   }, [isOpen, item]);
@@ -97,7 +97,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
         senderEmail: senderEmail.trim() || undefined,
         subject: subject.trim(),
         content: content.trim(),
-        severity,
+        level,
         sourceReferenceUrl: sourceReferenceUrl.trim() || undefined,
         note: note.trim() || undefined,
       });
@@ -155,9 +155,9 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
           />
           <DropdownField
             label="Mức độ ưu tiên"
-            value={severity}
-            options={SEVERITY_OPTIONS}
-            onChange={(val) => setSeverity((val as TicketSeverity) || "Medium")}
+            value={level}
+            options={LEVEL_OPTIONS}
+            onChange={(val) => setLevel((val as string) || "Medium")}
             required
           />
         </div>
@@ -188,6 +188,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
           value={content}
           onChange={(val: string) => setContent(val)}
           rows={5}
+          required
         />
 
 

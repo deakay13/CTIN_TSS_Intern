@@ -8,12 +8,14 @@ import type {
   IQuickIntakePayload,
 } from "../models/IIntakeRequest";
 import { IntakeRequestRepository } from "../repositories/IntakeRequestRepository";
+import { IntakeCommandRepository } from "../repositories/IntakeCommandRepository";
 import IntakeAttachmentRepository from "../repositories/IntakeAttachmentRepository";
 import IntakeLogRepository from "../repositories/IntakeLogRepository";
 import IntakeService from "../services/IntakeService";
 
 import { useIntakeList } from "./useIntakeList";
 import { useIntakeModals } from "./useIntakeModals";
+
 
 export interface IUseIntakeVMOptions {
   context?: WebPartContext;
@@ -23,10 +25,11 @@ export interface IUseIntakeVMOptions {
 export function useIntakeVM(options?: IUseIntakeVMOptions) {
   const service = React.useMemo(() => {
     if (options?.service) return options.service;
-    const requestRepo = new IntakeRequestRepository(options?.context);
-    const attachmentRepo = new IntakeAttachmentRepository(options?.context, requestRepo);
+    const queryRepo = new IntakeRequestRepository(options?.context);
+    const commandRepo = new IntakeCommandRepository(queryRepo);
+    const attachmentRepo = new IntakeAttachmentRepository(options?.context);
     const logRepo = new IntakeLogRepository(options?.context);
-    return new IntakeService(requestRepo, attachmentRepo, logRepo);
+    return new IntakeService(queryRepo, commandRepo, attachmentRepo, logRepo);
   }, [options?.service, options?.context]);
 
   const isMobile = useIsMobile();
@@ -108,12 +111,10 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     statusCounts: list.statusCounts,
     selectedSource: list.selectedSource,
     setSelectedSource: list.setSelectedSource,
-    selectedSeverity: list.selectedSeverity,
-    setSelectedSeverity: list.setSelectedSeverity,
-    fromDate: list.fromDate,
-    setFromDate: list.setFromDate,
-    toDate: list.toDate,
-    setToDate: list.setToDate,
+    selectedLevel: list.selectedLevel,
+    setSelectedLevel: list.setSelectedLevel,
+    dateRange: list.dateRange,
+    setDateRange: list.setDateRange,
     searchKeyword: list.searchKeyword,
     setSearchKeyword: list.setSearchKeyword,
     resetFilters: list.resetFilters,

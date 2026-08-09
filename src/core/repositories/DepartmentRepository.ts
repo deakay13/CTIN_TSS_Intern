@@ -55,6 +55,7 @@ export interface IHrmEmployeeDetail {
   displayName: string;
   jobTitle?: string;
   workLocation?: string;
+  employmentStatus?: string;
 }
 
 interface IEmployeeOptionItem {
@@ -314,6 +315,7 @@ export default class DepartmentRepository extends ListRepository {
           "JobTitle/JobTitle",
           "JobTitle/Title",
           "WorkLocation",
+          "EmploymentStatus",
         ],
         expand: ["Account", "JobTitle"],
       });
@@ -332,6 +334,7 @@ export default class DepartmentRepository extends ListRepository {
             displayName: getEmployeeName(item, email),
             jobTitle: jobTitleStr || undefined,
             workLocation: workLocStr,
+            employmentStatus: item.EmploymentStatus,
           };
         }
       }

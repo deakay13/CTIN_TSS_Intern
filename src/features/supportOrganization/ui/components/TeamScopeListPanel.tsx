@@ -181,7 +181,21 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
   });
 
   const handleOpenAudit = async (item: ITeamScope) => {
-    const promise = auditVM.open('TSS_TeamScopes', Number(item.id), item.scopeValueKey || item.scopeType);
+    const fieldDictionary: Record<string, string> = {
+      ScopeType: 'Loại phạm vi',
+      ScopeValueKey: 'Giá trị phạm vi',
+      Priority: 'Độ ưu tiên',
+      TeamId: 'Mã nhóm hỗ trợ',
+      IsActive: 'Trạng thái (Kích hoạt)'
+    };
+
+    const promise = auditVM.open(
+      'TSS_TeamScopes', 
+      Number(item.id), 
+      item.scopeValueKey || item.scopeType,
+      fieldDictionary
+    );
+    
     setAuditState({ ...auditVM });
     await promise;
     setAuditState({ ...auditVM });
@@ -342,8 +356,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       setIsDialogOpen(false);
       setEditingScope(undefined);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      setConflictWarning(msg);
+      throw error;
     }
   };
 

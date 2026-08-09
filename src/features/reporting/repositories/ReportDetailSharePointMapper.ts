@@ -41,7 +41,9 @@ export class ReportDetailSharePointMapper {
       status: state?.status ?? this.ticketStatus(row.Status),
       severityCode: this.optionalText(severity.SeverityCode) ?? "UNKNOWN",
       customerCode: this.requiredText(customer.CustomerCode),
+      customerName: this.optionalText(customer.CustomerName),
       projectCode: this.requiredText(project.ProjectCode),
+      projectName: this.optionalText(project.ProjectName),
       assigneeEmail,
       slaStatus: state?.slaStatus ?? this.optionalChoice(row.SlaStatus, SLA_STATUSES),
     };

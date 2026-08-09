@@ -33,6 +33,16 @@ describe('EmployeeRoleResolver', () => {
     expect(role).toBe(TSS_ROLES.COORDINATOR);
   });
 
+  it('should resolve COORDINATOR when the team member is identified by employee email', () => {
+    const members: ITeamMember[] = [
+      { id: 'm-1', teamId: 'team-1', employeeId: baseEmp.email, roleInTeam: TEAM_MEMBER_ROLES.PRIMARY_LEADER, status: 'Active', joinedDate: '2026-01-01' },
+    ];
+
+    const role = EmployeeRoleResolver.resolveRole(baseEmp, members, []);
+
+    expect(role).toBe(TSS_ROLES.COORDINATOR);
+  });
+
   it('should resolve MANAGER if employee has Manager permission assignment', () => {
     const assignments = [{ principalKey: 'NV001', permissionSetId: TSS_ROLES.MANAGER, isActive: true }];
     const role = EmployeeRoleResolver.resolveRole(baseEmp, [], assignments);

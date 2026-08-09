@@ -29,11 +29,11 @@ const SOURCE_OPTIONS: IDropdownOption[] = [
   { value: "Email", label: "Email Tiếp nhận trực tiếp" },
 ];
 
-const SEVERITY_OPTIONS: IDropdownOption[] = [
-  { value: "Critical", label: "P1 (Khẩn cấp)" },
-  { value: "High", label: "P2 (Cao)" },
-  { value: "Medium", label: "P3 (Trung bình)" },
-  { value: "Low", label: "P4 (Thấp)" },
+const LEVEL_OPTIONS: IDropdownOption[] = [
+  { value: "Critical", label: "Critical (Khẩn cấp)" },
+  { value: "High", label: "High (Cao)" },
+  { value: "Medium", label: "Medium (Trung bình)" },
+  { value: "Low", label: "Low (Thấp)" },
 ];
 
 export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
@@ -47,7 +47,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
   const [senderEmail, setSenderEmail] = React.useState("");
   const [subject, setSubject] = React.useState("");
   const [content, setContent] = React.useState("");
-  const [severity, setSeverity] = React.useState<TicketSeverity>("Medium");
+  const [level, setLevel] = React.useState<string>("Medium");
   const [sourceReferenceUrl, setSourceReferenceUrl] = React.useState("");
   const [note, setNote] = React.useState("");
   const [attachments, setAttachments] = React.useState<{ fileName: string; fileUrl: string; isImage?: boolean; file?: File }[]>([]);
@@ -142,7 +142,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
         senderEmail: senderEmail.trim() || undefined,
         subject: subject.trim(),
         content: content.trim(),
-        severity,
+        level,
         note: note.trim() || undefined,
         sourceReferenceUrl: sourceReferenceUrl.trim() || undefined,
         attachments: attachments.length > 0 ? attachments : undefined,
@@ -152,7 +152,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
       setSenderEmail("");
       setSubject("");
       setContent("");
-      setSeverity("Medium");
+      setLevel("Medium");
       setNote("");
       setSourceReferenceUrl("");
       setAttachments([]);
@@ -203,9 +203,9 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
           />
           <DropdownField
             label="Mức độ ưu tiên"
-            value={severity}
-            options={SEVERITY_OPTIONS}
-            onChange={(val) => setSeverity((val as TicketSeverity) || "Medium")}
+            value={level}
+            options={LEVEL_OPTIONS}
+            onChange={(val) => setLevel((val as string) || "Medium")}
             required
           />
         </div>
@@ -241,6 +241,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
           onChange={(val: string) => setContent(val)}
           placeholder="Nhập chi tiết thông tin phản ánh từ khách hàng qua cuộc gọi Hotline hoặc tin nhắn Chat..."
           rows={4}
+          required
         />
 
         <Textarea

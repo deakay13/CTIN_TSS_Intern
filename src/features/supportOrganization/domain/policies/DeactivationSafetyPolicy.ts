@@ -1,4 +1,6 @@
 import { ISupportTeam, ITeamMember, ITssEmployee } from '../models';
+import { matchesTssEmployeeIdentity } from '../EmployeeIdentity';
+import { TEAM_MEMBER_ROLES } from '../../constants';
 import { IPolicyResult } from './SinglePrimaryLeaderPolicy';
 
 export class DeactivationSafetyPolicy {
@@ -11,8 +13,8 @@ export class DeactivationSafetyPolicy {
 
     const leaderRole = allMembers.find(
       (m) =>
-        m.employeeId === employee.employeeId &&
-        m.roleInTeam === 'PrimaryLeader' &&
+        matchesTssEmployeeIdentity(employee, m.employeeId) &&
+        m.roleInTeam === TEAM_MEMBER_ROLES.PRIMARY_LEADER &&
         m.status === 'Active' &&
         activeTeamIds.has(m.teamId)
     );
@@ -22,7 +24,7 @@ export class DeactivationSafetyPolicy {
       const teamName = targetTeam ? targetTeam.teamName : leaderRole.teamId;
       return {
         isValid: false,
-        errorMessage: `Không thể vô hiệu hóa nhân sự ${employee.displayName} vì đang là Primary Leader của Support Team ${teamName}. Vui lòng chỉ định Primary Leader mới trước.`,
+        errorMessage: `Không thể vô hiệu hóa nhân sự ${employee.displayName} vì đang là Trưởng nhóm chính của Nhóm hỗ trợ ${teamName}. Vui lòng chỉ định Trưởng nhóm chính mới trước.`,
       };
     }
 

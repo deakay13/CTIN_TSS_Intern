@@ -58,12 +58,11 @@ export const IntakeConvertModal: React.FC<IIntakeConvertModalProps> = ({
   const [errorMsg, setErrorMsg] = React.useState<string>();
 
   React.useEffect(() => {
-    if (item?.severity) {
-      setPriority(item.severity);
-      if (item.severity === "Critical") setSlaHours(1);
-      else if (item.severity === "High") setSlaHours(4);
-      else if (item.severity === "Medium") setSlaHours(8);
-      else setSlaHours(24);
+    if (item?.level) {
+      if (item.level === "Critical") { setPriority("Critical"); setSlaHours(1); }
+      else if (item.level === "High") { setPriority("High"); setSlaHours(4); }
+      else if (item.level === "Medium") { setPriority("Medium"); setSlaHours(8); }
+      else { setPriority("Low"); setSlaHours(24); }
     }
   }, [item]);
 

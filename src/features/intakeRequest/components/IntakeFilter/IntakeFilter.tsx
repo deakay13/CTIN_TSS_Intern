@@ -25,12 +25,10 @@ export interface IIntakeFilterProps {
   };
   selectedSource: TicketSource | "All";
   onSelectSource(source: TicketSource | "All"): void;
-  selectedSeverity: TicketSeverity | "All";
-  onSelectSeverity(severity: TicketSeverity | "All"): void;
-  fromDate?: string;
-  onFromDateChange?(date?: string): void;
-  toDate?: string;
-  onToDateChange?(date?: string): void;
+  selectedLevel: string | "All";
+  onSelectLevel(level: string | "All"): void;
+  dateRange: [Date | null, Date | null];
+  onDateRangeChange(range: [Date | null, Date | null]): void;
   searchKeyword: string;
   onSearchChange(keyword: string): void;
   onResetFilters(): void;
@@ -51,12 +49,12 @@ const SOURCE_OPTIONS: IDropdownOption[] = [
   { value: "Portal", label: "Web Portal" },
 ];
 
-const SEVERITY_OPTIONS: IDropdownOption[] = [
+const LEVEL_OPTIONS: IDropdownOption[] = [
   { value: "All", label: "Tất cả mức độ ưu tiên" },
-  { value: "Critical", label: "P1 (Khẩn cấp)" },
-  { value: "High", label: "P2 (Cao)" },
-  { value: "Medium", label: "P3 (Trung bình)" },
-  { value: "Low", label: "P4 (Thấp)" },
+  { value: "Critical", label: "Critical (Khẩn cấp)" },
+  { value: "High", label: "High (Cao)" },
+  { value: "Medium", label: "Medium (Trung bình)" },
+  { value: "Low", label: "Low (Thấp)" },
 ];
 
 export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
@@ -65,12 +63,10 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
   statusCounts,
   selectedSource,
   onSelectSource,
-  selectedSeverity,
-  onSelectSeverity,
-  fromDate,
-  onFromDateChange,
-  toDate,
-  onToDateChange,
+  selectedLevel,
+  onSelectLevel,
+  dateRange,
+  onDateRangeChange,
   searchKeyword,
   onSearchChange,
   onResetFilters,
@@ -95,10 +91,10 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
   const hasActiveFilter =
     selectedStatus !== "All" ||
     selectedSource !== "All" ||
-    selectedSeverity !== "All" ||
+    selectedLevel !== "All" ||
     !!searchKeyword ||
-    !!fromDate ||
-    !!toDate;
+    !!dateRange[0] ||
+    !!dateRange[1];
 
   return (
     <div className={`${styles.filterCard} ${isMobile ? styles.mobile : ""}`}>
@@ -134,9 +130,9 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
         <div className={styles.selectCol}>
           <DropdownField
             label="Mức độ ưu tiên"
-            options={SEVERITY_OPTIONS}
-            value={selectedSeverity}
-            onChange={(val) => onSelectSeverity(val as TicketSeverity | "All")}
+            options={LEVEL_OPTIONS}
+            value={selectedLevel}
+            onChange={(val) => onSelectLevel(val as string | "All")}
             placeholder="Mức độ ưu tiên"
           />
         </div>
@@ -144,16 +140,16 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
         <div className={styles.dateCol}>
           <DateField
             label="Từ ngày"
-            value={fromDate}
-            onChange={(val) => onFromDateChange && onFromDateChange(val || undefined)}
+            value={dateRange[0] ? dateRange[0].toISOString() : undefined}
+            onChange={(val) => onDateRangeChange([val ? new Date(val) : null, dateRange[1]])}
           />
         </div>
 
         <div className={styles.dateCol}>
           <DateField
             label="Đến ngày"
-            value={toDate}
-            onChange={(val) => onToDateChange && onToDateChange(val || undefined)}
+            value={dateRange[1] ? dateRange[1].toISOString() : undefined}
+            onChange={(val) => onDateRangeChange([dateRange[0], val ? new Date(val) : null])}
           />
         </div>
       </div>
@@ -193,13 +189,13 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
                 </span>
               )}
 
-              {selectedSeverity !== "All" && (
+              {selectedLevel !== "All" && (
                 <span className={styles.chipTag}>
-                  Mức độ: <strong>{SEVERITY_OPTIONS.find((o) => o.value === selectedSeverity)?.label}</strong>
+                  Mức độ: <strong>{LEVEL_OPTIONS.find((o) => o.value === selectedLevel)?.label}</strong>
                   <button
                     type="button"
                     className={styles.chipRemove}
-                    onClick={() => onSelectSeverity("All")}
+                    onClick={() => onSelectLevel("All")}
                     aria-label="Xóa lọc mức độ"
                   >
                     <Icon iconName="Cancel" />
@@ -207,13 +203,13 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
                 </span>
               )}
 
-              {fromDate && (
+              {dateRange[0] && (
                 <span className={styles.chipTag}>
-                  Từ ngày: <strong>{fromDate}</strong>
+                  Từ ngày: <strong>{dateRange[0].toLocaleDateString("vi-VN")}</strong>
                   <button
                     type="button"
                     className={styles.chipRemove}
-                    onClick={() => onFromDateChange && onFromDateChange(undefined)}
+                    onClick={() => onDateRangeChange([null, dateRange[1]])}
                     aria-label="Xóa lọc từ ngày"
                   >
                     <Icon iconName="Cancel" />
@@ -221,13 +217,13 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
                 </span>
               )}
 
-              {toDate && (
+              {dateRange[1] && (
                 <span className={styles.chipTag}>
-                  Đến ngày: <strong>{toDate}</strong>
+                  Đến ngày: <strong>{dateRange[1].toLocaleDateString("vi-VN")}</strong>
                   <button
                     type="button"
                     className={styles.chipRemove}
-                    onClick={() => onToDateChange && onToDateChange(undefined)}
+                    onClick={() => onDateRangeChange([dateRange[0], null])}
                     aria-label="Xóa lọc đến ngày"
                   >
                     <Icon iconName="Cancel" />

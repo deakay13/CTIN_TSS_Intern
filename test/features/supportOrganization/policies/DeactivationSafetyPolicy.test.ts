@@ -1,5 +1,6 @@
 import { DeactivationSafetyPolicy } from '../../../../src/features/supportOrganization/domain/policies/DeactivationSafetyPolicy';
 import { ISupportTeam, ITeamMember, ITssEmployee } from '../../../../src/features/supportOrganization/domain/models';
+import { TEAM_REGIONS } from '../../../../src/features/supportOrganization/constants';
 
 describe('DeactivationSafetyPolicy', () => {
   const employee: ITssEmployee = {
@@ -22,7 +23,7 @@ describe('DeactivationSafetyPolicy', () => {
     id: 'team-1',
     teamCode: 'TEAM01',
     teamName: 'Team Alpha',
-    region: 'North',
+    region: TEAM_REGIONS.NORTH,
     status: 'Active',
     createdDate: '2026-01-01',
     modifiedDate: '2026-01-01',
@@ -43,7 +44,7 @@ describe('DeactivationSafetyPolicy', () => {
     const result = DeactivationSafetyPolicy.canDeactivateEmployee(employee, [activeTeam], members);
     expect(result.isValid).toBe(false);
     expect(result.errorMessage).toBe(
-      'Không thể vô hiệu hóa nhân sự Nguyen Van A vì đang là Primary Leader của Support Team Team Alpha. Vui lòng chỉ định Primary Leader mới trước.'
+      'Không thể vô hiệu hóa nhân sự Nguyen Van A vì đang là Trưởng nhóm chính của Nhóm hỗ trợ Team Alpha. Vui lòng chỉ định Trưởng nhóm chính mới trước.'
     );
   });
 
@@ -70,5 +71,23 @@ describe('DeactivationSafetyPolicy', () => {
     const result = DeactivationSafetyPolicy.canDeactivateEmployee(employee, [activeTeam], members);
     expect(result.isValid).toBe(true);
     expect(result.errorMessage).toBeUndefined();
+  });
+
+  it('should block deactivation when the team member is identified by the employee email', () => {
+    const members: ITeamMember[] = [
+      {
+        id: 'tm-1',
+        teamId: 'team-1',
+        employeeId: employee.email,
+        roleInTeam: 'PrimaryLeader',
+        status: 'Active',
+        joinedDate: '2026-01-01',
+      },
+    ];
+
+    const result = DeactivationSafetyPolicy.canDeactivateEmployee(employee, [activeTeam], members);
+
+    expect(result.isValid).toBe(false);
+    expect(result.errorMessage).toContain('Trưởng nhóm chính');
   });
 });

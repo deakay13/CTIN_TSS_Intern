@@ -1,9 +1,5 @@
 import * as React from "react";
 import {
-  DetailsList,
-  DetailsListLayoutMode,
-  IColumn,
-  SelectionMode,
   Text,
   Stack,
   Icon,
@@ -12,6 +8,7 @@ import {
   Spinner,
   SpinnerSize,
 } from "@fluentui/react";
+import { DataTable, Column } from "@core/ui";
 import { PermissionAssignment, PrincipalType } from "../../domain/models";
 import { SYSTEM_ADMIN_SET_CODE } from "../../constants";
 import { useIsMobile } from "@core/hooks";
@@ -24,6 +21,7 @@ export interface IPermissionAssignmentListTableProps {
   onViewScope: (assignment: PermissionAssignment) => void;
   onEdit?: (assignment: PermissionAssignment) => void;
   onOpenCreateDialog?: () => void;
+  resolvePrincipalName?: (key: string, type: PrincipalType) => string | undefined;
 }
 
 const getScopePreviewButtonStyles = (height: number) => ({
@@ -58,6 +56,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
   onViewScope,
   onEdit,
   onOpenCreateDialog,
+  resolvePrincipalName,
 }) => {
   const isMobile = useIsMobile();
   const [deactivatingId, setDeactivatingId] = React.useState<number | string | null>(null);
@@ -100,32 +99,35 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
     }
   };
 
-  const columns: IColumn[] = [
+  const columns: Column<PermissionAssignment>[] = [
     {
-      key: "principalKey",
-      name: "Định danh đối tượng",
-      fieldName: "principalKey",
-
-      minWidth: 160,
-      maxWidth: 240,
-      isResizable: true,
-      onRender: (item: PermissionAssignment) => (
-        <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
-          <Icon iconName="ContactList" style={{ color: "#0078d4" }} />
-          <Text style={{ fontWeight: 600, fontFamily: "monospace", fontSize: "13px" }}>
-            {item.principalKey}
-          </Text>
-        </Stack>
-      ),
+      id: "principalKey",
+      title: "Họ và tên nhân viên",
+      width: "25%",
+      render: (item: PermissionAssignment) => {
+        const resolvedName = resolvePrincipalName ? resolvePrincipalName(item.principalKey, item.principalType) : undefined;
+        return (
+          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+            <Icon iconName="ContactList" style={{ color: "#0078d4" }} />
+            <Stack>
+              <Text style={{ fontWeight: 600, fontSize: "13px" }}>
+                {resolvedName || item.principalKey}
+              </Text>
+              {resolvedName && (
+                <Text style={{ fontSize: "11px", color: "#64748b", fontFamily: "monospace" }}>
+                  {item.principalKey}
+                </Text>
+              )}
+            </Stack>
+          </Stack>
+        );
+      },
     },
     {
-      key: "principalType",
-      name: "Loại đối tượng",
-      fieldName: "principalType",
-      minWidth: 120,
-      maxWidth: 150,
-      isResizable: true,
-      onRender: (item: PermissionAssignment) => {
+      id: "principalType",
+      title: "Loại đối tượng",
+      width: "15%",
+      render: (item: PermissionAssignment) => {
         const badge = getPrincipalBadge(item.principalType);
         return (
           <span
@@ -149,13 +151,10 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
       },
     },
     {
-      key: "permissionSetCode",
-      name: "Tập quyền RBAC",
-      fieldName: "permissionSetCode",
-      minWidth: 140,
-      maxWidth: 180,
-      isResizable: true,
-      onRender: (item: PermissionAssignment) => {
+      id: "permissionSetCode",
+      title: "Tập quyền RBAC",
+      width: "15%",
+      render: (item: PermissionAssignment) => {
         const isSysAdmin = item.permissionSetCode === SYSTEM_ADMIN_SET_CODE;
         return (
           <span
@@ -179,13 +178,10 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
       },
     },
     {
-      key: "dataScopeJson",
-      name: "Phạm vi Dữ liệu",
-      fieldName: "dataScopeJson",
-      minWidth: 120,
-      maxWidth: 160,
-      isResizable: true,
-      onRender: (item: PermissionAssignment) => (
+      id: "dataScopeJson",
+      title: "Phạm vi Dữ liệu",
+      width: "15%",
+      render: (item: PermissionAssignment) => (
         <DefaultButton
           text="Xem phễu"
           iconProps={{ iconName: "Filter" }}
@@ -196,13 +192,10 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
       ),
     },
     {
-      key: "isActive",
-      name: "Trạng thái",
-      fieldName: "isActive",
-      minWidth: 100,
-      maxWidth: 120,
-      isResizable: true,
-      onRender: (item: PermissionAssignment) => (
+      id: "isActive",
+      title: "Trạng thái",
+      width: "10%",
+      render: (item: PermissionAssignment) => (
         <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 6 }}>
           <span
             style={{
@@ -219,11 +212,11 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
       ),
     },
     {
-      key: "actions",
-      name: "Thao tác",
-      minWidth: 140,
-      maxWidth: 160,
-      onRender: (item: PermissionAssignment) => (
+      id: "actions",
+      title: "Thao tác",
+      width: "180px",
+      sticky: "right",
+      render: (item: PermissionAssignment) => (
         <Stack horizontal tokens={{ childrenGap: 6 }} verticalAlign="center">
           <DefaultButton
             text="Sửa"
@@ -358,9 +351,16 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
               }}
             >
               <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-                <Text style={{ fontWeight: 600, fontFamily: "monospace", fontSize: "13px" }}>
-                  {item.principalKey}
-                </Text>
+                <Stack>
+                  <Text style={{ fontWeight: 600, fontSize: "13px" }}>
+                    {resolvePrincipalName ? resolvePrincipalName(item.principalKey, item.principalType) || item.principalKey : item.principalKey}
+                  </Text>
+                  {resolvePrincipalName && resolvePrincipalName(item.principalKey, item.principalType) && (
+                    <Text style={{ fontSize: "11px", color: "#64748b", fontFamily: "monospace" }}>
+                      {item.principalKey}
+                    </Text>
+                  )}
+                </Stack>
                 <span
                   style={{
                     display: "inline-flex",
@@ -474,63 +474,12 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
         </Stack>
       )}
 
-      <style>{`
-        .adm-assignment-table-wrapper {
-          width: 100%;
-          overflow-x: auto;
-          border-radius: 8px;
-          padding-bottom: 4px;
-        }
-        .adm-assignment-table-wrapper::-webkit-scrollbar,
-        .adm-assignment-table-wrapper *::-webkit-scrollbar,
-        .adm-assignment-table-wrapper .ms-Viewport::-webkit-scrollbar,
-        .adm-assignment-table-wrapper .ms-DetailsList::-webkit-scrollbar,
-        .adm-assignment-table-wrapper .ms-ScrollablePane::-webkit-scrollbar {
-          height: 6px !important;
-          width: 6px !important;
-        }
-        .adm-assignment-table-wrapper::-webkit-scrollbar-track,
-        .adm-assignment-table-wrapper *::-webkit-scrollbar-track,
-        .adm-assignment-table-wrapper .ms-Viewport::-webkit-scrollbar-track,
-        .adm-assignment-table-wrapper .ms-DetailsList::-webkit-scrollbar-track,
-        .adm-assignment-table-wrapper .ms-ScrollablePane::-webkit-scrollbar-track {
-          background: #f1f5f9 !important;
-          border-radius: 4px !important;
-        }
-        .adm-assignment-table-wrapper::-webkit-scrollbar-thumb,
-        .adm-assignment-table-wrapper *::-webkit-scrollbar-thumb,
-        .adm-assignment-table-wrapper .ms-Viewport::-webkit-scrollbar-thumb,
-        .adm-assignment-table-wrapper .ms-DetailsList::-webkit-scrollbar-thumb,
-        .adm-assignment-table-wrapper .ms-ScrollablePane::-webkit-scrollbar-thumb {
-          background: #cbd5e1 !important;
-          border-radius: 4px !important;
-          transition: background 0.2s ease !important;
-        }
-        .adm-assignment-table-wrapper::-webkit-scrollbar-thumb:hover,
-        .adm-assignment-table-wrapper *::-webkit-scrollbar-thumb:hover,
-        .adm-assignment-table-wrapper .ms-Viewport::-webkit-scrollbar-thumb:hover,
-        .adm-assignment-table-wrapper .ms-DetailsList::-webkit-scrollbar-thumb:hover,
-        .adm-assignment-table-wrapper .ms-ScrollablePane::-webkit-scrollbar-thumb:hover {
-          background: #0078d4 !important;
-        }
-        .adm-assignment-table-wrapper,
-        .adm-assignment-table-wrapper * {
-          scrollbar-width: thin !important;
-          scrollbar-color: #cbd5e1 #f1f5f9 !important;
-        }
-      `}</style>
-      <div className="adm-assignment-table-wrapper custom-scrollbar">
-        <DetailsList
+      <div style={{ marginTop: "12px", border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>
+        <DataTable
           items={assignments}
           columns={columns}
-          setKey="id"
-          layoutMode={DetailsListLayoutMode.justified}
-          selectionMode={SelectionMode.none}
-          isHeaderVisible
-          styles={{
-            root: { marginTop: 0, paddingTop: 0 },
-            headerWrapper: { marginTop: 0, paddingTop: 0 },
-          }}
+          loading={isLoading}
+          scrollMode="page"
         />
       </div>
 

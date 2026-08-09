@@ -164,6 +164,11 @@ export class SupportOrganizationService {
     return this.teamRepo.getTeamMembers(teamId);
   }
 
+  public async getAllMembers(): Promise<ITeamMember[]> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE);
+    return this.teamRepo.getAllMembers();
+  }
+
   public async createSupportTeam(
     team: Omit<ISupportTeam, 'id' | 'createdDate' | 'modifiedDate'>,
     members: ITeamMember[]

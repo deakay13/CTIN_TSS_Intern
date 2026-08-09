@@ -411,8 +411,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
     const success = await savePromise;
     if (success && viewModel.successMessage) {
       toast.success(viewModel.successMessage, { title: 'Thành công' });
-    } else if (!success && viewModel.errorMessage) {
-      toast.error(viewModel.errorMessage, { title: 'Lỗi' });
     }
     forceUpdate();
   };
@@ -797,28 +795,38 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                       </span>
                     </Stack>
 
-                    <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }} style={{ margin: '6px 0 4px 0' }}>
-                      <span
-                        style={{
-                          fontFamily: 'monospace',
-                          fontSize: '11px',
-                          backgroundColor: '#f3f2f1',
-                          padding: '1px 6px',
-                          borderRadius: '3px',
-                          color: '#0078d4',
-                          fontWeight: 600,
-                        }}
-                      >
-                        {team.teamCode}
-                      </span>
-                      <span style={{ fontSize: '12px', color: '#605e5c' }}>• Khu vực: {formatTeamRegionText(team.region)}</span>
-                    </Stack>
-
-                    {team.description && (
-                      <div style={{ fontSize: '11px', color: '#605e5c', marginTop: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {team.description}
-                      </div>
-                    )}
+                    {(() => {
+                      const leaderMember = viewModel.allMembers.find(m => m.teamId === team.id && m.roleInTeam === 'PrimaryLeader');
+                      const leaderEmp = leaderMember ? viewModel.availableEmployees.find(e => e.employeeId === leaderMember.employeeId || e.id === leaderMember.employeeId) : null;
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', fontSize: '12px', color: '#605e5c' }}>
+                            {leaderEmp && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#323130' }}>
+                                <Icon iconName="ContactInfo" style={{ fontSize: '12px', color: '#0078d4' }} />
+                                <span style={{ fontWeight: 500 }}>{leaderEmp.displayName}</span>
+                              </div>
+                            )}
+                            {leaderEmp && <span style={{ color: '#c8c6c4' }}>•</span>}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                               <Icon iconName="Tag" style={{ fontSize: '12px', color: '#8b5cf6' }} />
+                               <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>{team.teamCode}</span>
+                            </div>
+                            <span style={{ color: '#c8c6c4' }}>•</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                               <Icon iconName="POI" style={{ fontSize: '12px', color: '#10b981' }} />
+                               <span>{formatTeamRegionText(team.region)}</span>
+                            </div>
+                          </div>
+                          
+                          {team.description && (
+                            <div style={{ fontSize: '11px', color: '#8a8886', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {team.description}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })
@@ -884,20 +892,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               <p style={{ margin: 0, fontSize: '13px', color: '#6b7280', maxWidth: '420px' }}>
                 Vui lòng chọn 1 nhóm từ danh sách bên trái để xem thông tin chi tiết, thành viên và phạm vi nhận Ticket, hoặc khởi tạo nhóm mới.
               </p>
-            </Stack>
-            <Stack horizontal tokens={{ childrenGap: 12 }} style={{ marginTop: '8px' }}>
-              <PrimaryButton
-                text="Tạo nhóm mới"
-                iconProps={{ iconName: 'Add' }}
-                onClick={handleCreateNew}
-                styles={PRIMARY_BUTTON_STYLES}
-              />
-              <DefaultButton
-                text="Mô phỏng Gợi ý Team"
-                iconProps={{ iconName: 'LightningBolt' }}
-                onClick={() => setIsSimulatorOpen(true)}
-                styles={{ root: { borderRadius: '6px', height: '32px', fontSize: '12px' } }}
-              />
             </Stack>
           </Stack>
         ) : (
@@ -967,6 +961,11 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
             {viewModel.isSaving && (
               <ProgressIndicator styles={{ root: { padding: 0, marginBottom: '8px' }, itemName: { display: 'none' } }} />
             )}
+            {viewModel.errorMessage && (
+              <MessageBar messageBarType={MessageBarType.error} onDismiss={() => { viewModel.errorMessage = undefined; forceUpdate(); }} styles={{ root: { marginBottom: '12px', borderRadius: '4px' } }}>
+                {viewModel.errorMessage}
+              </MessageBar>
+            )}
 
             <div style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
               <Pivot aria-label="Support Team Details">
@@ -979,6 +978,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         required
                         disabled={!viewModel.isEditing || !!viewModel.selectedTeamId}
                         value={viewModel.formData.teamCode}
+                        errorMessage={viewModel.teamCodeError}
                         styles={FORM_TEXT_FIELD_STYLES}
                         onChange={(_, val) => {
                           viewModel.setFormData({ teamCode: val || '' });
@@ -992,6 +992,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         required
                         disabled={!viewModel.isEditing}
                         value={viewModel.formData.teamName}
+                        errorMessage={viewModel.teamNameError}
                         styles={FORM_TEXT_FIELD_STYLES}
                         onChange={(_, val) => {
                           viewModel.setFormData({ teamName: val || '' });
@@ -1057,6 +1058,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                     value={viewModel.formData.primaryLeaderId || null}
                     options={leaderOptions}
                     noOptionsText="Không tìm thấy nhân sự phù hợp"
+                    error={viewModel.primaryLeaderError}
                     onChange={(val) => {
                       const newLeaderId = val || '';
                       const currentMembers = viewModel.formData.memberIds || [];

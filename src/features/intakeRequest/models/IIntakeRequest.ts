@@ -27,71 +27,88 @@ export interface IIntakeRequest {
   id: number;
   intakeCode: string; // IntakeCode (Text, Required, Unique, Indexed)
   requestNumber: string; // Đồng bộ alias với intakeCode
-  sourceType: TicketSource; // SourceType (Choice, Required, Indexed)
+  sourceType: TicketSource;
   source: TicketSource; // Đồng bộ alias với sourceType
-  sourceMessageId?: string; // SourceMessageId (Text, Unique, Indexed)
-  contentHash?: string; // ContentHash (Text, Indexed)
-  senderName: string; // SenderName (Text)
-  senderEmail: string; // SenderEmail (Text, Indexed)
-  subject: string; // Subject (Text, Required, Indexed)
-  bodyOriginal: string; // BodyOriginal (Multiple lines, Required)
-  content: string; // Đồng bộ alias với bodyOriginal
-  receivedAt: Date | string; // ReceivedAt (DateTime, Required, Indexed)
-  status: IntakeRequestStatus; // Status (Choice, Required, Indexed)
+  sourceMessageId?: string; // ID của tin nhắn gốc (ví dụ Zalo message id)
+  suggestedSerial?: string; // Serial thiết bị nghi ngờ
   suggestedCustomerId?: number | string; // SuggestedCustomerId (Lookup, Indexed)
   suggestedProjectId?: number | string; // SuggestedProjectId (Lookup, Indexed)
-  suggestedSerial?: string; // SuggestedSerial (Text, Indexed)
-  confirmedTicketId?: number | string; // ConfirmedTicketId (Lookup, Unique, Indexed)
-  convertedTicketId?: string; // Alias đại diện mã Ticket đã chuyển đổi
-  rejectionReason?: string; // RejectionReason (Multiple lines)
-  rejectReason?: string; // Alias đồng bộ với rejectionReason
+  ticketType?: string; // TicketType (Choice, Indexed)
+  sourceReferenceUrl?: string; // Link đến bài viết/chat
+  contentHash?: string; // ContentHash (Text, Indexed)
+
+  senderName: string;
+  senderEmail: string;
+
+  subject: string;
+  bodyOriginal: string; // Nội dung nguyên bản chưa sanitize
+  content: string; // Nội dung đã sanitize an toàn để hiển thị
+
+  receivedAt: string; // Chuẩn ISO 8601
+  status: IntakeRequestStatus; // Enum status
+
   severityId?: number | string; // Severity Lookup ID
   severityCode?: string; // Cột SeverityCode trong bảng TSS_Severity (SVRT-01..04)
-  level?: string; // Cột Level trong bảng TSS_Severity (Critical, High, Medium, Low)
-  severity?: TicketSeverity; // SeverityEnum hiển thị màu sắc
-  ticketType?: string; // TicketType (Choice, Indexed)
-  note?: string; // Note (Multiple lines)
-  notes?: string; // Alias đồng bộ với note
-  sourceReferenceUrl?: string; // SourceReferenceUrl (URL)
+  level?: string; // Cột Level trong bảng TSS_Severity
+
+  confirmedTicketId?: number | string; // Link tới ticket sau khi convert
+  convertedTicketId?: string | number; // Link tới ticket sau khi convert
+  rejectionReason?: string; // Lý do từ chối
+  note?: string; // Ghi chú thêm
+
   attachments?: readonly IIntakeAttachment[];
-  alerts?: readonly string[];
-  masterTicketNumber?: string;
+  alerts?: readonly string[]; // Các cảnh báo như "Có từ khóa khẩn cấp"
 }
 
+/**
+ * Filter object dùng cho repository
+ */
 export interface IIntakeFilter {
   id?: number;
-  source?: TicketSource | "All";
-  severity?: TicketSeverity | "All";
   status?: IntakeRequestStatus | "All";
-  keyword?: string;
-  fromDate?: string;
-  toDate?: string;
+  level?: string | "All"; // Filter theo level thay vì severity
+  source?: string | "All";
+  fromDate?: string; // Chuẩn ISO
+  toDate?: string; // Chuẩn ISO
+  keyword?: string; // Search tiêu đề, người gửi
 }
 
+/**
+ * Payload dùng cho cập nhật thông tin phiếu (Sửa)
+ */
 export interface IIntakeUpdatePayload {
   intakeId: number;
-  subject: string;
-  content: string;
   source: TicketSource;
-  severity: TicketSeverity;
   senderName: string;
   senderEmail?: string;
+  subject: string;
+  content: string;
+  level?: string;
   sourceReferenceUrl?: string;
   note?: string;
+  confirmedTicketId?: number;
 }
 
+/**
+ * Payload dùng cho việc khởi tạo phiếu tiếp nhận nhanh (Quick Intake)
+ */
 export interface IQuickIntakePayload {
   source: TicketSource;
   senderName: string;
   senderEmail?: string;
   subject: string;
   content: string;
-  severity?: TicketSeverity;
+  level?: string; // Dùng level thay cho severity
   sourceMessageId?: string;
   suggestedSerial?: string;
   sourceReferenceUrl?: string;
   note?: string;
-  attachments?: readonly { fileName: string; fileUrl: string; imageUrl?: string; isImage?: boolean; file?: File }[];
+  attachments?: {
+    fileName: string;
+    fileUrl?: string; // Có thể bỏ trống nếu upload file vật lý
+    file?: File; // File object cho việc upload
+    isImage?: boolean;
+  }[];
 }
 
 export interface IIntakeConvertPayload {
@@ -108,6 +125,8 @@ export interface IIntakeRejectPayload {
   intakeId: number;
   type: "Reject" | "Duplicate";
   reason: string;
+  reasonCode?: string;
+  note?: string;
   masterTicketNumber?: string;
 }
 
@@ -126,10 +145,25 @@ export interface IIntakeIntegrationLog {
  * Interface cho danh sách nhật ký thông báo SharePoint TSS_NotificationLogs
  */
 export interface INotificationLog {
-  id: number;
-  channel: string; // Channel (Choice, Required, Indexed)
-  status: "Success" | "Failed" | "Pending" | string; // Status (Choice, Required, Indexed)
-  ticketId?: number; // TicketID (Lookup, Required, Indexed)
-  intakeId?: number; // IntakeID (Lookup, Required, Indexed)
+  id?: number;
+  channel?: string; // Channel (Choice)
+  status: "Success" | "Failed" | "Pending" | string; // Status (Choice)
+  ticketId?: number; // TicketID (Lookup)
+  intakeId?: number; // IntakeID (Lookup)
+  sourceModule?: string;
+  idempotencyKey?: string;
+  entityKey?: string;
+  ticketSLAId?: number;
+  projectId?: number;
+  slaDefinitionId?: number;
+  warningRuleId?: number;
+  target?: string;
+  actionType?: string;
+  recipientsJson?: string;
+  retryCount?: number;
+  maxRetries?: number;
+  nextAttemptAt?: string | Date;
+  sentAt?: string | Date;
+  lastError?: string;
   created?: string;
 }

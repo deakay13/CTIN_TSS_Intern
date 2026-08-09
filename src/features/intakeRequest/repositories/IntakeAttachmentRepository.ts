@@ -1,27 +1,21 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-
+import { SPHttpClient } from "@microsoft/sp-http";
 import {
   ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import type { IIntakeAttachment } from "../models/IIntakeRequest";
-import { SPHttpClient } from "@microsoft/sp-http";
 import type { IIntakeAttachmentRepository } from "../models/IIntakeRepositories";
-import { IntakeRequestRepository } from "./IntakeRequestRepository";
 
 export default class IntakeAttachmentRepository extends ListRepository implements IIntakeAttachmentRepository {
-  private requestRepo: IntakeRequestRepository;
-
-  public constructor(context: WebPartContext | undefined, requestRepo: IntakeRequestRepository) {
+  public constructor(context: WebPartContext | undefined) {
     super(context || ({} as WebPartContext), ENV_TSS_TARGET_SITE_URL);
-    this.requestRepo = requestRepo;
   }
 
   public async getAttachmentsForIntake(intakeId: number): Promise<readonly IIntakeAttachment[]> {
     if (!this.context || !this.context.spHttpClient) {
-      const found = this.requestRepo.getLocalState().find((item) => item.id === intakeId);
-      return found?.attachments || [];
+      return [];
     }
 
     try {
@@ -36,11 +30,6 @@ export default class IntakeAttachmentRepository extends ListRepository implement
       const json = await response.json();
       const items = json.value || json.items || [];
       
-      if (items.length === 0) {
-        const found = this.requestRepo.getLocalState().find((item) => item.id === intakeId);
-        return found?.attachments || [];
-      }
-
       return items.map((item: any, index: number) => {
         const fileName = item.FileName || "Attachment";
         const fileUrl = `${window.location.origin}${item.ServerRelativeUrl}`;
@@ -54,9 +43,32 @@ export default class IntakeAttachmentRepository extends ListRepository implement
           imageUrl: isImage ? fileUrl : undefined,
         };
       });
-    } catch {
-      const found = this.requestRepo.getLocalState().find((item) => item.id === intakeId);
-      return found?.attachments || [];
+    } catch (err) {
+      console.warn(`[IntakeAttachment] Could not fetch attachments for ${intakeId}:`, err);
+      return [];
+    }
+  }
+
+  public async uploadIntakeAttachment(intakeId: number, file: File, fileName: string): Promise<void> {
+    if (!this.context || !this.context.spHttpClient || !this.context.pageContext) {
+      console.warn("[IntakeAttachment] No SPHttpClient available, skipping upload.");
+      return;
+    }
+
+    try {
+      const fileBuffer = await file.arrayBuffer();
+      const siteUrl = ENV_TSS_TARGET_SITE_URL || this.context.pageContext.web.absoluteUrl;
+      const uploadEndpoint = `${siteUrl}/_api/web/lists/getByTitle('${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}')/items(${intakeId})/AttachmentFiles/add(FileName='${encodeURIComponent(fileName)}')`;
+      const uploadRes = await this.context.spHttpClient.post(uploadEndpoint, SPHttpClient.configurations.v1, {
+        body: fileBuffer,
+        headers: { "Accept": "application/json;odata=nometadata", "Content-Type": "application/octet-stream" }
+      });
+      if (!uploadRes.ok) {
+        throw new Error(`Upload failed with status ${uploadRes.status}`);
+      }
+    } catch (err) {
+      console.error(`[IntakeAttachment] Exception attaching file ${fileName}:`, err);
+      throw new Error(`Lỗi tải tệp đính kèm: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 }

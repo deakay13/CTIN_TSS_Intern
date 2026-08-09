@@ -28,6 +28,7 @@ import { TssEmployeeListPanel } from "../ui/components/TssEmployeeListPanel";
 import { SupportTeamMasterDetailPanel } from "../ui/components/SupportTeamMasterDetailPanel";
 import { AdmTabHeader } from "../ui/components/AdmTabHeader";
 import { ResponsivePivotHeader } from "../ui/components/ResponsivePivotHeader";
+import { AdmHubSkeleton } from "../ui/components/AdmHubSkeleton";
 
 import { SharePointPermissionActionRepository } from "../../supportAccess/repositories/SharePointPermissionActionRepository";
 import { SharePointPermissionSetRepository } from "../../supportAccess/repositories/SharePointPermissionSetRepository";
@@ -55,6 +56,8 @@ import { PermissionPreviewPanel } from "../../supportAccess/ui/components/Permis
 import { DataScopePreviewPanel } from "../../supportAccess/ui/components/DataScopePreviewPanel";
 import { PermissionCatalogModal } from "../../supportAccess/ui/components/PermissionCatalogModal";
 import type { PermissionAssignment } from "../../supportAccess/domain/models";
+import { SharePointDataScopePreviewRepository } from "../../supportAccess/repositories/SharePointDataScopePreviewRepository";
+import { DataScopePreviewService } from "../../supportAccess/services/DataScopePreviewService";
 
 const ADM_TAB_ITEMS = [
   { key: "employees", headerText: "Nhân sự TSS", itemIcon: "People" },
@@ -144,6 +147,13 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     () => isSharePointLive && context
       ? new SharePointDataScopeCatalogSearchProvider(context)
       : new MockDataScopeCatalogSearchProvider(),
+    [context, isSharePointLive],
+  );
+
+  const dataScopePreviewService = React.useMemo(
+    () => isSharePointLive && context
+      ? new DataScopePreviewService(new SharePointDataScopePreviewRepository(context))
+      : undefined,
     [context, isSharePointLive],
   );
 
@@ -290,11 +300,25 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
   }, [access, assignmentVM, selectedTab]);
 
   if (isAccessLoading) {
-    return <PageState kind="loading" message="Đang kiểm tra quyền truy cập ADM..." />;
+    return (
+      <PageLayout
+        title="Quản trị hệ thống"
+        description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
+      >
+        <AdmHubSkeleton />
+      </PageLayout>
+    );
   }
 
   if (accessError || !access.hasAnyAccess) {
-    return <PageState kind="error" message="Bạn không có quyền truy cập chức năng Quản trị hệ thống." />;
+    return (
+      <PageLayout
+        title="Quản trị hệ thống"
+        description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
+      >
+        <PageState kind="error" message="Bạn không có quyền truy cập chức năng Quản trị hệ thống." />
+      </PageLayout>
+    );
   }
 
   const handleSuggestRbac = React.useCallback((email: string, roleCode: string) => {
@@ -432,6 +456,17 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
               <PermissionAssignmentListTable
                 assignments={assignmentVM.assignments}
                 isLoading={assignmentVM.isLoading}
+                resolvePrincipalName={(key, type) => {
+                  if (type === "User" && dynamicUserSuggestions) {
+                    const match = dynamicUserSuggestions.find((s) => s.key === key);
+                    return match ? match.name : undefined;
+                  }
+                  if (type === "SupportTeam" && dynamicTeamSuggestions) {
+                    const match = dynamicTeamSuggestions.find((s) => s.key === key);
+                    return match ? match.name : undefined;
+                  }
+                  return undefined;
+                }}
                 onViewScope={handleOpenDataScopePreview}
                 onEdit={(item) => {
                   assignmentVM.openEditDialog(item);
@@ -521,6 +556,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           initialAssignmentId={initialDataScopeAssignmentId}
           defaultTestUserEmail={previewViewerEmail}
           focusTarget={dataScopePreviewFocusTarget.current}
+          previewService={dataScopePreviewService}
         />}
         {access.canPreviewPermissions && <PermissionPreviewPanel
           isOpen={isPermissionPanelOpen}

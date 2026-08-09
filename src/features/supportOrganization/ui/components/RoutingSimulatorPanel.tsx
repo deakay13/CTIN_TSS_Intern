@@ -323,9 +323,9 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
       isOpen={isOpen}
       onDismiss={onDismiss}
       type={PanelType.custom}
-      customWidth={isMaximized ? '96vw' : '540px'}
+      customWidth={isMaximized ? '96vw' : '880px'}
       className="routing-simulator-panel"
-      isBlocking={false}
+      isLightDismiss
       hasCloseButton={false}
       onRenderHeader={() => (
         <Stack horizontal horizontalAlign="space-between" verticalAlign="center" style={{ padding: '18px 24px', borderBottom: '1px solid #e2e8f0' }}>
@@ -346,6 +346,44 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
       <style>{`
         .routing-simulator-panel .ms-Panel-main { width: ${isMaximized ? '96vw' : '540px'} !important; }
         .routing-result-card { border: 1px solid #dbeafe; border-radius: 8px; padding: 12px; background: #f8fbff; }
+
+        /* Custom Modern Sleek Scrollbar */
+        .routing-simulator-panel::-webkit-scrollbar,
+        .routing-simulator-panel *::-webkit-scrollbar,
+        .custom-scrollbar::-webkit-scrollbar,
+        .custom-scrollbar *::-webkit-scrollbar {
+          width: 6px !important;
+          height: 6px !important;
+        }
+        .routing-simulator-panel::-webkit-scrollbar-track,
+        .routing-simulator-panel *::-webkit-scrollbar-track,
+        .custom-scrollbar::-webkit-scrollbar-track,
+        .custom-scrollbar *::-webkit-scrollbar-track {
+          background: #f1f5f9 !important;
+          border-radius: 4px !important;
+        }
+        .routing-simulator-panel::-webkit-scrollbar-thumb,
+        .routing-simulator-panel *::-webkit-scrollbar-thumb,
+        .custom-scrollbar::-webkit-scrollbar-thumb,
+        .custom-scrollbar *::-webkit-scrollbar-thumb {
+          background: #cbd5e1 !important;
+          border-radius: 4px !important;
+          transition: background 0.2s ease !important;
+        }
+        .routing-simulator-panel::-webkit-scrollbar-thumb:hover,
+        .routing-simulator-panel *::-webkit-scrollbar-thumb:hover,
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+        .custom-scrollbar *::-webkit-scrollbar-thumb:hover {
+          background: #0078d4 !important;
+        }
+        .routing-simulator-panel,
+        .routing-simulator-panel *,
+        .custom-scrollbar,
+        .custom-scrollbar * {
+          scrollbar-width: thin !important;
+          scrollbar-color: #cbd5e1 #f1f5f9 !important;
+        }
+
         @media (max-width: 768px) {
           .routing-simulator-panel .ms-Panel-main { width: 100% !important; }
           .routing-simulator-panel .routing-mode .ms-ChoiceField { display: block; margin: 0 0 10px; }
@@ -417,7 +455,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
 
             {viewModel.result.isConflict && <MessageBar messageBarType={MessageBarType.warning}>{viewModel.result.conflictReason || 'Có nhiều nhóm cùng mức ưu tiên. Cần điều phối và xác nhận thủ công.'}</MessageBar>}
             {viewModel.result.requiresManualDispatch && !viewModel.result.isConflict && !isDefaultFallback && <MessageBar messageBarType={MessageBarType.warning}>Kết quả này cần điều phối và xác nhận thủ công.</MessageBar>}
-            {isDefaultFallback && <MessageBar messageBarType={MessageBarType.info}>Không có quy tắc cụ thể phù hợp; hệ thống đang đề xuất Nhóm dự phòng và yêu cầu xác nhận thủ công.</MessageBar>}
+            {isDefaultFallback && <MessageBar messageBarType={MessageBarType.warning} styles={{ content: { alignItems: 'center' } }}>Không có quy tắc cụ thể phù hợp; hệ thống đang đề xuất Nhóm dự phòng và yêu cầu xác nhận thủ công.</MessageBar>}
 
             {suggestedTeam ? (
               <div className="routing-result-card">
@@ -432,7 +470,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
                   <div><strong>Lý do khớp:</strong> {renderMatchExplanation(suggestedTeam)}</div>
                 </Stack>
               </div>
-            ) : <MessageBar messageBarType={MessageBarType.info}>Chưa có nhóm nào được gợi ý từ ngữ cảnh này.</MessageBar>}
+            ) : <MessageBar messageBarType={MessageBarType.warning} styles={{ content: { alignItems: 'center' } }}>Chưa có nhóm nào được gợi ý từ ngữ cảnh này.</MessageBar>}
 
             {rankedTeams.length > 0 && (
               <div>
@@ -451,7 +489,11 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
                       </div>
                     ))}
                   </Stack>
-                ) : <DetailsList items={rankedTeams} columns={rankedColumns} layoutMode={DetailsListLayoutMode.justified} selectionMode={SelectionMode.none} />}
+                ) : (
+                  <div className="custom-scrollbar" style={{ overflowX: 'auto', width: '100%', maxWidth: '100%', boxSizing: 'border-box', WebkitOverflowScrolling: 'touch' }}>
+                    <DetailsList items={rankedTeams} columns={rankedColumns} layoutMode={DetailsListLayoutMode.justified} selectionMode={SelectionMode.none} />
+                  </div>
+                )}
               </div>
             )}
           </Stack>

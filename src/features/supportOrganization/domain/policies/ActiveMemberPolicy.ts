@@ -1,12 +1,19 @@
 import { ITeamMember, ITssEmployee } from '../models';
+import { getEmployeeIdentityCandidates, normalizeEmployeeIdentity } from '../EmployeeIdentity';
 import { IPolicyResult } from './SinglePrimaryLeaderPolicy';
 
 export class ActiveMemberPolicy {
   public static validate(members: ITeamMember[], employees: ITssEmployee[]): IPolicyResult {
-    const empMap = new Map(employees.map((e) => [e.employeeId, e]));
+    const employeeByIdentity = new Map<string, ITssEmployee>();
+    employees.forEach((employee) => {
+      getEmployeeIdentityCandidates(employee).forEach((identity) => {
+        employeeByIdentity.set(identity, employee);
+      });
+    });
 
     for (const member of members) {
-      const emp = empMap.get(member.employeeId);
+      const normalizedMemberId = normalizeEmployeeIdentity(member.employeeId);
+      const emp = employeeByIdentity.get(normalizedMemberId);
       if (!emp || emp.status !== 'Active' || !emp.isTssAllocated) {
         return {
           isValid: false,

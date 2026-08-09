@@ -20,9 +20,8 @@ export function useIntakeList(service: IntakeService) {
 
   const [selectedStatus, setSelectedStatus] = React.useState<IntakeRequestStatus | "All">("All");
   const [selectedSource, setSelectedSource] = React.useState<TicketSource | "All">("All");
-  const [selectedSeverity, setSelectedSeverity] = React.useState<TicketSeverity | "All">("All");
-  const [fromDate, setFromDate] = React.useState<string | undefined>(undefined);
-  const [toDate, setToDate] = React.useState<string | undefined>(undefined);
+  const [selectedLevel, setSelectedLevel] = React.useState<string | "All">("All");
+  const [dateRange, setDateRange] = React.useState<[Date | null, Date | null]>([null, null]);
   const [searchKeyword, setSearchKeyword] = React.useState("");
   const debouncedKeyword = useDebounce(searchKeyword, 300);
 
@@ -35,7 +34,7 @@ export function useIntakeList(service: IntakeService) {
 
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [selectedStatus, selectedSource, selectedSeverity, debouncedKeyword, fromDate, toDate]);
+  }, [selectedStatus, selectedSource, selectedLevel, debouncedKeyword, dateRange]);
 
   const paginatedRequests = React.useMemo(() => {
     const activePage = Math.min(currentPage, totalPages);
@@ -50,10 +49,10 @@ export function useIntakeList(service: IntakeService) {
       const filter: IIntakeFilter = {
         status: selectedStatus,
         source: selectedSource,
-        severity: selectedSeverity,
+        level: selectedLevel,
         keyword: debouncedKeyword,
-        fromDate,
-        toDate,
+        fromDate: dateRange[0]?.toISOString(),
+        toDate: dateRange[1]?.toISOString(),
       };
       const [data, rawData, notifSummary, logs] = await Promise.all([
         service.fetchIntakeRequests(filter),
@@ -85,7 +84,7 @@ export function useIntakeList(service: IntakeService) {
     } finally {
       setIsLoading(false);
     }
-  }, [service, selectedStatus, selectedSource, selectedSeverity, debouncedKeyword, fromDate, toDate]);
+  }, [service, selectedStatus, selectedSource, selectedLevel, debouncedKeyword, dateRange]);
 
   React.useEffect(() => {
     void loadData();
@@ -111,9 +110,8 @@ export function useIntakeList(service: IntakeService) {
   const resetFilters = () => {
     setSelectedStatus("All");
     setSelectedSource("All");
-    setSelectedSeverity("All");
-    setFromDate(undefined);
-    setToDate(undefined);
+    setSelectedLevel("All");
+    setDateRange([null, null]);
     setSearchKeyword("");
     setCurrentPage(1);
   };
@@ -142,12 +140,10 @@ export function useIntakeList(service: IntakeService) {
     statusCounts,
     selectedSource,
     setSelectedSource,
-    selectedSeverity,
-    setSelectedSeverity,
-    fromDate,
-    setFromDate,
-    toDate,
-    setToDate,
+    selectedLevel,
+    setSelectedLevel,
+    dateRange,
+    setDateRange,
     searchKeyword,
     setSearchKeyword,
     resetFilters,

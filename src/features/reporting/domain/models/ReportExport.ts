@@ -1,7 +1,7 @@
 import type { IReportQuery } from "./ReportQuery";
 import type { ReportType } from "./ReportSavedView";
 
-export const REPORT_EXPORT_FORMATS = ["csv", "xlsx", "print"] as const;
+export const REPORT_EXPORT_FORMATS = ["xlsx", "print"] as const;
 
 export type ReportExportFormat = typeof REPORT_EXPORT_FORMATS[number];
 

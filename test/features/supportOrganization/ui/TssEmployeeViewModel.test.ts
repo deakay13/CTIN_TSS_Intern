@@ -103,7 +103,7 @@ describe('TssEmployeeViewModel', () => {
 
     // NV002 is PrimaryLeader of active team, should fail to deactivate
     await vm.toggleEmployeeStatus('tss-emp-2');
-    expect(vm.errorMessage).toContain('Primary Leader');
+    expect(vm.errorMessage).toContain('Trưởng nhóm chính');
   });
 
   it('should set togglingEmployeeId during toggleEmployeeStatus and reset to null after completion', async () => {

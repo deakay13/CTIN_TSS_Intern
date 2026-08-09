@@ -28,7 +28,7 @@ export default class IntakeLogRepository extends ListRepository implements IInta
 
     try {
       const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE, {
-        select: ["Id", "Channel", "Status", "TicketID/Id", "IntakeID/Id", "Created"],
+        select: ["Id", "Channel", "Status", "TicketID/Id", "IntakeID/Id", "Created", "IdempotencyKey", "EntityKey", "RecipientsJson", "ActionType", "LastError"],
         expand: ["TicketID", "IntakeID"],
         filter: intakeId ? `IntakeID/Id eq ${intakeId}` : undefined,
         orderBy: [{ field: "Created", ascending: false }],
@@ -42,6 +42,11 @@ export default class IntakeLogRepository extends ListRepository implements IInta
         status: String(item.Status || "Success"),
         ticketId: (item.TicketID as any)?.Id ? Number((item.TicketID as any).Id) : undefined,
         intakeId: (item.IntakeID as any)?.Id ? Number((item.IntakeID as any).Id) : undefined,
+        idempotencyKey: item.IdempotencyKey ? String(item.IdempotencyKey) : undefined,
+        entityKey: item.EntityKey ? String(item.EntityKey) : undefined,
+        recipientsJson: item.RecipientsJson ? String(item.RecipientsJson) : undefined,
+        actionType: item.ActionType ? String(item.ActionType) : undefined,
+        lastError: item.LastError ? String(item.LastError) : undefined,
         created: String(item.Created || new Date().toISOString()),
       }));
     } catch {
@@ -60,6 +65,47 @@ export default class IntakeLogRepository extends ListRepository implements IInta
       target.lastSyncTime = new Date().toISOString();
       target.errorMessage = undefined;
       target.recordsProcessed += 5;
+    }
+  }
+
+  public async addNotificationLog(payload: Partial<INotificationLog>): Promise<void> {
+    if (!this.context || !this.context.spHttpClient) {
+      return;
+    }
+
+    try {
+      const spPayload: Record<string, unknown> = {
+        Status: payload.status,
+      };
+
+      if (payload.channel) spPayload.Channel = payload.channel;
+      if (payload.ticketId) spPayload.TicketIdId = payload.ticketId;
+      if (payload.intakeId) spPayload.IntakeIdId = payload.intakeId;
+      if (payload.sourceModule) spPayload.SourceModule = payload.sourceModule;
+      if (payload.idempotencyKey) spPayload.IdempotencyKey = payload.idempotencyKey;
+      if (payload.entityKey) spPayload.EntityKey = payload.entityKey;
+      if (payload.ticketSLAId) spPayload.TicketSLAIdId = payload.ticketSLAId;
+      if (payload.projectId) spPayload.ProjectIdId = payload.projectId;
+      if (payload.slaDefinitionId) spPayload.SLADefinitionIdId = payload.slaDefinitionId;
+      if (payload.warningRuleId) spPayload.WarningRuleIdId = payload.warningRuleId;
+      if (payload.target) spPayload.Target = payload.target;
+      if (payload.actionType) spPayload.ActionType = payload.actionType;
+      let finalRecipients = payload.recipientsJson;
+      if (!finalRecipients) {
+        const currentUserEmail = this.context?.pageContext?.user?.email || this.context?.pageContext?.user?.loginName || "system@ctin.vn";
+        finalRecipients = JSON.stringify({ actorId: currentUserEmail });
+      }
+      if (finalRecipients) spPayload.RecipientsJson = finalRecipients;
+      if (payload.retryCount !== undefined) spPayload.RetryCount = payload.retryCount;
+      if (payload.maxRetries !== undefined) spPayload.MaxRetries = payload.maxRetries;
+      if (payload.nextAttemptAt) spPayload.NextAttemptAt = payload.nextAttemptAt;
+      if (payload.sentAt) spPayload.SentAt = payload.sentAt;
+      if (payload.lastError) spPayload.LastError = payload.lastError;
+
+      await this.addItem(ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE, spPayload);
+    } catch (error) {
+      // Bọc try catch để lỗi log không ảnh hưởng tiến trình chính
+      console.warn("Failed to write notification log", error);
     }
   }
 }

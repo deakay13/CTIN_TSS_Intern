@@ -9,23 +9,26 @@ import type {
   IIntakeRejectPayload,
 } from "./IIntakeRequest";
 
-export interface IIntakeRequestRepository {
+export interface IIntakeQueryRepository {
   getIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]>;
   getIntakeById(id: number): Promise<IIntakeRequest | undefined>;
-  submitQuickIntake(payload: IQuickIntakePayload): Promise<IIntakeRequest>;
-  convertIntakeToTicket(payload: IIntakeConvertPayload): Promise<void>;
-  autoConvertIntake(payload: IIntakeConvertPayload): Promise<void>;
-  rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void>;
-  acknowledgeIntake(id: number): Promise<void>;
-  updateIntakeRequest(id: number, payload: import("./IIntakeRequest").IIntakeUpdatePayload): Promise<void>;
+  checkDuplicateIntake(source: string, subject: string, content: string): Promise<boolean>;
+  getSeverityIdByLevel(level: string): Promise<number | undefined>;
+}
+
+export interface IIntakeCommandRepository {
+  createIntake(payload: IQuickIntakePayload, severityId?: number): Promise<number>; // Returns new ID
+  updateIntake(id: number, payload: Partial<Record<string, unknown>>): Promise<void>;
 }
 
 export interface IIntakeAttachmentRepository {
   getAttachmentsForIntake(intakeId: number): Promise<readonly IIntakeAttachment[]>;
+  uploadIntakeAttachment(intakeId: number, file: File, fileName: string): Promise<void>;
 }
 
 export interface IIntakeLogRepository {
   getNotificationLogs(intakeId?: number): Promise<readonly INotificationLog[]>;
   getIntegrationLogs(): Promise<readonly IIntakeIntegrationLog[]>;
   retryIntegrationSync(channelId: number): Promise<void>;
+  addNotificationLog(payload: Partial<INotificationLog>): Promise<void>;
 }

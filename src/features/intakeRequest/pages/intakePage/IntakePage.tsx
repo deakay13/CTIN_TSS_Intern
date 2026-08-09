@@ -78,12 +78,10 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
             statusCounts={vm.statusCounts}
             selectedSource={vm.selectedSource}
             onSelectSource={vm.setSelectedSource}
-            selectedSeverity={vm.selectedSeverity}
-            onSelectSeverity={vm.setSelectedSeverity}
-            fromDate={vm.fromDate}
-            onFromDateChange={vm.setFromDate}
-            toDate={vm.toDate}
-            onToDateChange={vm.setToDate}
+            selectedLevel={vm.selectedLevel}
+            onSelectLevel={vm.setSelectedLevel}
+            dateRange={vm.dateRange}
+            onDateRangeChange={vm.setDateRange}
             searchKeyword={vm.searchKeyword}
             onSearchChange={vm.setSearchKeyword}
             onResetFilters={vm.resetFilters}
