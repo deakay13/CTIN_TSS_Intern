@@ -147,22 +147,18 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
     <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
       <div aria-label="Tóm tắt nguy cơ vi phạm SLA" className={styles.slaRiskSummary} role="group">
         <div aria-label={`Đã vi phạm SLA: ${summary.breached}`} className={`${styles.slaRiskSummaryCard} ${styles.slaRiskSummaryBreached}`} data-sla-risk-summary="breached" data-summary-count={summary.breached}>
-          <Icon aria-hidden iconName="Warning" />
           <span className={styles.slaRiskSummaryValue}>{summary.breached}</span>
           <span className={styles.slaRiskSummaryLabel}>Đã vi phạm SLA</span>
         </div>
         <div aria-label={`Có nguy cơ: ${summary.atRisk}`} className={`${styles.slaRiskSummaryCard} ${styles.slaRiskSummaryRisk}`} data-sla-risk-summary="at-risk" data-summary-count={summary.atRisk}>
-          <Icon aria-hidden iconName="Warning" />
           <span className={styles.slaRiskSummaryValue}>{summary.atRisk}</span>
           <span className={styles.slaRiskSummaryLabel}>Có nguy cơ</span>
         </div>
         <div aria-label={`Nghiêm trọng: ${summary.critical}`} className={`${styles.slaRiskSummaryCard} ${styles.slaRiskSummaryCritical}`} data-sla-risk-summary="critical" data-summary-count={summary.critical}>
-          <Icon aria-hidden iconName="Warning" />
           <span className={styles.slaRiskSummaryValue}>{summary.critical}</span>
           <span className={styles.slaRiskSummaryLabel}>Nghiêm trọng</span>
         </div>
         <div aria-label={`Chưa phân công: ${summary.unassigned}`} className={`${styles.slaRiskSummaryCard} ${styles.slaRiskSummaryUnassigned}`} data-sla-risk-summary="unassigned" data-summary-count={summary.unassigned}>
-          <Icon aria-hidden iconName="Contact" />
           <span className={styles.slaRiskSummaryValue}>{summary.unassigned}</span>
           <span className={styles.slaRiskSummaryLabel}>Chưa phân công</span>
         </div>

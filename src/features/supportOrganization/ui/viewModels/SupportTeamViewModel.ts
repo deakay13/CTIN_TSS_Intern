@@ -31,6 +31,7 @@ export class SupportTeamViewModel {
   public teamMembers: ITeamMember[] = [];
   public currentTeamScopes: ITeamScope[] = [];
   public availableEmployees: ITssEmployee[] = [];
+  public allMembers: ITeamMember[] = [];
   public searchQuery: string = '';
   public regionFilter: string = 'ALL';
   public statusFilter: string = 'ALL';
@@ -38,6 +39,9 @@ export class SupportTeamViewModel {
   public isSaving: boolean = false;
   public isLoading: boolean = false;
   public errorMessage: string | undefined = undefined;
+  public teamCodeError: string | undefined = undefined;
+  public teamNameError: string | undefined = undefined;
+  public primaryLeaderError: string | undefined = undefined;
   public scopeErrorMessage: string | undefined = undefined;
   public successMessage: string | undefined = undefined;
 
@@ -82,10 +86,14 @@ export class SupportTeamViewModel {
   public async loadData(): Promise<void> {
     this.isLoading = true;
     this.errorMessage = undefined;
+    this.clearValidationErrors();
     try {
       this.teams = await this.service.getAllTeams();
       this.sortTeamsByModifiedDate();
       this.availableEmployees = await this.service.getAllTssEmployees();
+      if (typeof this.service.getAllMembers === 'function') {
+        this.allMembers = await this.service.getAllMembers();
+      }
       if (this.selectedTeamId) {
         await this.selectTeam(this.selectedTeamId);
       }
@@ -126,6 +134,7 @@ export class SupportTeamViewModel {
     this.selectedTeamId = teamId;
     this.errorMessage = undefined;
     this.successMessage = undefined;
+    this.clearValidationErrors();
 
     if (!teamId) {
       this.selectedTeam = null;
@@ -194,6 +203,7 @@ export class SupportTeamViewModel {
     this.isEditing = true;
     this.errorMessage = undefined;
     this.successMessage = undefined;
+    this.clearValidationErrors();
     this.resetFormData();
   }
 
@@ -210,8 +220,18 @@ export class SupportTeamViewModel {
     };
   }
 
+  public clearValidationErrors(): void {
+    this.teamCodeError = undefined;
+    this.teamNameError = undefined;
+    this.primaryLeaderError = undefined;
+  }
+
   public setFormData(patch: Partial<ISupportTeamFormData>): void {
     this.formData = { ...this.formData, ...patch };
+    // Clear field-specific errors when user modifies the field
+    if (patch.teamCode !== undefined) this.teamCodeError = undefined;
+    if (patch.teamName !== undefined) this.teamNameError = undefined;
+    if (patch.primaryLeaderId !== undefined) this.primaryLeaderError = undefined;
   }
 
   public setSearchQuery(query: string): void {
@@ -229,14 +249,38 @@ export class SupportTeamViewModel {
   public async saveTeam(): Promise<boolean> {
     this.errorMessage = undefined;
     this.successMessage = undefined;
+    this.clearValidationErrors();
 
-    if (!this.formData.teamCode.trim() || !this.formData.teamName.trim()) {
-      this.errorMessage = 'Mã nhóm và Tên nhóm không được để trống.';
-      return false;
+    let hasValidationError = false;
+
+    if (!this.formData.teamCode.trim()) {
+      this.teamCodeError = 'Mã nhóm không được để trống.';
+      hasValidationError = true;
+    }
+    
+    if (!this.formData.teamName.trim()) {
+      this.teamNameError = 'Tên nhóm không được để trống.';
+      hasValidationError = true;
     }
 
     if (!this.formData.primaryLeaderId) {
-      this.errorMessage = 'Vui lòng chọn Trưởng nhóm chính.';
+      this.primaryLeaderError = 'Vui lòng chọn Trưởng nhóm chính.';
+      hasValidationError = true;
+    }
+
+    if (this.formData.teamCode.trim()) {
+      const normalizedNewCode = this.formData.teamCode.trim().toLowerCase();
+      const isDuplicateCode = this.teams.some(team => 
+        (team.teamCode || '').toLowerCase() === normalizedNewCode &&
+        team.id !== this.selectedTeamId
+      );
+      if (isDuplicateCode) {
+        this.teamCodeError = `Mã nhóm "${this.formData.teamCode.trim()}" đã tồn tại.`;
+        hasValidationError = true;
+      }
+    }
+
+    if (hasValidationError) {
       return false;
     }
 
@@ -416,10 +460,8 @@ export class SupportTeamViewModel {
         }
       }
 
-      if (this.regionFilter && this.regionFilter !== 'ALL' && this.regionFilter !== 'All') {
-        if (t.region !== this.regionFilter) {
-          return false;
-        }
+      if (!isRegionMatch(t.region, this.regionFilter)) {
+        return false;
       }
 
       if (this.statusFilter && this.statusFilter !== 'ALL') {

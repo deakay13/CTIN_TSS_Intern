@@ -75,6 +75,16 @@ export class SupportTeamRepositoryMock implements ISupportTeamRepository {
       modifiedDate: '2026-01-07T00:00:00Z',
     },
     {
+      id: 'team-net-hn',
+      teamCode: 'TEAM_NET_HN',
+      teamName: 'Đội Hạ tầng Mạng Hà Nội',
+      region: TEAM_REGIONS.NORTH,
+      description: 'Đội hỗ trợ hạ tầng mạng khu vực Hà Nội',
+      status: 'Active',
+      createdDate: '2026-01-08T00:00:00Z',
+      modifiedDate: '2026-01-08T00:00:00Z',
+    },
+    {
       id: 'team-app-hn',
       teamCode: 'TEAM_APP_HN',
       teamName: 'Đội Hỗ trợ Phần mềm Doanh nghiệp',

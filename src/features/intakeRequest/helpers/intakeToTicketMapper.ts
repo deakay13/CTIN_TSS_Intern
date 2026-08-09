@@ -58,7 +58,7 @@ export function mapIntakeToTicketForm(intake: IIntakeRequest): Partial<ITicketFo
     description: stripHtml(intake.bodyOriginal || intake.content || ""),
     requesterName: intake.senderName,
     requesterEmail: intake.senderEmail,
-    source: intake.source,
+    source: (intake.source as "Email" | "Phone" | "Portal" | "Hotline" | "Teams" | "Zalo" | "Chat") || "Email",
     severityId: toOptionalNumber(intake.severityId),
     customerId: toOptionalNumber(intake.suggestedCustomerId),
     supportProjectId: toOptionalNumber(intake.suggestedProjectId),

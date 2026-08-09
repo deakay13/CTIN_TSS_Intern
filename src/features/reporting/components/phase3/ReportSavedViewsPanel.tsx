@@ -1,11 +1,12 @@
-import { DefaultButton, MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
+import { MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
 import * as React from "react";
 
-import { EmptyState, Modal } from "@core";
+import { EditButton, EmptyState, Modal, ViewButton } from "@core";
 
 import type { IReportSavedView } from "../../domain/models/ReportSavedView";
 import type { IReportSavedViewsVM } from "../../viewmodels/useReportSavedViewsVM";
 import ReportSavedViewForm, { type ReportSavedViewLayoutMode } from "./ReportSavedViewForm";
+import { ReportSavedViewSummaryModal } from "./ReportSavedViewSummaryModal";
 import styles from "./ReportPhase3.module.scss";
 
 export interface IReportSavedViewsPanelProps {
@@ -115,15 +116,33 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
                   {isShared && <span className={styles.sharedBadge}>Đã chia sẻ</span>}
                 </Stack>
                 <Stack horizontal tokens={{ childrenGap: 6 }} verticalAlign="center">
-                  <DefaultButton disabled={isSaving} onClick={() => { void vm.open(view); }} text="Mở" />
-                  {owner && <DefaultButton disabled={isSaving} onClick={() => vm.beginEdit(view)} text="Sửa" />}
-                  {owner && vm.canShare && <DefaultButton disabled={isSaving} onClick={() => vm.beginEdit(view)} text="Chia sẻ" />}
+                  <ViewButton
+                    className={styles.viewIconButton}
+                    disabled={isSaving}
+                    onClick={() => { void vm.open(view); }}
+                    title="Mở bộ lọc"
+                    aria-label="Mở bộ lọc"
+                    variant="icon"
+                    size="medium"
+                  />
+                  {owner && (
+                    <EditButton
+                      className={styles.editIconButton}
+                      disabled={isSaving}
+                      onClick={() => vm.beginEdit(view)}
+                      title="Sửa bộ lọc"
+                      aria-label="Sửa bộ lọc"
+                      variant="icon"
+                      size="medium"
+                    />
+                  )}
                 </Stack>
               </Stack>
             </li>
           );
         })}
       </Stack>
+      <ReportSavedViewSummaryModal view={vm.viewSummary} onClose={vm.closeViewSummary} />
     </section>
   );
 };

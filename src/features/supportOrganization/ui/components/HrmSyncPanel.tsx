@@ -119,7 +119,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
   const [isMaximized, setIsMaximized] = React.useState<boolean>(false);
   const [selectedHrmIds, setSelectedHrmIds] = React.useState<Set<string>>(new Set());
 
-  const [successMessage, setSuccessMessage] = React.useState<React.ReactNode | undefined>(undefined);
   const [recentlyUpdatedIds, setRecentlyUpdatedIds] = React.useState<
     Record<string, { roleName: string; timestamp: number }>
   >({});
@@ -140,7 +139,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
 
   const handleAllocate = async (employeeId: string) => {
     const role = TSS_ROLES.EMPLOYEE;
-    setSuccessMessage(undefined);
     console.log(
       '[HrmSyncPanel] handleAllocate:CLICK',
       JSON.stringify({
@@ -167,25 +165,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
           [employeeId]: { roleName: roleTitle, timestamp: Date.now() },
         }));
         const principalEmail = empObj?.email || empObj?.upn || employeeId;
-
-        // @ts-ignore
-        setSuccessMessage(
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>✓ Đã thêm nhân sự {empName} thành công.</span>
-            {onSuggestRbac && (
-              <span
-                style={{ cursor: 'pointer', color: '#0078d4', fontWeight: 600, textDecoration: 'underline' }}
-                onClick={() => {
-                  onSuggestRbac(principalEmail, '');
-                  // @ts-ignore
-                  setSuccessMessage(undefined);
-                }}
-              >
-                Tiếp tục cấu hình Phạm vi Dữ liệu (RBAC) ➔
-              </span>
-            )}
-          </div>
-        );
       }
     } finally {
       console.log(
@@ -203,7 +182,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
   const handleBulkAllocate = async () => {
     const selectedList = Array.from(selectedHrmIds);
     if (selectedList.length === 0) return;
-    setSuccessMessage(undefined);
 
     console.log(
       '[HrmSyncPanel] handleBulkAllocate:CLICK',
@@ -248,9 +226,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
         setAllocatedIds((prev) => ({ ...prev, ...allocMap }));
         setRecentlyUpdatedIds((prev) => ({ ...prev, ...updatedMap }));
         setSelectedHrmIds(new Set());
-        setSuccessMessage(
-          `✓ Đã cập nhật thành công vai trò "${roleTitle}" cho ${successCount} nhân sự được chọn.`
-        );
       }
     } finally {
       console.log(
@@ -498,6 +473,7 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
     <Panel
       isOpen={isOpen}
       onDismiss={handleDismiss}
+      isLightDismiss={true}
       type={PanelType.custom}
       customWidth={isMaximized ? '96vw' : '760px'}
       className="hrm-sync-panel"
@@ -607,16 +583,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
           </MessageBar>
         )}
 
-        {successMessage && (
-          <MessageBar
-            messageBarType={MessageBarType.success}
-            isMultiline={false}
-            onDismiss={() => setSuccessMessage(undefined)}
-          >
-            {successMessage}
-          </MessageBar>
-        )}
-
         <SearchBox
           placeholder="Nhập tên, mã nhân sự hoặc email để tìm kiếm từ HRM..."
           value={viewModel.hrmSearchQuery}
@@ -697,7 +663,21 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
             boxShadow: '0 1px 2px rgba(0, 0, 0, 0.02)',
           }}
         >
-          {viewModel.hrmResults.length === 0 && !viewModel.isSearchingHrm ? (
+          {viewModel.hrmSearchError ? (
+            <div style={{ padding: '36px 16px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+              <Icon iconName="WifiWarning" style={{ fontSize: '28px', marginBottom: '12px', color: '#d03050', display: 'block' }} />
+              <div style={{ fontWeight: 700, color: '#a4262c', fontSize: '15px' }}>Lỗi kết nối hoặc HRM không phản hồi</div>
+              <div style={{ fontSize: '13px', color: '#64748b', marginTop: '6px', marginBottom: '16px' }}>
+                Hệ thống không thể lấy dữ liệu nhân sự lúc này. Vui lòng kiểm tra lại đường truyền hoặc thử lại sau.
+              </div>
+              <PrimaryButton
+                text="Thử lại"
+                iconProps={{ iconName: 'Refresh' }}
+                onClick={() => handleSearch(null, viewModel.hrmSearchQuery)}
+                styles={{ root: { borderRadius: '6px' } }}
+              />
+            </div>
+          ) : viewModel.hrmResults.length === 0 && !viewModel.isSearchingHrm ? (
             <div style={{ padding: '36px 16px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
               <Icon iconName="SearchIssue" style={{ fontSize: '28px', marginBottom: '8px', color: '#94a3b8', display: 'block' }} />
               <div style={{ fontWeight: 600, color: '#334155' }}>Không tìm thấy nhân sự phù hợp</div>

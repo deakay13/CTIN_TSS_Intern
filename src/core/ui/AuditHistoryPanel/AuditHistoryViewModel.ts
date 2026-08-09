@@ -1,10 +1,11 @@
 import { AuditService } from '../../audit/services/AuditService';
-import { IAuditVersion } from '../../audit/models/IAuditVersion';
+import { IAuditVersionViewModel } from '../../audit/models/IAuditVersion';
+import { AuditHistoryMapper } from '../../audit/mappers/AuditHistoryMapper';
 
 export class AuditHistoryViewModel {
   public isOpen: boolean = false;
   public isLoading: boolean = false;
-  public versions: IAuditVersion[] = [];
+  public versions: IAuditVersionViewModel[] = [];
   public errorMessage: string | null = null;
   public listName: string = '';
   public itemId: number = 0;
@@ -25,7 +26,8 @@ export class AuditHistoryViewModel {
   public async open(
     listName: string,
     itemId: number,
-    entityTitle?: string
+    entityTitle?: string,
+    fieldDictionary?: Record<string, string>
   ): Promise<void> {
     this.listName = listName;
     this.itemId = itemId;
@@ -36,7 +38,7 @@ export class AuditHistoryViewModel {
 
     try {
       const result = await this.auditService.getAuditHistory(listName, itemId);
-      this.versions = result.versions;
+      this.versions = AuditHistoryMapper.computeVersionChanges(result.versions, fieldDictionary);
     } catch (err: any) {
       this.errorMessage = err instanceof Error ? err.message : String(err);
       this.versions = [];

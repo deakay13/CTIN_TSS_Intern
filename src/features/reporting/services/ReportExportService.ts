@@ -82,7 +82,6 @@ export class ReportExportService {
 
   public constructor(
     private readonly dataset: IReportExportDatasetPort,
-    private readonly csvWriter: IReportExportWriter,
     private readonly excelWriter: IReportExportWriter,
     private readonly assertExportAllowed: ReportExportPermissionAssertion,
     private readonly maximumSynchronousRows: number | undefined,
@@ -183,7 +182,7 @@ export class ReportExportService {
         throw new Error("REPORT_EXPORT_PRINT_FAILED");
       }
     }
-    const writer = request.format === "csv" ? this.csvWriter : this.excelWriter;
+    const writer = this.excelWriter;
     let artifact: IReportExportArtifact;
     try {
       artifact = await writer.write(request.reportType, dataset);

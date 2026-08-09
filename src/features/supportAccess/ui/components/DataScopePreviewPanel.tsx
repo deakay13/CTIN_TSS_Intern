@@ -219,7 +219,7 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
       type={PanelType.custom}
       customWidth={isMaximized ? '96vw' : '640px'}
       className="data-scope-preview-panel"
-      isBlocking={false}
+      isLightDismiss
       hasCloseButton={false}
       elementToFocusOnDismiss={focusTarget}
       onRenderHeader={() => (
@@ -302,7 +302,7 @@ export const DataScopePreviewPanel: React.FC<IDataScopePreviewPanelProps> = ({
             <Stack tokens={{ childrenGap: 8 }}>
               <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Đã tải {preview.items.length} Ticket phù hợp</h4>
               {!preview.isLoading && canQuery && preview.items.length === 0 && !preview.errorMessage && <Text variant="small">Không có Ticket thật phù hợp.</Text>}
-              {isMobile ? <Stack tokens={{ childrenGap: 8 }}>{preview.items.map((ticket) => <TicketCard key={String(ticket.id)} ticket={ticket} testUserEmail={testUserEmail} />)}</Stack> : <div style={{ overflowX: 'auto', maxWidth: '100%' }}><DetailsList items={[...preview.items]} columns={columns} selectionMode={SelectionMode.none} compact /></div>}
+              {isMobile ? <Stack tokens={{ childrenGap: 8 }}>{preview.items.map((ticket) => <TicketCard key={String(ticket.id)} ticket={ticket} testUserEmail={testUserEmail} />)}</Stack> : <div className="custom-scrollbar" style={{ overflowX: 'auto', maxWidth: '100%' }}><DetailsList items={[...preview.items]} columns={columns} selectionMode={SelectionMode.none} compact /></div>}
               {preview.hasMore && <PrimaryButton text="Tải thêm" onClick={preview.loadMore} disabled={preview.isLoading || !canQuery} styles={{ root: { alignSelf: 'flex-start', boxShadow: '0 1px 3px rgba(0, 120, 212, 0.3)' } }} />}
             </Stack>
           </>

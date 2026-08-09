@@ -24,6 +24,8 @@ export interface ISidePanelProps {
   onCloseAttempt?: () => void;
   /** Children content for panel body */
   children: React.ReactNode;
+  /** Whether to show a fullscreen toggle button in the header */
+  allowFullscreen?: boolean;
 }
 
 export const SidePanel: React.FC<ISidePanelProps> = ({
@@ -36,9 +38,11 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
   isBlocking = false,
   onCloseAttempt,
   children,
+  allowFullscreen = false,
 }) => {
   const [isClosing, setIsClosing] = React.useState(false);
   const [shouldRender, setShouldRender] = React.useState(isOpen);
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
   const panelRef = React.useRef<HTMLDivElement>(null);
   const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
   const prevIsOpenRef = React.useRef(isOpen);
@@ -51,6 +55,7 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
     if (isOpen && !prevIsOpenRef.current) {
       setShouldRender(true);
       setIsClosing(false);
+      setIsFullscreen(false);
       // iOS Safari fix: position:fixed prevents momentum scroll on background
       scrollYRef.current = window.pageYOffset || document.documentElement.scrollTop;
       document.body.style.overflow = "hidden";
@@ -165,7 +170,7 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
     wide: styles.wide,
     "extra-wide": (styles as Record<string, string>)["extraWide"] || styles.wide,
   };
-  const widthClass = widthClassMap[width] || styles.medium;
+  const widthClass = isFullscreen ? styles.fullscreen : (widthClassMap[width] || styles.medium);
 
   const panelContent = (
     <div
@@ -190,26 +195,50 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
               )}
               {title}
             </h2>
-            <button
-              className={styles.closeButton}
-              onClick={handleClose}
-              aria-label="Đóng"
-              type="button"
-            >
-              <Icon iconName="Cancel" />
-            </button>
+            <div style={{ display: "flex", gap: "4px" }}>
+              {allowFullscreen && (
+                <button
+                  className={styles.closeButton}
+                  onClick={() => setIsFullscreen(!isFullscreen)}
+                  aria-label={isFullscreen ? "Thu nhỏ" : "Phóng to"}
+                  type="button"
+                >
+                  <Icon iconName={isFullscreen ? "BackToWindow" : "FullScreen"} />
+                </button>
+              )}
+              <button
+                className={styles.closeButton}
+                onClick={handleClose}
+                aria-label="Đóng"
+                type="button"
+              >
+                <Icon iconName="Cancel" />
+              </button>
+            </div>
           </div>
         ) : (
           <div className={styles.panelHeader}>
             <div />
-            <button
-              className={styles.closeButton}
-              onClick={handleClose}
-              aria-label="Đóng"
-              type="button"
-            >
-              <Icon iconName="Cancel" />
-            </button>
+            <div style={{ display: "flex", gap: "4px" }}>
+              {allowFullscreen && (
+                <button
+                  className={styles.closeButton}
+                  onClick={() => setIsFullscreen(!isFullscreen)}
+                  aria-label={isFullscreen ? "Thu nhỏ" : "Phóng to"}
+                  type="button"
+                >
+                  <Icon iconName={isFullscreen ? "BackToWindow" : "FullScreen"} />
+                </button>
+              )}
+              <button
+                className={styles.closeButton}
+                onClick={handleClose}
+                aria-label="Đóng"
+                type="button"
+              >
+                <Icon iconName="Cancel" />
+              </button>
+            </div>
           </div>
         )}
 

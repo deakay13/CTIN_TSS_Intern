@@ -192,10 +192,12 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
                 target={inputRef.current}
                 onDismiss={() => setIsDropdownOpen(false)}
                 directionalHint={DirectionalHint.bottomLeftEdge}
+                directionalHintFixed={true}
                 isBeakVisible={false}
                 gapSpace={4}
                 preventDismissOnScroll={true}
                 setInitialFocus={false}
+                calloutMaxHeight={260}
                 calloutWidth={inputRef.current.clientWidth || 320}
                 className="adm-dropdown-callout"
                 styles={{
@@ -204,13 +206,14 @@ const MembersPicker: React.FC<IMembersPickerProps> = ({
                     borderRadius: '8px',
                     boxShadow: '0 10px 25px rgba(15, 23, 42, 0.18)',
                     border: '1px solid #cbd5e1',
-                    maxHeight: '240px',
-                    overflowY: 'auto',
+                    overflow: 'hidden',
                     backgroundColor: '#ffffff',
+                    display: 'flex',
+                    flexDirection: 'column'
                   },
                 }}
               >
-                <div style={{ padding: '4px 0' }}>
+                <div className={styles.optionsList} style={{ position: 'relative', top: 'auto', left: 'auto', right: 'auto', boxShadow: 'none', border: 'none', maxHeight: '100%' }}>
                   {isLoading ? (
                     <div className={styles.memberSuggestionLoading}>Đang tải người dùng...</div>
                   ) : (

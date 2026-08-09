@@ -12,7 +12,7 @@ import type {
   TicketSlaLifecycleState,
 } from "../../models/ITicketSlaLifecycle";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
-import { slaStateLabel } from "../SlaUiLabels";
+import { slaEventTypeLabel, slaStateLabel } from "../SlaUiLabels";
 import { SlaControlPanel } from "../events/SlaControlPanel";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import { SlaOverflowActions } from "../SlaOverflowActions";
@@ -124,12 +124,6 @@ export const SlaEventsSection: React.FC<{
     from,
     to,
   ]);
-  const eventPagination = usePagination(events, 10, [
-    keyword,
-    state,
-    from,
-    to,
-  ]);
 
   const runTicketCommand = async (
     command: () => Promise<boolean>,
@@ -207,6 +201,7 @@ export const SlaEventsSection: React.FC<{
               </div>
               <div className={styles.catalogActions}>
                 <SearchBox
+                  className={styles.eventSearch}
                   placeholder="Tìm ticket, actor, chi tiết..."
                   value={keyword}
                   onChange={setKeyword}
@@ -309,6 +304,15 @@ export const SlaEventsSection: React.FC<{
                   <ActionButton iconName="Cancel" label="Đóng" onClick={() => setActivePage(undefined)} variant="ghost" />
                   <div className={styles.slaEventPanelFooterActions}>
                     <ActionButton disabled={!vm.canOperateSla || isResolved} iconName="Play" label="Chạy SLA monitor" onClick={() => runTicketCommand(vm.monitorTicket, "SLA monitor đã cập nhật trạng thái.")} variant="ghost" />
+                    {vm.canRecalculateSla && (
+                      <ActionButton
+                        disabled={isResolved || !!vm.ticketSla.snapshot.activePause}
+                        iconName="Refresh"
+                        label="Tính lại SLA"
+                        onClick={() => setShowRecalculation(true)}
+                        variant="ghost"
+                      />
+                    )}
                     <ActionButton disabled={!vm.canOperateSla || isResolved || !!vm.ticketSla.snapshot.actuals.firstResponseAt} iconName="CheckMark" label={vm.ticketSla.snapshot.actuals.firstResponseAt ? "Đã ghi phản hồi đầu tiên" : "Ghi phản hồi đầu tiên"} onClick={() => runTicketCommand(vm.recordFirstResponse, "Đã ghi phản hồi đầu tiên.")} variant="ghost" />
                     <ActionButton disabled={!vm.canOperateSla || !!vm.ticketSla.snapshot.actuals.resolvedAt} iconName="Completed" label={vm.ticketSla.snapshot.actuals.resolvedAt ? "Ticket đã hoàn tất" : "Hoàn tất Ticket"} onClick={() => runTicketCommand(vm.resolveTicket, "Đã ghi mốc hoàn tất Ticket.")} variant="full" />
                   </div>
@@ -375,11 +379,11 @@ export const SlaEventsSection: React.FC<{
 
                                 {events.length > 0 && (
                                   <ol className={styles.timeline}>
-                                    {eventPagination.paginatedItems.map((event) => (
+                                    {events.map((event) => (
                                       <li key={event.eventKey}>
                                         <span className={styles.timelineDot} />
                                         <div>
-                                          <strong>{event.type}</strong>
+                                          <strong>{slaEventTypeLabel(event.type)}</strong>
                                           <p>{event.ticketCode} · {event.actor}</p>
                                           <time>{event.occurredAt.toLocaleString()}</time>
                                         </div>
@@ -396,16 +400,6 @@ export const SlaEventsSection: React.FC<{
                                     ))}
                                   </ol>
                                 )}
-                                <PaginationControls
-                                  currentPage={eventPagination.currentPage}
-                                  onPageChange={eventPagination.setCurrentPage}
-                                  onPageSizeChange={eventPagination.setPageSize}
-                                  pageSize={eventPagination.pageSize}
-                                  pageSizeOptions={[10, 20, 50]}
-                                  totalItems={events.length}
-                                  totalPages={eventPagination.totalPages}
-                                  unit="sự kiện"
-                                />
           </SidePanel>
         </div>
       </section>
@@ -423,14 +417,14 @@ export const SlaEventsSection: React.FC<{
         isOpen={!!selectedEvent}
         onClose={() => setSelectedEvent(undefined)}
         size="medium"
-        title="Chi tiết SLA Event"
+        title="Chi tiết sự kiện SLA"
       >
         {selectedEvent && (
           <SlaReviewGrid items={[
-            { label: "Event key", value: selectedEvent.eventKey },
+            { label: "Mã sự kiện", value: selectedEvent.eventKey },
             {
               label: "Loại / trạng thái",
-              value: `${selectedEvent.type} / ${slaStateLabel(selectedEvent.state)}`,
+              value: `${slaEventTypeLabel(selectedEvent.type)} / ${slaStateLabel(selectedEvent.state)}`,
             },
             {
               label: "Ticket / Project",

@@ -36,6 +36,24 @@ describe('ActiveMemberPolicy', () => {
     expect(result.errorMessage).toBeUndefined();
   });
 
+  it('should pass validation when a Person field provides the employee email instead of EmployeeKey', () => {
+    const members: ITeamMember[] = [
+      {
+        id: 'tm-1',
+        teamId: 'team-1',
+        employeeId: activeEmployee.email,
+        roleInTeam: 'Member',
+        status: 'Active',
+        joinedDate: '2026-01-01',
+      },
+    ];
+
+    const result = ActiveMemberPolicy.validate(members, [activeEmployee]);
+
+    expect(result.isValid).toBe(true);
+    expect(result.errorMessage).toBeUndefined();
+  });
+
   it('should fail validation when employee does not exist in TSS', () => {
     const members: ITeamMember[] = [
       {

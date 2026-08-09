@@ -10,7 +10,7 @@ import {
   MessageBarType,
   Icon,
 } from '@fluentui/react';
-import { Modal, ModalPrimaryButton, ModalSecondaryButton } from '@core/ui';
+import { Modal, ModalPrimaryButton, ModalSecondaryButton, useToast } from '@core/ui';
 import { ROUTING_PRIORITY_SUGGESTIONS } from '../../constants';
 import { ITeamScope, ScopeType } from '../../domain/models/TeamScope';
 import { RoutingPriorityPolicy } from '../../domain/policies/RoutingPriorityPolicy';
@@ -134,17 +134,19 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
 }) => {
   const [scopeType, setScopeType] = React.useState<ScopeType>('Project');
   const [scopeValueKey, setScopeValueKey] = React.useState<string>('');
+  const [scopeValueError, setScopeValueError] = React.useState<string | undefined>();
   const [priorityInput, setPriorityInput] = React.useState<string>('10');
   const [priorityError, setPriorityError] = React.useState<string | undefined>();
   const priorityWasEditedRef = React.useRef<boolean>(false);
   const [isActive, setIsActive] = React.useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = React.useState<string | undefined>(undefined);
+
+  const toast = useToast();
 
   React.useEffect(() => {
     if (isOpen) {
-      setErrorMessage(undefined);
       setPriorityError(undefined);
+      setScopeValueError(undefined);
       setIsSubmitting(false);
       if (initialScope) {
         setScopeType(initialScope.scopeType);
@@ -163,17 +165,25 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   }, [isOpen, initialScope]);
 
   const handleSave = async () => {
-    setErrorMessage(undefined);
     const parsedPriority = Number(priorityInput);
     const nextPriorityError = RoutingPriorityPolicy.getError(parsedPriority);
+    let hasError = false;
+
     if (nextPriorityError) {
       setPriorityError(nextPriorityError);
-      return;
+      hasError = true;
+    } else {
+      setPriorityError(undefined);
     }
-    setPriorityError(undefined);
 
     if (scopeType !== 'Default' && !scopeValueKey.trim()) {
-      setErrorMessage('Vui lòng nhập Mã giá trị cho loại phạm vi đã chọn.');
+      setScopeValueError('Vui lòng nhập Mã giá trị cho loại phạm vi đã chọn.');
+      hasError = true;
+    } else {
+      setScopeValueError(undefined);
+    }
+
+    if (hasError) {
       return;
     }
 
@@ -190,7 +200,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setErrorMessage(msg);
+      toast.error(msg, { title: 'Lỗi' });
     } finally {
       setIsSubmitting(false);
     }
@@ -221,12 +231,6 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
           <span style={{ fontSize: '12px', color: '#64748b' }}>Đang áp dụng cho Nhóm hỗ trợ: </span>
           <strong style={{ fontSize: '13px', color: '#0f172a' }}>{teamCode}</strong>
         </div>
-
-        {errorMessage && (
-          <MessageBar messageBarType={MessageBarType.error} onDismiss={() => setErrorMessage(undefined)}>
-            {errorMessage}
-          </MessageBar>
-        )}
 
         <Dropdown
           aria-label="Loại phạm vi"
@@ -288,8 +292,12 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
               required
               value={scopeValueKey}
               placeholder={PLACEHOLDER_BY_SCOPE[scopeType]}
+              errorMessage={scopeValueError}
               styles={FORM_TEXT_FIELD_STYLES}
-              onChange={(_, val) => setScopeValueKey(val ? val.toUpperCase() : '')}
+              onChange={(_, val) => {
+                setScopeValueKey(val ? val.toUpperCase() : '');
+                if (scopeValueError) setScopeValueError(undefined);
+              }}
             />
             <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }} style={{ marginTop: '4px' }}>
               <Icon iconName="Lightbulb" style={{ fontSize: 12, color: '#d97706' }} />

@@ -54,7 +54,7 @@ export class SharePointAuditRepository
     }
 
     const sanitizedTitle = this.sanitizeListTitle(listName);
-    const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${sanitizedTitle}')/items(${itemId})/versions?$select=VersionLabel,Created,Editor/Title,Editor/EMail,FieldValuesAsText&$expand=Editor&$orderby=VersionLabel desc`;
+    const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${sanitizedTitle}')/items(${itemId})/versions?$select=*,Editor/Title,Editor/EMail&$expand=Editor&$orderby=VersionLabel desc`;
 
     console.log(
       "[TSS_AUDIT_FETCH_START]",
@@ -193,17 +193,56 @@ export class SharePointAuditRepository
     const createdByEmail: string =
       item.Editor?.EMail ?? item.Editor?.Email ?? item.Editor?.eMail ?? "";
 
-    const rawFields = item.FieldValuesAsText ?? {};
+    const rawFields = item.FieldValuesAsText ?? item;
     const fields: Record<string, string | null> = {};
+
+    const systemFields = new Set([
+      "Editor", "Created", "Modified", "VersionLabel", "VersionId", "IsCurrentVersion", 
+      "ID", "Id", "ContentTypeId", "OData__UIVersionString", "Attachments", "GUID", 
+      "AuthorId", "EditorId", "FileSystemObjectType", "ServerRedirectedEmbedUri", 
+      "ServerRedirectedEmbedUrl", "ComplianceAssetId", "OData__ColorTag", 
+      "ItemChildCount", "FolderChildCount",
+      "owshiddenversion", "WorkflowVersion", "Order", "FileRef", "FileDirRef", 
+      "FSObjType", "SortBehavior", "FileLeafRef", "UniqueId", "ParentUniqueId", 
+      "SyncClientId", "ProgId", "ScopeId", "MetaInfo", "Restricted", "OriginatorId", 
+      "NoExecute", "ContentVersion", "AccessPolicy", "AppAuthor", "AppEditor", "Author", 
+      "File_x005f_x0020_x005f_Type", "InstanceID", "WorkflowInstanceID", 
+      "Last_x005f_x0020_x005f_Modified", "Created_x005f_x0020_x005f_Date"
+    ]);
 
     if (typeof rawFields === "object" && rawFields !== null) {
       for (const key of Object.keys(rawFields)) {
-        if (!key.startsWith("__") && !key.startsWith("odata.")) {
+        if (
+          !key.startsWith("__") && 
+          !key.startsWith("odata.") &&
+          !key.startsWith("@odata.") &&
+          !key.startsWith("OData__x005f_") &&
+          !key.startsWith("SMTotal") &&
+          !key.startsWith("SMLast") &&
+          !systemFields.has(key)
+        ) {
           const val = rawFields[key];
-          fields[key] = val !== undefined && val !== null ? String(val) : null;
+          if (val === undefined || val === null || val === "") {
+            fields[key] = null;
+          } else if (typeof val === "object") {
+            // Nếu là mảng
+            if (Array.isArray(val)) {
+              fields[key] = val.map(v => typeof v === "object" ? (v.LookupValue || v.Label || v.Title || JSON.stringify(v)) : String(v)).join("; ");
+            } else {
+              // Nếu là object đơn
+              fields[key] = val.LookupValue || val.Label || val.Title || JSON.stringify(val);
+            }
+          } else {
+            fields[key] = String(val);
+          }
         }
       }
     }
+
+    console.log(`[DEBUG] mapped version ${versionLabel}`, {
+      rawItem: item,
+      extractedFields: fields
+    });
 
     return {
       versionLabel,

@@ -34,3 +34,4 @@ export * from "./page/PageLayout";
 export * from "./page/PageState";
 export * from "./AuditHistoryPanel";
 
+export * from "./table";

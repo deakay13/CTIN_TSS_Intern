@@ -8,8 +8,6 @@ import {
   DetailsList,
   SelectionMode,
   IColumn,
-  MessageBar,
-  MessageBarType,
   Spinner,
   SpinnerSize,
   Icon,
@@ -20,6 +18,7 @@ import { ITssEmployee } from '../../domain/models';
 import { TSS_ROLES } from '../../constants';
 import { HrmSyncPanel } from './HrmSyncPanel';
 import { useIsMobile } from '@core/hooks';
+import { useToast } from '@core/ui/Toast';
 import { TssEmployeeCardList } from './TssEmployeeCardList';
 import type { PermissionSet, PermissionAssignment } from '../../../supportAccess/domain/models';
 
@@ -76,6 +75,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
   onOpenSyncPanel,
 }) => {
   const isMobile = useIsMobile();
+  const toast = useToast();
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
 
   React.useEffect(() => {
@@ -123,6 +123,9 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
 
       try {
         await togglePromise;
+        if (viewModel.errorMessage) {
+          toast.error(viewModel.errorMessage, { title: 'Lỗi' });
+        }
       } finally {
         console.log(
           '[TssEmployeeListPanel] handleToggleStatus:COMPLETED',
@@ -136,7 +139,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         forceUpdate();
       }
     },
-    [viewModel]
+    [toast, viewModel]
   );
 
 
@@ -352,12 +355,6 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
           }}
         />
       </div>
-
-      {viewModel.errorMessage && (
-        <MessageBar messageBarType={MessageBarType.error} isMultiline={false} onDismiss={() => { viewModel.errorMessage = undefined; forceUpdate(); }}>
-          {viewModel.errorMessage}
-        </MessageBar>
-      )}
 
       <Stack
         horizontal

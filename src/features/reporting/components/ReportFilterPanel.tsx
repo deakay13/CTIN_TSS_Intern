@@ -529,9 +529,10 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
       <div aria-live="polite" className={styles.filterActions}>
         <div className={styles.filterActionsLeft}>
           <DefaultButton
+            className={`${styles.advancedToggleButton} ${isAdvancedExpanded ? styles.expanded : ""}`}
             aria-controls="advanced-filter-grid"
             aria-expanded={isAdvancedExpanded}
-            iconProps={{ iconName: isAdvancedExpanded ? "ChevronUp" : "ChevronDown" }}
+            iconProps={{ iconName: "ChevronDown" }}
             onClick={() => setIsAdvancedExpanded(!isAdvancedExpanded)}
           >
             Bộ lọc nâng cao

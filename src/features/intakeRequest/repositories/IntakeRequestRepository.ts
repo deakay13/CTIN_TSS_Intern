@@ -13,38 +13,27 @@ import type {
   IIntakeRequest,
   IQuickIntakePayload,
 } from "../models/IIntakeRequest";
-import type { IIntakeRequestRepository } from "../models/IIntakeRepositories";
+import type { IIntakeQueryRepository } from "../models/IIntakeRepositories";
 import { IntakeODataMapper } from "../helpers/IntakeODataMapper";
 import { IntakeFilterHelper } from "../helpers/IntakeFilterHelper";
-import { IntakeCommandRepository } from "./IntakeCommandRepository";
 
 export const MOCK_INTAKE_REQUESTS: readonly IIntakeRequest[] = [];
 
-export class IntakeRequestRepository extends ListRepository implements IIntakeRequestRepository {
-  private isMockMode: boolean = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "mock";
-  private localState: IIntakeRequest[] = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "mock" ? [...MOCK_INTAKE_REQUESTS] : [];
-  
-  private commandRepo: IntakeCommandRepository;
-
-  public getLocalState() {
-    return this.localState;
-  }
-
+export class IntakeRequestRepository extends ListRepository implements IIntakeQueryRepository {
   public constructor(context?: WebPartContext) {
     super(context || ({} as WebPartContext), ENV_TSS_TARGET_SITE_URL);
-    this.commandRepo = new IntakeCommandRepository(this, this.context, this.localState);
   }
 
   public async getIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]> {
     if (!this.context || !this.context.spHttpClient) {
-      return this.filterLocalRequests(filter);
+      return [];
     }
 
     let items: Record<string, unknown>[] = [];
     const severityLookupMap: Record<string, { code?: string; level?: string }> = {};
 
     try {
-      const sevListRes = await this.getItems<Record<string, unknown>>("TSS_Severity", { top: 100 });
+      const sevListRes = await this.getItems<Record<string, unknown>>("TSS_Severity", { top: 100, select: ["Id", "Title", "SeverityCode", "Level"] });
       if (sevListRes && sevListRes.items) {
         for (const sItem of sevListRes.items) {
           const sId = sItem.Id !== undefined && sItem.Id !== null ? String(sItem.Id) : "";
@@ -74,54 +63,42 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
 
     const mapped: IIntakeRequest[] = IntakeODataMapper.mapODataToIntakeRequests(items, severityLookupMap);
 
-    if (this.isMockMode) {
-      const existingIds = new Set(mapped.map((m) => m.id));
-      const existingCodes = new Set(mapped.map((m) => m.intakeCode));
-      const extraLocalItems = this.localState.filter((local) => !existingIds.has(local.id) && !existingCodes.has(local.intakeCode));
-      const combined = [...extraLocalItems, ...mapped];
-      return IntakeFilterHelper.filterList(combined, filter);
-    }
-
     return IntakeFilterHelper.filterList(mapped, filter);
   }
 
   public async getIntakeById(id: number): Promise<IIntakeRequest | undefined> {
-    if (this.isMockMode) {
-      return this.localState.find((req) => req.id === id);
-    }
     const all = await this.getIntakeRequests({ id });
     return all.find((req) => req.id === id);
   }
 
-  public async acknowledgeIntake(id: number): Promise<void> {
-    return this.commandRepo.acknowledgeIntake(id);
+  public async checkDuplicateIntake(source: string, subject: string, content: string): Promise<boolean> {
+    try {
+      const recentFilter = `Source eq '${source}' and Subject eq '${subject}'`;
+      const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, { 
+        filter: recentFilter, top: 1 
+      });
+      return queryResult.items.length > 0;
+    } catch (err) {
+      console.warn("Could not check duplicate intake", err);
+      return false;
+    }
   }
 
-  public async updateIntakeRequest(id: number, payload: import("../models/IIntakeRequest").IIntakeUpdatePayload): Promise<void> {
-    return this.commandRepo.updateIntakeRequest(id, payload);
-  }
-
-  public async submitQuickIntake(payload: IQuickIntakePayload): Promise<IIntakeRequest> {
-    return this.commandRepo.submitQuickIntake(payload);
-  }
-
-  public async convertIntakeToTicket(payload: IIntakeConvertPayload): Promise<void> {
-    return this.commandRepo.convertIntakeToTicket(payload);
-  }
-
-  public async autoConvertIntake(payload: IIntakeConvertPayload): Promise<void> {
-    return this.commandRepo.autoConvertIntake(payload);
-  }
-
-  public async rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void> {
-    return this.commandRepo.rejectIntakeRequest(payload);
-  }
-
-  public async markIntakeAsTicketCreated(intakeId: number, ticketId: number): Promise<void> {
-    return this.commandRepo.markIntakeAsTicketCreated(intakeId, ticketId);
-  }
-
-  private filterLocalRequests(filter?: IIntakeFilter): readonly IIntakeRequest[] {
-    return IntakeFilterHelper.filterList(this.localState, filter);
+  public async getSeverityIdByLevel(level: string): Promise<number | undefined> {
+    try {
+      const sevListRes = await this.getItems<Record<string, unknown>>("TSS_Severity", { top: 20, select: ["Id", "Title", "SeverityCode", "Level"] });
+      if (sevListRes && sevListRes.items) {
+        const targetSevStr = level.toLowerCase();
+        const matched = sevListRes.items.find((item) => {
+          const code = String(item.SeverityCode || "").toLowerCase();
+          const lvl = String(item.Level || item.SeverityName || item.Title || "").toLowerCase();
+          return lvl === targetSevStr || code === targetSevStr;
+        });
+        if (matched && matched.Id) return Number(matched.Id);
+      }
+    } catch (e) {
+      console.warn("Could not resolve severity ID", e);
+    }
+    return undefined;
   }
 }

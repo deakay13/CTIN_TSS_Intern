@@ -412,6 +412,20 @@
   font-size: 12px;
 }
 
+.eventSearch {
+  flex: 0 1 240px;
+  width: 240px;
+  max-width: 100%;
+}
+
+.eventSearch input {
+  height: 34px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
 .catalogSearch {
   box-sizing: border-box;
   width: 220px;
@@ -720,6 +734,42 @@
   background: transparent;
 }
 
+.slaControlSection {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--sla-border);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(15, 72, 121, .05);
+}
+
+.slaControlSectionHeader {
+  display: grid;
+  gap: 4px;
+}
+
+.slaControlSectionHeader h3 {
+  margin: 0;
+  color: #102f4b;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.slaControlSectionHeader p {
+  margin: 0;
+  color: var(--sla-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.slaControlSection > .slaControlBody {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 /* ── SLA Info card (replaces old header) ── */
 .slaInfoCard {
   display: flex;
@@ -738,6 +788,10 @@
   gap: 6px;
   padding: 14px 18px;
   border-right: 1px solid var(--sla-border);
+}
+
+.slaInfoItem:last-child {
+  border-right: 0;
 }
 
 .slaInfoLabel {
@@ -1119,6 +1173,16 @@
     width: auto;
   }
 
+  .eventFilters select,
+  .eventDateFilters input,
+  .eventSearch input {
+    min-height: 44px;
+  }
+
+  .eventSearch {
+    width: 100%;
+  }
+
   .sectionToolbar button,
   .automationHeader button {
     width: 100%;
@@ -1191,6 +1255,10 @@
 
   .controlDecision {
     grid-template-columns: 1fr;
+  }
+
+  .slaControlSection {
+    padding: 14px;
   }
 }
 
