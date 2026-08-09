@@ -4,6 +4,9 @@ import {
   ENV_TSS_SUPPORT_TEAMS_LIST_TITLE,
   ENV_TSS_TICKETS_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
+  ENV_TSS_PROJECTS_LIST_TITLE,
+  ENV_TSS_CUSTOMERS_LIST_TITLE,
+  ENV_TSS_SEVERITY_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 
@@ -112,5 +115,99 @@ export default class CatalogLookupRepository extends ListRepository {
       // ignore
     }
     return [];
+  }
+
+  public async getProjectOptions(): Promise<{ value: string; label: string; code?: string; name?: string }[]> {
+    try {
+      const items = await this.getAllItems<any>(ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects", {
+        select: ["Id", "Title", "ProjectCode", "IsActive"],
+      });
+      if (items && items.length > 0) {
+        return items
+          .filter((item) => item.IsActive !== false)
+          .map((item) => {
+            const key = item.ProjectCode || item.Title;
+            const label = item.Title;
+            return { 
+              value: key, 
+              label: key && key !== label ? `${key} - ${label}` : label || key,
+              code: key,
+              name: label
+            };
+          });
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  }
+
+  public async getCustomerOptions(): Promise<{ value: string; label: string; code?: string; name?: string }[]> {
+    try {
+      const items = await this.getAllItems<any>(ENV_TSS_CUSTOMERS_LIST_TITLE || "TSS_Customers", {
+        select: ["Id", "Title", "CustomerCode", "IsActive"],
+      });
+      if (items && items.length > 0) {
+        return items
+          .filter((item) => item.IsActive !== false)
+          .map((item) => {
+            const key = item.CustomerCode || item.Title;
+            const label = item.Title;
+            return { 
+              value: key, 
+              label: key && key !== label ? `${key} - ${label}` : label || key,
+              code: key,
+              name: label
+            };
+          });
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  }
+
+  public async getSeverityOptions(): Promise<{ value: string; label: string; code?: string; name?: string }[]> {
+    try {
+      const items = await this.getAllItems<any>(ENV_TSS_SEVERITY_LIST_TITLE || "TSS_Severity", {
+        select: ["Id", "Title", "SeverityCode"],
+      });
+      if (items && items.length > 0) {
+        return items.map((item) => {
+          const key = item.SeverityCode || item.Title;
+          const label = item.Title;
+          return { 
+            value: key, 
+            label: key && key !== label ? `${key} - ${label}` : label || key,
+            code: key,
+            name: label
+          };
+        });
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  }
+
+  public async getTechnologyOptions(): Promise<{ value: string; label: string; code?: string; name?: string }[]> {
+    // Dữ liệu tĩnh tạm thời (Mock) cho đến khi có danh sách trên SharePoint
+    return [
+      { value: "React", label: "React", code: "React", name: "React Framework" },
+      { value: "SPFx", label: "SPFx", code: "SPFx", name: "SharePoint Framework" },
+      { value: "Networking", label: "Networking", code: "Networking", name: "Hạ tầng mạng" },
+      { value: "Database", label: "Database", code: "Database", name: "Cơ sở dữ liệu" },
+      { value: "Server", label: "Server", code: "Server", name: "Máy chủ Server" },
+    ];
+  }
+
+  public async getRegionOptions(): Promise<{ value: string; label: string; code?: string; name?: string }[]> {
+    // Dữ liệu tĩnh tạm thời (Mock) cho đến khi có danh sách trên SharePoint
+    return [
+      { value: "NORTH", label: "NORTH - Miền Bắc", code: "NORTH", name: "Miền Bắc" },
+      { value: "CENTRAL", label: "CENTRAL - Miền Trung", code: "CENTRAL", name: "Miền Trung" },
+      { value: "SOUTH", label: "SOUTH - Miền Nam", code: "SOUTH", name: "Miền Nam" },
+      { value: "ALL", label: "ALL - Toàn quốc", code: "ALL", name: "Toàn quốc" },
+    ];
   }
 }

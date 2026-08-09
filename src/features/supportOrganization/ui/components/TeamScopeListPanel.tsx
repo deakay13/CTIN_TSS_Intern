@@ -651,6 +651,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
         teamId={teamId}
         teamCode={teamCode}
         initialScope={editingScope}
+        context={context}
         onDismiss={() => {
           setIsDialogOpen(false);
           setEditingScope(undefined);

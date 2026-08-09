@@ -79,7 +79,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
 
-  const { teamVM, employeeVM } = React.useMemo(() => {
+  const { teamVM, employeeVM, service } = React.useMemo(() => {
     const employeeRepo = isSharePointLive && context
       ? new SharePointTssEmployeeRepository(context)
       : new TssEmployeeRepositoryMock();
@@ -97,7 +97,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     const routingService = new RoutingService(scopeRepo, teamRepo);
     const tVM = new SupportTeamViewModel(service, routingService, scopeRepo, access);
     const eVM = new TssEmployeeViewModel(service);
-    return { teamVM: tVM, employeeVM: eVM };
+    return { teamVM: tVM, employeeVM: eVM, service };
   }, [access, context, isSharePointLive]);
 
   const routingVM = React.useMemo(() => {
@@ -563,6 +563,14 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           onDismiss={() => setIsPermissionPanelOpen(false)}
           previewService={permissionPreviewService}
           viewerEmail={previewViewerEmail}
+          loadEmployees={async () => {
+            const employees = await service.getAllTssEmployees();
+            return employees.map((e: any) => ({
+              displayName: e.displayName,
+              email: e.upn || e.email,
+              jobTitle: e.jobTitle
+            }));
+          }}
         />}
       </div>
     </PageLayout>

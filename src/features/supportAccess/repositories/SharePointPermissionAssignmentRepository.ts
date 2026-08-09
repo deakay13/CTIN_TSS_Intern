@@ -108,6 +108,9 @@ export class SharePointPermissionAssignmentRepository
     if (!mapped.permissionSetCode && assignment.permissionSetCode) {
       mapped.permissionSetCode = assignment.permissionSetCode;
     }
+    if (!mapped.permissionSetId && assignment.permissionSetId) {
+      mapped.permissionSetId = assignment.permissionSetId;
+    }
 
     return mapped;
   }
@@ -158,6 +161,15 @@ export class SharePointPermissionAssignmentRepository
         throw new Error(`Không thể tìm thấy bản ghi ${numericId} sau khi cập nhật.`);
       }
       const mapped = this.mapItem(updated);
+      
+      // Fix lookup fallback on update
+      if (!mapped.permissionSetCode && updates.permissionSetCode) {
+        mapped.permissionSetCode = updates.permissionSetCode;
+      }
+      if (!mapped.permissionSetId && updates.permissionSetId) {
+        mapped.permissionSetId = updates.permissionSetId;
+      }
+
       console.log(
         `[PERMISSION_ASSIGNMENT_DEBUG] SharePointPermissionAssignmentRepository.updateAssignment SUCCESS:`,
         JSON.stringify({ numericId, mapped }, null, 2)

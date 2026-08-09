@@ -9,17 +9,25 @@ import {
   MessageBar,
   MessageBarType,
   Icon,
+  ComboBox,
+  IComboBoxOption,
+  Spinner,
+  SpinnerSize,
 } from '@fluentui/react';
 import { Modal, ModalPrimaryButton, ModalSecondaryButton, useToast } from '@core/ui';
 import { ROUTING_PRIORITY_SUGGESTIONS } from '../../constants';
 import { ITeamScope, ScopeType } from '../../domain/models/TeamScope';
 import { RoutingPriorityPolicy } from '../../domain/policies/RoutingPriorityPolicy';
+import type { WebPartContext } from '@microsoft/sp-webpart-base';
+import CatalogLookupRepository from '../../../supportCatalog/repositories/CatalogLookupRepository';
+import { useTeamScopeReferenceData } from '../hooks/useTeamScopeReferenceData';
 
 export interface ITeamScopeFormDialogProps {
   isOpen: boolean;
   teamId: string;
   teamCode: string;
   initialScope?: ITeamScope;
+  context?: WebPartContext;
   onDismiss: () => void;
   onSave: (scope: Omit<ITeamScope, 'id'> & { id?: string }) => Promise<void> | void;
 }
@@ -129,6 +137,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   teamId,
   teamCode,
   initialScope,
+  context,
   onDismiss,
   onSave,
 }) => {
@@ -142,6 +151,13 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
 
   const toast = useToast();
+
+  const catalogRepo = React.useMemo(() => {
+    if (!context) return undefined;
+    return new CatalogLookupRepository(context);
+  }, [context]);
+
+  const { options, isLoading, error: fetchError } = useTeamScopeReferenceData(scopeType, catalogRepo);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -286,25 +302,68 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
 
         {scopeType !== 'Default' ? (
           <div>
-            <TextField
+            <ComboBox
               aria-label="Mã giá trị phạm vi"
               label="Mã giá trị"
               required
-              value={scopeValueKey}
-              placeholder={PLACEHOLDER_BY_SCOPE[scopeType]}
+              allowFreeform={false}
+              autoComplete="on"
+              options={options}
+              selectedKey={scopeValueKey || undefined}
               errorMessage={scopeValueError}
-              styles={FORM_TEXT_FIELD_STYLES}
-              onChange={(_, val) => {
-                setScopeValueKey(val ? val.toUpperCase() : '');
-                if (scopeValueError) setScopeValueError(undefined);
+              placeholder={isLoading ? "Đang tải dữ liệu..." : PLACEHOLDER_BY_SCOPE[scopeType]}
+              disabled={isLoading || !!fetchError}
+              onChange={(_, option) => {
+                if (option) {
+                  setScopeValueKey(String(option.key));
+                  if (scopeValueError) setScopeValueError(undefined);
+                }
+              }}
+              onRenderLabel={() => (
+                <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+                  <span>Mã giá trị</span>
+                  <span style={{ color: "#d14343" }}>*</span>
+                  {isLoading && <Spinner size={SpinnerSize.small} />}
+                </Stack>
+              )}
+              onRenderOption={(option) => {
+                if (!option) return null;
+                const { code, name } = option.data || { code: option.text, name: '' };
+                
+                return (
+                  <Stack style={{ padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
+                    <div style={{ fontWeight: 600, fontSize: '13px', color: '#1f2937' }}>
+                      {code}
+                    </div>
+                    {name && name !== code && (
+                      <div style={{ 
+                        fontSize: '11.5px', 
+                        color: '#6b7280', 
+                        whiteSpace: 'nowrap', 
+                        overflow: 'hidden', 
+                        textOverflow: 'ellipsis',
+                        maxWidth: '100%' 
+                      }}>
+                        {name}
+                      </div>
+                    )}
+                  </Stack>
+                );
               }}
             />
-            <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }} style={{ marginTop: '4px' }}>
-              <Icon iconName="Lightbulb" style={{ fontSize: 12, color: '#d97706' }} />
-              <span style={{ fontSize: '11px', color: '#64748b' }}>
-                Nhập mã định danh tương ứng từ dữ liệu danh mục gốc.
-              </span>
-            </Stack>
+            {fetchError && (
+              <MessageBar messageBarType={MessageBarType.error} style={{ marginTop: '8px' }}>
+                Lỗi tải danh mục. Vui lòng thử chọn lại Loại phạm vi.
+              </MessageBar>
+            )}
+            {!fetchError && (
+              <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }} style={{ marginTop: '4px' }}>
+                <Icon iconName="Lightbulb" style={{ fontSize: 12, color: '#d97706' }} />
+                <span style={{ fontSize: '11px', color: '#64748b' }}>
+                  Chọn mã định danh tương ứng từ dữ liệu danh mục gốc.
+                </span>
+              </Stack>
+            )}
           </div>
         ) : (
           <Stack horizontal verticalAlign="start" tokens={{ childrenGap: 8 }} style={{ background: '#f1f5f9', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', color: '#475569' }}>
