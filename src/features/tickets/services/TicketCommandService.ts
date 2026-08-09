@@ -221,6 +221,17 @@ export class TicketCommandService implements ITicketCommandService {
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.severityId) || command.severityId <= 0) return this.failure("SeverityNotFound", "A valid active severity is required.");
     if (!command.ticketType.trim()) return this.failure("ValidationFailed", "Ticket type is required for triage.");
+    const technologyKey = command.technologyKey.trim().toUpperCase();
+    if (!technologyKey) return this.failure("ValidationFailed", "Technology is required for triage.");
+    if (!this.routing) return this.failure("DependencyUnavailable", "Ticket routing is not configured.");
+    try {
+      const technologies = await this.routing.listActiveTechnologies();
+      if (!technologies.some((technology) => technology.key.trim().toUpperCase() === technologyKey)) {
+        return this.failure("ValidationFailed", `Technology '${technologyKey}' is not active in TeamScopes.`);
+      }
+    } catch (error) {
+      return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Technology catalog could not be loaded.");
+    }
     try {
       await this.masterData.validateAndSnapshot({
         customerId: current.customerId,
@@ -235,13 +246,17 @@ export class TicketCommandService implements ITicketCommandService {
     }
 
     let teamId = command.assignedTeamId ?? current.assignedTeamId;
-    if (!teamId && this.routing) {
-      teamId = await this.routing.suggestTeam({
-        projectId: current.projectId,
-        severityId: command.severityId,
-        ticketType: command.ticketType,
-        technology: command.technology,
-      });
+    if (!teamId) {
+      try {
+        teamId = await this.routing.suggestTeam({
+          projectId: current.projectId,
+          severityId: command.severityId,
+          ticketType: command.ticketType,
+          technologyKey,
+        });
+      } catch (error) {
+        return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Ticket routing could not be resolved.");
+      }
     }
 
     const updated = await this.store.update(command.ticketId, {
@@ -250,12 +265,13 @@ export class TicketCommandService implements ITicketCommandService {
       status: "Triage",
       severityId: command.severityId,
       ticketType: command.ticketType,
+      technologyKey,
       priority: command.priority || current.priority,
       assignedTeamId: teamId,
       version: this.nextVersion(current),
     }, command.expectedVersion);
 
-    await this.appendActivity(updated.id, "Triage", command, current, updated, command.reason || `Triaged: Severity ${command.severityId}, Type ${command.ticketType}`);
+    await this.appendActivity(updated.id, "Triage", command, current, updated, command.reason || `Triaged: Severity ${command.severityId}, Technology ${technologyKey}, Type ${command.ticketType}`);
     await this.notifications.notify({ ticketId: updated.id, type: "Triaged", actorId: command.actor.userId });
 
     return { ok: true, value: updated };

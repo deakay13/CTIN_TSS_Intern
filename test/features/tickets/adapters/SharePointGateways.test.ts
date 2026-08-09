@@ -3,6 +3,7 @@ import {
   SharePointTicketActivityQuery,
   SharePointTicketSlaReadGateway,
   SharePointTicketWorkflowCapabilities,
+  SharePointTicketRoutingGateway,
 } from "../../../../src/features/tickets";
 import {
   TICKET_PERMISSION_ACTION_CODE_LIST,
@@ -224,6 +225,26 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       );
 
       expect(result.canWork).toBe(true);
+    });
+  });
+
+  describe("SharePointTicketRoutingGateway", () => {
+    it("loads distinct active Technology scope keys without using Device TechnologyGroup", async () => {
+      const routing = new SharePointTicketRoutingGateway(dummyContext);
+      const getAllItems = jest.spyOn(routing, "getAllItems").mockResolvedValue([
+        { Id: 1, ScopeValueKey: "reactjs" },
+        { Id: 2, ScopeValueKey: " REACTJS " },
+        { Id: 3, ScopeValueKey: "dotnet" },
+      ]);
+
+      await expect(routing.listActiveTechnologies()).resolves.toEqual([
+        { key: "DOTNET", label: "DOTNET" },
+        { key: "REACTJS", label: "REACTJS" },
+      ]);
+      expect(getAllItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        filter: "IsActive eq 1 and ScopeType eq 'Technology'",
+        select: ["Id", "ScopeValueKey"],
+      }));
     });
   });
 });

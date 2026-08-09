@@ -84,6 +84,7 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
         <SummaryItem icon="ProjectDocument" label="Dự án HTKT" value={getProjectDisplay(ticket)} />
         <SummaryItem icon="DeviceRun" label="Thiết bị / Seri" value={getDeviceDisplay(ticket)} />
         <SummaryItem icon="Tag" label="Loại yêu cầu" value={ticket.ticketType || "Chưa phân loại"} />
+        <SummaryItem icon="Code" label="Công nghệ" value={ticket.technologyKey || "Chưa phân loại"} />
         <SummaryItem icon="RampUp" label="Độ ưu tiên" value={ticket.priority || "Chưa thiết lập"} />
         <SummaryItem icon="Warning" label="Severity" value={ticket.severity || (ticket.severityId ? `Mức ${ticket.severityId}` : "Chưa phân loại")} />
         <SummaryItem icon="Inbox" label="Kênh tiếp nhận" value={ticket.source || "Portal"} />

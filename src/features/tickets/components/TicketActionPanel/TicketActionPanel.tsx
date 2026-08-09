@@ -4,7 +4,7 @@ import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
 import type { TktStatus } from "../../contracts/ITicketContracts";
-import type { ITicketClosureFormGateway } from "../../contracts/ITicketDependencyGateways";
+import type { ITicketClosureFormGateway, ITicketTechnologyOption } from "../../contracts/ITicketDependencyGateways";
 
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { ITicket } from "../../models/ITicket";
@@ -45,7 +45,7 @@ export interface ITicketActionPanelProps {
   initialAction?: TicketActionType;
   catalogAdapter?: TicketCatalogAdapter;
   severities?: readonly { id: number; code: string; label?: string }[];
-  technologies?: readonly ITicketCategoryOption[];
+  technologies?: readonly ITicketTechnologyOption[];
   ticketTypes?: readonly ITicketTriageOption[];
   triageOptions?: readonly ITicketTriageOption[];
   categoryOptions?: readonly ITicketCategoryOption[];
@@ -162,7 +162,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   }, [catalog.severities]);
 
   // Effective categories: prop → categoryOptions
-  const effectiveCategoryOptions = technologies.length > 0 ? technologies : categoryOptions;
+  const effectiveTechnologies = technologies.length > 0 ? technologies : catalog.technologies;
 
   // Effective ticket types: prop → adapter (Incident/Service Request/etc.) → ticket snapshot
   // KHÔNG dùng triageOptions (SLA policies) làm ticket types
@@ -274,7 +274,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           severity: values.severity,
           supportProjectId: ticket.supportProjectId,
           categoryId: Number(values.categoryCode) || 0,
-          technology: values.technology,
+          technologyKey: values.technologyKey,
           ticketType: values.ticketType,
           assignedTeamId: Number(values.selectedTeamCode) || undefined,
         });
@@ -446,7 +446,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           slaConfigurationError={catalog.severities.length === 0
             ? formatSlaConfigurationIssue(catalog.severityConfigurationIssues[0]?.code)
             : undefined}
-          technologies={effectiveCategoryOptions}
+          technologies={effectiveTechnologies}
           ticket={ticket}
           ticketTypes={effectiveTicketTypes}
         />

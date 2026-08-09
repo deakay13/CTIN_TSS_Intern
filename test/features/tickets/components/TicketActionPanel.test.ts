@@ -15,6 +15,7 @@ jest.mock("@features/tickets/viewmodels/useTicketFormCatalog", () => ({
     severities: [{ id: 3, code: "SV-03", label: "Medium" }],
     priorities: [{ value: "P2", label: "P2" }],
     ticketTypes: [{ value: "Incident", label: "Incident" }],
+    technologies: [{ key: "REACTJS", label: "REACTJS" }],
     supportTeams: [{ value: "1", label: "Team 1" }],
     teamMembers: new Array<never>(),
     severityConfigurationIssues: new Array<never>(),
@@ -29,14 +30,15 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketStepperHeader", 
 jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () => {
   const ReactRenderer = require("react");
   return {
-    TicketTriageStep: (props: { onSubmitTriage(values: unknown): Promise<void> | void }) => ReactRenderer.createElement(
+    TicketTriageStep: (props: { technologies: readonly { key: string }[]; onSubmitTriage(values: unknown): Promise<void> | void }) => ReactRenderer.createElement(
       "triage-step",
       {
         "data-component": "triage-step",
+        technologyKeys: props.technologies.map((technology) => technology.key),
         onSubmit: () => props.onSubmitTriage({
           severityId: 3,
           severity: "Medium",
-          technology: "",
+          technologyKey: "REACTJS",
           ticketType: "Incident",
           priority: "P2",
           categoryCode: "",
@@ -90,6 +92,21 @@ const ticket: ITicket = {
 };
 
 describe("TicketActionPanel workflow feedback", () => {
+  it.each([375, 768, 769, 1024, 1025, 1440])("keeps the Technology catalog connected at the %ipx layout checkpoint", (width) => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket,
+      initialAction: "triage",
+      technologies: [{ key: "REACTJS", label: "REACTJS" }],
+      onClose: jest.fn(),
+      onSubmitTriage: jest.fn(),
+    }));
+
+    expect(renderer.root.findByProps({ "data-component": "triage-step" }).props.technologyKeys).toEqual(["REACTJS"]);
+    renderer.unmount();
+  });
+
   it("moves from Triage to Assignment after persistence completes", async () => {
     const onSubmitTriage: NonNullable<React.ComponentProps<typeof TicketActionPanel>["onSubmitTriage"]> = jest.fn(async () => undefined);
     const onSubmitAssignment: NonNullable<React.ComponentProps<typeof TicketActionPanel>["onSubmitAssignment"]> = jest.fn(async () => undefined);

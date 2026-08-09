@@ -67,6 +67,11 @@ export interface ITicketSlaReadGateway {
   getMany?(ticketIds: readonly number[]): Promise<ReadonlyMap<number, ITicketReadModel["slaSnapshot"]>>;
 }
 
+export interface ITicketTechnologyOption {
+  readonly key: string;
+  readonly label: string;
+}
+
 /** Read boundary that applies ticket.read scope in SharePoint before paging. */
 export interface IAuthorizedTicketQueryGateway {
   getReadableById(actor: ITicketActor, ticketId: number): Promise<ITicketReadModel | undefined>;
@@ -117,7 +122,8 @@ export interface ITicketAccessGateway {
 }
 
 export interface ITicketRoutingGateway {
-  suggestTeam(input: { projectId: number; severityId: number; ticketType?: string; technology?: string }): Promise<number | undefined>;
+  listActiveTechnologies(): Promise<readonly ITicketTechnologyOption[]>;
+  suggestTeam(input: { projectId: number; severityId: number; ticketType?: string; technologyKey: string }): Promise<number | undefined>;
 }
 
 export interface ITicketSlaGateway {

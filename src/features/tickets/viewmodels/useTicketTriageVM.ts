@@ -2,13 +2,14 @@ import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
 import type { TicketSeverity } from "@features/supportCore";
 import type { ITicket } from "../models/ITicket";
-import type { ITicketCategoryOption, ITicketTriageOption } from "../models/ITicketTriage";
+import type { ITicketTriageOption } from "../models/ITicketTriage";
+import type { ITicketTechnologyOption } from "../contracts/ITicketDependencyGateways";
 import type { SlaCheckStatus } from "../components/TicketActionPanel/TicketSlaCheckCard";
 
 export interface ITriageFormValues {
   severityId?: number;
   severity?: TicketSeverity;
-  technology: string;
+  technologyKey: string;
   ticketType: string;
   priority: string;
   categoryCode: string;
@@ -21,7 +22,7 @@ export interface ITriageFormValues {
 export interface IUseTicketTriageVMOptions {
   ticket: ITicket;
   severities: readonly { id: number; code: string; label?: string }[];
-  technologies: readonly ITicketCategoryOption[];
+  technologies: readonly ITicketTechnologyOption[];
   ticketTypes: readonly ITicketTriageOption[];
   availableTeams: readonly { value: string; label: string }[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
@@ -47,7 +48,7 @@ export const useTicketTriageVM = ({
   const [values, setValues] = React.useState<ITriageFormValues>(() => ({
     severityId: ticket.severityId,
     severity: ticket.severity,
-    technology: "",
+    technologyKey: ticket.technologyKey || "",
     ticketType: ticket.ticketType || "",
     priority: ticket.priority || "",
     categoryCode: String(ticket.categoryId || ""),
@@ -98,7 +99,7 @@ export const useTicketTriageVM = ({
       severityId: ticket.severityId,
       severity: ticket.severity,
       // Chỉ lấy từ ticket thật; không dùng hardcode fallback
-      technology: prev.technology,
+      technologyKey: ticket.technologyKey || prev.technologyKey,
       ticketType: ticket.ticketType || prev.ticketType,
       priority: ticket.priority || prev.priority,
       selectedTeamCode: prev.selectedTeamCode,
@@ -139,6 +140,11 @@ export const useTicketTriageVM = ({
     const nextErrors: Partial<Record<keyof ITriageFormValues, string>> = {};
     if (!values.severityId) {
       nextErrors.severityId = "Vui lòng chọn mức độ nghiêm trọng (Severity).";
+    }
+    if (!values.technologyKey?.trim()) {
+      nextErrors.technologyKey = "Vui lòng chọn công nghệ.";
+    } else if (!technologies.some((technology) => technology.key === values.technologyKey)) {
+      nextErrors.technologyKey = "Công nghệ đã chọn không còn hoạt động trong TeamScopes.";
     }
     if (!values.ticketType) {
       nextErrors.ticketType = "Vui lòng chọn loại phiếu yêu cầu.";

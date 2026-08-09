@@ -73,6 +73,10 @@ export const useSharePointTssRuntime = (
     () => new SharePointTicketAttachmentGateway(context),
     [context],
   );
+  const ticketRoutingGateway = React.useMemo(
+    () => new SharePointTicketRoutingGateway(context),
+    [context],
+  );
 
   const ticketAccessGateway = React.useMemo(
     () => new SharePointTicketAccessGateway(context),
@@ -161,7 +165,6 @@ export const useSharePointTssRuntime = (
 
   const canonicalTicketCommands = React.useMemo(() => {
     const masterData = new SharePointTicketMasterDataGateway(context);
-    const routing = new SharePointTicketRoutingGateway(context);
     const notification = new SharePointTicketNotificationGateway(context);
     return new TicketCommandService(
       sharePointTicketStore,
@@ -169,13 +172,13 @@ export const useSharePointTssRuntime = (
       masterData,
       ticketSlaGateway,
       notification,
-      routing,
+      ticketRoutingGateway,
       undefined,
       closureFormGateway,
       undefined,
       new TicketNumberService(sharePointTicketStore),
     );
-  }, [sharePointTicketStore, context, ticketAccessGateway, ticketSlaGateway, closureFormGateway]);
+  }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway]);
 
   const queryService = React.useMemo(
     () => new TicketQueryService(sharePointTicketStore, ticketAccessGateway, authorizedTicketQueries),
@@ -230,6 +233,7 @@ export const useSharePointTssRuntime = (
       commandService: canonicalTicketCommands,
       queryService,
       catalogGateway,
+      routingGateway: ticketRoutingGateway,
       actor: canonicalActor,
       access: ticketRuntimeAccess,
       accessGateway: ticketAccessGateway,
@@ -244,6 +248,7 @@ export const useSharePointTssRuntime = (
       canonicalTicketCommands,
       queryService,
       catalogGateway,
+      ticketRoutingGateway,
       canonicalActor,
       ticketRuntimeAccess,
       ticketAccessGateway,

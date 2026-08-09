@@ -2,6 +2,24 @@ import { mapSharePointTicket, mapSharePointTickets } from "../../../../src/featu
 import { serializeTicketUpdate } from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointSerializer";
 
 describe("mapSharePointTicket", () => {
+  it("maps and normalizes the live TechnologyKey text field", () => {
+    const ticket = mapSharePointTicket({
+      Id: 29,
+      TicketCode: "TSS-REP-QA-TKT-29",
+      Subject: "Technology routing",
+      Status: "Triage",
+      Channel: "Portal",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-05T08:00:00.000Z",
+      TechnologyKey: "REACTJS",
+    });
+
+    expect(ticket.technologyKey).toBe("REACTJS");
+    expect(serializeTicketUpdate({ technologyKey: " reactjs " })).toEqual({ TechnologyKey: "REACTJS" });
+  });
+
   it("persists Pending approval state together with PendingApproval status", () => {
     expect(serializeTicketUpdate({ status: "PendingApproval" })).toMatchObject({
       Status: "PendingApproval",

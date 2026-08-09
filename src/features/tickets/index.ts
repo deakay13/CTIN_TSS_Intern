@@ -79,6 +79,7 @@ export type {
   ITicketMasterDataGateway,
   ITicketNotificationGateway,
   ITicketRoutingGateway,
+  ITicketTechnologyOption,
   ITicketSlaGateway,
   IMasterDataSnapshot,
   ITicketCatalogGateway,

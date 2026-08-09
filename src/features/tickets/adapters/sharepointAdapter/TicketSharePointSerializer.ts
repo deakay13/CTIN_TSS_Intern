@@ -19,6 +19,7 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
   if (ticket.customerSnapshot?.code) payload[TICKET_FIELDS.customerCode] = ticket.customerSnapshot.code;
   if (ticket.projectSnapshot?.code) payload[TICKET_FIELDS.projectCode] = ticket.projectSnapshot.code;
   if (ticket.deviceSnapshot?.code) payload[TICKET_FIELDS.deviceCode] = ticket.deviceSnapshot.code;
+  if (ticket.technologyKey) payload[TICKET_FIELDS.technologyKey] = normalizeTechnologyKey(ticket.technologyKey);
 
   if (ticket.resolutionSummary) payload[TICKET_FIELDS.resolutionSummary] = ticket.resolutionSummary;
   if (ticket.closureFormResponseId !== undefined) {
@@ -74,6 +75,9 @@ export function serializeTicketUpdate(
   if (changes.approvalStatus !== undefined) result[TICKET_FIELDS.approvalStatus] = changes.approvalStatus;
   if (changes.subject !== undefined) result[TICKET_FIELDS.subject] = changes.subject;
   if (changes.priority !== undefined) result[TICKET_FIELDS.priority] = changes.priority;
+  if (changes.technologyKey !== undefined) {
+    result[TICKET_FIELDS.technologyKey] = normalizeTechnologyKey(changes.technologyKey) || null;
+  }
   if (changes.assignedTeamId !== undefined) {
     result[TICKET_FIELDS.assignedTeamLookupId] = changes.assignedTeamId > 0 ? changes.assignedTeamId : null;
   }
@@ -102,5 +106,9 @@ export function serializeTicketUpdate(
 
 function toIso(value: Date | undefined): string | undefined {
   return value ? value.toISOString() : undefined;
+}
+
+function normalizeTechnologyKey(value: string): string {
+  return value.trim().toUpperCase();
 }
 

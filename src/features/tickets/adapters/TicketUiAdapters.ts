@@ -18,6 +18,8 @@ import type {
   ITicketAttachmentGateway,
   ITicketClosureFormGateway,
   ITicketAccessGateway,
+  ITicketRoutingGateway,
+  ITicketTechnologyOption,
 } from "../contracts/ITicketDependencyGateways";
 import type { SlaState, TicketEventType, TicketSource, TicketStatus } from "@features/supportCore";
 import type { ITicketAuthorizationResource, ITicketRuntimeAccess } from "../contracts/TicketAuthorization";
@@ -84,6 +86,7 @@ export interface ITicketUiRuntime {
   readonly commandService: ITicketCommandService;
   readonly queryService: ITicketQueryService;
   readonly catalogGateway: ITicketCatalogGateway;
+  readonly routingGateway?: ITicketRoutingGateway;
   readonly actor: ITicketActor;
   readonly access?: ITicketRuntimeAccess;
   readonly accessGateway?: ITicketAccessGateway;
@@ -123,6 +126,7 @@ export function mapReadModelToTicket(readModel: ITicketReadModel): ITicket {
     assetId: readModel.deviceId,
     priority: readModel.priority,
     ticketType: readModel.ticketType,
+    technologyKey: readModel.technologyKey,
     serialNumber: readModel.serialNumber,
     resolutionSummary: readModel.resolutionSummary,
     closureFormResponseId: readModel.closureFormResponseId,
@@ -435,6 +439,11 @@ export class TicketCatalogAdapter {
   public async loadTicketTypes(): Promise<readonly IFormTypeOption[]> {
     const types = await this.runtime.catalogGateway.getTicketTypes();
     return mapCatalogTicketTypes(types);
+  }
+
+  public async loadTechnologies(): Promise<readonly ITicketTechnologyOption[]> {
+    if (!this.runtime.routingGateway) throw new Error("Ticket routing gateway is not configured.");
+    return this.runtime.routingGateway.listActiveTechnologies();
   }
 
   public async loadSupportTeams(): Promise<readonly { value: string; label: string }[]> {
