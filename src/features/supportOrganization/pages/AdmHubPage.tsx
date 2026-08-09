@@ -28,6 +28,7 @@ import { TssEmployeeListPanel } from "../ui/components/TssEmployeeListPanel";
 import { SupportTeamMasterDetailPanel } from "../ui/components/SupportTeamMasterDetailPanel";
 import { AdmTabHeader } from "../ui/components/AdmTabHeader";
 import { ResponsivePivotHeader } from "../ui/components/ResponsivePivotHeader";
+import { AdmHubSkeleton } from "../ui/components/AdmHubSkeleton";
 
 import { SharePointPermissionActionRepository } from "../../supportAccess/repositories/SharePointPermissionActionRepository";
 import { SharePointPermissionSetRepository } from "../../supportAccess/repositories/SharePointPermissionSetRepository";
@@ -299,11 +300,25 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
   }, [access, assignmentVM, selectedTab]);
 
   if (isAccessLoading) {
-    return <PageState kind="loading" message="Đang kiểm tra quyền truy cập ADM..." />;
+    return (
+      <PageLayout
+        title="Quản trị hệ thống"
+        description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
+      >
+        <AdmHubSkeleton />
+      </PageLayout>
+    );
   }
 
   if (accessError || !access.hasAnyAccess) {
-    return <PageState kind="error" message="Bạn không có quyền truy cập chức năng Quản trị hệ thống." />;
+    return (
+      <PageLayout
+        title="Quản trị hệ thống"
+        description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
+      >
+        <PageState kind="error" message="Bạn không có quyền truy cập chức năng Quản trị hệ thống." />
+      </PageLayout>
+    );
   }
 
   const handleSuggestRbac = React.useCallback((email: string, roleCode: string) => {

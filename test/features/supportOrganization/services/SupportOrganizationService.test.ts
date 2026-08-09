@@ -122,8 +122,23 @@ describe('SupportOrganizationService', () => {
     it('should throw error when deactivating a PrimaryLeader of an active team', async () => {
       // NV002 is PrimaryLeader of active team 'team-net-hn'
       await expect(service.updateEmployeeStatus('NV002', 'Inactive')).rejects.toThrow(
-        'Không thể vô hiệu hóa nhân sự Trưởng nhóm Hà Nội vì đang là Primary Leader của Support Team Đội Hạ tầng Mạng Hà Nội. Vui lòng chỉ định Primary Leader mới trước.'
+        'Không thể vô hiệu hóa nhân sự Trưởng nhóm Hà Nội vì đang là Trưởng nhóm chính của Nhóm hỗ trợ Đội Hạ tầng Mạng Hà Nội. Vui lòng chỉ định Trưởng nhóm chính mới trước.'
       );
+    });
+
+    it('should throw error when the PrimaryLeader membership is identified by email', async () => {
+      await teamRepo.updateTeamMembers('team-net-hn', [
+        {
+          id: 'tm-1',
+          teamId: 'team-net-hn',
+          employeeId: 'lead.hn@ctin.vn',
+          roleInTeam: TEAM_MEMBER_ROLES.PRIMARY_LEADER,
+          status: 'Active',
+          joinedDate: '2026-01-01T00:00:00Z',
+        },
+      ]);
+
+      await expect(service.updateEmployeeStatus('NV002', 'Inactive')).rejects.toThrow('Trưởng nhóm chính');
     });
 
     it('should throw error if TSS employee is not found', async () => {
@@ -208,7 +223,7 @@ describe('SupportOrganizationService', () => {
       ];
 
       await expect(service.createSupportTeam(newTeamData, members)).rejects.toThrow(
-        'Support Team phải có đúng 1 Primary Leader ở trạng thái Active.'
+        'Nhóm hỗ trợ phải có đúng 1 Trưởng nhóm chính ở trạng thái Active.'
       );
     });
 

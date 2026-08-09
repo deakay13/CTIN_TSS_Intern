@@ -10,7 +10,7 @@ import {
   MessageBarType,
   Icon,
 } from '@fluentui/react';
-import { Modal, ModalPrimaryButton, ModalSecondaryButton } from '@core/ui';
+import { Modal, ModalPrimaryButton, ModalSecondaryButton, useToast } from '@core/ui';
 import { ROUTING_PRIORITY_SUGGESTIONS } from '../../constants';
 import { ITeamScope, ScopeType } from '../../domain/models/TeamScope';
 import { RoutingPriorityPolicy } from '../../domain/policies/RoutingPriorityPolicy';
@@ -140,11 +140,11 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   const priorityWasEditedRef = React.useRef<boolean>(false);
   const [isActive, setIsActive] = React.useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = React.useState<string | undefined>(undefined);
+
+  const toast = useToast();
 
   React.useEffect(() => {
     if (isOpen) {
-      setErrorMessage(undefined);
       setPriorityError(undefined);
       setScopeValueError(undefined);
       setIsSubmitting(false);
@@ -165,7 +165,6 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   }, [isOpen, initialScope]);
 
   const handleSave = async () => {
-    setErrorMessage(undefined);
     const parsedPriority = Number(priorityInput);
     const nextPriorityError = RoutingPriorityPolicy.getError(parsedPriority);
     let hasError = false;
@@ -201,7 +200,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setErrorMessage(msg);
+      toast.error(msg, { title: 'Lỗi' });
     } finally {
       setIsSubmitting(false);
     }
@@ -232,12 +231,6 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
           <span style={{ fontSize: '12px', color: '#64748b' }}>Đang áp dụng cho Nhóm hỗ trợ: </span>
           <strong style={{ fontSize: '13px', color: '#0f172a' }}>{teamCode}</strong>
         </div>
-
-        {errorMessage && (
-          <MessageBar messageBarType={MessageBarType.error} onDismiss={() => setErrorMessage(undefined)}>
-            {errorMessage}
-          </MessageBar>
-        )}
 
         <Dropdown
           aria-label="Loại phạm vi"

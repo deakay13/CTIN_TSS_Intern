@@ -1,5 +1,6 @@
 import { ITssEmployee, ITeamMember } from '../models';
 import { TSS_ROLES, TssRole, TEAM_MEMBER_ROLES } from '../../constants';
+import { matchesTssEmployeeIdentity } from '../EmployeeIdentity';
 
 export interface IPermissionAssignmentLike {
   principalKey: string;
@@ -26,7 +27,7 @@ export class EmployeeRoleResolver {
     const empMembers = teamMembers.filter(
       (m) =>
         m.status !== 'Inactive' &&
-        (m.employeeId === key || m.employeeId === employee.id || m.employeeId === employee.employeeId)
+        matchesTssEmployeeIdentity(employee, m.employeeId)
     );
     const isLeader = empMembers.some(
       (m) => m.roleInTeam === TEAM_MEMBER_ROLES.PRIMARY_LEADER || m.roleInTeam === TEAM_MEMBER_ROLES.BACKUP

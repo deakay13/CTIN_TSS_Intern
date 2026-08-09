@@ -14,7 +14,7 @@ export class SinglePrimaryLeaderPolicy {
     if (activeLeaders.length !== 1) {
       return {
         isValid: false,
-        errorMessage: 'Support Team phải có đúng 1 Primary Leader ở trạng thái Active.',
+        errorMessage: 'Nhóm hỗ trợ phải có đúng 1 Trưởng nhóm chính ở trạng thái Active.',
       };
     }
 

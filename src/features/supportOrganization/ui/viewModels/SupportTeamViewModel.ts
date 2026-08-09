@@ -31,6 +31,7 @@ export class SupportTeamViewModel {
   public teamMembers: ITeamMember[] = [];
   public currentTeamScopes: ITeamScope[] = [];
   public availableEmployees: ITssEmployee[] = [];
+  public allMembers: ITeamMember[] = [];
   public searchQuery: string = '';
   public regionFilter: string = 'ALL';
   public statusFilter: string = 'ALL';
@@ -90,6 +91,9 @@ export class SupportTeamViewModel {
       this.teams = await this.service.getAllTeams();
       this.sortTeamsByModifiedDate();
       this.availableEmployees = await this.service.getAllTssEmployees();
+      if (typeof this.service.getAllMembers === 'function') {
+        this.allMembers = await this.service.getAllMembers();
+      }
       if (this.selectedTeamId) {
         await this.selectTeam(this.selectedTeamId);
       }

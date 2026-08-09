@@ -342,8 +342,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       setIsDialogOpen(false);
       setEditingScope(undefined);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      setConflictWarning(msg);
+      throw error;
     }
   };
 

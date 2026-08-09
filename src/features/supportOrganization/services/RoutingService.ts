@@ -1,6 +1,6 @@
 import { ITeamScopeRepository } from '../repositories/ITeamScopeRepository';
 import { ISupportTeamRepository } from '../repositories/ISupportTeamRepository';
-import { ITeamScope } from '../domain/models/TeamScope';
+import { ITeamScope, SCOPE_TYPE_LABELS } from '../domain/models/TeamScope';
 import { ITicketRoutingContext, ITeamRoutingResult } from '../domain/models/RoutingContext';
 import { TeamScopeMatcher, ISupportTeamSimple } from '../domain/policies/TeamScopeMatcher';
 import { RoutingConflictDetector } from '../domain/policies/RoutingConflictDetector';
@@ -79,12 +79,39 @@ export class RoutingService implements IRoutingSuggestionProvider {
       return { hasConflict: false };
     }
 
+    const activeScopes = await this.scopeRepo.getActiveTeamScopes();
+
+    // 1. Kiểm tra trùng lặp trong CÙNG MỘT nhóm
+    const duplicateInSameTeam = activeScopes.find(s => 
+      (!currentScopeId || s.id !== currentScopeId) &&
+      s.teamId === scope.teamId &&
+      s.scopeType === scope.scopeType &&
+      (
+        s.scopeType === 'Default' || 
+        (!!s.scopeValueKey && !!scope.scopeValueKey && s.scopeValueKey.toLowerCase() === scope.scopeValueKey.toLowerCase())
+      )
+    );
+
+    if (duplicateInSameTeam) {
+      if (scope.scopeType === 'Default') {
+        return {
+          hasConflict: true,
+          message: 'Nhóm này đã có quy tắc Mặc định. Vui lòng không thêm trùng lặp.'
+        };
+      }
+      const typeLabel = SCOPE_TYPE_LABELS[scope.scopeType] || scope.scopeType;
+      return {
+        hasConflict: true,
+        message: `Nhóm này đã có quy tắc ${typeLabel} (${scope.scopeValueKey}). Vui lòng không thêm trùng lặp.`
+      };
+    }
+
+    // 2. Kiểm tra xung đột GIỮA CÁC nhóm (bỏ qua Default)
     if (scope.scopeType === 'Default') {
       return { hasConflict: false };
     }
 
-    const activeScopes = await this.scopeRepo.getActiveTeamScopes();
-    const conflictingScope = activeScopes.find(s => {
+    const crossTeamConflict = activeScopes.find(s => {
       if (currentScopeId && s.id === currentScopeId) {
         return false;
       }
@@ -101,10 +128,11 @@ export class RoutingService implements IRoutingSuggestionProvider {
       );
     });
 
-    if (conflictingScope) {
+    if (crossTeamConflict) {
+      const typeLabel = SCOPE_TYPE_LABELS[scope.scopeType] || scope.scopeType;
       return {
         hasConflict: true,
-        message: `Phát hiện xung đột scope: Đội ${conflictingScope.teamCode || conflictingScope.teamId} đã sở hữu Scope ${scope.scopeType}${scope.scopeValueKey ? ' (' + scope.scopeValueKey + ')' : ''}.`
+        message: `Phát hiện xung đột phạm vi: Đội ${crossTeamConflict.teamCode || crossTeamConflict.teamId} đã sở hữu quy tắc ${typeLabel}${scope.scopeValueKey ? ' (' + scope.scopeValueKey + ')' : ''}.`
       };
     }
 
