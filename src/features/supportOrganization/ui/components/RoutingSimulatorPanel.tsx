@@ -346,6 +346,44 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
       <style>{`
         .routing-simulator-panel .ms-Panel-main { width: ${isMaximized ? '96vw' : '540px'} !important; }
         .routing-result-card { border: 1px solid #dbeafe; border-radius: 8px; padding: 12px; background: #f8fbff; }
+
+        /* Custom Modern Sleek Scrollbar */
+        .routing-simulator-panel::-webkit-scrollbar,
+        .routing-simulator-panel *::-webkit-scrollbar,
+        .custom-scrollbar::-webkit-scrollbar,
+        .custom-scrollbar *::-webkit-scrollbar {
+          width: 6px !important;
+          height: 6px !important;
+        }
+        .routing-simulator-panel::-webkit-scrollbar-track,
+        .routing-simulator-panel *::-webkit-scrollbar-track,
+        .custom-scrollbar::-webkit-scrollbar-track,
+        .custom-scrollbar *::-webkit-scrollbar-track {
+          background: #f1f5f9 !important;
+          border-radius: 4px !important;
+        }
+        .routing-simulator-panel::-webkit-scrollbar-thumb,
+        .routing-simulator-panel *::-webkit-scrollbar-thumb,
+        .custom-scrollbar::-webkit-scrollbar-thumb,
+        .custom-scrollbar *::-webkit-scrollbar-thumb {
+          background: #cbd5e1 !important;
+          border-radius: 4px !important;
+          transition: background 0.2s ease !important;
+        }
+        .routing-simulator-panel::-webkit-scrollbar-thumb:hover,
+        .routing-simulator-panel *::-webkit-scrollbar-thumb:hover,
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+        .custom-scrollbar *::-webkit-scrollbar-thumb:hover {
+          background: #0078d4 !important;
+        }
+        .routing-simulator-panel,
+        .routing-simulator-panel *,
+        .custom-scrollbar,
+        .custom-scrollbar * {
+          scrollbar-width: thin !important;
+          scrollbar-color: #cbd5e1 #f1f5f9 !important;
+        }
+
         @media (max-width: 768px) {
           .routing-simulator-panel .ms-Panel-main { width: 100% !important; }
           .routing-simulator-panel .routing-mode .ms-ChoiceField { display: block; margin: 0 0 10px; }
@@ -451,7 +489,11 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
                       </div>
                     ))}
                   </Stack>
-                ) : <DetailsList items={rankedTeams} columns={rankedColumns} layoutMode={DetailsListLayoutMode.justified} selectionMode={SelectionMode.none} />}
+                ) : (
+                  <div className="custom-scrollbar" style={{ overflowX: 'auto', width: '100%', maxWidth: '100%', boxSizing: 'border-box', WebkitOverflowScrolling: 'touch' }}>
+                    <DetailsList items={rankedTeams} columns={rankedColumns} layoutMode={DetailsListLayoutMode.justified} selectionMode={SelectionMode.none} />
+                  </div>
+                )}
               </div>
             )}
           </Stack>
