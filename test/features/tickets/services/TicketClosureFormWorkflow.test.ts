@@ -7,12 +7,12 @@ import {
   MockTicketNotificationGateway,
   MockTicketSlaGateway,
 } from "@features/tickets/adapters/mock/MockTicketGateways";
-import type { ITicketClosureFormGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
+import type { ITicketWorkflowFormGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 import type { ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 
 const actor = { userId: "agent-1", email: "agent@ctin.vn", roles: ["Agent"] };
 
-function createClosureGateway(valid = true): ITicketClosureFormGateway {
+function createClosureGateway(valid = true): ITicketWorkflowFormGateway {
   const gateway = new MockTicketClosureFormGateway();
   gateway.validate = async (ticketId, responseId) => ({
     valid: valid && ticketId > 0 && responseId > 0,
@@ -21,20 +21,21 @@ function createClosureGateway(valid = true): ITicketClosureFormGateway {
   return gateway;
 }
 
-function createService(closureForm: ITicketClosureFormGateway) {
+function createService(closureForm: ITicketWorkflowFormGateway) {
   const store = new MockTicketStore();
   const sla = new MockTicketSlaGateway();
+  const notifications = new MockTicketNotificationGateway();
   const service = new TicketCommandService(
     store,
     new MockTicketAccessGateway(),
     new MockTicketMasterDataGateway(),
     sla as unknown as ITicketSlaGateway,
-    new MockTicketNotificationGateway(),
+    notifications,
     undefined,
     undefined,
     closureForm,
   );
-  return { service, store };
+  return { service, store, notifications };
 }
 
 async function createInProgressTicket(service: TicketCommandService, store: MockTicketStore) {
@@ -96,8 +97,10 @@ describe("TicketCommandService closure form contract", () => {
     expect((await store.getById(ticketId))?.status).toBe("InProgress");
   });
 
-  it("stores the response ID on Resolve and revalidates it on Close", async () => {
-    const { service, store } = createService(createClosureGateway());
+  it("stores the Resolve response and requires a separate Close response", async () => {
+    const closureForm = createClosureGateway();
+    const validate = jest.spyOn(closureForm, "validate");
+    const { service, store } = createService(closureForm);
     const ticketId = await createInProgressTicket(service, store);
 
     const resolved = await service.resolve({
@@ -118,10 +121,12 @@ describe("TicketCommandService closure form contract", () => {
       correlationId: "close-valid-response",
       ticketId,
       expectedVersion: resolved.value?.version,
+      formResponseId: 77,
     });
     expect(closed.ok).toBe(true);
     expect(closed.value?.status).toBe("Closed");
     expect(closed.value?.closureFormResponseId).toBe(55);
+    expect(validate).toHaveBeenLastCalledWith(ticketId, 77, "Close");
   });
 
   it("blocks approval when PendingApproval has no closure response", async () => {
@@ -145,5 +150,45 @@ describe("TicketCommandService closure form contract", () => {
     expect(result.ok).toBe(false);
     expect(result.code).toBe("ValidationFailed");
     expect((await store.getById(ticketId))?.status).toBe("PendingApproval");
+  });
+
+  it("validates Approve and Escalate against their own form responses", async () => {
+    const closureForm = createClosureGateway();
+    const validate = jest.spyOn(closureForm, "validate");
+    const { service, store, notifications } = createService(closureForm);
+    const ticketId = await createInProgressTicket(service, store);
+
+    const escalated = await service.escalate({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "escalate-form",
+      ticketId,
+      reason: "SLA risk",
+      expectedVersion: "2",
+      formResponseId: 88,
+    });
+    expect(escalated.ok).toBe(true);
+    expect(validate).toHaveBeenLastCalledWith(ticketId, 88, "Escalate");
+
+    await store.update(ticketId, {
+      status: "PendingApproval",
+      approvalStatus: "Pending",
+      resolutionSummary: "Fixed",
+      version: "3",
+    });
+    const approved = await service.approveResolution({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "approve-form",
+      ticketId,
+      expectedVersion: "3",
+      formResponseId: 99,
+    });
+    expect(approved.ok).toBe(true);
+    expect(validate).toHaveBeenLastCalledWith(ticketId, 99, "Approve");
+    expect(notifications.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "Escalated", templateType: "Escalation" }),
+      expect.objectContaining({ type: "Approved", templateType: "Closure" }),
+    ]));
   });
 });

@@ -92,7 +92,7 @@ const ticket: ITicket = {
 };
 
 describe("TicketActionPanel workflow feedback", () => {
-  it.each([375, 768, 769, 1024, 1025, 1440])("keeps the Technology catalog connected at the %ipx layout checkpoint", (width) => {
+  it.each([320, 768, 769, 1024, 1025, 1440])("keeps the Technology catalog connected at the %ipx layout checkpoint", (width) => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
     const renderer = create(React.createElement(TicketActionPanel, {
       isOpen: true,

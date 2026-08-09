@@ -4,7 +4,7 @@ import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
 import type { TktStatus } from "../../contracts/ITicketContracts";
-import type { ITicketClosureFormGateway, ITicketTechnologyOption } from "../../contracts/ITicketDependencyGateways";
+import type { ITicketTechnologyOption, ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { ITicket } from "../../models/ITicket";
@@ -25,7 +25,6 @@ import { TicketAssignmentStep } from "./TicketAssignmentStep";
 import { TicketActionMenu } from "./TicketActionMenu";
 import { TicketStatusChangeForm } from "./TicketStatusChangeForm";
 import { TicketResolveForm } from "./TicketResolveForm";
-import { TicketCloseForm } from "./TicketCloseForm";
 import { TicketReasonActionForm } from "./TicketReasonActionForm";
 import { TicketWorklogForm } from "./TicketWorklogForm";
 import { TicketMilestoneForm, type TicketManualMilestone } from "./TicketMilestoneForm";
@@ -36,7 +35,7 @@ import { getTicketStatusAction, type TicketStatusAction } from "./TicketStatusAc
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
 
-export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "close" | "approve" | "reject" | "reopen" | "cancel" | "worklog" | "milestone";
+export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
 
 export interface ITicketActionPanelProps {
   isOpen: boolean;
@@ -75,14 +74,15 @@ export interface ITicketActionPanelProps {
   onChangeStatus?(ticketId: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
   onStatusChange?(ticketId: number | string, nextStatus: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
   onResolve?(ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string, closureFormResponseId?: number): Promise<void> | void;
-  onCloseTicket?(ticketId: number | string, closureNote: string, expectedVersion?: string): Promise<void> | void;
-  onApprove?(ticketId: number | string, note?: string, expectedVersion?: string): Promise<void> | void;
+  onCloseTicket?(ticketId: number | string, closureNote: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
+  onApprove?(ticketId: number | string, note?: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onReject?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onReopen?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onCancel?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
+  onEscalate?(ticketId: number | string, reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onWorklog?(ticketId: number | string, content: string, durationMinutes: number, expectedVersion?: string): Promise<void> | void;
   onMilestone?(ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
-  closureFormGateway?: ITicketClosureFormGateway;
+  closureFormGateway?: ITicketWorkflowFormGateway;
 }
 
 export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
@@ -115,6 +115,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   onReject,
   onReopen,
   onCancel,
+  onEscalate,
   onWorklog,
   onMilestone,
   closureFormGateway,
@@ -134,7 +135,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     const capabilityByAction: Partial<Record<TicketActionType, string>> = {
       triage: "canTriage", assign: "canAssign", status: "canWait", resolve: "canResolve",
       close: "canClose", approve: "canApprove", reject: "canReject", reopen: "canReopen",
-      cancel: "canCancel", worklog: "canWorklog", milestone: "canMilestone",
+      cancel: "canCancel", escalate: "canEscalate", worklog: "canWorklog", milestone: "canMilestone",
     };
     const capability = capabilityByAction[action];
     return action === "menu" || Boolean(capability && effectiveCapabilities?.[capability]);
@@ -410,6 +411,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           canResolve={effectiveCanResolve}
           canClose={effectiveCanClose}
           canApprove={Boolean(onApprove) && allows("canApprove")}
+          canEscalate={Boolean(onEscalate) && allows("canEscalate")}
           canReject={Boolean(onReject) && allows("canReject")}
           canReopen={Boolean(onReopen) && allows("canReopen")}
           canCancel={Boolean(onCancel) && allows("canCancel")}
@@ -494,26 +496,49 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
       {/* Nghiệp vụ: Đóng Phiếu Yêu cầu */}
       {activeAction === "close" && (
-        <TicketCloseForm
+        <TicketReasonActionForm
+          closureFormGateway={closureFormGateway}
+          dynamicFormAction="Close"
           ticket={ticket}
           onBack={handleBack}
-          onCloseTicket={onCloseTicket}
+          onSubmit={(ticketId, note, expectedVersion, formResponseId) => onCloseTicket?.(ticketId, note, expectedVersion, formResponseId)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           onError={setError}
+          placeholder="Nhập ghi chú / bằng chứng đóng yêu cầu..."
+          reasonRequired={false}
+          submitLabel="Đóng phiếu yêu cầu"
+          title="Đóng phiếu yêu cầu"
         />
       )}
 
       {activeAction === "approve" && onApprove && (
         <TicketReasonActionForm
+          closureFormGateway={closureFormGateway}
+          dynamicFormAction="Approve"
           onBack={handleBack}
           onError={setError}
-          onSubmit={(ticketId, note, expectedVersion) => onApprove(ticketId, note, expectedVersion)}
+          onSubmit={(ticketId, note, expectedVersion, formResponseId) => onApprove(ticketId, note, expectedVersion, formResponseId)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           placeholder="Nhập ghi chú phê duyệt (nếu có)..."
           reasonRequired={false}
           submitLabel="Phê duyệt đóng phiếu"
           ticket={ticket}
           title="Phê duyệt và đóng phiếu"
+        />
+      )}
+
+      {activeAction === "escalate" && onEscalate && (
+        <TicketReasonActionForm
+          closureFormGateway={closureFormGateway}
+          dynamicFormAction="Escalate"
+          onBack={handleBack}
+          onError={setError}
+          onSubmit={(ticketId, reason, expectedVersion, formResponseId) => onEscalate(ticketId, reason, expectedVersion, formResponseId)}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          placeholder="Nhập lý do chuyển cấp..."
+          submitLabel="Chuyển cấp Ticket"
+          ticket={ticket}
+          title="Chuyển cấp Ticket"
         />
       )}
 

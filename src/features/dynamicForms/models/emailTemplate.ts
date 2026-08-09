@@ -79,6 +79,26 @@ export const isSameEmailTemplateIdentity = (
 
 export type EmailVariableValues = Readonly<Record<string, string | undefined>>;
 
+export interface IRuntimeEmailTemplateContext {
+  templateType: EmailTemplateType;
+  customerKey?: string;
+  projectKey?: string;
+  ticketTypeKey?: string;
+  severityCode?: string;
+  statusKey?: string;
+  variables: EmailVariableValues;
+}
+
+export interface IRenderedEmailTemplate {
+  templateType: EmailTemplateType;
+  templateIdentity: IEmailTemplateIdentity;
+  scope: IFormTemplateScope;
+  priority: number;
+  subject: string;
+  body: string;
+  findings: readonly import("./frmFinding").IFrmFinding[];
+}
+
 export const emailVariableValuesFromTicket = (
   ticket: {
     ticketCode: string;

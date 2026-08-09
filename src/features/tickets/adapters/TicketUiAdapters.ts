@@ -16,7 +16,7 @@ import type {
   ITicketPriorityOption,
   ITicketTypeOption,
   ITicketAttachmentGateway,
-  ITicketClosureFormGateway,
+  ITicketWorkflowFormGateway,
   ITicketAccessGateway,
   ITicketRoutingGateway,
   ITicketTechnologyOption,
@@ -96,7 +96,7 @@ export interface ITicketUiRuntime {
   readonly attachmentGateway?: ITicketAttachmentGateway;
   readonly slaConfigurationGateway?: ITicketSlaConfigurationGateway;
   readonly idGenerator?: () => { correlationId: string; idempotencyKey: string };
-  readonly closureFormGateway?: ITicketClosureFormGateway;
+  readonly closureFormGateway?: ITicketWorkflowFormGateway;
 }
 
 /** Explicit & safe status mapping from Canonical TktStatus to UI TicketStatus */

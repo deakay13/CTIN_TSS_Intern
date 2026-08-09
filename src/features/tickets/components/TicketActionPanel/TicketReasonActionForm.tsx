@@ -4,6 +4,15 @@ import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import { ActionButton } from "@core/ui/buttons";
 import { ConfirmDialog } from "@core/ui/fields";
 import type { ITicket } from "../../models/ITicket";
+import type {
+  ITicketWorkflowFormGateway,
+  ITicketDynamicFormFinding,
+  ITicketResolvedDynamicForm,
+  ITicketStoredFormResponse,
+  TicketDynamicFormAction,
+  TicketDynamicFormAnswers,
+} from "../../contracts/ITicketDependencyGateways";
+import { TicketDynamicFormField } from "./TicketDynamicFormField";
 import styles from "./TicketActionPanel.module.scss";
 
 export interface ITicketReasonActionFormProps {
@@ -12,8 +21,10 @@ export interface ITicketReasonActionFormProps {
   submitLabel: string;
   placeholder: string;
   reasonRequired?: boolean;
+  dynamicFormAction?: TicketDynamicFormAction;
+  closureFormGateway?: ITicketWorkflowFormGateway;
   onBack(): void;
-  onSubmit(ticketId: number, reason: string, expectedVersion?: string): Promise<void> | void;
+  onSubmit(ticketId: number, reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onSuccess(message: string): void;
   onError(message: string): void;
 }
@@ -24,6 +35,8 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
   submitLabel,
   placeholder,
   reasonRequired = true,
+  dynamicFormAction,
+  closureFormGateway,
   onBack,
   onSubmit,
   onSuccess,
@@ -32,12 +45,75 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
   const [reason, setReason] = React.useState("");
   const [isConfirmOpen, setIsConfirmOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [resolvedForm, setResolvedForm] = React.useState<ITicketResolvedDynamicForm>();
+  const [answers, setAnswers] = React.useState<TicketDynamicFormAnswers>({});
+  const [formFindings, setFormFindings] = React.useState<readonly ITicketDynamicFormFinding[]>([]);
+  const [storedResponse, setStoredResponse] = React.useState<ITicketStoredFormResponse>();
+  const [isFormLoading, setIsFormLoading] = React.useState(Boolean(dynamicFormAction));
+  const [formError, setFormError] = React.useState<string>();
+  const [reloadKey, setReloadKey] = React.useState(0);
+
+  React.useEffect(() => {
+    let active = true;
+    setResolvedForm(undefined);
+    setAnswers({});
+    setFormFindings([]);
+    setStoredResponse(undefined);
+    setFormError(undefined);
+    if (!dynamicFormAction) {
+      setIsFormLoading(false);
+      return () => { active = false; };
+    }
+    if (!closureFormGateway) {
+      setFormError("FRM workflow form gateway is not configured.");
+      setIsFormLoading(false);
+      return () => { active = false; };
+    }
+    setIsFormLoading(true);
+    void closureFormGateway.resolveForAction({
+      ticketId: ticket.id,
+      action: dynamicFormAction,
+      customerKey: ticket.customerSnapshot?.code,
+      projectKey: ticket.projectSnapshot?.code,
+      ticketTypeKey: ticket.ticketType,
+      severityCode: ticket.severityCode,
+      statusKey: String(ticket.status),
+    }).then((form) => {
+      if (!active) return;
+      setResolvedForm(form);
+      setAnswers(form.fields.reduce<TicketDynamicFormAnswers>((result, field) => ({
+        ...result,
+        [field.fieldCode]: field.defaultValue,
+      }), {}));
+    }).catch((error) => {
+      if (active) setFormError(error instanceof Error ? error.message : `Không thể tải biểu mẫu ${dynamicFormAction}.`);
+    }).finally(() => {
+      if (active) setIsFormLoading(false);
+    });
+    return () => { active = false; };
+  }, [closureFormGateway, dynamicFormAction, reloadKey, ticket.customerSnapshot?.code, ticket.id, ticket.projectSnapshot?.code, ticket.severityCode, ticket.status, ticket.ticketType]);
 
   const handleSubmit = async (): Promise<void> => {
     if (reasonRequired && !reason.trim()) return;
     setIsSubmitting(true);
     try {
-      await onSubmit(ticket.id, reason.trim(), ticket.version);
+      let response = storedResponse;
+      if (dynamicFormAction) {
+        if (!closureFormGateway || !resolvedForm) return;
+        if (!response) {
+          const result = await closureFormGateway.validateAndStore({
+            ticketId: ticket.id,
+            templateCode: resolvedForm.templateCode,
+            version: resolvedForm.version,
+            answers,
+          });
+          setFormFindings(result.findings);
+          if (!result.response) return;
+          response = result.response;
+          setStoredResponse(response);
+        }
+      }
+      await onSubmit(ticket.id, reason.trim(), ticket.version, response?.responseId);
       setIsConfirmOpen(false);
       onSuccess(`${submitLabel} thành công.`);
     } catch (error) {
@@ -63,10 +139,42 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
           value={reason}
         />
       </div>
+      {dynamicFormAction && (
+        <div className={styles.fieldBlock}>
+          <div className={styles.dynamicFormHeader}>
+            <label className={styles.fieldLabel}>Biểu mẫu {dynamicFormAction}</label>
+            {resolvedForm && <span>{resolvedForm.templateCode} · v{resolvedForm.version}</span>}
+          </div>
+          {isFormLoading && <div role="status">Đang tải biểu mẫu FRM...</div>}
+          {formError && (
+            <div role="alert" className={styles.formError}>
+              <span>{formError}</span>
+              <ActionButton iconName="Sync" label="Thử tải lại biểu mẫu" onClick={() => setReloadKey((value) => value + 1)} size="small" variant="ghost" />
+            </div>
+          )}
+          {resolvedForm && (
+            <div className={styles.dynamicFormBox}>
+              <strong>{resolvedForm.name}</strong>
+              {resolvedForm.fields.map((field) => (
+                <TicketDynamicFormField
+                  key={field.fieldCode}
+                  field={field}
+                  value={answers[field.fieldCode]}
+                  errorMessage={formFindings.find((finding) => finding.fieldCode === field.fieldCode)?.message}
+                  disabled={isSubmitting || Boolean(storedResponse)}
+                  onChange={(value) => setAnswers((current) => ({ ...current, [field.fieldCode]: value }))}
+                />
+              ))}
+              {storedResponse && <div className={styles.helperText}>Biểu mẫu đã được lưu; lần thử lại sẽ tái sử dụng response #{storedResponse.responseId}.</div>}
+              {formFindings.length > 0 && <div role="alert" className={styles.formError}>{formFindings.map((finding) => finding.message).join(" ")}</div>}
+            </div>
+          )}
+        </div>
+      )}
       <div className={styles.stickyFooter}>
         <ActionButton disabled={isSubmitting} iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
         <ActionButton
-          disabled={isSubmitting || (reasonRequired && !reason.trim())}
+          disabled={isSubmitting || isFormLoading || Boolean(formError) || Boolean(dynamicFormAction && !resolvedForm) || (reasonRequired && !reason.trim())}
           iconName="Completed"
           label={isSubmitting ? "Đang xử lý..." : submitLabel}
           loading={isSubmitting}

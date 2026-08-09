@@ -5,6 +5,88 @@ import { validateEffectivePeriod } from "./effectivePeriodPolicy";
 
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
 
+export const MANDATORY_DEFAULT_ACTIONS = [
+  "Resolve",
+  "Close",
+  "Escalate",
+  "Approve",
+] as const;
+
+export const isMandatoryDefaultAction = (
+  action: IFormTemplateVersion["action"],
+): boolean => MANDATORY_DEFAULT_ACTIONS.indexOf(action as never) >= 0;
+
+export const isTemplateEffectiveAt = (
+  template: IFormTemplateVersion,
+  at: Date,
+): boolean => {
+  const timestamp = at.getTime();
+  const start = template.effectiveFrom
+    ? new Date(template.effectiveFrom).getTime()
+    : Number.NEGATIVE_INFINITY;
+  const end = template.effectiveTo
+    ? new Date(template.effectiveTo).getTime()
+    : Number.POSITIVE_INFINITY;
+  return start <= timestamp && timestamp <= end;
+};
+
+export const effectivePeriodsOverlap = (
+  left: IFormTemplateVersion,
+  right: IFormTemplateVersion,
+): boolean => {
+  const leftStart = left.effectiveFrom
+    ? new Date(left.effectiveFrom).getTime()
+    : Number.NEGATIVE_INFINITY;
+  const leftEnd = left.effectiveTo
+    ? new Date(left.effectiveTo).getTime()
+    : Number.POSITIVE_INFINITY;
+  const rightStart = right.effectiveFrom
+    ? new Date(right.effectiveFrom).getTime()
+    : Number.NEGATIVE_INFINITY;
+  const rightEnd = right.effectiveTo
+    ? new Date(right.effectiveTo).getTime()
+    : Number.POSITIVE_INFINITY;
+  return leftStart <= rightEnd && rightStart <= leftEnd;
+};
+
+export const isSameTemplateResolutionSlot = (
+  left: IFormTemplateVersion,
+  right: IFormTemplateVersion,
+): boolean => left.action === right.action
+  && left.scope.type === right.scope.type
+  && (left.scope.valueKey || "").trim().toLowerCase()
+    === (right.scope.valueKey || "").trim().toLowerCase()
+  && left.priority === right.priority
+  && effectivePeriodsOverlap(left, right);
+
+export const getArchiveTemplateFindings = (
+  template: IFormTemplateVersion,
+  allTemplates: readonly IFormTemplateVersion[],
+  at: Date = new Date(),
+): readonly IFrmFinding[] => {
+  if (
+    template.status !== "Published"
+    || template.scope.type !== "Default"
+    || !isMandatoryDefaultAction(template.action)
+    || !isTemplateEffectiveAt(template, at)
+  ) {
+    return [];
+  }
+  const hasReplacement = allTemplates.some((candidate) =>
+    candidate.status === "Published"
+    && candidate.action === template.action
+    && candidate.scope.type === "Default"
+    && !(candidate.templateCode === template.templateCode
+      && candidate.version === template.version)
+    && isTemplateEffectiveAt(candidate, at));
+  return hasReplacement ? [] : [{
+    code: "MANDATORY_DEFAULT_FALLBACK_ARCHIVE_BLOCKED",
+    severity: "blocking",
+    fieldCode: "Status",
+    message: `Không thể lưu trữ Default template cuối cùng của Action ${template.action}.`,
+  }];
+};
+
 export const validateTemplateDraft = (
   template: IFormTemplateVersion,
 ): readonly IFrmFinding[] => {

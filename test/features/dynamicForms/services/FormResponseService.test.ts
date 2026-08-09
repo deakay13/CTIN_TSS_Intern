@@ -67,5 +67,10 @@ describe("FormResponseService", () => {
     ]);
     expect((await lifecycleService.get("CLOSE-DEFAULT", 1))?.status)
       .toBe("Archived");
+    expect(await responseService.validateStoredResponse(
+      18,
+      Number(original.response?.id),
+      "Close",
+    )).toMatchObject({ valid: true });
   });
 });

@@ -28,6 +28,7 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
     field.validation.min > field.validation.max
     ? "Giá trị tối đa phải lớn hơn hoặc bằng giá trị tối thiểu."
     : undefined;
+  const numberRangeErrorId = `${field.fieldCode}-number-range-error`;
 
   return (
     <div className={styles.fieldConfiguration}>
@@ -83,12 +84,18 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
             label="Giá trị tối đa"
             type="number"
             value={field.validation?.max === undefined ? "" : String(field.validation.max)}
-            errorMessage={numberRangeError}
+            aria-invalid={!!numberRangeError}
+            aria-describedby={numberRangeError ? numberRangeErrorId : undefined}
             disabled={disabled}
             onChange={(_event, value) => updateValidation({
               max: value ? Number(value) : undefined,
             })}
           />
+          {numberRangeError && (
+            <div id={numberRangeErrorId} role="alert">
+              {numberRangeError}
+            </div>
+          )}
         </>
       )}
     </div>
