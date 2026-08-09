@@ -65,11 +65,11 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeRe
         expand: ["ConfirmedTicketId"]
       };
       if (filter && filter.id) queryOptions.filter = `Id eq ${filter.id}`;
-      const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, queryOptions);
-      items = queryResult.items || [];
+      const queryResult = await this.getAllItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, queryOptions);
+      items = queryResult || [];
     } catch (err) {
       console.error("[IntakeRepository] Error fetching TSS_IntakeRequests from SharePoint:", err);
-      return this.filterLocalRequests(filter);
+      throw new Error(`Lỗi tải danh sách Intake từ SharePoint: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     const mapped: IIntakeRequest[] = IntakeODataMapper.mapODataToIntakeRequests(items, severityLookupMap);

@@ -21,7 +21,7 @@ export const TicketCreateRoutePage: React.FC<
   // Fetch intake if intakeId is in URL but location.state is empty
   React.useEffect(() => {
     if (intakeRequest) return;
-    const urlParams = new URLSearchParams(window.location.search);
+    const urlParams = new URLSearchParams(location.search);
     const idStr = urlParams.get("intakeId");
     if (idStr && props.intakeLoader) {
       const id = Number(idStr);
@@ -40,6 +40,20 @@ export const TicketCreateRoutePage: React.FC<
   }, [intakeRequest, props.intakeLoader]);
 
   const initializationKey = intakeRequest ? `intake-${intakeRequest.id}` : "manual";
+  
+  const createdTicketRef = React.useRef<import("../../models/ITicket").ITicket>();
+  const dataSource = React.useMemo(() => ({
+    ...props.dataSource,
+    createTicket: async (values: import("../../components/TicketForm/TicketForm").ITicketFormValues) => {
+      if (createdTicketRef.current) {
+        return createdTicketRef.current;
+      }
+      const ticket = await props.dataSource.createTicket(values);
+      createdTicketRef.current = ticket;
+      return ticket;
+    }
+  }), [props.dataSource]);
+
   const mappedInitialValues = React.useMemo(
     () => intakeRequest
       ? { ...props.initialValues, ...mapIntakeToTicketForm(intakeRequest) }
@@ -97,11 +111,20 @@ export const TicketCreateRoutePage: React.FC<
     return () => { disposed = true; };
   }, [hasLinkedAttachments, initializationKey, mappedInitialValues]);
 
-  if (isFetchingIntake) {
-    return <div>Đang tải dữ liệu yêu cầu...</div>;
-  }
+  const isResolvingDeepLink = Boolean(
+    !intakeRequest && 
+    props.intakeLoader && 
+    new URLSearchParams(location.search).get("intakeId")
+  );
+
   if (fetchError) {
     return <div style={{ padding: 20, color: "red" }}>{fetchError}</div>;
+  }
+  if (isFetchingIntake || isResolvingDeepLink) {
+    return <div>Đang tải dữ liệu yêu cầu...</div>;
+  }
+  if (intakeRequest && (intakeRequest.status === "Confirmed" || intakeRequest.confirmedTicketId)) {
+    return <div style={{ padding: 20, color: "red" }}>Yêu cầu tiếp nhận này đã được xử lý (đã chuyển thành phiếu yêu cầu).</div>;
   }
 
   if (hasLinkedAttachments && preparedInitialValues?.key !== initializationKey) {
@@ -116,6 +139,7 @@ export const TicketCreateRoutePage: React.FC<
     <TicketCreatePage
       key={initializationKey}
       {...props}
+      dataSource={dataSource}
       initialValues={initialValues}
       onCreated={async (ticket) => {
         if (intakeRequest && props.onIntakeConverted) {

@@ -18,21 +18,39 @@ export class IntakeCommandRepository {
 
   public async acknowledgeIntake(id: number): Promise<void> {
     const target = this.localState.find((item) => item.id === id);
+    let originalState: Partial<import("../models/IIntakeRequest").IIntakeRequest> | undefined;
     if (target) {
+      originalState = { status: target.status };
       target.status = "InReview";
     }
     if (this.context && this.context.spHttpClient) {
       try {
         await this.repo.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, id, { Status: "InReview" });
-      } catch {
-        // Fallback local state
+      } catch (err) {
+        if (target && originalState) {
+          Object.assign(target, originalState);
+        }
+        throw new Error(`Lỗi cập nhật trạng thái SharePoint (Acknowledge): ${err instanceof Error ? err.message : String(err)}`);
       }
     }
   }
 
   public async updateIntakeRequest(id: number, payload: import("../models/IIntakeRequest").IIntakeUpdatePayload): Promise<void> {
     const target = this.localState.find((item) => item.id === id);
+    let originalState: Partial<import("../models/IIntakeRequest").IIntakeRequest> | undefined;
     if (target) {
+      originalState = {
+        subject: target.subject,
+        content: target.content,
+        source: target.source,
+        sourceType: target.sourceType,
+        severity: target.severity,
+        senderName: target.senderName,
+        senderEmail: target.senderEmail,
+        sourceReferenceUrl: target.sourceReferenceUrl,
+        note: target.note,
+        notes: target.notes,
+      };
       target.subject = payload.subject;
       target.content = payload.content;
       target.source = payload.source;
@@ -78,6 +96,9 @@ export class IntakeCommandRepository {
         await this.repo.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, id, updatePayload);
       } catch (err) {
         console.error(`[IntakeCommand] Exception updating intake ${id} on SharePoint:`, err);
+        if (target && originalState) {
+          Object.assign(target, originalState);
+        }
         throw new Error(`Lỗi cập nhật SharePoint: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
@@ -177,6 +198,10 @@ export class IntakeCommandRepository {
           }
         }
       } catch (err) {
+        const idx = this.localState.findIndex((req) => req.id === newItem.id);
+        if (idx !== -1) {
+          this.localState.splice(idx, 1);
+        }
         console.error("[IntakeCommand] Exception writing quick intake to SharePoint:", err);
         throw new Error(`Lỗi lưu danh sách SharePoint [${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}]: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -186,7 +211,9 @@ export class IntakeCommandRepository {
 
   public async convertIntakeToTicket(payload: IIntakeConvertPayload): Promise<void> {
     const target = this.localState.find((item) => item.id === payload.intakeId);
+    let originalState: Partial<import("../models/IIntakeRequest").IIntakeRequest> | undefined;
     if (target) {
+      originalState = { status: target.status, convertedTicketId: target.convertedTicketId };
       target.status = "Confirmed";
       target.convertedTicketId = `TK-2026-${String(payload.intakeId).padStart(3, "0")}`;
     }
@@ -198,13 +225,19 @@ export class IntakeCommandRepository {
         await this.repo.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payload.intakeId, updatePayload);
       } catch (err) {
         console.error(`[IntakeCommand] Exception converting intake ${payload.intakeId} on SharePoint:`, err);
+        if (target && originalState) {
+          Object.assign(target, originalState);
+        }
+        throw new Error(`Lỗi cập nhật SharePoint: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
   }
 
   public async autoConvertIntake(payload: IIntakeConvertPayload): Promise<void> {
     const target = this.localState.find((item) => item.id === payload.intakeId);
+    let originalState: Partial<import("../models/IIntakeRequest").IIntakeRequest> | undefined;
     if (target) {
+      originalState = { status: target.status, alerts: target.alerts ? [...target.alerts] : undefined };
       target.status = "InReview";
       target.alerts = [...(target.alerts || []), "Thiếu Category hoặc Assignee khi Auto-Convert. Đã tự động chuyển về trạng thái InReview để xử lý thủ công."];
     }
@@ -213,6 +246,10 @@ export class IntakeCommandRepository {
         await this.repo.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payload.intakeId, { Status: "InReview" });
       } catch (err) {
         console.error(`[IntakeCommand] Exception marking intake ${payload.intakeId} as InReview:`, err);
+        if (target && originalState) {
+          Object.assign(target, originalState);
+        }
+        throw new Error(`Lỗi cập nhật SharePoint: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
   }
@@ -220,7 +257,9 @@ export class IntakeCommandRepository {
   public async rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void> {
     const newStatus = payload.type === "Duplicate" ? "Duplicate" : "Rejected";
     const target = this.localState.find((item) => item.id === payload.intakeId);
+    let originalState: Partial<import("../models/IIntakeRequest").IIntakeRequest> | undefined;
     if (target) {
+      originalState = { status: target.status, rejectionReason: target.rejectionReason, rejectReason: target.rejectReason, masterTicketNumber: target.masterTicketNumber };
       target.status = newStatus;
       target.rejectionReason = payload.reason;
       target.rejectReason = payload.reason;
@@ -231,13 +270,19 @@ export class IntakeCommandRepository {
         await this.repo.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payload.intakeId, { Status: newStatus, RejectionReason: payload.reason });
       } catch (err) {
         console.error(`[IntakeCommand] Exception rejecting intake ${payload.intakeId} on SharePoint:`, err);
+        if (target && originalState) {
+          Object.assign(target, originalState);
+        }
+        throw new Error(`Lỗi cập nhật SharePoint: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
   }
 
   public async markIntakeAsTicketCreated(intakeId: number, ticketId: number): Promise<void> {
     const target = this.localState.find((item) => item.id === intakeId);
+    let originalState: Partial<import("../models/IIntakeRequest").IIntakeRequest> | undefined;
     if (target) {
+      originalState = { status: target.status, convertedTicketId: target.convertedTicketId, confirmedTicketId: target.confirmedTicketId };
       target.status = "Confirmed";
       target.convertedTicketId = `TK-2026-${String(ticketId).padStart(3, "0")}`;
       target.confirmedTicketId = ticketId;
@@ -247,6 +292,10 @@ export class IntakeCommandRepository {
         await this.repo.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, intakeId, { Status: "Confirmed", ConfirmedTicketIdId: ticketId });
       } catch (err) {
         console.error(`[IntakeCommand] Exception marking intake ${intakeId} as converted:`, err);
+        if (target && originalState) {
+          Object.assign(target, originalState);
+        }
+        throw new Error(`Lỗi cập nhật trạng thái Intake trên SharePoint: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
   }

@@ -30,7 +30,7 @@ export interface ITicketCreatePageProps {
   severityOptions?: readonly ITicketSeverityOption[];
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
-  onCreated(ticket: ITicket): void;
+  onCreated(ticket: ITicket): void | Promise<void>;
 }
 
 /** Route-level submit presentation. Persistence remains behind the injected TKT data source. */
@@ -58,9 +58,9 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
     setError(undefined);
     try {
       const ticket = await dataSource.createTicket(values);
+      await onCreated(ticket);
       const code = ticket.ticketNumber || `#${ticket.id}`;
       toast.success(`Tạo phiếu yêu cầu thành công (Mã phiếu: ${code}).`);
-      onCreated(ticket);
     } catch (submissionError) {
       const message = toTicketUserMessage(submissionError, "Không thể tạo phiếu yêu cầu.");
       setError(message);

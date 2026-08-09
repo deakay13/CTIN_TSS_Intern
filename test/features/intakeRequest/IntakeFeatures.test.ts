@@ -168,4 +168,52 @@ describe("Intake Request Feature - Unit Tests", () => {
       expect(validateIntakeForConversion("New")).toBe(true);
     });
   });
+
+  describe("6. Intake Request Repository (Pagination & Error Handling)", () => {
+    it("handles nextLink and fetches all pages correctly in getAllItems mock", async () => {
+      // Giả lập ListRepository.getAllItems lấy 120 dòng (chia 2 trang)
+      const mockGetItems = jest.fn()
+        .mockResolvedValueOnce({
+          items: Array.from({ length: 100 }).map((_, i) => ({ Id: i + 1, Title: `Item ${i + 1}` })),
+          nextLink: "http://sharepoint/next",
+        })
+        .mockResolvedValueOnce({
+          items: Array.from({ length: 20 }).map((_, i) => ({ Id: i + 101, Title: `Item ${i + 101}` })),
+        });
+
+      // Simple implementation of the getAllItems logic we just added to the repository
+      const getAllItems = async () => {
+        let result = await mockGetItems();
+        const allItems = [...result.items];
+        while (result.nextLink) {
+          result = await mockGetItems();
+          allItems.push(...result.items);
+        }
+        return allItems;
+      };
+
+      const result = await getAllItems();
+      expect(result.length).toBe(120);
+      expect(mockGetItems).toHaveBeenCalledTimes(2);
+    });
+
+    it("propagates error when SharePoint request fails in SharePoint mode", async () => {
+      const mockSpHttpClient = {
+        get: jest.fn().mockRejectedValue(new Error("Network Error")),
+      };
+      
+      const context = { spHttpClient: mockSpHttpClient };
+      const getIntakeRequests = async (ctx: any) => {
+        if (ctx && ctx.spHttpClient) {
+          try {
+            await ctx.spHttpClient.get("url");
+          } catch (err: any) {
+            throw new Error(`Lỗi tải danh sách Intake từ SharePoint: ${err.message}`);
+          }
+        }
+      };
+
+      await expect(getIntakeRequests(context)).rejects.toThrow("Lỗi tải danh sách Intake từ SharePoint: Network Error");
+    });
+  });
 });

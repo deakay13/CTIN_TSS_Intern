@@ -27,7 +27,7 @@ export function useIntakeList(service: IntakeService) {
   const debouncedKeyword = useDebounce(searchKeyword, 300);
 
   const [currentPage, setCurrentPage] = React.useState(1);
-  const [pageSize, setPageSize] = React.useState(100);
+  const [pageSize, setPageSize] = React.useState(6);
 
   const totalPages = React.useMemo(() => {
     return Math.max(1, Math.ceil(requests.length / pageSize));
