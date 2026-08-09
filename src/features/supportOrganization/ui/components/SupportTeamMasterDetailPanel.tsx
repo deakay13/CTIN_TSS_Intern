@@ -411,8 +411,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
     const success = await savePromise;
     if (success && viewModel.successMessage) {
       toast.success(viewModel.successMessage, { title: 'Thành công' });
-    } else if (!success && viewModel.errorMessage) {
-      toast.error(viewModel.errorMessage, { title: 'Lỗi' });
     }
     forceUpdate();
   };
@@ -967,6 +965,11 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
             {viewModel.isSaving && (
               <ProgressIndicator styles={{ root: { padding: 0, marginBottom: '8px' }, itemName: { display: 'none' } }} />
             )}
+            {viewModel.errorMessage && (
+              <MessageBar messageBarType={MessageBarType.error} onDismiss={() => { viewModel.errorMessage = undefined; forceUpdate(); }} styles={{ root: { marginBottom: '12px', borderRadius: '4px' } }}>
+                {viewModel.errorMessage}
+              </MessageBar>
+            )}
 
             <div style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
               <Pivot aria-label="Support Team Details">
@@ -979,6 +982,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         required
                         disabled={!viewModel.isEditing || !!viewModel.selectedTeamId}
                         value={viewModel.formData.teamCode}
+                        errorMessage={viewModel.teamCodeError}
                         styles={FORM_TEXT_FIELD_STYLES}
                         onChange={(_, val) => {
                           viewModel.setFormData({ teamCode: val || '' });
@@ -992,6 +996,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         required
                         disabled={!viewModel.isEditing}
                         value={viewModel.formData.teamName}
+                        errorMessage={viewModel.teamNameError}
                         styles={FORM_TEXT_FIELD_STYLES}
                         onChange={(_, val) => {
                           viewModel.setFormData({ teamName: val || '' });
@@ -1057,6 +1062,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                     value={viewModel.formData.primaryLeaderId || null}
                     options={leaderOptions}
                     noOptionsText="Không tìm thấy nhân sự phù hợp"
+                    error={viewModel.primaryLeaderError}
                     onChange={(val) => {
                       const newLeaderId = val || '';
                       const currentMembers = viewModel.formData.memberIds || [];
