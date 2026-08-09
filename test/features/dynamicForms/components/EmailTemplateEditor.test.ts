@@ -81,6 +81,45 @@ describe("EmailTemplateEditor", () => {
     renderer.unmount();
   });
 
+  it("inserts a whitelisted variable at the selected Subject position", () => {
+    const onChange = jest.fn();
+    const selected = { ...TEMPLATE, subject: "Hello " };
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [selected],
+      selected,
+      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
+      selectedPreviewSampleKey: "standard",
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onPreviewSampleChange: jest.fn(),
+      onChange,
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const button = (text: string) => renderer.root.findAll((node) =>
+      node.props.text === text && typeof node.props.onClick === "function")[0];
+    act(() => button(`Hiện biến có thể chèn (${EMAIL_VARIABLE_WHITELIST.length})`).props.onClick());
+
+    const subjectField = renderer.root.findAllByType(TextField)
+      .find((field) => field.props.label === "Tiêu đề email");
+    act(() => {
+      subjectField?.props.onFocus({
+        currentTarget: { value: "Hello ", selectionStart: 6, selectionEnd: 6 },
+      });
+    });
+    const insertButton = renderer.root.findByProps({
+      ariaLabel: "Chèn biến {{Status}} vào Tiêu đề email",
+    });
+    act(() => insertButton.props.onClick());
+
+    expect(onChange).toHaveBeenCalledWith({ subject: "Hello {{Status}}" });
+    renderer.unmount();
+  });
+
   it("presents lifecycle status as a read-only text badge with priority guidance", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [{ ...TEMPLATE, status: "Published" }],

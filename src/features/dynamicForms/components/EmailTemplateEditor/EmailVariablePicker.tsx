@@ -44,19 +44,32 @@ const VARIABLE_HINTS: Readonly<Record<string, string>> = {
   EscalationReason: "Lý do escalation",
 };
 
-export const EmailVariablePicker: React.FC = () => {
-  const [copiedToken, setCopiedToken] = React.useState<string | null>(null);
+export type EmailVariableInsertionTarget = "subject" | "body";
 
-  const handleCopy = (variable: string): void => {
-    const token = `{{${variable}}}`;
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(token).catch(() => undefined);
-    }
-    setCopiedToken(variable);
+export interface IEmailVariablePickerProps {
+  readonly disabled?: boolean;
+  readonly insertionTarget: EmailVariableInsertionTarget;
+  onInsert(variable: string): void;
+}
+
+export const EmailVariablePicker: React.FC<IEmailVariablePickerProps> = ({
+  disabled = false,
+  insertionTarget,
+  onInsert,
+}) => {
+  const [insertedToken, setInsertedToken] = React.useState<string | null>(null);
+
+  const handleInsert = (variable: string): void => {
+    onInsert(variable);
+    setInsertedToken(variable);
     setTimeout(() => {
-      setCopiedToken((current) => (current === variable ? null : current));
+      setInsertedToken((current) => (current === variable ? null : current));
     }, 2000);
   };
+
+  const targetLabel = insertionTarget === "subject"
+    ? "Tiêu đề email"
+    : "Nội dung email";
 
   return (
     <div className={styles.variablePickerCard}>
@@ -66,10 +79,12 @@ export const EmailVariablePicker: React.FC = () => {
             <Icon iconName="Code" />
             Biến có thể chèn
           </h2>
-          <p>Sao chép biến và dán vào tiêu đề hoặc nội dung email.</p>
+          <p>Chọn ô tiêu đề hoặc nội dung, sau đó chèn biến tại vị trí con trỏ.</p>
         </div>
         <span aria-live="polite" className={styles.copyFeedback}>
-          {copiedToken ? `Đã sao chép {{${copiedToken}}}` : ""}
+          {insertedToken
+            ? `Đã chèn {{${insertedToken}}} vào ${targetLabel}`
+            : `Đang chèn vào: ${targetLabel}`}
         </span>
       </div>
       <div className={styles.variableGroups}>
@@ -87,11 +102,12 @@ export const EmailVariablePicker: React.FC = () => {
                     <span className={styles.variableDescription}>{VARIABLE_HINTS[variable]}</span>
                   </div>
                   <IconButton
-                    iconProps={{ iconName: "Copy" }}
-                    title={`Sao chép {{${variable}}}`}
-                    ariaLabel={`Sao chép biến {{${variable}}}`}
+                    iconProps={{ iconName: "InsertTextBox" }}
+                    title={`Chèn {{${variable}}} vào ${targetLabel}`}
+                    ariaLabel={`Chèn biến {{${variable}}} vào ${targetLabel}`}
                     className={styles.chipCopyButton}
-                    onClick={() => handleCopy(variable)}
+                    disabled={disabled}
+                    onClick={() => handleInsert(variable)}
                   />
                 </li>
               ))}
