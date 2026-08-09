@@ -455,7 +455,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
 
             {viewModel.result.isConflict && <MessageBar messageBarType={MessageBarType.warning}>{viewModel.result.conflictReason || 'Có nhiều nhóm cùng mức ưu tiên. Cần điều phối và xác nhận thủ công.'}</MessageBar>}
             {viewModel.result.requiresManualDispatch && !viewModel.result.isConflict && !isDefaultFallback && <MessageBar messageBarType={MessageBarType.warning}>Kết quả này cần điều phối và xác nhận thủ công.</MessageBar>}
-            {isDefaultFallback && <MessageBar messageBarType={MessageBarType.info}>Không có quy tắc cụ thể phù hợp; hệ thống đang đề xuất Nhóm dự phòng và yêu cầu xác nhận thủ công.</MessageBar>}
+            {isDefaultFallback && <MessageBar messageBarType={MessageBarType.warning} styles={{ content: { alignItems: 'center' } }}>Không có quy tắc cụ thể phù hợp; hệ thống đang đề xuất Nhóm dự phòng và yêu cầu xác nhận thủ công.</MessageBar>}
 
             {suggestedTeam ? (
               <div className="routing-result-card">
@@ -470,7 +470,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
                   <div><strong>Lý do khớp:</strong> {renderMatchExplanation(suggestedTeam)}</div>
                 </Stack>
               </div>
-            ) : <MessageBar messageBarType={MessageBarType.info}>Chưa có nhóm nào được gợi ý từ ngữ cảnh này.</MessageBar>}
+            ) : <MessageBar messageBarType={MessageBarType.warning} styles={{ content: { alignItems: 'center' } }}>Chưa có nhóm nào được gợi ý từ ngữ cảnh này.</MessageBar>}
 
             {rankedTeams.length > 0 && (
               <div>

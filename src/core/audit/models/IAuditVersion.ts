@@ -14,6 +14,17 @@ export interface IAuditVersion {
   fields: Record<string, string | null>;
 }
 
+export interface IAuditFieldChange {
+  fieldName: string;
+  fieldLabel: string;
+  oldValue: string | null;
+  newValue: string | null;
+}
+
+export interface IAuditVersionViewModel extends IAuditVersion {
+  changes: IAuditFieldChange[];
+}
+
 export interface IAuditHistoryResult {
   listName: string;
   itemId: number;
