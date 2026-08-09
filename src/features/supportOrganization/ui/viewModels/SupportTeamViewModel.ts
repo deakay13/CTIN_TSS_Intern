@@ -264,6 +264,18 @@ export class SupportTeamViewModel {
       hasValidationError = true;
     }
 
+    if (this.formData.teamCode.trim()) {
+      const normalizedNewCode = this.formData.teamCode.trim().toLowerCase();
+      const isDuplicateCode = this.teams.some(team => 
+        (team.teamCode || '').toLowerCase() === normalizedNewCode &&
+        team.id !== this.selectedTeamId
+      );
+      if (isDuplicateCode) {
+        this.teamCodeError = `Mã nhóm "${this.formData.teamCode.trim()}" đã tồn tại.`;
+        hasValidationError = true;
+      }
+    }
+
     if (hasValidationError) {
       return false;
     }
