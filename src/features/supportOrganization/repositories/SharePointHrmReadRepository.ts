@@ -78,6 +78,18 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
         }
         console.log(`[TSS_HRM_LOG] Mapping Region for ${emp.email}: raw WorkLocation="${rawWorkLoc}" -> mapped Region="${mappedRegion}"`);
 
+        let mappedStatus: 'Active' | 'OnLeave' | 'Resigned' | 'Retired' | 'Probation' = emp.isInTttk ? 'Active' : 'Resigned';
+        const rawStatus = detail?.employmentStatus;
+        if (rawStatus === 'Nghỉ việc') {
+          mappedStatus = 'Resigned';
+        } else if (rawStatus === 'Nghỉ hưu') {
+          mappedStatus = 'Retired';
+        } else if (rawStatus === 'Thử việc') {
+          mappedStatus = 'Probation';
+        } else if (rawStatus === 'Đang làm việc') {
+          mappedStatus = 'Active';
+        }
+
         return {
           employeeId: realEmployeeId,
           upn: emp.email,
@@ -86,7 +98,7 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
           jobTitle: realJobTitle,
           departmentId: emp.departments[0]?.code || 'TK',
           departmentName: emp.departments[0]?.name || 'Trung tâm TTTK',
-          employmentStatus: emp.isInTttk ? 'Active' : 'Resigned',
+          employmentStatus: mappedStatus,
           workLocation: rawWorkLoc,
           region: mappedRegion,
         };

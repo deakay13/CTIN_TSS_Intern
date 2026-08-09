@@ -323,9 +323,9 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
       isOpen={isOpen}
       onDismiss={onDismiss}
       type={PanelType.custom}
-      customWidth={isMaximized ? '96vw' : '540px'}
+      customWidth={isMaximized ? '96vw' : '880px'}
       className="routing-simulator-panel"
-      isBlocking={false}
+      isLightDismiss
       hasCloseButton={false}
       onRenderHeader={() => (
         <Stack horizontal horizontalAlign="space-between" verticalAlign="center" style={{ padding: '18px 24px', borderBottom: '1px solid #e2e8f0' }}>

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import styles from "./SearchableDropdown.module.scss";
-import { Icon } from "@fluentui/react";
+import { Icon, Callout, DirectionalHint } from "@fluentui/react";
 
 export interface SearchableOption {
   label: string;
@@ -49,25 +49,13 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const controlRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!onSearch) return;
     const handle = setTimeout(() => onSearch(search), debounceMs);
     return () => clearTimeout(handle);
   }, [search, onSearch, debounceMs]);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   const selectedOption = useMemo(
     () => options.find((o) => o.value === value) || null,
@@ -167,101 +155,114 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         </label>
       )}
 
-      <div
-        className={`${styles.control} ${disabled ? styles.disabled : ""} ${error ? styles.controlError : ""
-          }`}
-        onClick={() => !disabled && setIsOpen((prev) => !prev)}
-      >
-        <div className={styles.value}>
-          {selectedOption ? (
-            selectedOption.label
-          ) : (
-            <span className={styles.placeholder}>{placeholder}</span>
-          )}
-        </div>
-
-        <div className={styles.actions}>
-          {selectedOption && !disabled && (
-            <button
-              type="button"
-              className={styles.clearBtn}
-              onClick={handleClear}
-            >
-              ×
-            </button>
-          )}
-          <span className={`${styles.arrow} ${isOpen ? styles.arrowOpen : ""}`}>
-            <Icon iconName="ChevronDown" />
-          </span>
-        </div>
-      </div>
-
-      {isOpen && (
-        <div className={styles.menu} onClick={(e) => e.stopPropagation()}>
-          <input
-            className={styles.searchInput}
-            placeholder="Tìm kiếm..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            autoFocus
-          />
-          <div className={styles.options}>
-            {filteredOptions.length === 0 ? (
-              <div className={styles.noOptions}>{noOptionsText}</div>
+      <div className={styles.dropdownContainer} ref={controlRef}>
+        <div
+          className={`${styles.control} ${disabled ? styles.disabled : ""} ${error ? styles.controlError : ""
+            }`}
+          onClick={() => !disabled && setIsOpen((prev) => !prev)}
+        >
+          <div className={styles.value}>
+            {selectedOption ? (
+              selectedOption.label
             ) : (
-              filteredOptions.map((option) => {
-                const isHierarchyVisible = isTreeMode && !search.trim();
-                const paddingLeft = isHierarchyVisible ? `${16 + (option.level || 0) * 24}px` : "16px";
-
-                return (
-                  <div
-                    key={option.value}
-                    className={
-                      option.value === value
-                        ? `${styles.option} ${styles.optionSelected}`
-                        : styles.option
-                    }
-                    style={{ paddingLeft }}
-                    onClick={() => handleSelect(option)}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'flex-start', flex: 1, minWidth: 0, gap: '8px' }}>
-                      {isHierarchyVisible && (
-                        <div
-                          style={{
-                            width: '20px',
-                            height: '20px',
-                            display: 'flex',
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                            cursor: option.hasChildren ? 'pointer' : 'default',
-                            visibility: option.hasChildren ? 'visible' : 'hidden',
-                            marginTop: '2px'
-                          }}
-                          onClick={(e) => option.hasChildren && toggleExpand(e, option.value)}
-                        >
-                          <Icon
-                            iconName={expandedKeys.has(option.value) ? "ChromeMinimize" : "Add"}
-                            style={{ fontSize: '10px', color: '#605e5c', padding: '2px', border: '1px solid #c8c6c4', borderRadius: '2px' }}
-                          />
-                        </div>
-                      )}
-
-                      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
-                        <div className={styles.optionLabel}>{option.label}</div>
-                        {option.subtitle && (
-                          <div className={styles.optionSubtitle}>
-                            {option.subtitle}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
+              <span className={styles.placeholder}>{placeholder}</span>
             )}
           </div>
+
+          <div className={styles.actions}>
+            {selectedOption && !disabled && (
+              <button
+                type="button"
+                className={styles.clearBtn}
+                onClick={handleClear}
+              >
+                ×
+              </button>
+            )}
+            <span className={`${styles.arrow} ${isOpen ? styles.arrowOpen : ""}`}>
+              <Icon iconName="ChevronDown" />
+            </span>
+          </div>
         </div>
-      )}
+
+        {isOpen && (
+          <Callout
+            target={controlRef}
+            isBeakVisible={false}
+            onDismiss={() => setIsOpen(false)}
+            directionalHint={DirectionalHint.bottomLeftEdge}
+            directionalHintFixed={true}
+            calloutMaxHeight={500}
+            calloutWidth={controlRef.current ? controlRef.current.clientWidth : undefined}
+            styles={{ calloutMain: { borderRadius: '14px', border: '1px solid rgba(148, 163, 184, 0.28)', boxShadow: '0 18px 40px rgba(0, 74, 122, 0.18)', overflow: 'hidden' } }}
+          >
+            <div className={styles.menu}>
+              <input
+                className={styles.searchInput}
+                placeholder="Tìm kiếm..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                autoFocus
+              />
+              <div className={styles.options}>
+                {filteredOptions.length === 0 ? (
+                  <div className={styles.noOptions}>{noOptionsText}</div>
+                ) : (
+                  filteredOptions.map((option) => {
+                    const isHierarchyVisible = isTreeMode && !search.trim();
+                    const paddingLeft = isHierarchyVisible ? `${16 + (option.level || 0) * 24}px` : "16px";
+
+                    return (
+                      <div
+                        key={option.value}
+                        className={
+                          option.value === value
+                            ? `${styles.option} ${styles.optionSelected}`
+                            : styles.option
+                        }
+                        style={{ paddingLeft }}
+                        onClick={() => handleSelect(option)}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'flex-start', flex: 1, minWidth: 0, gap: '8px' }}>
+                          {isHierarchyVisible && (
+                            <div
+                              style={{
+                                width: '20px',
+                                height: '20px',
+                                display: 'flex',
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                cursor: option.hasChildren ? 'pointer' : 'default',
+                                visibility: option.hasChildren ? 'visible' : 'hidden',
+                                marginTop: '2px'
+                              }}
+                              onClick={(e) => option.hasChildren && toggleExpand(e, option.value)}
+                            >
+                              <Icon
+                                iconName={expandedKeys.has(option.value) ? "ChromeMinimize" : "Add"}
+                                style={{ fontSize: '10px', color: '#605e5c', padding: '2px', border: '1px solid #c8c6c4', borderRadius: '2px' }}
+                              />
+                            </div>
+                          )}
+
+                          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
+                            <div className={styles.optionLabel}>{option.label}</div>
+                            {option.subtitle && (
+                              <div className={styles.optionSubtitle}>
+                                {option.subtitle}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </Callout>
+        )}
+      </div>
 
       {error && <span className={styles.fieldError}>{error}</span>}
     </div>

@@ -42,17 +42,36 @@ export const ReportBackToTopButton: React.FC = () => {
   }, []);
 
   const scrollToTop = () => {
-    const container = scrollContainerRef.current;
-    if (container) {
-      if (container === window) {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+    const container = scrollContainerRef.current || window;
+    const isWin = container === window;
+    const startY = isWin ? window.scrollY || document.documentElement.scrollTop : (container as HTMLElement).scrollTop;
+    
+    if (startY <= 0) return;
+
+    const duration = 400; // ms
+    const startTime = performance.now();
+
+    const easeOutQuart = (t: number) => 1 - (--t) * t * t * t;
+
+    const animateScroll = (currentTime: number) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const easeProgress = easeOutQuart(progress);
+
+      const nextY = startY * (1 - easeProgress);
+
+      if (isWin) {
+        window.scrollTo(0, nextY);
       } else {
-        (container as HTMLElement).scrollTo({ top: 0, behavior: "smooth" });
+        (container as HTMLElement).scrollTop = nextY;
       }
-    } else {
-      // Fallback
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+
+      if (progress < 1) {
+        requestAnimationFrame(animateScroll);
+      }
+    };
+
+    requestAnimationFrame(animateScroll);
   };
 
   return (

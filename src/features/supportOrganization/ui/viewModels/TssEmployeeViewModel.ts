@@ -71,7 +71,10 @@ export class TssEmployeeViewModel {
     this.hrmSearchQuery = query;
     this.errorMessage = undefined;
     try {
-      this.hrmResults = await this.service.searchHrmEmployees(query);
+      const results = await this.service.searchHrmEmployees(query);
+      this.hrmResults = results.filter(
+        emp => emp.employmentStatus === 'Active' || emp.employmentStatus === 'Probation'
+      );
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : String(error);
     } finally {

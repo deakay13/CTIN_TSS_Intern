@@ -416,10 +416,8 @@ export class SupportTeamViewModel {
         }
       }
 
-      if (this.regionFilter && this.regionFilter !== 'ALL' && this.regionFilter !== 'All') {
-        if (t.region !== this.regionFilter) {
-          return false;
-        }
+      if (!isRegionMatch(t.region, this.regionFilter)) {
+        return false;
       }
 
       if (this.statusFilter && this.statusFilter !== 'ALL') {

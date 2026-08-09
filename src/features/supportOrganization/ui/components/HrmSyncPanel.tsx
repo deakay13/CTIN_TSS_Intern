@@ -119,7 +119,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
   const [isMaximized, setIsMaximized] = React.useState<boolean>(false);
   const [selectedHrmIds, setSelectedHrmIds] = React.useState<Set<string>>(new Set());
 
-  const [successMessage, setSuccessMessage] = React.useState<React.ReactNode | undefined>(undefined);
   const [recentlyUpdatedIds, setRecentlyUpdatedIds] = React.useState<
     Record<string, { roleName: string; timestamp: number }>
   >({});
@@ -140,7 +139,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
 
   const handleAllocate = async (employeeId: string) => {
     const role = TSS_ROLES.EMPLOYEE;
-    setSuccessMessage(undefined);
     console.log(
       '[HrmSyncPanel] handleAllocate:CLICK',
       JSON.stringify({
@@ -167,25 +165,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
           [employeeId]: { roleName: roleTitle, timestamp: Date.now() },
         }));
         const principalEmail = empObj?.email || empObj?.upn || employeeId;
-
-        // @ts-ignore
-        setSuccessMessage(
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>✓ Đã thêm nhân sự {empName} thành công.</span>
-            {onSuggestRbac && (
-              <span
-                style={{ cursor: 'pointer', color: '#0078d4', fontWeight: 600, textDecoration: 'underline' }}
-                onClick={() => {
-                  onSuggestRbac(principalEmail, '');
-                  // @ts-ignore
-                  setSuccessMessage(undefined);
-                }}
-              >
-                Tiếp tục cấu hình Phạm vi Dữ liệu (RBAC) ➔
-              </span>
-            )}
-          </div>
-        );
       }
     } finally {
       console.log(
@@ -203,7 +182,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
   const handleBulkAllocate = async () => {
     const selectedList = Array.from(selectedHrmIds);
     if (selectedList.length === 0) return;
-    setSuccessMessage(undefined);
 
     console.log(
       '[HrmSyncPanel] handleBulkAllocate:CLICK',
@@ -248,9 +226,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
         setAllocatedIds((prev) => ({ ...prev, ...allocMap }));
         setRecentlyUpdatedIds((prev) => ({ ...prev, ...updatedMap }));
         setSelectedHrmIds(new Set());
-        setSuccessMessage(
-          `✓ Đã cập nhật thành công vai trò "${roleTitle}" cho ${successCount} nhân sự được chọn.`
-        );
       }
     } finally {
       console.log(
@@ -604,16 +579,6 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
             }}
           >
             {viewModel.errorMessage}
-          </MessageBar>
-        )}
-
-        {successMessage && (
-          <MessageBar
-            messageBarType={MessageBarType.success}
-            isMultiline={false}
-            onDismiss={() => setSuccessMessage(undefined)}
-          >
-            {successMessage}
           </MessageBar>
         )}
 
