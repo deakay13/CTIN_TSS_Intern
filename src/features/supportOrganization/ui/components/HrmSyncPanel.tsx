@@ -473,6 +473,7 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
     <Panel
       isOpen={isOpen}
       onDismiss={handleDismiss}
+      isLightDismiss={true}
       type={PanelType.custom}
       customWidth={isMaximized ? '96vw' : '760px'}
       className="hrm-sync-panel"
@@ -662,7 +663,21 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
             boxShadow: '0 1px 2px rgba(0, 0, 0, 0.02)',
           }}
         >
-          {viewModel.hrmResults.length === 0 && !viewModel.isSearchingHrm ? (
+          {viewModel.hrmSearchError ? (
+            <div style={{ padding: '36px 16px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+              <Icon iconName="WifiWarning" style={{ fontSize: '28px', marginBottom: '12px', color: '#d03050', display: 'block' }} />
+              <div style={{ fontWeight: 700, color: '#a4262c', fontSize: '15px' }}>Lỗi kết nối hoặc HRM không phản hồi</div>
+              <div style={{ fontSize: '13px', color: '#64748b', marginTop: '6px', marginBottom: '16px' }}>
+                Hệ thống không thể lấy dữ liệu nhân sự lúc này. Vui lòng kiểm tra lại đường truyền hoặc thử lại sau.
+              </div>
+              <PrimaryButton
+                text="Thử lại"
+                iconProps={{ iconName: 'Refresh' }}
+                onClick={() => handleSearch(null, viewModel.hrmSearchQuery)}
+                styles={{ root: { borderRadius: '6px' } }}
+              />
+            </div>
+          ) : viewModel.hrmResults.length === 0 && !viewModel.isSearchingHrm ? (
             <div style={{ padding: '36px 16px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
               <Icon iconName="SearchIssue" style={{ fontSize: '28px', marginBottom: '8px', color: '#94a3b8', display: 'block' }} />
               <div style={{ fontWeight: 600, color: '#334155' }}>Không tìm thấy nhân sự phù hợp</div>

@@ -22,6 +22,7 @@ import { ConfirmDialog } from "@core/ui/fields";
 import { useToast } from "@core/ui/Toast";
 import { useIsMobile } from "@core/hooks";
 import { PermissionSet, PermissionAction } from "../../domain/models";
+import { inferCategoryFromActionCode } from "../../domain/policies";
 import { IPermissionSetRepository, IPermissionActionRepository } from "../../repositories/interfaces";
 
 export interface IPermissionCatalogModalProps {
@@ -872,6 +873,20 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                       value={actionTitle}
                       onChange={(_, val) => setActionTitle(val || "")}
                       styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
+                    />
+
+                    <Dropdown
+                      label="Phân loại"
+                      selectedKey={inferCategoryFromActionCode(actionCode)}
+                      options={CATEGORY_OPTIONS}
+                      disabled={true}
+                      onRenderOption={renderCategoryOption}
+                      onRenderTitle={renderCategoryTitle}
+                      styles={{
+                        ...CATEGORY_DROPDOWN_STYLES,
+                        root: { height: "34px" },
+                        title: { ...CATEGORY_DROPDOWN_STYLES.title, backgroundColor: "#f1f5f9", borderColor: "#e2e8f0", color: "#94a3b8" }
+                      }}
                     />
 
                     <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ marginTop: "10px" }}>

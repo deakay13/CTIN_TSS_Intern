@@ -12,6 +12,7 @@ export class TssEmployeeViewModel {
   public hrmSearchQuery: string = '';
   public hrmResults: IHrmEmployeeSnapshot[] = [];
   public isSearchingHrm: boolean = false;
+  public hrmSearchError: string | undefined = undefined;
   public isAllocating: boolean = false;
   public allocatingEmployeeId: string | null = null;
   public isLoading: boolean = false;
@@ -70,13 +71,14 @@ export class TssEmployeeViewModel {
     this.isSearchingHrm = true;
     this.hrmSearchQuery = query;
     this.errorMessage = undefined;
+    this.hrmSearchError = undefined;
     try {
       const results = await this.service.searchHrmEmployees(query);
       this.hrmResults = results.filter(
         emp => emp.employmentStatus === 'Active' || emp.employmentStatus === 'Probation'
       );
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : String(error);
+      this.hrmSearchError = error instanceof Error ? error.message : String(error);
     } finally {
       this.isSearchingHrm = false;
     }
