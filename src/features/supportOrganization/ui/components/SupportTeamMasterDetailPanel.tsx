@@ -326,6 +326,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
 }) => {
   const isMobile = useIsMobile();
   const [mobileView, setMobileView] = React.useState<'master' | 'detail'>('master');
+  const [isInitialLoading, setIsInitialLoading] = React.useState<boolean>(true);
   const toast = useToast();
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
   const [isSimulatorOpen, setIsSimulatorOpen] = React.useState<boolean>(false);
@@ -351,7 +352,11 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   }, [auditRepo]);
 
   React.useEffect(() => {
-    void viewModel.loadData().then(() => forceUpdate());
+    setIsInitialLoading(true);
+    void viewModel.loadData().finally(() => {
+      setIsInitialLoading(false);
+      forceUpdate();
+    });
   }, [viewModel]);
 
   const allEmployeeTags: ITag[] = React.useMemo(() => {
@@ -739,8 +744,10 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           styles={SIMULATOR_BUTTON_STYLES}
         />
 
-        {viewModel.isLoading ? (
-          <Spinner label="Đang tải danh sách nhóm..." />
+        {isInitialLoading || viewModel.isLoading ? (
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '200px' }}>
+            <Spinner label="Đang tải danh sách nhóm..." size={SpinnerSize.large} />
+          </div>
         ) : (
           <div
             className="custom-scrollbar"
