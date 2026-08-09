@@ -21,6 +21,7 @@ import {
   normalizeFormTemplateDraft,
   planNextFormTemplateDraft,
 } from "./policies/templateVersionPolicy";
+import { isFrmScopeAllowed } from "./policies/frmAuthorizationPolicy";
 
 export default class FormTemplateLifecycleService {
   public constructor(
@@ -32,7 +33,9 @@ export default class FormTemplateLifecycleService {
 
   public async list(signal?: AbortSignal): Promise<readonly IFormTemplateVersion[]> {
     this.require("ViewTemplates");
-    return this.templates.list(signal);
+    return (await this.templates.list(signal)).filter((template) =>
+      isFrmScopeAllowed(this.authorization, "ViewTemplates", template.scope),
+    );
   }
 
   public async get(
@@ -41,7 +44,10 @@ export default class FormTemplateLifecycleService {
     signal?: AbortSignal,
   ): Promise<IFormTemplateVersion | undefined> {
     this.require("ViewTemplates");
-    return this.templates.get(templateCode, version, signal);
+    const template = await this.templates.get(templateCode, version, signal);
+    return template && isFrmScopeAllowed(this.authorization, "ViewTemplates", template.scope)
+      ? template
+      : undefined;
   }
 
   public get canCreateIndependentVersions(): boolean {
@@ -64,7 +70,8 @@ export default class FormTemplateLifecycleService {
   public canArchive(template: IFormTemplateVersion | undefined): boolean {
     return !!template
       && template.status === "Published"
-      && this.authorization.can("ManageTemplates");
+      && this.authorization.can("ManageTemplates")
+      && isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope);
   }
 
   public getCreateFamilyFindings(
@@ -96,6 +103,14 @@ export default class FormTemplateLifecycleService {
         code: "FORM_FIELDS_REQUIRED",
         severity: "blocking",
         message: "Template phải có ít nhất một Field trước khi Publish.",
+      });
+    }
+    if (!isFrmScopeAllowed(this.authorization, "PublishTemplates", draft.scope)) {
+      findings.push({
+        code: "FRM_SCOPE_ACCESS_DENIED",
+        severity: "blocking",
+        fieldCode: "Scope",
+        message: "Bạn không có Data Scope phù hợp để phát hành template này.",
       });
     }
     return findings;
@@ -158,6 +173,7 @@ export default class FormTemplateLifecycleService {
   ): Promise<IFormTemplateVersion> {
     this.require("ManageTemplates");
     const draft = createInitialFormTemplateDraft(input);
+    this.requireScopeAccess("ManageTemplates", draft.scope);
     this.assertValidDraft(draft);
     if (getFormTemplateFamily(
       await this.templates.listByTemplateCode(draft.templateCode),
@@ -176,6 +192,7 @@ export default class FormTemplateLifecycleService {
   ): Promise<IFormTemplateVersion> {
     this.require("ManageTemplates");
     const normalized = normalizeFormTemplateDraft(draft);
+    this.requireScopeAccess("ManageTemplates", normalized.scope);
     const stored = await this.requireTemplate(
       normalized.templateCode,
       normalized.version,
@@ -192,7 +209,11 @@ export default class FormTemplateLifecycleService {
     this.require("ManageTemplates");
     const versions = await this.templates.listByTemplateCode(templateCode);
     const plan = planNextFormTemplateDraft(versions, templateCode);
-    if (plan.reused) return plan.draft;
+    if (plan.reused) {
+      this.requireScopeAccess("ManageTemplates", plan.draft.scope);
+      return plan.draft;
+    }
+    this.requireScopeAccess("ManageTemplates", plan.draft.scope);
     if (!this.capabilities.canCreateIndependentFormVersions) {
       throw new Error(
         "Cấu hình SharePoint hiện tại chỉ hỗ trợ một phiên bản cho mỗi mã mẫu. " +
@@ -220,6 +241,7 @@ export default class FormTemplateLifecycleService {
       throw new Error("Cấu hình môi trường hiện tại không cho phép phát hành mẫu.");
     }
     const draft = await this.requireTemplate(templateCode, version);
+    this.requireScopeAccess("PublishTemplates", draft.scope);
     assertDraftEditable(draft);
     const fields = await this.templates.getFields(templateCode, version);
     const findings = await this.getPublishFindingsAsync(draft, fields);
@@ -276,6 +298,7 @@ export default class FormTemplateLifecycleService {
   ): Promise<IFormTemplateVersion> {
     this.require("ManageTemplates");
     const template = await this.requireTemplate(templateCode, version);
+    this.requireScopeAccess("ManageTemplates", template.scope);
     if (template.status === "Archived") return template;
     if (template.status !== "Published") {
       throw new Error("Chỉ có thể Archive template đang Published.");
@@ -286,6 +309,15 @@ export default class FormTemplateLifecycleService {
   private require(permission: Parameters<IFrmAuthorizationPort["can"]>[0]): void {
     if (!this.authorization.can(permission)) {
       throw new Error(`Cần quyền '${permission}' để thực hiện thao tác này.`);
+    }
+  }
+
+  private requireScopeAccess(
+    permission: Parameters<IFrmAuthorizationPort["can"]>[0],
+    scope: IFormTemplateVersion["scope"],
+  ): void {
+    if (!isFrmScopeAllowed(this.authorization, permission, scope)) {
+      throw new Error(`Cần Data Scope phù hợp với phạm vi '${scope.type}' để thực hiện thao tác này.`);
     }
   }
 

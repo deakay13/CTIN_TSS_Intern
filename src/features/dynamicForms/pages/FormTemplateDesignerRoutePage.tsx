@@ -4,6 +4,7 @@ import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { FormTemplateDesigner } from "../components/FormTemplateDesigner/FormTemplateDesigner";
 import { PublishConfirmationDialog } from "../components/PublishConfirmationDialog/PublishConfirmationDialog";
+import { UnsavedPreviewConfirmationDialog } from "../components/UnsavedPreviewConfirmationDialog/UnsavedPreviewConfirmationDialog";
 import FieldDefinitionService from "../services/FieldDefinitionService";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
 import { useFormTemplateDesignerVM } from "../viewmodels/useFormTemplateDesignerVM";
@@ -29,6 +30,27 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
     fieldService,
     lifecycleService,
   });
+  const [previewConfirmationOpen, setPreviewConfirmationOpen] = React.useState(false);
+
+  const navigateToPreview = (): void => {
+    navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/${version}/preview`);
+  };
+
+  const handlePreview = (): void => {
+    if (vm.isDirty) {
+      setPreviewConfirmationOpen(true);
+      return;
+    }
+    navigateToPreview();
+  };
+
+  const saveAndPreview = async (): Promise<void> => {
+    const saved = await vm.saveFields();
+    if (saved) {
+      setPreviewConfirmationOpen(false);
+      navigateToPreview();
+    }
+  };
 
   if (!validRoute) return <Navigate to="/admin/form-templates" replace />;
   if (vm.isLoading) return <PageState kind="loading" message="Đang tải mẫu biểu mẫu..." />;
@@ -69,8 +91,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
         }}
         onCancel={() => navigate("/admin/form-templates")}
         onEmailTemplates={() => navigate("/admin/email-templates")}
-        onPreview={() =>
-          navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/${version}/preview`)}
+        onPreview={handlePreview}
         onPublish={vm.requestPublish}
         onCreateNextDraft={() => {
           void vm.createNextDraft().then((draft) => {
@@ -90,6 +111,14 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
         onCancel={() => vm.setPublishOpen(false)}
         onPublish={() => {
           void vm.publish();
+        }}
+      />
+      <UnsavedPreviewConfirmationDialog
+        hidden={!previewConfirmationOpen}
+        isSaving={vm.isSaving}
+        onCancel={() => setPreviewConfirmationOpen(false)}
+        onConfirm={() => {
+          void saveAndPreview();
         }}
       />
     </>

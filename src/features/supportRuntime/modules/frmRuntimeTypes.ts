@@ -6,6 +6,7 @@ import type {
   RuntimeFormService,
   TemplatePreviewService,
 } from "@features/dynamicForms";
+import type { IFrmAuthorizationPort } from "@features/dynamicForms";
 
 export type FrmRuntimeMode = "mock" | "sharepoint";
 
@@ -22,6 +23,7 @@ export interface IFrmRuntime {
   mode: FrmRuntimeMode;
   status: "loading" | "ready" | "error";
   error?: string;
+  authorization?: IFrmAuthorizationPort;
   services?: IFrmServices;
   retry(): void;
 }

@@ -17,6 +17,10 @@ export class MockPermissionActionRepository implements IPermissionActionReposito
     { id: 10, actionCode: PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE, title: 'Đánh giá định tuyến', category: 'ADM' },
     { id: 11, actionCode: 'mdm.view_catalog', title: 'Xem danh mục Master Data MDM', category: 'MDM' },
     { id: 12, actionCode: 'mdm.sync_hrm', title: 'Đồng bộ danh mục từ HRM', category: 'MDM' },
+    { id: 13, actionCode: PERMISSION_ACTION_CODES.FRM_TEMPLATE_VIEW, title: 'Xem mẫu biểu FRM', category: 'FRM' },
+    { id: 14, actionCode: PERMISSION_ACTION_CODES.FRM_TEMPLATE_MANAGE, title: 'Quản lý mẫu biểu FRM', category: 'FRM' },
+    { id: 15, actionCode: PERMISSION_ACTION_CODES.FRM_TEMPLATE_PUBLISH, title: 'Phát hành mẫu biểu FRM', category: 'FRM' },
+    { id: 16, actionCode: PERMISSION_ACTION_CODES.FRM_RUNTIME_USE, title: 'Sử dụng biểu mẫu động FRM', category: 'FRM' },
   ];
 
   public async getActions(): Promise<PermissionAction[]> {

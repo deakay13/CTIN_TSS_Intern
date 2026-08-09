@@ -16,6 +16,7 @@ const runtime = {
   frm: {
     status: "ready",
     mode: "sharepoint",
+    authorization: { can: () => true },
     services: {
       emailService: service,
       fieldService: service,

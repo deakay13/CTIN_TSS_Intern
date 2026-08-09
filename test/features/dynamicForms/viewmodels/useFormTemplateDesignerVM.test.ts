@@ -59,11 +59,16 @@ describe("useFormTemplateDesignerVM publish flow", () => {
       {},
     );
 
-    await act(async () => {
+    act(() => {
       hook.getResult().setFields(latestFields);
+    });
+    expect(hook.getResult().isDirty).toBe(true);
+
+    await act(async () => {
       await hook.getResult().saveFields();
     });
 
+    expect(hook.getResult().isDirty).toBe(false);
     expect((fieldService.saveFields as jest.Mock).mock.calls[0][2])
       .toEqual(latestFields);
     hook.unmount();
@@ -94,12 +99,26 @@ describe("useFormTemplateDesignerVM publish flow", () => {
       {},
     );
 
+    act(() => {
+      hook.getResult().setFields([
+        ...FIELDS,
+        {
+          fieldCode: "UnsavedField",
+          label: "Unsaved field",
+          type: "SingleLine",
+          required: false,
+          displayOrder: 2,
+        },
+      ]);
+    });
+
     await act(async () => {
-      await hook.getResult().saveFields();
+      await expect(hook.getResult().saveFields()).resolves.toBe(false);
     });
 
     expect(hook.getResult().mutationError)
       .toBe("Invalid field configuration.");
+    expect(hook.getResult().isDirty).toBe(true);
     act(() => hook.unmount());
   });
 
