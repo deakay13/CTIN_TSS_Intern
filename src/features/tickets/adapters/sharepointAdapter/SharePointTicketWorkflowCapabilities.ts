@@ -1,66 +1,73 @@
 import type { ITicketActor, ITicketReadModel } from "../../contracts/ITicketContracts";
 import type { ITicketWorkflowCapabilities } from "../../contracts/ITicketDependencyGateways";
+import type { ITicketAccessGateway } from "../../contracts/ITicketDependencyGateways";
+import { TICKET_PERMISSION_ACTION_CODES, type TicketPermissionActionCode } from "../../contracts/TicketAuthorization";
+
+const DENIED_CAPABILITIES: Readonly<Record<string, boolean>> = {
+  canTriage: false,
+  canAssign: false,
+  canWork: false,
+  canWait: false,
+  canResolve: false,
+  canApprove: false,
+  canReject: false,
+  canClose: false,
+  canReopen: false,
+  canCancel: false,
+  canEscalate: false,
+  canWorklog: false,
+  canMilestone: false,
+};
 
 export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapabilities {
+  public constructor(private readonly access?: ITicketAccessGateway) {}
+
   public async get(
     actor: ITicketActor,
     ticket: ITicketReadModel,
   ): Promise<Readonly<Record<string, boolean>>> {
-    if (!actor || !ticket) {
+    return (await this.getMany(actor, [ticket]))[0] || DENIED_CAPABILITIES;
+  }
+
+  public async getMany(
+    actor: ITicketActor,
+    tickets: readonly ITicketReadModel[],
+  ): Promise<readonly Readonly<Record<string, boolean>>[]> {
+    if (!actor || !tickets.length || !this.access?.canPerformMany) return tickets.map(() => DENIED_CAPABILITIES);
+    const actions: readonly TicketPermissionActionCode[] = [
+      TICKET_PERMISSION_ACTION_CODES.triage, TICKET_PERMISSION_ACTION_CODES.assign,
+      TICKET_PERMISSION_ACTION_CODES.reassign, TICKET_PERMISSION_ACTION_CODES.statusUpdate,
+      TICKET_PERMISSION_ACTION_CODES.resolve, TICKET_PERMISSION_ACTION_CODES.approve,
+      TICKET_PERMISSION_ACTION_CODES.rejectResolution, TICKET_PERMISSION_ACTION_CODES.close,
+      TICKET_PERMISSION_ACTION_CODES.reopen, TICKET_PERMISSION_ACTION_CODES.cancel,
+      TICKET_PERMISSION_ACTION_CODES.escalate, TICKET_PERMISSION_ACTION_CODES.worklogAdd,
+      TICKET_PERMISSION_ACTION_CODES.milestoneRecord,
+    ];
+    const matrix = await this.access.canPerformMany(actor, tickets, actions);
+    return tickets.map((ticket, index) => {
+      const grants = matrix[index];
+      if (!grants) return DENIED_CAPABILITIES;
+      const assignment = grants[ticket.primaryAssigneeId
+        ? TICKET_PERMISSION_ACTION_CODES.reassign : TICKET_PERMISSION_ACTION_CODES.assign];
+      const isTerminal = ticket.status === "Closed" || ticket.status === "Cancelled";
+      const hasCompleteAssignment = Boolean(ticket.assignedTeamId && ticket.primaryAssigneeId);
       return {
-        canAssign: false,
-        canWork: false,
-        canWait: false,
-        canResolve: false,
-        canApprove: false,
-        canReject: false,
-        canClose: false,
-        canReopen: false,
-        canCancel: false,
-        canEscalate: false,
-        canWorklog: false,
-        canMilestone: false,
+        canTriage: grants[TICKET_PERMISSION_ACTION_CODES.triage] && (ticket.status === "New" || ticket.status === "Triage"),
+        canAssign: assignment && (ticket.status === "Triage" || ticket.status === "Assigned"),
+        canWork: grants[TICKET_PERMISSION_ACTION_CODES.statusUpdate]
+          && hasCompleteAssignment
+          && (ticket.status === "Assigned" || ticket.status === "InProgress" || ticket.status === "Waiting"),
+        canWait: grants[TICKET_PERMISSION_ACTION_CODES.statusUpdate] && hasCompleteAssignment && ticket.status === "InProgress",
+        canResolve: grants[TICKET_PERMISSION_ACTION_CODES.resolve] && ticket.status === "InProgress",
+        canWorklog: grants[TICKET_PERMISSION_ACTION_CODES.worklogAdd] && ticket.status === "InProgress",
+        canMilestone: grants[TICKET_PERMISSION_ACTION_CODES.milestoneRecord] && ticket.status === "InProgress",
+        canApprove: grants[TICKET_PERMISSION_ACTION_CODES.approve] && ticket.status === "PendingApproval",
+        canReject: grants[TICKET_PERMISSION_ACTION_CODES.rejectResolution] && ticket.status === "PendingApproval",
+        canClose: grants[TICKET_PERMISSION_ACTION_CODES.close] && ticket.status === "Resolved",
+        canReopen: grants[TICKET_PERMISSION_ACTION_CODES.reopen] && ticket.status === "Closed",
+        canCancel: grants[TICKET_PERMISSION_ACTION_CODES.cancel] && !isTerminal && ticket.status !== "Resolved" && ticket.status !== "PendingApproval",
+        canEscalate: grants[TICKET_PERMISSION_ACTION_CODES.escalate] && !isTerminal && ticket.status !== "Resolved",
       };
-    }
-
-    const roles = (actor.roles || []).map((role) => role.trim().toLowerCase());
-    const canOperate = roles.some((role) => [
-      "dispatcher",
-      "l1",
-      "l2",
-      "l3",
-      "regionallead",
-      "operationsmanager",
-      "agent",
-      "manager",
-      "admin",
-      "systemadmin",
-    ].includes(role));
-    const canApprove = roles.some((role) => [
-      "regionallead",
-      "operationsmanager",
-      "manager",
-      "admin",
-      "systemadmin",
-    ].includes(role));
-    const status = ticket.status;
-
-    const isTerminal = status === "Closed" || status === "Cancelled";
-
-    return {
-      canAssign: canOperate && (status === "Triage" || status === "Assigned"),
-      canTriage: canOperate && (status === "New" || status === "Triage"),
-      canWork: canOperate && (status === "Assigned" || status === "InProgress" || status === "Waiting"),
-      canWait: canOperate && status === "InProgress",
-      canResolve: canOperate && status === "InProgress",
-      canWorklog: canOperate && status === "InProgress",
-      canMilestone: canOperate && status === "InProgress",
-      canApprove: canApprove && status === "PendingApproval",
-      canReject: canApprove && status === "PendingApproval",
-      canClose: canApprove && status === "Resolved",
-      canReopen: canApprove && status === "Closed",
-      canCancel: canOperate && !isTerminal && status !== "Resolved" && status !== "PendingApproval",
-      canEscalate: canOperate && !isTerminal && status !== "Resolved",
-    };
+    });
   }
 }

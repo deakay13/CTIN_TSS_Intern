@@ -4,9 +4,8 @@ import { DropdownField } from "@core/ui/fields";
 import type { TktStatus, TktWaitingReason } from "../../contracts/ITicketContracts";
 import type { ITicket } from "../../models/ITicket";
 import { TKT_WAITING_REASONS } from "../../contracts/ITicketContracts";
-import { getAllowedTktTransitions } from "../../services/policies/TicketTransitionPolicy";
 import styles from "./TicketActionPanel.module.scss";
-import { getTicketStatusLabel, getWaitingReasonLabel } from "../ticketStatusPresentation";
+import { getWaitingReasonLabel } from "../ticketStatusPresentation";
 
 export interface ITicketStatusChangeFormProps {
   ticket: ITicket;
@@ -25,41 +24,43 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
   onSuccess,
   onError,
 }) => {
-  const [nextStatus, setNextStatus] = React.useState<TktStatus | "">("");
   const [waitingReason, setWaitingReason] = React.useState("");
   const [statusNote, setStatusNote] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-
-  const allowedTransitions = getAllowedTktTransitions(ticket.status as unknown as TktStatus);
+  const submissionRef = React.useRef(false);
 
   const handleSubmit = async (): Promise<void> => {
-    if (!nextStatus) return;
+    if (submissionRef.current || !waitingReason || (ticket.status as string) !== "InProgress") return;
+    submissionRef.current = true;
     setIsSubmitting(true);
     try {
       if (onStatusChange) {
-        await onStatusChange(ticket.id, nextStatus, statusNote, waitingReason ? waitingReason as TktWaitingReason : undefined, ticket.version);
+        await onStatusChange(ticket.id, "Waiting", statusNote, waitingReason as TktWaitingReason, ticket.version);
       } else if (onChangeStatus) {
-        await onChangeStatus(ticket.id, nextStatus, statusNote, waitingReason ? waitingReason as TktWaitingReason : undefined, ticket.version);
+        await onChangeStatus(ticket.id, "Waiting", statusNote, waitingReason as TktWaitingReason, ticket.version);
+      } else {
+        throw new Error("Không có trình xử lý chuyển trạng thái khả dụng.");
       }
-      onSuccess("Cập nhật trạng thái thành công.");
+      onSuccess("Đã chuyển phiếu sang trạng thái Đang chờ.");
     } catch (err) {
       onError(err instanceof Error ? err.message : "Không thể cập nhật trạng thái.");
     } finally {
+      submissionRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
     <div className={styles.formBox}>
-      <h4>Cập nhật trạng thái</h4>
+      <h4>Chuyển sang chờ</h4>
       <DropdownField
         disabled={isSubmitting}
-        label="Trạng thái tiếp theo"
-        onChange={(val) => setNextStatus(val as TktStatus)}
-        options={allowedTransitions.map((st) => ({ value: st, label: getTicketStatusLabel(st) }))}
-        placeholder="Chọn trạng thái mới..."
+        label="Lý do chờ"
+        onChange={(value) => setWaitingReason(value || "")}
+        options={TKT_WAITING_REASONS.map((reason) => ({ value: reason, label: getWaitingReasonLabel(reason) }))}
+        placeholder="Chọn lý do chờ..."
         required
-        value={nextStatus}
+        value={waitingReason}
       />
       <div className={styles.fieldBlock}>
         <label className={styles.fieldLabel}>Ghi chú cập nhật</label>
@@ -72,23 +73,12 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
           value={statusNote}
         />
       </div>
-      {nextStatus === "Waiting" && (
-        <DropdownField
-          disabled={isSubmitting}
-          label="Lý do chờ"
-          onChange={(value) => setWaitingReason(value || "")}
-          options={TKT_WAITING_REASONS.map((reason) => ({ value: reason, label: getWaitingReasonLabel(reason) }))}
-          placeholder="Chọn lý do chờ..."
-          required
-          value={waitingReason}
-        />
-      )}
       <div className={styles.stickyFooter}>
         <ActionButton iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
         <ActionButton
-          disabled={isSubmitting || !nextStatus || (nextStatus === "Waiting" && !waitingReason)}
+          disabled={isSubmitting || !waitingReason || (ticket.status as string) !== "InProgress"}
           iconName="Sync"
-          label={isSubmitting ? "Đang xử lý..." : "Cập nhật trạng thái"}
+          label={isSubmitting ? "Đang xử lý..." : "Chuyển sang chờ"}
           loading={isSubmitting}
           onClick={() => void handleSubmit()}
           variant="full"

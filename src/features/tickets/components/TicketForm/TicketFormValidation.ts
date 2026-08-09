@@ -8,7 +8,7 @@ const REQUESTER_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Pure intake validation; catalog and serial resolver errors are supplied by injected integrations. */
 export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors => {
   const errors: TicketFormErrors = {};
-  if (!values.summary.trim()) errors.summary = "Vui lòng nhập tóm tắt yêu cầu.";
+  if (!values.summary.trim()) errors.summary = "Vui lòng nhập tiêu đề yêu cầu.";
   if (!values.description?.trim()) errors.description = "Vui lòng nhập mô tả yêu cầu.";
   // The current live snapshot still marks TSS_Tickets.RequesterEmail as
   // required. Keep the domain type permissive, but do not allow a create

@@ -26,6 +26,8 @@ import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
 import { ExcelImportModal } from "../components/ExcelImportModal";
 import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService";
 import type { ISupportAccess } from "@features/supportAccess";
+import { useMdmAccess } from "../ui/MdmAccessContext";
+import { MDM_PERMISSION_ACTION_CODES } from "../constants";
 
 const ENG_L1 = "L1";
 const TL_L1 = "RegionalLead";
@@ -370,10 +372,11 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
 
-  const hasEngineerRole = React.useMemo(() => {
-    if (!access || !access.isActive) return false;
-    return access.roles.some((r: string) => r === "ENG_L1" || r === "TL_L1" || r === "OperationsManager");
-  }, [access]);
+  const { access: mdmAccess } = useMdmAccess();
+
+  const hasManageRole = React.useMemo(() => {
+    return mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_MANAGE);
+  }, [mdmAccess]);
 
   const existingCustomerCodes = React.useMemo(() => {
     const set = new Set<string>();
@@ -584,7 +587,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
         </span>
       ),
     },
-    ...(hasEngineerRole ? [{
+    ...(hasManageRole ? [{
       id: "actions",
       title: "Thao tác",
       width: "100px",
@@ -722,7 +725,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
           <div>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Khách hàng & Nhóm dịch vụ</h3>
           </div>
-          {hasEngineerRole && (
+          {hasManageRole && (
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <ActionButton
                 variant="ghost"

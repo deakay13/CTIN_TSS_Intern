@@ -1,7 +1,8 @@
 import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
 import type { ITicket } from "../../models/ITicket";
-import type { ITicketCategoryOption, ITicketTriageOption } from "../../models/ITicketTriage";
+import type { ITicketTriageOption } from "../../models/ITicketTriage";
+import type { ITicketTechnologyOption } from "../../contracts/ITicketDependencyGateways";
 import { TicketDataSummaryCard } from "./TicketDataSummaryCard";
 import { TicketTechnicalClassificationForm } from "./TicketTechnicalClassificationForm";
 import { TicketSlaCheckCard } from "./TicketSlaCheckCard";
@@ -13,7 +14,7 @@ import styles from "./TicketActionPanel.module.scss";
 export interface ITicketTriageStepProps {
   ticket: ITicket;
   severities: readonly { id: number; code: string; label?: string }[];
-  technologies: readonly ITicketCategoryOption[];
+  technologies: readonly ITicketTechnologyOption[];
   ticketTypes: readonly ITicketTriageOption[];
   priorityOptions?: readonly { value: string; label: string }[];
   availableTeams: readonly { value: string; label: string }[];
@@ -89,7 +90,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
         values={{
           severityId: vm.values.severityId,
           severity: vm.values.severity,
-          technology: vm.values.technology,
+          technologyKey: vm.values.technologyKey,
           ticketType: vm.values.ticketType,
           priority: vm.values.priority,
           categoryCode: vm.values.categoryCode,
@@ -106,7 +107,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
         overrideSlaReason={vm.values.overrideSlaReason}
         sourceProjectCode={projectCodeDisplay}
         status={vm.slaCheckStatus}
-        slaName={vm.slaResolution ? `${vm.slaResolution.policyCode} v${vm.slaResolution.slaCodeVersion}` : undefined}
+        slaName={vm.slaResolution?.slaCodeVersion || vm.slaResolution?.policyCode}
         firstResponseTarget={vm.slaResolution ? `${vm.slaResolution.responseMinutes} phút` : undefined}
         resolutionTarget={vm.slaResolution?.resolutionMinutes ? `${vm.slaResolution.resolutionMinutes} phút` : undefined}
       />

@@ -15,6 +15,7 @@ import { IntakeRejectModal } from "../../components/IntakeRejectModal/IntakeReje
 import { IntakeSidebar } from "../../components/IntakeSidebar/IntakeSidebar";
 import { IntakeStats } from "../../components/IntakeStats/IntakeStats";
 import { IntakeSubmissionModal } from "../../components/IntakeSubmissionModal/IntakeSubmissionModal";
+import { IntakeEditModal } from "../../components/IntakeEditModal/IntakeEditModal";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { useIntakeVM } from "../../viewmodels/useIntakeVM";
 
@@ -30,7 +31,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
   const vm = useIntakeVM({ context });
 
   const handleCreateTicketFromIntake = (item: IIntakeRequest) => {
-    navigate("/tickets/new", { state: { intakeRequest: item } });
+    navigate(`/tickets/new?intakeId=${item.id}`, { state: { intakeRequest: item } });
   };
 
   const actions = (
@@ -65,7 +66,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
       <IntakeStats
         totalRequests={vm.statusCounts.all}
         newRequests={vm.statusCounts.new}
-        acknowledgedRequests={vm.statusCounts.processing}
+        acknowledgedRequests={vm.statusCounts.inReview}
         criticalRequests={vm.summary.criticalCount}
       />
 
@@ -77,12 +78,10 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
             statusCounts={vm.statusCounts}
             selectedSource={vm.selectedSource}
             onSelectSource={vm.setSelectedSource}
-            selectedSeverity={vm.selectedSeverity}
-            onSelectSeverity={vm.setSelectedSeverity}
-            fromDate={vm.fromDate}
-            onFromDateChange={vm.setFromDate}
-            toDate={vm.toDate}
-            onToDateChange={vm.setToDate}
+            selectedLevel={vm.selectedLevel}
+            onSelectLevel={vm.setSelectedLevel}
+            dateRange={vm.dateRange}
+            onDateRangeChange={vm.setDateRange}
             searchKeyword={vm.searchKeyword}
             onSearchChange={vm.setSearchKeyword}
             onResetFilters={vm.resetFilters}
@@ -118,7 +117,16 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
         onCreateTicket={handleCreateTicketFromIntake}
         onOpenConvert={vm.openConvertModal}
         onOpenReject={vm.openRejectModal}
+        onOpenEdit={vm.openEditModal}
+        isLoading={vm.isDetailLoading}
         onAcknowledge={(id) => void vm.acknowledge(id)}
+      />
+
+      <IntakeEditModal
+        isOpen={vm.isEditOpen}
+        onClose={vm.closeEditModal}
+        item={vm.targetEditItem}
+        onUpdate={vm.updateIntake}
       />
 
       <IntakeSubmissionModal

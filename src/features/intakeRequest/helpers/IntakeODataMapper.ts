@@ -1,0 +1,167 @@
+import type { TicketSeverity, TicketSource } from "@features/supportCore";
+import type { IIntakeRequest, IntakeRequestStatus, IIntakeAttachment } from "../models/IIntakeRequest";
+
+export class IntakeODataMapper {
+  public static sanitizeText(raw?: unknown): string {
+    if (raw === null || raw === undefined) return "";
+    return String(raw)
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&#58;/g, ":")
+      .replace(/&#35;/g, "#")
+      .replace(/&#39;/g, "'")
+      .replace(/&#34;/g, '"')
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  public static normalizeStatus(raw?: unknown): IntakeRequestStatus {
+    if (!raw) return "New";
+    const str = String(raw).trim();
+    if (/confirmed|confirm|converted|ticket|confirmticket/i.test(str)) return "Confirmed";
+    if (/inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(str)) return "InReview";
+    if (/reject|rejected|từ chối/i.test(str)) return "Rejected";
+    if (/duplicate|duplicated|trùng lặp/i.test(str)) return "Duplicate";
+    if (/completed|hoàn tất/i.test(str)) return "Completed";
+    if (/archived|lưu trữ/i.test(str)) return "Archived";
+    return "New";
+  }
+
+  public static getSeverityVal(rawItem: Record<string, unknown>): TicketSeverity {
+    const candidateStrings: string[] = [];
+
+    const extractStrings = (val: unknown): void => {
+      if (val === null || val === undefined) return;
+      if (typeof val === "object") {
+        const obj = val as Record<string, unknown>;
+        if (obj.Level) candidateStrings.push(String(obj.Level).trim());
+        if (obj.SeverityLevel) candidateStrings.push(String(obj.SeverityLevel).trim());
+        if (obj.SeverityName) candidateStrings.push(String(obj.SeverityName).trim());
+        if (obj.SeverityCode) candidateStrings.push(String(obj.SeverityCode).trim());
+        if (obj.Title) candidateStrings.push(String(obj.Title).trim());
+        if (obj.Severity) candidateStrings.push(String(obj.Severity).trim());
+        if (obj.Value) candidateStrings.push(String(obj.Value).trim());
+        if (obj.LookupValue) candidateStrings.push(String(obj.LookupValue).trim());
+        if (obj.Id !== undefined && obj.Id !== null) candidateStrings.push(String(obj.Id).trim());
+      } else {
+        const str = String(val).trim();
+        if (str) candidateStrings.push(str);
+      }
+    };
+
+    extractStrings(rawItem.SeverityId);
+    extractStrings(rawItem.Severity);
+
+    for (const key of Object.keys(rawItem)) {
+      if (/severity/i.test(key)) {
+        extractStrings(rawItem[key]);
+      }
+    }
+
+    const allText = candidateStrings.join(" | ");
+
+    // 1. Text labels
+    if (/critical|khẩn cấp/i.test(allText)) return "Critical";
+    if (/high|cao/i.test(allText)) return "High";
+    if (/medium|trung bình/i.test(allText)) return "Medium";
+    if (/low|thấp/i.test(allText)) return "Low";
+
+    // 2. Exact codes
+    if (/SVRT-04|SVRT4/i.test(allText)) return "Critical";
+    if (/SVRT-03|SVRT3/i.test(allText)) return "High";
+    if (/SVRT-02|SVRT2/i.test(allText)) return "Medium";
+    if (/SVRT-01|SVRT1/i.test(allText)) return "Low";
+
+    // 3. Exact IDs
+    for (const str of candidateStrings) {
+      if (str === "4" || str.endsWith("-04") || str.endsWith("-4")) return "Critical";
+      if (str === "3" || str.endsWith("-03") || str.endsWith("-3")) return "High";
+      if (str === "1" || str.endsWith("-02") || str.endsWith("-2")) return "Medium";
+      if (str === "2" || str.endsWith("-01") || str.endsWith("-1")) return "Low";
+    }
+
+    return "Medium";
+  }
+
+  public static mapODataToIntakeRequests(
+    items: Record<string, unknown>[],
+    severityLookupMap: Record<string, { code?: string; level?: string }>
+  ): IIntakeRequest[] {
+    return items.map((item, idx) => {
+      const severityObj = item.Severity as { Id?: number; Title?: string; Severity?: string; SeverityCode?: string; Level?: string } | undefined;
+      const confirmedTicketObj = item.ConfirmedTicketId as { Id?: number; Title?: string; TicketCode?: string } | undefined;
+      const ticketIdObj = item.TicketId as { Id?: number; Title?: string; TicketCode?: string } | undefined;
+      const sourceVal = String(item.SourceType || "Portal").trim();
+      const rawCode = String(item.IntakeCode || "").trim();
+      const createdId = Number(item.Id || idx + 1);
+      const codeVal = rawCode || `INT-2026-${String(createdId).padStart(3, "0")}`;
+
+      const rawSubject = String(item.Subject || item.Title || "Yêu cầu tiếp nhận").trim();
+      const subjectVal = this.sanitizeText(rawSubject);
+
+      const rawBody = String(item.BodyOriginal || item.Content || "").trim();
+      const cleanBody = this.sanitizeText(rawBody) || "Chưa có nội dung ghi nhận.";
+
+      const senderNameVal = this.sanitizeText(item.SenderName) || "Khách hàng Hotline/Chat";
+      const senderEmailVal = String(item.SenderEmail || "").trim();
+      const rejectVal = item.RejectionReason ? this.sanitizeText(item.RejectionReason) : undefined;
+      const noteVal = item.Note ? this.sanitizeText(item.Note) : undefined;
+
+      const parseIdVal = (val: unknown): number | string | undefined => {
+        if (val === null || val === undefined || val === "") return undefined;
+        const str = String(val).trim();
+        const num = Number(str);
+        return isNaN(num) ? str : num;
+      };
+
+      const sevLookupObj = (item.SeverityId || item.Severity) as Record<string, unknown> | undefined;
+      const rawSevIdKey = String(item.SeverityIdId || item.SeverityId || (sevLookupObj?.Id !== undefined ? sevLookupObj.Id : "") || "").trim();
+      const mappedLookup = severityLookupMap[rawSevIdKey];
+
+      const severityCodeVal = String(sevLookupObj?.SeverityCode || mappedLookup?.code || "").trim();
+      const levelVal = String(sevLookupObj?.Level || mappedLookup?.level || "").trim() || "Medium";
+      const refUrlObj = item.SourceReferenceUrl as { Url?: string } | undefined;
+      const refUrlVal = refUrlObj?.Url || (typeof item.SourceReferenceUrl === "string" ? item.SourceReferenceUrl : undefined);
+
+      const alerts: string[] = [];
+      if (levelVal === "Critical" || levelVal === "High") {
+        alerts.push("Cảnh báo ưu tiên xử lý khẩn cấp.");
+      }
+      const computedAlerts: string[] = [...alerts];
+
+      return {
+        id: createdId,
+        intakeCode: codeVal,
+        requestNumber: codeVal,
+        sourceType: sourceVal as import("@features/supportCore").TicketSource,
+        source: sourceVal as import("@features/supportCore").TicketSource,
+        sourceMessageId: item.SourceMessageId ? String(item.SourceMessageId) : undefined,
+        contentHash: item.ContentHash ? String(item.ContentHash) : undefined,
+        senderName: senderNameVal,
+        senderEmail: senderEmailVal,
+        subject: subjectVal,
+        bodyOriginal: rawBody,
+        content: cleanBody,
+        receivedAt: String(item.ReceivedAt || item.Created || new Date().toISOString()),
+        status: this.normalizeStatus(item.Status),
+        suggestedCustomerId: parseIdVal(item.SuggestedCustomerIdId || item.SuggestedCustomerId),
+        suggestedProjectId: parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId),
+        suggestedSerial: parseIdVal(item.SuggestedSerialId || item.SuggestedSerial) ? String(parseIdVal(item.SuggestedSerialId || item.SuggestedSerial)) : undefined,
+        confirmedTicketId: confirmedTicketObj?.Id || ticketIdObj?.Id || parseIdVal(item.ConfirmedTicketIdId || item.ConfirmedTicketId || item.TicketIdId || item.TicketId),
+        convertedTicketId: confirmedTicketObj?.TicketCode ? String(confirmedTicketObj.TicketCode) : (confirmedTicketObj?.Title ? String(confirmedTicketObj.Title) : (ticketIdObj?.TicketCode ? String(ticketIdObj.TicketCode) : (ticketIdObj?.Title ? String(ticketIdObj.Title) : (confirmedTicketObj?.Id ? `TK-2026-${String(confirmedTicketObj.Id).padStart(3, "0")}` : (item.ConfirmedTicketIdId ? `TK-2026-${String(item.ConfirmedTicketIdId).padStart(3, "0")}` : (ticketIdObj?.Id ? `TK-2026-${String(ticketIdObj.Id).padStart(3, "0")}` : (item.TicketIdId ? `TK-2026-${String(item.TicketIdId).padStart(3, "0")}` : undefined))))))),
+        rejectionReason: rejectVal,
+        severityId: parseIdVal(item.SeverityIdId || item.SeverityId) || (sevLookupObj?.Id ? parseIdVal(sevLookupObj.Id) : undefined),
+        severityCode: severityCodeVal,
+        level: levelVal,
+        ticketType: item.TicketType ? String(item.TicketType) : undefined,
+        note: noteVal,
+        alerts: computedAlerts.length > 0 ? computedAlerts : [],
+        sourceReferenceUrl: refUrlVal,
+        attachments: [] as IIntakeAttachment[],
+      };
+    });
+  }
+}

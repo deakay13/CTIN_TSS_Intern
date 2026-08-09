@@ -14,6 +14,12 @@ function stripHtml(html: string): string {
   }
 }
 
+function toOptionalNumber(val: string | number | undefined | null): number | undefined {
+  if (val === null || val === undefined || val === "") return undefined;
+  const num = Number(val);
+  return isNaN(num) ? undefined : num;
+}
+
 export function mapIntakeToTicketForm(intake: IIntakeRequest): Partial<ITicketFormValues> {
   const attachments: IAttachmentItem[] = [];
 
@@ -49,13 +55,14 @@ export function mapIntakeToTicketForm(intake: IIntakeRequest): Partial<ITicketFo
 
   return {
     summary: intake.subject,
-    description: stripHtml(intake.bodyOriginal),
+    description: stripHtml(intake.bodyOriginal || intake.content || ""),
     requesterName: intake.senderName,
     requesterEmail: intake.senderEmail,
-    source: intake.source,
-    severityId: typeof intake.severityId === "number" ? intake.severityId : undefined,
-    customerId: typeof intake.suggestedCustomerId === "number" ? intake.suggestedCustomerId : undefined,
-    supportProjectId: typeof intake.suggestedProjectId === "number" ? intake.suggestedProjectId : undefined,
+    source: (intake.source as "Email" | "Phone" | "Portal" | "Hotline" | "Teams" | "Zalo" | "Chat") || "Email",
+    severityId: toOptionalNumber(intake.severityId),
+    customerId: toOptionalNumber(intake.suggestedCustomerId),
+    supportProjectId: toOptionalNumber(intake.suggestedProjectId),
+    ticketType: intake.ticketType,
     serial: intake.suggestedSerial || "",
     attachments: attachments.length > 0 ? attachments : undefined,
   };

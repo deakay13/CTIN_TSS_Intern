@@ -26,25 +26,40 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
     }
   }
 
+  public async getMany(ticketIds: readonly number[]): Promise<ReadonlyMap<number, ITicketReadModel["slaSnapshot"]>> {
+    const ids = Array.from(new Set(ticketIds.filter((id) => Number.isInteger(id) && id > 0)));
+    const result = new Map<number, ITicketReadModel["slaSnapshot"]>();
+    if (!ENV_TSS_TICKET_SLA_LIST_TITLE) throw new Error("TSS_TICKET_SLA_LIST_TITLE is not configured.");
+    for (let offset = 0; offset < ids.length; offset += 50) {
+      const batch = ids.slice(offset, offset + 50);
+      const items = await this.getAllItems<any>(ENV_TSS_TICKET_SLA_LIST_TITLE, {
+        select: [...this.selectFields()],
+        expand: ["TicketId", "SLADefinitionId"],
+        filter: `(${batch.map((ticketId) => `TicketIdId eq ${ticketId}`).join(" or ")})`,
+        top: 50,
+      });
+      const byTicket = new Map<number, any>();
+      items.forEach((item) => {
+        const ticketId = Number(item.TicketId?.Id || item.TicketIdId);
+        if (!batch.includes(ticketId)) return;
+        if (byTicket.has(ticketId)) throw new Error(`Ticket #${ticketId} has more than one TSS_TicketSLA row.`);
+        byTicket.set(ticketId, item);
+      });
+      const definitions = await this.loadDefinitions(Array.from(byTicket.values()).map((item) => this.definitionId(item)));
+      byTicket.forEach((item, ticketId) => {
+        const definitionId = this.definitionId(item);
+        const definition = definitions.get(definitionId);
+        if (!definition) throw new Error(`SLA Definition #${definitionId} was not found for Ticket #${ticketId}.`);
+        result.set(ticketId, this.mapSnapshot(ticketId, item, definition));
+      });
+    }
+    return result;
+  }
+
   private async load(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]> {
     if (!ENV_TSS_TICKET_SLA_LIST_TITLE) throw new Error("TSS_TICKET_SLA_LIST_TITLE is not configured.");
     const items = await this.getAllItems<any>(ENV_TSS_TICKET_SLA_LIST_TITLE, {
-      select: [
-        "Id",
-        "TicketId/Id",
-        "SLADefinitionId/Id",
-        "SLADefinitionId/Status",
-        "SLADefinitionId/SlaCode",
-        "SLADefinitionId/SlaCodeVersion",
-        "SLADefinitionId/VersionSLA",
-        "ResponseDueAt",
-        "OnsiteDueAt",
-        "WorkaroundDueAt",
-        "ResolutionDueAt",
-        "SlaStatus",
-        "ResponseMinutesActual",
-        "ResolutionMinutesActual",
-      ],
+      select: [...this.selectFields()],
       expand: ["TicketId", "SLADefinitionId"],
       filter: `TicketIdId eq ${ticketId}`,
       top: 2,
@@ -52,10 +67,15 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
     if (items.length > 1) throw new Error(`Ticket #${ticketId} has more than one TSS_TicketSLA row.`);
     const item = items[0];
     if (!item) return undefined;
-    const definitionId = item.SLADefinitionId?.Id || item.SLADefinitionIdId;
-    if (!definitionId || !ENV_TSS_SLA_DEFINITIONS_LIST_TITLE) throw new Error(`Ticket #${ticketId} SLA row has no readable definition.`);
-    const definition = item.SLADefinitionId;
-    if (!definition) throw new Error(`SLA Definition #${definitionId} was not found.`);
+    const definitionId = this.definitionId(item);
+    const definitions = await this.loadDefinitions([definitionId]);
+    const definition = definitions.get(definitionId);
+    if (!definition) throw new Error(`SLA Definition #${definitionId} was not found for Ticket #${ticketId}.`);
+    return this.mapSnapshot(ticketId, item, definition);
+  }
+
+  private mapSnapshot(ticketId: number, item: any, definition: any): NonNullable<ITicketReadModel["slaSnapshot"]> {
+    const definitionId = this.definitionId(item);
     if (definition.Status !== "Published") throw new Error(`SLA Definition #${definitionId} is not Published.`);
     return {
       policyCode: this.requiredText(definition.SlaCode, "SLADefinition.SlaCode"),
@@ -67,6 +87,42 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
       workaroundDueAt: this.date(item.WorkaroundDueAt),
       resolutionDueAt: this.date(item.ResolutionDueAt),
     };
+  }
+
+  private selectFields(): readonly string[] {
+    return [
+      "Id", "TicketId/Id", "SLADefinitionId/Id",
+      "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus",
+      "ResponseMinutesActual", "ResolutionMinutesActual",
+    ];
+  }
+
+  private async loadDefinitions(definitionIds: readonly number[]): Promise<ReadonlyMap<number, any>> {
+    if (!ENV_TSS_SLA_DEFINITIONS_LIST_TITLE) throw new Error("TSS_SLA_DEFINITIONS_LIST_TITLE is not configured.");
+    const ids = Array.from(new Set(definitionIds.filter((id) => Number.isInteger(id) && id > 0)));
+    const result = new Map<number, any>();
+    for (let offset = 0; offset < ids.length; offset += 50) {
+      const batch = ids.slice(offset, offset + 50);
+      if (!batch.length) continue;
+      const definitions = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, {
+        select: ["Id", "Status", "SlaCode", "SlaCodeVersion", "VersionSLA"],
+        filter: `(${batch.map((id) => `Id eq ${id}`).join(" or ")})`,
+        top: 50,
+      });
+      definitions.forEach((definition) => {
+        const id = Number(definition.Id);
+        if (Number.isInteger(id) && id > 0) result.set(id, definition);
+      });
+    }
+    return result;
+  }
+
+  private definitionId(item: any): number {
+    const definitionId = Number(item?.SLADefinitionId?.Id || item?.SLADefinitionIdId);
+    if (!Number.isInteger(definitionId) || definitionId <= 0) {
+      throw new Error("TSS_TicketSLA row has no readable SLADefinitionId.");
+    }
+    return definitionId;
   }
 
   private state(value: unknown): string {

@@ -2,16 +2,16 @@ import * as React from "react";
 import { DropdownField } from "@core/ui/fields";
 import type { TicketSeverity } from "@features/supportCore";
 import type {
-  ITicketCategoryOption,
   ITicketTriageOption,
 } from "../../models/ITicketTriage";
+import type { ITicketTechnologyOption } from "../../contracts/ITicketDependencyGateways";
 import { PriorityComboBoxField } from "../TicketForm/PriorityComboBoxField";
 import styles from "./TicketActionPanel.module.scss";
 
 export interface ITicketTechnicalClassificationValues {
   severityId?: number;
   severity?: TicketSeverity;
-  technology?: string;
+  technologyKey?: string;
   ticketType?: string;
   priority?: string;
   categoryCode?: string;
@@ -22,7 +22,7 @@ export interface ITicketTechnicalClassificationFormProps {
   originalSeverityId?: number;
   originalSeverityLabel?: string;
   severities: readonly { id: number; code: string; label?: string }[];
-  technologies: readonly ITicketCategoryOption[];
+  technologies: readonly ITicketTechnologyOption[];
   ticketTypes: readonly ITicketTriageOption[];
   priorityOptions?: readonly { value: string; label: string }[];
   disabled?: boolean;
@@ -84,6 +84,11 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
     return list;
   }, [ticketTypes, values.ticketType]);
 
+  const technologyOptions = React.useMemo(() => technologies.map((technology) => ({
+    value: technology.key,
+    label: technology.label,
+  })), [technologies]);
+
   // Guarantee current priority is present in options
   const effectivePriorityOptions = React.useMemo(() => {
     const list = [...priorityOptions];
@@ -122,6 +127,17 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
             <span>Giá trị mới: <strong>{selectedSeverity?.label || selectedSeverity?.code || `Mức ${values.severityId}`}</strong></span>
           </div>
         )}
+
+        <DropdownField
+          disabled={disabled}
+          error={errors.technologyKey}
+          label="Công nghệ (Technology)"
+          onChange={(val) => onChange("technologyKey", val || "")}
+          options={technologyOptions}
+          placeholder="Chọn công nghệ..."
+          required
+          value={values.technologyKey || ""}
+        />
 
         <DropdownField
           disabled={disabled}

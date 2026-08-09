@@ -83,9 +83,12 @@ export const SlaDefinitionFlow: React.FC<{
     draft.effectiveTo < draft.effectiveFrom
     ? "Ngày hết hiệu lực phải sau ngày bắt đầu."
     : undefined;
+  const codeError = draft.code.trim() && !/^SLA-[A-Z0-9]+(?:-[A-Z0-9]+)*$/i.test(draft.code.trim())
+    ? "Mã SLA phải theo định dạng SLA-x (ví dụ: SLA-GOLD, SLA-24H)."
+    : undefined;
   const canContinue = step === 0
     ? !!draft.code.trim() && !!draft.effectiveFrom &&
-      !effectiveError
+      !effectiveError && !codeError
     : step === 1
       ? draft.responseMinutes > 0 &&
         (draft.resolutionMinutes || 0) > 0
@@ -149,6 +152,7 @@ export const SlaDefinitionFlow: React.FC<{
         <div className={styles.formGrid}>
           <CustomTextField
             disabled={!!seed}
+            error={codeError}
             label="Mã SLA"
             required
             value={draft.code}

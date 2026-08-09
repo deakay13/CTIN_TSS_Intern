@@ -1,0 +1,58 @@
+import type ListRepository from "@core/repositories/ListRepository";
+import { ENV_TSS_INTAKE_REQUESTS_LIST_TITLE } from "@config/EnvConfig";
+import type { IQuickIntakePayload } from "../models/IIntakeRequest";
+import type { IIntakeCommandRepository } from "../models/IIntakeRepositories";
+
+export class IntakeCommandRepository implements IIntakeCommandRepository {
+  public constructor(
+    private readonly repo: ListRepository
+  ) {}
+
+  public async createIntake(payload: IQuickIntakePayload, severityId?: number): Promise<number> {
+    const timestampSuffix = String(Date.now()).slice(-5);
+    const intakeCode = `INT-${new Date().getFullYear()}-${timestampSuffix}`;
+    const defaultSenderEmail = "hotline@ctin.vn";
+    const senderEmail = (payload.senderEmail || defaultSenderEmail).trim();
+    
+    const payloadToSave: Record<string, unknown> = {
+      IntakeCode: intakeCode,
+      SourceType: payload.source,
+      SenderName: payload.senderName.trim(),
+      SenderEmail: senderEmail,
+      Subject: payload.subject.trim(),
+      BodyOriginal: payload.content.trim(),
+      ReceivedAt: new Date().toISOString(),
+      Status: "New",
+    };
+    
+    if (severityId !== undefined) payloadToSave.SeverityIdId = severityId;
+    if (payload.sourceMessageId?.trim()) payloadToSave.SourceMessageId = payload.sourceMessageId.trim();
+    if (payload.suggestedSerial?.trim()) {
+      const serialId = Number(payload.suggestedSerial.trim());
+      if (!isNaN(serialId)) payloadToSave.SuggestedSerialId = serialId;
+    }
+    if (payload.sourceReferenceUrl?.trim()) {
+      payloadToSave.SourceReferenceUrl = { Url: payload.sourceReferenceUrl.trim(), Description: "Reference URL" };
+    }
+    
+    try {
+      const result = await this.repo.addItem<{ Id?: number; ID?: number }>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payloadToSave);
+      const createdId = Number(result?.Id || result?.ID);
+      if (!createdId || isNaN(createdId)) throw new Error("SharePoint did not return a valid ID");
+      return createdId;
+    } catch (err) {
+      console.error("[IntakeCommand] Exception writing quick intake to SharePoint:", err);
+      throw new Error(`Lỗi lưu danh sách SharePoint [${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}]: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  public async updateIntake(id: number, payload: Partial<Record<string, unknown>>): Promise<void> {
+    try {
+      await this.repo.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, id, payload);
+    } catch (err) {
+      console.error(`[IntakeCommand] Exception updating intake ${id} on SharePoint:`, err);
+      throw new Error(`Lỗi cập nhật SharePoint: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+}
+

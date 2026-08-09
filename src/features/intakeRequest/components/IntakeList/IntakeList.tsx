@@ -4,7 +4,6 @@ import { Icon } from "@fluentui/react";
 import ViewButton from "@core/ui/buttons/ViewButton";
 import { ErrorState } from "@core/ui/ErrorState/ErrorState";
 import ListEmptyState from "@core/ui/list/ListEmptyState";
-import LoadingState from "@core/ui/list/LoadingState";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import styles from "./IntakeList.module.scss";
 
@@ -69,6 +68,8 @@ export const SEVERITY_CONFIG: Record<
   },
 };
 
+import { IntakeListSkeleton } from "./IntakeListSkeleton";
+
 export const IntakeList: React.FC<IIntakeListProps> = ({
   isLoading,
   error,
@@ -76,7 +77,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
   isMobile,
   onOpenDetail,
 }) => {
-  if (isLoading) return <LoadingState />;
+  if (isLoading) return <IntakeListSkeleton isMobile={isMobile} />;
   if (error) return <ErrorState message={error} />;
   if (items.length === 0) return <ListEmptyState description="Chưa ghi nhận yêu cầu hỗ trợ nào phù hợp với bộ lọc." />;
 
@@ -85,13 +86,12 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
       <div className={`${styles.listGrid} ${isMobile ? styles.mobileGrid : ""}`}>
         {items.map((item) => {
           const iconName = SOURCE_ICON_MAP[item.source] || "Message";
-          const val = String(item.level || item.severityCode || item.severity || "").trim();
+          const val = String(item.level || item.severityCode || "").trim();
           let severityInfo = SEVERITY_CONFIG.Medium;
-          if (/critical|svrt-04|svrt4/i.test(val)) severityInfo = SEVERITY_CONFIG.Critical;
-          else if (/high|svrt-03|svrt3/i.test(val)) severityInfo = SEVERITY_CONFIG.High;
-          else if (/medium|svrt-02|svrt2/i.test(val)) severityInfo = SEVERITY_CONFIG.Medium;
-          else if (/low|svrt-01|svrt1/i.test(val)) severityInfo = SEVERITY_CONFIG.Low;
-          else severityInfo = SEVERITY_CONFIG[item.severity || "Medium"] || SEVERITY_CONFIG.Medium;
+          if (/P1|critical|svrt-04|svrt4/i.test(val)) severityInfo = SEVERITY_CONFIG.Critical;
+          else if (/P2|high|svrt-03|svrt3/i.test(val)) severityInfo = SEVERITY_CONFIG.High;
+          else if (/P3|medium|svrt-02|svrt2/i.test(val)) severityInfo = SEVERITY_CONFIG.Medium;
+          else if (/P4|low|svrt-01|svrt1/i.test(val)) severityInfo = SEVERITY_CONFIG.Low;
 
           return (
             <article key={item.id} className={styles.card} data-intake-id={item.id}>
@@ -108,7 +108,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     borderColor: severityInfo.border,
                   }}
                 >
-                  {item.level || item.severity}
+                  {item.level || severityInfo.label}
                 </span>
               </div>
 
@@ -134,7 +134,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     <div className={styles.metaChipsRow}>
                       {item.confirmedTicketId && (
                         <span className={styles.chip} title="Mã Ticket chuyển đổi">
-                          <Icon iconName="Ticket" /> Ticket #{item.confirmedTicketId}
+                          <Icon iconName="Ticket" /> {item.convertedTicketId || `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}`}
                         </span>
                       )}
                       {item.suggestedCustomerId && (
@@ -155,9 +155,9 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     </div>
                   )}
 
-                  {(item.note || item.notes) && (
+                  {item.note && (
                     <div className={styles.noteBox}>
-                      <strong>Ghi chú:</strong> {String(item.note || item.notes).replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()}
+                      <strong>Ghi chú:</strong> {String(item.note).replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()}
                     </div>
                   )}
                 </div>
@@ -172,11 +172,11 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     }}
                   >
                     <Icon
-                      iconName={item.severity === "Critical" ? "ErrorBadge" : "Warning"}
+                      iconName={item.level === "Critical" ? "ErrorBadge" : "Warning"}
                       className={styles.alertIcon}
                       style={{ color: severityInfo.alertBorder }}
                     />
-                    <span>{item.alerts[0]}</span>
+                    <span>{item.alerts[0].startsWith("Ghi nhận") ? "Cảnh báo tiếp nhận" : item.alerts[0]}</span>
                   </div>
                 )}
               </div>

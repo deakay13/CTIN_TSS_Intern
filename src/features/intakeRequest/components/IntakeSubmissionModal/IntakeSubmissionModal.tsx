@@ -29,11 +29,11 @@ const SOURCE_OPTIONS: IDropdownOption[] = [
   { value: "Email", label: "Email Tiếp nhận trực tiếp" },
 ];
 
-const SEVERITY_OPTIONS: IDropdownOption[] = [
-  { value: "Critical", label: "Khẩn cấp (Critical) - Gián đoạn diện rộng" },
-  { value: "High", label: "Cao (High) - Ảnh hưởng dịch vụ lớn" },
-  { value: "Medium", label: "Trung bình (Medium) - Hỗ trợ kỹ thuật thường" },
-  { value: "Low", label: "Thấp (Low) - Tư vấn / Yêu cầu thông tin" },
+const LEVEL_OPTIONS: IDropdownOption[] = [
+  { value: "Critical", label: "Critical (Khẩn cấp)" },
+  { value: "High", label: "High (Cao)" },
+  { value: "Medium", label: "Medium (Trung bình)" },
+  { value: "Low", label: "Low (Thấp)" },
 ];
 
 export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
@@ -47,8 +47,9 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
   const [senderEmail, setSenderEmail] = React.useState("");
   const [subject, setSubject] = React.useState("");
   const [content, setContent] = React.useState("");
-  const [severity, setSeverity] = React.useState<TicketSeverity>("Medium");
+  const [level, setLevel] = React.useState<string>("Medium");
   const [sourceReferenceUrl, setSourceReferenceUrl] = React.useState("");
+  const [note, setNote] = React.useState("");
   const [attachments, setAttachments] = React.useState<{ fileName: string; fileUrl: string; isImage?: boolean; file?: File }[]>([]);
   const [isDragging, setIsDragging] = React.useState(false);
 
@@ -141,7 +142,8 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
         senderEmail: senderEmail.trim() || undefined,
         subject: subject.trim(),
         content: content.trim(),
-        severity,
+        level,
+        note: note.trim() || undefined,
         sourceReferenceUrl: sourceReferenceUrl.trim() || undefined,
         attachments: attachments.length > 0 ? attachments : undefined,
       });
@@ -150,7 +152,8 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
       setSenderEmail("");
       setSubject("");
       setContent("");
-      setSeverity("Medium");
+      setLevel("Medium");
+      setNote("");
       setSourceReferenceUrl("");
       setAttachments([]);
       onClose();
@@ -181,6 +184,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
       headerIcon="Headset"
       size="large"
       footer={footer}
+      closeOnOverlayClick={false}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className={styles.formBody}>
         {errorMsg && (
@@ -199,9 +203,9 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
           />
           <DropdownField
             label="Mức độ ưu tiên"
-            value={severity}
-            options={SEVERITY_OPTIONS}
-            onChange={(val) => setSeverity((val as TicketSeverity) || "Medium")}
+            value={level}
+            options={LEVEL_OPTIONS}
+            onChange={(val) => setLevel((val as string) || "Medium")}
             required
           />
         </div>
@@ -231,18 +235,22 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
         />
 
         <Textarea
+          type="textarea"
           label="Nội dung ghi nhận cuộc gọi / tin nhắn"
           value={content}
           onChange={(val: string) => setContent(val)}
           placeholder="Nhập chi tiết thông tin phản ánh từ khách hàng qua cuộc gọi Hotline hoặc tin nhắn Chat..."
           rows={4}
+          required
         />
 
-        <CustomTextField
-          label="Đường dẫn liên kết tham chiếu (SourceReferenceUrl)"
-          value={sourceReferenceUrl}
-          onChange={(val: string) => setSourceReferenceUrl(val)}
-          placeholder="https://chat.zalo.me/... hoặc https://teams.microsoft.com/..."
+        <Textarea
+          type="textarea"
+          label="Ghi chú (Note)"
+          value={note}
+          onChange={(val: string) => setNote(val)}
+          placeholder="Thêm thông tin ghi chú nội bộ (nếu có)..."
+          rows={2}
         />
 
         {/* Drag & Drop File Upload Zone (Phong cách MDM Excel Import) */}

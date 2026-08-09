@@ -59,6 +59,7 @@ describe('CreateAssignmentDialog', () => {
     act(() => {
       renderer = create(React.createElement(CreateAssignmentDialog, {
         isOpen: true,
+        editingAssignment: null,
         permissionSets,
         userSuggestions: [{ name: 'Nguyễn Văn Minh', key: 'minhnv@ctin.vn', title: 'Kỹ sư HTKT' }],
         teamSuggestions: [{ name: 'Đội Hạ tầng Mạng Hà Nội', key: 'TEAM_NET_HN', title: 'Khu vực: Bắc' }],

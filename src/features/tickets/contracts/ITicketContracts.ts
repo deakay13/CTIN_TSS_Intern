@@ -159,12 +159,16 @@ export interface ITicketReadModel {
   readonly severityCode?: string;
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
+  readonly technologyKey?: string;
   readonly serialNumber?: string;
   readonly customerSnapshot?: ITicketCustomerSnapshot;
   readonly projectSnapshot?: ITicketProjectSnapshot;
   readonly deviceSnapshot?: ITicketDeviceSnapshot;
   readonly slaSnapshot?: ITicketSlaSnapshot;
   readonly assignedTeamId?: number;
+  readonly assignedTeamKey?: string;
+  readonly regionKey?: string;
+  readonly createdByEmail?: string;
   readonly primaryAssigneeId?: string;
   readonly resolutionSummary?: string;
   readonly closureFormResponseId?: number;
@@ -197,6 +201,9 @@ export interface ITicketQueryInput {
   readonly createdFrom?: Date;
   readonly createdTo?: Date;
   readonly pageSize?: number;
+  /** Opaque SharePoint continuation token. Do not derive or edit this value in UI code. */
+  readonly continuationToken?: string;
+  /** @deprecated Cursor-based paging is used by the SharePoint runtime. */
   readonly page?: number;
 }
 
@@ -219,6 +226,7 @@ export interface ITicketQueryPage {
   readonly page: number;
   readonly pageSize: number;
   readonly hasNextPage: boolean;
+  readonly continuationToken?: string;
 }
 
 export interface ITriageTicketCommand extends ITicketCommandMeta {
@@ -227,7 +235,7 @@ export interface ITriageTicketCommand extends ITicketCommandMeta {
   readonly ticketType: string;
   readonly priority?: TicketPriority;
   readonly categoryId?: number;
-  readonly technology?: string;
+  readonly technologyKey: string;
   readonly assignedTeamId?: number;
   readonly reason?: string;
 }

@@ -31,6 +31,7 @@ export interface ITicket {
   severityLevel?: string;
   priority?: string;
   ticketType?: string;
+  technologyKey?: string;
   serialNumber?: string;
   customerId?: number;
   supportProjectId?: number;

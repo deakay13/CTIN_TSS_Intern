@@ -224,6 +224,7 @@ export const SlaWarningsSection: React.FC<{
       width: "64px",
       align: "center",
       render: (log) => {
+        if (!vm.canManageNotifications) return <span title="Bạn chỉ có quyền xem">Chỉ xem</span>;
         const actions = [] as React.ComponentProps<typeof SlaOverflowActions>["actions"];
         if (log.status === "Pending" || log.status === "Failed") {
           actions.push({
@@ -241,7 +242,7 @@ export const SlaWarningsSection: React.FC<{
         return <SlaOverflowActions ariaLabel={`Thao tác với ${log.ticketCode}`} actions={actions} />;
       },
     },
-  ], [isRunningCommand]);
+  ], [isRunningCommand, vm.canManageNotifications]);
 
   const runCommand = async (): Promise<void> => {
     if (!command) return;
@@ -328,8 +329,7 @@ export const SlaWarningsSection: React.FC<{
               variant="full"
             />
           )}
-          {(vm.commandActor.role === "SlaAdmin" ||
-            vm.commandActor.role === "TeamLead") && (
+          {vm.canManageNotifications && (
             <ActionButton
               iconName={showNotificationLog ? "Back" : "Processing"}
               label={showNotificationLog ? "Quay lại" : "Evaluate outbox"}

@@ -2,6 +2,7 @@ import * as React from "react";
 import { act, create } from "react-test-renderer";
 
 import { TicketForm } from "@features/tickets/components/TicketForm/TicketForm";
+import { TicketConfirmDialog } from "@features/tickets/components/TicketForm/TicketConfirmDialog";
 
 jest.mock("@core/ui/buttons", () => ({
   ActionButton: () => null,
@@ -17,6 +18,40 @@ jest.mock("@core/ui/fields", () => ({
 }));
 
 describe("TicketForm", () => {
+  it("uses the BA-approved Tiêu đề label for the Subject field", () => {
+    const renderer = create(
+      React.createElement(TicketForm, {
+        initialValues: {
+          summary: "",
+          description: "",
+          requesterEmail: "requester@ctin.vn",
+          source: "Portal",
+          customerId: undefined,
+          supportProjectId: undefined,
+          serial: "",
+        },
+        onSubmit: jest.fn(),
+      }),
+    );
+
+    const subjectInput = renderer.root.findByProps({ "aria-label": "Tiêu đề" });
+    expect(subjectInput.props.value).toBe("");
+    expect(renderer.root.findAllByProps({ "aria-label": "Tóm tắt" })).toHaveLength(0);
+  });
+
+  it("uses Tiêu đề consistently in the create confirmation", () => {
+    const renderer = create(React.createElement(TicketConfirmDialog, {
+      isOpen: true,
+      summary: { summary: "Sự cố kết nối" },
+      onCancel: jest.fn(),
+      onConfirm: jest.fn(),
+    }));
+
+    const text = renderer.root.findAllByType("th").map((node) => node.children.join(""));
+    expect(text).toContain("Tiêu đề yêu cầu");
+    expect(text).not.toContain("Tóm tắt yêu cầu");
+  });
+
   it("shows field-level messages for each invalid input instead of browser-native validation", async () => {
     const onSubmit = jest.fn();
     const renderer = create(
@@ -45,6 +80,7 @@ describe("TicketForm", () => {
 
     const messages = renderer.root.findAllByType("li").map((item) => String(item.children.join("")));
     expect(messages.some((message) => message.startsWith("Vui l"))).toBe(true);
+    expect(messages).toContain("Vui lòng nhập tiêu đề yêu cầu.");
     expect(messages).toHaveLength(8);
     expect(messages.some((message) => message.includes("Customer"))).toBe(true);
     expect(messages.some((message) => message.includes("Project"))).toBe(true);

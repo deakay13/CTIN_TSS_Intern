@@ -7,7 +7,8 @@ import type {
   IQuickIntakePayload,
 } from "../models/IIntakeRequest";
 import type {
-  IIntakeRequestRepository,
+  IIntakeQueryRepository,
+  IIntakeCommandRepository,
   IIntakeAttachmentRepository,
   IIntakeLogRepository,
 } from "../models/IIntakeRepositories";
@@ -21,33 +22,53 @@ export interface IIntakeNotificationSummary {
 
 export default class IntakeService {
   public constructor(
-    private readonly requestRepo: IIntakeRequestRepository,
+    private readonly queryRepo: IIntakeQueryRepository,
+    private readonly commandRepo: IIntakeCommandRepository,
     private readonly attachmentRepo: IIntakeAttachmentRepository,
     private readonly logRepo: IIntakeLogRepository
   ) {}
 
   public async fetchIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]> {
-    return this.requestRepo.getIntakeRequests(filter);
+    return this.queryRepo.getIntakeRequests(filter);
   }
 
   public async getIntakeById(id: number): Promise<IIntakeRequest | undefined> {
-    const item = await this.requestRepo.getIntakeById(id);
+    const item = await this.queryRepo.getIntakeById(id);
     if (!item) return undefined;
     const attachments = await this.attachmentRepo.getAttachmentsForIntake(id);
-    return { ...item, attachments: attachments.length > 0 ? attachments : item.attachments };
+    return { ...item, attachments: (attachments.length > 0 ? attachments : item.attachments) as readonly import("../models/IIntakeRequest").IIntakeAttachment[] };
+  }
+
+  public async getIntakeForConversion(id: number): Promise<IIntakeRequest> {
+    const item = await this.getIntakeById(id);
+    if (!item) {
+      throw new Error("Yêu cầu tiếp nhận không tồn tại.");
+    }
+    if (item.status === "Confirmed" || item.status === "Rejected" || item.status === "Duplicate") {
+      throw new Error(`Yêu cầu tiếp nhận ở trạng thái ${item.status} không thể chuyển đổi.`);
+    }
+    return item;
   }
 
   public async getNotificationSummary(): Promise<IIntakeNotificationSummary> {
-    const all = await this.requestRepo.getIntakeRequests();
+    const all = await this.queryRepo.getIntakeRequests();
     const newItems = all.filter((item) => item.status === "New");
-    const criticalItems = all.filter((item) => item.severity === "Critical" || item.severity === "High");
+    const criticalItems = all.filter((item) => item.level === "Critical" || item.level === "High");
+    
+    const sorted = [...all].sort((a, b) => {
+      const aIsCritical = a.level === "Critical" || a.level === "High";
+      const bIsCritical = b.level === "Critical" || b.level === "High";
+      if (aIsCritical && !bIsCritical) return -1;
+      if (!aIsCritical && bIsCritical) return 1;
+      return 0;
+    });
 
     const alertsSet = new Set<string>();
     const notifsSet = new Set<string>();
 
-    all.forEach((item) => {
+    sorted.forEach((item) => {
       if (item.alerts) {
-        if (item.severity === "Critical" || item.severity === "High") {
+        if (item.level === "Critical" || item.level === "High") {
           item.alerts.forEach((alert) => alertsSet.add(alert));
         } else {
           item.alerts.forEach((alert) => notifsSet.add(alert));
@@ -74,7 +95,28 @@ export default class IntakeService {
   }
 
   public async acknowledgeRequest(id: number): Promise<void> {
-    await this.requestRepo.acknowledgeIntake(id);
+    try {
+      await this.commandRepo.updateIntake(id, { Status: "InReview" });
+      this.logRepo.addNotificationLog({
+        status: "Success",
+        intakeId: id,
+        sourceModule: "Intake",
+        actionType: "Acknowledge",
+        idempotencyKey: `Intake-Acknowledge-${id}`,
+        entityKey: `Intake-${id}`,
+      });
+    } catch (error: any) {
+      this.logRepo.addNotificationLog({
+        status: "Failed",
+        intakeId: id,
+        sourceModule: "Intake",
+        actionType: "Acknowledge",
+        idempotencyKey: `Intake-Acknowledge-Failed-${id}`,
+        entityKey: `Intake-${id}`,
+        lastError: error.message || String(error),
+      });
+      throw error;
+    }
   }
 
   public async fetchIntegrationLogs(): Promise<readonly IIntakeIntegrationLog[]> {
@@ -85,21 +127,200 @@ export default class IntakeService {
     if (!payload.senderName.trim() || !payload.subject.trim() || !payload.content.trim()) {
       throw new Error("Vui lòng điền đầy đủ Họ tên người gửi, Tiêu đề và Nội dung yêu cầu.");
     }
-    return this.requestRepo.submitQuickIntake(payload);
+
+    try {
+      const isDup = await this.queryRepo.checkDuplicateIntake(payload.source, payload.subject.trim(), payload.content.trim());
+      if (isDup) throw new Error("Phát hiện trùng lặp dữ liệu Intake. Vui lòng kiểm tra lại.");
+
+      let severityId: number | undefined;
+      if (payload.level) {
+        severityId = await this.queryRepo.getSeverityIdByLevel(payload.level);
+      }
+
+      const createdId = await this.commandRepo.createIntake(payload, severityId);
+
+      if (payload.attachments && payload.attachments.length > 0) {
+        const uploadPromises = payload.attachments.map(att => {
+          if (att.file) return this.attachmentRepo.uploadIntakeAttachment(createdId, att.file, att.fileName);
+          return Promise.resolve();
+        });
+        await Promise.allSettled(uploadPromises);
+      }
+
+      this.logRepo.addNotificationLog({
+        channel: payload.source,
+        status: "Success",
+        intakeId: createdId,
+        sourceModule: "Intake",
+        actionType: "Create",
+        idempotencyKey: `Intake-Create-${createdId}`,
+        entityKey: `Intake-${createdId}`,
+      });
+
+      const newItem = await this.getIntakeById(createdId);
+      if (!newItem) throw new Error("Tạo thành công nhưng không thể tải lại dữ liệu mới.");
+      return newItem;
+    } catch (error: any) {
+      this.logRepo.addNotificationLog({
+        channel: payload.source,
+        status: "Failed",
+        sourceModule: "Intake",
+        actionType: "Create",
+        idempotencyKey: `Intake-Create-Failed`,
+        entityKey: `Intake-New`,
+        lastError: error.message || String(error),
+      });
+      throw error;
+    }
   }
 
   public async convertIntakeToTicket(payload: IIntakeConvertPayload): Promise<void> {
-    if (!payload.category.trim() || !payload.assignee.trim()) {
-      throw new Error("Vui lòng chọn Phân loại Dịch vụ và Kỹ thuật viên xử lý.");
+    const intake = await this.queryRepo.getIntakeById(payload.intakeId);
+    if (!intake) throw new Error("Yêu cầu không tồn tại.");
+    if (!intake.subject?.trim() || !intake.content?.trim() || !intake.source?.trim() || !intake.senderName?.trim()) {
+      throw new Error("Vui lòng bổ sung đầy đủ Tóm tắt, Mô tả, Kênh tiếp nhận và Tên người yêu cầu trước khi chuyển đổi.");
     }
-    await this.requestRepo.convertIntakeToTicket(payload);
+    try {
+      const updatePayload: Record<string, unknown> = { Status: "Confirmed" };
+      if (payload.confirmedTicketId) updatePayload.ConfirmedTicketIdId = payload.confirmedTicketId;
+      if (payload.note) updatePayload.Note = payload.note;
+      
+      await this.commandRepo.updateIntake(payload.intakeId, updatePayload);
+
+      this.logRepo.addNotificationLog({
+        status: "Success",
+        intakeId: payload.intakeId,
+        sourceModule: "Intake",
+        actionType: "Convert",
+        idempotencyKey: `Intake-Convert-${payload.intakeId}`,
+        entityKey: `Intake-${payload.intakeId}`,
+      });
+    } catch (error: any) {
+      this.logRepo.addNotificationLog({
+        status: "Failed",
+        intakeId: payload.intakeId,
+        sourceModule: "Intake",
+        actionType: "Convert",
+        idempotencyKey: `Intake-Convert-Failed-${payload.intakeId}`,
+        entityKey: `Intake-${payload.intakeId}`,
+        lastError: error.message || String(error),
+      });
+      throw error;
+    }
+  }
+
+  public async autoConvertIntake(payload: IIntakeConvertPayload): Promise<void> {
+    const intake = await this.queryRepo.getIntakeById(payload.intakeId);
+    if (intake && (!intake.subject?.trim() || !intake.content?.trim() || !intake.source?.trim() || !intake.senderName?.trim())) {
+      try {
+        await this.commandRepo.updateIntake(payload.intakeId, { Status: "InReview" });
+        this.logRepo.addNotificationLog({
+          status: "Success",
+          intakeId: payload.intakeId,
+          sourceModule: "Intake",
+          actionType: "AutoConvertInReview",
+          idempotencyKey: `Intake-AutoConvert-${payload.intakeId}`,
+          entityKey: `Intake-${payload.intakeId}`,
+        });
+      } catch (error: any) {
+        this.logRepo.addNotificationLog({
+          status: "Failed",
+          intakeId: payload.intakeId,
+          sourceModule: "Intake",
+          actionType: "AutoConvertInReview",
+          idempotencyKey: `Intake-AutoConvert-Failed-${payload.intakeId}`,
+          entityKey: `Intake-${payload.intakeId}`,
+          lastError: error.message || String(error),
+        });
+        throw error;
+      }
+      return;
+    }
+    await this.convertIntakeToTicket(payload);
   }
 
   public async rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void> {
     if (!payload.reason.trim()) {
       throw new Error("Vui lòng nhập lý do từ chối hoặc chọn phiếu trùng lặp.");
     }
-    await this.requestRepo.rejectIntakeRequest(payload);
+    try {
+      const updatePayload: Record<string, unknown> = {
+        Status: "Rejected",
+        RejectionReason: payload.reasonCode,
+      };
+      if (payload.note) updatePayload.Note = payload.note;
+
+      await this.commandRepo.updateIntake(payload.intakeId, updatePayload);
+      
+      this.logRepo.addNotificationLog({
+        status: "Success",
+        intakeId: payload.intakeId,
+        sourceModule: "Intake",
+        actionType: "Reject",
+        idempotencyKey: `Intake-Reject-${payload.intakeId}`,
+        entityKey: `Intake-${payload.intakeId}`,
+      });
+    } catch (error: any) {
+      this.logRepo.addNotificationLog({
+        status: "Failed",
+        intakeId: payload.intakeId,
+        sourceModule: "Intake",
+        actionType: "Reject",
+        idempotencyKey: `Intake-Reject-Failed-${payload.intakeId}`,
+        entityKey: `Intake-${payload.intakeId}`,
+        lastError: error.message || String(error),
+      });
+      throw error;
+    }
+  }
+
+  public async updateIntakeRequest(id: number, payload: import("../models/IIntakeRequest").IIntakeUpdatePayload): Promise<void> {
+    if (!payload.subject.trim() || !payload.content.trim()) {
+      throw new Error("Vui lòng điền Tiêu đề và Nội dung yêu cầu.");
+    }
+    try {
+      const updatePayload: Record<string, unknown> = {
+        Subject: payload.subject,
+        BodyOriginal: payload.content,
+        SourceType: payload.source,
+        SenderName: payload.senderName,
+        SenderEmail: payload.senderEmail || "",
+        Note: payload.note || "",
+      };
+      if (payload.level) {
+        const severityId = await this.queryRepo.getSeverityIdByLevel(payload.level);
+        if (severityId !== undefined) updatePayload.SeverityIdId = severityId;
+      }
+      if (payload.sourceReferenceUrl) {
+        updatePayload.SourceReferenceUrl = { Url: payload.sourceReferenceUrl, Description: "Reference URL" };
+      } else {
+        updatePayload.SourceReferenceUrl = null;
+      }
+
+      await this.commandRepo.updateIntake(id, updatePayload);
+
+      this.logRepo.addNotificationLog({
+        channel: payload.source,
+        status: "Success",
+        intakeId: id,
+        sourceModule: "Intake",
+        actionType: "Update",
+        idempotencyKey: `Intake-Update-${id}`,
+        entityKey: `Intake-${id}`,
+      });
+    } catch (error: any) {
+      this.logRepo.addNotificationLog({
+        channel: payload.source,
+        status: "Failed",
+        intakeId: id,
+        sourceModule: "Intake",
+        actionType: "Update",
+        idempotencyKey: `Intake-Update-Failed-${id}`,
+        entityKey: `Intake-${id}`,
+        lastError: error.message || String(error),
+      });
+      throw error;
+    }
   }
 
   public async retryIntegrationSync(channelId: number): Promise<void> {
@@ -107,19 +328,6 @@ export default class IntakeService {
   }
 
   public async checkDuplicateQuickIntake(subject: string, content: string): Promise<boolean> {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    
-    // Get items from last 24h
-    const recentItems = await this.requestRepo.getIntakeRequests({ fromDate: yesterday.toISOString() });
-    
-    // Check if any item matches subject and content (ignore case and trim)
-    const normSubject = subject.trim().toLowerCase();
-    const normContent = content.trim().toLowerCase();
-    
-    return recentItems.some(item => 
-      item.subject.trim().toLowerCase() === normSubject && 
-      item.content.trim().toLowerCase() === normContent
-    );
+    return this.queryRepo.checkDuplicateIntake("Email", subject, content);
   }
 }

@@ -43,6 +43,10 @@ export interface ISlaTicketRecord {
 
 export interface ISlaTicketReader {
   getAll(): Promise<readonly ISlaTicketRecord[]>;
+  getPage?(request?: {
+    pageSize?: number;
+    continuationToken?: string;
+  }): Promise<{ items: readonly ISlaTicketRecord[]; continuationToken?: string }>;
   getById(ticketId: number): Promise<ISlaTicketRecord | undefined>;
   updateSla(
     ticketId: number,
@@ -87,16 +91,34 @@ implements ISlaTicketReader {
   }
 
   public async getAll(): Promise<readonly ISlaTicketRecord[]> {
-    const items = await this.getAllItems<ISlaTicketListItem>(this.listTitle(), {
-      select: this.selectFields(),
-      expand: [FIELDS.project, FIELDS.severity],
-      orderBy: [{ field: FIELDS.created, ascending: false }],
-      top: 200,
-    });
-    return items.reduce<ISlaTicketRecord[]>((result, item) => {
+    let continuationToken: string | undefined;
+    const result: ISlaTicketRecord[] = [];
+    do {
+      const page = await this.getPage({ pageSize: 100, continuationToken });
+      result.push(...page.items);
+      continuationToken = page.continuationToken;
+    } while (continuationToken);
+    return result;
+  }
+
+  public async getPage(request: {
+    pageSize?: number;
+    continuationToken?: string;
+  } = {}): Promise<{ items: readonly ISlaTicketRecord[]; continuationToken?: string }> {
+    const result = request.continuationToken
+      ? await this.getItemsByUrl<ISlaTicketListItem>(request.continuationToken)
+      : await this.getItems<ISlaTicketListItem>(this.listTitle(), {
+        select: this.selectFields(),
+        expand: [FIELDS.project, FIELDS.severity],
+        orderBy: [{ field: FIELDS.created, ascending: false }],
+        top: Math.min(100, Math.max(1, request.pageSize || 20)),
+      });
+    const items = result.items;
+    const mapped: ISlaTicketRecord[] = [];
+    items.forEach((item) => {
       try {
-        const mapped = this.map(item);
-        if (mapped) result.push(mapped);
+        const mappedTicket = this.map(item);
+        if (mappedTicket) mapped.push(mappedTicket);
       } catch (caught) {
         // A legacy/orphaned lookup must not hide every valid Ticket SLA row.
         // Keep the malformed ticket visible in diagnostics for data cleanup.
@@ -106,8 +128,8 @@ implements ISlaTicketReader {
           error: caught,
         });
       }
-      return result;
-    }, []);
+    });
+    return { items: mapped, continuationToken: result.nextLink };
   }
 
   public async getById(ticketId: number): Promise<ISlaTicketRecord | undefined> {

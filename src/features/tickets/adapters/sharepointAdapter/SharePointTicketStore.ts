@@ -105,6 +105,20 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     return mapSharePointTickets(items);
   }
 
+  public async listPage(input?: ITicketQueryInput): Promise<import("../../contracts/ITicketContracts").ITicketQueryPage> {
+    const page = Math.max(1, input?.page || 1);
+    const pageSize = Math.min(100, Math.max(1, input?.pageSize || 20));
+    const result = await this.getItems<TicketListItem>(this.listTitle(), {
+      select: TICKET_SELECT_FIELDS.slice(),
+      expand: TICKET_EXPAND_FIELDS.slice(),
+      filter: this.buildListFilter(input),
+      top: pageSize,
+      orderBy: [{ field: "Id", ascending: false }],
+      params: page > 1 ? { "$skip": String((page - 1) * pageSize) } : undefined,
+    });
+    return { items: mapSharePointTickets(result.items), page, pageSize, hasNextPage: Boolean(result.nextLink) };
+  }
+
   private buildListFilter(input?: ITicketQueryInput): string | undefined {
     if (!input) return undefined;
     const filters: string[] = [];

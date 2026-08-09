@@ -39,13 +39,13 @@ export const TicketConfirmDialog: React.FC<ITicketConfirmDialogProps> = ({
           Xác nhận tạo phiếu yêu cầu hỗ trợ
         </h3>
         <p className={styles.dialogSubtitle}>
-          Vui lòng kiểm tra lại tóm tắt thông tin phiếu trước khi chính thức gửi lên hệ thống:
+          Vui lòng kiểm tra lại thông tin phiếu trước khi chính thức gửi lên hệ thống:
         </p>
 
         <table className={styles.confirmTable}>
           <tbody>
             <tr>
-              <th>Tóm tắt yêu cầu</th>
+              <th>Tiêu đề yêu cầu</th>
               <td><strong>{summary.summary}</strong></td>
             </tr>
             <tr>

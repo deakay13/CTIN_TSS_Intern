@@ -17,16 +17,16 @@ type FrmRouteKey = IFrmRouteDefinition["key"];
 
 export const useFrmPageModule = (
   runtime: TssRuntime,
-  context: WebPartContext,
+  context: WebPartContext = {} as WebPartContext,
 ): ITssPageModule<FrmRouteKey> => {
-  const ticketSamples = React.useMemo(
-    () => new SharePointFrmTicketSampleQueryAdapter(
-      runtime.platform.ticketUiRuntime.queryService,
-      runtime.platform.ticketUiRuntime.actor,
+  const ticketUiRuntime = runtime.platform?.ticketUiRuntime;
+  const ticketSamples = ticketUiRuntime
+    ? new SharePointFrmTicketSampleQueryAdapter(
+      ticketUiRuntime.queryService,
+      ticketUiRuntime.actor,
       context,
-    ),
-    [runtime.platform.ticketUiRuntime],
-  );
+    )
+    : undefined;
   if (runtime.frm.status !== "ready" || !runtime.frm.services) {
     const defaultError = runtime.frm.mode === "mock"
       ? "Không thể kết nối dữ liệu FRM."
@@ -51,6 +51,24 @@ export const useFrmPageModule = (
     };
   }
   const services = runtime.frm.services;
+  const canManageFrm = runtime.frm.authorization?.can("ViewTemplates") === true;
+  if (!canManageFrm) {
+    const accessDenied = (
+      <PageState
+        kind="error"
+        message="Bạn không có quyền xem khu vực quản trị biểu mẫu FRM."
+      />
+    );
+    return {
+      key: "frm",
+      pages: {
+        frmTemplates: accessDenied,
+        frmTemplateDesigner: accessDenied,
+        frmEmailTemplates: accessDenied,
+        frmTemplatePreview: accessDenied,
+      },
+    };
+  }
 
   return {
     key: "frm",

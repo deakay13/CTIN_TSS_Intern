@@ -187,7 +187,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
           iconProps={{ iconName: "Filter" }}
           ariaLabel={`Xem phễu lọc cho ${item.principalKey}`}
           onClick={() => onViewScope(item)}
-          styles={getScopePreviewButtonStyles(30)}
+          styles={getScopePreviewButtonStyles(44)}
         />
       ),
     },
@@ -225,7 +225,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             onClick={() => onEdit && onEdit(item)}
             styles={{
               root: {
-                height: "26px",
+                height: "44px",
                 padding: "0 8px",
                 fontSize: "12px",
                 color: "#0078d4",
@@ -247,7 +247,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             onClick={() => setDeactivatingId(item.id)}
             styles={{
               root: {
-                height: "26px",
+                height: "44px",
                 padding: "0 8px",
                 fontSize: "12px",
                 color: "#dc2626",
@@ -319,7 +319,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             styles={{
               root: {
                 borderRadius: "6px",
-                height: "36px",
+                height: "44px",
                 fontSize: "13px",
                 backgroundColor: "#0078d4",
                 marginTop: "4px",
@@ -397,11 +397,11 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
 
               <Stack tokens={{ childrenGap: 8 }} style={{ marginTop: 12 }}>
                 <DefaultButton
-                  text="Xem phễu lọc phạm vi"
+                  text="Xem phễu"
                   iconProps={{ iconName: "Filter" }}
                   ariaLabel={`Xem phễu lọc cho ${item.principalKey}`}
                   onClick={() => onViewScope(item)}
-                  styles={{ root: { ...getScopePreviewButtonStyles(38).root, width: "100%", justifyContent: "center" } }}
+                  styles={{ root: { ...getScopePreviewButtonStyles(44).root, width: "100%", justifyContent: "center" } }}
                 />
                 <Stack horizontal tokens={{ childrenGap: 8 }}>
                   <DefaultButton
@@ -411,7 +411,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                     onClick={() => onEdit && onEdit(item)}
                     styles={{
                       root: {
-                        height: "38px",
+                        height: "44px",
                         flex: 1,
                         fontSize: "12px",
                         fontWeight: 600,
@@ -429,7 +429,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                     onClick={() => setDeactivatingId(item.id)}
                     styles={{
                       root: {
-                        height: "38px",
+                        height: "44px",
                         flex: 1,
                         fontSize: "12px",
                         fontWeight: 600,
@@ -462,7 +462,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             onClick={onOpenCreateDialog}
             styles={{
               root: {
-                height: "34px",
+                height: "44px",
                 borderRadius: "6px",
                 fontSize: "12px",
                 fontWeight: 600,

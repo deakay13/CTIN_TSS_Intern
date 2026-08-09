@@ -5,7 +5,11 @@ export {
 } from "./services/TicketWorkflowService";
 export { default as SlaClockService } from "./services/SlaClockService";
 export { default as BusinessHoursSlaCalendar } from "./services/BusinessHoursSlaCalendar";
-export { default as TicketNumberService } from "./services/TicketNumberService";
+export {
+  default as TicketNumberService,
+  TICKET_CODE_PREFIX,
+  TICKET_CODE_PATTERN,
+} from "./services/TicketNumberService";
 export { default as TicketContextResolutionService } from "./services/TicketContextResolutionService";
 export { default as TicketEventRepository } from "./repositories/TicketEventRepository";
 export { default as TicketRepository } from "./repositories/TicketRepository";
@@ -59,6 +63,15 @@ export {
   type ITicketSlaSnapshot,
   type ITicketWorkflowCapabilities,
 } from "./contracts/ITicketContracts";
+export {
+  TICKET_PERMISSION_ACTION_CODES,
+  TICKET_PERMISSION_ACTION_CODE_LIST,
+  type ITicketAuthorizationDecision,
+  type ITicketAuthorizationResource,
+  type ITicketAuthorizationSnapshot,
+  type ITicketRuntimeAccess,
+  type TicketPermissionActionCode,
+} from "./contracts/TicketAuthorization";
 export type {
   IIntakeTicketSourceGateway,
   ITicketAccessGateway,
@@ -66,6 +79,7 @@ export type {
   ITicketMasterDataGateway,
   ITicketNotificationGateway,
   ITicketRoutingGateway,
+  ITicketTechnologyOption,
   ITicketSlaGateway,
   IMasterDataSnapshot,
   ITicketCatalogGateway,
@@ -73,6 +87,7 @@ export type {
   ITicketActivityQuery,
   ITicketApprovalQuery,
   ITicketSlaReadGateway,
+  IAuthorizedTicketQueryGateway,
   ITicketNotificationReadModel,
   ITicketAttachmentGateway,
 } from "./contracts/ITicketDependencyGateways";
@@ -92,7 +107,6 @@ export {
   NotConfiguredClosureFormGateway,
   NotConfiguredIntakeGateway,
   createTicketActor,
-  createTicketDependencyAdapters,
   type ITicketDependencyAdapters,
   type ITicketDependencyOverrides,
 } from "./adapters/TicketDependencyAdapters";
@@ -129,6 +143,7 @@ export {
 export { SharePointTicketCatalogGateway } from "./adapters/sharepointAdapter/SharePointTicketCatalogGateway";
 export { SharePointTicketActivityQuery } from "./adapters/sharepointAdapter/SharePointTicketActivityQuery";
 export { SharePointTicketSlaReadGateway } from "./adapters/sharepointAdapter/SharePointTicketSlaReadGateway";
+export { SharePointAuthorizedTicketQueryGateway } from "./adapters/sharepointAdapter/SharePointAuthorizedTicketQueryGateway";
 export { SharePointTicketWorkflowCapabilities } from "./adapters/sharepointAdapter/SharePointTicketWorkflowCapabilities";
 export {
   SharePointTicketAccessGateway,
@@ -138,3 +153,4 @@ export {
   SharePointTicketNotificationGateway,
   SharePointTicketAttachmentGateway,
 } from "./adapters/sharepointAdapter/SharePointTicketDependencyAdapters";
+export { default as TicketRuntimeAccessResolver } from "./adapters/sharepointAdapter/TicketRuntimeAccessResolver";

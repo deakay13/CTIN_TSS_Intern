@@ -19,9 +19,9 @@ import {
   TicketDetailAdapter,
   TicketCatalogAdapter,
   createTicketActor,
-  createTicketDependencyAdapters,
   type ITicketUiRuntime,
 } from "@features/tickets";
+import { createTicketDependencyAdapters } from "@features/tickets/adapters/TicketDependencyAdapters";
 import MockTicketStore from "@features/tickets/adapters/mock/MockTicketStore";
 import {
   MockTicketCatalogGateway,

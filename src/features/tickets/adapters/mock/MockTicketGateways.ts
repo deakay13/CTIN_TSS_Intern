@@ -99,8 +99,14 @@ export class MockTicketMasterDataGateway implements ITicketMasterDataGateway {
 
 export class MockTicketAccessGateway implements ITicketAccessGateway {
   public readonly deniedUsers = new Set<string>();
+  public readonly actionCalls: string[] = [];
   public async canCreate(actor: ITicketActor): Promise<boolean> {
     return actor.userId.trim().length > 0 && !this.deniedUsers.has(actor.userId);
+  }
+
+  public async canPerform(actor: ITicketActor, _ticket: ITicketReadModel | undefined, _actionCode: string): Promise<boolean> {
+    this.actionCalls.push(_actionCode);
+    return actor.userId.trim().length > 0 && !this.deniedUsers.has(actor.userId) && !actor.roles.includes("Viewer");
   }
 
   public async canUpdate(actor: ITicketActor, _ticket: ITicketReadModel): Promise<boolean> {
@@ -109,7 +115,11 @@ export class MockTicketAccessGateway implements ITicketAccessGateway {
 }
 
 export class MockTicketRoutingGateway implements ITicketRoutingGateway {
-  public async suggestTeam(input: { projectId: number; severityId?: number; ticketType?: string; technology?: string }): Promise<number | undefined> {
+  public async listActiveTechnologies(): Promise<readonly { key: string; label: string }[]> {
+    return [{ key: "REACTJS", label: "REACTJS" }];
+  }
+
+  public async suggestTeam(input: { projectId: number; severityId: number; ticketType?: string; technologyKey: string }): Promise<number | undefined> {
     return input.projectId > 0 ? 1 : undefined;
   }
 }

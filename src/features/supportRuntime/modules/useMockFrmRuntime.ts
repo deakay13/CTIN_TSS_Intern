@@ -44,22 +44,25 @@ export const useMockFrmRuntime = (
     const scopes = new MockFrmScopeCatalogPort();
 
     return {
-      emailService: new EmailTemplateService(
-        emails,
-        authorization,
-        scopes,
-        FRM_MOCK_CAPABILITIES,
-      ),
-      fieldService: new FieldDefinitionService(templates, authorization),
-      lifecycleService: new FormTemplateLifecycleService(
-        templates,
-        authorization,
-        scopes,
-        FRM_MOCK_CAPABILITIES,
-      ),
-      previewService: new TemplatePreviewService(),
-      responseService: new FormResponseService(templates, responses),
-      runtimeService: new RuntimeFormService(templates, authorization),
+      authorization,
+      services: {
+        emailService: new EmailTemplateService(
+          emails,
+          authorization,
+          scopes,
+          FRM_MOCK_CAPABILITIES,
+        ),
+        fieldService: new FieldDefinitionService(templates, authorization),
+        lifecycleService: new FormTemplateLifecycleService(
+          templates,
+          authorization,
+          scopes,
+          FRM_MOCK_CAPABILITIES,
+        ),
+        previewService: new TemplatePreviewService(),
+        responseService: new FormResponseService(templates, responses),
+        runtimeService: new RuntimeFormService(templates, authorization),
+      },
     };
   }, [isLocal]);
 
@@ -75,7 +78,8 @@ export const useMockFrmRuntime = (
   return {
     mode: "mock",
     status: "ready",
-    services,
+    authorization: services.authorization,
+    services: services.services,
     retry: () => undefined,
   };
 };

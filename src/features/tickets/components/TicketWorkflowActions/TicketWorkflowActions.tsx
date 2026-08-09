@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
+import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketClosureFormGateway } from "../../contracts/ITicketDependencyGateways";
 import type { TicketManualMilestone } from "../TicketActionPanel/TicketMilestoneForm";
@@ -15,6 +16,8 @@ import type {
 import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
 import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
 import { TicketActionPanel, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
+import { getTicketStatusAction, getTicketStatusActionLabel, type TicketStatusAction } from "../TicketActionPanel/TicketStatusAction";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "./TicketWorkflowActions.module.scss";
 
 export interface ITicketWorkflowActionsProps {
@@ -43,7 +46,6 @@ export interface ITicketWorkflowActionsProps {
 
 export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   ticket,
-  availableStatuses,
   triageOptions = [],
   categoryOptions = [],
   assetOptions = [],
@@ -65,13 +67,40 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   closureFormGateway,
 }) => {
   const [activeAction, setActiveAction] = React.useState<TicketActionType | undefined>();
-  const can = (name: string, fallback: boolean): boolean => capabilities ? Boolean(capabilities[name]) : fallback;
+  const [statusError, setStatusError] = React.useState<string | undefined>();
+  const [isRunningStatus, setIsRunningStatus] = React.useState(false);
+  const statusSubmissionRef = React.useRef(false);
+  // A direct consumer that did not receive the canonical capability snapshot
+  // must not gain a mutation action merely because it supplied a handler.
+  const can = (name: string): boolean => Boolean(capabilities?.[name]);
+  const statusAction = getTicketStatusAction(ticket, capabilities, Boolean(onChangeStatus));
+
+  const runStatusAction = async (action: TicketStatusAction): Promise<void> => {
+    if (action === "wait") {
+      setStatusError(undefined);
+      setActiveAction("status");
+      return;
+    }
+    if (!onChangeStatus || statusSubmissionRef.current) return;
+    statusSubmissionRef.current = true;
+    setIsRunningStatus(true);
+    setStatusError(undefined);
+    try {
+      await onChangeStatus("InProgress", undefined, undefined, ticket.version);
+    } catch (error) {
+      setStatusError(toTicketUserMessage(error, "Không thể cập nhật trạng thái phiếu yêu cầu."));
+    } finally {
+      statusSubmissionRef.current = false;
+      setIsRunningStatus(false);
+    }
+  };
 
   return (
     <section className={styles.actions} aria-label="Thao tác phiếu yêu cầu">
       <h2>Thao tác nhanh</h2>
+      {statusError && <InlineAlert type="error" message={statusError} />}
       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", margin: "12px 0 20px" }}>
-        {(onTriage || onSubmitTriage) && can("canTriage", can("canAssign", true)) && (
+        {(onTriage || onSubmitTriage) && can("canTriage") && (
           <ActionButton
             disabled={isExecuting}
             iconName="Tag"
@@ -80,7 +109,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
             variant="full"
           />
         )}
-        {(onAssign || onSubmitAssignment) && can("canAssign", true) && (
+        {(onAssign || onSubmitAssignment) && can("canAssign") && (
           <ActionButton
             disabled={isExecuting}
             iconName="Contact"
@@ -89,16 +118,17 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
             variant="full"
           />
         )}
-        {onChangeStatus && availableStatuses.length > 0 && (can("canWork", true) || can("canWait", true)) && (
+        {statusAction && (
           <ActionButton
-            disabled={isExecuting}
+            disabled={isExecuting || isRunningStatus}
             iconName="Sync"
-            label="Đổi trạng thái"
-            onClick={() => setActiveAction("status")}
+            label={isRunningStatus ? "Đang xử lý..." : getTicketStatusActionLabel(statusAction)}
+            loading={isRunningStatus}
+            onClick={() => void runStatusAction(statusAction)}
             variant="full"
           />
         )}
-        {onResolve && can("canResolve", true) && (
+        {onResolve && can("canResolve") && (
           <ActionButton
             disabled={isExecuting}
             iconName="Completed"
@@ -107,7 +137,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
             variant="full"
           />
         )}
-        {onClose && can("canClose", true) && (
+        {onClose && can("canClose") && (
           <ActionButton
             disabled={isExecuting}
             iconName="Lock"
@@ -116,40 +146,41 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
             variant="full"
           />
         )}
-        {onApprove && can("canApprove", false) && (
+        {onApprove && can("canApprove") && (
           <ActionButton disabled={isExecuting} iconName="Completed" label="Phê duyệt đóng phiếu" onClick={() => setActiveAction("approve")} variant="full" />
         )}
-        {onReject && can("canReject", false) && (
+        {onReject && can("canReject") && (
           <ActionButton disabled={isExecuting} iconName="Error" label="Từ chối phê duyệt" onClick={() => setActiveAction("reject")} variant="ghost" />
         )}
-        {onReopen && can("canReopen", false) && (
+        {onReopen && can("canReopen") && (
           <ActionButton disabled={isExecuting} iconName="Revise" label="Mở lại Ticket" onClick={() => setActiveAction("reopen")} variant="full" />
         )}
-        {onCancel && can("canCancel", false) && (
+        {onCancel && can("canCancel") && (
           <ActionButton disabled={isExecuting} iconName="Cancel" label="Hủy Ticket" onClick={() => setActiveAction("cancel")} variant="ghost" />
         )}
-        {onWorklog && can("canWorklog", false) && (
+        {onWorklog && can("canWorklog") && (
           <ActionButton disabled={isExecuting} iconName="AddNotes" label="Ghi worklog" onClick={() => setActiveAction("worklog")} variant="full" />
         )}
-        {onMilestone && can("canMilestone", false) && (
+        {onMilestone && can("canMilestone") && (
           <ActionButton disabled={isExecuting} iconName="Completed" label="Ghi nhận milestone SLA" onClick={() => setActiveAction("milestone")} variant="full" />
         )}
       </div>
 
       <TicketActionPanel
         assetOptions={assetOptions}
+        capabilities={capabilities}
         categoryOptions={categoryOptions}
-        canAssign={can("canAssign", true)}
-        canChangeStatus={can("canWork", true) || can("canWait", true)}
-        canClose={can("canClose", true)}
-        canApprove={can("canApprove", false)}
-        canReject={can("canReject", false)}
-        canReopen={can("canReopen", false)}
-        canCancel={can("canCancel", false)}
-        canWorklog={can("canWorklog", false)}
-        canMilestone={can("canMilestone", false)}
-        canResolve={can("canResolve", true)}
-        canTriage={can("canTriage", can("canAssign", true))}
+        canAssign={can("canAssign")}
+        canChangeStatus={can("canWork") || can("canWait")}
+        canClose={can("canClose")}
+        canApprove={can("canApprove")}
+        canReject={can("canReject")}
+        canReopen={can("canReopen")}
+        canCancel={can("canCancel")}
+        canWorklog={can("canWorklog")}
+        canMilestone={can("canMilestone")}
+        canResolve={can("canResolve")}
+        canTriage={can("canTriage")}
         initialAction={activeAction}
         isOpen={Boolean(activeAction)}
         onAssign={onAssign ? (_: number | string, assigneeEmail: string) => onAssign(assigneeEmail) : undefined}

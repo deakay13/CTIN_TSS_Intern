@@ -3,29 +3,58 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { PlatformRouteKey } from "@core/config/tssRoutes/modules/platformRoutes";
 import type { ICurrentUser } from "@core/models";
-import type { ISupportAccess } from "@features/supportAccess";
+import { PageState } from "@core/ui/page/PageState";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
-import { resolveTicketWorkbenchAccess } from "@features/tickets/adapters/TicketWorkbenchRbacBypass";
 import type {
   ITicketCommandResult,
   ITicketCommandService,
   TktWaitingReason,
 } from "@features/tickets/contracts/ITicketContracts";
+import {
+  TICKET_PERMISSION_ACTION_CODES,
+  type ITicketRuntimeAccess,
+  type TicketPermissionActionCode,
+} from "@features/tickets/contracts/TicketAuthorization";
 import type { TicketManualMilestone } from "@features/tickets/components/TicketActionPanel/TicketMilestoneForm";
 import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/TicketCreateRoutePage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
-import { toTicketUserMessage } from "@features/tickets/viewmodels/ticketUserMessage";
+import { mapIntakeToTicketForm } from "@features/intakeRequest/helpers/intakeToTicketMapper";
 import { IntakeRequestRepository } from "@features/intakeRequest/repositories/IntakeRequestRepository";
+import { IntakeCommandRepository } from "@features/intakeRequest/repositories/IntakeCommandRepository";
+import IntakeAttachmentRepository from "@features/intakeRequest/repositories/IntakeAttachmentRepository";
+import IntakeLogRepository from "@features/intakeRequest/repositories/IntakeLogRepository";
+import IntakeService from "@features/intakeRequest/services/IntakeService";
 import type { IAsset } from "@features/supportCatalog";
 import type { ITssPageModule } from "../combineTssPageModules";
 
 type TktRouteKey = Extract<PlatformRouteKey, "tickets" | "ticketDetail" | "ticketIntake">;
 
+interface ITicketAccessGateProps {
+  readonly access?: ITicketRuntimeAccess;
+  readonly loading?: boolean;
+  readonly error?: string;
+  readonly action: TicketPermissionActionCode;
+  readonly children: React.ReactNode;
+}
+
+const TicketAccessGate: React.FC<ITicketAccessGateProps> = ({ access, loading, error, action, children }) => {
+  if (loading || !access) {
+    if (loading) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập phiếu yêu cầu..." />;
+    return <PageState kind="error" message={error || "Không thể xác định quyền truy cập phiếu yêu cầu."} />;
+  }
+  if (!access.canAction(action)) {
+    return <PageState kind="error" message="Bạn không có quyền truy cập chức năng này." />;
+  }
+  return <>{children}</>;
+};
+
 const assertTicketCommand = <T,>(result: ITicketCommandResult<T>): void => {
   if (!result.ok) {
     const technicalMessage = result.message || result.code || "Ticket command failed.";
-    throw new Error(toTicketUserMessage(technicalMessage));
+    // Preserve the domain reason until the UI boundary maps it once. Mapping
+    // here would turn unknown technical messages into a generic error too early.
+    throw new Error(technicalMessage);
   }
 };
 
@@ -78,16 +107,9 @@ export const useTktPageModule = (
   }), [rawTicketCommands]);
 
   const ticketActor = ticketUiRuntime.actor;
-  const ticketAccessFromRuntime: ISupportAccess = ("ticketAccess" in platform && platform.ticketAccess) || {
-    email: "",
-    displayName: "",
-    isActive: false,
-    roles: [],
-    permittedRegions: [],
-    permittedSupportProjectIds: [],
-    skillIds: [],
-  };
-  const ticketAccess = resolveTicketWorkbenchAccess(ticketAccessFromRuntime, currentUser);
+  const ticketAccess = ticketUiRuntime.access;
+  const ticketAccessLoading = "ticketAccessLoading" in platform ? Boolean(platform.ticketAccessLoading) : false;
+  const ticketAccessError = "ticketAccessError" in platform ? platform.ticketAccessError : undefined;
   const commandMeta = (correlationId: string, expectedVersion?: string) => ({
     actor: ticketActor,
     occurredAt: new Date(),
@@ -95,219 +117,270 @@ export const useTktPageModule = (
     expectedVersion,
   });
 
-  const intakeRepo = React.useMemo(() => new IntakeRequestRepository(context), [context]);
+  const intakeIntegration = React.useMemo(() => {
+    const requestRepo = new IntakeRequestRepository(context);
+    const commandRepo = new IntakeCommandRepository(requestRepo);
+    const attachmentRepo = new IntakeAttachmentRepository(context);
+    const logRepo = new IntakeLogRepository(context);
+    const service = new IntakeService(requestRepo, commandRepo, attachmentRepo, logRepo);
+
+    return {
+      load: async (id: number) => {
+        const intake = await service.getIntakeForConversion(id);
+        if (!intake) return undefined;
+        return {
+          id: intake.id,
+          status: intake.status,
+          confirmedTicketId: intake.confirmedTicketId,
+          initialValues: mapIntakeToTicketForm(intake),
+        };
+      },
+      markConverted: (intakeId: number, ticketId: number) =>
+        commandRepo.updateIntake(intakeId, { Status: "Confirmed", ConfirmedTicketIdId: ticketId }),
+    };
+  }, [context]);
+  const loadCreatedTicket = React.useCallback(
+    (ticketId: number) => detailDataSource.loadTicket(ticketId),
+    [detailDataSource],
+  );
 
   return React.useMemo(
     () => ({
       key: "platform",
       pages: {
         tickets: (
-          <ListPage
+          <TicketAccessGate
             access={ticketAccess}
-            dataSource={queueDataSource}
-            actionPanelProps={{
-              catalogAdapter: platform.ticketCatalogAdapter,
-              closureFormGateway: ticketUiRuntime.closureFormGateway,
-              onSubmitTriage: async (ticketId, values, expectedVersion) => {
-                await ticketCommands.triage({
-                  ticketId: Number(ticketId),
+            loading={ticketAccessLoading}
+            error={ticketAccessError}
+            action={TICKET_PERMISSION_ACTION_CODES.read}
+          >
+            <ListPage
+              access={ticketAccess as ITicketRuntimeAccess}
+              dataSource={queueDataSource}
+              actionPanelProps={{
+                catalogAdapter: platform.ticketCatalogAdapter,
+                closureFormGateway: ticketUiRuntime.closureFormGateway,
+                onSubmitTriage: async (ticketId, values, expectedVersion) => {
+                  await ticketCommands.triage({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
+                    severityId: Number(values.severityId),
+                    technologyKey: values.technologyKey,
+                    ticketType: values.ticketType,
+                    priority: values.priority || undefined,
+                    assignedTeamId: Number(values.selectedTeamCode) || undefined,
+                    reason: values.routingOverrideReason || undefined,
+                  });
+                },
+                onSubmitAssignment: async (ticketId, values, expectedVersion) => {
+                  await ticketCommands.assign({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-assign-${ticketId}-${Date.now()}`, expectedVersion),
+                    teamId: Number(values.assignedTeamId),
+                    assigneeId: String(values.primaryAssigneeId),
+                    collaboratorIds: values.collaboratorIds.map(String),
+                    reason: values.teamChangeReason || undefined,
+                  });
+                },
+                onChangeStatus: async (ticketId, status, note, waitingReason, expectedVersion) => {
+                  await ticketCommands.changeStatus({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-status-${ticketId}-${Date.now()}`, expectedVersion),
+                    status,
+                    reason: note,
+                    waitingReason: waitingReason ? waitingReason as TktWaitingReason : undefined,
+                  });
+                },
+                onResolve: async (ticketId, resolutionSummary, rootCauseCode, expectedVersion, closureFormResponseId) => {
+                  await ticketCommands.resolve({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-resolve-${ticketId}-${Date.now()}`, expectedVersion),
+                    resolutionSummary,
+                    rootCauseCode: rootCauseCode || undefined,
+                    closureFormResponseId: Number(closureFormResponseId),
+                  });
+                },
+                onCloseTicket: async (ticketId, closureNote, expectedVersion) => {
+                  await ticketCommands.close({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-close-${ticketId}-${Date.now()}`, expectedVersion),
+                    reason: closureNote || undefined,
+                  });
+                },
+                onApprove: async (ticketId, note, expectedVersion) => {
+                  await ticketCommands.approveResolution({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-approve-${ticketId}-${Date.now()}`, expectedVersion),
+                    reason: note || undefined,
+                  });
+                },
+                onReject: async (ticketId, reason, expectedVersion) => {
+                  await ticketCommands.rejectResolution({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-reject-${ticketId}-${Date.now()}`, expectedVersion),
+                    reason,
+                  });
+                },
+                onReopen: async (ticketId, reason, expectedVersion) => {
+                  await ticketCommands.reopen({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-reopen-${ticketId}-${Date.now()}`, expectedVersion),
+                    reason,
+                  });
+                },
+                onCancel: async (ticketId, reason, expectedVersion) => {
+                  await ticketCommands.cancel({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-cancel-${ticketId}-${Date.now()}`, expectedVersion),
+                    reason,
+                  });
+                },
+                onWorklog: async (ticketId, content, durationMinutes, expectedVersion) => {
+                  await ticketCommands.recordWorklog({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-worklog-${ticketId}-${Date.now()}`, expectedVersion),
+                    content,
+                    durationMinutes,
+                  });
+                },
+                onMilestone: async (ticketId, milestone: TicketManualMilestone, expectedVersion) => {
+                  await ticketCommands.recordMilestone({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-milestone-${ticketId}-${Date.now()}`, expectedVersion),
+                    milestone,
+                  });
+                },
+              }}
+            />
+          </TicketAccessGate>
+        ),
+        ticketIntake: (
+          <TicketAccessGate
+            access={ticketAccess}
+            loading={ticketAccessLoading}
+            error={ticketAccessError}
+            action={TICKET_PERMISSION_ACTION_CODES.create}
+          >
+            <TicketCreateRoutePage
+              catalogAdapter={platform.ticketCatalogAdapter}
+              dataSource={createDataSource}
+              intakeLoader={intakeIntegration.load}
+              createdTicketLoader={loadCreatedTicket}
+              recoveryScope={`${context.pageContext.web.absoluteUrl}|${currentUser.email.toLowerCase()}`}
+              initialValues={{
+                summary: "",
+                description: "",
+                requesterName: currentUser.displayName || "",
+                requesterEmail: currentUser.email || "",
+                source: "Portal",
+                customerId: undefined,
+                supportProjectId: undefined,
+                deviceId: undefined,
+                serial: "",
+                severityId: undefined,
+                priority: undefined,
+                ticketType: undefined,
+              }}
+              onIntakeConverted={async (intakeId, ticketId) => {
+                await intakeIntegration.markConverted(intakeId, ticketId);
+              }}
+            />
+          </TicketAccessGate>
+        ),
+        ticketDetail: (
+          <TicketAccessGate
+            access={ticketAccess}
+            loading={ticketAccessLoading}
+            error={ticketAccessError}
+            action={TICKET_PERMISSION_ACTION_CODES.read}
+          >
+            <TicketDetailRoutePage
+              dataSource={detailDataSource}
+              workflowActionFactory={(ticketId) => ({
+                onSubmitTriage: async (values, expectedVersion) => ticketCommands.triage({
+                  ticketId,
                   ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
                   severityId: Number(values.severityId),
+                  technologyKey: values.technologyKey,
                   ticketType: values.ticketType,
                   priority: values.priority || undefined,
                   assignedTeamId: Number(values.selectedTeamCode) || undefined,
                   reason: values.routingOverrideReason || undefined,
-                });
-              },
-              onSubmitAssignment: async (ticketId, values, expectedVersion) => {
-                await ticketCommands.assign({
-                  ticketId: Number(ticketId),
+                }),
+                onSubmitAssignment: async (values, expectedVersion) => ticketCommands.assign({
+                  ticketId,
                   ...commandMeta(`tkt-assign-${ticketId}-${Date.now()}`, expectedVersion),
                   teamId: Number(values.assignedTeamId),
                   assigneeId: String(values.primaryAssigneeId),
                   collaboratorIds: values.collaboratorIds.map(String),
                   reason: values.teamChangeReason || undefined,
-                });
-              },
-              onChangeStatus: async (ticketId, status, note, waitingReason, expectedVersion) => {
-                await ticketCommands.changeStatus({
-                  ticketId: Number(ticketId),
+                }),
+                onChangeStatus: async (status, note, waitingReason, expectedVersion) => ticketCommands.changeStatus({
+                  ticketId,
                   ...commandMeta(`tkt-status-${ticketId}-${Date.now()}`, expectedVersion),
                   status,
                   reason: note,
                   waitingReason: waitingReason ? waitingReason as TktWaitingReason : undefined,
-                });
-              },
-              onResolve: async (ticketId, resolutionSummary, rootCauseCode, expectedVersion, closureFormResponseId) => {
-                await ticketCommands.resolve({
-                  ticketId: Number(ticketId),
+                }),
+                closureFormGateway: ticketUiRuntime.closureFormGateway,
+                onResolve: async (resolutionSummary, rootCauseCode, expectedVersion, closureFormResponseId) => ticketCommands.resolve({
+                  ticketId,
                   ...commandMeta(`tkt-resolve-${ticketId}-${Date.now()}`, expectedVersion),
                   resolutionSummary,
                   rootCauseCode: rootCauseCode || undefined,
                   closureFormResponseId: Number(closureFormResponseId),
-                });
-              },
-              onCloseTicket: async (ticketId, closureNote, expectedVersion) => {
-                await ticketCommands.close({
-                  ticketId: Number(ticketId),
+                }),
+                onClose: async (closureNote, expectedVersion) => ticketCommands.close({
+                  ticketId,
                   ...commandMeta(`tkt-close-${ticketId}-${Date.now()}`, expectedVersion),
                   reason: closureNote || undefined,
-                });
-              },
-              onApprove: async (ticketId, note, expectedVersion) => {
-                await ticketCommands.approveResolution({
-                  ticketId: Number(ticketId),
+                }),
+                onApprove: async (note, expectedVersion) => ticketCommands.approveResolution({
+                  ticketId,
                   ...commandMeta(`tkt-approve-${ticketId}-${Date.now()}`, expectedVersion),
                   reason: note || undefined,
-                });
-              },
-              onReject: async (ticketId, reason, expectedVersion) => {
-                await ticketCommands.rejectResolution({
-                  ticketId: Number(ticketId),
+                }),
+                onReject: async (reason, expectedVersion) => ticketCommands.rejectResolution({
+                  ticketId,
                   ...commandMeta(`tkt-reject-${ticketId}-${Date.now()}`, expectedVersion),
                   reason,
-                });
-              },
-              onReopen: async (ticketId, reason, expectedVersion) => {
-                await ticketCommands.reopen({
-                  ticketId: Number(ticketId),
+                }),
+                onReopen: async (reason, expectedVersion) => ticketCommands.reopen({
+                  ticketId,
                   ...commandMeta(`tkt-reopen-${ticketId}-${Date.now()}`, expectedVersion),
                   reason,
-                });
-              },
-              onCancel: async (ticketId, reason, expectedVersion) => {
-                await ticketCommands.cancel({
-                  ticketId: Number(ticketId),
+                }),
+                onCancel: async (reason, expectedVersion) => ticketCommands.cancel({
+                  ticketId,
                   ...commandMeta(`tkt-cancel-${ticketId}-${Date.now()}`, expectedVersion),
                   reason,
-                });
-              },
-              onWorklog: async (ticketId, content, durationMinutes, expectedVersion) => {
-                await ticketCommands.recordWorklog({
-                  ticketId: Number(ticketId),
+                }),
+                onWorklog: async (content, durationMinutes, expectedVersion) => ticketCommands.recordWorklog({
+                  ticketId,
                   ...commandMeta(`tkt-worklog-${ticketId}-${Date.now()}`, expectedVersion),
                   content,
                   durationMinutes,
-                });
-              },
-              onMilestone: async (ticketId, milestone: TicketManualMilestone, expectedVersion) => {
-                await ticketCommands.recordMilestone({
-                  ticketId: Number(ticketId),
+                }),
+                onMilestone: async (milestone: TicketManualMilestone, expectedVersion) => ticketCommands.recordMilestone({
+                  ticketId,
                   ...commandMeta(`tkt-milestone-${ticketId}-${Date.now()}`, expectedVersion),
                   milestone,
-                });
-              },
-            }}
-          />
-        ),
-        ticketIntake: (
-          <TicketCreateRoutePage
-            catalogAdapter={platform.ticketCatalogAdapter}
-            dataSource={createDataSource}
-            initialValues={{
-              summary: "",
-              description: "",
-              requesterName: currentUser.displayName || "",
-              requesterEmail: currentUser.email || "",
-              source: "Portal",
-              customerId: undefined,
-              supportProjectId: undefined,
-              deviceId: undefined,
-              serial: "",
-              severityId: undefined,
-              priority: undefined,
-              ticketType: undefined,
-            }}
-            onIntakeConverted={async (intakeId, ticketId) => {
-              await intakeRepo.markIntakeAsTicketCreated(intakeId, ticketId);
-            }}
-          />
-        ),
-        ticketDetail: (
-          <TicketDetailRoutePage
-            dataSource={detailDataSource}
-            workflowActionFactory={(ticketId) => ({
-              onSubmitTriage: async (values, expectedVersion) => ticketCommands.triage({
-                ticketId,
-                ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
-                severityId: Number(values.severityId),
-                ticketType: values.ticketType,
-                priority: values.priority || undefined,
-                assignedTeamId: Number(values.selectedTeamCode) || undefined,
-                reason: values.routingOverrideReason || undefined,
-              }),
-              onSubmitAssignment: async (values, expectedVersion) => ticketCommands.assign({
-                ticketId,
-                ...commandMeta(`tkt-assign-${ticketId}-${Date.now()}`, expectedVersion),
-                teamId: Number(values.assignedTeamId),
-                assigneeId: String(values.primaryAssigneeId),
-                collaboratorIds: values.collaboratorIds.map(String),
-                reason: values.teamChangeReason || undefined,
-              }),
-              onChangeStatus: async (status, note, waitingReason, expectedVersion) => ticketCommands.changeStatus({
-                ticketId,
-                ...commandMeta(`tkt-status-${ticketId}-${Date.now()}`, expectedVersion),
-                status,
-                reason: note,
-                waitingReason: waitingReason ? waitingReason as TktWaitingReason : undefined,
-              }),
-              closureFormGateway: ticketUiRuntime.closureFormGateway,
-              onResolve: async (resolutionSummary, rootCauseCode, expectedVersion, closureFormResponseId) => ticketCommands.resolve({
-                ticketId,
-                ...commandMeta(`tkt-resolve-${ticketId}-${Date.now()}`, expectedVersion),
-                resolutionSummary,
-                rootCauseCode: rootCauseCode || undefined,
-                closureFormResponseId: Number(closureFormResponseId),
-              }),
-              onClose: async (closureNote, expectedVersion) => ticketCommands.close({
-                ticketId,
-                ...commandMeta(`tkt-close-${ticketId}-${Date.now()}`, expectedVersion),
-                reason: closureNote || undefined,
-              }),
-              onApprove: async (note, expectedVersion) => ticketCommands.approveResolution({
-                ticketId,
-                ...commandMeta(`tkt-approve-${ticketId}-${Date.now()}`, expectedVersion),
-                reason: note || undefined,
-              }),
-              onReject: async (reason, expectedVersion) => ticketCommands.rejectResolution({
-                ticketId,
-                ...commandMeta(`tkt-reject-${ticketId}-${Date.now()}`, expectedVersion),
-                reason,
-              }),
-              onReopen: async (reason, expectedVersion) => ticketCommands.reopen({
-                ticketId,
-                ...commandMeta(`tkt-reopen-${ticketId}-${Date.now()}`, expectedVersion),
-                reason,
-              }),
-              onCancel: async (reason, expectedVersion) => ticketCommands.cancel({
-                ticketId,
-                ...commandMeta(`tkt-cancel-${ticketId}-${Date.now()}`, expectedVersion),
-                reason,
-              }),
-              onWorklog: async (content, durationMinutes, expectedVersion) => ticketCommands.recordWorklog({
-                ticketId,
-                ...commandMeta(`tkt-worklog-${ticketId}-${Date.now()}`, expectedVersion),
-                content,
-                durationMinutes,
-              }),
-              onMilestone: async (milestone: TicketManualMilestone, expectedVersion) => ticketCommands.recordMilestone({
-                ticketId,
-                ...commandMeta(`tkt-milestone-${ticketId}-${Date.now()}`, expectedVersion),
-                milestone,
-              }),
-            })}
-            rmaOpenActionFactory={() => ({
-              getOriginalSerialNumber: (assetId) =>
-                (mdm.assets as IAsset[]).find((asset) => asset.id === assetId)?.serialNumber,
-              onOpen: (ticketId, assetId, originalSerialNumber, vendorCaseReference) =>
-                platform.operationsRuntime.openRma({
-                  ticketId,
-                  assetId,
-                  originalSerialNumber,
-                  vendorCaseReference,
                 }),
-            })}
-          />
+              })}
+              rmaOpenActionFactory={() => ({
+                getOriginalSerialNumber: (assetId) =>
+                  (mdm.assets as IAsset[]).find((asset) => asset.id === assetId)?.serialNumber,
+                onOpen: (ticketId, assetId, originalSerialNumber, vendorCaseReference) =>
+                  platform.operationsRuntime.openRma({
+                    ticketId,
+                    assetId,
+                    originalSerialNumber,
+                    vendorCaseReference,
+                  }),
+              })}
+            />
+          </TicketAccessGate>
         ),
       },
     }),
@@ -316,10 +389,14 @@ export const useTktPageModule = (
       currentUser.displayName,
       currentUser.email,
       detailDataSource,
+      intakeIntegration,
+      loadCreatedTicket,
       mdm.assets,
       platform,
       queueDataSource,
       ticketAccess,
+      ticketAccessError,
+      ticketAccessLoading,
       ticketActor,
       ticketCommands,
     ],

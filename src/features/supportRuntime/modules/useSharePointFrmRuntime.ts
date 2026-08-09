@@ -18,12 +18,11 @@ import SharePointFormResponseRepository from
   "@features/dynamicForms/repositories/SharePointFormResponseRepository";
 import SharePointFormTemplateRepository from
   "@features/dynamicForms/repositories/SharePointFormTemplateRepository";
-import SharePointFrmAuthorizationPort from
-  "@features/dynamicForms/adapters/authorization/SharePointFrmAuthorizationPort";
 import SharePointFrmScopeCatalogPort from
   "@features/dynamicForms/repositories/SharePointFrmScopeCatalogPort";
 import type { IFrmAuthorizationPort } from "@features/dynamicForms/contracts/IFrmAuthorizationPort";
 
+import FrmRbacAuthorizationPort from "./FrmRbacAuthorizationPort";
 import type { IFrmRuntime } from "./frmRuntimeTypes";
 
 class FailClosedFrmAuthorizationPort implements IFrmAuthorizationPort {
@@ -44,7 +43,7 @@ export const useSharePointFrmRuntime = (
   const dependencies = React.useMemo(() => {
     const authMode = (ENV_TSS_FRM_AUTH_MODE || "real").trim().toLowerCase();
     const authorization = authMode === "real"
-      ? new SharePointFrmAuthorizationPort(context)
+      ? new FrmRbacAuthorizationPort(context)
       : new FailClosedFrmAuthorizationPort();
     const templates = new SharePointFormTemplateRepository(context);
     const responses = new SharePointFormResponseRepository(context);
@@ -63,12 +62,13 @@ export const useSharePointFrmRuntime = (
       });
       return () => { active = false; };
     }
-    const authorization = dependencies.authorization as SharePointFrmAuthorizationPort;
+    const authorization = dependencies.authorization as FrmRbacAuthorizationPort;
     void authorization.load(currentUser.email)
       .then(() => {
         if (!active) return;
         setState({
           status: "ready",
+          authorization: dependencies.authorization,
           services: {
             emailService: new EmailTemplateService(
               dependencies.emails,

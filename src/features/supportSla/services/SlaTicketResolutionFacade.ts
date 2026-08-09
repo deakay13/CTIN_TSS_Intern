@@ -26,6 +26,7 @@ export interface IResolveAndStartTicketSlaInput {
 export interface ISlaTicketResolutionSource {
   getPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]>;
   getMappings(): Promise<readonly ISlaProjectSlaMapping[]>;
+  getProjectDefaultPolicyId(projectId: number): Promise<number | undefined>;
   calendars: IBusinessCalendarRepository;
 }
 
@@ -55,12 +56,20 @@ export default class SlaTicketResolutionFacade {
   private async prepare(
     input: IResolveAndStartTicketSlaInput,
   ): Promise<IStartTicketSlaInput> {
-    const [policies, mappings] = await Promise.all([
+    const [policies, mappings, projectDefaultPolicyId] = await Promise.all([
       this.source.getPolicies(),
       this.source.getMappings(),
+      this.source.getProjectDefaultPolicyId(input.projectId),
     ]);
-    const mappedPolicyIds = mappings
-      .filter((mapping) => mapping.projectId === input.projectId)
+    const effectiveDate = input.openedAt.toISOString().slice(0, 10);
+    const isEffective = (from: string, to?: string): boolean =>
+      from <= effectiveDate && (!to || to >= effectiveDate);
+    const projectMappings = mappings.filter((mapping) =>
+      mapping.projectId === input.projectId &&
+      mapping.severityId === input.severityId &&
+      isEffective(mapping.effectiveFrom, mapping.effectiveTo),
+    );
+    const mappedPolicyIds = projectMappings
       .sort((left, right) => {
         if (typeof input.priority === "number") {
           const leftExact = left.priority === input.priority ? 0 : 1;
@@ -70,12 +79,30 @@ export default class SlaTicketResolutionFacade {
         return left.priority - right.priority;
       })
       .map((mapping) => mapping.slaDefinitionId);
-    const policy = policies.find((candidate) => candidate.severityId === input.severityId &&
-      mappedPolicyIds.indexOf(candidate.id) >= 0) ||
-      policies.find((candidate) => candidate.severityId === input.severityId);
+    const policy = policies.find((candidate) =>
+      candidate.status === "Published" &&
+      candidate.severityId === input.severityId &&
+      isEffective(candidate.effectiveFrom, candidate.effectiveTo) &&
+      mappedPolicyIds.indexOf(candidate.id) >= 0,
+    ) || policies.find((candidate) =>
+      candidate.status === "Published" &&
+      candidate.severityId === input.severityId &&
+      isEffective(candidate.effectiveFrom, candidate.effectiveTo) &&
+      candidate.id === projectDefaultPolicyId,
+    );
+    const selectedMapping = policy
+      ? projectMappings.find((mapping) => mapping.slaDefinitionId === policy.id)
+      : undefined;
     const severity = policy?.severity as TicketSeverity | undefined;
     if (!severity) {
-      return this.notConfiguredInput(input, policies, mappings);
+      throw new Error(
+        `No Published SLA Definition maps Project #${input.projectId} and Severity #${input.severityId}, including the Project default SLA.`,
+      );
+    }
+    if (selectedMapping && selectedMapping.severity !== severity) {
+      throw new Error(
+        `Project SLA mapping #${selectedMapping.id} SeverityId does not match SLA Definition #${policy.id} SeverityId.`,
+      );
     }
     const businessCalendar = policy.businessCalendarId
       ? await this.source.calendars.getById(policy.businessCalendarId)
@@ -89,6 +116,7 @@ export default class SlaTicketResolutionFacade {
       actor: input.actor,
       priority: input.priority,
       ticketType: input.ticketType,
+      projectDefaultPolicyId,
       policies,
       mappings,
       businessCalendar,
@@ -96,22 +124,4 @@ export default class SlaTicketResolutionFacade {
     };
   }
 
-  private notConfiguredInput(
-    input: IResolveAndStartTicketSlaInput,
-    policies: readonly ISlaPolicyAdministrationRecord[],
-    mappings: readonly ISlaProjectSlaMapping[],
-  ): IStartTicketSlaInput {
-    return {
-      ticketId: input.ticketId,
-      ticketCode: input.ticketCode,
-      projectId: input.projectId,
-      severity: "Medium",
-      openedAt: input.openedAt,
-      actor: input.actor,
-      priority: input.priority,
-      ticketType: input.ticketType,
-      policies,
-      mappings,
-    };
-  }
 }

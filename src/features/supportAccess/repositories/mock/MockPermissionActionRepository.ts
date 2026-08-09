@@ -17,6 +17,19 @@ export class MockPermissionActionRepository implements IPermissionActionReposito
     { id: 10, actionCode: PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE, title: 'Đánh giá định tuyến', category: 'ADM' },
     { id: 11, actionCode: 'mdm.view_catalog', title: 'Xem danh mục Master Data MDM', category: 'MDM' },
     { id: 12, actionCode: 'mdm.sync_hrm', title: 'Đồng bộ danh mục từ HRM', category: 'MDM' },
+    { id: 13, actionCode: PERMISSION_ACTION_CODES.FRM_TEMPLATE_VIEW, title: 'Xem mẫu biểu FRM', category: 'FRM' },
+    { id: 14, actionCode: PERMISSION_ACTION_CODES.FRM_TEMPLATE_MANAGE, title: 'Quản lý mẫu biểu FRM', category: 'FRM' },
+    { id: 15, actionCode: PERMISSION_ACTION_CODES.FRM_TEMPLATE_PUBLISH, title: 'Phát hành mẫu biểu FRM', category: 'FRM' },
+    { id: 16, actionCode: PERMISSION_ACTION_CODES.FRM_RUNTIME_USE, title: 'Sử dụng biểu mẫu động FRM', category: 'FRM' },
+    { id: 17, actionCode: 'mdm.customer.view', title: 'Xem Customer', category: 'MDM' },
+    { id: 18, actionCode: 'mdm.customer.manage', title: 'Quản lý Customer', category: 'MDM' },
+    { id: 19, actionCode: 'mdm.project.view', title: 'Xem Project', category: 'MDM' },
+    { id: 20, actionCode: 'mdm.project.manage', title: 'Quản lý Project', category: 'MDM' },
+    { id: 21, actionCode: 'mdm.device.view', title: 'Xem Device', category: 'MDM' },
+    { id: 22, actionCode: 'mdm.device.manage', title: 'Quản lý Device', category: 'MDM' },
+    { id: 23, actionCode: 'mdm.serial.search', title: 'Tra cứu Device theo Serial Number', category: 'MDM' },
+    { id: 24, actionCode: 'mdm.serial.replace', title: 'Quản lý lịch sử thay thế Serial Number', category: 'MDM' },
+    { id: 25, actionCode: 'mdm.import.execute', title: 'Import master data', category: 'MDM' },
   ];
 
   public async getActions(): Promise<PermissionAction[]> {

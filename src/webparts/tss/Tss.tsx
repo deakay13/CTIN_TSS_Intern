@@ -28,6 +28,10 @@ import {
   AuthorizationService,
 } from "@features/supportAccess/services";
 import {
+  MdmAccessService,
+  MdmAccessProvider,
+} from "@features/supportCatalog";
+import {
   MockPermissionActionRepository,
   MockPermissionAssignmentRepository,
   MockPermissionSetRepository,
@@ -166,6 +170,26 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
       new SupportOrganizationTeamMembershipProvider(teamRepo),
     );
   }, [context, isSharePointLive]);
+
+  const mdmAccessService = React.useMemo(() => {
+    const actionRepo = isSharePointLive
+      ? new SharePointPermissionActionRepository(context)
+      : new MockPermissionActionRepository();
+    const setRepo = isSharePointLive
+      ? new SharePointPermissionSetRepository(context)
+      : new MockPermissionSetRepository();
+    const assignmentRepo = isSharePointLive
+      ? new SharePointPermissionAssignmentRepository(context)
+      : new MockPermissionAssignmentRepository();
+    const teamRepo = isSharePointLive
+      ? new SharePointSupportTeamRepository(context)
+      : new SupportTeamRepositoryMock();
+    return new MdmAccessService(
+      new AuthorizationService(actionRepo, setRepo, assignmentRepo),
+      new SupportOrganizationTeamMembershipProvider(teamRepo),
+    );
+  }, [context, isSharePointLive]);
+
   const userEmail = currentUser.email || context.pageContext.user.email || "";
   const isSiteAdmin = Boolean((context.pageContext.legacyPageContext as { isSiteAdmin?: boolean }).isSiteAdmin);
 
@@ -199,7 +223,12 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
                 userEmail={userEmail}
                 isSiteAdminFallback={isSiteAdmin}
               >
-                <DeepLinkNavigator context={context}>
+                <MdmAccessProvider
+                  service={mdmAccessService}
+                  userEmail={userEmail}
+                  isSiteAdminFallback={isSiteAdmin}
+                >
+                  <DeepLinkNavigator context={context}>
                   <div
                     className={`${styles.tss} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
                   >
@@ -218,11 +247,12 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                   </div>
-                </DeepLinkNavigator>
-                <SpotlightSearch
-                  isOpen={spotlightOpen}
-                  onClose={() => setSpotlightOpen(false)}
-                />
+                  </DeepLinkNavigator>
+                  <SpotlightSearch
+                    isOpen={spotlightOpen}
+                    onClose={() => setSpotlightOpen(false)}
+                  />
+                </MdmAccessProvider>
               </AdmAccessProvider>
             </HashRouter>
           </ErrorBoundary>

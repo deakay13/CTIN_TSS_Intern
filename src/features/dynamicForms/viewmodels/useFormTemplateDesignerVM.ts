@@ -5,8 +5,14 @@ import type { IFrmFinding } from "../models/frmFinding";
 import type { IFormTemplateVersion } from "../models/formTemplate";
 import FieldDefinitionService from "../services/FieldDefinitionService";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
+import { useUnsavedChangesGuard } from "@core/hooks";
 import { presentFrmError } from "./frmErrorPresenter";
 import { useTransientFrmMessage } from "./useTransientFrmMessage";
+
+interface IFrmDesignerSnapshot {
+  template?: IFormTemplateVersion;
+  fields: readonly IFormFieldDefinition[];
+}
 
 export interface IUseFormTemplateDesignerVMOptions {
   templateCode: string;
@@ -24,6 +30,7 @@ export const useFormTemplateDesignerVM = ({
   const [template, setTemplate] = React.useState<IFormTemplateVersion>();
   const [fields, setFields] = React.useState<readonly IFormFieldDefinition[]>([]);
   const fieldsRef = React.useRef<readonly IFormFieldDefinition[]>([]);
+  const [savedSnapshot, setSavedSnapshot] = React.useState<IFrmDesignerSnapshot | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string>();
@@ -45,6 +52,7 @@ export const useFormTemplateDesignerVM = ({
       setTemplate(loadedTemplate);
       fieldsRef.current = loadedFields;
       setFields(loadedFields);
+      setSavedSnapshot({ template: loadedTemplate, fields: loadedFields });
     } catch (reason) {
       setLoadError(presentFrmError(
         reason,
@@ -59,12 +67,13 @@ export const useFormTemplateDesignerVM = ({
     void reload();
   }, [reload]);
 
-  const saveFields = React.useCallback(async (): Promise<void> => {
+  const saveFields = React.useCallback(async (): Promise<boolean> => {
     setIsSaving(true);
     dismissMutationError();
     try {
       if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
-      setTemplate(await lifecycleService.updateExistingDraft(template));
+      const savedTemplate = await lifecycleService.updateExistingDraft(template);
+      setTemplate(savedTemplate);
       const savedFields = await fieldService.saveFields(
         templateCode,
         version,
@@ -72,11 +81,14 @@ export const useFormTemplateDesignerVM = ({
       );
       fieldsRef.current = savedFields;
       setFields(savedFields);
+      setSavedSnapshot({ template: savedTemplate, fields: savedFields });
+      return true;
     } catch (reason) {
       showMutationError(presentFrmError(
         reason,
         "Không thể lưu cấu hình trường. Vui lòng thử lại.",
       ));
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -103,7 +115,9 @@ export const useFormTemplateDesignerVM = ({
       );
       fieldsRef.current = savedFields;
       setFields(savedFields);
-      setTemplate(await lifecycleService.publish(templateCode, version));
+      const publishedTemplate = await lifecycleService.publish(templateCode, version);
+      setTemplate(publishedTemplate);
+      setSavedSnapshot({ template: publishedTemplate, fields: savedFields });
       setPublishOpen(false);
     } catch (reason) {
       showMutationError(presentFrmError(
@@ -152,7 +166,9 @@ export const useFormTemplateDesignerVM = ({
     dismissMutationError();
     try {
       if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
-      setTemplate(await lifecycleService.archive(templateCode, version));
+      const archivedTemplate = await lifecycleService.archive(templateCode, version);
+      setTemplate(archivedTemplate);
+      setSavedSnapshot({ template: archivedTemplate, fields: fieldsRef.current });
     } catch (reason) {
       showMutationError(presentFrmError(
         reason,
@@ -236,6 +252,12 @@ export const useFormTemplateDesignerVM = ({
     [lifecycleService, template],
   );
 
+  const isDirty = useUnsavedChangesGuard(
+    { template, fields },
+    savedSnapshot,
+    !isLoading && !!template,
+  );
+
   return {
     archive,
     canArchive,
@@ -245,6 +267,7 @@ export const useFormTemplateDesignerVM = ({
     dismissMutationError,
     fields,
     isLoading,
+    isDirty,
     isSaving,
     loadError,
     mutationError,

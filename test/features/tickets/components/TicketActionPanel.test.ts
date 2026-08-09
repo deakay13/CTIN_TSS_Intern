@@ -15,6 +15,7 @@ jest.mock("@features/tickets/viewmodels/useTicketFormCatalog", () => ({
     severities: [{ id: 3, code: "SV-03", label: "Medium" }],
     priorities: [{ value: "P2", label: "P2" }],
     ticketTypes: [{ value: "Incident", label: "Incident" }],
+    technologies: [{ key: "REACTJS", label: "REACTJS" }],
     supportTeams: [{ value: "1", label: "Team 1" }],
     teamMembers: new Array<never>(),
     severityConfigurationIssues: new Array<never>(),
@@ -29,14 +30,15 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketStepperHeader", 
 jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () => {
   const ReactRenderer = require("react");
   return {
-    TicketTriageStep: (props: { onSubmitTriage(values: unknown): Promise<void> | void }) => ReactRenderer.createElement(
+    TicketTriageStep: (props: { technologies: readonly { key: string }[]; onSubmitTriage(values: unknown): Promise<void> | void }) => ReactRenderer.createElement(
       "triage-step",
       {
         "data-component": "triage-step",
+        technologyKeys: props.technologies.map((technology) => technology.key),
         onSubmit: () => props.onSubmitTriage({
           severityId: 3,
           severity: "Medium",
-          technology: "",
+          technologyKey: "REACTJS",
           ticketType: "Incident",
           priority: "P2",
           categoryCode: "",
@@ -60,9 +62,12 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketAssignmentStep",
 });
 jest.mock("@features/tickets/components/TicketActionPanel/TicketStatusChangeForm", () => {
   const ReactRenderer = require("react");
-  return { TicketStatusChangeForm: (props: { onBack(): void }) => ReactRenderer.createElement("status-form", { "data-component": "status-form", onBack: props.onBack }) };
+  return { TicketStatusChangeForm: (props: { onBack(): void }) => ReactRenderer.createElement("status-form", { ...props, "data-component": "status-form" }) };
 });
-jest.mock("@features/tickets/components/TicketActionPanel/TicketActionMenu", () => ({ TicketActionMenu: (): null => null }));
+jest.mock("@features/tickets/components/TicketActionPanel/TicketActionMenu", () => {
+  const ReactRenderer = require("react");
+  return { TicketActionMenu: (props: unknown) => ReactRenderer.createElement("action-menu", { "data-component": "action-menu", ...(props as object) }) };
+});
 jest.mock("@features/tickets/components/TicketActionPanel/TicketResolveForm", () => ({ TicketResolveForm: (): null => null }));
 jest.mock("@features/tickets/components/TicketActionPanel/TicketCloseForm", () => ({ TicketCloseForm: (): null => null }));
 jest.mock("@features/tickets/components/TicketActionPanel/TicketReasonActionForm", () => ({ TicketReasonActionForm: (): null => null }));
@@ -71,6 +76,7 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketMilestoneForm", 
 
 import { TicketActionPanel } from "@features/tickets/components/TicketActionPanel/TicketActionPanel";
 import type { ITicket } from "@features/tickets/models/ITicket";
+import { toTicketUserMessage } from "@features/tickets/viewmodels/ticketUserMessage";
 
 const ticket: ITicket = {
   id: 15,
@@ -86,6 +92,21 @@ const ticket: ITicket = {
 };
 
 describe("TicketActionPanel workflow feedback", () => {
+  it.each([375, 768, 769, 1024, 1025, 1440])("keeps the Technology catalog connected at the %ipx layout checkpoint", (width) => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket,
+      initialAction: "triage",
+      technologies: [{ key: "REACTJS", label: "REACTJS" }],
+      onClose: jest.fn(),
+      onSubmitTriage: jest.fn(),
+    }));
+
+    expect(renderer.root.findByProps({ "data-component": "triage-step" }).props.technologyKeys).toEqual(["REACTJS"]);
+    renderer.unmount();
+  });
+
   it("moves from Triage to Assignment after persistence completes", async () => {
     const onSubmitTriage: NonNullable<React.ComponentProps<typeof TicketActionPanel>["onSubmitTriage"]> = jest.fn(async () => undefined);
     const onSubmitAssignment: NonNullable<React.ComponentProps<typeof TicketActionPanel>["onSubmitAssignment"]> = jest.fn(async () => undefined);
@@ -133,14 +154,107 @@ describe("TicketActionPanel workflow feedback", () => {
     const onClose = jest.fn();
     const renderer = create(React.createElement(TicketActionPanel, {
       isOpen: true,
-      ticket,
+      ticket: { ...ticket, status: "InProgress" as ITicket["status"], workflowCapabilities: { canWait: true } },
       initialAction: "status",
       onClose,
+      onChangeStatus: jest.fn(),
     }));
 
     act(() => renderer.root.findByProps({ "data-component": "status-form" }).props.onBack());
 
     expect(onClose).toHaveBeenCalledTimes(1);
     renderer.unmount();
+  });
+
+  it("shows assignment and hides status update for an incomplete Assigned Ticket", () => {
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: {
+        ...ticket,
+        status: "Assigned" as ITicket["status"],
+        assignedTeamId: 1,
+        assigneeEmail: undefined,
+        workflowCapabilities: { canAssign: true, canWork: false, canCancel: true },
+      },
+      onClose: jest.fn(),
+      onSubmitAssignment: jest.fn(),
+      onChangeStatus: jest.fn(),
+      onCancel: jest.fn(),
+    }));
+
+    const menu = renderer.root.findByProps({ "data-component": "action-menu" });
+    expect(menu.props.canAssign).toBe(true);
+    expect(menu.props.statusAction).toBeUndefined();
+    expect(menu.props.isAssigned).toBe(false);
+    renderer.unmount();
+  });
+
+  it("starts an assigned Ticket directly without opening the status form", async () => {
+    const onChangeStatus = jest.fn().mockResolvedValue(undefined);
+    const assignedTicket: ITicket = {
+      ...ticket,
+      status: "Assigned" as ITicket["status"],
+      assignedTeamId: 1,
+      assigneeEmail: "agent@ctin.vn",
+      version: '\"5\"',
+      workflowCapabilities: { canWork: true },
+    };
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: assignedTicket,
+      onClose: jest.fn(),
+      onChangeStatus,
+    }));
+
+    const menu = renderer.root.findByProps({ "data-component": "action-menu" });
+    expect(menu.props.statusAction).toBe("start");
+    await act(async () => {
+      await menu.props.onRunStatusAction("start");
+    });
+
+    expect(onChangeStatus).toHaveBeenCalledWith(assignedTicket.id, "InProgress", undefined, undefined, '\"5\"');
+    expect(renderer.root.findAllByProps({ "data-component": "status-form" })).toHaveLength(0);
+    renderer.unmount();
+  });
+
+  it("resumes a waiting Ticket directly and opens the form only when moving to Waiting", async () => {
+    const onChangeStatus = jest.fn().mockResolvedValue(undefined);
+    const waitingTicket: ITicket = {
+      ...ticket,
+      status: "Waiting" as ITicket["status"],
+      assignedTeamId: 1,
+      assigneeEmail: "agent@ctin.vn",
+      workflowCapabilities: { canWork: true },
+    };
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: waitingTicket,
+      onClose: jest.fn(),
+      onChangeStatus,
+    }));
+
+    const menu = renderer.root.findByProps({ "data-component": "action-menu" });
+    expect(menu.props.statusAction).toBe("resume");
+    await act(async () => {
+      await menu.props.onRunStatusAction("resume");
+    });
+    expect(onChangeStatus).toHaveBeenCalledWith(waitingTicket.id, "InProgress", undefined, undefined, waitingTicket.version);
+
+    renderer.update(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: { ...waitingTicket, status: "InProgress" as ITicket["status"], workflowCapabilities: { canWait: true } },
+      onClose: jest.fn(),
+      onChangeStatus,
+    }));
+    const inProgressMenu = renderer.root.findByProps({ "data-component": "action-menu" });
+    expect(inProgressMenu.props.statusAction).toBe("wait");
+    act(() => inProgressMenu.props.onRunStatusAction("wait"));
+    expect(renderer.root.findAllByProps({ "data-component": "status-form" })).toHaveLength(1);
+    renderer.unmount();
+  });
+
+  it("explains the missing assignment prerequisite in Vietnamese", () => {
+    expect(toTicketUserMessage(new Error("Assigned team and primary assignee are required before InProgress.")))
+      .toBe("Cần phân công Nhóm hỗ trợ và Người xử lý chính trước khi chuyển phiếu sang Đang xử lý.");
   });
 });

@@ -21,6 +21,7 @@ export const TICKET_FIELDS = {
   severityLookupId: "SeverityIdId",
   priority: "Priority",
   ticketType: "TicketType",
+  technologyKey: "TechnologyKey",
   assignedTeamLookup: "AssignedTeamId",
   assignedTeamLookupId: "AssignedTeamIdId",
   primaryAssignee: "PrimaryAssignee",

@@ -25,3 +25,12 @@ export type {
 } from "./models/ISupportCatalogManagement";
 export type { IDeviceReplacement, IDeviceReplacementDraft } from "./models/IDeviceReplacement";
 
+export {
+  MDM_PERMISSION_ACTION_CODES,
+  MDM_PERMISSION_ACTION_CODE_LIST,
+} from "./constants";
+export type { MdmPermissionActionCode } from "./constants";
+export { MdmAccessService, MdmAuthorizationError } from "./services/MdmAccessService";
+export type { IMdmAccessSnapshot, IMdmActionAuthorizer } from "./services/MdmAccessService";
+export { MdmAccessProvider, useMdmAccess } from "./ui/MdmAccessContext";
+export type { IMdmAccessContextValue, IMdmAccessProviderProps } from "./ui/MdmAccessContext";

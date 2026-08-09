@@ -46,7 +46,13 @@ export default class SlaTicketGatewayAdapter {
     if (!ticket.severityId) throw new Error("SLA validation requires ticket severityId.");
     const input = this.input(ticket);
     const prepared = await this.facade.validateConfiguration(input);
-    return this.toGatewaySnapshot(new TicketSlaLifecycleService().start(prepared).snapshot);
+    const snapshot = new TicketSlaLifecycleService().start(prepared).snapshot;
+    if (snapshot.state === "NotConfigured" || !snapshot.policyCode) {
+      throw new Error(
+        `No Published SLA Definition maps Project #${ticket.projectId} and Severity #${ticket.severityId}, including the Project default SLA.`,
+      );
+    }
+    return this.toGatewaySnapshot(snapshot);
   }
 
   public async start(ticket: ISlaGatewayTicket): Promise<ISlaGatewaySnapshot> {

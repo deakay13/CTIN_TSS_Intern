@@ -10,6 +10,7 @@ import DataTable, { type Column } from "@core/ui/table/DataTable";
 
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
 import type { TicketActionType } from "../TicketActionPanel/TicketActionPanel";
+import { getTicketStatusAction, getTicketStatusActionLabel } from "../TicketActionPanel/TicketStatusAction";
 import { getTicketStatusPresentation, type TicketStatusTone } from "../ticketStatusPresentation";
 import { TicketQueuePagination } from "./TicketQueuePagination";
 import styles from "./TicketQueue.module.scss";
@@ -21,6 +22,8 @@ export interface ITicketQueueProps {
   hasActiveSearch?: boolean;
   onOpenTicket(ticket: ITicketQueueItem): void;
   onActionTicket?(ticket: ITicketQueueItem, action?: TicketActionType): void;
+  canRunStatusAction?: boolean;
+  executingTicketId?: number;
   onRetry?(): void;
 }
 
@@ -76,6 +79,26 @@ const getSlaLabel = (slaState: string | undefined | null, configurationError?: s
   }
 };
 
+function getQueueStatusItems(
+  ticket: ITicketQueueItem,
+  onActionTicket: ITicketQueueProps["onActionTicket"],
+  canRunStatusAction: boolean,
+): readonly {
+  key: string;
+  text: string;
+  iconProps: { iconName: string };
+  onClick(): void;
+}[] {
+  const action = getTicketStatusAction(ticket, ticket.workflowCapabilities, canRunStatusAction);
+  if (!action) return [];
+  return [{
+    key: "status",
+    text: getTicketStatusActionLabel(action),
+    iconProps: { iconName: "Sync" },
+    onClick: () => onActionTicket?.(ticket, "status"),
+  }];
+}
+
 export const TicketQueue: React.FC<ITicketQueueProps> = ({
   isLoading,
   error,
@@ -83,6 +106,8 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   hasActiveSearch = false,
   onOpenTicket,
   onActionTicket,
+  canRunStatusAction = Boolean(onActionTicket),
+  executingTicketId,
   onRetry = () => undefined,
 }) => {
   const isMobile = useIsMobile(768);
@@ -186,6 +211,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         render: (ticket) => (
           <IconButton
             ariaLabel={`Thao tác cho phiếu ${ticket.ticketNumber}`}
+            disabled={executingTicketId === ticket.id}
             iconProps={{ iconName: "Edit" }}
             menuProps={{
               directionalHint: DirectionalHint.bottomRightEdge,
@@ -222,15 +248,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
                       onClick: () => onActionTicket?.(ticket, "assign"),
                     }]
                   : []),
-                ...(["Assigned", "InProgress", "Waiting"].includes(ticket.status as string)
-                  && (ticket.workflowCapabilities?.canWork || ticket.workflowCapabilities?.canWait)
-                  ? [{
-                      key: "status",
-                      text: "Cập nhật trạng thái",
-                      iconProps: { iconName: "Sync" },
-                      onClick: () => onActionTicket?.(ticket, "status"),
-                    }]
-                  : []),
+                ...getQueueStatusItems(ticket, onActionTicket, canRunStatusAction),
                 ...((ticket.status as string) === "InProgress" && ticket.workflowCapabilities?.canResolve
                   ? [{
                       key: "resolve",
@@ -264,8 +282,8 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         ),
       },
     ],
-    [onOpenTicket, onActionTicket],
-  );
+    [canRunStatusAction, executingTicketId, onOpenTicket, onActionTicket],
+);
 
   if (isLoading) {
     return <PageState kind="loading" message="Đang tải danh sách phiếu yêu cầu..." />;
