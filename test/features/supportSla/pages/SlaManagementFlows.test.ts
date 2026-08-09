@@ -71,6 +71,28 @@ describe("SLA BA flow UI acceptance", () => {
     expect(events).toContain("styles.timeline");
   });
 
+  it("groups SLA controls into focused forms and keeps recalculation with monitor actions", () => {
+    [
+      "Quyền, quy trình và chính sách SLA",
+      "Các mốc thời gian SLA",
+      "Yêu cầu tạm dừng SLA",
+      "Xử lý yêu cầu tạm dừng",
+    ].forEach((label) => expect(controlPanel).toContain(label));
+    expect(controlPanel).toContain('const SLA_TIME_TARGETS = ["response", "onsite", "workaround", "resolution"]');
+    expect(controlPanel).toContain("Không áp dụng trong chính sách hiện tại.");
+    expect(events).toContain('label="Tính lại SLA"');
+    expect(controlPanel).not.toContain('label="Tính lại SLA"');
+  });
+
+  it("keeps the SLA event search aligned with filters at all layout checkpoints", () => {
+    expect(events).toContain("className={styles.eventSearch}");
+    expect(pageStyles).toContain(".eventSearch input");
+    expect(pageStyles).toContain("height: 34px");
+    expect(pageStyles).toContain("min-height: 44px");
+    expect(pageStyles).toContain("@media (max-width: 1024px)");
+    expect(pageStyles).toContain("@media (max-width: 768px)");
+  });
+
   it("implements the BA flow identifiers and review steps", () => {
     expect(definitionFlow).toContain("Publish");
     expect(definitionFlow).toContain("normalizedCode");

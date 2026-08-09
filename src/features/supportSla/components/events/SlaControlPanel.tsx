@@ -30,6 +30,8 @@ const slaTargetLabel: Record<string, string> = {
   update: "Cập nhật",
 };
 
+const SLA_TIME_TARGETS = ["response", "onsite", "workaround", "resolution"] as const;
+
 export interface ISlaControlPanelProps {
   vm: SlaAdministrationVM;
   /** Pause form state — lifted to parent so footer can host the submit button */
@@ -150,171 +152,198 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
 
   return (
     <section className={styles.controlPanel}>
-      {/* ── Info card ── */}
-      <div className={styles.slaInfoCard}>
-        <div className={styles.slaInfoItem}>
-          <span className={styles.slaInfoLabel}>Quyền hiện tại</span>
-          <span className={`${styles.slaInfoBadge} ${styles.slaInfoBadgeRole}`}>
-            {slaRoleLabel(vm.commandActor.role)}
-          </span>
-        </div>
-        <div className={styles.slaInfoItem}>
-          <span className={styles.slaInfoLabel}>Quy trình tạm dừng</span>
-          <span
-            className={styles.slaInfoBadge}
-            data-pause={pause?.status ?? "none"}
-          >
-            {slaPauseStatusLabel(pause?.status)}
-          </span>
-        </div>
-        <div className={styles.slaInfoItem} style={{ borderRight: "none" }}>
-          <span className={styles.slaInfoLabel}>Bản chụp chính sách</span>
-          <span className={styles.slaInfoValue}>
-            {vm.ticketSlaReadModel.policyCode || "Chưa cấu hình"}
-            {" · "}{vm.ticketSlaReadModel.policyVersion || "—"}
-          </span>
-        </div>
-      </div>
-
-      {/* ── Pause request form ── */}
-      <SlaReviewGrid items={vm.ticketSlaReadModel.targets.map((target) => ({
-        label: `${slaTargetLabel[target.target] || target.target} (${target.targetMinutes} phút)`,
-        value: `${target.dueAt.toLocaleString()} · còn ${target.remainingMinutes} phút · ${slaStateLabel(target.state)}`,
-      }))} />
-
-      <div className={styles.slaControlBody}>
-        {isResolved && (
-          <div className={styles.pauseSummary}>
-            Ticket đã hoàn tất; SLA Event chỉ còn ở chế độ xem lịch sử.
-          </div>
-        )}
-        {!pause && (
-          <div className={formStyles.formGrid}>
-            <DropdownField
-              label="Trạng thái chờ"
-              options={[
-                { value: "WaitingCustomer", label: slaWaitingStatusLabel("WaitingCustomer") },
-                { value: "ApprovedHold", label: slaWaitingStatusLabel("ApprovedHold") },
-              ]}
-              value={waitingStatus}
-              onChange={(value) => onWaitingStatusChange(
-                value as "WaitingCustomer" | "ApprovedHold",
-              )}
-            />
-            <CustomTextField
-              label="Lý do pause"
-              required
-              value={pauseReason}
-              onChange={onPauseReasonChange}
-            />
-            {/* Time field — full width */}
-            <div className={formStyles.fullWidth}>
-              <CustomTextField
-                label="Dự kiến resume"
-                type="datetime-local"
-                value={expectedResumeAt}
-                onChange={onExpectedResumeAtChange}
-              />
-            </div>
-          </div>
-        )}
-
-        {pause?.status === "PendingApproval" && (
-          <div className={styles.pauseSummary}>
-            <div>
-              <small>Người yêu cầu</small>
-              <strong>{pause.requestedBy.displayName}</strong>
-            </div>
-            <div>
-              <small>Trạng thái chờ</small>
-              <strong>{slaWaitingStatusLabel(pause.ticketStatus)}</strong>
-            </div>
-            <div>
-              <small>Lý do</small>
-              <strong>{pause.reason}</strong>
-            </div>
-          </div>
-        )}
-
-        {pause?.status === "PendingApproval" && (canApprovePause || canRejectPause) && (
-          <div className={styles.pauseSummary} role="status">
-            <strong>Yêu cầu tạm dừng SLA đang chờ bạn phê duyệt hoặc từ chối.</strong>
-          </div>
-        )}
-
-        {pause?.status === "PendingApproval" && isPauseRequester && !isSlaAdmin && (
-          <div className={styles.pauseSummary}>
-            <small>Người yêu cầu không thể tự phê duyệt hoặc từ chối yêu cầu pause này.</small>
-          </div>
-        )}
-
-        {pause?.status === "PendingApproval" && (canApprovePause || canRejectPause) && (
-          <div className={styles.controlDecision}>
-            <CustomTextField
-              label="Ghi chú phê duyệt / từ chối"
-              value={decisionNote}
-              onChange={setDecisionNote}
-            />
-            <div className={styles.compactActions}>
-              <button
-                className={styles.slaDecisionBtn}
-                data-variant="approve"
-                type="button"
-                onClick={() => setDecision("approve")}
-              >
-                ✓ Phê duyệt
-              </button>
-              <button
-                className={styles.slaDecisionBtn}
-                data-variant="reject"
-                disabled={!canRejectPause || !decisionNote.trim()}
-                type="button"
-                onClick={() => setDecision("reject")}
-              >
-                ✕ Từ chối
-              </button>
-            </div>
-          </div>
-        )}
-
-        {pause?.status === "Approved" && canApprove && (
-          <div className={styles.controlRow}>
-            <span>
-              Đang pause từ {pause.pausedAt?.toLocaleString()}: {pause.reason}
+      <section className={styles.slaControlSection} aria-labelledby="sla-context-heading">
+        <header className={styles.slaControlSectionHeader}>
+          <h3 id="sla-context-heading">Quyền, quy trình và chính sách SLA</h3>
+          <p>Thông tin quyền thao tác, quy trình tạm dừng và chính sách đang áp dụng.</p>
+        </header>
+        <div className={styles.slaInfoCard}>
+          <div className={styles.slaInfoItem}>
+            <span className={styles.slaInfoLabel}>Quyền hiện tại</span>
+            <span className={`${styles.slaInfoBadge} ${styles.slaInfoBadgeRole}`}>
+              {slaRoleLabel(vm.commandActor.role)}
             </span>
-            <button
-              className={styles.slaDecisionBtn}
-              data-variant="resume"
-              type="button"
-              onClick={() => setDecision("resume")}
-            >
-              ▶ Tiếp tục SLA
-            </button>
           </div>
-        )}
+          <div className={styles.slaInfoItem}>
+            <span className={styles.slaInfoLabel}>Quy trình tạm dừng</span>
+            <span
+              className={styles.slaInfoBadge}
+              data-pause={pause?.status ?? "none"}
+            >
+              {slaPauseStatusLabel(pause?.status)}
+            </span>
+          </div>
+          <div className={styles.slaInfoItem}>
+            <span className={styles.slaInfoLabel}>Bản chụp chính sách</span>
+            <span className={styles.slaInfoValue}>
+              {vm.ticketSlaReadModel.policyCode || "Chưa cấu hình"}
+              {" · "}{vm.ticketSlaReadModel.policyVersion || "—"}
+            </span>
+          </div>
+        </div>
+      </section>
 
-        {/* ── Action row: Gửi pause + Recalculate ── */}
-        <div className={styles.slaActionRow}>
-          {!pause && (
-              <ActionButton
-              disabled={!vm.canOperateSla || isResolved || !pauseReason.trim()}
-              iconName="Pause"
-              label="Gửi yêu cầu pause"
-              onClick={() => { void requestPause(); }}
-              variant="ghost"
-            />
+      <section className={styles.slaControlSection} aria-labelledby="sla-targets-heading">
+        <header className={styles.slaControlSectionHeader}>
+          <h3 id="sla-targets-heading">Các mốc thời gian SLA</h3>
+          <p>Thời hạn và thời gian còn lại của từng mục tiêu trong bản chụp SLA.</p>
+        </header>
+        <SlaReviewGrid items={SLA_TIME_TARGETS.map((targetKey) => {
+          const target = vm.ticketSlaReadModel.targets.find((item) => item.target === targetKey);
+          return target
+            ? {
+              label: `${slaTargetLabel[targetKey]} (${target.targetMinutes} phút)`,
+              value: `${target.dueAt.toLocaleString()} · còn ${target.remainingMinutes} phút · ${slaStateLabel(target.state)}`,
+            }
+            : {
+              label: slaTargetLabel[targetKey],
+              value: "Không áp dụng trong chính sách hiện tại.",
+            };
+        })} />
+      </section>
+
+      <section className={styles.slaControlSection} aria-labelledby="sla-pause-request-heading">
+        <header className={styles.slaControlSectionHeader}>
+          <h3 id="sla-pause-request-heading">Yêu cầu tạm dừng SLA</h3>
+          <p>Nhập lý do và thời điểm dự kiến tiếp tục để gửi yêu cầu.</p>
+        </header>
+        <div className={styles.slaControlBody}>
+          {isResolved && (
+            <div className={styles.pauseSummary}>
+              Ticket đã hoàn tất; SLA Event chỉ còn ở chế độ xem lịch sử.
+            </div>
           )}
-          {vm.canRecalculateSla && (
-            <ActionButton
-              disabled={isResolved || !!pause}
-              iconName="Refresh"
-              label="Tính lại SLA"
-              onClick={() => onShowRecalculationChange(true)}
-              variant="ghost"
-            />
+          {!pause && (
+            <>
+              <div className={formStyles.formGrid}>
+                <DropdownField
+                  label="Trạng thái chờ"
+                  options={[
+                    { value: "WaitingCustomer", label: slaWaitingStatusLabel("WaitingCustomer") },
+                    { value: "ApprovedHold", label: slaWaitingStatusLabel("ApprovedHold") },
+                  ]}
+                  value={waitingStatus}
+                  onChange={(value) => onWaitingStatusChange(
+                    value as "WaitingCustomer" | "ApprovedHold",
+                  )}
+                />
+                <CustomTextField
+                  label="Lý do tạm dừng"
+                  required
+                  value={pauseReason}
+                  onChange={onPauseReasonChange}
+                />
+                <div className={formStyles.fullWidth}>
+                  <CustomTextField
+                    label="Dự kiến tiếp tục"
+                    type="datetime-local"
+                    value={expectedResumeAt}
+                    onChange={onExpectedResumeAtChange}
+                  />
+                </div>
+              </div>
+              <div className={styles.slaActionRow}>
+                <ActionButton
+                  disabled={!vm.canOperateSla || isResolved || !pauseReason.trim()}
+                  iconName="Pause"
+                  label="Gửi yêu cầu tạm dừng"
+                  onClick={() => { void requestPause(); }}
+                  variant="ghost"
+                />
+              </div>
+            </>
+          )}
+          {pause && (
+            <div className={styles.pauseSummary} role="status">
+              <strong>Ticket đang có một yêu cầu tạm dừng SLA. Xem phần xử lý yêu cầu bên dưới.</strong>
+            </div>
           )}
         </div>
-      </div>
+      </section>
+
+      {pause && (
+        <section className={styles.slaControlSection} aria-labelledby="sla-pause-approval-heading">
+          <header className={styles.slaControlSectionHeader}>
+            <h3 id="sla-pause-approval-heading">Xử lý yêu cầu tạm dừng</h3>
+            <p>Xem nội dung yêu cầu và thực hiện phê duyệt, từ chối hoặc tiếp tục SLA.</p>
+          </header>
+          <div className={styles.slaControlBody}>
+            {pause.status === "PendingApproval" && (
+              <div className={styles.pauseSummary}>
+                <div>
+                  <small>Người yêu cầu</small>
+                  <strong>{pause.requestedBy.displayName}</strong>
+                </div>
+                <div>
+                  <small>Trạng thái chờ</small>
+                  <strong>{slaWaitingStatusLabel(pause.ticketStatus)}</strong>
+                </div>
+                <div>
+                  <small>Lý do</small>
+                  <strong>{pause.reason}</strong>
+                </div>
+              </div>
+            )}
+
+            {pause.status === "PendingApproval" && (canApprovePause || canRejectPause) && (
+              <div className={styles.pauseSummary} role="status">
+                <strong>Yêu cầu tạm dừng SLA đang chờ bạn phê duyệt hoặc từ chối.</strong>
+              </div>
+            )}
+
+            {pause.status === "PendingApproval" && isPauseRequester && !isSlaAdmin && (
+              <div className={styles.pauseSummary}>
+                <small>Người yêu cầu không thể tự phê duyệt hoặc từ chối yêu cầu tạm dừng này.</small>
+              </div>
+            )}
+
+            {pause.status === "PendingApproval" && (canApprovePause || canRejectPause) && (
+              <div className={styles.controlDecision}>
+                <CustomTextField
+                  label="Ghi chú phê duyệt / từ chối"
+                  value={decisionNote}
+                  onChange={setDecisionNote}
+                />
+                <div className={styles.compactActions}>
+                  <button
+                    className={styles.slaDecisionBtn}
+                    data-variant="approve"
+                    type="button"
+                    onClick={() => setDecision("approve")}
+                  >
+                    ✓ Phê duyệt
+                  </button>
+                  <button
+                    className={styles.slaDecisionBtn}
+                    data-variant="reject"
+                    disabled={!canRejectPause || !decisionNote.trim()}
+                    type="button"
+                    onClick={() => setDecision("reject")}
+                  >
+                    ✕ Từ chối
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {pause.status === "Approved" && canApprove && (
+              <div className={styles.controlRow}>
+                <span>
+                  Đang tạm dừng từ {pause.pausedAt?.toLocaleString()}: {pause.reason}
+                </span>
+                <button
+                  className={styles.slaDecisionBtn}
+                  data-variant="resume"
+                  type="button"
+                  onClick={() => setDecision("resume")}
+                >
+                  ▶ Tiếp tục SLA
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <SlaFlowShell
         canContinue={recalculationStep < 2 ||

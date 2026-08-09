@@ -1,4 +1,4 @@
-import type { TicketSlaLifecycleState } from "../models/ITicketSlaLifecycle";
+import type { TicketSlaEventType, TicketSlaLifecycleState } from "../models/ITicketSlaLifecycle";
 
 export const slaRoleLabel = (role: string): string => ({
   SlaAdmin: "Quản trị SLA",
@@ -39,3 +39,25 @@ export const slaStateLabel = (
   Paused: "Tạm dừng",
   NotConfigured: "Chưa cấu hình",
 })[state];
+
+export const slaEventTypeLabel = (type: TicketSlaEventType): string => ({
+  SLA_STARTED: "Bắt đầu tính SLA",
+  SLA_NOT_CONFIGURED: "Chưa cấu hình SLA",
+  FIRST_RESPONSE_RECORDED: "Đã ghi nhận phản hồi đầu tiên",
+  ONSITE_RECORDED: "Đã ghi nhận đến hiện trường",
+  WORKAROUND_RECORDED: "Đã ghi nhận giải pháp tạm thời",
+  TICKET_RESOLVED: "Đã xử lý xong Ticket",
+  TICKET_CLOSED: "Đã đóng Ticket",
+  TICKET_REOPENED: "Đã mở lại Ticket",
+  TICKET_CANCELLED: "Đã hủy Ticket",
+  SLA_WARNING: "Cảnh báo SLA",
+  SLA_AT_RISK: "SLA có nguy cơ trễ hạn",
+  SLA_BREACHED: "SLA đã quá hạn",
+  SLA_MET: "Đạt SLA",
+  SLA_PAUSE_REQUESTED: "Đã yêu cầu tạm dừng SLA",
+  SLA_PAUSE_APPROVED: "Đã phê duyệt tạm dừng SLA",
+  SLA_PAUSE_REJECTED: "Đã từ chối tạm dừng SLA",
+  SLA_PAUSED: "Đã tạm dừng SLA",
+  SLA_RESUMED: "Đã tiếp tục SLA",
+  SLA_RECALCULATED: "Đã tính lại SLA",
+})[type];

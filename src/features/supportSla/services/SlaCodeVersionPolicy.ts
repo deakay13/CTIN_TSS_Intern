@@ -1,5 +1,5 @@
 /** SLA catalog codes must use the technical SLA-x format. */
-const SLA_CODE_PATTERN = /^SLA-[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
+const SLA_CODE_PATTERN = /^SLA-[A-Z0-9_]+(?:-[A-Z0-9_]+)*$/;
 
 export const normalizeSlaCode = (code: string): string => {
   const normalized = code.trim().toUpperCase();
