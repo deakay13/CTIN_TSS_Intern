@@ -37,6 +37,17 @@ export default class IntakeService {
     return { ...item, attachments: attachments.length > 0 ? attachments : item.attachments };
   }
 
+  public async getIntakeForConversion(id: number): Promise<IIntakeRequest> {
+    const item = await this.getIntakeById(id);
+    if (!item) {
+      throw new Error("Yêu cầu tiếp nhận không tồn tại.");
+    }
+    if (item.status === "Confirmed" || item.status === "Rejected" || item.status === "Duplicate") {
+      throw new Error(`Yêu cầu tiếp nhận ở trạng thái ${item.status} không thể chuyển đổi.`);
+    }
+    return item;
+  }
+
   public async getNotificationSummary(): Promise<IIntakeNotificationSummary> {
     const all = await this.requestRepo.getIntakeRequests();
     const newItems = all.filter((item) => item.status === "New");
@@ -89,8 +100,20 @@ export default class IntakeService {
   }
 
   public async convertIntakeToTicket(payload: IIntakeConvertPayload): Promise<void> {
-    if (!payload.category.trim() || !payload.assignee.trim()) {
-      throw new Error("Vui lòng chọn Phân loại Dịch vụ và Kỹ thuật viên xử lý.");
+    const intake = await this.requestRepo.getIntakeById(payload.intakeId);
+    if (!intake) throw new Error("Yêu cầu không tồn tại.");
+    if (!intake.subject?.trim() || !intake.content?.trim() || !intake.source?.trim() || !intake.senderName?.trim()) {
+      throw new Error("Vui lòng bổ sung đầy đủ Tóm tắt, Mô tả, Kênh tiếp nhận và Tên người yêu cầu trước khi chuyển đổi.");
+    }
+    await this.requestRepo.convertIntakeToTicket(payload);
+  }
+
+  public async autoConvertIntake(payload: IIntakeConvertPayload): Promise<void> {
+    const intake = await this.requestRepo.getIntakeById(payload.intakeId);
+    if (intake && (!intake.subject?.trim() || !intake.content?.trim() || !intake.source?.trim() || !intake.senderName?.trim())) {
+      // Rule 2: If automated process misses mandatory fields, change status to In Review instead of throwing error.
+      await this.requestRepo.autoConvertIntake(payload);
+      return;
     }
     await this.requestRepo.convertIntakeToTicket(payload);
   }
@@ -100,6 +123,13 @@ export default class IntakeService {
       throw new Error("Vui lòng nhập lý do từ chối hoặc chọn phiếu trùng lặp.");
     }
     await this.requestRepo.rejectIntakeRequest(payload);
+  }
+
+  public async updateIntakeRequest(id: number, payload: import("../models/IIntakeRequest").IIntakeUpdatePayload): Promise<void> {
+    if (!payload.subject.trim() || !payload.content.trim()) {
+      throw new Error("Vui lòng điền Tiêu đề và Nội dung yêu cầu.");
+    }
+    await this.requestRepo.updateIntakeRequest(id, payload);
   }
 
   public async retryIntegrationSync(channelId: number): Promise<void> {

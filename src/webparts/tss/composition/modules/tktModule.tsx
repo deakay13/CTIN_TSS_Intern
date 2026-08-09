@@ -19,7 +19,11 @@ import type { TicketManualMilestone } from "@features/tickets/components/TicketA
 import { TicketCreateRoutePage } from "@features/tickets/pages/createPage/TicketCreateRoutePage";
 import { TicketDetailRoutePage } from "@features/tickets/pages/detailPage/TicketDetailRoutePage";
 import { ListPage } from "@features/tickets/pages/listPage/ListPage";
+import { mapIntakeToTicketForm } from "@features/intakeRequest/helpers/intakeToTicketMapper";
 import { IntakeRequestRepository } from "@features/intakeRequest/repositories/IntakeRequestRepository";
+import IntakeAttachmentRepository from "@features/intakeRequest/repositories/IntakeAttachmentRepository";
+import IntakeLogRepository from "@features/intakeRequest/repositories/IntakeLogRepository";
+import IntakeService from "@features/intakeRequest/services/IntakeService";
 import type { IAsset } from "@features/supportCatalog";
 import type { ITssPageModule } from "../combineTssPageModules";
 
@@ -112,7 +116,31 @@ export const useTktPageModule = (
     expectedVersion,
   });
 
-  const intakeRepo = React.useMemo(() => new IntakeRequestRepository(context), [context]);
+  const intakeIntegration = React.useMemo(() => {
+    const requestRepo = new IntakeRequestRepository(context);
+    const attachmentRepo = new IntakeAttachmentRepository(context, requestRepo);
+    const logRepo = new IntakeLogRepository(context);
+    const service = new IntakeService(requestRepo, attachmentRepo, logRepo);
+
+    return {
+      load: async (id: number) => {
+        const intake = await service.getIntakeForConversion(id);
+        if (!intake) return undefined;
+        return {
+          id: intake.id,
+          status: intake.status,
+          confirmedTicketId: intake.confirmedTicketId,
+          initialValues: mapIntakeToTicketForm(intake),
+        };
+      },
+      markConverted: (intakeId: number, ticketId: number) =>
+        requestRepo.markIntakeAsTicketCreated(intakeId, ticketId),
+    };
+  }, [context]);
+  const loadCreatedTicket = React.useCallback(
+    (ticketId: number) => detailDataSource.loadTicket(ticketId),
+    [detailDataSource],
+  );
 
   return React.useMemo(
     () => ({
@@ -235,6 +263,9 @@ export const useTktPageModule = (
             <TicketCreateRoutePage
               catalogAdapter={platform.ticketCatalogAdapter}
               dataSource={createDataSource}
+              intakeLoader={intakeIntegration.load}
+              createdTicketLoader={loadCreatedTicket}
+              recoveryScope={`${context.pageContext.web.absoluteUrl}|${currentUser.email.toLowerCase()}`}
               initialValues={{
               summary: "",
               description: "",
@@ -250,7 +281,7 @@ export const useTktPageModule = (
               ticketType: undefined,
             }}
               onIntakeConverted={async (intakeId, ticketId) => {
-                await intakeRepo.markIntakeAsTicketCreated(intakeId, ticketId);
+                await intakeIntegration.markConverted(intakeId, ticketId);
               }}
             />
           </TicketAccessGate>
@@ -356,6 +387,8 @@ export const useTktPageModule = (
       currentUser.displayName,
       currentUser.email,
       detailDataSource,
+      intakeIntegration,
+      loadCreatedTicket,
       mdm.assets,
       platform,
       queueDataSource,

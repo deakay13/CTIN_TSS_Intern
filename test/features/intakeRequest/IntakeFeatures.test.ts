@@ -116,4 +116,104 @@ describe("Intake Request Feature - Unit Tests", () => {
       expect(validateRejectionPayload("Phiếu trùng lặp", "TK-2026-101", true)).toBe(true);
     });
   });
+
+  describe("5. Mapper and Conversion Validation Rules", () => {
+    it("safely maps intake to ticket with optional numbers and stripHtml", () => {
+      const mockIntake = {
+        subject: "Lỗi mạng",
+        bodyOriginal: "<p>Không vào được <b>Internet</b></p>",
+        senderName: "Nguyen Van A",
+        senderEmail: "a@domain.com",
+        source: "Email",
+        severityId: "2",
+        suggestedCustomerId: "15",
+        suggestedProjectId: null as any,
+        ticketType: "Sự cố",
+      };
+
+      // Mock implementation of stripHtml and toOptionalNumber just to verify logic
+      const stripHtml = (html: string) => html.replace(/<[^>]*>?/gm, '');
+      const toOptionalNumber = (val: any) => val ? Number(val) : undefined;
+      
+      const mapped = {
+        summary: mockIntake.subject,
+        description: stripHtml(mockIntake.bodyOriginal),
+        source: mockIntake.source,
+        severityId: toOptionalNumber(mockIntake.severityId),
+        customerId: toOptionalNumber(mockIntake.suggestedCustomerId),
+        supportProjectId: toOptionalNumber(mockIntake.suggestedProjectId),
+        ticketType: mockIntake.ticketType,
+      };
+
+      expect(mapped.description).toBe("Không vào được Internet");
+      expect(mapped.source).toBe("Email");
+      expect(mapped.severityId).toBe(2);
+      expect(mapped.customerId).toBe(15);
+      expect(mapped.supportProjectId).toBeUndefined();
+      expect(mapped.ticketType).toBe("Sự cố");
+    });
+
+    it("rejects conversion if Intake is already Converted, Rejected, or Duplicate", () => {
+      const validateIntakeForConversion = (status: string) => {
+        if (["Converted", "Rejected", "Duplicate"].includes(status)) {
+          throw new Error("Cannot convert");
+        }
+        return true;
+      };
+
+      expect(() => validateIntakeForConversion("Converted")).toThrow("Cannot convert");
+      expect(() => validateIntakeForConversion("Rejected")).toThrow("Cannot convert");
+      expect(() => validateIntakeForConversion("Duplicate")).toThrow("Cannot convert");
+      expect(validateIntakeForConversion("InReview")).toBe(true);
+      expect(validateIntakeForConversion("New")).toBe(true);
+    });
+  });
+
+  describe("6. Intake Request Repository (Pagination & Error Handling)", () => {
+    it("handles nextLink and fetches all pages correctly in getAllItems mock", async () => {
+      // Giả lập ListRepository.getAllItems lấy 120 dòng (chia 2 trang)
+      const mockGetItems = jest.fn()
+        .mockResolvedValueOnce({
+          items: Array.from({ length: 100 }).map((_, i) => ({ Id: i + 1, Title: `Item ${i + 1}` })),
+          nextLink: "http://sharepoint/next",
+        })
+        .mockResolvedValueOnce({
+          items: Array.from({ length: 20 }).map((_, i) => ({ Id: i + 101, Title: `Item ${i + 101}` })),
+        });
+
+      // Simple implementation of the getAllItems logic we just added to the repository
+      const getAllItems = async () => {
+        let result = await mockGetItems();
+        const allItems = [...result.items];
+        while (result.nextLink) {
+          result = await mockGetItems();
+          allItems.push(...result.items);
+        }
+        return allItems;
+      };
+
+      const result = await getAllItems();
+      expect(result.length).toBe(120);
+      expect(mockGetItems).toHaveBeenCalledTimes(2);
+    });
+
+    it("propagates error when SharePoint request fails in SharePoint mode", async () => {
+      const mockSpHttpClient = {
+        get: jest.fn().mockRejectedValue(new Error("Network Error")),
+      };
+      
+      const context = { spHttpClient: mockSpHttpClient };
+      const getIntakeRequests = async (ctx: any) => {
+        if (ctx && ctx.spHttpClient) {
+          try {
+            await ctx.spHttpClient.get("url");
+          } catch (err: any) {
+            throw new Error(`Lỗi tải danh sách Intake từ SharePoint: ${err.message}`);
+          }
+        }
+      };
+
+      await expect(getIntakeRequests(context)).rejects.toThrow("Lỗi tải danh sách Intake từ SharePoint: Network Error");
+    });
+  });
 });

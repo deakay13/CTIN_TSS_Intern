@@ -2,9 +2,8 @@ import type { TicketSeverity, TicketSource } from "@features/supportCore";
 
 export type IntakeRequestStatus =
   | "New"
-  | "Processing"
-  | "Acknowledged"
-  | "Converted"
+  | "InReview"
+  | "Confirmed"
   | "Rejected"
   | "Duplicate"
   | "Completed"
@@ -60,12 +59,25 @@ export interface IIntakeRequest {
 }
 
 export interface IIntakeFilter {
+  id?: number;
   source?: TicketSource | "All";
   severity?: TicketSeverity | "All";
   status?: IntakeRequestStatus | "All";
   keyword?: string;
   fromDate?: string;
   toDate?: string;
+}
+
+export interface IIntakeUpdatePayload {
+  intakeId: number;
+  subject: string;
+  content: string;
+  source: TicketSource;
+  severity: TicketSeverity;
+  senderName: string;
+  senderEmail?: string;
+  sourceReferenceUrl?: string;
+  note?: string;
 }
 
 export interface IQuickIntakePayload {
@@ -78,6 +90,7 @@ export interface IQuickIntakePayload {
   sourceMessageId?: string;
   suggestedSerial?: string;
   sourceReferenceUrl?: string;
+  note?: string;
   attachments?: readonly { fileName: string; fileUrl: string; imageUrl?: string; isImage?: boolean; file?: File }[];
 }
 

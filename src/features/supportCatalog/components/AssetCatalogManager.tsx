@@ -26,6 +26,8 @@ import CatalogExcelTemplateService from "../services/CatalogExcelTemplateService
 import DropdownField2 from "./FeatureDropdownField2";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useAdmAccess, ADM_COORDINATOR_SET_CODE } from "@features/supportAccess";
+import { useMdmAccess } from "../ui/MdmAccessContext";
+import { MDM_PERMISSION_ACTION_CODES } from "../constants";
 
 const ENG_L1 = "L1";
 const TL_L1 = "RegionalLead";
@@ -115,13 +117,11 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement,
   const { isMobile, isTablet, isDesktop } = useResponsiveLayout();
   const service = React.useMemo(() => new AssetService(catalog), [catalog]);
   
-  const { access: admAccess } = useAdmAccess();
-  const hasEngineerRole = React.useMemo(() => {
-    if (!access || !access.isActive) return false;
-    return access.roles.some((r) => r === ENG_L1 || r === TL_L1 || r === "OperationsManager");
-  }, [access]);
-
-  const hasCoordinatorRole = admAccess.can(ADM_COORDINATOR_SET_CODE) || (access && access.roles.includes("OperationsManager"));
+  const { access: mdmAccess } = useMdmAccess();
+  
+  const hasManageRole = React.useMemo(() => {
+    return mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_MANAGE);
+  }, [mdmAccess]);
 
   const editor = React.useMemo(
     () => ({
@@ -941,7 +941,7 @@ const parseExcelDate = (val: any): Date => {
         );
       },
     },
-    ...(hasEngineerRole ? [{
+    ...(hasManageRole ? [{
       id: "actions",
       title: "Thao tác",
       width: "100px",
@@ -1195,7 +1195,7 @@ const parseExcelDate = (val: any): Date => {
           <div>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Thiết bị & Tài sản kỹ thuật</h3>
           </div>
-          {hasEngineerRole && (
+          {hasManageRole && (
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <ActionButton
                 variant="ghost"

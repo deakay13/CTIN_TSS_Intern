@@ -1,23 +1,19 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { useDebounce } from "@core/hooks/useDebounce";
 import { useIsMobile } from "@core/hooks/useIsMobile";
-import type { TicketSeverity, TicketSource } from "@features/supportCore";
-
 import type {
   IIntakeConvertPayload,
-  IIntakeFilter,
-  IIntakeIntegrationLog,
   IIntakeRejectPayload,
-  IIntakeRequest,
-  IntakeRequestStatus,
   IQuickIntakePayload,
 } from "../models/IIntakeRequest";
 import { IntakeRequestRepository } from "../repositories/IntakeRequestRepository";
 import IntakeAttachmentRepository from "../repositories/IntakeAttachmentRepository";
 import IntakeLogRepository from "../repositories/IntakeLogRepository";
-import IntakeService, { type IIntakeNotificationSummary } from "../services/IntakeService";
+import IntakeService from "../services/IntakeService";
+
+import { useIntakeList } from "./useIntakeList";
+import { useIntakeModals } from "./useIntakeModals";
 
 export interface IUseIntakeVMOptions {
   context?: WebPartContext;
@@ -35,234 +31,123 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
 
   const isMobile = useIsMobile();
 
-  const [isLoading, setIsLoading] = React.useState(true);
-  const [error, setError] = React.useState<string>();
-  const [requests, setRequests] = React.useState<readonly IIntakeRequest[]>([]);
-  const [allRawRequests, setAllRawRequests] = React.useState<readonly IIntakeRequest[]>([]);
-  const [integrationLogs, setIntegrationLogs] = React.useState<readonly IIntakeIntegrationLog[]>([]);
-  const [summary, setSummary] = React.useState<IIntakeNotificationSummary>({
-    totalNew: 0,
-    criticalCount: 0,
-    activeAlerts: [],
-    activeNotifications: [],
-  });
+  // 1. List States & Pagination & Filters
+  const list = useIntakeList(service);
 
-  const [selectedStatus, setSelectedStatus] = React.useState<IntakeRequestStatus | "All">("All");
-  const [selectedSource, setSelectedSource] = React.useState<TicketSource | "All">("All");
-  const [selectedSeverity, setSelectedSeverity] = React.useState<TicketSeverity | "All">("All");
-  const [fromDate, setFromDate] = React.useState<string | undefined>(undefined);
-  const [toDate, setToDate] = React.useState<string | undefined>(undefined);
-  const [searchKeyword, setSearchKeyword] = React.useState("");
-  const debouncedKeyword = useDebounce(searchKeyword, 300);
+  // 2. Modals States
+  const modals = useIntakeModals(service);
 
-  // Detail Drawer state
-  const [selectedItem, setSelectedItem] = React.useState<IIntakeRequest | undefined>(undefined);
-  const [isDetailOpen, setIsDetailOpen] = React.useState(false);
-
-  // Modals state
-  const [isSubmissionOpen, setIsSubmissionOpen] = React.useState(false);
-  const [isConvertOpen, setIsConvertOpen] = React.useState(false);
-  const [targetConvertItem, setTargetConvertItem] = React.useState<IIntakeRequest | undefined>(undefined);
-  const [isRejectOpen, setIsRejectOpen] = React.useState(false);
-  const [targetRejectItem, setTargetRejectItem] = React.useState<IIntakeRequest | undefined>(undefined);
-  const [isIntegrationOpen, setIsIntegrationOpen] = React.useState(false);
-
-  // Pagination state
-  const [currentPage, setCurrentPage] = React.useState(1);
-  const [pageSize, setPageSize] = React.useState(6);
-
-  const totalPages = React.useMemo(() => {
-    return Math.max(1, Math.ceil(requests.length / pageSize));
-  }, [requests.length, pageSize]);
-
-  // Reset page when filter changes
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [selectedStatus, selectedSource, selectedSeverity, debouncedKeyword, fromDate, toDate]);
-
-  const paginatedRequests = React.useMemo(() => {
-    const activePage = Math.min(currentPage, totalPages);
-    const start = (activePage - 1) * pageSize;
-    return requests.slice(start, start + pageSize);
-  }, [requests, currentPage, totalPages, pageSize]);
-
-  const loadData = React.useCallback(async () => {
-    setIsLoading(true);
-    setError(undefined);
+  // 3. Actions / Commands
+  const updateIntake = async (payload: import("../models/IIntakeRequest").IIntakeUpdatePayload) => {
     try {
-      const filter: IIntakeFilter = {
-        status: selectedStatus,
-        source: selectedSource,
-        severity: selectedSeverity,
-        keyword: debouncedKeyword,
-        fromDate,
-        toDate,
-      };
-      const [data, rawData, notifSummary, logs] = await Promise.all([
-        service.fetchIntakeRequests(filter),
-        service.fetchIntakeRequests({ status: "All" }),
-        service.getNotificationSummary(),
-        service.fetchIntegrationLogs(),
-      ]);
-      setRequests(data);
-      setAllRawRequests(rawData);
-      setSummary(notifSummary);
-      setIntegrationLogs(logs);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể tải danh sách tiếp nhận.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [service, selectedStatus, selectedSource, selectedSeverity, debouncedKeyword, fromDate, toDate]);
-
-  React.useEffect(() => {
-    void loadData();
-  }, [loadData]);
-
-  // Calculate status counts for Tab labels
-  const statusCounts = React.useMemo(() => {
-    const all = allRawRequests.length;
-    const newCount = allRawRequests.filter((r) => /new|mới/i.test(r.status)).length;
-    const processingCount = allRawRequests.filter((r) => /processing|acknowledged|inreview|in_review|đang xử lý/i.test(r.status)).length;
-    const convertedCount = allRawRequests.filter((r) => /converted|confirm|ticket/i.test(r.status)).length;
-    const rejectedCount = allRawRequests.filter((r) => /reject|từ chối/i.test(r.status)).length;
-    const duplicateCount = allRawRequests.filter((r) => /duplicate|trùng lặp/i.test(r.status)).length;
-    return {
-      all,
-      new: newCount,
-      processing: processingCount,
-      converted: convertedCount,
-      rejected: rejectedCount,
-      duplicate: duplicateCount,
-    };
-  }, [allRawRequests]);
-
-  const openDetail = async (item: IIntakeRequest) => {
-    // Show modal immediately with basic list info
-    setSelectedItem(item);
-    setIsDetailOpen(true);
-    
-    // Fetch full detail in background to get attachments
-    try {
-      const fullItem = await service.getIntakeById(item.id);
-      if (fullItem) {
-        setSelectedItem(fullItem);
+      await service.updateIntakeRequest(payload.intakeId, payload);
+      const updated = await service.getIntakeById(payload.intakeId);
+      if (updated) {
+        list.updateRequestItemLocally(updated);
+        if (modals.selectedItem?.id === updated.id) {
+          modals.setSelectedItem(updated);
+        }
+      } else {
+        await list.loadData();
       }
+      modals.closeEditModal();
     } catch (err) {
-      console.error("Failed to load full intake detail:", err);
+      throw err;
     }
-  };
-
-  const closeDetail = () => {
-    setIsDetailOpen(false);
-    setSelectedItem(undefined);
-  };
-
-  const openConvertModal = (item: IIntakeRequest) => {
-    setTargetConvertItem(item);
-    setIsConvertOpen(true);
-  };
-
-  const closeConvertModal = () => {
-    setIsConvertOpen(false);
-    setTargetConvertItem(undefined);
-  };
-
-  const openRejectModal = (item: IIntakeRequest) => {
-    setTargetRejectItem(item);
-    setIsRejectOpen(true);
-  };
-
-  const closeRejectModal = () => {
-    setIsRejectOpen(false);
-    setTargetRejectItem(undefined);
   };
 
   const submitQuickIntake = async (payload: IQuickIntakePayload) => {
     await service.submitQuickIntake(payload);
-    void loadData();
+    void list.loadData();
   };
 
   const convertIntake = async (payload: IIntakeConvertPayload) => {
     await service.convertIntakeToTicket(payload);
-    void loadData();
+    void list.loadData();
   };
 
   const rejectIntake = async (payload: IIntakeRejectPayload) => {
     await service.rejectIntakeRequest(payload);
-    void loadData();
+    void list.loadData();
   };
 
   const retrySync = async (channelId: number) => {
     await service.retryIntegrationSync(channelId);
-    void loadData();
-  };
-
-  const resetFilters = () => {
-    setSelectedStatus("All");
-    setSelectedSource("All");
-    setSelectedSeverity("All");
-    setFromDate(undefined);
-    setToDate(undefined);
-    setSearchKeyword("");
-    setCurrentPage(1);
+    void list.loadData();
   };
 
   const acknowledge = async (id: number) => {
     try {
       await service.acknowledgeRequest(id);
-      void loadData();
+      void list.loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lỗi xác nhận.");
+      list.setError(err instanceof Error ? err.message : "Lỗi xác nhận.");
     }
   };
 
+  // 4. Compose Facade Return
   return {
     isMobile,
-    isLoading,
-    error,
-    requests,
-    allRawRequests,
-    paginatedRequests,
-    totalItems: requests.length,
-    currentPage,
-    totalPages,
-    pageSize,
-    setCurrentPage,
-    setPageSize,
-    summary,
-    integrationLogs,
-    selectedStatus,
-    setSelectedStatus,
-    statusCounts,
-    selectedSource,
-    setSelectedSource,
-    selectedSeverity,
-    setSelectedSeverity,
-    fromDate,
-    setFromDate,
-    toDate,
-    setToDate,
-    searchKeyword,
-    setSearchKeyword,
-    resetFilters,
-    selectedItem,
-    isDetailOpen,
-    openDetail,
-    closeDetail,
-    // Modals & Actions
-    isSubmissionOpen,
-    setIsSubmissionOpen,
-    isConvertOpen,
-    targetConvertItem,
-    openConvertModal,
-    closeConvertModal,
-    isRejectOpen,
-    targetRejectItem,
-    openRejectModal,
-    closeRejectModal,
-    isIntegrationOpen,
-    setIsIntegrationOpen,
+    
+    // List
+    isLoading: list.isLoading,
+    error: list.error,
+    requests: list.requests,
+    allRawRequests: list.allRawRequests,
+    paginatedRequests: list.paginatedRequests,
+    totalItems: list.totalItems,
+    currentPage: list.currentPage,
+    totalPages: list.totalPages,
+    pageSize: list.pageSize,
+    setCurrentPage: list.setCurrentPage,
+    setPageSize: list.setPageSize,
+    summary: list.summary,
+    integrationLogs: list.integrationLogs,
+    selectedStatus: list.selectedStatus,
+    setSelectedStatus: list.setSelectedStatus,
+    statusCounts: list.statusCounts,
+    selectedSource: list.selectedSource,
+    setSelectedSource: list.setSelectedSource,
+    selectedSeverity: list.selectedSeverity,
+    setSelectedSeverity: list.setSelectedSeverity,
+    fromDate: list.fromDate,
+    setFromDate: list.setFromDate,
+    toDate: list.toDate,
+    setToDate: list.setToDate,
+    searchKeyword: list.searchKeyword,
+    setSearchKeyword: list.setSearchKeyword,
+    resetFilters: list.resetFilters,
+    
+    // Modals
+    selectedItem: modals.selectedItem,
+    isDetailOpen: modals.isDetailOpen,
+    isDetailLoading: modals.isDetailLoading,
+    openDetail: modals.openDetail,
+    closeDetail: modals.closeDetail,
+    
+    isSubmissionOpen: modals.isSubmissionOpen,
+    setIsSubmissionOpen: modals.setIsSubmissionOpen,
+    
+    isConvertOpen: modals.isConvertOpen,
+    targetConvertItem: modals.targetConvertItem,
+    openConvertModal: modals.openConvertModal,
+    closeConvertModal: modals.closeConvertModal,
+    
+    isEditOpen: modals.isEditOpen,
+    targetEditItem: modals.targetEditItem,
+    openEditModal: modals.openEditModal,
+    closeEditModal: modals.closeEditModal,
+    
+    isRejectOpen: modals.isRejectOpen,
+    targetRejectItem: modals.targetRejectItem,
+    openRejectModal: modals.openRejectModal,
+    closeRejectModal: modals.closeRejectModal,
+    
+    isIntegrationOpen: modals.isIntegrationOpen,
+    setIsIntegrationOpen: modals.setIsIntegrationOpen,
+    
+    // Actions
+    updateIntake,
     checkDuplicateQuickIntake: async (subject: string, content: string) => {
       return service.checkDuplicateQuickIntake(subject, content);
     },
@@ -271,6 +156,6 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     rejectIntake,
     retrySync,
     acknowledge,
-    refresh: loadData,
+    refresh: list.loadData,
   };
 }
