@@ -86,13 +86,12 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
       <div className={`${styles.listGrid} ${isMobile ? styles.mobileGrid : ""}`}>
         {items.map((item) => {
           const iconName = SOURCE_ICON_MAP[item.source] || "Message";
-          const val = String(item.level || item.severityCode || item.severity || "").trim();
+          const val = String(item.level || item.severityCode || "").trim();
           let severityInfo = SEVERITY_CONFIG.Medium;
-          if (/critical|svrt-04|svrt4/i.test(val)) severityInfo = SEVERITY_CONFIG.Critical;
-          else if (/high|svrt-03|svrt3/i.test(val)) severityInfo = SEVERITY_CONFIG.High;
-          else if (/medium|svrt-02|svrt2/i.test(val)) severityInfo = SEVERITY_CONFIG.Medium;
-          else if (/low|svrt-01|svrt1/i.test(val)) severityInfo = SEVERITY_CONFIG.Low;
-          else severityInfo = SEVERITY_CONFIG[item.severity || "Medium"] || SEVERITY_CONFIG.Medium;
+          if (/P1|critical|svrt-04|svrt4/i.test(val)) severityInfo = SEVERITY_CONFIG.Critical;
+          else if (/P2|high|svrt-03|svrt3/i.test(val)) severityInfo = SEVERITY_CONFIG.High;
+          else if (/P3|medium|svrt-02|svrt2/i.test(val)) severityInfo = SEVERITY_CONFIG.Medium;
+          else if (/P4|low|svrt-01|svrt1/i.test(val)) severityInfo = SEVERITY_CONFIG.Low;
 
           return (
             <article key={item.id} className={styles.card} data-intake-id={item.id}>
@@ -109,7 +108,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     borderColor: severityInfo.border,
                   }}
                 >
-                  {severityInfo.label}
+                  {item.level || severityInfo.label}
                 </span>
               </div>
 
@@ -156,9 +155,9 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     </div>
                   )}
 
-                  {(item.note || item.notes) && (
+                  {item.note && (
                     <div className={styles.noteBox}>
-                      <strong>Ghi chú:</strong> {String(item.note || item.notes).replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()}
+                      <strong>Ghi chú:</strong> {String(item.note).replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()}
                     </div>
                   )}
                 </div>
@@ -173,7 +172,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     }}
                   >
                     <Icon
-                      iconName={item.severity === "Critical" ? "ErrorBadge" : "Warning"}
+                      iconName={item.level === "Critical" ? "ErrorBadge" : "Warning"}
                       className={styles.alertIcon}
                       style={{ color: severityInfo.alertBorder }}
                     />

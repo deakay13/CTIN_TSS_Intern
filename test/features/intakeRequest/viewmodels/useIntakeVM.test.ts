@@ -39,7 +39,7 @@ describe("useIntakeVM", () => {
       updateIntakeRequest: jest.fn(),
       convertIntakeToTicket: jest.fn(),
       rejectIntakeRequest: jest.fn(),
-      acknowledgeIntake: jest.fn(),
+      acknowledgeRequest: jest.fn(),
     };
   });
 
@@ -67,6 +67,6 @@ describe("useIntakeVM", () => {
     mockService.updateIntakeRequest.mockRejectedValueOnce(new Error("Update Error"));
     const vm = useIntakeVM({ service: mockService });
     
-    await expect(vm.updateIntake(1, { intakeId: 1, subject: "sub", content: "con", source: "Zalo", severity: "High", senderName: "N" })).rejects.toThrow("Update Error");
+    await expect(vm.updateIntake({ intakeId: 1, subject: "sub", content: "con", source: "Zalo", level: "P2", senderName: "N" })).rejects.toThrow("Update Error");
   });
 });

@@ -18,7 +18,7 @@ describe("IntakeCommandRepository", () => {
         status: "New",
         source: "Email",
         sourceType: "Email",
-        severity: "Medium",
+        level: "P3",
         senderName: "Tester",
         senderEmail: "",
         bodyOriginal: "Test Content",
@@ -70,11 +70,11 @@ describe("IntakeCommandRepository", () => {
       senderEmail: "john@doe.com",
       subject: "Network down",
       content: "Can't access internet",
-      severity: "High" as const,
+      level: "P2" as const,
     };
 
     it("adds item to local state and calls SP addItem", async () => {
-      mockListRepo.getItems.mockResolvedValueOnce({ items: [] }); // severity lookup
+      mockListRepo.getItems.mockResolvedValueOnce({ items: [] }); // level lookup
       mockListRepo.addItem.mockResolvedValueOnce({ Id: 100 });
 
       const result = await repo.submitQuickIntake(payload);
@@ -103,7 +103,7 @@ describe("IntakeCommandRepository", () => {
       subject: "Updated Subject",
       content: "Updated Content",
       source: "Zalo" as const,
-      severity: "High" as const,
+      level: "P2" as const,
       senderName: "Updated Name",
       senderEmail: "updated@domain.com",
     };

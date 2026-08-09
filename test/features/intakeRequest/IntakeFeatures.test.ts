@@ -4,7 +4,7 @@ import type { TicketSeverity } from "../../../src/features/supportCore";
 describe("Intake Request Feature - Unit Tests", () => {
   describe("1. Severity Resolution and Color Badge Rules", () => {
     const resolveSeverity = (item: Partial<IIntakeRequest>): TicketSeverity => {
-      const val = String(item.level || item.severityCode || item.severity || "").trim();
+      const val = String(item.level || item.severityCode || "").trim();
       if (/critical|svrt-04|svrt4/i.test(val)) return "Critical";
       if (/high|svrt-03|svrt3/i.test(val)) return "High";
       if (/medium|svrt-02|svrt2/i.test(val)) return "Medium";
@@ -12,25 +12,24 @@ describe("Intake Request Feature - Unit Tests", () => {
       return "Medium";
     };
 
-    it("resolves SVRT-04 and Critical level to Critical (Red badge)", () => {
+    it("resolves SVRT-04 and P1 level to Critical (Red badge)", () => {
       expect(resolveSeverity({ severityCode: "SVRT-04" })).toBe("Critical");
-      expect(resolveSeverity({ level: "Critical" })).toBe("Critical");
-      expect(resolveSeverity({ severity: "Critical" })).toBe("Critical");
+      expect(resolveSeverity({ level: "P1" })).toBe("Critical");
     });
 
     it("resolves SVRT-03 to High (Orange badge)", () => {
       expect(resolveSeverity({ severityCode: "SVRT-03" })).toBe("High");
-      expect(resolveSeverity({ level: "High" })).toBe("High");
+      expect(resolveSeverity({ level: "P2" })).toBe("High");
     });
 
     it("resolves SVRT-02 to Medium (Blue badge)", () => {
       expect(resolveSeverity({ severityCode: "SVRT-02" })).toBe("Medium");
-      expect(resolveSeverity({ level: "Medium" })).toBe("Medium");
+      expect(resolveSeverity({ level: "P3" })).toBe("Medium");
     });
 
     it("resolves SVRT-01 to Low (Green badge)", () => {
       expect(resolveSeverity({ severityCode: "SVRT-01" })).toBe("Low");
-      expect(resolveSeverity({ level: "Low" })).toBe("Low");
+      expect(resolveSeverity({ level: "P4" })).toBe("Low");
     });
   });
 
@@ -62,13 +61,13 @@ describe("Intake Request Feature - Unit Tests", () => {
     const validateConversionPayload = (payload: {
       customerId?: string;
       projectId?: string;
-      severity?: string;
+      level?: string;
       ticketType?: string;
       summary?: string;
     }): { isValid: boolean; error?: string } => {
       if (!payload.customerId) return { isValid: false, error: "Vui lòng chọn Khách hàng." };
       if (!payload.projectId) return { isValid: false, error: "Vui lòng chọn Dự án hỗ trợ." };
-      if (!payload.severity) return { isValid: false, error: "Vui lòng chọn Mức độ ưu tiên." };
+      if (!payload.level) return { isValid: false, error: "Vui lòng chọn Mức độ ưu tiên." };
       if (!payload.summary || !payload.summary.trim()) return { isValid: false, error: "Vui lòng nhập Tiêu đề Ticket." };
       return { isValid: true };
     };
@@ -84,7 +83,7 @@ describe("Intake Request Feature - Unit Tests", () => {
       const validPayload = {
         customerId: "1",
         projectId: "2",
-        severity: "Critical",
+        level: "P1",
         ticketType: "Incident",
         summary: "Sự cố kết nối VPN trạm biến áp",
       };

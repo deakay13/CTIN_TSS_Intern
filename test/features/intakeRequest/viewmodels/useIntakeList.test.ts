@@ -74,7 +74,7 @@ describe("useIntakeList", () => {
     // 6: summary (object)
     // 7: selectedStatus ("All")
     // 8: selectedSource ("All")
-    // 9: selectedSeverity ("All")
+    // 9: selectedLevel ("All")
     // 10: fromDate (undefined)
     // 11: toDate (undefined)
     // 12: searchKeyword ("")

@@ -4,10 +4,13 @@ export class IntakeFilterHelper {
   public static filterList(list: readonly IIntakeRequest[], filter?: IIntakeFilter): readonly IIntakeRequest[] {
     if (!filter) return list;
     return list.filter((item) => {
-      if (filter.source && filter.source !== "All" && item.source !== filter.source && item.sourceType !== filter.source) {
+      if (filter.id && item.id !== filter.id) {
         return false;
       }
-      if (filter.severity && filter.severity !== "All" && item.severity !== filter.severity) {
+      if (filter.level && filter.level !== "All" && item.level !== filter.level) {
+        return false;
+      }
+      if (filter.source && filter.source !== "All" && item.source !== filter.source && item.sourceType !== filter.source) {
         return false;
       }
       if (filter.status && filter.status !== "All") {

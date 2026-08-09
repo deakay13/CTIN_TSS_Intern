@@ -112,7 +112,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <div className={styles.alertSection}>
             <InlineAlert
               type="warning"
-              message={`Yêu cầu bị đánh dấu Trùng lặp với Phiếu gốc ${item.masterTicketNumber ? `[${item.masterTicketNumber}]` : ""}. Lý do: ${(item.rejectReason || item.rejectionReason || "Phiếu trùng").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}`}
+              message={`Yêu cầu bị đánh dấu Trùng lặp với Phiếu gốc ${item.convertedTicketId ? `[${item.convertedTicketId}]` : ""}. Lý do: ${(item.rejectionReason || "Phiếu trùng").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}`}
             />
           </div>
         )}
@@ -121,7 +121,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <div className={styles.alertSection}>
             <InlineAlert
               type="error"
-              message={`Yêu cầu đã bị từ chối tiếp nhận. Lý do: ${(item.rejectReason || item.rejectionReason || "Không tiếp nhận").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}`}
+              message={`Yêu cầu đã bị từ chối tiếp nhận. Lý do: ${(item.rejectionReason || "Không tiếp nhận").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}`}
             />
           </div>
         )}
@@ -129,7 +129,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         {item.alerts && item.alerts.filter(a => !a.includes("Ghi nhận yêu cầu qua")).length > 0 && (
           <div className={styles.alertSection}>
             {item.alerts.filter(a => !a.includes("Ghi nhận yêu cầu qua")).map((alert, idx) => {
-              const val = String(item.level || item.severityCode || item.severity || "").trim();
+              const val = String(item.level || item.severityCode || "").trim();
               let alertType: InlineAlertType = "warning";
               if (/critical|svrt-04|svrt4/i.test(val)) alertType = "error";
               else if (/high|svrt-03|svrt3/i.test(val)) alertType = "warning";
@@ -160,12 +160,12 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
             </span>
             <span className={styles.metaValue}>
               {(() => {
-                const val = String(item.level || item.severityCode || item.severity || "").trim();
-                if (/critical|svrt-04|svrt4/i.test(val)) return "Critical";
-                if (/high|svrt-03|svrt3/i.test(val)) return "High";
-                if (/medium|svrt-02|svrt2/i.test(val)) return "Medium";
-                if (/low|svrt-01|svrt1/i.test(val)) return "Low";
-                return item.severity || item.level || "Medium";
+                const val = String(item.level || item.severityCode || "").trim();
+                if (/P1|critical|svrt-04|svrt4/i.test(val)) return "P1 (Critical)";
+                if (/P2|high|svrt-03|svrt3/i.test(val)) return "P2 (High)";
+                if (/P3|medium|svrt-02|svrt2/i.test(val)) return "P3 (Medium)";
+                if (/P4|low|svrt-01|svrt1/i.test(val)) return "P4 (Low)";
+                return item.level || "P3 (Medium)";
               })()}
             </span>
           </div>
@@ -221,7 +221,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <div className={styles.fieldBlock} style={{ marginTop: 12 }}>
             <span className={styles.fieldSubLabel}>Ghi chú nội bộ (Note):</span>
             <div className={styles.contentBody} style={{ background: "#fff", borderStyle: "dashed" }}>
-              {(item.note || item.notes) ? (item.note || item.notes) : <em style={{ color: "#a19f9d" }}>Không có ghi chú</em>}
+              {item.note ? item.note : <em style={{ color: "#a19f9d" }}>Không có ghi chú</em>}
             </div>
           </div>
         </div>

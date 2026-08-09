@@ -24,4 +24,10 @@ describe("SupportCategoryService", () => {
       isActive: true,
     });
   });
+
+  it("throws error if code or name is empty", async () => {
+    const service = new SupportCategoryService(new FakeSupportCategoryRepository());
+    await expect(service.prepareCreate({ code: "", name: "Name" })).rejects.toThrow("Support category code and name are required.");
+    await expect(service.prepareCreate({ code: "Code", name: "  " })).rejects.toThrow("Support category code and name are required.");
+  });
 });

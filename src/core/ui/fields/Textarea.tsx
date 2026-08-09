@@ -10,6 +10,7 @@ export interface ITextareaOption {
 
 export interface ITextareaProps {
   label: string;
+  required?: boolean;
   value?: string;
   placeholder?: string;
   type?: string;
@@ -25,6 +26,7 @@ export interface ITextareaProps {
 
 const Textarea: React.FC<ITextareaProps> = ({
   label,
+  required,
   value = "",
   placeholder,
   type = "text",
@@ -57,7 +59,10 @@ const Textarea: React.FC<ITextareaProps> = ({
 
   return (
     <div className={wrapperClassName}>
-      <label className={styles.fieldLabel}>{label}</label>
+      <label className={styles.fieldLabel}>
+        {label}
+        {required && <span style={{ color: "red", marginLeft: "4px" }}>*</span>}
+      </label>
       {select ? (
         <select
           className={controlClassName}

@@ -1,100 +1,214 @@
 import IntakeService from "../../../../src/features/intakeRequest/services/IntakeService";
-import type { IIntakeRequest } from "../../../../src/features/intakeRequest/models/IIntakeRequest";
-import type { IIntakeRequestRepository, IIntakeAttachmentRepository, IIntakeLogRepository } from "../../../../src/features/intakeRequest/models/IIntakeRepositories";
+import type {
+  IIntakeQueryRepository,
+  IIntakeCommandRepository,
+  IIntakeAttachmentRepository,
+  IIntakeLogRepository,
+} from "../../../../src/features/intakeRequest/models/IIntakeRepositories";
+import type {
+  IIntakeRequest,
+  IQuickIntakePayload,
+  IIntakeConvertPayload,
+  IIntakeRejectPayload,
+} from "../../../../src/features/intakeRequest/models/IIntakeRequest";
 
 describe("IntakeService", () => {
-  let mockRequestRepo: jest.Mocked<IIntakeRequestRepository>;
-  let mockAttachmentRepo: jest.Mocked<IIntakeAttachmentRepository>;
-  let mockLogRepo: jest.Mocked<IIntakeLogRepository>;
+  let queryRepo: jest.Mocked<IIntakeQueryRepository>;
+  let commandRepo: jest.Mocked<IIntakeCommandRepository>;
+  let attachmentRepo: jest.Mocked<IIntakeAttachmentRepository>;
+  let logRepo: jest.Mocked<IIntakeLogRepository>;
   let service: IntakeService;
 
   beforeEach(() => {
-    mockRequestRepo = {
+    queryRepo = {
       getIntakeRequests: jest.fn(),
       getIntakeById: jest.fn(),
-      startProcessing: jest.fn(),
-      updateIntakeRequest: jest.fn(),
-      submitQuickIntake: jest.fn(),
-      convertIntakeToTicket: jest.fn(),
-      rejectIntakeRequest: jest.fn(),
-      markIntakeAsTicketCreated: jest.fn(),
-      acknowledgeIntake: jest.fn(),
-    } as unknown as jest.Mocked<IIntakeRequestRepository>;
-
-    mockAttachmentRepo = {
-      getAttachmentsForIntake: jest.fn(),
-    } as unknown as jest.Mocked<IIntakeAttachmentRepository>;
-
-    mockLogRepo = {
-      getIntegrationLogs: jest.fn(),
-    } as unknown as jest.Mocked<IIntakeLogRepository>;
-
-    service = new IntakeService(mockRequestRepo, mockAttachmentRepo, mockLogRepo);
-  });
-
-  describe("Basic Delegation", () => {
-    it("fetchIntakeRequests calls repo.getIntakeRequests", async () => {
-      mockRequestRepo.getIntakeRequests.mockResolvedValueOnce([]);
-      await service.fetchIntakeRequests({ status: "New" });
-      expect(mockRequestRepo.getIntakeRequests).toHaveBeenCalledWith({ status: "New" });
-    });
-
-    it("getIntakeById fetches attachments if item exists", async () => {
-      const mockItem = { id: 1, subject: "Test" } as IIntakeRequest;
-      mockRequestRepo.getIntakeById.mockResolvedValueOnce(mockItem);
-      mockAttachmentRepo.getAttachmentsForIntake.mockResolvedValueOnce([{ id: 1, fileName: "test.png", fileUrl: "" }]);
-
-      const result = await service.getIntakeById(1);
-      
-      expect(mockRequestRepo.getIntakeById).toHaveBeenCalledWith(1);
-      expect(mockAttachmentRepo.getAttachmentsForIntake).toHaveBeenCalledWith(1);
-      expect(result?.attachments?.length).toBe(1);
-    });
-  });
-
-  describe("Error Bubbling", () => {
-    it("bubbles up errors from requestRepo when updating", async () => {
-      mockRequestRepo.updateIntakeRequest.mockRejectedValueOnce(new Error("Repo Update Error"));
-      
-      await expect(
-        service.updateIntakeRequest(1, { intakeId: 1, subject: "Sub", content: "Con", source: "Zalo", severity: "High", senderName: "N" })
-      ).rejects.toThrow("Repo Update Error");
-    });
-
-    it("bubbles up errors from requestRepo when submitting quick intake", async () => {
-      mockRequestRepo.submitQuickIntake.mockRejectedValueOnce(new Error("Submit Error"));
-
-      await expect(
-        service.submitQuickIntake({ source: "Hotline", senderName: "A", subject: "B", content: "C" })
-      ).rejects.toThrow("Submit Error");
-    });
-  });
-
-  describe("checkDuplicateQuickIntake", () => {
-    const payload = {
-      source: "Hotline" as const,
-      senderName: "User A",
-      subject: "Same Subject",
-      content: "Same Content",
+      getSeverityIdByLevel: jest.fn(),
+      checkDuplicateIntake: jest.fn(),
     };
 
-    it("returns false if no similar requests exist", async () => {
-      mockRequestRepo.getIntakeRequests.mockResolvedValueOnce([]);
-      const result = await service.checkDuplicateQuickIntake(payload.subject, payload.content);
-      expect(result).toBe(false);
-    });
+    commandRepo = {
+      createIntake: jest.fn(),
+      updateIntake: jest.fn(),
+    };
 
-    it("returns true if a similar request exists within the timeframe", async () => {
-      mockRequestRepo.getIntakeRequests.mockResolvedValueOnce([
-        {
-          subject: "Same Subject",
-          content: "Same Content",
-          receivedAt: new Date().toISOString(),
-        } as IIntakeRequest
+    attachmentRepo = {
+      getAttachmentsForIntake: jest.fn(),
+      uploadIntakeAttachment: jest.fn(),
+    };
+
+    logRepo = {
+      getNotificationLogs: jest.fn(),
+      addNotificationLog: jest.fn(),
+      getIntegrationLogs: jest.fn(),
+      retryIntegrationSync: jest.fn(),
+    };
+
+    service = new IntakeService(queryRepo, commandRepo, attachmentRepo, logRepo);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe("getNotificationSummary", () => {
+    it("returns correct summary with active alerts and notifications sorted by severity", async () => {
+      queryRepo.getIntakeRequests.mockResolvedValue([
+        { id: 1, status: "New", level: "Low", alerts: ["Notif 1"] } as unknown as IIntakeRequest,
+        { id: 2, status: "New", level: "Critical", alerts: ["Alert 1"] } as unknown as IIntakeRequest,
+        { id: 3, status: "InReview", level: "High", alerts: ["Alert 2"] } as unknown as IIntakeRequest,
       ]);
 
-      const result = await service.checkDuplicateQuickIntake(payload.subject, payload.content);
-      expect(result).toBe(true);
+      const summary = await service.getNotificationSummary();
+
+      expect(summary.totalNew).toBe(2);
+      expect(summary.criticalCount).toBe(2);
+      expect(summary.activeAlerts).toContain("Alert 1");
+      expect(summary.activeAlerts).toContain("Alert 2");
+      expect(summary.activeNotifications).toContain("Notif 1");
+    });
+  });
+
+  describe("submitQuickIntake", () => {
+    it("throws error if missing required fields", async () => {
+      const payload: IQuickIntakePayload = {
+        source: "Hotline",
+        senderName: "",
+        subject: "Subject",
+        content: "Content",
+      };
+      await expect(service.submitQuickIntake(payload)).rejects.toThrow("Vui lòng điền đầy đủ Họ tên người gửi");
+    });
+
+    it("throws error if duplicate detected", async () => {
+      const payload: IQuickIntakePayload = {
+        source: "Hotline",
+        senderName: "Sender",
+        subject: "Subject",
+        content: "Content",
+      };
+      queryRepo.checkDuplicateIntake.mockResolvedValue(true);
+      await expect(service.submitQuickIntake(payload)).rejects.toThrow("Phát hiện trùng lặp dữ liệu Intake");
+    });
+
+    it("creates intake, uploads attachments and logs success", async () => {
+      const file = new File(["test"], "test.txt", { type: "text/plain" });
+      const payload: IQuickIntakePayload = {
+        source: "Email",
+        senderName: "John Doe",
+        subject: "Need Help",
+        content: "Broken network",
+        level: "High",
+        attachments: [{ fileName: "test.txt", file }],
+      };
+
+      queryRepo.checkDuplicateIntake.mockResolvedValue(false);
+      queryRepo.getSeverityIdByLevel.mockResolvedValue(2);
+      commandRepo.createIntake.mockResolvedValue(100);
+      attachmentRepo.uploadIntakeAttachment.mockResolvedValue();
+      queryRepo.getIntakeById.mockResolvedValue({ id: 100 } as unknown as IIntakeRequest);
+      attachmentRepo.getAttachmentsForIntake.mockResolvedValue([]);
+
+      const result = await service.submitQuickIntake(payload);
+
+      expect(commandRepo.createIntake).toHaveBeenCalledWith(payload, 2);
+      expect(attachmentRepo.uploadIntakeAttachment).toHaveBeenCalledWith(100, file, "test.txt");
+      expect(logRepo.addNotificationLog).toHaveBeenCalledWith(expect.objectContaining({
+        status: "Success",
+        actionType: "Create",
+      }));
+      expect(result.id).toBe(100);
+    });
+  });
+
+  describe("convertIntakeToTicket", () => {
+    it("throws error if intake not found", async () => {
+      queryRepo.getIntakeById.mockResolvedValue(undefined);
+      await expect(service.convertIntakeToTicket({ intakeId: 1 } as IIntakeConvertPayload)).rejects.toThrow("Yêu cầu không tồn tại");
+    });
+
+    it("throws error if intake is missing fields", async () => {
+      queryRepo.getIntakeById.mockResolvedValue({ id: 1, subject: "" } as unknown as IIntakeRequest);
+      await expect(service.convertIntakeToTicket({ intakeId: 1 } as IIntakeConvertPayload)).rejects.toThrow("Vui lòng bổ sung đầy đủ Tóm tắt");
+    });
+
+    it("updates intake status and logs success", async () => {
+      queryRepo.getIntakeById.mockResolvedValue({ id: 1, subject: "S", content: "C", source: "Email", senderName: "N" } as unknown as IIntakeRequest);
+      commandRepo.updateIntake.mockResolvedValue();
+
+      await service.convertIntakeToTicket({ intakeId: 1, confirmedTicketId: 50, note: "note" } as IIntakeConvertPayload);
+
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, {
+        Status: "Confirmed",
+        ConfirmedTicketIdId: 50,
+        Note: "note",
+      });
+      expect(logRepo.addNotificationLog).toHaveBeenCalledWith(expect.objectContaining({
+        status: "Success",
+        actionType: "Convert",
+      }));
+    });
+  });
+
+  describe("autoConvertIntake", () => {
+    it("marks as InReview if fields are missing", async () => {
+      queryRepo.getIntakeById.mockResolvedValue({ id: 1, subject: "" } as unknown as IIntakeRequest);
+      commandRepo.updateIntake.mockResolvedValue();
+
+      await service.autoConvertIntake({ intakeId: 1 } as IIntakeConvertPayload);
+
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, { Status: "InReview" });
+      expect(logRepo.addNotificationLog).toHaveBeenCalledWith(expect.objectContaining({ actionType: "AutoConvertInReview" }));
+    });
+  });
+
+  describe("rejectIntakeRequest", () => {
+    it("throws if reason is empty", async () => {
+      await expect(service.rejectIntakeRequest({ intakeId: 1, reason: "", type: "Reject" } as IIntakeRejectPayload)).rejects.toThrow("Vui lòng nhập lý do từ chối");
+    });
+
+    it("updates intake to Rejected and logs success", async () => {
+      commandRepo.updateIntake.mockResolvedValue();
+
+      await service.rejectIntakeRequest({ intakeId: 1, reason: "Spam", reasonCode: "SPAM", note: "some note", type: "Reject" } as IIntakeRejectPayload);
+
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, {
+        Status: "Rejected",
+        RejectionReason: "SPAM",
+        Note: "some note",
+      });
+    });
+  });
+
+  describe("updateIntakeRequest", () => {
+    it("throws if subject or content is empty", async () => {
+      await expect(service.updateIntakeRequest(1, { intakeId: 1, subject: "", content: "x", source: "Email", senderName: "A" })).rejects.toThrow("Vui lòng điền Tiêu đề và Nội dung");
+    });
+
+    it("updates intake correctly including severity and reference URL", async () => {
+      queryRepo.getSeverityIdByLevel.mockResolvedValue(5);
+      commandRepo.updateIntake.mockResolvedValue();
+
+      await service.updateIntakeRequest(1, {
+        intakeId: 1,
+        subject: "Sub",
+        content: "Con",
+        source: "Email",
+        senderName: "Name",
+        level: "Critical",
+        sourceReferenceUrl: "http://test.com",
+      });
+
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, {
+        Subject: "Sub",
+        BodyOriginal: "Con",
+        SourceType: "Email",
+        SenderName: "Name",
+        SenderEmail: "",
+        Note: "",
+        SeverityIdId: 5,
+        SourceReferenceUrl: { Url: "http://test.com", Description: "Reference URL" },
+      });
     });
   });
 });
