@@ -53,6 +53,25 @@ describe("SLA BA flow UI acceptance", () => {
       expect(section).toContain("DataTable"));
   });
 
+  it("paginates the project mapping and warning policy lists", () => {
+    [mappings, warnings].forEach((section) => {
+      expect(section).toContain('from "@core/ui/pagination"');
+      expect(section).toContain("usePagination(");
+      expect(section).toContain("<PaginationControls");
+      expect(section).toContain("pageSizeOptions={[10, 20, 50]}");
+    });
+    expect(mappings).toMatch(/usePagination\(filteredMappings,\s*10,\s*\[\s*searchText,\s*selectedSeverity,\s*\]\)/);
+    expect(warnings).toMatch(/usePagination\(filteredWarnings,\s*10,\s*\[\s*searchText,\s*selectedStatus,\s*\]\)/);
+    expect(mappings).toContain("items={mappingPagination.paginatedItems}");
+    expect(warnings).toContain("items={warningPagination.paginatedItems}");
+    expect(mappings).toContain("totalItems={filteredMappings.length}");
+    expect(warnings).toContain("totalItems={filteredWarnings.length}");
+    expect(mappings).toContain("onPageChange={mappingPagination.setCurrentPage}");
+    expect(warnings).toContain("onPageChange={warningPagination.setCurrentPage}");
+    expect(mappings).toContain("onPageSizeChange={mappingPagination.setPageSize}");
+    expect(warnings).toContain("onPageSizeChange={warningPagination.setPageSize}");
+  });
+
   it("uses one dropdown selector for the three SLA Events subpages", () => {
     expect(events).toContain("SlaEventPage");
     expect(events).toContain("SLA_EVENT_PAGE_META");
