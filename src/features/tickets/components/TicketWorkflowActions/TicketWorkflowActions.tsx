@@ -4,6 +4,7 @@ import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketClosureFormGateway } from "../../contracts/ITicketDependencyGateways";
+import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketManualMilestone } from "../TicketActionPanel/TicketMilestoneForm";
 
 import type { ITicket } from "../../models/ITicket";
@@ -23,6 +24,7 @@ import styles from "./TicketWorkflowActions.module.scss";
 export interface ITicketWorkflowActionsProps {
   ticket: ITicket;
   availableStatuses: readonly TktStatus[];
+  catalogAdapter?: TicketCatalogAdapter;
   triageOptions?: readonly ITicketTriageOption[];
   categoryOptions?: readonly ITicketCategoryOption[];
   assetOptions?: readonly ITicketAssetOption[];
@@ -46,6 +48,7 @@ export interface ITicketWorkflowActionsProps {
 
 export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   ticket,
+  catalogAdapter,
   triageOptions = [],
   categoryOptions = [],
   assetOptions = [],
@@ -168,6 +171,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
 
       <TicketActionPanel
         assetOptions={assetOptions}
+        catalogAdapter={catalogAdapter}
         capabilities={capabilities}
         categoryOptions={categoryOptions}
         canAssign={can("canAssign")}

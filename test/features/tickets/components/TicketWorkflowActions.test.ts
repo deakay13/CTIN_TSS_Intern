@@ -32,6 +32,39 @@ const ticket: ITicket = {
 };
 
 describe("TicketWorkflowActions", () => {
+  it("loads active support teams for assignment through the injected catalog adapter", async () => {
+    const activeTeams = [{ value: "12", label: "Network Support Bắc (T001)" }];
+    const catalogAdapter = {
+      loadSupportTeams: jest.fn().mockResolvedValue(activeTeams),
+      loadTeamMembers: jest.fn().mockResolvedValue([]),
+    };
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: {
+        ...ticket,
+        status: "Assigned",
+        assignedTeamId: 12,
+        assigneeEmail: "agent@ctin.vn",
+      },
+      availableStatuses: [],
+      capabilities: { canAssign: true },
+      catalogAdapter: catalogAdapter as any,
+      onSubmitAssignment: jest.fn(),
+    }));
+
+    const assignButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Contact");
+    await act(async () => {
+      assignButton?.props.onClick();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(catalogAdapter.loadSupportTeams).toHaveBeenCalledTimes(1);
+    const teamDropdown = renderer.root
+      .findAll((node) => String(node.type) === "dropdown-field")
+      .find((field) => field.props.options?.some((option: { value: string }) => option.value === "12"));
+    expect(teamDropdown?.props.options).toEqual(activeTeams);
+  });
+
   it("opens the real worklog form for an InProgress ticket", async () => {
     const onWorklog = jest.fn().mockResolvedValue(undefined);
     const renderer = create(React.createElement(TicketWorkflowActions, {

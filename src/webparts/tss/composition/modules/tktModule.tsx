@@ -296,6 +296,7 @@ export const useTktPageModule = (
             <TicketDetailRoutePage
               dataSource={detailDataSource}
               workflowActionFactory={(ticketId) => ({
+              catalogAdapter: platform.ticketCatalogAdapter,
               onSubmitTriage: async (values, expectedVersion) => ticketCommands.triage({
                 ticketId,
                 ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
