@@ -24,7 +24,10 @@ import styles from "./EmailTemplateEditor.module.scss";
 import mainStyles from "../DynamicForms.module.scss";
 import { getTemplateStatusLabel } from "../frmUiLabels";
 import { EmailTemplateStartDraft } from "./EmailTemplateStartDraft";
-import { EmailVariablePicker } from "./EmailVariablePicker";
+import {
+  EmailVariablePicker,
+  type EmailVariableInsertionTarget,
+} from "./EmailVariablePicker";
 import { EmailTemplateMetadataCard } from "./EmailTemplateMetadataCard";
 import { TicketSamplePicker } from "../TicketSamplePicker";
 import { TicketSampleContext } from "../TicketSampleContext";
@@ -32,6 +35,12 @@ import { TicketSampleContext } from "../TicketSampleContext";
 export interface IEmailPreviewSampleOption {
   key: string;
   text: string;
+}
+
+interface IEmailVariableInsertionPoint {
+  readonly field: EmailVariableInsertionTarget;
+  readonly start: number;
+  readonly end: number;
 }
 
 export interface IEmailTemplateEditorProps {
@@ -92,11 +101,49 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 }) => {
   const [isStartingDraft, setIsStartingDraft] = React.useState(false);
   const [isVariablesExpanded, setIsVariablesExpanded] = React.useState(false);
+  const [insertionTarget, setInsertionTarget] = React.useState<EmailVariableInsertionTarget>("body");
+  const insertionPointRef = React.useRef<IEmailVariableInsertionPoint>({
+    field: "body",
+    start: Number.MAX_SAFE_INTEGER,
+    end: Number.MAX_SAFE_INTEGER,
+  });
 
   const isDraft = selected?.status === "Draft";
   const hasBlockingValidation = hasBlockingFindings(findings);
   const errorFor = (fieldCode: string): string | undefined => findings
     .find((finding) => finding.fieldCode === fieldCode)?.message;
+
+  const rememberInsertionPoint = (
+    field: EmailVariableInsertionTarget,
+    event: React.SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ): void => {
+    const input = event.currentTarget;
+    const fallback = input.value.length;
+    insertionPointRef.current = {
+      field,
+      start: input.selectionStart ?? fallback,
+      end: input.selectionEnd ?? fallback,
+    };
+    setInsertionTarget(field);
+  };
+
+  const handleInsertVariable = (variable: string): void => {
+    if (!selected || !isDraft) return;
+    const point = insertionPointRef.current;
+    const currentValue = point.field === "subject" ? selected.subject : selected.body;
+    const start = Math.min(point.start, currentValue.length);
+    const end = Math.min(Math.max(point.end, start), currentValue.length);
+    const token = `{{${variable}}}`;
+    const nextValue = `${currentValue.slice(0, start)}${token}${currentValue.slice(end)}`;
+    insertionPointRef.current = {
+      field: point.field,
+      start: start + token.length,
+      end: start + token.length,
+    };
+    onChange(point.field === "subject"
+      ? { subject: nextValue }
+      : { body: nextValue });
+  };
 
   return (
     <FrmManagementLayout
@@ -164,7 +211,13 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
               onToggleVariables={() => setIsVariablesExpanded((current) => !current)}
             />
 
-            {isVariablesExpanded && <EmailVariablePicker />}
+            {isVariablesExpanded && (
+              <EmailVariablePicker
+                disabled={!isDraft}
+                insertionTarget={insertionTarget}
+                onInsert={handleInsertVariable}
+              />
+            )}
 
             <section
               className={styles.contentEditorCard}
@@ -190,6 +243,8 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                 disabled={!isDraft}
                 errorMessage={errorFor("Subject")}
                 placeholder="Nhập tiêu đề email (ví dụ: Xác nhận tiếp nhận {{TicketNumber}})"
+                onFocus={(event) => rememberInsertionPoint("subject", event)}
+                onSelect={(event) => rememberInsertionPoint("subject", event)}
                 onChange={(_event, value) => onChange({ subject: value || "" })}
               />
 
@@ -201,6 +256,8 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                 disabled={!isDraft}
                 errorMessage={errorFor("Body")}
                 placeholder="Nhập nội dung mẫu email..."
+                onFocus={(event) => rememberInsertionPoint("body", event)}
+                onSelect={(event) => rememberInsertionPoint("body", event)}
                 onChange={(_event, value) => onChange({ body: value || "" })}
               />
 

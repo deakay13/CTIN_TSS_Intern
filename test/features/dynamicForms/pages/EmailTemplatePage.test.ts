@@ -6,6 +6,7 @@ import { initializeIcons } from "@fluentui/react/lib/Icons";
 import { EventGroup } from "@fluentui/utilities";
 import { Dropdown, ResponsiveMode, setResponsiveMode } from "@fluentui/react";
 import type { IEmailTemplate } from "@features/dynamicForms/models/emailTemplate";
+import type { ITicketSampleQueryPort } from "@features/dynamicForms/contracts/ITicketSampleQueryPort";
 import type { IFrmFinding } from "@features/dynamicForms/models/frmFinding";
 import { EmailTemplatePage } from "@features/dynamicForms/pages/EmailTemplatePage";
 import { PublishConfirmationDialog } from "@features/dynamicForms/components/PublishConfirmationDialog/PublishConfirmationDialog";
@@ -69,6 +70,7 @@ const createViewModel = (previewResult: IEmailTemplatePreview) => ({
 
 const renderPage = (
   previewResult: IEmailTemplatePreview,
+  ticketSamples?: ITicketSampleQueryPort,
 ): {
   renderer: ReactTestRenderer;
   viewModel: ReturnType<typeof createViewModel>;
@@ -83,6 +85,7 @@ const renderPage = (
       React.createElement(EmailTemplatePage, {
         service: {} as EmailTemplateService,
         previewService: {} as TemplatePreviewService,
+        ticketSamples,
       }),
     ),
   );
@@ -208,21 +211,38 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     renderer.unmount();
   });
 
-  it("updates preview when changing sample data option", () => {
+  it("updates preview when changing the Ticket sample from the query port", async () => {
     const safePreview: IEmailTemplatePreview = {
       subject: "Đóng TSS-000123",
       body: "Đã khắc phục sự cố",
       findings: [],
     };
 
-    const { renderer } = renderPage(safePreview);
+    const ticketSamples: ITicketSampleQueryPort = {
+      listSamples: jest.fn().mockResolvedValue([
+        { id: 123, ticketCode: "TSS-000123", subject: "Standard", statusKey: "Resolved" },
+        { id: 456, ticketCode: "TSS-000456", subject: "Escalation", statusKey: "InProgress" },
+      ]),
+      getSample: jest.fn(),
+    };
+    const { renderer } = renderPage(safePreview, ticketSamples);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
 
     const sampleDropdown = renderer.root.findAllByType(Dropdown)
-      .find((dropdown) => dropdown.props.label === "Dữ liệu xem trước");
+      .find((dropdown) => dropdown.props.label === "Ticket thật dùng để xem trước email");
 
     expect(sampleDropdown).toBeDefined();
-    act(() => {
-      sampleDropdown?.props.onChange(undefined, { key: "escalation", text: "Ticket mẫu chuyển cấp" });
+    expect(sampleDropdown?.props.calloutProps).toEqual(
+      expect.objectContaining({ calloutMaxHeight: 280 }),
+    );
+    expect(sampleDropdown?.props.styles.dropdownItemsWrapper).toEqual(
+      expect.objectContaining({ maxHeight: 280, overflowY: "auto" }),
+    );
+    await act(async () => {
+      sampleDropdown?.props.onChange(undefined, { key: "456", text: "TSS-000456 · Escalation" });
     });
 
     expect(mockedUseEmailTemplateVM).toHaveBeenCalledWith(
@@ -232,6 +252,11 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
         }),
       }),
     );
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).not.toContain("Trang trước");
+    expect(output).not.toContain("Trang sau");
+    expect(renderer.root.findAllByProps({ "aria-label": "Phân trang Ticket" }))
+      .toHaveLength(0);
 
     renderer.unmount();
   });

@@ -45,8 +45,8 @@ describe("FormTemplateLifecycleService", () => {
     });
     expect(disabledRuntimeLifecycle.canPublish(draft, fields)).toBe(false);
 
-    // Empty fields => true if no blocking field findings
-    expect(lifecycleService.canPublish(draft, [])).toBe(true);
+    // A form template must contain at least one field before publish.
+    expect(lifecycleService.canPublish(draft, [])).toBe(false);
   });
 
   it("allows archive only for a published version with template-management permission", async () => {
@@ -173,6 +173,47 @@ describe("FormTemplateLifecycleService", () => {
       .toBe("Published");
   });
 
+  it("rolls the target back to Draft when archiving the prior version fails", async () => {
+    const { formTemplateRepository, lifecycleService } = createFrmTestRuntime(manager);
+    const originalSetStatus = formTemplateRepository.setStatus.bind(formTemplateRepository);
+    jest.spyOn(formTemplateRepository, "setStatus").mockImplementation(
+      async (templateCode, version, status) => {
+        if (templateCode === "CLOSE-DEFAULT" && version === 1 && status === "Archived") {
+          throw new Error("archive write failed");
+        }
+        return originalSetStatus(templateCode, version, status);
+      },
+    );
+
+    await expect(lifecycleService.publish("CLOSE-DEFAULT", 2))
+      .rejects.toThrow("archive write failed");
+    expect(await lifecycleService.get("CLOSE-DEFAULT", 1))
+      .toMatchObject({ status: "Published" });
+    expect(await lifecycleService.get("CLOSE-DEFAULT", 2))
+      .toMatchObject({ status: "Draft" });
+  });
+
+  it("blocks a different family occupying the same resolution slot", async () => {
+    const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
+    const competing = await lifecycleService.createNewFamily({
+      templateCode: "CLOSE-COMPETING",
+      name: "Biểu mẫu đóng trùng độ ưu tiên",
+      action: "Close",
+      scope: { type: "Default" },
+      priority: 100,
+    });
+    await fieldService.saveFields(competing.templateCode, competing.version, [{
+      fieldCode: "ClosureEvidence",
+      label: "Bằng chứng đóng",
+      type: "MultipleLines",
+      required: true,
+      displayOrder: 1,
+    }]);
+
+    await expect(lifecycleService.publish(competing.templateCode, competing.version))
+      .rejects.toThrow();
+  });
+
   it("creates the next Draft version with the previous field set", async () => {
     const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
 
@@ -187,17 +228,61 @@ describe("FormTemplateLifecycleService", () => {
     expect(fields.length).toBeGreaterThan(0);
   });
 
-  it("archives a Published version without removing its definition or fields", async () => {
+  it("blocks archiving the final effective Default template", async () => {
     const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
     const before = await fieldService.getFields("RESOLVE-DEFAULT", 1);
 
-    await lifecycleService.archive("RESOLVE-DEFAULT", 1);
+    await expect(lifecycleService.archive("RESOLVE-DEFAULT", 1))
+      .rejects.toThrow("Default template cuối cùng");
 
     expect(await lifecycleService.get("RESOLVE-DEFAULT", 1)).toMatchObject({
       templateCode: "RESOLVE-DEFAULT",
       version: 1,
-      status: "Archived",
+      status: "Published",
     });
     expect(await fieldService.getFields("RESOLVE-DEFAULT", 1)).toEqual(before);
+  });
+
+  it("allows archive when another effective Default template remains", async () => {
+    const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
+    const fallback = await lifecycleService.createNewFamily({
+      templateCode: "RESOLVE-FALLBACK",
+      name: "Biá»ƒu máº«u xá»­ lÃ½ dá»± phÃ²ng",
+      action: "Resolve",
+      scope: { type: "Default" },
+      priority: 200,
+    });
+    await fieldService.saveFields(fallback.templateCode, fallback.version, [{
+      fieldCode: "ResolutionDetails",
+      label: "Chi tiáº¿t xá»­ lÃ½",
+      type: "MultipleLines",
+      required: true,
+      displayOrder: 1,
+    }]);
+    await lifecycleService.publish(fallback.templateCode, fallback.version);
+
+    await expect(lifecycleService.archive("RESOLVE-DEFAULT", 1))
+      .resolves.toMatchObject({ status: "Archived" });
+  });
+
+  it("requires an effective Default fallback for Approve before publish", async () => {
+    const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
+    const draft = await lifecycleService.createNewFamily({
+      templateCode: "APPROVE-PROJECT",
+      name: "Phê duyệt theo dự án",
+      action: "Approve",
+      scope: { type: "Project", valueKey: "PROJECT-01" },
+      priority: 10,
+    });
+    await fieldService.saveFields(draft.templateCode, draft.version, [{
+      fieldCode: "ApprovalNote",
+      label: "Ý kiến phê duyệt",
+      type: "MultipleLines",
+      required: true,
+      displayOrder: 1,
+    }]);
+
+    await expect(lifecycleService.publish(draft.templateCode, draft.version))
+      .rejects.toThrow("Default fallback");
   });
 });

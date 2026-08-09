@@ -48,11 +48,12 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
         isExecuting={vm.isRunningCommand}
         onAssign={workflowActions.onAssign && ((assigneeEmail) => vm.runCommand(async () => { await workflowActions.onAssign!(assigneeEmail); }))}
         onChangeStatus={workflowActions.onChangeStatus && ((status, note, waitingReason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onChangeStatus!(status, note, waitingReason, expectedVersion || vm.ticket?.version); }))}
-        onClose={workflowActions.onClose && ((closureEvidence, expectedVersion) => vm.runCommand(async () => { await workflowActions.onClose!(closureEvidence, expectedVersion || vm.ticket?.version); }))}
-        onApprove={workflowActions.onApprove && ((note, expectedVersion) => vm.runCommand(async () => { await workflowActions.onApprove!(note, expectedVersion || vm.ticket?.version); }))}
+        onClose={workflowActions.onClose && ((closureEvidence, expectedVersion, formResponseId) => vm.runCommand(async () => { await workflowActions.onClose!(closureEvidence, expectedVersion || vm.ticket?.version, formResponseId); }))}
+        onApprove={workflowActions.onApprove && ((note, expectedVersion, formResponseId) => vm.runCommand(async () => { await workflowActions.onApprove!(note, expectedVersion || vm.ticket?.version, formResponseId); }))}
         onReject={workflowActions.onReject && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onReject!(reason, expectedVersion || vm.ticket?.version); }))}
         onReopen={workflowActions.onReopen && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onReopen!(reason, expectedVersion || vm.ticket?.version); }))}
         onCancel={workflowActions.onCancel && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onCancel!(reason, expectedVersion || vm.ticket?.version); }))}
+        onEscalate={workflowActions.onEscalate && ((reason, expectedVersion, formResponseId) => vm.runCommand(async () => { await workflowActions.onEscalate!(reason, expectedVersion || vm.ticket?.version, formResponseId); }))}
         onWorklog={workflowActions.onWorklog && ((content, durationMinutes, expectedVersion) => vm.runCommand(async () => { await workflowActions.onWorklog!(content, durationMinutes, expectedVersion || vm.ticket?.version); }))}
         onMilestone={workflowActions.onMilestone && ((milestone: TicketManualMilestone, expectedVersion) => vm.runCommand(async () => { await workflowActions.onMilestone!(milestone, expectedVersion || vm.ticket?.version); }))}
         onResolve={workflowActions.onResolve && ((resolutionSummary, rootCauseCode, expectedVersion, closureFormResponseId) => vm.runCommand(async () => { await workflowActions.onResolve!(resolutionSummary, rootCauseCode, expectedVersion || vm.ticket?.version, closureFormResponseId); }))}

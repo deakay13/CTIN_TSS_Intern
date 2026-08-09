@@ -28,6 +28,8 @@ export {
   type EmailVariableValues,
   type IEmailTemplateIdentity,
   type IEmailTemplate,
+  type IRenderedEmailTemplate,
+  type IRuntimeEmailTemplateContext,
   emailVariableValuesFromTicket,
 } from "./models/emailTemplate";
 export {
@@ -66,6 +68,15 @@ export { default as FieldDefinitionService } from "./services/FieldDefinitionSer
 export { default as FormResponseService } from "./services/FormResponseService";
 export { default as FormTemplateLifecycleService } from "./services/FormTemplateLifecycleService";
 export { default as RuntimeFormService } from "./services/RuntimeFormService";
+export { default as RuntimeEmailTemplateService } from "./services/RuntimeEmailTemplateService";
+export { FrmTicketEmailTemplateRenderer } from "./adapters/FrmTicketEmailTemplateRenderer";
+export { FrmTicketWorkflowFormGateway } from "./adapters/FrmTicketWorkflowFormGateway";
+export { FrmTicketClosureFormGateway } from "./adapters/FrmTicketClosureFormGateway";
+export {
+  EMAIL_RUNTIME_SCOPE_PRECEDENCE,
+  EmailTemplateResolutionError,
+  resolveRuntimeEmailTemplate,
+} from "./services/policies/runtimeEmailTemplateResolver";
 export {
   default as TemplatePreviewService,
   type IEmailTemplatePreview,

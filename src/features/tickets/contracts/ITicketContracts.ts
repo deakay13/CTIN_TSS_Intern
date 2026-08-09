@@ -97,11 +97,13 @@ export interface IResolveTicketCommand extends ITicketCommandMeta {
 export interface IApprovalCommand extends ITicketCommandMeta {
   readonly ticketId: number;
   readonly reason?: string;
+  readonly formResponseId?: number;
 }
 
 export interface ITicketActionCommand extends ITicketCommandMeta {
   readonly ticketId: number;
   readonly reason?: string;
+  readonly formResponseId?: number;
 }
 
 export interface IWorklogCommand extends ITicketCommandMeta {

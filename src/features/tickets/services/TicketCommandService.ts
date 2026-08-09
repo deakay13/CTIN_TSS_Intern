@@ -21,10 +21,11 @@ import type {
   ITicketSlaSnapshot,
 } from "../contracts/ITicketContracts";
 import { evaluateTktTransition } from "./policies/TicketTransitionPolicy";
-import type { ITicketClosureFormGateway, IIntakeTicketSourceGateway } from "../contracts/ITicketDependencyGateways";
+import type { ITicketWorkflowFormGateway, IIntakeTicketSourceGateway } from "../contracts/ITicketDependencyGateways";
 import TicketNumberService from "./TicketNumberService";
 import { TKT_CHANNELS } from "../contracts/ITicketContracts";
 import { TICKET_PERMISSION_ACTION_CODES, type ITicketAuthorizationResource, type TicketPermissionActionCode } from "../contracts/TicketAuthorization";
+import { getTicketEmailTemplateType, type TicketNotificationEventType } from "./policies/ticketEmailTemplatePolicy";
 
 export interface ITicketCommandStore {
   getById(id: number): Promise<ITicketReadModel | undefined>;
@@ -50,7 +51,7 @@ export class TicketCommandService implements ITicketCommandService {
     private readonly notifications: ITicketNotificationGateway,
     routingOrNow?: ITicketRoutingGateway | (() => Date),
     now: () => Date = () => new Date(),
-    private readonly closureForm?: ITicketClosureFormGateway,
+    private readonly closureForm?: ITicketWorkflowFormGateway,
     private readonly intake?: IIntakeTicketSourceGateway,
     private readonly numberService?: TicketNumberService,
   ) {
@@ -200,7 +201,7 @@ export class TicketCommandService implements ITicketCommandService {
     }
 
     try {
-      await this.notifications.notify({ ticketId: finalTicket.id, type: "Created", actorId: command.actor.userId });
+      await this.notify(finalTicket.id, "Created", command.actor.userId);
     } catch (error) {
       failedSideEffects.push("notification");
       console.error("[TKT] Ticket created but notification enqueue failed.", { ticketId: created.id, error });
@@ -272,7 +273,7 @@ export class TicketCommandService implements ITicketCommandService {
     }, command.expectedVersion);
 
     await this.appendActivity(updated.id, "Triage", command, current, updated, command.reason || `Triaged: Severity ${command.severityId}, Technology ${technologyKey}, Type ${command.ticketType}`);
-    await this.notifications.notify({ ticketId: updated.id, type: "Triaged", actorId: command.actor.userId });
+    await this.notify(updated.id, "Triaged", command.actor.userId);
 
     return { ok: true, value: updated };
   }
@@ -310,7 +311,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (current.status === "Waiting" && command.status === "InProgress") await this.sla.resume(updated.id, command.occurredAt);
     if (command.status === "InProgress" && !current.firstResponseAt) await this.sla.signalMilestone(updated.id, "FirstResponse", command.occurredAt);
     await this.appendActivity(updated.id, "Status", command, current, updated, command.reason);
-    await this.notifications.notify({ ticketId: updated.id, type: "StatusChanged", actorId: command.actor.userId });
+    await this.notify(updated.id, "StatusChanged", command.actor.userId);
     return { ok: true, value: updated };
   }
 
@@ -338,7 +339,7 @@ export class TicketCommandService implements ITicketCommandService {
       version: this.nextVersion(current),
     }, command.expectedVersion);
     await this.appendActivity(updated.id, "Assign", command, current, updated, command.reason);
-    await this.notifications.notify({ ticketId: updated.id, type: "Assigned", actorId: command.actor.userId });
+    await this.notify(updated.id, "Assigned", command.actor.userId);
     return { ok: true, value: updated };
   }
 
@@ -374,7 +375,7 @@ export class TicketCommandService implements ITicketCommandService {
       ? `${command.resolutionSummary.trim()} | RootCauseCode: ${command.rootCauseCode.trim()}`
       : command.resolutionSummary.trim();
     await this.appendActivity(updated.id, "Resolve", command, current, updated, resolutionContent);
-    await this.notifications.notify({ ticketId: updated.id, type: "Resolved", actorId: command.actor.userId });
+    await this.notify(updated.id, "Resolved", command.actor.userId);
     return { ok: true, value: updated };
   }
 
@@ -395,20 +396,20 @@ export class TicketCommandService implements ITicketCommandService {
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const decision = evaluateTktTransition({ current: current.status, target: "Closed", hasResolutionSummary: !!current.resolutionSummary });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Closure is not allowed.");
-    if (!Number.isInteger(current.closureFormResponseId) || (current.closureFormResponseId || 0) <= 0) {
-      return this.failure("ValidationFailed", "Không thể đóng Ticket khi chưa có closure form response.");
+    if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) {
+      return this.failure("ValidationFailed", "Cần lưu biểu mẫu Close hợp lệ trước khi đóng Ticket.");
     }
-    if (!this.closureForm) return this.failure("NotConfigured", "FRM closure form gateway is not configured.");
+    if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
     try {
-      const form = await this.closureForm.validate(current.id, current.closureFormResponseId, "Close");
-      if (!form.valid) return this.failure("ValidationFailed", "Closure form response is invalid.");
+      const form = await this.closureForm.validate(current.id, command.formResponseId!, "Close");
+      if (!form.valid) return this.failure("ValidationFailed", "Biểu mẫu Close không hợp lệ.");
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
     }
     const updated = await this.store.update(command.ticketId, { status: "Closed", approvalStatus: "NotRequired", closedAt: command.occurredAt, version: this.nextVersion(current) }, command.expectedVersion);
     await this.sla.signalMilestone(updated.id, "Closed", command.occurredAt);
     await this.appendActivity(updated.id, "Close", command, current, updated, command.reason);
-    await this.notifications.notify({ ticketId: updated.id, type: "Closed", actorId: command.actor.userId });
+    await this.notify(updated.id, "Closed", command.actor.userId);
     return { ok: true, value: updated };
   }
 
@@ -419,7 +420,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.isActionAllowed(command.actor, current, "ticket.worklog.add"))) return this.failure("Forbidden", "Actor cannot add worklog.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     await this.appendActivity(current.id, "Worklog", command, undefined, undefined, command.content.trim(), command.durationMinutes);
-    await this.notifications.notify({ ticketId: current.id, type: "Worklog", actorId: command.actor.userId });
+    await this.notify(current.id, "Worklog", command.actor.userId);
     return { ok: true, value: current };
   }
 
@@ -443,7 +444,21 @@ export class TicketCommandService implements ITicketCommandService {
 
   public async escalate(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     if (!command.reason || !command.reason.trim()) return this.failure("ValidationFailed", "Escalation reason is required.");
-    return this.action(command, undefined, "Escalated", "ticket.escalate");
+    const current = await this.store.getById(command.ticketId);
+    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    if (!(await this.isActionAllowed(command.actor, current, "ticket.escalate"))) return this.failure("Forbidden", "Actor cannot escalate this ticket.");
+    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) return this.failure("ValidationFailed", "Escalate form response is required before escalation.");
+    if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
+    try {
+      const form = await this.closureForm.validate(current.id, command.formResponseId!, "Escalate");
+      if (!form.valid) return this.failure("ValidationFailed", "Escalate form response is invalid.");
+    } catch (error) {
+      return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
+    }
+    await this.appendActivity(current.id, "Escalated", command, current, current, command.reason.trim());
+    await this.notify(current.id, "Escalated", command.actor.userId);
+    return { ok: true, value: current };
   }
 
   public async cancel(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -460,7 +475,7 @@ export class TicketCommandService implements ITicketCommandService {
     return "ValidationFailed";
   }
 
-  private async action(command: ITicketActionCommand, status: "InProgress" | "Cancelled" | undefined, eventType: string, actionCode: TicketPermissionActionCode): Promise<ITicketCommandResult<ITicketReadModel>> {
+  private async action(command: ITicketActionCommand, status: "InProgress" | "Cancelled" | undefined, eventType: "Reopened" | "Cancelled", actionCode: TicketPermissionActionCode): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.isActionAllowed(command.actor, current, actionCode))) return this.failure("Forbidden", "Actor cannot perform this ticket action.");
@@ -477,7 +492,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (eventType === "Reopened") await this.sla.signalMilestone(updated.id, "Reopen", command.occurredAt);
     if (eventType === "Cancelled") await this.sla.signalMilestone(updated.id, "Cancel", command.occurredAt);
     await this.appendActivity(updated.id, eventType, command, current, updated, command.reason);
-    await this.notifications.notify({ ticketId: updated.id, type: eventType, actorId: command.actor.userId });
+    await this.notify(updated.id, eventType, command.actor.userId);
     return { ok: true, value: updated };
   }
 
@@ -489,13 +504,13 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.isActionAllowed(command.actor, current, actionCode))) return this.failure("Forbidden", approved ? "Actor cannot approve this ticket." : "Actor cannot reject this resolution.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (approved) {
-      if (!Number.isInteger(current.closureFormResponseId) || (current.closureFormResponseId || 0) <= 0) {
-        return this.failure("ValidationFailed", "Không thể phê duyệt Ticket khi chưa có closure form response.");
+      if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) {
+        return this.failure("ValidationFailed", "Cần lưu biểu mẫu Approve hợp lệ trước khi phê duyệt Ticket.");
       }
-      if (!this.closureForm) return this.failure("NotConfigured", "FRM closure form gateway is not configured.");
+      if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
       try {
-        const form = await this.closureForm.validate(current.id, current.closureFormResponseId, "Approve");
-        if (!form.valid) return this.failure("ValidationFailed", "Closure form response is invalid.");
+        const form = await this.closureForm.validate(current.id, command.formResponseId!, "Approve");
+        if (!form.valid) return this.failure("ValidationFailed", "Biểu mẫu Approve không hợp lệ.");
       } catch (error) {
         return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
       }
@@ -508,12 +523,25 @@ export class TicketCommandService implements ITicketCommandService {
     }, command.expectedVersion);
     if (approved) await this.sla.signalMilestone(updated.id, "Closed", command.occurredAt);
     await this.appendActivity(updated.id, approved ? "Approval" : "RejectApproval", command, current, updated, command.reason);
-    await this.notifications.notify({ ticketId: updated.id, type: approved ? "Approved" : "Rejected", actorId: command.actor.userId });
+    await this.notify(updated.id, approved ? "Approved" : "Rejected", command.actor.userId);
     return { ok: true, value: updated };
   }
 
   private isVersionValid(current: ITicketReadModel, expected?: string): boolean {
     return Boolean(expected) && expected === current.version;
+  }
+
+  private notify(
+    ticketId: number,
+    eventType: TicketNotificationEventType,
+    actorId: string,
+  ): Promise<void> {
+    return this.notifications.notify({
+      ticketId,
+      type: eventType,
+      actorId,
+      templateType: getTicketEmailTemplateType(eventType),
+    });
   }
 
   private milestoneField(milestone: IMilestoneCommand["milestone"]): "firstResponseAt" | "onsiteAt" | "workaroundAt" | "resolvedAt" | "closedAt" {

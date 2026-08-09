@@ -66,14 +66,14 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
           }
         : undefined,
       onCloseTicket: actionPanelProps.onCloseTicket
-        ? async (ticketId: number | string, evidence: string, expectedVersion?: string) => {
-            await actionPanelProps.onCloseTicket!(ticketId, evidence, expectedVersion);
+        ? async (ticketId: number | string, evidence: string, expectedVersion?: string, formResponseId?: number) => {
+            await actionPanelProps.onCloseTicket!(ticketId, evidence, expectedVersion, formResponseId);
             void vm.reload();
           }
         : undefined,
       onApprove: actionPanelProps.onApprove
-        ? async (ticketId: number | string, note?: string, expectedVersion?: string) => {
-            await actionPanelProps.onApprove!(ticketId, note, expectedVersion);
+        ? async (ticketId: number | string, note?: string, expectedVersion?: string, formResponseId?: number) => {
+            await actionPanelProps.onApprove!(ticketId, note, expectedVersion, formResponseId);
             void vm.reload();
           }
         : undefined,
@@ -92,6 +92,12 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
       onCancel: actionPanelProps.onCancel
         ? async (ticketId: number | string, reason: string, expectedVersion?: string) => {
             await actionPanelProps.onCancel!(ticketId, reason, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onEscalate: actionPanelProps.onEscalate
+        ? async (ticketId: number | string, reason: string, expectedVersion?: string, formResponseId?: number) => {
+            await actionPanelProps.onEscalate!(ticketId, reason, expectedVersion, formResponseId);
             void vm.reload();
           }
         : undefined,

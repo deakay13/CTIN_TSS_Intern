@@ -12,7 +12,11 @@ import type {
 import { validateFieldDefinitions } from "./policies/fieldConfigurationPolicy";
 import {
   assertDraftEditable,
+  getArchiveTemplateFindings,
   getBlockingFindingMessage,
+  isMandatoryDefaultAction,
+  isSameTemplateResolutionSlot,
+  isTemplateEffectiveAt,
   validateTemplateDraft,
 } from "./policies/templateLifecyclePolicy";
 import {
@@ -74,6 +78,17 @@ export default class FormTemplateLifecycleService {
       && isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope);
   }
 
+  public async getArchiveFindingsAsync(
+    template: IFormTemplateVersion,
+    at: Date = new Date(),
+  ): Promise<readonly IFrmFinding[]> {
+    return getArchiveTemplateFindings(
+      template,
+      await this.templates.list(),
+      at,
+    );
+  }
+
   public getCreateFamilyFindings(
     input: IFormTemplateDraftInput,
   ): readonly IFrmFinding[] {
@@ -122,23 +137,10 @@ export default class FormTemplateLifecycleService {
   ): Promise<readonly IFrmFinding[]> {
     const findings = [...this.getPublishFindings(draft, fields)];
     const allTemplates = await this.templates.list();
-    const sameScope = (left: IFormTemplateVersion, right: IFormTemplateVersion): boolean =>
-      left.action === right.action &&
-      left.scope.type === right.scope.type &&
-      (left.scope.valueKey || "").trim().toLowerCase() === (right.scope.valueKey || "").trim().toLowerCase();
-    const periodsOverlap = (left: IFormTemplateVersion, right: IFormTemplateVersion): boolean => {
-      const leftStart = left.effectiveFrom ? new Date(left.effectiveFrom).getTime() : Number.NEGATIVE_INFINITY;
-      const leftEnd = left.effectiveTo ? new Date(left.effectiveTo).getTime() : Number.POSITIVE_INFINITY;
-      const rightStart = right.effectiveFrom ? new Date(right.effectiveFrom).getTime() : Number.NEGATIVE_INFINITY;
-      const rightEnd = right.effectiveTo ? new Date(right.effectiveTo).getTime() : Number.POSITIVE_INFINITY;
-      return leftStart <= rightEnd && rightStart <= leftEnd;
-    };
     const conflict = allTemplates.find((candidate) =>
       candidate.status === "Published" &&
-      !(candidate.templateCode === draft.templateCode && candidate.version === draft.version) &&
-      sameScope(candidate, draft) &&
-      candidate.priority === draft.priority &&
-      periodsOverlap(candidate, draft),
+      candidate.templateCode !== draft.templateCode &&
+      isSameTemplateResolutionSlot(candidate, draft),
     );
     if (conflict) {
       findings.push({
@@ -148,14 +150,17 @@ export default class FormTemplateLifecycleService {
         message: `Template conflict với ${conflict.templateCode} v${conflict.version}: cùng Action, Scope, Priority và Effective period.`,
       });
     }
-    if (["Resolve", "Close", "Escalate"].includes(draft.action)) {
-      const hasDefaultFallback = allTemplates.some((candidate) =>
-        candidate.action === draft.action &&
-        candidate.scope.type === "Default" &&
-        (candidate.status === "Published" || (
-          candidate.templateCode === draft.templateCode && candidate.version === draft.version
-        )),
-      );
+    if (isMandatoryDefaultAction(draft.action)) {
+      const at = new Date();
+      const hasDefaultFallback = [
+        ...allTemplates.filter((candidate) =>
+          candidate.status === "Published"
+          && candidate.templateCode !== draft.templateCode),
+        draft,
+      ].some((candidate) =>
+        candidate.action === draft.action
+        && candidate.scope.type === "Default"
+        && isTemplateEffectiveAt(candidate, at));
       if (!hasDefaultFallback) {
         findings.push({
           code: "MANDATORY_DEFAULT_FALLBACK_MISSING",
@@ -302,6 +307,10 @@ export default class FormTemplateLifecycleService {
     if (template.status === "Archived") return template;
     if (template.status !== "Published") {
       throw new Error("Chỉ có thể Archive template đang Published.");
+    }
+    const findings = await this.getArchiveFindingsAsync(template);
+    if (hasBlockingFindings(findings)) {
+      throw new Error(getBlockingFindingMessage(findings));
     }
     return this.templates.setStatus(templateCode, version, "Archived");
   }

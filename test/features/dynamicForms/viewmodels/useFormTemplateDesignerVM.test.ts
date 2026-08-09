@@ -47,6 +47,7 @@ describe("useFormTemplateDesignerVM publish flow", () => {
       get: jest.fn(async () => DRAFT),
       getDraftFindings: jest.fn(() => []),
       getPublishFindings: jest.fn(() => []),
+      getPublishFindingsAsync: jest.fn(async () => []),
       updateExistingDraft: jest.fn(async () => DRAFT),
     } as unknown as FormTemplateLifecycleService;
     const hook = await renderHook(
@@ -133,6 +134,7 @@ describe("useFormTemplateDesignerVM publish flow", () => {
       get: jest.fn(async () => DRAFT),
       getDraftFindings: jest.fn(() => []),
       getPublishFindings: jest.fn(() => []),
+      getPublishFindingsAsync: jest.fn(async () => []),
       updateExistingDraft: jest.fn(async () => DRAFT),
       publish: jest.fn(async () => {
         throw new Error("Fetch failed at https://tenant.sharepoint.com");
@@ -148,8 +150,8 @@ describe("useFormTemplateDesignerVM publish flow", () => {
       {},
     );
 
-    act(() => {
-      hook.getResult().requestPublish();
+    await act(async () => {
+      await hook.getResult().requestPublish();
     });
     expect(hook.getResult().publishOpen).toBe(true);
 

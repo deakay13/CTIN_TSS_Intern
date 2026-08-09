@@ -75,7 +75,7 @@ export default class FormResponseService {
       .find((candidate) => Number(candidate.id) === responseId);
     if (!response) return { valid: false };
     const template = await this.templates.get(response.templateCode, response.version);
-    if (!template || template.status !== "Published") return { valid: false };
+    if (!template || template.status === "Draft") return { valid: false };
     if (action && template.action !== action) return { valid: false };
     const fields = sortFieldDefinitions(
       await this.templates.getFields(response.templateCode, response.version),

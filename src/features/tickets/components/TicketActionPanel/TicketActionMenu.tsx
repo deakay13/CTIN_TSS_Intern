@@ -14,6 +14,7 @@ export interface ITicketActionMenuProps {
   canResolve: boolean;
   canClose: boolean;
   canApprove: boolean;
+  canEscalate: boolean;
   canReject: boolean;
   canReopen: boolean;
   canCancel: boolean;
@@ -33,6 +34,7 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
   canResolve,
   canClose,
   canApprove,
+  canEscalate,
   canReject,
   canReopen,
   canCancel,
@@ -96,6 +98,7 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
     )}
 
     {canApprove && <ActionButton iconName="Completed" label="Phê duyệt đóng phiếu" onClick={() => onSelectAction("approve")} variant="full" />}
+    {canEscalate && <ActionButton iconName="ChevronUp" label="Chuyển cấp" onClick={() => onSelectAction("escalate")} variant="full" />}
     {canReject && <ActionButton iconName="Error" label="Từ chối phê duyệt" onClick={() => onSelectAction("reject")} variant="ghost" />}
     {canReopen && <ActionButton iconName="Revise" label="Mở lại Ticket" onClick={() => onSelectAction("reopen")} variant="full" />}
     {canCancel && <ActionButton iconName="Cancel" label="Hủy Ticket" onClick={() => onSelectAction("cancel")} variant="ghost" />}

@@ -1,7 +1,7 @@
 import type {
   IIntakeTicketSourceGateway,
   ITicketAccessGateway,
-  ITicketClosureFormGateway,
+  ITicketWorkflowFormGateway,
   ITicketDynamicFormContext,
   ITicketDynamicFormSubmission,
   ITicketMasterDataGateway,
@@ -31,7 +31,7 @@ export class DependencyNotConfiguredError extends Error {
   }
 }
 
-export class NotConfiguredClosureFormGateway implements ITicketClosureFormGateway {
+export class NotConfiguredClosureFormGateway implements ITicketWorkflowFormGateway {
   public async resolveForAction(_context: ITicketDynamicFormContext): Promise<never> {
     throw new DependencyNotConfiguredError("FRM");
   }
@@ -56,7 +56,7 @@ export interface ITicketDependencyAdapters {
   readonly masterData: ITicketMasterDataGateway;
   readonly routing: ITicketRoutingGateway;
   readonly sla: ITicketSlaGateway;
-  readonly closureForm: ITicketClosureFormGateway;
+  readonly closureForm: ITicketWorkflowFormGateway;
   readonly intake: IIntakeTicketSourceGateway;
   readonly notification: ITicketNotificationGateway;
   readonly catalog: ITicketCatalogGateway;
@@ -67,7 +67,7 @@ export interface ITicketDependencyOverrides {
   readonly masterData?: ITicketMasterDataGateway;
   readonly routing?: ITicketRoutingGateway;
   readonly sla?: ITicketSlaGateway;
-  readonly closureForm?: ITicketClosureFormGateway;
+  readonly closureForm?: ITicketWorkflowFormGateway;
   readonly intake?: IIntakeTicketSourceGateway;
   readonly notification?: ITicketNotificationGateway;
   readonly catalog?: ITicketCatalogGateway;
@@ -99,7 +99,7 @@ export type TicketDependencyGateway =
   | ITicketMasterDataGateway
   | ITicketRoutingGateway
   | ITicketSlaGateway
-  | ITicketClosureFormGateway
+  | ITicketWorkflowFormGateway
   | IIntakeTicketSourceGateway
   | ITicketNotificationGateway
   | ITicketCatalogGateway;

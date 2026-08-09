@@ -1,6 +1,6 @@
 import type {
   IIntakeTicketSourceGateway,
-  ITicketClosureFormGateway,
+  ITicketWorkflowFormGateway,
   ITicketAccessGateway,
   ITicketMasterDataGateway,
   ITicketNotificationGateway,
@@ -154,18 +154,18 @@ export class MockTicketSlaGateway implements ITicketSlaGateway {
 }
 
 export class MockTicketNotificationGateway implements ITicketNotificationGateway {
-  public readonly events: Array<{ ticketId: number; type: string; actorId: string }> = [];
+  public readonly events: Array<{ ticketId: number; type: string; actorId: string; templateType?: "Acknowledgement" | "Progress" | "Resolution" | "Closure" | "Escalation" }> = [];
   public failNext = false;
   public readonly outbox: Array<{ ticketId: number; type: string; actorId: string; status: "Sent" | "Failed" }> = [];
 
-  public async notify(event: { ticketId: number; type: string; actorId: string }): Promise<void> {
+  public async notify(event: { ticketId: number; type: string; actorId: string; templateType?: "Acknowledgement" | "Progress" | "Resolution" | "Closure" | "Escalation" }): Promise<void> {
     if (this.failNext) { this.failNext = false; this.outbox.push({ ...event, status: "Failed" }); throw new Error("Mock notification transport failed."); }
     this.events.push(event);
     this.outbox.push({ ...event, status: "Sent" });
   }
 }
 
-export class MockTicketClosureFormGateway implements ITicketClosureFormGateway {
+export class MockTicketClosureFormGateway implements ITicketWorkflowFormGateway {
   public readonly submitted = new Map<number, number>();
   public async resolveForAction(_context: import("../../contracts/ITicketDependencyGateways").ITicketDynamicFormContext): Promise<import("../../contracts/ITicketDependencyGateways").ITicketResolvedDynamicForm> {
     return {

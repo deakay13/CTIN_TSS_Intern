@@ -32,7 +32,7 @@ const TEMPLATES: readonly IFormTemplateVersion[] = [
 ];
 
 describe("FormTemplateCatalog", () => {
-  it("renders the three evidence-backed desktop columns and a mobile representation", () => {
+  it("renders the requirement-backed desktop fields and a mobile representation", () => {
     const onOpen = jest.fn();
     const renderer = create(React.createElement(FormTemplateCatalog, {
       templates: TEMPLATES,
@@ -45,11 +45,21 @@ describe("FormTemplateCatalog", () => {
 
     const headings = renderer.root
       .findAllByType("th")
-      .map((heading) => heading.children.join(""))
+      .map((heading) => {
+        const sortButton = heading.findAllByType("button")[0];
+        return sortButton
+          ? String(sortButton.props["aria-label"]).replace("Sắp xếp theo ", "")
+          : heading.children.join("");
+      })
       .filter((heading) => heading !== "Thao tác");
     expect(headings).toEqual([
-      "Mã / Thao tác",
-      "Phạm vi · Phiên bản",
+      "Mã biểu mẫu",
+      "Tên biểu mẫu",
+      "Giai đoạn xử lý",
+      "Phạm vi",
+      "Phiên bản",
+      "Độ ưu tiên",
+      "Thời gian hiệu lực",
       "Trạng thái",
     ]);
     expect(renderer.root.findByType("caption").children.join(""))
@@ -80,7 +90,7 @@ describe("FormTemplateCatalog", () => {
       onEmailTemplates: jest.fn(),
     }));
 
-    const searchBox = renderer.root.findByProps({ placeholder: "Tìm kiếm template..." });
+    const searchBox = renderer.root.findByProps({ placeholder: "Tìm kiếm biểu mẫu..." });
     searchBox.props.onChange("ESC");
     expect(onSearch).toHaveBeenCalledWith("ESC");
 
