@@ -15,6 +15,14 @@
   align-items: stretch;
   min-width: 0;
 
+  @media (min-width: 1600px) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  @media (min-width: 1920px) {
+    grid-template-columns: repeat(5, 1fr);
+  }
+
   @media (max-width: 1366px) {
     grid-template-columns: repeat(2, 1fr);
   }

@@ -154,7 +154,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
             required
           />
           <DropdownField
-            label="Mức độ ưu tiên"
+            label="Mức độ nghiêm trọng"
             value={level}
             options={LEVEL_OPTIONS}
             onChange={(val) => setLevel((val as string) || "Medium")}

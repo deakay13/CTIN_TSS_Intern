@@ -32,6 +32,13 @@ import {
   MdmAccessProvider,
 } from "@features/supportCatalog";
 import {
+  IntakeAccessService,
+} from "@features/intakeRequest/services/IntakeAccessService";
+import {
+  IntakeAccessProvider,
+  IntakeRouteGuard,
+} from "@features/intakeRequest/components/IntakeAccessContext";
+import {
   MockPermissionActionRepository,
   MockPermissionAssignmentRepository,
   MockPermissionSetRepository,
@@ -190,6 +197,25 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
     );
   }, [context, isSharePointLive]);
 
+  const intakeAccessService = React.useMemo(() => {
+    const actionRepo = isSharePointLive
+      ? new SharePointPermissionActionRepository(context)
+      : new MockPermissionActionRepository();
+    const setRepo = isSharePointLive
+      ? new SharePointPermissionSetRepository(context)
+      : new MockPermissionSetRepository();
+    const assignmentRepo = isSharePointLive
+      ? new SharePointPermissionAssignmentRepository(context)
+      : new MockPermissionAssignmentRepository();
+    const teamRepo = isSharePointLive
+      ? new SharePointSupportTeamRepository(context)
+      : new SupportTeamRepositoryMock();
+    return new IntakeAccessService(
+      new AuthorizationService(actionRepo, setRepo, assignmentRepo),
+      new SupportOrganizationTeamMembershipProvider(teamRepo),
+    );
+  }, [context, isSharePointLive]);
+
   const userEmail = currentUser.email || context.pageContext.user.email || "";
   const isSiteAdmin = Boolean((context.pageContext.legacyPageContext as { isSiteAdmin?: boolean }).isSiteAdmin);
 
@@ -228,30 +254,37 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
                   userEmail={userEmail}
                   isSiteAdminFallback={isSiteAdmin}
                 >
-                  <DeepLinkNavigator context={context}>
-                  <div
-                    className={`${styles.tss} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
+                  <IntakeAccessProvider
+                    service={intakeAccessService}
+                    userEmail={userEmail}
+                    isSiteAdminFallback={isSiteAdmin}
                   >
-                    <Routes>
-                      {routeElements.map(({ route, element }) => (
-                        <Route
-                          key={route.key}
-                          path={buildRoutePath(route)}
-                          element={
-                            <Layout route={route}>
-                              {route.key === "admHub" ? <AdmRouteGuard>{element}</AdmRouteGuard> : element}
+                    <DeepLinkNavigator context={context}>
+                    <div
+                      className={`${styles.tss} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
+                    >
+                      <Routes>
+                        {routeElements.map(({ route, element }) => (
+                          <Route
+                            key={route.key}
+                            path={buildRoutePath(route)}
+                            element={
+                              <Layout route={route}>
+                              {route.key === "admHub" ? <AdmRouteGuard>{element}</AdmRouteGuard> : 
+                               route.key.startsWith("intake") ? <IntakeRouteGuard>{element}</IntakeRouteGuard> : element}
                             </Layout>
-                          }
-                        />
-                      ))}
-                      <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                  </div>
-                  </DeepLinkNavigator>
-                  <SpotlightSearch
-                    isOpen={spotlightOpen}
-                    onClose={() => setSpotlightOpen(false)}
-                  />
+                            }
+                          />
+                        ))}
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                      </Routes>
+                    </div>
+                    </DeepLinkNavigator>
+                    <SpotlightSearch
+                      isOpen={spotlightOpen}
+                      onClose={() => setSpotlightOpen(false)}
+                    />
+                  </IntakeAccessProvider>
                 </MdmAccessProvider>
               </AdmAccessProvider>
             </HashRouter>

@@ -18,6 +18,7 @@ import { IntakeSubmissionModal } from "../../components/IntakeSubmissionModal/In
 import { IntakeEditModal } from "../../components/IntakeEditModal/IntakeEditModal";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { useIntakeVM } from "../../viewmodels/useIntakeVM";
+import { useIntakeAccess } from "../../components/IntakeAccessContext";
 
 import styles from "./IntakePage.module.scss";
 
@@ -29,6 +30,7 @@ export interface IIntakePageProps {
 export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
   const navigate = useNavigate();
   const vm = useIntakeVM({ context });
+  const { access } = useIntakeAccess();
 
   const handleCreateTicketFromIntake = (item: IIntakeRequest) => {
     navigate(`/tickets/new?intakeId=${item.id}`, { state: { intakeRequest: item } });
@@ -48,12 +50,14 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
         variant="ghost"
         onClick={() => void vm.refresh()}
       />
-      <ActionButton
-        iconName="Phone"
-        label="Tiếp nhận Hotline / Chat"
-        variant="full"
-        onClick={() => vm.setIsSubmissionOpen(true)}
-      />
+      {access.can('intake.create') && (
+        <ActionButton
+          iconName="Phone"
+          label="Tiếp nhận Hotline / Chat"
+          variant="full"
+          onClick={() => vm.setIsSubmissionOpen(true)}
+        />
+      )}
     </div>
   );
 
