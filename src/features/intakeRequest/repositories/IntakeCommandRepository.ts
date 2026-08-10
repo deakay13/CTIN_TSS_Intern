@@ -25,7 +25,14 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       Status: "New",
     };
     
-    if (severityId !== undefined) payloadToSave.SeverityIdId = severityId;
+    if (payload.suggestedCustomerId) {
+      const custId = Number(payload.suggestedCustomerId);
+      if (!isNaN(custId)) payloadToSave.SuggestedCustomerIdId = custId;
+    }
+    if (payload.suggestedProjectId) {
+      const projId = Number(payload.suggestedProjectId);
+      if (!isNaN(projId)) payloadToSave.SuggestedProjectIdId = projId;
+    }
     if (payload.sourceMessageId?.trim()) payloadToSave.SourceMessageId = payload.sourceMessageId.trim();
     if (payload.suggestedSerial?.trim()) {
       const serialId = Number(payload.suggestedSerial.trim());

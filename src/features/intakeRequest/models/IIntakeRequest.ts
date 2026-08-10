@@ -39,6 +39,7 @@ export interface IIntakeRequest {
 
   senderName: string;
   senderEmail: string;
+  senderPhone?: string;
 
   subject: string;
   bodyOriginal: string; // Nội dung nguyên bản chưa sanitize
@@ -81,6 +82,9 @@ export interface IIntakeUpdatePayload {
   source: TicketSource;
   senderName: string;
   senderEmail?: string;
+  senderPhone?: string;
+  suggestedCustomerId?: number | string;
+  suggestedProjectId?: number | string;
   subject: string;
   content: string;
   level?: string;
@@ -98,6 +102,9 @@ export interface IQuickIntakePayload {
   source: TicketSource;
   senderName: string;
   senderEmail?: string;
+  senderPhone?: string;
+  suggestedCustomerId?: number | string;
+  suggestedProjectId?: number | string;
   subject: string;
   content: string;
   level?: string; // Dùng level thay cho severity

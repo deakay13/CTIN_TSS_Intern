@@ -117,58 +117,99 @@ export default class CatalogLookupRepository extends ListRepository {
     return [];
   }
 
-  public async getProjectOptions(): Promise<{ value: string; label: string; code?: string; name?: string }[]> {
+  public async getProjectOptions(): Promise<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string }[]> {
     try {
-      const items = await this.getAllItems<any>(ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects", {
-        select: ["Id", "Title", "ProjectCode", "Status"],
-      });
+      let items: any[] = [];
+      try {
+        items = await this.getAllItems<any>(ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects", {
+          select: ["Id", "Title", "ProjectCode", "ProjectName", "Status", "CustomerId/Id", "CustomerId/Title", "CustomerIdId"],
+          expand: ["CustomerId"],
+        });
+      } catch {
+        items = await this.getAllItems<any>(ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects", {
+          select: ["Id", "Title", "ProjectCode", "ProjectName", "Status", "CustomerId", "CustomerIdId"],
+        });
+      }
+
       if (items && items.length > 0) {
         return items
-          .filter((item) => {
-            if (item.Status === undefined) return true; // If Status is not set, assume active
-            const status = String(item.Status).toLowerCase();
-            return status.includes("active") || status.includes("hoạt động") || status.includes("đang triển khai");
-          })
           .map((item) => {
-            const key = item.ProjectCode || item.Title;
-            const label = item.Title;
+            const projName = item.ProjectName || item.Title || item.ProjectCode;
+            const projCode = item.ProjectCode || projName;
+            const label = projCode && projCode !== projName ? `${projCode} - ${projName}` : projName || projCode;
+            const custObj = typeof item.CustomerId === "object" && item.CustomerId ? item.CustomerId : {};
+            const custId = custObj.Id || item.CustomerIdId || (typeof item.CustomerId === "number" || typeof item.CustomerId === "string" ? item.CustomerId : undefined);
+            const custLookupTitle = custObj.Title || custObj.CustomerCode || custObj.CustomerName || (typeof item.CustomerId === "string" ? item.CustomerId : undefined);
             return { 
-              value: key, 
-              label: key && key !== label ? `${key} - ${label}` : label || key,
-              code: key,
-              name: label
+              value: projCode, 
+              label,
+              code: projCode,
+              name: projName,
+              customerId: custId,
+              customerCode: custLookupTitle,
+              customerName: custLookupTitle,
             };
           });
       }
     } catch (error) {
       console.error("[TSS Projects Fetch Error]:", error);
-      throw error;
     }
     return [];
   }
 
-  public async getCustomerOptions(): Promise<{ value: string; label: string; code?: string; name?: string }[]> {
+  public async getCustomerOptions(): Promise<{ value: string; label: string; code?: string; name?: string; phone?: string; email?: string; id?: number | string }[]> {
     try {
-      const items = await this.getAllItems<any>(ENV_TSS_CUSTOMERS_LIST_TITLE || "TSS_Customers", {
-        select: ["Id", "Title", "CustomerCode", "IsActive"],
+      const custItems = await this.getAllItems<any>(ENV_TSS_CUSTOMERS_LIST_TITLE || "TSS_Customers", {
+        select: ["Id", "Title", "CustomerCode", "CustomerName", "CustomerPhone", "CustomerEmail", "IsActive"],
       });
-      if (items && items.length > 0) {
-        return items
-          .filter((item) => item.IsActive !== false)
+      if (custItems && custItems.length > 0) {
+        return custItems
+          .filter((item) => item.IsActive !== false && item.IsActive !== "Inactive" && item.IsActive !== "Ngưng hoạt động")
           .map((item) => {
-            const key = item.CustomerCode || item.Title;
-            const label = item.Title;
+            const code = item.CustomerCode || item.Title;
+            const name = item.CustomerName || item.Title;
+            const key = code;
             return { 
               value: key, 
-              label: key && key !== label ? `${key} - ${label}` : label || key,
-              code: key,
-              name: label
+              label: code && code !== name ? `${code} - ${name}` : name || code,
+              code: code,
+              name: name,
+              phone: item.CustomerPhone || "",
+              email: item.CustomerEmail || "",
+              id: item.Id,
             };
           });
       }
+
+      // Fallback: extract unique customers from TSS_Projects if TSS_Customers is empty
+      const projectOpts = await this.getProjectOptions();
+      const uniqueCustomersMap = new Map<string, { value: string; label: string; code?: string; name?: string; phone?: string; email?: string; id?: number | string }>();
+
+      projectOpts.forEach((p) => {
+        const custCode = p.customerCode || (p.customerId ? String(p.customerId) : "");
+        if (!custCode) return;
+
+        const code = String(custCode).trim();
+        const name = p.customerName || code;
+        const label = code && code !== name ? `${code} - ${name}` : name || code;
+
+        const normKey = String(code).toLowerCase();
+        if (!uniqueCustomersMap.has(normKey)) {
+          uniqueCustomersMap.set(normKey, {
+            value: code,
+            label,
+            code,
+            name,
+            phone: "",
+            email: "",
+            id: p.customerId,
+          });
+        }
+      });
+
+      return Array.from(uniqueCustomersMap.values());
     } catch (error) {
       console.error("[TSS Customers Fetch Error]:", error);
-      throw error;
     }
     return [];
   }
@@ -216,5 +257,30 @@ export default class CatalogLookupRepository extends ListRepository {
       { value: "SOUTH", label: "SOUTH - Miền Nam", code: "SOUTH", name: "Miền Nam" },
       { value: "ALL", label: "ALL - Toàn quốc", code: "ALL", name: "Toàn quốc" },
     ];
+  }
+
+  public async getAssetOptions(): Promise<{ value: string; label: string; serial?: string; name?: string; code?: string }[]> {
+    try {
+      const items = await this.getAllItems<any>("TSS_Devices", {
+        select: ["Id", "Title", "DeviceCode", "DeviceName", "SerialNumber"],
+      });
+      if (items && items.length > 0) {
+        return items.map((item) => {
+          const code = item.DeviceCode || item.Title;
+          const name = item.DeviceName || item.Title;
+          const serial = item.SerialNumber || "";
+          return {
+            value: String(item.Id),
+            label: `${code ? `${code} - ` : ""}${name}${serial ? ` (SN: ${serial})` : ""}`,
+            code,
+            serial,
+            name,
+          };
+        });
+      }
+    } catch {
+      // ignore
+    }
+    return [];
   }
 }

@@ -100,16 +100,6 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                   <Icon iconName={iconName} className={styles.sourceIcon} />
                   <span>{item.source}</span>
                 </div>
-                <span
-                  className={styles.severityTag}
-                  style={{
-                    backgroundColor: severityInfo.bg,
-                    color: severityInfo.color,
-                    borderColor: severityInfo.border,
-                  }}
-                >
-                  {item.level || severityInfo.label}
-                </span>
               </div>
 
               <div className={styles.cardMainContent}>
@@ -123,7 +113,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                 <div className={styles.cardMeta}>
                   <div className={styles.senderInfo}>
                     <Icon iconName="Contact" className={styles.metaIcon} />
-                    <span>{item.senderName}{item.senderEmail ? ` (${item.senderEmail})` : ""}</span>
+                    <span>{item.senderName}{item.senderEmail ? ` (${item.senderEmail})` : ""}{item.senderPhone ? ` - SĐT: ${item.senderPhone}` : ""}</span>
                   </div>
                   <div className={styles.timeInfo}>
                     <Icon iconName="Clock" className={styles.metaIcon} />

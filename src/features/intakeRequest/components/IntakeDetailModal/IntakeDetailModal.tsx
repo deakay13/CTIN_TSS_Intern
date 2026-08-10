@@ -9,9 +9,13 @@ import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { useIntakeAccess } from "../IntakeAccessContext";
 import styles from "./IntakeDetailModal.module.scss";
 
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import CatalogLookupRepository from "@features/supportCatalog/repositories/CatalogLookupRepository";
+
 export interface IIntakeDetailModalProps {
   isOpen: boolean;
   onClose(): void;
+  context?: WebPartContext;
   item?: IIntakeRequest;
   onCreateTicket?(item: IIntakeRequest): void;
   onOpenConvert?(item: IIntakeRequest): void;
@@ -24,6 +28,7 @@ export interface IIntakeDetailModalProps {
 export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   isOpen,
   onClose,
+  context,
   item,
   onCreateTicket,
   onOpenConvert,
@@ -33,8 +38,83 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   isLoading,
 }) => {
   const [previewImage, setPreviewImage] = React.useState<string | null>(null);
+  const [mappedCustomer, setMappedCustomer] = React.useState<string>("");
+  const [mappedProject, setMappedProject] = React.useState<string>("");
+  const [mappedDevice, setMappedDevice] = React.useState<string>("");
 
   const { access } = useIntakeAccess();
+
+  React.useEffect(() => {
+    if (isOpen && item) {
+      setMappedCustomer("");
+      setMappedProject("");
+      setMappedDevice("");
+
+      if (context) {
+        const lookupRepo = new CatalogLookupRepository(context);
+
+        lookupRepo.getCustomerOptions().then((custs) => {
+          if (custs && custs.length > 0) {
+            const found = custs.find((c) => {
+              if (item.suggestedCustomerId && (c.value === String(item.suggestedCustomerId) || c.code === String(item.suggestedCustomerId))) return true;
+              if (item.senderEmail && c.email && c.email.toLowerCase().trim() === item.senderEmail.toLowerCase().trim()) return true;
+              if (item.senderName && c.name && c.name.toLowerCase().trim() === item.senderName.toLowerCase().trim()) return true;
+              return false;
+            });
+            if (found) {
+              setMappedCustomer(found.label);
+            } else if (item.suggestedCustomerId) {
+              setMappedCustomer(`Khách hàng #${item.suggestedCustomerId}`);
+            }
+          } else if (item.suggestedCustomerId) {
+            setMappedCustomer(`Khách hàng #${item.suggestedCustomerId}`);
+          }
+        }).catch(() => {
+          if (item.suggestedCustomerId) setMappedCustomer(`Khách hàng #${item.suggestedCustomerId}`);
+        });
+
+        lookupRepo.getProjectOptions().then((projs) => {
+          if (projs && projs.length > 0) {
+            const found = projs.find((p) => {
+              if (item.suggestedProjectId && (p.value === String(item.suggestedProjectId) || p.code === String(item.suggestedProjectId))) return true;
+              return false;
+            });
+            if (found) {
+              setMappedProject(found.label);
+            } else if (item.suggestedProjectId) {
+              setMappedProject(`Dự án #${item.suggestedProjectId}`);
+            }
+          } else if (item.suggestedProjectId) {
+            setMappedProject(`Dự án #${item.suggestedProjectId}`);
+          }
+        }).catch(() => {
+          if (item.suggestedProjectId) setMappedProject(`Dự án #${item.suggestedProjectId}`);
+        });
+
+        lookupRepo.getAssetOptions().then((assets) => {
+          if (assets && assets.length > 0) {
+            const found = assets.find((a) => {
+              if (item.suggestedSerial && (a.serial === item.suggestedSerial || a.code === item.suggestedSerial || a.value === item.suggestedSerial)) return true;
+              return false;
+            });
+            if (found) {
+              setMappedDevice(found.label);
+            } else if (item.suggestedSerial) {
+              setMappedDevice(`Thiết bị (Serial: ${item.suggestedSerial})`);
+            }
+          } else if (item.suggestedSerial) {
+            setMappedDevice(`Thiết bị (Serial: ${item.suggestedSerial})`);
+          }
+        }).catch(() => {
+          if (item.suggestedSerial) setMappedDevice(`Thiết bị (Serial: ${item.suggestedSerial})`);
+        });
+      } else {
+        if (item.suggestedCustomerId) setMappedCustomer(`Khách hàng #${item.suggestedCustomerId}`);
+        if (item.suggestedProjectId) setMappedProject(`Dự án #${item.suggestedProjectId}`);
+        if (item.suggestedSerial) setMappedDevice(`Serial ${item.suggestedSerial}`);
+      }
+    }
+  }, [isOpen, item, context]);
 
   if (!item) return null;
 
@@ -159,21 +239,6 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           </div>
           <div className={styles.metaItem}>
             <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <Icon iconName="Warning" style={{ fontSize: 14, color: "#0078d4" }} /> MỨC ĐỘ:
-            </span>
-            <span className={styles.metaValue}>
-              {(() => {
-                const val = String(item.level || item.severityCode || "").trim();
-                if (/P1|critical|svrt-04|svrt4/i.test(val)) return "P1 (Critical)";
-                if (/P2|high|svrt-03|svrt3/i.test(val)) return "P2 (High)";
-                if (/P3|medium|svrt-02|svrt2/i.test(val)) return "P3 (Medium)";
-                if (/P4|low|svrt-01|svrt1/i.test(val)) return "P4 (Low)";
-                return item.level || "P3 (Medium)";
-              })()}
-            </span>
-          </div>
-          <div className={styles.metaItem}>
-            <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <Icon iconName="SkypeCircleCheck" style={{ fontSize: 14, color: "#0078d4" }} /> TRẠNG THÁI:
             </span>
             <span className={styles.metaValue}><strong>{item.status}</strong></span>
@@ -200,11 +265,43 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
             <Icon iconName="Contact" className={styles.icon} />
             <span>{item.senderName}</span>
           </div>
-          <div className={styles.infoRow}>
-            <Icon iconName="Mail" className={styles.icon} />
-            <a href={`mailto:${item.senderEmail}`}>{item.senderEmail}</a>
-          </div>
+          {item.senderEmail && (
+            <div className={styles.infoRow}>
+              <Icon iconName="Mail" className={styles.icon} />
+              <a href={`mailto:${item.senderEmail}`}>{item.senderEmail}</a>
+            </div>
+          )}
+          {item.senderPhone && (
+            <div className={styles.infoRow}>
+              <Icon iconName="Phone" className={styles.icon} />
+              <a href={`tel:${item.senderPhone}`}>{item.senderPhone}</a>
+            </div>
+          )}
         </div>
+
+        {(mappedCustomer || mappedProject || mappedDevice) && (
+          <div className={styles.section}>
+            <h4 className={styles.sectionTitle}>Thông tin liên kết hệ thống (Tự động map)</h4>
+            {mappedCustomer && (
+              <div className={styles.infoRow}>
+                <Icon iconName="Org" className={styles.icon} style={{ color: "#0078d4" }} />
+                <span><strong>Khách hàng:</strong> {mappedCustomer}</span>
+              </div>
+            )}
+            {mappedProject && (
+              <div className={styles.infoRow}>
+                <Icon iconName="ProjectCollection" className={styles.icon} style={{ color: "#0078d4" }} />
+                <span><strong>Dự án:</strong> {mappedProject}</span>
+              </div>
+            )}
+            {mappedDevice && (
+              <div className={styles.infoRow}>
+                <Icon iconName="Devices3" className={styles.icon} style={{ color: "#0078d4" }} />
+                <span><strong>Thiết bị / Tài sản:</strong> {mappedDevice}</span>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className={styles.section}>
           <h4 className={styles.sectionTitle}>Nội dung yêu cầu tiếp nhận</h4>

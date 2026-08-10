@@ -77,7 +77,7 @@ export default class IntakeService {
     });
 
     const defaultOperationalNotifs = [
-      "Thông báo: Tổng đài Hotline 1900-xxxx hỗ trợ 24/7 đang vận hành ổn định.",
+      "Thông báo: Tổng đài Hotline hỗ trợ 24/7 đang vận hành ổn định.",
       "Lịch bảo trì: Nâng cấp đường truyền Leased Line Datacenter vào 23:00 hôm nay.",
       "Quy trình nghiệp vụ: Đã cập nhật biểu mẫu RMA đổi trả thiết bị viễn thông Cisco/Fortinet.",
       "Tích hợp hệ thống: Kênh MS Teams Bot & Zalo OA đã hoàn tất đồng bộ với bộ phận HTKT.",
@@ -287,9 +287,13 @@ export default class IntakeService {
         SenderEmail: payload.senderEmail || "",
         Note: payload.note || "",
       };
-      if (payload.level) {
-        const severityId = await this.queryRepo.getSeverityIdByLevel(payload.level);
-        if (severityId !== undefined) updatePayload.SeverityIdId = severityId;
+      if (payload.suggestedCustomerId) {
+        const custId = Number(payload.suggestedCustomerId);
+        if (!isNaN(custId)) updatePayload.SuggestedCustomerIdId = custId;
+      }
+      if (payload.suggestedProjectId) {
+        const projId = Number(payload.suggestedProjectId);
+        if (!isNaN(projId)) updatePayload.SuggestedProjectIdId = projId;
       }
       if (payload.sourceReferenceUrl) {
         updatePayload.SourceReferenceUrl = { Url: payload.sourceReferenceUrl, Description: "Reference URL" };

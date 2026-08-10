@@ -39,6 +39,8 @@ export default class SupportCategoryManagementService {
         ...draft,
         code,
         name,
+        phone: draft.phone ? draft.phone.trim() : undefined,
+        email: draft.email ? draft.email.trim() : undefined,
         region: draft.region.trim(),
         serviceGroup: draft.serviceGroup.trim(),
         isActive,

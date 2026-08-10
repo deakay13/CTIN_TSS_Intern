@@ -22,7 +22,7 @@ interface IChannelStat {
 export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
   activeAlerts,
   activeNotifications = [
-    "Thông báo: Tổng đài Hotline 1900-xxxx hỗ trợ 24/7 đang vận hành ổn định.",
+    "Thông báo: Tổng đài Hotline hỗ trợ 24/7 đang vận hành ổn định.",
     "Lịch bảo trì: Nâng cấp đường truyền Leased Line Datacenter vào 23:00 hôm nay.",
     "Quy trình nghiệp vụ: Đã cập nhật biểu mẫu RMA đổi trả thiết bị viễn thông Cisco/Fortinet.",
     "Tích hợp hệ thống: Kênh MS Teams Bot & Zalo OA đã hoàn tất đồng bộ với bộ phận HTKT.",

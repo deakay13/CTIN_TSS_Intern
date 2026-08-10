@@ -11,49 +11,65 @@ import type { TicketSeverity, TicketSource } from "@features/supportCore";
 
 import type { IIntakeUpdatePayload, IIntakeRequest, IIntakeAttachment } from "../../models/IIntakeRequest";
 import styles from "./IntakeEditModal.module.scss";
+import FeatureDropdownField2 from "@features/supportCatalog/components/FeatureDropdownField2";
+
+
+import CatalogLookupRepository from "@features/supportCatalog/repositories/CatalogLookupRepository";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 export interface IIntakeEditModalProps {
   isOpen: boolean;
   onClose: () => void;
+  context?: WebPartContext;
   item?: IIntakeRequest;
   onUpdate(payload: IIntakeUpdatePayload): Promise<void>;
 }
 
 const SOURCE_OPTIONS: IDropdownOption[] = [
-  { value: "Hotline", label: "Cuộc gọi Hotline (1900-xxxx)" },
-  { value: "Chat", label: "Live Chat Trực tuyến" },
-  { value: "Zalo", label: "Zalo OA Doanh nghiệp" },
-  { value: "Teams", label: "MS Teams Support" },
-  { value: "Email", label: "Email Tiếp nhận trực tiếp" },
-  { value: "Portal", label: "Portal Web" },
-];
-
-const LEVEL_OPTIONS: IDropdownOption[] = [
-  { value: "Critical", label: "Critical (Khẩn cấp)" },
-  { value: "High", label: "High (Cao)" },
-  { value: "Medium", label: "Medium (Trung bình)" },
-  { value: "Low", label: "Low (Thấp)" },
+  { value: "Hotline", label: "Cuộc gọi hotline" },
+  { value: "Email", label: "Email" },
 ];
 
 export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
   isOpen,
   onClose,
+  context,
   item,
   onUpdate,
 }) => {
   const [source, setSource] = React.useState<TicketSource>("Hotline");
   const [senderName, setSenderName] = React.useState("");
   const [senderEmail, setSenderEmail] = React.useState("");
+  const [senderPhone, setSenderPhone] = React.useState("");
   const [subject, setSubject] = React.useState("");
   const [content, setContent] = React.useState("");
-  const [level, setLevel] = React.useState<string>("Medium");
   const [sourceReferenceUrl, setSourceReferenceUrl] = React.useState("");
   const [note, setNote] = React.useState("");
+
+  const [selectedCustomerKey, setSelectedCustomerKey] = React.useState("");
+  const [customerOptions, setCustomerOptions] = React.useState<{ value: string; label: string; code?: string; name?: string; phone?: string; email?: string; id?: number | string }[]>([]);
+
+  const [selectedProjectKey, setSelectedProjectKey] = React.useState("");
+  const [projectOptions, setProjectOptions] = React.useState<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string }[]>([]);
 
   const [existingAttachments, setExistingAttachments] = React.useState<readonly IIntakeAttachment[]>([]);
   const [deletedAttachmentNames, setDeletedAttachmentNames] = React.useState<string[]>([]);
   const [newAttachments, setNewAttachments] = React.useState<{ fileName: string; fileUrl: string; isImage?: boolean; file?: File }[]>([]);
   const [isDragging, setIsDragging] = React.useState(false);
+  const lastDerivedNameRef = React.useRef("");
+
+  const handleEmailChange = (val: string) => {
+    setSenderEmail(val);
+    const trimmed = val.trim();
+    if (trimmed.includes("@")) {
+      const emailPrefix = trimmed.split("@")[0].trim();
+      if (emailPrefix && (!senderName.trim() || senderName === lastDerivedNameRef.current)) {
+        setSenderName(emailPrefix);
+        lastDerivedNameRef.current = emailPrefix;
+      }
+    }
+  };
+
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -65,13 +81,32 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
   const ALLOWED_EXTENSIONS = /\.(png|jpe?g|gif|webp|svg|pdf|doc|docx|xls|xlsx|txt|zip|rar)$/i;
 
   React.useEffect(() => {
+    if (isOpen) {
+      const lookupRepo = new CatalogLookupRepository(context);
+      lookupRepo
+        .getCustomerOptions()
+        .then((opts) => {
+          if (opts) setCustomerOptions(opts);
+        })
+        .catch(() => {});
+
+      lookupRepo
+        .getProjectOptions()
+        .then((opts) => {
+          if (opts) setProjectOptions(opts);
+        })
+        .catch(() => {});
+    }
+
     if (isOpen && item) {
-      setSource((item.source as TicketSource) || "Portal");
+      setSource((item.source as TicketSource) || "Hotline");
       setSenderName(item.senderName || "");
       setSenderEmail(item.senderEmail || "");
+      setSenderPhone(item.senderPhone || "");
+      setSelectedCustomerKey(item.suggestedCustomerId ? String(item.suggestedCustomerId) : "");
+      setSelectedProjectKey(item.suggestedProjectId ? String(item.suggestedProjectId) : "");
       setSubject(item.subject || "");
       setContent(item.content || item.bodyOriginal || "");
-      setLevel(item.level || "Medium");
       setSourceReferenceUrl(item.sourceReferenceUrl || "");
       setNote(item.note || "");
       setExistingAttachments(item.attachments || []);
@@ -79,7 +114,103 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
       setNewAttachments([]);
       setErrorMsg(undefined);
     }
-  }, [isOpen, item]);
+  }, [isOpen, item, context]);
+
+  const isMatch = (a?: string | number, b?: string | number): boolean => {
+    if (a === undefined || a === null || b === undefined || b === null) return false;
+    const strA = String(a).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const strB = String(b).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (!strA || !strB) return false;
+    return strA === strB;
+  };
+
+  const getMatchedProjectsForCustomer = (cust: any, valKey?: string) => {
+    if (!cust && !valKey) return [];
+    const prefix = valKey && valKey.includes("-") ? valKey.split("-")[0].trim() : undefined;
+    const searchKeys = [
+      cust?.value,
+      cust?.code,
+      cust?.name,
+      cust?.label,
+      cust?.id,
+      valKey,
+      prefix,
+    ].filter((v) => v !== undefined && v !== null && String(v).trim() !== "");
+
+    return projectOptions.filter((p) => {
+      const projKeys = [p.customerId, p.customerCode, p.customerName].filter(
+        (v) => v !== undefined && v !== null && String(v).trim() !== ""
+      );
+      return searchKeys.some((sKey) => projKeys.some((pKey) => isMatch(pKey, sKey)));
+    });
+  };
+
+  const filteredProjectOptions = React.useMemo(() => {
+    if (!selectedCustomerKey) return projectOptions;
+    const cust = customerOptions.find(
+      (c) =>
+        isMatch(c.value, selectedCustomerKey) ||
+        isMatch(c.code, selectedCustomerKey) ||
+        isMatch(c.name, selectedCustomerKey) ||
+        isMatch(c.label, selectedCustomerKey) ||
+        isMatch(c.id, selectedCustomerKey)
+    );
+
+    const matched = getMatchedProjectsForCustomer(cust, selectedCustomerKey);
+    return matched.length > 0 ? matched : projectOptions;
+  }, [selectedCustomerKey, customerOptions, projectOptions]);
+
+  const handleCustomerSelect = (val: string) => {
+    setSelectedCustomerKey(val);
+    const foundCust = customerOptions.find(
+      (c) =>
+        isMatch(c.value, val) ||
+        isMatch(c.code, val) ||
+        isMatch(c.name, val) ||
+        isMatch(c.label, val) ||
+        isMatch(c.id, val)
+    );
+    if (foundCust) {
+      if (foundCust.email) setSenderEmail(foundCust.email);
+      if (foundCust.phone) setSenderPhone(foundCust.phone);
+    }
+
+    const matched = getMatchedProjectsForCustomer(foundCust, val);
+
+    if (matched.length === 1) {
+      setSelectedProjectKey(matched[0].value);
+    } else {
+      const isCurrentInMatched = matched.some((p) => isMatch(p.value, selectedProjectKey));
+      if (!val || !isCurrentInMatched) {
+        setSelectedProjectKey("");
+      }
+    }
+  };
+
+  const handleProjectSelect = (val: string) => {
+    setSelectedProjectKey(val);
+    const foundProj = projectOptions.find(
+      (p) => isMatch(p.value, val) || isMatch(p.code, val) || isMatch(p.name, val) || isMatch(p.label, val)
+    );
+    if (foundProj) {
+      const matchedCust = customerOptions.find((c) => {
+        return (
+          isMatch(c.id, foundProj.customerId) ||
+          isMatch(c.code, foundProj.customerCode) ||
+          isMatch(c.value, foundProj.customerCode) ||
+          isMatch(c.name, foundProj.customerName) ||
+          isMatch(c.label, foundProj.customerName)
+        );
+      });
+      if (matchedCust) {
+        setSelectedCustomerKey(matchedCust.value);
+        if (matchedCust.email) setSenderEmail(matchedCust.email);
+        if (matchedCust.phone) setSenderPhone(matchedCust.phone);
+      } else if (foundProj.customerCode || foundProj.customerName) {
+        setSelectedCustomerKey(foundProj.customerCode || foundProj.customerName || "");
+      }
+    }
+  };
 
   const handleProcessFiles = (files: File[]) => {
     const validFiles: { fileName: string; fileUrl: string; isImage?: boolean; file?: File }[] = [];
@@ -144,7 +275,11 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
       setErrorMsg("Họ tên người gửi không được vượt quá 100 ký tự.");
       return;
     }
-    if (senderEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail.trim())) {
+    if (!senderEmail.trim()) {
+      setErrorMsg("Vui lòng nhập Email người gửi.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail.trim())) {
       setErrorMsg("Email người gửi không đúng định dạng.");
       return;
     }
@@ -174,9 +309,11 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
         source,
         senderName: senderName.trim(),
         senderEmail: senderEmail.trim() || undefined,
+        senderPhone: senderPhone.trim() || undefined,
+        suggestedCustomerId: selectedCustomerKey || undefined,
+        suggestedProjectId: selectedProjectKey || undefined,
         subject: subject.trim(),
         content: content.trim(),
-        level,
         sourceReferenceUrl: sourceReferenceUrl.trim() || undefined,
         note: note.trim() || undefined,
         attachments: newAttachments.length > 0 ? newAttachments : undefined,
@@ -231,19 +368,33 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
             label="Kênh tiếp nhận"
             value={source}
             options={SOURCE_OPTIONS}
-            onChange={(val) => setSource((val as TicketSource) || "Portal")}
-            required
-          />
-          <DropdownField
-            label="Mức độ nghiêm trọng"
-            value={level}
-            options={LEVEL_OPTIONS}
-            onChange={(val) => setLevel((val as string) || "Medium")}
+            onChange={(val) => setSource((val as TicketSource) || "Hotline")}
             required
           />
         </div>
 
         <div className={styles.rowTwoCols}>
+          <FeatureDropdownField2
+            label="Khách hàng (TSS_Customers)"
+            searchable
+            allowFreeForm
+            value={selectedCustomerKey}
+            options={customerOptions}
+            onChange={handleCustomerSelect}
+            placeholder="Chọn Khách hàng..."
+          />
+          <FeatureDropdownField2
+            label="Dự án (TSS_Projects)"
+            searchable
+            allowFreeForm
+            value={selectedProjectKey}
+            options={filteredProjectOptions}
+            onChange={handleProjectSelect}
+            placeholder={!selectedCustomerKey ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
+          />
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
           <CustomTextField
             label="Họ và tên người gọi / người gửi"
             value={senderName}
@@ -253,7 +404,13 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
           <CustomTextField
             label="Email người gửi"
             value={senderEmail}
-            onChange={(val: string) => setSenderEmail(val)}
+            onChange={(val: string) => handleEmailChange(val)}
+            required
+          />
+          <CustomTextField
+            label="Số điện thoại"
+            value={senderPhone}
+            onChange={(val: string) => setSenderPhone(val)}
           />
         </div>
 

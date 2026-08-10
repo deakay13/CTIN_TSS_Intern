@@ -41,6 +41,8 @@ export interface ISupportCategoriesPageProps {
 interface ICategoryFormValues {
   code: string;
   name: string;
+  phone: string;
+  email: string;
   region: string;
   serviceGroup: string;
   isActive: boolean;
@@ -49,6 +51,8 @@ interface ICategoryFormValues {
 const EMPTY_DRAFT: ICategoryFormValues = {
   code: "",
   name: "",
+  phone: "",
+  email: "",
   region: "Toàn quốc",
   serviceGroup: "Warranty",
   isActive: true,
@@ -90,7 +94,9 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
       const matchSearch =
         !searchTerm.trim() ||
         category.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        category.code.toLowerCase().includes(searchTerm.toLowerCase());
+        category.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (!!category.phone && category.phone.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (!!category.email && category.email.toLowerCase().includes(searchTerm.toLowerCase()));
 
       const matchRegion = isRegionMatch(category.region, selectedRegion);
 
@@ -125,6 +131,20 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
       width: "220px",
       sortAccessor: (item) => item.name,
       render: (item) => item.name,
+    },
+    {
+      id: "phone",
+      title: "Số điện thoại",
+      width: "140px",
+      sortAccessor: (item) => item.phone || "",
+      render: (item) => item.phone || "—",
+    },
+    {
+      id: "email",
+      title: "Email",
+      width: "180px",
+      sortAccessor: (item) => item.email || "",
+      render: (item) => item.email || "—",
     },
     {
       id: "region",
@@ -393,6 +413,8 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
         const saved = await vm.save({
           code: row.code || "",
           name: row.name || "",
+          phone: row.phone || row.customerPhone || "",
+          email: row.email || row.customerEmail || "",
           region: row.region || "Toàn quốc",
           serviceGroup: row.serviceGroup || "Warranty",
           isActive: row.status ? row.status.toLowerCase() === "hoạt động" : true,
@@ -469,6 +491,8 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
         {
           code: cleanCode,
           name: draft.name.trim(),
+          phone: draft.phone.trim() || undefined,
+          email: draft.email.trim() || undefined,
           region: draft.region,
           serviceGroup: draft.serviceGroup.trim() || undefined,
           isActive: draft.isActive,
@@ -490,6 +514,8 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
     setDraft({
       code: category.code,
       name: category.name,
+      phone: category.phone || "",
+      email: category.email || "",
       region: category.region || "Toàn quốc",
       serviceGroup: category.serviceGroup || "Warranty",
       isActive: category.isActive,
@@ -511,7 +537,9 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
       const matchSearch =
         !debouncedSearchTerm.trim() ||
         category.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        category.code.toLowerCase().includes(debouncedSearchTerm.toLowerCase());
+        category.code.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        (!!category.phone && category.phone.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
+        (!!category.email && category.email.toLowerCase().includes(debouncedSearchTerm.toLowerCase()));
 
       const matchRegion = isRegionMatch(category.region, selectedRegion);
 
@@ -546,6 +574,20 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
       width: "220px",
       sortAccessor: (item) => item.name,
       render: (item) => item.name,
+    },
+    {
+      id: "phone",
+      title: "Số điện thoại",
+      width: "140px",
+      sortAccessor: (item) => item.phone || "",
+      render: (item) => item.phone || "—",
+    },
+    {
+      id: "email",
+      title: "Email",
+      width: "180px",
+      sortAccessor: (item) => item.email || "",
+      render: (item) => item.email || "—",
     },
     {
       id: "region",
@@ -944,6 +986,18 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
               value={draft.name}
               placeholder="VD: Tập đoàn VNPT hoặc Tổng Công ty Viễn thông Mobifone"
               onChange={(val) => setDraft((curr) => ({ ...curr, name: val }))}
+            />
+            <CustomTextField
+              label="Số điện thoại"
+              value={draft.phone}
+              placeholder="VD: 0901234567"
+              onChange={(val) => setDraft((curr) => ({ ...curr, phone: val }))}
+            />
+            <CustomTextField
+              label="Email"
+              value={draft.email}
+              placeholder="VD: contact@vnpt.vn"
+              onChange={(val) => setDraft((curr) => ({ ...curr, email: val }))}
             />
             <FeatureDropdownField
               label="Khu vực"

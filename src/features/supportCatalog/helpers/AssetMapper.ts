@@ -16,6 +16,9 @@ export class AssetMapper {
         ? projObj.Id || 0
         : 0;
 
+    const projectName = typeof projObj === "object" && projObj ? projObj.ProjectName || projObj.Title : undefined;
+    const projectCode = typeof projObj === "object" && projObj ? projObj.ProjectCode || projObj.Title : undefined;
+
     const custObj = item.CustomerId || item.Customer;
     const customerName = typeof custObj === "object" && custObj ? custObj.Title || custObj.CustomerName : undefined;
 
@@ -80,6 +83,8 @@ export class AssetMapper {
       assetType: typeof item.DeviceType === "string" ? item.DeviceType : "Switch",
       techGroup: typeof item.TechnologyGroup === "string" ? item.TechnologyGroup : undefined,
       supportProjectId,
+      projectName,
+      projectCode,
       customerName,
       serialNumber: typeof item.SerialNumberNormalized === "string" ? item.SerialNumberNormalized : "",
       vendorName,

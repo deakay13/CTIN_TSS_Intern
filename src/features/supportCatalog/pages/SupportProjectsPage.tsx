@@ -65,6 +65,23 @@ const EMPTY_DRAFT: IProjectFormValues = {
   status: "Active",
 };
 
+const normalizeSearchText = (str?: string): string => {
+  if (!str) return "";
+  return str
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .trim();
+};
+
+const matchesSearch = (text?: string, term?: string): boolean => {
+  if (!term || !term.trim()) return true;
+  if (!text) return false;
+  return normalizeSearchText(text).includes(normalizeSearchText(term));
+};
+
 const parseDateFilter = (val?: string): Date | null => {
   if (!val || !val.trim()) return null;
   if (val.includes("/")) {
@@ -117,12 +134,15 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
 
   const filteredProjects = React.useMemo(() => {
     return projects.filter((project) => {
+      const term = searchTerm.trim();
       const matchSearch =
-        !searchTerm.trim() ||
-        project.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        project.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (project.projectName && project.projectName.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (project.supportTeam && project.supportTeam.toLowerCase().includes(searchTerm.toLowerCase()));
+        !term ||
+        matchesSearch(project.code, term) ||
+        matchesSearch(project.projectName, term) ||
+        matchesSearch(project.customerName, term) ||
+        matchesSearch(project.owningRegion, term) ||
+        matchesSearch(project.slaPolicy, term) ||
+        matchesSearch(project.supportTeam, term);
 
       const matchRegion = isRegionMatch(project.owningRegion, selectedRegion);
 
@@ -443,6 +463,11 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
     [catalog, service]
   );
   const vm = useCatalogEditorVM(editor);
+
+  const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"]);
+  const [dynamicSlaOptions, setDynamicSlaOptions] = React.useState<{ value: string; label: string }[]>([]);
+  const [dynamicSupportTeamOptions, setDynamicSupportTeamOptions] = React.useState<{ value: string; label: string }[]>([]);
+  const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
 
   const [draft, setDraft] = React.useState<IProjectFormValues>(EMPTY_DRAFT);
   const [editingId, setEditingId] = React.useState<number>();
@@ -824,12 +849,26 @@ const parseExcelDate = (val: any): Date => {
 
   const filteredProjects = React.useMemo(() => {
     return vm.records.filter((project) => {
+      const term = debouncedSearchTerm.trim();
+      const resolvedCustomer = (dynamicCategories || []).find(
+        (c) =>
+          String(c.id) === project.customerName ||
+          (c.code && c.code.toLowerCase() === project.customerName.toLowerCase()) ||
+          (c.name && c.name.toLowerCase() === project.customerName.toLowerCase())
+      );
+      const custName = resolvedCustomer ? resolvedCustomer.name : project.customerName;
+      const custCode = resolvedCustomer ? resolvedCustomer.code : "";
+
       const matchSearch =
-        !debouncedSearchTerm.trim() ||
-        project.customerName.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        project.code.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        (project.projectName && project.projectName.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
-        (project.supportTeam && project.supportTeam.toLowerCase().includes(debouncedSearchTerm.toLowerCase()));
+        !term ||
+        matchesSearch(project.code, term) ||
+        matchesSearch(project.projectName, term) ||
+        matchesSearch(project.customerName, term) ||
+        matchesSearch(custName, term) ||
+        matchesSearch(custCode, term) ||
+        matchesSearch(project.owningRegion, term) ||
+        matchesSearch(project.slaPolicy, term) ||
+        matchesSearch(project.supportTeam, term);
 
       const matchRegion = isRegionMatch(project.owningRegion, selectedRegion);
 
@@ -866,7 +905,7 @@ const parseExcelDate = (val: any): Date => {
 
       return matchSearch && matchRegion && matchSla && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [vm.records, debouncedSearchTerm, selectedRegion, selectedSla, selectedStatus, startDate, endDate]);
+  }, [vm.records, debouncedSearchTerm, selectedRegion, selectedSla, selectedStatus, startDate, endDate, dynamicCategories]);
 
   const projectPagination = usePagination(filteredProjects, 10);
 
@@ -1000,11 +1039,6 @@ const parseExcelDate = (val: any): Date => {
       ),
     } as Column<ISupportProject>] : []),
   ];
-
-  const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"]);
-  const [dynamicSlaOptions, setDynamicSlaOptions] = React.useState<{ value: string; label: string }[]>([]);
-  const [dynamicSupportTeamOptions, setDynamicSupportTeamOptions] = React.useState<{ value: string; label: string }[]>([]);
-  const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
 
   React.useEffect(() => {
     let isMounted = true;

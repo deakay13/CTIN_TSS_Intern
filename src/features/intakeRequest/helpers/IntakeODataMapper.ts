@@ -107,6 +107,7 @@ export class IntakeODataMapper {
 
       const senderNameVal = this.sanitizeText(item.SenderName) || "Khách hàng Hotline/Chat";
       const senderEmailVal = String(item.SenderEmail || "").trim();
+      const senderPhoneVal = String(item.SenderPhone || item.CustomerPhone || item.Phone || "").trim();
       const rejectVal = item.RejectionReason ? this.sanitizeText(item.RejectionReason) : undefined;
       const noteVal = item.Note ? this.sanitizeText(item.Note) : undefined;
 
@@ -142,6 +143,7 @@ export class IntakeODataMapper {
         contentHash: item.ContentHash ? String(item.ContentHash) : undefined,
         senderName: senderNameVal,
         senderEmail: senderEmailVal,
+        senderPhone: senderPhoneVal || undefined,
         subject: subjectVal,
         bodyOriginal: rawBody,
         content: cleanBody,
