@@ -13,7 +13,10 @@ import type { EffectiveDataScopeExpression } from "@features/supportAccess/domai
 import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
 import type { ITicketActor, ITicketQueryInput, ITicketQueryPage, ITicketReadModel, TktStatus } from "../../contracts/ITicketContracts";
 import type { IAuthorizedTicketQueryGateway } from "../../contracts/ITicketDependencyGateways";
-import { TICKET_PERMISSION_ACTION_CODES } from "../../contracts/TicketAuthorization";
+import {
+  TICKET_PERMISSION_ACTION_CODES,
+  hasAllTicketRegionScope,
+} from "../../contracts/TicketAuthorization";
 import { mapSharePointTicket, STANDARD_TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, type TicketListItem } from "./TicketSharePointMapper";
 import { SharePointTicketAccessGateway } from "./SharePointTicketAccessGateway";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
@@ -120,6 +123,7 @@ implements IAuthorizedTicketQueryGateway {
 
   private async authorizationFilter(scope: EffectiveDataScopeExpression, actorEmail: string): Promise<string | undefined> {
     if (scope.all || scope.isSystemAdmin) return `${TICKET_FIELDS.id} gt 0`;
+    if (hasAllTicketRegionScope(scope)) return `${TICKET_FIELDS.customerLookupId} gt 0`;
     const [customerIds, regionCustomerIds, projectIds, teamIds, participantTicketIds] = await Promise.all([
       this.resolveIds(ENV_TSS_CUSTOMERS_LIST_TITLE, "CustomerCode", scope.keyedScopes.Customer || []),
       this.resolveIds(ENV_TSS_CUSTOMERS_LIST_TITLE, "Region", scope.keyedScopes.Region || []),

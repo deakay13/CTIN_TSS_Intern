@@ -66,6 +66,18 @@ describe("ReportDataScopeQueryPolicy", () => {
     expect(participantScope.loadActiveTicketIds).not.toHaveBeenCalled();
   });
 
+  it("treats Region All as every configured region without promoting it to an All grant", async () => {
+    const policy = new ReportDataScopeQueryPolicy();
+
+    await expect(policy.forScope(scope({ regions: ["All"] }), options)).resolves.toEqual({
+      all: false,
+      customerIds: [11, 12],
+      projectIds: [],
+      teamIds: [],
+      participantTicketIds: [],
+    });
+  });
+
   it("fails closed for a participant grant without a verified provider or an empty effective scope", async () => {
     await expect(new ReportDataScopeQueryPolicy().forScope(
       scope({ participating: true }), options,
