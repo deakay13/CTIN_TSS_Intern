@@ -71,14 +71,12 @@ export default class SupportProjectRepository extends ListRepository {
           "ServiceStartDate",
           "ServiceEndDate",
           "CustomerId/Id",
-          "CustomerId/Title",
           "CustomerId/CustomerName",
           "CustomerId/CustomerCode",
           "SlaDefinitionId/Id",
           "SlaDefinitionId/Title",
           "SlaDefinitionId/SlaCode",
           "SupportTeamId/Id",
-          "SupportTeamId/Title",
           "SupportTeamId/TeamName",
           "SupportTeamId/TeamCode",
           "Status",
@@ -87,8 +85,33 @@ export default class SupportProjectRepository extends ListRepository {
         orderBy: [{ field: "ProjectCode", ascending: true }],
       });
     } catch (err) {
-      console.error("[SupportProjectRepository] Failed to fetch projects with full select. Original error:", err);
-      // Removed the fallback query that lacks $select, as it violates SharePoint rules and causes a secondary 400 Bad Request error.
+      console.warn("[SupportProjectRepository] Failed to fetch projects with full select. Retrying without orderBy.", err);
+      try {
+        items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
+          select: [
+            "Id",
+            "Title",
+            "ProjectCode",
+            "ProjectName",
+            "Region",
+            "ServiceStartDate",
+            "ServiceEndDate",
+            "CustomerId/Id",
+            "CustomerId/CustomerName",
+            "CustomerIdId",
+            "SlaDefinitionId/Id",
+            "SlaDefinitionId/Title",
+            "SlaDefinitionIdId",
+            "SupportTeamId/Id",
+            "SupportTeamId/TeamName",
+            "SupportTeamIdId",
+            "Status",
+          ],
+          expand: ["CustomerId", "SlaDefinitionId", "SupportTeamId"],
+        });
+      } catch (err2) {
+        console.warn("[SupportProjectRepository] Fallback also failed.", err2);
+      }
     }
 
     return items.map((item) => SupportProjectMapper.mapProject(item, slaDict, teamDict));

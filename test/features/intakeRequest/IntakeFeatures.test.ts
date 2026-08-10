@@ -67,7 +67,7 @@ describe("Intake Request Feature - Unit Tests", () => {
     }): { isValid: boolean; error?: string } => {
       if (!payload.customerId) return { isValid: false, error: "Vui lòng chọn Khách hàng." };
       if (!payload.projectId) return { isValid: false, error: "Vui lòng chọn Dự án hỗ trợ." };
-      if (!payload.level) return { isValid: false, error: "Vui lòng chọn Mức độ ưu tiên." };
+      if (!payload.level) return { isValid: false, error: "Vui lòng chọn Mức độ nghiêm trọng." };
       if (!payload.summary || !payload.summary.trim()) return { isValid: false, error: "Vui lòng nhập Tiêu đề Ticket." };
       return { isValid: true };
     };
@@ -76,7 +76,7 @@ describe("Intake Request Feature - Unit Tests", () => {
       const invalidPayload = { customerId: "1", projectId: "1" };
       const res = validateConversionPayload(invalidPayload);
       expect(res.isValid).toBe(false);
-      expect(res.error).toBe("Vui lòng chọn Mức độ ưu tiên.");
+      expect(res.error).toBe("Vui lòng chọn Mức độ nghiêm trọng.");
     });
 
     it("allows conversion when all mandatory fields are valid", () => {

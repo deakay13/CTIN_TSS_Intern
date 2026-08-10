@@ -22,8 +22,8 @@ const OPEN_ENDED_EFFECTIVE_TO = "9999-12-31T23:59:59Z";
 
 /** Uses verified lookup internal names from TSS_ProjectSLAMappings. */
 export default class ProjectSlaMappingRepository
-extends ListRepository
-implements ISlaProjectMappingAdministrationRepository {
+  extends ListRepository
+  implements ISlaProjectMappingAdministrationRepository {
   public constructor(context: WebPartContext) { super(context, ENV_TSS_TARGET_SITE_URL); }
 
   public async getAll(): Promise<readonly ISlaProjectSlaMapping[]> {

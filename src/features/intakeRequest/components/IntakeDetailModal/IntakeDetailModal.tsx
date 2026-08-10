@@ -6,6 +6,7 @@ import InlineAlert, { type InlineAlertType } from "@core/ui/InlineAlert/InlineAl
 import SidePanel from "@core/ui/SidePanel/SidePanel";
 
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
+import { useIntakeAccess } from "../IntakeAccessContext";
 import styles from "./IntakeDetailModal.module.scss";
 
 export interface IIntakeDetailModalProps {
@@ -33,12 +34,14 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
 }) => {
   const [previewImage, setPreviewImage] = React.useState<string | null>(null);
 
+  const { access } = useIntakeAccess();
+
   if (!item) return null;
 
-  const hasConvertBtn = !!onCreateTicket && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected";
-  const hasRejectBtn = !!onOpenReject && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected" && item.status !== "Duplicate";
-  const hasEditBtn = !!onOpenEdit && item.status === "InReview";
-  const hasAcknowledgeBtn = item.status === "New" && !!onAcknowledge;
+  const hasConvertBtn = access.can('intake.convert') && !!onCreateTicket && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected";
+  const hasRejectBtn = access.can('intake.reject') && !!onOpenReject && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected" && item.status !== "Duplicate";
+  const hasEditBtn = access.can('intake.review') && !!onOpenEdit && item.status === "InReview";
+  const hasAcknowledgeBtn = access.can('intake.confirm') && item.status === "New" && !!onAcknowledge;
 
   const hasAnyFooterAction = hasConvertBtn || hasRejectBtn || hasEditBtn || hasAcknowledgeBtn;
 

@@ -276,7 +276,7 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
 
   return (
     <PageLayout
-      title="Dự Án"
+      title="Hỗ trợ dự án"
       description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
     >
       {/* Summary Cards Grid */}
@@ -462,47 +462,6 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
     return mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_MANAGE);
   }, [mdmAccess]);
 
-  const handleActivateProject = async (item: ISupportProject) => {
-    try {
-      const draft: ISupportProjectDraft = {
-        code: item.code,
-        projectName: item.projectName,
-        customerName: item.customerName || "",
-        owningRegion: item.owningRegion,
-        customerServiceStartAt: item.customerServiceStartAt,
-        customerServiceEndAt: item.customerServiceEndAt,
-        slaPolicy: item.slaPolicy || "",
-        supportTeam: item.supportTeam || "",
-        isActive: true,
-        status: "Active",
-      };
-      await service.save(draft, item.id);
-      vm.reload();
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleDeactivateProject = async (item: ISupportProject) => {
-    try {
-      const draft: ISupportProjectDraft = {
-        code: item.code,
-        projectName: item.projectName,
-        customerName: item.customerName || "",
-        owningRegion: item.owningRegion,
-        customerServiceStartAt: item.customerServiceStartAt,
-        customerServiceEndAt: item.customerServiceEndAt,
-        slaPolicy: item.slaPolicy || "",
-        supportTeam: item.supportTeam || "",
-        isActive: false,
-        status: "Inactive",
-      };
-      await service.save(draft, item.id);
-      vm.reload();
-    } catch (e) {
-      console.error(e);
-    }
-  };
 
 const parseExcelDate = (val: any): Date => {
   if (!val) return new Date();
@@ -1035,18 +994,6 @@ const parseExcelDate = (val: any): Date => {
                 iconName: "Edit",
                 onClick: () => openModal(item),
               }] : []),
-              ...(!item.isActive && hasManageRole ? [{
-                key: "activate",
-                text: "Kích hoạt",
-                iconName: "Play",
-                onClick: () => { void handleActivateProject(item); },
-              }] : []),
-              ...(item.isActive && hasManageRole ? [{
-                key: "deactivate",
-                text: "Ngưng kích hoạt",
-                iconName: "Pause",
-                onClick: () => { void handleDeactivateProject(item); },
-              }] : []),
             ]}
           />
         </div>
@@ -1226,7 +1173,7 @@ const parseExcelDate = (val: any): Date => {
 
   return (
     <PageLayout
-      title="Dự Án"
+      title="Hỗ trợ dự án"
       description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
     >
       {/* Summary Cards Grid */}

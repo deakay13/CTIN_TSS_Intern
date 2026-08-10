@@ -1,10 +1,10 @@
 
 require("./IntakePage.module.css");
 const styles = {
-  actionHeaderGroup: 'actionHeaderGroup_5a6b7820',
-  dashboardGrid: 'dashboardGrid_5a6b7820',
-  mainColumn: 'mainColumn_5a6b7820',
-  sideColumn: 'sideColumn_5a6b7820'
+  actionHeaderGroup: 'actionHeaderGroup_086ea794',
+  dashboardGrid: 'dashboardGrid_086ea794',
+  mainColumn: 'mainColumn_086ea794',
+  sideColumn: 'sideColumn_086ea794'
 };
 
 export default styles;
