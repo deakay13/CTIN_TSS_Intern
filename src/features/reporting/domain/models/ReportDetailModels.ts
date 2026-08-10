@@ -36,6 +36,7 @@ export interface IReportDrilldownRow {
   readonly projectName?: string;
   readonly assigneeEmail?: string;
   readonly slaStatus?: ReportSlaStatus;
+  readonly ticketType?: string;
 }
 
 export interface IReportSlaRiskRow extends IReportDrilldownRow {

@@ -165,8 +165,28 @@ export class ReportRuntimeAccessResolver {
       decisions[action] = { action, allowed: scope.fingerprint !== "denied", scope };
     }
     const snapshot: IReportAuthorizationSnapshot = { principalEmail, decisions };
+
+    const tktSupportEngineerActions = REPORT_PERMISSION_ACTION_CODE_LIST.filter(action => {
+      const grants = snapshot.decisions[action]?.scope?.grants || [];
+      return grants.some(g => g.permissionSetCode === "TKT_SUPPORT_ENGINEER" && g.scopeType === "Region" && g.keys.indexOf("All") >= 0);
+    });
+    console.log(JSON.stringify({
+      event: "TSS_REP_PERMISSION_CHECK",
+      timestamp: new Date().toISOString(),
+      principalEmail: snapshot.principalEmail,
+      teamKeys: teams.map((team) => team.key),
+      tktSupportEngineerActions,
+      decisions: REPORT_PERMISSION_ACTION_CODE_LIST.map((action) => {
+        const decision = snapshot.decisions[action];
+        return {
+          action,
+          allowed: decision.allowed,
+          scope: decision.scope,
+        };
+      }),
+    }, null, 2));
+
     const shareGrants = snapshot.decisions["report.saved_view.share"].scope.grants;
-    console.log("DEBUG: snapshot.decisions['report.saved_view.share'].scope.grants =", JSON.stringify(shareGrants, null, 2));
     const sharedScopeOptions = snapshot.decisions["report.saved_view.share"].allowed
       ? await this.sharedScopeOptionFactory.createMany(shareGrants)
       : [];

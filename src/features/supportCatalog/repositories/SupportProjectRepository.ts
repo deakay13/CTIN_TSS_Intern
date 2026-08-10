@@ -68,42 +68,27 @@ export default class SupportProjectRepository extends ListRepository {
           "ProjectCode",
           "ProjectName",
           "Region",
-          "OwningRegion",
-          "RegionName",
           "ServiceStartDate",
           "ServiceEndDate",
           "CustomerId/Id",
           "CustomerId/Title",
           "CustomerId/CustomerName",
           "CustomerId/CustomerCode",
-          "CustomerIdId",
-          "CustomerName",
           "SlaDefinitionId/Id",
           "SlaDefinitionId/Title",
           "SlaDefinitionId/SlaCode",
-          "SlaDefinitionIdId",
-          "SlaDefinition",
-          "SlaPolicy",
           "SupportTeamId/Id",
           "SupportTeamId/Title",
           "SupportTeamId/TeamName",
           "SupportTeamId/TeamCode",
-          "SupportTeamIdId",
-          "SupportTeam",
-          "Team",
           "Status",
         ],
         expand: ["CustomerId", "SlaDefinitionId", "SupportTeamId"],
         orderBy: [{ field: "ProjectCode", ascending: true }],
       });
     } catch (err) {
-      try {
-        items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
-          expand: ["CustomerId", "SlaDefinitionId", "SupportTeamId"],
-        });
-      } catch (err2) {
-        console.warn("[SupportProjectRepository] Fallback also failed.", err2);
-      }
+      console.error("[SupportProjectRepository] Failed to fetch projects with full select. Original error:", err);
+      // Removed the fallback query that lacks $select, as it violates SharePoint rules and causes a secondary 400 Bad Request error.
     }
 
     return items.map((item) => SupportProjectMapper.mapProject(item, slaDict, teamDict));

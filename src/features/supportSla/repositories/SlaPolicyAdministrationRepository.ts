@@ -406,12 +406,11 @@ implements ISlaPolicyAdministrationRepository {
       ? value.Level || value.SeverityCode || value.Title
       : undefined;
     const id = this.lookupId(value);
-    if (
-      id !== undefined &&
-      typeof code === "string" &&
-      TICKET_SEVERITIES.indexOf(code as TicketSeverity) >= 0
-    ) {
-      return { id, level: code as TicketSeverity };
+    if (id !== undefined) {
+      if (typeof code === "string" && TICKET_SEVERITIES.indexOf(code as TicketSeverity) >= 0) {
+        return { id, level: code as TicketSeverity };
+      }
+      return { id, level: "UNKNOWN" as TicketSeverity };
     }
     throw new Error("SLA definition has an invalid SeverityId lookup.");
   }

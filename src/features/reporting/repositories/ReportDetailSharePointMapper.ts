@@ -46,6 +46,7 @@ export class ReportDetailSharePointMapper {
       projectName: this.optionalText(project.ProjectName),
       assigneeEmail,
       slaStatus: state?.slaStatus ?? this.optionalChoice(row.SlaStatus, SLA_STATUSES),
+      ticketType: this.optionalText(row.TicketType),
     };
   }
 
