@@ -120,11 +120,15 @@ export default class CatalogLookupRepository extends ListRepository {
   public async getProjectOptions(): Promise<{ value: string; label: string; code?: string; name?: string }[]> {
     try {
       const items = await this.getAllItems<any>(ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects", {
-        select: ["Id", "Title", "ProjectCode", "IsActive"],
+        select: ["Id", "Title", "ProjectCode", "Status"],
       });
       if (items && items.length > 0) {
         return items
-          .filter((item) => item.IsActive !== false)
+          .filter((item) => {
+            if (item.Status === undefined) return true; // If Status is not set, assume active
+            const status = String(item.Status).toLowerCase();
+            return status.includes("active") || status.includes("hoạt động") || status.includes("đang triển khai");
+          })
           .map((item) => {
             const key = item.ProjectCode || item.Title;
             const label = item.Title;
@@ -136,8 +140,9 @@ export default class CatalogLookupRepository extends ListRepository {
             };
           });
       }
-    } catch {
-      // ignore
+    } catch (error) {
+      console.error("[TSS Projects Fetch Error]:", error);
+      throw error;
     }
     return [];
   }
@@ -161,8 +166,9 @@ export default class CatalogLookupRepository extends ListRepository {
             };
           });
       }
-    } catch {
-      // ignore
+    } catch (error) {
+      console.error("[TSS Customers Fetch Error]:", error);
+      throw error;
     }
     return [];
   }
@@ -184,8 +190,9 @@ export default class CatalogLookupRepository extends ListRepository {
           };
         });
       }
-    } catch {
-      // ignore
+    } catch (error) {
+      console.error("[TSS Severity Fetch Error]:", error);
+      throw error;
     }
     return [];
   }

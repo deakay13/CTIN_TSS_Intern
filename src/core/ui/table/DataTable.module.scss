@@ -3,7 +3,6 @@
   overflow: auto;
   flex: 1;
   min-height: 0;
-  margin-top: 8px;
   position: relative;
   /* Context for sticky */
   overscroll-behavior: contain; // Prevent iOS rubber-band when table scroll hits edges
@@ -68,8 +67,8 @@
 .table th,
 .table td {
   padding: 10px 12px;
-  border-bottom: 1px solid #eaeaea;
-  border-right: 1px solid #eaeaea;
+  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #f1f5f9;
   text-align: left;
   white-space: normal;
   word-break: break-word;
@@ -77,7 +76,7 @@
   vertical-align: top;
 
   &:first-child {
-    border-left: 1px solid #e1e1e1;
+    border-left: none;
   }
 
   &:last-child {

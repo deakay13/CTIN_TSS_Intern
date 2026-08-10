@@ -3,6 +3,7 @@ import {
   Panel,
   PanelType,
   SearchBox,
+  ISearchBoxStyles,
   Dropdown,
   IDropdownOption,
   PrimaryButton,
@@ -30,36 +31,53 @@ export interface IHrmSyncPanelProps {
   onSuggestRbac?: (email: string, roleCode: string) => void;
 }
 
-
-
-const SEARCH_BOX_STYLES = {
+const SEARCH_BOX_STYLES: ISearchBoxStyles = {
   root: {
-    borderRadius: '6px',
+    borderRadius: '8px',
     border: '1px solid #cbd5e1',
-    height: '38px',
+    height: '36px',
     backgroundColor: '#ffffff',
-    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
-    transition: 'all 0.15s ease-in-out',
+    boxShadow: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
+    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
     selectors: {
       ':hover': {
-        borderColor: '#94a3b8',
+        borderColor: '#0078d4',
+        boxShadow: '0 2px 4px -1px rgba(0, 120, 212, 0.1)',
       },
       ':focus-within': {
         borderColor: '#0078d4',
-        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+        boxShadow: '0 0 0 3px rgba(0, 120, 212, 0.16)',
       },
       '::after': {
-        borderRadius: '6px',
-        borderWidth: '2px',
+        display: 'none',
+      },
+    },
+  },
+  field: {
+    fontSize: '13.5px',
+    color: '#1e293b',
+    selectors: {
+      '::placeholder': {
+        color: '#94a3b8',
+        opacity: 1,
       },
     },
   },
   iconContainer: {
     color: '#0078d4',
+    fontSize: '15px',
   },
-  input: {
-    fontSize: '13px',
-    color: '#0f172a',
+  clearButton: {
+    selectors: {
+      '.ms-Button': {
+        color: '#94a3b8',
+      },
+      '.ms-Button:hover': {
+        color: '#e11d48',
+        backgroundColor: '#ffe4e6',
+        borderRadius: '4px',
+      },
+    },
   },
 };
 

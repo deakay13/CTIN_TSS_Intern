@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Dropdown, IDropdownOption, IDropdownStyles } from "@fluentui/react";
 import { useIsMobile } from "@core/hooks";
 import { MobilePaginationControls } from "../paginationmobile";
 import styles from "./Pagination.module.scss";
@@ -23,7 +24,7 @@ export interface IPaginationResult<T> {
 
 export function usePagination<T>(
   items: T[],
-  initialPageSize: number = 20,
+  initialPageSize: number = 10,
   dependencies: any[] = [],
 ): IPaginationResult<T> {
   const [currentPage, setCurrentPage] = React.useState(1);
@@ -88,8 +89,36 @@ export interface ICursorPaginationControlsProps {
   unit?: string;
 }
 
+const DROPDOWN_STYLES: Partial<IDropdownStyles> = {
+  root: { width: 72, display: 'inline-block' },
+  title: {
+    height: '28px',
+    lineHeight: '26px',
+    fontSize: '12px',
+    fontWeight: '500',
+    borderRadius: '6px',
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#ffffff',
+    color: '#334155',
+    padding: '0 24px 0 8px',
+  },
+  caretDownWrapper: { height: '26px', lineHeight: '26px', right: 6, color: '#64748b' },
+  dropdownItem: { fontSize: '12px', minHeight: '32px', height: '32px', lineHeight: '32px' },
+  dropdownItemSelected: { fontSize: '12px', minHeight: '32px', height: '32px', lineHeight: '32px', backgroundColor: '#f1f5f9', color: '#0078d4', fontWeight: '600' },
+  callout: { borderRadius: '6px', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)', border: '1px solid #e2e8f0' },
+};
+
 export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPaginationControlsProps> = (props) => {
   const isMobile = useIsMobile();
+
+  const customPageSizeOptions = (props.mode === "cursor" ? props.pageSizeOptions : props.pageSizeOptions) || [10, 20, 50, 100];
+  const dropdownOptions: IDropdownOption[] = React.useMemo(() => {
+    const sizes = Array.from(new Set([...customPageSizeOptions, props.pageSize])).sort((a, b) => a - b);
+    return sizes.map((size) => ({
+      key: size,
+      text: String(size),
+    }));
+  }, [customPageSizeOptions, props.pageSize]);
 
   if (props.mode === "cursor") {
     const {
@@ -102,7 +131,6 @@ export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPagi
       onPrevious,
       onNext,
       onPageSizeChange,
-      pageSizeOptions = [10, 20, 50],
       className,
       unit = "dòng",
     } = props;
@@ -143,16 +171,14 @@ export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPagi
         </div>
 
         <div className={styles.pageSizeSelector}>
-          <label>Số dòng:
-            <select
-              aria-label="Số dòng mỗi trang"
-              className={styles.pageSizeSelect}
-              onChange={(event) => onPageSizeChange(Number(event.target.value))}
-              value={pageSize}
-            >
-              {Array.from(new Set([...pageSizeOptions, pageSize])).map((size) => <option key={size} value={size}>{size}</option>)}
-            </select>
-          </label>
+          <label>Số dòng:</label>
+          <Dropdown
+            ariaLabel="Số dòng mỗi trang"
+            selectedKey={pageSize}
+            options={dropdownOptions}
+            onChange={(_, option) => option && onPageSizeChange(Number(option.key))}
+            styles={DROPDOWN_STYLES}
+          />
         </div>
       </div>
     );
@@ -227,17 +253,13 @@ export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPagi
 
       <div className={styles.pageSizeSelector}>
         <label>Số dòng:</label>
-        <select
-          value={pageSize}
-          onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          className={styles.pageSizeSelect}
-        >
-          {Array.from(new Set([...pageSizeOptions, pageSize])).sort((a, b) => a - b).map((size) => (
-            <option key={size} value={size}>
-              {size}
-            </option>
-          ))}
-        </select>
+        <Dropdown
+          ariaLabel="Số dòng mỗi trang"
+          selectedKey={pageSize}
+          options={dropdownOptions}
+          onChange={(_, option) => option && onPageSizeChange(Number(option.key))}
+          styles={DROPDOWN_STYLES}
+        />
       </div>
     </div>
   );

@@ -3,11 +3,9 @@ import {
   SearchBox,
   Dropdown,
   IDropdownOption,
+  ISearchBoxStyles,
   PrimaryButton,
   DefaultButton,
-  DetailsList,
-  SelectionMode,
-  IColumn,
   Spinner,
   SpinnerSize,
   Icon,
@@ -15,10 +13,10 @@ import {
 } from '@fluentui/react';
 import { TssEmployeeViewModel } from '../viewModels/TssEmployeeViewModel';
 import { ITssEmployee } from '../../domain/models';
-import { TSS_ROLES } from '../../constants';
 import { HrmSyncPanel } from './HrmSyncPanel';
 import { useIsMobile } from '@core/hooks';
 import { useToast } from '@core/ui/Toast';
+import { DataTable, Column } from '@core/ui';
 import { TssEmployeeCardList } from './TssEmployeeCardList';
 import type { PermissionSet, PermissionAssignment } from '../../../supportAccess/domain/models';
 
@@ -33,6 +31,56 @@ const STATUS_OPTIONS: IDropdownOption[] = [
   { key: 'Active', text: 'Hoạt động' },
   { key: 'Inactive', text: 'Ngừng hoạt động' },
 ];
+
+const SEARCH_BOX_STYLES: ISearchBoxStyles = {
+  root: {
+    borderRadius: '8px',
+    border: '1px solid #cbd5e1',
+    height: '36px',
+    backgroundColor: '#ffffff',
+    boxShadow: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
+    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+    selectors: {
+      ':hover': {
+        borderColor: '#0078d4',
+        boxShadow: '0 2px 4px -1px rgba(0, 120, 212, 0.1)',
+      },
+      ':focus-within': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 3px rgba(0, 120, 212, 0.16)',
+      },
+      '::after': {
+        display: 'none',
+      },
+    },
+  },
+  field: {
+    fontSize: '13.5px',
+    color: '#1e293b',
+    selectors: {
+      '::placeholder': {
+        color: '#94a3b8',
+        opacity: 1,
+      },
+    },
+  },
+  iconContainer: {
+    color: '#0078d4',
+    fontSize: '15px',
+  },
+  clearButton: {
+    selectors: {
+      '.ms-Button': {
+        color: '#94a3b8',
+      },
+      '.ms-Button:hover': {
+        color: '#e11d48',
+        backgroundColor: '#ffe4e6',
+        borderRadius: '4px',
+      },
+    },
+  },
+};
 
 const SPIN_ANIMATION_STYLE = `
 @keyframes tssSpin {
@@ -86,6 +134,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
 
   const handleSearchChange = (_: unknown, newValue?: string) => {
     viewModel.setSearchQuery(newValue || '');
+    setCurrentPage(1);
     forceUpdate();
   };
 
@@ -93,6 +142,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
   const handleStatusChange = (_: unknown, option?: IDropdownOption) => {
     if (option) {
       viewModel.setStatusFilter(String(option.key));
+      setCurrentPage(1);
       forceUpdate();
     }
   };
@@ -146,16 +196,13 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
 
 
 
-  const columns: IColumn[] = React.useMemo(
+  const columns: Column<ITssEmployee>[] = React.useMemo(
     () => [
       {
-        key: 'employeeId',
-        name: 'Mã NV',
-        fieldName: 'employeeId',
-        minWidth: 85,
-        maxWidth: 105,
-        isResizable: true,
-        onRender: (item: ITssEmployee) => (
+        id: 'employeeId',
+        title: 'Mã NV',
+        width: '90px',
+        render: (item: ITssEmployee) => (
           <span
             style={{
               fontFamily: 'Segoe UI, monospace',
@@ -172,64 +219,54 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         ),
       },
       {
-        key: 'displayName',
-        name: 'Họ và tên',
-        fieldName: 'displayName',
-        minWidth: 150,
-        maxWidth: 200,
-        isResizable: true,
-        onRender: (item: ITssEmployee) => (
-          <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px' }}>
-            {item.displayName}
-          </span>
+        id: 'employeeInfo',
+        title: 'Nhân viên',
+        width: '220px',
+        render: (item: ITssEmployee) => (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px', lineHeight: '1.3' }}>
+              {item.displayName || '---'}
+            </span>
+            {item.email && (
+              <span style={{ color: '#64748b', fontSize: '12px', lineHeight: '1.3' }}>
+                {item.email}
+              </span>
+            )}
+          </div>
         ),
       },
       {
-        key: 'email',
-        name: 'Email',
-        fieldName: 'email',
-        minWidth: 160,
-        maxWidth: 210,
-        isResizable: true,
-        onRender: (item: ITssEmployee) => (
-          <span style={{ color: '#64748b', fontSize: '13px' }}>
-            {item.email}
-          </span>
-        ),
-      },
-      {
-        key: 'jobTitle',
-        name: 'Chức danh',
-        fieldName: 'jobTitle',
-        minWidth: 140,
-        maxWidth: 180,
-        isResizable: true,
-        onRender: (item: ITssEmployee) => (
+        id: 'jobTitle',
+        title: 'Chức danh',
+        width: '150px',
+        render: (item: ITssEmployee) => (
           <span style={{ color: '#334155', fontSize: '13px' }}>
             {item.jobTitle || '---'}
           </span>
         ),
       },
       {
-        key: 'departmentName',
-        name: 'Phòng ban',
-        fieldName: 'departmentName',
-        minWidth: 140,
-        maxWidth: 190,
-        isResizable: true,
-        onRender: (item: ITssEmployee) => (
-          <span style={{ color: '#475569', fontSize: '13px', fontWeight: 500 }}>
-            {item.departmentName || '---'}
-          </span>
+        id: 'departmentInfo',
+        title: 'Phòng ban',
+        width: '180px',
+        render: (item: ITssEmployee) => (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <span style={{ color: '#0f172a', fontSize: '13px', fontWeight: 500, lineHeight: '1.3' }}>
+              {item.departmentName || '---'}
+            </span>
+            {item.departmentId && item.departmentId !== item.departmentName && (
+              <span style={{ color: '#64748b', fontSize: '12px', lineHeight: '1.3' }}>
+                {item.departmentId}
+              </span>
+            )}
+          </div>
         ),
       },
-
       {
-        key: 'status',
-        name: 'Trạng thái',
-        minWidth: 110,
-        maxWidth: 130,
-        onRender: (item: ITssEmployee) => {
+        id: 'status',
+        title: 'Trạng thái',
+        width: '130px',
+        render: (item: ITssEmployee) => {
           const isActive = item.status === 'Active';
           return (
             <span
@@ -260,11 +297,11 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         },
       },
       {
-        key: 'actions',
-        name: 'Thao tác',
-        minWidth: 130,
-        maxWidth: 150,
-        onRender: (item: ITssEmployee) => {
+        id: 'actions',
+        title: 'Thao tác',
+        width: '140px',
+        sticky: 'right',
+        render: (item: ITssEmployee) => {
           const isActive = item.status === 'Active';
           const targetId = item.id || item.employeeId;
           const isToggling = viewModel.togglingEmployeeId === targetId;
@@ -318,6 +355,15 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
     ],
     [handleToggleStatus, viewModel.togglingEmployeeId]
   );
+
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(10);
+
+  const totalPages = Math.max(1, Math.ceil(viewModel.filteredEmployees.length / pageSize));
+  const paginatedEmployees = React.useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return viewModel.filteredEmployees.slice(start, start + pageSize);
+  }, [viewModel.filteredEmployees, currentPage, pageSize]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -373,6 +419,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
             placeholder="Tìm theo Mã NV, Họ tên..."
             value={viewModel.searchQuery}
             onChange={handleSearchChange}
+            styles={SEARCH_BOX_STYLES}
           />
         </div>
 
@@ -383,42 +430,44 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
             options={STATUS_OPTIONS}
             onChange={handleStatusChange}
             styles={{
-              root: { height: '34px' },
-              title: { height: '34px', lineHeight: '32px', borderRadius: '6px', borderColor: '#cbd5e1' },
+              root: { height: '36px' },
+              title: {
+                height: '36px',
+                lineHeight: '34px',
+                borderRadius: '8px',
+                borderColor: '#cbd5e1',
+                fontSize: '13.5px',
+                color: '#1e293b',
+                boxShadow: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
+                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                selectors: {
+                  ':hover': {
+                    borderColor: '#0078d4',
+                  },
+                },
+              },
+              caretDownWrapper: {
+                height: '34px',
+                lineHeight: '34px',
+                color: '#0078d4',
+              },
             }}
           />
         </div>
       </Stack>
 
       {/* Data Table */}
-      {viewModel.isLoading ? (
-        <div style={{ padding: '40px 0', textAlign: 'center' }}>
-          <Spinner size={SpinnerSize.large} label="Đang tải danh sách nhân sự TSS..." />
-        </div>
-      ) : viewModel.filteredEmployees.length === 0 ? (
-        <div
-          style={{
-            textAlign: 'center',
-            padding: '40px 20px',
-            backgroundColor: '#f8fafc',
-            borderRadius: '8px',
-            border: '1px dashed #cbd5e1',
-            color: '#64748b',
-          }}
-        >
-          <Icon iconName="ContactList" style={{ fontSize: '32px', color: '#94a3b8', marginBottom: '8px' }} />
-          <div style={{ fontSize: '14px', fontWeight: 600, color: '#334155' }}>Không tìm thấy nhân sự TSS nào</div>
-          <div style={{ fontSize: '12px', marginTop: '4px' }}>Thử thay đổi từ khóa tìm kiếm hoặc mở "Phân bổ Nhân sự mới" từ HRM.</div>
-        </div>
-      ) : isMobile ? (
+      {isMobile ? (
         <TssEmployeeCardList employees={viewModel.filteredEmployees} />
       ) : (
-        <div className="custom-scrollbar" style={{ borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-          <DetailsList
+        <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
+          <DataTable
             items={viewModel.filteredEmployees}
             columns={columns}
-            selectionMode={SelectionMode.none}
-            isHeaderVisible={true}
+            loading={viewModel.isLoading}
+            scrollMode="page"
+            showPagination={true}
+            pageSize={10}
           />
         </div>
       )}

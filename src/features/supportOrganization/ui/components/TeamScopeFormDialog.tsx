@@ -11,6 +11,7 @@ import {
   Icon,
   ComboBox,
   IComboBoxOption,
+  IComboBoxStyles,
   Spinner,
   SpinnerSize,
 } from '@fluentui/react';
@@ -119,6 +120,48 @@ const FORM_DROPDOWN_STYLES = {
   },
   dropdownOptionText: {
     fontSize: '13px',
+  },
+};
+
+const SCOPE_ICON_MAP: Record<ScopeType, string> = {
+  Project: 'ProjectCollection',
+  Customer: 'Contact',
+  Technology: 'Code',
+  Region: 'Globe',
+  SLA: 'Clock',
+  Severity: 'Warning',
+  Default: 'ShieldAlert',
+};
+
+const FORM_COMBO_BOX_STYLES: Partial<IComboBoxStyles> = {
+  root: {
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    height: '36px',
+    backgroundColor: '#ffffff',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#0078d4',
+        backgroundColor: '#f8fafc',
+      },
+      ':focus-within': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+      },
+    },
+  },
+  input: {
+    height: '34px',
+    fontSize: '13px',
+    color: '#374151',
+    backgroundColor: 'transparent',
+  },
+  callout: {
+    borderRadius: '8px',
+    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.12)',
+    border: '1px solid #e2e8f0',
   },
 };
 
@@ -306,9 +349,12 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
               aria-label="Mã giá trị phạm vi"
               label="Mã giá trị"
               required
-              allowFreeform={false}
+              allowFreeform={true}
               autoComplete="on"
               options={options}
+              useComboBoxAsMenuWidth={true}
+              calloutProps={{ calloutMaxHeight: 280, directionalHintFixed: true }}
+              styles={FORM_COMBO_BOX_STYLES}
               selectedKey={scopeValueKey || undefined}
               errorMessage={scopeValueError}
               placeholder={isLoading ? "Đang tải dữ liệu..." : PLACEHOLDER_BY_SCOPE[scopeType]}
@@ -329,24 +375,34 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
               onRenderOption={(option) => {
                 if (!option) return null;
                 const { code, name } = option.data || { code: option.text, name: '' };
-                
+                const iconName = SCOPE_ICON_MAP[scopeType];
+
                 return (
-                  <Stack style={{ padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
-                    <div style={{ fontWeight: 600, fontSize: '13px', color: '#1f2937' }}>
-                      {code}
-                    </div>
-                    {name && name !== code && (
-                      <div style={{ 
-                        fontSize: '11.5px', 
-                        color: '#6b7280', 
-                        whiteSpace: 'nowrap', 
-                        overflow: 'hidden', 
-                        textOverflow: 'ellipsis',
-                        maxWidth: '100%' 
-                      }}>
-                        {name}
-                      </div>
+                  <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 10 }} style={{ padding: '6px 0', width: '100%' }}>
+                    {iconName && (
+                      <Icon
+                        iconName={iconName}
+                        style={{ fontSize: 14, color: '#0078d4', flexShrink: 0 }}
+                      />
                     )}
+                    <Stack tokens={{ childrenGap: 1 }} style={{ flexGrow: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '13px', color: '#0f172a', lineHeight: '18px' }}>
+                        {code}
+                      </div>
+                      {name && name !== code && (
+                        <div style={{ 
+                          fontSize: '11.5px', 
+                          color: '#64748b', 
+                          lineHeight: '15px',
+                          whiteSpace: 'nowrap', 
+                          overflow: 'hidden', 
+                          textOverflow: 'ellipsis',
+                          maxWidth: '100%' 
+                        }}>
+                          {name}
+                        </div>
+                      )}
+                    </Stack>
                   </Stack>
                 );
               }}

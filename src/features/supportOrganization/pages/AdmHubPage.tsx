@@ -216,6 +216,18 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     }));
   }, [teamVM, refreshTrigger]);
 
+  const resolvePrincipalName = React.useCallback((key: string, type: string) => {
+    if (type === "User" && dynamicUserSuggestions) {
+      const match = dynamicUserSuggestions.find((s) => s.key === key);
+      return match ? match.name : undefined;
+    }
+    if (type === "SupportTeam" && dynamicTeamSuggestions) {
+      const match = dynamicTeamSuggestions.find((s) => s.key === key);
+      return match ? match.name : undefined;
+    }
+    return undefined;
+  }, [dynamicUserSuggestions, dynamicTeamSuggestions]);
+
   const reloadTeamSuggestions = React.useCallback(async (): Promise<void> => {
     setTeamSuggestionState("loading");
     await teamVM.loadData();
@@ -456,17 +468,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
               <PermissionAssignmentListTable
                 assignments={assignmentVM.assignments}
                 isLoading={assignmentVM.isLoading}
-                resolvePrincipalName={(key, type) => {
-                  if (type === "User" && dynamicUserSuggestions) {
-                    const match = dynamicUserSuggestions.find((s) => s.key === key);
-                    return match ? match.name : undefined;
-                  }
-                  if (type === "SupportTeam" && dynamicTeamSuggestions) {
-                    const match = dynamicTeamSuggestions.find((s) => s.key === key);
-                    return match ? match.name : undefined;
-                  }
-                  return undefined;
-                }}
+                resolvePrincipalName={resolvePrincipalName}
                 onViewScope={handleOpenDataScopePreview}
                 onEdit={(item) => {
                   assignmentVM.openEditDialog(item);
@@ -557,6 +559,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           defaultTestUserEmail={previewViewerEmail}
           focusTarget={dataScopePreviewFocusTarget.current}
           previewService={dataScopePreviewService}
+          resolvePrincipalName={resolvePrincipalName}
         />}
         {access.canPreviewPermissions && <PermissionPreviewPanel
           isOpen={isPermissionPanelOpen}

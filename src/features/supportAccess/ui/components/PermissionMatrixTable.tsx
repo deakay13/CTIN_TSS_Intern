@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { DefaultButton, DetailsList, DetailsListLayoutMode, IColumn, Icon, SelectionMode, Stack } from '@fluentui/react';
-import type { IPermissionPreviewResult, IPermissionPreviewRow } from '../../domain/models';
+import { IPermissionPreviewRow, IPermissionPreviewResult } from '../../domain/models';
 import { PermissionPreviewSourceDrawer } from './PermissionPreviewSourceDrawer';
+import { PaginationControls } from '@core/ui';
 
 export interface IPermissionMatrixTableProps {
   result: IPermissionPreviewResult | null;
@@ -24,7 +25,15 @@ const decisionStyle = (decision: IPermissionPreviewRow['decision']): React.CSSPr
 
 export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ result }) => {
   const [selectedRow, setSelectedRow] = React.useState<IPermissionPreviewRow | null>(null);
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(10);
+  
   const rows = result?.rows || [];
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [rows.length]);
+
   const columns: IColumn[] = [
     { key: 'action', name: 'Mã hành động', fieldName: 'actionCode', minWidth: 160, isResizable: true },
     {
@@ -46,6 +55,10 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ r
     </Stack>;
   }
 
+  const totalItems = rows.length;
+  const totalPages = Math.ceil(totalItems / pageSize);
+  const paginatedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
   return (
     <div
       className="permission-preview-matrix custom-scrollbar"
@@ -57,8 +70,21 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ r
         WebkitOverflowScrolling: 'touch',
       }}
     >
-      <div style={{ minWidth: '600px' }}>
-        <DetailsList items={rows} columns={columns} layoutMode={DetailsListLayoutMode.justified} selectionMode={SelectionMode.none} />
+      <div style={{ minWidth: '600px', display: 'flex', flexDirection: 'column', borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+        <DetailsList items={paginatedRows} columns={columns} layoutMode={DetailsListLayoutMode.justified} selectionMode={SelectionMode.none} />
+        {rows.length > 0 && (
+          <PaginationControls
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(newSize) => {
+              setPageSize(newSize);
+              setCurrentPage(1);
+            }}
+          />
+        )}
       </div>
       <PermissionPreviewSourceDrawer row={selectedRow} onDismiss={() => setSelectedRow(null)} />
     </div>

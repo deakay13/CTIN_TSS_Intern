@@ -187,7 +187,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
           iconProps={{ iconName: "Filter" }}
           ariaLabel={`Xem phễu lọc cho ${item.principalKey}`}
           onClick={() => onViewScope(item)}
-          styles={getScopePreviewButtonStyles(44)}
+          styles={getScopePreviewButtonStyles(30)}
         />
       ),
     },
@@ -225,7 +225,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             onClick={() => onEdit && onEdit(item)}
             styles={{
               root: {
-                height: "44px",
+                height: "30px",
                 padding: "0 8px",
                 fontSize: "12px",
                 color: "#0078d4",
@@ -247,7 +247,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             onClick={() => setDeactivatingId(item.id)}
             styles={{
               root: {
-                height: "44px",
+                height: "30px",
                 padding: "0 8px",
                 fontSize: "12px",
                 color: "#dc2626",
@@ -319,8 +319,8 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             styles={{
               root: {
                 borderRadius: "6px",
-                height: "44px",
-                fontSize: "13px",
+                height: "34px",
+                fontSize: "12px",
                 backgroundColor: "#0078d4",
                 marginTop: "4px",
               },
@@ -462,7 +462,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             onClick={onOpenCreateDialog}
             styles={{
               root: {
-                height: "44px",
+                height: "34px",
                 borderRadius: "6px",
                 fontSize: "12px",
                 fontWeight: 600,
@@ -480,6 +480,8 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
           columns={columns}
           loading={isLoading}
           scrollMode="page"
+          showPagination={true}
+          pageSize={10}
         />
       </div>
 
