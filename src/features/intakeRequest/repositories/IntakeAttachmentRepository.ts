@@ -44,14 +44,14 @@ export default class IntakeAttachmentRepository extends ListRepository implement
         };
       });
     } catch (err) {
-      console.warn(`[IntakeAttachment] Could not fetch attachments for ${intakeId}:`, err);
+      console.error(`[IntakeAttachment] Could not fetch attachments for ${intakeId}:`, err);
       return [];
     }
   }
 
   public async uploadIntakeAttachment(intakeId: number, file: File, fileName: string): Promise<void> {
     if (!this.context || !this.context.spHttpClient || !this.context.pageContext) {
-      console.warn("[IntakeAttachment] No SPHttpClient available, skipping upload.");
+      console.error("[IntakeAttachment] No SPHttpClient available, skipping upload.");
       return;
     }
 
@@ -68,7 +68,31 @@ export default class IntakeAttachmentRepository extends ListRepository implement
       }
     } catch (err) {
       console.error(`[IntakeAttachment] Exception attaching file ${fileName}:`, err);
-      throw new Error(`Lỗi tải tệp đính kèm: ${err instanceof Error ? err.message : String(err)}`);
+      throw new Error(`Lỗi tải tệp đính kèm '${fileName}': ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  public async deleteIntakeAttachment(intakeId: number, fileName: string): Promise<void> {
+    if (!this.context || !this.context.spHttpClient || !this.context.pageContext) {
+      console.error("[IntakeAttachment] No SPHttpClient available, skipping delete.");
+      return;
+    }
+
+    try {
+      const siteUrl = ENV_TSS_TARGET_SITE_URL || this.context.pageContext.web.absoluteUrl;
+      const deleteEndpoint = `${siteUrl}/_api/web/lists/getByTitle('${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}')/items(${intakeId})/AttachmentFiles('${encodeURIComponent(fileName)}')`;
+      const deleteRes = await this.context.spHttpClient.post(deleteEndpoint, SPHttpClient.configurations.v1, {
+        headers: {
+          "Accept": "application/json;odata=nometadata",
+          "X-HTTP-Method": "DELETE",
+        },
+      });
+      if (!deleteRes.ok) {
+        throw new Error(`Delete attachment failed with status ${deleteRes.status}`);
+      }
+    } catch (err) {
+      console.error(`[IntakeAttachment] Exception deleting attachment file ${fileName}:`, err);
+      throw new Error(`Lỗi xóa tệp đính kèm '${fileName}': ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 }

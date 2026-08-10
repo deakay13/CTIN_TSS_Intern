@@ -1,100 +1,113 @@
 .paginationContainer {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px 24px;
-  margin-top: auto; /* Push to bottom if container is flex */
-  border-top: 1px solid #e1e1e1;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  margin-top: auto;
+  border-top: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
 }
 
 .paginationInfo {
-  font-size: 14px;
-  color: #605e5c;
-  justify-self: start;
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .paginationControls {
   display: flex;
   align-items: center;
   gap: 4px;
-  justify-self: center;
 }
 
 .paginationButton {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid #d1d1d1;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #cbd5e1;
   border-radius: 6px;
-  background: #fff;
-  color: #323130;
-  font-size: 16px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.15s ease-in-out;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 
   &:hover:not(:disabled) {
-    background: #f3f2f1;
-    border-color: #0078d4;
-    color: #0078d4;
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
   }
 
   &:focus-visible {
     outline: 2px solid #0078d4;
-    outline-offset: 2px;
+    outline-offset: 1px;
   }
 
   &:disabled {
-    background: #f3f2f1;
-    color: #a19f9d;
+    background: #f8fafc;
+    color: #cbd5e1;
     cursor: not-allowed;
-    border-color: #e1e1e1;
+    border-color: #e2e8f0;
+    box-shadow: none;
   }
 }
 
 .pageIndicator {
-  font-size: 14px;
-  font-weight: 500;
-  color: #323130;
-  padding: 0 12px;
-  min-width: 80px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  padding: 0 8px;
+  min-width: 65px;
   text-align: center;
+  white-space: nowrap;
 }
 
 .pageSizeSelector {
   display: flex;
   align-items: center;
-  gap: 8px;
-  justify-self: end;
+  gap: 6px;
+  white-space: nowrap;
 
   label {
-    font-size: 14px;
-    color: #605e5c;
-    margin-right: 8px;
+    font-size: 13px;
+    color: #64748b;
+    margin-right: 0;
   }
 }
 
 .pageSizeSelect {
-  padding: 6px 28px 6px 12px;
-  border: 1px solid #d1d1d1;
+  height: 28px;
+  padding: 0 24px 0 10px;
+  border: 1px solid #cbd5e1;
   border-radius: 6px;
-  font-size: 14px;
-  background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") right 8px center no-repeat;
-  background-size: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #334155;
+  background: #ffffff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") right 6px center no-repeat;
+  background-size: 14px;
   appearance: none;
+  -webkit-appearance: none;
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: all 0.15s ease-in-out;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 
   &:hover {
-    border-color: #0078d4;
+    border-color: #94a3b8;
+    background-color: #f8fafc;
   }
 
   &:focus {
     outline: none;
     border-color: #0078d4;
-    box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.2);
+    box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.15);
   }
 }
 

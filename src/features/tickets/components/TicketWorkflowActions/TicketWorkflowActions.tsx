@@ -3,7 +3,7 @@ import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TktStatus } from "../../contracts/ITicketContracts";
-import type { ITicketClosureFormGateway } from "../../contracts/ITicketDependencyGateways";
+import type { ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketManualMilestone } from "../TicketActionPanel/TicketMilestoneForm";
 
@@ -36,14 +36,15 @@ export interface ITicketWorkflowActionsProps {
   onSubmitAssignment?(values: IAssignmentFormValues, expectedVersion?: string): Promise<void> | void;
   onChangeStatus?(status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
   onResolve?(resolutionSummary: string, rootCauseCode?: string, expectedVersion?: string, closureFormResponseId?: number): Promise<void> | void;
-  onClose?(closureEvidence: string, expectedVersion?: string): Promise<void> | void;
-  onApprove?(note?: string, expectedVersion?: string): Promise<void> | void;
+  onClose?(closureEvidence: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
+  onApprove?(note?: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onReject?(reason: string, expectedVersion?: string): Promise<void> | void;
   onReopen?(reason: string, expectedVersion?: string): Promise<void> | void;
   onCancel?(reason: string, expectedVersion?: string): Promise<void> | void;
+  onEscalate?(reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onWorklog?(content: string, durationMinutes: number, expectedVersion?: string): Promise<void> | void;
   onMilestone?(milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
-  closureFormGateway?: ITicketClosureFormGateway;
+  closureFormGateway?: ITicketWorkflowFormGateway;
 }
 
 export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
@@ -65,6 +66,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   onReject,
   onReopen,
   onCancel,
+  onEscalate,
   onWorklog,
   onMilestone,
   closureFormGateway,
@@ -161,6 +163,9 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         {onCancel && can("canCancel") && (
           <ActionButton disabled={isExecuting} iconName="Cancel" label="Hủy Ticket" onClick={() => setActiveAction("cancel")} variant="ghost" />
         )}
+        {onEscalate && can("canEscalate") && (
+          <ActionButton disabled={isExecuting} iconName="ChevronUp" label="Chuyển cấp" onClick={() => setActiveAction("escalate")} variant="full" />
+        )}
         {onWorklog && can("canWorklog") && (
           <ActionButton disabled={isExecuting} iconName="AddNotes" label="Ghi worklog" onClick={() => setActiveAction("worklog")} variant="full" />
         )}
@@ -189,11 +194,12 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         isOpen={Boolean(activeAction)}
         onAssign={onAssign ? (_: number | string, assigneeEmail: string) => onAssign(assigneeEmail) : undefined}
         onClose={() => setActiveAction(undefined)}
-        onCloseTicket={onClose ? (_: number | string, closureEvidence: string, expectedVersion?: string) => onClose(closureEvidence, expectedVersion) : undefined}
-        onApprove={onApprove ? (_: number | string, note?: string, expectedVersion?: string) => onApprove(note, expectedVersion) : undefined}
+        onCloseTicket={onClose ? (_: number | string, closureEvidence: string, expectedVersion?: string, formResponseId?: number) => onClose(closureEvidence, expectedVersion, formResponseId) : undefined}
+        onApprove={onApprove ? (_: number | string, note?: string, expectedVersion?: string, formResponseId?: number) => onApprove(note, expectedVersion, formResponseId) : undefined}
         onReject={onReject ? (_: number | string, reason: string, expectedVersion?: string) => onReject(reason, expectedVersion) : undefined}
         onReopen={onReopen ? (_: number | string, reason: string, expectedVersion?: string) => onReopen(reason, expectedVersion) : undefined}
         onCancel={onCancel ? (_: number | string, reason: string, expectedVersion?: string) => onCancel(reason, expectedVersion) : undefined}
+        onEscalate={onEscalate ? (_: number | string, reason: string, expectedVersion?: string, formResponseId?: number) => onEscalate(reason, expectedVersion, formResponseId) : undefined}
         onWorklog={onWorklog ? (_: number | string, content: string, durationMinutes: number, expectedVersion?: string) => onWorklog(content, durationMinutes, expectedVersion) : undefined}
         onMilestone={onMilestone ? (_: number | string, milestone: TicketManualMilestone, expectedVersion?: string) => onMilestone(milestone, expectedVersion) : undefined}
         onChangeStatus={onChangeStatus ? (_: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string) => onChangeStatus(status, note, waitingReason, expectedVersion) : undefined}

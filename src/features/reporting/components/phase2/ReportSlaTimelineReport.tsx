@@ -35,6 +35,15 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
 
   // Controls cho Header
   const dropdownOptions = React.useMemo(() => groups.map((g) => ({ value: g.key, label: g.label })), [groups]);
+
+  const totalEligibleByDay = React.useMemo(() => {
+    const totals: Record<string, number> = {};
+    for (const row of reportRows) {
+      totals[row.day] = (totals[row.day] || 0) + row.eligibleTicketSlaCount;
+    }
+    return totals;
+  }, [reportRows]);
+
   const dropdownControls = groups.length > 0 ? (
     <DropdownField
       value={selectedKey}
@@ -59,12 +68,27 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
   if (state.kind === "loading") return <>{renderHeader()}<ProgressIndicator label="Đang tải diễn biến SLA" /></>;
   if (state.kind === "error") return <>{renderHeader()}<MessageBar actions={<DefaultButton className={styles.workloadAction} onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error}>Không thể tải diễn biến SLA.</MessageBar></>;
   if (state.kind !== "ready") return <>{renderHeader()}<MessageBar>{state.kind === "empty" ? "Không có dữ liệu." : "Chưa tải dữ liệu."}</MessageBar></>;
-  
+
   const columns: Column<IReportSlaTimelineMetrics>[] = [
     { id: "day", title: "Ngày", width: "100px", render: (row) => row.day },
     { id: "severity", title: "Mức độ", width: "100px", render: (row) => severityText(row.severityKey) },
     { id: "snapshot", title: "Bản chụp SLA", width: "140px", render: (row) => row.slaDefinitionKey },
-    { id: "eligible", title: "SLA đủ điều kiện", width: "130px", render: (row) => row.eligibleTicketSlaCount },
+    { 
+      id: "eligible", 
+      title: (
+        <span style={{ whiteSpace: "normal", display: "inline-block", lineHeight: "1.25" }}>
+          SLA đủ điều kiện
+          <br />
+          (Tỷ trọng %)
+        </span>
+      ), 
+      width: "160px", 
+      render: (row) => {
+        const total = totalEligibleByDay[row.day] || 0;
+        const ratio = total === 0 ? 0 : (row.eligibleTicketSlaCount / total) * 100;
+        return `${row.eligibleTicketSlaCount} (${ratio.toFixed(1)}%)`;
+      }
+    },
     { id: "warn", title: "Cảnh báo", width: "140px", render: (row) => metricText(row.warning) },
     { id: "breach", title: "Vi phạm", width: "140px", render: (row) => metricText(row.breach) },
     { id: "pause", title: "Tạm dừng", width: "140px", render: (row) => metricText(row.pause) },
@@ -72,7 +96,11 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
     { id: "escalation", title: "Chuyển cấp", width: "140px", render: (row) => metricText(row.escalation) },
   ];
   
-  if (layoutMode === "mobile") return <div>{renderHeader()}<ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} /><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => <li className={styles.card} data-report-row="sla-timeline-card" key={`${row.day}:${row.severityKey}:${row.slaDefinitionKey}`}><strong>{row.day} · {severityText(row.severityKey)}</strong><span>{row.slaDefinitionKey}; SLA đủ điều kiện: {row.eligibleTicketSlaCount}</span><span>Cảnh báo: {metricText(row.warning)}; Vi phạm: {metricText(row.breach)}; Tạm dừng: {metricText(row.pause)}; Tiếp tục: {metricText(row.resume)}; Chuyển cấp: {metricText(row.escalation)}</span></li>)}</ul><CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
+  if (layoutMode === "mobile") return <div>{renderHeader()}<ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} /><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => {
+    const total = totalEligibleByDay[row.day] || 0;
+    const ratio = total === 0 ? 0 : (row.eligibleTicketSlaCount / total) * 100;
+    return <li className={styles.card} data-report-row="sla-timeline-card" key={`${row.day}:${row.severityKey}:${row.slaDefinitionKey}`}><strong>{row.day} · {severityText(row.severityKey)}</strong><span>{row.slaDefinitionKey}; SLA đủ điều kiện: {row.eligibleTicketSlaCount} ({ratio.toFixed(1)}%)</span><span>Cảnh báo: {metricText(row.warning)}; Vi phạm: {metricText(row.breach)}; Tạm dừng: {metricText(row.pause)}; Tiếp tục: {metricText(row.resume)}; Chuyển cấp: {metricText(row.escalation)}</span></li>;
+  })}</ul><CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
   
   return <div className={styles.tableRegion} role="region" aria-label="Chỉ số diễn biến SLA">{renderHeader()}<ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} /><DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" /><CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
 };

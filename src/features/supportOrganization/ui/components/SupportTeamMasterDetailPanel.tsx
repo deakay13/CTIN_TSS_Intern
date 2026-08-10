@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   SearchBox,
+  ISearchBoxStyles,
   Dropdown,
   IDropdownOption,
   PrimaryButton,
@@ -79,34 +80,53 @@ const pickerSuggestionsProps: IBasePickerSuggestionsProps = {
   noResultsFoundText: 'Không tìm thấy nhân sự phù hợp',
 };
 
-const SEARCH_BOX_STYLES = {
+const SEARCH_BOX_STYLES: ISearchBoxStyles = {
   root: {
-    borderRadius: '6px',
-    border: '1px solid #d1d5db',
+    borderRadius: '8px',
+    border: '1px solid #cbd5e1',
     height: '36px',
     backgroundColor: '#ffffff',
-    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
-    transition: 'all 0.15s ease-in-out',
+    boxShadow: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
+    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
     selectors: {
       ':hover': {
-        borderColor: '#9ca3af',
+        borderColor: '#0078d4',
+        boxShadow: '0 2px 4px -1px rgba(0, 120, 212, 0.1)',
       },
       ':focus-within': {
         borderColor: '#0078d4',
-        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+        boxShadow: '0 0 0 3px rgba(0, 120, 212, 0.16)',
       },
       '::after': {
-        borderRadius: '6px',
-        borderWidth: '2px',
+        display: 'none',
+      },
+    },
+  },
+  field: {
+    fontSize: '13.5px',
+    color: '#1e293b',
+    selectors: {
+      '::placeholder': {
+        color: '#94a3b8',
+        opacity: 1,
       },
     },
   },
   iconContainer: {
     color: '#0078d4',
+    fontSize: '15px',
   },
-  input: {
-    fontSize: '13px',
-    color: '#1f2937',
+  clearButton: {
+    selectors: {
+      '.ms-Button': {
+        color: '#94a3b8',
+      },
+      '.ms-Button:hover': {
+        color: '#e11d48',
+        backgroundColor: '#ffe4e6',
+        borderRadius: '4px',
+      },
+    },
   },
 };
 
@@ -115,15 +135,15 @@ const DROPDOWN_STYLES = {
     flex: 1,
   },
   title: {
-    borderRadius: '6px',
-    border: '1px solid #d1d5db',
-    height: '34px',
-    lineHeight: '32px',
+    borderRadius: '8px',
+    border: '1px solid #cbd5e1',
+    height: '36px',
+    lineHeight: '34px',
     backgroundColor: '#ffffff',
-    fontSize: '13px',
-    color: '#374151',
-    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
-    transition: 'all 0.15s ease-in-out',
+    fontSize: '13.5px',
+    color: '#1e293b',
+    boxShadow: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
+    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
     selectors: {
       ':hover': {
         borderColor: '#0078d4',
@@ -131,17 +151,17 @@ const DROPDOWN_STYLES = {
       },
       ':focus': {
         borderColor: '#0078d4',
-        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+        boxShadow: '0 0 0 3px rgba(0, 120, 212, 0.16)',
       },
     },
   },
   caretDownWrapper: {
-    height: '32px',
-    lineHeight: '32px',
-    color: '#6b7280',
+    height: '34px',
+    lineHeight: '34px',
+    color: '#0078d4',
   },
   dropdownOptionText: {
-    fontSize: '13px',
+    fontSize: '13.5px',
   },
 };
 
@@ -326,6 +346,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
 }) => {
   const isMobile = useIsMobile();
   const [mobileView, setMobileView] = React.useState<'master' | 'detail'>('master');
+  const [isInitialLoading, setIsInitialLoading] = React.useState<boolean>(true);
   const toast = useToast();
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
   const [isSimulatorOpen, setIsSimulatorOpen] = React.useState<boolean>(false);
@@ -351,7 +372,11 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   }, [auditRepo]);
 
   React.useEffect(() => {
-    void viewModel.loadData().then(() => forceUpdate());
+    setIsInitialLoading(true);
+    void viewModel.loadData().finally(() => {
+      setIsInitialLoading(false);
+      forceUpdate();
+    });
   }, [viewModel]);
 
   const allEmployeeTags: ITag[] = React.useMemo(() => {
@@ -739,8 +764,10 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           styles={SIMULATOR_BUTTON_STYLES}
         />
 
-        {viewModel.isLoading ? (
-          <Spinner label="Đang tải danh sách nhóm..." />
+        {isInitialLoading || viewModel.isLoading ? (
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '200px' }}>
+            <Spinner label="Đang tải danh sách nhóm..." size={SpinnerSize.large} />
+          </div>
         ) : (
           <div
             className="custom-scrollbar"

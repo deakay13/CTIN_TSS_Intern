@@ -133,7 +133,7 @@ export interface ITicketSlaGateway {
   resume(ticketId: number, occurredAt: Date): Promise<void>;
 }
 
-export type TicketDynamicFormAction = "Resolve" | "Close" | "Approve";
+export type TicketDynamicFormAction = "Resolve" | "Close" | "Approve" | "Escalate";
 export type TicketDynamicFormValue =
   | string
   | number
@@ -192,7 +192,7 @@ export interface ITicketDynamicFormFinding {
   readonly message: string;
 }
 
-export interface ITicketClosureFormGateway {
+export interface ITicketWorkflowFormGateway {
   resolveForAction(context: ITicketDynamicFormContext): Promise<ITicketResolvedDynamicForm>;
   validateAndStore(input: ITicketDynamicFormSubmission): Promise<{
     response?: ITicketStoredFormResponse;
@@ -212,8 +212,35 @@ export interface IIntakeTicketSourceGateway {
 }
 
 export interface ITicketNotificationGateway {
-  notify(event: { ticketId: number; type: string; actorId: string }): Promise<void>;
+  notify(event: {
+    ticketId: number;
+    type: string;
+    actorId: string;
+    templateType?: "Acknowledgement" | "Progress" | "Resolution" | "Closure" | "Escalation";
+  }): Promise<void>;
 }
+
+export interface ITicketEmailTemplateRenderContext {
+  readonly templateType: "Acknowledgement" | "Progress" | "Resolution" | "Closure" | "Escalation";
+  readonly customerKey?: string;
+  readonly projectKey?: string;
+  readonly ticketTypeKey?: string;
+  readonly severityCode?: string;
+  readonly statusKey?: string;
+  readonly variables: Readonly<Record<string, string | undefined>>;
+}
+
+export interface ITicketEmailTemplateRenderer {
+  render(context: ITicketEmailTemplateRenderContext): Promise<{
+    readonly templateType: "Acknowledgement" | "Progress" | "Resolution" | "Closure" | "Escalation";
+    readonly subject: string;
+    readonly body: string;
+    readonly templateKey: string;
+  }>;
+}
+
+/** @deprecated Use ITicketWorkflowFormGateway; kept for existing composition wiring. */
+export type ITicketClosureFormGateway = ITicketWorkflowFormGateway;
 
 export interface ITicketNotificationReadModel {
   list(ticketId: number): Promise<readonly { type: string; channel: "Email" | "Teams"; status: "Pending" | "Sent" | "Failed"; retryCount: number; error?: string }[]>;

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
 import { ListEmptyState } from "@core";
+import { PaginationControls } from "../pagination";
 import { useIsMobile, useResetScroll } from "@core/hooks";
 import styles from "./DataTable.module.scss";
 
@@ -40,6 +41,8 @@ type DataTableProps<T> = {
   renderExpandRow?: (item: T) => React.ReactNode | null;
   getRowStyle?: (item: T) => React.CSSProperties | undefined;
   scrollContainerRef?: React.MutableRefObject<HTMLDivElement | null>;
+  showPagination?: boolean;
+  pageSize?: number;
 };
 
 function getHeaderAlignClass(align?: "left" | "center" | "right"): string {
@@ -180,12 +183,25 @@ function DataTable<T>({
   renderExpandRow,
   getRowStyle,
   scrollContainerRef,
+  showPagination = false,
+  pageSize = 10,
 }: DataTableProps<T>) {
   const hasItems = items && items.length > 0;
   const [sortState, setSortState] = React.useState<{
     columnId: string;
     direction: "asc" | "desc";
   } | null>(null);
+
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const [pageSizeState, setPageSizeState] = React.useState(pageSize);
+
+  React.useEffect(() => {
+    setPageSizeState(pageSize);
+  }, [pageSize]);
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [items, sortState]);
 
   const [isScrolled, setIsScrolled] = React.useState(false);
   const wrapperRef = React.useRef<HTMLDivElement>(null);
@@ -390,16 +406,23 @@ function DataTable<T>({
 
     return sorted;
   }, [items, columns, sortState]);
+
+  const paginatedItems = React.useMemo(() => {
+    if (!showPagination) return sortedItems;
+    const startIndex = (currentPage - 1) * pageSizeState;
+    return sortedItems.slice(startIndex, startIndex + pageSizeState);
+  }, [sortedItems, showPagination, currentPage, pageSizeState]);
+
   const groupedItems = React.useMemo(() => {
     if (!groupBy || !hasItems) return null;
     const groups: Record<string, T[]> = {};
-    sortedItems.forEach((item) => {
+    paginatedItems.forEach((item) => {
       const key = groupBy(item) || "Khác";
       if (!groups[key]) groups[key] = [];
       groups[key].push(item);
     });
     return groups;
-  }, [sortedItems, groupBy, hasItems]);
+  }, [paginatedItems, groupBy, hasItems]);
 
   const sortedGroupKeys = React.useMemo(() => {
     if (!groupedItems) return [];
@@ -620,7 +643,7 @@ function DataTable<T>({
 
         {hasItems && !groupBy && (
           <tbody>
-            {sortedItems.map((item, index) => (
+            {paginatedItems.map((item, index) => (
               <React.Fragment key={index}>
                 {(() => {
                   const rowStyle = getRowStyle?.(item);
@@ -711,6 +734,19 @@ function DataTable<T>({
           </tbody>
         )}
       </table>
+      {showPagination && hasItems && (
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={Math.max(1, Math.ceil(sortedItems.length / pageSizeState))}
+          pageSize={pageSizeState}
+          totalItems={sortedItems.length}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(newSize) => {
+            setPageSizeState(newSize);
+            setCurrentPage(1);
+          }}
+        />
+      )}
     </div>
   );
 }

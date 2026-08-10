@@ -4,6 +4,31 @@ import type {
   IReportDrilldownRow,
   IReportPage,
 } from "../../../../src/features/reporting/domain/models/ReportDetailModels";
+
+const mockWorksheet: {
+  columns: Array<{ header: string; key: string; width: number }>;
+  getRow: jest.Mock;
+  addRow: jest.Mock;
+} = {
+  columns: [],
+  getRow: jest.fn(() => ({ font: {} })),
+  addRow: jest.fn(),
+};
+const mockWriteBuffer = jest.fn().mockResolvedValue(new ArrayBuffer(8));
+const mockWorkbook = {
+  addWorksheet: jest.fn(() => mockWorksheet),
+  xlsx: { writeBuffer: mockWriteBuffer },
+};
+const mockApplyStyles = jest.fn();
+
+jest.mock("exceljs/dist/exceljs.min.js", () => ({
+  Workbook: jest.fn(() => mockWorkbook),
+}));
+jest.mock("../../../../src/features/reporting/services/ReportExcelStyleBuilder", () => ({
+  __esModule: true,
+  default: jest.fn(() => ({ applyStyles: mockApplyStyles })),
+}));
+
 import type ReportDrilldownService from "../../../../src/features/reporting/services/ReportDrilldownService";
 import {
   useReportDrilldownVM,
@@ -92,7 +117,7 @@ describe("useReportDrilldownVM", () => {
 
     await act(async () => { await hook.getResult().previous(); });
     expect(loadPage).toHaveBeenNthCalledWith(3, expect.objectContaining({
-      population: { kind: "Metric", metric: "open" }, page: { pageSize: 50 },
+      population: { kind: "Metric", metric: "open" }, page: { pageSize: 10 },
     }));
     expect(hook.getResult().state).toMatchObject({ kind: "ready", page: firstPage() });
     expect(hook.getResult().canPrevious).toBe(false);
@@ -238,7 +263,7 @@ describe("useReportDrilldownVM", () => {
     await act(async () => { await hook.getResult().retry(); });
 
     expect(loadPage).toHaveBeenNthCalledWith(3, expect.objectContaining({
-      page: { pageSize: 50 },
+      page: { pageSize: 10 },
     }));
     expect(hook.getResult().state).toMatchObject({ kind: "ready", page: firstPage() });
   });
@@ -261,6 +286,46 @@ describe("useReportDrilldownVM", () => {
       state: { kind: "closed" },
       slaRiskState: { kind: "ready", rows: [ticket({ ticketId: 30 })] },
     });
+  });
+
+  it("exports SLA Risk with TicketType and without a nonexistent RootCause field", async () => {
+    const services = createServices();
+    (services.drilldown.loadSlaRisk as jest.Mock).mockResolvedValue([{
+      ...ticket({ ticketId: 30, ticketType: "Incident" }),
+      slaStatus: "At Risk",
+      remainingMinutes: 15,
+    }]);
+    const createObjectURL = jest.fn(() => "blob:sla-risk");
+    const revokeObjectURL = jest.fn();
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revokeObjectURL });
+    const click = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    mockApplyStyles.mockClear();
+
+    const hook = await renderDrilldownHook(services);
+    await act(async () => { await hook.getResult().exportSlaRisk(); });
+
+    expect(mockApplyStyles).toHaveBeenCalledTimes(1);
+    const dataset = mockApplyStyles.mock.calls[0][1] as {
+      columns: Array<{ key: string }>;
+      rows: Array<Record<string, unknown>>;
+    };
+    expect(dataset.columns.map((column) => column.key)).toEqual([
+      "ticketCode",
+      "slaStatus",
+      "severityCode",
+      "projectCode",
+      "assigneeEmail",
+      "remainingMinutes",
+      "resolutionDueAt",
+      "ticketType",
+    ]);
+    expect(dataset.rows[0]).toEqual(expect.objectContaining({ ticketType: "Incident" }));
+    expect(dataset.rows[0]).not.toHaveProperty("rootCause");
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:sla-risk");
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
   });
 
   it("keeps the independently-loaded SLA risk state ready while a drill-down fails", async () => {

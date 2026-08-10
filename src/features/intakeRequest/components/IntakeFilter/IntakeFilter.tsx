@@ -129,11 +129,11 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
 
         <div className={styles.selectCol}>
           <DropdownField
-            label="Mức độ ưu tiên"
+            label="Mức độ nghiêm trọng"
             options={LEVEL_OPTIONS}
             value={selectedLevel}
             onChange={(val) => onSelectLevel(val as string | "All")}
-            placeholder="Mức độ ưu tiên"
+            placeholder="Mức độ nghiêm trọng"
           />
         </div>
 

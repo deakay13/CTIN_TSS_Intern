@@ -76,8 +76,11 @@ export type {
   IIntakeTicketSourceGateway,
   ITicketAccessGateway,
   ITicketClosureFormGateway,
+  ITicketWorkflowFormGateway,
   ITicketMasterDataGateway,
   ITicketNotificationGateway,
+  ITicketEmailTemplateRenderer,
+  ITicketEmailTemplateRenderContext,
   ITicketRoutingGateway,
   ITicketTechnologyOption,
   ITicketSlaGateway,
@@ -154,3 +157,10 @@ export {
   SharePointTicketAttachmentGateway,
 } from "./adapters/sharepointAdapter/SharePointTicketDependencyAdapters";
 export { default as TicketRuntimeAccessResolver } from "./adapters/sharepointAdapter/TicketRuntimeAccessResolver";
+export {
+  TICKET_EMAIL_TEMPLATE_TYPES,
+  TICKET_NOTIFICATION_EVENT_TYPES,
+  getTicketEmailTemplateType,
+  type TicketEmailTemplateType,
+  type TicketNotificationEventType,
+} from "./services/policies/ticketEmailTemplatePolicy";

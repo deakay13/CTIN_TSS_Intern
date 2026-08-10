@@ -5,6 +5,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { PageLayout } from "@core/ui/page/PageLayout";
+import { useToast } from "@core/ui/Toast";
 
 import { IntakeConvertModal } from "../../components/IntakeConvertModal/IntakeConvertModal";
 import { IntakeDetailModal } from "../../components/IntakeDetailModal/IntakeDetailModal";
@@ -16,8 +17,15 @@ import { IntakeSidebar } from "../../components/IntakeSidebar/IntakeSidebar";
 import { IntakeStats } from "../../components/IntakeStats/IntakeStats";
 import { IntakeSubmissionModal } from "../../components/IntakeSubmissionModal/IntakeSubmissionModal";
 import { IntakeEditModal } from "../../components/IntakeEditModal/IntakeEditModal";
-import type { IIntakeRequest } from "../../models/IIntakeRequest";
+import type {
+  IIntakeConvertPayload,
+  IIntakeRejectPayload,
+  IIntakeRequest,
+  IIntakeUpdatePayload,
+  IQuickIntakePayload,
+} from "../../models/IIntakeRequest";
 import { useIntakeVM } from "../../viewmodels/useIntakeVM";
+import { useIntakeAccess } from "../../components/IntakeAccessContext";
 
 import styles from "./IntakePage.module.scss";
 
@@ -29,9 +37,83 @@ export interface IIntakePageProps {
 export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
   const navigate = useNavigate();
   const vm = useIntakeVM({ context });
+  const { access } = useIntakeAccess();
+  const toast = useToast();
 
   const handleCreateTicketFromIntake = (item: IIntakeRequest) => {
     navigate(`/tickets/new?intakeId=${item.id}`, { state: { intakeRequest: item } });
+  };
+
+  const handleUpdateIntake = async (payload: IIntakeUpdatePayload) => {
+    try {
+      await vm.updateIntake(payload);
+      toast.success("Cập nhật thông tin Yêu cầu tiếp nhận thành công!", { title: "Thành công" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Không thể cập nhật Yêu cầu tiếp nhận.";
+      toast.error(msg, { title: "Lỗi cập nhật" });
+      throw err;
+    }
+  };
+
+  const handleSubmitQuickIntake = async (payload: IQuickIntakePayload) => {
+    try {
+      await vm.submitQuickIntake(payload);
+      toast.success("Tiếp nhận Yêu cầu mới thành công!", { title: "Thành công" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Không thể tạo Tiếp nhận mới.";
+      toast.error(msg, { title: "Lỗi tiếp nhận" });
+      throw err;
+    }
+  };
+
+  const handleConvertIntake = async (payload: IIntakeConvertPayload) => {
+    try {
+      await vm.convertIntake(payload);
+      const reqNum = vm.targetConvertItem?.requestNumber ? ` [${vm.targetConvertItem.requestNumber}]` : "";
+      toast.success(`Đã chuyển đổi Yêu cầu${reqNum} thành Ticket thành công!`, { title: "Thành công" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Không thể chuyển đổi Yêu cầu thành Ticket.";
+      toast.error(msg, { title: "Lỗi chuyển đổi" });
+      throw err;
+    }
+  };
+
+  const handleRejectIntake = async (payload: IIntakeRejectPayload) => {
+    try {
+      await vm.rejectIntake(payload);
+      const isDup = payload.type === "Duplicate";
+      const reqNum = vm.targetRejectItem?.requestNumber ? ` [${vm.targetRejectItem.requestNumber}]` : "";
+      toast.success(
+        isDup
+          ? `Đã đánh dấu phiếu trùng lặp cho Yêu cầu${reqNum}!`
+          : `Đã từ chối tiếp nhận Yêu cầu${reqNum}!`,
+        { title: "Thành công" }
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Không thể từ chối / xử lý Yêu cầu.";
+      toast.error(msg, { title: "Lỗi xử lý" });
+      throw err;
+    }
+  };
+
+  const handleAcknowledge = async (id: number) => {
+    try {
+      await vm.acknowledge(id);
+      toast.success("Đã xác nhận tiếp nhận Yêu cầu thành công!", { title: "Thành công" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Không thể xác nhận tiếp nhận Yêu cầu.";
+      toast.error(msg, { title: "Lỗi xác nhận" });
+    }
+  };
+
+  const handleRetrySync = async (channelId: number) => {
+    try {
+      await vm.retrySync(channelId);
+      toast.success("Đã thực hiện đồng bộ lại kênh tiếp nhận!", { title: "Thành công" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Thử lại đồng bộ kênh thất bại.";
+      toast.error(msg, { title: "Lỗi đồng bộ" });
+    }
   };
 
   const actions = (
@@ -48,12 +130,14 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
         variant="ghost"
         onClick={() => void vm.refresh()}
       />
-      <ActionButton
-        iconName="Phone"
-        label="Tiếp nhận Hotline / Chat"
-        variant="full"
-        onClick={() => vm.setIsSubmissionOpen(true)}
-      />
+      {access.can('intake.create') && (
+        <ActionButton
+          iconName="Phone"
+          label="Tiếp nhận Hotline / Chat"
+          variant="full"
+          onClick={() => vm.setIsSubmissionOpen(true)}
+        />
+      )}
     </div>
   );
 
@@ -119,28 +203,28 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
         onOpenReject={vm.openRejectModal}
         onOpenEdit={vm.openEditModal}
         isLoading={vm.isDetailLoading}
-        onAcknowledge={(id) => void vm.acknowledge(id)}
+        onAcknowledge={(id) => void handleAcknowledge(id)}
       />
 
       <IntakeEditModal
         isOpen={vm.isEditOpen}
         onClose={vm.closeEditModal}
         item={vm.targetEditItem}
-        onUpdate={vm.updateIntake}
+        onUpdate={handleUpdateIntake}
       />
 
       <IntakeSubmissionModal
         isOpen={vm.isSubmissionOpen}
         onClose={() => vm.setIsSubmissionOpen(false)}
         onCheckDuplicate={vm.checkDuplicateQuickIntake}
-        onSubmit={vm.submitQuickIntake}
+        onSubmit={handleSubmitQuickIntake}
       />
 
       <IntakeConvertModal
         isOpen={vm.isConvertOpen}
         onClose={vm.closeConvertModal}
         item={vm.targetConvertItem}
-        onConvert={vm.convertIntake}
+        onConvert={handleConvertIntake}
       />
 
       <IntakeRejectModal
@@ -148,14 +232,14 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
         onClose={vm.closeRejectModal}
         item={vm.targetRejectItem}
         allRequests={vm.allRawRequests}
-        onReject={vm.rejectIntake}
+        onReject={handleRejectIntake}
       />
 
       <IntakeIntegrationDrawer
         isOpen={vm.isIntegrationOpen}
         onClose={() => vm.setIsIntegrationOpen(false)}
         logs={vm.integrationLogs}
-        onRetrySync={vm.retrySync}
+        onRetrySync={handleRetrySync}
       />
     </PageLayout>
   );

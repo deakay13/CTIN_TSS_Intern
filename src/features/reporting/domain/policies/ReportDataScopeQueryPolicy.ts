@@ -85,11 +85,12 @@ export class ReportDataScopeQueryPolicy {
     const projectIds = new Set<number>();
     const teamIds = new Set<number>();
     const scopedRegions = new Set(scope.regions.map(normalize));
+    const hasAllRegions = scopedRegions.has("all");
     const scopedCustomers = new Set(scope.customers.map(normalize));
     const scopedProjects = new Set(scope.projects.map(normalize));
     const scopedTeams = new Set(scope.teams.map(normalize));
     options.customers.forEach((customer) => {
-      if (scopedRegions.has(normalize(customer.regionKey)) || scopedCustomers.has(normalize(customer.key))) {
+      if (hasAllRegions || scopedRegions.has(normalize(customer.regionKey)) || scopedCustomers.has(normalize(customer.key))) {
         customerIds.add(customer.id);
       }
     });

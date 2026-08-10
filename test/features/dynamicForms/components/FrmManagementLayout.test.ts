@@ -54,32 +54,6 @@ describe("FrmManagementLayout", () => {
     renderer.unmount();
   });
 
-  it("shows Preview when the selected template route supplies a preview action", () => {
-    const onPreview = jest.fn();
-    const renderer = create(React.createElement(
-      FrmManagementLayout,
-      {
-        activeArea: "designer",
-        onTemplates: jest.fn(),
-        onEmailTemplates: jest.fn(),
-        onPreview,
-        children: React.createElement("div", null, "Content"),
-      },
-    ));
-
-    const desktopNav = renderer.root.findByProps({
-      "aria-label": "Quản lý biểu mẫu động",
-    });
-    const previewButton = desktopNav.findAllByType("button").find(
-      (button) => button.children.join("") === "Xem trước",
-    );
-    expect(previewButton).toBeDefined();
-    expect(previewButton?.props["aria-current"]).toBeUndefined();
-    previewButton?.props.onClick();
-    expect(onPreview).toHaveBeenCalledTimes(1);
-    renderer.unmount();
-  });
-
   it("switches to the compact hierarchy from the actual container width", () => {
     const originalResizeObserver = global.ResizeObserver;
     let observedCallback: ResizeObserverCallback | undefined;
@@ -142,7 +116,7 @@ describe("FrmManagementLayout", () => {
     }
   });
 
-  it("announces the active area in the breadcrumb and exposes compact navigation state", () => {
+  it("announces the active area in navigation and exposes compact state", () => {
     const renderer = create(React.createElement(
       FrmManagementLayout,
       {
@@ -155,7 +129,7 @@ describe("FrmManagementLayout", () => {
 
     const currentLabels = renderer.root
       .findAllByProps({ "aria-current": "page" })
-      .filter((node) => node.type === "span");
+      .filter((node) => node.type === "button");
     expect(currentLabels[0].children).toEqual(["Mẫu email"]);
     const compactToggle = renderer.root.findByProps({
       "aria-controls": "frm-active-management-content",

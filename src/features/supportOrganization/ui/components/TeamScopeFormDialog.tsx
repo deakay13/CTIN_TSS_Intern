@@ -9,17 +9,26 @@ import {
   MessageBar,
   MessageBarType,
   Icon,
+  ComboBox,
+  IComboBoxOption,
+  IComboBoxStyles,
+  Spinner,
+  SpinnerSize,
 } from '@fluentui/react';
 import { Modal, ModalPrimaryButton, ModalSecondaryButton, useToast } from '@core/ui';
 import { ROUTING_PRIORITY_SUGGESTIONS } from '../../constants';
 import { ITeamScope, ScopeType } from '../../domain/models/TeamScope';
 import { RoutingPriorityPolicy } from '../../domain/policies/RoutingPriorityPolicy';
+import type { WebPartContext } from '@microsoft/sp-webpart-base';
+import CatalogLookupRepository from '../../../supportCatalog/repositories/CatalogLookupRepository';
+import { useTeamScopeReferenceData } from '../hooks/useTeamScopeReferenceData';
 
 export interface ITeamScopeFormDialogProps {
   isOpen: boolean;
   teamId: string;
   teamCode: string;
   initialScope?: ITeamScope;
+  context?: WebPartContext;
   onDismiss: () => void;
   onSave: (scope: Omit<ITeamScope, 'id'> & { id?: string }) => Promise<void> | void;
 }
@@ -114,6 +123,48 @@ const FORM_DROPDOWN_STYLES = {
   },
 };
 
+const SCOPE_ICON_MAP: Record<ScopeType, string> = {
+  Project: 'ProjectCollection',
+  Customer: 'Contact',
+  Technology: 'Code',
+  Region: 'Globe',
+  SLA: 'Clock',
+  Severity: 'Warning',
+  Default: 'ShieldAlert',
+};
+
+const FORM_COMBO_BOX_STYLES: Partial<IComboBoxStyles> = {
+  root: {
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    height: '36px',
+    backgroundColor: '#ffffff',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+    transition: 'all 0.15s ease-in-out',
+    selectors: {
+      ':hover': {
+        borderColor: '#0078d4',
+        backgroundColor: '#f8fafc',
+      },
+      ':focus-within': {
+        borderColor: '#0078d4',
+        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
+      },
+    },
+  },
+  input: {
+    height: '34px',
+    fontSize: '13px',
+    color: '#374151',
+    backgroundColor: 'transparent',
+  },
+  callout: {
+    borderRadius: '8px',
+    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.12)',
+    border: '1px solid #e2e8f0',
+  },
+};
+
 const PLACEHOLDER_BY_SCOPE: Record<ScopeType, string> = {
   Project: 'Ví dụ: PRJ-01, PRJ-EVN...',
   Customer: 'Ví dụ: CUST-VNPT, CUST-MB...',
@@ -129,6 +180,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   teamId,
   teamCode,
   initialScope,
+  context,
   onDismiss,
   onSave,
 }) => {
@@ -142,6 +194,13 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
 
   const toast = useToast();
+
+  const catalogRepo = React.useMemo(() => {
+    if (!context) return undefined;
+    return new CatalogLookupRepository(context);
+  }, [context]);
+
+  const { options, isLoading, error: fetchError } = useTeamScopeReferenceData(scopeType, catalogRepo);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -286,25 +345,81 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
 
         {scopeType !== 'Default' ? (
           <div>
-            <TextField
+            <ComboBox
               aria-label="Mã giá trị phạm vi"
               label="Mã giá trị"
               required
-              value={scopeValueKey}
-              placeholder={PLACEHOLDER_BY_SCOPE[scopeType]}
+              allowFreeform={true}
+              autoComplete="on"
+              options={options}
+              useComboBoxAsMenuWidth={true}
+              calloutProps={{ calloutMaxHeight: 280, directionalHintFixed: true }}
+              styles={FORM_COMBO_BOX_STYLES}
+              selectedKey={scopeValueKey || undefined}
               errorMessage={scopeValueError}
-              styles={FORM_TEXT_FIELD_STYLES}
-              onChange={(_, val) => {
-                setScopeValueKey(val ? val.toUpperCase() : '');
-                if (scopeValueError) setScopeValueError(undefined);
+              placeholder={isLoading ? "Đang tải dữ liệu..." : PLACEHOLDER_BY_SCOPE[scopeType]}
+              disabled={isLoading || !!fetchError}
+              onChange={(_, option) => {
+                if (option) {
+                  setScopeValueKey(String(option.key));
+                  if (scopeValueError) setScopeValueError(undefined);
+                }
+              }}
+              onRenderLabel={() => (
+                <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+                  <span>Mã giá trị</span>
+                  <span style={{ color: "#d14343" }}>*</span>
+                  {isLoading && <Spinner size={SpinnerSize.small} />}
+                </Stack>
+              )}
+              onRenderOption={(option) => {
+                if (!option) return null;
+                const { code, name } = option.data || { code: option.text, name: '' };
+                const iconName = SCOPE_ICON_MAP[scopeType];
+
+                return (
+                  <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 10 }} style={{ padding: '6px 0', width: '100%' }}>
+                    {iconName && (
+                      <Icon
+                        iconName={iconName}
+                        style={{ fontSize: 14, color: '#0078d4', flexShrink: 0 }}
+                      />
+                    )}
+                    <Stack tokens={{ childrenGap: 1 }} style={{ flexGrow: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '13px', color: '#0f172a', lineHeight: '18px' }}>
+                        {code}
+                      </div>
+                      {name && name !== code && (
+                        <div style={{ 
+                          fontSize: '11.5px', 
+                          color: '#64748b', 
+                          lineHeight: '15px',
+                          whiteSpace: 'nowrap', 
+                          overflow: 'hidden', 
+                          textOverflow: 'ellipsis',
+                          maxWidth: '100%' 
+                        }}>
+                          {name}
+                        </div>
+                      )}
+                    </Stack>
+                  </Stack>
+                );
               }}
             />
-            <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }} style={{ marginTop: '4px' }}>
-              <Icon iconName="Lightbulb" style={{ fontSize: 12, color: '#d97706' }} />
-              <span style={{ fontSize: '11px', color: '#64748b' }}>
-                Nhập mã định danh tương ứng từ dữ liệu danh mục gốc.
-              </span>
-            </Stack>
+            {fetchError && (
+              <MessageBar messageBarType={MessageBarType.error} style={{ marginTop: '8px' }}>
+                Lỗi tải danh mục. Vui lòng thử chọn lại Loại phạm vi.
+              </MessageBar>
+            )}
+            {!fetchError && (
+              <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 4 }} style={{ marginTop: '4px' }}>
+                <Icon iconName="Lightbulb" style={{ fontSize: 12, color: '#d97706' }} />
+                <span style={{ fontSize: '11px', color: '#64748b' }}>
+                  Chọn mã định danh tương ứng từ dữ liệu danh mục gốc.
+                </span>
+              </Stack>
+            )}
           </div>
         ) : (
           <Stack horizontal verticalAlign="start" tokens={{ childrenGap: 8 }} style={{ background: '#f1f5f9', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', color: '#475569' }}>

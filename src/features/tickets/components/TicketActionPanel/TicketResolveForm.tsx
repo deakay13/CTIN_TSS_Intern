@@ -3,7 +3,7 @@ import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
 import type { ITicket } from "../../models/ITicket";
 import type {
-  ITicketClosureFormGateway,
+  ITicketWorkflowFormGateway,
   TicketDynamicFormAnswers,
   ITicketDynamicFormField,
   ITicketDynamicFormFinding,
@@ -23,7 +23,7 @@ export interface ITicketResolveFormProps {
     expectedVersion?: string,
     closureFormResponseId?: number,
   ): Promise<void> | void;
-  closureFormGateway?: ITicketClosureFormGateway;
+  closureFormGateway?: ITicketWorkflowFormGateway;
   onSuccess(message: string): void;
   onError(message: string): void;
 }
@@ -68,7 +68,7 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
       customerKey: ticket.customerSnapshot?.code,
       projectKey: ticket.projectSnapshot?.code,
       ticketTypeKey: ticket.ticketType,
-      severityCode: ticket.severityCode || ticket.severity,
+      severityCode: ticket.severityCode,
       statusKey: String(ticket.status),
     }).then((form) => {
       if (!active) return;
@@ -89,7 +89,6 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
     ticket.customerSnapshot?.code,
     ticket.id,
     ticket.projectSnapshot?.code,
-    ticket.severity,
     ticket.severityCode,
     ticket.status,
     ticket.ticketType,
@@ -190,9 +189,9 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
               />
             ))}
             {storedResponse && <div className={styles.helperText}>Biểu mẫu đã được lưu. Có thể thử lại chuyển trạng thái bằng chính response này.</div>}
-            {formFindings.some((finding) => !finding.fieldCode) && (
+            {formFindings.length > 0 && (
               <div role="alert" className={styles.formError}>
-                {formFindings.filter((finding) => !finding.fieldCode).map((finding) => finding.message).join(" ")}
+                {formFindings.map((finding) => finding.message).join(" ")}
               </div>
             )}
           </div>

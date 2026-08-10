@@ -1,88 +1,80 @@
 import * as React from 'react';
-import { Panel, PanelType, TextField, PrimaryButton, Spinner, Stack, Icon, IconButton, MessageBar, MessageBarType } from '@fluentui/react';
+import { Panel, PanelType, Spinner, Stack, Icon, IconButton, MessageBar, MessageBarType } from '@fluentui/react';
 import { PermissionMatrixTable } from './PermissionMatrixTable';
 import { PermissionPreviewViewModel } from '../viewmodels/PermissionPreviewViewModel';
 import { PermissionPreviewService } from '../../services';
+import { SearchableDropdown, SearchableOption } from '../../../../core/ui/SearchableDropdown/SearchableDropdown';
+
+export interface IPermissionPreviewEmployee {
+  displayName: string;
+  email: string;
+  jobTitle?: string;
+}
 
 export interface IPermissionPreviewPanelProps {
   isOpen: boolean;
   onDismiss: () => void;
   previewService: Pick<PermissionPreviewService, 'preview'>;
   viewerEmail?: string;
+  loadEmployees?: () => Promise<IPermissionPreviewEmployee[]>;
 }
 
-const PRIMARY_BUTTON_STYLES = {
-  root: {
-    borderRadius: '6px',
-    height: '44px',
-    fontSize: '13px',
-    boxShadow: '0 2px 4px rgba(0, 120, 212, 0.2)',
-    transition: 'all 0.15s ease-in-out',
-    selectors: {
-      ':hover': {
-        boxShadow: '0 4px 8px rgba(0, 120, 212, 0.3)',
-      },
-    },
-  },
-};
 
-const FORM_TEXT_FIELD_STYLES = {
-  fieldGroup: {
-    borderRadius: '6px',
-    border: '1px solid #d1d5db',
-    height: '36px',
-    transition: 'all 0.15s ease-in-out',
-    selectors: {
-      ':hover': {
-        borderColor: '#9ca3af',
-      },
-      ':focus-within': {
-        borderColor: '#0078d4',
-        boxShadow: '0 0 0 2px rgba(0, 120, 212, 0.15)',
-      },
-      '::after': {
-        borderRadius: '6px',
-        borderWidth: '2px',
-      },
-    },
-  },
-  field: {
-    fontSize: '13px',
-    color: '#1f2937',
-  },
-  subComponentStyles: {
-    label: {
-      root: {
-        fontSize: '13px',
-        fontWeight: '600' as const,
-        color: '#374151',
-      },
-    },
-  },
-};
+
+
 
 export const PermissionPreviewPanel: React.FC<IPermissionPreviewPanelProps> = ({
   isOpen,
   onDismiss,
   previewService,
   viewerEmail = '',
+  loadEmployees,
 }) => {
   const [vm] = React.useState(() => new PermissionPreviewViewModel(previewService));
-  const [emailInput, setEmailInput] = React.useState('agent@ctin.vn');
+  const [emailInput, setEmailInput] = React.useState('');
+  const [employees, setEmployees] = React.useState<IPermissionPreviewEmployee[]>([]);
+  const [isEmployeesLoading, setIsEmployeesLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isOpen && loadEmployees) {
+      setIsEmployeesLoading(true);
+      loadEmployees()
+        .then((data) => {
+          setEmployees(data);
+          setIsEmployeesLoading(false);
+        })
+        .catch((error) => {
+          console.error('Lỗi khi tải danh sách nhân viên', error);
+          setIsEmployeesLoading(false);
+        });
+    }
+  }, [isOpen, loadEmployees]);
+
+  const employeeOptions: SearchableOption[] = React.useMemo(() => {
+    return employees.map(emp => ({
+      label: emp.displayName,
+      value: emp.email,
+      subtitle: `${emp.email} ${emp.jobTitle ? `- ${emp.jobTitle}` : ''}`
+    }));
+  }, [employees]);
   const [loading, setLoading] = React.useState(false);
   const [isMaximized, setIsMaximized] = React.useState(false);
   const [, forceUpdate] = React.useReducer(x => x + 1, 0);
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.trim());
 
-  const handleSearch = async (): Promise<void> => {
-    if (!isEmailValid) {
-      return;
+  React.useEffect(() => {
+    if (emailInput && isEmailValid) {
+      setLoading(true);
+      vm.loadUserPreview(emailInput, viewerEmail).finally(() => {
+        setLoading(false);
+        forceUpdate();
+      });
+    } else {
+      vm.result = null;
+      vm.errorMessage = undefined;
+      forceUpdate();
     }
-    setLoading(true);
-    await vm.loadUserPreview(emailInput, viewerEmail);
-    setLoading(false);
-    forceUpdate();
-  };
+  }, [emailInput, isEmailValid, viewerEmail, vm]);
 
   const renderHeader = React.useCallback((): JSX.Element => {
     return (
@@ -158,16 +150,18 @@ export const PermissionPreviewPanel: React.FC<IPermissionPreviewPanelProps> = ({
       <Stack tokens={{ childrenGap: 16 }}>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end' }}>
           <div style={{ flex: 1 }}>
-            <TextField
-              label="Tra cứu Email Người dùng"
-              type="email"
-              value={emailInput}
-              styles={FORM_TEXT_FIELD_STYLES}
-              errorMessage={emailInput && !isEmailValid ? 'Email không đúng định dạng.' : undefined}
-              onChange={(_, val) => setEmailInput(val || '')}
+            <SearchableDropdown
+              label="Chọn Nhân viên tra cứu"
+              placeholder={isEmployeesLoading ? 'Đang tải danh sách...' : 'Chọn hoặc gõ tên/email để tìm'}
+              value={emailInput || null}
+              options={employeeOptions}
+              onChange={(val) => setEmailInput(val || '')}
+              disabled={isEmployeesLoading || employees.length === 0}
+              required={true}
+              error={emailInput && !isEmailValid ? 'Vui lòng chọn nhân viên hợp lệ.' : undefined}
             />
           </div>
-          <PrimaryButton text="Kiểm tra" onClick={handleSearch} disabled={loading || !isEmailValid} styles={PRIMARY_BUTTON_STYLES} />
+
         </div>
 
         {loading ? (

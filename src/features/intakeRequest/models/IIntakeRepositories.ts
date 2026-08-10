@@ -12,7 +12,7 @@ import type {
 export interface IIntakeQueryRepository {
   getIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]>;
   getIntakeById(id: number): Promise<IIntakeRequest | undefined>;
-  checkDuplicateIntake(source: string, subject: string, content: string): Promise<boolean>;
+  checkDuplicateIntake(source: string, subject: string, content: string, sourceMessageId?: string): Promise<boolean>;
   getSeverityIdByLevel(level: string): Promise<number | undefined>;
 }
 
@@ -24,6 +24,7 @@ export interface IIntakeCommandRepository {
 export interface IIntakeAttachmentRepository {
   getAttachmentsForIntake(intakeId: number): Promise<readonly IIntakeAttachment[]>;
   uploadIntakeAttachment(intakeId: number, file: File, fileName: string): Promise<void>;
+  deleteIntakeAttachment(intakeId: number, fileName: string): Promise<void>;
 }
 
 export interface IIntakeLogRepository {

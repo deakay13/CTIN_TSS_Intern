@@ -43,8 +43,8 @@ const DEFAULT_PRIORITY = 100;
  * unique version key; a Published item is never updated in place.
  */
 export default class SlaPolicyAdministrationRepository
-extends ListRepository
-implements ISlaPolicyAdministrationRepository {
+  extends ListRepository
+  implements ISlaPolicyAdministrationRepository {
   private inFlightGetAll?: Promise<readonly ISlaPolicyAdministrationRecord[]>;
 
   public constructor(context: WebPartContext) {
@@ -52,7 +52,7 @@ implements ISlaPolicyAdministrationRepository {
   }
 
   public async getAll():
-  Promise<readonly ISlaPolicyAdministrationRecord[]> {
+    Promise<readonly ISlaPolicyAdministrationRecord[]> {
     if (this.inFlightGetAll) return this.inFlightGetAll;
     const request = this.loadAll();
     this.inFlightGetAll = request;
@@ -64,7 +64,7 @@ implements ISlaPolicyAdministrationRepository {
   }
 
   private async loadAll():
-  Promise<readonly ISlaPolicyAdministrationRecord[]> {
+    Promise<readonly ISlaPolicyAdministrationRecord[]> {
     const severityField = "SeverityId";
     const calendarField = "CalendarId";
     const items = await this.getAllItems<ISlaDefinitionItem>(
@@ -406,18 +406,17 @@ implements ISlaPolicyAdministrationRepository {
       ? value.Level || value.SeverityCode || value.Title
       : undefined;
     const id = this.lookupId(value);
-    if (
-      id !== undefined &&
-      typeof code === "string" &&
-      TICKET_SEVERITIES.indexOf(code as TicketSeverity) >= 0
-    ) {
-      return { id, level: code as TicketSeverity };
+    if (id !== undefined) {
+      if (typeof code === "string" && TICKET_SEVERITIES.indexOf(code as TicketSeverity) >= 0) {
+        return { id, level: code as TicketSeverity };
+      }
+      return { id, level: "UNKNOWN" as TicketSeverity };
     }
     throw new Error("SLA definition has an invalid SeverityId lookup.");
   }
 
   private status(value: ISlaDefinitionItem[string]):
-  SlaPolicyLifecycleStatus {
+    SlaPolicyLifecycleStatus {
     if (
       value === "Draft" ||
       value === "Published" ||

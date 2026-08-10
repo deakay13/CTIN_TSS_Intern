@@ -1,7 +1,7 @@
 import type { FormResponseService, FormAnswerValue, FormAnswers, FormTemplateAction, IFormFieldDefinition, RuntimeFormService } from "@features/dynamicForms";
 import { getTemplateCodeVersionKey } from "@features/dynamicForms/services/policies/templateVersionPolicy";
 import type {
-  ITicketClosureFormGateway,
+  ITicketWorkflowFormGateway,
   ITicketDynamicFormContext,
   ITicketDynamicFormField,
   ITicketDynamicFormSubmission,
@@ -11,10 +11,10 @@ import type {
 } from "@features/tickets/contracts/ITicketDependencyGateways";
 
 /**
- * Production FRM implementation of the TKT-owned closure-form port.
+ * Production FRM implementation of the TKT-owned workflow-form port.
  * TKT consumes this port; it does not construct FRM repositories/services.
  */
-export class FrmTicketClosureFormGateway implements ITicketClosureFormGateway {
+export class FrmTicketWorkflowFormGateway implements ITicketWorkflowFormGateway {
   public constructor(
     private readonly runtimeService: RuntimeFormService,
     private readonly responseService: FormResponseService,
@@ -69,11 +69,10 @@ export class FrmTicketClosureFormGateway implements ITicketClosureFormGateway {
       return { valid: false };
     }
 
-    // One closure response is created by Resolve and reused by Close/Approve.
     const validation = await this.responseService.validateStoredResponse(
       ticketId,
       responseId,
-      toFrmAction(action === "Close" || action === "Approve" ? "Resolve" : action),
+      toFrmAction(action),
     );
     return {
       valid: validation.valid,
@@ -84,6 +83,9 @@ export class FrmTicketClosureFormGateway implements ITicketClosureFormGateway {
     };
   }
 }
+
+/** @deprecated Use FrmTicketWorkflowFormGateway for new code. */
+export { FrmTicketWorkflowFormGateway as FrmTicketClosureFormGateway };
 
 function toFrmAction(action: TicketDynamicFormAction): FormTemplateAction {
   return action;

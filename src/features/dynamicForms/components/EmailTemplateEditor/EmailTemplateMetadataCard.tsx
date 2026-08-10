@@ -81,6 +81,12 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
   }));
   const scopeType = selected?.scope?.type || "Default";
   const scopeValueOptions = useScopeCatalogOptions(scopeType, scopeCatalogPort);
+  const selectedScopeValue = selected?.scope?.valueKey;
+  const displayScopeValueOptions = selectedScopeValue && !scopeValueOptions.some(
+    (option) => String(option.key) === selectedScopeValue,
+  )
+    ? [{ key: selectedScopeValue, text: selectedScopeValue }, ...scopeValueOptions]
+    : scopeValueOptions;
   const errorFor = (fieldCode: string): string | undefined => findings
     .find((finding) => finding.fieldCode === fieldCode)?.message;
 
@@ -145,20 +151,31 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
         </div>
         {scopeType !== "Default" && (
           <div className={styles.valueKeyField}>
-            <Dropdown
-              label="Giá trị phạm vi"
-              required
-              options={scopeValueOptions as IDropdownOption[]}
-              selectedKey={selected?.scope?.valueKey || undefined}
-              disabled={!isDraft || scopeValueOptions.length === 0}
-              errorMessage={errorFor("ScopeValueKey")}
-              onChange={(_event, option) => {
-                if (!option) return;
-                onChange({
-                  scope: { type: scopeType, valueKey: String(option.key) },
-                });
-              }}
-            />
+            {scopeValueOptions.length === 0 && selectedScopeValue ? (
+              <TextField
+                label="Giá trị phạm vi"
+                required
+                value={selectedScopeValue}
+                readOnly
+                disabled
+                errorMessage={errorFor("ScopeValueKey")}
+              />
+            ) : (
+              <Dropdown
+                label="Giá trị phạm vi"
+                required
+                options={displayScopeValueOptions as IDropdownOption[]}
+                selectedKey={selectedScopeValue || undefined}
+                disabled={!isDraft || scopeValueOptions.length === 0}
+                errorMessage={errorFor("ScopeValueKey")}
+                onChange={(_event, option) => {
+                  if (!option) return;
+                  onChange({
+                    scope: { type: scopeType, valueKey: String(option.key) },
+                  });
+                }}
+              />
+            )}
           </div>
         )}
         <div className={styles.priorityField}>

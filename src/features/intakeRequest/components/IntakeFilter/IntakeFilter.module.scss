@@ -12,47 +12,50 @@
   padding-bottom: 6px;
   border-bottom: 1px solid #f3f2f1;
   width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  max-width: 100%;
 
   :global(div[class*="tabs"]) {
     gap: 4px !important;
+    flex-wrap: nowrap !important;
   }
 
   :global(button[class*="tab"]) {
-    padding: 0 6px !important;
+    padding: 0 8px !important;
     font-size: 12.5px !important;
     height: 36px !important;
+    white-space: nowrap !important;
   }
 
   :global(span[class*="label"]) {
-    max-width: 180px !important;
+    max-width: 220px !important;
+    white-space: nowrap !important;
   }
 }
 
 .filterToolbar {
   display: flex;
-  flex-wrap: nowrap;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 10px;
   align-items: flex-end;
   width: 100%;
-
-  @media (max-width: 900px) {
-    flex-wrap: wrap;
-  }
+  box-sizing: border-box;
 }
 
 .searchCol {
-  flex: 2 1 180px;
-  min-width: 130px;
+  flex: 2 1 200px;
+  min-width: 160px;
 }
 
 .selectCol {
-  flex: 1 1 130px;
-  min-width: 110px;
+  flex: 1 1 140px;
+  min-width: 120px;
 }
 
 .dateCol {
-  flex: 1 1 125px;
-  min-width: 105px;
+  flex: 1 1 130px;
+  min-width: 110px;
 }
 
 .secondaryRow {

@@ -72,6 +72,17 @@ export const IntakeConvertModal: React.FC<IIntakeConvertModalProps> = ({
     if (e) e.preventDefault();
     setErrorMsg(undefined);
 
+    const numSla = Number(slaHours);
+    if (isNaN(numSla) || !Number.isInteger(numSla) || numSla < 1 || numSla > 720) {
+      setErrorMsg("Số giờ cam kết SLA phải là một số nguyên nằm trong khoảng từ 1 đến 720 giờ (tối đa 30 ngày).");
+      return;
+    }
+
+    if (note.trim().length > 1000) {
+      setErrorMsg("Ghi chú bổ sung không được vượt quá 1000 ký tự.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await onConvert({

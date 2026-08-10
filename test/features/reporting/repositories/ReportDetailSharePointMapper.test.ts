@@ -9,6 +9,7 @@ const sourceRow = () => ({
   ProjectId: { Id: 21, ProjectCode: "PRJ-A" },
   SeverityId: { Id: 51, SeverityCode: "Critical" },
   PrimaryAssignee: { Id: 41, EMail: "engineer@ctin.vn" },
+  TicketType: "Incident",
   TicketId: { Id: 1 },
   SlaStatus: "At Risk",
   ResolutionDueAt: "2026-08-01T01:30:00.000Z",
@@ -17,12 +18,15 @@ const sourceRow = () => ({
 describe("ReportDetailSharePointMapper", () => {
   it("maps each SharePoint source projection to its typed repository record", () => {
     const mapper = new ReportDetailSharePointMapper();
+    const drilldown = mapper.mapDrilldown(sourceRow());
 
-    expect(mapper.mapDrilldown(sourceRow())).toEqual(expect.objectContaining({
+    expect(drilldown).toEqual(expect.objectContaining({
       ticketId: 1,
       ticketCode: "TKT-1",
       status: "In Progress",
+      ticketType: "Incident",
     }));
+    expect(drilldown).not.toHaveProperty("rootCause");
     expect(mapper.mapDrilldown({ ...sourceRow(), Status: "PendingApproval" }))
       .toEqual(expect.objectContaining({ status: "Pending Approval" }));
     expect(mapper.mapSlaRiskTicket({

@@ -369,6 +369,86 @@
   }
 }
 
+.excelExportButton,
+.excelExportButton:global(.ms-Button),
+.excelExportButton:global(.ms-Button--default) {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 6px;
+  background-color: #107c41;
+  border: 1px solid #107c41;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(16, 124, 65, 0.2);
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  :global(.ms-Button-flexContainer) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :global(.ms-Button-icon) {
+    color: #ffffff !important;
+    font-size: 15px;
+    margin-right: 6px;
+    height: 15px;
+    line-height: 15px;
+  }
+
+  :global(.ms-Button-label) {
+    color: #ffffff !important;
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  &:hover:not(:disabled):not(:global(.is-disabled)) {
+    background-color: #0b6a37 !important;
+    border-color: #0b6a37 !important;
+    box-shadow: 0 4px 8px rgba(16, 124, 65, 0.3);
+    transform: translateY(-1px);
+
+    :global(.ms-Button-icon),
+    :global(.ms-Button-label) {
+      color: #ffffff !important;
+    }
+  }
+
+  &:active:not(:disabled):not(:global(.is-disabled)) {
+    background-color: #084e28 !important;
+    border-color: #084e28 !important;
+    box-shadow: 0 1px 2px rgba(16, 124, 65, 0.2);
+    transform: translateY(0);
+  }
+
+  &:disabled,
+  &:global(.is-disabled) {
+    background-color: #f3f4f6 !important;
+    border-color: #e5e7eb !important;
+    box-shadow: none !important;
+    transform: none !important;
+    cursor: not-allowed;
+
+    :global(.ms-Button-icon),
+    :global(.ms-Button-label) {
+      color: #9ca3af !important;
+    }
+  }
+
+  &:focus-visible,
+  &:focus {
+    outline: 2px solid #107c41;
+    outline-offset: 2px;
+  }
+}
+
+
 .buttonSpinner {
   margin-right: 6px;
   :global(.ms-Spinner-circle) {

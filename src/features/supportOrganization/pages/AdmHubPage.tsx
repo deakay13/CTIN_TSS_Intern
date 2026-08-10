@@ -79,7 +79,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
 
-  const { teamVM, employeeVM } = React.useMemo(() => {
+  const { teamVM, employeeVM, service } = React.useMemo(() => {
     const employeeRepo = isSharePointLive && context
       ? new SharePointTssEmployeeRepository(context)
       : new TssEmployeeRepositoryMock();
@@ -97,7 +97,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     const routingService = new RoutingService(scopeRepo, teamRepo);
     const tVM = new SupportTeamViewModel(service, routingService, scopeRepo, access);
     const eVM = new TssEmployeeViewModel(service);
-    return { teamVM: tVM, employeeVM: eVM };
+    return { teamVM: tVM, employeeVM: eVM, service };
   }, [access, context, isSharePointLive]);
 
   const routingVM = React.useMemo(() => {
@@ -215,6 +215,18 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       title: t.region ? `Khu vực: ${t.region}` : 'Mã Đội HTKT',
     }));
   }, [teamVM, refreshTrigger]);
+
+  const resolvePrincipalName = React.useCallback((key: string, type: string) => {
+    if (type === "User" && dynamicUserSuggestions) {
+      const match = dynamicUserSuggestions.find((s) => s.key === key);
+      return match ? match.name : undefined;
+    }
+    if (type === "SupportTeam" && dynamicTeamSuggestions) {
+      const match = dynamicTeamSuggestions.find((s) => s.key === key);
+      return match ? match.name : undefined;
+    }
+    return undefined;
+  }, [dynamicUserSuggestions, dynamicTeamSuggestions]);
 
   const reloadTeamSuggestions = React.useCallback(async (): Promise<void> => {
     setTeamSuggestionState("loading");
@@ -456,17 +468,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
               <PermissionAssignmentListTable
                 assignments={assignmentVM.assignments}
                 isLoading={assignmentVM.isLoading}
-                resolvePrincipalName={(key, type) => {
-                  if (type === "User" && dynamicUserSuggestions) {
-                    const match = dynamicUserSuggestions.find((s) => s.key === key);
-                    return match ? match.name : undefined;
-                  }
-                  if (type === "SupportTeam" && dynamicTeamSuggestions) {
-                    const match = dynamicTeamSuggestions.find((s) => s.key === key);
-                    return match ? match.name : undefined;
-                  }
-                  return undefined;
-                }}
+                resolvePrincipalName={resolvePrincipalName}
                 onViewScope={handleOpenDataScopePreview}
                 onEdit={(item) => {
                   assignmentVM.openEditDialog(item);
@@ -557,12 +559,21 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           defaultTestUserEmail={previewViewerEmail}
           focusTarget={dataScopePreviewFocusTarget.current}
           previewService={dataScopePreviewService}
+          resolvePrincipalName={resolvePrincipalName}
         />}
         {access.canPreviewPermissions && <PermissionPreviewPanel
           isOpen={isPermissionPanelOpen}
           onDismiss={() => setIsPermissionPanelOpen(false)}
           previewService={permissionPreviewService}
           viewerEmail={previewViewerEmail}
+          loadEmployees={async () => {
+            const employees = await service.getAllTssEmployees();
+            return employees.map((e: any) => ({
+              displayName: e.displayName,
+              email: e.upn || e.email,
+              jobTitle: e.jobTitle
+            }));
+          }}
         />}
       </div>
     </PageLayout>

@@ -1,7 +1,19 @@
 import * as React from "react";
 import { DefaultButton, Dropdown, Icon, MessageBar, MessageBarType, Spinner, SpinnerSize, TextField } from "@fluentui/react";
+import type { ICalloutProps, IDropdownStyles } from "@fluentui/react";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
 import styles from "./DynamicForms.module.scss";
+
+const ticketSampleDropdownMaxHeight = 280;
+const ticketSampleDropdownCalloutProps: ICalloutProps = {
+  calloutMaxHeight: ticketSampleDropdownMaxHeight,
+};
+const ticketSampleDropdownStyles: Partial<IDropdownStyles> = {
+  dropdownItemsWrapper: {
+    maxHeight: ticketSampleDropdownMaxHeight,
+    overflowY: "auto",
+  },
+};
 
 export interface ITicketSamplePickerProps {
   readonly query: ITicketSampleQueryPort;
@@ -21,14 +33,13 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string>();
   const [reloadToken, setReloadToken] = React.useState(0);
-  const [page, setPage] = React.useState(1);
   const pageSize = 25;
 
   React.useEffect(() => {
     let active = true;
     setIsLoading(true);
     setError(undefined);
-    void query.listSamples({ search: search.trim() || undefined, page, pageSize })
+    void query.listSamples({ search: search.trim() || undefined, page: 1, pageSize })
       .then((items) => {
         if (!active) return;
         setSamples(items);
@@ -46,7 +57,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, [onChange, page, query, reloadToken, search, selectedId]);
+  }, [onChange, query, reloadToken, search, selectedId]);
 
   const options = samples.map((sample) => ({
     key: String(sample.id),
@@ -76,7 +87,6 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
             value={search}
             onChange={(_event, value) => {
               setSearch(value || "");
-              setPage(1);
             }}
             placeholder="TicketCode, tiêu đề..."
           />
@@ -85,6 +95,8 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
           <Dropdown
             label={label}
             options={options}
+            calloutProps={ticketSampleDropdownCalloutProps}
+            styles={ticketSampleDropdownStyles}
             selectedKey={selectedId === undefined ? undefined : String(selectedId)}
             disabled={isLoading || options.length === 0}
             onChange={(_event, option) => {
@@ -116,19 +128,6 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
           </MessageBar>
         </div>
       )}
-      <div className={styles.ticketPickerPagination} role="navigation" aria-label="Phân trang Ticket">
-        <DefaultButton
-          text="Trang trước"
-          disabled={isLoading || page <= 1}
-          onClick={() => setPage((value) => Math.max(1, value - 1))}
-        />
-        <span aria-live="polite">Trang {page}</span>
-        <DefaultButton
-          text="Trang sau"
-          disabled={isLoading || samples.length < pageSize}
-          onClick={() => setPage((value) => value + 1)}
-        />
-      </div>
     </div>
   );
 };

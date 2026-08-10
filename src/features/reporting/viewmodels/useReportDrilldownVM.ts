@@ -8,8 +8,13 @@ import type {
 } from "../domain/models/ReportDetailModels";
 import type { IReportFilterOptionSnapshot } from "../domain/models/ReportFilterOptions";
 import type { IReportQuery } from "../domain/models/ReportQuery";
+import type { IReportExportDataset } from "../domain/models/ReportExport";
 import type ReportDrilldownService from "../services/ReportDrilldownService";
 import ReportQueryService from "../services/ReportQueryService";
+import ReportExcelStyleBuilder from "../services/ReportExcelStyleBuilder";
+import type * as ExcelJSModule from "exceljs";
+
+const ExcelJS = require("exceljs/dist/exceljs.min.js") as typeof ExcelJSModule;
 
 export type IReportDrilldownState =
   | { readonly kind: "closed" }
@@ -47,6 +52,7 @@ export interface IReportDrilldownVM {
   setPageSize(pageSize: number): Promise<void>;
   retry(): Promise<void>;
   retrySlaRisk(): Promise<void>;
+  exportSlaRisk(): Promise<void>;
   close(): void;
 }
 
@@ -209,6 +215,63 @@ export const useReportDrilldownVM = ({
     await load(active.population, active.token);
   }, [load]);
 
+  const exportSlaRisk = React.useCallback(async (): Promise<void> => {
+    const currentSlaState = slaRiskState;
+    if (currentSlaState.kind !== "ready" || currentSlaState.rows.length === 0) return;
+    try {
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("Nguy cơ vi phạm SLA");
+
+      const dataset: IReportExportDataset = {
+        columns: [
+          { key: "ticketCode", label: "Mã phiếu" },
+          { key: "slaStatus", label: "Trạng thái SLA" },
+          { key: "severityCode", label: "Mức độ" },
+          { key: "projectCode", label: "Dự án" },
+          { key: "assigneeEmail", label: "Người xử lý" },
+          { key: "remainingMinutes", label: "Thời gian còn lại (phút)" },
+          { key: "resolutionDueAt", label: "Hạn xử lý" },
+          { key: "ticketType", label: "Loại phiếu" },
+        ],
+        rows: currentSlaState.rows.map((row) => ({
+          ticketCode: row.ticketCode,
+          slaStatus: row.slaStatus === "Breached" ? "Vi phạm SLA" : "Có nguy cơ",
+          severityCode: row.severityCode === "Critical" ? "Nghiêm trọng" : row.severityCode,
+          projectCode: row.projectCode,
+          assigneeEmail: row.assigneeEmail || "Chưa phân công",
+          remainingMinutes: row.remainingMinutes ?? 0,
+          resolutionDueAt: row.resolutionDueAt
+            ? new Intl.DateTimeFormat("vi-VN", {
+                day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+                timeZone: "Asia/Ho_Chi_Minh",
+              }).format(new Date(row.resolutionDueAt))
+            : "",
+          ticketType: row.ticketType || "Chưa phân loại",
+        })),
+      };
+
+      const styleBuilder = new ReportExcelStyleBuilder();
+      styleBuilder.applyStyles(worksheet, dataset, "BÁO CÁO DANH SÁCH PHIẾU CÓ NGUY CƠ VI PHẠM SLA", {
+        showMetadata: true,
+        enableZebraStriping: true,
+        enableAutoSum: false,
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `rep-sla-risk-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Lỗi xuất Excel SLA Risk", error);
+    }
+  }, [slaRiskState]);
+
   const close = React.useCallback((): void => {
     generationRef.current += 1;
     controllerRef.current?.abort();
@@ -247,6 +310,7 @@ export const useReportDrilldownVM = ({
     setPageSize,
     retry,
     retrySlaRisk: loadSlaRisk,
+    exportSlaRisk,
     close,
   };
 };
