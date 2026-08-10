@@ -68,10 +68,25 @@ export const IntakeRejectModal: React.FC<IIntakeRejectModalProps> = ({
     if (e) e.preventDefault();
     setErrorMsg(undefined);
 
+    if (selectedReasonOption === "Khac" && !customReason.trim()) {
+      setErrorMsg("Vui lòng nhập chi tiết lý do từ chối / lý do khác.");
+      return;
+    }
+
+    if (customReason.trim().length > 500) {
+      setErrorMsg("Lý do ghi nhận thêm không được vượt quá 500 ký tự.");
+      return;
+    }
+
     let finalReason = customReason.trim();
     if (!finalReason) {
       const matchOpt = COMMON_REASONS.find((o) => o.value === selectedReasonOption);
       finalReason = matchOpt ? matchOpt.label : "Từ chối tiếp nhận";
+    }
+
+    if (selectedReasonOption === "Khac" && finalReason.length < 5) {
+      setErrorMsg("Lý do chi tiết phải có tối thiểu 5 ký tự.");
+      return;
     }
 
     if (actionType === "Duplicate" && !masterTicketNumber) {

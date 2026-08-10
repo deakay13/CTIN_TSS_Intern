@@ -17,7 +17,7 @@ import styles from "./IntakeSubmissionModal.module.scss";
 export interface IIntakeSubmissionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCheckDuplicate?: (subject: string, content: string) => Promise<boolean>;
+  onCheckDuplicate?: (subject: string, content: string, sourceMessageId?: string, source?: string) => Promise<boolean>;
   onSubmit(payload: IQuickIntakePayload): Promise<void>;
 }
 
@@ -49,6 +49,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
   const [content, setContent] = React.useState("");
   const [level, setLevel] = React.useState<string>("Medium");
   const [sourceReferenceUrl, setSourceReferenceUrl] = React.useState("");
+  const [sourceMessageId, setSourceMessageId] = React.useState("");
   const [note, setNote] = React.useState("");
   const [attachments, setAttachments] = React.useState<{ fileName: string; fileUrl: string; isImage?: boolean; file?: File }[]>([]);
   const [isDragging, setIsDragging] = React.useState(false);
@@ -59,17 +60,32 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
   const [errorMsg, setErrorMsg] = React.useState<string | undefined>();
   const [isDuplicateConfirmOpen, setIsDuplicateConfirmOpen] = React.useState(false);
 
+  const [previewImage, setPreviewImage] = React.useState<string | null>(null);
+
+  const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+  const ALLOWED_EXTENSIONS = /\.(png|jpe?g|gif|webp|svg|pdf|doc|docx|xls|xlsx|txt|zip|rar)$/i;
+
   const handleProcessFiles = (files: File[]) => {
-    const newAtts = files.map((f) => {
+    const validFiles: { fileName: string; fileUrl: string; isImage?: boolean; file?: File }[] = [];
+    for (const f of files) {
+      if (f.size > MAX_FILE_SIZE_BYTES) {
+        setErrorMsg(`Tệp "${f.name}" vượt quá dung lượng tối đa cho phép (10MB).`);
+        return;
+      }
+      if (!ALLOWED_EXTENSIONS.test(f.name)) {
+        setErrorMsg(`Tệp "${f.name}" không đúng định dạng cho phép (Hình ảnh, PDF, Word, Excel, TXT, ZIP, RAR).`);
+        return;
+      }
       const isImg = f.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name);
-      return {
+      validFiles.push({
         fileName: f.name,
         fileUrl: URL.createObjectURL(f),
         isImage: isImg,
         file: f,
-      };
-    });
-    setAttachments((prev) => [...prev, ...newAtts]);
+      });
+    }
+    setErrorMsg(undefined);
+    setAttachments((prev) => [...prev, ...validFiles]);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -102,23 +118,37 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
       setErrorMsg("Vui lòng nhập Họ tên người gọi/người gửi.");
       return;
     }
+    if (senderName.trim().length > 100) {
+      setErrorMsg("Họ tên người gửi không được vượt quá 100 ký tự.");
+      return;
+    }
     if (senderEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail.trim())) {
       setErrorMsg("Email người gửi không đúng định dạng (Ví dụ: name@company.com).");
       return;
     }
-    if (!subject.trim()) {
+    const cleanSubject = subject.trim();
+    if (!cleanSubject) {
       setErrorMsg("Vui lòng nhập Tiêu đề ngắn gọn cho yêu cầu.");
       return;
     }
-    if (!content.trim()) {
+    if (cleanSubject.length < 3 || cleanSubject.length > 255) {
+      setErrorMsg("Tiêu đề yêu cầu phải có độ dài từ 3 đến 255 ký tự.");
+      return;
+    }
+    const cleanContent = content.trim();
+    if (!cleanContent) {
       setErrorMsg("Vui lòng nhập Nội dung cuộc gọi/tin nhắn tiếp nhận.");
+      return;
+    }
+    if (cleanContent.length > 4000) {
+      setErrorMsg("Nội dung tiếp nhận không được vượt quá 4000 ký tự.");
       return;
     }
 
     setIsSubmitting(true);
     try {
       if (onCheckDuplicate) {
-        const isDuplicate = await onCheckDuplicate(subject.trim(), content.trim());
+        const isDuplicate = await onCheckDuplicate(subject.trim(), content.trim(), sourceMessageId.trim() || undefined, source);
         if (isDuplicate) {
           setIsDuplicateConfirmOpen(true);
           setIsSubmitting(false);
@@ -145,6 +175,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
         level,
         note: note.trim() || undefined,
         sourceReferenceUrl: sourceReferenceUrl.trim() || undefined,
+        sourceMessageId: sourceMessageId.trim() || undefined,
         attachments: attachments.length > 0 ? attachments : undefined,
       });
 
@@ -155,6 +186,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
       setLevel("Medium");
       setNote("");
       setSourceReferenceUrl("");
+      setSourceMessageId("");
       setAttachments([]);
       onClose();
     } catch (err) {
@@ -299,41 +331,138 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
 
           {/* Danh sách tệp đã đính kèm */}
           {attachments.length > 0 && (
-            <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "6px" }}>
+            <div style={{ marginTop: "12px", display: "flex", flexDirection: "column", gap: "8px" }}>
               <span style={{ fontSize: "12px", fontWeight: 600, color: "#605e5c" }}>
-                Tệp/Hình ảnh đã đính kèm ({attachments.length}):
+                Tệp / Hình ảnh đã đính kèm ({attachments.length}):
               </span>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                {attachments.map((att, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      background: "#eff6ff",
-                      border: "1px solid #bfdbfe",
-                      borderRadius: "6px",
-                      padding: "4px 8px",
-                      fontSize: "12px",
-                      color: "#1e40af",
-                    }}
-                  >
-                    <Icon iconName={att.isImage ? "FileImage" : "Attach"} style={{ fontSize: "14px", color: "#2563eb" }} />
-                    <span style={{ maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {att.fileName}
-                    </span>
-                    <Icon
-                      iconName="Cancel"
-                      style={{ fontSize: "11px", color: "#ef4444", cursor: "pointer", marginLeft: "4px" }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleRemoveAttachment(idx);
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
+
+              {/* Grid Xem trước Hình ảnh (Image Review Thumbnails) */}
+              {attachments.some((att) => att.isImage) && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+                  {attachments
+                    .filter((att) => att.isImage)
+                    .map((att, idx) => {
+                      const realIdx = attachments.findIndex((a) => a === att);
+                      return (
+                        <div
+                          key={realIdx}
+                          style={{
+                            position: "relative",
+                            width: "84px",
+                            height: "84px",
+                            borderRadius: "8px",
+                            overflow: "hidden",
+                            border: "1px solid #bfdbfe",
+                            boxShadow: "0 1px 4px rgba(0,0,0,0.12)",
+                            background: "#000",
+                            cursor: "pointer",
+                          }}
+                          onClick={() => setPreviewImage(att.fileUrl)}
+                          title="Bấm để xem ảnh phóng to"
+                        >
+                          <img
+                            src={att.fileUrl}
+                            alt={att.fileName}
+                            style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.9 }}
+                          />
+                          <div
+                            style={{
+                              position: "absolute",
+                              inset: 0,
+                              background: "rgba(0, 0, 0, 0.25)",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <Icon iconName="RedEye" style={{ color: "#fff", fontSize: "16px" }} />
+                          </div>
+                          <div
+                            style={{
+                              position: "absolute",
+                              top: "4px",
+                              right: "4px",
+                              background: "rgba(239, 68, 68, 0.9)",
+                              borderRadius: "50%",
+                              width: "20px",
+                              height: "20px",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                              zIndex: 5,
+                            }}
+                            title="Xóa hình ảnh này"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemoveAttachment(realIdx);
+                            }}
+                          >
+                            <Icon iconName="Cancel" style={{ color: "#fff", fontSize: "10px" }} />
+                          </div>
+                          <div
+                            style={{
+                              position: "absolute",
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              background: "rgba(0,0,0,0.65)",
+                              color: "#fff",
+                              fontSize: "10px",
+                              padding: "2px 4px",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {att.fileName}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+
+              {/* Danh sách Tệp Tài liệu không phải Ảnh */}
+              {attachments.some((att) => !att.isImage) && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                  {attachments
+                    .filter((att) => !att.isImage)
+                    .map((att, idx) => {
+                      const realIdx = attachments.findIndex((a) => a === att);
+                      return (
+                        <div
+                          key={realIdx}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            background: "#eff6ff",
+                            border: "1px solid #bfdbfe",
+                            borderRadius: "6px",
+                            padding: "6px 10px",
+                            fontSize: "12px",
+                            color: "#1e40af",
+                          }}
+                        >
+                          <Icon iconName="Attach" style={{ fontSize: "14px", color: "#2563eb" }} />
+                          <span style={{ maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {att.fileName}
+                          </span>
+                          <Icon
+                            iconName="Cancel"
+                            style={{ fontSize: "12px", color: "#ef4444", cursor: "pointer", marginLeft: "4px" }}
+                            title="Xóa tệp đính kèm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemoveAttachment(realIdx);
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -352,6 +481,26 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
         onCancel={() => setIsDuplicateConfirmOpen(false)}
         confirmDisabled={isSubmitting}
       />
+
+      {/* Modal Lightbox Xem trước Hình ảnh Phóng to */}
+      <Modal
+        isOpen={!!previewImage}
+        onClose={() => setPreviewImage(null)}
+        title="Xem trước hình ảnh sự cố"
+        headerIcon="RedEye"
+        size="large"
+        closeOnOverlayClick={true}
+      >
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: "8px 0" }}>
+          {previewImage && (
+            <img
+              src={previewImage}
+              alt="Review ảnh sự cố"
+              style={{ maxWidth: "100%", maxHeight: "calc(80vh - 60px)", objectFit: "contain", borderRadius: "6px" }}
+            />
+          )}
+        </div>
+      </Modal>
     </Modal>
   );
 };

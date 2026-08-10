@@ -104,8 +104,7 @@ export default class IntakeLogRepository extends ListRepository implements IInta
 
       await this.addItem(ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE, spPayload);
     } catch (error) {
-      // Bọc try catch để lỗi log không ảnh hưởng tiến trình chính
-      console.warn("Failed to write notification log", error);
+      console.error("[IntakeLogRepository] Failed to write notification log:", error);
     }
   }
 }

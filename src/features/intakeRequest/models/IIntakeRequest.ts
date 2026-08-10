@@ -87,6 +87,8 @@ export interface IIntakeUpdatePayload {
   sourceReferenceUrl?: string;
   note?: string;
   confirmedTicketId?: number;
+  attachments?: { fileName: string; fileUrl: string; isImage?: boolean; file?: File }[];
+  deletedAttachmentNames?: string[];
 }
 
 /**

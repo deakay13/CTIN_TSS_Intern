@@ -44,7 +44,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
         }
       }
     } catch (sevErr) {
-      console.warn("[IntakeRepository] Unable to pre-fetch TSS_Severity list:", sevErr);
+      console.error("[IntakeRepository] Unable to pre-fetch TSS_Severity list:", sevErr);
     }
 
     try {
@@ -71,16 +71,32 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     return all.find((req) => req.id === id);
   }
 
-  public async checkDuplicateIntake(source: string, subject: string, content: string): Promise<boolean> {
+  public async checkDuplicateIntake(source: string, subject: string, content: string, sourceMessageId?: string): Promise<boolean> {
     try {
-      const recentFilter = `Source eq '${source}' and Subject eq '${subject}'`;
+      // 1. Ưu tiên kiểm tra theo SourceMessageId (InternetMessageId) nếu có
+      if (sourceMessageId && sourceMessageId.trim()) {
+        const escapedMsgId = sourceMessageId.trim().replace(/'/g, "''");
+        const msgIdFilter = `SourceMessageId eq '${escapedMsgId}'`;
+        const msgIdResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, {
+          filter: msgIdFilter,
+          top: 1,
+        });
+        if (msgIdResult.items && msgIdResult.items.length > 0) {
+          return true;
+        }
+      }
+
+      // 2. Kiểm tra theo SourceType + Subject
+      const escapedSource = (source || "").replace(/'/g, "''");
+      const escapedSubject = (subject || "").replace(/'/g, "''");
+      const recentFilter = `SourceType eq '${escapedSource}' and Subject eq '${escapedSubject}'`;
       const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, { 
         filter: recentFilter, top: 1 
       });
-      return queryResult.items.length > 0;
+      return queryResult.items && queryResult.items.length > 0;
     } catch (err) {
-      console.warn("Could not check duplicate intake", err);
-      return false;
+      console.error("[IntakeRepository] Error checking duplicate intake:", err);
+      throw new Error(`Lỗi kiểm tra trùng lặp từ SharePoint: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -97,7 +113,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
         if (matched && matched.Id) return Number(matched.Id);
       }
     } catch (e) {
-      console.warn("Could not resolve severity ID", e);
+      console.error("[IntakeRepository] Could not resolve severity ID:", e);
     }
     return undefined;
   }

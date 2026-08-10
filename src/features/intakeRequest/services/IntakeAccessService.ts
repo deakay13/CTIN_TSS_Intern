@@ -67,7 +67,7 @@ export class IntakeAccessService {
   ): Promise<IIntakeAccessSnapshot> {
     const normalizedEmail = userEmail.trim().toLowerCase();
     if (!normalizedEmail) {
-      console.warn('[INTAKE_ACCESS_RESOLVED]', JSON.stringify({
+      console.error('[INTAKE_ACCESS_RESOLVED]', JSON.stringify({
         timestamp: new Date().toISOString(),
         userEmail: '',
         decision: 'denied',

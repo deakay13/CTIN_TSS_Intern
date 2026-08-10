@@ -149,8 +149,8 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     
     // Actions
     updateIntake,
-    checkDuplicateQuickIntake: async (subject: string, content: string) => {
-      return service.checkDuplicateQuickIntake(subject, content);
+    checkDuplicateQuickIntake: async (subject: string, content: string, sourceMessageId?: string, source?: string) => {
+      return service.checkDuplicateQuickIntake(subject, content, sourceMessageId, source);
     },
     submitQuickIntake,
     convertIntake,

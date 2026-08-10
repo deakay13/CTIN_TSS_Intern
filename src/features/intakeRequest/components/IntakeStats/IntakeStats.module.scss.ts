@@ -1,22 +1,22 @@
 
 require("./IntakeStats.module.css");
 const styles = {
-  statsGrid: 'statsGrid_2bab9c0c',
-  statCard: 'statCard_2bab9c0c',
-  cardContent: 'cardContent_2bab9c0c',
-  infoGroup: 'infoGroup_2bab9c0c',
-  cardLabel: 'cardLabel_2bab9c0c',
-  valueRow: 'valueRow_2bab9c0c',
-  cardValue: 'cardValue_2bab9c0c',
-  iconCircle: 'iconCircle_2bab9c0c',
-  blueIcon: 'blueIcon_2bab9c0c',
-  yellowIcon: 'yellowIcon_2bab9c0c',
-  greenIcon: 'greenIcon_2bab9c0c',
-  redIcon: 'redIcon_2bab9c0c',
-  badge: 'badge_2bab9c0c',
-  yellowBadge: 'yellowBadge_2bab9c0c',
-  greenBadge: 'greenBadge_2bab9c0c',
-  redBadge: 'redBadge_2bab9c0c'
+  statsGrid: 'statsGrid_84c41b1b',
+  statCard: 'statCard_84c41b1b',
+  cardContent: 'cardContent_84c41b1b',
+  infoGroup: 'infoGroup_84c41b1b',
+  cardLabel: 'cardLabel_84c41b1b',
+  valueRow: 'valueRow_84c41b1b',
+  cardValue: 'cardValue_84c41b1b',
+  iconCircle: 'iconCircle_84c41b1b',
+  blueIcon: 'blueIcon_84c41b1b',
+  yellowIcon: 'yellowIcon_84c41b1b',
+  greenIcon: 'greenIcon_84c41b1b',
+  redIcon: 'redIcon_84c41b1b',
+  badge: 'badge_84c41b1b',
+  yellowBadge: 'yellowBadge_84c41b1b',
+  greenBadge: 'greenBadge_84c41b1b',
+  redBadge: 'redBadge_84c41b1b'
 };
 
 export default styles;

@@ -299,6 +299,21 @@ export default class IntakeService {
 
       await this.commandRepo.updateIntake(id, updatePayload);
 
+      if (payload.deletedAttachmentNames && payload.deletedAttachmentNames.length > 0) {
+        const deletePromises = payload.deletedAttachmentNames.map((fileName) =>
+          this.attachmentRepo.deleteIntakeAttachment(id, fileName)
+        );
+        await Promise.allSettled(deletePromises);
+      }
+
+      if (payload.attachments && payload.attachments.length > 0) {
+        const uploadPromises = payload.attachments.map((att) => {
+          if (att.file) return this.attachmentRepo.uploadIntakeAttachment(id, att.file, att.fileName);
+          return Promise.resolve();
+        });
+        await Promise.allSettled(uploadPromises);
+      }
+
       this.logRepo.addNotificationLog({
         channel: payload.source,
         status: "Success",
@@ -327,7 +342,7 @@ export default class IntakeService {
     await this.logRepo.retryIntegrationSync(channelId);
   }
 
-  public async checkDuplicateQuickIntake(subject: string, content: string): Promise<boolean> {
-    return this.queryRepo.checkDuplicateIntake("Email", subject, content);
+  public async checkDuplicateQuickIntake(subject: string, content: string, sourceMessageId?: string, source: string = "Email"): Promise<boolean> {
+    return this.queryRepo.checkDuplicateIntake(source, subject, content, sourceMessageId);
   }
 }
