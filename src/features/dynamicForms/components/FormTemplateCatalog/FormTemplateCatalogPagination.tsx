@@ -64,7 +64,7 @@ export const FormTemplateCatalogPagination: React.FC<IFormTemplateCatalogPaginat
           Hiển thị{" "}
           <span className={styles.highlightNumber}>{startItem}</span> -{" "}
           <span className={styles.highlightNumber}>{endItem}</span> trong tổng số{" "}
-          <span className={styles.highlightNumber}>{totalItems}</span> mẫu biểu mẫu
+          <span className={styles.highlightNumber}>{totalItems}</span> biểu mẫu
         </span>
 
         <div className={styles.pageSizeDropdown}>

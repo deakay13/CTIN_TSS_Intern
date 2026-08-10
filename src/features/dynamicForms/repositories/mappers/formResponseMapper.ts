@@ -46,7 +46,7 @@ export const mapFormResponseItem = (
       readRequiredString(item, FORM_RESPONSE_FIELDS.templateCodeVersion),
     );
   } catch {
-    throw new Error("Khóa phiên bản mẫu của phản hồi không hợp lệ.");
+    throw new Error("Khóa phiên bản biểu mẫu của phản hồi không hợp lệ.");
   }
   const created = readRequiredString(item, FORM_RESPONSE_FIELDS.created);
   return {

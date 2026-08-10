@@ -136,7 +136,7 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
       />
     );
   }
-  if (!form) return <PageState kind="empty" message="Không tìm thấy mẫu biểu mẫu." />;
+  if (!form) return <PageState kind="empty" message="Không tìm thấy biểu mẫu." />;
 
   const fieldCodes = form.fields.map((field) => field.fieldCode);
   const orphanFindings = getOrphanFindings(vm.findings, fieldCodes);
@@ -164,15 +164,15 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
               <div>
                 <span className={styles.contextEyebrow}>PREVIEW WORKSPACE</span>
                 <h2 id="frm-preview-ticket-title">Ticket mẫu & chẩn đoán resolver</h2>
-                <p>Chọn Ticket thật để kiểm tra context và mẫu Published được chọn.</p>
+                <p>Chọn Ticket thật để kiểm tra context và biểu mẫu Published được chọn.</p>
               </div>
             </div>
             <TicketSamplePicker query={ticketSamples} selectedId={sample?.id} onChange={setSample} />
             {sample && <TicketSampleContext sample={sample} />}
-            <div className={`${styles.card} ${styles.previewContextCard} ${styles.previewDiagnosticsCard}`} aria-label="Chẩn đoán chọn mẫu">
+            <div className={`${styles.card} ${styles.previewContextCard} ${styles.previewDiagnosticsCard}`} aria-label="Chẩn đoán chọn biểu mẫu">
               <div className={styles.previewContextHeader}>
                 <div>
-                  <h2 className={styles.previewContextTitle}>Chẩn đoán chọn mẫu</h2>
+                  <h2 className={styles.previewContextTitle}>Chẩn đoán chọn biểu mẫu</h2>
                   <p className={styles.previewContextMeta}>Thông tin giải thích cách chọn template cho context hiện tại.</p>
                 </div>
               </div>

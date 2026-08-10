@@ -18,7 +18,7 @@ type SharePointItem = Record<string, unknown>;
 const requiredString = (item: SharePointItem, field: string): string => {
   const value = item[field];
   if (typeof value !== "string" || !value.trim()) {
-    throw new Error(`Dữ liệu mẫu biểu mẫu thiếu trường '${field}'.`);
+    throw new Error(`Dữ liệu biểu mẫu thiếu trường '${field}'.`);
   }
   return value.trim();
 };
@@ -26,7 +26,7 @@ const requiredString = (item: SharePointItem, field: string): string => {
 const requiredNumber = (item: SharePointItem, field: string): number => {
   const value = item[field];
   if (typeof value !== "number" || Number.isNaN(value)) {
-    throw new Error(`Dữ liệu mẫu biểu mẫu thiếu trường số '${field}'.`);
+    throw new Error(`Dữ liệu biểu mẫu thiếu trường số '${field}'.`);
   }
   return value;
 };
@@ -37,7 +37,7 @@ const enumValue = <T extends string>(
   field: string,
 ): T => {
   if (allowed.indexOf(value as T) < 0) {
-    throw new Error(`Dữ liệu mẫu biểu mẫu có '${field}' không hợp lệ.`);
+    throw new Error(`Dữ liệu biểu mẫu có '${field}' không hợp lệ.`);
   }
   return value as T;
 };
@@ -49,7 +49,7 @@ const optionalDate = (
   const value = item[field];
   if (value === null || value === undefined || value === "") return undefined;
   if (typeof value !== "string" || Number.isNaN(new Date(value).getTime())) {
-    throw new Error(`Dữ liệu mẫu biểu mẫu có '${field}' không hợp lệ.`);
+    throw new Error(`Dữ liệu biểu mẫu có '${field}' không hợp lệ.`);
   }
   return new Date(value).toISOString();
 };
@@ -65,7 +65,7 @@ export const mapFormTemplateItem = (
   const expectedVersionKey = getTemplateCodeVersionKey(templateCode, version);
   if (versionKey !== expectedVersionKey) {
     throw new Error(
-      `Dữ liệu mẫu biểu mẫu có '${FORM_TEMPLATE_FIELDS.versionKey}' không khớp.`,
+      `Dữ liệu biểu mẫu có '${FORM_TEMPLATE_FIELDS.versionKey}' không khớp.`,
     );
   }
   const scopeType = enumValue<FormScopeType>(

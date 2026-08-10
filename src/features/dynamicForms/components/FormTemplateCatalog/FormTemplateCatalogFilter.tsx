@@ -54,7 +54,7 @@ export const FormTemplateCatalogFilter: React.FC<IFormTemplateCatalogFilterProps
   onClearFilters,
 }) => (
   <div className={styles.filterRow}>
-    <div className={styles.searchBoxWrapper} role="search" aria-label="Tìm kiếm mẫu biểu mẫu">
+    <div className={styles.searchBoxWrapper} role="search" aria-label="Tìm kiếm biểu mẫu">
       <SearchBox placeholder="Tìm kiếm biểu mẫu..." value={search} onChange={onSearch} />
     </div>
     <div className={styles.filterItem}>

@@ -161,7 +161,7 @@ describe("useFormTemplateDesignerVM publish flow", () => {
     expect(hook.getResult().publishOpen).toBe(true);
     expect(hook.getResult().template?.status).toBe("Draft");
     expect(hook.getResult().mutationError)
-      .toBe("Không thể phát hành mẫu. Bản nháp vẫn được giữ nguyên.");
+      .toBe("Không thể phát hành biểu mẫu. Bản nháp vẫn được giữ nguyên.");
     hook.unmount();
   });
 });

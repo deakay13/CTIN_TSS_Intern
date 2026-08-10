@@ -25,7 +25,7 @@ describe("FrmManagementLayout", () => {
     });
     const buttons = desktopNav.findAllByType("button");
     expect(buttons.map((button) => button.children.join(""))).toEqual([
-      "Mẫu biểu mẫu",
+      "Biểu mẫu",
       "Mẫu email",
     ]);
     buttons[1].props.onClick();
@@ -49,7 +49,7 @@ describe("FrmManagementLayout", () => {
       output.indexOf("Khu vực quản lý biểu mẫu"),
     );
     // Removed tabs should not appear
-    expect(output).not.toContain("Thiết kế trường");
+    expect(output).not.toContain("Trường biểu mẫu");
     expect(output).not.toContain("Biến email");
     renderer.unmount();
   });

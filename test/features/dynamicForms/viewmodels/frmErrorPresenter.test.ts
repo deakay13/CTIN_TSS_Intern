@@ -5,7 +5,7 @@ describe("frmErrorPresenter", () => {
     expect(presentFrmError(
       new Error("TemplateCode là bắt buộc. Phạm vi Project yêu cầu ScopeValueKey."),
       "Không thể lưu.",
-    )).toBe("Mã mẫu là bắt buộc. Phạm vi Dự án yêu cầu giá trị phạm vi.");
+    )).toBe("Mã biểu mẫu là bắt buộc. Phạm vi Dự án yêu cầu giá trị phạm vi.");
   });
 
   it("does not expose technical request details", () => {

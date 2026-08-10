@@ -40,10 +40,10 @@ export const ResolverDiagnosticCard: React.FC<IResolverDiagnosticCardProps> = ({
   const resolverStatusText = hasConflict
     ? "Xung đột (Ambiguous)"
     : resolutionError
-    ? "Không tìm thấy mẫu Published phù hợp"
+    ? "Không tìm thấy biểu mẫu Published phù hợp"
     : isDifferentFromCurrentDraft
-    ? "Khớp Mẫu Published khác"
-    : "Khớp chính xác Mẫu này";
+    ? "Khớp biểu mẫu Published khác"
+    : "Khớp chính xác biểu mẫu này";
 
   const statusStyleClass = hasConflict
     ? styles.statusError
@@ -68,13 +68,13 @@ export const ResolverDiagnosticCard: React.FC<IResolverDiagnosticCardProps> = ({
           <div className={styles.warningContent}>
             <strong>Lưu ý về Runtime Resolver:</strong>{" "}
             {hasConflict
-              ? `Phát hiện xung đột: Có nhiều mẫu Published cùng mức ưu tiên cho thao tác '${currentDraftTemplate.action}'.`
+              ? `Phát hiện xung đột: Có nhiều biểu mẫu Published cùng mức ưu tiên cho thao tác '${currentDraftTemplate.action}'.`
               : resolutionError
               ? resolutionError
-              : `Ticket mẫu khớp với mẫu '${resolvedTemplateCode}' v${resolvedVersion} thay vì mẫu nháp hiện tại.`}
+              : `Ticket mẫu khớp với biểu mẫu '${resolvedTemplateCode}' v${resolvedVersion} thay vì biểu mẫu nháp hiện tại.`}
             <br />
             <em>
-              (Cấu trúc bên dưới đang render từ Mẫu nháp <strong>'{currentDraftTemplate.templateCode}' v{currentDraftTemplate.version}</strong> để bạn kiểm tra giao diện & quy tắc nhập liệu.)
+              (Cấu trúc bên dưới đang render từ biểu mẫu nháp <strong>'{currentDraftTemplate.templateCode}' v{currentDraftTemplate.version}</strong> để bạn kiểm tra giao diện & quy tắc nhập liệu.)
             </em>
           </div>
         </div>
@@ -82,7 +82,7 @@ export const ResolverDiagnosticCard: React.FC<IResolverDiagnosticCardProps> = ({
 
       <div className={styles.diagnosticSectionsSplit}>
         <div className={styles.diagSectionBox}>
-          <span className={styles.boxTitle}>Mẫu đang Xem trước (Draft):</span>
+          <span className={styles.boxTitle}>Biểu mẫu đang xem trước (Draft):</span>
           <div className={styles.boxContent}>
             <strong>{currentDraftTemplate.templateCode} v{currentDraftTemplate.version}</strong> ({currentDraftTemplate.name || "Bản nháp"})
             <br />
@@ -98,15 +98,15 @@ export const ResolverDiagnosticCard: React.FC<IResolverDiagnosticCardProps> = ({
           <div className={styles.boxContent}>
             {hasConflict ? (
               <span className={styles.conflictText}>
-                <strong>Mẫu được chọn:</strong> Chưa xác định do xung đột (Ambiguous)
+                <strong>Biểu mẫu được chọn:</strong> Chưa xác định do xung đột (Ambiguous)
               </span>
             ) : resolvedTemplateCode ? (
               <span>
-                <strong>Mẫu được chọn:</strong> {resolvedTemplateCode} v{resolvedVersion} ({resolvedName || ""})
+                <strong>Biểu mẫu được chọn:</strong> {resolvedTemplateCode} v{resolvedVersion} ({resolvedName || ""})
               </span>
             ) : (
               <span className={styles.errorText}>
-                <strong>Mẫu được chọn:</strong> Không tìm thấy mẫu Published phù hợp
+                <strong>Biểu mẫu được chọn:</strong> Không tìm thấy biểu mẫu Published phù hợp
               </span>
             )}
             <br />

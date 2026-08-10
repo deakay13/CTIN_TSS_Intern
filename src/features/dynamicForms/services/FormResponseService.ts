@@ -35,7 +35,7 @@ export default class FormResponseService {
       return {
         findings: [{
           code: "TEMPLATE_NOT_PUBLISHED",
-          message: "Phiên bản mẫu được chọn chưa ở trạng thái Đã phát hành.",
+          message: "Phiên bản biểu mẫu được chọn chưa ở trạng thái Đã phát hành.",
         }],
       };
     }

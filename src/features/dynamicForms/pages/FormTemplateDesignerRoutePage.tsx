@@ -53,7 +53,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
   };
 
   if (!validRoute) return <Navigate to="/admin/form-templates" replace />;
-  if (vm.isLoading) return <PageState kind="loading" message="Đang tải mẫu biểu mẫu..." />;
+  if (vm.isLoading) return <PageState kind="loading" message="Đang tải biểu mẫu..." />;
   if (vm.loadError && !vm.template) {
     return (
       <PageState
@@ -63,7 +63,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
       />
     );
   }
-  if (!vm.template) return <PageState kind="empty" message="Không tìm thấy mẫu biểu mẫu." />;
+  if (!vm.template) return <PageState kind="empty" message="Không tìm thấy biểu mẫu." />;
 
   return (
     <>

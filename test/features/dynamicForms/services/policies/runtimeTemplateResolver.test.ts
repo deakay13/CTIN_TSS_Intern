@@ -106,8 +106,8 @@ describe("runtimeTemplateResolver", () => {
       expect(error).toBeInstanceOf(TemplateResolutionError);
       expect((error as TemplateResolutionError).code).toBe("NO_TEMPLATE");
       expect((error as Error).message).toBe(
-        "Không có mẫu đã phát hành phù hợp với thao tác 'Resolve'. " +
-        "Hãy phát hành ít nhất một mẫu Action=Resolve, Scope=Default còn hiệu lực.",
+        "Không có biểu mẫu đã phát hành phù hợp với thao tác 'Resolve'. " +
+        "Hãy phát hành ít nhất một biểu mẫu Action=Resolve, Scope=Default còn hiệu lực.",
       );
     }
   });

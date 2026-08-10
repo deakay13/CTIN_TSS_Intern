@@ -43,7 +43,7 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
     navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}/${template.version}/preview`);
   };
 
-  if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách mẫu biểu mẫu..." />;
+  if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách biểu mẫu..." />;
   if (vm.loadError) {
     return (
       <PageState

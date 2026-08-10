@@ -61,7 +61,7 @@ describe("FormTemplateDesigner", () => {
     expect(output).toContain("Bắt buộc");
     expect(output).not.toContain("Xóa trường");
     expect(output).toContain("Lưu bản nháp");
-    expect(output).toContain("Phát hành mẫu");
+    expect(output).toContain("Phát hành biểu mẫu");
     expect(renderer.root.findAllByType(FormTemplateFieldEditor)).toHaveLength(1);
     expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
       .toBe("RootCause");
@@ -152,7 +152,7 @@ describe("FormTemplateDesigner", () => {
 
     const output = JSON.stringify(renderer.toJSON());
     expect(output).not.toContain("Lưu bản nháp");
-    expect(output).not.toContain("Phát hành mẫu");
+    expect(output).not.toContain("Phát hành biểu mẫu");
     const nextDraftButton = renderer.root.findAll((node) =>
       node.props.text === "Tạo phiên bản nháp mới" &&
       typeof node.props.onClick === "function")[0];
@@ -184,7 +184,7 @@ describe("FormTemplateDesigner", () => {
 
     const output = JSON.stringify(renderer.toJSON());
     expect(output).toContain("Lưu bản nháp");
-    expect(output).not.toContain("Phát hành mẫu");
+    expect(output).not.toContain("Phát hành biểu mẫu");
     renderer.unmount();
   });
 

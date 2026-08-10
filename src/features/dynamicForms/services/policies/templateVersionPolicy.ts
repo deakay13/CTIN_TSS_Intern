@@ -23,7 +23,7 @@ export const parseTemplateCodeVersionKey = (
     !Number.isInteger(version) ||
     version < 1
   ) {
-    throw new Error("Khóa phiên bản mẫu không hợp lệ.");
+    throw new Error("Khóa phiên bản biểu mẫu không hợp lệ.");
   }
   return { templateCode, version };
 };
@@ -75,7 +75,7 @@ export const findExistingFormTemplateDraft = (
     .filter((template) => template.status === "Draft");
   if (drafts.length > 1) {
     throw new Error(
-      `Mã mẫu '${normalizeTemplateCode(templateCode)}' có nhiều hơn một bản nháp.`,
+      `Mã biểu mẫu '${normalizeTemplateCode(templateCode)}' có nhiều hơn một bản nháp.`,
     );
   }
   return drafts[0] ? normalizeFormTemplateDraft(drafts[0]) : undefined;
@@ -103,7 +103,7 @@ export const planNextFormTemplateDraft = (
   const normalizedCode = normalizeTemplateCode(templateCode);
   const family = getFormTemplateFamily(versions, normalizedCode);
   if (family.length === 0) {
-    throw new Error(`Không tìm thấy mẫu '${normalizedCode}'.`);
+    throw new Error(`Không tìm thấy biểu mẫu '${normalizedCode}'.`);
   }
 
   const existingDraft = findExistingFormTemplateDraft(family, normalizedCode);
@@ -121,7 +121,7 @@ export const planNextFormTemplateDraft = (
     .sort((left, right) => right.version - left.version)[0];
   if (!source) {
     throw new Error(
-      `Mẫu '${normalizedCode}' không có phiên bản Published hoặc Archived để tạo bản nháp mới.`,
+      `Biểu mẫu '${normalizedCode}' không có phiên bản Published hoặc Archived để tạo bản nháp mới.`,
     );
   }
 

@@ -39,7 +39,7 @@ describe("useFormTemplateCatalogVM", () => {
 
     expect(saved).toBeUndefined();
     expect(hook.getResult().mutationError)
-      .toBe("Mã mẫu là bắt buộc. Phạm vi Dự án yêu cầu giá trị phạm vi.");
+      .toBe("Mã biểu mẫu là bắt buộc. Phạm vi Dự án yêu cầu giá trị phạm vi.");
     expect(hook.getResult().isSaving).toBe(false);
 
     act(() => {

@@ -165,7 +165,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             )}
             {template.status === "Draft" && canPublish && (
               <PrimaryButton
-                text="Phát hành mẫu"
+                text="Phát hành biểu mẫu"
                 onClick={onPublish}
                 disabled={isSaving}
               />
@@ -193,7 +193,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
           <div className={styles.effectivePeriodCard}>
             <div className={styles.effectivePeriodHeader}>
               <h2>Thời hạn hiệu lực</h2>
-              <p>Để trống nếu mẫu không có giới hạn thời gian áp dụng.</p>
+              <p>Để trống nếu biểu mẫu không có giới hạn thời gian áp dụng.</p>
             </div>
             <div className={styles.effectivePeriodGrid}>
               <TextField
@@ -230,7 +230,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 onSelect={setSelectedIndex}
               />
             ) : (
-              <p role="status">Mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
+              <p role="status">Biểu mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
             )}
             {template.status === "Draft" && (
               <DefaultButton

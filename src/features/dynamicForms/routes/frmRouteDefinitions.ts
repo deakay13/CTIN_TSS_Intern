@@ -13,13 +13,13 @@ export const FRM_ROUTE_DEFINITIONS: readonly IFrmRouteDefinition[] = [
   {
     key: "frmTemplates",
     path: "/admin/form-templates",
-    label: "Mẫu biểu mẫu",
+    label: "Biểu mẫu",
     navigable: true,
   },
   {
     key: "frmTemplateDesigner",
     path: "/admin/form-templates/:templateCode/:version",
-    label: "Thiết kế trường",
+    label: "Trường biểu mẫu",
     navigable: false,
   },
   {
@@ -31,7 +31,7 @@ export const FRM_ROUTE_DEFINITIONS: readonly IFrmRouteDefinition[] = [
   {
     key: "frmTemplatePreview",
     path: "/admin/form-templates/:templateCode/:version/preview",
-    label: "Xem trước",
+    label: "Bản xem trước",
     navigable: false,
   },
 ];

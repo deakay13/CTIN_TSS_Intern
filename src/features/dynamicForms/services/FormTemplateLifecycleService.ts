@@ -185,7 +185,7 @@ export default class FormTemplateLifecycleService {
       draft.templateCode,
     ).length) {
       throw new Error(
-        `Mã mẫu '${draft.templateCode}' đã tồn tại. Hãy tạo phiên bản nháp tiếp theo từ mẫu hiện có.`,
+        `Mã biểu mẫu '${draft.templateCode}' đã tồn tại. Hãy tạo phiên bản nháp tiếp theo từ biểu mẫu hiện có.`,
       );
     }
     await this.assertActiveScope(draft);
@@ -221,7 +221,7 @@ export default class FormTemplateLifecycleService {
     this.requireScopeAccess("ManageTemplates", plan.draft.scope);
     if (!this.capabilities.canCreateIndependentFormVersions) {
       throw new Error(
-        "Cấu hình SharePoint hiện tại chỉ hỗ trợ một phiên bản cho mỗi mã mẫu. " +
+        "Cấu hình SharePoint hiện tại chỉ hỗ trợ một phiên bản cho mỗi mã biểu mẫu. " +
         "Không thể tạo phiên bản mới cho tới khi khóa dữ liệu được điều chỉnh.",
       );
     }
@@ -243,7 +243,7 @@ export default class FormTemplateLifecycleService {
   ): Promise<IFormTemplateVersion> {
     this.require("PublishTemplates");
     if (!this.capabilities.canPublishTemplates) {
-      throw new Error("Cấu hình môi trường hiện tại không cho phép phát hành mẫu.");
+      throw new Error("Cấu hình môi trường hiện tại không cho phép phát hành biểu mẫu.");
     }
     const draft = await this.requireTemplate(templateCode, version);
     this.requireScopeAccess("PublishTemplates", draft.scope);
@@ -335,7 +335,7 @@ export default class FormTemplateLifecycleService {
     version: number,
   ): Promise<IFormTemplateVersion> {
     const template = await this.templates.get(templateCode, version);
-    if (!template) throw new Error(`Không tìm thấy mẫu '${templateCode}' v${version}.`);
+    if (!template) throw new Error(`Không tìm thấy biểu mẫu '${templateCode}' v${version}.`);
     return template;
   }
 

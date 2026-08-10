@@ -65,7 +65,7 @@ export default class MockFormTemplateRepository
         && item.version === version,
     );
     if (targetIndex < 0) {
-      throw new Error(`Không tìm thấy mẫu biểu mẫu '${templateCode}' v${version}.`);
+      throw new Error(`Không tìm thấy biểu mẫu '${templateCode}' v${version}.`);
     }
     const updated: IFormTemplateVersion = {
       ...templates[targetIndex],

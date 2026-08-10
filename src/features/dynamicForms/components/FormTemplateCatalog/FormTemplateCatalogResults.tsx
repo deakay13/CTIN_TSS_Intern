@@ -109,7 +109,7 @@ const TemplateActionMenu: React.FC<{
 }> = ({ template, onOpen, onEdit, onPreview, onPublish, onArchive }) => (
   <IconButton
     iconProps={{ iconName: "More" }}
-    ariaLabel={`Thao tác khác cho mẫu ${template.templateCode}`}
+    ariaLabel={`Thao tác khác cho biểu mẫu ${template.templateCode}`}
     menuProps={{
       items: [
         {
@@ -126,7 +126,7 @@ const TemplateActionMenu: React.FC<{
         },
         {
           key: "preview",
-          text: "Xem thử mẫu",
+          text: "Xem thử biểu mẫu",
           iconProps: { iconName: "ViewAll" },
           onClick: () => onPreview && onPreview(template),
         },
@@ -156,7 +156,7 @@ const TemplateCodeButton: React.FC<{
   <button
     type="button"
     className={mainStyles.templateRowButton}
-    aria-label={`Mở mẫu ${template.templateCode} phiên bản ${template.version}`}
+    aria-label={`Mở biểu mẫu ${template.templateCode} phiên bản ${template.version}`}
     onClick={() => onOpen(template)}
   >
     {template.templateCode}
@@ -177,7 +177,7 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
   <>
     <div className={`${styles.tableWrapper} ${styles.desktopTableOnly}`}>
       <table className={styles.table}>
-        <caption className={mainStyles.visuallyHidden}>Danh sách mẫu biểu mẫu</caption>
+        <caption className={mainStyles.visuallyHidden}>Danh sách biểu mẫu</caption>
         <thead>
           <tr>
             <ColumnHeader field="templateCode" label="Mã biểu mẫu" width="15%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />

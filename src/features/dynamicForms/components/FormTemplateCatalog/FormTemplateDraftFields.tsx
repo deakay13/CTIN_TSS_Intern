@@ -59,7 +59,7 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
       <div className={styles.fieldGrid}>
         <div className={styles.fieldItem}>
           <TextField
-            label="Mã mẫu"
+            label="Mã biểu mẫu"
             required
             placeholder="Ví dụ: CLOSE-VNPT"
             value={templateCode}
@@ -72,9 +72,9 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
         </div>
         <div className={styles.fieldItem}>
           <TextField
-            label="Tên mẫu"
+            label="Tên biểu mẫu"
             required
-            placeholder="Ví dụ: Mẫu biểu mẫu tiếp nhận sự cố"
+            placeholder="Ví dụ: Biểu mẫu tiếp nhận sự cố"
             value={name}
             errorMessage={getFindingMessage("Title")}
             onChange={(_event, value) => {
@@ -150,7 +150,7 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
             }}
           />
           <span className={styles.helpText}>
-            Số nhỏ hơn thể hiện độ ưu tiên áp dụng cao hơn khi có nhiều mẫu biểu trùng phạm vi.
+            Số nhỏ hơn thể hiện độ ưu tiên áp dụng cao hơn khi có nhiều biểu mẫu trùng phạm vi.
           </span>
         </div>
       </div>

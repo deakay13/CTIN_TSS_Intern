@@ -83,7 +83,7 @@ export default class SharePointFormTemplateRepository
         if (!created?.Id) {
           const stored = await this.findTemplateItem(template.templateCode, template.version);
           if (!stored?.Id) {
-            throw new Error("SharePoint không trả về ID của phiên bản mẫu vừa tạo.");
+            throw new Error("SharePoint không trả về ID của phiên bản biểu mẫu vừa tạo.");
           }
         }
       } catch (error) {
@@ -147,7 +147,7 @@ export default class SharePointFormTemplateRepository
       top: 2,
     }, signal);
     if (result.items.length > 1) {
-      throw new Error("Dữ liệu mẫu biểu mẫu bị trùng định danh.");
+      throw new Error("Dữ liệu biểu mẫu bị trùng định danh.");
     }
     const item = result.items[0];
     if (item) this.rememberEtag(item);
@@ -160,7 +160,7 @@ export default class SharePointFormTemplateRepository
     signal?: AbortSignal,
   ): Promise<SharePointItem> {
     const item = await this.findTemplateItem(templateCode, version, signal);
-    if (!item?.Id) throw new Error(`Không tìm thấy mẫu '${templateCode}' v${version}.`);
+    if (!item?.Id) throw new Error(`Không tìm thấy biểu mẫu '${templateCode}' v${version}.`);
     return item;
   }
 

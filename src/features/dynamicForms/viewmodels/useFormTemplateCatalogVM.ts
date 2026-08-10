@@ -39,7 +39,7 @@ export const useFormTemplateCatalogVM = ({
     } catch (reason) {
       setLoadError(presentFrmError(
         reason,
-        "Không thể tải danh sách mẫu biểu mẫu. Vui lòng thử lại.",
+        "Không thể tải danh sách biểu mẫu. Vui lòng thử lại.",
       ));
     } finally {
       setIsLoading(false);
@@ -119,7 +119,7 @@ export const useFormTemplateCatalogVM = ({
     } catch (reason) {
       showMutationError(presentFrmError(
         reason,
-        "Không thể phát hành mẫu biểu mẫu. Kiểm tra cấu hình và thử lại.",
+        "Không thể phát hành biểu mẫu. Kiểm tra cấu hình và thử lại.",
       ));
       return false;
     } finally {
@@ -139,7 +139,7 @@ export const useFormTemplateCatalogVM = ({
     } catch (reason) {
       showMutationError(presentFrmError(
         reason,
-        "Không thể lưu trữ mẫu biểu mẫu. Vui lòng thử lại.",
+        "Không thể lưu trữ biểu mẫu. Vui lòng thử lại.",
       ));
       return false;
     } finally {
@@ -159,7 +159,7 @@ export const useFormTemplateCatalogVM = ({
     } catch (reason) {
       showMutationError(presentFrmError(
         reason,
-        "Không thể tạo bản nháp mới cho mẫu biểu mẫu.",
+        "Không thể tạo bản nháp mới cho biểu mẫu.",
       ));
       return undefined;
     } finally {

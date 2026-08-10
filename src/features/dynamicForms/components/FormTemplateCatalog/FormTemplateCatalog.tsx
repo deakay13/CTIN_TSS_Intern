@@ -149,8 +149,8 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
             <PageState
               kind="empty"
               message={hasActiveFilters
-                ? "Không tìm thấy mẫu biểu mẫu phù hợp với từ khóa hoặc bộ lọc."
-                : "Chưa có mẫu biểu mẫu. Tạo bản nháp đầu tiên để bắt đầu."}
+                ? "Không tìm thấy biểu mẫu phù hợp với từ khóa hoặc bộ lọc."
+                : "Chưa có biểu mẫu. Tạo bản nháp đầu tiên để bắt đầu."}
             />
           ) : (
             <>
@@ -180,7 +180,7 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
         </div>
         <div className={`${mainStyles.mobileOnly} ${styles.primaryAddButton}`}>
           <PrimaryButton
-            text="Thêm mẫu biểu mẫu"
+            text="Thêm biểu mẫu"
             iconProps={{ iconName: "Add" }}
             onClick={onAdd}
           />

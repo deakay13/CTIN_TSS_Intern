@@ -21,7 +21,7 @@ export const PublishConfirmationDialog: React.FC<IPublishConfirmationDialogProps
   <ConfirmDialog
     open={!hidden}
     title="Xác nhận phát hành"
-    subText={message || `Phát hành ${templateLabel} sẽ áp dụng cho các yêu cầu mới. Các phản hồi lịch sử vẫn được giữ theo đúng phiên bản mẫu ban đầu.`}
+    subText={message || `Phát hành ${templateLabel} sẽ áp dụng cho các yêu cầu mới. Các phản hồi lịch sử vẫn được giữ theo đúng phiên bản biểu mẫu ban đầu.`}
     confirmLabel="Phát hành"
     cancelLabel="Hủy"
     confirmDisabled={isPublishing}

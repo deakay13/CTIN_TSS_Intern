@@ -17,7 +17,7 @@ export const MOCK_RECOGNIZED_SCOPE_KEYS: Readonly<Record<string, readonly string
 export const INITIAL_MOCK_FORM_TEMPLATES: readonly IFormTemplateVersion[] = [
   {
     templateCode: "TMP01",
-    name: "Mẫu tiếp nhận sự cố kỹ thuật",
+    name: "Biểu mẫu tiếp nhận sự cố kỹ thuật",
     action: "Create",
     scope: { type: "Default" },
     priority: 100,
@@ -27,7 +27,7 @@ export const INITIAL_MOCK_FORM_TEMPLATES: readonly IFormTemplateVersion[] = [
   },
   {
     templateCode: "TMP01",
-    name: "Mẫu tiếp nhận sự cố kỹ thuật (Bản nháp v2)",
+    name: "Biểu mẫu tiếp nhận sự cố kỹ thuật (Bản nháp v2)",
     action: "Create",
     scope: { type: "Default" },
     priority: 100,
@@ -36,7 +36,7 @@ export const INITIAL_MOCK_FORM_TEMPLATES: readonly IFormTemplateVersion[] = [
   },
   {
     templateCode: "TMP02",
-    name: "Mẫu xử lý sự cố hạ tầng mạng",
+    name: "Biểu mẫu xử lý sự cố hạ tầng mạng",
     action: "Resolve",
     scope: { type: "Project", valueKey: "MOCK-PRJ-01" },
     priority: 50,

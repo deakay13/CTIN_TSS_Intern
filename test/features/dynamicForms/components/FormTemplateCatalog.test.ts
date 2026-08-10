@@ -63,7 +63,7 @@ describe("FormTemplateCatalog", () => {
       "Trạng thái",
     ]);
     expect(renderer.root.findByType("caption").children.join(""))
-      .toContain("Danh sách mẫu biểu mẫu");
+      .toContain("Danh sách biểu mẫu");
     expect(renderer.root.findAllByProps({ className: "templateMobileCard" }))
       .toHaveLength(2);
 
@@ -72,7 +72,7 @@ describe("FormTemplateCatalog", () => {
     templateButtons[0].props.onClick();
     expect(onOpen).toHaveBeenCalledWith(TEMPLATES[0]);
     expect(templateButtons[0].props["aria-label"])
-      .toBe("Mở mẫu CLOSE-DEFAULT phiên bản 3");
+      .toBe("Mở biểu mẫu CLOSE-DEFAULT phiên bản 3");
     expect(renderer.root.findAllByProps({ className: "status statusPublished" }))
       .toHaveLength(2);
     renderer.unmount();
@@ -95,7 +95,7 @@ describe("FormTemplateCatalog", () => {
     expect(onSearch).toHaveBeenCalledWith("ESC");
 
     const addButtons = renderer.root.findAll((node) =>
-      node.props.text === "Thêm mẫu biểu mẫu" &&
+      node.props.text === "Thêm biểu mẫu" &&
       typeof node.props.onClick === "function");
     addButtons[0].props.onClick();
     expect(onAdd).toHaveBeenCalledTimes(1);
@@ -112,7 +112,7 @@ describe("FormTemplateCatalog", () => {
       onEmailTemplates: jest.fn(),
     }));
 
-    expect(JSON.stringify(renderer.toJSON())).toContain("Chưa có mẫu biểu mẫu");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Chưa có biểu mẫu");
     renderer.unmount();
   });
 });

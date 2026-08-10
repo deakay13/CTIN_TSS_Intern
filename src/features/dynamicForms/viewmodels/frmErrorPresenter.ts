@@ -2,7 +2,7 @@ const TECHNICAL_ERROR_PATTERN =
   /https?:\/\/|odata|stack trace|correlation|request id|econn|typeerror|syntaxerror|\bjson\b/i;
 
 const replaceContractTerms = (message: string): string => message
-  .replace(/\bTemplateCode\b/g, "Mã mẫu")
+  .replace(/\bTemplateCode\b/g, "Mã biểu mẫu")
   .replace(/\bScopeValueKey\b/g, "giá trị phạm vi")
   .replace(/\bEffectiveFrom\b/g, "thời điểm bắt đầu")
   .replace(/\bEffectiveTo\b/g, "thời điểm kết thúc")
