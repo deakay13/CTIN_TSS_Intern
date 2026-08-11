@@ -3,11 +3,13 @@ import { toTicketUserMessage } from "./ticketUserMessage";
 
 import type { ITicket } from "../models/ITicket";
 import type { ITicketEvent } from "../models/ITicketEvent";
+import type { ITicketStoredFormResponse } from "../contracts/ITicketDependencyGateways";
 
 export interface ITicketDetailDataSource {
   loadTicket(ticketId: number): Promise<ITicket | undefined>;
   loadEvents(ticketId: number): Promise<readonly ITicketEvent[]>;
   loadWorkflowCapabilities?(ticketId: number): Promise<Readonly<Record<string, boolean>> | undefined>;
+  loadFormResponse?(ticketId: number, responseId: number): Promise<ITicketStoredFormResponse | undefined>;
 }
 
 export interface IUseTicketDetailVMOptions {
@@ -22,6 +24,8 @@ interface ITicketDetailState {
   ticket?: ITicket;
   events: readonly ITicketEvent[];
   capabilities?: Readonly<Record<string, boolean>>;
+  formResponse?: ITicketStoredFormResponse;
+  formResponseError?: string;
 }
 
 const INITIAL_STATE: ITicketDetailState = {
@@ -44,12 +48,23 @@ export const useTicketDetailVM = ({
         dataSource.loadEvents(ticketId),
         dataSource.loadWorkflowCapabilities ? dataSource.loadWorkflowCapabilities(ticketId) : Promise.resolve(undefined),
       ]);
+      let formResponse: ITicketStoredFormResponse | undefined;
+      let formResponseError: string | undefined;
+      if (ticket?.closureFormResponseId && dataSource.loadFormResponse) {
+        try {
+          formResponse = await dataSource.loadFormResponse(ticket.id, ticket.closureFormResponseId);
+        } catch (error) {
+          formResponseError = toTicketUserMessage(error, "Không thể tải lịch sử biểu mẫu đã lưu.");
+        }
+      }
       setState((current) => ({
         ...current,
         isLoading: false,
         ticket,
         events,
         capabilities,
+        formResponse,
+        formResponseError,
       }));
     } catch (error) {
       setState((current) => ({

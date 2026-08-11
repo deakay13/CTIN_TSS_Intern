@@ -41,7 +41,7 @@ export const SAMPLE_TICKETS_CATALOG: readonly ISampleTicketItem[] = [
   },
   {
     ticketCode: "TKT-2026-004",
-    title: "TKT-2026-004 | Tiếp nhận sự cố mới (Default Scope)",
+    title: "TKT-2026-004 | Tiếp nhận sự cố mới (Phạm vi mặc định)",
     context: {
       action: "Create",
       statusKey: "Open",

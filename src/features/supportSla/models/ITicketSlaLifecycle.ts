@@ -13,11 +13,11 @@ import type { ISlaPauseRecord, ISlaRecalculationAudit } from "./ISlaControlWorkf
 export const TICKET_SLA_LIFECYCLE_STATES = [
   "NotStarted",
   "OnTrack",
-  "Warning",
   "AtRisk",
   "Breached",
   "Met",
-  "Paused",
+  // Kept as a technical creation failure so the command boundary can return
+  // a clear configuration error. It is not a valid TSS_TicketSLA.SlaStatus.
   "NotConfigured",
 ] as const;
 export type TicketSlaLifecycleState = (typeof TICKET_SLA_LIFECYCLE_STATES)[number];
@@ -72,7 +72,10 @@ export interface ITicketSlaSnapshot {
   /** Immutable SharePoint definition lookup used to rehydrate the snapshot after refresh. */
   policyId?: number;
   policyCode?: string;
+  policyRevisionLabel?: string;
+  /** @deprecated Compatibility projection for legacy ticket consumers. */
   policyVersion?: number;
+  /** @deprecated Legacy composite key; new snapshots do not generate it. */
   slaCodeVersion?: string;
   projectId: number;
   /** SharePoint ProjectId lookup display value (ProjectCode). */
@@ -151,6 +154,8 @@ export interface ITicketSlaReadModel {
   ticketId: number;
   ticketCode: string;
   policyCode?: string;
+  policyRevisionLabel?: string;
+  /** @deprecated Compatibility projection for legacy reporting. */
   policyVersion?: number;
   calendarName?: string;
   timeZone?: string;

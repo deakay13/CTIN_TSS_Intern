@@ -118,6 +118,29 @@ export default class FrmRbacAuthorizationPort implements IFrmAuthorizationPort {
         this.grantedPermissions.add(permission);
       }
     });
+
+    console.info("[FRM_RUNTIME_ACCESS_RESOLVED]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      userEmail: principalEmail,
+      supportTeamKeys: context.supportTeamKeys,
+      permissions: (Object.keys(FRM_PERMISSION_TO_ACTION_CODE) as FrmPermission[]).map((permission) => {
+        const actionCode = FRM_PERMISSION_TO_ACTION_CODE[permission];
+        const evaluation = evaluations[actionCode];
+        return {
+          permission,
+          actionCode,
+          allowed: this.grantedPermissions.has(permission),
+          decision: evaluation?.decision || "missing",
+          sources: (evaluation?.sources || []).map((source) => ({
+            assignmentId: source.assignmentId,
+            principalType: source.principalType,
+            principalKey: source.principalKey,
+            permissionSetCode: source.permissionSetCode,
+          })),
+          issueCodes: (evaluation?.issues || []).map((issue) => issue.code),
+        };
+      }),
+    }));
   }
 
   public can(permission: FrmPermission): boolean {

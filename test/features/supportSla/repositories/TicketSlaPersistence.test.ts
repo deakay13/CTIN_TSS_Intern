@@ -18,9 +18,10 @@ const policy: ISlaPolicyAdministrationRecord = {
   onsiteMinutes: 60,
   workaroundMinutes: 120,
   resolutionMinutes: 480,
-  effectiveFrom: "2026-01-01",
+  effectiveFrom: "2026-01-01T00:00:00.000Z",
   priority: 10,
   isDefault: false,
+  revisionLabel: "2.0",
   version: 2,
   status: "Published",
 };
@@ -55,12 +56,15 @@ describe("Ticket SLA SharePoint persistence", () => {
     expect(addItem).toHaveBeenCalledWith("TSS_TicketSLA", expect.objectContaining({
       Title: "TSS-99",
       TicketIdId: 99,
+      PolicyRevisionLabel: "2.0",
       ResponseDueAt: "2026-07-30T00:30:00.000Z",
       OnsiteDueAt: "2026-07-30T01:00:00.000Z",
       WorkaroundDueAt: "2026-07-30T02:00:00.000Z",
       ResolutionDueAt: "2026-07-30T08:00:00.000Z",
       SlaStatus: "On Track",
     }));
+    expect(addItem.mock.calls[0][1]).not.toHaveProperty("VersionSLA");
+    expect(addItem.mock.calls[0][1]).not.toHaveProperty("SlaCodeVersion");
     expect(saved.id).toBe(44);
   });
 
@@ -73,7 +77,7 @@ describe("Ticket SLA SharePoint persistence", () => {
     const saved = await repository.append(event);
 
     expect(getItems).toHaveBeenCalledWith("TSS_TicketSLAEvents", expect.objectContaining({
-      filter: "IdempotencyKey eq '99:SLA_STARTED:ticket:2'",
+      filter: "IdempotencyKey eq '99:SLA_STARTED:ticket:2.0'",
       select: ["Id", "IdempotencyKey"],
       top: 1,
     }));
@@ -131,7 +135,11 @@ describe("Ticket SLA SharePoint persistence", () => {
     const loaded = await snapshots.getByTicketId(99);
     const timeline = await events.getByTicketSlaId(savedSnapshot.id!, 99);
 
-    expect(loaded?.projection?.policy).toEqual(expect.objectContaining({ code: "SLA-CRIT", version: 2 }));
+    expect(loaded?.projection?.policy).toEqual(expect.objectContaining({
+      code: "SLA-CRIT",
+      revisionLabel: "2.0",
+      version: 2,
+    }));
     expect(loaded?.calendarSnapshot).toEqual(expect.objectContaining({ name: "24x7", timeZone: "UTC" }));
     expect(loaded?.projection?.clocks.workaround?.dueAt).toEqual(new Date("2026-07-30T02:00:00.000Z"));
     expect(timeline).toHaveLength(1);

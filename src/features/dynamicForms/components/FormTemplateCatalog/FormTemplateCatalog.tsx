@@ -31,8 +31,8 @@ export interface IFormTemplateCatalogProps {
   onOpen(template: IFormTemplateVersion): void;
   onEdit?(template: IFormTemplateVersion): void;
   onPreview?(template: IFormTemplateVersion): void;
-  onPublish?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
+  onHistory?(template: IFormTemplateVersion): void;
   onAdd(): void;
   onEmailTemplates(): void;
 }
@@ -50,8 +50,8 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   onOpen,
   onEdit,
   onPreview,
-  onPublish,
   onArchive,
+  onHistory,
   onAdd,
   onEmailTemplates,
 }) => {
@@ -149,8 +149,8 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
             <PageState
               kind="empty"
               message={hasActiveFilters
-                ? "Không tìm thấy mẫu biểu mẫu phù hợp với từ khóa hoặc bộ lọc."
-                : "Chưa có mẫu biểu mẫu. Tạo bản nháp đầu tiên để bắt đầu."}
+                ? "Không tìm thấy biểu mẫu phù hợp với từ khóa hoặc bộ lọc."
+                : "Chưa có biểu mẫu. Tạo bản nháp đầu tiên để bắt đầu."}
             />
           ) : (
             <>
@@ -162,8 +162,8 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                 onOpen={onOpen}
                 onEdit={onEdit}
                 onPreview={onPreview}
-                onPublish={onPublish}
                 onArchive={onArchive}
+                onHistory={onHistory}
               />
               {onPageChange && onPageSizeChange && (
                 <FormTemplateCatalogPagination
@@ -180,7 +180,7 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
         </div>
         <div className={`${mainStyles.mobileOnly} ${styles.primaryAddButton}`}>
           <PrimaryButton
-            text="Thêm mẫu biểu mẫu"
+            text="Thêm biểu mẫu"
             iconProps={{ iconName: "Add" }}
             onClick={onAdd}
           />

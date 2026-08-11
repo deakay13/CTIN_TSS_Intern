@@ -54,12 +54,12 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
     {/* SECTION 1: IDENTIFICATION */}
     <div className={styles.sectionCard}>
       <div className={styles.sectionHeader}>
-        <h3 className={styles.sectionTitle}>1. Nhận Diện Biểu Mẫu</h3>
+        <h3 className={styles.sectionTitle}>1. Nhận diện biểu mẫu</h3>
       </div>
       <div className={styles.fieldGrid}>
         <div className={styles.fieldItem}>
           <TextField
-            label="Mã mẫu"
+            label="Mã biểu mẫu"
             required
             placeholder="Ví dụ: CLOSE-VNPT"
             value={templateCode}
@@ -72,9 +72,9 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
         </div>
         <div className={styles.fieldItem}>
           <TextField
-            label="Tên mẫu"
+            label="Tên biểu mẫu"
             required
-            placeholder="Ví dụ: Mẫu biểu mẫu tiếp nhận sự cố"
+            placeholder="Ví dụ: Biểu mẫu tiếp nhận sự cố"
             value={name}
             errorMessage={getFindingMessage("Title")}
             onChange={(_event, value) => {
@@ -89,12 +89,12 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
     {/* SECTION 2: BUSINESS & SCOPE */}
     <div className={styles.sectionCard}>
       <div className={styles.sectionHeader}>
-        <h3 className={styles.sectionTitle}>2. Nghiệp Vụ & Phạm Vi Áp Dụng</h3>
+        <h3 className={styles.sectionTitle}>2. Nghiệp vụ và phạm vi áp dụng</h3>
       </div>
       <div className={styles.fieldGrid}>
         <div className={styles.fieldItem}>
           <Dropdown
-            label="Thao tác (Giai đoạn)"
+            label="Giai đoạn xử lý"
             required
             options={actionOptions as IDropdownOption[]}
             selectedKey={action}
@@ -150,7 +150,7 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
             }}
           />
           <span className={styles.helpText}>
-            Số nhỏ hơn thể hiện độ ưu tiên áp dụng cao hơn khi có nhiều mẫu biểu trùng phạm vi.
+            Số nhỏ hơn thể hiện độ ưu tiên áp dụng cao hơn khi có nhiều biểu mẫu trùng phạm vi.
           </span>
         </div>
       </div>
@@ -159,7 +159,7 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
     {/* SECTION 3: EFFECTIVE PERIOD */}
     <div className={styles.sectionCard}>
       <div className={styles.sectionHeader}>
-        <h3 className={styles.sectionTitle}>3. Thời Gian Hiệu Lực</h3>
+        <h3 className={styles.sectionTitle}>3. Thời gian hiệu lực</h3>
       </div>
       <div className={styles.fieldGrid}>
         <div className={styles.fieldItem}>

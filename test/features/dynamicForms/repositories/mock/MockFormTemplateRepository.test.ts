@@ -16,18 +16,18 @@ describe("MockFormTemplateRepository", () => {
     expect(all.length).toBeGreaterThan(0);
 
     const family = await repo.listByTemplateCode("TMP01");
-    expect(family.length).toBe(2);
+    expect(family.length).toBe(1);
     expect(family.every((t) => t.templateCode === "TMP01")).toBe(true);
   });
 
-  it("gets template by templateCode and version", async () => {
+  it("gets the current item by templateCode while keeping the compatibility version argument", async () => {
     const t1 = await repo.get("TMP01", 1);
     expect(t1).toBeDefined();
     expect(t1?.version).toBe(1);
     expect(t1?.status).toBe("Published");
 
-    const nonExistent = await repo.get("TMP01", 99);
-    expect(nonExistent).toBeUndefined();
+    const current = await repo.get("TMP01", 99);
+    expect(current).toEqual(t1);
   });
 
   it("saves a new draft and updates existing draft in place", async () => {
@@ -37,13 +37,13 @@ describe("MockFormTemplateRepository", () => {
       action: "Create",
       scope: { type: "Default" },
       priority: 100,
-      version: 1,
+      version: 0,
       status: "Draft",
     };
 
     const saved = await repo.saveDraft(draftInput);
     expect(saved.templateCode).toBe("TMP03");
-    expect(saved.version).toBe(1);
+    expect(saved.version).toBe(0);
 
     const updated = await repo.saveDraft({
       ...saved,
@@ -52,8 +52,7 @@ describe("MockFormTemplateRepository", () => {
     expect(updated.name).toBe("Mẫu mới cập nhật");
   });
 
-  it("does not own the one-Draft-per-family lifecycle rule", async () => {
-    // TMP01 already has v2 Draft in seed
+  it("does not create a second row for an existing TemplateCode", async () => {
     const duplicateDraft: IFormTemplateVersion = {
       templateCode: "TMP01",
       name: "Mẫu trùng draft",
@@ -64,14 +63,10 @@ describe("MockFormTemplateRepository", () => {
       status: "Draft",
     };
 
-    await expect(repo.saveDraft(duplicateDraft)).resolves.toMatchObject({
-      templateCode: "TMP01",
-      version: 3,
-      status: "Draft",
-    });
+    await expect(repo.saveDraft(duplicateDraft)).rejects.toThrow("Bản nháp");
   });
 
-  it("does not own Published or Archived immutability decisions", async () => {
+  it("keeps Published and Archived items read-only", async () => {
     const publishedOverwrite: IFormTemplateVersion = {
       templateCode: "TMP01",
       name: "Mẫu đè",
@@ -82,23 +77,19 @@ describe("MockFormTemplateRepository", () => {
       status: "Draft",
     };
 
-    await expect(repo.saveDraft(publishedOverwrite)).resolves.toMatchObject({
-      templateCode: "TMP01",
-      version: 1,
-      status: "Draft",
-    });
+    await expect(repo.saveDraft(publishedOverwrite)).rejects.toThrow("Bản nháp");
   });
 
   it("performs a narrow status update for the requested template version", async () => {
-    const published = await repo.setStatus("TMP01", 2, "Published");
+    const published = await repo.setStatus("TMP01", 1, "Published");
     expect(published.status).toBe("Published");
     expect((await repo.get("TMP01", 1))?.status).toBe("Published");
 
-    const archived = await repo.setStatus("TMP01", 1, "Archived");
+    const archived = await repo.setStatus("TMP01", published.version, "Archived");
     expect(archived.status).toBe("Archived");
   });
 
-  it("manages fields for draft version and preserves older version fields", async () => {
+  it("manages one authoritative field set for the TemplateCode", async () => {
     const v1Fields = await repo.getFields("TMP01", 1);
     expect(v1Fields.length).toBeGreaterThan(0);
 
@@ -116,9 +107,8 @@ describe("MockFormTemplateRepository", () => {
     expect(savedFields.length).toBe(1);
     expect(savedFields[0].fieldCode).toBe("NewField");
 
-    // Version 1 fields remain untouched
     const v1FieldsAfter = await repo.getFields("TMP01", 1);
-    expect(v1FieldsAfter).toEqual(v1Fields);
+    expect(v1FieldsAfter).toEqual(newFields);
   });
 
   it("uses the requested template identity for raw field storage", async () => {

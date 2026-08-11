@@ -14,21 +14,25 @@ const regionalLead: IFrmTestActor = {
 };
 
 describe("FormTemplateLifecycleService", () => {
-  it("blocks a new Form version when SharePoint is single-version", async () => {
+  it("reopens the same SharePoint item as Draft when independent versions are disabled", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager, {
-      canCreateIndependentFormVersions: false,
       canPersistAudit: false,
       canPublishTemplates: true,
     });
 
-    await expect(lifecycleService.createNextDraft("RESOLVE-DEFAULT"))
-      .rejects.toThrow("chỉ hỗ trợ một phiên bản");
+    await expect(lifecycleService.reopenAsDraft("RESOLVE-DEFAULT"))
+      .resolves.toMatchObject({
+        id: 2,
+        templateCode: "RESOLVE-DEFAULT",
+        version: 1,
+        status: "Draft",
+      });
   });
 
   it("evaluates canPublish correctly across permissions, capabilities, and field findings", async () => {
     const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
-    const draft = await lifecycleService.get("CLOSE-DEFAULT", 2);
-    const fields = await fieldService.getFields("CLOSE-DEFAULT", 2);
+    const draft = await lifecycleService.get("CLOSE-DEFAULT", 0);
+    const fields = await fieldService.getFields("CLOSE-DEFAULT", 0);
 
     // Valid manager + draft + fields => true
     expect(lifecycleService.canPublish(draft, fields)).toBe(true);
@@ -39,7 +43,6 @@ describe("FormTemplateLifecycleService", () => {
 
     // Disabled runtime capability => false
     const { lifecycleService: disabledRuntimeLifecycle } = createFrmTestRuntime(manager, {
-      canCreateIndependentFormVersions: true,
       canPersistAudit: false,
       canPublishTemplates: false,
     });
@@ -51,8 +54,8 @@ describe("FormTemplateLifecycleService", () => {
 
   it("allows archive only for a published version with template-management permission", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
-    const published = await lifecycleService.get("CLOSE-DEFAULT", 1);
-    const draft = await lifecycleService.get("CLOSE-DEFAULT", 2);
+    const published = await lifecycleService.get("RESOLVE-DEFAULT", 1);
+    const draft = await lifecycleService.get("CLOSE-DEFAULT", 0);
 
     expect(lifecycleService.canArchive(published)).toBe(true);
     expect(lifecycleService.canArchive(draft)).toBe(false);
@@ -61,7 +64,7 @@ describe("FormTemplateLifecycleService", () => {
     expect(leadLifecycle.canArchive(published)).toBe(false);
   });
 
-  it("creates and retrieves a valid version 1 Draft", async () => {
+  it("creates and retrieves a valid unreleased Draft", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
 
     const saved = await lifecycleService.createNewFamily({
@@ -74,10 +77,10 @@ describe("FormTemplateLifecycleService", () => {
 
     expect(saved).toMatchObject({
       templateCode: "APPROVE-DEFAULT",
-      version: 1,
+      version: 0,
       status: "Draft",
     });
-    expect(await lifecycleService.get("APPROVE-DEFAULT", 1)).toEqual(saved);
+    expect(await lifecycleService.get("APPROVE-DEFAULT", 0)).toEqual(saved);
   });
 
   it("rejects creating a second family with the same normalized TemplateCode", async () => {
@@ -94,7 +97,7 @@ describe("FormTemplateLifecycleService", () => {
 
   it("updates an existing Draft without changing its identity", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
-    const current = await lifecycleService.get("CLOSE-DEFAULT", 2);
+    const current = await lifecycleService.get("CLOSE-DEFAULT", 0);
 
     const saved = await lifecycleService.updateExistingDraft({
       ...current!,
@@ -104,14 +107,14 @@ describe("FormTemplateLifecycleService", () => {
     expect(saved).toMatchObject({
       templateCode: "CLOSE-DEFAULT",
       name: "Bản nháp đã cập nhật",
-      version: 2,
+      version: 0,
       status: "Draft",
     });
   });
 
   it("does not overwrite a stored Published version when the input claims Draft", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
-    const published = await lifecycleService.get("CLOSE-DEFAULT", 1);
+    const published = await lifecycleService.get("RESOLVE-DEFAULT", 1);
 
     await expect(lifecycleService.updateExistingDraft({
       ...published!,
@@ -121,7 +124,7 @@ describe("FormTemplateLifecycleService", () => {
 
   it("rejects a Draft when EffectiveTo is not strictly after EffectiveFrom", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
-    const current = await lifecycleService.get("CLOSE-DEFAULT", 2);
+    const current = await lifecycleService.get("CLOSE-DEFAULT", 0);
 
     await expect(lifecycleService.updateExistingDraft({
       ...current!,
@@ -132,27 +135,25 @@ describe("FormTemplateLifecycleService", () => {
 
   it("reuses the existing Draft instead of creating another version", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager, {
-      canCreateIndependentFormVersions: false,
       canPersistAudit: false,
       canPublishTemplates: true,
     });
 
-    await expect(lifecycleService.createNextDraft(" close-default "))
+    await expect(lifecycleService.reopenAsDraft(" close-default "))
       .resolves.toMatchObject({
         templateCode: "CLOSE-DEFAULT",
-        version: 2,
+        version: 0,
         status: "Draft",
       });
   });
 
-  it("publishes a Draft and archives the previous Published version", async () => {
+  it("publishes a Draft as the last write and confirms the authoritative item", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
 
-    const published = await lifecycleService.publish("CLOSE-DEFAULT", 2);
+    const published = await lifecycleService.publish("CLOSE-DEFAULT", 0);
 
     expect(published.status).toBe("Published");
-    expect((await lifecycleService.get("CLOSE-DEFAULT", 1))?.status)
-      .toBe("Archived");
+    expect(published.version).toBe(1);
   });
 
   it("restores the prior Published version when publishing the next version fails", async () => {
@@ -160,69 +161,60 @@ describe("FormTemplateLifecycleService", () => {
     const originalSetStatus = formTemplateRepository.setStatus.bind(formTemplateRepository);
     jest.spyOn(formTemplateRepository, "setStatus").mockImplementation(
       async (templateCode, version, status) => {
-        if (templateCode === "CLOSE-DEFAULT" && version === 2 && status === "Published") {
+        if (templateCode === "CLOSE-DEFAULT" && version === 0 && status === "Published") {
           throw new Error("target write failed");
         }
         return originalSetStatus(templateCode, version, status);
       },
     );
 
-    await expect(lifecycleService.publish("CLOSE-DEFAULT", 2))
+    await expect(lifecycleService.publish("CLOSE-DEFAULT", 0))
       .rejects.toThrow("target write failed");
-    expect((await lifecycleService.get("CLOSE-DEFAULT", 1))?.status)
-      .toBe("Published");
+    expect((await lifecycleService.get("CLOSE-DEFAULT", 0))?.status)
+      .toBe("Draft");
   });
 
-  it("rolls the target back to Draft when archiving the prior version fails", async () => {
+  it("blocks a different family occupying the same resolution slot before saving its Draft", async () => {
     const { formTemplateRepository, lifecycleService } = createFrmTestRuntime(manager);
-    const originalSetStatus = formTemplateRepository.setStatus.bind(formTemplateRepository);
-    jest.spyOn(formTemplateRepository, "setStatus").mockImplementation(
-      async (templateCode, version, status) => {
-        if (templateCode === "CLOSE-DEFAULT" && version === 1 && status === "Archived") {
-          throw new Error("archive write failed");
-        }
-        return originalSetStatus(templateCode, version, status);
-      },
-    );
+    const saveDraft = jest.spyOn(formTemplateRepository, "saveDraft");
+    const input = {
+      templateCode: "RESOLVE-COMPETING",
+      name: "Biểu mẫu xử lý trùng độ ưu tiên",
+      action: "Resolve",
+      scope: { type: "Default" },
+      priority: 100,
+    } as const;
 
-    await expect(lifecycleService.publish("CLOSE-DEFAULT", 2))
-      .rejects.toThrow("archive write failed");
-    expect(await lifecycleService.get("CLOSE-DEFAULT", 1))
-      .toMatchObject({ status: "Published" });
-    expect(await lifecycleService.get("CLOSE-DEFAULT", 2))
-      .toMatchObject({ status: "Draft" });
+    await expect(lifecycleService.getCreateFamilyFindingsAsync(input))
+      .resolves.toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: "TEMPLATE_SCOPE_PRIORITY_CONFLICT" }),
+      ]));
+    await expect(lifecycleService.createNewFamily(input))
+      .rejects.toThrow("trùng quy tắc áp dụng");
+    expect(saveDraft).not.toHaveBeenCalled();
   });
 
-  it("blocks a different family occupying the same resolution slot", async () => {
-    const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
-    const competing = await lifecycleService.createNewFamily({
+  it("also reserves a resolution slot for an existing Draft", async () => {
+    const { lifecycleService } = createFrmTestRuntime(manager);
+
+    await expect(lifecycleService.createNewFamily({
       templateCode: "CLOSE-COMPETING",
-      name: "Biểu mẫu đóng trùng độ ưu tiên",
+      name: "Biểu mẫu đóng bị trùng",
       action: "Close",
       scope: { type: "Default" },
       priority: 100,
-    });
-    await fieldService.saveFields(competing.templateCode, competing.version, [{
-      fieldCode: "ClosureEvidence",
-      label: "Bằng chứng đóng",
-      type: "MultipleLines",
-      required: true,
-      displayOrder: 1,
-    }]);
-
-    await expect(lifecycleService.publish(competing.templateCode, competing.version))
-      .rejects.toThrow();
+    })).rejects.toThrow("CLOSE-DEFAULT");
   });
 
   it("creates the next Draft version with the previous field set", async () => {
     const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
 
-    const draft = await lifecycleService.createNextDraft("RESOLVE-DEFAULT");
+    const draft = await lifecycleService.reopenAsDraft("RESOLVE-DEFAULT");
     const fields = await fieldService.getFields(draft.templateCode, draft.version);
 
     expect(draft).toEqual(expect.objectContaining({
       templateCode: "RESOLVE-DEFAULT",
-      version: 2,
+      version: 1,
       status: "Draft",
     }));
     expect(fields.length).toBeGreaterThan(0);
@@ -233,7 +225,7 @@ describe("FormTemplateLifecycleService", () => {
     const before = await fieldService.getFields("RESOLVE-DEFAULT", 1);
 
     await expect(lifecycleService.archive("RESOLVE-DEFAULT", 1))
-      .rejects.toThrow("Default template cuối cùng");
+      .rejects.toThrow("biểu mẫu Mặc định đang hiệu lực cuối cùng");
 
     expect(await lifecycleService.get("RESOLVE-DEFAULT", 1)).toMatchObject({
       templateCode: "RESOLVE-DEFAULT",
@@ -283,6 +275,6 @@ describe("FormTemplateLifecycleService", () => {
     }]);
 
     await expect(lifecycleService.publish(draft.templateCode, draft.version))
-      .rejects.toThrow("Default fallback");
+      .rejects.toThrow("biểu mẫu Mặc định đang hiệu lực");
   });
 });

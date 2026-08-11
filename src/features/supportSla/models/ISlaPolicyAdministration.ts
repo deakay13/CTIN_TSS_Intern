@@ -23,13 +23,18 @@ export interface ISlaPolicyAdministrationRecord {
   effectiveTo?: string;
   priority: number;
   isDefault: boolean;
+  /** Canonical SharePoint item revision, for example "3.0". */
+  revisionLabel: string;
+  /** @deprecated Compatibility projection derived from revisionLabel. */
   version: number;
+  /** ETag used for optimistic concurrency on the stable SharePoint item. */
+  etag?: string;
   status: SlaPolicyLifecycleStatus;
 }
 
 export type ISlaPolicyDraftInput = Omit<
   ISlaPolicyAdministrationRecord,
-  "id" | "version" | "status"
+  "id" | "revisionLabel" | "version" | "etag" | "status"
 > & {
   /** Status is selectable when deriving an immutable published version. */
   status?: SlaPolicyLifecycleStatus;

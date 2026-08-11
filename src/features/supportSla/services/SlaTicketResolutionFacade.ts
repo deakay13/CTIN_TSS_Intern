@@ -11,6 +11,7 @@ import type {
 } from "../models/ITicketSlaLifecycle";
 import SlaTicketIntegrationService from "./SlaTicketIntegrationService";
 import createSlaProjectionCalendar from "./SlaProjectionCalendarFactory";
+import { isSlaEffectiveAt } from "./SlaEffectivePeriodPolicy";
 
 export interface IResolveAndStartTicketSlaInput {
   ticketId: number;
@@ -62,12 +63,12 @@ export default class SlaTicketResolutionFacade {
       this.source.getProjectDefaultPolicyId(input.projectId),
     ]);
     const effectiveDate = input.openedAt.toISOString().slice(0, 10);
-    const isEffective = (from: string, to?: string): boolean =>
-      from <= effectiveDate && (!to || to >= effectiveDate);
+    const isMappingEffective = (from: string, to?: string): boolean =>
+      from <= effectiveDate && (!to || effectiveDate < to);
     const projectMappings = mappings.filter((mapping) =>
       mapping.projectId === input.projectId &&
       mapping.severityId === input.severityId &&
-      isEffective(mapping.effectiveFrom, mapping.effectiveTo),
+      isMappingEffective(mapping.effectiveFrom, mapping.effectiveTo),
     );
     const mappedPolicyIds = projectMappings
       .sort((left, right) => {
@@ -82,12 +83,20 @@ export default class SlaTicketResolutionFacade {
     const policy = policies.find((candidate) =>
       candidate.status === "Published" &&
       candidate.severityId === input.severityId &&
-      isEffective(candidate.effectiveFrom, candidate.effectiveTo) &&
+      isSlaEffectiveAt(
+        candidate.effectiveFrom,
+        candidate.effectiveTo,
+        input.openedAt,
+      ) &&
       mappedPolicyIds.indexOf(candidate.id) >= 0,
     ) || policies.find((candidate) =>
       candidate.status === "Published" &&
       candidate.severityId === input.severityId &&
-      isEffective(candidate.effectiveFrom, candidate.effectiveTo) &&
+      isSlaEffectiveAt(
+        candidate.effectiveFrom,
+        candidate.effectiveTo,
+        input.openedAt,
+      ) &&
       candidate.id === projectDefaultPolicyId,
     );
     const selectedMapping = policy

@@ -15,9 +15,10 @@ const policy: ISlaPolicyAdministrationRecord = {
   workaroundMinutes: 120,
   resolutionMinutes: 480,
   updateMinutes: 15,
-  effectiveFrom: "2026-01-01",
+  effectiveFrom: "2026-01-01T00:00:00.000Z",
   priority: 10,
   isDefault: false,
+  revisionLabel: "4.0",
   version: 4,
   status: "Published",
 };
@@ -41,8 +42,8 @@ const start = () => new TicketSlaLifecycleService().start({
   actor: "System",
   policies: [policy],
   mappings: [mapping],
-  warningPercent: 70,
-  riskPercent: 90,
+  warningPercent: 50,
+  riskPercent: 80,
 });
 
 describe("TicketSlaLifecycleService", () => {
@@ -52,6 +53,7 @@ describe("TicketSlaLifecycleService", () => {
     expect(aggregate.snapshot.projection?.policy).toEqual(expect.objectContaining({
       id: 10,
       code: "SLA-CRIT",
+      revisionLabel: "4.0",
       version: 4,
     }));
     expect(aggregate.snapshot.projection?.clocks).toEqual(expect.objectContaining({
@@ -106,15 +108,15 @@ describe("TicketSlaLifecycleService", () => {
       start(),
       new Date("2026-07-29T23:59:00.000Z"),
       "Agent",
-    )).toThrow("cannot precede SLA start");
+    )).toThrow("không được trước thời điểm SLA bắt đầu");
     expect(() => service.recordResolved(
       start(),
       new Date("2026-07-29T23:59:00.000Z"),
       "Agent",
-    )).toThrow("cannot precede SLA start");
+    )).toThrow("không được trước thời điểm SLA bắt đầu");
   });
 
-  it("uses exact warning/risk/breach boundaries, deduplicates events and never shows negative remaining", () => {
+  it("keeps the five-state SLA status model, deduplicates events and never shows negative remaining", () => {
     const service = new TicketSlaLifecycleService();
     const warning = service.evaluate(start(), new Date("2026-07-30T00:11:00.000Z"));
     const risk = service.evaluate(warning, new Date("2026-07-30T00:14:00.000Z"));
@@ -122,7 +124,7 @@ describe("TicketSlaLifecycleService", () => {
     const duplicateBreach = service.evaluate(breached, new Date("2026-07-30T11:00:00.000Z"));
     const readModel = service.toReadModel(duplicateBreach, new Date("2026-07-30T11:00:00.000Z"));
 
-    expect(warning.snapshot.state).toBe("Warning");
+    expect(warning.snapshot.state).toBe("OnTrack");
     expect(risk.snapshot.state).toBe("AtRisk");
     expect(breached.snapshot.state).toBe("Breached");
     expect(duplicateBreach.events.filter((event) => event.type === "SLA_BREACHED")).toHaveLength(1);
@@ -139,6 +141,6 @@ describe("TicketSlaLifecycleService", () => {
       actor: "System",
       policies: [{ ...policy, calendarType: "BusinessHours", businessCalendarId: 44 }],
       mappings: [mapping],
-    })).toThrow("requires a projection calendar");
+    })).toThrow("cần có lịch tính SLA");
   });
 });

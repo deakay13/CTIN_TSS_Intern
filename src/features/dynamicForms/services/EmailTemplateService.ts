@@ -181,7 +181,7 @@ export default class EmailTemplateService {
       candidate.priority === draft.priority,
     );
     if (conflict) {
-      throw new Error("Email template bị conflict với Published template cùng TemplateType, Scope và Priority.");
+      throw new Error("Mẫu email bị xung đột với mẫu đã phát hành có cùng Loại mẫu email, Phạm vi và Độ ưu tiên.");
     }
   }
 
@@ -198,7 +198,7 @@ export default class EmailTemplateService {
     scope: IEmailTemplate["scope"],
   ): void {
     if (!isFrmScopeAllowed(this.authorization, permission, scope)) {
-      throw new Error(`Cần Data Scope phù hợp với phạm vi '${scope.type}' để thực hiện thao tác này.`);
+      throw new Error("Bạn không có phạm vi dữ liệu phù hợp để thực hiện thao tác này.");
     }
   }
 }

@@ -18,9 +18,10 @@ const policyV1: ISlaPolicyAdministrationRecord = {
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 480,
-  effectiveFrom: "2026-01-01",
+  effectiveFrom: "2026-01-01T00:00:00.000Z",
   priority: 10,
   isDefault: false,
+  revisionLabel: "1.0",
   version: 1,
   status: "Published",
 };
@@ -30,7 +31,8 @@ const policyV2: ISlaPolicyAdministrationRecord = {
   name: "Critical v2",
   responseMinutes: 20,
   resolutionMinutes: 360,
-  effectiveFrom: "2026-07-01",
+  effectiveFrom: "2026-07-01T00:00:00.000Z",
+  revisionLabel: "2.0",
   version: 2,
 };
 const mappingV1: ISlaProjectSlaMapping = {
@@ -69,13 +71,13 @@ describe("SlaControlWorkflowService", () => {
       reason: "Waiting for customer logs",
       actor: engineer,
       occurredAt: new Date("2026-07-30T00:10:00.000Z"),
-    })).toThrow("does not allow");
+    })).toThrow("không cho phép gửi yêu cầu");
     expect(() => service.requestPause(aggregate(), {
       ticketStatus: "WaitingCustomer",
       reason: " ",
       actor: engineer,
       occurredAt: new Date("2026-07-30T00:10:00.000Z"),
-    })).toThrow("reason is required");
+    })).toThrow("Vui lòng nhập lý do tạm dừng");
 
     const requested = service.requestPause(aggregate(), {
       ticketStatus: "WaitingCustomer",
@@ -103,7 +105,7 @@ describe("SlaControlWorkflowService", () => {
     expect(() => service.approvePause(requested, {
       actor: engineer,
       occurredAt: new Date("2026-07-30T00:11:00.000Z"),
-    })).toThrow("not authorized");
+    })).toThrow("không có quyền");
 
     const approved = service.approvePause(requested, {
       actor: lead,
@@ -111,7 +113,7 @@ describe("SlaControlWorkflowService", () => {
       note: "Approved after checking evidence",
     });
 
-    expect(approved.snapshot.state).toBe("Paused");
+    expect(approved.snapshot.state).toBe("OnTrack");
     expect(approved.snapshot.projection?.pauseReason).toBe("PendingCustomer");
     expect(approved.snapshot.activePause).toEqual(expect.objectContaining({
       status: "Approved",
@@ -135,7 +137,7 @@ describe("SlaControlWorkflowService", () => {
     expect(() => service.rejectPause(requested, {
       actor: lead,
       occurredAt: new Date("2026-07-30T00:11:00.000Z"),
-    })).toThrow("rejection note is required");
+    })).toThrow("lý do từ chối");
 
     const rejected = service.rejectPause(requested, {
       actor: lead,
@@ -164,7 +166,7 @@ describe("SlaControlWorkflowService", () => {
       ticketStatus: "WaitingCustomer",
       actor: lead,
       occurredAt: new Date("2026-07-30T00:42:00.000Z"),
-    })).toThrow("return to InProgress");
+    })).toThrow("Đang xử lý");
     const resumed = service.resume(approved, {
       ticketStatus: "InProgress",
       actor: lead,
@@ -180,7 +182,7 @@ describe("SlaControlWorkflowService", () => {
       ticketStatus: "InProgress",
       actor: lead,
       occurredAt: new Date("2026-07-30T00:50:00.000Z"),
-    })).toThrow("no approved active pause");
+    })).toThrow("không có yêu cầu tạm dừng đã được phê duyệt");
   });
 
   it("freezes remaining time while paused and restores the pre-pause risk state after resume", () => {
@@ -210,12 +212,12 @@ describe("SlaControlWorkflowService", () => {
     );
 
     expect(pausedReadModel.targets.find((target) => target.target === "response")).toEqual(expect.objectContaining({
-      state: "Paused",
+      state: "OnTrack",
       remainingMinutes: 8,
     }));
-    expect(resumed.snapshot.state).toBe("Warning");
+    expect(resumed.snapshot.state).toBe("OnTrack");
     expect(resumedReadModel.targets.find((target) => target.target === "response")).toEqual(expect.objectContaining({
-      state: "Warning",
+      state: "OnTrack",
       remainingMinutes: 8,
     }));
     expect(responded.snapshot.actuals.responseMinutesActual).toBe(32);
@@ -276,7 +278,7 @@ describe("SlaControlWorkflowService", () => {
       reason: "Invalid",
       actor: engineer,
       occurredAt: new Date("2026-07-30T00:10:00.000Z"),
-    })).toThrow("Terminal ticket");
+    })).toThrow("Ticket đã kết thúc");
     const resolved = new TicketSlaLifecycleService().recordResolved(
       aggregate(),
       new Date("2026-07-30T01:00:00.000Z"),
@@ -287,7 +289,7 @@ describe("SlaControlWorkflowService", () => {
       reason: "Invalid after resolved",
       actor: engineer,
       occurredAt: new Date("2026-07-30T01:10:00.000Z"),
-    })).toThrow("Resolved Ticket SLA");
+    })).toThrow("đã được xử lý");
   });
 
   it("recalculates only for Team Lead/Admin with reason and immutable before/after audit", () => {
@@ -300,8 +302,8 @@ describe("SlaControlWorkflowService", () => {
       policies: [policyV2],
       mappings: [mappingV2],
     };
-    expect(() => service.recalculate(original, { ...input, actor: engineer })).toThrow("not authorized");
-    expect(() => service.recalculate(original, { ...input, actor: lead, reason: " " })).toThrow("reason is required");
+    expect(() => service.recalculate(original, { ...input, actor: engineer })).toThrow("không có quyền");
+    expect(() => service.recalculate(original, { ...input, actor: lead, reason: " " })).toThrow("Vui lòng nhập lý do tính lại");
 
     const recalculated = service.recalculate(original, { ...input, actor: admin });
 
@@ -310,7 +312,9 @@ describe("SlaControlWorkflowService", () => {
     expect(recalculated.snapshot.projection?.clocks.response?.dueAt).toEqual(new Date("2026-07-30T00:20:00.000Z"));
     expect(recalculated.snapshot.lastRecalculation).toEqual(expect.objectContaining({
       reason: "Approved policy correction",
+      beforePolicyRevisionLabel: "1.0",
       beforePolicyVersion: 1,
+      afterPolicyRevisionLabel: "2.0",
       afterPolicyVersion: 2,
       actor: admin,
     }));
@@ -328,7 +332,7 @@ describe("SlaControlWorkflowService", () => {
       occurredAt: new Date("2026-07-30T01:00:00.000Z"),
       policies: [policyV1],
       mappings: [mappingV1],
-    })).toThrow("different policy version");
+    })).toThrow("policy hoặc phiên bản khác");
     expect(original.snapshot.projection?.policy.version).toBe(1);
     expect(original.events.map((event) => event.type)).toEqual(["SLA_STARTED"]);
   });

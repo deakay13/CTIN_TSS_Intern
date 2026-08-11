@@ -358,7 +358,7 @@ export class TicketCommandService implements ITicketCommandService {
     }
     try {
       const form = await this.closureForm.validate(command.ticketId, command.closureFormResponseId, "Resolve");
-      if (!form.valid) return this.failure("ValidationFailed", "Closure form response is invalid.");
+      if (!form.valid || form.responseId !== command.closureFormResponseId) return this.failure("ValidationFailed", "Closure form response is invalid.");
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
     }
@@ -402,11 +402,17 @@ export class TicketCommandService implements ITicketCommandService {
     if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
     try {
       const form = await this.closureForm.validate(current.id, command.formResponseId!, "Close");
-      if (!form.valid) return this.failure("ValidationFailed", "Biểu mẫu Close không hợp lệ.");
+      if (!form.valid || form.responseId !== command.formResponseId) return this.failure("ValidationFailed", "Biểu mẫu Close không hợp lệ.");
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
     }
-    const updated = await this.store.update(command.ticketId, { status: "Closed", approvalStatus: "NotRequired", closedAt: command.occurredAt, version: this.nextVersion(current) }, command.expectedVersion);
+    const updated = await this.store.update(command.ticketId, {
+      status: "Closed",
+      approvalStatus: "NotRequired",
+      closureFormResponseId: command.formResponseId,
+      closedAt: command.occurredAt,
+      version: this.nextVersion(current),
+    }, command.expectedVersion);
     await this.sla.signalMilestone(updated.id, "Closed", command.occurredAt);
     await this.appendActivity(updated.id, "Close", command, current, updated, command.reason);
     await this.notify(updated.id, "Closed", command.actor.userId);
@@ -452,13 +458,17 @@ export class TicketCommandService implements ITicketCommandService {
     if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
     try {
       const form = await this.closureForm.validate(current.id, command.formResponseId!, "Escalate");
-      if (!form.valid) return this.failure("ValidationFailed", "Escalate form response is invalid.");
+      if (!form.valid || form.responseId !== command.formResponseId) return this.failure("ValidationFailed", "Escalate form response is invalid.");
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
     }
-    await this.appendActivity(current.id, "Escalated", command, current, current, command.reason.trim());
+    const updated = await this.store.update(command.ticketId, {
+      closureFormResponseId: command.formResponseId,
+      version: this.nextVersion(current),
+    }, command.expectedVersion);
+    await this.appendActivity(current.id, "Escalated", command, current, updated, command.reason.trim());
     await this.notify(current.id, "Escalated", command.actor.userId);
-    return { ok: true, value: current };
+    return { ok: true, value: updated };
   }
 
   public async cancel(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -510,7 +520,7 @@ export class TicketCommandService implements ITicketCommandService {
       if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
       try {
         const form = await this.closureForm.validate(current.id, command.formResponseId!, "Approve");
-        if (!form.valid) return this.failure("ValidationFailed", "Biểu mẫu Approve không hợp lệ.");
+        if (!form.valid || form.responseId !== command.formResponseId) return this.failure("ValidationFailed", "Biểu mẫu Approve không hợp lệ.");
       } catch (error) {
         return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
       }
@@ -518,6 +528,7 @@ export class TicketCommandService implements ITicketCommandService {
     const updated = await this.store.update(command.ticketId, {
       status: approved ? "Closed" : "InProgress",
       approvalStatus: approved ? "Approved" : "Rejected",
+      closureFormResponseId: approved ? command.formResponseId : current.closureFormResponseId,
       closedAt: approved ? command.occurredAt : current.closedAt,
       version: this.nextVersion(current),
     }, command.expectedVersion);

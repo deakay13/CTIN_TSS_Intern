@@ -42,6 +42,16 @@ const createDependencies = (
 });
 
 describe("FrmRbacAuthorizationPort", () => {
+  let info: jest.SpyInstance;
+
+  beforeEach(() => {
+    info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it("maps explicit FRM action grants from the shared RBAC evaluator", async () => {
     const dependencies = createDependencies(
       Object.fromEntries(FRM_PERMISSION_ACTION_CODES.map((actionCode) => [
@@ -104,6 +114,36 @@ describe("FrmRbacAuthorizationPort", () => {
     expect(port.can("ManageTemplates")).toBe(false);
     expect(port.can("PublishTemplates")).toBe(true);
     expect(port.can("UseRuntimeForms")).toBe(false);
+  });
+
+  it("logs the action code, decision, source and issue codes for FRM diagnostics", async () => {
+    const runtimeEvaluation = evaluation("granted", [], {
+      sources: [{ assignmentId: 7, permissionSetCode: "ADM_SYS_ADMIN" }],
+    });
+    runtimeEvaluation.sources = [{
+      assignmentId: 7,
+      principalType: "User",
+      principalKey: "admin@ctin.vn",
+      permissionSetCode: "ADM_SYS_ADMIN",
+    }];
+    const dependencies = createDependencies({
+      [FRM_PERMISSION_TO_ACTION_CODE.ViewTemplates]: evaluation("denied"),
+      [FRM_PERMISSION_TO_ACTION_CODE.ManageTemplates]: evaluation("denied"),
+      [FRM_PERMISSION_TO_ACTION_CODE.PublishTemplates]: evaluation("denied"),
+      [FRM_PERMISSION_TO_ACTION_CODE.UseRuntimeForms]: runtimeEvaluation,
+    });
+    const port = new FrmRbacAuthorizationPort({} as any, dependencies);
+
+    await port.load("ADMIN@ctin.vn");
+
+    expect(info).toHaveBeenCalledWith(
+      "[FRM_RUNTIME_ACCESS_RESOLVED]",
+      expect.stringContaining('"actionCode":"frm.runtime.use"'),
+    );
+    expect(info).toHaveBeenCalledWith(
+      "[FRM_RUNTIME_ACCESS_RESOLVED]",
+      expect.stringContaining('"permissionSetCode":"ADM_SYS_ADMIN"'),
+    );
   });
 
   it("clears previously granted permissions when loading without an email", async () => {

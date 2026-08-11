@@ -27,7 +27,7 @@ export interface IUseTicketTriageVMOptions {
   availableTeams: readonly { value: string; label: string }[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode: string;
-    slaCodeVersion: string;
+    policyRevisionLabel: string;
     responseMinutes: number;
     resolutionMinutes?: number;
   }>;
@@ -65,7 +65,7 @@ export const useTicketTriageVM = ({
   const [slaResolutionError, setSlaResolutionError] = React.useState<string | undefined>();
   const [slaResolution, setSlaResolution] = React.useState<{
     policyCode: string;
-    slaCodeVersion: string;
+    policyRevisionLabel: string;
     responseMinutes: number;
     resolutionMinutes?: number;
   } | undefined>();

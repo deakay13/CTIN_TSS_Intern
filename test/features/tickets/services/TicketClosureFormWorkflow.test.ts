@@ -125,7 +125,7 @@ describe("TicketCommandService closure form contract", () => {
     });
     expect(closed.ok).toBe(true);
     expect(closed.value?.status).toBe("Closed");
-    expect(closed.value?.closureFormResponseId).toBe(55);
+    expect(closed.value?.closureFormResponseId).toBe(77);
     expect(validate).toHaveBeenLastCalledWith(ticketId, 77, "Close");
   });
 
@@ -168,6 +168,7 @@ describe("TicketCommandService closure form contract", () => {
       formResponseId: 88,
     });
     expect(escalated.ok).toBe(true);
+    expect(escalated.value?.closureFormResponseId).toBe(88);
     expect(validate).toHaveBeenLastCalledWith(ticketId, 88, "Escalate");
 
     await store.update(ticketId, {
@@ -185,10 +186,63 @@ describe("TicketCommandService closure form contract", () => {
       formResponseId: 99,
     });
     expect(approved.ok).toBe(true);
+    expect(approved.value?.closureFormResponseId).toBe(99);
     expect(validate).toHaveBeenLastCalledWith(ticketId, 99, "Approve");
     expect(notifications.events).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: "Escalated", templateType: "Escalation" }),
       expect.objectContaining({ type: "Approved", templateType: "Closure" }),
     ]));
   });
+
+  it("rejects a valid flag when FRM returns a different response identity", async () => {
+    const closureForm = createClosureGateway();
+    closureForm.validate = jest.fn().mockResolvedValue({ valid: true, responseId: 999 });
+    const { service, store } = createService(closureForm);
+    const ticketId = await createInProgressTicket(service, store);
+
+    const result = await service.resolve({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "resolve-mismatched-response",
+      ticketId,
+      resolutionSummary: "Fixed",
+      closureFormResponseId: 55,
+      expectedVersion: "2",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "ValidationFailed" });
+    expect(await store.getById(ticketId)).toMatchObject({ status: "InProgress" });
+    expect((await store.getById(ticketId))?.closureFormResponseId).toBeUndefined();
+  });
+
+  it.each(["Close", "Approve", "Escalate"] as const)(
+    "does not persist Ticket changes when %s validation fails",
+    async (action) => {
+      const { service, store } = createService(createClosureGateway(false));
+      const ticketId = await createInProgressTicket(service, store);
+      const status = action === "Close" ? "Resolved" : action === "Approve" ? "PendingApproval" : "InProgress";
+      const approvalStatus = action === "Approve" ? "Pending" : "NotRequired";
+      await store.update(ticketId, { status, approvalStatus, resolutionSummary: "Fixed", version: "3" });
+      const update = jest.spyOn(store, "update");
+      const base = {
+        actor,
+        occurredAt: new Date(),
+        correlationId: `invalid-${action}`,
+        ticketId,
+        expectedVersion: "3",
+        formResponseId: 77,
+      };
+
+      const result = action === "Close"
+        ? await service.close(base)
+        : action === "Approve"
+          ? await service.approveResolution(base)
+          : await service.escalate({ ...base, reason: "SLA risk" });
+
+      expect(result).toMatchObject({ ok: false, code: "ValidationFailed" });
+      expect(update).not.toHaveBeenCalled();
+      expect(await store.getById(ticketId)).toMatchObject({ status });
+      expect((await store.getById(ticketId))?.closureFormResponseId).toBeUndefined();
+    },
+  );
 });

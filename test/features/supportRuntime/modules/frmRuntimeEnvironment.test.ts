@@ -7,8 +7,8 @@ import {
 
 describe("frmRuntimeEnvironment", () => {
   describe("normalizeFrmRuntimeMode", () => {
-    it("normalizes 'mock' and 'sharepoint' case-insensitively with whitespace", () => {
-      expect(normalizeFrmRuntimeMode(" mock ")).toBe("mock");
+    it("normalizes sharepoint case-insensitively with whitespace and rejects mock", () => {
+      expect(() => normalizeFrmRuntimeMode(" mock ")).toThrow(FrmConfigurationError);
       expect(normalizeFrmRuntimeMode("SHAREPOINT")).toBe("sharepoint");
     });
 
@@ -17,7 +17,7 @@ describe("frmRuntimeEnvironment", () => {
         FrmConfigurationError,
       );
       expect(() => normalizeFrmRuntimeMode("")).toThrow(
-        "Supported values are: 'mock', 'sharepoint'.",
+        "phải là 'sharepoint'",
       );
     });
   });

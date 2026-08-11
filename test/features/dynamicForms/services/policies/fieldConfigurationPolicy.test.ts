@@ -52,9 +52,9 @@ describe("fieldConfigurationPolicy", () => {
 
     expect(findings).toEqual(expect.arrayContaining([
       expect.stringContaining("ít nhất một lựa chọn"),
-      expect.stringContaining("biểu thức kiểm tra không hợp lệ"),
-      expect.stringContaining("độ dài tối thiểu"),
-      expect.stringContaining("giá trị tối thiểu"),
+      expect.stringContaining("Biểu thức kiểm tra"),
+      expect.stringContaining("Độ dài tối thiểu"),
+      expect.stringContaining("Giá trị tối thiểu"),
     ]));
   });
 
@@ -75,8 +75,8 @@ describe("fieldConfigurationPolicy", () => {
       }),
     ]);
 
-    expect(findings.join(" ")).toContain("Choice");
-    expect(findings.join(" ")).toContain("MultiChoice");
+    expect(findings.join(" ")).toContain("lựa chọn đơn");
+    expect(findings.join(" ")).toContain("nhiều lựa chọn");
   });
 
   it("normalizes defaults when switching between Choice and MultiChoice", () => {

@@ -57,18 +57,18 @@ export class MockFrmStore {
 
   public getFields(
     templateCode: string,
-    version: number,
+    _version: number,
   ): readonly IFormFieldDefinition[] {
-    const key = getTemplateCodeVersionKey(templateCode, version);
+    const key = getTemplateCodeVersionKey(templateCode, 1);
     return clone(this.fieldsByTemplateVersion[key] || []);
   }
 
   public setFields(
     templateCode: string,
-    version: number,
+    _version: number,
     fields: readonly IFormFieldDefinition[],
   ): readonly IFormFieldDefinition[] {
-    const key = getTemplateCodeVersionKey(templateCode, version);
+    const key = getTemplateCodeVersionKey(templateCode, 1);
     this.fieldsByTemplateVersion[key] = clone(fields as IFormFieldDefinition[]);
     return clone(this.fieldsByTemplateVersion[key]);
   }

@@ -20,7 +20,7 @@ export interface ITicketTriageStepProps {
   availableTeams: readonly { value: string; label: string }[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode: string;
-    slaCodeVersion: string;
+    policyRevisionLabel: string;
     responseMinutes: number;
     resolutionMinutes?: number;
   }>;
@@ -107,7 +107,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
         overrideSlaReason={vm.values.overrideSlaReason}
         sourceProjectCode={projectCodeDisplay}
         status={vm.slaCheckStatus}
-        slaName={vm.slaResolution?.slaCodeVersion || vm.slaResolution?.policyCode}
+        slaName={vm.slaResolution?.policyCode}
         firstResponseTarget={vm.slaResolution ? `${vm.slaResolution.responseMinutes} phút` : undefined}
         resolutionTarget={vm.slaResolution?.resolutionMinutes ? `${vm.slaResolution.resolutionMinutes} phút` : undefined}
       />

@@ -103,7 +103,7 @@ export const FormTemplateDraftPanel: React.FC<IFormTemplateDraftPanelProps> = ({
       isOpen={open}
       onDismiss={dismiss}
       type={PanelType.medium}
-      headerText="Thêm mẫu biểu mẫu"
+      headerText="Thêm biểu mẫu"
       closeButtonAriaLabel="Đóng"
     >
       <div className={styles.shell}>

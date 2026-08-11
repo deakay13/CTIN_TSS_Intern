@@ -69,7 +69,7 @@ export const resolveRuntimeEmailTemplate = (
   if (!eligible.length) {
     throw new EmailTemplateResolutionError(
       "NO_TEMPLATE",
-      `Không có Email Template Published phù hợp cho loại '${context.templateType}'.`,
+      `Không có mẫu email đã phát hành phù hợp cho loại '${context.templateType}'.`,
     );
   }
   const winner = eligible[0];
@@ -79,7 +79,7 @@ export const resolveRuntimeEmailTemplate = (
   if (conflicts.length > 1) {
     throw new EmailTemplateResolutionError(
       "AMBIGUOUS_TEMPLATE",
-      `Có nhiều Email Template cùng phạm vi và độ ưu tiên cho loại '${context.templateType}'.`,
+      `Có nhiều mẫu email cùng phạm vi và độ ưu tiên cho loại '${context.templateType}'.`,
     );
   }
   return winner;

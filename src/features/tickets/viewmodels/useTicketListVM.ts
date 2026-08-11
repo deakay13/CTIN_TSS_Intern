@@ -87,7 +87,7 @@ const isActiveTicket = (ticket: ITicket): boolean =>
   ticket.status !== "Closed" && ticket.status !== "Cancelled";
 
 const isSlaRiskTicket = (ticket: ITicketQueueItem): boolean =>
-  ticket.slaState === "AtRisk" || ticket.slaState === "Breached" || ticket.slaState === "Warning";
+  ticket.slaState === "AtRisk" || ticket.slaState === "Breached";
 
 const getSlaPriority = (state?: SlaState): number => {
   if (!state) return 0;
@@ -96,10 +96,7 @@ const getSlaPriority = (state?: SlaState): number => {
       return 4;
     case "AtRisk":
       return 3;
-    case "Warning":
-      return 2;
     case "OnTrack":
-    case "Paused":
       return 1;
     default:
       return 0;
@@ -209,7 +206,7 @@ export const useTicketListVM = ({
       total: list.length,
       newItems: list.filter((t) => t.status === "New" || (t.status as string) === "Triage").length,
       inProgress: list.filter((t) => t.status === "InProgress" || t.status === "Assigned").length,
-      atRisk: list.filter((t) => t.slaState === "AtRisk" || t.slaState === "Warning").length,
+      atRisk: list.filter((t) => t.slaState === "AtRisk").length,
       breached: list.filter((t) => t.slaState === "Breached").length,
     };
   }, [state.allItems, state.items, access.snapshot.principalEmail]);

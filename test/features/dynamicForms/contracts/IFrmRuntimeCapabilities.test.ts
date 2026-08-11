@@ -6,7 +6,6 @@ import {
 describe("IFrmRuntimeCapabilities", () => {
   it("verifies FRM_MOCK_CAPABILITIES settings", () => {
     expect(FRM_MOCK_CAPABILITIES).toEqual({
-      canCreateIndependentFormVersions: true,
       canPersistAudit: false,
       canPublishTemplates: true,
     });
@@ -14,7 +13,6 @@ describe("IFrmRuntimeCapabilities", () => {
 
   it("verifies FRM_SHAREPOINT_CAPABILITIES settings", () => {
     expect(FRM_SHAREPOINT_CAPABILITIES).toEqual({
-      canCreateIndependentFormVersions: true,
       canPersistAudit: false,
       canPublishTemplates: true,
     });

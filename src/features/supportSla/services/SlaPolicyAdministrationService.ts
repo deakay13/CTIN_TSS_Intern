@@ -7,11 +7,13 @@ import type {
   ISlaWarningPolicyDefinition,
 } from "../models/ISlaPolicyAdministration";
 import {
-  buildSlaCodeVersion,
   normalizeSlaCode,
   SlaCodeAlreadyExistsError,
-  SlaCodeVersionConflictError,
-} from "./SlaCodeVersionPolicy";
+} from "./SlaCodePolicy";
+import {
+  doSlaEffectivePeriodsOverlap,
+  validateSlaEffectivePeriod,
+} from "./SlaEffectivePeriodPolicy";
 
 const TARGET_FIELDS = ["responseMinutes", "onsiteMinutes", "workaroundMinutes", "resolutionMinutes", "updateMinutes"] as const;
 
@@ -19,26 +21,10 @@ const TARGET_FIELDS = ["responseMinutes", "onsiteMinutes", "workaroundMinutes", 
 export default class SlaPolicyAdministrationService {
   public validateDraft(input: ISlaPolicyDraftInput): void {
     if (!input.code.trim()) throw new Error("Vui lòng nhập mã SLA.");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) throw new Error("Ngày hiệu lực phải có định dạng YYYY-MM-DD.");
-    if (input.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveTo) || input.effectiveTo < input.effectiveFrom)) throw new Error("Ngày hết hiệu lực phải từ ngày hiệu lực trở đi.");
+    validateSlaEffectivePeriod(input.effectiveFrom, input.effectiveTo);
     if (!Number.isInteger(input.priority) || input.priority <= 0) throw new Error("Độ ưu tiên phải là số nguyên dương.");
     TARGET_FIELDS.forEach((field) => { const value = input[field]; if (field === "responseMinutes" || value !== undefined) this.ensurePositive(value as number, field); });
     if (input.calendarType === "BusinessHours" && (!input.businessCalendarId || input.businessCalendarId <= 0)) throw new Error("SLA theo giờ làm việc cần một lịch làm việc đang hoạt động.");
-  }
-
-  public publish(draft: ISlaPolicyDraftInput, existing: readonly ISlaPolicyAdministrationRecord[]): ISlaPolicyAdministrationRecord {
-    const normalizedDraft = this.normalizeDraft(draft);
-    this.validateDraft(normalizedDraft);
-    this.ensureNoPublishedOverlap(normalizedDraft, existing);
-    const predecessor = existing
-      .filter((item) => normalizeSlaCode(item.code) === normalizedDraft.code)
-      .sort((a, b) => b.version - a.version)[0];
-    return {
-      ...normalizedDraft,
-      id: 0,
-      version: predecessor ? predecessor.version + 1 : 1,
-      status: normalizedDraft.status,
-    };
   }
 
   public async execute(
@@ -93,7 +79,9 @@ export default class SlaPolicyAdministrationService {
     return repository.updateDraft({
       ...normalizedDraft,
       id: source.id,
+      revisionLabel: source.revisionLabel,
       version: source.version,
+      etag: source.etag,
       status: normalizedDraft.status,
     });
   }
@@ -107,15 +95,11 @@ export default class SlaPolicyAdministrationService {
     if (await repository.existsByCode(normalizedDraft.code)) {
       throw new SlaCodeAlreadyExistsError(normalizedDraft.code);
     }
-    const version = 1;
-    const versionKey = buildSlaCodeVersion(normalizedDraft.code, version);
-    if (await repository.existsByVersionKey(versionKey)) {
-      throw new SlaCodeVersionConflictError(versionKey);
-    }
     return repository.publish({
       ...normalizedDraft,
       id: 0,
-      version,
+      revisionLabel: "pending",
+      version: 0,
       status: normalizedDraft.status,
     });
   }
@@ -137,25 +121,19 @@ export default class SlaPolicyAdministrationService {
     const code = normalizeSlaCode(source.code);
     const normalizedDraft = this.normalizeDraft({ ...draft, code });
     this.validateDraft(normalizedDraft);
-    const [versions, latest] = await Promise.all([
-      repository.getVersionsByCode(code),
-      repository.getLatestVersionByCode(code),
-    ]);
+    const versions = await repository.getVersionsByCode(code);
     this.ensureNoPublishedOverlap(
       normalizedDraft,
       versions.filter((item) => item.id !== sourcePolicyId),
     );
-    const version = (latest?.version || 0) + 1;
-    const versionKey = buildSlaCodeVersion(code, version);
-    if (await repository.existsByVersionKey(versionKey)) {
-      throw new SlaCodeVersionConflictError(versionKey);
-    }
-    // Published versions are immutable. Creating the next version must append
-    // a new SharePoint item instead of updating the source row in place.
-    return repository.publish({
+    // SharePoint owns the revision sequence. Updating the stable item creates
+    // the next VersionLabel and preserves prior field snapshots in /versions.
+    return repository.updateDraft({
       ...normalizedDraft,
-      id: 0,
-      version,
+      id: source.id,
+      revisionLabel: source.revisionLabel,
+      version: source.version,
+      etag: source.etag,
       status: normalizedDraft.status,
     });
   }
@@ -174,8 +152,13 @@ export default class SlaPolicyAdministrationService {
     draft: ISlaPolicyDraftInput,
   ): ISlaPolicyDraftInput & { status: SlaPolicyLifecycleStatus } {
     const code = normalizeSlaCode(draft.code);
+    const effectivePeriod = validateSlaEffectivePeriod(
+      draft.effectiveFrom,
+      draft.effectiveTo,
+    );
     return {
       ...draft,
+      ...effectivePeriod,
       code,
       // SharePoint keeps Title as the technical display value; there is no
       // separate SLA-name field in the current list schema.
@@ -201,5 +184,15 @@ export default class SlaPolicyAdministrationService {
     }
   }
 
-  private overlaps(existing: ISlaPolicyAdministrationRecord, candidate: ISlaPolicyDraftInput): boolean { return (!existing.effectiveTo || existing.effectiveTo >= candidate.effectiveFrom) && (!candidate.effectiveTo || candidate.effectiveTo >= existing.effectiveFrom); }
+  private overlaps(
+    existing: ISlaPolicyAdministrationRecord,
+    candidate: ISlaPolicyDraftInput,
+  ): boolean {
+    return doSlaEffectivePeriodsOverlap(
+      existing.effectiveFrom,
+      existing.effectiveTo,
+      candidate.effectiveFrom,
+      candidate.effectiveTo,
+    );
+  }
 }

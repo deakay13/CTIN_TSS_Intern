@@ -30,12 +30,16 @@ export interface IFormTemplateScope {
 }
 
 export interface IFormTemplateVersion {
+  id?: number;
   templateCode: string;
   name: string;
   action: FormTemplateAction;
   scope: IFormTemplateScope;
   priority: number;
+  /** Business release number. Zero means this template has never been published. */
   version: number;
+  /** SharePoint technical revision label, kept separately for audit evidence. */
+  revisionLabel?: string;
   status: TemplateStatus;
   effectiveFrom?: string;
   effectiveTo?: string;
@@ -43,5 +47,14 @@ export interface IFormTemplateVersion {
 
 export type IFormTemplateDraftInput = Omit<
   IFormTemplateVersion,
-  "version" | "status"
+  "id" | "version" | "revisionLabel" | "status"
 >;
+
+export interface IFormTemplateRevision {
+  versionId: number;
+  revisionLabel: string;
+  created: string;
+  createdBy?: string;
+  isCurrentVersion: boolean;
+  template: IFormTemplateVersion;
+}

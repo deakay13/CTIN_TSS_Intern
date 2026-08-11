@@ -11,11 +11,18 @@ import type {
 } from "../../models/ISlaPolicyAdministration";
 import type { TicketSeverity } from "@features/supportCore";
 import { SLA_POLICY_LIFECYCLE_STATUSES } from "../../models/ISlaPolicyAdministration";
+import {
+  formatSlaInstant,
+  fromDateTimeLocalInput,
+  getSlaDisplayTimeZone,
+  toDateTimeLocalInput,
+} from "../../services/SlaEffectivePeriodPolicy";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import styles from "./SlaForms.module.scss";
 
-const TODAY = (): string => new Date().toISOString().slice(0, 10);
+const NOW = (): string => new Date().toISOString();
+const DISPLAY_TIME_ZONE = getSlaDisplayTimeZone();
 const STATUS_OPTIONS = SLA_POLICY_LIFECYCLE_STATUSES
   .map((value) => ({ value, label: value }));
 
@@ -26,7 +33,7 @@ const defaultDraft = (): ISlaPolicyDraftInput => ({
   calendarType: "BusinessHours",
   responseMinutes: 30,
   resolutionMinutes: 480,
-  effectiveFrom: TODAY(),
+  effectiveFrom: NOW(),
   priority: 10,
   isDefault: false,
   status: "Draft",
@@ -80,8 +87,8 @@ export const SlaDefinitionFlow: React.FC<{
   };
 
   const effectiveError = draft.effectiveTo &&
-    draft.effectiveTo < draft.effectiveFrom
-    ? "Ngày hết hiệu lực phải sau ngày bắt đầu."
+    draft.effectiveTo <= draft.effectiveFrom
+    ? "Thời gian kết thúc hiệu lực phải sau thời gian bắt đầu."
     : undefined;
   const codeError = draft.code.trim() && !/^SLA-[A-Z0-9]+(?:-[A-Z0-9]+)*$/i.test(draft.code.trim())
     ? "Mã SLA phải theo định dạng SLA-x (ví dụ: SLA-GOLD, SLA-24H)."
@@ -130,8 +137,8 @@ export const SlaDefinitionFlow: React.FC<{
       canContinue={canContinue}
       currentStep={step}
       description={seed
-        ? "Published version là immutable. Biểu mẫu tạo một item version mới từ snapshot hiện tại."
-        : "Khai báo đầy đủ policy trước khi publish vào SLA catalog."}
+        ? "Lưu trên cùng item SLA; SharePoint tự tạo VersionLabel và giữ lịch sử thay đổi."
+        : "Khai báo policy theo thời gian cụ thể; SharePoint quản lý lịch sử phiên bản sau khi tạo."}
       flowId="SLA-FL-01"
       isDirty={isDirty}
       isSubmitting={isSubmitting}
@@ -170,19 +177,23 @@ export const SlaDefinitionFlow: React.FC<{
             })}
           />
           <CustomTextField
-            label="Ngày hiệu lực"
+            label={`Bắt đầu hiệu lực (giờ địa phương: ${DISPLAY_TIME_ZONE})`}
             required
-            type="date"
-            value={draft.effectiveFrom}
-            onChange={(value) => updateDraft({ effectiveFrom: value })}
+            type="datetime-local"
+            value={toDateTimeLocalInput(draft.effectiveFrom)}
+            onChange={(value) => updateDraft({
+              effectiveFrom: fromDateTimeLocalInput(value),
+            })}
           />
           <CustomTextField
             error={effectiveError}
-            label="Ngày hết hiệu lực"
-            type="date"
-            value={draft.effectiveTo || ""}
+            label={`Kết thúc hiệu lực (giờ địa phương: ${DISPLAY_TIME_ZONE})`}
+            type="datetime-local"
+            value={toDateTimeLocalInput(draft.effectiveTo)}
             onChange={(value) => updateDraft({
-              effectiveTo: value || undefined,
+              effectiveTo: value
+                ? fromDateTimeLocalInput(value)
+                : undefined,
             })}
           />
           <CustomTextField
@@ -251,10 +262,13 @@ export const SlaDefinitionFlow: React.FC<{
         <SlaReviewGrid items={[
           { label: "Mã SLA", value: normalizedCode },
           { label: "Severity", value: draft.severity },
-          { label: "Ngày hiệu lực", value: draft.effectiveFrom },
           {
-            label: "Ngày hết hiệu lực",
-            value: draft.effectiveTo || "Không giới hạn",
+            label: `Bắt đầu hiệu lực (${DISPLAY_TIME_ZONE})`,
+            value: formatSlaInstant(draft.effectiveFrom),
+          },
+          {
+            label: `Kết thúc hiệu lực (${DISPLAY_TIME_ZONE})`,
+            value: formatSlaInstant(draft.effectiveTo),
           },
           { label: "Priority", value: String(draft.priority) },
           { label: "Trạng thái", value: draft.status || "Draft" },

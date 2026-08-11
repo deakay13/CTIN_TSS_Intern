@@ -23,6 +23,60 @@ describe("SharePointTicketSlaGateway", () => {
     })).rejects.toThrow("No Published SLA Definition maps Project #44 and Severity #3");
   });
 
+  it("snapshots SharePoint VersionLabel when starting Ticket SLA", async () => {
+    const gateway = createGateway();
+    jest.spyOn(gateway, "getAllItems")
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{
+        Id: 10,
+        ProjectId: { Id: 44 },
+        SeverityId: { Id: 3 },
+        SlaDefinitionId: { Id: 7 },
+        EffectiveFrom: "2026-01-01T00:00:00.000Z",
+        EffectiveTo: "2027-12-31T00:00:00.000Z",
+        Priority: 1,
+      }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    jest.spyOn(gateway, "getItemById")
+      .mockResolvedValueOnce({
+        Id: 7,
+        SeverityId: { Id: 3 },
+        SlaCode: "SLA-07",
+        OData__UIVersionString: "4.0",
+        Status: "Published",
+        ResponseMinutes: 30,
+        CalendarId: { Id: 2 },
+      })
+      .mockResolvedValueOnce({
+        Id: 2,
+        Title: "24x7",
+        TimeZoneId: "UTC",
+      });
+    const addItem = jest.spyOn(gateway, "addItem")
+      .mockResolvedValueOnce({ Id: 901 })
+      .mockResolvedValueOnce({ Id: 902 });
+
+    const snapshot = await gateway.start({
+      id: 783,
+      projectId: 44,
+      severityId: 3,
+      createdAt: new Date("2026-08-06T01:00:00.000Z"),
+    } as never);
+
+    expect(addItem.mock.calls[0][1]).toEqual(expect.objectContaining({
+      TicketIdId: 783,
+      SLADefinitionIdId: 7,
+      PolicyRevisionLabel: "4.0",
+    }));
+    expect(addItem.mock.calls[0][1]).not.toHaveProperty("VersionSLA");
+    expect(addItem.mock.calls[0][1]).not.toHaveProperty("SlaCodeVersion");
+    expect(snapshot).toEqual(expect.objectContaining({
+      policyCode: "SLA-07",
+      policyRevisionLabel: "4.0",
+    }));
+  });
+
   it("reports when an effective mapping does not reference a Published definition", async () => {
     const gateway = createGateway();
     jest.spyOn(gateway, "getAllItems").mockResolvedValueOnce([{
@@ -63,8 +117,7 @@ describe("SharePointTicketSlaGateway", () => {
       Id: 7,
       SeverityId: { Id: 3 },
       SlaCode: "SLA-07",
-      SlaCodeVersion: "1.0",
-      VersionSLA: 1,
+      OData__UIVersionString: "1.0",
       Status: "Published",
       ResponseMinutes: 30,
       CalendarId: { Id: 2 },
@@ -97,8 +150,7 @@ describe("SharePointTicketSlaGateway", () => {
     jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({
       Id: 7,
       SlaCode: "SLA-07",
-      SlaCodeVersion: "1.0",
-      VersionSLA: 1,
+      OData__UIVersionString: "1.0",
       Status: "Published",
       ResponseMinutes: 30,
       CalendarId: { Id: 2 },
@@ -131,8 +183,7 @@ describe("SharePointTicketSlaGateway", () => {
       Id: 7,
       SeverityId: { Id: 2 },
       SlaCode: "SLA-07",
-      SlaCodeVersion: "1.0",
-      VersionSLA: 1,
+      OData__UIVersionString: "1.0",
       Status: "Published",
       ResponseMinutes: 30,
       CalendarId: { Id: 2 },
@@ -167,8 +218,7 @@ describe("SharePointTicketSlaGateway", () => {
         Id: 7,
         SeverityId: { Id: 2 },
         SlaCode: "SLA-07",
-        SlaCodeVersion: "1.0",
-        VersionSLA: 1,
+        OData__UIVersionString: "1.0",
         Status: "Published",
         ResponseMinutes: 30,
         CalendarId: { Id: 2 },
@@ -197,8 +247,7 @@ describe("SharePointTicketSlaGateway", () => {
         Id: 7,
         SeverityId: { Id: 2 },
         SlaCode: "SLA-DEFAULT",
-        SlaCodeVersion: "1.0",
-        VersionSLA: 1,
+        OData__UIVersionString: "1.0",
         Status: "Published",
         ResponseMinutes: 30,
         CalendarId: { Id: 2 },
@@ -227,8 +276,7 @@ describe("SharePointTicketSlaGateway", () => {
         Id: 7,
         SeverityId: { Id: 2 },
         SlaCode: "SLA-DEFAULT",
-        SlaCodeVersion: "1.0",
-        VersionSLA: 1,
+        OData__UIVersionString: "1.0",
         Status: "Published",
         ResponseMinutes: 30,
         CalendarId: { Id: 2 },
@@ -272,7 +320,7 @@ describe("SharePointTicketSlaGateway", () => {
       ]);
     jest.spyOn(gateway, "getItemById")
       .mockResolvedValueOnce({ Id: 8, SeverityId: { Id: 2 }, Status: "Draft", CalendarId: { Id: 2 } })
-      .mockResolvedValueOnce({ Id: 7, SeverityId: { Id: 3 }, Status: "Published", CalendarId: { Id: 2 }, SlaCode: "SLA-07", SlaCodeVersion: "1.0", VersionSLA: 1, ResponseMinutes: 30 });
+      .mockResolvedValueOnce({ Id: 7, SeverityId: { Id: 3 }, Status: "Published", CalendarId: { Id: 2 }, SlaCode: "SLA-07", OData__UIVersionString: "1.0", ResponseMinutes: 30 });
 
     const coverage = await gateway.getProjectCoverage({
       projectId: 44,
@@ -311,8 +359,8 @@ describe("SharePointTicketSlaGateway", () => {
       ])
       .mockResolvedValueOnce([{ Id: 3, SeverityCode: "SVRT-03", Level: "High" }]);
     jest.spyOn(gateway, "getItemById")
-      .mockResolvedValueOnce({ Id: 7, SeverityId: { Id: 3 }, Status: "Published", CalendarId: { Id: 2 }, SlaCode: "SLA-07", SlaCodeVersion: "1.0", VersionSLA: 1, ResponseMinutes: 30 })
-      .mockResolvedValueOnce({ Id: 8, SeverityId: { Id: 3 }, Status: "Published", CalendarId: { Id: 2 }, SlaCode: "SLA-08", SlaCodeVersion: "1.0", VersionSLA: 1, ResponseMinutes: 30 });
+      .mockResolvedValueOnce({ Id: 7, SeverityId: { Id: 3 }, Status: "Published", CalendarId: { Id: 2 }, SlaCode: "SLA-07", OData__UIVersionString: "1.0", ResponseMinutes: 30 })
+      .mockResolvedValueOnce({ Id: 8, SeverityId: { Id: 3 }, Status: "Published", CalendarId: { Id: 2 }, SlaCode: "SLA-08", OData__UIVersionString: "1.0", ResponseMinutes: 30 });
 
     const coverage = await gateway.getProjectCoverage({
       projectId: 44,
@@ -344,8 +392,7 @@ describe("SharePointTicketSlaGateway", () => {
       .mockResolvedValueOnce({
         Id: 7,
         SlaCode: "SLA-06",
-        SlaCodeVersion: "1.0",
-        VersionSLA: 1,
+        OData__UIVersionString: "1.0",
         CalendarId: { Id: 2 },
       })
       .mockResolvedValueOnce({ Id: 2, Title: "CLD-02", TimeZoneId: "Asia/Ho_Chi_Minh" })
@@ -389,8 +436,7 @@ describe("SharePointTicketSlaGateway", () => {
     jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({
       Id: 7,
       SlaCode: "SLA-06",
-      SlaCodeVersion: "1.0",
-      VersionSLA: 1,
+      OData__UIVersionString: "1.0",
       CalendarId: { Id: 2 },
     });
     const updateItem = jest.spyOn(gateway, "updateItem");

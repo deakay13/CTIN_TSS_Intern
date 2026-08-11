@@ -5,8 +5,21 @@ import SharePointSlaAdministrationDataSource, {
 describe("SharePointSlaAdministrationDataSource contract", () => {
   it("coordinates repository ports without exposing SharePoint to the ViewModel", async () => {
     const fixture = {
-      policies: [{ id: 1, code: "SLA-CRIT", name: "Critical", severity: "Critical", calendarType: "AlwaysOn", responseMinutes: 30, resolutionMinutes: 480, effectiveFrom: "2026-01-01", priority: 10, isDefault: false, version: 1, status: "Published" }],
-      warnings: [], calendars: [{ id: 1, code: "VN-BUSINESS", name: "Business", timeZone: "Asia/Ho_Chi_Minh", workingPeriods: [], holidays: [], isActive: true }], mappings: [], ticketSla: undefined, notificationLogs: [],
+      policies: [{ id: 1, code: "SLA-CRIT", name: "Critical", severity: "Critical", calendarType: "AlwaysOn", responseMinutes: 30, resolutionMinutes: 480, effectiveFrom: "2026-01-01T00:00:00.000Z", priority: 10, isDefault: false, revisionLabel: "1.0", version: 1, etag: '"1"', status: "Published" }],
+      warnings: [], calendars: [{ id: 1, code: "VN-BUSINESS", name: "Business", timeZone: "Asia/Ho_Chi_Minh", workingPeriods: [], holidays: [], isActive: true }], mappings: [], ticketSla: {
+        snapshot: {
+          ticketId: 1,
+          ticketCode: "TSS-1",
+          projectId: 1,
+          severity: "Critical",
+          state: "NotConfigured",
+          actuals: {},
+          pauseHistory: [],
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+          updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        },
+        events: [],
+      }, notificationLogs: [],
     } as any;
     const repositories: ISharePointSlaAdministrationRepositories = {
       policies: {
@@ -14,12 +27,14 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
         getById: jest.fn(async (id) =>
           fixture.policies.find((item: any) => item.id === id)),
         getVersionsByCode: jest.fn().mockResolvedValue(fixture.policies),
-        getLatestVersionByCode: jest.fn().mockResolvedValue(
-          fixture.policies[0],
-        ),
         existsByCode: jest.fn().mockResolvedValue(false),
-        existsByVersionKey: jest.fn().mockResolvedValue(false),
-        publish: jest.fn(async (policy) => ({ ...policy, id: 99 })),
+        publish: jest.fn(async (policy) => ({
+          ...policy,
+          id: 99,
+          revisionLabel: "1.0",
+          version: 1,
+          etag: '"1"',
+        })),
         updateDraft: jest.fn(async (policy) => policy),
         archive: jest.fn().mockResolvedValue(undefined),
       },
@@ -56,6 +71,16 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
         getDue: jest.fn().mockResolvedValue([]),
         save: jest.fn(async (record) => record),
       },
+      policyHistory: {
+        getPolicyHistory: jest.fn().mockResolvedValue([{
+          versionLabel: "1.0",
+          created: new Date("2026-01-01T00:00:00.000Z"),
+          createdByName: "SLA Admin",
+          createdByEmail: "admin@example.test",
+          fields: { SlaCode: "SLA-CRIT" },
+          changes: [],
+        }]),
+      },
     };
     const source = new SharePointSlaAdministrationDataSource(repositories);
 
@@ -69,16 +94,48 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
         name: "New policy",
       },
     });
+    const history = await source.loadPolicyHistory(1);
 
-    expect(loaded).toEqual(fixture);
+    expect(loaded.policies).toEqual(fixture.policies);
+    expect(loaded.calendars).toEqual(fixture.calendars);
+    expect(loaded.notificationLogs).toEqual(fixture.notificationLogs);
     expect(published.id).toBe(99);
     expect(commanded).toEqual(expect.objectContaining({
       code: "SLA-NEW",
+      revisionLabel: "1.0",
       version: 1,
       id: 99,
     }));
+    expect(history[0].versionLabel).toBe("1.0");
     expect(repositories.policies.getAll).toHaveBeenCalledTimes(1);
     expect(repositories.ticketWorkspace.load).toHaveBeenCalledTimes(1);
     expect(repositories.notifications.getAll).toHaveBeenCalledTimes(1);
+
+    const sharePointError = new Error(
+      'Không thể tải dữ liệu danh sách. Mã lỗi 400. {"error":{"message":"The field or property \'PolicyRevisionLabel\' does not exist."}}',
+    );
+    (repositories.ticketWorkspace.load as jest.Mock).mockRejectedValueOnce(
+      sharePointError,
+    );
+    const consoleError = jest.spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    await expect(source.load()).rejects.toBe(sharePointError);
+
+    expect(consoleError).toHaveBeenCalledWith(
+      "[SLA_ADMIN_LOAD_FAILED]",
+      expect.any(String),
+    );
+    const log = JSON.parse(consoleError.mock.calls[0][1] as string);
+    expect(log).toEqual(expect.objectContaining({
+      operation: "SLA_ADMIN_LOAD",
+      source: "ticketWorkspace",
+      httpStatus: 400,
+      sharePointResponse: {
+        error: {
+          message: "The field or property 'PolicyRevisionLabel' does not exist.",
+        },
+      },
+    }));
   });
 });

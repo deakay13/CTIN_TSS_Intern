@@ -2,6 +2,7 @@ import type { IBusinessCalendar } from "../models/IBusinessCalendar";
 import type { ISlaProjectSlaMapping, ISlaResolutionResult } from "../models/ISlaMapping";
 import type { ISlaPolicyAdministrationRecord } from "../models/ISlaPolicyAdministration";
 import type { TicketSeverity } from "@features/supportCore";
+import { isSlaEffectiveAt } from "./SlaEffectivePeriodPolicy";
 
 export default class SlaResolverService {
   public validateCalendar(calendar: IBusinessCalendar): void {
@@ -21,8 +22,9 @@ export default class SlaResolverService {
 
   public resolve(projectId: number, severity: TicketSeverity, asOf: Date, policies: readonly ISlaPolicyAdministrationRecord[], mappings: readonly ISlaProjectSlaMapping[], priority?: number, _ticketType?: string, projectDefaultPolicyId?: number): ISlaResolutionResult {
     const date = asOf.toISOString().slice(0, 10);
-    const effective = (from: string, to?: string): boolean => from <= date && (!to || to >= date);
-    const choices = mappings.filter((mapping) => mapping.projectId === projectId && mapping.severity === severity && effective(mapping.effectiveFrom, mapping.effectiveTo)).map((mapping) => ({ mapping, policy: policies.find((policy) => policy.id === mapping.slaDefinitionId) })).filter((item): item is { mapping: ISlaProjectSlaMapping; policy: ISlaPolicyAdministrationRecord } => !!item.policy && item.policy.status === "Published" && effective(item.policy.effectiveFrom, item.policy.effectiveTo)).sort((left, right) => {
+    const mappingEffective = (from: string, to?: string): boolean =>
+      from <= date && (!to || date < to);
+    const choices = mappings.filter((mapping) => mapping.projectId === projectId && mapping.severity === severity && mappingEffective(mapping.effectiveFrom, mapping.effectiveTo)).map((mapping) => ({ mapping, policy: policies.find((policy) => policy.id === mapping.slaDefinitionId) })).filter((item): item is { mapping: ISlaProjectSlaMapping; policy: ISlaPolicyAdministrationRecord } => !!item.policy && item.policy.status === "Published" && isSlaEffectiveAt(item.policy.effectiveFrom, item.policy.effectiveTo, asOf)).sort((left, right) => {
       // A ticket priority is a caller preference; mapping Priority remains the
       // deterministic fallback when no exact mapping exists.
       if (typeof priority === "number") {
@@ -34,8 +36,10 @@ export default class SlaResolverService {
     });
     if (choices.length) return { kind: "Resolved", mapping: choices[0].mapping, policy: choices[0].policy };
     const projectDefault = projectDefaultPolicyId
-      ? policies.find((policy) => policy.id === projectDefaultPolicyId && policy.status === "Published" && policy.severity === severity && effective(policy.effectiveFrom, policy.effectiveTo))
-      : undefined;
+      ? policies.find((policy) => policy.id === projectDefaultPolicyId && policy.status === "Published" && policy.severity === severity && isSlaEffectiveAt(policy.effectiveFrom, policy.effectiveTo, asOf))
+      : policies
+        .filter((policy) => policy.isDefault && policy.status === "Published" && policy.severity === severity && isSlaEffectiveAt(policy.effectiveFrom, policy.effectiveTo, asOf))
+        .sort((left, right) => left.priority - right.priority)[0];
     if (projectDefault) return { kind: "Resolved", policy: projectDefault };
     return { kind: "NotConfigured" };
   }

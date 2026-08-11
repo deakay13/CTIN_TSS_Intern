@@ -18,6 +18,21 @@ type SharePointItem = Record<string, unknown> & {
   __metadata?: { etag?: string };
 };
 
+export interface IFormFieldSaveResult {
+  fields: readonly IFormFieldDefinition[];
+  changed: boolean;
+}
+
+const hasSameFieldPayload = (
+  item: SharePointItem,
+  payload: Record<string, unknown>,
+  templateId: number,
+): boolean => {
+  const storedPayload = serializeFormField(mapFormFieldItem(item), templateId);
+  return Object.keys(payload).every((key) =>
+    JSON.stringify(storedPayload[key]) === JSON.stringify(payload[key]));
+};
+
 export default class FormFieldSharePointStore
 extends FrmSharePointRepository {
   public constructor(context: WebPartContext) {
@@ -43,7 +58,7 @@ extends FrmSharePointRepository {
   public async saveByTemplateId(
     templateId: number,
     fields: readonly IFormFieldDefinition[],
-  ): Promise<readonly IFormFieldDefinition[]> {
+  ): Promise<IFormFieldSaveResult> {
     const stored = await this.getAllItems<SharePointItem>(
       this.listTitle,
       {
@@ -53,6 +68,7 @@ extends FrmSharePointRepository {
       },
     );
     let completedOperations = 0;
+    let changed = false;
     try {
       for (const field of fields) {
         const normalizedCode = field.fieldCode.trim().toUpperCase();
@@ -61,6 +77,7 @@ extends FrmSharePointRepository {
             .trim().toUpperCase() === normalizedCode);
         const payload = serializeFormField(field, templateId);
         if (existing?.Id) {
+          if (hasSameFieldPayload(existing, payload, templateId)) continue;
           await this.updateItemWithEtag(
             this.listTitle,
             existing.Id,
@@ -70,6 +87,7 @@ extends FrmSharePointRepository {
         } else {
           await this.addItem(this.listTitle, payload);
         }
+        changed = true;
         completedOperations += 1;
       }
     } catch (error) {
@@ -79,7 +97,10 @@ extends FrmSharePointRepository {
         `Hãy tải lại để đối soát dữ liệu. ${detail}`,
       );
     }
-    return this.listByTemplateId(templateId);
+    return {
+      fields: await this.listByTemplateId(templateId),
+      changed,
+    };
   }
 
   private getItemEtag(item: SharePointItem): string | undefined {

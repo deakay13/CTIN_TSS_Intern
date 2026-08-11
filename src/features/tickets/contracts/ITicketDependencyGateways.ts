@@ -164,6 +164,7 @@ export interface ITicketDynamicFormContext {
 
 export interface ITicketResolvedDynamicForm {
   readonly templateCode: string;
+  /** FRM-owned business published release (0 = never published); never a SharePoint revision label. */
   readonly version: number;
   readonly name: string;
   readonly action: TicketDynamicFormAction;
@@ -173,6 +174,7 @@ export interface ITicketResolvedDynamicForm {
 export interface ITicketDynamicFormSubmission {
   readonly ticketId: number;
   readonly templateCode: string;
+  /** Authoritative FRM business published release returned by resolveForAction. */
   readonly version: number;
   readonly answers: TicketDynamicFormAnswers;
 }
@@ -181,9 +183,13 @@ export interface ITicketStoredFormResponse {
   readonly responseId: number;
   readonly ticketId: number;
   readonly templateCode: string;
+  /** Business published release captured by FRM, not OData__UIVersionString/revisionLabel. */
   readonly version: number;
   readonly templateCodeVersion: string;
   readonly responseSummary: string;
+  readonly fields?: readonly ITicketDynamicFormField[];
+  readonly answers?: TicketDynamicFormAnswers;
+  readonly submittedAt?: string;
 }
 
 export interface ITicketDynamicFormFinding {
@@ -203,8 +209,8 @@ export interface ITicketWorkflowFormGateway {
     responseId: number,
     action?: TicketDynamicFormAction,
   ): Promise<{ valid: boolean; responseId?: number; templateCodeVersion?: string }>;
-  getTemplate?(ticketId: number): Promise<{ code: string; version: number; fields: readonly { code: string; label: string; required: boolean }[] }>;
-  getResponse?(ticketId: number): Promise<{ responseId: number; valid: boolean; summary?: string } | undefined>;
+  /** Reads the exact linked immutable response snapshot; it must not resolve the current template. */
+  getResponse?(ticketId: number, responseId: number): Promise<ITicketStoredFormResponse | undefined>;
 }
 
 export interface IIntakeTicketSourceGateway {

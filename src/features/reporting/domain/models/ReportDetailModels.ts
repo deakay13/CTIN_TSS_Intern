@@ -74,12 +74,14 @@ export interface IReportTicketSlaReference {
   readonly ticketSlaId: number;
   readonly ticketId: number;
   readonly slaDefinitionId: number;
+  readonly policyRevisionLabel?: string;
   readonly startedAt: string;
 }
 
 export interface IReportSlaDefinitionVersion {
   readonly slaDefinitionId: number;
-  readonly slaCodeVersion: string;
+  readonly slaCode: string;
+  readonly currentRevisionLabel: string;
   readonly severityKey: string;
 }
 

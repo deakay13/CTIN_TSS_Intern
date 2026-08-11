@@ -232,7 +232,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     });
 
     const sampleDropdown = renderer.root.findAllByType(Dropdown)
-      .find((dropdown) => dropdown.props.label === "Ticket thật dùng để xem trước email");
+      .find((dropdown) => dropdown.props.label === "Phiếu yêu cầu thực tế dùng để xem trước email");
 
     expect(sampleDropdown).toBeDefined();
     expect(sampleDropdown?.props.calloutProps).toEqual(
