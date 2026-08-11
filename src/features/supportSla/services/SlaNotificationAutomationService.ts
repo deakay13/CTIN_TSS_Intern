@@ -54,12 +54,20 @@ export default class SlaNotificationAutomationService {
           return;
         }
         candidates.push({
-          idempotencyKey: this.key(input.aggregate.snapshot.ticketId, projection.policy.version, rule.id, target, rule.action, input.channel || "Email"),
+          idempotencyKey: this.key(
+            input.aggregate.snapshot.ticketId,
+            projection.policy.revisionLabel || projection.policy.version,
+            rule.id,
+            target,
+            rule.action,
+            input.channel || "Email",
+          ),
           ticketSlaId: input.aggregate.snapshot.id,
           ticketId: input.aggregate.snapshot.ticketId,
           ticketCode: input.aggregate.snapshot.ticketCode,
           projectId: input.aggregate.snapshot.projectId,
           policyId: projection.policy.id,
+          policyRevisionLabel: projection.policy.revisionLabel,
           policyVersion: projection.policy.version,
           warningRuleId: rule.id,
           target,
@@ -153,7 +161,14 @@ export default class SlaNotificationAutomationService {
       .reduce<Date[]>((dates, rule) => {
         const target = MILESTONE_TARGET[rule.milestone];
         const clock = projection.clocks[target];
-        const keyPrefix = this.key(input.aggregate.snapshot.ticketId, projection.policy.version, rule.id, target, rule.action, "Email");
+        const keyPrefix = this.key(
+          input.aggregate.snapshot.ticketId,
+          projection.policy.revisionLabel || projection.policy.version,
+          rule.id,
+          target,
+          rule.action,
+          "Email",
+        );
         if (!clock || completed.has(keyPrefix)) return dates;
         const elapsedMinutes = rule.thresholdPercent !== undefined
           ? Math.ceil(clock.targetMinutes * rule.thresholdPercent / 100)
@@ -224,12 +239,12 @@ export default class SlaNotificationAutomationService {
 
   private key(
     ticketId: number,
-    policyVersion: number,
+    policyRevision: string | number,
     ruleId: number,
     target: TicketSlaTarget,
     action: string,
     channel: string,
   ): string {
-    return [ticketId, policyVersion, ruleId, target, action, channel].join(":");
+    return [ticketId, policyRevision, ruleId, target, action, channel].join(":");
   }
 }

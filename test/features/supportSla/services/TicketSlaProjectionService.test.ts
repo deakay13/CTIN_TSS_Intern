@@ -11,6 +11,7 @@ const policy: ISlaPolicy = {
   resolutionMinutes: 120,
   warningPercent: 50,
   riskPercent: 80,
+  revisionLabel: "3.0",
   version: 3,
   isActive: true,
 };
@@ -25,6 +26,7 @@ describe("TicketSlaProjectionService", () => {
     expect(projection.policy).toEqual({
       id: 91,
       code: "SLA-N-HIGH",
+      revisionLabel: "3.0",
       version: 3,
       warningPercent: 50,
       riskPercent: 80,

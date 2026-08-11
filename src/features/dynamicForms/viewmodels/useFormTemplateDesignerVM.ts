@@ -16,14 +16,12 @@ interface IFrmDesignerSnapshot {
 
 export interface IUseFormTemplateDesignerVMOptions {
   templateCode: string;
-  version: number;
   fieldService: FieldDefinitionService;
   lifecycleService: FormTemplateLifecycleService;
 }
 
 export const useFormTemplateDesignerVM = ({
   templateCode,
-  version,
   fieldService,
   lifecycleService,
 }: IUseFormTemplateDesignerVMOptions) => {
@@ -46,8 +44,8 @@ export const useFormTemplateDesignerVM = ({
     setLoadError(undefined);
     try {
       const [loadedTemplate, loadedFields] = await Promise.all([
-        lifecycleService.get(templateCode, version),
-        fieldService.getFields(templateCode, version),
+        lifecycleService.getCurrent(templateCode),
+        fieldService.getCurrentFields(templateCode),
       ]);
       setTemplate(loadedTemplate);
       fieldsRef.current = loadedFields;
@@ -56,12 +54,12 @@ export const useFormTemplateDesignerVM = ({
     } catch (reason) {
       setLoadError(presentFrmError(
         reason,
-        "Không thể tải mẫu biểu mẫu. Vui lòng thử lại.",
+        "Không thể tải biểu mẫu. Vui lòng thử lại.",
       ));
     } finally {
       setIsLoading(false);
     }
-  }, [fieldService, lifecycleService, templateCode, version]);
+  }, [fieldService, lifecycleService, templateCode]);
 
   React.useEffect(() => {
     void reload();
@@ -71,12 +69,12 @@ export const useFormTemplateDesignerVM = ({
     setIsSaving(true);
     dismissMutationError();
     try {
-      if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
+      if (!template) throw new Error("Không tìm thấy biểu mẫu.");
       const savedTemplate = await lifecycleService.updateExistingDraft(template);
       setTemplate(savedTemplate);
       const savedFields = await fieldService.saveFields(
         templateCode,
-        version,
+        savedTemplate.version,
         fieldsRef.current,
       );
       fieldsRef.current = savedFields;
@@ -99,31 +97,32 @@ export const useFormTemplateDesignerVM = ({
     showMutationError,
     templateCode,
     template,
-    version,
   ]);
 
-  const publish = React.useCallback(async (): Promise<void> => {
+  const publish = React.useCallback(async (): Promise<boolean> => {
     setIsSaving(true);
     dismissMutationError();
     try {
-      if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
+      if (!template) throw new Error("Không tìm thấy biểu mẫu.");
       await lifecycleService.updateExistingDraft(template);
       const savedFields = await fieldService.saveFields(
         templateCode,
-        version,
+        template.version,
         fieldsRef.current,
       );
       fieldsRef.current = savedFields;
       setFields(savedFields);
-      const publishedTemplate = await lifecycleService.publish(templateCode, version);
+      const publishedTemplate = await lifecycleService.publish(templateCode, template.version);
       setTemplate(publishedTemplate);
       setSavedSnapshot({ template: publishedTemplate, fields: savedFields });
       setPublishOpen(false);
+      return true;
     } catch (reason) {
       showMutationError(presentFrmError(
         reason,
-        "Không thể phát hành mẫu. Bản nháp vẫn được giữ nguyên.",
+        "Không thể phát hành biểu mẫu. Bản nháp vẫn được giữ nguyên.",
       ));
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -134,19 +133,21 @@ export const useFormTemplateDesignerVM = ({
     showMutationError,
     templateCode,
     template,
-    version,
   ]);
 
-  const createNextDraft = React.useCallback(
+  const reopenAsDraft = React.useCallback(
     async (): Promise<IFormTemplateVersion | undefined> => {
       setIsSaving(true);
       dismissMutationError();
       try {
-        return await lifecycleService.createNextDraft(templateCode);
+        const draft = await lifecycleService.reopenAsDraft(templateCode);
+        setTemplate(draft);
+        setSavedSnapshot({ template: draft, fields: fieldsRef.current });
+        return draft;
       } catch (reason) {
         showMutationError(presentFrmError(
           reason,
-          "Không thể tạo phiên bản nháp mới. Vui lòng thử lại.",
+          "Không thể chuyển biểu mẫu về bản nháp. Vui lòng thử lại.",
         ));
         return undefined;
       } finally {
@@ -161,19 +162,21 @@ export const useFormTemplateDesignerVM = ({
     ],
   );
 
-  const archive = React.useCallback(async (): Promise<void> => {
+  const archive = React.useCallback(async (): Promise<boolean> => {
     setIsSaving(true);
     dismissMutationError();
     try {
-      if (!template) throw new Error("Không tìm thấy mẫu biểu mẫu.");
-      const archivedTemplate = await lifecycleService.archive(templateCode, version);
+      if (!template) throw new Error("Không tìm thấy biểu mẫu.");
+      const archivedTemplate = await lifecycleService.archive(templateCode, template.version);
       setTemplate(archivedTemplate);
       setSavedSnapshot({ template: archivedTemplate, fields: fieldsRef.current });
+      return true;
     } catch (reason) {
       showMutationError(presentFrmError(
         reason,
-        "Không thể lưu trữ mẫu biểu mẫu. Vui lòng thử lại.",
+        "Không thể lưu trữ biểu mẫu. Vui lòng thử lại.",
       ));
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -183,12 +186,11 @@ export const useFormTemplateDesignerVM = ({
     showMutationError,
     template,
     templateCode,
-    version,
   ]);
 
   const requestPublish = React.useCallback(async (): Promise<void> => {
     if (!template) {
-      showMutationError("Không tìm thấy mẫu biểu mẫu.");
+      showMutationError("Không tìm thấy biểu mẫu.");
       setPublishOpen(false);
       return;
     }
@@ -196,7 +198,7 @@ export const useFormTemplateDesignerVM = ({
     try {
       findings = await lifecycleService.getPublishFindingsAsync(template, fields);
     } catch (reason) {
-      showMutationError(presentFrmError(reason, "Không thể kiểm tra điều kiện Publish từ SharePoint. Vui lòng thử lại."));
+      showMutationError(presentFrmError(reason, "Không thể kiểm tra điều kiện phát hành từ SharePoint. Vui lòng thử lại."));
       setPublishOpen(false);
       return;
     }
@@ -261,9 +263,9 @@ export const useFormTemplateDesignerVM = ({
   return {
     archive,
     canArchive,
-    canCreateNextDraft: lifecycleService.canCreateIndependentVersions,
+    canReopenAsDraft: true,
     canPublish,
-    createNextDraft,
+    reopenAsDraft,
     dismissMutationError,
     fields,
     isLoading,

@@ -61,21 +61,7 @@ export function useIntakeList(service: IntakeService) {
         service.fetchIntegrationLogs(),
       ]);
 
-      const sortIntake = (arr: readonly IIntakeRequest[]) => {
-        return [...arr].sort((a, b) => {
-          const isNewA = /new|mới/i.test(a.status) ? 1 : 0;
-          const isNewB = /new|mới/i.test(b.status) ? 1 : 0;
-          if (isNewA !== isNewB) return isNewB - isNewA;
-          
-          const timeA = new Date(a.receivedAt).getTime();
-          const timeB = new Date(b.receivedAt).getTime();
-          if (!isNaN(timeA) && !isNaN(timeB) && timeA !== timeB) return timeB - timeA;
-          
-          return b.id - a.id;
-        });
-      };
-
-      setRequests(sortIntake(data));
+      setRequests(data);
       setAllRawRequests(rawData);
       setSummary(notifSummary);
       setIntegrationLogs(logs);

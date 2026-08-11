@@ -143,7 +143,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
       total: items.length,
       newItems: items.filter((ticket) => includesAny(ticket.status, ["new", "open", "mới"])).length,
       inProgress: items.filter((ticket) => includesAny(ticket.status, ["progress", "assign", "xử lý"])).length,
-      atRisk: items.filter((ticket) => ticket.slaState === "AtRisk" || ticket.slaState === "Warning").length,
+      atRisk: items.filter((ticket) => ticket.slaState === "AtRisk").length,
       breached: items.filter((ticket) => ticket.slaState === "Breached").length,
     };
   }, [counts, items]);
@@ -153,7 +153,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
     return {
       myTickets: items.filter((t) => includesAny(t.status, ["new", "open"])).length,
       teamQueue: items.filter((t) => t.status !== "Closed" && t.status !== "Cancelled").length,
-      slaRisk: items.filter((t) => t.slaState === "AtRisk" || t.slaState === "Breached" || t.slaState === "Warning").length,
+      slaRisk: items.filter((t) => t.slaState === "AtRisk" || t.slaState === "Breached").length,
       pendingApproval: items.filter((t) => (t.status as string) === "PendingApproval").length,
       all: items.length,
     };
@@ -178,7 +178,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
 
       const matchesSla =
         slaFilter === "all" ||
-        (slaFilter === "at_risk" && (ticket.slaState === "AtRisk" || ticket.slaState === "Warning")) ||
+        (slaFilter === "at_risk" && ticket.slaState === "AtRisk") ||
         (slaFilter === "breached" && ticket.slaState === "Breached") ||
         (slaFilter === "on_track" && ticket.slaState === "OnTrack");
 

@@ -66,7 +66,7 @@ export default class ProjectSlaMappingRepository
   ): Promise<ISlaProjectSlaMapping> {
     if (mapping.projectId <= 0 || mapping.slaDefinitionId <= 0 || mapping.priority <= 0) throw new Error("Dự án, SLA và độ ưu tiên là bắt buộc.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveFrom)) throw new Error("Ngày hiệu lực phải có định dạng YYYY-MM-DD.");
-    if (mapping.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveTo) || mapping.effectiveTo < mapping.effectiveFrom)) throw new Error("Ngày hết hiệu lực phải từ ngày hiệu lực trở đi.");
+    if (mapping.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveTo) || mapping.effectiveTo <= mapping.effectiveFrom)) throw new Error("Ngày hết hiệu lực phải sau ngày hiệu lực.");
     const severityId = await this.resolveSeverityId(mapping.severity);
     const duplicate = await this.getItems<{ Id?: number }>(this.listTitle(), {
       select: ["Id"],

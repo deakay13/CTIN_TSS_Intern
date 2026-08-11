@@ -202,4 +202,63 @@ describe("TicketReasonActionForm dynamic FRM workflow", () => {
     expect(onSubmit).toHaveBeenLastCalledWith(42, "Confirmed", '"9"', 701);
     renderer!.unmount();
   });
+
+  it("keeps compatible answers and offers reload when the business release is stale", async () => {
+    const resolveForAction = jest.fn()
+      .mockResolvedValueOnce({
+        templateCode: "CLOSE-DEFAULT",
+        version: 1,
+        name: "Close form v1",
+        action: "Close",
+        fields: [{ fieldCode: "Evidence", label: "Evidence", type: "MultipleLines", required: true }],
+      })
+      .mockResolvedValueOnce({
+        templateCode: "CLOSE-DEFAULT",
+        version: 2,
+        name: "Close form v2",
+        action: "Close",
+        fields: [{ fieldCode: "Evidence", label: "Evidence", type: "MultipleLines", required: true }],
+      });
+    const gateway: ITicketWorkflowFormGateway = {
+      resolveForAction,
+      validateAndStore: jest.fn().mockResolvedValue({
+        findings: [{ code: "TEMPLATE_NOT_PUBLISHED", message: "Bản phát hành đã cũ." }],
+      }),
+      validate: jest.fn(),
+    };
+    const onSubmit = jest.fn();
+    let renderer: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(React.createElement(TicketReasonActionForm, {
+        ticket,
+        title: "Close",
+        submitLabel: "Close",
+        placeholder: "Close",
+        dynamicFormAction: "Close",
+        closureFormGateway: gateway,
+        onBack: jest.fn(),
+        onSubmit,
+        onSuccess: jest.fn(),
+        onError: jest.fn(),
+      }));
+    });
+    await act(async () => {
+      renderer!.root.findByProps({ "data-component": "dynamic-field" }).props.onChange("Giữ câu trả lời này");
+      renderer!.root.findByType("input").props.onChange({ target: { value: "Confirmed" } });
+      renderer!.root.findAllByType("button").find((button) => button.props.iconName === "Completed")?.props.onClick();
+    });
+    await act(async () => {
+      await renderer!.root.findByProps({ "data-component": "confirm-dialog" }).props.onConfirm();
+    });
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer!.toJSON())).toContain("tải lại biểu mẫu");
+    await act(async () => {
+      renderer!.root.findAllByType("button").find((button) => button.props.iconName === "Sync")?.props.onClick();
+    });
+    expect(resolveForAction).toHaveBeenCalledTimes(2);
+    expect(renderer!.root.findByProps({ "data-component": "dynamic-field" }).props.value)
+      .toBe("Giữ câu trả lời này");
+    renderer!.unmount();
+  });
 });

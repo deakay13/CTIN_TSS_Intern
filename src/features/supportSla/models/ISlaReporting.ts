@@ -20,6 +20,8 @@ export interface ISlaRiskQueueItem {
   severity: TicketSeverity;
   state: TicketSlaLifecycleState;
   policyCode?: string;
+  policyRevisionLabel?: string;
+  /** @deprecated Compatibility projection for current report consumers. */
   policyVersion?: number;
   nearestDueAt?: Date;
   remainingMinutes?: number;
@@ -27,13 +29,11 @@ export interface ISlaRiskQueueItem {
 
 export interface ISlaKpiSummary {
   total: number;
+  notStarted: number;
   onTrack: number;
-  warning: number;
   atRisk: number;
   breached: number;
   met: number;
-  paused: number;
-  notConfigured: number;
 }
 
 export interface ISlaReportingReadModel {

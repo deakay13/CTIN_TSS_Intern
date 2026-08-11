@@ -250,6 +250,7 @@ function parseSlaSnapshot(value: unknown): ITicketSlaSnapshot | undefined {
   if (!raw) return undefined;
   return {
     policyCode: optionalText(raw.policyCode),
+    policyRevisionLabel: optionalText(raw.policyRevisionLabel),
     slaCodeVersion: optionalText(raw.slaCodeVersion),
     policyVersion: optionalNumber(raw.policyVersion),
     state: optionalText(raw.state),

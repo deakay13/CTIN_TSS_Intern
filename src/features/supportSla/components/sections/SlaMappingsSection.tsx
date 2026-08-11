@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
   type Column,
@@ -24,7 +25,7 @@ export const SlaMappingsSection: React.FC<{
   const today = new Date().toISOString().slice(0, 10);
   const effectiveMappings = vm.mappings.filter((mapping) =>
     mapping.effectiveFrom <= today &&
-    (!mapping.effectiveTo || mapping.effectiveTo >= today));
+    (!mapping.effectiveTo || mapping.effectiveTo > today));
   const projectLabel = React.useCallback((projectId: number): string => {
     const project = vm.projects.find((item) => item.id === projectId);
     return project ? `${project.code} · ${project.name}` : `Project #${projectId}`;
@@ -39,6 +40,10 @@ export const SlaMappingsSection: React.FC<{
     });
   }, [projectLabel, searchText, selectedSeverity, vm.mappings, vm.policies]);
   const severities = React.useMemo(() => Array.from(new Set(vm.mappings.map((item) => item.severity))).sort(), [vm.mappings]);
+  const mappingPagination = usePagination(filteredMappings, 10, [
+    searchText,
+    selectedSeverity,
+  ]);
 
   const columns = React.useMemo<Column<ISlaProjectSlaMapping>[]>(() => [
     {
@@ -62,8 +67,8 @@ export const SlaMappingsSection: React.FC<{
         const policy = vm.policies.find((item) =>
           item.id === mapping.slaDefinitionId);
         return policy
-          ? `${policy.code} · ${policy.version}`
-          : mapping.slaDefinitionId;
+          ? policy.code
+          : "Không tìm thấy SLA";
       },
     },
     {
@@ -153,7 +158,17 @@ export const SlaMappingsSection: React.FC<{
         columns={columns}
         emptyDescription="Tạo mapping Project + Severity để resolver chọn SLA."
         emptyTitle="Chưa có Project Mapping"
-        items={[...filteredMappings]}
+        items={mappingPagination.paginatedItems}
+      />
+      <PaginationControls
+        currentPage={mappingPagination.currentPage}
+        onPageChange={mappingPagination.setCurrentPage}
+        onPageSizeChange={mappingPagination.setPageSize}
+        pageSize={mappingPagination.pageSize}
+        pageSizeOptions={[10, 20, 50]}
+        totalItems={filteredMappings.length}
+        totalPages={mappingPagination.totalPages}
+        unit="mapping"
       />
 
       <SlaMappingFlow

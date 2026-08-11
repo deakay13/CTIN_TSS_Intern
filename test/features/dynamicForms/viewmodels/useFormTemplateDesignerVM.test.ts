@@ -38,13 +38,12 @@ describe("useFormTemplateDesignerVM publish flow", () => {
       },
     ];
     const fieldService = {
-      getFields: jest.fn(async () => FIELDS),
+      getCurrentFields: jest.fn(async () => FIELDS),
       saveFields: jest.fn(async () => latestFields),
       validateFields: jest.fn(() => []),
     } as unknown as FieldDefinitionService;
     const lifecycleService = {
-      canCreateIndependentVersions: true,
-      get: jest.fn(async () => DRAFT),
+      getCurrent: jest.fn(async () => DRAFT),
       getDraftFindings: jest.fn(() => []),
       getPublishFindings: jest.fn(() => []),
       getPublishFindingsAsync: jest.fn(async () => []),
@@ -53,7 +52,6 @@ describe("useFormTemplateDesignerVM publish flow", () => {
     const hook = await renderHook(
       () => useFormTemplateDesignerVM({
         templateCode: DRAFT.templateCode,
-        version: DRAFT.version,
         fieldService,
         lifecycleService,
       }),
@@ -77,15 +75,14 @@ describe("useFormTemplateDesignerVM publish flow", () => {
 
   it("keeps a field-save failure in UI state without rejecting the page command", async () => {
     const fieldService = {
-      getFields: jest.fn(async () => FIELDS),
+      getCurrentFields: jest.fn(async () => FIELDS),
       saveFields: jest.fn(async () => {
         throw new Error("Invalid field configuration.");
       }),
       validateFields: jest.fn(() => []),
     } as unknown as FieldDefinitionService;
     const lifecycleService = {
-      canCreateIndependentVersions: true,
-      get: jest.fn(async () => DRAFT),
+      getCurrent: jest.fn(async () => DRAFT),
       getDraftFindings: jest.fn(() => []),
       getPublishFindings: jest.fn(() => []),
       updateExistingDraft: jest.fn(async () => DRAFT),
@@ -93,7 +90,6 @@ describe("useFormTemplateDesignerVM publish flow", () => {
     const hook = await renderHook(
       () => useFormTemplateDesignerVM({
         templateCode: DRAFT.templateCode,
-        version: DRAFT.version,
         fieldService,
         lifecycleService,
       }),
@@ -125,13 +121,12 @@ describe("useFormTemplateDesignerVM publish flow", () => {
 
   it("retains the confirmation state and Draft when publish fails", async () => {
     const fieldService = {
-      getFields: jest.fn(async () => FIELDS),
+      getCurrentFields: jest.fn(async () => FIELDS),
       saveFields: jest.fn(async () => FIELDS),
       validateFields: jest.fn(() => []),
     } as unknown as FieldDefinitionService;
     const lifecycleService = {
-      canCreateIndependentVersions: true,
-      get: jest.fn(async () => DRAFT),
+      getCurrent: jest.fn(async () => DRAFT),
       getDraftFindings: jest.fn(() => []),
       getPublishFindings: jest.fn(() => []),
       getPublishFindingsAsync: jest.fn(async () => []),
@@ -143,7 +138,6 @@ describe("useFormTemplateDesignerVM publish flow", () => {
     const hook = await renderHook(
       () => useFormTemplateDesignerVM({
         templateCode: DRAFT.templateCode,
-        version: DRAFT.version,
         fieldService,
         lifecycleService,
       }),
@@ -156,12 +150,75 @@ describe("useFormTemplateDesignerVM publish flow", () => {
     expect(hook.getResult().publishOpen).toBe(true);
 
     await act(async () => {
-      await hook.getResult().publish();
+      await expect(hook.getResult().publish()).resolves.toBe(false);
     });
     expect(hook.getResult().publishOpen).toBe(true);
     expect(hook.getResult().template?.status).toBe("Draft");
     expect(hook.getResult().mutationError)
-      .toBe("Không thể phát hành mẫu. Bản nháp vẫn được giữ nguyên.");
+      .toBe("Không thể phát hành biểu mẫu. Bản nháp vẫn được giữ nguyên.");
+    hook.unmount();
+  });
+
+  it("returns success after publish and updates the authoritative template", async () => {
+    const published = { ...DRAFT, status: "Published" as const, version: 2 };
+    const fieldService = {
+      getCurrentFields: jest.fn(async () => FIELDS),
+      saveFields: jest.fn(async () => FIELDS),
+    } as unknown as FieldDefinitionService;
+    const lifecycleService = {
+      getCurrent: jest.fn(async () => DRAFT),
+      getDraftFindings: jest.fn(() => []),
+      canPublish: jest.fn(() => true),
+      canArchive: jest.fn(() => false),
+      updateExistingDraft: jest.fn(async () => DRAFT),
+      publish: jest.fn(async () => published),
+    } as unknown as FormTemplateLifecycleService;
+    const hook = await renderHook(
+      () => useFormTemplateDesignerVM({
+        templateCode: DRAFT.templateCode,
+        fieldService,
+        lifecycleService,
+      }),
+      {},
+    );
+
+    await act(async () => {
+      await expect(hook.getResult().publish()).resolves.toBe(true);
+    });
+
+    expect(hook.getResult().template).toEqual(published);
+    expect(hook.getResult().publishOpen).toBe(false);
+    hook.unmount();
+  });
+
+  it("updates the current screen immediately after reopening as Draft", async () => {
+    const published = { ...DRAFT, status: "Published" as const };
+    const reopened = { ...DRAFT, status: "Draft" as const };
+    const fieldService = {
+      getCurrentFields: jest.fn(async () => FIELDS),
+    } as unknown as FieldDefinitionService;
+    const lifecycleService = {
+      getCurrent: jest.fn(async () => published),
+      getDraftFindings: jest.fn(() => []),
+      canPublish: jest.fn(() => false),
+      canArchive: jest.fn(() => true),
+      reopenAsDraft: jest.fn(async () => reopened),
+    } as unknown as FormTemplateLifecycleService;
+    const hook = await renderHook(
+      () => useFormTemplateDesignerVM({
+        templateCode: DRAFT.templateCode,
+        fieldService,
+        lifecycleService,
+      }),
+      {},
+    );
+
+    await act(async () => {
+      await hook.getResult().reopenAsDraft();
+    });
+
+    expect(hook.getResult().template?.status).toBe("Draft");
+    expect(hook.getResult().isDirty).toBe(false);
     hook.unmount();
   });
 });

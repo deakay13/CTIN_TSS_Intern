@@ -16,31 +16,26 @@ export const MOCK_RECOGNIZED_SCOPE_KEYS: Readonly<Record<string, readonly string
 
 export const INITIAL_MOCK_FORM_TEMPLATES: readonly IFormTemplateVersion[] = [
   {
+    id: 1,
     templateCode: "TMP01",
-    name: "Mẫu tiếp nhận sự cố kỹ thuật",
+    name: "Biểu mẫu tiếp nhận sự cố kỹ thuật",
     action: "Create",
     scope: { type: "Default" },
     priority: 100,
     version: 1,
+    revisionLabel: "1.0",
     status: "Published",
     effectiveFrom: "2026-01-01T00:00:00.000Z",
   },
   {
-    templateCode: "TMP01",
-    name: "Mẫu tiếp nhận sự cố kỹ thuật (Bản nháp v2)",
-    action: "Create",
-    scope: { type: "Default" },
-    priority: 100,
-    version: 2,
-    status: "Draft",
-  },
-  {
+    id: 2,
     templateCode: "TMP02",
-    name: "Mẫu xử lý sự cố hạ tầng mạng",
+    name: "Biểu mẫu xử lý sự cố hạ tầng mạng",
     action: "Resolve",
     scope: { type: "Project", valueKey: "MOCK-PRJ-01" },
     priority: 50,
     version: 1,
+    revisionLabel: "1.0",
     status: "Published",
     effectiveFrom: "2026-01-01T00:00:00.000Z",
   },
@@ -124,7 +119,6 @@ const TMP02_FIELDS: readonly IFormFieldDefinition[] = [
 
 export const INITIAL_MOCK_FORM_FIELDS: Readonly<Record<string, readonly IFormFieldDefinition[]>> = {
   [getTemplateCodeVersionKey("TMP01", 1)]: TMP01_FIELDS,
-  [getTemplateCodeVersionKey("TMP01", 2)]: TMP01_FIELDS,
   [getTemplateCodeVersionKey("TMP02", 1)]: TMP02_FIELDS,
 };
 

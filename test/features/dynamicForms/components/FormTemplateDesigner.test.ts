@@ -1,7 +1,12 @@
 import * as React from "react";
 import { act, create } from "react-test-renderer";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
-import { ResponsiveMode, setResponsiveMode } from "@fluentui/react";
+import {
+  DefaultButton,
+  PrimaryButton,
+  ResponsiveMode,
+  setResponsiveMode,
+} from "@fluentui/react";
 import type {
   IFormFieldDefinition,
   IFormTemplateVersion,
@@ -52,7 +57,7 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
-      onCreateNextDraft: jest.fn(),
+      onReopenAsDraft: jest.fn(),
     }));
 
     const output = JSON.stringify(renderer.toJSON());
@@ -61,7 +66,18 @@ describe("FormTemplateDesigner", () => {
     expect(output).toContain("Bắt buộc");
     expect(output).not.toContain("Xóa trường");
     expect(output).toContain("Lưu bản nháp");
-    expect(output).toContain("Phát hành mẫu");
+    expect(output).toContain("Phát hành biểu mẫu");
+    const renderedButtons = [
+      ...renderer.root.findAllByType(DefaultButton),
+      ...renderer.root.findAllByType(PrimaryButton),
+    ];
+    ["Hủy", "Xem trước", "Lưu bản nháp", "Phát hành biểu mẫu"]
+      .forEach((label) => {
+        expect(renderedButtons.some((node) =>
+          node.props.text === label
+          && node.props.className.includes("headerActionButton")))
+          .toBe(true);
+      });
     expect(renderer.root.findAllByType(FormTemplateFieldEditor)).toHaveLength(1);
     expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
       .toBe("RootCause");
@@ -79,7 +95,7 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
-      onCreateNextDraft: jest.fn(),
+      onReopenAsDraft: jest.fn(),
     }));
 
     const selectors = renderer.root.findAllByProps({ "aria-pressed": false });
@@ -115,7 +131,7 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
-      onCreateNextDraft: jest.fn(),
+      onReopenAsDraft: jest.fn(),
     }));
 
     act(() => {
@@ -133,8 +149,8 @@ describe("FormTemplateDesigner", () => {
     renderer.unmount();
   });
 
-  it("keeps Published versions read-only and offers a next Draft action", () => {
-    const onCreateNextDraft = jest.fn();
+  it("keeps Published versions read-only and offers a reopen Draft action", () => {
+    const onReopenAsDraft = jest.fn();
     const onArchive = jest.fn();
     const renderer = create(React.createElement(FormTemplateDesigner, {
       template: { ...TEMPLATE, status: "Published" },
@@ -145,19 +161,19 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
-      onCreateNextDraft,
+      onReopenAsDraft,
       canArchive: true,
       onArchive,
     }));
 
     const output = JSON.stringify(renderer.toJSON());
     expect(output).not.toContain("Lưu bản nháp");
-    expect(output).not.toContain("Phát hành mẫu");
+    expect(output).not.toContain("Phát hành biểu mẫu");
     const nextDraftButton = renderer.root.findAll((node) =>
-      node.props.text === "Tạo phiên bản nháp mới" &&
+      node.props.text === "Chỉnh sửa bản nháp" &&
       typeof node.props.onClick === "function")[0];
     nextDraftButton?.props.onClick();
-    expect(onCreateNextDraft).toHaveBeenCalledTimes(1);
+    expect(onReopenAsDraft).toHaveBeenCalledTimes(1);
     const archiveButton = renderer.root.findAll((node) =>
       node.props.text === "Lưu trữ" && typeof node.props.onClick === "function")[0];
     archiveButton?.props.onClick();
@@ -179,12 +195,12 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
-      onCreateNextDraft: jest.fn(),
+      onReopenAsDraft: jest.fn(),
     }));
 
     const output = JSON.stringify(renderer.toJSON());
     expect(output).toContain("Lưu bản nháp");
-    expect(output).not.toContain("Phát hành mẫu");
+    expect(output).not.toContain("Phát hành biểu mẫu");
     renderer.unmount();
   });
 

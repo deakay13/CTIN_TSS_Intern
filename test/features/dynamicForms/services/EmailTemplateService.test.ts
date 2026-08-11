@@ -21,7 +21,6 @@ describe("Email Template lifecycle", () => {
     expect(leadService.canPublish(draft)).toBe(false);
 
     const { emailService: disabledService } = createFrmTestRuntime(manager, {
-      canCreateIndependentFormVersions: true,
       canPersistAudit: false,
       canPublishTemplates: false,
     });

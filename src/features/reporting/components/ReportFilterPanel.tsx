@@ -103,6 +103,9 @@ const getDateRangeError = (dateRange: IReportDateRange): string | undefined => {
 const hasErrors = (errors: Readonly<Record<string, string | undefined>>): boolean =>
   Object.keys(errors).some((key) => !!errors[key]);
 
+const uniqueFilterKeys = (keys: readonly string[]): string[] =>
+  Array.from(new Set(keys));
+
 export const ReportDimensionDropdown: React.FC<IReportDimensionDropdownProps> = ({
   disabled,
   error,
@@ -127,13 +130,13 @@ export const ReportDimensionDropdown: React.FC<IReportDimensionDropdownProps> = 
         multiple
         onChange={(val) => {
           const keys = Array.isArray(val) ? val : (val ? [val] : []);
-          onChange(field, keys);
+          onChange(field, uniqueFilterKeys(keys));
         }}
         options={options.map(({ key, label: optLabel }) => ({ value: key, label: optLabel }))}
         placeholder="Tất cả"
         showSelectAll
         selectAllText="Chọn tất cả"
-        value={Array.from(selectedKeys)}
+        value={uniqueFilterKeys(selectedKeys)}
       />
     )}
   </div>
@@ -300,7 +303,7 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpe
     const chips: { field: keyof IReportFilter; key: string; label: string }[] = [];
     const mapKeysToLabels = (field: keyof IReportFilter, keys: readonly string[], options: readonly IReportDimensionOption[] | undefined): void => {
       const optionMap = new Map((options || []).map((opt) => [opt.key, opt.label]));
-      keys.forEach((key) => {
+      uniqueFilterKeys(keys).forEach((key) => {
         chips.push({ field, key, label: optionMap.get(key) || key });
       });
     };

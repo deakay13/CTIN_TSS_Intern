@@ -6,6 +6,7 @@ import {
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 import {
   TICKET_SEVERITIES,
   type TicketSeverity,
@@ -16,11 +17,11 @@ import type {
   ISlaPolicyAdministrationRecord,
   SlaPolicyLifecycleStatus,
 } from "../models/ISlaPolicyAdministration";
+import { normalizeSlaCode } from "../services/SlaCodePolicy";
 import {
-  buildSlaCodeVersion,
-  normalizeSlaCode,
-  SlaCodeVersionConflictError,
-} from "../services/SlaCodeVersionPolicy";
+  normalizePersistedSlaInstant,
+  validateSlaEffectivePeriod,
+} from "../services/SlaEffectivePeriodPolicy";
 
 interface ILookupValue {
   Id: number;
@@ -29,23 +30,21 @@ interface ILookupValue {
   Title?: string;
 }
 
-type ISlaDefinitionItem = Record<
-  string,
-  string | number | boolean | ILookupValue | undefined
->;
+type ISlaDefinitionItem = Record<string, unknown>;
 
 const DEFAULT_PRIORITY = 100;
 
 /**
  * Administration repository for the live TSS_SLADefinitions schema.
  *
- * Publishing always appends a new item. SlaCodeVersion is the immutable,
- * unique version key; a Published item is never updated in place.
+ * One logical SLA code is represented by one stable SharePoint item. Updates
+ * are guarded by ETag and SharePoint VersionLabel is the revision authority.
  */
 export default class SlaPolicyAdministrationRepository
   extends ListRepository
   implements ISlaPolicyAdministrationRepository {
   private inFlightGetAll?: Promise<readonly ISlaPolicyAdministrationRecord[]>;
+  private effectiveSchemaReady?: boolean;
 
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
@@ -67,35 +66,41 @@ export default class SlaPolicyAdministrationRepository
     Promise<readonly ISlaPolicyAdministrationRecord[]> {
     const severityField = "SeverityId";
     const calendarField = "CalendarId";
-    const items = await this.getAllItems<ISlaDefinitionItem>(
-      this.listTitle(),
-      {
-        select: [
-          "Id",
-          "Title",
-          "SlaCode",
-          "SlaCodeVersion",
-          "VersionSLA",
-          `${severityField}/Id`,
-          `${severityField}/SeverityCode`,
-          `${severityField}/Level`,
-          `${severityField}/Title`,
-          `${calendarField}/Id`,
-          "ResponseMinutes",
-          "OnsiteMinutes",
-          "WorkaroundMinutes",
-          "ResolutionMinutes",
-          "Status",
-          "Created",
-        ],
-        expand: [severityField, calendarField],
-        orderBy: [
-          { field: "SlaCode" },
-          { field: "VersionSLA", ascending: false },
-        ],
-        top: 200,
-      },
-    );
+    let items: ISlaDefinitionItem[];
+    try {
+      items = await this.getAllItems<ISlaDefinitionItem>(
+        this.listTitle(),
+        {
+          select: this.definitionSelect(true),
+          expand: [severityField, calendarField],
+          orderBy: [
+            { field: "SlaCode" },
+            { field: "EffectiveFrom", ascending: false },
+          ],
+          top: 200,
+        },
+      );
+      this.effectiveSchemaReady = true;
+    } catch (caught) {
+      if (!this.isMissingEffectiveFieldError(caught)) throw caught;
+      this.effectiveSchemaReady = false;
+      console.warn(
+        "[SLA_EFFECTIVE_SCHEMA_NOT_READY] Đang đọc dữ liệu legacy bằng Created; " +
+        "không cho phép ghi SLA cho đến khi migration EffectiveFrom/EffectiveTo hoàn tất.",
+      );
+      items = await this.getAllItems<ISlaDefinitionItem>(
+        this.listTitle(),
+        {
+          select: this.definitionSelect(false),
+          expand: [severityField, calendarField],
+          orderBy: [
+            { field: "SlaCode" },
+            { field: "Created", ascending: false },
+          ],
+          top: 200,
+        },
+      );
+    }
     return items.reduce<ISlaPolicyAdministrationRecord[]>((policies, item) => {
       try {
         policies.push(this.map(item));
@@ -120,31 +125,29 @@ export default class SlaPolicyAdministrationRepository
     id: number,
   ): Promise<ISlaPolicyAdministrationRecord | undefined> {
     this.ensurePositiveId(id);
-    const item = await this.getItemById<ISlaDefinitionItem>(
-      this.listTitle(),
-      id,
-      {
-        select: [
-          "Id",
-          "Title",
-          "SlaCode",
-          "SlaCodeVersion",
-          "VersionSLA",
-          "SeverityId/Id",
-          "SeverityId/SeverityCode",
-          "SeverityId/Level",
-          "SeverityId/Title",
-          "CalendarId/Id",
-          "ResponseMinutes",
-          "OnsiteMinutes",
-          "WorkaroundMinutes",
-          "ResolutionMinutes",
-          "Status",
-          "Created",
-        ],
-        expand: ["SeverityId", "CalendarId"],
-      },
-    );
+    let item: ISlaDefinitionItem | undefined;
+    try {
+      item = await this.getItemById<ISlaDefinitionItem>(
+        this.listTitle(),
+        id,
+        {
+          select: this.definitionSelect(true),
+          expand: ["SeverityId", "CalendarId"],
+        },
+      );
+      this.effectiveSchemaReady = true;
+    } catch (caught) {
+      if (!this.isMissingEffectiveFieldError(caught)) throw caught;
+      this.effectiveSchemaReady = false;
+      item = await this.getItemById<ISlaDefinitionItem>(
+        this.listTitle(),
+        id,
+        {
+          select: this.definitionSelect(false),
+          expand: ["SeverityId", "CalendarId"],
+        },
+      );
+    }
     return item ? this.map(item) : undefined;
   }
 
@@ -153,33 +156,33 @@ export default class SlaPolicyAdministrationRepository
   ): Promise<readonly ISlaPolicyAdministrationRecord[]> {
     const normalizedCode = normalizeSlaCode(code);
     const escapedCode = this.escapeODataValue(normalizedCode);
-    const items = await this.getAllItems<ISlaDefinitionItem>(
-      this.listTitle(),
-      {
-        select: [
-          "Id",
-          "Title",
-          "SlaCode",
-          "SlaCodeVersion",
-          "VersionSLA",
-          "SeverityId/Id",
-          "SeverityId/SeverityCode",
-          "SeverityId/Level",
-          "SeverityId/Title",
-          "CalendarId/Id",
-          "ResponseMinutes",
-          "OnsiteMinutes",
-          "WorkaroundMinutes",
-          "ResolutionMinutes",
-          "Status",
-          "Created",
-        ],
-        expand: ["SeverityId", "CalendarId"],
-        filter: `SlaCode eq '${escapedCode}'`,
-        orderBy: [{ field: "VersionSLA", ascending: false }],
-        top: 200,
-      },
-    );
+    let items: ISlaDefinitionItem[];
+    try {
+      items = await this.getAllItems<ISlaDefinitionItem>(
+        this.listTitle(),
+        {
+          select: this.definitionSelect(true),
+          expand: ["SeverityId", "CalendarId"],
+          filter: `SlaCode eq '${escapedCode}'`,
+          orderBy: [{ field: "EffectiveFrom", ascending: false }],
+          top: 200,
+        },
+      );
+      this.effectiveSchemaReady = true;
+    } catch (caught) {
+      if (!this.isMissingEffectiveFieldError(caught)) throw caught;
+      this.effectiveSchemaReady = false;
+      items = await this.getAllItems<ISlaDefinitionItem>(
+        this.listTitle(),
+        {
+          select: this.definitionSelect(false),
+          expand: ["SeverityId", "CalendarId"],
+          filter: `SlaCode eq '${escapedCode}'`,
+          orderBy: [{ field: "Created", ascending: false }],
+          top: 200,
+        },
+      );
+    }
     return items.map((item) => this.map(item));
   }
 
@@ -196,54 +199,6 @@ export default class SlaPolicyAdministrationRepository
     return result.items.length > 0;
   }
 
-  public async getLatestVersionByCode(
-    code: string,
-  ): Promise<ISlaPolicyAdministrationRecord | undefined> {
-    const normalizedCode = normalizeSlaCode(code);
-    const escapedCode = this.escapeODataValue(normalizedCode);
-    const result = await this.getItems<ISlaDefinitionItem>(
-      this.listTitle(),
-      {
-        select: [
-          "Id",
-          "Title",
-          "SlaCode",
-          "SlaCodeVersion",
-          "VersionSLA",
-          "SeverityId/Id",
-          "SeverityId/SeverityCode",
-          "SeverityId/Level",
-          "SeverityId/Title",
-          "CalendarId/Id",
-          "ResponseMinutes",
-          "OnsiteMinutes",
-          "WorkaroundMinutes",
-          "ResolutionMinutes",
-          "Status",
-          "Created",
-        ],
-        expand: ["SeverityId", "CalendarId"],
-        filter: `SlaCode eq '${escapedCode}'`,
-        orderBy: [{ field: "VersionSLA", ascending: false }],
-        top: 1,
-      },
-    );
-    return result.items[0] ? this.map(result.items[0]) : undefined;
-  }
-
-  public async existsByVersionKey(versionKey: string): Promise<boolean> {
-    const escapedVersionKey = this.escapeODataValue(versionKey);
-    const result = await this.getItems<ISlaDefinitionItem>(
-      this.listTitle(),
-      {
-        select: ["Id"],
-        filter: `SlaCodeVersion eq '${escapedVersionKey}'`,
-        top: 1,
-      },
-    );
-    return result.items.length > 0;
-  }
-
   public async publish(
     policy: ISlaPolicyAdministrationRecord,
   ): Promise<ISlaPolicyAdministrationRecord> {
@@ -253,55 +208,38 @@ export default class SlaPolicyAdministrationRepository
       name: normalizeSlaCode(policy.code),
     };
     this.validatePolicy(normalizedPolicy);
-    const versionKey = buildSlaCodeVersion(
-      normalizedPolicy.code,
-      normalizedPolicy.version,
-    );
-    if (await this.existsByVersionKey(versionKey)) {
-      throw new SlaCodeVersionConflictError(versionKey);
-    }
-
-    let created: { Id?: number };
+    await this.ensureEffectiveSchemaReadyForWrite();
     const severityId = await this.resolveSeverityId(normalizedPolicy.severity);
-    try {
-      created = await this.addItem<{ Id?: number }>(this.listTitle(), {
-        SlaCode: normalizedPolicy.code,
-        SlaCodeVersion: versionKey,
-        VersionSLA: normalizedPolicy.version,
-        SeverityIdId: severityId,
-        CalendarIdId: normalizedPolicy.businessCalendarId,
-        ResponseMinutes: normalizedPolicy.responseMinutes,
-        OnsiteMinutes: normalizedPolicy.onsiteMinutes,
-        WorkaroundMinutes: normalizedPolicy.workaroundMinutes,
-        ResolutionMinutes: normalizedPolicy.resolutionMinutes,
-        Status: normalizedPolicy.status,
-      });
-    } catch (caught) {
-      if (this.isUniqueConstraintError(caught)) {
-        throw new SlaCodeVersionConflictError(versionKey);
-      }
-      throw caught;
-    }
+    const created = await this.addItem<{ Id?: number }>(this.listTitle(), {
+      SlaCode: normalizedPolicy.code,
+      SeverityIdId: severityId,
+      CalendarIdId: normalizedPolicy.businessCalendarId,
+      ResponseMinutes: normalizedPolicy.responseMinutes,
+      OnsiteMinutes: normalizedPolicy.onsiteMinutes,
+      WorkaroundMinutes: normalizedPolicy.workaroundMinutes,
+      ResolutionMinutes: normalizedPolicy.resolutionMinutes,
+      EffectiveFrom: normalizedPolicy.effectiveFrom,
+      EffectiveTo: normalizedPolicy.effectiveTo || null,
+      Status: normalizedPolicy.status,
+    });
     if (!created.Id) {
       throw new Error("SharePoint did not return the published SLA ID.");
     }
-    return {
-      ...normalizedPolicy,
-      id: created.Id,
-      severityId,
-      status: normalizedPolicy.status,
-    };
+    const saved = await this.getById(created.Id);
+    if (!saved) throw new Error("Published SLA could not be reloaded.");
+    return saved;
   }
 
   public async archive(id: number): Promise<void> {
     this.ensurePositiveId(id);
+    await this.ensureEffectiveSchemaReadyForWrite();
     const item = await this.getItemById<ISlaDefinitionItem>(
       this.listTitle(),
       id,
-      { select: ["Id", "Status"] },
+      { select: ["Id", "Status", "OData__UIVersionString"] },
     );
     if (!item) throw new Error(`SLA policy #${id} was not found.`);
-    await this.updateItem(this.listTitle(), id, { Status: "Archived" });
+    await this.updateItemWithEtag(id, { Status: "Archived" }, this.etag(item));
   }
 
   public async updateDraft(
@@ -312,18 +250,19 @@ export default class SlaPolicyAdministrationRepository
       throw new Error("Archived SLA versions cannot be updated.");
     }
     this.validatePolicy(policy);
-    await this.updateItem(this.listTitle(), policy.id, {
+    await this.ensureEffectiveSchemaReadyForWrite();
+    await this.updateItemWithEtag(policy.id, {
       SlaCode: normalizeSlaCode(policy.code),
-      SlaCodeVersion: buildSlaCodeVersion(policy.code, policy.version),
-      VersionSLA: policy.version,
       SeverityIdId: await this.resolveSeverityId(policy.severity),
       CalendarIdId: policy.businessCalendarId,
       ResponseMinutes: policy.responseMinutes,
       OnsiteMinutes: policy.onsiteMinutes,
       WorkaroundMinutes: policy.workaroundMinutes,
       ResolutionMinutes: policy.resolutionMinutes,
+      EffectiveFrom: policy.effectiveFrom,
+      EffectiveTo: policy.effectiveTo || null,
       Status: policy.status,
-    });
+    }, policy.etag);
     const updated = await this.getById(policy.id);
     if (!updated) throw new Error("Updated SLA draft could not be reloaded.");
     return updated;
@@ -334,6 +273,14 @@ export default class SlaPolicyAdministrationRepository
     const calendarId = this.lookupId(item.CalendarId);
     const status = this.status(item.Status);
     const code = this.requiredString(item.SlaCode, "SlaCode");
+    const revisionLabel = this.revisionLabel(item);
+    const effectiveFrom = normalizePersistedSlaInstant(
+      item.EffectiveFrom || item.Created,
+      item.EffectiveFrom ? "EffectiveFrom" : "Created",
+    );
+    const effectiveTo = item.EffectiveTo
+      ? normalizePersistedSlaInstant(item.EffectiveTo, "EffectiveTo")
+      : undefined;
     return {
       id: this.requiredNumber(item.Id, "Id"),
       code,
@@ -352,10 +299,13 @@ export default class SlaPolicyAdministrationRepository
       onsiteMinutes: this.optionalNumber(item.OnsiteMinutes),
       workaroundMinutes: this.optionalNumber(item.WorkaroundMinutes),
       resolutionMinutes: this.optionalNumber(item.ResolutionMinutes),
-      effectiveFrom: this.dateOnly(item.Created),
+      effectiveFrom,
+      effectiveTo,
       priority: DEFAULT_PRIORITY,
       isDefault: false,
-      version: this.requiredNumber(item.VersionSLA, "VersionSLA"),
+      revisionLabel,
+      version: this.compatibilityVersion(revisionLabel),
+      etag: this.etag(item),
       status,
     };
   }
@@ -386,9 +336,7 @@ export default class SlaPolicyAdministrationRepository
     if (!policy.code.trim()) {
       throw new Error("SLA code is required.");
     }
-    if (!Number.isInteger(policy.version) || policy.version <= 0) {
-      throw new Error("SLA version must be a positive integer.");
-    }
+    validateSlaEffectivePeriod(policy.effectiveFrom, policy.effectiveTo);
     if (policy.responseMinutes <= 0) {
       throw new Error("Response minutes must be positive.");
     }
@@ -402,8 +350,11 @@ export default class SlaPolicyAdministrationRepository
   private severity(
     value: ISlaDefinitionItem[string],
   ): { id: number; level: TicketSeverity } {
-    const code = typeof value === "object" && value
-      ? value.Level || value.SeverityCode || value.Title
+    const lookup = typeof value === "object" && value
+      ? value as ILookupValue
+      : undefined;
+    const code = lookup
+      ? lookup.Level || lookup.SeverityCode || lookup.Title
       : undefined;
     const id = this.lookupId(value);
     if (id !== undefined) {
@@ -429,15 +380,8 @@ export default class SlaPolicyAdministrationRepository
 
   private lookupId(value: ISlaDefinitionItem[string]): number | undefined {
     return typeof value === "object" && value
-      ? this.optionalNumber(value.Id)
+      ? this.optionalNumber((value as ILookupValue).Id)
       : undefined;
-  }
-
-  private dateOnly(value: ISlaDefinitionItem[string]): string {
-    if (typeof value !== "string" || !value.trim()) {
-      return "1970-01-01";
-    }
-    return value.slice(0, 10);
   }
 
   private requiredString(
@@ -471,11 +415,129 @@ export default class SlaPolicyAdministrationRepository
     return value.replace(/'/g, "''");
   }
 
-  private isUniqueConstraintError(caught: unknown): boolean {
+  private definitionSelect(includeEffectivePeriod: boolean): string[] {
+    return [
+      "Id",
+      "Title",
+      "SlaCode",
+      "OData__UIVersionString",
+      "Created",
+      ...(includeEffectivePeriod
+        ? ["EffectiveFrom", "EffectiveTo"]
+        : []),
+      "SeverityId/Id",
+      "SeverityId/SeverityCode",
+      "SeverityId/Level",
+      "SeverityId/Title",
+      "CalendarId/Id",
+      "ResponseMinutes",
+      "OnsiteMinutes",
+      "WorkaroundMinutes",
+      "ResolutionMinutes",
+      "Status",
+    ];
+  }
+
+  private isMissingEffectiveFieldError(caught: unknown): boolean {
     if (!(caught instanceof Error)) return false;
-    return /unique|duplicate|enforceuniquevalues/i.test(
-      caught.message,
+    return /EffectiveFrom|EffectiveTo/i.test(caught.message) &&
+      /does not exist|cannot find|not found|InvalidClientQueryException|không tồn tại/i
+        .test(caught.message);
+  }
+
+  private async ensureEffectiveSchemaReadyForWrite(): Promise<void> {
+    if (this.effectiveSchemaReady === false) {
+      throw this.effectiveSchemaMigrationError();
+    }
+    if (this.effectiveSchemaReady === true) return;
+
+    try {
+      await this.getItems<ISlaDefinitionItem>(this.listTitle(), {
+        select: ["Id", "EffectiveFrom", "EffectiveTo"],
+        top: 1,
+      });
+      this.effectiveSchemaReady = true;
+    } catch (caught) {
+      if (!this.isMissingEffectiveFieldError(caught)) throw caught;
+      this.effectiveSchemaReady = false;
+      throw this.effectiveSchemaMigrationError();
+    }
+  }
+
+  private effectiveSchemaMigrationError(): Error {
+    return new Error(
+      "Chưa thể lưu SLA vì SharePoint chưa có cột EffectiveFrom/EffectiveTo. " +
+      "Hãy hoàn tất migration schema trước khi tạo hoặc cập nhật SLA.",
     );
+  }
+
+  private revisionLabel(item: ISlaDefinitionItem): string {
+    if (typeof item.OData__UIVersionString === "string" &&
+      item.OData__UIVersionString.trim()) {
+      return item.OData__UIVersionString.trim();
+    }
+    throw new Error(
+      "SLA definition has no SharePoint VersionLabel.",
+    );
+  }
+
+  private compatibilityVersion(revisionLabel: string): number {
+    const major = Number.parseInt(revisionLabel.split(".")[0], 10);
+    if (Number.isInteger(major) && major > 0) return major;
+    return 1;
+  }
+
+  private etag(item: ISlaDefinitionItem): string | undefined {
+    const direct = item["@odata.etag"];
+    if (typeof direct === "string" && direct) return direct;
+    const metadata = item.__metadata;
+    if (metadata && typeof metadata === "object") {
+      const value = (metadata as { etag?: unknown }).etag;
+      if (typeof value === "string" && value) return value;
+    }
+    return undefined;
+  }
+
+  private async updateItemWithEtag(
+    itemId: number,
+    values: Record<string, unknown>,
+    etag?: string,
+  ): Promise<void> {
+    if (!etag) {
+      throw new Error(
+        "Không thể cập nhật SLA vì SharePoint không trả về ETag. Hãy tải lại danh sách.",
+      );
+    }
+    const entityTypeName = await this.ensureListItemEntityType(this.listTitle());
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
+      this.buildListItemEndpoint(this.listTitle(), itemId),
+      "POST",
+      {
+        headers: {
+          Accept: "application/json;odata=verbose",
+          "Content-Type": "application/json;odata=verbose",
+          "OData-Version": "3.0",
+          "IF-MATCH": etag,
+          "X-HTTP-Method": "MERGE",
+        },
+        body: JSON.stringify({
+          __metadata: { type: entityTypeName },
+          ...values,
+        }),
+      },
+    );
+    if (response.status === 412) {
+      throw new Error(
+        "SLA đã được người khác cập nhật. Hãy tải lại dữ liệu trước khi lưu.",
+      );
+    }
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(
+        `Không thể cập nhật SLA #${itemId}. Mã lỗi ${response.status}. ${detail}`,
+      );
+    }
   }
 
   private ensurePositiveId(id: number): void {

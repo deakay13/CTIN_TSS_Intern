@@ -17,19 +17,8 @@ import type {
 } from "../models/ITicketSlaLifecycle";
 import SlaResolverService from "./SlaResolverService";
 import TicketSlaProjectionService from "./TicketSlaProjectionService";
-import { buildSlaCodeVersion } from "./SlaCodeVersionPolicy";
 
 const MINUTE_IN_MILLISECONDS = 60 * 1000;
-const STATE_PRIORITY: Readonly<Record<TicketSlaLifecycleState, number>> = {
-  NotConfigured: 7,
-  Breached: 6,
-  AtRisk: 5,
-  Warning: 4,
-  OnTrack: 3,
-  NotStarted: 2,
-  Met: 1,
-  Paused: 4,
-};
 
 export default class TicketSlaLifecycleService {
   public constructor(
@@ -76,8 +65,8 @@ export default class TicketSlaLifecycleService {
       this.toProjectionPolicy(
         input.projectId,
         resolved.policy,
-        input.warningPercent ?? 70,
-        input.riskPercent ?? 90,
+        input.warningPercent ?? 50,
+        input.riskPercent ?? 80,
       ),
       input.openedAt,
       calendar,
@@ -87,8 +76,8 @@ export default class TicketSlaLifecycleService {
       ticketCode: input.ticketCode,
       policyId: resolved.policy.id,
       policyCode: resolved.policy.code,
+      policyRevisionLabel: resolved.policy.revisionLabel,
       policyVersion: resolved.policy.version,
-      slaCodeVersion: buildSlaCodeVersion(resolved.policy.code, resolved.policy.version),
       projectId: input.projectId,
       severity: input.severity,
       state: "OnTrack",
@@ -144,7 +133,12 @@ export default class TicketSlaLifecycleService {
       },
       updatedAt: occurredAt,
     };
-    return this.append(aggregate, snapshot, this.event(snapshot, "FIRST_RESPONSE_RECORDED", occurredAt, actor, "response"));
+    const recorded = this.append(
+      aggregate,
+      snapshot,
+      this.event(snapshot, "FIRST_RESPONSE_RECORDED", occurredAt, actor, "response"),
+    );
+    return this.evaluate(recorded, occurredAt, actor, calendar);
   }
 
   public recordResolved(
@@ -157,11 +151,8 @@ export default class TicketSlaLifecycleService {
     if (occurredAt < aggregate.snapshot.projection.startedAt) {
       throw new Error("Thời điểm xử lý không được trước thời điểm SLA bắt đầu.");
     }
-    const dueAt = aggregate.snapshot.projection.clocks.resolution?.dueAt;
-    const state: TicketSlaLifecycleState = !dueAt || occurredAt <= dueAt ? "Met" : "Breached";
     const snapshot: ITicketSlaSnapshot = {
       ...aggregate.snapshot,
-      state,
       actuals: {
         ...aggregate.snapshot.actuals,
         resolvedAt: occurredAt,
@@ -176,11 +167,19 @@ export default class TicketSlaLifecycleService {
       },
       updatedAt: occurredAt,
     };
-    const resolved = this.append(aggregate, snapshot, this.event(snapshot, "TICKET_RESOLVED", occurredAt, actor, "resolution"));
-    return this.append(
-      resolved,
+    const resolved = this.append(
+      aggregate,
       snapshot,
-      this.event(snapshot, state === "Met" ? "SLA_MET" : "SLA_BREACHED", occurredAt, actor, "resolution"),
+      this.event(snapshot, "TICKET_RESOLVED", occurredAt, actor, "resolution"),
+    );
+    const evaluated = this.evaluate(resolved, occurredAt, actor, calendar);
+    const state: TicketSlaLifecycleState = evaluated.snapshot.state === "Breached"
+      ? "Breached"
+      : "Met";
+    return this.append(
+      evaluated,
+      evaluated.snapshot,
+      this.event(evaluated.snapshot, state === "Met" ? "SLA_MET" : "SLA_BREACHED", occurredAt, actor, "resolution"),
     );
   }
 
@@ -210,11 +209,12 @@ export default class TicketSlaLifecycleService {
     if (milestone === "Onsite") actuals.onsiteAt = occurredAt;
     if (milestone === "Workaround") actuals.workaroundAt = occurredAt;
     if (milestone === "Closed") actuals.closedAt = occurredAt;
-    return this.append(
+    const recorded = this.append(
       aggregate,
       { ...snapshot, actuals, updatedAt: occurredAt },
       this.event({ ...snapshot, actuals, updatedAt: occurredAt }, eventType, occurredAt, actor, target),
     );
+    return this.evaluate(recorded, occurredAt, actor, calendar);
   }
 
   public evaluate(
@@ -223,18 +223,14 @@ export default class TicketSlaLifecycleService {
     actor = "SLA Monitor",
     calendar?: ISlaProjectionCalendar,
   ): ITicketSlaAggregate {
-    if (!aggregate.snapshot.projection || aggregate.snapshot.actuals.resolvedAt) return aggregate;
+    if (!aggregate.snapshot.projection) return aggregate;
     const targets = this.targetReadModels(aggregate.snapshot, asOf, calendar);
-    const state = targets.reduce<TicketSlaLifecycleState>(
-      (worst, target) => STATE_PRIORITY[target.state] > STATE_PRIORITY[worst] ? target.state : worst,
-      asOf < aggregate.snapshot.createdAt ? "NotStarted" : "OnTrack",
-    );
+    const state = this.overallState(aggregate.snapshot, targets, asOf);
     const snapshot = { ...aggregate.snapshot, state, updatedAt: asOf };
-    if (state !== "Warning" && state !== "AtRisk" && state !== "Breached") {
+    if (state !== "AtRisk" && state !== "Breached") {
       return { ...aggregate, snapshot };
     }
-    const eventType: TicketSlaEventType =
-      state === "Warning" ? "SLA_WARNING" : state === "AtRisk" ? "SLA_AT_RISK" : "SLA_BREACHED";
+    const eventType: TicketSlaEventType = state === "AtRisk" ? "SLA_AT_RISK" : "SLA_BREACHED";
     const target = targets.find((item) => item.state === state)?.target;
     return this.append(aggregate, snapshot, this.event(snapshot, eventType, asOf, actor, target));
   }
@@ -245,15 +241,19 @@ export default class TicketSlaLifecycleService {
     calendar?: ISlaProjectionCalendar,
   ): ITicketSlaReadModel {
     const snapshot = aggregate.snapshot;
+    const targets = this.targetReadModels(snapshot, asOf, calendar);
     return {
       ticketId: snapshot.ticketId,
       ticketCode: snapshot.ticketCode,
       policyCode: snapshot.projection?.policy.code,
+      policyRevisionLabel: snapshot.projection?.policy.revisionLabel,
       policyVersion: snapshot.projection?.policy.version,
       calendarName: snapshot.calendarSnapshot?.name,
       timeZone: snapshot.calendarSnapshot?.timeZone,
-      state: snapshot.state,
-      targets: this.targetReadModels(snapshot, asOf, calendar),
+      state: snapshot.projection
+        ? this.overallState(snapshot, targets, asOf)
+        : snapshot.state,
+      targets,
       events: aggregate.events.slice().sort((left, right) => right.occurredAt.getTime() - left.occurredAt.getTime()),
     };
   }
@@ -288,14 +288,30 @@ export default class TicketSlaLifecycleService {
     actualAt: Date | undefined,
     calendar?: ISlaProjectionCalendar,
   ): TicketSlaLifecycleState {
-    if (snapshot.projection?.pauseReason) return "Paused";
     if (actualAt) return actualAt <= clock.dueAt ? "Met" : "Breached";
     if (asOf < clock.clock.startedAt) return "NotStarted";
     const elapsedPercent = this.targetElapsedMinutes(snapshot, clock, asOf, calendar) / clock.targetMinutes * 100;
     if (elapsedPercent >= 100) return "Breached";
     if (elapsedPercent >= snapshot.projection!.policy.riskPercent) return "AtRisk";
-    if (elapsedPercent >= snapshot.projection!.policy.warningPercent) return "Warning";
     return "OnTrack";
+  }
+
+  private overallState(
+    snapshot: ITicketSlaSnapshot,
+    targets: readonly ITicketSlaTargetReadModel[],
+    asOf: Date,
+  ): TicketSlaLifecycleState {
+    if (!snapshot.projection) return "NotConfigured";
+    if (snapshot.actuals.resolvedAt) {
+      const resolution = targets.find((target) => target.target === "resolution");
+      return resolution?.state === "Breached" ? "Breached" : "Met";
+    }
+    if (targets.some((target) => target.state === "Breached")) return "Breached";
+    if (targets.some((target) => target.state === "AtRisk")) return "AtRisk";
+    if (targets.length > 0 && targets.every((target) => target.state === "NotStarted")) {
+      return "NotStarted";
+    }
+    return asOf < snapshot.projection.startedAt ? "NotStarted" : "OnTrack";
   }
 
   private remainingMinutes(
@@ -340,6 +356,8 @@ export default class TicketSlaLifecycleService {
 
   private actualAt(snapshot: ITicketSlaSnapshot, target: TicketSlaTarget): Date | undefined {
     if (target === "response") return snapshot.actuals.firstResponseAt;
+    if (target === "onsite") return snapshot.actuals.onsiteAt;
+    if (target === "workaround") return snapshot.actuals.workaroundAt;
     if (target === "resolution") return snapshot.actuals.resolvedAt;
     return undefined;
   }
@@ -383,6 +401,7 @@ export default class TicketSlaLifecycleService {
       updateMinutes: policy.updateMinutes,
       warningPercent,
       riskPercent,
+      revisionLabel: policy.revisionLabel,
       version: policy.version,
       isActive: true,
     };
@@ -396,7 +415,14 @@ export default class TicketSlaLifecycleService {
     target?: TicketSlaTarget,
   ): ITicketSlaEvent {
     return {
-      eventKey: [snapshot.ticketId, type, target || "ticket", snapshot.projection?.policy.version || 0].join(":"),
+      eventKey: [
+        snapshot.ticketId,
+        type,
+        target || "ticket",
+        snapshot.projection?.policy.revisionLabel ||
+          snapshot.projection?.policy.version ||
+          0,
+      ].join(":"),
       ticketSlaId: snapshot.id,
       ticketId: snapshot.ticketId,
       ticketCode: snapshot.ticketCode,
@@ -444,6 +470,7 @@ export default class TicketSlaLifecycleService {
     return JSON.stringify({
       state: snapshot.state,
       policyId: snapshot.projection?.policy.id,
+      policyRevisionLabel: snapshot.projection?.policy.revisionLabel,
       policyVersion: snapshot.projection?.policy.version,
       pauseReason: snapshot.projection?.pauseReason || null,
       activePause: snapshot.activePause || null,

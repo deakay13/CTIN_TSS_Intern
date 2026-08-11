@@ -1,6 +1,10 @@
 @import "../styles/frmTokens";
 @import "../styles/frmMixins";
 
+.headerActionButton {
+  border-radius: 8px;
+}
+
 .effectivePeriodCard {
   @include frm-card;
   border-radius: 8px;

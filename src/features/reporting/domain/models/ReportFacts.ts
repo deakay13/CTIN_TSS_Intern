@@ -10,7 +10,7 @@ export type ReportTicketStatus =
   | "Cancelled"
   | "Soft Deleted";
 
-export type ReportSlaStatus = "On Track" | "At Risk" | "Breached" | "Met";
+export type ReportSlaStatus = "Not Started" | "On Track" | "At Risk" | "Breached" | "Met";
 
 export type ReportTicketType = "Incident" | "Service Request";
 

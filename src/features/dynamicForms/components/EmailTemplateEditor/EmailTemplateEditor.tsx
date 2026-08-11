@@ -184,18 +184,18 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
               <section className={styles.emailTicketWorkspace} aria-labelledby="email-ticket-preview-title">
                 <div className={styles.emailTicketWorkspaceHeader}>
                   <div>
-                    <span className={mainStyles.contextEyebrow}>EMAIL PREVIEW</span>
-                    <h2 id="email-ticket-preview-title">Ticket mẫu & nội dung email</h2>
-                    <p>Chọn dữ liệu Ticket thật trước khi xem hoặc soạn nội dung thông báo.</p>
+                    <span className={mainStyles.contextEyebrow}>XEM TRƯỚC EMAIL</span>
+                    <h2 id="email-ticket-preview-title">Phiếu yêu cầu mẫu và nội dung email</h2>
+                    <p>Chọn dữ liệu phiếu yêu cầu thực tế trước khi xem hoặc soạn nội dung thông báo.</p>
                   </div>
                 </div>
                 <TicketSamplePicker
                   query={ticketSamples}
                   selectedId={previewTicket?.id}
                   onChange={onPreviewTicketChange}
-                  label="Ticket thật dùng để xem trước email"
+                  label="Phiếu yêu cầu thực tế dùng để xem trước email"
                 />
-                {previewTicket && <TicketSampleContext sample={previewTicket} heading="Context Ticket dùng cho email" />}
+                {previewTicket && <TicketSampleContext sample={previewTicket} heading="Ngữ cảnh phiếu yêu cầu dùng cho email" />}
               </section>
             )}
 

@@ -258,6 +258,7 @@
 .filterGrid {
   display: grid;
   gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   min-width: 0;
 }
 
@@ -354,6 +355,29 @@
 .filterGroup :global(.ms-DatePicker),
 .dateRange > * {
   min-width: 0;
+}
+
+.filterGroup > div > div[tabindex] {
+  min-height: 44px;
+}
+
+.filterGroup > div > div[tabindex] > div:first-child {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.filterGroup > div > div[tabindex] > div:first-child > div {
+  flex-wrap: nowrap;
+  max-height: none;
+  overflow: hidden;
+}
+
+.filterGroup > div > div[tabindex] > div:first-child span {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .filterPanel :global(.ms-Label),
@@ -672,20 +696,12 @@
 }
 
 @media (min-width: 1025px) {
-  .filterGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   .kpiGrid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 769px) and (max-width: 1024px) {
-  .filterGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .timeFilterGroup {
     grid-column: span 2;
   }

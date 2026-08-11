@@ -6,6 +6,7 @@ import mainStyles from "../DynamicForms.module.scss";
 import {
   getFormActionLabel,
   getFormScopeLabel,
+  getFormTemplateVersionLabel,
   getTemplateStatusLabel,
 } from "../frmUiLabels";
 
@@ -27,8 +28,8 @@ export interface IFormTemplateCatalogResultsProps {
   onOpen(template: IFormTemplateVersion): void;
   onEdit?(template: IFormTemplateVersion): void;
   onPreview?(template: IFormTemplateVersion): void;
-  onPublish?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
+  onHistory?(template: IFormTemplateVersion): void;
 }
 
 const getStatusClassName = (
@@ -104,12 +105,12 @@ const TemplateActionMenu: React.FC<{
   onOpen(template: IFormTemplateVersion): void;
   onEdit?(template: IFormTemplateVersion): void;
   onPreview?(template: IFormTemplateVersion): void;
-  onPublish?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
-}> = ({ template, onOpen, onEdit, onPreview, onPublish, onArchive }) => (
+  onHistory?(template: IFormTemplateVersion): void;
+}> = ({ template, onOpen, onEdit, onPreview, onArchive, onHistory }) => (
   <IconButton
     iconProps={{ iconName: "More" }}
-    ariaLabel={`Thao tác khác cho mẫu ${template.templateCode}`}
+    ariaLabel={`Thao tác khác cho biểu mẫu ${template.templateCode}`}
     menuProps={{
       items: [
         {
@@ -120,22 +121,22 @@ const TemplateActionMenu: React.FC<{
         },
         {
           key: "edit",
-          text: template.status === "Draft" ? "Cập nhật bản nháp" : "Tạo bản nháp mới",
+          text: "Chỉnh sửa bản nháp",
           iconProps: { iconName: "Edit" },
           onClick: () => (onEdit ? onEdit(template) : onOpen(template)),
         },
         {
-          key: "preview",
-          text: "Xem thử mẫu",
-          iconProps: { iconName: "ViewAll" },
-          onClick: () => onPreview && onPreview(template),
+          key: "history",
+          text: "Xem lịch sử",
+          iconProps: { iconName: "History" },
+          disabled: !template.id,
+          onClick: () => onHistory && onHistory(template),
         },
         {
-          key: "publish",
-          text: "Phát hành",
-          iconProps: { iconName: "PublishContent" },
-          disabled: template.status !== "Draft",
-          onClick: () => onPublish && onPublish(template),
+          key: "preview",
+          text: "Xem thử biểu mẫu",
+          iconProps: { iconName: "ViewAll" },
+          onClick: () => onPreview && onPreview(template),
         },
         {
           key: "archive",
@@ -156,7 +157,7 @@ const TemplateCodeButton: React.FC<{
   <button
     type="button"
     className={mainStyles.templateRowButton}
-    aria-label={`Mở mẫu ${template.templateCode} phiên bản ${template.version}`}
+    aria-label={`Mở biểu mẫu ${template.templateCode}, ${getFormTemplateVersionLabel(template)}`}
     onClick={() => onOpen(template)}
   >
     {template.templateCode}
@@ -171,13 +172,13 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
   onOpen,
   onEdit,
   onPreview,
-  onPublish,
   onArchive,
+  onHistory,
 }) => (
   <>
     <div className={`${styles.tableWrapper} ${styles.desktopTableOnly}`}>
       <table className={styles.table}>
-        <caption className={mainStyles.visuallyHidden}>Danh sách mẫu biểu mẫu</caption>
+        <caption className={mainStyles.visuallyHidden}>Danh sách biểu mẫu</caption>
         <thead>
           <tr>
             <ColumnHeader field="templateCode" label="Mã biểu mẫu" width="15%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
@@ -203,7 +204,7 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                 {getFormScopeLabel(template.scope.type)}
                 {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
               </td>
-              <td>v{template.version}</td>
+              <td>{getFormTemplateVersionLabel(template)}</td>
               <td>{template.priority}</td>
               <td>{formatEffectivePeriod(template.effectiveFrom, template.effectiveTo)}</td>
               <td>
@@ -217,8 +218,8 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                   onOpen={onOpen}
                   onEdit={onEdit}
                   onPreview={onPreview}
-                  onPublish={onPublish}
                   onArchive={onArchive}
+                  onHistory={onHistory}
                 />
               </td>
             </tr>
@@ -236,7 +237,7 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
           <div className={styles.mobileCardHeader}>
             <div className={styles.mobileCodeBadgeGroup}>
               <TemplateCodeButton template={template} onOpen={onOpen} />
-              <span className={styles.versionBadge}>v{template.version}</span>
+              <span className={styles.versionBadge}>{getFormTemplateVersionLabel(template)}</span>
             </div>
             <div className={styles.mobileCardHeaderActions}>
               <span className={getStatusClassName(template.status)}>
@@ -247,8 +248,8 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                 onOpen={onOpen}
                 onEdit={onEdit}
                 onPreview={onPreview}
-                onPublish={onPublish}
                 onArchive={onArchive}
+                onHistory={onHistory}
               />
             </div>
           </div>

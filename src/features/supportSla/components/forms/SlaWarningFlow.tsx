@@ -22,7 +22,7 @@ const emptyWarning = (): ISlaWarningPolicyDefinition => ({
   id: 0,
   slaDefinitionId: 0,
   milestone: "Response",
-  thresholdPercent: 70,
+  thresholdPercent: 50,
   action: "Warn",
   recipients: [],
   isActive: true,

@@ -243,7 +243,7 @@ implements ISlaTicketAdministrationWorkspace {
       severity: ticket.severity || stored.severity,
       policyId: ticket.sla?.policy.id || stored.policyId,
       projection: ticket.sla || stored.projection,
-      state: ticket.sla?.pauseReason ? "Paused" : stored.state,
+      state: stored.state,
       actuals: {
         ...stored.actuals,
         firstResponseAt: ticket.firstResponseAt || stored.actuals.firstResponseAt,
@@ -319,9 +319,9 @@ implements ISlaTicketAdministrationWorkspace {
     });
     // Older SLA events may have persisted the physical PAUSE choice without
     // the full activePause object in NewValueJson. Reconstruct the approved
-    // pause from the durable Paused state so an admin can still see/resume it
-    // after a reload.
-    if (restored.state === "Paused" && !restored.activePause) {
+    // pause from the pause event so an admin can still see/resume it after a
+    // reload. Pause is workflow metadata, not the durable SlaStatus.
+    if (!restored.activePause) {
       const pausedEvent = [...events]
         .reverse()
         .find((event) => event.type === "SLA_PAUSED");
@@ -352,7 +352,8 @@ implements ISlaTicketAdministrationWorkspace {
             : restored.projection,
         };
       }
-    } else if (!restored.activePause) {
+    }
+    if (!restored.activePause) {
       const requestedEvent = [...events]
         .reverse()
         .find((event) => event.type === "SLA_PAUSE_REQUESTED");
@@ -538,9 +539,10 @@ implements ISlaTicketAdministrationWorkspace {
       policy: {
         id: policy.id,
         code: policy.code,
+        revisionLabel: policy.revisionLabel,
         version: policy.version,
-        warningPercent: 70,
-        riskPercent: 90,
+        warningPercent: 50,
+        riskPercent: 80,
       },
       calendarType: policy.calendarType,
       startedAt,

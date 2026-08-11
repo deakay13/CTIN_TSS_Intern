@@ -25,13 +25,13 @@ interface IManagementItem {
 const getAreaLabel = (area: FrmManagementArea): string => {
   switch (area) {
     case "designer":
-      return "Thiết kế trường";
+      return "Trường biểu mẫu";
     case "email":
       return "Mẫu email";
     case "preview":
-      return "Xem trước";
+      return "Bản xem trước";
     default:
-      return "Mẫu biểu mẫu";
+      return "Biểu mẫu";
   }
 };
 
@@ -88,7 +88,7 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
   const shellRef = React.useRef<HTMLElement | null>(null);
 
   const items: readonly IManagementItem[] = [
-    { key: "templates", label: "Mẫu biểu mẫu", onClick: onTemplates },
+    { key: "templates", label: "Biểu mẫu", onClick: onTemplates },
     { key: "email", label: "Mẫu email", onClick: onEmailTemplates },
   ];
   const activeManagementArea = activeArea === "email" ? "email" : "templates";

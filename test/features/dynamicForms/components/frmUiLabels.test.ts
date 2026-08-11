@@ -3,6 +3,7 @@ import {
   getFormActionLabel,
   getFormFieldTypeLabel,
   getFormScopeLabel,
+  getFormTemplateVersionLabel,
   getTemplateStatusLabel,
 } from "@features/dynamicForms/components/frmUiLabels";
 
@@ -15,5 +16,14 @@ describe("FRM Vietnamese UI labels", () => {
     expect(getEmailTemplateTypeLabel("Acknowledgement")).toBe(
       "Xác nhận tiếp nhận",
     );
+  });
+
+  it("distinguishes unreleased Drafts from published business versions", () => {
+    expect(getFormTemplateVersionLabel({ status: "Draft", version: 0 }))
+      .toBe("Chưa phát hành");
+    expect(getFormTemplateVersionLabel({ status: "Draft", version: 2 }))
+      .toBe("Bản nháp từ v2");
+    expect(getFormTemplateVersionLabel({ status: "Published", version: 1 }))
+      .toBe("v1");
   });
 });

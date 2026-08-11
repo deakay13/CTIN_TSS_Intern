@@ -13,4 +13,14 @@
 .timeline span, .timeline time, .timeline p, .empty { color: #616161; font-size: 13px; }
 .timeline p { margin: 4px 0; overflow-wrap: anywhere; }
 .empty { background: #f8fafc; border: 1px dashed #dbe7f3; border-radius: 10px; margin: 0; padding: 24px; text-align: center; }
+.responseError { align-items: center; background: #fff4f4; border: 1px solid #d13438; border-radius: 8px; color: #a4262c; display: flex; gap: 12px; justify-content: space-between; padding: 12px; }
+.responseSnapshot { display: grid; gap: 12px; }
+.responseSnapshot > p { color: #616161; margin: 0; overflow-wrap: anywhere; }
+.responseMeta { align-items: baseline; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; }
+.responseMeta time { color: #616161; font-size: 13px; }
+.responseFields { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.responseFields > div { background: #f8fafc; border: 1px solid #e1dfdd; border-radius: 8px; min-width: 0; padding: 12px; }
+.responseFields dt { color: #616161; font-size: 12px; font-weight: 600; }
+.responseFields dd { color: #242424; margin: 4px 0 0; overflow-wrap: anywhere; }
 @media (max-width: 768px) { .section { padding: 16px; } .section header { gap: 8px; } }
+@media (max-width: 768px) { .responseError { align-items: stretch; flex-direction: column; } .responseFields { grid-template-columns: 1fr; } }

@@ -8,6 +8,7 @@ import { UnsavedPreviewConfirmationDialog } from "../components/UnsavedPreviewCo
 import FieldDefinitionService from "../services/FieldDefinitionService";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
 import { useFormTemplateDesignerVM } from "../viewmodels/useFormTemplateDesignerVM";
+import { getFormTemplateVersionLabel } from "../components/frmUiLabels";
 
 export interface IFormTemplateDesignerRoutePageProps {
   fieldService: FieldDefinitionService;
@@ -19,21 +20,18 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
   lifecycleService,
 }) => {
   const navigate = useNavigate();
-  const { templateCode = "", version: versionValue = "" } =
-    useParams<{ templateCode: string; version: string }>();
-  const version = Number(versionValue);
+  const { templateCode = "" } = useParams<{ templateCode: string }>();
   const decodedCode = decodeURIComponent(templateCode);
-  const validRoute = !!decodedCode && Number.isInteger(version) && version > 0;
+  const validRoute = !!decodedCode;
   const vm = useFormTemplateDesignerVM({
     templateCode: decodedCode,
-    version,
     fieldService,
     lifecycleService,
   });
   const [previewConfirmationOpen, setPreviewConfirmationOpen] = React.useState(false);
 
   const navigateToPreview = (): void => {
-    navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/${version}/preview`);
+    navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/preview`);
   };
 
   const handlePreview = (): void => {
@@ -52,8 +50,16 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
     }
   };
 
+  const publishAndReturnToCatalog = async (): Promise<void> => {
+    if (await vm.publish()) navigate("/admin/form-templates");
+  };
+
+  const archiveAndReturnToCatalog = async (): Promise<void> => {
+    if (await vm.archive()) navigate("/admin/form-templates");
+  };
+
   if (!validRoute) return <Navigate to="/admin/form-templates" replace />;
-  if (vm.isLoading) return <PageState kind="loading" message="Đang tải mẫu biểu mẫu..." />;
+  if (vm.isLoading) return <PageState kind="loading" message="Đang tải biểu mẫu..." />;
   if (vm.loadError && !vm.template) {
     return (
       <PageState
@@ -63,7 +69,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
       />
     );
   }
-  if (!vm.template) return <PageState kind="empty" message="Không tìm thấy mẫu biểu mẫu." />;
+  if (!vm.template) return <PageState kind="empty" message="Không tìm thấy biểu mẫu." />;
 
   return (
     <>
@@ -81,7 +87,8 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
         fields={vm.fields}
         findings={vm.templateFindings}
         isSaving={vm.isSaving}
-        canCreateNextDraft={vm.canCreateNextDraft}
+        isDirty={vm.isDirty}
+        canReopenAsDraft={vm.canReopenAsDraft}
         canPublish={vm.canPublish}
         canArchive={vm.canArchive}
         onFieldsChange={vm.setFields}
@@ -93,24 +100,20 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
         onEmailTemplates={() => navigate("/admin/email-templates")}
         onPreview={handlePreview}
         onPublish={vm.requestPublish}
-        onCreateNextDraft={() => {
-          void vm.createNextDraft().then((draft) => {
-            if (draft) {
-              navigate(`/admin/form-templates/${encodeURIComponent(draft.templateCode)}/${draft.version}`);
-            }
-          });
+        onReopenAsDraft={() => {
+          void vm.reopenAsDraft();
         }}
         onArchive={() => {
-          void vm.archive();
+          void archiveAndReturnToCatalog();
         }}
       />
       <PublishConfirmationDialog
         hidden={!vm.publishOpen}
-        templateLabel={`${vm.template.templateCode} v${vm.template.version}`}
+        templateLabel={`${vm.template.templateCode} ${getFormTemplateVersionLabel(vm.template)}`}
         isPublishing={vm.isSaving}
         onCancel={() => vm.setPublishOpen(false)}
         onPublish={() => {
-          void vm.publish();
+          void publishAndReturnToCatalog();
         }}
       />
       <UnsavedPreviewConfirmationDialog

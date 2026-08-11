@@ -17,7 +17,7 @@ export const ReportRebuildAction: React.FC<IReportRebuildActionProps> = ({
 }) => (
   <div className={styles.action}>
     <PrimaryButton
-      text={canCancel ? "Đang tính..." : "Tính báo cáo"}
+      text={canCancel ? "Đang tính..." : "Làm mới"}
       disabled={!canRebuild || Boolean(canCancel)}
       onRenderIcon={() => (
         canCancel ? (

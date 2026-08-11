@@ -2,64 +2,166 @@ import {
   SlaPolicyAdministrationRepository,
   type ISlaPolicyAdministrationRecord,
 } from "@features/supportSla";
+import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
+
+jest.mock("@core/helper/httpHelper", () => ({
+  fetchWithRetryAndTimeout: jest.fn(),
+}));
+
+const fetchMock = fetchWithRetryAndTimeout as jest.MockedFunction<
+  typeof fetchWithRetryAndTimeout
+>;
 
 const policy: ISlaPolicyAdministrationRecord = {
-  id: 0,
+  id: 22,
   code: "SLA-CRIT",
-  name: "Critical v2",
+  name: "SLA-CRIT",
   severity: "Critical",
   calendarType: "BusinessHours",
   businessCalendarId: 7,
   responseMinutes: 30,
   resolutionMinutes: 480,
-  effectiveFrom: "2026-07-30",
+  effectiveFrom: "2026-07-30T01:00:00.000Z",
+  effectiveTo: "2026-08-30T01:00:00.000Z",
   priority: 10,
   isDefault: false,
+  revisionLabel: "2.0",
   version: 2,
+  etag: '"2"',
   status: "Draft",
 };
 
+const sharePointItem = (overrides: Record<string, unknown> = {}) => ({
+  Id: 12,
+  SlaCode: "SLA-CRIT",
+  OData__UIVersionString: "3.0",
+  "@odata.etag": '"3"',
+  EffectiveFrom: "2026-07-30T01:00:00Z",
+  EffectiveTo: "2026-08-30T01:00:00Z",
+  SeverityId: { Id: 3, Level: "Critical" },
+  CalendarId: { Id: 7 },
+  ResponseMinutes: 30,
+  ResolutionMinutes: 480,
+  Status: "Published",
+  ...overrides,
+});
+
 describe("SlaPolicyAdministrationRepository", () => {
-  it("maps the live version and lookup fields", async () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("maps SharePoint VersionLabel, ETag and explicit effective fields", async () => {
     const repository = new SlaPolicyAdministrationRepository({} as never);
-    jest.spyOn(repository, "getAllItems").mockResolvedValue([{
-      Id: 12,
-      Title: "Critical v2",
-      SlaCode: "SLA-CRIT",
-      SlaCodeVersion: "SLA-CRIT-2",
-      VersionSLA: 2,
-      SeverityId: { Id: 3, Level: "Critical" },
-      CalendarId: { Id: 7 },
-      ResponseMinutes: 30,
-      ResolutionMinutes: 480,
-      Status: "Published",
-      Created: "2026-07-30T08:00:00Z",
-    }]);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      sharePointItem(),
+    ]);
 
     const result = await repository.getAll();
 
     expect(result[0]).toEqual(expect.objectContaining({
       id: 12,
       code: "SLA-CRIT",
-      version: 2,
+      revisionLabel: "3.0",
+      version: 3,
+      etag: '"3"',
+      effectiveFrom: "2026-07-30T01:00:00.000Z",
+      effectiveTo: "2026-08-30T01:00:00.000Z",
       businessCalendarId: 7,
       status: "Published",
     }));
   });
 
-  it("keeps a valid Major severity returned by the shared severity catalog", async () => {
+  it("skips definitions that have no SharePoint VersionLabel", async () => {
     const repository = new SlaPolicyAdministrationRepository({} as never);
-    jest.spyOn(repository, "getAllItems").mockResolvedValue([{
-      Id: 13,
-      SlaCode: "SLA-MAJOR",
-      VersionSLA: 1,
-      SeverityId: { Id: 4, Level: "Major", SeverityCode: "SVRT-04" },
-      CalendarId: { Id: 7 },
-      ResponseMinutes: 30,
-      ResolutionMinutes: 480,
-      Status: "Published",
-      Created: "2026-07-30T08:00:00Z",
-    }]);
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      sharePointItem({
+        OData__UIVersionString: undefined,
+        VersionSLA: 8,
+      }),
+    ]);
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await expect(repository.getAll()).resolves.toEqual([]);
+    expect(getAllItems.mock.calls[0][1]?.select).not.toContain("VersionSLA");
+  });
+
+  it("falls back to legacy Created when effective columns are not migrated", async () => {
+    const repository = new SlaPolicyAdministrationRepository({} as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems")
+      .mockRejectedValueOnce(new Error(
+        "The field or property 'EffectiveFrom' does not exist.",
+      ))
+      .mockResolvedValueOnce([
+        sharePointItem({
+          EffectiveFrom: undefined,
+          EffectiveTo: undefined,
+          Created: "2026-07-30T01:00:00Z",
+        }),
+      ]);
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const result = await repository.getAll();
+
+    expect(result).toHaveLength(1);
+    expect(result[0].effectiveFrom).toBe("2026-07-30T01:00:00.000Z");
+    expect(getAllItems).toHaveBeenCalledTimes(2);
+    expect(getAllItems.mock.calls[1][1].select).toContain("Created");
+    expect(getAllItems.mock.calls[1][1].select).not.toContain("EffectiveFrom");
+    await expect(repository.publish(policy)).rejects.toThrow(
+      "chưa có cột EffectiveFrom/EffectiveTo",
+    );
+  });
+
+  it("checks the effective schema before the first direct write", async () => {
+    const repository = new SlaPolicyAdministrationRepository({} as never);
+    jest.spyOn(repository, "getItems").mockRejectedValue(
+      new Error("The field or property 'EffectiveFrom' does not exist."),
+    );
+
+    await expect(repository.publish(policy)).rejects.toThrow(
+      /EffectiveFrom\/EffectiveTo/,
+    );
+  });
+
+  it("keeps an unbackfilled legacy row visible after effective columns exist", async () => {
+    const repository = new SlaPolicyAdministrationRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      sharePointItem({
+        EffectiveFrom: undefined,
+        EffectiveTo: undefined,
+        Created: "2026-07-30T01:00:00Z",
+      }),
+    ]);
+
+    const result = await repository.getAll();
+
+    expect(result).toHaveLength(1);
+    expect(result[0].effectiveFrom).toBe("2026-07-30T01:00:00.000Z");
+  });
+
+  it("does not hide unrelated SharePoint read errors", async () => {
+    const repository = new SlaPolicyAdministrationRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockRejectedValue(
+      new Error("Access denied"),
+    );
+
+    await expect(repository.getAll()).rejects.toThrow("Access denied");
+  });
+
+  it("keeps a valid Major severity returned by the shared catalog", async () => {
+    const repository = new SlaPolicyAdministrationRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      sharePointItem({
+        Id: 13,
+        SlaCode: "SLA-MAJOR",
+        SeverityId: { Id: 4, Level: "Major", SeverityCode: "SVRT-04" },
+      }),
+    ]);
 
     const result = await repository.getAll();
 
@@ -67,13 +169,14 @@ describe("SlaPolicyAdministrationRepository", () => {
     expect(result[0].severity).toBe("Major");
   });
 
-  it("publishes a new immutable item with the composite version key", async () => {
+  it("creates one stable item without writing legacy version columns", async () => {
     const repository = new SlaPolicyAdministrationRepository({} as never);
-    jest.spyOn(repository, "getItems")
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce({ items: [{ Id: 3, Level: "Critical" }] });
+    jest.spyOn(repository, "getItems").mockResolvedValue({
+      items: [{ Id: 3, Level: "Critical" }],
+    });
     const addItem = jest.spyOn(repository, "addItem")
       .mockResolvedValue({ Id: 22 });
+    jest.spyOn(repository, "getById").mockResolvedValue({ ...policy });
 
     const result = await repository.publish(policy);
 
@@ -81,17 +184,17 @@ describe("SlaPolicyAdministrationRepository", () => {
       "TSS_SLADefinitions",
       expect.objectContaining({
         SlaCode: "SLA-CRIT",
-        SlaCodeVersion: "SLA-CRIT-2",
-        VersionSLA: 2,
         SeverityIdId: 3,
         CalendarIdId: 7,
+        EffectiveFrom: "2026-07-30T01:00:00.000Z",
+        EffectiveTo: "2026-08-30T01:00:00.000Z",
         Status: "Draft",
       }),
     );
-    expect(result).toEqual(expect.objectContaining({
-      id: 22,
-      status: "Draft",
-    }));
+    const payload = addItem.mock.calls[0][1];
+    expect(payload).not.toHaveProperty("VersionSLA");
+    expect(payload).not.toHaveProperty("SlaCodeVersion");
+    expect(result).toEqual(expect.objectContaining({ id: 22 }));
   });
 
   it("fails early when the required SharePoint calendar lookup is absent", async () => {
@@ -104,7 +207,7 @@ describe("SlaPolicyAdministrationRepository", () => {
     })).rejects.toThrow("requires a business calendar");
   });
 
-  it("queries normalized code versions in descending version order", async () => {
+  it("queries a normalized stable code ordered by EffectiveFrom", async () => {
     const repository = new SlaPolicyAdministrationRepository({} as never);
     const getAllItems = jest.spyOn(repository, "getAllItems")
       .mockResolvedValue([]);
@@ -115,55 +218,57 @@ describe("SlaPolicyAdministrationRepository", () => {
       "TSS_SLADefinitions",
       expect.objectContaining({
         filter: "SlaCode eq 'SLA-CRIT'",
-        orderBy: [{ field: "VersionSLA", ascending: false }],
+        orderBy: [{ field: "EffectiveFrom", ascending: false }],
         top: 200,
       }),
     );
   });
 
-  it("queries the latest version with order desc and top 1", async () => {
-    const repository = new SlaPolicyAdministrationRepository({} as never);
-    const getItems = jest.spyOn(repository, "getItems")
-      .mockResolvedValue({ items: [] });
-
-    await repository.getLatestVersionByCode(" sla-crit ");
-
-    expect(getItems).toHaveBeenCalledWith(
-      "TSS_SLADefinitions",
-      expect.objectContaining({
-        filter: "SlaCode eq 'SLA-CRIT'",
-        orderBy: [{ field: "VersionSLA", ascending: false }],
-        top: 1,
-      }),
-    );
-  });
-
-  it("does not add when the exact canonical version key already exists", async () => {
+  it("updates the same item with the exact ETag and no legacy version fields", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 204,
+      text: async () => "",
+    } as never);
     const repository = new SlaPolicyAdministrationRepository({} as never);
     jest.spyOn(repository, "getItems").mockResolvedValue({
-      items: [{ Id: 21 }],
+      items: [{ Id: 3, Level: "Critical" }],
     });
-    const addItem = jest.spyOn(repository, "addItem");
+    jest.spyOn(repository, "getById").mockResolvedValue({
+      ...policy,
+      revisionLabel: "3.0",
+      version: 3,
+      etag: '"3"',
+    });
 
-    await expect(repository.publish(policy)).rejects.toThrow(
-      "Version SLA 'SLA-CRIT-2' đã tồn tại",
-    );
-    expect(addItem).not.toHaveBeenCalled();
+    const result = await repository.updateDraft(policy);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const options = fetchMock.mock.calls[0][3]!;
+    expect(options.headers).toEqual(expect.objectContaining({
+      "IF-MATCH": '"2"',
+      "X-HTTP-Method": "MERGE",
+    }));
+    const body = JSON.parse(String(options.body));
+    expect(body).not.toHaveProperty("VersionSLA");
+    expect(body).not.toHaveProperty("SlaCodeVersion");
+    expect(result.revisionLabel).toBe("3.0");
   });
 
-  it("maps a SharePoint unique constraint race to a business conflict", async () => {
+  it("surfaces an ETag conflict without retrying as another revision", async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 412,
+      text: async () => "Precondition Failed",
+    } as never);
     const repository = new SlaPolicyAdministrationRepository({} as never);
-    jest.spyOn(repository, "getItems")
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce({
-        items: [{ Id: 3, Level: "Critical" }],
-      });
-    jest.spyOn(repository, "addItem").mockRejectedValue(
-      new Error("duplicate values are not allowed in a unique column"),
-    );
+    jest.spyOn(repository, "getItems").mockResolvedValue({
+      items: [{ Id: 3, Level: "Critical" }],
+    });
 
-    await expect(repository.publish(policy)).rejects.toThrow(
-      "hãy tải lại danh sách và thử lại",
+    await expect(repository.updateDraft(policy)).rejects.toThrow(
+      "được người khác cập nhật",
     );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

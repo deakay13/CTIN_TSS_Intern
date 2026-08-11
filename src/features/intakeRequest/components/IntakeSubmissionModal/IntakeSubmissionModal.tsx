@@ -13,54 +13,306 @@ import type { TicketSeverity, TicketSource } from "@features/supportCore";
 
 import type { IQuickIntakePayload } from "../../models/IIntakeRequest";
 import styles from "./IntakeSubmissionModal.module.scss";
+import FeatureDropdownField2 from "@features/supportCatalog/components/FeatureDropdownField2";
+
+import CatalogLookupRepository from "@features/supportCatalog/repositories/CatalogLookupRepository";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 export interface IIntakeSubmissionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCheckDuplicate?: (subject: string, content: string, sourceMessageId?: string, source?: string) => Promise<boolean>;
+  context?: WebPartContext;
+  onCheckDuplicate?: (payload: Partial<IQuickIntakePayload>) => Promise<boolean>;
   onSubmit(payload: IQuickIntakePayload): Promise<void>;
 }
 
 const SOURCE_OPTIONS: IDropdownOption[] = [
-  { value: "Hotline", label: "Cuộc gọi Hotline (1900-xxxx)" },
-  { value: "Chat", label: "Live Chat Trực tuyến" },
-  { value: "Zalo", label: "Zalo OA Doanh nghiệp" },
-  { value: "Teams", label: "MS Teams Support" },
-  { value: "Email", label: "Email Tiếp nhận trực tiếp" },
-];
-
-const LEVEL_OPTIONS: IDropdownOption[] = [
-  { value: "Critical", label: "Critical (Khẩn cấp)" },
-  { value: "High", label: "High (Cao)" },
-  { value: "Medium", label: "Medium (Trung bình)" },
-  { value: "Low", label: "Low (Thấp)" },
+  { value: "Hotline", label: "Cuộc gọi hotline" },
+  { value: "Email", label: "Email" },
 ];
 
 export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
   isOpen,
   onClose,
+  context,
   onCheckDuplicate,
   onSubmit,
 }) => {
   const [source, setSource] = React.useState<TicketSource>("Hotline");
   const [senderName, setSenderName] = React.useState("");
   const [senderEmail, setSenderEmail] = React.useState("");
+  const [senderPhone, setSenderPhone] = React.useState("");
   const [subject, setSubject] = React.useState("");
   const [content, setContent] = React.useState("");
-  const [level, setLevel] = React.useState<string>("Medium");
   const [sourceReferenceUrl, setSourceReferenceUrl] = React.useState("");
   const [sourceMessageId, setSourceMessageId] = React.useState("");
   const [note, setNote] = React.useState("");
   const [attachments, setAttachments] = React.useState<{ fileName: string; fileUrl: string; isImage?: boolean; file?: File }[]>([]);
   const [isDragging, setIsDragging] = React.useState(false);
 
+  const [selectedCustomerKey, setSelectedCustomerKey] = React.useState("");
+  const [customerOptions, setCustomerOptions] = React.useState<{ value: string; label: string; code?: string; name?: string; phone?: string; email?: string; id?: number | string }[]>([]);
+
+  const [selectedProjectKey, setSelectedProjectKey] = React.useState("");
+  const [serial, setSerial] = React.useState("");
+  const [projectOptions, setProjectOptions] = React.useState<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string; id?: string | number }[]>([]);
+  const [assetOptions, setAssetOptions] = React.useState<{ value: string; label: string; serial?: string; name?: string; code?: string; projectId?: string | number }[]>([]);
+
+  const filteredSerialOptions = React.useMemo(() => {
+    let opts = assetOptions.filter(a => a.serial);
+    if (selectedProjectKey) {
+       const foundProj = projectOptions.find(p => p.value === selectedProjectKey);
+       if (foundProj && foundProj.id) {
+           opts = opts.filter(a => String(a.projectId) === String(foundProj.id));
+       }
+    }
+    return opts.map(a => ({ value: a.serial!, label: a.label }));
+  }, [assetOptions, selectedProjectKey, projectOptions]);
+
+  const lastDerivedNameRef = React.useRef("");
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const tryAutoMapCustomer = (emailVal: string, phoneVal: string) => {
+    let foundCust = customerOptions.find((c) => {
+      let emailMatch = false;
+      let phoneMatch = false;
+
+      if (emailVal && c.email && emailVal.toLowerCase().trim() === c.email.toLowerCase().trim()) {
+        emailMatch = true;
+      }
+
+      if (phoneVal && c.phone) {
+        const cleanPhone1 = phoneVal.replace(/\D/g, "");
+        const cleanPhone2 = c.phone.replace(/\D/g, "");
+        if (cleanPhone1 && cleanPhone2 && cleanPhone1.length >= 8 && cleanPhone2.length >= 8) {
+          const lenToCompare = Math.min(cleanPhone1.length, cleanPhone2.length, 9);
+          if (cleanPhone1.slice(-lenToCompare) === cleanPhone2.slice(-lenToCompare)) {
+            phoneMatch = true;
+          }
+        }
+      }
+
+      return emailMatch || phoneMatch;
+    });
+
+    if (!foundCust && emailVal && emailVal.includes("@")) {
+      foundCust = customerOptions.find((c) => {
+        if (c.email && c.email.includes("@")) {
+          const domain1 = emailVal.split("@")[1].toLowerCase().trim();
+          const domain2 = c.email.split("@")[1].toLowerCase().trim();
+          const publicDomains = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "live.com"];
+          if (domain1 === domain2 && !publicDomains.includes(domain1)) {
+            return true;
+          }
+        }
+        return false;
+      });
+    }
+
+    if (foundCust && foundCust.value !== selectedCustomerKey) {
+      setSelectedCustomerKey(foundCust.value);
+      if (foundCust.email && (!emailVal || !emailVal.trim())) setSenderEmail(foundCust.email);
+      if (foundCust.phone && (!phoneVal || !phoneVal.trim())) setSenderPhone(foundCust.phone);
+      
+      const matched = getMatchedProjectsForCustomer(foundCust, foundCust.value);
+      if (matched.length === 1) {
+        setSelectedProjectKey(matched[0].value);
+      } else {
+        const isCurrentInMatched = matched.some((p) => isMatch(p.value, selectedProjectKey));
+        if (!isCurrentInMatched) {
+          setSelectedProjectKey("");
+        }
+      }
+    }
+  };
+
+  const handleEmailChange = (val: string) => {
+    setSenderEmail(val);
+    const trimmed = val.trim();
+    if (trimmed.includes("@")) {
+      const emailPrefix = trimmed.split("@")[0].trim();
+      if (emailPrefix && (!senderName.trim() || senderName === lastDerivedNameRef.current)) {
+        setSenderName(emailPrefix);
+        lastDerivedNameRef.current = emailPrefix;
+      }
+      tryAutoMapCustomer(trimmed, senderPhone);
+    }
+  };
+
+  const handlePhoneChange = (val: string) => {
+    setSenderPhone(val);
+    tryAutoMapCustomer(senderEmail, val.trim());
+  };
+
+  const handleSerialChange = (val: string) => {
+    setSerial(val);
+    const trimmed = val.trim();
+    if (!trimmed) return;
+
+    const foundAsset = assetOptions.find((a) => {
+      if (!a.serial) return false;
+      return a.serial.toLowerCase().trim() === trimmed.toLowerCase();
+    });
+
+    if (foundAsset && foundAsset.projectId) {
+      const projIdStr = String(foundAsset.projectId);
+      const foundProj = projectOptions.find(
+        (p) =>
+          isMatch(p.value, projIdStr) ||
+          isMatch(p.code, projIdStr) ||
+          isMatch(p.id, projIdStr)
+      );
+
+      if (foundProj) {
+        if (foundProj.value !== selectedProjectKey) {
+          setSelectedProjectKey(foundProj.value);
+        }
+
+        const custCode = foundProj.customerCode || (foundProj.customerId ? String(foundProj.customerId) : "");
+        if (custCode) {
+          const foundCust = customerOptions.find(
+            (c) =>
+              isMatch(c.value, custCode) ||
+              isMatch(c.code, custCode) ||
+              isMatch(c.id, custCode)
+          );
+          if (foundCust && foundCust.value !== selectedCustomerKey) {
+            setSelectedCustomerKey(foundCust.value);
+            if (foundCust.email && !senderEmail.trim()) setSenderEmail(foundCust.email);
+            if (foundCust.phone && !senderPhone.trim()) setSenderPhone(foundCust.phone);
+          }
+        }
+      }
+    }
+  };
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | undefined>();
   const [isDuplicateConfirmOpen, setIsDuplicateConfirmOpen] = React.useState(false);
 
   const [previewImage, setPreviewImage] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      const lookupRepo = new CatalogLookupRepository(context);
+      lookupRepo
+        .getCustomerOptions()
+        .then((opts) => {
+          if (opts) setCustomerOptions(opts);
+        })
+        .catch(() => {});
+
+      lookupRepo
+        .getProjectOptions()
+        .then((opts) => {
+          if (opts) setProjectOptions(opts);
+        })
+        .catch(() => {});
+
+      lookupRepo
+        .getAssetOptions()
+        .then((opts) => {
+          if (opts) setAssetOptions(opts);
+        })
+        .catch(() => {});
+    }
+  }, [isOpen, context]);
+
+  const isMatch = (a?: string | number, b?: string | number): boolean => {
+    if (a === undefined || a === null || b === undefined || b === null) return false;
+    const strA = String(a).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const strB = String(b).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (!strA || !strB) return false;
+    return strA === strB;
+  };
+
+  const getMatchedProjectsForCustomer = (cust: any, valKey?: string) => {
+    if (!cust && !valKey) return [];
+    const prefix = valKey && valKey.includes("-") ? valKey.split("-")[0].trim() : undefined;
+    const searchKeys = [
+      cust?.value,
+      cust?.code,
+      cust?.name,
+      cust?.label,
+      cust?.id,
+      valKey,
+      prefix,
+    ].filter((v) => v !== undefined && v !== null && String(v).trim() !== "");
+
+    return projectOptions.filter((p) => {
+      const projKeys = [p.customerId, p.customerCode, p.customerName].filter(
+        (v) => v !== undefined && v !== null && String(v).trim() !== ""
+      );
+      return searchKeys.some((sKey) => projKeys.some((pKey) => isMatch(pKey, sKey)));
+    });
+  };
+
+  const filteredProjectOptions = React.useMemo(() => {
+    if (!selectedCustomerKey) return projectOptions;
+    const cust = customerOptions.find(
+      (c) =>
+        isMatch(c.value, selectedCustomerKey) ||
+        isMatch(c.code, selectedCustomerKey) ||
+        isMatch(c.name, selectedCustomerKey) ||
+        isMatch(c.label, selectedCustomerKey) ||
+        isMatch(c.id, selectedCustomerKey)
+    );
+
+    const matched = getMatchedProjectsForCustomer(cust, selectedCustomerKey);
+    return matched;
+  }, [selectedCustomerKey, customerOptions, projectOptions]);
+
+  const handleCustomerSelect = (val: string) => {
+    setSelectedCustomerKey(val);
+    const foundCust = customerOptions.find(
+      (c) =>
+        isMatch(c.value, val) ||
+        isMatch(c.code, val) ||
+        isMatch(c.name, val) ||
+        isMatch(c.label, val) ||
+        isMatch(c.id, val)
+    );
+    if (foundCust) {
+      if (foundCust.email && !senderEmail.trim()) setSenderEmail(foundCust.email);
+      if (foundCust.phone && !senderPhone.trim()) setSenderPhone(foundCust.phone);
+    }
+
+    const matched = getMatchedProjectsForCustomer(foundCust, val);
+
+    if (matched.length === 1) {
+      setSelectedProjectKey(matched[0].value);
+    } else {
+      const isCurrentInMatched = matched.some((p) => isMatch(p.value, selectedProjectKey));
+      if (!val || !isCurrentInMatched) {
+        setSelectedProjectKey("");
+      }
+    }
+  };
+
+  const handleProjectSelect = (val: string) => {
+    setSelectedProjectKey(val);
+    const foundProj = projectOptions.find(
+      (p) => isMatch(p.value, val) || isMatch(p.code, val) || isMatch(p.name, val) || isMatch(p.label, val)
+    );
+    if (foundProj) {
+      const matchedCust = customerOptions.find((c) => {
+        return (
+          isMatch(c.id, foundProj.customerId) ||
+          isMatch(c.code, foundProj.customerCode) ||
+          isMatch(c.value, foundProj.customerCode) ||
+          isMatch(c.name, foundProj.customerName) ||
+          isMatch(c.label, foundProj.customerName)
+        );
+      });
+      if (matchedCust) {
+        setSelectedCustomerKey(matchedCust.value);
+        if (matchedCust.email && !senderEmail.trim()) setSenderEmail(matchedCust.email);
+        if (matchedCust.phone && !senderPhone.trim()) setSenderPhone(matchedCust.phone);
+      } else if (foundProj.customerCode || foundProj.customerName) {
+        setSelectedCustomerKey(foundProj.customerCode || foundProj.customerName || "");
+      }
+    }
+  };
 
   const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
   const ALLOWED_EXTENSIONS = /\.(png|jpe?g|gif|webp|svg|pdf|doc|docx|xls|xlsx|txt|zip|rar)$/i;
@@ -122,7 +374,11 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
       setErrorMsg("Họ tên người gửi không được vượt quá 100 ký tự.");
       return;
     }
-    if (senderEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail.trim())) {
+    if (!senderEmail.trim()) {
+      setErrorMsg("Vui lòng nhập Email người gửi.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail.trim())) {
       setErrorMsg("Email người gửi không đúng định dạng (Ví dụ: name@company.com).");
       return;
     }
@@ -148,7 +404,33 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
     setIsSubmitting(true);
     try {
       if (onCheckDuplicate) {
-        const isDuplicate = await onCheckDuplicate(subject.trim(), content.trim(), sourceMessageId.trim() || undefined, source);
+        let mappedCustomerId: string | undefined = undefined;
+        if (selectedCustomerKey) {
+          const found = customerOptions.find(c => c.value === selectedCustomerKey);
+          mappedCustomerId = found && found.id ? String(found.id) : undefined;
+        }
+        
+        let mappedProjectId: string | undefined = undefined;
+        if (selectedProjectKey) {
+          const found = projectOptions.find(p => p.value === selectedProjectKey);
+          mappedProjectId = found && found.id ? String(found.id) : undefined;
+        }
+        
+        let mappedSerial: string | undefined = undefined;
+        if (serial) {
+          const found = assetOptions.find(a => a.serial === serial || a.label === serial || String(a.value) === serial);
+          mappedSerial = found ? String(found.value) : serial.trim();
+        }
+
+        const isDuplicate = await onCheckDuplicate({
+          subject: subject.trim(),
+          content: content.trim(),
+          sourceMessageId: sourceMessageId.trim() || undefined,
+          source,
+          suggestedCustomerId: mappedCustomerId,
+          suggestedProjectId: mappedProjectId,
+          suggestedSerial: mappedSerial
+        });
         if (isDuplicate) {
           setIsDuplicateConfirmOpen(true);
           setIsSubmitting(false);
@@ -166,13 +448,34 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
   const executeSubmit = async () => {
     setIsSubmitting(true);
     try {
+      let mappedCustomerId: string | undefined = undefined;
+      if (selectedCustomerKey) {
+        const found = customerOptions.find(c => c.value === selectedCustomerKey);
+        mappedCustomerId = found && found.id ? String(found.id) : undefined;
+      }
+      
+      let mappedProjectId: string | undefined = undefined;
+      if (selectedProjectKey) {
+        const found = projectOptions.find(p => p.value === selectedProjectKey);
+        mappedProjectId = found && found.id ? String(found.id) : undefined;
+      }
+
+      let mappedSerialId: string | undefined = undefined;
+      if (serial.trim()) {
+        const found = assetOptions.find(a => a.serial?.toLowerCase().trim() === serial.toLowerCase().trim());
+        mappedSerialId = found ? String(found.value) : undefined;
+      }
+
       await onSubmit({
         source,
         senderName: senderName.trim(),
         senderEmail: senderEmail.trim() || undefined,
+        senderPhone: senderPhone.trim() || undefined,
         subject: subject.trim(),
         content: content.trim(),
-        level,
+        suggestedCustomerId: mappedCustomerId,
+        suggestedProjectId: mappedProjectId,
+        suggestedSerial: mappedSerialId, // passing the numeric ID of the asset
         note: note.trim() || undefined,
         sourceReferenceUrl: sourceReferenceUrl.trim() || undefined,
         sourceMessageId: sourceMessageId.trim() || undefined,
@@ -181,9 +484,12 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
 
       setSenderName("");
       setSenderEmail("");
+      setSenderPhone("");
+      setSelectedCustomerKey("");
+      setSelectedProjectKey("");
+      setSerial("");
       setSubject("");
       setContent("");
-      setLevel("Medium");
       setNote("");
       setSourceReferenceUrl("");
       setSourceMessageId("");
@@ -196,8 +502,32 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
     }
   };
 
+  const handleCancel = () => {
+    setSenderName("");
+    setSenderEmail("");
+    setSenderPhone("");
+    setSelectedCustomerKey("");
+    setSelectedProjectKey("");
+    setSerial("");
+    setSubject("");
+    setContent("");
+    setNote("");
+    setSourceReferenceUrl("");
+    setSourceMessageId("");
+    setAttachments([]);
+    setErrorMsg(undefined);
+    onClose();
+  };
+
   const footer = (
-    <div className={styles.modalFooter}>
+    <div className={styles.modalFooter} style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
+      <ActionButton
+        iconName="Cancel"
+        label="Hủy bỏ"
+        variant="ghost"
+        onClick={handleCancel}
+        disabled={isSubmitting}
+      />
       <ActionButton
         iconName="CheckMark"
         label={isSubmitting ? "Đang ghi nhận..." : "Ghi nhận Yêu cầu"}
@@ -212,7 +542,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Tiếp Nhận Trực Tiếp Cuộc Gọi Hotline / Chat"
+      title="Tiếp Nhận Trực Tiếp Yêu Cầu (Hotline / Email)"
       headerIcon="Headset"
       size="large"
       footer={footer}
@@ -233,16 +563,39 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
             onChange={(val) => setSource((val as TicketSource) || "Hotline")}
             required
           />
-          <DropdownField
-            label="Mức độ nghiêm trọng"
-            value={level}
-            options={LEVEL_OPTIONS}
-            onChange={(val) => setLevel((val as string) || "Medium")}
-            required
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
+          <FeatureDropdownField2
+            label="Khách hàng (TSS_Customers)"
+            searchable
+            allowFreeForm
+            value={selectedCustomerKey}
+            options={customerOptions}
+            onChange={handleCustomerSelect}
+            placeholder="Chọn Khách hàng..."
+          />
+          <FeatureDropdownField2
+            label="Dự án (TSS_Projects)"
+            searchable
+            allowFreeForm
+            value={selectedProjectKey}
+            options={filteredProjectOptions}
+            onChange={handleProjectSelect}
+            placeholder={!selectedCustomerKey ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
+          />
+          <FeatureDropdownField2
+            label="Số Serial (Thiết bị)"
+            searchable
+            allowFreeForm
+            value={serial}
+            options={filteredSerialOptions}
+            onChange={handleSerialChange}
+            placeholder="Chọn hoặc nhập Serial..."
           />
         </div>
 
-        <div className={styles.rowTwoCols}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
           <CustomTextField
             label="Họ và tên người gọi / người gửi"
             value={senderName}
@@ -253,8 +606,15 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
           <CustomTextField
             label="Email người gửi"
             value={senderEmail}
-            onChange={(val: string) => setSenderEmail(val)}
+            onChange={(val: string) => handleEmailChange(val)}
             placeholder="nguyenvana@evn.com.vn"
+            required
+          />
+          <CustomTextField
+            label="Số điện thoại"
+            value={senderPhone}
+            onChange={(val: string) => handlePhoneChange(val)}
+            placeholder="090xxxxxxx"
           />
         </div>
 

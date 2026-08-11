@@ -50,8 +50,15 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     try {
       const queryOptions: import("@core/models/IListQuery").IListQueryOptions = {
         top: 100,
-        select: ["*", "ConfirmedTicketId/Id", "ConfirmedTicketId/Title", "ConfirmedTicketId/TicketCode"],
-        expand: ["ConfirmedTicketId"]
+        select: [
+          "*", 
+          "ConfirmedTicketId/Id", "ConfirmedTicketId/Title", "ConfirmedTicketId/TicketCode",
+          "SuggestedCustomerId/Id", "SuggestedCustomerId/CustomerCode", "SuggestedCustomerId/CustomerName",
+          "SuggestedProjectId/Id", "SuggestedProjectId/ProjectCode", "SuggestedProjectId/ProjectName",
+          "SuggestedSerial/Id", "SuggestedSerial/Title", "SuggestedSerial/DeviceCode", "SuggestedSerial/SerialNumberNormalized"
+        ],
+        expand: ["ConfirmedTicketId", "SuggestedCustomerId", "SuggestedProjectId", "SuggestedSerial"],
+        orderBy: [{ field: "Created", ascending: false }]
       };
       if (filter && filter.id) queryOptions.filter = `Id eq ${filter.id}`;
       const queryResult = await this.getAllItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, queryOptions);
@@ -71,11 +78,11 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     return all.find((req) => req.id === id);
   }
 
-  public async checkDuplicateIntake(source: string, subject: string, content: string, sourceMessageId?: string): Promise<boolean> {
+  public async checkDuplicateIntake(payload: Partial<import("../models/IIntakeRequest").IQuickIntakePayload>): Promise<boolean> {
     try {
       // 1. Ưu tiên kiểm tra theo SourceMessageId (InternetMessageId) nếu có
-      if (sourceMessageId && sourceMessageId.trim()) {
-        const escapedMsgId = sourceMessageId.trim().replace(/'/g, "''");
+      if (payload.sourceMessageId && payload.sourceMessageId.trim()) {
+        const escapedMsgId = payload.sourceMessageId.trim().replace(/'/g, "''");
         const msgIdFilter = `SourceMessageId eq '${escapedMsgId}'`;
         const msgIdResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, {
           filter: msgIdFilter,
@@ -86,10 +93,21 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
         }
       }
 
-      // 2. Kiểm tra theo SourceType + Subject
-      const escapedSource = (source || "").replace(/'/g, "''");
-      const escapedSubject = (subject || "").replace(/'/g, "''");
-      const recentFilter = `SourceType eq '${escapedSource}' and Subject eq '${escapedSubject}'`;
+      // 2. Kiểm tra theo SourceType + Subject + Các trường liên kết
+      const escapedSource = (payload.source || "").replace(/'/g, "''");
+      const escapedSubject = (payload.subject || "").replace(/'/g, "''");
+      let recentFilter = `SourceType eq '${escapedSource}' and Subject eq '${escapedSubject}'`;
+
+      if (payload.suggestedCustomerId) {
+        recentFilter += ` and SuggestedCustomerIdId eq ${Number(payload.suggestedCustomerId)}`;
+      }
+      if (payload.suggestedProjectId) {
+        recentFilter += ` and SuggestedProjectIdId eq ${Number(payload.suggestedProjectId)}`;
+      }
+      if (payload.suggestedSerial) {
+        recentFilter += ` and SuggestedSerialId eq ${Number(payload.suggestedSerial)}`;
+      }
+
       const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, { 
         filter: recentFilter, top: 1 
       });

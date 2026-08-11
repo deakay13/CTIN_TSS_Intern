@@ -24,6 +24,8 @@ export interface ISlaNotificationOutboxRecord {
   ticketCode: string;
   projectId: number;
   policyId: number;
+  policyRevisionLabel?: string;
+  /** @deprecated Compatibility projection for the current outbox schema. */
   policyVersion: number;
   warningRuleId: number;
   target: TicketSlaTarget;

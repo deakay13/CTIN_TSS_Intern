@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
 import { ConfirmDialog } from "@core/ui/fields";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
   type Column,
@@ -68,6 +69,10 @@ export const SlaWarningsSection: React.FC<{
     () => Array.from(new Set(vm.notificationLogs.map((log) => log.status))).sort(),
     [vm.notificationLogs],
   );
+  const warningPagination = usePagination(filteredWarnings, 10, [
+    searchText,
+    selectedStatus,
+  ]);
 
   const warningColumns = React.useMemo<
     Column<ISlaWarningPolicyDefinition>[]
@@ -362,7 +367,19 @@ export const SlaWarningsSection: React.FC<{
           columns={warningColumns}
           emptyDescription="Tạo rule warning/escalation cho SLA Published."
           emptyTitle="Chưa có Warning Policy"
-          items={[...filteredWarnings]}
+          items={warningPagination.paginatedItems}
+        />
+      )}
+      {!showNotificationLog && (
+        <PaginationControls
+          currentPage={warningPagination.currentPage}
+          onPageChange={warningPagination.setCurrentPage}
+          onPageSizeChange={warningPagination.setPageSize}
+          pageSize={warningPagination.pageSize}
+          pageSizeOptions={[10, 20, 50]}
+          totalItems={filteredWarnings.length}
+          totalPages={warningPagination.totalPages}
+          unit="chính sách cảnh báo"
         />
       )}
 

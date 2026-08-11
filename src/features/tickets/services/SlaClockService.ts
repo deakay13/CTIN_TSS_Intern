@@ -59,7 +59,6 @@ export default class SlaClockService {
     const consumedPercent = (input.elapsedMinutes / input.targetMinutes) * 100;
     if (consumedPercent >= 100) return "Breached";
     if (consumedPercent >= input.riskPercent) return "AtRisk";
-    if (consumedPercent >= input.warningPercent) return "Warning";
     return "OnTrack";
   }
 

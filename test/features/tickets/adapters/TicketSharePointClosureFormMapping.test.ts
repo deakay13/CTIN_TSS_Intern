@@ -41,7 +41,17 @@ describe("TKT–FRM SharePoint closure response mapping", () => {
       [FORM_RESPONSE_FIELDS.created]: "2026-08-07T00:00:00.000Z",
       [FORM_RESPONSE_FIELDS.ticketId]: { Id: 10, TicketCode: "TKT-10" },
       [FORM_RESPONSE_FIELDS.templateCodeVersion]: "FRM-RESOLVE_2",
-      [FORM_RESPONSE_FIELDS.responseJson]: JSON.stringify({ Evidence: "Fixed" }),
+      [FORM_RESPONSE_FIELDS.responseJson]: JSON.stringify({
+        schemaVersion: 2,
+        template: {
+          templateCode: "FRM-RESOLVE",
+          version: 2,
+          revisionLabel: "2.0",
+          action: "Resolve",
+          fields: [],
+        },
+        answers: { Evidence: "Fixed" },
+      }),
       [FORM_RESPONSE_FIELDS.responseSummary]: "Evidence: Fixed",
     });
 

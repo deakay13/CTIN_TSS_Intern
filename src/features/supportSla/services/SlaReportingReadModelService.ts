@@ -14,7 +14,6 @@ import type {
 
 const MINUTE_IN_MILLISECONDS = 60 * 1000;
 const RISK_STATES: readonly TicketSlaLifecycleState[] = [
-  "Warning",
   "AtRisk",
   "Breached",
 ];
@@ -77,23 +76,19 @@ export default class SlaReportingReadModelService {
   private buildKpis(snapshots: readonly ITicketSlaSnapshot[]): ISlaKpiSummary {
     return snapshots.reduce<ISlaKpiSummary>((result, snapshot) => {
       result.total += 1;
-      if (snapshot.state === "OnTrack" || snapshot.state === "NotStarted") result.onTrack += 1;
-      if (snapshot.state === "Warning") result.warning += 1;
+      if (snapshot.state === "NotStarted") result.notStarted += 1;
+      if (snapshot.state === "OnTrack") result.onTrack += 1;
       if (snapshot.state === "AtRisk") result.atRisk += 1;
       if (snapshot.state === "Breached") result.breached += 1;
       if (snapshot.state === "Met") result.met += 1;
-      if (snapshot.state === "Paused") result.paused += 1;
-      if (snapshot.state === "NotConfigured") result.notConfigured += 1;
       return result;
     }, {
       total: 0,
+      notStarted: 0,
       onTrack: 0,
-      warning: 0,
       atRisk: 0,
       breached: 0,
       met: 0,
-      paused: 0,
-      notConfigured: 0,
     });
   }
 
@@ -116,6 +111,7 @@ export default class SlaReportingReadModelService {
       severity: snapshot.severity,
       state: snapshot.state,
       policyCode: snapshot.projection?.policy.code,
+      policyRevisionLabel: snapshot.projection?.policy.revisionLabel,
       policyVersion: snapshot.projection?.policy.version,
       nearestDueAt: nearest ? new Date(nearest.dueAt) : undefined,
       remainingMinutes: nearest

@@ -45,7 +45,7 @@ describe("FormTemplateDraftPanel", () => {
     });
 
     const codeField = renderer.root.findAllByType(TextField)
-      .find((field) => field.props.label === "Mã mẫu")!;
+      .find((field) => field.props.label === "Mã biểu mẫu")!;
     act(() => {
       codeField.props.onChange(undefined, " tmp01 ");
     });
@@ -90,7 +90,7 @@ describe("FormTemplateDraftPanel", () => {
     act(() => {
       renderer = create(React.createElement(FormTemplateDraftPanel, {
         open: true,
-        error: "Mã mẫu đã tồn tại.",
+        error: "Mã biểu mẫu đã tồn tại.",
         onDismiss: jest.fn(),
         onDismissError,
         onCreate: jest.fn(),
@@ -98,7 +98,7 @@ describe("FormTemplateDraftPanel", () => {
     });
 
     const message = renderer.root.findByType(MessageBar);
-    expect(JSON.stringify(renderer.toJSON())).toContain("Mã mẫu đã tồn tại.");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Mã biểu mẫu đã tồn tại.");
     message.props.onDismiss();
     expect(onDismissError).toHaveBeenCalledTimes(1);
     renderer.unmount();
