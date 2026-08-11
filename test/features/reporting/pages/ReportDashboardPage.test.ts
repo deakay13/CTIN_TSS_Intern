@@ -62,6 +62,7 @@ import type { IReportPhase2Services } from "../../../../src/features/reporting/s
 import type { IReportPhase3Services } from "../../../../src/features/reporting/services/createReportPhase3Services";
 import ReportExportService from "../../../../src/features/reporting/services/ReportExportService";
 import ReportDrilldownList from "../../../../src/features/reporting/components/phase2/ReportDrilldownList";
+import ReportKpiGridSkeleton from "../../../../src/features/reporting/components/ReportKpiGridSkeleton";
 import { options } from "../helpers/reportPhase2Fixtures";
 import { renderHook } from "../../../helpers/renderHook";
 
@@ -156,6 +157,7 @@ const createVM = (
   apply: jest.fn().mockResolvedValue(undefined),
   restoreAndApply: jest.fn().mockResolvedValue(undefined),
   retryOptions: jest.fn().mockResolvedValue(undefined),
+  retryInitialLoad: jest.fn().mockResolvedValue(undefined),
   reload: jest.fn().mockResolvedValue(undefined),
   rebuild: jest.fn().mockResolvedValue(undefined),
   cancel: jest.fn(),
@@ -261,6 +263,34 @@ describe("ReportDashboardPage", () => {
       .filter((button) => button.props.text === "Tính lại báo cáo")).toHaveLength(0);
   });
 
+  it("keeps cached KPI visible without a skeleton while calculating", () => {
+    const renderer = create(React.createElement(ReportDashboardView, {
+      vm: createVM({
+        state: "calculating",
+        progressLabel: "Đang tải phiếu hỗ trợ...",
+        canRebuild: false,
+        canCancel: true,
+      }),
+    }));
+
+    expect(renderer.root.findAllByType(ReportKpiGridSkeleton)).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ "data-metric": "new" })).toHaveLength(1);
+  });
+
+  it("shows a KPI skeleton while calculating without cached metrics", () => {
+    const renderer = create(React.createElement(ReportDashboardView, {
+      vm: createVM({
+        state: "calculating",
+        metrics: undefined,
+        generatedAt: undefined,
+        canRebuild: false,
+        canCancel: true,
+      }),
+    }));
+
+    expect(renderer.root.findAllByType(ReportKpiGridSkeleton)).toHaveLength(1);
+  });
+
   it("shows a passive concurrent-build state without a cancel action", () => {
     const vm = createVM({
       state: "calculating",
@@ -302,6 +332,24 @@ describe("ReportDashboardPage", () => {
       .filter((button) => button.props.text === "Thử lại");
     expect(retryActions.length).toBeGreaterThan(0);
     expect(retryActions[0].props.className).toContain("retryAction");
+  });
+
+  it("uses the initialization retry command from an error state", () => {
+    const retryInitialLoad = jest.fn().mockResolvedValue(undefined);
+    const renderer = create(React.createElement(ReportDashboardView, {
+      vm: createVM({
+        state: "error",
+        metrics: undefined,
+        generatedAt: undefined,
+        retryInitialLoad,
+      }),
+    }));
+
+    const retry = renderer.root.findAllByType(DefaultButton)
+      .find((button) => button.props.text === "Thử lại")!;
+    act(() => { retry.props.onClick(); });
+
+    expect(retryInitialLoad).toHaveBeenCalledTimes(1);
   });
 
   it("never exposes an unknown raw service error", () => {
@@ -648,7 +696,7 @@ describe("ReportDashboardPage cross-lane acceptance", () => {
     }));
     const services: IReportDashboardServices = {
       dashboard: { load: dashboardLoad },
-      rebuild: { rebuild: jest.fn() },
+      rebuild: { rebuild: jest.fn().mockResolvedValue({ state: "ready", metrics }) },
       query: new ReportQueryService(),
       filterOptions: {
         loadSettled: jest.fn().mockResolvedValue({ options, errors: {} }),

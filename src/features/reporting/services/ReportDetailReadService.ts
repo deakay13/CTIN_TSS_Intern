@@ -218,17 +218,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       budget,
       signal: request.signal,
     });
-    // eslint-disable-next-line no-console
-    console.log("[SLA Timeline Detail Debug] Timeline Source Data:", JSON.stringify({
-      ticketSlaCount: timeline.ticketSla.length,
-      ticketSla: timeline.ticketSla,
-      slaDefinitionsCount: timeline.slaDefinitions.length,
-      slaDefinitions: timeline.slaDefinitions,
-      eventsCount: timeline.events.length,
-      events: timeline.events,
-      escalationsCount: timeline.escalations.length,
-      escalations: timeline.escalations,
-    }, null, 2));
+
 
     const ticketsById = this.indexUnique(source.tickets, (ticket) => ticket.id);
     const ticketSlaById = this.indexUnique(timeline.ticketSla, (row) => row.ticketSlaId);
@@ -269,8 +259,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       return [{ ticketSlaId: snapshot.ticketSlaId, ticketId: snapshot.ticketId, startedAt: snapshot.startedAt, terminalAt, ...dimensions }];
     });
 
-    // eslint-disable-next-line no-console
-    console.log("[SLA Timeline Detail Debug] Mapped Denominator ticketSla:", JSON.stringify(ticketSla, null, 2));
+
 
     const result = this.customerSlaPolicy.timeline({
       fromInclusiveUtc: normalizedQuery.dateRange.fromInclusive,
@@ -281,8 +270,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       escalations: timeline.escalations.map((event) => ({ id: event.id, ticketSlaId: event.ticketSlaId, occurredAt: event.occurredAt })),
     });
 
-    // eslint-disable-next-line no-console
-    console.log("[SLA Timeline Detail Debug] Final Computed Timeline Result:", JSON.stringify(result, null, 2));
+
     return result;
 
   }

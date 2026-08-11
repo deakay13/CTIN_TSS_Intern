@@ -67,12 +67,7 @@ export class IntakeAccessService {
   ): Promise<IIntakeAccessSnapshot> {
     const normalizedEmail = userEmail.trim().toLowerCase();
     if (!normalizedEmail) {
-      console.error('[INTAKE_ACCESS_RESOLVED]', JSON.stringify({
-        timestamp: new Date().toISOString(),
-        userEmail: '',
-        decision: 'denied',
-        reason: 'missing-user-email',
-      }));
+
       return createDeniedIntakeAccessSnapshot();
     }
 
@@ -92,30 +87,7 @@ export class IntakeAccessService {
     const evaluations = await this.authorizationService.evaluateActions(context, INTAKE_PERMISSION_ACTION_CODE_LIST);
     const snapshot = new IntakeAccessSnapshot(context, evaluations);
 
-    console.info('[INTAKE_ACCESS_RESOLVED]', JSON.stringify({
-      timestamp: new Date().toISOString(),
-      userEmail: normalizedEmail,
-      principals: {
-        user: normalizedEmail,
-        supportTeams: context.supportTeamKeys,
-        m365Groups: {
-          status: 'unavailable',
-          reason: 'not-implemented-in-this-release',
-        },
-      },
-      siteAdminBootstrap: isSiteAdminFallback,
-      permissions: INTAKE_PERMISSION_ACTION_CODE_LIST.map((actionCode) => ({
-        actionCode,
-        decision: evaluations[actionCode]?.decision || 'denied',
-        sources: evaluations[actionCode]?.sources?.map((source) => ({
-          assignmentId: source.assignmentId,
-          principalType: source.principalType,
-          principalKey: source.principalKey,
-          permissionSetCode: source.permissionSetCode,
-        })) || [],
-      })),
-      grantedActions: INTAKE_PERMISSION_ACTION_CODE_LIST.filter((actionCode) => snapshot.can(actionCode)),
-    }));
+
 
     return snapshot;
   }

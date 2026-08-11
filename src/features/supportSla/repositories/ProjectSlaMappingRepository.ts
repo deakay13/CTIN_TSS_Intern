@@ -55,13 +55,7 @@ export default class ProjectSlaMappingRepository
           isDefault: false,
         });
       } catch (caught) {
-        console.warn("[SLA_MAPPING_INVALID_ITEM]", JSON.stringify({
-          id: item.Id,
-          item,
-          error: caught instanceof Error
-            ? { name: caught.name, message: caught.message, stack: caught.stack }
-            : String(caught),
-        }));
+
       }
       return mappings;
     }, []);

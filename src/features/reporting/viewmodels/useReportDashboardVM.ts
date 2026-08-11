@@ -28,7 +28,7 @@ export interface IReportDashboardServices {
 export interface IUseReportDashboardVMOptions {
   readonly services: IReportDashboardServices;
   readonly buildOwnerEmail: string;
-  readonly canLoadKpi?: boolean;
+  readonly canLoadData?: boolean;
   readonly now?: () => Date;
 }
 
@@ -54,6 +54,7 @@ export interface IReportDashboardVM {
   apply(): Promise<void>;
   restoreAndApply(query: IReportQuery): Promise<void>;
   retryOptions(): Promise<void>;
+  retryInitialLoad(): Promise<void>;
   reload(): Promise<void>;
   rebuild(): Promise<void>;
   cancel(): void;
@@ -142,7 +143,7 @@ const mergeOptionErrors = (
 export const useReportDashboardVM = ({
   services,
   buildOwnerEmail,
-  canLoadKpi = true,
+  canLoadData = true,
   now = () => new Date(),
 }: IUseReportDashboardVMOptions): IReportDashboardVM => {
   const servicesRef = React.useRef(services);
@@ -178,6 +179,7 @@ export const useReportDashboardVM = ({
   const loadGenerationRef = React.useRef(0);
   const rebuildGenerationRef = React.useRef(0);
   const optionGenerationRef = React.useRef(0);
+  const autoInitializationStartedRef = React.useRef(false);
   const mountedRef = React.useRef(true);
 
   const setState = React.useCallback((next: IReportDashboardState): void => {
@@ -190,20 +192,7 @@ export const useReportDashboardVM = ({
     resultQuery: IReportQuery,
   ): void => {
     const generatedAt = result.record?.envelope.result?.generatedAt;
-    console.log(
-      "[TSS_REPORT_DASHBOARD_LOAD_RESULT]",
-      JSON.stringify(
-        {
-          state: result.state,
-          resultQuery,
-          generatedAt,
-          metrics: "metrics" in result ? result.metrics : undefined,
-          error: "error" in result ? result.error : undefined,
-        },
-        null,
-        2,
-      ),
-    );
+
     switch (result.state) {
       case "ready":
         setState({
@@ -286,7 +275,7 @@ export const useReportDashboardVM = ({
     error: unknown,
     previous: IReportDashboardState,
   ): void => {
-    console.log("[TSS_REPORT_DASHBOARD_ERROR]", JSON.stringify({
+    console.error("[TSS_REPORT_DASHBOARD_ERROR]", JSON.stringify({
       timestamp: new Date().toISOString(),
       error: error instanceof Error ? error.message : String(error),
       name: error instanceof Error ? error.name : undefined,
@@ -319,7 +308,7 @@ export const useReportDashboardVM = ({
   }, []);
 
   const reload = React.useCallback(async (): Promise<void> => {
-    if (!canLoadKpi) {
+    if (!canLoadData) {
       setState({ displayedQuery: appliedQueryRef.current, state: "empty", canCancel: false });
       return;
     }
@@ -350,7 +339,7 @@ export const useReportDashboardVM = ({
       if (dashboardControllerRef.current === controller) dashboardControllerRef.current = undefined;
       clearController(controller);
     }
-  }, [applyResult, canLoadKpi, clearController, createController, handleLoadError, invalidateRebuild, setState]);
+  }, [applyResult, canLoadData, clearController, createController, handleLoadError, invalidateRebuild, setState]);
 
   const retryOptions = React.useCallback(async (): Promise<void> => {
     const groups = optionsRef.current
@@ -436,13 +425,7 @@ export const useReportDashboardVM = ({
     const regionBacOption = optionsRef.current?.regions.find(
       (r) => r.key === "Bắc" || r.label === "Bắc" || candidate.filter.regionKeys.indexOf(r.key) !== -1,
     );
-    // eslint-disable-next-line no-console
-    console.log("[TSS_REP_TRACE_1_FILTER_INPUT]", JSON.stringify({
-      rawQuery: candidate,
-      normalizedQuery: normalized,
-      regionBacOptionSnapshot: regionBacOption || null,
-      allRegionKeysInSnapshot: optionsRef.current?.regions.map((r) => r.key) || [],
-    }, null, 2));
+
 
 
     try {
@@ -474,7 +457,7 @@ export const useReportDashboardVM = ({
         setDraftQuery(normalized);
         setAppliedQuery(normalized);
       }
-      if (!canLoadKpi) {
+      if (!canLoadData) {
         setState({ displayedQuery: normalized, state: "empty", canCancel: false });
         return;
       }
@@ -500,7 +483,7 @@ export const useReportDashboardVM = ({
       }
       if (generation === loadGenerationRef.current && mountedRef.current) setIsApplying(false);
     }
-  }, [applyResult, canLoadKpi, clearController, createController, handleLoadError, invalidateRebuild, setState]);
+  }, [applyResult, canLoadData, clearController, createController, handleLoadError, invalidateRebuild, setState]);
 
   const apply = React.useCallback((): Promise<void> =>
     applyQuery(draftQueryRef.current), [applyQuery]);
@@ -509,7 +492,7 @@ export const useReportDashboardVM = ({
     applyQuery(query), [applyQuery]);
 
   const rebuild = React.useCallback(async (): Promise<void> => {
-    if (!canLoadKpi) return;
+    if (!canLoadData) return;
     if (stateRef.current.state === "calculating" || stateRef.current.state === "loading") return;
     const generation = ++rebuildGenerationRef.current;
     const rebuildQuery = appliedQueryRef.current;
@@ -552,7 +535,7 @@ export const useReportDashboardVM = ({
         applyResult(result, rebuildQuery);
       }
     } catch (error) {
-      console.log("[TSS_REPORT_REBUILD_ERROR]", JSON.stringify({
+      console.error("[TSS_REPORT_REBUILD_ERROR]", JSON.stringify({
         timestamp: new Date().toISOString(),
         error: error instanceof Error ? error.message : String(error),
         name: error instanceof Error ? error.name : undefined,
@@ -582,7 +565,23 @@ export const useReportDashboardVM = ({
       if (rebuildControllerRef.current === controller) rebuildControllerRef.current = undefined;
       clearController(controller);
     }
-  }, [applyResult, canLoadKpi, clearController, createController, restoreAfterCancel, setState]);
+  }, [applyResult, canLoadData, clearController, createController, restoreAfterCancel, setState]);
+
+  const retryInitialLoad = React.useCallback(async (): Promise<void> => {
+    const initialQuery = appliedQueryRef.current;
+    const expectedLoadGeneration = loadGenerationRef.current + 1;
+
+    await reload();
+
+    const canAutoRebuild = canLoadData &&
+      mountedRef.current &&
+      loadGenerationRef.current === expectedLoadGeneration &&
+      appliedQueryRef.current === initialQuery &&
+      ["ready", "empty", "stale"].indexOf(stateRef.current.state) !== -1;
+    if (!canAutoRebuild) return;
+
+    await rebuild();
+  }, [canLoadData, rebuild, reload]);
 
   const cancel = React.useCallback((): void => {
     rebuildControllerRef.current?.abort();
@@ -590,7 +589,12 @@ export const useReportDashboardVM = ({
 
   React.useEffect(() => {
     mountedRef.current = true;
-    void reload();
+    if (!canLoadData) {
+      void reload();
+    } else if (!autoInitializationStartedRef.current) {
+      autoInitializationStartedRef.current = true;
+      void retryInitialLoad();
+    }
     void retryOptions();
     return () => {
       mountedRef.current = false;
@@ -600,7 +604,7 @@ export const useReportDashboardVM = ({
       activeControllersRef.current.forEach((controller) => controller.abort());
       activeControllersRef.current.clear();
     };
-  }, [reload, retryOptions]);
+  }, [canLoadData, reload, retryInitialLoad, retryOptions]);
 
   return {
     query: appliedQuery,
@@ -612,13 +616,14 @@ export const useReportDashboardVM = ({
     isApplying,
     isLoadingOptions,
     ...state,
-    canRebuild: canLoadKpi && state.state !== "loading" && state.state !== "calculating",
+    canRebuild: canLoadData && state.state !== "loading" && state.state !== "calculating",
     canCancel: state.canCancel,
     updateDraftDateRange,
     updateDraftFilter,
     apply,
     restoreAndApply,
     retryOptions,
+    retryInitialLoad,
     reload,
     rebuild,
     cancel,

@@ -308,7 +308,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
 
           return (
             <DefaultButton
-              text={isActive ? 'Ngừng phân bổ' : 'Kích hoạt'}
+              text={isActive ? 'Ngừng hoạt động' : 'Kích hoạt'}
               disabled={isToggling}
               iconProps={{
                 iconName: isToggling ? 'Refresh' : (isActive ? 'BlockContact' : 'CheckMark'),
@@ -388,8 +388,8 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
           </span>
         </div>
         <PrimaryButton
-          text="Phân bổ Nhân sự mới"
-          iconProps={{ iconName: 'Add' }}
+          text="Đồng bộ"
+          iconProps={{ iconName: 'Sync' }}
           onClick={handleOpenSync}
           styles={{
             root: {

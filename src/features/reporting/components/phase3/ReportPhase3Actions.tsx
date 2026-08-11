@@ -1,4 +1,6 @@
+import { DefaultButton, PrimaryButton } from "@fluentui/react";
 import * as React from "react";
+import { SidePanel } from "../../../../core/ui";
 
 import type { IReportExportArtifact } from "../../domain/models/ReportExport";
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
@@ -24,6 +26,7 @@ export interface IReportPhase3ActionsProps {
   /** Incremented by a report-detail export shortcut to start the shared export flow. */
   readonly autoPrepareToken?: number;
   readonly viewportWidth?: number;
+  readonly compact?: boolean;
   readonly reportType?: ReportType;
   readonly onExportBusyChange?: (isBusy: boolean) => void;
   onRestore(query: IReportQuery): void;
@@ -37,9 +40,10 @@ const ReportExportRegion: React.FC<{
   readonly options: IReportFilterOptionSnapshot;
   readonly viewportWidth?: number;
   readonly autoPrepareToken?: number;
+  readonly compact?: boolean;
   readonly onExportBusyChange?: (isBusy: boolean) => void;
   readonly onDownload: (artifact: IReportExportArtifact) => void;
-}> = ({ exportQuery, reportType, services, options, autoPrepareToken, viewportWidth, onExportBusyChange, onDownload }) => {
+}> = ({ exportQuery, reportType, services, options, autoPrepareToken, compact = false, viewportWidth, onExportBusyChange, onDownload }) => {
   const [format, setFormat] = React.useState<"xlsx" | "print">("xlsx");
   const exportRequest = React.useMemo(
     () => ({ format, query: exportQuery, reportType }),
@@ -54,7 +58,7 @@ const ReportExportRegion: React.FC<{
     const isBusy = exportVm.state === "counting" || exportVm.state === "exporting";
     onExportBusyChange?.(isBusy);
   }, [exportVm.state, onExportBusyChange]);
-  return <ReportExportAction format={format} onFormatChange={setFormat} options={options} reportType={reportType} viewportWidth={viewportWidth} vm={exportVm} />;
+  return <ReportExportAction compact={compact} format={format} onFormatChange={setFormat} options={options} reportType={reportType} viewportWidth={viewportWidth} vm={exportVm} />;
 };
 
 const actionForReportType = (reportType: ReportType): "report.kpi.view" | "report.workload.view" | "report.customer_project.view" | "report.sla_timeline.view" => {
@@ -72,6 +76,7 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
   capabilities,
   canExport,
   autoPrepareToken,
+  compact = true,
   services,
   viewportWidth,
   reportType = "Dashboard",
@@ -79,9 +84,17 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
   onRestore,
   onDownload,
 }) => {
+  const [activePanel, setActivePanel] = React.useState<"saved" | "export" | null>(null);
+  React.useEffect(() => {
+    if (autoPrepareToken !== undefined && autoPrepareToken > 0) setActivePanel("export");
+  }, [autoPrepareToken]);
+  const handleRestore = React.useCallback((query: IReportQuery): void => {
+    onRestore(query);
+    setActivePanel(null);
+  }, [onRestore]);
   const savedViews = useReportSavedViewsVM({
     access,
-    onRestore,
+    onRestore: handleRestore,
     options,
     query: savedViewsQuery,
     reportType,
@@ -91,9 +104,53 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
   const canExportReport = canExport !== false && can(actionForReportType(reportType));
 
   return (
-    <section className={styles.panel} aria-label="Thao tác báo cáo" data-report-region="phase3">
-      <ReportSavedViewsPanel viewportWidth={viewportWidth} vm={savedViews} />
-      {canExportReport && <ReportExportRegion autoPrepareToken={autoPrepareToken} exportQuery={exportQuery} onDownload={onDownload} onExportBusyChange={onExportBusyChange} options={options} reportType={reportType} services={services} viewportWidth={viewportWidth} />}
+    <section className={styles.actionBar} aria-label="Thao tác báo cáo" data-report-region="phase3">
+      <div className={styles.actionButtons}>
+        <DefaultButton
+          className={styles.actionButton}
+          iconProps={{ iconName: "FavoriteStar" }}
+          onClick={() => setActivePanel("saved")}
+          text={savedViews.views.length > 0 ? `Bộ lọc đã lưu (${savedViews.views.length})` : "Bộ lọc đã lưu"}
+          onRenderText={() => (
+            <>
+              <span>Bộ lọc đã lưu</span>
+              {savedViews.views.length > 0 && (
+                <span className={styles.buttonBadge}>{savedViews.views.length}</span>
+              )}
+            </>
+          )}
+        />
+        {canExportReport && (
+          <PrimaryButton
+            className={styles.exportActionButton}
+            iconProps={{ iconName: "Download" }}
+            onClick={() => setActivePanel("export")}
+            text="Xuất báo cáo"
+          />
+        )}
+      </div>
+
+      <SidePanel
+        title="Bộ lọc đã lưu"
+        headerIcon="FavoriteStar"
+        isOpen={activePanel === "saved"}
+        onClose={() => setActivePanel(null)}
+        width="medium"
+      >
+        <ReportSavedViewsPanel compact={compact} viewportWidth={viewportWidth} vm={savedViews} />
+      </SidePanel>
+
+      {canExportReport && (
+        <SidePanel
+          title="Xuất báo cáo"
+          headerIcon="Download"
+          isOpen={activePanel === "export"}
+          onClose={() => setActivePanel(null)}
+          width="medium"
+        >
+          <ReportExportRegion autoPrepareToken={autoPrepareToken} compact={compact} exportQuery={exportQuery} onDownload={onDownload} onExportBusyChange={onExportBusyChange} options={options} reportType={reportType} services={services} viewportWidth={viewportWidth} />
+        </SidePanel>
+      )}
     </section>
   );
 };

@@ -288,17 +288,10 @@ export const useReportSavedViewsVM = ({
 
   const open = React.useCallback(async (view: IReportSavedView): Promise<void> => {
     if (mountedRef.current) setActionError(undefined);
-    console.log("[TSS_SAVED_VIEW_OPEN_CLICK]", JSON.stringify({
-      viewId: view.id,
-      viewName: view.viewName,
-      reportType: view.reportType,
-      sharedScope: view.sharedScope,
-      ownerEmail: view.ownerEmail,
-      filterJson: view.filterJson,
-    }, null, 2));
+
     try {
       const restored = servicesRef.current.savedViews.restore(view, optionsRef.current);
-      console.log("[TSS_SAVED_VIEW_OPEN_RESTORE_RESULT]", JSON.stringify(restored, null, 2));
+
       onRestoreRef.current(restored);
       if (mountedRef.current) setViewSummary(view);
     } catch (restoreError) {

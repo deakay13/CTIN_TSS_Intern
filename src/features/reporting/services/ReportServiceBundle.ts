@@ -18,6 +18,7 @@ export interface IReportRuntimeAccess {
   can(action: ReportPermissionActionCode): boolean;
   assertAllowed(action: ReportPermissionActionCode): Promise<void>;
   assertExportAllowed(): Promise<void>;
+  getPrimaryDashboardAction(): ReportPermissionActionCode;
 }
 
 export interface IReportServices extends IReportDashboardServices {
@@ -92,5 +93,13 @@ export const createReportRuntimeAccess = (
     can,
     assertAllowed,
     assertExportAllowed: () => assertAllowed("report.export"),
+    getPrimaryDashboardAction: () => {
+      if (can("report.kpi.view")) return "report.kpi.view";
+      if (can("report.sla_risk.view")) return "report.sla_risk.view";
+      if (can("report.workload.view")) return "report.workload.view";
+      if (can("report.customer_project.view")) return "report.customer_project.view";
+      if (can("report.sla_timeline.view")) return "report.sla_timeline.view";
+      return "report.kpi.view";
+    },
   };
 };

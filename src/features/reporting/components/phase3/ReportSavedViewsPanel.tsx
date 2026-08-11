@@ -12,6 +12,7 @@ import styles from "./ReportPhase3.module.scss";
 export interface IReportSavedViewsPanelProps {
   readonly vm: IReportSavedViewsVM;
   readonly viewportWidth?: number;
+  readonly compact?: boolean;
 }
 
 const isOwner = (view: IReportSavedView, principalEmail: string): boolean =>
@@ -42,14 +43,15 @@ const useViewportWidth = (override?: number): number => {
   return override === undefined ? windowWidth : override;
 };
 
-export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ vm, viewportWidth }) => {
+export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ vm, viewportWidth, compact = false }) => {
   const editing = vm.isFormOpen;
   const isSaving = vm.isSaving;
   const layoutMode = getReportSavedViewLayoutMode(useViewportWidth(viewportWidth));
   return (
     <section
-      aria-labelledby="report-saved-views-title"
-      className={styles.exportSection}
+      aria-label={compact ? "Danh sách bộ lọc đã lưu" : undefined}
+      aria-labelledby={compact ? undefined : "report-saved-views-title"}
+      className={`${styles.exportSection} ${compact ? styles.compactSection : ""}`}
       data-layout="report-saved-views-panel"
       data-layout-mode={layoutMode}
       role="region"
@@ -57,12 +59,12 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
       <Stack
         data-responsive-actions="header"
         horizontal={layoutMode !== "mobile"}
-        horizontalAlign="space-between"
+        horizontalAlign={compact ? "end" : "space-between"}
         tokens={{ childrenGap: 8 }}
         verticalAlign="center"
         wrap={layoutMode === "tablet"}
       >
-        <h2 id="report-saved-views-title" className={styles.heading}>Bộ lọc đã lưu</h2>
+        {!compact && <h2 id="report-saved-views-title" className={styles.heading}>Bộ lọc đã lưu</h2>}
         <PrimaryButton className={styles.primaryActionButton} disabled={isSaving} iconProps={{ iconName: "Add" }} onClick={vm.beginCreate} text="Tạo bộ lọc" />
       </Stack>
       {vm.error && (

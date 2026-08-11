@@ -80,11 +80,7 @@ export default class TicketRuntimeAccessResolver {
       resolvedAt: Date.now(),
     }) as ITicketAuthorizationSnapshot;
 
-    console.info("[TKT_RUNTIME_ACCESS_RESOLVED]", JSON.stringify({
-      userEmail,
-      supportTeamKeys: context.supportTeamKeys,
-      grantedActions: TICKET_PERMISSION_ACTION_CODE_LIST.filter((action) => snapshot.decisions[action].allowed),
-    }));
+
 
     return {
       snapshot,

@@ -51,6 +51,7 @@ export interface IReportDashboardViewProps {
   readonly vm: IReportDashboardVM;
   readonly phase2?: React.ReactNode;
   readonly phase3?: React.ReactNode;
+  readonly canViewKpi?: boolean;
   onMetricSelect?(metric: ReportMetricKey): void;
 }
 
@@ -138,12 +139,27 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
   vm,
   phase2,
   phase3,
+  canViewKpi = true,
   onMetricSelect,
 }) => {
   const isBuilding = vm.state === "calculating";
+  const [isFilterPanelOpen, setIsFilterPanelOpen] = React.useState(false);
+
+  const filter = vm.draftQuery.filter;
+  const activeFilterCount =
+    filter.customerCodes.length +
+    filter.projectCodes.length +
+    filter.regionKeys.length +
+    filter.teamKeys.length +
+    filter.assigneeEmails.length +
+    filter.ticketTypeKeys.length +
+    filter.severityKeys.length +
+    filter.statusKeys.length +
+    filter.slaStatusKeys.length;
 
   return (
-    <section className={styles.page} aria-labelledby="report-dashboard-title">
+    <>
+      <section className={styles.page} aria-labelledby="report-dashboard-title">
       <header className={styles.unifiedHeaderCard}>
         <div className={styles.headerRow}>
           <div>
@@ -152,12 +168,39 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
               Tổng hợp số liệu theo kỳ và bộ lọc đã áp dụng.
             </p>
           </div>
-          <ReportRebuildAction
-            canCancel={vm.canCancel}
-            canRebuild={vm.canRebuild}
-            onRebuild={() => { void vm.rebuild(); }}
-            onCancel={vm.cancel}
-          />
+          <div className={styles.headerActions}>
+            <DefaultButton
+              aria-controls="report-filter-panel"
+              aria-expanded={isFilterPanelOpen}
+              className={styles.filterTriggerButton}
+              iconProps={{ iconName: "Filter" }}
+              onClick={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
+              text="Bộ lọc"
+              onRenderText={() => (
+                <>
+                  <span>Bộ lọc</span>
+                  {activeFilterCount > 0 && (
+                    <span className={styles.buttonBadge}>{activeFilterCount}</span>
+                  )}
+                </>
+              )}
+            />
+            {phase3 && (
+              <section
+                aria-label="Thao tác bộ lọc và xuất báo cáo"
+                className={styles.phase3ActionShell}
+                data-report-shell-region="phase3"
+              >
+                {phase3}
+              </section>
+            )}
+            <ReportRebuildAction
+              canCancel={vm.canCancel}
+              canRebuild={vm.canRebuild}
+              onRebuild={() => { void vm.rebuild(); }}
+              onCancel={vm.cancel}
+            />
+          </div>
         </div>
 
         <div className={styles.toolbarRow} data-layout="responsive-toolbar">
@@ -175,19 +218,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         </div>
       </header>
 
-      <ReportFilterPanel vm={vm} />
-
-      {phase3 !== undefined && (
-        <section
-          aria-label="Thao tác bộ lọc và xuất báo cáo"
-          className={styles.reportRegion}
-          data-report-shell-region="phase3"
-        >
-          {phase3}
-        </section>
-      )}
-
-      {isBuilding && (
+      {isBuilding && !vm.metrics && canViewKpi && (
         <ReportKpiGridSkeleton />
       )}
 
@@ -202,7 +233,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       {vm.state === "error" && (
         <MessageBar
           messageBarType={MessageBarType.error}
-          actions={<DefaultButton className={styles.retryAction} text="Thử lại" onClick={() => { void vm.reload(); }} />}
+          actions={<DefaultButton className={styles.retryAction} text="Thử lại" onClick={() => { void vm.retryInitialLoad(); }} />}
         >
           Không thể tải báo cáo. {errorMessage(vm.error)}
         </MessageBar>
@@ -212,11 +243,11 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         <ReportEmptyState />
       )}
 
-      {vm.state === "loading" && !vm.metrics && (
+      {vm.state === "loading" && !vm.metrics && canViewKpi && (
         <ReportKpiGridSkeleton />
       )}
 
-      {vm.metrics && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} />}
+      {vm.metrics && canViewKpi && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} />}
 
       {phase2 !== undefined && vm.state !== "empty" && (
         <div className={styles.reportRegions}>
@@ -231,7 +262,14 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       )}
 
       <ReportBackToTopButton />
-    </section>
+      </section>
+
+      <ReportFilterPanel
+        vm={vm}
+        isOpen={isFilterPanelOpen}
+        onDismiss={() => setIsFilterPanelOpen(false)}
+      />
+    </>
   );
 };
 
@@ -243,9 +281,16 @@ interface IPhase3Selection {
 
 export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) => {
   const capabilities = props.capabilities || createUnavailableReportRuntimeAccess(props.access.principalEmail);
+  const canViewKpi = capabilities.can("report.kpi.view");
+  const canLoadData = canViewKpi ||
+    capabilities.can("report.sla_risk.view") ||
+    capabilities.can("report.workload.view") ||
+    capabilities.can("report.customer_project.view") ||
+    capabilities.can("report.sla_timeline.view");
+
   const vm = useReportDashboardVM({
     ...props,
-    canLoadKpi: capabilities.can("report.kpi.view"),
+    canLoadData,
   });
   const navigate = useNavigate();
   const phase2Ref = React.useRef<IReportPhase2PanelHandle>(null);
@@ -302,6 +347,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
     return (
       <ReportDashboardView
         vm={vm}
+        canViewKpi={canViewKpi}
         phase2={<ReportPhase2Skeleton />}
       />
     );
@@ -344,9 +390,10 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
   );
   return <ReportDashboardView
     vm={vm}
+    canViewKpi={canViewKpi}
     phase2={phase2}
     phase3={phase3}
-    onMetricSelect={capabilities.can("report.kpi.view") && capabilities.can("report.drill_down")
+    onMetricSelect={canViewKpi && capabilities.can("report.drill_down")
       ? openMetric
       : undefined}
   />;
