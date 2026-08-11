@@ -24,6 +24,7 @@ import type {
   ISlaTicketReader,
   ISlaTicketRecord,
 } from "./SharePointSlaTicketReader";
+import type SharePointSlaRecipientResolver from "./SharePointSlaRecipientResolver";
 
 const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
   snapshot: {
@@ -57,6 +58,7 @@ implements ISlaTicketAdministrationWorkspace {
     private readonly policies: ISlaPolicyAdministrationRepository,
     private readonly mappings: ISlaProjectMappingAdministrationRepository,
     private readonly calendars?: IBusinessCalendarRepository,
+    private readonly recipientResolver?: SharePointSlaRecipientResolver,
   ) {
     this.integration = new SlaTicketIntegrationService(ticketSlas, ticketSlaEvents);
   }
@@ -224,8 +226,15 @@ implements ISlaTicketAdministrationWorkspace {
     return { policies, mappings };
   }
 
-  public async getNotificationRecipients(): Promise<ISlaRecipientContext> {
-    return { l1: [], l2: [], l3: [], leadership: [] };
+  public async getNotificationRecipients(
+    ticketId: number,
+    permissionSetIds: readonly number[],
+  ): Promise<ISlaRecipientContext> {
+    if (!this.recipientResolver) return { permissionSets: {} };
+    const ticket = await this.tickets.getById(ticketId);
+    return ticket
+      ? this.recipientResolver.resolve(ticket, permissionSetIds)
+      : { permissionSets: {} };
   }
 
   private async hydrate(

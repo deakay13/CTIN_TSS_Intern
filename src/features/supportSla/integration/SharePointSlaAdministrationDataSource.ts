@@ -9,6 +9,7 @@ import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
+  ISlaRecipientPermissionSetReference,
   ISlaWarningPolicyDefinition,
 } from "../models/ISlaPolicyAdministration";
 import type {
@@ -60,7 +61,10 @@ export interface ISlaTicketAdministrationWorkspace {
   loadAll?(): Promise<readonly ITicketSlaAggregate[]>;
   save(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate>;
   getRecalculationCatalog(): Promise<ISlaRecalculationCatalog>;
-  getNotificationRecipients(): Promise<ISlaRecipientContext>;
+  getNotificationRecipients(
+    ticketId: number,
+    permissionSetIds: readonly number[],
+  ): Promise<ISlaRecipientContext>;
 }
 
 export interface ISharePointSlaAdministrationRepositories {
@@ -76,6 +80,9 @@ export interface ISharePointSlaAdministrationRepositories {
     ): Promise<readonly IAuditVersionViewModel[]>;
   };
   severities?: { list(): Promise<readonly { level: string }[]> };
+  permissionSets?: {
+    list(): Promise<readonly ISlaRecipientPermissionSetReference[]>;
+  };
 }
 
 /**
@@ -105,6 +112,7 @@ implements ISlaAdministrationDataSource {
       mappings,
       ticketSlas,
       notificationLogs,
+      recipientPermissionSets,
     ] = await Promise.all([
       this.loadPart("policies", this.repositories.policies.getAll()),
       this.loadPart("warnings", this.repositories.warnings.getAll()),
@@ -112,6 +120,9 @@ implements ISlaAdministrationDataSource {
       this.loadPart("mappings", this.repositories.mappings.getAll()),
       this.loadPart("ticketWorkspace", ticketSlasPromise),
       this.loadPart("notifications", this.repositories.notifications.getAll()),
+      this.repositories.permissionSets
+        ? this.loadPart("permissionSets", this.repositories.permissionSets.list())
+        : Promise.resolve([]),
     ]);
     const snapshot = {
       policies,
@@ -121,6 +132,7 @@ implements ISlaAdministrationDataSource {
       ticketSla: ticketSlas[0] || emptyTicketSla(),
       ticketSlas,
       notificationLogs,
+      recipientPermissionSets,
     };
     console.info("[SLA_ADMIN_QUERY_TELEMETRY]", JSON.stringify({
       timestamp: new Date().toISOString(),
@@ -258,8 +270,11 @@ implements ISlaAdministrationDataSource {
     return this.repositories.ticketWorkspace.getRecalculationCatalog();
   }
 
-  public getNotificationRecipients(): Promise<ISlaRecipientContext> {
-    return this.repositories.ticketWorkspace.getNotificationRecipients();
+  public getNotificationRecipients(
+    ticketId: number,
+    permissionSetIds: readonly number[],
+  ): Promise<ISlaRecipientContext> {
+    return this.repositories.ticketWorkspace.getNotificationRecipients(ticketId, permissionSetIds);
   }
 
   public async appendNotificationIfAbsent(

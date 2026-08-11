@@ -17,6 +17,8 @@ interface ILookupValue {
   ProjectName?: string;
   SeverityCode?: string;
   Level?: string;
+  TeamCode?: string;
+  EMail?: string;
 }
 
 type ISlaTicketListItem = Record<
@@ -32,6 +34,9 @@ export interface ISlaTicketRecord {
   projectName?: string;
   severity: TicketSeverity;
   status: string;
+  assignedTeamId?: number;
+  assignedTeamCode?: string;
+  primaryAssigneeEmail?: string;
   createdAt: Date;
   sla?: ITicketSla;
   firstResponseAt?: Date;
@@ -69,6 +74,8 @@ const FIELDS = {
   project: "ProjectId",
   severity: "SeverityId",
   status: "Status",
+  assignedTeam: "AssignedTeamId",
+  primaryAssignee: "PrimaryAssignee",
   slaSnapshot: "SlaSnapshotJson",
   firstResponse: "FirstResponseAt",
   onsite: "OnsiteAt",
@@ -109,7 +116,7 @@ implements ISlaTicketReader {
       ? await this.getItemsByUrl<ISlaTicketListItem>(request.continuationToken)
       : await this.getItems<ISlaTicketListItem>(this.listTitle(), {
         select: this.selectFields(),
-        expand: [FIELDS.project, FIELDS.severity],
+        expand: [FIELDS.project, FIELDS.severity, FIELDS.assignedTeam, FIELDS.primaryAssignee],
         orderBy: [{ field: FIELDS.created, ascending: false }],
         top: Math.min(100, Math.max(1, request.pageSize || 20)),
       });
@@ -135,7 +142,7 @@ implements ISlaTicketReader {
   public async getById(ticketId: number): Promise<ISlaTicketRecord | undefined> {
     const item = await this.getItemById<ISlaTicketListItem>(this.listTitle(), ticketId, {
       select: this.selectFields(),
-      expand: [FIELDS.project, FIELDS.severity],
+      expand: [FIELDS.project, FIELDS.severity, FIELDS.assignedTeam, FIELDS.primaryAssignee],
     });
     return item ? this.map(item) : undefined;
   }
@@ -175,6 +182,8 @@ implements ISlaTicketReader {
   private map(item: ISlaTicketListItem): ISlaTicketRecord | undefined {
     const project = this.lookup(item, FIELDS.project);
     const severity = this.lookup(item, FIELDS.severity);
+    const assignedTeam = this.optionalLookup(item, FIELDS.assignedTeam);
+    const primaryAssignee = this.optionalLookup(item, FIELDS.primaryAssignee);
     const ticketCode = this.requiredString(item, FIELDS.ticketCode);
     const severityLevel = this.lookupLevel(severity);
     if (!severityLevel) {
@@ -190,6 +199,9 @@ implements ISlaTicketReader {
       projectName: project.ProjectName,
       severity: severityLevel,
       status: this.requiredString(item, FIELDS.status),
+      assignedTeamId: assignedTeam?.Id,
+      assignedTeamCode: assignedTeam?.TeamCode,
+      primaryAssigneeEmail: primaryAssignee?.EMail,
       createdAt: this.date(item[FIELDS.created], FIELDS.created),
       sla: this.parseSlaSnapshot(item[FIELDS.slaSnapshot]),
       firstResponseAt: this.optionalDate(item[FIELDS.firstResponse], FIELDS.firstResponse),
@@ -210,6 +222,10 @@ implements ISlaTicketReader {
       `${FIELDS.severity}/Id`,
       `${FIELDS.severity}/SeverityCode`,
       `${FIELDS.severity}/Level`,
+      `${FIELDS.assignedTeam}/Id`,
+      `${FIELDS.assignedTeam}/TeamCode`,
+      `${FIELDS.primaryAssignee}/Id`,
+      `${FIELDS.primaryAssignee}/EMail`,
       FIELDS.status,
       FIELDS.slaSnapshot,
       FIELDS.firstResponse,
@@ -306,6 +322,13 @@ implements ISlaTicketReader {
       throw new Error(`Ticket has an invalid ${field} lookup.`);
     }
     return value;
+  }
+
+  private optionalLookup(item: ISlaTicketListItem, field: string): ILookupValue | undefined {
+    const value = item[field];
+    return value && typeof value === "object" && Number.isInteger(value.Id)
+      ? value
+      : undefined;
   }
 
   private lookupLevel(value: ILookupValue): TicketSeverity | undefined {

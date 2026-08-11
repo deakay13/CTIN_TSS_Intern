@@ -59,7 +59,7 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
           mappings: fixture.mappings,
         }),
         getNotificationRecipients: jest.fn().mockResolvedValue({
-          teamLead: "lead@example.test",
+          permissionSets: { "1": ["lead@example.test"] },
         }),
       },
       notifications: {

@@ -80,10 +80,13 @@ describe("SLA Phase 07 standalone integration", () => {
       id: 31,
       slaDefinitionId: policy.id,
       milestone: "Resolution",
+      thresholdType: "Percent",
       thresholdPercent: 50,
       action: "EscalateL1",
-      recipients: ["L1"],
+      recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Kỹ sư hỗ trợ" }],
+      notificationChannels: ["Email"],
       isActive: true,
+      warningKey: "31",
     };
     const asOf = new Date("2026-07-30T01:20:00.000Z");
     aggregate = new TicketSlaLifecycleService().evaluate(
@@ -97,7 +100,7 @@ describe("SLA Phase 07 standalone integration", () => {
       aggregate,
       readModel,
       rules: [warning],
-      recipients: { l1: ["l1@example.test"] },
+      recipients: { permissionSets: { "1": ["l1@example.test"] } },
       asOf,
     });
     const outbox = new InMemorySlaNotificationRepository();

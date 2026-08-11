@@ -44,23 +44,20 @@ export default class SlaNotificationAutomationService {
           return;
         }
         if (targetReadModel.actualAt || !this.thresholdReached(rule, targetReadModel.targetMinutes, targetReadModel.remainingMinutes)) return;
-        const recipients = this.resolveRecipients(
-          rule.recipients,
-          rule.action,
-          input.recipients,
-        );
+        const recipients = this.resolveRecipients(rule, input.recipients);
         if (!recipients.length) {
           issues.push({ warningRuleId: rule.id, code: "MISSING_RECIPIENT", message: `Warning rule ${rule.id} resolved no recipients.` });
           return;
         }
-        candidates.push({
+        const channels = input.channel ? [input.channel] : rule.notificationChannels;
+        channels.forEach((channel) => candidates.push({
           idempotencyKey: this.key(
             input.aggregate.snapshot.ticketId,
             projection.policy.revisionLabel || projection.policy.version,
             rule.id,
             target,
             rule.action,
-            input.channel || "Email",
+            channel,
           ),
           ticketSlaId: input.aggregate.snapshot.id,
           ticketId: input.aggregate.snapshot.ticketId,
@@ -72,7 +69,7 @@ export default class SlaNotificationAutomationService {
           warningRuleId: rule.id,
           target,
           action: rule.action,
-          channel: input.channel || "Email",
+          channel,
           recipients,
           status: "Pending",
           retryCount: 0,
@@ -80,7 +77,7 @@ export default class SlaNotificationAutomationService {
           nextAttemptAt: input.asOf,
           createdAt: input.asOf,
           updatedAt: input.asOf,
-        });
+        }));
       });
     return { candidates, issues };
   }
@@ -194,44 +191,13 @@ export default class SlaNotificationAutomationService {
   }
 
   private resolveRecipients(
-    tokens: readonly string[],
-    action: ISlaWarningPolicyDefinition["action"],
+    rule: ISlaWarningPolicyDefinition,
     context: ISlaRecipientContext,
   ): readonly string[] {
-    const aliases: Readonly<Record<string, readonly string[]>> = {
-      Assignee: context.assignee ? [context.assignee] : [],
-      "Team Lead": context.teamLead ? [context.teamLead] : [],
-      L1: context.l1 || [],
-      L2: context.l2 || [],
-      L3: context.l3 || [],
-      Leadership: context.leadership || [],
-    };
-    const configuredTokens = tokens.length
-      ? tokens
-      : this.defaultRecipientTokens(action, context);
-    return Array.from(new Set(configuredTokens.reduce<string[]>((items, token) => {
-      const resolved = aliases[token] || (token.indexOf("@") > 0 ? [token] : []);
+    return Array.from(new Set(rule.recipientPermissionSets.reduce<string[]>((items, permissionSet) => {
+      const resolved = context.permissionSets[String(permissionSet.id)] || [];
       return [...items, ...resolved.map((value) => value.trim().toLowerCase()).filter(Boolean)];
     }, [])));
-  }
-
-  /**
-   * TSS_SLAWarnings stores the escalation action, not a recipient column.
-   * Resolve the receiver from the Ticket/ADM workflow as specified by BA.
-   */
-  private defaultRecipientTokens(
-    action: ISlaWarningPolicyDefinition["action"],
-    context: ISlaRecipientContext,
-  ): readonly string[] {
-    switch (action) {
-      case "EscalateL1": return ["L1"];
-      case "EscalateL2": return ["L2"];
-      case "EscalateL3": return ["L3"];
-      case "Leadership": return ["Leadership"];
-      case "Warn":
-      default:
-        return context.assignee ? ["Assignee"] : ["Team Lead"];
-    }
   }
 
   private addBusinessMinutes(startAt: Date, minutes: number, calendar: ISlaNextActionInput["calendar"]): Date {

@@ -139,11 +139,19 @@ export default class SlaPolicyAdministrationService {
   }
 
   public validateWarning(policy: Omit<ISlaWarningPolicyDefinition, "id">): void {
-    const hasPercent = policy.thresholdPercent !== undefined;
-    const hasMinutes = policy.thresholdMinutes !== undefined;
-    if (hasPercent === hasMinutes) throw new Error("Chính sách cảnh báo phải có đúng một ngưỡng theo phần trăm hoặc số phút.");
-    if (hasPercent && (policy.thresholdPercent! <= 0 || policy.thresholdPercent! > 100)) throw new Error("Ngưỡng phần trăm cảnh báo phải lớn hơn 0 và không vượt quá 100.");
-    if (hasMinutes && policy.thresholdMinutes! <= 0) throw new Error("Thời lượng cảnh báo phải là số dương.");
+    if (policy.thresholdType === "Percent") {
+      if (policy.thresholdPercent === undefined || policy.thresholdPercent <= 0 || policy.thresholdPercent > 100) {
+        throw new Error("Ngưỡng phần trăm cảnh báo phải lớn hơn 0 và không vượt quá 100.");
+      }
+    } else if (policy.thresholdMinutes === undefined || policy.thresholdMinutes <= 0) {
+      throw new Error("Ngưỡng phút cảnh báo phải là số dương.");
+    }
+    if (!policy.recipientPermissionSets.length) {
+      throw new Error("Vui lòng chọn ít nhất một nhóm quyền ADM nhận thông báo.");
+    }
+    if (!policy.notificationChannels.length) {
+      throw new Error("Vui lòng chọn ít nhất một kênh thông báo.");
+    }
   }
 
   private ensurePositive(value: number, field: string): void { if (!Number.isFinite(value) || value <= 0) throw new Error(`${field} phải lớn hơn 0.`); }
