@@ -12,7 +12,7 @@ import type {
 export interface IIntakeQueryRepository {
   getIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]>;
   getIntakeById(id: number): Promise<IIntakeRequest | undefined>;
-  checkDuplicateIntake(source: string, subject: string, content: string, sourceMessageId?: string): Promise<boolean>;
+  checkDuplicateIntake(payload: Partial<IQuickIntakePayload>): Promise<boolean>;
   getSeverityIdByLevel(level: string): Promise<number | undefined>;
 }
 

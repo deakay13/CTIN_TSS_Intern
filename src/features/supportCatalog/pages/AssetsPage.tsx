@@ -45,6 +45,23 @@ const STATUS_COLORS: Record<AssetStatus, { color: string; bg: string }> = {
   Retired: { color: "#a80000", bg: "#fde7e9" },
 };
 
+const normalizeSearchText = (str?: string): string => {
+  if (!str) return "";
+  return str
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .trim();
+};
+
+const matchesSearch = (text?: string, term?: string): boolean => {
+  if (!term || !term.trim()) return true;
+  if (!text) return false;
+  return normalizeSearchText(text).includes(normalizeSearchText(term));
+};
+
 const useResponsiveLayout = () => {
   const isMobile = useIsMobile(768);
   const isTabletOrMobile = useIsMobile(1024);
@@ -84,13 +101,18 @@ const ReadOnlyAssets: React.FC<{
 
   const filteredAssets = React.useMemo(() => {
     return assets.filter((asset) => {
-      const term = searchTerm.trim().toLowerCase();
+      const term = searchTerm.trim();
       const matchSearch =
         !term ||
-        asset.assetCode.toLowerCase().includes(term) ||
-        (asset.assetName && asset.assetName.toLowerCase().includes(term)) ||
-        asset.serialNumber.toLowerCase().includes(term) ||
-        (asset.partNumber && asset.partNumber.toLowerCase().includes(term));
+        matchesSearch(asset.assetCode, term) ||
+        matchesSearch(asset.assetName, term) ||
+        matchesSearch(asset.serialNumber, term) ||
+        matchesSearch(asset.partNumber, term) ||
+        matchesSearch(asset.installationLocation, term) ||
+        matchesSearch(asset.vendorName, term) ||
+        matchesSearch(asset.assetType, term) ||
+        matchesSearch(asset.techGroup, term) ||
+        matchesSearch(String(asset.supportProjectId), term);
 
       const matchStatus = selectedStatus === "all" ? true : asset.status === selectedStatus;
 
@@ -126,6 +148,24 @@ const ReadOnlyAssets: React.FC<{
       width: "180px",
       sortAccessor: (item) => item.assetName || item.assetCode,
       render: (item) => item.assetName || item.assetCode,
+    },
+    {
+      id: "supportProjectId",
+      title: "Mã hợp đồng",
+      width: "160px",
+      sortAccessor: (item) => item.projectCode || String(item.supportProjectId || ""),
+      render: (item) => (
+        <span style={{ fontWeight: 600, color: "#0078d4" }}>
+          {item.projectCode || (item.supportProjectId ? `Dự án #${item.supportProjectId}` : "-")}
+        </span>
+      ),
+    },
+    {
+      id: "projectName",
+      title: "Tên hợp đồng",
+      width: "180px",
+      sortAccessor: (item) => item.projectName || "",
+      render: (item) => item.projectName || "-",
     },
     {
       id: "assetType",

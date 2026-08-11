@@ -95,8 +95,8 @@
     }
   ],
   "categories": [
-    { "id": 1, "code": "NETWORK", "name": "Hạ tầng mạng", "isActive": true },
-    { "id": 2, "code": "SERVER", "name": "Máy chủ và lưu trữ", "isActive": true },
-    { "id": 3, "code": "SECURITY", "name": "An toàn thông tin", "isActive": true }
+    { "id": 1, "code": "NETWORK", "name": "Hạ tầng mạng", "phone": "0901234567", "email": "network@ctin.vn", "isActive": true },
+    { "id": 2, "code": "SERVER", "name": "Máy chủ và lưu trữ", "phone": "0912345678", "email": "server@ctin.vn", "isActive": true },
+    { "id": 3, "code": "SECURITY", "name": "An toàn thông tin", "phone": "0923456789", "email": "security@ctin.vn", "isActive": true }
   ]
 }

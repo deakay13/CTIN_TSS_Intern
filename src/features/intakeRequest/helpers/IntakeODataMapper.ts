@@ -107,6 +107,7 @@ export class IntakeODataMapper {
 
       const senderNameVal = this.sanitizeText(item.SenderName) || "Khách hàng Hotline/Chat";
       const senderEmailVal = String(item.SenderEmail || "").trim();
+      const senderPhoneVal = String(item.SenderPhone || item.CustomerPhone || item.Phone || "").trim();
       const rejectVal = item.RejectionReason ? this.sanitizeText(item.RejectionReason) : undefined;
       const noteVal = item.Note ? this.sanitizeText(item.Note) : undefined;
 
@@ -139,17 +140,18 @@ export class IntakeODataMapper {
         sourceType: sourceVal as import("@features/supportCore").TicketSource,
         source: sourceVal as import("@features/supportCore").TicketSource,
         sourceMessageId: item.SourceMessageId ? String(item.SourceMessageId) : undefined,
-        contentHash: item.ContentHash ? String(item.ContentHash) : undefined,
+        contentHash: item.ContentHash ? String(item.ContentHash) : `gen-${Math.abs(Array.from(subjectVal + rawBody).reduce((hash, char) => (hash << 5) - hash + char.charCodeAt(0), 0) | 0).toString(16)}`,
         senderName: senderNameVal,
         senderEmail: senderEmailVal,
+        senderPhone: senderPhoneVal || undefined,
         subject: subjectVal,
         bodyOriginal: rawBody,
         content: cleanBody,
         receivedAt: String(item.ReceivedAt || item.Created || new Date().toISOString()),
         status: this.normalizeStatus(item.Status),
-        suggestedCustomerId: parseIdVal(item.SuggestedCustomerIdId || item.SuggestedCustomerId),
-        suggestedProjectId: parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId),
-        suggestedSerial: parseIdVal(item.SuggestedSerialId || item.SuggestedSerial) ? String(parseIdVal(item.SuggestedSerialId || item.SuggestedSerial)) : undefined,
+        suggestedCustomerId: typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId ? `${(item.SuggestedCustomerId as any).CustomerCode || ""}${(item.SuggestedCustomerId as any).CustomerName ? ` - ${(item.SuggestedCustomerId as any).CustomerName}` : ""}`.trim() || (item.SuggestedCustomerId as any).Title : (parseIdVal(item.SuggestedCustomerIdId || item.SuggestedCustomerId)),
+        suggestedProjectId: typeof item.SuggestedProjectId === "object" && item.SuggestedProjectId ? `${(item.SuggestedProjectId as any).ProjectCode || ""}${(item.SuggestedProjectId as any).ProjectName ? ` - ${(item.SuggestedProjectId as any).ProjectName}` : ""}`.trim() || (item.SuggestedProjectId as any).Title : (parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId)),
+        suggestedSerial: typeof item.SuggestedSerial === "object" && item.SuggestedSerial ? `${(item.SuggestedSerial as any).Title || (item.SuggestedSerial as any).DeviceCode || ""}${(item.SuggestedSerial as any).SerialNumberNormalized ? ` (SN: ${(item.SuggestedSerial as any).SerialNumberNormalized})` : ""}`.trim() : (parseIdVal(item.SuggestedSerialId || item.SuggestedSerial) ? String(parseIdVal(item.SuggestedSerialId || item.SuggestedSerial)) : undefined),
         confirmedTicketId: confirmedTicketObj?.Id || ticketIdObj?.Id || parseIdVal(item.ConfirmedTicketIdId || item.ConfirmedTicketId || item.TicketIdId || item.TicketId),
         convertedTicketId: confirmedTicketObj?.TicketCode ? String(confirmedTicketObj.TicketCode) : (confirmedTicketObj?.Title ? String(confirmedTicketObj.Title) : (ticketIdObj?.TicketCode ? String(ticketIdObj.TicketCode) : (ticketIdObj?.Title ? String(ticketIdObj.Title) : (confirmedTicketObj?.Id ? `TK-2026-${String(confirmedTicketObj.Id).padStart(3, "0")}` : (item.ConfirmedTicketIdId ? `TK-2026-${String(item.ConfirmedTicketIdId).padStart(3, "0")}` : (ticketIdObj?.Id ? `TK-2026-${String(ticketIdObj.Id).padStart(3, "0")}` : (item.TicketIdId ? `TK-2026-${String(item.TicketIdId).padStart(3, "0")}` : undefined))))))),
         rejectionReason: rejectVal,

@@ -8,6 +8,8 @@ export interface IAsset {
   assetType: string;
   techGroup?: string;
   supportProjectId: number;
+  projectName?: string;
+  projectCode?: string;
   customerName?: string;
   serialNumber?: string;
   vendorName: string;

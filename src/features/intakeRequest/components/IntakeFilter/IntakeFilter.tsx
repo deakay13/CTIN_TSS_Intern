@@ -41,20 +41,8 @@ export interface IIntakeFilterProps {
 
 const SOURCE_OPTIONS: IDropdownOption[] = [
   { value: "All", label: "Tất cả kênh tiếp nhận" },
+  { value: "Hotline", label: "Cuộc gọi hotline" },
   { value: "Email", label: "Email" },
-  { value: "Hotline", label: "Hotline" },
-  { value: "Chat", label: "Live Chat" },
-  { value: "Teams", label: "MS Teams" },
-  { value: "Zalo", label: "Zalo OA" },
-  { value: "Portal", label: "Web Portal" },
-];
-
-const LEVEL_OPTIONS: IDropdownOption[] = [
-  { value: "All", label: "Tất cả mức độ ưu tiên" },
-  { value: "Critical", label: "Critical (Khẩn cấp)" },
-  { value: "High", label: "High (Cao)" },
-  { value: "Medium", label: "Medium (Trung bình)" },
-  { value: "Low", label: "Low (Thấp)" },
 ];
 
 export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
@@ -127,15 +115,7 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
           />
         </div>
 
-        <div className={styles.selectCol}>
-          <DropdownField
-            label="Mức độ nghiêm trọng"
-            options={LEVEL_OPTIONS}
-            value={selectedLevel}
-            onChange={(val) => onSelectLevel(val as string | "All")}
-            placeholder="Mức độ nghiêm trọng"
-          />
-        </div>
+
 
         <div className={styles.dateCol}>
           <DateField
@@ -189,19 +169,7 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
                 </span>
               )}
 
-              {selectedLevel !== "All" && (
-                <span className={styles.chipTag}>
-                  Mức độ: <strong>{LEVEL_OPTIONS.find((o) => o.value === selectedLevel)?.label}</strong>
-                  <button
-                    type="button"
-                    className={styles.chipRemove}
-                    onClick={() => onSelectLevel("All")}
-                    aria-label="Xóa lọc mức độ"
-                  >
-                    <Icon iconName="Cancel" />
-                  </button>
-                </span>
-              )}
+
 
               {dateRange[0] && (
                 <span className={styles.chipTag}>

@@ -37,6 +37,7 @@ export default class AssetRepository extends ListRepository {
           "DeviceType",
           "TechnologyGroup",
           "ProjectId/ProjectCode",
+          "ProjectId/ProjectName",
           "ProjectIdId",
           "SerialNumberNormalized",
           "VendorId/VendorName",

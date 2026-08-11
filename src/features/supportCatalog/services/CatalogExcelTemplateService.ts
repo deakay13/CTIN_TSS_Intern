@@ -21,6 +21,8 @@ export interface ICatalogExcelTemplate {
 export const CUSTOMER_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [
   { headerName: "Mã Khách hàng", key: "code", required: true, sampleValue: "KH-VNPT", description: "Mã duy nhất của khách hàng" },
   { headerName: "Tên Khách hàng", key: "name", required: true, sampleValue: "Tập đoàn Viễn thông VNPT", description: "Tên đầy đủ khách hàng" },
+  { headerName: "Số điện thoại", key: "phone", required: false, sampleValue: "0901234567", description: "Số điện thoại liên hệ" },
+  { headerName: "Email", key: "email", required: false, sampleValue: "contact@vnpt.vn", description: "Email liên hệ" },
   { headerName: "Khu vực", key: "region", required: true, sampleValue: "Toàn quốc", description: "Toàn quốc, Miền Bắc, Miền Trung, Miền Nam", options: ["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"] },
   { headerName: "Nhóm dịch vụ", key: "serviceGroup", required: true, sampleValue: "Warranty", description: "Tên nhóm kỹ thuật phụ trách", options: ["Warranty", "Post-project", "Support"] },
   { headerName: "Trạng thái", key: "status", required: true, sampleValue: "Hoạt động", description: "Hoạt động HOẶC Không hoạt động", options: ["Hoạt động", "Không hoạt động"] },
@@ -199,6 +201,8 @@ export default class CatalogExcelTemplateService {
         rowValues = [
           item.code || "",
           item.name || "",
+          item.phone || "",
+          item.email || "",
           item.region || "Toàn quốc",
           item.serviceGroup || "Warranty",
           item.isActive ? "Hoạt động" : "Không hoạt động",

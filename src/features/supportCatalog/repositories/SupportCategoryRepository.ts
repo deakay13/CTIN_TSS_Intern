@@ -10,6 +10,8 @@ const CATEGORY_FIELDS = {
   id: "Id",
   code: "CustomerCode",
   name: "CustomerName",
+  phone: "CustomerPhone",
+  email: "CustomerEmail",
   region: "Region",
   serviceGroup: "ServiceGroup",
   isActive: "IsActive",
@@ -23,10 +25,21 @@ export default class SupportCategoryRepository extends ListRepository {
   }
 
   public async getAll(): Promise<ISupportCategory[]> {
-    const items = await this.getAllItems<ICategoryItem>(this.getConfiguredListTitle(), {
-      select: Object.values(CATEGORY_FIELDS),
-      orderBy: [{ field: CATEGORY_FIELDS.code, ascending: true }],
-    });
+    let items: ICategoryItem[] = [];
+    try {
+      items = await this.getAllItems<ICategoryItem>(this.getConfiguredListTitle(), {
+        select: ["Id", "CustomerCode", "CustomerName", "CustomerPhone", "CustomerEmail", "Region", "ServiceGroup", "IsActive"],
+        orderBy: [{ field: "CustomerCode", ascending: true }],
+      });
+    } catch {
+      try {
+        items = await this.getAllItems<ICategoryItem>(this.getConfiguredListTitle(), {
+          orderBy: [{ field: "CustomerCode", ascending: true }],
+        });
+      } catch {
+        items = await this.getAllItems<ICategoryItem>(this.getConfiguredListTitle());
+      }
+    }
     return items.map((item) => this.mapCategory(item));
   }
 
@@ -49,10 +62,12 @@ export default class SupportCategoryRepository extends ListRepository {
   }
 
   public async create(draft: ISupportCategoryDraft): Promise<ISupportCategory> {
-    const payload = {
+    const payload: Record<string, any> = {
       Title: draft.name || draft.code,
       [CATEGORY_FIELDS.code]: draft.code,
       [CATEGORY_FIELDS.name]: draft.name,
+      [CATEGORY_FIELDS.phone]: draft.phone || "",
+      [CATEGORY_FIELDS.email]: draft.email || "",
       [CATEGORY_FIELDS.region]: draft.region || "Toàn quốc",
       [CATEGORY_FIELDS.serviceGroup]: draft.serviceGroup || "Warranty",
       [CATEGORY_FIELDS.isActive]: draft.isActive,
@@ -69,10 +84,12 @@ export default class SupportCategoryRepository extends ListRepository {
   }
 
   public async update(id: number, draft: ISupportCategoryDraft): Promise<ISupportCategory> {
-    const payload = {
+    const payload: Record<string, any> = {
       Title: draft.name || draft.code,
       [CATEGORY_FIELDS.code]: draft.code,
       [CATEGORY_FIELDS.name]: draft.name,
+      [CATEGORY_FIELDS.phone]: draft.phone || "",
+      [CATEGORY_FIELDS.email]: draft.email || "",
       [CATEGORY_FIELDS.region]: draft.region || "Toàn quốc",
       [CATEGORY_FIELDS.serviceGroup]: draft.serviceGroup || "Warranty",
       [CATEGORY_FIELDS.isActive]: draft.isActive,
@@ -91,8 +108,14 @@ export default class SupportCategoryRepository extends ListRepository {
 
   private mapCategory(item: ICategoryItem): ISupportCategory {
     const id = typeof item[CATEGORY_FIELDS.id] === "number" ? (item[CATEGORY_FIELDS.id] as number) : 0;
-    const code = typeof item[CATEGORY_FIELDS.code] === "string" ? (item[CATEGORY_FIELDS.code] as string) : "";
-    const name = typeof item[CATEGORY_FIELDS.name] === "string" ? (item[CATEGORY_FIELDS.name] as string) : "";
+    const code = typeof item[CATEGORY_FIELDS.code] === "string" ? (item[CATEGORY_FIELDS.code] as string) : (typeof item["Title"] === "string" ? item["Title"] : "");
+    const name = typeof item[CATEGORY_FIELDS.name] === "string" ? (item[CATEGORY_FIELDS.name] as string) : (typeof item["Title"] === "string" ? item["Title"] : "");
+    
+    const rawPhone = item[CATEGORY_FIELDS.phone] || item["Phone"] || item["Customer_x0020_Phone"] || item["SoDienThoai"];
+    const phone = typeof rawPhone === "string" ? rawPhone.trim() : typeof rawPhone === "number" ? String(rawPhone) : "";
+
+    const rawEmail = item[CATEGORY_FIELDS.email] || item["Email"] || item["Customer_x0020_Email"] || item["CustomerEmailAddress"];
+    const email = typeof rawEmail === "string" ? rawEmail.trim() : "";
     
     const rawRegion = item[CATEGORY_FIELDS.region];
     let region = "Toàn quốc";
@@ -105,6 +128,6 @@ export default class SupportCategoryRepository extends ListRepository {
     const serviceGroup = typeof item[CATEGORY_FIELDS.serviceGroup] === "string" ? (item[CATEGORY_FIELDS.serviceGroup] as string) : "Warranty";
     const isActive = item[CATEGORY_FIELDS.isActive] !== false;
 
-    return { id, code, name, region, serviceGroup, isActive };
+    return { id, code, name, phone, email, region, serviceGroup, isActive };
   }
 }

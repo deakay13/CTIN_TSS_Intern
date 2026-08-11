@@ -18,6 +18,8 @@ export interface IDropdownFieldProps {
   onChange: (value: string) => void;
   className?: string;
   searchable?: boolean;
+  allowFreeForm?: boolean;
+  onlyShowOnSearch?: boolean;
 }
 
 const removeVietnameseTones = (str: string) => {
@@ -39,6 +41,8 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
   onChange,
   className,
   searchable = false,
+  allowFreeForm = false,
+  onlyShowOnSearch = false,
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -88,6 +92,7 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
   const handleOptionClick = (option: IDropdownOption) => {
     if (option.disabled) return;
     onChange(option.value);
+    setSearchTerm("");
     setIsOpen(false);
   };
 
@@ -120,10 +125,14 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
               type="text"
               className={cx(styles, "inputControl", error && "inputControlError")}
               placeholder={placeholder}
-              value={isOpen ? searchTerm : (selectedOption?.label || "")}
+              value={isOpen ? searchTerm : (selectedOption?.label || value || "")}
               onChange={(e) => {
-                setSearchTerm(e.target.value);
+                const newTerm = e.target.value;
+                setSearchTerm(newTerm);
                 if (!isOpen) setIsOpen(true);
+                if (allowFreeForm) {
+                  onChange(newTerm);
+                }
               }}
               onClick={() => {
                 if (!isOpen) {
@@ -141,7 +150,12 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
             <Icon
               iconName={isOpen ? "ChevronUp" : "ChevronDown"}
               className={arrowClassName}
-              style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}
+              style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", cursor: "pointer" }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsOpen(!isOpen);
+                if (!isOpen) setSearchTerm("");
+              }}
             />
           </div>
         ) : (
@@ -172,6 +186,9 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
             target={containerRef.current}
             onDismiss={() => {
               setIsOpen(false);
+              if (allowFreeForm && searchTerm) {
+                onChange(searchTerm);
+              }
               setSearchTerm("");
             }}
             directionalHint={DirectionalHint.bottomLeftEdge}
@@ -199,8 +216,9 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
                     "memberSuggestionItem",
                     "dropdownOptionDisabled"
                   )}
+                  style={{ textAlign: "center", color: "#605e5c", fontSize: "13px", padding: "10px 12px" }}
                 >
-                  Không có lựa chọn
+                  {onlyShowOnSearch && !searchTerm.trim() ? "🔍 Vui lòng nhập từ khóa để tìm kiếm..." : "Không có lựa chọn phù hợp"}
                 </div>
               )}
 

@@ -197,6 +197,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
       <IntakeDetailModal
         isOpen={vm.isDetailOpen}
         onClose={vm.closeDetail}
+        context={context}
         item={vm.selectedItem}
         onCreateTicket={handleCreateTicketFromIntake}
         onOpenConvert={vm.openConvertModal}
@@ -209,6 +210,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
       <IntakeEditModal
         isOpen={vm.isEditOpen}
         onClose={vm.closeEditModal}
+        context={context}
         item={vm.targetEditItem}
         onUpdate={handleUpdateIntake}
       />
@@ -216,6 +218,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
       <IntakeSubmissionModal
         isOpen={vm.isSubmissionOpen}
         onClose={() => vm.setIsSubmissionOpen(false)}
+        context={context}
         onCheckDuplicate={vm.checkDuplicateQuickIntake}
         onSubmit={handleSubmitQuickIntake}
       />

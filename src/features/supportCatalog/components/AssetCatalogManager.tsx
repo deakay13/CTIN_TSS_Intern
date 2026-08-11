@@ -17,6 +17,7 @@ import { PaginationControls, usePagination } from "@core/ui/pagination";
 
 import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
 import type { ISupportCategory } from "../models/ISupportCategory";
+import type { ISupportProject } from "../models/ISupportProject";
 import type { IAssetDraft, ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import AssetService from "../services/AssetService";
 import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
@@ -72,6 +73,23 @@ const EMPTY_DRAFT: IAssetFormValues = {
   warrantyEndAt: "",
   supportProjectId: "",
   status: "Operating",
+};
+
+const normalizeSearchText = (str?: string): string => {
+  if (!str) return "";
+  return str
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .trim();
+};
+
+const matchesSearch = (text?: string, term?: string): boolean => {
+  if (!term || !term.trim()) return true;
+  if (!text) return false;
+  return normalizeSearchText(text).includes(normalizeSearchText(term));
 };
 
 const toDateValue = (date: Date | string | undefined): string => {
@@ -132,7 +150,7 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement,
   );
   const vm = useCatalogEditorVM(editor);
 
-  const [projects, setProjects] = React.useState<readonly { id: number; code: string; customerName?: string }[]>([]);
+  const [projects, setProjects] = React.useState<readonly ISupportProject[]>([]);
   const [draft, setDraft] = React.useState<IAssetFormValues>(EMPTY_DRAFT);
   const [editingId, setEditingId] = React.useState<number>();
   const [formError, setFormError] = React.useState<string>();
@@ -294,6 +312,7 @@ const parseExcelDate = (val: any): Date => {
 
   // Filters state
   const [searchTerm, setSearchTerm] = React.useState("");
+  const [selectedProject, setSelectedProject] = React.useState("");
   const [selectedType, setSelectedType] = React.useState("");
   const [selectedTechGroup, setSelectedTechGroup] = React.useState("");
   const [selectedVendor, setSelectedVendor] = React.useState("");
@@ -693,6 +712,17 @@ const parseExcelDate = (val: any): Date => {
     return map;
   }, [projects]);
 
+  const projectNameMap = React.useMemo(() => {
+    const map = new Map<number | string, string>();
+    projects.forEach((p) => {
+      const val = p.projectName || p.code || "";
+      map.set(p.id, val);
+      map.set(String(p.id), val);
+      if (p.code) map.set(p.code.toLowerCase(), val);
+    });
+    return map;
+  }, [projects]);
+
   const existingProjectKeys = React.useMemo(() => {
     const set = new Set<string>();
     projects.forEach((p) => {
@@ -719,18 +749,35 @@ const parseExcelDate = (val: any): Date => {
 
   useUnsavedChangesGuard(draft, EMPTY_DRAFT, isModalOpen);
 
+  const projectOptions = React.useMemo(() => {
+    const opts = projects.map((p) => ({
+      value: String(p.id),
+      label: p.projectName ? `${p.code} - ${p.projectName}` : p.code,
+    }));
+    return [{ value: "", label: "Tất cả dự án" }, ...opts];
+  }, [projects]);
+
   const filteredAssets = React.useMemo(() => {
     return vm.records.filter((asset) => {
-      const term = debouncedSearchTerm.trim().toLowerCase();
+      const term = debouncedSearchTerm.trim();
+      const pName = projectNameMap.get(asset.supportProjectId) || "";
+      const pCode = projectMap.get(asset.supportProjectId) || "";
+
       const matchSearch =
         !term ||
-        asset.assetCode.toLowerCase().includes(term) ||
-        (asset.assetName && asset.assetName.toLowerCase().includes(term)) ||
-        asset.serialNumber.toLowerCase().includes(term) ||
-        (asset.partNumber && asset.partNumber.toLowerCase().includes(term)) ||
-        (asset.supportProjectId && String(asset.supportProjectId).toLowerCase().includes(term)) ||
-        (asset.supportProjectId && String(projectMap.get(asset.supportProjectId) || "").toLowerCase().includes(term));
+        matchesSearch(asset.assetCode, term) ||
+        matchesSearch(asset.assetName, term) ||
+        matchesSearch(asset.serialNumber, term) ||
+        matchesSearch(asset.partNumber, term) ||
+        matchesSearch(asset.installationLocation, term) ||
+        matchesSearch(asset.vendorName, term) ||
+        matchesSearch(asset.assetType, term) ||
+        matchesSearch(asset.techGroup, term) ||
+        matchesSearch(String(asset.supportProjectId), term) ||
+        matchesSearch(pCode, term) ||
+        matchesSearch(pName, term);
 
+      const matchProject = !selectedProject || String(asset.supportProjectId) === selectedProject || pCode === selectedProject;
       const matchType = !selectedType || asset.assetType === selectedType;
       const matchTechGroup = !selectedTechGroup || asset.techGroup === selectedTechGroup;
       const matchVendor = !selectedVendor || asset.vendorName === selectedVendor;
@@ -747,9 +794,9 @@ const parseExcelDate = (val: any): Date => {
       const matchStartDate = !filterStart || (assetDate ? assetDate >= filterStart : true);
       const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
 
-      return matchSearch && matchType && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
+      return matchSearch && matchProject && matchType && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [vm.records, debouncedSearchTerm, selectedType, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate, projectMap]);
+  }, [vm.records, debouncedSearchTerm, selectedProject, selectedType, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate, projectMap, projectNameMap]);
 
   const assetPagination = usePagination(filteredAssets, 10);
 
@@ -836,11 +883,25 @@ const parseExcelDate = (val: any): Date => {
       id: "supportProjectId",
       title: "Mã hợp đồng",
       width: "160px",
-      sortAccessor: (item) => projectMap.get(item.supportProjectId) || "",
+      sortAccessor: (item) => item.projectCode || projectMap.get(item.supportProjectId) || "",
       render: (item) => {
-        const code = projectMap.get(item.supportProjectId) || (item.supportProjectId ? `Mã hợp đồng #${item.supportProjectId}` : undefined);
+        const code = item.projectCode || projectMap.get(item.supportProjectId) || (item.supportProjectId ? `Mã hợp đồng #${item.supportProjectId}` : undefined);
         return code ? (
           <span style={{ fontWeight: 600, color: "#0078d4" }}>{code}</span>
+        ) : (
+          <span style={{ color: "#a19f9d" }}>-</span>
+        );
+      },
+    },
+    {
+      id: "projectName",
+      title: "Tên hợp đồng",
+      width: "180px",
+      sortAccessor: (item) => item.projectName || projectNameMap.get(item.supportProjectId) || "",
+      render: (item) => {
+        const name = item.projectName || projectNameMap.get(item.supportProjectId);
+        return name ? (
+          <span>{name}</span>
         ) : (
           <span style={{ color: "#a19f9d" }}>-</span>
         );
@@ -1255,9 +1316,20 @@ const parseExcelDate = (val: any): Date => {
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
-              placeholder="Mã/Tên thiết bị, S/N, P/N, Mã hợp đồng"
+              placeholder="Mã/Tên thiết bị, S/N, P/N, Vị trí, Hãng, Mã/Tên dự án"
             />
           </div>
+          {projects.length > 0 && (
+            <div style={{ flex: isMobile ? "1 1 100%" : "0 0 140px", minWidth: isMobile ? "100%" : "140px" }}>
+              <DropdownField2
+                label="Dự án"
+                searchable
+                value={selectedProject}
+                options={projectOptions}
+                onChange={setSelectedProject}
+              />
+            </div>
+          )}
           {uniqueTypes.length > 0 && (
             <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
               <DropdownField2
@@ -1317,7 +1389,7 @@ const parseExcelDate = (val: any): Date => {
         </div>
 
         {/* Active Filter Tags Bar */}
-        {(!!searchTerm.trim() || !!selectedType || !!selectedTechGroup || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate) && (
+        {(!!searchTerm.trim() || !!selectedProject || !!selectedType || !!selectedTechGroup || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate) && (
           <div
             style={{
               display: "flex",

@@ -9,9 +9,13 @@ import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { useIntakeAccess } from "../IntakeAccessContext";
 import styles from "./IntakeDetailModal.module.scss";
 
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import CatalogLookupRepository from "@features/supportCatalog/repositories/CatalogLookupRepository";
+
 export interface IIntakeDetailModalProps {
   isOpen: boolean;
   onClose(): void;
+  context?: WebPartContext;
   item?: IIntakeRequest;
   onCreateTicket?(item: IIntakeRequest): void;
   onOpenConvert?(item: IIntakeRequest): void;
@@ -24,6 +28,7 @@ export interface IIntakeDetailModalProps {
 export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   isOpen,
   onClose,
+  context,
   item,
   onCreateTicket,
   onOpenConvert,
@@ -33,8 +38,21 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   isLoading,
 }) => {
   const [previewImage, setPreviewImage] = React.useState<string | null>(null);
+  const [mappedCustomer, setMappedCustomer] = React.useState<string>("");
+  const [mappedProject, setMappedProject] = React.useState<string>("");
+  const [mappedDevice, setMappedDevice] = React.useState<string>("");
 
   const { access } = useIntakeAccess();
+
+  React.useEffect(() => {
+    if (isOpen && item) {
+      setMappedCustomer("");
+      setMappedCustomer("");
+      setMappedProject("");
+      setMappedDevice("");
+      // OData mapper already maps full strings to item.suggestedCustomerId, item.suggestedProjectId, item.suggestedSerial
+    }
+  }, [isOpen, item, context]);
 
   if (!item) return null;
 
@@ -144,6 +162,15 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           </div>
         )}
 
+        {(!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedSerial) && item.status !== "Confirmed" && item.status !== "Rejected" && item.status !== "Duplicate" && (
+          <div className={styles.alertSection} style={{ marginTop: "12px" }}>
+            <InlineAlert 
+              type="warning" 
+              message="Hệ thống phát hiện thông tin Khách hàng, Dự án hoặc Thiết bị chưa được liên kết đầy đủ. Vui lòng bấm 'Bổ sung' để cập nhật thông tin trước khi tạo Ticket." 
+            />
+          </div>
+        )}
+
         <div className={styles.metaBox}>
           <div className={styles.metaItem}>
             <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
@@ -156,21 +183,6 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
               <Icon iconName="PlugConnected" style={{ fontSize: 14, color: "#0078d4" }} /> KÊNH TIẾP NHẬN:
             </span>
             <span className={styles.metaValue}><strong>{item.source}</strong></span>
-          </div>
-          <div className={styles.metaItem}>
-            <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <Icon iconName="Warning" style={{ fontSize: 14, color: "#0078d4" }} /> MỨC ĐỘ:
-            </span>
-            <span className={styles.metaValue}>
-              {(() => {
-                const val = String(item.level || item.severityCode || "").trim();
-                if (/P1|critical|svrt-04|svrt4/i.test(val)) return "P1 (Critical)";
-                if (/P2|high|svrt-03|svrt3/i.test(val)) return "P2 (High)";
-                if (/P3|medium|svrt-02|svrt2/i.test(val)) return "P3 (Medium)";
-                if (/P4|low|svrt-01|svrt1/i.test(val)) return "P4 (Low)";
-                return item.level || "P3 (Medium)";
-              })()}
-            </span>
           </div>
           <div className={styles.metaItem}>
             <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
@@ -200,11 +212,21 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
             <Icon iconName="Contact" className={styles.icon} />
             <span>{item.senderName}</span>
           </div>
-          <div className={styles.infoRow}>
-            <Icon iconName="Mail" className={styles.icon} />
-            <a href={`mailto:${item.senderEmail}`}>{item.senderEmail}</a>
-          </div>
+          {item.senderEmail && (
+            <div className={styles.infoRow}>
+              <Icon iconName="Mail" className={styles.icon} />
+              <a href={`mailto:${item.senderEmail}`}>{item.senderEmail}</a>
+            </div>
+          )}
+          {item.senderPhone && (
+            <div className={styles.infoRow}>
+              <Icon iconName="Phone" className={styles.icon} />
+              <a href={`tel:${item.senderPhone}`}>{item.senderPhone}</a>
+            </div>
+          )}
         </div>
+
+
 
         <div className={styles.section}>
           <h4 className={styles.sectionTitle}>Nội dung yêu cầu tiếp nhận</h4>
@@ -230,18 +252,18 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         </div>
 
         <div className={styles.section}>
-          <h4 className={styles.sectionTitle}>Thông tin Hệ thống (System Information)</h4>
+          <h4 className={styles.sectionTitle} style={{ textTransform: "uppercase" }}>Thông tin liên kết hệ thống (Tự động map)</h4>
           <div className={styles.infoRow}>
             <Icon iconName="Org" className={styles.icon} />
-            <span>Mã Khách Hàng Gợi Ý (SuggestedCustomerId): {item.suggestedCustomerId ? <strong>#{item.suggestedCustomerId}</strong> : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
+            <span><strong>Gợi ý Khách hàng:</strong> {item.suggestedCustomerId ? item.suggestedCustomerId : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
           </div>
           <div className={styles.infoRow}>
             <Icon iconName="ProjectCollection" className={styles.icon} />
-            <span>Mã Dự Án Gợi Ý (SuggestedProjectId): {item.suggestedProjectId ? <strong>#{item.suggestedProjectId}</strong> : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
+            <span><strong>Gợi ý Dự án:</strong> {item.suggestedProjectId ? item.suggestedProjectId : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
           </div>
           <div className={styles.infoRow}>
             <Icon iconName="Devices3" className={styles.icon} />
-            <span>Số Serial Thiết Bị (SuggestedSerial): {item.suggestedSerial ? <strong>{item.suggestedSerial}</strong> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
+            <span><strong>Gợi ý Thiết bị / Tài sản:</strong> {item.suggestedSerial ? item.suggestedSerial : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
         </div>
 
@@ -251,10 +273,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
             <Icon iconName="Tag" className={styles.icon} />
             <span>ID Tin nhắn / Email gốc (SourceMessageId): {item.sourceMessageId ? <code>{item.sourceMessageId}</code> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
-          <div className={styles.infoRow}>
-            <Icon iconName="Fingerprint" className={styles.icon} />
-            <span>Mã Băm Nội Dung (ContentHash): {item.contentHash ? <code>{item.contentHash}</code> : <em style={{ color: "#a19f9d" }}>Chưa tạo hash (N/A)</em>}</span>
-          </div>
+
           <div className={styles.infoRow}>
             <Icon iconName="Link" className={styles.icon} />
             <span>Đường Dẫn Nguồn (SourceReferenceUrl): {item.sourceReferenceUrl ? <a href={item.sourceReferenceUrl} target="_blank" rel="noopener noreferrer">Mở liên kết gốc</a> : <em style={{ color: "#a19f9d" }}>Chưa có liên kết</em>}</span>
