@@ -82,7 +82,7 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
   const openAlertsModal = () => {
     setModalConfig({
       isOpen: true,
-      title: "Danh Sách Cảnh Báo Khẩn Cấp",
+      title: "Danh Sách Thông Báo Cho Intake Mới Nhận",
       headerIcon: "ErrorBadge",
       items: activeAlerts,
       kind: "alert",
@@ -92,7 +92,7 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
   const openNotificationsModal = () => {
     setModalConfig({
       isOpen: true,
-      title: "Danh Sách Thông Báo Vận Hành",
+      title: "Danh Sách Thông Báo Intake Cần Bổ Sung Thông Tin",
       headerIcon: "Info",
       items: activeNotifications,
       kind: "notification",
@@ -108,7 +108,7 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
             <Icon iconName="ErrorBadge" />
           </div>
           <div className={styles.headerTitleRow}>
-            <h3 className={styles.cardTitle}>Cảnh báo Khẩn cấp</h3>
+            <h3 className={styles.cardTitle}>Thông báo cho Intake mới nhận</h3>
             {activeAlerts.length > 0 && (
               <span className={styles.countBadge}>{activeAlerts.length}</span>
             )}
@@ -135,12 +135,12 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
                   className={styles.toggleAlertsBtn}
                   onClick={openAlertsModal}
                 >
-                  {`Xem tất cả ${activeAlerts.length} cảnh báo... →`}
+                  {`Xem tất cả ${activeAlerts.length} thông báo... →`}
                 </button>
               )}
             </div>
           ) : (
-            <p className={styles.emptyAlert}>Hiện không có cảnh báo gián đoạn dịch vụ nào.</p>
+            <p className={styles.emptyAlert}>Hiện không có thông báo cho Intake mới nhận nào.</p>
           )}
         </div>
       </div>
@@ -152,7 +152,7 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
             <Icon iconName="Info" />
           </div>
           <div className={styles.headerTitleRow}>
-            <h3 className={styles.cardTitle}>Thông báo Vận hành</h3>
+            <h3 className={styles.cardTitle}>Thông báo Intake cần bổ sung thông tin</h3>
             <span className={styles.blueCountBadge}>{activeNotifications.length}</span>
           </div>
         </div>
@@ -174,7 +174,7 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
               )}
             </div>
           ) : (
-            <p className={styles.emptyAlert}>Hiện không có thông báo vận hành nào.</p>
+            <p className={styles.emptyAlert}>Hiện không có thông báo Intake cần bổ sung thông tin nào.</p>
           )}
         </div>
       </div>

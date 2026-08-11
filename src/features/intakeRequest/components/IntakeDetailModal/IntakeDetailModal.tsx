@@ -232,12 +232,12 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <h4 className={styles.sectionTitle}>Nội dung yêu cầu tiếp nhận</h4>
           
           <div className={styles.fieldBlock}>
-            <span className={styles.fieldSubLabel}>Tiêu đề (Subject):</span>
+            <span className={styles.fieldSubLabel}>Tiêu đề:</span>
             <h3 className={styles.subject}>{item.subject}</h3>
           </div>
 
           <div className={styles.fieldBlock}>
-            <span className={styles.fieldSubLabel}>Nội dung chi tiết gốc (BodyOriginal):</span>
+            <span className={styles.fieldSubLabel}>Nội dung chi tiết gốc:</span>
             <div className={styles.contentBody}>
               {(item.content || item.bodyOriginal || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() || "Chưa có nội dung ghi nhận."}
             </div>
@@ -252,7 +252,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         </div>
 
         <div className={styles.section}>
-          <h4 className={styles.sectionTitle} style={{ textTransform: "uppercase" }}>Thông tin liên kết hệ thống (Tự động map)</h4>
+          <h4 className={styles.sectionTitle} style={{ textTransform: "uppercase" }}>Thông tin liên kết hệ thống</h4>
           <div className={styles.infoRow}>
             <Icon iconName="Org" className={styles.icon} />
             <span><strong>Gợi ý Khách hàng:</strong> {item.suggestedCustomerId ? item.suggestedCustomerId : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
@@ -263,20 +263,24 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           </div>
           <div className={styles.infoRow}>
             <Icon iconName="Devices3" className={styles.icon} />
-            <span><strong>Gợi ý Thiết bị / Tài sản:</strong> {item.suggestedSerial ? item.suggestedSerial : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
+            <span><strong>Gợi ý Thiết bị:</strong> {item.suggestedDeviceId ? item.suggestedDeviceId : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="NumberField" className={styles.icon} />
+            <span><strong>Gợi ý Số Serial:</strong> {item.suggestedSerial ? item.suggestedSerial : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
         </div>
 
         <div className={styles.section}>
-          <h4 className={styles.sectionTitle}>Tích hợp Metadata (Integration Metadata)</h4>
+          <h4 className={styles.sectionTitle}>Tích hợp Metadata</h4>
           <div className={styles.infoRow}>
             <Icon iconName="Tag" className={styles.icon} />
-            <span>ID Tin nhắn / Email gốc (SourceMessageId): {item.sourceMessageId ? <code>{item.sourceMessageId}</code> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
+            <span>ID Tin nhắn / Email gốc: {item.sourceMessageId ? <code>{item.sourceMessageId}</code> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
 
           <div className={styles.infoRow}>
             <Icon iconName="Link" className={styles.icon} />
-            <span>Đường Dẫn Nguồn (SourceReferenceUrl): {item.sourceReferenceUrl ? <a href={item.sourceReferenceUrl} target="_blank" rel="noopener noreferrer">Mở liên kết gốc</a> : <em style={{ color: "#a19f9d" }}>Chưa có liên kết</em>}</span>
+            <span>Đường Dẫn Nguồn: {item.sourceReferenceUrl ? <a href={item.sourceReferenceUrl} target="_blank" rel="noopener noreferrer">Mở liên kết gốc</a> : <em style={{ color: "#a19f9d" }}>Chưa có liên kết</em>}</span>
           </div>
         </div>
 
