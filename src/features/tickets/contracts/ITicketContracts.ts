@@ -241,8 +241,6 @@ export interface ITriageTicketCommand extends ITicketCommandMeta {
   readonly priority?: TicketPriority;
   readonly categoryId?: number;
   readonly technologyKey: string;
-  readonly assignedTeamId?: number;
-  readonly reason?: string;
 }
 
 export interface ITicketCommandService {

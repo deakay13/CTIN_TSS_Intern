@@ -18,6 +18,7 @@ import {
   TicketQueueAdapter,
   TicketDetailAdapter,
   TicketCatalogAdapter,
+  TicketRoutingAdapter,
   createTicketActor,
   type ITicketUiRuntime,
 } from "@features/tickets";
@@ -28,6 +29,7 @@ import {
   MockTicketActivityQuery,
   MockTicketSlaReadGateway,
   MockTicketWorkflowCapabilities,
+  MockTicketRoutingGateway,
 } from "@features/tickets/adapters/mock/MockTicketGateways";
 
 const mockTicketDataSource = new MockTicketDataSource();
@@ -63,6 +65,7 @@ export const useMockPlatformRuntime = (
   const activityQuery = React.useMemo(() => new MockTicketActivityQuery(), []);
   const slaReadGateway = React.useMemo(() => new MockTicketSlaReadGateway(), []);
   const capabilitiesGateway = React.useMemo(() => new MockTicketWorkflowCapabilities(), []);
+  const routingGateway = React.useMemo(() => new MockTicketRoutingGateway(), []);
 
   const canonicalActor = React.useMemo(
     () => createTicketActor(_currentUser.email || "user@ctin.vn", _currentUser.email || "user@ctin.vn", ["Agent"]),
@@ -72,6 +75,7 @@ export const useMockPlatformRuntime = (
   const canonicalTicketCommands = React.useMemo(() => {
     const dependencies = createTicketDependencyAdapters({
       catalog: catalogGateway,
+      routing: routingGateway,
     });
     return new TicketCommandService(
       ticketStore,
@@ -79,8 +83,9 @@ export const useMockPlatformRuntime = (
       dependencies.masterData,
       dependencies.sla,
       dependencies.notification,
+      dependencies.routing,
     );
-  }, [ticketStore, catalogGateway]);
+  }, [ticketStore, catalogGateway, routingGateway]);
 
   const queryService = React.useMemo(
     () => new TicketQueryService(ticketStore),
@@ -92,6 +97,7 @@ export const useMockPlatformRuntime = (
       commandService: canonicalTicketCommands,
       queryService,
       catalogGateway,
+      routingGateway,
       actor: canonicalActor,
       activityQuery,
       slaReadGateway,
@@ -102,6 +108,7 @@ export const useMockPlatformRuntime = (
       canonicalTicketCommands,
       queryService,
       catalogGateway,
+      routingGateway,
       canonicalActor,
       activityQuery,
       slaReadGateway,
@@ -127,6 +134,11 @@ export const useMockPlatformRuntime = (
   const ticketCatalogAdapter = React.useMemo(
     () => new TicketCatalogAdapter(ticketUiRuntime),
     [ticketUiRuntime],
+  );
+
+  const ticketRoutingAdapter = React.useMemo(
+    () => new TicketRoutingAdapter(routingGateway),
+    [routingGateway],
   );
 
   const ticketIntakeDataSource = React.useMemo(
@@ -167,6 +179,7 @@ export const useMockPlatformRuntime = (
     ticketQueueAdapter,
     ticketDetailAdapter,
     ticketCatalogAdapter,
+    ticketRoutingAdapter,
   };
 };
 

@@ -85,6 +85,12 @@ export const TicketConfirmDialog: React.FC<ITicketConfirmDialogProps> = ({
           </tbody>
         </table>
 
+        {summary.recommendedTeam && (
+          <p role="note" style={{ color: "#616161", fontSize: 12 }}>
+            Gợi ý sơ bộ — Ticket chưa được phân công. Nhóm sẽ được tính lại khi thực hiện Phân bổ nhân sự.
+          </p>
+        )}
+
         <div className={styles.dialogActions}>
           <ActionButton
             disabled={isSubmitting}

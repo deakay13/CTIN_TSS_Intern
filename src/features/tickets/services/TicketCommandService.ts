@@ -246,33 +246,16 @@ export class TicketCommandService implements ITicketCommandService {
       return this.failure(this.classifyMasterDataError(error), error instanceof Error ? error.message : "Triage master data validation failed.");
     }
 
-    let teamId = command.assignedTeamId ?? current.assignedTeamId;
-    if (!teamId) {
-      try {
-        teamId = await this.routing.suggestTeam({
-          projectId: current.projectId,
-          severityId: command.severityId,
-          ticketType: command.ticketType,
-          technologyKey,
-        });
-      } catch (error) {
-        return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Ticket routing could not be resolved.");
-      }
-    }
-
     const updated = await this.store.update(command.ticketId, {
-      // Routing during triage is only a proposal. A Ticket becomes Assigned
-      // only after the canonical assign command persists a primary assignee.
       status: "Triage",
       severityId: command.severityId,
       ticketType: command.ticketType,
       technologyKey,
       priority: command.priority || current.priority,
-      assignedTeamId: teamId,
       version: this.nextVersion(current),
     }, command.expectedVersion);
 
-    await this.appendActivity(updated.id, "Triage", command, current, updated, command.reason || `Triaged: Severity ${command.severityId}, Technology ${technologyKey}, Type ${command.ticketType}`);
+    await this.appendActivity(updated.id, "Triage", command, current, updated, `Triaged: Severity ${command.severityId}, Technology ${technologyKey}, Type ${command.ticketType}`);
     await this.notify(updated.id, "Triaged", command.actor.userId);
 
     return { ok: true, value: updated };

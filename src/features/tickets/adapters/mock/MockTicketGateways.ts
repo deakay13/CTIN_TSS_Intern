@@ -119,8 +119,23 @@ export class MockTicketRoutingGateway implements ITicketRoutingGateway {
     return [{ key: "REACTJS", label: "REACTJS" }];
   }
 
-  public async suggestTeam(input: { projectId: number; severityId: number; ticketType?: string; technologyKey: string }): Promise<number | undefined> {
-    return input.projectId > 0 ? 1 : undefined;
+  public async suggestTeam(input: import("../../contracts/ITicketDependencyGateways").ITicketRoutingContext): Promise<import("../../contracts/ITicketDependencyGateways").ITicketRoutingRecommendation> {
+    const hasContext = Boolean(input.projectKey || input.customerKey || input.technologyKey || input.severity || input.slaKey || input.region);
+    const suggestedTeam = hasContext ? {
+      teamId: 1,
+      teamCode: "TEAM-1",
+      teamName: "Support Team 1",
+      totalScore: 100,
+      highestPriority: 10,
+      matchReasons: ["Khớp Dự án: PRJ-2"],
+    } : undefined;
+    return {
+      suggestedTeam,
+      rankedTeams: suggestedTeam ? [suggestedTeam] : [],
+      isConflict: false,
+      requiresManualDispatch: !suggestedTeam,
+      conflictReason: suggestedTeam ? undefined : "Không có dữ liệu định tuyến phù hợp.",
+    };
   }
 }
 

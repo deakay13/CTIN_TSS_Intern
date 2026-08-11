@@ -37,7 +37,7 @@ export const TicketTriageSuccessView: React.FC<ITicketTriageSuccessViewProps> = 
         {canAssign && (
           <ActionButton
             iconName="Contact"
-            label="Tiếp tục phân công chuyên viên"
+            label="Tiếp tục phân bổ nhân sự"
             onClick={onContinueToAssign}
             variant="full"
           />

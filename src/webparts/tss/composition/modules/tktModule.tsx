@@ -160,6 +160,7 @@ export const useTktPageModule = (
               dataSource={queueDataSource}
               actionPanelProps={{
                 catalogAdapter: platform.ticketCatalogAdapter,
+                routingAdapter: platform.ticketRoutingAdapter,
                 closureFormGateway: ticketUiRuntime.closureFormGateway,
                 onSubmitTriage: async (ticketId, values, expectedVersion) => {
                   await ticketCommands.triage({
@@ -169,8 +170,6 @@ export const useTktPageModule = (
                     technologyKey: values.technologyKey,
                     ticketType: values.ticketType,
                     priority: values.priority || undefined,
-                    assignedTeamId: Number(values.selectedTeamCode) || undefined,
-                    reason: values.routingOverrideReason || undefined,
                   });
                 },
                 onSubmitAssignment: async (ticketId, values, expectedVersion) => {
@@ -264,6 +263,7 @@ export const useTktPageModule = (
           >
             <TicketCreateRoutePage
               catalogAdapter={platform.ticketCatalogAdapter}
+              routingAdapter={platform.ticketRoutingAdapter}
               dataSource={createDataSource}
               intakeLoader={intakeIntegration.load}
               createdTicketLoader={loadCreatedTicket}
@@ -299,16 +299,15 @@ export const useTktPageModule = (
               dataSource={detailDataSource}
               workflowActionFactory={(ticketId) => ({
                 catalogAdapter: platform.ticketCatalogAdapter,
-              onSubmitTriage: async (values, expectedVersion) => ticketCommands.triage({
-                ticketId,
-                ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
-                severityId: Number(values.severityId),
-                technologyKey: values.technologyKey,
-                ticketType: values.ticketType,
-                priority: values.priority || undefined,
-                assignedTeamId: Number(values.selectedTeamCode) || undefined,
-                reason: values.routingOverrideReason || undefined,
-              }),
+                routingAdapter: platform.ticketRoutingAdapter,
+                onSubmitTriage: async (values, expectedVersion) => ticketCommands.triage({
+                  ticketId,
+                  ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
+                  severityId: Number(values.severityId),
+                  technologyKey: values.technologyKey,
+                  ticketType: values.ticketType,
+                  priority: values.priority || undefined,
+                }),
               onSubmitAssignment: async (values, expectedVersion) => ticketCommands.assign({
                 ticketId,
                 ...commandMeta(`tkt-assign-${ticketId}-${Date.now()}`, expectedVersion),

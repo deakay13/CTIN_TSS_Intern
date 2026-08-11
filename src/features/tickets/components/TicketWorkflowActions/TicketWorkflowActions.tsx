@@ -5,6 +5,7 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
+import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
 import type { TicketManualMilestone } from "../TicketActionPanel/TicketMilestoneForm";
 
 import type { ITicket } from "../../models/ITicket";
@@ -25,6 +26,7 @@ export interface ITicketWorkflowActionsProps {
   ticket: ITicket;
   availableStatuses: readonly TktStatus[];
   catalogAdapter?: TicketCatalogAdapter;
+  routingAdapter?: TicketRoutingAdapter;
   triageOptions?: readonly ITicketTriageOption[];
   categoryOptions?: readonly ITicketCategoryOption[];
   assetOptions?: readonly ITicketAssetOption[];
@@ -50,6 +52,7 @@ export interface ITicketWorkflowActionsProps {
 export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   ticket,
   catalogAdapter,
+  routingAdapter,
   triageOptions = [],
   categoryOptions = [],
   assetOptions = [],
@@ -118,7 +121,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
           <ActionButton
             disabled={isExecuting}
             iconName="Contact"
-            label="Phân công chuyên viên"
+            label={ticket.status === "Assigned" ? "Cập nhật phân bổ" : "Phân bổ nhân sự"}
             onClick={() => setActiveAction("assign")}
             variant="full"
           />
@@ -177,6 +180,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       <TicketActionPanel
         assetOptions={assetOptions}
         catalogAdapter={catalogAdapter}
+        routingAdapter={routingAdapter}
         capabilities={capabilities}
         categoryOptions={categoryOptions}
         canAssign={can("canAssign")}

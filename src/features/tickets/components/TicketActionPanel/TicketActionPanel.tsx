@@ -7,6 +7,7 @@ import type { TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketTechnologyOption, ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
+import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
 import type { ITicket } from "../../models/ITicket";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import type {
@@ -43,6 +44,7 @@ export interface ITicketActionPanelProps {
   capabilities?: Readonly<Record<string, boolean>>;
   initialAction?: TicketActionType;
   catalogAdapter?: TicketCatalogAdapter;
+  routingAdapter?: TicketRoutingAdapter;
   severities?: readonly { id: number; code: string; label?: string }[];
   technologies?: readonly ITicketTechnologyOption[];
   ticketTypes?: readonly ITicketTriageOption[];
@@ -91,6 +93,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   capabilities,
   initialAction = "menu",
   catalogAdapter,
+  routingAdapter,
   severities = [],
   technologies = [],
   ticketTypes = [],
@@ -150,7 +153,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   // Load catalog từ SharePoint backend qua catalogAdapter — xử lý async và sync prop tự động
   const catalog = useTicketFormCatalog({
     catalogAdapter,
-    includeTeamMembers: true,
+    includeTeamMembers: false,
     severityOptions: severities,
     priorityOptions,
     activeProjectId: ticket?.supportProjectId,
@@ -168,18 +171,33 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   // Effective ticket types: prop → adapter (Incident/Service Request/etc.) → ticket snapshot
   // KHÔNG dùng triageOptions (SLA policies) làm ticket types
   const effectiveTicketTypes = React.useMemo<readonly ITicketTriageOption[]>(() => {
+    const severityId = ticket?.severityId;
+    const severity = ticket?.severity;
+    const supportProjectId = ticket?.supportProjectId;
+    const ticketType = ticket?.ticketType;
+
     if (ticketTypes.length > 0) return ticketTypes;
-    if (catalog.ticketTypes.length > 0 && ticket?.severityId && ticket.severity && ticket.supportProjectId !== undefined) {
+    if (
+      catalog.ticketTypes.length > 0
+      && severityId !== undefined
+      && severity !== undefined
+      && supportProjectId !== undefined
+    ) {
       return catalog.ticketTypes.map((t) => ({
         key: t.value,
         label: t.label,
-        severityId: ticket.severityId,
-        severity: ticket.severity,
-        supportProjectId: ticket.supportProjectId,
+        severityId,
+        severity,
+        supportProjectId,
       }));
     }
-    if (ticket?.ticketType && ticket.severityId && ticket.severity && ticket.supportProjectId !== undefined) {
-      return [{ key: ticket.ticketType, label: ticket.ticketType, severityId: ticket.severityId, severity: ticket.severity, supportProjectId: ticket.supportProjectId }];
+    if (
+      ticketType
+      && severityId !== undefined
+      && severity !== undefined
+      && supportProjectId !== undefined
+    ) {
+      return [{ key: ticketType, label: ticketType, severityId, severity, supportProjectId }];
     }
     return [];
   }, [ticketTypes, catalog.ticketTypes, ticket?.ticketType, ticket?.severityId, ticket?.severity, ticket?.supportProjectId]);
@@ -198,7 +216,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     if (catalog.supportTeams.length > 0) return catalog.supportTeams;
     return [];
   }, [availableTeams, catalog.supportTeams]);
-  const effectiveTeamMembers = catalog.teamMembers.length > 0 ? catalog.teamMembers : teamMembers;
+  const effectiveTeamMembers = teamMembers;
 
 
 
@@ -244,7 +262,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     && (currentStatusStr === "New" || currentStatusStr === "Triage");
   const effectiveCanAssign = Boolean(onSubmitAssignment || onAssign)
     && allows("canAssign")
-    && (currentStatusStr === "Triage" || (currentStatusStr === "Assigned" && !hasPrimaryAssignee));
+    && (currentStatusStr === "Triage" || currentStatusStr === "Assigned");
   const statusAction = getTicketStatusAction(
     ticket,
     effectiveCapabilities,
@@ -257,7 +275,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
   const panelTitle =
     activeAction === "triage" || activeAction === "assign"
-      ? `Phân loại & Phân công ${ticket.ticketNumber || `#${ticket.id}`}`
+      ? `Phân loại & Phân bổ nhân sự ${ticket.ticketNumber || `#${ticket.id}`}`
       : `Thao tác Ticket ${ticket.ticketNumber || `#${ticket.id}`}`;
 
   // Handler: Triage submit — điều phối lời gọi callback sang parent
@@ -277,14 +295,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           categoryId: Number(values.categoryCode) || 0,
           technologyKey: values.technologyKey,
           ticketType: values.ticketType,
-          assignedTeamId: Number(values.selectedTeamCode) || undefined,
         });
       }
       setSuccessMessage("Đã hoàn tất phân loại Ticket.");
-      if (allows("canAssign")) {
-        setCurrentWizardStep(2);
-        setActiveAction("assign");
-      }
     } catch (err) {
       setError(toTicketUserMessage(err, "Không thể lưu kết quả phân loại."));
       throw err;
@@ -300,10 +313,10 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       } else if (onAssign) {
         await onAssign(ticket.id, String(values.primaryAssigneeId));
       }
-      setSuccessMessage("Đã phân công chuyên viên xử lý thành công.");
+      setSuccessMessage("Đã phân bổ nhân sự xử lý thành công.");
       setCloseAfterSuccess(true);
     } catch (err) {
-      setError(toTicketUserMessage(err, "Không thể phân công chuyên viên."));
+      setError(toTicketUserMessage(err, "Không thể phân bổ nhân sự."));
       throw err;
     }
   };
@@ -387,7 +400,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       )}
       {successMessage && <InlineAlert type="success" message={successMessage} />}
 
-      {/* Stepper điều hướng Phân loại → Phân công */}
+      {/* Stepper điều hướng Phân loại → Phân bổ nhân sự */}
       {(activeAction === "triage" || activeAction === "assign") && (
         <TicketStepperHeader
           currentStep={currentWizardStep}
@@ -429,7 +442,6 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {/* Bước 1: Phân loại Ticket */}
       {activeAction === "triage" && (
         <TicketTriageStep
-          availableTeams={effectiveAvailableTeams}
           canAssign={allows("canAssign")}
           canOverrideSla={canOverrideSla}
           onClose={onClose}
@@ -454,11 +466,12 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         />
       )}
 
-      {/* Bước 2: Phân công Chuyên viên */}
+      {/* Bước 2: Phân bổ nhân sự */}
       {activeAction === "assign" && (
         <TicketAssignmentStep
           availableTeams={effectiveAvailableTeams}
-          proposedTeamId={ticket.assignedTeamId}
+          catalogAdapter={catalogAdapter}
+          routingAdapter={routingAdapter}
           onBackToTriage={() => {
             setCurrentWizardStep(1);
             setActiveAction("triage");

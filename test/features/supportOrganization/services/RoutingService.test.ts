@@ -129,8 +129,8 @@ describe('RoutingService', () => {
         isActive: true,
       });
       await scopeRepo.addScope({
-        teamId: 'team-net-hcm',
-        teamCode: 'TEAM_NET_HCM',
+        teamId: '2',
+        teamCode: 'T002',
         scopeType: 'Customer',
         scopeValueKey: 'CUS-PRIORITY',
         priority: 5,
@@ -142,9 +142,9 @@ describe('RoutingService', () => {
         customerKey: 'CUS-PRIORITY',
       });
 
-      expect(result.suggestedTeam?.teamCode).toBe('TEAM_NET_HCM');
+      expect(result.suggestedTeam?.teamCode).toBe('T002');
       expect(result.rankedTeams.map(team => team.teamCode)).toEqual([
-        'TEAM_NET_HCM',
+        'T002',
         'TEAM_NET_HN',
       ]);
     });
@@ -159,8 +159,8 @@ describe('RoutingService', () => {
         isActive: true,
       });
       await scopeRepo.addScope({
-        teamId: 'team-net-hcm',
-        teamCode: 'TEAM_NET_HCM',
+        teamId: '2',
+        teamCode: 'T002',
         scopeType: 'Default',
         priority: 1,
         isActive: true,
@@ -182,8 +182,8 @@ describe('RoutingService', () => {
         isActive: true,
       });
       await scopeRepo.addScope({
-        teamId: 'team-net-hcm',
-        teamCode: 'TEAM_NET_HCM',
+        teamId: '2',
+        teamCode: 'T002',
         scopeType: 'Default',
         priority: 999,
         isActive: true,
@@ -205,8 +205,8 @@ describe('RoutingService', () => {
         isActive: true,
       });
       await scopeRepo.addScope({
-        teamId: 'team-net-hcm',
-        teamCode: 'TEAM_NET_HCM',
+        teamId: '2',
+        teamCode: 'T002',
         scopeType: 'Default',
         priority: 100,
         isActive: true,
@@ -240,9 +240,9 @@ describe('RoutingService', () => {
 
   describe('getTeamScopes', () => {
     it('should retrieve all scopes for a specific teamId', async () => {
-      const scopes = await routingService.getTeamScopes('team-north');
+      const scopes = await routingService.getTeamScopes('1');
       expect(scopes.length).toBeGreaterThan(0);
-      expect(scopes.every((s: ITeamScope) => s.teamId === 'team-north')).toBe(true);
+      expect(scopes.every((s: ITeamScope) => s.teamId === '1')).toBe(true);
     });
 
     it('should return empty array if team has no scopes', async () => {
@@ -272,10 +272,17 @@ describe('RoutingService', () => {
     });
 
     it('should throw an error when attempting to add a scope that conflicts with another team', async () => {
-      // team-north already has Region: North
+      await scopeRepo.addScope({
+        teamId: '1',
+        teamCode: 'T001',
+        scopeType: 'Region',
+        scopeValueKey: 'North',
+        priority: 10,
+        isActive: true,
+      });
       const conflictingScope: Omit<ITeamScope, 'id'> = {
-        teamId: 'team-south',
-        teamCode: 'TEAM_SOUTH_IPRAN',
+        teamId: '2',
+        teamCode: 'T002',
         scopeType: 'Region',
         scopeValueKey: 'North',
         priority: 10,
@@ -299,12 +306,12 @@ describe('RoutingService', () => {
 
   describe('updateTeamScope', () => {
     it('should update an existing scope correctly', async () => {
-      const updated = await routingService.updateTeamScope('scope-1', {
+      const updated = await routingService.updateTeamScope('scope-t001', {
         priority: 99,
         isActive: false
       });
 
-      expect(updated.id).toBe('scope-1');
+      expect(updated.id).toBe('scope-t001');
       expect(updated.priority).toBe(99);
       expect(updated.isActive).toBe(false);
     });
@@ -314,18 +321,18 @@ describe('RoutingService', () => {
     });
 
     it.each([0, -1, 1.5, 1000])('rejects invalid update priority %s', async (priority) => {
-      await expect(routingService.updateTeamScope('scope-1', { priority }))
+      await expect(routingService.updateTeamScope('scope-t001', { priority }))
         .rejects.toThrow('Độ ưu tiên phải là số nguyên từ 1 đến 999.');
     });
   });
 
   describe('deleteTeamScope', () => {
     it('should delete an existing scope', async () => {
-      const deleted = await routingService.deleteTeamScope('scope-1');
+      const deleted = await routingService.deleteTeamScope('scope-t001');
       expect(deleted).toBe(true);
 
-      const scopes = await routingService.getTeamScopes('team-north');
-      expect(scopes.some((s: ITeamScope) => s.id === 'scope-1')).toBe(false);
+      const scopes = await routingService.getTeamScopes('1');
+      expect(scopes.some((s: ITeamScope) => s.id === 'scope-t001')).toBe(false);
     });
 
     it('should return false when deleting non-existent scope', async () => {
@@ -336,10 +343,17 @@ describe('RoutingService', () => {
 
   describe('validateScopeConflict', () => {
     it('should detect conflict when another team already has the exact same active scope', async () => {
-      // scope-1 in MockRepo: team-north has Region: North
+      await scopeRepo.addScope({
+        teamId: '1',
+        teamCode: 'T001',
+        scopeType: 'Region',
+        scopeValueKey: 'North',
+        priority: 10,
+        isActive: true,
+      });
       const newScope: Omit<ITeamScope, 'id'> = {
-        teamId: 'team-south',
-        teamCode: 'TEAM_SOUTH_IPRAN',
+        teamId: '2',
+        teamCode: 'T002',
         scopeType: 'Region',
         scopeValueKey: 'North',
         priority: 5,
@@ -353,10 +367,10 @@ describe('RoutingService', () => {
 
     it('should not detect conflict when the same team has multiple scopes', async () => {
       const newScope: Omit<ITeamScope, 'id'> = {
-        teamId: 'team-north',
-        teamCode: 'TEAM_NORTH_TSS',
-        scopeType: 'Region',
-        scopeValueKey: 'North',
+        teamId: '1',
+        teamCode: 'T001',
+        scopeType: 'SLA',
+        scopeValueKey: 'SLA-01',
         priority: 5,
         isActive: true
       };
@@ -367,8 +381,8 @@ describe('RoutingService', () => {
 
     it('should not detect conflict if scope is inactive', async () => {
       const newScope: Omit<ITeamScope, 'id'> = {
-        teamId: 'team-south',
-        teamCode: 'TEAM_SOUTH_IPRAN',
+        teamId: '2',
+        teamCode: 'T002',
         scopeType: 'Region',
         scopeValueKey: 'North',
         priority: 5,
