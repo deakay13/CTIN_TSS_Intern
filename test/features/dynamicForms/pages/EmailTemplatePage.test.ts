@@ -42,7 +42,7 @@ const TEMPLATE: IEmailTemplate = {
   scope: { type: "Default" },
   priority: 10,
   subject: "Đóng {{TicketNumber}}",
-  body: "{{ClosureEvidence}}",
+  body: "{{Resolution}}",
 };
 
 const createViewModel = (previewResult: IEmailTemplatePreview) => ({

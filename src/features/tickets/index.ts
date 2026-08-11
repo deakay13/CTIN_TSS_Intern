@@ -82,6 +82,9 @@ export type {
   ITicketEmailTemplateRenderer,
   ITicketEmailTemplateRenderContext,
   ITicketRoutingGateway,
+  ITicketRoutingContext,
+  ITicketRoutingRecommendation,
+  ITicketRoutingTeamMatch,
   ITicketTechnologyOption,
   ITicketSlaGateway,
   IMasterDataSnapshot,
@@ -143,6 +146,7 @@ export {
   type ITicketUiRuntime,
   type ITicketWorkflowCapabilitiesGateway,
 } from "./adapters/TicketUiAdapters";
+export { TicketRoutingAdapter } from "./adapters/TicketRoutingAdapter";
 export { SharePointTicketCatalogGateway } from "./adapters/sharepointAdapter/SharePointTicketCatalogGateway";
 export { SharePointTicketActivityQuery } from "./adapters/sharepointAdapter/SharePointTicketActivityQuery";
 export { SharePointTicketSlaReadGateway } from "./adapters/sharepointAdapter/SharePointTicketSlaReadGateway";
@@ -151,7 +155,6 @@ export { SharePointTicketWorkflowCapabilities } from "./adapters/sharepointAdapt
 export {
   SharePointTicketAccessGateway,
   SharePointTicketMasterDataGateway,
-  SharePointTicketRoutingGateway,
   SharePointTicketSlaGateway,
   SharePointTicketNotificationGateway,
   SharePointTicketAttachmentGateway,

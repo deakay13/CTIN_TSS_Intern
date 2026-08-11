@@ -6,7 +6,6 @@ import type { ITicketTechnologyOption } from "../../contracts/ITicketDependencyG
 import { TicketDataSummaryCard } from "./TicketDataSummaryCard";
 import { TicketTechnicalClassificationForm } from "./TicketTechnicalClassificationForm";
 import { TicketSlaCheckCard } from "./TicketSlaCheckCard";
-import { TicketAdmRoutingCard } from "./TicketAdmRoutingCard";
 import { TicketTriageSuccessView } from "./TicketTriageSuccessView";
 import { useTicketTriageVM, type ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
 import styles from "./TicketActionPanel.module.scss";
@@ -17,7 +16,6 @@ export interface ITicketTriageStepProps {
   technologies: readonly ITicketTechnologyOption[];
   ticketTypes: readonly ITicketTriageOption[];
   priorityOptions?: readonly { value: string; label: string }[];
-  availableTeams: readonly { value: string; label: string }[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode: string;
     policyRevisionLabel: string;
@@ -38,7 +36,6 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   technologies,
   ticketTypes,
   priorityOptions,
-  availableTeams,
   resolveSlaConfiguration,
   slaConfigurationError,
   canAssign = true,
@@ -52,7 +49,6 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
     severities,
     technologies,
     ticketTypes,
-    availableTeams,
     resolveSlaConfiguration,
     slaConfigurationError,
     onSubmitTriage,
@@ -110,18 +106,6 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
         slaName={vm.slaResolution?.policyCode}
         firstResponseTarget={vm.slaResolution ? `${vm.slaResolution.responseMinutes} phút` : undefined}
         resolutionTarget={vm.slaResolution?.resolutionMinutes ? `${vm.slaResolution.resolutionMinutes} phút` : undefined}
-      />
-
-      {/* 4. Đề xuất Định tuyến ADM */}
-      <TicketAdmRoutingCard
-        availableTeams={availableTeams}
-        disabled={vm.isSubmitting}
-        error={vm.errors.selectedTeamCode}
-        onChange={(field, val) => vm.updateField(field, val)}
-        recommendedTeamCode={vm.admRecommendation.teamCode}
-        recommendedTeamName={vm.admRecommendation.teamName}
-        routingOverrideReason={vm.values.routingOverrideReason}
-        selectedTeamCode={vm.values.selectedTeamCode}
       />
 
       {/* Sticky Footer */}

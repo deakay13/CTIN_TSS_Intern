@@ -147,4 +147,72 @@ describe("TicketForm", () => {
       { value: "2", label: "Medium" },
     ]);
   });
+
+  it("does not restart ADM routing when routing state re-renders the Create form", async () => {
+    const catalogAdapter = {
+      loadCustomers: jest.fn().mockResolvedValue([{ id: 20, code: "CUST-01", label: "Customer A" }]),
+      loadProjects: jest.fn().mockResolvedValue([{ id: 10, code: "PRJ-01", label: "Project A", customerId: 20, isActive: true }]),
+      loadDevices: jest.fn().mockResolvedValue([]),
+      loadSeverities: jest.fn().mockResolvedValue([{ id: 2, code: "HIGH", label: "High" }]),
+      loadProjectSlaCoverage: jest.fn().mockResolvedValue({
+        projectId: 10,
+        severities: [{ id: 2, code: "HIGH", level: "High" }],
+        issues: [],
+      }),
+      loadPriorities: jest.fn().mockResolvedValue([{ value: "P2", label: "P2" }]),
+      loadTicketTypes: jest.fn().mockResolvedValue([{ value: "Incident", label: "Incident" }]),
+      loadSupportTeams: jest.fn().mockResolvedValue([]),
+      resolveSlaConfiguration: jest.fn().mockResolvedValue({
+        policyCode: "SLA-01",
+        policyRevisionLabel: "1.0",
+        responseMinutes: 30,
+        resolutionMinutes: 480,
+      }),
+    };
+    const routingAdapter = {
+      suggestTeam: jest.fn().mockResolvedValue({
+        suggestedTeam: {
+          teamId: 7,
+          teamCode: "TEAM-NET",
+          teamName: "Network Support",
+          totalScore: 90,
+          highestPriority: 10,
+          matchReasons: ["Khớp Khách hàng: CUST-01"],
+        },
+        rankedTeams: [],
+        isConflict: false,
+        requiresManualDispatch: false,
+      }),
+    };
+
+    create(React.createElement(TicketForm, {
+      initialValues: {
+        summary: "Routing preview",
+        description: "Verify routing settles",
+        requesterEmail: "requester@ctin.vn",
+        source: "Portal",
+        customerId: 20,
+        supportProjectId: 10,
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+        serial: "",
+      },
+      catalogAdapter: catalogAdapter as any,
+      routingAdapter: routingAdapter as any,
+      onSubmit: jest.fn(),
+    }));
+
+    await act(async () => {
+      for (let index = 0; index < 12; index += 1) await Promise.resolve();
+    });
+
+    expect(routingAdapter.suggestTeam).toHaveBeenCalledTimes(1);
+    expect(routingAdapter.suggestTeam).toHaveBeenCalledWith({
+      customerKey: "CUST-01",
+      projectKey: "PRJ-01",
+      severity: "HIGH",
+      slaKey: "SLA-01",
+    });
+  });
 });

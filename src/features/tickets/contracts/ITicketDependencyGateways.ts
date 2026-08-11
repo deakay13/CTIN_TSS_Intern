@@ -72,6 +72,32 @@ export interface ITicketTechnologyOption {
   readonly label: string;
 }
 
+export interface ITicketRoutingContext {
+  readonly customerKey?: string;
+  readonly projectKey?: string;
+  readonly technologyKey?: string;
+  readonly region?: string;
+  readonly slaKey?: string;
+  readonly severity?: string;
+}
+
+export interface ITicketRoutingTeamMatch {
+  readonly teamId: number;
+  readonly teamCode: string;
+  readonly teamName: string;
+  readonly totalScore: number;
+  readonly highestPriority: number;
+  readonly matchReasons: readonly string[];
+}
+
+export interface ITicketRoutingRecommendation {
+  readonly suggestedTeam?: ITicketRoutingTeamMatch;
+  readonly rankedTeams: readonly ITicketRoutingTeamMatch[];
+  readonly isConflict: boolean;
+  readonly requiresManualDispatch: boolean;
+  readonly conflictReason?: string;
+}
+
 /** Read boundary that applies ticket.read scope in SharePoint before paging. */
 export interface IAuthorizedTicketQueryGateway {
   getReadableById(actor: ITicketActor, ticketId: number): Promise<ITicketReadModel | undefined>;
@@ -123,7 +149,7 @@ export interface ITicketAccessGateway {
 
 export interface ITicketRoutingGateway {
   listActiveTechnologies(): Promise<readonly ITicketTechnologyOption[]>;
-  suggestTeam(input: { projectId: number; severityId: number; ticketType?: string; technologyKey: string }): Promise<number | undefined>;
+  suggestTeam(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation>;
 }
 
 export interface ITicketSlaGateway {

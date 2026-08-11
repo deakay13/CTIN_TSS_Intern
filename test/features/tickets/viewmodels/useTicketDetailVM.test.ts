@@ -33,7 +33,7 @@ describe("useTicketDetailVM", () => {
       loadEvents: jest.fn().mockResolvedValue([createEvent()]),
     };
     const command = jest.fn().mockImplementation(async () => {
-      currentTicket = createTicket({ status: "Resolved", resolutionSummary: "Đã khôi phục kết nối" });
+      currentTicket = createTicket({ status: "Resolved", resolution: "Đã khôi phục kết nối" });
     });
 
     const hook = await renderHook(
@@ -46,7 +46,7 @@ describe("useTicketDetailVM", () => {
     });
 
     expect(hook.getResult().ticket?.status).toBe("Resolved");
-    expect(hook.getResult().ticket?.resolutionSummary).toBe("Đã khôi phục kết nối");
+    expect(hook.getResult().ticket?.resolution).toBe("Đã khôi phục kết nối");
     expect(dataSource.loadTicket).toHaveBeenCalledTimes(2);
     expect(dataSource.loadEvents).toHaveBeenCalledTimes(2);
   });

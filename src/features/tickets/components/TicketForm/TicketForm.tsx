@@ -3,6 +3,8 @@ import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
+import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
+import type { ITicketRoutingContext } from "../../contracts/ITicketDependencyGateways";
 import { TicketAttachmentField } from "./TicketAttachmentField";
 import {
   TicketClassificationFields,
@@ -42,6 +44,7 @@ export interface ITicketFormProps {
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
   catalogAdapter?: TicketCatalogAdapter;
+  routingAdapter?: TicketRoutingAdapter;
   isSubmitting?: boolean;
   canOverrideScope?: boolean;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
@@ -57,6 +60,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   priorityOptions = [],
   ticketTypeOptions,
   catalogAdapter,
+  routingAdapter,
   isSubmitting: externalIsSubmitting = false,
   canOverrideScope = true,
   onSubmit,
@@ -87,6 +91,13 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     [catalogAdapter],
   );
 
+  const resolveRoutingRecommendation = React.useMemo(
+    () => routingAdapter
+      ? (context: ITicketRoutingContext) => routingAdapter.suggestTeam(context)
+      : undefined,
+    [routingAdapter],
+  );
+
   const vm = useTicketFormVM({
     initialValues,
     supportCustomers: catalog.customers,
@@ -96,6 +107,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     priorityOptions: catalog.priorities,
     ticketTypeOptions: catalog.ticketTypes,
     resolveSlaConfiguration,
+    resolveRoutingRecommendation,
     onSubmit,
     onCancel,
   });
@@ -208,7 +220,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
       />
 
       {/* Nhóm 4: Kết quả Hệ thống Xác định */}
-      <TicketSystemResolutionCard resolution={vm.resolution} />
+      <TicketSystemResolutionCard resolution={vm.resolution} onRetryRouting={vm.retryRouting} />
 
       {/* Action bar */}
       <div className={styles.actions}>

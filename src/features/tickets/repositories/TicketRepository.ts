@@ -105,8 +105,9 @@ export default class TicketRepository extends ListRepository implements ITicketR
       slaPolicyId: this.getOptionalNumber(item, TICKET_FIELDS.slaPolicyId),
       sla: this.getOptionalSla(item, TICKET_FIELDS.slaJson),
       assigneeEmail: this.getOptionalString(item, TICKET_FIELDS.assigneeEmail),
-      resolutionSummary: this.getOptionalString(item, TICKET_FIELDS.resolutionSummary),
-      closureEvidence: this.getOptionalString(item, TICKET_FIELDS.closureEvidence),
+      rootCause: this.getOptionalString(item, TICKET_FIELDS.rootCause),
+      workaround: this.getOptionalString(item, TICKET_FIELDS.workaround),
+      resolution: this.getOptionalString(item, TICKET_FIELDS.resolution),
     };
   }
 
@@ -118,8 +119,9 @@ export default class TicketRepository extends ListRepository implements ITicketR
       ["slaPolicyId", TICKET_FIELDS.slaPolicyId],
       ["sla", TICKET_FIELDS.slaJson],
       ["assigneeEmail", TICKET_FIELDS.assigneeEmail],
-      ["resolutionSummary", TICKET_FIELDS.resolutionSummary],
-      ["closureEvidence", TICKET_FIELDS.closureEvidence],
+      ["rootCause", TICKET_FIELDS.rootCause],
+      ["workaround", TICKET_FIELDS.workaround],
+      ["resolution", TICKET_FIELDS.resolution],
     ];
 
     const update = fields.reduce<Record<string, unknown>>((result, [property, field]) => {

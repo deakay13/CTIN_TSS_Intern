@@ -105,7 +105,7 @@ describe("TicketCommandService", () => {
       actor, occurredAt: new Date(), correlationId: "corr-rbac-create", subject: "A", description: "B", source: "Manual",
       requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
     });
-    const triaged = await service.triage({ actor, occurredAt: new Date(), correlationId: "corr-rbac-triage", ticketId: created.value!.id, severityId: 3, technologyKey: "REACTJS", ticketType: "Incident", assignedTeamId: 7, expectedVersion: created.value!.version });
+    const triaged = await service.triage({ actor, occurredAt: new Date(), correlationId: "corr-rbac-triage", ticketId: created.value!.id, severityId: 3, technologyKey: "REACTJS", ticketType: "Incident", expectedVersion: created.value!.version });
     const assigned = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-rbac-assign", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", expectedVersion: triaged.value?.version });
     await service.changeStatus({ actor, occurredAt: new Date(), correlationId: "corr-rbac-status", ticketId: created.value!.id, status: "InProgress", expectedVersion: assigned.value?.version });
 
@@ -118,8 +118,9 @@ describe("TicketCommandService", () => {
     expect(access.actionCalls).not.toContain("ticket.reassign");
   });
 
-  it("keeps a routed Ticket in Triage until a primary assignee is persisted", async () => {
-    const { service } = createService();
+  it("keeps a triaged Ticket unassigned until the assignment command runs", async () => {
+    const { service, routing } = createService();
+    const suggestTeam = jest.spyOn(routing, "suggestTeam");
     const created = await service.create({
       actor, occurredAt: new Date(), correlationId: "corr-triage-state", subject: "A", description: "B", source: "Manual",
       requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
@@ -127,14 +128,15 @@ describe("TicketCommandService", () => {
 
     const triaged = await service.triage({
       actor, occurredAt: new Date(), correlationId: "corr-triage-state-2", ticketId: created.value!.id,
-      severityId: 3, technologyKey: "REACTJS", ticketType: "Incident", assignedTeamId: 7, expectedVersion: created.value!.version,
+      severityId: 3, technologyKey: "REACTJS", ticketType: "Incident", expectedVersion: created.value!.version,
     });
 
     expect(triaged.ok).toBe(true);
     expect(triaged.value?.status).toBe("Triage");
-    expect(triaged.value?.assignedTeamId).toBe(7);
+    expect(triaged.value?.assignedTeamId).toBeUndefined();
     expect(triaged.value?.technologyKey).toBe("REACTJS");
     expect(triaged.value?.primaryAssigneeId).toBeUndefined();
+    expect(suggestTeam).not.toHaveBeenCalled();
   });
 
   it("rejects triage when TechnologyKey is not active in TeamScopes", async () => {
@@ -147,7 +149,7 @@ describe("TicketCommandService", () => {
 
     const result = await service.triage({
       actor, occurredAt: new Date(), correlationId: "corr-tech-triage", ticketId: created.value!.id,
-      severityId: 3, technologyKey: "ANGULAR", ticketType: "Incident", assignedTeamId: 7,
+      severityId: 3, technologyKey: "ANGULAR", ticketType: "Incident",
       expectedVersion: created.value!.version,
     });
 
@@ -163,7 +165,7 @@ describe("TicketCommandService", () => {
     });
     const triaged = await service.triage({
       actor, occurredAt: new Date(), correlationId: "corr-prerequisite-2", ticketId: created.value!.id,
-      severityId: 3, technologyKey: "REACTJS", ticketType: "Incident", assignedTeamId: 7, expectedVersion: created.value!.version,
+      severityId: 3, technologyKey: "REACTJS", ticketType: "Incident", expectedVersion: created.value!.version,
     });
     const incompleteAssignment = await store.update(created.value!.id, {
       status: "Assigned",

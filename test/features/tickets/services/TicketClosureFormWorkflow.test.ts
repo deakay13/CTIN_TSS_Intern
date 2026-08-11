@@ -59,6 +59,87 @@ async function createInProgressTicket(service: TicketCommandService, store: Mock
 }
 
 describe("TicketCommandService closure form contract", () => {
+  it("updates partial resolution content without changing status and records before/after activity", async () => {
+    const { service, store } = createService(createClosureGateway());
+    const ticketId = await createInProgressTicket(service, store);
+
+    const result = await service.updateResolutionContent({
+      actor,
+      occurredAt: new Date("2026-08-11T09:00:00.000Z"),
+      correlationId: "update-resolution-content",
+      ticketId,
+      expectedVersion: "2",
+      rootCause: "Configuration drift",
+    });
+
+    expect(result).toMatchObject({ ok: true, value: { status: "InProgress", rootCause: "Configuration drift" } });
+    expect(store.activities).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "ResolutionContentUpdated", previousValueJson: expect.any(String), newValueJson: expect.any(String) }),
+    ]));
+  });
+
+  it("allows partial content updates while Waiting but rejects a no-op", async () => {
+    const { service, store } = createService(createClosureGateway());
+    const ticketId = await createInProgressTicket(service, store);
+    await store.update(ticketId, { status: "Waiting", waitingReason: "Customer", version: "3" });
+
+    const updated = await service.updateResolutionContent({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "waiting-resolution-content",
+      ticketId,
+      expectedVersion: "3",
+      workaround: "Temporary route",
+    });
+    expect(updated).toMatchObject({ ok: true, value: { status: "Waiting", workaround: "Temporary route" } });
+
+    const unchanged = await service.updateResolutionContent({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "waiting-resolution-noop",
+      ticketId,
+      expectedVersion: updated.value?.version,
+      workaround: "Temporary route",
+    });
+    expect(unchanged).toMatchObject({ ok: false, code: "ValidationFailed" });
+  });
+
+  it("requires Resolution for Resolve and all three fields for Close", async () => {
+    const { service, store } = createService(createClosureGateway());
+    const ticketId = await createInProgressTicket(service, store);
+    const missingResolution = await service.resolve({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "resolve-without-resolution",
+      ticketId,
+      expectedVersion: "2",
+      resolution: "",
+      closureFormResponseId: 50,
+    });
+    expect(missingResolution.ok).toBe(false);
+
+    const resolved = await service.resolve({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "resolve-resolution-only",
+      ticketId,
+      expectedVersion: "2",
+      resolution: "Permanent fix",
+      closureFormResponseId: 50,
+    });
+    expect(resolved.ok).toBe(true);
+
+    const closed = await service.close({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "close-incomplete-content",
+      ticketId,
+      expectedVersion: resolved.value?.version,
+      formResponseId: 51,
+    });
+    expect(closed).toMatchObject({ ok: false, code: "TransitionConflict" });
+  });
+
   it("blocks Resolve when no FRM response ID is supplied", async () => {
     const { service, store } = createService(createClosureGateway());
     const ticketId = await createInProgressTicket(service, store);
@@ -68,7 +149,7 @@ describe("TicketCommandService closure form contract", () => {
       occurredAt: new Date(),
       correlationId: "resolve-missing-response",
       ticketId,
-      resolutionSummary: "Fixed",
+      resolution: "Fixed",
       closureFormResponseId: undefined as unknown as number,
       expectedVersion: "2",
     });
@@ -87,7 +168,7 @@ describe("TicketCommandService closure form contract", () => {
       occurredAt: new Date(),
       correlationId: "resolve-invalid-response",
       ticketId,
-      resolutionSummary: "Fixed",
+      resolution: "Fixed",
       closureFormResponseId: 55,
       expectedVersion: "2",
     });
@@ -108,7 +189,9 @@ describe("TicketCommandService closure form contract", () => {
       occurredAt: new Date(),
       correlationId: "resolve-valid-response",
       ticketId,
-      resolutionSummary: "Fixed",
+      rootCause: "Cause",
+      workaround: "Temporary fix",
+      resolution: "Fixed",
       closureFormResponseId: 55,
       expectedVersion: "2",
     });
@@ -135,7 +218,9 @@ describe("TicketCommandService closure form contract", () => {
     await store.update(ticketId, {
       status: "PendingApproval",
       approvalStatus: "Pending",
-      resolutionSummary: "Fixed",
+      rootCause: "Cause",
+      workaround: "Temporary fix",
+      resolution: "Fixed",
       version: "3",
     });
 
@@ -174,7 +259,9 @@ describe("TicketCommandService closure form contract", () => {
     await store.update(ticketId, {
       status: "PendingApproval",
       approvalStatus: "Pending",
-      resolutionSummary: "Fixed",
+      rootCause: "Cause",
+      workaround: "Temporary fix",
+      resolution: "Fixed",
       version: "3",
     });
     const approved = await service.approveResolution({
@@ -205,7 +292,7 @@ describe("TicketCommandService closure form contract", () => {
       occurredAt: new Date(),
       correlationId: "resolve-mismatched-response",
       ticketId,
-      resolutionSummary: "Fixed",
+      resolution: "Fixed",
       closureFormResponseId: 55,
       expectedVersion: "2",
     });
@@ -222,7 +309,7 @@ describe("TicketCommandService closure form contract", () => {
       const ticketId = await createInProgressTicket(service, store);
       const status = action === "Close" ? "Resolved" : action === "Approve" ? "PendingApproval" : "InProgress";
       const approvalStatus = action === "Approve" ? "Pending" : "NotRequired";
-      await store.update(ticketId, { status, approvalStatus, resolutionSummary: "Fixed", version: "3" });
+      await store.update(ticketId, { status, approvalStatus, rootCause: "Cause", workaround: "Temporary fix", resolution: "Fixed", version: "3" });
       const update = jest.spyOn(store, "update");
       const base = {
         actor,

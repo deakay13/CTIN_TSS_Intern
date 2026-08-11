@@ -2,9 +2,10 @@ import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
-import type { TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketResolutionContent, TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
+import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
 import type { TicketManualMilestone } from "../TicketActionPanel/TicketMilestoneForm";
 
 import type { ITicket } from "../../models/ITicket";
@@ -25,6 +26,7 @@ export interface ITicketWorkflowActionsProps {
   ticket: ITicket;
   availableStatuses: readonly TktStatus[];
   catalogAdapter?: TicketCatalogAdapter;
+  routingAdapter?: TicketRoutingAdapter;
   triageOptions?: readonly ITicketTriageOption[];
   categoryOptions?: readonly ITicketCategoryOption[];
   assetOptions?: readonly ITicketAssetOption[];
@@ -35,8 +37,9 @@ export interface ITicketWorkflowActionsProps {
   onAssign?(assigneeEmail: string): Promise<void> | void;
   onSubmitAssignment?(values: IAssignmentFormValues, expectedVersion?: string): Promise<void> | void;
   onChangeStatus?(status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
-  onResolve?(resolutionSummary: string, rootCauseCode?: string, expectedVersion?: string, closureFormResponseId?: number): Promise<void> | void;
-  onClose?(closureEvidence: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
+  onResolve?(content: ITicketResolutionContent, expectedVersion?: string, closureFormResponseId?: number): Promise<void> | void;
+  onUpdateResolutionContent?(content: ITicketResolutionContent, expectedVersion?: string): Promise<void> | void;
+  onClose?(closureNote: string, content: ITicketResolutionContent, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onApprove?(note?: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onReject?(reason: string, expectedVersion?: string): Promise<void> | void;
   onReopen?(reason: string, expectedVersion?: string): Promise<void> | void;
@@ -50,6 +53,7 @@ export interface ITicketWorkflowActionsProps {
 export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   ticket,
   catalogAdapter,
+  routingAdapter,
   triageOptions = [],
   categoryOptions = [],
   assetOptions = [],
@@ -61,6 +65,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   onSubmitAssignment,
   onChangeStatus,
   onResolve,
+  onUpdateResolutionContent,
   onClose,
   onApprove,
   onReject,
@@ -118,7 +123,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
           <ActionButton
             disabled={isExecuting}
             iconName="Contact"
-            label="Phân công chuyên viên"
+            label={ticket.status === "Assigned" ? "Cập nhật phân bổ" : "Phân bổ nhân sự"}
             onClick={() => setActiveAction("assign")}
             variant="full"
           />
@@ -169,6 +174,9 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         {onWorklog && can("canWorklog") && (
           <ActionButton disabled={isExecuting} iconName="AddNotes" label="Ghi worklog" onClick={() => setActiveAction("worklog")} variant="full" />
         )}
+        {onUpdateResolutionContent && can("canUpdateResolutionContent") && (
+          <ActionButton disabled={isExecuting} iconName="EditNote" label="Cập nhật nội dung xử lý" onClick={() => setActiveAction("resolutionContent")} variant="full" />
+        )}
         {onMilestone && can("canMilestone") && (
           <ActionButton disabled={isExecuting} iconName="Completed" label="Ghi nhận milestone SLA" onClick={() => setActiveAction("milestone")} variant="full" />
         )}
@@ -177,6 +185,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       <TicketActionPanel
         assetOptions={assetOptions}
         catalogAdapter={catalogAdapter}
+        routingAdapter={routingAdapter}
         capabilities={capabilities}
         categoryOptions={categoryOptions}
         canAssign={can("canAssign")}
@@ -194,7 +203,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         isOpen={Boolean(activeAction)}
         onAssign={onAssign ? (_: number | string, assigneeEmail: string) => onAssign(assigneeEmail) : undefined}
         onClose={() => setActiveAction(undefined)}
-        onCloseTicket={onClose ? (_: number | string, closureEvidence: string, expectedVersion?: string, formResponseId?: number) => onClose(closureEvidence, expectedVersion, formResponseId) : undefined}
+        onCloseTicket={onClose ? (_: number | string, closureNote: string, content: ITicketResolutionContent, expectedVersion?: string, formResponseId?: number) => onClose(closureNote, content, expectedVersion, formResponseId) : undefined}
         onApprove={onApprove ? (_: number | string, note?: string, expectedVersion?: string, formResponseId?: number) => onApprove(note, expectedVersion, formResponseId) : undefined}
         onReject={onReject ? (_: number | string, reason: string, expectedVersion?: string) => onReject(reason, expectedVersion) : undefined}
         onReopen={onReopen ? (_: number | string, reason: string, expectedVersion?: string) => onReopen(reason, expectedVersion) : undefined}
@@ -203,7 +212,8 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         onWorklog={onWorklog ? (_: number | string, content: string, durationMinutes: number, expectedVersion?: string) => onWorklog(content, durationMinutes, expectedVersion) : undefined}
         onMilestone={onMilestone ? (_: number | string, milestone: TicketManualMilestone, expectedVersion?: string) => onMilestone(milestone, expectedVersion) : undefined}
         onChangeStatus={onChangeStatus ? (_: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string) => onChangeStatus(status, note, waitingReason, expectedVersion) : undefined}
-        onResolve={onResolve ? (_: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string, closureFormResponseId?: number) => onResolve(summary, rootCauseCode, expectedVersion, closureFormResponseId) : undefined}
+        onResolve={onResolve ? (_: number | string, content: ITicketResolutionContent, expectedVersion?: string, closureFormResponseId?: number) => onResolve(content, expectedVersion, closureFormResponseId) : undefined}
+        onUpdateResolutionContent={onUpdateResolutionContent ? (_: number | string, content: ITicketResolutionContent, expectedVersion?: string) => onUpdateResolutionContent(content, expectedVersion) : undefined}
         closureFormGateway={closureFormGateway}
         onTriage={onTriage ? (_: number | string, selection: ITicketTriageSelection) => onTriage(selection) : undefined}
         onSubmitTriage={onSubmitTriage ? (_: number | string, values: ITriageFormValues, expectedVersion?: string) => onSubmitTriage(values, expectedVersion) : undefined}

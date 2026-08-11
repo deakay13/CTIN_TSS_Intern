@@ -32,7 +32,9 @@ export const TICKET_FIELDS = {
   projectSnapshotJson: "ProjectSnapshotJson",
   deviceSnapshotJson: "DeviceSnapshotJson",
   slaSnapshotJson: "SlaSnapshotJson",
-  resolutionSummary: "ResolutionSummary",
+  rootCause: "RootCause",
+  workaround: "Workaround",
+  resolution: "Resolution",
   // Live SharePoint metadata (2026-08-06) uses the lower-case internal name.
   // The REST write property is the generated `<internalName>Id` lookup key.
   closureFormResponseLookup: "closureFormResponseId",
@@ -52,7 +54,6 @@ export const TICKET_FIELDS = {
   slaPolicyId: "SLADefinitionIdId",
   slaJson: "SlaSnapshotJson",
   assigneeEmail: "PrimaryAssignee",
-  closureEvidence: "ResolutionSummary",
   serial: "SerialNumber",
 } as const;
 

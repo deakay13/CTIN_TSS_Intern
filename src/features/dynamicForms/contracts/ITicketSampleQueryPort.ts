@@ -15,8 +15,9 @@ export interface IFrmTicketSample {
   readonly statusKey: string;
   readonly requesterEmail?: string;
   readonly assigneeEmail?: string;
-  readonly resolutionSummary?: string;
-  readonly closureEvidence?: string;
+  readonly rootCause?: string;
+  readonly workaround?: string;
+  readonly resolution?: string;
 }
 
 export interface ITicketSampleQueryInput {

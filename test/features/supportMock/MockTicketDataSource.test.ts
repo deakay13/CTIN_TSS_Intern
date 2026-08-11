@@ -99,13 +99,13 @@ describe("MockTicketDataSource", () => {
 
     const updated = await source.update(1, {
       status: "Resolved",
-      resolutionSummary: "Recovered",
+      resolution: "Recovered",
     });
     updated.summary = "Caller mutation";
 
     await expect(new MockTicketDataSource(storage, seed).getById(1)).resolves.toMatchObject({
       status: "Resolved",
-      resolutionSummary: "Recovered",
+      resolution: "Recovered",
       summary: "North incident",
     });
   });
@@ -118,7 +118,7 @@ describe("MockTicketDataSource", () => {
       type: "Resolved",
       actor: { email: "north.operator@example.test", displayName: "North operator" },
       occurredAt: new Date("2026-07-22T02:00:00.000Z"),
-      changes: { resolutionSummary: "Recovered" },
+      changes: { resolution: "Recovered" },
     };
 
     await source.append(event);
@@ -128,10 +128,10 @@ describe("MockTicketDataSource", () => {
     expect(events).toHaveLength(2);
     expect(events[1].occurredAt).toEqual(event.occurredAt);
     expect(events[1].occurredAt).toBeInstanceOf(Date);
-    (events[1].changes as Record<string, unknown>).resolutionSummary = "Caller mutation";
+    (events[1].changes as Record<string, unknown>).resolution = "Caller mutation";
     await expect(reloaded.loadEvents(1, northAccess)).resolves.toMatchObject([
       {},
-      { changes: { resolutionSummary: "Recovered" } },
+      { changes: { resolution: "Recovered" } },
     ]);
   });
 
