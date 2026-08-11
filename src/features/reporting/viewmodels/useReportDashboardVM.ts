@@ -54,6 +54,7 @@ export interface IReportDashboardVM {
   apply(): Promise<void>;
   restoreAndApply(query: IReportQuery): Promise<void>;
   retryOptions(): Promise<void>;
+  retryInitialLoad(): Promise<void>;
   reload(): Promise<void>;
   rebuild(): Promise<void>;
   cancel(): void;
@@ -178,6 +179,7 @@ export const useReportDashboardVM = ({
   const loadGenerationRef = React.useRef(0);
   const rebuildGenerationRef = React.useRef(0);
   const optionGenerationRef = React.useRef(0);
+  const autoInitializationStartedRef = React.useRef(false);
   const mountedRef = React.useRef(true);
 
   const setState = React.useCallback((next: IReportDashboardState): void => {
@@ -565,13 +567,34 @@ export const useReportDashboardVM = ({
     }
   }, [applyResult, canLoadData, clearController, createController, restoreAfterCancel, setState]);
 
+  const retryInitialLoad = React.useCallback(async (): Promise<void> => {
+    const initialQuery = appliedQueryRef.current;
+    const expectedLoadGeneration = loadGenerationRef.current + 1;
+
+    await reload();
+
+    const canAutoRebuild = canLoadData &&
+      mountedRef.current &&
+      loadGenerationRef.current === expectedLoadGeneration &&
+      appliedQueryRef.current === initialQuery &&
+      ["ready", "empty", "stale"].indexOf(stateRef.current.state) !== -1;
+    if (!canAutoRebuild) return;
+
+    await rebuild();
+  }, [canLoadData, rebuild, reload]);
+
   const cancel = React.useCallback((): void => {
     rebuildControllerRef.current?.abort();
   }, []);
 
   React.useEffect(() => {
     mountedRef.current = true;
-    void reload();
+    if (!canLoadData) {
+      void reload();
+    } else if (!autoInitializationStartedRef.current) {
+      autoInitializationStartedRef.current = true;
+      void retryInitialLoad();
+    }
     void retryOptions();
     return () => {
       mountedRef.current = false;
@@ -581,7 +604,7 @@ export const useReportDashboardVM = ({
       activeControllersRef.current.forEach((controller) => controller.abort());
       activeControllersRef.current.clear();
     };
-  }, [reload, retryOptions]);
+  }, [canLoadData, reload, retryInitialLoad, retryOptions]);
 
   return {
     query: appliedQuery,
@@ -600,6 +623,7 @@ export const useReportDashboardVM = ({
     apply,
     restoreAndApply,
     retryOptions,
+    retryInitialLoad,
     reload,
     rebuild,
     cancel,

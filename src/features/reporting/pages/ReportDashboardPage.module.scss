@@ -25,6 +25,7 @@
   display: flex;
   gap: 16px;
   justify-content: space-between;
+  flex-wrap: wrap;
 
   h1 {
     color: #0f172a;
@@ -33,6 +34,13 @@
     line-height: 32px;
     margin: 0;
   }
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .toolbarRow {
@@ -253,13 +261,43 @@
   min-width: 0;
 }
 
+.advancedFilterContainer {
+  display: flex;
+  flex-direction: column;
+}
+
 .advancedToggleButton {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  align-self: center;
+  border: none;
+  background: transparent;
+  color: #005a9e;
+  padding: 8px 16px;
+  border-radius: 4px;
+  transition: background-color 200ms ease, transform 100ms cubic-bezier(0.4, 0, 0.2, 1), margin-top 300ms ease;
+  cursor: pointer;
+
+  &:hover {
+    background-color: #f3f2f1;
+    color: #004578;
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+  
   :global(.ms-Button-icon) {
     transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 
-  &.expanded :global(.ms-Button-icon) {
-    transform: rotate(180deg);
+  &.expanded {
+    margin-top: 16px;
+    
+    :global(.ms-Button-icon) {
+      transform: rotate(180deg);
+    }
   }
 }
 
@@ -813,6 +851,124 @@
   }
 }
 
+.reportFilterPanelDrawer {
+  :global(.ms-Panel-main) {
+    border-radius: 12px 0 0 12px;
+  }
+}
 
+.filterPanelContent {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0;
+}
 
+.filterPanelFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 1;
+}
+
+.clearFilterPanelAction,
+.clearFilterPanelAction:global(.ms-Button) {
+  background-color: #ffffff;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+
+  :global(.ms-Button-icon) {
+    color: #dc2626;
+  }
+
+  &:hover {
+    background-color: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+
+    :global(.ms-Button-icon) {
+      color: #b91c1c;
+    }
+  }
+
+  &:active {
+    background-color: #fee2e2;
+    border-color: #f87171;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #ef4444;
+    outline-offset: 2px;
+  }
+}
+
+.phase3ActionShell {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.buttonBadge {
+  align-items: center;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 9999px;
+  color: #1e40af;
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 700;
+  height: 18px;
+  justify-content: center;
+  line-height: 1;
+  margin-left: 6px;
+  min-width: 18px;
+  padding: 0 6px;
+}
+
+.filterTriggerButton,
+.filterTriggerButton:global(.ms-Button) {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #334155;
+  font-weight: 500;
+  min-height: 38px;
+  padding: 0 14px;
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  :global(.ms-Button-icon) {
+    color: #1e40af;
+    font-size: 14px;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    transform: translateY(-1px);
+  }
+
+  &:active:not(:disabled) {
+    background-color: #f1f5f9;
+    transform: translateY(0);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+}
 

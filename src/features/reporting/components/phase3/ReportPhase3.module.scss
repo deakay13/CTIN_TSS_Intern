@@ -4,6 +4,122 @@
   min-width: 0;
 }
 
+.actionBar {
+  align-items: center;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  width: 100%;
+}
+
+.actionButtons {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.actionButton,
+.actionButton:global(.ms-Button) {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #334155;
+  font-weight: 500;
+  min-height: 38px;
+  padding: 0 14px;
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  :global(.ms-Button-icon) {
+    color: #1e40af;
+    font-size: 14px;
+  }
+
+  &:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    transform: translateY(-1px);
+  }
+
+  &:active:not(:disabled) {
+    background: #f1f5f9;
+    transform: translateY(0);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+}
+
+.exportActionButton,
+.exportActionButton:global(.ms-Button),
+.exportActionButton:global(.ms-Button--primary) {
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(30, 64, 175, 0.06);
+  color: #1e40af;
+  font-weight: 600;
+  min-height: 38px;
+  padding: 0 16px;
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  margin-left: 12px; /* Tách biệt nút Xuất báo cáo khỏi nhóm Bộ lọc */
+
+  :global(.ms-Button-icon) {
+    color: #1e40af;
+    font-size: 14px;
+  }
+
+  &:hover:not(:disabled) {
+    background: #eff6ff;
+    border-color: #1e40af;
+    color: #1d4ed8;
+    box-shadow: 0 4px 8px rgba(30, 64, 175, 0.12);
+    transform: translateY(-1px);
+
+    :global(.ms-Button-icon) {
+      color: #1d4ed8;
+    }
+  }
+
+  &:active:not(:disabled) {
+    background: #dbeafe;
+    transform: translateY(0);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
+}
+
+.buttonBadge {
+  align-items: center;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 9999px;
+  color: #1e40af;
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 700;
+  height: 18px;
+  justify-content: center;
+  line-height: 1;
+  margin-left: 6px;
+  min-width: 18px;
+  padding: 0 6px;
+}
+
+.actionDrawer {
+  :global(.ms-Panel-content) {
+    min-width: 0;
+  }
+}
+
 @media (min-width: 1025px) {
   .panel {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -20,6 +136,17 @@
   gap: 12px;
   min-width: 0;
   padding: 20px;
+}
+
+.compactSection {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.compactSection > :global(.ms-Stack) {
+  justify-content: flex-end;
 }
 
 .heading {
@@ -322,6 +449,24 @@
 }
 
 @media (max-width: 768px) {
+  .actionBar,
+  .actionButtons,
+  .actionButton,
+  .exportActionButton {
+    width: 100%;
+  }
+
+  .actionBar,
+  .actionButtons {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .actionButton,
+  .exportActionButton {
+    min-height: 44px;
+  }
+
   .exportSection {
     padding: 12px;
   }

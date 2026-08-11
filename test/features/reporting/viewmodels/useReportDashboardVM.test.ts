@@ -14,7 +14,7 @@ import {
   useReportDashboardVM,
   type IReportDashboardServices,
 } from "../../../../src/features/reporting/viewmodels/useReportDashboardVM";
-import { renderHook } from "../../../helpers/renderHook";
+import { flushPromises, renderHook } from "../../../helpers/renderHook";
 
 class TestAbortSignal {
   public aborted = false;
@@ -155,11 +155,15 @@ const createServices = (
   };
 };
 
-const renderDashboardHook = async (services: IReportDashboardServices) => renderHook(
+const renderDashboardHook = async (
+  services: IReportDashboardServices,
+  canLoadData = true,
+) => renderHook(
   useReportDashboardVM,
   {
     services,
     buildOwnerEmail: "reporter@ctin.vn",
+    canLoadData,
     now: () => new Date("2026-07-31T10:00:00.000Z"),
   },
 );
@@ -181,6 +185,121 @@ describe("useReportDashboardVM", () => {
       appliedQuery: query,
       options,
     });
+    expect(services.rebuild.rebuild).toHaveBeenCalledTimes(1);
+  });
+
+  it("automatically rebuilds the initial ready cache once while retaining cached KPI", async () => {
+    const refreshedMetrics: IReportMetrics = { ...metrics, open: 22 };
+    let finish!: (result: ReportDashboardLoadResult) => void;
+    const pending = new Promise<ReportDashboardLoadResult>((resolve) => { finish = resolve; });
+    const rebuild = jest.fn().mockImplementation((request) => {
+      request.onProgress("load-tickets");
+      return pending;
+    });
+
+    const hook = await renderDashboardHook(createServices(undefined, rebuild));
+
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(rebuild).toHaveBeenCalledWith(expect.objectContaining({
+      query,
+      buildOwnerEmail: "reporter@ctin.vn",
+      signal: expect.any(AbortSignal),
+    }));
+    expect(hook.getResult()).toMatchObject({
+      state: "calculating",
+      metrics,
+      progressLabel: "Đang tải phiếu hỗ trợ...",
+      canCancel: true,
+    });
+
+    await act(async () => {
+      finish(readyWithMetrics(refreshedMetrics));
+      await flushPromises();
+    });
+
+    expect(hook.getResult()).toMatchObject({ state: "ready", metrics: refreshedMetrics });
+  });
+
+  it("automatically rebuilds an initial empty cache without fabricating zero KPI", async () => {
+    const rebuild = jest.fn().mockResolvedValue(ready);
+    const hook = await renderDashboardHook(createServices(
+      jest.fn().mockResolvedValue({ state: "empty" }),
+      rebuild,
+    ));
+
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(rebuild).toHaveBeenCalledWith(expect.objectContaining({ query }));
+    expect(hook.getResult()).toMatchObject({ state: "ready", metrics });
+  });
+
+  it("does not auto-rebuild when another user is already calculating", async () => {
+    const calculating: ReportDashboardLoadResult = {
+      state: "calculating",
+      metrics,
+      record: record("Calculating"),
+    };
+    const rebuild = jest.fn().mockResolvedValue(ready);
+    const hook = await renderDashboardHook(createServices(
+      jest.fn().mockResolvedValue(calculating),
+      rebuild,
+    ));
+
+    expect(rebuild).not.toHaveBeenCalled();
+    expect(hook.getResult()).toMatchObject({ state: "calculating", canCancel: false });
+  });
+
+  it("retries the complete initialization after an initial cache-load error", async () => {
+    const load = jest.fn()
+      .mockRejectedValueOnce(new Error("Lỗi tải dữ liệu"))
+      .mockResolvedValueOnce({ state: "empty" });
+    const rebuild = jest.fn().mockResolvedValue(ready);
+    const hook = await renderDashboardHook(createServices(load, rebuild));
+
+    expect(hook.getResult().state).toBe("error");
+    expect(rebuild).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await hook.getResult().retryInitialLoad();
+      await flushPromises();
+    });
+
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(hook.getResult()).toMatchObject({ state: "ready", metrics });
+  });
+
+  it("does not auto-rebuild when report data is not permitted", async () => {
+    const rebuild = jest.fn().mockResolvedValue(ready);
+    const hook = await renderDashboardHook(createServices(undefined, rebuild), false);
+
+    expect(rebuild).not.toHaveBeenCalled();
+    expect(hook.getResult().state).toBe("empty");
+    expect(hook.getResult().metrics).toBeUndefined();
+  });
+
+  it("does not let an obsolete initial load rebuild after a newer filter Apply", async () => {
+    let finishInitial!: (result: ReportDashboardLoadResult) => void;
+    const initialLoad = new Promise<ReportDashboardLoadResult>((resolve) => { finishInitial = resolve; });
+    const load = jest.fn()
+      .mockReturnValueOnce(initialLoad)
+      .mockResolvedValueOnce(ready);
+    const rebuild = jest.fn().mockResolvedValue(ready);
+    const hook = await renderDashboardHook(createServices(load, rebuild));
+
+    act(() => {
+      hook.getResult().updateDraftFilter({
+        ...hook.getResult().draftQuery.filter,
+        customerCodes: ["CUS-A"],
+      });
+    });
+    await act(async () => { await hook.getResult().apply(); });
+    await act(async () => {
+      finishInitial(ready);
+      await flushPromises();
+    });
+
+    expect(rebuild).not.toHaveBeenCalled();
+    expect(hook.getResult().appliedQuery.filter.customerCodes).toEqual(["CUS-A"]);
   });
 
   it("keeps draft filters separate until Apply loads the selected cache without rebuilding", async () => {
@@ -207,7 +326,7 @@ describe("useReportDashboardVM", () => {
     );
     expect(hook.getResult().appliedQuery.filter.customerCodes).toEqual(["CUS-A"]);
     expect(hook.getResult().displayedQuery.filter.customerCodes).toEqual(["CUS-A"]);
-    expect(services.rebuild.rebuild).not.toHaveBeenCalled();
+    expect(services.rebuild.rebuild).toHaveBeenCalledTimes(1);
   });
 
   it("keeps draft dates separate until Apply loads the selected period", async () => {
@@ -230,7 +349,7 @@ describe("useReportDashboardVM", () => {
       expect.objectContaining({ dateRange }),
       expect.any(AbortSignal),
     );
-    expect(services.rebuild.rebuild).not.toHaveBeenCalled();
+    expect(services.rebuild.rebuild).toHaveBeenCalledTimes(1);
   });
 
   it("restores one sanitized query into draft, applied and displayed state", async () => {
@@ -457,10 +576,12 @@ describe("useReportDashboardVM", () => {
     const pendingRebuild = new Promise<ReportDashboardLoadResult>((resolve) => {
       finishRebuild = resolve;
     });
-    const rebuild = jest.fn().mockImplementation((request) => {
-      rebuildRequest = request;
-      return pendingRebuild;
-    });
+    const rebuild = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockImplementation((request) => {
+        rebuildRequest = request;
+        return pendingRebuild;
+      });
     const services = createServices(undefined, rebuild);
     const resolve = services.filterOptions.resolve as jest.Mock;
     const hook = await renderDashboardHook(services);
@@ -509,10 +630,12 @@ describe("useReportDashboardVM", () => {
     const pendingRebuild = new Promise<ReportDashboardLoadResult>((resolve) => {
       finishRebuild = resolve;
     });
-    const rebuild = jest.fn().mockImplementation((request) => {
-      rebuildRequest = request;
-      return pendingRebuild;
-    });
+    const rebuild = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockImplementation((request) => {
+        rebuildRequest = request;
+        return pendingRebuild;
+      });
     const load = jest.fn()
       .mockResolvedValueOnce(ready)
       .mockResolvedValueOnce(readyWithMetrics(restoredMetrics));
@@ -630,7 +753,9 @@ describe("useReportDashboardVM", () => {
     const load = jest.fn()
       .mockResolvedValueOnce(ready)
       .mockRejectedValueOnce(new Error("REPORT_CACHE_RELOAD_MISSING"));
-    const rebuild = jest.fn().mockResolvedValue(readyWithMetrics(metricsB));
+    const rebuild = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockResolvedValue(readyWithMetrics(metricsB));
     const hook = await renderDashboardHook(createServices(load, rebuild));
 
     act(() => {
@@ -745,10 +870,12 @@ describe("useReportDashboardVM", () => {
     const pendingRebuild = new Promise<ReportDashboardLoadResult>((resolve) => {
       finishRebuild = resolve;
     });
-    const rebuild = jest.fn().mockImplementation((request) => {
-      rebuildRequest = request;
-      return pendingRebuild;
-    });
+    const rebuild = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockImplementation((request) => {
+        rebuildRequest = request;
+        return pendingRebuild;
+      });
     const load = jest.fn()
       .mockResolvedValueOnce(ready)
       .mockResolvedValueOnce(readyWithMetrics(metricsB));
@@ -785,10 +912,12 @@ describe("useReportDashboardVM", () => {
     const pendingRebuild = new Promise<ReportDashboardLoadResult>((resolve) => {
       finishRebuild = resolve;
     });
-    const rebuild = jest.fn().mockImplementation(({ signal }) => {
-      rebuildSignal = signal;
-      return pendingRebuild;
-    });
+    const rebuild = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockImplementation(({ signal }) => {
+        rebuildSignal = signal;
+        return pendingRebuild;
+      });
     const load = jest.fn()
       .mockResolvedValueOnce(ready)
       .mockResolvedValueOnce(readyWithMetrics(reloadedMetrics));
@@ -944,23 +1073,36 @@ describe("useReportDashboardVM", () => {
     expect(hook.getResult().isLoadingOptions).toBe(false);
   });
 
-  it("does not manufacture zero metrics when the cache is empty", async () => {
+  it("does not manufacture zero metrics while an empty cache is rebuilding", async () => {
+    let finish!: (result: ReportDashboardLoadResult) => void;
+    const pending = new Promise<ReportDashboardLoadResult>((resolve) => { finish = resolve; });
+    const rebuild = jest.fn().mockReturnValue(pending);
     const hook = await renderDashboardHook(createServices(
       jest.fn().mockResolvedValue({ state: "empty" }),
+      rebuild,
     ));
 
-    expect(hook.getResult().state).toBe("empty");
+    expect(hook.getResult().state).toBe("calculating");
     expect(hook.getResult().metrics).toBeUndefined();
-    expect(hook.getResult().canRebuild).toBe(true);
+    expect(hook.getResult().canRebuild).toBe(false);
+
+    await act(async () => {
+      finish(ready);
+      await flushPromises();
+    });
+
+    expect(hook.getResult()).toMatchObject({ state: "ready", metrics });
   });
 
   it("rebuilds with the same default query and publishes progress feedback", async () => {
     let finish!: (value: ReportDashboardLoadResult) => void;
     const pending = new Promise<ReportDashboardLoadResult>((resolve) => { finish = resolve; });
-    const rebuild = jest.fn().mockImplementation(async (request) => {
-      request.onProgress("load-tickets");
-      return pending;
-    });
+    const rebuild = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockImplementation(async (request) => {
+        request.onProgress("load-tickets");
+        return pending;
+      });
     const services = createServices(undefined, rebuild);
     const hook = await renderDashboardHook(services);
 
@@ -992,16 +1134,18 @@ describe("useReportDashboardVM", () => {
 
   it("cancels the active rebuild through its AbortController", async () => {
     let receivedSignal: AbortSignal | undefined;
-    const rebuild = jest.fn().mockImplementation(({ signal }) => {
-      receivedSignal = signal;
-      return new Promise<ReportDashboardLoadResult>((_resolve, reject) => {
-        signal?.addEventListener("abort", () => {
-          const error = new Error("Aborted");
-          error.name = "AbortError";
-          reject(error);
+    const rebuild = jest.fn()
+      .mockResolvedValueOnce(ready)
+      .mockImplementation(({ signal }) => {
+        receivedSignal = signal;
+        return new Promise<ReportDashboardLoadResult>((_resolve, reject) => {
+          signal?.addEventListener("abort", () => {
+            const error = new Error("Aborted");
+            error.name = "AbortError";
+            reject(error);
+          });
         });
       });
-    });
     const hook = await renderDashboardHook(createServices(undefined, rebuild));
 
     await act(async () => {
@@ -1025,7 +1169,7 @@ describe("useReportDashboardVM", () => {
     };
     const hook = await renderDashboardHook(createServices(
       undefined,
-      jest.fn().mockResolvedValue(cancelled),
+      jest.fn().mockResolvedValueOnce(ready).mockResolvedValue(cancelled),
     ));
 
     await act(async () => { await hook.getResult().rebuild(); });
@@ -1092,7 +1236,7 @@ describe("useReportDashboardVM", () => {
     expect(optionSignal?.aborted).toBe(true);
   });
 
-  it("aborts an outstanding rebuild directly when its consumer unmounts", async () => {
+  it("aborts an automatic rebuild when its consumer unmounts", async () => {
     let rebuildSignal: AbortSignal | undefined;
     const rebuild = jest.fn().mockImplementation(({ signal }) => {
       rebuildSignal = signal;
@@ -1100,10 +1244,7 @@ describe("useReportDashboardVM", () => {
     });
     const hook = await renderDashboardHook(createServices(undefined, rebuild));
 
-    await act(async () => {
-      void hook.getResult().rebuild();
-      await Promise.resolve();
-    });
+    expect(rebuild).toHaveBeenCalledTimes(1);
     act(() => { hook.unmount(); });
 
     expect(rebuildSignal?.aborted).toBe(true);
@@ -1119,8 +1260,6 @@ describe("useReportDashboardVM", () => {
       undefined,
       jest.fn().mockResolvedValue(calculating),
     ));
-
-    await act(async () => { await hook.getResult().rebuild(); });
 
     expect(hook.getResult()).toMatchObject({
       state: "calculating",

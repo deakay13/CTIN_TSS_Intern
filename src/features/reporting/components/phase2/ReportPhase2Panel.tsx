@@ -145,7 +145,11 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
     )}
     {canSlaRisk && (
       <section className={styles.region} data-report-region="sla-risk" aria-labelledby="report-sla-risk-title">
-        <ReportSectionHeader title="Nguy cơ vi phạm SLA" titleId="report-sla-risk-title" />
+        <ReportSectionHeader
+          title="Nguy cơ vi phạm SLA"
+          titleId="report-sla-risk-title"
+          subtitle="Danh sách các phiếu sắp tới hạn hoặc đã quá hạn SLA."
+        />
         <ReportSlaRiskWidget layoutMode={layoutMode} onOpenTicket={onOpenTicket} onRetry={() => { void vm.retrySlaRisk(); }} state={activeSlaRiskState} onExportSlaRisk={() => { void vm.exportSlaRisk(); }} />
       </section>
     )}
@@ -165,6 +169,7 @@ const ReportWorkloadRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | "op
         onExport={capabilities.can("report.export") ? () => { onRequestExport?.("Workload", query); } : undefined}
         title="Khối lượng công việc"
         titleId="report-workload-title"
+        subtitle="Phân bổ số lượng phiếu theo kỹ thuật viên."
       />
       <ReportWorkloadReport
         isExporting={isExporting}
@@ -191,6 +196,7 @@ const ReportCustomerProjectRegion: React.FC<Pick<IReportPhase2PanelProps, "query
         onExport={capabilities.can("report.export") ? () => { onRequestExport?.("Customer", query); } : undefined}
         title="Khách hàng và dự án"
         titleId="report-customer-project-title"
+        subtitle="Thống kê số lượng phiếu theo từng khách hàng và dự án."
       />
       <ReportCustomerProjectReport
         isExporting={isExporting}

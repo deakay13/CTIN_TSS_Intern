@@ -5,10 +5,11 @@ import {
   PrimaryButton,
   Shimmer,
   ShimmerElementType,
+  ActionButton,
 } from "@fluentui/react";
 import * as React from "react";
 
-import { DateField, MultiSelectDropdown } from "../../../core/ui";
+import { DateField, MultiSelectDropdown, SidePanel } from "../../../core/ui";
 import type { IReportDimensionOption } from "../domain/models/ReportFilterOptions";
 import type { IReportDateRange, IReportFilter } from "../domain/models/ReportQuery";
 import type { IReportDashboardVM } from "../viewmodels/useReportDashboardVM";
@@ -17,6 +18,8 @@ import styles from "../pages/ReportDashboardPage.module.scss";
 
 export interface IReportFilterPanelProps {
   readonly vm: IReportDashboardVM;
+  readonly isOpen: boolean;
+  readonly onDismiss: () => void;
 }
 
 interface IReportDimensionDropdownProps {
@@ -210,7 +213,7 @@ const getQuickPresets = (): readonly IQuickPresetOption[] => {
   ];
 };
 
-export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => {
+export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpen, onDismiss }) => {
   const [isAdvancedExpanded, setIsAdvancedExpanded] = React.useState<boolean>(false);
   const [activePresetKey, setActivePresetKey] = React.useState<QuickDatePresetKey | null>("last30Days");
 
@@ -317,242 +320,252 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
 
   const activeChips = getActiveChips();
   const presets = getQuickPresets();
+  const activePresetLabel = presets.find((p) => p.key === activePresetKey)?.label || "Tùy chỉnh";
+  const fromLabel = formatCalendarDate(queryInstantToCalendarDate(dateRange.fromInclusive, false));
+  const toLabel = formatCalendarDate(queryInstantToCalendarDate(dateRange.toExclusive, true));
 
   return (
-    <section
-      aria-labelledby="report-filter-title"
-      className={styles.filterPanel}
-      data-layout="report-filter-panel"
-      role="region"
-    >
-      <h2 className={styles.sectionTitle} id="report-filter-title">Bộ lọc báo cáo</h2>
-
-      {!optionSnapshot && !optionLoadFailed && (
-        <MessageBar messageBarType={MessageBarType.info} role="status">
-          Đang tải danh mục bộ lọc...
-        </MessageBar>
-      )}
-
-      {optionLoadFailed && (
-        <MessageBar
-          actions={(
+    <SidePanel
+      allowFullscreen
+      headerIcon="Filter"
+      isOpen={isOpen}
+      onClose={onDismiss}
+      title="Bộ lọc báo cáo"
+      width="wide"
+      footer={isOpen ? (
+          <div className={styles.filterPanelFooter}>
             <DefaultButton
-              className={styles.retryAction}
-              disabled={vm.isLoadingOptions}
-              onClick={() => {
-                if (!vm.isLoadingOptions) void vm.retryOptions();
-              }}
-              text={vm.isLoadingOptions ? "Đang tải lại..." : "Tải lại danh mục"}
+              className={styles.clearFilterPanelAction}
+              disabled={activeChips.length === 0}
+              iconProps={{ iconName: "ClearFilter" }}
+              onClick={handleReset}
+              text="Xóa bộ lọc"
             />
-          )}
-          messageBarType={optionSnapshot ? MessageBarType.warning : MessageBarType.error}
-          role={vm.isLoadingOptions ? "status" : "alert"}
-        >
-          Không thể cập nhật đầy đủ danh mục bộ lọc. Bạn có thể tải lại danh mục và thử lại.
-        </MessageBar>
-      )}
-
-      {/* Quick Date Presets Bar - Hàng riêng độc lập */}
-      <div className={styles.quickPresetsBar} role="group" aria-label="Chọn nhanh khoảng thời gian">
-        {presets.map((preset) => {
-          const isActive = activePresetKey === preset.key;
-          return (
-            <button
-              key={preset.key}
-              type="button"
-              className={`${styles.presetChip} ${isActive ? styles.activePreset : ""}`}
-              onClick={() => applyPreset(preset)}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Primary Filters Grid - 4 Cột gióng hàng tuyệt đối */}
-      <div className={styles.filterGrid}>
-        <DateField
-          label="Từ ngày"
-          value={formatCalendarDate(queryInstantToCalendarDate(dateRange.fromInclusive, false))}
-          onChange={(valStr: string) => {
-            const parsed = parseFormattedDateToCalendarDate(valStr);
-            if (parsed) updateDate("fromInclusive", parsed);
-          }}
-        />
-        <DateField
-          label="Đến ngày"
-          value={formatCalendarDate(queryInstantToCalendarDate(dateRange.toExclusive, true))}
-          onChange={(valStr: string) => {
-            const parsed = parseFormattedDateToCalendarDate(valStr);
-            if (parsed) updateDate("toExclusive", parsed);
-          }}
-        />
-        <ReportDimensionDropdown
-          disabled={!optionSnapshot || !!vm.optionErrors.customers}
-          error={vm.optionErrors.customers}
-          field="customerCodes"
-          group="customer"
-          label="Khách hàng"
-          onChange={updateFilter}
-          options={optionSnapshot?.customers || []}
-          selectedKeys={filter.customerCodes}
-        />
-        <ReportDimensionDropdown
-          disabled={!optionSnapshot || !!vm.optionErrors.projects}
-          error={vm.optionErrors.projects}
-          field="projectCodes"
-          group="project"
-          label="Dự án"
-          onChange={updateFilter}
-          options={projects}
-          selectedKeys={filter.projectCodes}
-        />
-      </div>
-
-      {dateRangeError && (
-        <MessageBar
-          id="report-filter-time-error"
-          messageBarType={MessageBarType.error}
-          role="alert"
-        >
-          {dateRangeError}
-        </MessageBar>
-      )}
-
-      {/* Collapsible Advanced Filters Section */}
-      <div
-        id="advanced-filter-grid"
-        className={`${styles.advancedSection} ${isAdvancedExpanded ? styles.expanded : styles.collapsed}`}
-        aria-hidden={!isAdvancedExpanded}
+            <PrimaryButton
+              className={styles.applyAction}
+              disabled={!rangeIsValid || !optionSnapshot || vm.isApplying}
+              iconProps={{ iconName: "Filter" }}
+              onClick={() => {
+                void vm.apply();
+                onDismiss();
+              }}
+              text={vm.isApplying ? "Đang áp dụng..." : "Áp dụng"}
+            />
+          </div>
+        ) : undefined}
       >
-        <div className={styles.filterGrid}>
-          <ReportDimensionDropdown
-            disabled={!optionSnapshot || !!vm.optionErrors.regions}
-            error={vm.optionErrors.regions}
-            field="regionKeys"
-            group="region"
-            label="Khu vực"
-            onChange={updateFilter}
-            options={optionSnapshot?.regions || []}
-            selectedKeys={filter.regionKeys}
-          />
-          <ReportDimensionDropdown
-            disabled={!optionSnapshot || !!vm.optionErrors.teams}
-            error={vm.optionErrors.teams}
-            field="teamKeys"
-            group="team"
-            label="Nhóm hỗ trợ"
-            onChange={updateFilter}
-            options={optionSnapshot?.teams || []}
-            selectedKeys={filter.teamKeys}
-          />
-          <ReportDimensionDropdown
-            disabled={!optionSnapshot || !!vm.optionErrors.assignees}
-            error={vm.optionErrors.assignees}
-            field="assigneeEmails"
-            group="assignee"
-            label="Nhân sự phụ trách"
-            onChange={updateFilter}
-            options={assignees}
-            selectedKeys={filter.assigneeEmails}
-          />
-          <ReportDimensionDropdown
-            disabled={!optionSnapshot || !!vm.optionErrors.ticketTypes}
-            error={vm.optionErrors.ticketTypes}
-            field="ticketTypeKeys"
-            group="ticket-type"
-            label="Loại phiếu"
-            onChange={updateFilter}
-            options={optionSnapshot?.ticketTypes || []}
-            selectedKeys={filter.ticketTypeKeys}
-          />
-          <ReportDimensionDropdown
-            disabled={!optionSnapshot || !!vm.optionErrors.severities}
-            error={vm.optionErrors.severities}
-            field="severityKeys"
-            group="severity"
-            label="Mức độ nghiêm trọng"
-            onChange={updateFilter}
-            options={optionSnapshot?.severities || []}
-            selectedKeys={filter.severityKeys}
-          />
-          <ReportDimensionDropdown
-            disabled={!optionSnapshot || !!vm.optionErrors.statuses}
-            error={vm.optionErrors.statuses}
-            field="statusKeys"
-            group="status"
-            label="Trạng thái"
-            onChange={updateFilter}
-            options={optionSnapshot?.statuses || []}
-            selectedKeys={filter.statusKeys}
-          />
-          <ReportDimensionDropdown
-            disabled={!optionSnapshot || !!vm.optionErrors.slaStatuses}
-            error={vm.optionErrors.slaStatuses}
-            field="slaStatusKeys"
-            group="sla-status"
-            label="Trạng thái SLA"
-            onChange={updateFilter}
-            options={optionSnapshot?.slaStatuses || []}
-            selectedKeys={filter.slaStatusKeys}
-          />
-        </div>
-      </div>
+        <div className={styles.filterPanelContent} aria-describedby={dateRangeError ? "report-filter-time-error" : undefined}>
+          {!optionSnapshot && !optionLoadFailed && (
+            <MessageBar messageBarType={MessageBarType.info} role="status">
+              Đang tải danh mục bộ lọc...
+            </MessageBar>
+          )}
 
-      {/* Active Filter Chips Bar */}
-      {activeChips.length > 0 && (
-        <div className={styles.activeChipsBar} aria-label="Đang lọc theo">
-          <span className={styles.activeChipLabel}>Đang chọn ({activeChips.length}):</span>
-          {activeChips.map((chip) => (
-            <span key={`${chip.field}-${chip.key}`} className={styles.activeChip}>
-              {chip.label}
-              <button
-                type="button"
-                aria-label={`Xóa tiêu chí ${chip.label}`}
-                onClick={() => removeFilterItem(chip.field, chip.key)}
-              >
-                &times;
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
+          {optionLoadFailed && (
+            <MessageBar
+              actions={(
+                <DefaultButton
+                  className={styles.retryAction}
+                  disabled={vm.isLoadingOptions}
+                  onClick={() => {
+                    if (!vm.isLoadingOptions) void vm.retryOptions();
+                  }}
+                  text={vm.isLoadingOptions ? "Đang tải lại..." : "Tải lại danh mục"}
+                />
+              )}
+              messageBarType={optionSnapshot ? MessageBarType.warning : MessageBarType.error}
+              role={vm.isLoadingOptions ? "status" : "alert"}
+            >
+              Không thể cập nhật đầy đủ danh mục bộ lọc. Bạn có thể tải lại danh mục và thử lại.
+            </MessageBar>
+          )}
 
-      {/* Footer Actions Bar */}
-      <div aria-live="polite" className={styles.filterActions}>
-        <div className={styles.filterActionsLeft}>
-          <DefaultButton
-            className={`${styles.advancedToggleButton} ${isAdvancedExpanded ? styles.expanded : ""}`}
-            aria-controls="advanced-filter-grid"
-            aria-expanded={isAdvancedExpanded}
-            iconProps={{ iconName: "ChevronDown" }}
-            onClick={() => setIsAdvancedExpanded(!isAdvancedExpanded)}
-          >
-            Bộ lọc nâng cao
-            {advancedFilterCount > 0 && (
-              <span className={styles.advancedBadge}>{advancedFilterCount}</span>
-            )}
-          </DefaultButton>
+          {/* Quick Date Presets Bar - Hàng riêng độc lập */}
+          <div className={styles.quickPresetsBar} role="group" aria-label="Chọn nhanh khoảng thời gian">
+            {presets.map((preset) => {
+              const isActive = activePresetKey === preset.key;
+              return (
+                <button
+                  key={preset.key}
+                  type="button"
+                  className={`${styles.presetChip} ${isActive ? styles.activePreset : ""}`}
+                  onClick={() => applyPreset(preset)}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
 
-          <DefaultButton
-            className={styles.clearFilterAction}
-            iconProps={{ iconName: "ClearFilter" }}
-            onClick={handleReset}
-            text="Xóa bộ lọc"
-          />
-        </div>
+          {/* Primary Filters Grid - 4 Cột gióng hàng tuyệt đối */}
+          <div className={styles.filterGrid}>
+            <DateField
+              label="Từ ngày"
+              value={formatCalendarDate(queryInstantToCalendarDate(dateRange.fromInclusive, false))}
+              onChange={(valStr: string) => {
+                const parsed = parseFormattedDateToCalendarDate(valStr);
+                if (parsed) updateDate("fromInclusive", parsed);
+              }}
+            />
+            <DateField
+              label="Đến ngày"
+              value={formatCalendarDate(queryInstantToCalendarDate(dateRange.toExclusive, true))}
+              onChange={(valStr: string) => {
+                const parsed = parseFormattedDateToCalendarDate(valStr);
+                if (parsed) updateDate("toExclusive", parsed);
+              }}
+            />
+            <ReportDimensionDropdown
+              disabled={!optionSnapshot || !!vm.optionErrors.customers}
+              error={vm.optionErrors.customers}
+              field="customerCodes"
+              group="customer"
+              label="Khách hàng"
+              onChange={updateFilter}
+              options={optionSnapshot?.customers || []}
+              selectedKeys={filter.customerCodes}
+            />
+            <ReportDimensionDropdown
+              disabled={!optionSnapshot || !!vm.optionErrors.projects}
+              error={vm.optionErrors.projects}
+              field="projectCodes"
+              group="project"
+              label="Dự án"
+              onChange={updateFilter}
+              options={projects}
+              selectedKeys={filter.projectCodes}
+            />
+          </div>
 
-        <div className={styles.filterActionsRight}>
-          <PrimaryButton
-            className={styles.applyAction}
-            disabled={!rangeIsValid || !optionSnapshot || vm.isApplying}
-            iconProps={{ iconName: "Filter" }}
-            onClick={() => { void vm.apply(); }}
-            text={vm.isApplying ? "Đang áp dụng..." : "Áp dụng"}
-          />
+          {dateRangeError && (
+            <MessageBar
+              id="report-filter-time-error"
+              messageBarType={MessageBarType.error}
+              role="alert"
+            >
+              {dateRangeError}
+            </MessageBar>
+          )}
+
+          {/* Collapsible Advanced Filters Section */}
+          <div className={styles.advancedFilterContainer}>
+            <div
+              id="advanced-filter-grid"
+              className={`${styles.advancedSection} ${isAdvancedExpanded ? styles.expanded : styles.collapsed}`}
+              aria-hidden={!isAdvancedExpanded}
+            >
+              <div className={styles.filterPanelContent}>
+                <div className={styles.filterGrid}>
+                <ReportDimensionDropdown
+                  disabled={!optionSnapshot || !!vm.optionErrors.regions}
+                  error={vm.optionErrors.regions}
+                  field="regionKeys"
+                  group="region"
+                  label="Khu vực"
+                  onChange={updateFilter}
+                  options={optionSnapshot?.regions || []}
+                  selectedKeys={filter.regionKeys}
+                />
+                <ReportDimensionDropdown
+                  disabled={!optionSnapshot || !!vm.optionErrors.teams}
+                  error={vm.optionErrors.teams}
+                  field="teamKeys"
+                  group="team"
+                  label="Nhóm hỗ trợ"
+                  onChange={updateFilter}
+                  options={optionSnapshot?.teams || []}
+                  selectedKeys={filter.teamKeys}
+                />
+                <ReportDimensionDropdown
+                  disabled={!optionSnapshot || !!vm.optionErrors.assignees}
+                  error={vm.optionErrors.assignees}
+                  field="assigneeEmails"
+                  group="assignee"
+                  label="Người hỗ trợ"
+                  onChange={updateFilter}
+                  options={assignees}
+                  selectedKeys={filter.assigneeEmails}
+                />
+              </div>
+              <div className={styles.filterGrid}>
+                <ReportDimensionDropdown
+                  disabled={!optionSnapshot || !!vm.optionErrors.ticketTypes}
+                  error={vm.optionErrors.ticketTypes}
+                  field="ticketTypeKeys"
+                  group="ticketType"
+                  label="Loại ticket"
+                  onChange={updateFilter}
+                  options={optionSnapshot?.ticketTypes || []}
+                  selectedKeys={filter.ticketTypeKeys}
+                />
+                <ReportDimensionDropdown
+                  disabled={!optionSnapshot || !!vm.optionErrors.severities}
+                  error={vm.optionErrors.severities}
+                  field="severityKeys"
+                  group="severity"
+                  label="Độ nghiêm trọng"
+                  onChange={updateFilter}
+                  options={optionSnapshot?.severities || []}
+                  selectedKeys={filter.severityKeys}
+                />
+                <ReportDimensionDropdown
+                  disabled={!optionSnapshot || !!vm.optionErrors.statuses}
+                  error={vm.optionErrors.statuses}
+                  field="statusKeys"
+                  group="status"
+                  label="Trạng thái xử lý"
+                  onChange={updateFilter}
+                  options={optionSnapshot?.statuses || []}
+                  selectedKeys={filter.statusKeys}
+                />
+                <ReportDimensionDropdown
+                  disabled={!optionSnapshot || !!vm.optionErrors.slaStatuses}
+                  error={vm.optionErrors.slaStatuses}
+                  field="slaStatusKeys"
+                  group="slaStatus"
+                  label="Trạng thái SLA"
+                  onChange={updateFilter}
+                    options={optionSnapshot?.slaStatuses || []}
+                    selectedKeys={filter.slaStatusKeys}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <ActionButton
+              className={`${styles.advancedToggleButton} ${isAdvancedExpanded ? styles.expanded : ""}`}
+              aria-controls="advanced-filter-grid"
+              aria-expanded={isAdvancedExpanded}
+              iconProps={{ iconName: "ChevronDown" }}
+              onClick={() => setIsAdvancedExpanded(!isAdvancedExpanded)}
+            >
+              Bộ lọc nâng cao
+              {advancedFilterCount > 0 && (
+                <span className={styles.advancedBadge}>{advancedFilterCount}</span>
+              )}
+            </ActionButton>
+          </div>
+
+          {/* Active Filter Chips Bar */}
+          {activeChips.length > 0 && (
+            <div className={styles.activeChipsBar} aria-label="Đang lọc theo">
+              <span className={styles.activeChipLabel}>Đang chọn ({activeChips.length}):</span>
+              {activeChips.map((chip) => (
+                <span key={`${chip.field}-${chip.key}`} className={styles.activeChip}>
+                  {chip.label}
+                  <button
+                    type="button"
+                    aria-label={`Xóa tiêu chí ${chip.label}`}
+                    onClick={() => removeFilterItem(chip.field, chip.key)}
+                  >
+                    &times;
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
-      </div>
-    </section>
+    </SidePanel>
   );
 };
 

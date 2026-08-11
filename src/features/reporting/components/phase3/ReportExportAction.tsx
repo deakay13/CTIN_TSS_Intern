@@ -20,6 +20,7 @@ export interface IReportExportActionProps {
   readonly vm: IReportExportVM;
   readonly options: IReportFilterOptionSnapshot;
   readonly viewportWidth?: number;
+  readonly compact?: boolean;
   onFormatChange(format: ReportExportFormat): void;
 }
 
@@ -46,13 +47,18 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
   vm,
   options,
   viewportWidth,
+  compact = false,
   onFormatChange,
 }) => {
   const layoutMode = getReportPhase3LayoutMode(useReportPhase3ViewportWidth(viewportWidth));
   const isBusy = vm.state === "counting" || vm.state === "exporting";
   const statusMessage = getStatusMessage(vm);
   return (
-    <section className={styles.exportSection} aria-labelledby="report-export-title">
+    <section
+      aria-label={compact ? "Tùy chọn xuất báo cáo" : undefined}
+      aria-labelledby={compact ? undefined : "report-export-title"}
+      className={`${styles.exportSection} ${compact ? styles.compactSection : ""}`}
+    >
       <Stack
         data-responsive-actions="header"
         horizontal={layoutMode !== "mobile"}
@@ -61,7 +67,7 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
         verticalAlign="center"
         wrap={layoutMode === "tablet"}
       >
-        <h2 id="report-export-title" className={styles.heading}>Xuất báo cáo</h2>
+        {!compact && <h2 id="report-export-title" className={styles.heading}>Xuất báo cáo</h2>}
         <PrimaryButton
           className={styles.primaryActionButton}
           disabled={isBusy}

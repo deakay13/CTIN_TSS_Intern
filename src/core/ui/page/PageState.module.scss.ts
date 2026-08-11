@@ -1,12 +1,14 @@
 
 require("./PageState.module.css");
 const styles = {
-  state: 'state_cd731bd4',
-  stateIcon: 'stateIcon_cd731bd4',
-  loading: 'loading_cd731bd4',
-  empty: 'empty_cd731bd4',
-  error: 'error_cd731bd4',
-  actionButton: 'actionButton_cd731bd4'
+  state: 'state_3c691530',
+  empty: 'empty_3c691530',
+  loading: 'loading_3c691530',
+  iconContainer: 'iconContainer_3c691530',
+  error: 'error_3c691530',
+  stateIcon: 'stateIcon_3c691530',
+  message: 'message_3c691530',
+  actionButton: 'actionButton_3c691530'
 };
 
 export default styles;
