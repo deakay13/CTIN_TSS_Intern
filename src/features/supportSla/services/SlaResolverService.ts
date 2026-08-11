@@ -1,4 +1,7 @@
-import type { IBusinessCalendar } from "../models/IBusinessCalendar";
+import {
+  BUSINESS_CALENDAR_STATUSES,
+  type IBusinessCalendar,
+} from "../models/IBusinessCalendar";
 import type { ISlaProjectSlaMapping, ISlaResolutionResult } from "../models/ISlaMapping";
 import type { ISlaPolicyAdministrationRecord } from "../models/ISlaPolicyAdministration";
 import type { TicketSeverity } from "@features/supportCore";
@@ -7,17 +10,52 @@ import { isSlaEffectiveAt } from "./SlaEffectivePeriodPolicy";
 export default class SlaResolverService {
   public validateCalendar(calendar: IBusinessCalendar): void {
     if (!calendar.code.trim() || !calendar.name.trim() || !calendar.timeZone.trim()) throw new Error("Calendar code, name and timezone are required.");
+    if (calendar.status && !BUSINESS_CALENDAR_STATUSES.includes(calendar.status)) {
+      throw new Error("Calendar status must be Draft, Published or Archived.");
+    }
+    if (calendar.status === "Published" && calendar.workingPeriods.length === 0) {
+      throw new Error("A Published business calendar must have at least one working period.");
+    }
     const holidays = new Set<string>();
-    calendar.holidays.forEach((holiday) => { if (holidays.has(holiday.date)) throw new Error("Calendar cannot contain duplicate holidays."); holidays.add(holiday.date); });
+    calendar.holidays.forEach((holiday) => {
+      if (!holiday.date.trim()) throw new Error("Calendar holiday date is required.");
+      if (holidays.has(holiday.date)) throw new Error("Calendar cannot contain duplicate holidays.");
+      holidays.add(holiday.date);
+    });
     const specialWorkdays = new Set<string>();
     (calendar.specialWorkdays || []).forEach((day) => {
+      if (!day.date.trim()) throw new Error("Calendar special-workday date is required.");
       if (specialWorkdays.has(day.date) || holidays.has(day.date)) {
         throw new Error("Calendar cannot contain duplicate holiday/special-workday dates.");
       }
       specialWorkdays.add(day.date);
     });
-    const periods = calendar.workingPeriods.slice().sort((a, b) => a.weekday.localeCompare(b.weekday) || a.startMinuteOfDay - b.startMinuteOfDay);
-    periods.forEach((period, index) => { if (period.startMinuteOfDay < 0 || period.endMinuteOfDay > 1440 || period.startMinuteOfDay >= period.endMinuteOfDay) throw new Error("Calendar working period is invalid."); const previous = periods[index - 1]; if (previous && previous.weekday === period.weekday && previous.endMinuteOfDay > period.startMinuteOfDay) throw new Error("Calendar working periods cannot overlap."); });
+    const periods = calendar.workingPeriods.slice().sort((a, b) =>
+      a.weekday.localeCompare(b.weekday) ||
+      a.startMinuteOfDay - b.startMinuteOfDay ||
+      a.endMinuteOfDay - b.endMinuteOfDay);
+    const periodOrders = new Set<string>();
+    periods.forEach((period, index) => {
+      if (!Number.isInteger(period.startMinuteOfDay) ||
+        !Number.isInteger(period.endMinuteOfDay) ||
+        period.startMinuteOfDay < 0 ||
+        period.endMinuteOfDay > 1440 ||
+        period.startMinuteOfDay >= period.endMinuteOfDay) {
+        throw new Error("Calendar working period is invalid.");
+      }
+      if (period.periodOrder !== undefined) {
+        if (!Number.isInteger(period.periodOrder) || period.periodOrder <= 0) {
+          throw new Error("Calendar working period order is invalid.");
+        }
+        const orderKey = `${period.weekday}|${period.periodOrder}`;
+        if (periodOrders.has(orderKey)) throw new Error("Calendar working period orders must be unique per weekday.");
+        periodOrders.add(orderKey);
+      }
+      const previous = periods[index - 1];
+      if (previous && previous.weekday === period.weekday && previous.endMinuteOfDay > period.startMinuteOfDay) {
+        throw new Error("Calendar working periods cannot overlap.");
+      }
+    });
   }
 
   public resolve(projectId: number, severity: TicketSeverity, asOf: Date, policies: readonly ISlaPolicyAdministrationRecord[], mappings: readonly ISlaProjectSlaMapping[], priority?: number, _ticketType?: string, projectDefaultPolicyId?: number): ISlaResolutionResult {

@@ -1,22 +1,22 @@
 import * as React from "react";
 
 import { ActionButton, DeleteButton } from "@core/ui/buttons";
-import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
 import TimeField from "@core/ui/TimeField/TimeField";
 
-import type {
-  BusinessWeekday,
-  IBusinessCalendar,
+import {
+  BUSINESS_CALENDAR_STATUSES,
+  BUSINESS_WEEKDAYS,
+  type BusinessCalendarStatus,
+  type BusinessWeekday,
+  type IBusinessCalendar,
+  type IBusinessCalendarHoliday,
+  type IBusinessWorkingPeriod,
 } from "../../models/IBusinessCalendar";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
-import { SlaReviewGrid } from "../flow/SlaReviewGrid";
+import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import styles from "./SlaForms.module.scss";
 
-const WEEKDAYS: readonly BusinessWeekday[] = [
-  "Monday", "Tuesday", "Wednesday", "Thursday",
-  "Friday", "Saturday", "Sunday",
-];
 const WEEKDAY_LABEL: Record<BusinessWeekday, string> = {
   Monday: "Thứ 2",
   Tuesday: "Thứ 3",
@@ -27,17 +27,32 @@ const WEEKDAY_LABEL: Record<BusinessWeekday, string> = {
   Sunday: "Chủ nhật",
 };
 const TIMEZONE_OPTIONS = [
-  "Asia/Ho_Chi_Minh", "UTC", "Asia/Singapore",
+  "Asia/Ho_Chi_Minh",
+  "UTC",
+  "Asia/Singapore",
 ].map((value) => ({ value, label: value }));
+const STATUS_OPTIONS = BUSINESS_CALENDAR_STATUSES.map((value) => ({
+  value,
+  label: slaCatalogStatusLabel(value),
+}));
+
+const defaultPeriods = (): IBusinessWorkingPeriod[] =>
+  BUSINESS_WEEKDAYS.slice(0, 5).map((weekday) => ({
+    weekday,
+    startMinuteOfDay: 8 * 60,
+    endMinuteOfDay: 17 * 60,
+  }));
 
 const emptyCalendar = (): IBusinessCalendar => ({
   id: 0,
   code: "",
   name: "",
   timeZone: "Asia/Ho_Chi_Minh",
-  workingPeriods: [],
+  workingPeriods: defaultPeriods(),
   holidays: [],
-  isActive: true,
+  specialWorkdays: [],
+  status: "Draft",
+  isActive: false,
 });
 
 const timeToMinute = (value: string): number => {
@@ -47,66 +62,112 @@ const timeToMinute = (value: string): number => {
 const minuteToTime = (value: number): string =>
   `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
+const statusOf = (calendar: IBusinessCalendar): BusinessCalendarStatus =>
+  calendar.status || (calendar.isActive ? "Published" : "Draft");
+
+const dayEntries = (
+  calendar: IBusinessCalendar,
+): readonly (IBusinessCalendarHoliday & { dayType: "Holiday" | "SpecialWorkday" })[] => [
+  ...calendar.holidays.map((holiday) => ({ ...holiday, dayType: "Holiday" as const })),
+  ...(calendar.specialWorkdays || []).map((holiday) => ({ ...holiday, dayType: "SpecialWorkday" as const })),
+];
+
 export const BusinessCalendarFlow: React.FC<{
   open: boolean;
   seed?: IBusinessCalendar;
   onCancel: () => void;
   onSave: (calendar: IBusinessCalendar) => Promise<boolean>;
 }> = ({ open, seed, onCancel, onSave }) => {
-  const [step, setStep] = React.useState(0);
-  const [calendar, setCalendar] =
-    React.useState<IBusinessCalendar>(emptyCalendar);
-  const [days, setDays] = React.useState<readonly BusinessWeekday[]>([
-    "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
-  ]);
-  const [start, setStart] = React.useState("08:00");
-  const [end, setEnd] = React.useState("17:00");
-  const [holidayDate, setHolidayDate] = React.useState("");
-  const [holidayName, setHolidayName] = React.useState("");
+  const [calendar, setCalendar] = React.useState<IBusinessCalendar>(emptyCalendar);
+  const [periods, setPeriods] = React.useState<readonly IBusinessWorkingPeriod[]>(defaultPeriods());
+  const [periodWeekday, setPeriodWeekday] = React.useState<BusinessWeekday>("Monday");
+  const [periodStart, setPeriodStart] = React.useState("08:00");
+  const [periodEnd, setPeriodEnd] = React.useState("17:00");
+  const [periodError, setPeriodError] = React.useState<string>();
+  const [dayType, setDayType] = React.useState<"Holiday" | "SpecialWorkday">("Holiday");
+  const [dayDate, setDayDate] = React.useState("");
+  const [dayName, setDayName] = React.useState("");
+  const [dayError, setDayError] = React.useState<string>();
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) return;
-    const periods = seed?.workingPeriods || [];
-    setCalendar(seed ? { ...seed } : emptyCalendar());
-    setDays(periods.length
-      ? periods.map((period) => period.weekday)
-      : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
-    setStart(periods.length
-      ? minuteToTime(periods[0].startMinuteOfDay)
-      : "08:00");
-    setEnd(periods.length
-      ? minuteToTime(periods[0].endMinuteOfDay)
-      : "17:00");
-    setHolidayDate("");
-    setHolidayName("");
-    setStep(0);
+    const source = seed ? { ...seed, status: statusOf(seed) } : emptyCalendar();
+    const sourcePeriods = source.workingPeriods.length
+      ? source.workingPeriods.map((period) => ({ ...period }))
+      : defaultPeriods();
+    setCalendar({ ...source, isActive: statusOf(source) === "Published" });
+    setPeriods(sourcePeriods);
+    setPeriodWeekday(sourcePeriods[0]?.weekday || "Monday");
+    setPeriodStart(sourcePeriods[0] ? minuteToTime(sourcePeriods[0].startMinuteOfDay) : "08:00");
+    setPeriodEnd(sourcePeriods[0] ? minuteToTime(sourcePeriods[0].endMinuteOfDay) : "17:00");
+    setPeriodError(undefined);
+    setDayType("Holiday");
+    setDayDate("");
+    setDayName("");
+    setDayError(undefined);
     setIsDirty(false);
   }, [open, seed]);
 
-  const updateCalendar = (
-    patch: Partial<IBusinessCalendar>,
-  ): void => {
+  const updateCalendar = (patch: Partial<IBusinessCalendar>): void => {
     setCalendar((current) => ({ ...current, ...patch }));
     setIsDirty(true);
   };
+
   const candidate: IBusinessCalendar = {
     ...calendar,
-    workingPeriods: days.map((weekday) => ({
-      weekday,
-      startMinuteOfDay: timeToMinute(start),
-      endMinuteOfDay: timeToMinute(end),
-    })),
+    status: statusOf(calendar),
+    isActive: statusOf(calendar) === "Published",
+    workingPeriods: periods,
   };
-  const timeError = timeToMinute(start) >= timeToMinute(end)
-    ? "Giờ kết thúc phải sau giờ bắt đầu."
-    : undefined;
-  const valid = !!candidate.code.trim() &&
+  const canSubmit = !!candidate.code.trim() &&
     !!candidate.name.trim() &&
     !!candidate.timeZone.trim() &&
-    days.length > 0 &&
-    !timeError;
+    periods.length > 0 &&
+    !periodError &&
+    !!candidate.status;
+
+  const addPeriod = (): void => {
+    const startMinute = timeToMinute(periodStart);
+    const endMinute = timeToMinute(periodEnd);
+    if (startMinute >= endMinute) {
+      setPeriodError("Giờ kết thúc phải sau giờ bắt đầu.");
+      return;
+    }
+    if (periods.some((period) =>
+      period.weekday === periodWeekday &&
+      startMinute < period.endMinuteOfDay &&
+      endMinute > period.startMinuteOfDay)) {
+      setPeriodError("Các khung giờ trong cùng một ngày không được chồng lấn.");
+      return;
+    }
+    setPeriods((current) => [...current, {
+      weekday: periodWeekday,
+      startMinuteOfDay: startMinute,
+      endMinuteOfDay: endMinute,
+    }]);
+    setPeriodError(undefined);
+    setIsDirty(true);
+  };
+
+  const addDay = (): void => {
+    if (!dayDate || !dayName.trim()) {
+      setDayError("Ngày và tên ngày là bắt buộc.");
+      return;
+    }
+    if (dayEntries(calendar).some((day) => day.date === dayDate)) {
+    setDayError("Ngày này đã tồn tại trong lịch tính SLA.");
+      return;
+    }
+    const entry = { date: dayDate, name: dayName.trim() };
+    updateCalendar(dayType === "Holiday"
+      ? { holidays: [...calendar.holidays, entry] }
+      : { specialWorkdays: [...(calendar.specialWorkdays || []), entry] });
+    setDayDate("");
+    setDayName("");
+    setDayError(undefined);
+  };
 
   const submit = async (): Promise<void> => {
     setIsSubmitting(true);
@@ -122,177 +183,195 @@ export const BusinessCalendarFlow: React.FC<{
 
   return (
     <SlaFlowShell
-      canContinue={valid}
-      currentStep={step}
-      description="Thiết lập timezone, giờ làm việc và ngày nghỉ dùng để cộng/trừ thời gian SLA."
+      canContinue={canSubmit}
+      currentStep={0}
+      description="Thiết lập mã, múi giờ, khung giờ tính SLA và ngày nghỉ dùng để cộng/trừ thời gian SLA."
       flowId="SLA-CALENDAR"
       isDirty={isDirty}
       isSubmitting={isSubmitting}
       onCancel={onCancel}
-      onStepChange={setStep}
+      onStepChange={() => undefined}
       onSubmit={() => { void submit(); }}
       open={open}
-      steps={[
-        { id: "identity", label: "Thông tin" },
-        { id: "hours", label: "Giờ làm việc" },
-        { id: "holidays", label: "Ngày nghỉ" },
-        { id: "review", label: "Xác nhận" },
-      ]}
-      submitLabel="Lưu calendar"
-      title={seed ? "Chỉnh sửa Business Calendar" : "Tạo Business Calendar"}
+      singlePage
+      steps={[]}
+      submitLabel={seed ? "Cập nhật" : "Tạo lịch tính SLA"}
+      title={seed ? "Chỉnh sửa lịch tính SLA" : "Tạo lịch tính SLA"}
     >
-      {step === 0 && (
-        <div className={styles.formGrid}>
-          <CustomTextField
-            disabled={!!seed}
-            label="Mã calendar"
-            required
-            value={calendar.code}
-            onChange={(value) => updateCalendar({
-              code: value.trimStart().toUpperCase(),
-            })}
-          />
-          <CustomTextField
-            label="Tên calendar"
-            required
-            value={calendar.name}
-            onChange={(value) => updateCalendar({ name: value })}
-          />
-          <DropdownField
-            label="Timezone"
-            options={TIMEZONE_OPTIONS}
-            required
-            value={calendar.timeZone}
-            onChange={(value) => updateCalendar({ timeZone: value })}
-          />
-          <label className={styles.checkField}>
-            <CustomCheckbox
-              ariaLabel="Calendar đang hoạt động"
-              checked={calendar.isActive}
-              onChange={(_, checked) => updateCalendar({
-                isActive: !!checked,
+      <div className={styles.formSections}>
+        <section className={styles.formSection}>
+          <div className={styles.sectionHeader}>
+            <h3>Thông tin chung</h3>
+            <p>Mã và tên là thông tin định danh riêng của lịch tính SLA.</p>
+          </div>
+          <div className={styles.formGrid}>
+            <CustomTextField
+              disabled={!!seed && !!calendar.code}
+              label="Mã lịch SLA"
+              required
+              value={calendar.code}
+              onChange={(value) => updateCalendar({ code: value.trimStart().toUpperCase() })}
+            />
+            <CustomTextField
+              label="Tên lịch SLA"
+              required
+              value={calendar.name}
+              onChange={(value) => updateCalendar({ name: value })}
+            />
+            <DropdownField
+              label="Mã múi giờ"
+              options={TIMEZONE_OPTIONS}
+              required
+              value={calendar.timeZone}
+              onChange={(value) => updateCalendar({ timeZone: value })}
+            />
+            <DropdownField
+              label="Trạng thái"
+              options={STATUS_OPTIONS}
+              required
+              value={statusOf(calendar)}
+              onChange={(value) => updateCalendar({
+                status: value as BusinessCalendarStatus,
+                isActive: value === "Published",
               })}
             />
-            Calendar đang hoạt động
-          </label>
-        </div>
-      )}
+          </div>
+        </section>
 
-      {step === 1 && (
-        <div>
-          <div className={styles.weekdays}>
-            {WEEKDAYS.map((day) => (
-              <label className={styles.weekday} key={day}>
-                <CustomCheckbox
-                  ariaLabel={WEEKDAY_LABEL[day]}
-                  checked={days.indexOf(day) >= 0}
-                  onChange={(_, checked) => {
-                    setDays(checked
-                      ? [...days, day]
-                      : days.filter((item) => item !== day));
-                    setIsDirty(true);
-                  }}
-                />
-                {WEEKDAY_LABEL[day]}
-              </label>
-            ))}
+        <section className={styles.formSection}>
+          <div className={styles.sectionHeader}>
+            <h3>Khung giờ tính SLA</h3>
+            <p>Thêm một hoặc nhiều khung giờ cho từng ngày trong tuần.</p>
           </div>
           <div className={styles.formGrid}>
+            <DropdownField
+              label="Thứ"
+              options={BUSINESS_WEEKDAYS.map((weekday) => ({
+                value: weekday,
+                label: WEEKDAY_LABEL[weekday],
+              }))}
+              required
+              value={periodWeekday}
+              onChange={(value) => {
+                setPeriodWeekday(value as BusinessWeekday);
+                setPeriodError(undefined);
+              }}
+            />
             <TimeField
               label="Bắt đầu"
-              value={start}
+              value={periodStart}
               onChange={(value) => {
-                setStart(value);
-                setIsDirty(true);
+                setPeriodStart(value);
+                setPeriodError(undefined);
               }}
             />
             <TimeField
-              error={timeError}
+              error={periodError}
               label="Kết thúc"
-              value={end}
+              value={periodEnd}
               onChange={(value) => {
-                setEnd(value);
-                setIsDirty(true);
+                setPeriodEnd(value);
+                setPeriodError(undefined);
               }}
-            />
-          </div>
-        </div>
-      )}
-
-      {step === 2 && (
-        <div>
-          <div className={styles.formGrid}>
-            <CustomTextField
-              label="Ngày nghỉ"
-              type="date"
-              value={holidayDate}
-              onChange={setHolidayDate}
-            />
-            <CustomTextField
-              label="Tên ngày nghỉ"
-              value={holidayName}
-              onChange={setHolidayName}
             />
           </div>
           <div className={styles.holidayActions}>
-            <ActionButton
-              disabled={!holidayDate || !holidayName.trim()}
-              iconName="Add"
-              label="Thêm ngày nghỉ"
-              onClick={() => {
-                updateCalendar({
-                  holidays: [
-                    ...calendar.holidays,
-                    { date: holidayDate, name: holidayName.trim() },
-                  ],
-                });
-                setHolidayDate("");
-                setHolidayName("");
-              }}
-              variant="ghost"
-            />
+            <ActionButton iconName="Add" label="Thêm khung giờ" onClick={addPeriod} variant="ghost" />
           </div>
           <ul className={styles.holidayList}>
-            {calendar.holidays.map((holiday) => (
-              <li key={`${holiday.date}-${holiday.name}`}>
-                <span>{holiday.date} · {holiday.name}</span>
+            {periods.map((period, index) => (
+              <li key={`${period.weekday}-${period.startMinuteOfDay}-${period.endMinuteOfDay}-${index}`}>
+                <span>
+                  {WEEKDAY_LABEL[period.weekday]} · {minuteToTime(period.startMinuteOfDay)}–{minuteToTime(period.endMinuteOfDay)}
+                </span>
                 <DeleteButton
                   confirmDialog={{
-                    title: "Xóa ngày nghỉ?",
-                    message: `Xóa ${holiday.name} khỏi calendar hiện tại?`,
+                    title: "Xóa khung giờ?",
+                    message: "Xóa khung giờ này khỏi lịch tính SLA hiện tại?",
                   }}
                   label="Xóa"
                   variant="ghost"
-                  onClick={() => updateCalendar({
-                    holidays: calendar.holidays.filter((item) =>
-                      item !== holiday),
-                  })}
+                  onClick={() => {
+                    setPeriods((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                    setIsDirty(true);
+                  }}
                 />
               </li>
             ))}
           </ul>
-        </div>
-      )}
+          {!periods.length && (
+            <div className={styles.infoBox} role="alert">
+              Lịch tính SLA phải có ít nhất một khung giờ trước khi phát hành.
+            </div>
+          )}
+        </section>
 
-      {step === 3 && (
-        <SlaReviewGrid items={[
-          {
-            label: "Calendar",
-            value: `${candidate.code} · ${candidate.name}`,
-          },
-          { label: "Timezone", value: candidate.timeZone },
-          {
-            label: "Ngày làm việc",
-            value: days.map((day) => WEEKDAY_LABEL[day]).join(", "),
-          },
-          { label: "Khung giờ", value: `${start}–${end}` },
-          { label: "Ngày nghỉ", value: `${candidate.holidays.length} ngày` },
-          {
-            label: "Trạng thái",
-            value: candidate.isActive ? "Active" : "Inactive",
-          },
-        ]} />
-      )}
+        <section className={styles.formSection}>
+          <div className={styles.sectionHeader}>
+            <h3>Ngày nghỉ và ngày làm bù</h3>
+            <p>Ngày nghỉ không tính SLA; ngày làm bù được ưu tiên theo cấu hình lịch.</p>
+          </div>
+          <div className={styles.formGrid}>
+            <DropdownField
+              label="Loại ngày"
+              options={[
+                { value: "Holiday", label: "Ngày nghỉ lễ" },
+                { value: "SpecialWorkday", label: "Ngày làm bù" },
+              ]}
+              value={dayType}
+              onChange={(value) => {
+                setDayType(value as "Holiday" | "SpecialWorkday");
+                setDayError(undefined);
+              }}
+            />
+            <CustomTextField
+              label="Ngày"
+              type="date"
+              value={dayDate}
+              onChange={(value) => {
+                setDayDate(value);
+                setDayError(undefined);
+              }}
+            />
+            <CustomTextField
+              label="Tên ngày"
+              value={dayName}
+              onChange={(value) => {
+                setDayName(value);
+                setDayError(undefined);
+              }}
+            />
+          </div>
+          {dayError && <div className={styles.infoBox} role="alert">{dayError}</div>}
+          <div className={styles.holidayActions}>
+            <ActionButton
+              disabled={!dayDate || !dayName.trim()}
+              iconName="Add"
+              label="Thêm ngày"
+              onClick={addDay}
+              variant="ghost"
+            />
+          </div>
+          <ul className={styles.holidayList}>
+            {dayEntries(calendar).map((day) => (
+              <li key={`${day.dayType}-${day.date}-${day.name}`}>
+                <span>{day.date} · {day.name} ({day.dayType === "Holiday" ? "Nghỉ lễ" : "Làm bù"})</span>
+                <DeleteButton
+                  confirmDialog={{
+                    title: "Xóa ngày?",
+                    message: `Xóa ${day.name} khỏi lịch tính SLA hiện tại?`,
+                  }}
+                  label="Xóa"
+                  variant="ghost"
+                  onClick={() => updateCalendar(day.dayType === "Holiday"
+                    ? { holidays: calendar.holidays.filter((item) => item.date !== day.date || item.name !== day.name) }
+                    : { specialWorkdays: (calendar.specialWorkdays || []).filter((item) => item.date !== day.date || item.name !== day.name) })}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </SlaFlowShell>
   );
 };

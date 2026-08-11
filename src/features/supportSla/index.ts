@@ -14,6 +14,10 @@ export { default as SlaPolicyAdministrationRepository } from "./repositories/Sla
 export { default as SlaVersionHistoryReader } from "./integration/SlaVersionHistoryReader";
 export { default as SlaWarningPolicyRepository } from "./repositories/SlaWarningPolicyRepository";
 export { default as BusinessCalendarRepository } from "./repositories/BusinessCalendarRepository";
+export {
+  default as BusinessCalendarPeriodRepository,
+  type IBusinessCalendarPeriodRecord,
+} from "./repositories/BusinessCalendarPeriodRepository";
 export { default as ProjectSlaMappingRepository } from "./repositories/ProjectSlaMappingRepository";
 export { default as TicketSlaRepository } from "./repositories/TicketSlaRepository";
 export { default as TicketSlaEventRepository } from "./repositories/TicketSlaEventRepository";
@@ -54,7 +58,12 @@ export {
   SLA_PHASE_ZERO_VERSIONING_REQUIREMENT,
   SLA_SHAREPOINT_SCHEMA_STATUS,
   SLA_VERIFIED_SHAREPOINT_FIELDS,
+  BUSINESS_CALENDAR_FIELDS,
+  BUSINESS_CALENDAR_DAY_FIELDS,
+  BUSINESS_CALENDAR_PERIOD_FIELDS,
+  BUSINESS_CALENDAR_SCHEMA_CONTRACT,
   type ISlaSchemaColumnChange,
+  type IBusinessCalendarSchemaColumnChange,
   type SlaSchemaChangeAction,
 } from "./config/supportSlaSharePointSchema";
 export { SlaPoliciesPage } from "./pages/SlaPoliciesPage";
@@ -68,6 +77,8 @@ export {
 } from "./models/ISlaPolicy";
 export {
   BUSINESS_WEEKDAYS,
+  BUSINESS_CALENDAR_STATUSES,
+  type BusinessCalendarStatus,
   type BusinessWeekday,
   type IBusinessCalendar,
   type IBusinessCalendarHoliday,

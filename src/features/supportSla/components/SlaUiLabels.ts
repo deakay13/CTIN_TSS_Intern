@@ -27,6 +27,42 @@ export const slaCatalogStatusLabel = (status: string): string => ({
   Inactive: "Ngừng hoạt động",
 })[status] || status;
 
+export const slaSeverityLabel = (severity: string): string => ({
+  Low: "Thấp",
+  Medium: "Trung bình",
+  High: "Cao",
+  Critical: "Nghiêm trọng",
+  UNKNOWN: "Chưa xác định",
+  Unknown: "Chưa xác định",
+})[severity] || severity;
+
+export const slaWarningMilestoneLabel = (milestone: string): string => ({
+  Response: "Phản hồi đầu tiên",
+  Onsite: "Có mặt tại hiện trường",
+  Workaround: "Khắc phục tạm thời",
+  Resolution: "Xử lý hoàn tất",
+})[milestone] || milestone;
+
+export const slaWarningActionLabel = (action: string): string => ({
+  Warn: "Gửi cảnh báo",
+  EscalateL1: "Chuyển cấp độ 1",
+  EscalateL2: "Chuyển cấp độ 2",
+  EscalateL3: "Chuyển cấp độ 3",
+  Leadership: "Thông báo lãnh đạo",
+})[action] || action;
+
+export const slaNotificationStatusLabel = (status: string): string => ({
+  Pending: "Chờ gửi",
+  Sent: "Đã gửi",
+  Failed: "Gửi thất bại",
+  DeadLetter: "Ngừng xử lý",
+})[status] || status;
+
+export const slaNotificationChannelLabel = (channel: string): string => ({
+  Email: "Thư điện tử",
+  InApp: "Thông báo trong hệ thống",
+})[channel] || channel;
+
 export const slaStateLabel = (
   state: TicketSlaLifecycleState,
 ): string => ({
@@ -44,10 +80,10 @@ export const slaEventTypeLabel = (type: TicketSlaEventType): string => ({
   FIRST_RESPONSE_RECORDED: "Đã ghi nhận phản hồi đầu tiên",
   ONSITE_RECORDED: "Đã ghi nhận đến hiện trường",
   WORKAROUND_RECORDED: "Đã ghi nhận giải pháp tạm thời",
-  TICKET_RESOLVED: "Đã xử lý xong Ticket",
-  TICKET_CLOSED: "Đã đóng Ticket",
-  TICKET_REOPENED: "Đã mở lại Ticket",
-  TICKET_CANCELLED: "Đã hủy Ticket",
+  TICKET_RESOLVED: "Đã xử lý xong phiếu yêu cầu",
+  TICKET_CLOSED: "Đã đóng phiếu yêu cầu",
+  TICKET_REOPENED: "Đã mở lại phiếu yêu cầu",
+  TICKET_CANCELLED: "Đã hủy phiếu yêu cầu",
   SLA_WARNING: "Cảnh báo SLA",
   SLA_AT_RISK: "SLA có nguy cơ trễ hạn",
   SLA_BREACHED: "SLA đã quá hạn",

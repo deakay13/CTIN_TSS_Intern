@@ -16,11 +16,16 @@ import DataTable, {
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
 import { formatSlaInstant } from "../../services/SlaEffectivePeriodPolicy";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
-import { slaCatalogStatusLabel } from "../SlaUiLabels";
+import { slaCatalogStatusLabel, slaSeverityLabel } from "../SlaUiLabels";
 import { SlaDefinitionFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../pages/SlaManagementPage.module.scss";
+
+const formatMinutes = (value?: number): string =>
+  typeof value === "number" && Number.isFinite(value) && value > 0
+    ? `${value} phút`
+    : "—";
 
 export const SlaDefinitionsSection: React.FC<{
   vm: SlaAdministrationVM;
@@ -68,21 +73,37 @@ export const SlaDefinitionsSection: React.FC<{
       id: "severity",
       title: "Mức độ",
       width: "130px",
-      render: (policy) => policy.severity,
+      render: (policy) => slaSeverityLabel(policy.severity),
     },
     {
       id: "response",
-      title: "Thời gian phản hồi",
+      title: "Phản hồi",
       width: "120px",
-      render: (policy) => `${policy.responseMinutes}m`,
+      render: (policy) => formatMinutes(policy.responseMinutes),
+    },
+    {
+      id: "onsite",
+      title: "Có mặt tại hiện trường",
+      width: "120px",
+      render: (policy) => formatMinutes(policy.onsiteMinutes),
+    },
+    {
+      id: "workaround",
+      title: "Khắc phục tạm thời",
+      width: "150px",
+      render: (policy) => formatMinutes(policy.workaroundMinutes),
     },
     {
       id: "resolution",
-      title: "Thời gian xử lý",
+      title: "Xử lý hoàn tất",
       width: "130px",
-      render: (policy) => policy.resolutionMinutes
-        ? `${policy.resolutionMinutes}m`
-        : "—",
+      render: (policy) => formatMinutes(policy.resolutionMinutes),
+    },
+    {
+      id: "update",
+      title: "Chu kỳ cập nhật",
+      width: "140px",
+      render: (policy) => formatMinutes(policy.updateMinutes),
     },
     {
       id: "effectiveFrom",
@@ -108,7 +129,7 @@ export const SlaDefinitionsSection: React.FC<{
     },
     {
       id: "version",
-      title: "VersionLabel",
+      title: "Phiên bản",
       width: "110px",
       sortAccessor: (policy) => policy.revisionLabel,
       render: (policy) => policy.revisionLabel,
@@ -165,17 +186,17 @@ export const SlaDefinitionsSection: React.FC<{
       <SlaMetricStrip metrics={[
         { label: "Tổng số SLA", value: vm.policies.length },
         {
-          label: "Published",
+          label: "Đã phát hành",
           value: vm.policies.filter((item) => item.status === "Published").length,
           tone: "success",
         },
         {
-          label: "Draft",
+          label: "Bản nháp",
           value: vm.policies.filter((item) => item.status === "Draft").length,
           tone: "warning",
         },
         {
-          label: "Archived",
+          label: "Đã lưu trữ",
           value: vm.policies.filter((item) => item.status === "Archived").length,
         },
       ]} />
@@ -211,8 +232,8 @@ export const SlaDefinitionsSection: React.FC<{
 
       <DataTable
         columns={columns}
-        emptyDescription="Tạo SLA Definition đầu tiên để bắt đầu catalog."
-        emptyTitle="Chưa có SLA Definition"
+        emptyDescription="Tạo chính sách SLA đầu tiên để bắt đầu danh mục."
+        emptyTitle="Chưa có chính sách SLA"
         items={[...filteredPolicies]}
       />
 
@@ -228,11 +249,11 @@ export const SlaDefinitionsSection: React.FC<{
             draft.intent === "CreateNewVersion"
               ? "Cập nhật SLA thành công."
               : draft.intent === "UpdateDraft"
-                ? "Đã lưu cập nhật Draft."
-                : "Đã lưu SLA Draft.",
+                ? "Đã lưu cập nhật bản nháp."
+                : "Đã lưu bản nháp SLA.",
           );
           }
-          else toast.error(vm.error || "Không thể publish SLA.");
+          else toast.error(vm.error || "Không thể phát hành SLA.");
           return saved;
         }}
         open={formOpen}

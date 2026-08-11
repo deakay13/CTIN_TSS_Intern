@@ -1,4 +1,7 @@
-import type { IBusinessCalendar } from "../models/IBusinessCalendar";
+import type {
+  IBusinessCalendar,
+  IBusinessWorkingPeriod,
+} from "../models/IBusinessCalendar";
 import type { ISlaProjectionCalendar } from "../models/ITicketSla";
 
 const WEEKDAY_INDEX: Readonly<Record<string, number>> = {
@@ -11,29 +14,47 @@ const WEEKDAY_INDEX: Readonly<Record<string, number>> = {
   Saturday: 6,
 };
 
-/** Converts the persisted calendar shape into the calculator port used by SLA commands. */
+/** Converts persisted weekly periods and exception days into the SLA clock port. */
 export const createSlaProjectionCalendar = (
   calendar: IBusinessCalendar | undefined,
 ): ISlaProjectionCalendar | undefined => {
   if (!calendar) return undefined;
   if (!calendar.workingPeriods.length) {
-    throw new Error("Business-hours SLA calendar has no working periods.");
+    return undefined;
   }
-  const reference = calendar.workingPeriods[0];
-  if (calendar.workingPeriods.some((period) =>
-    period.startMinuteOfDay !== reference.startMinuteOfDay ||
-    period.endMinuteOfDay !== reference.endMinuteOfDay,
-  )) {
-    throw new Error("Business-hours SLA calendar requires a uniform daily schedule.");
-  }
-  const weekdays = calendar.workingPeriods.map((period) => WEEKDAY_INDEX[period.weekday]);
-  if (weekdays.some((day) => day === undefined)) {
-    throw new Error("Business-hours SLA calendar has an invalid weekday.");
-  }
+
+  const periodsByWeekday = new Map<number, IBusinessWorkingPeriod[]>();
+  calendar.workingPeriods.forEach((period) => {
+    const weekday = WEEKDAY_INDEX[period.weekday];
+    if (weekday === undefined) throw new Error("Business-hours SLA calendar has an invalid weekday.");
+    const periods = periodsByWeekday.get(weekday) || [];
+    periods.push({ ...period });
+    periodsByWeekday.set(weekday, periods);
+  });
+  periodsByWeekday.forEach((periods) => {
+    periods.sort((left, right) =>
+      left.startMinuteOfDay - right.startMinuteOfDay ||
+      left.endMinuteOfDay - right.endMinuteOfDay);
+    periods.forEach((period, index) => {
+      if (!Number.isInteger(period.startMinuteOfDay) ||
+        !Number.isInteger(period.endMinuteOfDay) ||
+        period.startMinuteOfDay < 0 ||
+        period.endMinuteOfDay > 1440 ||
+        period.startMinuteOfDay >= period.endMinuteOfDay) {
+        throw new Error("Business-hours SLA calendar has an invalid working period.");
+      }
+      const previous = periods[index - 1];
+      if (previous && previous.endMinuteOfDay > period.startMinuteOfDay) {
+        throw new Error("Business-hours SLA calendar has overlapping working periods.");
+      }
+    });
+  });
+
+  const defaultPeriods = periodsByWeekday.get(WEEKDAY_INDEX.Monday) ||
+    Array.from(periodsByWeekday.values())[0] || [];
   return new PersistedBusinessHoursCalendar(
-    weekdays,
-    reference.startMinuteOfDay,
-    reference.endMinuteOfDay,
+    periodsByWeekday,
+    defaultPeriods,
     calendar.holidays.map((holiday) => holiday.date),
     (calendar.specialWorkdays || []).map((holiday) => holiday.date),
   );
@@ -53,20 +74,17 @@ const atMinute = (value: Date, minute: number): Date => {
 
 class PersistedBusinessHoursCalendar {
   public readonly kind = "BusinessHours" as const;
-  private readonly weekdays: ReadonlySet<number>;
   private readonly holidays: ReadonlySet<string>;
   private readonly specialWorkdays: ReadonlySet<string>;
 
   public constructor(
-    weekdays: readonly number[],
-    private readonly startMinute: number,
-    private readonly endMinute: number,
+    private readonly periodsByWeekday: ReadonlyMap<number, readonly IBusinessWorkingPeriod[]>,
+    private readonly defaultPeriods: readonly IBusinessWorkingPeriod[],
     holidays: readonly string[],
     specialWorkdays: readonly string[],
   ) {
-    this.weekdays = new Set(weekdays);
-    this.holidays = new Set(holidays);
-    this.specialWorkdays = new Set(specialWorkdays);
+    this.holidays = new Set(holidays.map((value) => value.slice(0, 10)));
+    this.specialWorkdays = new Set(specialWorkdays.map((value) => value.slice(0, 10)));
   }
 
   public addWorkingMinutes(startAt: Date, minutes: number): Date {
@@ -74,11 +92,16 @@ class PersistedBusinessHoursCalendar {
     let remaining = minutes;
     let cursor = this.moveToWorkingTime(startAt);
     while (remaining > 0) {
-      const endOfDay = atMinute(cursor, this.endMinute);
-      const available = Math.floor((endOfDay.getTime() - cursor.getTime()) / 60000);
+      const period = this.periodAt(cursor);
+      if (!period) {
+        cursor = this.moveToWorkingTime(this.nextDay(cursor));
+        continue;
+      }
+      const periodEnd = atMinute(cursor, period.endMinuteOfDay);
+      const available = Math.floor((periodEnd.getTime() - cursor.getTime()) / 60000);
       if (remaining <= available) return new Date(cursor.getTime() + remaining * 60000);
       remaining -= available;
-      cursor = this.moveToWorkingTime(this.nextDay(cursor));
+      cursor = this.moveToWorkingTime(periodEnd);
     }
     return cursor;
   }
@@ -88,33 +111,46 @@ class PersistedBusinessHoursCalendar {
     let total = 0;
     let day = atMinute(startAt, 0);
     while (day <= endAt) {
-      if (this.isWorkingDay(day)) {
-        const dayStart = atMinute(day, this.startMinute);
-        const dayEnd = atMinute(day, this.endMinute);
-        const from = startAt > dayStart ? startAt : dayStart;
-        const to = endAt < dayEnd ? endAt : dayEnd;
+      this.periodsForDate(day).forEach((period) => {
+        const periodStart = atMinute(day, period.startMinuteOfDay);
+        const periodEnd = atMinute(day, period.endMinuteOfDay);
+        const from = startAt > periodStart ? startAt : periodStart;
+        const to = endAt < periodEnd ? endAt : periodEnd;
         if (to > from) total += Math.floor((to.getTime() - from.getTime()) / 60000);
-      }
+      });
       day = this.nextDay(day);
     }
     return total;
   }
 
-  private isWorkingDay(value: Date): boolean {
+  private periodsForDate(value: Date): readonly IBusinessWorkingPeriod[] {
     const key = dateKey(value);
-    return this.specialWorkdays.has(key) ||
-      (this.weekdays.has(value.getDay()) && !this.holidays.has(key));
+    if (this.holidays.has(key)) return [];
+    const configured = this.periodsByWeekday.get(value.getDay());
+    if (this.specialWorkdays.has(key)) return configured || this.defaultPeriods;
+    return configured || [];
+  }
+
+  private periodAt(value: Date): IBusinessWorkingPeriod | undefined {
+    const minute = this.minuteOfDay(value);
+    return this.periodsForDate(value).find((period) =>
+      minute >= period.startMinuteOfDay && minute < period.endMinuteOfDay);
   }
 
   private moveToWorkingTime(value: Date): Date {
     let cursor = new Date(value);
-    while (true) {
-      if (this.isWorkingDay(cursor) && this.minuteOfDay(cursor) < this.startMinute) {
-        return atMinute(cursor, this.startMinute);
+    for (let guard = 0; guard < 10000; guard += 1) {
+      const minute = this.minuteOfDay(cursor);
+      const periods = this.periodsForDate(cursor);
+      const next = periods.find((period) => minute < period.endMinuteOfDay);
+      if (next) {
+        return minute < next.startMinuteOfDay
+          ? atMinute(cursor, next.startMinuteOfDay)
+          : cursor;
       }
-      if (this.isWorkingDay(cursor) && this.minuteOfDay(cursor) < this.endMinute) return cursor;
       cursor = this.nextDay(cursor);
     }
+    throw new Error("Unable to find the next working period in the configured calendar.");
   }
 
   private minuteOfDay(value: Date): number {
@@ -124,7 +160,7 @@ class PersistedBusinessHoursCalendar {
   private nextDay(value: Date): Date {
     const result = new Date(value);
     result.setDate(result.getDate() + 1);
-    return atMinute(result, this.startMinute);
+    return atMinute(result, 0);
   }
 }
 

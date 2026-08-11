@@ -37,6 +37,7 @@ export default class ProjectSlaMappingRepository
         "Priority",
         "EffectiveFrom",
         "EffectiveTo",
+        "Created",
       ],
       expand: ["ProjectId", "SeverityId", "SlaDefinitionId"],
       top: 200,
@@ -50,8 +51,8 @@ export default class ProjectSlaMappingRepository
           severity: this.severity(item.SeverityId),
           slaDefinitionId: this.lookupId(item.SlaDefinitionId),
           priority: this.positiveNumber(item.Priority, "Priority", 100),
-          effectiveFrom: this.dateOnly(item.EffectiveFrom, "EffectiveFrom"),
-          effectiveTo: this.dateOnly(item.EffectiveTo, "EffectiveTo"),
+          effectiveFrom: this.effectiveFrom(item),
+          effectiveTo: this.effectiveTo(item),
           isDefault: false,
         });
       } catch (caught) {
@@ -132,6 +133,12 @@ export default class ProjectSlaMappingRepository
   private async resolveSeverityId(level: string): Promise<number> { if (!ENV_TSS_SEVERITY_LIST_TITLE) throw new Error("TSS_SEVERITY_LIST_TITLE is not configured."); const result = await this.getItems<Record<string, number | string>>(ENV_TSS_SEVERITY_LIST_TITLE, { select: ["Id", "Level"], filter: `Level eq '${level.replace(/'/g, "''")}'`, top: 2 }); if (result.items.length !== 1 || typeof result.items[0].Id !== "number") throw new Error("Severity lookup could not be resolved."); return result.items[0].Id; }
   private lookupId(value: IMappingItem[string]): number { return typeof value === "object" && value && "Id" in value ? Number(value.Id) : 0; }
   private positiveNumber(value: IMappingItem[string], field: string, defaultValue?: number): number { const parsed = typeof value === "number" ? value : Number(value); if (!Number.isFinite(parsed) || parsed <= 0) { if (defaultValue !== undefined) return defaultValue; throw new Error(`Project SLA mapping field '${field}' is invalid.`); } return parsed; }
+  private effectiveFrom(item: IMappingItem): string {
+    return this.dateOnly(item.EffectiveFrom || item.Created, "EffectiveFrom");
+  }
+  private effectiveTo(item: IMappingItem): string | undefined {
+    return item.EffectiveTo ? this.dateOnly(item.EffectiveTo, "EffectiveTo") : undefined;
+  }
   private dateOnly(value: IMappingItem[string], field: string): string { if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) throw new Error(`Project SLA mapping field '${field}' is invalid.`); return value.slice(0, 10); }
   private severity(value: IMappingItem[string]): TicketSeverity {
     const level = typeof value === "object" && value && "Level" in value

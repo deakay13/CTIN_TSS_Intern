@@ -11,7 +11,13 @@ import DataTable, {
 import type { ISlaNotificationOutboxRecord } from "../../models/ISlaNotification";
 import type { ISlaWarningPolicyDefinition } from "../../models/ISlaPolicyAdministration";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
-import { slaCatalogStatusLabel } from "../SlaUiLabels";
+import {
+  slaCatalogStatusLabel,
+  slaNotificationChannelLabel,
+  slaNotificationStatusLabel,
+  slaWarningActionLabel,
+  slaWarningMilestoneLabel,
+} from "../SlaUiLabels";
 import { SlaWarningFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
@@ -93,7 +99,7 @@ export const SlaWarningsSection: React.FC<{
       id: "milestone",
       title: "Mốc SLA",
       width: "140px",
-      render: (warning) => warning.milestone,
+      render: (warning) => slaWarningMilestoneLabel(warning.milestone),
     },
     {
       id: "threshold",
@@ -101,13 +107,13 @@ export const SlaWarningsSection: React.FC<{
       width: "110px",
       render: (warning) => warning.thresholdPercent
         ? `${warning.thresholdPercent}%`
-        : `${warning.thresholdMinutes}m`,
+        : `${warning.thresholdMinutes} phút`,
     },
     {
       id: "action",
       title: "Hành động",
       width: "130px",
-      render: (warning) => warning.action,
+      render: (warning) => slaWarningActionLabel(warning.action),
     },
     {
       id: "recipients",
@@ -116,7 +122,7 @@ export const SlaWarningsSection: React.FC<{
       wrapText: true,
       render: (warning) => warning.recipients.length
         ? warning.recipients.join(", ")
-        : "Theo workflow",
+        : "Theo quy trình",
     },
     {
       id: "status",
@@ -140,7 +146,7 @@ export const SlaWarningsSection: React.FC<{
       align: "center",
       render: (warning) => vm.canManageCatalog ? (
         <SlaOverflowActions
-          ariaLabel="Thao tác với Warning Policy"
+          ariaLabel="Thao tác với chính sách cảnh báo"
           actions={[{
             key: "edit",
             text: "Chỉnh sửa",
@@ -157,7 +163,7 @@ export const SlaWarningsSection: React.FC<{
   >(() => [
     {
       id: "ticket",
-      title: "Ticket",
+      title: "Phiếu yêu cầu",
       width: "180px",
       render: (log) => <strong>{log.ticketCode}</strong>,
     },
@@ -165,19 +171,19 @@ export const SlaWarningsSection: React.FC<{
       id: "action",
       title: "Hành động",
       width: "150px",
-      render: (log) => log.action,
+      render: (log) => slaWarningActionLabel(log.action),
     },
     {
       id: "target",
       title: "Mốc SLA",
       width: "140px",
-      render: (log) => log.target,
+      render: (log) => slaWarningMilestoneLabel(log.target),
     },
     {
       id: "channel",
       title: "Kênh gửi",
       width: "120px",
-      render: (log) => log.channel,
+      render: (log) => slaNotificationChannelLabel(log.channel),
     },
     {
       id: "key",
@@ -204,7 +210,7 @@ export const SlaWarningsSection: React.FC<{
       width: "130px",
       render: (log) => (
         <div className={styles.cellStack}>
-          <span className={styles.deliveryStatus}>{log.status}</span>
+          <span className={styles.deliveryStatus}>{slaNotificationStatusLabel(log.status)}</span>
           {log.lastError && <small>{log.lastError}</small>}
         </div>
       ),
@@ -233,16 +239,16 @@ export const SlaWarningsSection: React.FC<{
         const actions = [] as React.ComponentProps<typeof SlaOverflowActions>["actions"];
         if (log.status === "Pending" || log.status === "Failed") {
           actions.push({
-            key: "sent", text: "Sent", iconName: "CheckMark", disabled: isRunningCommand,
-            onClick: () => setCommand({ kind: "sent", key: log.idempotencyKey, title: "Đánh dấu Sent?", message: `Notification của ${log.ticketCode} sẽ chuyển sang Sent.` }),
+            key: "sent", text: "Đánh dấu đã gửi", iconName: "CheckMark", disabled: isRunningCommand,
+            onClick: () => setCommand({ kind: "sent", key: log.idempotencyKey, title: "Đánh dấu đã gửi?", message: `Thông báo của ${log.ticketCode} sẽ chuyển sang trạng thái đã gửi.` }),
           }, {
-            key: "fail", text: "Fail", iconName: "ErrorBadge", disabled: isRunningCommand,
-            onClick: () => setCommand({ kind: "fail", key: log.idempotencyKey, title: "Đánh dấu Failed?", message: `Notification của ${log.ticketCode} sẽ được ghi nhận thất bại.` }),
+            key: "fail", text: "Đánh dấu thất bại", iconName: "ErrorBadge", disabled: isRunningCommand,
+            onClick: () => setCommand({ kind: "fail", key: log.idempotencyKey, title: "Đánh dấu gửi thất bại?", message: `Thông báo của ${log.ticketCode} sẽ được ghi nhận gửi thất bại.` }),
           });
         }
         if (log.status === "DeadLetter") actions.push({
-          key: "replay", text: "Replay", iconName: "Refresh", disabled: isRunningCommand,
-          onClick: () => setCommand({ kind: "replay", key: log.idempotencyKey, title: "Replay dead-letter?", message: `Notification của ${log.ticketCode} sẽ được đưa lại vào hàng đợi.` }),
+          key: "replay", text: "Đưa lại vào hàng đợi", iconName: "Refresh", disabled: isRunningCommand,
+          onClick: () => setCommand({ kind: "replay", key: log.idempotencyKey, title: "Đưa lại vào hàng đợi?", message: `Thông báo của ${log.ticketCode} sẽ được đưa lại vào hàng đợi.` }),
         });
         return <SlaOverflowActions ariaLabel={`Thao tác với ${log.ticketCode}`} actions={actions} />;
       },
@@ -262,16 +268,16 @@ export const SlaWarningsSection: React.FC<{
             : await vm.replayNotification(command.key);
       if (success) {
         toast.success(command.kind === "evaluate"
-          ? "Đã đánh giá notification outbox."
+          ? "Đã đánh giá hàng đợi thông báo."
           : command.kind === "sent"
-            ? "Đã đánh dấu notification là Sent."
+            ? "Đã đánh dấu thông báo là đã gửi."
             : command.kind === "fail"
-              ? "Đã đánh dấu notification là Failed."
-              : "Đã đưa notification dead-letter vào hàng đợi lại.");
+              ? "Đã đánh dấu thông báo gửi thất bại."
+              : "Đã đưa thông báo bị ngừng xử lý vào hàng đợi lại.");
         if (command.kind === "evaluate") setShowNotificationLog(true);
         setCommand(undefined);
       } else {
-        toast.error(vm.error || "Không thể thực hiện thao tác notification đã chọn.");
+        toast.error(vm.error || "Không thể thực hiện thao tác thông báo đã chọn.");
       }
     } finally {
       setIsRunningCommand(false);
@@ -281,18 +287,18 @@ export const SlaWarningsSection: React.FC<{
   return (
     <>
       <SlaMetricStrip metrics={[
-        { label: "T\u1ed5ng warning", value: vm.warnings.length },
+        { label: "T\u1ed5ng c\u1ea3nh b\u00e1o", value: vm.warnings.length },
         {
           label: "\u0110ang ho\u1ea1t \u0111\u1ed9ng",
           value: vm.warnings.filter((item) => item.isActive).length,
           tone: "success",
         },
         {
-          label: "Escalation rule",
+          label: "Quy t\u1eafc chuy\u1ec3n c\u1ea5p",
           value: vm.warnings.filter((item) => item.action !== "Warn").length,
         },
         {
-          label: "Delivery c\u1ea7n x\u1eed l\u00fd",
+          label: "Th\u00f4ng b\u00e1o c\u1ea7n x\u1eed l\u00fd",
           value: vm.notificationLogs.filter((item) =>
             item.status === "Failed" || item.status === "DeadLetter").length,
           tone: "warning",
@@ -302,14 +308,14 @@ export const SlaWarningsSection: React.FC<{
         <div className={styles.catalogFilters}>
           {showNotificationLog ? (
             <>
-              <select aria-label="Lọc trạng thái notification" value={selectedLogStatus} onChange={(event) => setSelectedLogStatus(event.target.value)}>
+              <select aria-label="Lọc trạng thái thông báo" value={selectedLogStatus} onChange={(event) => setSelectedLogStatus(event.target.value)}>
                 <option value="all">Tất cả trạng thái</option>
-                {logStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+                {logStatuses.map((status) => <option key={status} value={status}>{slaNotificationStatusLabel(status)}</option>)}
               </select>
             </>
           ) : (
             <>
-              <select aria-label="Lọc trạng thái warning" value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)}>
+              <select aria-label="Lọc trạng thái cảnh báo" value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)}>
                 <option value="all">Tất cả trạng thái</option>
                 <option value="active">Đang hoạt động</option>
                 <option value="inactive">Ngừng hoạt động</option>
@@ -319,14 +325,14 @@ export const SlaWarningsSection: React.FC<{
         </div>
         <div className={styles.catalogActions}>
           {showNotificationLog ? (
-            <input className={styles.catalogSearch} aria-label="Tìm kiếm notification log" placeholder="Tìm ticket, action, người nhận..." type="search" value={logSearchText} onChange={(event) => setLogSearchText(event.target.value)} />
+            <input className={styles.catalogSearch} aria-label="Tìm kiếm nhật ký thông báo" placeholder="Tìm phiếu yêu cầu, hành động, người nhận..." type="search" value={logSearchText} onChange={(event) => setLogSearchText(event.target.value)} />
           ) : (
-            <input className={styles.catalogSearch} aria-label="Tìm kiếm Warning Policy" placeholder="Tìm kiếm warning..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+            <input className={styles.catalogSearch} aria-label="Tìm kiếm chính sách cảnh báo" placeholder="Tìm kiếm cảnh báo..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           )}
           {!showNotificationLog && vm.canManageCatalog && (
             <ActionButton
               iconName="Add"
-              label="Tạo warning"
+              label="Tạo cảnh báo"
               onClick={() => {
                 setSeed(undefined);
                 setFormOpen(true);
@@ -337,14 +343,14 @@ export const SlaWarningsSection: React.FC<{
           {vm.canManageNotifications && (
             <ActionButton
               iconName={showNotificationLog ? "Back" : "Processing"}
-              label={showNotificationLog ? "Quay lại" : "Evaluate outbox"}
+              label={showNotificationLog ? "Quay lại" : "Đánh giá hàng đợi"}
               loading={isRunningCommand && command?.kind === "evaluate"}
               onClick={() => showNotificationLog
                 ? setShowNotificationLog(false)
                 : setCommand({
                   kind: "evaluate",
-                  title: "Evaluate notification outbox?",
-                  message: "Hệ thống sẽ đánh giá candidate theo snapshot và warning policy hiện tại.",
+                  title: "Đánh giá hàng đợi thông báo?",
+                  message: "Hệ thống sẽ đánh giá các thông báo dự kiến theo bản chụp và chính sách cảnh báo hiện tại.",
                 })}
               variant="full"
             />
@@ -354,19 +360,19 @@ export const SlaWarningsSection: React.FC<{
 
       {showNotificationLog ? (
         <>
-          <h3 className={styles.subsectionTitle}>Notification delivery log</h3>
+          <h3 className={styles.subsectionTitle}>Nhật ký gửi thông báo</h3>
           <DataTable
             columns={logColumns}
-            emptyDescription="Chạy Evaluate outbox để sinh notification candidate."
-            emptyTitle="Chưa có notification candidate"
+            emptyDescription="Đánh giá hàng đợi để tạo các thông báo dự kiến."
+            emptyTitle="Chưa có thông báo dự kiến"
             items={[...filteredLogs]}
           />
         </>
       ) : (
         <DataTable
           columns={warningColumns}
-          emptyDescription="Tạo rule warning/escalation cho SLA Published."
-          emptyTitle="Chưa có Warning Policy"
+          emptyDescription="Tạo quy tắc cảnh báo hoặc chuyển cấp cho SLA đã phát hành."
+          emptyTitle="Chưa có chính sách cảnh báo"
           items={warningPagination.paginatedItems}
         />
       )}
@@ -390,7 +396,7 @@ export const SlaWarningsSection: React.FC<{
           if (saved) toast.success(seed
             ? "Cập nhật chính sách cảnh báo thành công."
             : "Tạo chính sách cảnh báo thành công.");
-          else toast.error(vm.error || "Không thể lưu chính sách cảnh báo. Kiểm tra SLA Published và ngưỡng cảnh báo.");
+          else toast.error(vm.error || "Không thể lưu chính sách cảnh báo. Kiểm tra SLA đã phát hành và ngưỡng cảnh báo.");
           return saved;
         }}
         open={formOpen}

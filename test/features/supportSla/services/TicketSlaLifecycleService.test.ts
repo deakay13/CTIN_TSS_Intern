@@ -42,8 +42,8 @@ const start = () => new TicketSlaLifecycleService().start({
   actor: "System",
   policies: [policy],
   mappings: [mapping],
-  warningPercent: 50,
-  riskPercent: 80,
+  warningPercent: 30,
+  riskPercent: 50,
 });
 
 describe("TicketSlaLifecycleService", () => {
@@ -118,8 +118,8 @@ describe("TicketSlaLifecycleService", () => {
 
   it("keeps the five-state SLA status model, deduplicates events and never shows negative remaining", () => {
     const service = new TicketSlaLifecycleService();
-    const warning = service.evaluate(start(), new Date("2026-07-30T00:11:00.000Z"));
-    const risk = service.evaluate(warning, new Date("2026-07-30T00:14:00.000Z"));
+    const warning = service.evaluate(start(), new Date("2026-07-30T00:05:00.000Z"));
+    const risk = service.evaluate(warning, new Date("2026-07-30T00:08:00.000Z"));
     const breached = service.evaluate(risk, new Date("2026-07-30T10:00:00.000Z"));
     const duplicateBreach = service.evaluate(breached, new Date("2026-07-30T11:00:00.000Z"));
     const readModel = service.toReadModel(duplicateBreach, new Date("2026-07-30T11:00:00.000Z"));
@@ -129,6 +129,22 @@ describe("TicketSlaLifecycleService", () => {
     expect(breached.snapshot.state).toBe("Breached");
     expect(duplicateBreach.events.filter((event) => event.type === "SLA_BREACHED")).toHaveLength(1);
     expect(readModel.targets.every((target) => target.remainingMinutes >= 0)).toBe(true);
+  });
+
+  it("shows NotConfigured instead of crashing when a persisted business-hours calendar has no periods", () => {
+    const service = new TicketSlaLifecycleService();
+    const aggregate = start();
+    aggregate.snapshot.projection = {
+      ...aggregate.snapshot.projection!,
+      calendarType: "BusinessHours",
+    };
+
+    const readModel = service.toReadModel(aggregate, openedAt);
+
+    expect(readModel.state).toBe("NotConfigured");
+    expect(readModel.targets).toEqual(expect.arrayContaining([
+      expect.objectContaining({ target: "response", state: "NotConfigured" }),
+    ]));
   });
 
   it("fails fast when a business-hours policy has no matching pinned calendar", () => {

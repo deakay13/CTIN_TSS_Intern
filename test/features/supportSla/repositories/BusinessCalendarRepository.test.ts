@@ -7,40 +7,104 @@ const calendar: IBusinessCalendar = {
   timeZone: "Asia/Ho_Chi_Minh",
   workingPeriods: [{ weekday: "Monday", startMinuteOfDay: 480, endMinuteOfDay: 1020 }],
   holidays: [],
+  status: "Published",
   isActive: true,
 };
 
 describe("BusinessCalendarRepository", () => {
   it("implements getById and maps the verified SharePoint fields", async () => {
     const repository = new BusinessCalendarRepository({} as never);
+    const periods = (repository as unknown as {
+      periodRepository: { getAllRecords: jest.Mock };
+    }).periodRepository;
+    periods.getAllRecords = jest.fn().mockResolvedValue([]);
     const getItemById = jest.spyOn(repository, "getItemById").mockResolvedValue({
       Id: 12,
-      Title: "VN-BUSINESS",
+      Title: "Legacy title",
+      CalendarCode: "VN-BUSINESS",
+      CalendarName: "Vietnam business hours",
       TimeZoneId: "Asia/Ho_Chi_Minh",
+      Status: "Published",
     });
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
 
     const result = await repository.getById(12);
 
-    expect(getItemById).toHaveBeenCalledWith("TSS_BusinessCalendars", 12, {
-      select: ["Id", "Title", "TimeZoneId"],
-    });
+    expect(getItemById).toHaveBeenCalledWith("TSS_BusinessCalendars", 12, expect.objectContaining({
+      select: ["Id", "Title", "CalendarCode", "CalendarName", "TimeZoneId", "Status"],
+    }));
     expect(result).toEqual(expect.objectContaining({
       id: 12,
       code: "VN-BUSINESS",
+      name: "Vietnam business hours",
       timeZone: "Asia/Ho_Chi_Minh",
+      status: "Published",
+    }));
+  });
+
+  it("keeps incomplete rows visible without using SharePoint Title as the code", async () => {
+    const repository = new BusinessCalendarRepository({} as never);
+    const periods = (repository as unknown as {
+      periodRepository: { getAllRecords: jest.Mock };
+    }).periodRepository;
+    periods.getAllRecords = jest.fn().mockResolvedValue([]);
+    jest.spyOn(repository, "getItemById").mockResolvedValue({
+      Id: 12,
+      Title: "CLD-02",
+      TimeZoneId: "Asia/Ho_Chi_Minh",
+      Status: " Draft ",
+    });
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
+
+    await expect(repository.getById(12)).resolves.toEqual(expect.objectContaining({
+      id: 12,
+      code: "",
+      name: "CLD-02",
+      status: "Draft",
+      isActive: false,
+    }));
+  });
+
+  it("maps a SharePoint choice object for calendar status", async () => {
+    const repository = new BusinessCalendarRepository({} as never);
+    const periods = (repository as unknown as {
+      periodRepository: { getAllRecords: jest.Mock };
+    }).periodRepository;
+    periods.getAllRecords = jest.fn().mockResolvedValue([]);
+    jest.spyOn(repository, "getItemById").mockResolvedValue({
+      Id: 12,
+      CalendarCode: "VN-BUSINESS",
+      CalendarName: "Vietnam business hours",
+      TimeZoneId: "Asia/Ho_Chi_Minh",
+      Status: { Value: "Draft" },
+    });
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
+
+    await expect(repository.getById(12)).resolves.toEqual(expect.objectContaining({
+      status: "Draft",
+      isActive: false,
     }));
   });
 
   it("returns the SharePoint ID after creating a calendar", async () => {
     const repository = new BusinessCalendarRepository({} as never);
     const addItem = jest.spyOn(repository, "addItem").mockResolvedValue({ Id: 13 });
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
+    const periods = (repository as unknown as {
+      periodRepository: { sync: jest.Mock };
+    }).periodRepository;
+    periods.sync = jest.fn().mockResolvedValue(undefined);
 
-    const result = await repository.save(calendar);
+    const result = await repository.save({ ...calendar, status: "Published" });
 
     expect(addItem).toHaveBeenCalledWith("TSS_BusinessCalendars", {
-      Title: "VN-BUSINESS",
+      Title: "Vietnam business hours",
+      CalendarCode: "VN-BUSINESS",
+      CalendarName: "Vietnam business hours",
       TimeZoneId: "Asia/Ho_Chi_Minh",
+      Status: "Published",
     });
+    expect(getAllItems).toHaveBeenCalledWith("TSS_BusinessCalendarDays", expect.any(Object));
     expect(result.id).toBe(13);
   });
 
@@ -48,9 +112,23 @@ describe("BusinessCalendarRepository", () => {
     const repository = new BusinessCalendarRepository({} as never);
     jest.spyOn(repository, "getItemById").mockResolvedValue({
       Id: 12,
-      Title: "VN-BUSINESS",
+      Title: "Legacy title",
+      CalendarCode: "VN-BUSINESS",
+      CalendarName: "Vietnam business hours",
       TimeZoneId: "Asia/Ho_Chi_Minh",
+      Status: "Published",
     });
+    const periods = (repository as unknown as {
+      periodRepository: { getAllRecords: jest.Mock; sync: jest.Mock };
+    }).periodRepository;
+    periods.getAllRecords = jest.fn().mockResolvedValue([{
+      calendarId: 12,
+      weekday: "Monday",
+      startMinuteOfDay: 480,
+      endMinuteOfDay: 1020,
+      periodOrder: 1,
+    }]);
+    periods.sync = jest.fn().mockResolvedValue(undefined);
     const getAllItems = jest.spyOn(repository, "getAllItems")
       .mockResolvedValueOnce([{
         Id: 31,
@@ -89,6 +167,7 @@ describe("BusinessCalendarRepository", () => {
       CalendarIdId: 12,
       Date: "2026-09-03",
       DayType: "Holiday",
+      CalendarDateKey: "12|2026-09-03",
     });
   });
 

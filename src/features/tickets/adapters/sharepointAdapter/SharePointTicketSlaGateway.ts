@@ -2,6 +2,8 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
   ENV_TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE,
+  ENV_TSS_BUSINESS_CALENDAR_PERIODS_CALENDAR_LOOKUP_FIELD,
+  ENV_TSS_BUSINESS_CALENDAR_PERIODS_LIST_TITLE,
   ENV_TSS_BUSINESS_CALENDARS_LIST_TITLE,
   ENV_TSS_PROJECTS_LIST_TITLE,
   ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE,
@@ -13,15 +15,17 @@ import {
   ENV_TSS_TICKETS_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { resolveSharePointLookupInternalName } from "@features/supportSla/repositories/SharePointLookupFieldResolver";
 
 import type { ITicketReadModel, ITicketSlaSnapshot } from "../../contracts/ITicketContracts";
 import type { ITicketSlaGateway } from "../../contracts/ITicketDependencyGateways";
 import type { ITicketProjectSlaCoverage } from "../TicketUiAdapters";
 
 interface ILookup { Id?: number; }
-interface IWorkingCalendar { readonly timeZone: string; readonly holidays: ReadonlySet<string>; readonly specialWorkdays: ReadonlySet<string>; }
+interface IWorkingPeriod { readonly weekday: number; readonly startMinuteOfDay: number; readonly endMinuteOfDay: number; }
+interface IWorkingCalendar { readonly timeZone: string; readonly holidays: ReadonlySet<string>; readonly specialWorkdays: ReadonlySet<string>; readonly periods: readonly IWorkingPeriod[]; readonly defaultPeriods: readonly IWorkingPeriod[]; }
 interface ILocalParts { readonly year: number; readonly month: number; readonly day: number; readonly hour: number; readonly minute: number; readonly minuteOfDay: number; readonly weekday: number; }
-interface ISlaMappingRow { Id: number; ProjectId?: ILookup; ProjectIdId?: unknown; SeverityId?: ILookup; SeverityIdId?: unknown; SlaDefinitionId?: ILookup; SlaDefinitionIdId?: unknown; EffectiveFrom?: unknown; EffectiveTo?: unknown; Priority?: unknown; }
+interface ISlaMappingRow { Id: number; ProjectId?: ILookup; ProjectIdId?: unknown; SeverityId?: ILookup; SeverityIdId?: unknown; SlaDefinitionId?: ILookup; SlaDefinitionIdId?: unknown; EffectiveFrom?: unknown; EffectiveTo?: unknown; Created?: unknown; Priority?: unknown; }
 interface ISlaDefinitionRow { Id: number; SeverityId?: ILookup; SeverityIdId?: unknown; SlaCode?: unknown; OData__UIVersionString?: unknown; Status?: unknown; ResponseMinutes?: unknown; OnsiteMinutes?: unknown; WorkaroundMinutes?: unknown; ResolutionMinutes?: unknown; CalendarId?: ILookup; CalendarIdId?: unknown; }
 interface IProjectSlaRow { Id: number; SlaDefinitionId?: ILookup; SlaDefinitionIdId?: unknown; }
 interface ISeverityRow { Id?: unknown; SeverityCode?: unknown; Level?: unknown; }
@@ -29,8 +33,9 @@ interface ISlaCreatedRow { Id?: unknown; }
 interface ITicketSlaRow { Id: number; TicketId?: ILookup; TicketIdId?: unknown; SLADefinitionId?: ILookup; SLADefinitionIdId?: unknown; PolicyRevisionLabel?: unknown; ResponseDueAt?: unknown; OnsiteDueAt?: unknown; WorkaroundDueAt?: unknown; ResolutionDueAt?: unknown; SlaStatus?: unknown; ResponseMinutesActual?: unknown; ResolutionMinutesActual?: unknown; }
 interface ISlaEventRow { Id?: number; EventType?: string; IdempotencyKey?: string; PreviousValueJson?: string; NewValueJson?: string; OccurredAt?: string; }
 interface ISlaEventIdentityRow { Id?: number; }
-interface ICalendarRow { Id: number; Title?: string; TimeZoneId?: unknown; }
+interface ICalendarRow { Id: number; Title?: string; CalendarCode?: unknown; CalendarName?: unknown; TimeZoneId?: unknown; Status?: unknown; }
 interface ICalendarDayRow { Id?: number; CalendarId?: ILookup; CalendarIdId?: unknown; Date?: unknown; DayType?: unknown; }
+interface ICalendarPeriodRow { Id?: number; Weekday?: unknown; StartMinuteOfDay?: unknown; EndMinuteOfDay?: unknown; PeriodOrder?: unknown; }
 interface ITicketCreatedRow { Id: number; Created?: unknown; }
 
 export interface ITicketSlaConfigurationPreview {
@@ -55,6 +60,8 @@ interface IResolvedSlaDefinition {
 }
 
 export class SharePointTicketSlaGateway extends ListRepository implements ITicketSlaGateway {
+  private periodCalendarLookupFieldPromise?: Promise<string>;
+
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
@@ -117,7 +124,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const occurredAt = input.occurredAt || new Date();
     const mappingList = this.requiredList(ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE, "TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE");
     const mappings = await this.getAllItems<ISlaMappingRow>(mappingList, {
-      select: ["Id", "ProjectId/Id", "SeverityId/Id", "SlaDefinitionId/Id", "EffectiveFrom", "EffectiveTo", "Priority"],
+      select: ["Id", "ProjectId/Id", "SeverityId/Id", "SlaDefinitionId/Id", "EffectiveFrom", "EffectiveTo", "Created", "Priority"],
       expand: ["ProjectId", "SeverityId", "SlaDefinitionId"],
       filter: `ProjectIdId eq ${input.projectId}`,
       top: 200,
@@ -135,8 +142,8 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       let from: Date;
       let to: Date;
       try {
-        from = this.requiredDate(mapping.EffectiveFrom, "ProjectSLAMapping.EffectiveFrom");
-        to = this.requiredDate(mapping.EffectiveTo, "ProjectSLAMapping.EffectiveTo");
+        from = this.mappingEffectiveFrom(mapping);
+        to = this.mappingEffectiveTo(mapping);
       } catch (error) {
         issues.push({ severityId: mappingSeverityId, code: "NotEffective", message: error instanceof Error ? error.message : String(error) });
         return;
@@ -342,15 +349,15 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if (!input.severityId) throw new Error("Ticket has no SeverityId for SLA resolution.");
     const mappingList = this.requiredList(ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE, "TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE");
     const mappings = await this.getAllItems<ISlaMappingRow>(mappingList, {
-      select: ["Id", "ProjectId/Id", "SeverityId/Id", "SlaDefinitionId/Id", "EffectiveFrom", "EffectiveTo", "Priority"],
+      select: ["Id", "ProjectId/Id", "SeverityId/Id", "SlaDefinitionId/Id", "EffectiveFrom", "EffectiveTo", "Created", "Priority"],
       expand: ["ProjectId", "SeverityId", "SlaDefinitionId"],
       filter: `ProjectIdId eq ${input.projectId}`,
       top: 200,
     });
     const severityMappings = mappings.filter((mapping) => this.lookupId(mapping.SeverityId, mapping.SeverityIdId) === input.severityId);
     const effective = severityMappings.filter((mapping) => {
-      const from = this.requiredDate(mapping.EffectiveFrom, "ProjectSLAMapping.EffectiveFrom");
-      const to = this.requiredDate(mapping.EffectiveTo, "ProjectSLAMapping.EffectiveTo");
+      const from = this.mappingEffectiveFrom(mapping);
+      const to = this.mappingEffectiveTo(mapping);
       return from.getTime() <= input.createdAt.getTime() && input.createdAt.getTime() <= to.getTime();
     });
     const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
@@ -477,14 +484,38 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if (!calendarId) throw new Error("SLA CalendarId is missing.");
     const calendars = this.requiredList(ENV_TSS_BUSINESS_CALENDARS_LIST_TITLE, "TSS_BUSINESS_CALENDARS_LIST_TITLE");
     const daysList = this.requiredList(ENV_TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE, "TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE");
-    const calendar = await this.getItemById<ICalendarRow>(calendars, calendarId, { select: ["Id", "Title", "TimeZoneId"] });
+    const periodsList = this.requiredList(ENV_TSS_BUSINESS_CALENDAR_PERIODS_LIST_TITLE, "TSS_BUSINESS_CALENDAR_PERIODS_LIST_TITLE");
+    const periodCalendarLookup = await this.periodCalendarLookupField();
+    const [calendar, days, periodRows] = await Promise.all([
+      this.getItemById<ICalendarRow>(calendars, calendarId, {
+        select: ["Id", "CalendarCode", "CalendarName", "TimeZoneId", "Status"],
+      }),
+      this.getAllItems<ICalendarDayRow>(daysList, {
+        select: ["Id", "CalendarId/Id", "Date", "DayType"],
+        expand: ["CalendarId"],
+        filter: `CalendarIdId eq ${calendarId}`,
+        top: 1000,
+      }),
+      this.getAllItems<ICalendarPeriodRow>(periodsList, {
+        select: [
+          "Id",
+          `${periodCalendarLookup}/Id`,
+          "Weekday",
+          "StartMinuteOfDay",
+          "EndMinuteOfDay",
+          "PeriodOrder",
+        ],
+        expand: [periodCalendarLookup],
+        filter: `${periodCalendarLookup}Id eq ${calendarId}`,
+        orderBy: [{ field: "Weekday" }, { field: "PeriodOrder" }],
+        top: 1000,
+      }),
+    ]);
     if (!calendar || typeof calendar.TimeZoneId !== "string" || !calendar.TimeZoneId.trim()) throw new Error(`Business Calendar #${calendarId} is not configured with TimeZoneId.`);
-    const days = await this.getAllItems<ICalendarDayRow>(daysList, {
-      select: ["Id", "CalendarId/Id", "Date", "DayType"],
-      expand: ["CalendarId"],
-      filter: `CalendarIdId eq ${calendarId}`,
-      top: 500,
-    });
+    if (calendar.Status !== "Published") throw new Error(`Business Calendar #${calendarId} is not Published.`);
+    const periods = periodRows.map((row) => this.mapWorkingPeriod(row, calendarId));
+    if (!periods.length) throw new Error(`Business Calendar #${calendarId} has no working periods.`);
+    this.validateWorkingPeriods(periods, calendarId);
     const holidays = new Set<string>();
     const specialWorkdays = new Set<string>();
     days.forEach((day) => {
@@ -493,7 +524,16 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       if (day.DayType === "Holiday") holidays.add(date);
       if (day.DayType === "SpecialWorkday") specialWorkdays.add(date);
     });
-    return { timeZone: calendar.TimeZoneId.trim(), holidays, specialWorkdays };
+    const defaultWeekday = periods.some((period) => period.weekday === 1)
+      ? 1
+      : periods[0].weekday;
+    return {
+      timeZone: calendar.TimeZoneId.trim(),
+      holidays,
+      specialWorkdays,
+      periods,
+      defaultPeriods: periods.filter((period) => period.weekday === defaultWeekday),
+    };
   }
 
   private async getTicketCreatedAt(ticketId: number): Promise<Date> {
@@ -565,6 +605,20 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     return value;
   }
 
+  private periodCalendarLookupField(): Promise<string> {
+    if (!this.periodCalendarLookupFieldPromise) {
+      this.periodCalendarLookupFieldPromise = resolveSharePointLookupInternalName({
+        context: this.context,
+        siteUrl: ENV_TSS_TARGET_SITE_URL,
+        sourceListTitle: ENV_TSS_BUSINESS_CALENDAR_PERIODS_LIST_TITLE,
+        targetListTitle: ENV_TSS_BUSINESS_CALENDARS_LIST_TITLE,
+        configuredInternalName: ENV_TSS_BUSINESS_CALENDAR_PERIODS_CALENDAR_LOOKUP_FIELD,
+        displayNames: ["CalendarId", "Calendar", "BusinessCalendarId"],
+      });
+    }
+    return this.periodCalendarLookupFieldPromise;
+  }
+
   private mapSlaState(value: unknown): string {
     if (value === "Not Started") return "NotStarted";
     if (value === "On Track") return "OnTrack";
@@ -594,6 +648,17 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const date = this.optionalDate(value);
     if (!date) throw new Error(`SLA configuration is missing ${field}.`);
     return date;
+  }
+
+  private mappingEffectiveFrom(mapping: ISlaMappingRow): Date {
+    return this.requiredDate(
+      mapping.EffectiveFrom || mapping.Created,
+      "ProjectSLAMapping.EffectiveFrom",
+    );
+  }
+
+  private mappingEffectiveTo(mapping: ISlaMappingRow): Date {
+    return this.optionalDate(mapping.EffectiveTo) || new Date("9999-12-31T23:59:59.999Z");
   }
 
   private requiredNumber(value: unknown, field: string): number {
@@ -639,19 +704,22 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     for (let guard = 0; remaining > 0 && guard < 10000; guard += 1) {
       const local = this.localParts(cursor, calendar.timeZone);
       const dateKey = this.dateKey(local);
-      if (!this.isWorkingDay(local, dateKey, calendar)) {
+      const periods = this.periodsForDate(local, dateKey, calendar);
+      const period = periods.find((candidate) => local.minuteOfDay < candidate.endMinuteOfDay);
+      if (!period) {
         cursor = this.moveWallMinutes(cursor, calendar.timeZone, 1440 - local.minuteOfDay);
         continue;
       }
-      if (local.minuteOfDay < 480) {
-        cursor = this.localToUtc({ ...local, hour: 8, minute: 0, minuteOfDay: 480 }, calendar.timeZone);
+      if (local.minuteOfDay < period.startMinuteOfDay) {
+        cursor = this.localToUtc({
+          ...local,
+          hour: Math.floor(period.startMinuteOfDay / 60),
+          minute: period.startMinuteOfDay % 60,
+          minuteOfDay: period.startMinuteOfDay,
+        }, calendar.timeZone);
         continue;
       }
-      if (local.minuteOfDay >= 1020) {
-        cursor = this.moveWallMinutes(cursor, calendar.timeZone, 1440 - local.minuteOfDay);
-        continue;
-      }
-      const available = 1020 - local.minuteOfDay;
+      const available = period.endMinuteOfDay - local.minuteOfDay;
       const consumed = Math.min(remaining, available);
       cursor = this.moveWallMinutes(cursor, calendar.timeZone, consumed);
       remaining -= consumed;
@@ -667,24 +735,87 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     for (let guard = 0; cursor.getTime() < end.getTime() && guard < 10000; guard += 1) {
       const local = this.localParts(cursor, calendar.timeZone);
       const dateKey = this.dateKey(local);
-      if (!this.isWorkingDay(local, dateKey, calendar) || local.minuteOfDay >= 1020) {
+      const periods = this.periodsForDate(local, dateKey, calendar);
+      const period = periods.find((candidate) => local.minuteOfDay < candidate.endMinuteOfDay);
+      if (!period) {
         cursor = this.moveWallMinutes(cursor, calendar.timeZone, 1440 - local.minuteOfDay);
         continue;
       }
-      if (local.minuteOfDay < 480) {
-        cursor = this.localToUtc({ ...local, hour: 8, minute: 0, minuteOfDay: 480 }, calendar.timeZone);
+      if (local.minuteOfDay < period.startMinuteOfDay) {
+        cursor = this.localToUtc({
+          ...local,
+          hour: Math.floor(period.startMinuteOfDay / 60),
+          minute: period.startMinuteOfDay % 60,
+          minuteOfDay: period.startMinuteOfDay,
+        }, calendar.timeZone);
         continue;
       }
-      const available = Math.min(1020 - local.minuteOfDay, Math.max(1, Math.ceil((end.getTime() - cursor.getTime()) / 60000)));
+      const available = Math.min(period.endMinuteOfDay - local.minuteOfDay, Math.max(1, Math.ceil((end.getTime() - cursor.getTime()) / 60000)));
       total += available;
       cursor = this.moveWallMinutes(cursor, calendar.timeZone, available);
     }
     return total;
   }
 
-  private isWorkingDay(local: ILocalParts, dateKey: string, calendar: IWorkingCalendar): boolean {
-    if (calendar.holidays.has(dateKey)) return false;
-    return local.weekday >= 1 && local.weekday <= 5 || calendar.specialWorkdays.has(dateKey);
+  private periodsForDate(
+    local: ILocalParts,
+    dateKey: string,
+    calendar: IWorkingCalendar,
+  ): readonly IWorkingPeriod[] {
+    if (calendar.holidays.has(dateKey)) return [];
+    const configured = calendar.periods.filter((period) => period.weekday === local.weekday);
+    if (calendar.specialWorkdays.has(dateKey)) return configured.length ? configured : calendar.defaultPeriods;
+    return configured;
+  }
+
+  private mapWorkingPeriod(row: ICalendarPeriodRow, calendarId: number): IWorkingPeriod {
+    const weekday = this.weekdayIndex(row.Weekday);
+    const startMinuteOfDay = this.requiredInteger(row.StartMinuteOfDay, `Business Calendar #${calendarId}.StartMinuteOfDay`);
+    const endMinuteOfDay = this.requiredInteger(row.EndMinuteOfDay, `Business Calendar #${calendarId}.EndMinuteOfDay`);
+    if (startMinuteOfDay < 0 || endMinuteOfDay > 1440 || startMinuteOfDay >= endMinuteOfDay) {
+      throw new Error(`Business Calendar #${calendarId} has an invalid working period.`);
+    }
+    return { weekday, startMinuteOfDay, endMinuteOfDay };
+  }
+
+  private validateWorkingPeriods(periods: readonly IWorkingPeriod[], calendarId: number): void {
+    const byWeekday = new Map<number, IWorkingPeriod[]>();
+    periods.forEach((period) => {
+      const list = byWeekday.get(period.weekday) || [];
+      list.push(period);
+      byWeekday.set(period.weekday, list);
+    });
+    byWeekday.forEach((list) => {
+      list.sort((left, right) => left.startMinuteOfDay - right.startMinuteOfDay);
+      list.forEach((period, index) => {
+        const previous = list[index - 1];
+        if (previous && previous.endMinuteOfDay > period.startMinuteOfDay) {
+          throw new Error(`Business Calendar #${calendarId} has overlapping working periods.`);
+        }
+      });
+    });
+  }
+
+  private weekdayIndex(value: unknown): number {
+    const index: Readonly<Record<string, number>> = {
+      Sunday: 0,
+      Monday: 1,
+      Tuesday: 2,
+      Wednesday: 3,
+      Thursday: 4,
+      Friday: 5,
+      Saturday: 6,
+    };
+    if (typeof value !== "string" || index[value] === undefined) {
+      throw new Error(`Business Calendar has invalid Weekday '${String(value)}'.`);
+    }
+    return index[value];
+  }
+
+  private requiredInteger(value: unknown, field: string): number {
+    const number = typeof value === "number" ? value : Number(value);
+    if (!Number.isInteger(number)) throw new Error(`SLA configuration is missing ${field}.`);
+    return number;
   }
 
   private localParts(date: Date, timeZone: string): ILocalParts {

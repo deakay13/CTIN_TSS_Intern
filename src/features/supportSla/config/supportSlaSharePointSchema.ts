@@ -31,6 +31,182 @@ export const SLA_DEFINITION_FIELDS = {
   resolutionMinutes: "ResolutionMinutes",
 } as const;
 
+export const BUSINESS_CALENDAR_FIELDS = {
+  id: "Id",
+  title: "Title",
+  code: "CalendarCode",
+  name: "CalendarName",
+  timeZoneId: "TimeZoneId",
+  status: "Status",
+} as const;
+
+export const BUSINESS_CALENDAR_DAY_FIELDS = {
+  id: "Id",
+  title: "Title",
+  date: "Date",
+  dayType: "DayType",
+  calendarLookup: "CalendarId",
+  dateKey: "CalendarDateKey",
+} as const;
+
+export const BUSINESS_CALENDAR_PERIOD_FIELDS = {
+  id: "Id",
+  title: "Title",
+  calendarLookup: "CalendarId",
+  weekday: "Weekday",
+  startMinuteOfDay: "StartMinuteOfDay",
+  endMinuteOfDay: "EndMinuteOfDay",
+  periodOrder: "PeriodOrder",
+  periodKey: "PeriodKey",
+} as const;
+
+export interface IBusinessCalendarSchemaColumnChange {
+  listTitle:
+    | "TSS_BusinessCalendars"
+    | "TSS_BusinessCalendarDays"
+    | "TSS_BusinessCalendarPeriods";
+  internalName: string;
+  fieldType: "Text" | "Number" | "DateTime" | "Choice" | "Lookup";
+  required: boolean;
+  indexed: boolean;
+  unique: boolean;
+  lookupDisplayField?: string;
+  note: string;
+}
+
+/** Target contract for the calendar lists used by SLA Definitions. */
+export const BUSINESS_CALENDAR_SCHEMA_CONTRACT:
+  readonly IBusinessCalendarSchemaColumnChange[] = [
+  {
+    listTitle: "TSS_BusinessCalendars",
+    internalName: "CalendarCode",
+    fieldType: "Text",
+    required: true,
+    indexed: true,
+    unique: true,
+    note: "Business key; do not use SharePoint Title as the calendar code.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendars",
+    internalName: "CalendarName",
+    fieldType: "Text",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Display name; Title is a system compatibility field only.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendars",
+    internalName: "TimeZoneId",
+    fieldType: "Text",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Canonical IANA timezone identifier, for example Asia/Ho_Chi_Minh or UTC.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendars",
+    internalName: "Status",
+    fieldType: "Choice",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Allowed values: Draft, Published, Archived.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarDays",
+    internalName: "CalendarId",
+    fieldType: "Lookup",
+    required: true,
+    indexed: true,
+    unique: false,
+    lookupDisplayField: "CalendarCode",
+    note: "Lookup to TSS_BusinessCalendars; display field should be CalendarCode.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarDays",
+    internalName: "Date",
+    fieldType: "DateTime",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Date-only exception date.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarDays",
+    internalName: "DayType",
+    fieldType: "Choice",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Allowed values: Holiday, SpecialWorkday.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarDays",
+    internalName: "CalendarDateKey",
+    fieldType: "Text",
+    required: true,
+    indexed: true,
+    unique: true,
+    note: "System key: {CalendarItemId}|{yyyy-MM-dd}.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarPeriods",
+    internalName: "CalendarId",
+    fieldType: "Lookup",
+    required: true,
+    indexed: true,
+    unique: false,
+    lookupDisplayField: "CalendarCode",
+    note: "Lookup to TSS_BusinessCalendars; display as CalendarCode. Runtime resolves the actual lookup internal name because the display name may have been renamed.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarPeriods",
+    internalName: "Weekday",
+    fieldType: "Choice",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Monday through Sunday.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarPeriods",
+    internalName: "StartMinuteOfDay",
+    fieldType: "Number",
+    required: true,
+    indexed: false,
+    unique: false,
+    note: "Integer from 0 through 1439.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarPeriods",
+    internalName: "EndMinuteOfDay",
+    fieldType: "Number",
+    required: true,
+    indexed: false,
+    unique: false,
+    note: "Integer from 1 through 1440 and greater than StartMinuteOfDay.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarPeriods",
+    internalName: "PeriodOrder",
+    fieldType: "Number",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Integer order within a weekday; required even when a weekday has one period.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarPeriods",
+    internalName: "PeriodKey",
+    fieldType: "Text",
+    required: true,
+    indexed: true,
+    unique: true,
+    note: "System key: {CalendarItemId}|{Weekday}|{PeriodOrder}.",
+  },
+] as const;
+
 export type SlaSchemaChangeAction = "Add" | "Alter";
 
 export interface ISlaSchemaColumnChange {
@@ -191,10 +367,11 @@ export const SLA_NOTIFICATION_LOG_FIELDS = {
  * the SharePoint owner refreshes and approves a newer inspection result.
  */
 export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
-  definitions: ["SlaCode", "VersionSLA", "SlaCodeVersion", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes"],
+  definitions: ["SlaCode", "VersionSLA", "SlaCodeVersion", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes", "Status", "EffectiveFrom", "EffectiveTo"],
   warnings: ["ThresholdPercent", "ActionType"],
-  calendars: ["TimeZoneId"],
-  calendarDays: ["Date"],
+  calendars: ["CalendarCode", "CalendarName", "TimeZoneId", "Status"],
+  calendarDays: ["CalendarId", "Date", "DayType", "CalendarDateKey"],
+  calendarPeriods: ["CalendarId", "Weekday", "StartMinuteOfDay", "EndMinuteOfDay", "PeriodOrder", "PeriodKey"],
   mappings: ["ProjectId", "SeverityId", "SlaDefinitionId"],
   ticketSla: ["TicketId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
   ticketSlaEvents: ["TicketSLAId", "EventType"],
@@ -203,8 +380,19 @@ export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
 
 /** Critical fields confirmed by the 2026-07-30 schema checklist. */
 export const SLA_CONFIRMED_SHAREPOINT_SCHEMA_FIELDS = [
+  "TSS_BusinessCalendars.CalendarCode",
+  "TSS_BusinessCalendars.CalendarName",
+  "TSS_BusinessCalendars.TimeZoneId",
+  "TSS_BusinessCalendars.Status",
   "TSS_BusinessCalendarDays.CalendarId",
+  "TSS_BusinessCalendarDays.CalendarDateKey",
   "TSS_BusinessCalendarDays.DayType",
+  "TSS_BusinessCalendarPeriods.CalendarId",
+  "TSS_BusinessCalendarPeriods.Weekday",
+  "TSS_BusinessCalendarPeriods.StartMinuteOfDay",
+  "TSS_BusinessCalendarPeriods.EndMinuteOfDay",
+  "TSS_BusinessCalendarPeriods.PeriodOrder",
+  "TSS_BusinessCalendarPeriods.PeriodKey",
   "TSS_SLADefinitions.Status",
   "TSS_SLAWarnings.SlaDefinitionId",
   "TSS_SLAWarnings.MilestoneType",

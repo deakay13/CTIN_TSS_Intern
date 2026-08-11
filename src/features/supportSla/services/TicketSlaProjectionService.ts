@@ -149,7 +149,7 @@ export default class TicketSlaProjectionService {
   ): number {
     if (calendarType === "BusinessHours") {
       if (!calendar || calendar.kind !== "BusinessHours") {
-        throw new Error("SLA theo giờ làm việc cần có lịch làm việc để tiếp tục.");
+        throw new Error("SLA theo lịch tính SLA cần có lịch tính SLA để tiếp tục.");
       }
       return calendar.getWorkingMinutesBetween(startAt, endAt);
     }
@@ -164,7 +164,7 @@ export default class TicketSlaProjectionService {
   ): Date {
     if (calendarType === "BusinessHours") {
       if (!calendar || calendar.kind !== "BusinessHours") {
-        throw new Error("SLA theo giờ làm việc cần có lịch làm việc để bù thời gian tạm dừng.");
+        throw new Error("SLA theo lịch tính SLA cần có lịch tính SLA để bù thời gian tạm dừng.");
       }
       return calendar.addWorkingMinutes(dueAt, pausedMinutes);
     }

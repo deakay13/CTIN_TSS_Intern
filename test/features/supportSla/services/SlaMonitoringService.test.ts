@@ -9,8 +9,8 @@ const policy: ISlaPolicy = {
   severity: "High",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
-  warningPercent: 50,
-  riskPercent: 80,
+  warningPercent: 30,
+  riskPercent: 50,
   revisionLabel: "1.0",
   version: 1,
   isActive: true,
@@ -36,12 +36,12 @@ describe("SlaMonitoringService", () => {
     );
     const service = new SlaMonitoringService();
 
-    const result = service.evaluate({ ...ticket, sla: projection }, new Date("2026-07-22T00:24:00.000Z"));
+    const result = service.evaluate({ ...ticket, sla: projection }, new Date("2026-07-22T00:15:00.000Z"));
 
     expect(result.targets).toContainEqual(expect.objectContaining({
       target: "response",
       state: "AtRisk",
-      elapsedPercent: 80,
+      elapsedPercent: 50,
     }));
     expect(result.alerts).toContainEqual(expect.objectContaining({
       ticketId: ticket.id,
@@ -66,7 +66,7 @@ describe("SlaMonitoringService", () => {
       new Date("2026-07-22T01:00:00.000Z"),
     );
 
-    expect(result.targets).toContainEqual(expect.objectContaining({ target: "response", state: "OnTrack" }));
+    expect(result.targets).toContainEqual(expect.objectContaining({ target: "response", state: "AtRisk" }));
     expect(result.alerts).toEqual([]);
   });
 

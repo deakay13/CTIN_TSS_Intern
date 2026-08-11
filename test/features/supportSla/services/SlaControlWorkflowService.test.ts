@@ -237,6 +237,7 @@ describe("SlaControlWorkflowService", () => {
       timeZone: "Asia/Ho_Chi_Minh",
       workingPeriods: [{ weekday: "Monday", startMinuteOfDay: 480, endMinuteOfDay: 1020 }],
       holidays: [],
+      status: "Published",
       isActive: true,
     };
     const businessAggregate = new TicketSlaLifecycleService().start({
