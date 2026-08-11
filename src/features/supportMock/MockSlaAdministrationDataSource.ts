@@ -45,7 +45,7 @@ const SEED_WARNING: ISlaWarningPolicyDefinition = {
   id: 1,
   slaDefinitionId: 1,
   milestone: "Response",
-  thresholdPercent: 50,
+  thresholdPercent: 30,
   action: "Warn",
   recipients: ["Assignee", "Team Lead"],
   isActive: true,
@@ -62,6 +62,7 @@ const SEED_CALENDAR: IBusinessCalendar = {
     endMinuteOfDay: 1020,
   }],
   holidays: [],
+  status: "Published",
   isActive: true,
 };
 
@@ -193,8 +194,8 @@ implements ISlaAdministrationDataSource {
         workaroundMinutes: normalizedPolicy.workaroundMinutes,
         resolutionMinutes: normalizedPolicy.resolutionMinutes,
         updateMinutes: normalizedPolicy.updateMinutes,
-        warningPercent: 50,
-        riskPercent: 80,
+        warningPercent: 30,
+        riskPercent: 50,
         version: normalizedPolicy.version,
         code: normalizedPolicy.code,
         isActive: true,

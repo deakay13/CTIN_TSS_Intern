@@ -65,8 +65,8 @@ export default class TicketSlaLifecycleService {
       this.toProjectionPolicy(
         input.projectId,
         resolved.policy,
-        input.warningPercent ?? 50,
-        input.riskPercent ?? 80,
+        input.warningPercent ?? 30,
+        input.riskPercent ?? 50,
       ),
       input.openedAt,
       calendar,
@@ -241,7 +241,10 @@ export default class TicketSlaLifecycleService {
     calendar?: ISlaProjectionCalendar,
   ): ITicketSlaReadModel {
     const snapshot = aggregate.snapshot;
-    const targets = this.targetReadModels(snapshot, asOf, calendar);
+    const missingBusinessCalendar = this.isMissingBusinessCalendar(snapshot, calendar);
+    const targets = missingBusinessCalendar
+      ? this.unconfiguredTargetReadModels(snapshot)
+      : this.targetReadModels(snapshot, asOf, calendar);
     return {
       ticketId: snapshot.ticketId,
       ticketCode: snapshot.ticketCode,
@@ -250,7 +253,9 @@ export default class TicketSlaLifecycleService {
       policyVersion: snapshot.projection?.policy.version,
       calendarName: snapshot.calendarSnapshot?.name,
       timeZone: snapshot.calendarSnapshot?.timeZone,
-      state: snapshot.projection
+      state: missingBusinessCalendar
+        ? "NotConfigured"
+        : snapshot.projection
         ? this.overallState(snapshot, targets, asOf)
         : snapshot.state,
       targets,
@@ -294,6 +299,33 @@ export default class TicketSlaLifecycleService {
     if (elapsedPercent >= 100) return "Breached";
     if (elapsedPercent >= snapshot.projection!.policy.riskPercent) return "AtRisk";
     return "OnTrack";
+  }
+
+  private unconfiguredTargetReadModels(
+    snapshot: ITicketSlaSnapshot,
+  ): readonly ITicketSlaTargetReadModel[] {
+    if (!snapshot.projection) return [];
+    return TICKET_SLA_TARGETS.reduce<ITicketSlaTargetReadModel[]>((items, target) => {
+      const clock = snapshot.projection?.clocks[target];
+      if (!clock) return items;
+      items.push({
+        target,
+        targetMinutes: clock.targetMinutes,
+        dueAt: clock.dueAt,
+        remainingMinutes: clock.targetMinutes,
+        state: "NotConfigured",
+        actualAt: this.actualAt(snapshot, target),
+      });
+      return items;
+    }, []);
+  }
+
+  private isMissingBusinessCalendar(
+    snapshot: ITicketSlaSnapshot,
+    calendar: ISlaProjectionCalendar | undefined,
+  ): boolean {
+    return snapshot.projection?.calendarType === "BusinessHours" &&
+      (!calendar || calendar.kind !== "BusinessHours");
   }
 
   private overallState(
@@ -347,7 +379,7 @@ export default class TicketSlaLifecycleService {
     if (endAt <= startedAt) return 0;
     if (snapshot.projection?.calendarType === "BusinessHours") {
       if (!calendar || calendar.kind !== "BusinessHours") {
-        throw new Error("Vòng đời SLA theo giờ làm việc cần có lịch đã được ghim trong snapshot.");
+        throw new Error("Vòng đời SLA theo lịch tính SLA cần có lịch đã được lưu trong bản chụp.");
       }
       return Math.max(0, calendar.getWorkingMinutesBetween(startedAt, endAt));
     }
@@ -370,10 +402,10 @@ export default class TicketSlaLifecycleService {
   ): ISlaProjectionCalendar {
     if (type === "AlwaysOn") return { kind: "AlwaysOn" };
     if (!calendar || calendar.kind !== "BusinessHours") {
-      throw new Error("SLA theo giờ làm việc đã phát hành cần có lịch tính SLA.");
+      throw new Error("SLA đã phát hành theo lịch tính SLA cần có lịch tính SLA.");
     }
     if (!requiredCalendarId || suppliedCalendarId !== requiredCalendarId) {
-      throw new Error("Lịch làm việc không khớp với policy SLA đã phân giải.");
+      throw new Error("Lịch tính SLA không khớp với chính sách SLA đã được xác định.");
     }
     return calendar;
   }

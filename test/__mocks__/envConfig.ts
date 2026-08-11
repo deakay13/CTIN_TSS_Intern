@@ -43,6 +43,10 @@ export const ENV_TSS_SLA_WARNINGS_LIST_TITLE = "TSS_SLAWarnings";
 export const ENV_TSS_BUSINESS_CALENDARS_LIST_TITLE = "TSS_BusinessCalendars";
 export const ENV_TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE =
   "TSS_BusinessCalendarDays";
+export const ENV_TSS_BUSINESS_CALENDAR_PERIODS_LIST_TITLE =
+  "TSS_BusinessCalendarPeriods";
+export const ENV_TSS_BUSINESS_CALENDAR_PERIODS_CALENDAR_LOOKUP_FIELD =
+  "CalendarId";
 export const ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE =
   "TSS_ProjectSLAMappings";
 export const ENV_TSS_TICKET_SLA_LIST_TITLE = "TSS_TicketSLA";

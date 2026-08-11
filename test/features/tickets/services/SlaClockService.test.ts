@@ -43,9 +43,9 @@ describe("SlaClockService", () => {
   it("reports on-track, risk, and breach at configured thresholds", () => {
     const service = new SlaClockService();
 
-    expect(service.getState({ elapsedMinutes: 49, targetMinutes: 100, warningPercent: 50, riskPercent: 80 })).toBe("OnTrack");
-    expect(service.getState({ elapsedMinutes: 50, targetMinutes: 100, warningPercent: 50, riskPercent: 80 })).toBe("OnTrack");
-    expect(service.getState({ elapsedMinutes: 80, targetMinutes: 100, warningPercent: 50, riskPercent: 80 })).toBe("AtRisk");
-    expect(service.getState({ elapsedMinutes: 100, targetMinutes: 100, warningPercent: 50, riskPercent: 80 })).toBe("Breached");
+    expect(service.getState({ elapsedMinutes: 49, targetMinutes: 100, warningPercent: 30, riskPercent: 50 })).toBe("OnTrack");
+    expect(service.getState({ elapsedMinutes: 50, targetMinutes: 100, warningPercent: 30, riskPercent: 50 })).toBe("AtRisk");
+    expect(service.getState({ elapsedMinutes: 80, targetMinutes: 100, warningPercent: 30, riskPercent: 50 })).toBe("AtRisk");
+    expect(service.getState({ elapsedMinutes: 100, targetMinutes: 100, warningPercent: 30, riskPercent: 50 })).toBe("Breached");
   });
 });

@@ -10,10 +10,20 @@ export const BUSINESS_WEEKDAYS = [
 
 export type BusinessWeekday = (typeof BUSINESS_WEEKDAYS)[number];
 
+export const BUSINESS_CALENDAR_STATUSES = [
+  "Draft",
+  "Published",
+  "Archived",
+] as const;
+
+export type BusinessCalendarStatus = (typeof BUSINESS_CALENDAR_STATUSES)[number];
+
 export interface IBusinessWorkingPeriod {
   weekday: BusinessWeekday;
   startMinuteOfDay: number;
   endMinuteOfDay: number;
+  /** Stable order within a weekday; SharePoint persists this as PeriodOrder. */
+  periodOrder?: number;
 }
 
 export interface IBusinessCalendarHoliday {
@@ -30,6 +40,9 @@ export interface IBusinessCalendar {
   holidays: readonly IBusinessCalendarHoliday[];
   /** Dates marked SpecialWorkday in TSS_BusinessCalendarDays. */
   specialWorkdays?: readonly IBusinessCalendarHoliday[];
+  /** Draft/Published/Archived from TSS_BusinessCalendars.Status. */
+  status: BusinessCalendarStatus;
+  /** Compatibility flag for existing mock/runtime consumers. */
   isActive: boolean;
 }
 

@@ -8,6 +8,7 @@ describe("SLA BA flow UI acceptance", () => {
   const page = read("src/features/supportSla/pages/SlaManagementPage.tsx");
   const navigation = read("src/features/supportSla/components/layout/SlaSectionNavigation.tsx");
   const definitionFlow = read("src/features/supportSla/components/forms/SlaDefinitionFlow.tsx");
+  const durationField = read("src/features/supportSla/components/forms/SlaDurationField.tsx");
   const mappingFlow = read("src/features/supportSla/components/forms/SlaMappingFlow.tsx");
   const calendarFlow = read("src/features/supportSla/components/forms/BusinessCalendarFlow.tsx");
   const warningFlow = read("src/features/supportSla/components/forms/SlaWarningFlow.tsx");
@@ -23,7 +24,7 @@ describe("SLA BA flow UI acceptance", () => {
   const flowStyles = read("src/features/supportSla/components/flow/SlaFlowShell.module.scss");
 
   it("keeps the five BA catalog sections and opens dedicated forms", () => {
-    ["Chính sách SLA", "Liên kết dự án", "Lịch làm việc", "Chính sách cảnh báo", "Sự kiện SLA"]
+    ["Chính sách SLA", "Liên kết dự án", "Lịch tính SLA", "Chính sách cảnh báo", "Sự kiện SLA"]
       .forEach((label) => expect(navigation).toContain(label));
     [
       "SlaDefinitionsSection",
@@ -119,6 +120,20 @@ describe("SLA BA flow UI acceptance", () => {
     expect(definitionFlow).toContain("normalizedCode");
   });
 
+  it("enters SLA targets as hours and minutes and shows every target in minutes", () => {
+    expect(definitionFlow).toContain("SlaDurationField");
+    ["Phản hồi đầu tiên", "Có mặt tại hiện trường", "Khắc phục tạm thời", "Xử lý hoàn tất", "Chu kỳ cập nhật"]
+      .forEach((label) => expect(definitionFlow).toContain(`label=\"${label}\"`));
+    expect(durationField).toContain('label="Giờ"');
+    expect(durationField).toContain('label="Phút"');
+    expect(durationField).toContain("hoursValue * 60 + minutesValue");
+    expect(durationField).toContain("Phút phải là số nguyên từ 0 đến 59.");
+    ["responseMinutes", "onsiteMinutes", "workaroundMinutes", "resolutionMinutes", "updateMinutes"]
+      .forEach((field) => expect(definitions).toContain(`policy.${field}`));
+    expect(definitions).toContain("`${value} phút`");
+    expect(definitions).not.toContain("`${policy.responseMinutes}m`");
+  });
+
   it("shows DateTime effectiveness and SharePoint revision history", () => {
     expect(definitionFlow).toContain('type="datetime-local"');
     expect(definitionFlow).toContain("Bắt đầu hiệu lực (giờ địa phương:");
@@ -129,7 +144,7 @@ describe("SLA BA flow UI acceptance", () => {
     expect(definitions).not.toContain("DISPLAY_TIME_ZONE");
     expect(definitions).toContain("formatSlaInstant(policy.effectiveFrom)");
     expect(definitions).toContain("formatSlaInstant(policy.effectiveTo)");
-    expect(definitions).toContain("VersionLabel");
+    expect(definitions).toContain('title: "Phiên bản"');
     expect(definitions).toContain("Xem lịch sử phiên bản");
     expect(definitions).toContain("AuditHistoryPanel");
   });
@@ -151,6 +166,29 @@ describe("SLA BA flow UI acceptance", () => {
     expect(flowShell).toContain("ConfirmDialog");
     expect(page).not.toContain("<table");
     expect(page).not.toContain("window.confirm");
+  });
+
+  it("uses Vietnamese business labels while preserving technical enum values", () => {
+    expect(definitionFlow).toContain('label="Mức độ nghiêm trọng"');
+    expect(definitionFlow).toContain('label="Lịch tính SLA"');
+    expect(mappingFlow).toContain("Liên kết dự án và mức độ nghiêm trọng");
+    expect(calendarFlow).toContain("Tạo lịch tính SLA");
+    expect(warningFlow).toContain("Tạo chính sách cảnh báo");
+    expect(events).toContain("Sự kiện SLA");
+    expect(definitionFlow).toContain('status: "Draft"');
+    expect(definitionFlow).toContain('calendar.status === "Published"');
+  });
+
+  it("uses one page for every SLA catalog create and update form", () => {
+    [definitionFlow, mappingFlow, calendarFlow, warningFlow].forEach((form) => {
+      expect(form).toContain("singlePage");
+      expect(form).toContain("currentStep={0}");
+      expect(form).toContain("steps={[]}");
+      expect(form).toContain("formSections");
+      expect(form).not.toContain("SlaReviewGrid");
+      expect(form).not.toContain("setStep");
+    });
+    expect(flowShell).toContain("singlePage?: boolean");
   });
 
   it("preserves ids for edit operations and responsive flow dialogs", () => {

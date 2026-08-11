@@ -155,6 +155,10 @@ export default class SlaNotificationAutomationService {
   public getNextActionAt(input: ISlaNextActionInput): Date | undefined {
     const projection = input.aggregate.snapshot.projection;
     if (!projection || projection.pauseReason || input.aggregate.snapshot.actuals.resolvedAt) return undefined;
+    if (projection.calendarType === "BusinessHours" &&
+      (!input.calendar || input.calendar.kind !== "BusinessHours")) {
+      return undefined;
+    }
     const completed = new Set(input.completedKeys || []);
     return input.rules
       .filter((rule) => rule.isActive && rule.slaDefinitionId === projection.policy.id)

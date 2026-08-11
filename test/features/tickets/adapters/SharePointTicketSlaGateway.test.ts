@@ -32,12 +32,19 @@ describe("SharePointTicketSlaGateway", () => {
         ProjectId: { Id: 44 },
         SeverityId: { Id: 3 },
         SlaDefinitionId: { Id: 7 },
-        EffectiveFrom: "2026-01-01T00:00:00.000Z",
-        EffectiveTo: "2027-12-31T00:00:00.000Z",
+        Created: "2026-01-01T00:00:00.000Z",
+        EffectiveFrom: undefined,
+        EffectiveTo: undefined,
         Priority: 1,
       }])
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce([{
+        Id: 1,
+        Weekday: "Monday",
+        StartMinuteOfDay: 480,
+        EndMinuteOfDay: 1020,
+        PeriodOrder: 1,
+      }]);
     jest.spyOn(gateway, "getItemById")
       .mockResolvedValueOnce({
         Id: 7,
@@ -52,6 +59,7 @@ describe("SharePointTicketSlaGateway", () => {
         Id: 2,
         Title: "24x7",
         TimeZoneId: "UTC",
+        Status: "Published",
       });
     const addItem = jest.spyOn(gateway, "addItem")
       .mockResolvedValueOnce({ Id: 901 })
@@ -211,7 +219,14 @@ describe("SharePointTicketSlaGateway", () => {
         EffectiveTo: "2027-12-31T00:00:00.000Z",
         Priority: 1,
       }])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{
+        Id: 1,
+        Weekday: "Monday",
+        StartMinuteOfDay: 480,
+        EndMinuteOfDay: 1020,
+        PeriodOrder: 1,
+      }]);
     const getItemById = jest.spyOn(gateway, "getItemById");
     getItemById
       .mockResolvedValueOnce({
@@ -223,7 +238,7 @@ describe("SharePointTicketSlaGateway", () => {
         ResponseMinutes: 30,
         CalendarId: { Id: 2 },
       })
-      .mockResolvedValueOnce({ Id: 2, Title: "CLD-02", TimeZoneId: "Asia/Ho_Chi_Minh" });
+      .mockResolvedValueOnce({ Id: 2, Title: "CLD-02", TimeZoneId: "Asia/Ho_Chi_Minh", Status: "Published" });
 
     await expect(gateway.preview({
       projectId: 44,
@@ -232,6 +247,14 @@ describe("SharePointTicketSlaGateway", () => {
     })).resolves.toEqual(expect.objectContaining({ policyCode: "SLA-07", responseMinutes: 30 }));
 
     expect(getAllItems.mock.calls[0][1]).toEqual(expect.objectContaining({ filter: "ProjectIdId eq 44" }));
+    expect(getAllItems).toHaveBeenCalledWith(
+      "TSS_BusinessCalendarPeriods",
+      expect.objectContaining({
+        select: expect.arrayContaining(["CalendarId/Id"]),
+        expand: ["CalendarId"],
+        filter: "CalendarIdId eq 2",
+      }),
+    );
   });
 
   it("uses the Project default SLA SeverityId when no Project SLA mapping is available", async () => {
@@ -268,7 +291,14 @@ describe("SharePointTicketSlaGateway", () => {
     const getAllItems = jest.spyOn(gateway, "getAllItems");
     getAllItems
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{
+        Id: 1,
+        Weekday: "Monday",
+        StartMinuteOfDay: 480,
+        EndMinuteOfDay: 1020,
+        PeriodOrder: 1,
+      }]);
     const getItemById = jest.spyOn(gateway, "getItemById");
     getItemById
       .mockResolvedValueOnce({ Id: 44, SlaDefinitionId: { Id: 7 } })
@@ -281,7 +311,7 @@ describe("SharePointTicketSlaGateway", () => {
         ResponseMinutes: 30,
         CalendarId: { Id: 2 },
       })
-      .mockResolvedValueOnce({ Id: 2, Title: "CLD-02", TimeZoneId: "Asia/Ho_Chi_Minh" });
+      .mockResolvedValueOnce({ Id: 2, Title: "CLD-02", TimeZoneId: "Asia/Ho_Chi_Minh", Status: "Published" });
 
     await expect(gateway.preview({
       projectId: 44,
@@ -386,7 +416,13 @@ describe("SharePointTicketSlaGateway", () => {
       }])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce([{
+        Id: 1,
+        Weekday: "Monday",
+        StartMinuteOfDay: 480,
+        EndMinuteOfDay: 1020,
+        PeriodOrder: 1,
+      }]);
     const getItemById = jest.spyOn(gateway, "getItemById");
     getItemById
       .mockResolvedValueOnce({
@@ -395,7 +431,7 @@ describe("SharePointTicketSlaGateway", () => {
         OData__UIVersionString: "1.0",
         CalendarId: { Id: 2 },
       })
-      .mockResolvedValueOnce({ Id: 2, Title: "CLD-02", TimeZoneId: "Asia/Ho_Chi_Minh" })
+      .mockResolvedValueOnce({ Id: 2, Title: "CLD-02", TimeZoneId: "Asia/Ho_Chi_Minh", Status: "Published" })
       .mockResolvedValueOnce({ Id: 783, Created: "2026-08-06T01:00:00.000Z" });
     const updateItem = jest.spyOn(gateway, "updateItem").mockResolvedValue({});
     const addItem = jest.spyOn(gateway, "addItem").mockResolvedValue({ Id: 1 });

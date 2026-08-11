@@ -8,6 +8,7 @@ const calendar: IBusinessCalendar = {
   timeZone: "Asia/Ho_Chi_Minh",
   workingPeriods: [{ weekday: "Monday", startMinuteOfDay: 480, endMinuteOfDay: 1020 }],
   holidays: [{ date: "2026-09-02", name: "Quốc khánh" }],
+  status: "Published",
   isActive: true,
 };
 

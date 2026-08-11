@@ -12,8 +12,8 @@ import type {
 } from "@features/supportSla/integration/SharePointSlaAdministrationDataSource";
 import { isSlaEffectiveAt } from "@features/supportSla/services/SlaEffectivePeriodPolicy";
 
-const DEFAULT_WARNING_PERCENT = 50;
-const DEFAULT_RISK_PERCENT = 80;
+const DEFAULT_WARNING_PERCENT = 30;
+const DEFAULT_RISK_PERCENT = 50;
 
 /** Read-only Ticket-facing projection of published SLA definitions. */
 export default class SharePointSlaPolicyCatalog implements ISlaPolicyCatalog {
